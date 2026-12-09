@@ -216,3 +216,13 @@ def test_sim_ellipsoid_body_model_ranges_in_the_scene_unit() -> None:
     model = next(m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody))
     model.create_model()
     assert cast(Any, model)._subject_range_km == 2.0
+
+
+def test_sim_sibling_ranges_are_in_the_scene_unit() -> None:
+    """A sibling's range is read from the same source as the subject's, the scene's."""
+    near = {**_body('RHEA', 48.0), 'range_km': 1.0, 'km_per_pixel': 10.0}
+    far = {**_body('DIONE', 48.0), 'range_km': 3.0, 'km_per_pixel': 10.0}
+    obs = _sim_obs([near, far])
+    models = {m.name: m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody)}
+    siblings = cast(Any, models['body:RHEA'])._siblings
+    assert siblings == [('DIONE', 3.0)]

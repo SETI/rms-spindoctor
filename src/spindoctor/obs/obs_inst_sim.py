@@ -327,8 +327,8 @@ class ObsSim(ObsSnapshotInst):
         Returns:
             The scene's range for the body.
         """
-        del oops_range_km
-        return self._oops_names[body_name.upper()].scene_range_km
+        names = self._oops_names.get(body_name.upper())
+        return oops_range_km if names is None else names.scene_range_km
 
     @staticmethod
     def from_file(

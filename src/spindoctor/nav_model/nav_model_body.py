@@ -740,8 +740,10 @@ class NavModelBody(NavModelBodyBase):
             One ``NavModelBody`` per non-Titan body present in the extfov.
         """
         in_extfov = bodies_in_extfov(obs, config=config)
+        # Subject and sibling ranges share one source, so a nearer body is judged on one scale.
         ranges = {
-            name.upper(): float(entry.get('range', float('inf'))) for name, entry in in_extfov
+            name.upper(): obs.body_range_km(name, float(entry.get('range', float('inf'))))
+            for name, entry in in_extfov
         }
         out: list[NavModel] = []
         for body_name, entry in in_extfov:

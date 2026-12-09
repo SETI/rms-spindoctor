@@ -117,7 +117,13 @@ def test_models_take_the_observation_configuration(
     """A body-shape entry in the observation's configuration reaches ``load_body_shape``."""
     config = nav_config_with({'sky': {'body_shape': {'ZZTESTBODY': {'crater_scale_km': 123.0}}}})
     obs = cast(
-        ObsSnapshotInst, SimpleNamespace(model_source='spice', config=config, has_oops_bodies=True)
+        ObsSnapshotInst,
+        SimpleNamespace(
+            model_source='spice',
+            config=config,
+            has_oops_bodies=True,
+            body_range_km=lambda name, oops_range_km: oops_range_km,
+        ),
     )
     for cls in NavModel._registry:
         if cls is not NavModelBody and cls.inputs == 'spice':
@@ -134,7 +140,12 @@ def test_models_take_the_observation_configuration(
     assert load_body_shape('ZZTESTBODY', config=models[0].config).crater_scale_km == 123.0
     default_obs = cast(
         ObsSnapshotInst,
-        SimpleNamespace(model_source='spice', config=DEFAULT_CONFIG, has_oops_bodies=True),
+        SimpleNamespace(
+            model_source='spice',
+            config=DEFAULT_CONFIG,
+            has_oops_bodies=True,
+            body_range_km=lambda name, oops_range_km: oops_range_km,
+        ),
     )
     default_models = build_models_for_obs(default_obs)
     assert default_models[0].config is DEFAULT_CONFIG
