@@ -141,9 +141,9 @@ this file.
 
 A summed frame (AI8 or HIS) is a 400 x 400 image, and the host gives it a 400 x 400
 field of view even with ``full_fov=True``. Every other format is 800 x 800. A frame's
-cutout window can leave part of its array unread. Lines left wholly unread never refuse
-the frame; the image classifier accepts it when the missing pixels outside those lines
-are within ``max_missing_frac_clean``.
+cutout window can leave part of its array unread. The image classifier's
+``max_missing_frac_clean`` counts only the missing pixels outside lines left wholly
+unread, so those lines do not count against it.
 
 ``fit_camera_rotation: false``, commented in place. The residuals it declines
 to fit are real; :doc:`/dev_guide/dev_guide_rotation` carries the reasoning.
