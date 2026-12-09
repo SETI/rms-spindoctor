@@ -1794,8 +1794,9 @@ what belongs to one realization (2026-11-17 measurement, one noise draw):
   Seed 7 ends at 0.89, 5.1 px off. Seed 10 ends a 0.91-confidence success
   12.7 px off: its blob is displaced along with the disc lock, so the blob
   agrees with the shape-locked disc. This confident wrong result is a known
-  gap in the veto, held by a strict expected-failure test until the veto
-  catches it. On the noise draw before the simulator drew shot noise pixel
+  gap in the veto. The strict expected-failure test holds it on seed 10
+  at lumpiness 0.6, where the frame ends a 0.97-confidence success 10.9 px
+  off on every noise draw tried, until the veto catches it. On the noise draw before the simulator drew shot noise pixel
   by pixel, the veto fired on 3 of the 13 shapes, so these counts are one
   draw's measurement.
 
