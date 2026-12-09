@@ -449,9 +449,10 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         Raises:
             ValueError: If the label does not give a known gain state.
         """
-        if self.gain_mode is None or not 0 <= self.gain_mode < len(_GAIN_STATES):
-            raise ValueError(f'ISS label does not give a known gain state: {self.gain_mode!r}')
-        return _GAIN_STATES[self.gain_mode]
+        gain_mode = getattr(self, 'gain_mode', None)
+        if gain_mode is None or not 0 <= gain_mode < len(_GAIN_STATES):
+            raise ValueError(f'ISS label does not give a known gain state: {gain_mode!r}')
+        return _GAIN_STATES[gain_mode]
 
     def saturation_level(self) -> float | None:
         """Return the DN at and above which a pixel of this frame is saturated.
@@ -470,9 +471,10 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             ValueError: If the label does not give a readout mode the camera has.
         """
         mode = self.readout_mode
-        if self.gain_mode is None or not 0 <= self.gain_mode < len(_GAIN_STATES):
+        gain_mode = getattr(self, 'gain_mode', None)
+        if gain_mode is None or not 0 <= gain_mode < len(_GAIN_STATES):
             IMAGE_LOGGER.warning(
-                f'ISS label does not give a known gain state ({self.gain_mode!r}); '
+                f'ISS label does not give a known gain state ({gain_mode!r}); '
                 'using the camera saturation level'
             )
             return self.inst_config.noise.saturation_dn

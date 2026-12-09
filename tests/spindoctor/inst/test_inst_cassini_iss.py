@@ -1024,6 +1024,24 @@ def test_an_unknown_gain_state_saturates_at_the_adc_ceiling_and_warns(
     assert 'gain state' in capsys.readouterr().out
 
 
+def test_a_gain_mode_the_host_omitted_is_refused() -> None:
+    """A host that leaves out ``gain_mode`` gives the same error as an unknown one."""
+    obs = _star_obs()
+    del obs.gain_mode
+    with pytest.raises(ValueError, match='ISS label does not give a known gain state: None'):
+        obs.star_max_usable_vmag()
+
+
+def test_a_gain_mode_the_host_omitted_saturates_at_the_adc_ceiling_and_warns(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A host that leaves out ``gain_mode`` gives the camera's one level and logs a warning."""
+    obs = _star_obs()
+    del obs.gain_mode
+    assert obs.saturation_level() == 4095.0
+    assert 'gain state' in capsys.readouterr().out
+
+
 @pytest.mark.parametrize(
     ('mode', 'gain_mode', 'expected'),
     [
