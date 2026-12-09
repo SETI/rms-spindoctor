@@ -7,9 +7,9 @@ random_seed: 42
 midtime_utc: '2010-01-01T00:00:00Z'
 exposure_sec: 0.12
 # The scene is shot through CL1 + CL2 for 0.12 s, the filter and exposure of a typical
-# full-resolution NAC frame of Mimas at ~5.0 km/px at phase ~30.0 degrees: the most common
-# broadband combination and its median exposure among 376 real frames (Cassini ISS index
-# tables, gain state 2).
+# full-resolution NAC frame of Mimas at about 5 km/px and phase 0 to 60 degrees: the most
+# common broadband combination and its median exposure among 376 real frames (Cassini ISS
+# index tables, gain state 2).
 detector:
   filter: CL1+CL2
 bodies:

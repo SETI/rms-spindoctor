@@ -1,8 +1,8 @@
 {
-  "confidence": 0.699976780016506,
+  "confidence": 0.560581901251972,
   "confidence_rank": "low",
-  "offset_du_px": -0.22402334023135143,
-  "offset_dv_px": 0.9558867963647425,
+  "offset_du_px": -0.3744315643154886,
+  "offset_dv_px": 1.336421257526896,
   "scene_name": "small_sphere_base",
   "status": "success"
 }

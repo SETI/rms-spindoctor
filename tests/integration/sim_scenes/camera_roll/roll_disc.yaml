@@ -6,9 +6,9 @@ size_u: 1024
 random_seed: 7
 exposure_sec: 0.1
 # The scene is shot through CL1 + CL2 for 0.1 s, the filter and exposure of a typical
-# full-resolution NAC frame of Hyperion at ~1.9 km/px at phase ~30.0 degrees: the most
-# common broadband combination and its median exposure among 208 real frames (Cassini ISS
-# index tables, gain state 2).
+# full-resolution NAC frame of Hyperion at about 1.9 km/px and phase 0 to 60 degrees: the
+# most common broadband combination and its median exposure among 208 real frames (Cassini
+# ISS index tables, gain state 2).
 detector:
   filter: CL1+CL2
 # A planted roll on an elongated moon at 30 deg phase, built for BodyDiscCorrelateNav.  The

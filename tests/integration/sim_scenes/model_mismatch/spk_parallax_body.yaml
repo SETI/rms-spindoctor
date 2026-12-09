@@ -4,13 +4,13 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 7
-exposure_sec: 0.18
-# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
-# full-resolution NAC frame of Rhea at ~17.0 km/px at phase ~30.0 degrees: the most common
-# broadband combination and its median exposure among 798 real frames (Cassini ISS index
-# tables, gain state 2).
+exposure_sec: 0.26
+# The scene is shot through CL1 + GRN for 0.26 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 17 km/px and phase 0 to 60 degrees: the most
+# common broadband combination and its median exposure among 66 real frames (Cassini ISS
+# index tables, gain state 2).
 detector:
-  filter: CL1+CL2
+  filter: CL1+GRN
 # Spacecraft-ephemeris-mismatch base: a well-resolved sphere at a stated range,
 # with a spacecraft-position (SPK) error block whose parallax shift is zero at
 # this base value -- the self-consistency floor, where the rendered body sits at
