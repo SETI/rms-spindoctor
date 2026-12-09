@@ -37,9 +37,10 @@ Loading the image
 :func:`~spindoctor.obs.obs_snapshot_inst.host_input` chooses: the image's PDS3
 label, so that the host reads the label and the VICAR file together, or the
 image file alone if the image has no label.
-``full_fov=True`` asks the host for the whole detector array rather than the summed or windowed
-region the label describes, so the navigation models are generated over the
-same grid whatever readout mode a frame used. The one other keyword argument
+``full_fov=True`` turns off the host's trimming to the label's cutout window, so
+the navigation models are generated over the whole field of view of the frame's
+telemetry format: 800 x 800, or 400 x 400 for the summed formats AI8 and HIS.
+It does not enlarge a summed frame to 800 x 800. The one other keyword argument
 read is ``label``, the label's URL when the caller knows it, and ``**_kwargs``
 is named with a leading underscore to say so.
 
@@ -138,10 +139,10 @@ Placeholder values, carrying inline ``# PLACEHOLDER`` markers: ``blank_max_dn``,
 and ``marker_value`` are hard facts. The ``_sources`` convention is not used in
 this file.
 
-A summed frame's 400 x 400 image fills one corner of the 800 x 800 array. Half its
-lines are unread, and each line it read out is missing its other half, a quarter of the
-array's pixels in all. That quarter is within ``max_missing_frac_clean``, so the frame
-passes the image classifier and is navigated on the corner that holds the image.
+A summed frame (AI8 or HIS) is a 400 x 400 image, and the host gives it a 400 x 400
+field of view even with ``full_fov=True``. Every other format is 800 x 800. A frame's
+cutout window can leave part of its array unread, and the image classifier accepts the
+frame when the unread part is within ``max_missing_frac_clean``.
 
 ``fit_camera_rotation: false``, commented in place. The residuals it declines
 to fit are real; :doc:`/dev_guide/dev_guide_rotation` carries the reasoning.

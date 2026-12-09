@@ -62,7 +62,7 @@ right here: silently skipping the scaling would produce a frame in the wrong
 units that every threshold downstream would then judge.
 
 Beyond that it reads the camera's block, ``instruments.voyager_iss.vgiss_<digit>_<nac or wac>``,
-chosen by the ``LAB02`` spacecraft digit and the oops detector, and resolves the
+chosen by the host's ``spacecraft`` subfield and the oops detector, and resolves the
 extended-FOV margin from the size-keyed table by ``obs.data.shape[0]``. That
 table has exactly one entry, for size 1000, which is what a geometrically
 corrected product is; an image of any other size raises ``KeyError`` from the
@@ -435,9 +435,12 @@ tolerances in turn:
   :data:`~spindoctor.cli.ck.index.SNAPPED_LOOKUP_TOL_TICKS` (80000 ticks).
 
 The host's own lookup is neither of these: it is at the image's clock stop
-count, within 20 ticks (see "Frame evaluation" above). An image whose midtime
-record is not the record at its clock count therefore has no reproducing
-baseline.
+count, within 20 ticks (see "Frame evaluation" above). The judgment compares
+attitudes, not record identities: a candidate reproduces an image when one of
+its lookups gives an attitude within ``REPRODUCTION_TOL_RAD`` (1e-9 rad) of the
+recorded ``cmatrix_original``. An image whose midtime lookups never give such
+an attitude, because the record they find is another one, is omitted as
+``no_reproducing_baseline``.
 
 The index widens a frozen-attitude object's coverage by that same wider
 tolerance, read from the same constant rather than restated, so that every
@@ -453,13 +456,14 @@ which is 1.64e-3 pixels both in the tangent plane and in pixel space. It is
 linear in the offset, so quoting it without the offset it was measured at means
 nothing. The wide angle camera has no such measurement.
 
-**The fallback cache.** The wider tolerance is about 4800 seconds of Voyager
-clock, and the ``oops`` frame that uses it caches its answer for that long. Two
-images navigated through the fallback within eighty minutes of each other **in
-one process** therefore share one attitude. The second records an attitude no
-lookup at its own midtime reproduces, and is reported as
-``no_reproducing_baseline`` rather than corrected against a baseline it did not
-use. This is a real, reachable outcome on a batch run, not a hypothetical.
+**Where the reader and the writer's lookups part.** The host makes one lookup, at
+the image's clock stop count within 20 ticks, and builds an unregistered
+``Cmatrix`` from the record it finds. When the C kernels lack a record there it
+returns the camera's ``SpiceFrame``, which raises when used, and the image does
+not load. Nothing is cached across images. The writer's two midtime lookups are
+its own, so an image whose midtime lookups find another record than the one at
+its clock count is reported as ``no_reproducing_baseline`` rather than corrected
+against a baseline it did not use.
 
 **Kernel-name class rules.** None. This mission is listed in
 ``_MISSION_NAME_RULES`` with an empty rule tuple, which records that its

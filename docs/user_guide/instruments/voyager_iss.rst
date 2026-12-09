@@ -279,11 +279,15 @@ only a record within 1.2 seconds of it. That count is the frame the image was
 read out in, which can come minutes after the shutter closed. A corrected
 segment covers the exposure itself, from the shutter opening to its closing, so
 an image loaded with corrected kernels furnished gets its original pointing
-whenever that count lies outside the exposure. The
+whenever that count lies outside the exposure and more than 1.2 seconds from
+the end of a corrected segment. Within 1.2 seconds of a segment's end, the
+lookup can still select the corrected record. The
 corrections serve a consumer that evaluates the scan platform's attitude itself
-at the exposure midtime. A consumer that loads images through the reader
-applies the offset in the metadata document instead, as SpinDoctor's own
-backplane, mosaic, and bundle stages do.
+at the exposure midtime. A consumer that loads images through the reader needs
+the recorded pointing applied afterward. SpinDoctor's backplane stage and mosaic
+programs apply the recorded corrected C-matrix first, and apply the pixel offset in
+the metadata document only when the record's C-matrix is unusable or refused. The offset is relative to the SPICE kernels that were
+furnished when the image was navigated.
 
 The camera frames the correction is measured in are ``VG1_ISSNA``,
 ``VG1_ISSWA``, ``VG2_ISSNA``, and ``VG2_ISSWA``. One ``sd_create_ck vgiss`` run
@@ -339,15 +343,13 @@ cameras exposed at once and a Voyager exposure uses one.
 ``baseline_coverage_gap`` cannot arise from segment building either, since a
 frozen segment never reads the baseline at its record epochs.
 
-**A repeated-lookup case that produces** ``no_reproducing_baseline``. The
-snapped lookup that freezes the observation frame has a fallback at a much
-wider tolerance -- about 4800 seconds of Voyager clock -- and the frame that
-uses it caches its answer for that long. Two Voyager images navigated through
-that fallback within eighty minutes of each other **in one process** therefore
-share one attitude. The second image records an attitude that no lookup at its
-own midtime reproduces, so it is refused rather than corrected against a
-baseline it did not actually use. Its pixel offset in the metadata is
-unaffected.
+**A case that produces** ``no_reproducing_baseline``. The reader finds an image's
+pointing record at the image's own clock count, within 1.2 seconds, and carries nothing
+from one image to the next. The check that picks a baseline kernel looks up the
+pointing at the exposure midtime instead. Where the record nearest the midtime is
+another image's, no kernel reproduces the attitude the navigation recorded, and
+the image is refused rather than corrected against a baseline it did not use.
+Its pixel offset in the metadata is unaffected.
 
 **Interpolation error.** None, for the reason above. A Voyager segment
 reproduces its corrected attitude exactly at every epoch it covers, not only at

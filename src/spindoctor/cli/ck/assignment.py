@@ -64,23 +64,14 @@ from spindoctor.support.types import NDArrayFloatType
 # anything larger is a different kernel.
 REPRODUCTION_TOL_RAD = 1e-9
 
-# The tolerance oops uses for the snapped pointing lookup that freezes a
-# Voyager observation frame, in spacecraft clock ticks: a fixed part plus a
-# term in the exposure.  When that lookup finds nothing, oops falls back to a
-# frame registered at a far wider tolerance, so a baseline is tried at both.
-# That wider one is ``SNAPPED_LOOKUP_TOL_TICKS``, read from the index rather
-# than restated here: the index widens a frozen-attitude object's coverage by
-# the same tolerance, and an image this lookup can serve but that widening
-# does not admit never reaches this code at all.
+# The tolerance of the writer's snapped pointing lookup at the exposure midtime, in
+# spacecraft clock ticks: a fixed part plus a term in the exposure.  A second lookup is
+# made at the far wider ``SNAPPED_LOOKUP_TOL_TICKS``, read from the index rather than
+# restated here: the index widens a frozen-attitude object's coverage by the same
+# tolerance, and an image this lookup can serve but that widening does not admit never
+# reaches this code at all.
 _SNAPPED_TOL_TICKS = 800.0
 _SNAPPED_TOL_EXPOSURE_DIVISOR = 48.0
-
-# The wider tolerance is 4799.995 s of Voyager clock, measured, and the frame
-# that uses it caches its answer for that long: two Voyager images navigated
-# through the fallback within eighty minutes of each other in one process share
-# one attitude.  The second then records an attitude no lookup at its own
-# midtime reproduces, and is refused rather than corrected against a
-# baseline it did not use.
 
 # The fixed rotation from a frozen-attitude object's frame to the camera frame
 # is read at this epoch, as oops reads it: the frame kernel defines it as a
