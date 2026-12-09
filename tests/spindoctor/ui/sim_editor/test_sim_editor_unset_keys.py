@@ -115,7 +115,7 @@ def test_loading_a_scene_leaves_it_unchanged(qapp: QApplication) -> None:
     assert _loaded(scene).sim_params == scene
 
 
-_RING_GEOMETRY: dict[str, Any] = {'opening_deg_obs': 90.0, 'opening_deg_sun': 90.0}
+_RING_GEOMETRY: dict[str, Any] = {'opening_deg_obs': 90.0}
 
 
 # The first body sits at the frame center with no range, so the renderer draws it at

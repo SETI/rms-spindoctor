@@ -65,15 +65,16 @@ expected:
 artifacts:
   instrument_defaults: true
 bodies: []
+sun:
+  illumination_angle: 86.921925
+  phase_angle: 40.0
 ring_system:
-  phase_deg: 40.0
   range_km: 333000.0
   km_per_pixel: 2.0
   geometry:
     center_v: 9743.98
     center_u: -57776.427
     opening_deg_obs: 18.0
-    opening_deg_sun: 10.0
     node_deg: 9.0
     projection: perspective
   features:

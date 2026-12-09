@@ -733,7 +733,6 @@ def _ring_system_params() -> dict[str, Any]:
             'center_v': 64.0,
             'center_u': 64.0,
             'opening_deg_obs': 30.0,
-            'opening_deg_sun': 20.0,
             'node_deg': 0.0,
         },
         'features': [

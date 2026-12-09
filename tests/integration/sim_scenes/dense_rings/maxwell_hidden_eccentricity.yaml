@@ -92,13 +92,14 @@ expected:
 artifacts:
   instrument_defaults: true
 bodies: []
+sun:
+  illumination_angle: 66.449068
+  phase_angle: 40.0
 ring_system:
-  phase_deg: 40.0
   geometry:
     center_v: 7354.162
     center_u: -42729.71
     opening_deg_obs: 14.0
-    opening_deg_sun: 20.0
     node_deg: 9.0
   features:
     - {name: C_RING, kind: ringlet, tau: 0.1, width_px: 1600.0, albedo: 0.9, orbit: {a_px: 43000.0}}

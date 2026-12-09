@@ -140,7 +140,6 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     },
     'ring_system.azimuthal': {
         'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
-        'shadow': {'start_deg': 100.0, 'extent_deg': 40.0, 'darkness': 0.9},
         'spokes': {
             'count': 3,
             'r_inner_px': 3.0,
@@ -265,12 +264,10 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'center_v': 12.0,
                 'center_u': 12.0,
                 'opening_deg_obs': 30.0,
-                'opening_deg_sun': 20.0,
                 'node_deg': 25.0,
             },
             'range_km': 300000.0,
             'km_per_pixel': 500.0,
-            'phase_deg': 40.0,
             'features': [
                 {
                     'name': 'F1',
@@ -464,7 +461,6 @@ def test_ring_system_geometry_crosses_with_the_navigable_feature() -> None:
     assert ring_system.geometry.node_deg == 25.0
     assert ring_system.range_km == 300000.0
     assert ring_system.km_per_pixel == 500.0
-    assert ring_system.phase_deg == 40.0
     features = ring_system.features or ()
     assert len(features) == 1
     assert features[0].name == 'F1'

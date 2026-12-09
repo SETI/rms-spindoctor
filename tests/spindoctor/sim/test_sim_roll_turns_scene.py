@@ -32,6 +32,7 @@ from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
     quiet_noise,
+    ring_system_block,
     stage_frame,
     star_entry,
     zero_bias,
@@ -320,6 +321,50 @@ def _star_beside_a_limb() -> dict[str, Any]:
     }
 
 
+def _ringed_planet_in_the_sun() -> dict[str, Any]:
+    """A planet and an inclined ringlet lit by one scene Sun, so the planet shadows the rings.
+
+    The Sun stands 80 degrees round from the top of the frame at a 50 degree phase angle,
+    so the planet's shadow falls across the ringlet on one side and the ringlet's shadow
+    falls across the planet.  The planet's pole is the ring pole, so ``rotation_z`` is 180
+    minus the node angle.
+    """
+    sun = {'illumination_angle': 80.0, 'phase_angle': 50.0}
+    planet = disc_body(
+        _CENTER,
+        _CENTER,
+        12.0,
+        name='P',
+        rotation_z=160.0,
+        sub_observer_lat_deg=20.0,
+        range_km=5.6e6,
+        **sun,
+    )
+    ring_system = ring_system_block(
+        _CENTER,
+        _CENTER,
+        [
+            {
+                'kind': 'ringlet',
+                'tau': 1.0,
+                'width_px': 8.0,
+                'orbit': {
+                    'a_px': 26.0,
+                    'ae_px': 0.0,
+                    'long_peri_deg': 0.0,
+                    'rate_peri_deg_per_day': 0.0,
+                },
+            }
+        ],
+        opening_deg_obs=20.0,
+        node_deg=20.0,
+        planet='P',
+        range_km=5.6e6,
+        km_per_pixel=677.0,
+    )
+    return {'bodies': [planet], 'ring_system': ring_system, 'sun': sun}
+
+
 _QUARTER_TURN_CASES: dict[str, Callable[[], dict[str, Any]]] = {
     'ellipsoid_orientation': _elongated_ellipsoid,
     'lit_side': _half_lit_sphere,
@@ -338,6 +383,7 @@ _QUARTER_TURN_CASES: dict[str, Callable[[], dict[str, Any]]] = {
     'stray_light_ramp': _stray_light_ramp,
     'sub_observer_latitude': _latitude_turned_body,
     'star_beside_a_limb': _star_beside_a_limb,
+    'sun_of_a_ringed_planet': _ringed_planet_in_the_sun,
 }
 
 

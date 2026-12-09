@@ -505,3 +505,46 @@ def test_a_fine_box_at_factor_one_keeps_the_rasterizers_working_grid_within_the_
     )
     assert work
     assert max(work) <= FINE_GRID_MAX_PIXELS
+
+
+class _HalfShadow:
+    """A stand-in for the rings' shadow: half the light 2 px below the center, none above."""
+
+    def transmission(self, dv: np.ndarray, du: np.ndarray, *, width: float = 1.0) -> np.ndarray:
+        """Return 0.2 for pixels 2 render pixels or more below the center, else 1."""
+        return np.where(dv >= 2.0, 0.2, 1.0) + 0.0 * du
+
+
+def _ring_shadowed_flux_ratio(monkeypatch: pytest.MonkeyPatch, *, supersampled: bool) -> float:
+    """Return the light a body keeps inside the stand-in shadow, as a share of its light."""
+    monkeypatch.setattr(render_module, 'is_small_body', lambda body: supersampled)
+    fluxes = []
+    for caster in (None, _HalfShadow()):
+        image = np.zeros((_SIZE, _SIZE))
+        body = parse_body(disc_body(_SIZE / 2, _SIZE / 2, 6.0))
+        render_single_body(
+            image,
+            body,
+            0.0,
+            shift_u=0.0,
+            body_streams_seed=7,
+            grid=RenderGrid(image.shape),
+            ring_shadow=caster,  # type: ignore[arg-type]
+        )
+        fluxes.append(float(image.sum()))
+    return fluxes[1] / fluxes[0]
+
+
+def test_a_small_body_in_the_ring_shadow_is_dimmed_as_a_large_one_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The same body, drawn on a fine grid or on the render grid, keeps the same light.
+
+    The shadow's step is 2 render pixels below the center.  On the fine grid the step
+    falls at the same place on the planet only if the drawing's pixels are converted to
+    render pixels first.
+    """
+    on_render_grid = _ring_shadowed_flux_ratio(monkeypatch, supersampled=False)
+    on_fine_grid = _ring_shadowed_flux_ratio(monkeypatch, supersampled=True)
+    assert on_render_grid < 0.9
+    assert on_fine_grid == pytest.approx(on_render_grid, abs=0.02)

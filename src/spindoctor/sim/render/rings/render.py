@@ -54,7 +54,8 @@ The photometry is the single-scattering closed form of
 Henyey-Greenstein ``P(g, alpha)`` of
 :func:`~spindoctor.sim.shared.lighting.henyey_greenstein_phase`.
 
-An opening angle of exactly 0 (either side) renders nothing.  The unlit
+A ring plane seen exactly edge-on renders nothing; with the Sun exactly in the ring
+plane the rings emit nothing and still dim the light behind them.  The unlit
 branch produces the real inversion: moderate-tau features bright from the
 dark side, high-tau features nearly black.
 
@@ -63,10 +64,17 @@ features overlap radially the composed emission uses the tau-weighted mean
 of their ``A/4 * P`` factors over the positive (ringlet) contributions,
 which reduces exactly to the closed form for any single feature.
 
-Truth-side clutter: the ``azimuthal`` block (brightness modulation, a
-planet-shadow wedge, seeded spokes) scales the emitted intensity without
-touching tau or transmission, and the ``moonlets`` list embeds opaque discs
-at the ring's depth, each optionally carrying a propeller tau disturbance.
+Truth-side clutter: the ``azimuthal`` block (brightness modulation and seeded
+spokes) scales the emitted intensity without touching tau or transmission, and
+the ``moonlets`` list embeds opaque discs at the ring's depth, each optionally
+carrying a propeller tau disturbance.
+
+The scene's Sun lights the rings: its elevation above the ring plane gives the
+photometry's ``mu0`` and the lit or unlit face, and its phase angle the phase
+function's.  When the ring system gives its planet, the planet's shadow scales the
+emitted intensity by the lit fraction of each pixel, and the rendered maps carry
+what the planet's renderer needs to cast the rings' shadow back on it
+(:mod:`spindoctor.sim.render.rings.shadows`).
 
 Each feature is evaluated only inside its radial annulus: the orbit's exact
 radial bounds, widened by the kind's shape extent and a margin for the pixel
@@ -106,6 +114,17 @@ from spindoctor.sim.render.rings.profiles import (
     feature_breakpoint_radii,
     feature_sloped_band,
     feature_tau,
+)
+from spindoctor.sim.render.rings.shadows import (
+    RingFrame,
+    RingPlanet,
+    RingShadowCaster,
+    RingSun,
+    RingTauField,
+    planet_shadow_lit_fraction,
+    ring_frame,
+    ring_sun,
+    sun_direction,
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
@@ -151,12 +170,16 @@ class RingSystemMaps:
         depth_km: Observer distance ``range_km - dlos_km`` per pixel, or None
             when the scene gives the system no ``range_km`` (the system then
             has no depth relation to bodies; overlap is a scene error).
+        shadow_caster: What the planet's renderer needs to cast the rings' shadow
+            on it, or None unless the system has a planet and features and the Sun
+            stands off the ring plane.
     """
 
     intensity: NDArrayFloatType
     transmission: NDArrayFloatType
     mask: NDArrayBoolType
     depth_km: NDArrayFloatType | None
+    shadow_caster: RingShadowCaster | None = None
 
 
 def render_ring_system(
@@ -166,6 +189,9 @@ def render_ring_system(
     center_v: float,
     center_u: float,
     projection: RingProjection,
+    illumination_angle_deg: float = 0.0,
+    phase_angle_deg: float = 0.0,
+    planet: RingPlanet | None = None,
     time: float = 0.0,
     epoch: float = 0.0,
     grid: RenderGrid,
@@ -187,6 +213,10 @@ def render_ring_system(
         center_u: Ring-system center u on the render grid (offset applied).
         projection: The view on the render grid, its opening angle the geometry's
             and its node angle including the camera roll.
+        illumination_angle_deg: The image-plane direction of the scene's sunlight,
+            in degrees, with the camera roll applied, as it is to a body's.
+        phase_angle_deg: The scene Sun's phase angle, in degrees.
+        planet: The planet the rings circle, in render-grid units, or None.
         time: Scene time in TDB seconds (mode-1 pericenter precession).
         epoch: Ring epoch in TDB seconds.
         grid: The render grid.  Radii and widths convert to render pixels through
@@ -204,15 +234,34 @@ def render_ring_system(
     size_u = shape[1]
     geometry = ring_system.geometry
     b_obs = float(geometry.opening_deg_obs)
-    b_sun = float(geometry.opening_deg_sun)
+    frame = ring_frame(projection)
+    sun = ring_sun(
+        sun_direction(
+            illumination_angle_deg=illumination_angle_deg, phase_angle_deg=phase_angle_deg
+        ),
+        frame,
+    )
+    shadow_caster = _shadow_caster(
+        ring_system,
+        planet=planet,
+        frame=frame,
+        projection=projection,
+        sun=sun,
+        grid=grid,
+        epoch=epoch,
+        time=time,
+    )
     zero_maps = RingSystemMaps(
         intensity=np.zeros(shape, dtype=np.float64),
         transmission=np.ones(shape, dtype=np.float64),
         mask=np.zeros(shape, dtype=np.bool_),
         depth_km=None,
+        shadow_caster=shadow_caster,
     )
-    # An exactly edge-on ring plane (either angle) renders nothing.
-    if b_obs == 0.0 or b_sun == 0.0:
+    # A ring plane seen exactly edge-on draws nothing, though its rings still shadow
+    # their planet.  The Sun in the ring plane lights none of the rings, which still
+    # hide what lies behind them.
+    if b_obs == 0.0:
         return zero_maps
     features = ring_system.features or ()
     moonlets = list(ring_system.moonlets or ())
@@ -220,9 +269,9 @@ def render_ring_system(
         return zero_maps
 
     mu = abs(math.sin(math.radians(b_obs)))
-    mu0 = abs(math.sin(math.radians(b_sun)))
-    lit = (b_obs > 0.0) == (b_sun > 0.0)
-    phase_angle = math.radians(float(declared_value(ring_system, 'phase_deg')))
+    mu0 = sun.mu0
+    lit = (b_obs > 0.0) == (sun.z > 0.0)
+    phase_angle = math.radians(phase_angle_deg)
 
     range_km = ring_system.range_km
     r, lam, radial_scale, xy = _ring_plane_grid(
@@ -274,38 +323,21 @@ def render_ring_system(
     # navigator side predicts without it, as the production ring model does.
     height_to_radius, height_per_radius = projection.height_shift()
 
-    def prepare(catalog: RingOrbit, feature: RingFeatureEntry) -> RingOrbit:
-        """Take a catalog orbit in ring-plane pixels to the orbit drawn on the grid."""
-        drawn = grid.to_render_orbit(
-            _orbit_with_error(
-                catalog, feature.orbit_error, unit=feature.orbit.unit, km_per_pixel=km_per_pixel
-            )
-        )
-        if drawn.inclination_modes:
-            drawn = replace(
-                drawn, height_to_radius=height_to_radius, height_per_radius=height_per_radius
-            )
-        return drawn
-
     for feature in features:
-        # The catalog orbit with the planted (truth-side) ephemeris error
-        # applied on this side only -- the navigator predicts from the
-        # catalog values -- then scaled to the render grid.  lam is
-        # ring-plane longitude, so every orbital angle lives in the
-        # ring-plane frame (the node angle entered only the sky projection
-        # above).
-        orbit = prepare(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel), feature)
-        layout = ring_feature_layout(feature, scale=grid.to_render(1.0), km_per_pixel=km_per_pixel)
-        outer_orbit = band_outer_orbit(
+        item = _place_feature(
             feature,
-            orbit,
-            layout,
+            grid=grid,
             km_per_pixel=km_per_pixel,
-            prepare=functools.partial(prepare, feature=feature),
+            height_to_radius=height_to_radius,
+            height_per_radius=height_per_radius,
+            margin=footprint_margin,
         )
-        lo, hi = _feature_radial_bounds(layout, orbit, outer_orbit, margin=footprint_margin)
-        item = PlacedFeature(
-            feature=feature, layout=layout, orbit=orbit, outer_orbit=outer_orbit, lo=lo, hi=hi
+        layout, orbit, outer_orbit, lo, hi = (
+            item.layout,
+            item.orbit,
+            item.outer_orbit,
+            item.lo,
+            item.hi,
         )
         placed.append(item)
         slices = reach.box(hi)
@@ -456,7 +488,7 @@ def render_ring_system(
         transmission.flat[pixels] = pixel_transmission
         mask.flat[pixels] = pixel_mask
 
-    # Azimuthal structure (modulation, planet-shadow wedge, seeded spokes)
+    # Azimuthal structure (modulation, seeded spokes)
     # is albedo/illumination structure: it scales the emitted intensity and
     # leaves the optical depth -- and so the transmission -- untouched.
     azimuthal = ring_system.azimuthal
@@ -490,6 +522,11 @@ def render_ring_system(
         transmission[sub_v, sub_u] = transmission[sub_v, sub_u] * (1.0 - coverage)
         mask[sub_v, sub_u] |= coverage > 0.0
 
+    # The planet's shadow takes the sunlight from the rings and the moonlets in it,
+    # and leaves their optical depth, and so the transmission, as it is.
+    if planet is not None:
+        intensity *= planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet.shape)
+
     depth_km: NDArrayFloatType | None = None
     if range_km is not None:
         assert xy is not None
@@ -505,6 +542,7 @@ def render_ring_system(
         transmission=transmission,
         mask=mask,
         depth_km=depth_km,
+        shadow_caster=shadow_caster,
     )
 
 
@@ -699,6 +737,125 @@ def _orbit_with_error(
         a=orbit.a + delta_a,
         ae=max(0.0, orbit.ae + delta_ae),
         long_peri=orbit.long_peri + float(declared_value(error, 'delta_long_peri_deg')),
+    )
+
+
+def _place_feature(
+    feature: RingFeatureEntry,
+    *,
+    grid: RenderGrid,
+    km_per_pixel: float,
+    height_to_radius: float,
+    height_per_radius: float,
+    margin: float,
+) -> PlacedFeature:
+    """Place one feature on the render grid: its drawn orbits, layout, and radial band.
+
+    The orbit is the catalog orbit with the planted (truth-side) ephemeris error applied
+    on this side only -- the navigator predicts from the catalog values -- then scaled to
+    the render grid.  Every orbital angle lives in the ring-plane frame: the node angle
+    enters only the sky projection.
+
+    Parameters:
+        feature: The scene's feature.
+        grid: The render grid.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+        height_to_radius: The radial shift that one unit of an inclination mode's height
+            shows as across the line of nodes, or 0 to keep the feature in the ring plane.
+        height_per_radius: The shift per unit of height and of radius, which a perspective
+            view adds, or 0.
+        margin: The widening of the feature's radial band on each side.
+
+    Returns:
+        The placed feature.
+    """
+
+    def prepare(catalog: RingOrbit, feature: RingFeatureEntry) -> RingOrbit:
+        """Take a catalog orbit in ring-plane pixels to the orbit drawn on the grid."""
+        drawn = grid.to_render_orbit(
+            _orbit_with_error(
+                catalog, feature.orbit_error, unit=feature.orbit.unit, km_per_pixel=km_per_pixel
+            )
+        )
+        if drawn.inclination_modes:
+            drawn = replace(
+                drawn, height_to_radius=height_to_radius, height_per_radius=height_per_radius
+            )
+        return drawn
+
+    orbit = prepare(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel), feature)
+    layout = ring_feature_layout(feature, scale=grid.to_render(1.0), km_per_pixel=km_per_pixel)
+    outer_orbit = band_outer_orbit(
+        feature,
+        orbit,
+        layout,
+        km_per_pixel=km_per_pixel,
+        prepare=functools.partial(prepare, feature=feature),
+    )
+    lo, hi = _feature_radial_bounds(layout, orbit, outer_orbit, margin=margin)
+    return PlacedFeature(
+        feature=feature, layout=layout, orbit=orbit, outer_orbit=outer_orbit, lo=lo, hi=hi
+    )
+
+
+def _shadow_caster(
+    ring_system: RingSystem,
+    *,
+    planet: RingPlanet | None,
+    frame: RingFrame,
+    projection: RingProjection,
+    sun: RingSun,
+    grid: RenderGrid,
+    epoch: float,
+    time: float,
+) -> RingShadowCaster | None:
+    """Return what the planet's renderer needs to cast the rings' shadow on it.
+
+    The features are placed in the ring plane, without the shift the observer's view
+    gives an inclination mode's height, since the shadow follows the Sun's rays.
+
+    Parameters:
+        ring_system: The scene's typed ``ring_system`` block.
+        planet: The planet the rings circle, in render-grid units, or None.
+        frame: The ring frame, as the rings are drawn.
+        projection: The view the planet's lines of sight follow.
+        sun: The Sun's direction in the ring frame.
+        grid: The render grid.
+        epoch: Ring epoch in TDB seconds.
+        time: Scene time in TDB seconds.
+
+    Returns:
+        The caster, or None when there is no planet, no feature, or the Sun stands in
+        the ring plane, where no sunlight crosses the rings.
+    """
+    features = ring_system.features or ()
+    if planet is None or not features or sun.mu0 == 0.0:
+        return None
+    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
+    placed = tuple(
+        _place_feature(
+            feature,
+            grid=grid,
+            km_per_pixel=km_per_pixel,
+            height_to_radius=0.0,
+            height_per_radius=0.0,
+            margin=0.0,
+        )
+        for feature in features
+    )
+    return RingShadowCaster(
+        planet_name=planet.name,
+        frame=frame,
+        projection=projection,
+        sun=sun,
+        planet=planet.shape,
+        field=RingTauField(
+            placed=placed,
+            moonlets=tuple(ring_system.moonlets or ()),
+            grid=grid,
+            epoch=epoch,
+            time=time,
+        ),
     )
 
 

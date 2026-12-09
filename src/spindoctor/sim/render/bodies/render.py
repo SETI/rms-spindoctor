@@ -62,6 +62,7 @@ from spindoctor.sim.render.bodies.texture import (
 from spindoctor.sim.render.bodies.titan_haze import (
     resolve_model_atmosphere,
 )
+from spindoctor.sim.render.rings.shadows import RingShadowCaster
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import (
@@ -78,6 +79,7 @@ from spindoctor.sim.scene.truth_body import (
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 from spindoctor.sim.shared.ellipsoid import outline_half_extents
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -327,6 +329,7 @@ def render_single_body(
     grid: RenderGrid,
     margin: int = 0,
     roll_deg: float = 0.0,
+    ring_shadow: RingShadowCaster | None = None,
     psf_sigma: float = 0.0,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render a single body and composite it over the image.
@@ -371,6 +374,8 @@ def render_single_body(
             except the crater layout, which is drawn on the image grid: the ellipsoid
             renderer lays the craters out for the unrolled body and turns them by this
             angle.
+        ring_shadow: The ring system's shadow, for the planet the system circles,
+            which is an ellipsoid; None for every other body.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.  It
             chooses how a body too small for the fine grid to resolve deposits its
             light, as it does for the stars.
@@ -406,6 +411,8 @@ def render_single_body(
                 body_streams_seed=body_streams_seed,
                 body_index=body_index,
                 roll_deg=roll_deg,
+                ring_shadow=ring_shadow,
+                render_factor=grid.factor,
             ),
             grid=grid,
             image_shape=(img.shape[0], img.shape[1]),
@@ -436,6 +443,8 @@ def render_single_body(
             grid=grid,
             margin=margin,
             roll_deg=roll_deg,
+            ring_shadow=ring_shadow,
+            ring_shadow_scale=1.0,
             box_drawing=False,
         )
     half_extent_v, half_extent_u = _inventory_half_extents(body)
@@ -517,6 +526,8 @@ def _place_in_box(
     body_streams_seed: int,
     body_index: int,
     roll_deg: float,
+    ring_shadow: RingShadowCaster | None,
+    render_factor: int,
 ) -> PlacedBody:
     """Place a body on a box of its own, which is the frame of its drawing.
 
@@ -529,6 +540,9 @@ def _place_in_box(
         body_streams_seed: The scene's seed for every body's random streams.
         body_index: The body's position in the scene's body list.
         roll_deg: The planted roll the body was turned by, in degrees.
+        ring_shadow: The ring system's shadow on the body, or None.
+        render_factor: The factor of the render grid the box is a part of, so the box's
+            pixels convert to render pixels for the shadow.
 
     Returns:
         The body on the box.
@@ -556,6 +570,8 @@ def _place_in_box(
         grid=grid,
         margin=0,
         roll_deg=roll_deg,
+        ring_shadow=ring_shadow,
+        ring_shadow_scale=grid.factor / render_factor,
         box_drawing=True,
     )
 
@@ -571,6 +587,8 @@ def _place_ellipsoid_body(
     grid: RenderGrid,
     margin: int,
     roll_deg: float,
+    ring_shadow: RingShadowCaster | None,
+    ring_shadow_scale: float,
     box_drawing: bool,
 ) -> PlacedBody:
     """Place one ellipsoid body on the image.
@@ -588,6 +606,9 @@ def _place_ellipsoid_body(
         grid: The render grid the image is on.
         margin: How many pixels the image extends past the frame on each side.
         roll_deg: The planted roll the body was turned by, in degrees.
+        ring_shadow: The ring system's shadow on the body, or None.
+        ring_shadow_scale: How many pixels of this image span one render pixel: 1 on the
+            render grid, the fine factor on a supersampled small body's box.
         box_drawing: True when the image is a supersampled small body's box, whose
             drawing can hold millions of pixels, so it is kept with the large canvases
             and not with the shapes drawn on a frame.
@@ -654,6 +675,14 @@ def _place_ellipsoid_body(
     body_shape, halo = _apply_body_atmosphere(
         ellipsoid_render, body, atmosphere_spec, center=canvas.center
     )
+    if ring_shadow is not None:
+        body_shape = _ring_shadowed(
+            body_shape,
+            ellipsoid_render.silhouette,
+            center=canvas.center,
+            caster=ring_shadow,
+            scale=ring_shadow_scale,
+        )
     return place_single_body(
         image_shape,
         body_shape,
@@ -663,6 +692,44 @@ def _place_ellipsoid_body(
         canvas=canvas,
         halo=halo,
     )
+
+
+def _ring_shadowed(
+    body_shape: NDArrayFloatType,
+    silhouette: NDArrayFloatType,
+    *,
+    center: tuple[float, float],
+    caster: RingShadowCaster,
+    scale: float,
+) -> NDArrayFloatType:
+    """Return the planet's drawing, dimmed where the rings block its sunlight.
+
+    Only the box around the silhouette is traced.  The drawing may come from the shape
+    cache, so the dimmed drawing is a fresh array.
+
+    Parameters:
+        body_shape: The planet's intensity, drawn at ``center`` on its canvas.
+        silhouette: The planet's coverage on the same canvas.
+        center: The planet's center ``(v, u)`` on the canvas, in pixel corner
+            coordinates.
+        caster: The ring system's shadow.
+        scale: How many pixels of the drawing span one render pixel, so a small body drawn
+            on a fine grid is shadowed at the same place on the planet as a large one,
+            and each of its pixels takes the shadow's edge over its own width.
+
+    Returns:
+        The dimmed intensity.
+    """
+    rows = np.flatnonzero(np.any(silhouette > 0.0, axis=1))
+    cols = np.flatnonzero(np.any(silhouette > 0.0, axis=0))
+    if rows.size == 0:
+        return body_shape
+    box = (slice(rows[0], rows[-1] + 1), slice(cols[0], cols[-1] + 1))
+    dv = (np.arange(box[0].start, box[0].stop) + (PIXEL_CENTER_TO_CORNER_PX - center[0])) / scale
+    du = (np.arange(box[1].start, box[1].stop) + (PIXEL_CENTER_TO_CORNER_PX - center[1])) / scale
+    dimmed = body_shape.copy()
+    dimmed[box] *= caster.transmission(dv[:, np.newaxis], du[np.newaxis, :], width=1.0 / scale)
+    return dimmed
 
 
 def _small_body_shortest_semi_axis(

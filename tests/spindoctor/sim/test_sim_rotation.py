@@ -122,7 +122,6 @@ _CHIRAL_RING_SYSTEM = ring_system_block(
         }
     ],
     opening_deg_obs=35.0,
-    opening_deg_sun=35.0,
     node_deg=20.0,
 )
 

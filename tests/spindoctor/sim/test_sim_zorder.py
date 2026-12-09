@@ -199,7 +199,6 @@ def _rb_radiance(*, body: bool, ring: bool, tau: float = _RB_TAU) -> NDArrayFloa
             _RB_CENTER,
             features,
             opening_deg_obs=_RB_OPENING_DEG,
-            opening_deg_sun=_RB_OPENING_DEG,
             range_km=1.0e6,
             km_per_pixel=1000.0,
         )

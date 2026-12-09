@@ -72,20 +72,6 @@ def test_modulation_scales_intensity_by_the_cosine() -> None:
     )
 
 
-def test_shadow_wedge_darkens_intensity_only() -> None:
-    """The planet-shadow wedge darkens emission; the screen is untouched."""
-    base = _render({})
-    shadowed = _render(
-        {'azimuthal': {'shadow': {'start_deg': 45.0, 'extent_deg': 90.0, 'darkness': 1.0}}}
-    )
-    # lam = 90 is inside [45, 135); lam = 0 is outside.
-    assert shadowed.intensity[_PIXEL_LAM_90] == 0.0
-    assert shadowed.intensity[_PIXEL_LAM_0] == pytest.approx(
-        base.intensity[_PIXEL_LAM_0], rel=1e-12
-    )
-    np.testing.assert_array_equal(shadowed.transmission, base.transmission)
-
-
 def _spoked(seed: int) -> RingSystemMaps:
     return _render(
         {

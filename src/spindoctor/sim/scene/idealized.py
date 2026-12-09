@@ -79,7 +79,7 @@ from spindoctor.sim.scene.declare import (
 )
 from spindoctor.sim.scene.fields import default_body_name, default_star_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
-from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem
+from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem, PhaseAngle
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
@@ -100,6 +100,7 @@ __all__ = [
     'IdealizedScene',
     'IdealizedStar',
     'NavigatorScene',
+    'SceneSun',
     'ShapeClass',
     'ShapeModel',
 ]
@@ -556,6 +557,40 @@ class IdealizedBody:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SceneSun:
+    """The direction of the Sun, which lights the ring system and the planet it circles.
+
+    The ring system's elevation of the Sun above its plane, and the Sun's longitude in
+    that plane, follow from this direction and the ring plane's orientation, so the
+    planet's shadow on the rings and the rings' shadow on the planet fall where this one
+    Sun puts them.
+
+    Parameters:
+        illumination_angle: The image-plane direction of the sunlight, in degrees.
+        phase_angle: The phase angle, in degrees.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    illumination_angle: Float | None = optional(
+        'idealized',
+        'The direction the sunlight comes from in the image plane, in degrees; 0 is from '
+        'the top of the frame, and 90 from the right.',
+        default=0.0,
+        editor=EditorHint(minimum=0.0, maximum=360.0, decimals=2),
+        label='Illumination angle (deg)',
+    )
+    phase_angle: PhaseAngle | None = optional(
+        'idealized',
+        'The angle between the directions to the Sun and to the observer, in degrees: 0 '
+        'lights the scene from behind the observer, and 180 from behind the scene.',
+        default=0.0,
+        editor=EditorHint(minimum=0.0, maximum=180.0, decimals=2),
+        label='Phase angle (deg)',
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
 class IdealizedScene:
     """The top-level keys of a scene that a real pipeline could know.
 
@@ -575,6 +610,7 @@ class IdealizedScene:
         bodies: The bodies in the frame.
         stars: The catalog stars in the frame.
         ring_system: The optical-depth ring system in the frame.
+        sun: The direction of the Sun.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -678,6 +714,11 @@ class IdealizedScene:
         'The optical-depth ring system: its projection, its catalog features, and the '
         'clutter the render plants on it.',
         when_absent='no ring system',
+    )
+    sun: SceneSun | None = optional(
+        'idealized',
+        'The direction of the Sun, which lights the ring system and the planet it circles.',
+        when_absent='the Sun behind the observer, at phase angle 0',
     )
 
     def __post_init__(self) -> None:

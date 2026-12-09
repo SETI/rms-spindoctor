@@ -182,8 +182,7 @@ def _full_scene() -> dict[str, Any]:
     }
     return _scene(
         {
-            'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 20.0},
-            'phase_deg': 20.0,
+            'geometry': {'opening_deg_obs': 30.0},
             'features': [feature],
             'azimuthal': {
                 'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
@@ -300,7 +299,7 @@ def test_the_side_defaults_are_the_expected_defaults() -> None:
 @pytest.mark.parametrize('kind', list(_EXPECTED_KIND_TABLE))
 def test_a_feature_with_its_required_shape_keys_validates(kind: str) -> None:
     """Each kind validates with exactly its required shape keys."""
-    scene = _scene({'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 20.0}})
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
     scene['ring_system']['features'] = [_feature(kind)]
     assert validate_sim_params(scene) is scene
 
@@ -310,7 +309,7 @@ def test_a_feature_with_its_required_shape_keys_validates(kind: str) -> None:
 )
 def test_the_validator_enforces_the_kind_shape_table(kind: str, key: str) -> None:
     """Required keys must be present, rejected keys must be absent, optional keys may be either."""
-    scene = _scene({'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 20.0}})
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
     feature = _feature(kind)
     scene['ring_system']['features'] = [feature]
     rule = _EXPECTED_KIND_TABLE[kind][key]
@@ -372,7 +371,7 @@ def test_an_m_mode_takes_m_of_at_most_90() -> None:
 
 def test_a_band_without_its_outer_edge_is_refused() -> None:
     """A ringlet that sets none of its width keys and its outer orbit is refused."""
-    scene = _scene({'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 20.0}})
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
     feature = _feature('ringlet')
     del feature['width_px']
     scene['ring_system']['features'] = [feature]
@@ -382,7 +381,7 @@ def test_a_band_without_its_outer_edge_is_refused() -> None:
 
 def test_an_orbit_with_both_semimajor_axes_is_refused() -> None:
     """An orbit that sets a_px and a_km is refused."""
-    scene = _scene({'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 20.0}})
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
     feature = _feature('ringlet')
     feature['orbit']['a_km'] = 40.0
     scene['ring_system']['features'] = [feature]
@@ -394,7 +393,7 @@ def test_an_orbit_in_km_refuses_an_eccentric_amplitude_in_pixels() -> None:
     """An orbit whose semimajor axis is in km refuses ae_px."""
     scene = _scene(
         {
-            'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 20.0},
+            'geometry': {'opening_deg_obs': 30.0},
             'km_per_pixel': 2.0,
             'range_km': 1.0e6,
         }
@@ -408,9 +407,7 @@ def test_an_orbit_in_km_refuses_an_eccentric_amplitude_in_pixels() -> None:
 
 def test_a_length_in_km_needs_the_system_scale() -> None:
     """A feature with a length in km is refused when the system leaves km_per_pixel out."""
-    scene = _scene(
-        {'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 20.0}, 'range_km': 1.0e6}
-    )
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6})
     feature = _feature('ringlet')
     feature['orbit'] = {'a_km': 80.0}
     scene['ring_system']['features'] = [feature]
@@ -424,7 +421,6 @@ def test_a_perspective_view_needs_the_system_range() -> None:
         {
             'geometry': {
                 'opening_deg_obs': 30.0,
-                'opening_deg_sun': 20.0,
                 'projection': 'perspective',
             },
             'km_per_pixel': 2.0,
@@ -447,7 +443,6 @@ def test_a_perspective_view_needs_a_finite_positive_focal_length(
         {
             'geometry': {
                 'opening_deg_obs': 30.0,
-                'opening_deg_sun': 20.0,
                 'projection': 'perspective',
             },
             'km_per_pixel': km_per_pixel,
@@ -464,7 +459,7 @@ def test_an_orbit_error_in_the_other_unit_is_refused() -> None:
     """A planted error in pixels on an orbit in km is refused."""
     scene = _scene(
         {
-            'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 20.0},
+            'geometry': {'opening_deg_obs': 30.0},
             'km_per_pixel': 2.0,
             'range_km': 1.0e6,
         }

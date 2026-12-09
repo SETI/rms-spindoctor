@@ -30,6 +30,7 @@ from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.render import RingSystemMaps
+from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid, sun_for_ring_elevation
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
@@ -101,14 +102,11 @@ def _system(
     features: list[dict[str, Any]],
     *,
     b_obs: float = 30.0,
-    b_sun: float = 30.0,
     node: float = 0.0,
     **extra: Any,
 ) -> dict[str, Any]:
     """A ring_system mapping centered for a 96x96 frame."""
-    return ring_system_block(
-        48.0, 48.0, features, opening_deg_obs=b_obs, opening_deg_sun=b_sun, node_deg=node, **extra
-    )
+    return ring_system_block(48.0, 48.0, features, opening_deg_obs=b_obs, node_deg=node, **extra)
 
 
 def _ringlet(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]:
@@ -260,7 +258,7 @@ def test_face_on_transmission_mixes_by_annulus_coverage() -> None:
     tau, a_inner, a_outer = 1.7, 20.0, 28.0
     maps = render_ring_mapping(
         (96, 96),
-        _system([_ringlet(a_inner, a_outer - a_inner, tau)], b_obs=90.0, b_sun=90.0),
+        _system([_ringlet(a_inner, a_outer - a_inner, tau)], b_obs=90.0),
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
@@ -276,7 +274,7 @@ def test_face_on_emission_mixes_by_annulus_coverage() -> None:
     tau, a_inner, a_outer = 1.7, 20.0, 28.0
     maps = render_ring_mapping(
         (96, 96),
-        _system([_ringlet(a_inner, a_outer - a_inner, tau)], b_obs=90.0, b_sun=90.0),
+        _system([_ringlet(a_inner, a_outer - a_inner, tau)], b_obs=90.0),
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
@@ -296,7 +294,8 @@ def test_default_photometry_matches_the_closed_form() -> None:
     """A feature without albedo/phase_g uses A = 0.5 and g = -0.3 exactly."""
     maps = render_ring_mapping(
         (96, 96),
-        _system([_ringlet(20.0, 8.0, 1.0)], b_obs=30.0, b_sun=20.0),
+        _system([_ringlet(20.0, 8.0, 1.0)], b_obs=30.0),
+        opening_deg_sun=20.0,
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
@@ -307,7 +306,7 @@ def test_default_photometry_matches_the_closed_form() -> None:
     expected = (
         DEFAULT_RING_ALBEDO
         / 4.0
-        * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+        * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, math.radians(10.0))
         * mu0
         / (mu0 + mu)
         * (1.0 - math.exp(-(1.0 / mu0 + 1.0 / mu)))
@@ -320,7 +319,7 @@ def test_inclined_system_foreshortens_the_minor_axis() -> None:
     """At B = 30, node = 0 the projected band compresses by sin(B) along v."""
     maps = render_ring_mapping(
         (96, 96),
-        _system([_ringlet(24.0, 2.0, 1.0)], b_obs=30.0, b_sun=30.0),
+        _system([_ringlet(24.0, 2.0, 1.0)], b_obs=30.0),
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
@@ -334,18 +333,180 @@ def test_inclined_system_foreshortens_the_minor_axis() -> None:
 
 
 def test_edge_on_system_renders_nothing() -> None:
-    """An opening angle of exactly 0 renders nothing (either side)."""
-    for b_obs, b_sun in ((0.0, 30.0), (30.0, 0.0)):
-        maps = render_ring_mapping(
-            (64, 64),
-            _system([_ringlet(20.0, 8.0, 1.0)], b_obs=b_obs, b_sun=b_sun),
-            center_v=32.0,
-            center_u=32.0,
-            node_deg=0.0,
-            grid=RenderGrid((64, 64)),
-        )
-        assert not maps.mask.any()
-        assert float(np.max(maps.intensity)) == 0.0
+    """A ring plane seen exactly edge-on renders nothing."""
+    maps = render_ring_mapping(
+        (64, 64),
+        _system([_ringlet(20.0, 8.0, 1.0)], b_obs=0.0),
+        opening_deg_sun=30.0,
+        center_v=32.0,
+        center_u=32.0,
+        node_deg=0.0,
+        grid=RenderGrid((64, 64)),
+    )
+    assert not maps.mask.any()
+    assert float(np.max(maps.intensity)) == 0.0
+
+
+def _grazing_maps() -> render_module.RingSystemMaps:
+    """A ringlet of optical depth 2 at B = 45, with the Sun in the ring plane."""
+    return render_ring_mapping(
+        (64, 64),
+        _system([_ringlet(20.0, 8.0, 2.0)], b_obs=45.0),
+        opening_deg_sun=0.0,
+        center_v=32.0,
+        center_u=32.0,
+        node_deg=0.0,
+        grid=RenderGrid((64, 64)),
+    )
+
+
+def test_sun_in_the_ring_plane_lights_none_of_the_rings() -> None:
+    """With the Sun in the ring plane, the rings emit nothing."""
+    assert float(np.max(_grazing_maps().intensity)) == 0.0
+
+
+def test_sun_in_the_ring_plane_leaves_the_rings_dimming_the_background() -> None:
+    """With the Sun in the ring plane, a star behind the ringlet keeps exp(-2 / sin 45)."""
+    transmission = _grazing_maps().transmission
+    expected = math.exp(-2.0 / math.sin(math.radians(45.0)))
+    assert float(np.min(transmission)) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize('distance', [None, 60.0], ids=['orthographic', 'perspective'])
+@pytest.mark.parametrize('kind', ['ringlet', 'ramp'])
+def test_sun_in_the_ring_plane_around_a_planet_renders_finite_dark_rings(
+    kind: str, distance: float | None
+) -> None:
+    """A planet's rings lit edge-on emit zero, stay finite, and keep dimming the background.
+
+    The Sun at illumination 180 and phase 30 lies in the plane of rings seen from 30
+    degrees, and the perspective view's horizon pixels have an infinite radius.
+    """
+    feature = _ringlet(20.0, 8.0, 2.0) if kind == 'ringlet' else _SLANT_RAMP
+    projection = RingProjection(30.0, 0.0, distance=distance)
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([feature]),
+        center_v=48.0,
+        center_u=48.0,
+        projection=projection,
+        illumination_angle_deg=180.0,
+        phase_angle_deg=30.0,
+        planet=_SHADOW_PLANET,
+    )
+    assert bool(np.all(np.isfinite(maps.intensity)))
+    assert bool(np.all(np.isfinite(maps.transmission)))
+    assert float(np.max(maps.intensity)) == 0.0
+    assert float(np.min(maps.transmission)) < 0.1
+
+
+def _edge_on_planet_maps() -> render_module.RingSystemMaps:
+    """A ringlet from 30 to 34 px seen edge-on around a 20 px sphere, the Sun 30 deg
+    above the ring plane."""
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 4.0, 1.0)], b_obs=0.0),
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=0.0,
+        phase_angle_deg=30.0,
+        planet=RingPlanet(name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0)),
+    )
+
+
+def test_edge_on_rings_draw_nothing_around_their_planet() -> None:
+    """Rings seen exactly edge-on around a planet draw nothing."""
+    assert not _edge_on_planet_maps().mask.any()
+
+
+def test_edge_on_rings_still_shadow_their_planet() -> None:
+    """Rings seen exactly edge-on still take sunlight from part of the planet's face.
+
+    The Sun stands above the ring plane, toward the top of the frame, so a point on the
+    southern face sends its ray up through the ringlet.
+    """
+    caster = _edge_on_planet_maps().shadow_caster
+    assert caster is not None
+    dv, du = np.mgrid[-20:21, -20:21].astype(np.float64)
+    assert float(np.min(caster.transmission(dv, du))) < 0.5
+
+
+def _shadow_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
+    """A ringlet from radius 20 to 36 at B = 30, lit from +u at phase 60 degrees.
+
+    The Sun stands 14.5 degrees above the ring plane, at ring longitude -26.6 degrees,
+    so the anti-Sun direction is ring longitude 153.4 degrees.
+    """
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(20.0, 16.0, 1.0)], b_obs=30.0),
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=90.0,
+        phase_angle_deg=60.0,
+        planet=planet,
+    )
+
+
+_SHADOW_PLANET = RingPlanet(
+    name='SATURN', shape=Spheroid(equatorial_radius=12.0, polar_radius=11.0)
+)
+
+
+def test_the_planet_shadow_darkens_the_rings_on_the_anti_sun_side() -> None:
+    """A ring pixel on the anti-Sun line, well inside the shadow, receives no sunlight.
+
+    At radius 28 and ring longitude 153.4 degrees the pixel lies at (dv, du) = (-6.3, -25.0)
+    from the center, 12 px from the shadow's edges on either side.
+    """
+    lit = _shadow_maps(None)
+    shadowed = _shadow_maps(_SHADOW_PLANET)
+    assert float(lit.intensity[41, 22]) > 0.0
+    assert float(shadowed.intensity[41, 22]) == 0.0
+
+
+def test_the_planet_shadow_leaves_the_sunward_side_lit() -> None:
+    """A ring pixel on the Sun line, on the side of the planet facing the Sun, keeps its
+    brightness."""
+    lit = _shadow_maps(None)
+    shadowed = _shadow_maps(_SHADOW_PLANET)
+    assert float(shadowed.intensity[54, 73]) == float(lit.intensity[54, 73])
+
+
+def test_the_planet_shadow_leaves_the_transmission_alone() -> None:
+    """The shadow takes sunlight and leaves the optical depth as it is, so the rings hide
+    the scene behind them as much inside the shadow as outside it."""
+    lit = _shadow_maps(None)
+    shadowed = _shadow_maps(_SHADOW_PLANET)
+    np.testing.assert_array_equal(shadowed.transmission, lit.transmission)
+
+
+def _moonlet_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
+    """A moonlet and no ring features, on the anti-Sun line of :func:`_shadow_maps`."""
+    moonlet = {'a_px': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
+    return render_ring_mapping(
+        (96, 96),
+        _system([], b_obs=30.0, moonlets=[moonlet]),
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=90.0,
+        phase_angle_deg=60.0,
+        planet=planet,
+    )
+
+
+def test_a_moonlet_only_system_casts_no_shadow_on_its_planet() -> None:
+    """A planet with moonlets and no ring features gets no shadow from its rings."""
+    assert _moonlet_maps(_SHADOW_PLANET).shadow_caster is None
+
+
+def test_the_planet_shadow_darkens_a_moonlet_in_it() -> None:
+    """A moonlet in the planet's shadow, in a system of no features, receives no sunlight."""
+    assert float(np.max(_moonlet_maps(None).intensity)) > 0.0
+    assert float(np.max(_moonlet_maps(_SHADOW_PLANET).intensity)) == 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -378,7 +539,7 @@ def test_near_arm_composites_in_front_far_arm_behind() -> None:
     at the ring center's range, the far arm (negative dv) passes behind it.
     """
     ring_system = _system(
-        [_ringlet(18.0, 10.0, 1.0)], b_obs=30.0, b_sun=30.0, range_km=1.0e6, km_per_pixel=1000.0
+        [_ringlet(18.0, 10.0, 1.0)], b_obs=30.0, range_km=1.0e6, km_per_pixel=1000.0
     )
     img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system))
     body_img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)]))
@@ -408,7 +569,7 @@ def _point_e_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
 def test_star_behind_tau2_ring_attenuates_by_exp_minus_4() -> None:
     """A star behind the B ring (tau = 2) at B = 30 loses > 98% of its flux."""
     star = star_entry(59.5, 48.5, 6.0)
-    ring_system = _system([_ringlet(15.0, 14.0, 2.0)], b_obs=30.0, b_sun=30.0)
+    ring_system = _system([_ringlet(15.0, 14.0, 2.0)], b_obs=30.0)
     with_ring = _point_e_after_radiance(_scene(stars=[star], ring_system=ring_system))
     without = _point_e_after_radiance(_scene(stars=[star]))
     region = np.s_[56:64, 45:53]
@@ -423,7 +584,7 @@ def test_gap_reveals_the_background_star() -> None:
     sheet = _ringlet(5.0, 35.0, 2.0)
     gap = dict(_ringlet(18.0, 10.0, 2.0), kind='gap')
     with_gap = _point_e_after_radiance(
-        _scene(stars=[star], ring_system=_system([sheet, gap], b_obs=30.0, b_sun=30.0))
+        _scene(stars=[star], ring_system=_system([sheet, gap], b_obs=30.0))
     )
     without_ring = _point_e_after_radiance(_scene(stars=[star]))
     region = np.s_[56:64, 45:53]
@@ -439,7 +600,6 @@ def test_gap_reveals_the_body_behind_the_sheet() -> None:
     ring_system = _system(
         [_ringlet(5.0, 35.0, 2.0), dict(_ringlet(18.0, 10.0, 2.0), kind='gap')],
         b_obs=30.0,
-        b_sun=30.0,
         range_km=9.0e5,
         km_per_pixel=1000.0,
     )
@@ -474,7 +634,7 @@ def test_star_clear_of_the_body_is_untouched() -> None:
 
 def test_ring_system_over_body_requires_both_ranges() -> None:
     """Depth ordering against a body needs range_km on both sides."""
-    ring_system = _system([_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, b_sun=30.0)
+    ring_system = _system([_ringlet(20.0, 4.0, 1.0)], b_obs=30.0)
     scene = _scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system)
     with pytest.raises(SimSceneValidationError, match=r"ring_system and body 'DISC' overlap"):
         render_scene(scene)
@@ -482,7 +642,7 @@ def test_ring_system_over_body_requires_both_ranges() -> None:
 
 def test_planted_offset_translates_the_ring_system() -> None:
     """The planted pointing offset shifts the projected system rigidly."""
-    ring_system = _system([_ringlet(15.0, 5.0, 1.0)], b_obs=40.0, b_sun=40.0, node=25.0)
+    ring_system = _system([_ringlet(15.0, 5.0, 1.0)], b_obs=40.0, node=25.0)
     base, _m0 = render_scene(_scene(ring_system=ring_system))
     shifted, _m1 = render_scene(_scene(ring_system=ring_system, offset_v=5.0, offset_u=-3.0))
     np.testing.assert_allclose(shifted[5:, :-3], base[: 96 - 5, 3:], atol=1e-12)
@@ -490,7 +650,7 @@ def test_planted_offset_translates_the_ring_system() -> None:
 
 def test_oversampled_interior_matches_detector_grid_render() -> None:
     """The band interior is grid-independent; only the AA edges differ."""
-    ring_system = _system([_ringlet(16.0, 10.0, 1.0)], b_obs=35.0, b_sun=25.0, node=10.0)
+    ring_system = _system([_ringlet(16.0, 10.0, 1.0)], b_obs=35.0, node=10.0)
     at_1, _m1 = render_scene(_scene(ring_system=ring_system))
     at_4, _m4 = render_scene(_scene(ring_system=ring_system, oversample=4))
     both_on = (at_1 > 0.0) & (at_4 > 0.0)
@@ -503,7 +663,7 @@ def test_oversampled_interior_matches_detector_grid_render() -> None:
 def test_differential_smear_layers_recompose_the_ring_system_exactly() -> None:
     """Zero-vector per-class smear reproduces the composite (exact layers)."""
     ring_system = _system(
-        [_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, b_sun=30.0, range_km=9.0e5, km_per_pixel=1000.0
+        [_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, range_km=9.0e5, km_per_pixel=1000.0
     )
     common: dict[str, Any] = {
         'bodies': [_body_at_center(1.0e6)],
@@ -514,6 +674,49 @@ def test_differential_smear_layers_recompose_the_ring_system_exactly() -> None:
     layered, _m1 = render_scene(
         _scene(**common, optics={'smear': [{'dv_px': 0.0, 'du_px': 0.0, 'object_class': 'rings'}]})
     )
+    np.testing.assert_allclose(layered, plain, atol=1e-9)
+
+
+def _ring_planet_scene(*, planet: bool, smear: bool) -> dict[str, Any]:
+    """A planet of radius 15 px inside a ringlet at 20 to 26 px, seen from 30 degrees
+    above the rings and lit from 20 degrees below them, so the rings shadow the planet's
+    visible face when the ring system gives the planet."""
+    illumination, phase = sun_for_ring_elevation(opening_deg_obs=30.0, opening_deg_sun=-20.0)
+    body = disc_body(
+        48.0,
+        48.0,
+        15.0,
+        name='SATURN',
+        illumination_angle=illumination,
+        phase_angle=phase,
+        range_km=1.0e6,
+        sub_observer_lat_deg=30.0,
+        rotation_z=180.0,
+    )
+    keys: dict[str, Any] = {'range_km': 1.0e6, 'km_per_pixel': 1000.0}
+    if planet:
+        keys['planet'] = 'SATURN'
+    scene: dict[str, Any] = {
+        'sun': {'illumination_angle': illumination, 'phase_angle': phase},
+        'bodies': [body],
+        'ring_system': _system([_ringlet(20.0, 6.0, 1.0)], b_obs=30.0, **keys),
+    }
+    if smear:
+        scene['optics'] = {'smear': [{'dv_px': 0.0, 'du_px': 0.0, 'object_class': 'rings'}]}
+    return _scene(**scene)
+
+
+def test_the_ring_planet_scene_carries_the_rings_shadow() -> None:
+    """Giving the ring system its planet changes the render: the rings shadow the planet."""
+    shadowed, _ = render_scene(_ring_planet_scene(planet=True, smear=False))
+    unshadowed, _ = render_scene(_ring_planet_scene(planet=False, smear=False))
+    assert float(np.max(np.abs(shadowed - unshadowed))) > 0.0
+
+
+def test_differential_smear_layers_keep_the_rings_shadow_on_the_planet() -> None:
+    """A zero-vector rings smear reproduces the composite of a planet in its rings' shadow."""
+    plain, _ = render_scene(_ring_planet_scene(planet=True, smear=False))
+    layered, _ = render_scene(_ring_planet_scene(planet=True, smear=True))
     np.testing.assert_allclose(layered, plain, atol=1e-9)
 
 
@@ -614,10 +817,11 @@ def _render_slant(feature: dict[str, Any]) -> RingSystemMaps:
     """Render one feature in the slant test view, lit from B_sun = 30 degrees."""
     return render_ring_mapping(
         _SLANT_SHAPE,
-        _system([feature], b_obs=_SLANT_B, b_sun=30.0),
+        _system([feature], b_obs=_SLANT_B),
         center_v=48.0,
         center_u=48.0,
         projection=RingProjection(_SLANT_B, 0.0, distance=_SLANT_DISTANCE),
+        opening_deg_sun=30.0,
         grid=RenderGrid(_SLANT_SHAPE),
     )
 
