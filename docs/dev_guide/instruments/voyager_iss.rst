@@ -438,9 +438,9 @@ The host's own lookup is neither of these: it is at the image's clock stop
 count, within 20 ticks (see "Frame evaluation" above). The judgment compares
 attitudes, not record identities: a candidate reproduces an image when one of
 its lookups gives an attitude within ``REPRODUCTION_TOL_RAD`` (1e-9 rad) of the
-recorded ``cmatrix_original``. An image whose midtime lookups never give such
-an attitude, because the record they find is another one, is omitted as
-``no_reproducing_baseline``.
+recorded ``cmatrix_original``. An image is omitted as
+``no_reproducing_baseline`` when no midtime lookup finds a record whose attitude
+matches the one at its clock count.
 
 The index widens a frozen-attitude object's coverage by that same wider
 tolerance, read from the same constant rather than restated, so that every
@@ -461,9 +461,9 @@ the image's clock stop count within 20 ticks, and builds an unregistered
 ``Cmatrix`` from the record it finds. When the C kernels lack a record there it
 returns the camera's ``SpiceFrame``, which raises when used, and the image does
 not load. Nothing is cached across images. The writer's two midtime lookups are
-its own, so an image whose midtime lookups find another record than the one at
-its clock count is reported as ``no_reproducing_baseline`` rather than corrected
-against a baseline it did not use.
+its own, so an image is reported as ``no_reproducing_baseline`` when no midtime lookup
+finds a record whose attitude matches the one at its clock count, rather than
+corrected against a baseline it did not use.
 
 **Kernel-name class rules.** None. This mission is listed in
 ``_MISSION_NAME_RULES`` with an empty rule tuple, which records that its
