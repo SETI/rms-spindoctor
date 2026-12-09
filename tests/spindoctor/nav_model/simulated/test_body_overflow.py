@@ -195,7 +195,7 @@ def test_a_lumpy_mesh_measures_its_visible_arc_against_its_whole_limb() -> None:
     """The visible-arc fraction divides by the limb length of the whole silhouette."""
     from spindoctor.nav_model.simulated.body_arcs import _visible_arc_fraction
 
-    body = _body_params(**_LUMPY, center_v=20.5, center_u=20.5)
+    body = _body_params(**_LUMPY, center_v=30.3, center_u=30.3)
     model = _overflow_model(body)
     whole = _whole_lumpy_silhouette(model, body, 100)
     total = int(np.count_nonzero(model._compute_limb_mask_from_body_mask(whole)))

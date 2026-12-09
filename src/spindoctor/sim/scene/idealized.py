@@ -150,9 +150,10 @@ MAX_MESH_SEED = 2147483647
 #: the degree, so 8 octaves keep the largest array near 30 MB.
 MAX_MESH_DETAIL_OCTAVES = 8
 #: The largest mesh lumpiness, the editor's limit. The relief's farthest vertex lies at
-#: 1 plus the lumpiness times the relief's peak, which stays under 0.8 of the lumpiness
-#: over the seeds and detail octaves measured, so no vertex of a mesh at this limit
-#: lies farther than twice the body's semi-axis from its center.
+#: 1 plus the lumpiness times the relief's peak. At a lumpiness of 1 the farthest vertex
+#: measured 1.69 at detail octaves 0, 2, and 4 (200 seeds), 1.60 at 6 (20 seeds), and
+#: 1.60 at 8 (10 seeds), so no vertex lies farther than twice the body's semi-axis from
+#: its center.
 MAX_MESH_LUMPINESS = 1.0
 #: The largest side of a star's PSF fitting window, in pixels, the editor's limit.
 MAX_PSF_SIZE = 23
