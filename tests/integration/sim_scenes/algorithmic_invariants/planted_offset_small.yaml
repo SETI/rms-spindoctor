@@ -4,13 +4,7 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 42
-exposure_sec: 0.18
-# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
-# full-resolution NAC frame of Rhea at ~17.8 km/px at phase ~30.0 degrees: the most common
-# broadband combination and its median exposure among 790 real frames (Cassini ISS index
-# tables, gain state 2).
-detector:
-  filter: CL1+CL2
+exposure_sec: 1.0
 bodies:
   - name: RHEA
     shape_model: ellipsoid
