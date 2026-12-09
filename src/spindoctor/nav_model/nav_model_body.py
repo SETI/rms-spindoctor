@@ -227,19 +227,20 @@ def bodies_in_extfov(
 ) -> list[tuple[str, dict[str, Any]]]:
     """Return ``(body_name, inventory_entry)`` for each body inside the extfov.
 
-    Queries ``obs.inventory`` once with the planet plus its configured
-    satellites and keeps every body whose ``inventory_body_in_extfov``
-    predicate fires.  Shared by the shape-based body model and the Titan
-    model so both select from the same in-FOV body set.
+    Queries ``obs.inventory`` once with the candidate names that
+    ``obs.candidate_bodies`` supplies (a SPICE observation gives the planet plus its
+    configured satellites, a simulated one the scene's ellipsoid bodies) and keeps every
+    body whose ``inventory_body_in_extfov`` predicate fires.  Shared by the shape-based
+    body model and the Titan model so both select from the same in-FOV body set.
 
     Parameters:
         obs: Observation snapshot.
-        config: Configuration whose satellite catalog decides which bodies are
-            considered; ``None`` uses ``DEFAULT_CONFIG``.
+        config: Configuration passed to ``obs.candidate_bodies``; ``None`` uses
+            ``DEFAULT_CONFIG``.
 
     Returns:
-        List of ``(body_name, inventory_entry)`` pairs in planet-then-satellite
-        order; empty when the observation exposes no usable inventory.
+        List of ``(body_name, inventory_entry)`` pairs in the order
+        ``obs.candidate_bodies`` gives; empty when the observation exposes no usable inventory.
     """
     cfg = config if config is not None else DEFAULT_CONFIG
     body_list = obs.candidate_bodies(cfg)
@@ -366,7 +367,7 @@ def _striped_body_quantities(
 
     Parameters:
         obs: Observation snapshot.
-        body_name: SPICE name of the body.
+        body_name: Name of the body, as the observation's candidate list gives it.
         u_range: ``(min, max)`` pixel-center coordinates of the grid's
             horizontal extent.
         v_range: ``(min, max)`` of its vertical extent.
@@ -489,7 +490,7 @@ def body_edge_in_frame(obs: ObsSnapshotInst, body_name: str) -> bool:
 
     Parameters:
         obs: Observation snapshot.
-        body_name: SPICE name of the body.
+        body_name: Name of the body, as the observation's candidate list gives it.
 
     Returns:
         True when the boundary shows sky or both sides of the terminator.

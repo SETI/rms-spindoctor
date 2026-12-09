@@ -268,6 +268,12 @@ class ObsSim(ObsSnapshotInst):
     """The oops names of the scene's ellipsoid bodies, keyed by upper-cased body name."""
 
     def __init__(self, snapshot: Snapshot, **kwargs: Any) -> None:
+        """Wrap the oops snapshot, with no ellipsoid body registered in oops yet.
+
+        Parameters:
+            snapshot: The oops snapshot of the simulated frame.
+            **kwargs: Passed to the base class.
+        """
         super().__init__(snapshot, **kwargs)
         self._oops_names = {}
 

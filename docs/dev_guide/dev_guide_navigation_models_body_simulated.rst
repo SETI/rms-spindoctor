@@ -6,10 +6,10 @@ Overview
 ========
 
 :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated` is the
-simulated-image variant of the body navigation model. It renders a body from
-operator-supplied ellipsoid (or polyhedral-mesh) parameters -- center, axes, rotation,
-lighting -- instead of from SPICE prediction, then emits the body features the navigation
-techniques consume:
+simulated-image variant of the body navigation model, and it builds for the polyhedral-mesh
+bodies of a simulated frame. It renders a body from operator-supplied mesh parameters --
+center, rotation, lighting -- instead of from SPICE prediction, then emits the body
+features the navigation techniques consume:
 
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC` carrying the
   rendered template, for :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`,
@@ -62,7 +62,7 @@ low plateau -- see ``config_300_navigation_techniques.yaml``), and a terminator 
 which is the condition on which trust in its confidences depends.
 
 The model overrides :meth:`~spindoctor.nav_model.nav_model.NavModel.instances_for_obs` to build
-one instance per body of a simulated observation that oops does not hold. Its ``inputs`` is
+one instance per mesh body of a simulated observation, the bodies that oops does not hold. Its ``inputs`` is
 ``'scene_view'``. A simulated frame's ellipsoid bodies are held in oops by
 :class:`~spindoctor.obs.obs_inst_sim.ObsSim`, which registers an observer, each body with its
 Sun, and a field of view built only from the navigator's view of the scene, so
@@ -70,6 +70,11 @@ Sun, and a field of view built only from the navigator's view of the scene, so
 navigates a real frame. This model builds only for the bodies the observation reports as not
 in oops, which are the polyhedral meshes that oops cannot draw. The observation answers that
 question through ``is_in_oops``, and the model does not repeat the shape test.
+
+The observation also fixes the pixel scale of the synthetic oops frame, from the first body
+of the scene that gives one. A body that publishes ``km_per_pixel`` has that value. Otherwise
+a named body that the body-shape table lists has the table's radius over its first semi-axis
+in pixels. A scene whose bodies give no scale by those rules has 10 km per pixel.
 
 The production model assumes the Lambert law. A body drawn with another law (the default
 simulated law is Lommel-Seeliger, which is brightest at the limb) shows a limb fit error
@@ -99,9 +104,10 @@ true offset is known to the pixel.
 Restrictions and assumptions
 ----------------------------
 
-- The operator must supply positive axes. Scene validation refuses a non-finite axis
-  but accepts zero and negative ones, and the model checks neither. An ellipsoid with
-  a zero axis draws no body, while a mesh with zero depth still draws its outline.
+- A mesh with zero depth still draws its outline. The ellipsoid rendering and coverage
+  functions that this model shares with the image side draw no body for an ellipsoid with a
+  zero axis, but a simulated frame's ellipsoids are navigated by the production body model
+  and not by this one.
 - The body appearance keys -- crater terrain, the limb-relief field, the photometric
   law and opposition surge, the albedo and disc textures and transits, the atmospheric
   haze layer, the mesh shading mode and pose scatter, and anti-aliasing -- are truth
@@ -111,8 +117,8 @@ Restrictions and assumptions
 - The atmosphere key deserves its own note, because its mismatch is deliberate rather
   than incidental. When the image side renders a haze layer, the limb becomes a soft
   ramp whose apparent radius sits outside the reference radius and shifts with phase
-  (see :ref:`sim-atmosphere`), while this model still predicts a hard limb at the
-  reference radius. That gap is the substrate for the haze altitude-versus-phase
+  (see :ref:`sim-atmosphere`), while the body model that navigates the frame still predicts
+  a hard limb at the reference radius. That gap is the substrate for the haze altitude-versus-phase
   problem: a limb fit against the haze recovers a small offset toward the sunlit limb
   whose size tracks the phase-dependent apparent limb radius (and the haze
   parameters), and the ``atmosphere`` catalog scenes pin that measured bias. Those
@@ -270,7 +276,8 @@ function that builds the feature.
 Public class :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`, base
 :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`. The class overrides
 :meth:`~spindoctor.nav_model.nav_model.NavModel.instances_for_obs` to build one instance per body
-of a simulated observation, and sets the class attribute ``inputs = 'scene_view'``.
+of a simulated observation that oops does not hold, which are its mesh bodies, and sets the
+class attribute ``inputs = 'scene_view'``.
 
 Public methods (autodocumented at :doc:`/api_reference/api_nav_model`):
 
