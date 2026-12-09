@@ -475,6 +475,7 @@ class ObjectTabs:
         names_before = ring_planet_choices(self._scene())
         panel.save(self._scene())
         self._follow_ring_planet(names_before, None)
+        self.reload_object('ring', 0)
         tab_idx = self.tab_index('body', panel.index)
         if tab_idx is not None:
             self.tab_widget.setTabText(

@@ -430,3 +430,25 @@ def test_renaming_the_ring_planet_carries_the_reference(model: Any) -> None:
     scene['bodies'][1]['name'] = 'TITAN'
     model.object_tabs._follow_ring_planet(names_before, None)
     assert scene['ring_system']['planet'] == 'TITAN'
+
+
+def test_renaming_the_ring_planet_refreshes_the_planet_row_and_survives_a_ring_edit(
+    model: Any,
+) -> None:
+    """Renaming the planet body shows the new name in the planet row at once.
+
+    The row's choices and its selection both follow, so an edit of another ring system key
+    saves the new name rather than writing the old one back.
+    """
+    scene = _three_bodies_with_planet(model, 'SIM-BODY-2')
+    row = model.object_tabs.body_panels[1].rows()['name']
+    row.set_check.setChecked(True)
+    row.editor.setText('TITAN')
+    row.editor.editingFinished.emit()
+    combo = model.object_tabs.ring_system_panel.controls.all_rows()['planet'].editor
+    offered = [combo.itemText(index) for index in range(combo.count())]
+    assert offered == ['SIM-BODY-1', 'TITAN', 'SIM-BODY-3']
+    assert combo.currentText() == 'TITAN'
+    center = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_v']
+    center.editor.setValue(center.editor.value() + 1.0)
+    assert scene['ring_system']['planet'] == 'TITAN'

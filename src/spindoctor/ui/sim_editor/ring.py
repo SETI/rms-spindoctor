@@ -475,8 +475,11 @@ class RingSystemPanel(BlockPanel):
 
     def load(self, scene: Mapping[str, Any]) -> None:
         """Show the scene's ring system in the controls, with the scene's bodies offered as
-        its planet."""
-        self._offer_choices(scene)
+        its planet.
+
+        The planet's value is loaded before the bodies are offered, so the offers replace the
+        ones shown before and a value outside them stays listed once.
+        """
         ring_system = scene.get(self.key)
         ring_system = ring_system if isinstance(ring_system, Mapping) else {}
         # The spokes' limits from the scene shown before must not clip the values loaded now.
@@ -484,6 +487,7 @@ class RingSystemPanel(BlockPanel):
         for path in _SPOKES_LIMITED:
             limit_row(rows[path])
         self.controls.load({key: value for key, value in ring_system.items() if key != 'features'})
+        self._offer_choices(scene)
         self.controls.show_unset(ring_system_effective_values(scene))
         self._tie_spokes()
 
