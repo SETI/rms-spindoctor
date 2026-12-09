@@ -7,9 +7,10 @@ random_seed: 31
 exposure_sec: 0.18
 # The scene is shot through CL1 + CL2 for 0.18 s, the filter of a typical NAC frame of the
 # lit face of Saturn's C ring and the 10th percentile of the exposures of its 580 real
-# frames (Cassini ISS index tables, gain state 2).  At the median, 0.56 s, the frame
-# saturates and navigates as a conflicted result, which defeats this scene's purpose, so it
-# takes a short exposure that real C ring frames use.
+# frames (Cassini ISS index tables, gain state 2).  At the median, 0.56 s, the lit C ring
+# fills the well and 9% of the pixels sit at the 4095 DN ceiling, which defeats this scene's
+# purpose, so it takes a short exposure that real C ring frames use.  At 0.18 s the brightest
+# pixel is 2094 DN and 0.2% of the pixels are within 1% of it.
 detector:
   filter: CL1+CL2
 # The Maxwell gap and ringlet in the C ring at 2 km/px, lit, near the ansa,
@@ -99,13 +100,14 @@ expected:
 artifacts:
   instrument_defaults: true
 bodies: []
+sun:
+  illumination_angle: 66.449068
+  phase_angle: 40.0
 ring_system:
-  phase_deg: 40.0
   geometry:
     center_v: 7354.162
     center_u: -42729.71
     opening_deg_obs: 14.0
-    opening_deg_sun: 20.0
     node_deg: 9.0
   features:
     - {name: C_RING, kind: ringlet, tau: 0.1, width_px: 1600.0, albedo: 0.9, orbit: {a_px: 43000.0}}

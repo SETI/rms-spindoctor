@@ -46,18 +46,37 @@ _SHAPE_LOCK_REASON = 'body_shape_lock_suspect'
 
 
 @functools.cache
-def _draw(noise_seed: int | None) -> tuple[SweepRow, ...]:
-    """Navigate the irregularity walk's extreme step once per mesh seed 0 to 12.
+def _draw(
+    noise_seed: int | None,
+    *,
+    lumpiness: float = _EXTREME_LUMPINESS,
+    mesh_seeds: tuple[int, ...] = tuple(_POPULATION_MESH_SEEDS),
+) -> tuple[SweepRow, ...]:
+    """Navigate one step of the irregularity walk once per mesh seed.
 
     Each row's ``value`` is its mesh seed.  ``noise_seed`` redraws the detector
-    noise, and None keeps the scene's own draw.  Cached, so the population's tests
-    share one set of navigations.
+    noise, and None keeps the scene's own draw.  The default is the walk's extreme
+    step on mesh seeds 0 to 12.  Cached, so the population's tests share one set of
+    navigations.
+
+    Parameters:
+        noise_seed: The scene key ``noise_seed``, or None for the scene's own draw.
+        lumpiness: The walk step, as a ``mesh_lumpiness`` value the sweep contains.
+        mesh_seeds: The mesh seeds to navigate at that step.
+
+    Raises:
+        ValueError: If the sweep does not hold exactly one step at ``lumpiness``.
     """
     spec = load_sweep(_SWEEP_PATH)
-    extreme = [params for value, params in build_sweep_params(spec) if value == _EXTREME_LUMPINESS]
-    assert len(extreme) == 1
+    extreme = [params for value, params in build_sweep_params(spec) if value == lumpiness]
+    if len(extreme) != 1:
+        # A ValueError, so a strict xfail marked raises=AssertionError cannot pass on a
+        # missing sweep step.
+        raise ValueError(
+            f'the sweep has {len(extreme)} steps at mesh_lumpiness {lumpiness}, expected 1'
+        )
     steps = []
-    for mesh_seed in _POPULATION_MESH_SEEDS:
+    for mesh_seed in mesh_seeds:
         params = copy.deepcopy(extreme[0])
         params['bodies'][0]['mesh_seed'] = mesh_seed
         if noise_seed is not None:
@@ -96,8 +115,7 @@ def test_irregularity_population_veto_rate_at_extreme_mismatch() -> None:
 _SHAPE_LOCK_WRONG_PX = 12.0
 # A success at or above this confidence counts as confident.
 _CONFIDENT = 0.6
-# A confident success this far off is wrong: seeds 2, 7, and 10 end successes 5.4 to
-# 11.7 px off at 0.69 to 0.92 confidence, seed 10 at 0.91 or more on every draw.
+# A confident success this far off is wrong.
 _CONFIDENT_WRONG_PX = 5.0
 
 
@@ -120,24 +138,34 @@ def test_irregularity_population_never_locks_far_off() -> None:
     assert locked == []
 
 
+# A shape lock the veto misses, found by searching mesh seeds, lumpiness, phase, size, and
+# pose (#1062).  Mesh seed 10 at lumpiness 0.6 ends a success carried by the disc
+# correlation 10.94 to 10.95 px off at 0.968 to 0.970 confidence on every one of 7 noise
+# draws (the scene's own and noise seeds 101 to 606): the blob is displaced along with
+# the lock, so the body-witness disagreement the veto reads never appears.  Mesh seed 10
+# at 0.5 does the same, 9.55 px off at 0.94 confidence.
+_LOCK_MESH_SEED = 10
+_LOCK_LUMPINESS = 0.6
+
+
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason='#790: the shape-lock veto misses shape-dependent locks on irregular mesh '
-    'bodies; mesh seed 10 ends a success 11.7 px off at lumpiness 0.7, at 0.91 confidence',
+    # #790: the shape-lock veto misses shape-dependent locks on irregular mesh bodies.
+    reason='the shape-lock veto misses a disc lock: mesh seed 10 at lumpiness 0.6 '
+    'succeeds 10.9 px off at 0.97 confidence',
 )
-def test_irregularity_population_never_confidently_wrong() -> None:
-    """No mesh shape at lumpiness 0.7 ends a success over 5 px off at 0.6 confidence.
+def test_irregular_mesh_seed_10_never_confidently_wrong() -> None:
+    """Mesh seed 10 at lumpiness 0.6 ends no success over 5 px off at 0.6 confidence.
 
-    Mesh seed 10 does on every one of 25 noise draws: a success 11.7 px off at 0.91 to
-    0.92 confidence, carried by the disc correlation.  Seed 7 does on 12 draws, 5.4 px
-    off at 0.69 confidence, and seed 2 on 12, 6.3 to 6.5 px off at 0.69 confidence.
-    The blob is displaced together with the lock, so the body-witness disagreement the
-    veto reads never appears.  The population shows it on every one of its 5 draws.
+    The disc correlation and the limb fit lock onto the mismatched shape and agree, so
+    the veto does not decline the frame.  The frame ends a success 10.9 px off at 0.97
+    confidence on each of the 5 noise draws the population reads.
     """
     wrong = [
-        int(row.value)
-        for row in _population()
+        row
+        for noise_seed in _NOISE_DRAWS
+        for row in _draw(noise_seed, lumpiness=_LOCK_LUMPINESS, mesh_seeds=(_LOCK_MESH_SEED,))
         if row.status == 'success'
         and row.confidence >= _CONFIDENT
         and row.offset_error_px is not None

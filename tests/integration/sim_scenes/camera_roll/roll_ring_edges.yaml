@@ -15,17 +15,21 @@ detector:
 # sits 311 px from the boresight, where the roll moves it by 6.7 px.  Seen at 28 deg,
 # its two edges are ellipses whose normals point every way, so RingEdgeNav constrains
 # both axes and the roll (a rank-2 fit), and an ellipse turned about its own center is
-# a different curve, so the roll is observable.
+# a different curve, so the roll is observable.  The Sun stands 20 deg above the ring
+# plane at an 8 deg phase angle, the smallest phase angle that reaches a 20 deg
+# elevation from a 28 deg view.
 artifacts:
   instrument_defaults: true
 fit_camera_rotation: true
 bodies: []
+sun:
+  illumination_angle: 160.0
+  phase_angle: 8.0
 ring_system:
   geometry:
     center_v: 290.0
     center_u: 730.0
     opening_deg_obs: 28.0
-    opening_deg_sun: 20.0
     node_deg: 20.0
   features:
     - name: RINGLET

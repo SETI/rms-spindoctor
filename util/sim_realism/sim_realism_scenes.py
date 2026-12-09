@@ -278,7 +278,6 @@ def ring_scene(
             'center_v': center_v,
             'center_u': center_u,
             'opening_deg_obs': opening,
-            'opening_deg_sun': opening,
             'node_deg': 0.0,
         },
         'features': [

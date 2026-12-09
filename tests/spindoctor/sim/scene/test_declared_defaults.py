@@ -233,14 +233,11 @@ _RING_BASE = frame_scene(
             },
         ],
         opening_deg_obs=40.0,
-        opening_deg_sun=25.0,
         node_deg=20.0,
         range_km=1.0e6,
         km_per_pixel=1000.0,
-        phase_deg=30.0,
         azimuthal={
             'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 40.0},
-            'shadow': {'start_deg': 60.0, 'extent_deg': 40.0, 'darkness': 0.7},
         },
         moonlets=[{'a_px': 12.5, 'lam_deg': 100.0, 'amplitude': 0.6, 'radius_px': 2.0}],
     ),
@@ -403,7 +400,12 @@ def _with_outer_orbit(scene: dict[str, Any], position: int) -> dict[str, Any]:
 
 def _base_for(path: Path) -> dict[str, Any]:
     """The base scene with the keys the key at ``path`` needs to be read."""
-    bases = {'bodies': _BODY_BASE, 'ring_system': _RING_BASE, 'artifacts': _ARTIFACTS_BASE}
+    bases = {
+        'bodies': _BODY_BASE,
+        'ring_system': _RING_BASE,
+        'sun': {**_RING_BASE, 'sun': {'illumination_angle': 30.0, 'phase_angle': 20.0}},
+        'artifacts': _ARTIFACTS_BASE,
+    }
     scene = bases.get(str(path[0]), _BASE)
     for needed, value in _CONTEXT.get(path, {}).items():
         scene = _with(scene, needed, value)

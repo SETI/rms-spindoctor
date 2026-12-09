@@ -29,7 +29,7 @@ def test_a_width_in_km_is_divided_by_the_scale() -> None:
     """A band's width in km is km over the ring system's scale, times the caller's scale."""
     system = typed_ring_system(
         {
-            'geometry': {'opening_deg_obs': 90.0, 'opening_deg_sun': 30.0},
+            'geometry': {'opening_deg_obs': 90.0},
             'features': [
                 {'kind': 'ringlet', 'tau': 1.0, 'width_km': 5.0, 'orbit': {'a_km': 1000.0}}
             ],

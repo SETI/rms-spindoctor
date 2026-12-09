@@ -26,6 +26,8 @@ sweep_name: irregularity_shape_mismatch
 # and 12.  Seed 10 is a 0.91- to 0.92-confidence success 11.7 px off on every draw,
 # seed 2 a 0.69-confidence success 6.3 to 6.5 px off on 12, and seed 7 a
 # 0.69-confidence success 5.4 px off on 12, wrong results the veto misses (#790).
+# The strict expected failure in test_sim_irregularity_population holds seed 10 at L 0.6,
+# a 0.97-confidence success 10.9 px off on every noise draw tried.
 # test_sim_sweeps asserts the single-seed walk as a tripwire, and
 # test_sim_irregularity_population asserts the population's properties over the
 # 13 shapes on 5 noise draws.

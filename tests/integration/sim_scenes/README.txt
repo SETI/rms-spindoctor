@@ -199,13 +199,19 @@ out.
   closest_planet   (str, optional)   ring-model planet (default SATURN)
   time, ring_epoch (float, opt)      TDB seconds for ring calculations
   bodies           (list, optional)  per-body params (see below)
+  sun              (mapping, opt)    the Sun's direction (illumination_angle,
+                                     phase_angle), which lights the ring system
+                                     and the planet it circles
   ring_system      (mapping, opt)    the optical-depth ring system: a shared
                                      geometry block (center_v/u, opening_deg_obs,
-                                     opening_deg_sun, node_deg, projection), optional
-                                     range_km / km_per_pixel (per-pixel depth
-                                     ordering against bodies) and phase_deg,
+                                     node_deg, projection), optional range_km /
+                                     km_per_pixel (per-pixel depth ordering
+                                     against bodies, and the camera's distance
+                                     in a perspective view) and planet (the body
+                                     the rings circle, which casts and receives
+                                     shadows),
                                      a features list, and truth-side azimuthal
-                                     (modulation / spokes / shadow) and moonlets
+                                     (modulation / spokes) and moonlets
                                      blocks.  Each feature carries kind (ringlet
                                      | gap | edge | ramp | wave), tau, the
                                      kind-specific shape keys (width_px, side,
@@ -562,12 +568,11 @@ disc is drawn on the sky, so it isn't foreshortened.  Every angle is in
 degrees and carries _deg in its name.  Every longitude is measured in the ring
 plane from the ascending node.
 
-  ring_system           phase_deg (the solar phase angle), range_km,
-                        km_per_pixel
+  sun                   illumination_angle, phase_angle
+  ring_system           planet, range_km, km_per_pixel
   geometry              center_v, center_u (pixel corners), opening_deg_obs,
-                        opening_deg_sun, node_deg, projection (orthographic,
-                        the default, or perspective, which needs range_km and
-                        km_per_pixel)
+                        node_deg, projection (orthographic, the default, or
+                        perspective, which needs range_km and km_per_pixel)
   features[]            width_px, side, wavelength_px,
                         density_wave_damping_px (the shape keys; see the
                         table below), tau, albedo, phase_g
@@ -594,7 +599,6 @@ plane from the ascending node.
   azimuthal.modulation  amplitude, m (an integer of at least 1, default 1),
                         brightness_peak_longitude_deg (the longitude of a
                         brightness peak)
-  azimuthal.shadow      start_deg, extent_deg, darkness
   azimuthal.spokes      count, r_inner_px, r_outer_px, contrast, width_deg
   moonlets[]            a_px, lam_deg, radius_px (in image pixels), amplitude,
                         and a propeller {length_deg, width_px, contrast}

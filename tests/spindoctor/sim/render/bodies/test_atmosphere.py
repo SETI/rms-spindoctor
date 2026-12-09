@@ -764,8 +764,7 @@ def test_overlapping_halos_without_ranges_are_ambiguous() -> None:
 def _compose_ring_system(range_km: float | None) -> dict[str, Any]:
     """A tau = 1 ringlet (radii 22-26) around the centered test body."""
     system: dict[str, Any] = {
-        'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 30.0},
-        'phase_deg': 0.0,
+        'geometry': {'opening_deg_obs': 30.0},
         'features': [
             {
                 'name': 'BAND',
@@ -822,7 +821,7 @@ def test_ring_over_only_the_halo_still_needs_ranges() -> None:
     naming the halo.
     """
     ring: dict[str, Any] = _compose_ring_system(None)
-    ring['geometry'] = {'opening_deg_obs': 90.0, 'opening_deg_sun': 90.0}
+    ring['geometry'] = {'opening_deg_obs': 90.0}
     with pytest.raises(SimSceneValidationError, match="ring_system and the halo of body 'TITAN'"):
         _compose_scene(bodies=[_compose_body()], ring_system=ring)
 

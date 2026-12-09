@@ -119,7 +119,7 @@ def test_every_imported_edge_follows_its_catalog_orbit(saturn: CatalogRings) -> 
     for feature in saturn.features:
         system = typed_ring_system(
             {
-                'geometry': {'opening_deg_obs': 90.0, 'opening_deg_sun': 30.0},
+                'geometry': {'opening_deg_obs': 90.0},
                 'features': [feature],
                 'km_per_pixel': 1.0,
                 'range_km': 1.0e6,
@@ -164,7 +164,6 @@ def _drawn_edge_km(feature: dict[str, Any], *, epoch: float, opening_deg: float)
             'center_v': center_v,
             'center_u': center_u,
             'opening_deg_obs': opening_deg,
-            'opening_deg_sun': 30.0,
         },
         'features': [feature],
         'km_per_pixel': _KM_PER_PIXEL,

@@ -9,9 +9,9 @@ exposure_sec: 0.3
 # across, flattened to its real 0.902 polar ratio, with its C, B, and A rings at their
 # real radii relative to the planet, seen at a 20 degree opening.  The planet hides
 # the rings' far side and the rings cross in front of its near side.  The B and A
-# rings' edges are navigable; the faint C ring is not.  This is the distant,
-# correctly sized planet of the whole-system frames, so the shadows the simulator
-# does not draw between rings and planet (#896) would cover only a small part of it.
+# rings' edges are navigable; the faint C ring is not.  The ring system leaves out its
+# planet, so the frame shows the rings and Saturn without the shadows between them;
+# saturn_ring_shadow_wac draws them.
 #
 # RingEdgeNav carries the fused answer and lands 0.02 to 0.09 px off over the 16
 # draws, 0.5 to 2.2 of its reported sigmas.  The simulated rings are about 4 times
@@ -41,15 +41,16 @@ bodies:
     illumination_angle: 200.0
     phase_angle: 30.0
     range_km: 5600000.0
+sun:
+  illumination_angle: 271.5634
+  phase_angle: 30.0
 ring_system:
   range_km: 5600000.0
   km_per_pixel: 677.0
-  phase_deg: 30.0
   geometry:
     center_v: 270.0
     center_u: 250.0
     opening_deg_obs: 20.0
-    opening_deg_sun: 18.0
     node_deg: 0.0
   features:
     - name: C_RING
