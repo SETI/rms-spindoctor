@@ -16,13 +16,15 @@ import pytest
 from ruamel.yaml import YAML
 
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.validate import validate_sim_params
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
+    from PyQt6.QtCore import QCoreApplication, QEvent
+    from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox, QPushButton
 except (ImportError, OSError) as exc:
     pytest.skip(
         f'PyQt6/QtWidgets not available: {exc}',
@@ -392,12 +394,23 @@ def test_the_declarations_panel_marks_and_explains_a_stale_declaration(model: An
     assert 'published_equals_truth lists' in panel.refusal.text()
 
 
+def test_an_unrelated_refusal_keeps_the_stale_mark(model: Any) -> None:
+    """A refusal that never reaches the declarations still leaves a stale one marked."""
+    _stale_scene_loaded(model)
+    panel = model._declarations_panel
+    panel.show_refusal(SimSceneValidationError('expected.status: an unrelated refusal'))
+    assert panel.stale_paths == ['noise.read_noise_dn']
+
+
 def test_removing_a_stale_declaration_lets_the_scene_validate_and_save(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
     """The remove button deletes the stale path, so the scene validates and saves."""
     _stale_scene_loaded(model)
-    model._declarations_panel.remove('noise.read_noise_dn')
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+    button = model._declarations_panel._group.findChild(QPushButton, 'remove_noise.read_noise_dn')
+    assert button is not None
+    button.click()
     validate_sim_params(model.sim_params)
     out = tmp_path / 'fixed.yaml'
     monkeypatch.setattr(

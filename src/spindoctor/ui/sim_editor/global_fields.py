@@ -407,11 +407,12 @@ class TruthDeclarationsPanel:
             lines = [
                 line.partition(': ')[2] for line in str(error).splitlines() if self.key in line
             ]
-            if lines:
-                try:
-                    stale = set(stale_truth_declarations(self._scene())) & set(self._paths)
-                except (SimSceneValidationError, TypeError, AttributeError):
-                    stale = set()
+            # An unrelated refusal can stop validation before the declarations are checked,
+            # so the stale paths are found on their own rather than from the refusal text.
+            try:
+                stale = set(stale_truth_declarations(self._scene())) & set(self._paths)
+            except (SimSceneValidationError, TypeError, AttributeError):
+                stale = set()
         if stale != self._stale:
             self._stale = stale
             self._rebuild()
