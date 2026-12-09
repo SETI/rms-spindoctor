@@ -4,13 +4,7 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 7
-exposure_sec: 0.18
-# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
-# full-resolution NAC frame of Janus at about 0.8 km/px and phase 20 to 80 degrees: the
-# most common broadband combination and its median exposure among 58 real frames (Cassini
-# ISS index tables, gain state 2).
-detector:
-  filter: CL1+CL2
+exposure_sec: 1.0
 # A planted roll on two moons far from the boresight, for the edge fits.  JANUS, at 50 deg
 # phase with its center 304 px from the boresight, has an outline that is an ellipse with
 # axes in the ratio 0.75.  Its lit limb has 366 vertices, but the catalog ellipsoid

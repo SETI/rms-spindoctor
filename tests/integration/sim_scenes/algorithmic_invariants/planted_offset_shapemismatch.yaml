@@ -4,13 +4,7 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 42
-exposure_sec: 0.18
-# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
-# full-resolution NAC frame of Janus at about 1.3 km/px and phase 0 to 60 degrees: the
-# most common broadband combination and its median exposure among 28 real frames (Cassini
-# ISS index tables, gain state 2).
-detector:
-  filter: CL1+CL2
+exposure_sec: 1.0
 # The shape-mismatch fixture: mesh vs ellipsoid, same pose.  The frame renders an
 # irregular (lumpy) mesh body, but the navigator predicts a smooth body at the same pose,
 # axes, and center -- the only difference is shape.  The predicted body is Janus's
