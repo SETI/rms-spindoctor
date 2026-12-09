@@ -149,11 +149,11 @@ MAX_MESH_SEED = 2147483647
 #: times 2 to the power of the octaves, and its coefficient array grows as the square of
 #: the degree, so 8 octaves keep the largest array near 30 MB.
 MAX_MESH_DETAIL_OCTAVES = 8
-#: The largest mesh lumpiness, the editor's limit. At this value no vertex lies farther
-#: than twice the body's semi-axis from its center (measured in the developer guide
-#: section "Mesh shading, detail, relief, and pose scatter"). The renderer sizes a small
-#: mesh body's drawing box from its farthest vertex, so the limit keeps that box, and the
-#: memory it takes, within twice the body's size.
+#: The largest mesh lumpiness, the editor's limit. The renderer sizes a small mesh body's
+#: drawing box from its farthest vertex, so an unbounded lumpiness made that box, and its
+#: memory, unbounded. At this value the lumpiness alone keeps every vertex within twice
+#: the semi-axis (measured in the developer guide section "Mesh shading, detail, relief,
+#: and pose scatter"); limb relief and the box's pixel padding add to that.
 MAX_MESH_LUMPINESS = 1.0
 #: The largest side of a star's PSF fitting window, in pixels, the editor's limit.
 MAX_PSF_SIZE = 23
@@ -429,8 +429,8 @@ class IdealizedBody:
     mesh_lumpiness: MeshLumpiness | None = optional(
         'idealized',
         "A mesh body's relief amplitude: the relief that departs from an ellipsoid has an "
-        'RMS of one eighth of it, as a fraction of the radius. At most 1, which keeps every '
-        "vertex within twice the body's semi-axes.",
+        'RMS of one eighth of it, as a fraction of the radius. At most 1, at which this '
+        "relief alone keeps every vertex within twice the body's semi-axes.",
         default=DEFAULT_MESH_LUMPINESS,
         editor=EditorHint(minimum=0.0, maximum=MAX_MESH_LUMPINESS, decimals=3, step=0.01),
     )
