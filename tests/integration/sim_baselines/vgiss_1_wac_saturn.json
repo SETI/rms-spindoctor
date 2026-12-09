@@ -1,8 +1,8 @@
 {
-  "confidence": 0.4,
-  "confidence_rank": "low",
-  "offset_du_px": -24.137331522812705,
-  "offset_dv_px": 19.42800746515661,
+  "confidence": 0.8290891409488087,
+  "confidence_rank": "medium",
+  "offset_du_px": -25.071844463004695,
+  "offset_dv_px": 19.871171520264554,
   "scene_name": "vgiss_1_wac_saturn",
   "status": "success"
 }

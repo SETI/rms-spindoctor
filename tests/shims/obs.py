@@ -25,10 +25,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import polymath
+
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.config import Config
@@ -147,11 +149,8 @@ class OopsSeam:
         return True
 
     def candidate_bodies(self, config: Config) -> list[str]:
-        """The closest planet and its satellites, or none without a planet."""
-        planet = self.closest_planet
-        if planet is None:
-            return []
-        return [planet, *list(config.satellites(planet))]
+        """The closest planet and its satellites, by the real frame's own default."""
+        return ObsSnapshotInst.candidate_bodies(cast(Any, self), config)
 
 
 @dataclass

@@ -82,12 +82,15 @@ _MAX_ANGULAR_SCALE = 1.0e-5
 sit far enough away for perspective to leave the limb unmoved at this scale."""
 
 _DEFAULT_KM_PER_PIXEL = 10.0
-"""The scale at a body, in km per pixel, for a scene whose bodies publish none.
+"""The scale at a body, in km per pixel, for a scene whose bodies state none and name none
+that the body-shape table lists.
 
-The navigator drops a limb whose shape residual is over 3 px.  A body the shape table does
-not list has a residual of 2 km, so at a scale of 1 km per pixel a resolved body loses its
-limb for a reason that has nothing to do with the scene.  At 10 km per pixel the residual
-is a fraction of a pixel and a body of 60 px stands for one 600 km across.
+An unnamed body, or a named one without a table entry, has no size in kilometers to take
+a scale from, so one fixed scale stands in.  The navigator drops a limb whose shape
+residual is over 3 px.  A body the shape table does not list has a residual of 2 km, so
+at a scale of 1 km per pixel a resolved body loses its limb for a reason that has
+nothing to do with the scene.  At 10 km per pixel the residual is a fraction of a pixel
+and a body of 60 px stands for one 600 km across.
 """
 
 _REFERENCE_SPEED_KM_S = 1.0e-6
@@ -135,15 +138,42 @@ def _body_range_km(body: IdealizedBody, index: int) -> float:
     return float(body.range_km) if body.range_km is not None else float(index + 1)
 
 
+def _body_km_per_pixel(body: IdealizedBody, index: int, config: Config) -> float | None:
+    """The scale at a body in km per pixel, from the scene or from the body-shape table.
+
+    A body that publishes ``km_per_pixel`` has it.  Otherwise a named body that the
+    body-shape table lists with radii has the table's first radius, in km, over its
+    first semi-axis, in pixels, so a body drawn at its table size sits at the scale that
+    size implies.  An unnamed body, or a named one the table lacks, has none.
+
+    Parameters:
+        body: The body's entry in the navigator's view.
+        index: The entry's position in the scene's ``bodies`` list.
+        config: The configuration whose body-shape table is read.
+
+    Returns:
+        The scale in km per pixel, or None when the scene and the table give none.
+    """
+    if body.km_per_pixel is not None and body.km_per_pixel > 0.0:
+        return float(body.km_per_pixel)
+    if body.name is None:
+        return None
+    entry = config.sky.body_shape.get(body.name_at(index).upper())
+    if entry is None or entry.radii_km is None or not body.semi_a_px:
+        return None
+    return float(entry.radii_km[0]) / float(body.semi_a_px)
+
+
 def build_oops_geometry(
-    nav_params: NavigatorScene, size_v: int, size_u: int
+    nav_params: NavigatorScene, size_v: int, size_u: int, config: Config
 ) -> tuple[oops.fov.FlatFOV, str, dict[str, OopsBodyNames]]:
     """Registers an observer, and each ellipsoid body with its light, in oops.
 
     Every value comes from the navigator's view of the scene.  One angular scale holds
-    for the frame.  The first body that publishes a scale in km per pixel fixes it: the
-    body's range is its distance and the frame's scale is the angle that spans that
-    scale at that distance.  A scene whose bodies publish none gets the default scale.
+    for the frame.  The first body with a scale in km per pixel fixes it, the scene's own
+    or the body-shape table's (see :func:`_body_km_per_pixel`): the body's range is its
+    distance and the frame's scale is the angle that spans that scale at that distance.
+    A scene whose bodies have none gets the default scale.
     A scene whose ranges are only a nearest-first order is moved out until the frame's
     scale is small enough that its bodies are far from the observer, which leaves the
     order unchanged.  Each body then sits at its range and spans its semi-axes in pixels
@@ -153,6 +183,7 @@ def build_oops_geometry(
         nav_params: The navigator's view of the scene.
         size_v: Frame height, in pixels.
         size_u: Frame width, in pixels.
+        config: The configuration whose body-shape table gives a named body its scale.
 
     Returns:
         ``(fov, observer path id, names)``: the frame's field of view, the observer's
@@ -164,9 +195,10 @@ def build_oops_geometry(
     reference_range = _body_range_km(ellipsoids[0][1], ellipsoids[0][0]) if ellipsoids else 1.0
     reference_km_per_pixel = _DEFAULT_KM_PER_PIXEL
     for index, body in ellipsoids:
-        if body.km_per_pixel is not None and body.km_per_pixel > 0.0:
+        body_scale = _body_km_per_pixel(body, index, config)
+        if body_scale is not None:
             reference_range = _body_range_km(body, index)
-            reference_km_per_pixel = float(body.km_per_pixel)
+            reference_km_per_pixel = body_scale
             break
     stretch = max(1.0, reference_km_per_pixel / (reference_range * _MAX_ANGULAR_SCALE))
     scale = reference_km_per_pixel / (reference_range * stretch)
@@ -403,7 +435,7 @@ class ObsSim(ObsSnapshotInst):
 
         # The frame's geometry is built in oops from the navigator's view alone, so the
         # production body model reads it as it reads a real frame's.
-        fov, observer_id, oops_names = build_oops_geometry(nav_params, size_v, size_u)
+        fov, observer_id, oops_names = build_oops_geometry(nav_params, size_v, size_u, config)
         snapshot = Snapshot(
             axes=('v', 'u'),
             cadence=oops.cadence.SnapCadence(0.0, 1.0),

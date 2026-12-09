@@ -569,17 +569,17 @@ def occluded_fraction_for_body(
     if not nearer:
         return None
     hidden_union: NDArrayBoolType | None = None
-    for sibling_name in nearer:
+    for sibling_key in nearer:
         try:
-            hidden = restr_bp.where_in_front(sibling_name, surface_key)
+            hidden = restr_bp.where_in_front(sibling_key, surface_key)
             hidden_over = hidden.mvals.filled(False).astype(bool)
         except Exception as exc:
             # One line here; the orchestrator logs the traceback when it fails
             # the image.
             IMAGE_LOGGER.error(
                 'Body %s: occlusion by %s could not be evaluated: %s',
-                body_key,
-                sibling_name,
+                surface_key,
+                sibling_key,
                 exc,
             )
             raise

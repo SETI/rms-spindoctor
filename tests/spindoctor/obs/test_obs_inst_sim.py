@@ -313,8 +313,8 @@ def test_a_block_without_photometry_or_a_noise_value_is_refused(key: str) -> Non
         obs.star_max_usable_vmag()
 
 
-def test_a_scene_that_publishes_no_scale_gets_the_default_scale() -> None:
-    """A body at a nearest-first range spans 10 km per pixel when no body states a scale."""
+def test_a_named_body_without_a_table_entry_gets_the_default_scale() -> None:
+    """A body the shape table lacks spans 10 km per pixel when no body states a scale."""
     obs = ObsSim.from_file('/tmp/scale.json', sim_params=_body_scene())
     inventory = obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']
     km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
@@ -329,3 +329,23 @@ def test_a_published_scale_sets_the_scenes_scale() -> None:
     inventory = obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']
     km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
     assert km_per_pixel == pytest.approx(3.0)
+
+
+def test_an_unnamed_body_gets_the_default_scale() -> None:
+    """A body with no name has no table entry, so it spans 10 km per pixel."""
+    scene = _body_scene()
+    del scene['bodies'][0]['name']
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
+    inventory = obs.inventory(['SIM-BODY-1'], return_type='full')['SIM-BODY-1']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(10.0)
+
+
+def test_a_named_body_in_the_shape_table_takes_the_scale_of_its_table_radius() -> None:
+    """RHEA drawn with a semi-axis of 20 px spans its table radius of 765 km over 20 px."""
+    scene = _body_scene()
+    scene['bodies'][0]['name'] = 'RHEA'
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
+    inventory = obs.inventory(['RHEA'], return_type='full')['RHEA']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(765.0 / 20.0)
