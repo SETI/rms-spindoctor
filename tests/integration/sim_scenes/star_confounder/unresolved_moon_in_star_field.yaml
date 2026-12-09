@@ -4,13 +4,7 @@ instrument: coiss_nac
 size_v: 200
 size_u: 200
 random_seed: 7
-exposure_sec: 0.68
-# The scene is shot through CL1 + CL2 for 0.68 s, the filter and exposure of a typical NAC
-# star-plus-small-moon astrometry frame (unresolved moons, stars in the field): the most
-# common broadband combination and its median exposure among 5902 real frames (Cassini ISS
-# index tables, gain state 2).
-detector:
-  filter: CL1+CL2
+exposure_sec: 1.0
 # Four navigable stars and a moon the navigator does not know about.  The moon,
 # 0.8 px across and set navigable: false, is drawn as a point source through the
 # PSF, a little brighter than the faintest star N1 and 5.7 px from it, so it
