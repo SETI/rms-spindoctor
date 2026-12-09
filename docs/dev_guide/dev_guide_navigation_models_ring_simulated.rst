@@ -173,8 +173,10 @@ observation's navigator view, ``obs.nav_params``:
   ``center_u`` (the projected ring center, in pixel-corner coordinates),
   ``opening_deg_obs`` (the observer's ring opening angle), ``node_deg`` (the image
   position angle of the line of nodes), and ``projection``. A perspective view takes the frame
-  center as its optical axis. ``opening_deg_sun`` lights the rendered ring and
+  center as its optical axis. The scene's ``sun`` block lights the rendered ring and
   doesn't affect the prediction.
+- ``ring_system.planet``: the model doesn't read it, so its predicted edges include the
+  arcs inside the planet's shadow, which the rendered ring leaves dark.
 - ``ring_system.range_km``: the ring system's distance, which becomes each emitted
   feature's subject range. When it is absent the range is infinite. A perspective view
   also divides it by ``ring_system.km_per_pixel`` to get the camera's distance in
@@ -189,7 +191,7 @@ observation's navigator view, ``obs.nav_params``:
 
 Every length is in ring-plane pixels and every angle in degrees (see
 :ref:`sim-ring-system`). The ring system's ``km_per_pixel`` turns lengths given in km into pixels, as
-above. ``phase_deg`` also crosses the boundary, but this model doesn't read it.
+above. Ring lighting comes from the scene's ``sun.phase_angle``.
 
 Implementation
 ==============

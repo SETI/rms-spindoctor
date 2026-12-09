@@ -1,8 +1,9 @@
 """The scene panels of the General tab.
 
 The scalar keys at the top level of the scene (image size, planted offset and roll,
-exposure, seeds, camera, timing, and the star catalog scatter), the background sky,
-the planted spacecraft-ephemeris error, and the test-only expected outcome.  Each panel
+exposure, seeds, camera, timing, and the star catalog scatter), the Sun, the
+background sky, the planted spacecraft-ephemeris error, and the test-only expected
+outcome.  Each panel
 is generated from the scene's field table.  The tab also holds :class:`PsfPreview`, an
 inset of the camera's star PSF.
 """
@@ -19,6 +20,7 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT, sim_instrument_names
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.idealized import SceneSun
 from spindoctor.sim.scene.truth import Expected, SkyCounts, SpkError
 from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.support.status_reason import NavStatusReason
@@ -110,6 +112,28 @@ def build_general_panel(
         on_edit=on_edit,
         title='Frame',
         choices={'instrument': instrument_choices, 'closest_planet': lambda _scene: _PLANETS},
+    )
+
+
+def build_sun_panel(
+    scene: Callable[[], dict[str, Any]], on_edit: Callable[[BlockPanel], None]
+) -> BlockPanel:
+    """Build the panel of the Sun's direction, ``sun``.
+
+    Parameters:
+        scene: Returns the scene being edited.
+        on_edit: Called with the panel after each edit of its controls.
+
+    Returns:
+        The panel.
+    """
+    return BlockPanel(
+        'sun',
+        SceneSun,
+        effective=lambda _scene: {},
+        scene=scene,
+        on_edit=on_edit,
+        title='Sun',
     )
 
 

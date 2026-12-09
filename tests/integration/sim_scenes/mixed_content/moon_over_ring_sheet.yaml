@@ -41,15 +41,16 @@ bodies:
     illumination_angle: 70.0
     phase_angle: 40.0
     range_km: 400000.0
+sun:
+  illumination_angle: 88.202262
+  phase_angle: 40.0
 ring_system:
   range_km: 600000.0
   km_per_pixel: 3.6
-  phase_deg: 40.0
   geometry:
     center_v: -1500.0
     center_u: 640.0
     opening_deg_obs: 25.0
-    opening_deg_sun: 20.0
     node_deg: 0.0
   features:
     - name: SHEET

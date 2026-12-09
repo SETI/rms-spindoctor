@@ -26,7 +26,6 @@ from spindoctor.schema import (
     Positive,
     PositiveInt,
     RuleError,
-    Unit,
     tagged,
 )
 from spindoctor.sim.scene.declare import Asymmetry, EditorHint, optional, required
@@ -49,7 +48,6 @@ __all__ = [
     'DEFAULT_RING_PHASE_G',
     'RingAzimuthal',
     'RingAzimuthalModulation',
-    'RingAzimuthalShadow',
     'RingAzimuthalSpokes',
     'RingFeature',
     'RingFeatureEdge',
@@ -299,33 +297,6 @@ class RingAzimuthalModulation:
 
 
 @dataclass(frozen=True, kw_only=True)
-class RingAzimuthalShadow:
-    """The planet's shadow on the rings: a darkened wedge of longitude.
-
-    Parameters:
-        start_deg: The wedge's starting longitude, in degrees.
-        extent_deg: The wedge's extent in longitude, in degrees.
-        darkness: The fraction of the brightness the shadow takes away.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    start_deg: Float | None = optional(
-        'truth',
-        "The wedge's starting longitude, in degrees from the ascending node.",
-        default=0.0,
-    )
-    extent_deg: Positive = required(
-        'truth',
-        "The wedge's extent in longitude, in degrees.",
-    )
-    darkness: Unit = required(
-        'truth',
-        'The fraction of the brightness the shadow takes away; 1 is black.',
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
 class RingAzimuthalSpokes:
     """A seeded field of spokes: wedges sharp in longitude and broad in radius.
 
@@ -382,7 +353,6 @@ class RingAzimuthal:
 
     Parameters:
         modulation: A low-frequency brightness modulation.
-        shadow: The planet's shadow.
         spokes: A seeded field of spokes.
     """
 
@@ -392,11 +362,6 @@ class RingAzimuthal:
         'truth',
         'A low-frequency brightness modulation in longitude.',
         when_absent='no modulation',
-    )
-    shadow: RingAzimuthalShadow | None = optional(
-        'truth',
-        "The planet's shadow: a darkened wedge of longitude.",
-        when_absent='no shadow',
     )
     spokes: RingAzimuthalSpokes | None = optional(
         'truth',
@@ -490,7 +455,7 @@ class RingSystem(IdealizedRingSystem):
     azimuthal: RingAzimuthal | None = optional(
         'truth',
         'Brightness structure in longitude that crosses the navigable edges: a '
-        "modulation, the planet's shadow, and spokes.",
+        'modulation and spokes.',
         when_absent='no azimuthal structure',
     )
     moonlets: tuple[RingMoonlet, ...] | None = optional(

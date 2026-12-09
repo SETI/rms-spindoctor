@@ -228,10 +228,8 @@ def _ring_psf_detector_scene(size: int) -> dict[str, Any]:
             'center_v': size / 2.0,
             'center_u': size / 2.0,
             'opening_deg_obs': 40.0,
-            'opening_deg_sun': 30.0,
             'node_deg': 30.0,
         },
-        'phase_deg': 60.0,
         'features': features,
     }
     return scene

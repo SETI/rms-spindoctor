@@ -55,7 +55,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import KW_ONLY, dataclass, replace
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 
@@ -68,7 +68,9 @@ __all__ = [
     'ring_los_depth',
     'ring_plane_from_sky',
     'ring_radial_scale',
+    'ring_sight_rays',
     'ring_sky_from_plane',
+    'ring_view_axes',
     'ring_view_cosine',
 ]
 
@@ -435,6 +437,74 @@ def ring_view_cosine(
     px, py, pz = camera.position
     reach = np.sqrt((x - px) ** 2 + (y - py) ** 2 + pz * pz)
     return cast(NDArrayFloatType, abs(pz) / reach)
+
+
+def ring_view_axes(
+    projection: RingProjection,
+) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
+    """The ring-plane frame's axes in the frame seen along the line of sight to the center.
+
+    That frame is ``(p, q, w)``: ``p`` along ``+u`` and ``q`` along ``-v`` (up the image)
+    as they appear at the ring center, and ``w`` toward the observer.  It is the frame in
+    which the opening angle and node angle are defined, so the angle between the Sun and
+    the observer at the ring center, the phase angle, is measured in it.  A perspective
+    view shares it with the orthographic one: the ring center's offset from the optical
+    axis does not turn it.
+
+    Parameters:
+        projection: The view, of which only the opening angle and the node angle are read.
+
+    Returns:
+        The unit vectors along the line of nodes, along the in-plane direction 90
+        degrees of longitude past it, and along the north normal.
+    """
+    sin_b = math.sin(math.radians(projection.opening_deg_obs))
+    cos_b = math.cos(math.radians(projection.opening_deg_obs))
+    sin_n = math.sin(math.radians(projection.node_deg))
+    cos_n = math.cos(math.radians(projection.node_deg))
+    return (
+        (cos_n, sin_n, 0.0),
+        (-sin_n * sin_b, cos_n * sin_b, -cos_b),
+        (-sin_n * cos_b, cos_n * cos_b, sin_b),
+    )
+
+
+def ring_sight_rays(
+    dv: NDArrayFloatType, du: NDArrayFloatType, *, projection: RingProjection
+) -> tuple[
+    tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+    tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+]:
+    """Each pixel's line of sight, from the observer into the scene, in ring-plane axes.
+
+    The point ``origin + t * direction`` is on the line of sight for ``t >= 0``, and a
+    larger ``t`` is farther from the observer.  Orthographically every direction is the
+    same and the origin is the point of the line over the pixel at the ring center's
+    depth.  In perspective every line starts at the camera.  The axes are the ring
+    frame's, with the ring center at the origin.
+
+    Parameters:
+        dv: Pixel offsets from the ring center along ``v``.
+        du: The same pixels' offsets along ``u``.
+        projection: The view.
+
+    Returns:
+        ``(origin, direction)``, each as three components that broadcast with ``dv``
+        and ``du``.  The directions are not normalized.
+    """
+    if not projection.perspective:
+        axes = ring_view_axes(projection)
+        origin = tuple(du * axes[i][0] - dv * axes[i][1] for i in range(3))
+        direction = tuple(np.full(np.shape(du + dv), -axes[i][2]) for i in range(3))
+        return cast(Any, origin), cast(Any, direction)
+    camera = _camera(projection)
+    view_u = (du + camera.axis_du) / camera.focal
+    view_v = (dv + camera.axis_dv) / camera.focal
+    origin = tuple(np.full(np.shape(view_u + view_v), camera.position[i]) for i in range(3))
+    direction = tuple(
+        camera.axis_k[i] + view_u * camera.axis_u[i] + view_v * camera.axis_v[i] for i in range(3)
+    )
+    return cast(Any, origin), cast(Any, direction)
 
 
 def ring_radial_scale(

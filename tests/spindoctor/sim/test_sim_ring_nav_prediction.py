@@ -57,7 +57,6 @@ def _scene(feature: dict[str, Any], *, perspective: bool = False, **extra: Any) 
         _CENTER + 20.0 if perspective else _CENTER,
         [feature],
         opening_deg_obs=35.0,
-        opening_deg_sun=25.0,
         node_deg=25.0,
         **({'range_km': 400.0, 'km_per_pixel': 1.0} if perspective else {}),
     )

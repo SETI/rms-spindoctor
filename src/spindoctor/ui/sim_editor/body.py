@@ -11,8 +11,8 @@ list.  Its controls are generated from the typed body
 - Textures: the albedo texture with its spots, the disc texture with its storms, and the
   transits.
 - Atmosphere: the haze, with its symmetry-breaking terms and its clouds.
-- Navigator: the body-shape keys given to the navigator, and the values of the
-  navigator's override.
+- Navigator: the body-shape keys given to the navigator, the values of the
+  navigator's override, and whether the navigator is told about the body.
 
 An unset row shows the value used by the renderer: the frame center for the center,
 the smaller of semi-axes a and b for semi-axis c, the range given by the entry's
@@ -125,6 +125,7 @@ BODY_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
             'albedo_variation',
             'shape_class_hint',
             'nav_override',
+            'navigable',
         ),
     ),
 )
