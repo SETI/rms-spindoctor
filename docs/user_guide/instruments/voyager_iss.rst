@@ -346,9 +346,10 @@ frozen segment never reads the baseline at its record epochs.
 **A case that produces** ``no_reproducing_baseline``. The reader finds an image's
 pointing record at the image's own clock count, within 1.2 seconds, and carries nothing
 from one image to the next. The check that picks a baseline kernel looks up the
-pointing at the exposure midtime instead. Where the record nearest the midtime is
-another image's, no kernel reproduces the attitude the navigation recorded, and
-the image is refused rather than corrected against a baseline it did not use.
+pointing near the exposure midtime instead. Where no record it finds there has the
+attitude the navigation recorded, as when the only one is another image's with a
+different attitude, no kernel reproduces that attitude, and the image is refused
+rather than corrected against a baseline it did not use.
 Its pixel offset in the metadata is unaffected.
 
 **Interpolation error.** None, for the reason above. A Voyager segment
