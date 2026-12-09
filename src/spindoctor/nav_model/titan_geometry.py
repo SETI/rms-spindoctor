@@ -937,7 +937,8 @@ def _striped_occlusion(
             raise
         body = occluder_mask_for_body(
             strip_bp,
-            TITAN_BODY_NAME,
+            obs.oops_key(TITAN_BODY_NAME),
+            obs.oops_surface_key(TITAN_BODY_NAME),
             sibling_ranges,
             subject_range_km,
             oversample_v=1,

@@ -108,6 +108,11 @@ class NavModel(NavBase, ABC):
         return self._metadata
 
     @classmethod
+    def applies_to(cls, obs: ObsSnapshotInst) -> bool:
+        """Whether this class builds models for ``obs``: its ``inputs`` is the obs's source."""
+        return cls.inputs == obs.model_source
+
+    @classmethod
     def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return concrete NavModel instances applicable to ``obs``.
 
@@ -199,6 +204,6 @@ def build_models_for_obs(obs: ObsSnapshotInst) -> list[NavModel]:
     """
     out: list[NavModel] = []
     for cls in NavModel._registry:
-        if cls.inputs == obs.model_source:
+        if cls.applies_to(obs):
             out.extend(cls.instances_for_obs(obs, config=obs.config))
     return out
