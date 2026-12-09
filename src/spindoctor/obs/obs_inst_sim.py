@@ -108,6 +108,8 @@ class OopsBodyNames:
 
     body: str
     light: str
+    scene_range_km: float
+    """The body's range as the scene states it, before the frame's distance stretch."""
 
 
 def _is_ellipsoid(body: IdealizedBody) -> bool:
@@ -246,7 +248,9 @@ def build_oops_geometry(
             Ellipsoid(body_id, frame_id, (semi_c * angular, semi_b * angular, semi_a * angular)),
             max(semi_a, semi_b, semi_c) * angular,
         )
-        names[name.upper()] = OopsBodyNames(body=body_id, light=light_id)
+        names[name.upper()] = OopsBodyNames(
+            body=body_id, light=light_id, scene_range_km=_body_range_km(body, index)
+        )
     return fov, observer_id, names
 
 
@@ -309,6 +313,22 @@ class ObsSim(ObsSnapshotInst):
         given = {name: self._oops_names[name.upper()].body for name in bodies}
         found = cast(dict[str, Any], super().inventory(list(given.values()), *args, **kwargs))
         return {name: found[body_id] for name, body_id in given.items() if body_id in found}
+
+    def body_range_km(self, body_name: str, oops_range_km: float) -> float:
+        """The body's range as the scene states it, the unit a mesh body's range is in.
+
+        Oops holds each ellipsoid body at its range times the frame's stretch, so the
+        inventory's range is not comparable with a mesh body's.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+            oops_range_km: The range of the body in the oops inventory.
+
+        Returns:
+            The scene's range for the body.
+        """
+        del oops_range_km
+        return self._oops_names[body_name.upper()].scene_range_km
 
     @staticmethod
     def from_file(

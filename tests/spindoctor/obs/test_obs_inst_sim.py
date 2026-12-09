@@ -349,3 +349,15 @@ def test_a_named_body_in_the_shape_table_takes_the_scale_of_its_table_radius() -
     inventory = obs.inventory(['RHEA'], return_type='full')['RHEA']
     km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
     assert km_per_pixel == pytest.approx(765.0 / 20.0)
+
+
+def test_body_range_is_the_scene_range_not_the_stretched_distance() -> None:
+    """A body's model range is its scene range, though oops holds it farther."""
+    scene = _body_scene()
+    body = cast(list[dict[str, Any]], scene['bodies'])[0]
+    body['range_km'] = 2.0
+    body['km_per_pixel'] = 10.0
+    obs = ObsSim.from_file('sim://range', sim_params=scene)
+    oops_range = float(obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']['range'])
+    assert oops_range > 2.0
+    assert obs.body_range_km('PEBBLE', oops_range) == 2.0

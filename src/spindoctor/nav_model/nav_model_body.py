@@ -873,7 +873,9 @@ class NavModelBody(NavModelBodyBase):
         self._metadata['sub_observer_lat_deg'] = sub_observer_lat
         self._metadata['phase_angle_deg'] = phase_angle_deg
         self._phase_angle_factor = float(np.sin(np.radians(phase_angle_deg)))
-        self._subject_range_km = float(inventory.get('range', float('inf')))
+        self._subject_range_km = obs.body_range_km(
+            body_name, float(inventory.get('range', float('inf')))
+        )
 
         bb_area = float(inventory['u_pixel_size'] * inventory['v_pixel_size'])
         self._metadata['bbox_area_px'] = bb_area

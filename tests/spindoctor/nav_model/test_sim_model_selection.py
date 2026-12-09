@@ -207,3 +207,12 @@ def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
         'NavModelTitan',
         'NavModelTitanSimulated',
     ]
+
+
+def test_sim_ellipsoid_body_model_ranges_in_the_scene_unit() -> None:
+    """An ellipsoid's model range is the scene's, though oops holds it at a stretched distance."""
+    body = {**_body('RHEA', 48.0), 'range_km': 2.0, 'km_per_pixel': 10.0}
+    obs = _sim_obs([body])
+    model = next(m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody))
+    model.create_model()
+    assert cast(Any, model)._subject_range_km == 2.0

@@ -102,6 +102,9 @@ def test_sim_limb_navigation_recovers_offset() -> None:
 # below the mask's for a body 120 px across, and a rim 0.7 px thick accounts for it.
 _RIM_AREA_RATIO_RANGE = (0.96, 1.0)
 _CENTROID_TOLERANCE_PX = 0.05
+# A reflected or rotated outline keeps the area and the centroid of a centered body and
+# loses its shared area; the rim accounts for the 3% the model's weighted edge leaves.
+_MIN_OVERLAP_FRACTION = 0.96
 
 
 @pytest.mark.parametrize(
@@ -126,6 +129,7 @@ def test_production_model_limb_matches_rendered_limb(body: dict[str, float]) -> 
     comparison = compare_model_to_render(scene, 'RHEA')
     assert _RIM_AREA_RATIO_RANGE[0] < comparison.area_ratio < _RIM_AREA_RATIO_RANGE[1]
     assert max(abs(x) for x in comparison.centroid_error_vu) < _CENTROID_TOLERANCE_PX
+    assert comparison.overlap_fraction > _MIN_OVERLAP_FRACTION
 
 
 def test_planted_renderer_outline_error_shows_in_the_comparison() -> None:

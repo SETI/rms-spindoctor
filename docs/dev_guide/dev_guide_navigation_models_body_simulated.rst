@@ -71,15 +71,16 @@ navigates a real frame. This model builds only for the bodies the observation re
 in oops, which are the polyhedral meshes that oops cannot draw. The observation answers that
 question through ``is_in_oops``, and the model does not repeat the shape test.
 
-The observation also fixes the pixel scale of the synthetic oops frame, from the first body
-of the scene that gives one. A body that publishes ``km_per_pixel`` has that value. Otherwise
-a named body that the body-shape table lists has the table's radius over its first semi-axis
-in pixels. A scene whose bodies give no scale by those rules has 10 km per pixel.
+The observation also fixes the pixel scale of the synthetic oops frame, from the first ellipsoid
+body of the navigator's view that gives one. A body that publishes ``km_per_pixel`` has that
+value. Otherwise a named body that the body-shape table lists has the table's radius over its
+first semi-axis in pixels. A scene whose ellipsoid bodies give no scale by those rules has 10 km
+per pixel.
 
 The production model assumes the Lambert law. A body drawn with another law (the default
-simulated law is Lommel-Seeliger, which is brightest at the limb) shows a limb fit error
-of a fraction of a pixel along the direction of the light. That error is a property of the
-production model, and the simulator reports it without correcting it.
+simulated law is ``lunar_lambert``, and ``lommel_seeliger``, which is brightest at the limb, is
+another) shows a limb fit error of a fraction of a pixel along the direction of the light. That
+error is a property of the production model, and the simulator reports it without correcting it.
 
 Theory
 ======

@@ -262,6 +262,7 @@ def test_phase_sweep_recovers_every_phase() -> None:
     of the disc is lit, too little for a disc, and the limb fit alone answers.
     """
     rows = [row for row in _rows('phase_regular_body') if row.value != _PHASE_LIMB_ALONE_DEG]
+    assert [row.value for row in rows] == [0.0, 30.0, 60.0, 90.0, 120.0]
     for row in rows:
         assert row.offset_error_px is not None
         limit = _PHASE_LIMB_RECOVERY_TOLERANCE_PX if row.value == 120.0 else _RECOVERY_TOLERANCE_PX

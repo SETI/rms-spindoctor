@@ -148,6 +148,11 @@ class OopsSeam:
         del body_name
         return True
 
+    def body_range_km(self, body_name: str, oops_range_km: float) -> float:
+        """The oops range, as for a real frame."""
+        del body_name
+        return oops_range_km
+
     def candidate_bodies(self, config: Config) -> list[str]:
         """The closest planet and its satellites, by the real frame's own default."""
         return ObsSnapshotInst.candidate_bodies(cast(Any, self), config)

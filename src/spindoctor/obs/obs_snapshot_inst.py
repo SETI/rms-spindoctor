@@ -68,6 +68,19 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         del body_name
         return True
 
+    def body_range_km(self, body_name: str, oops_range_km: float) -> float:
+        """The range of a body in the unit the models compare ranges in.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+            oops_range_km: The range of the body in the oops inventory.
+
+        Returns:
+            The oops range, for a real frame.
+        """
+        del body_name
+        return oops_range_km
+
     def oops_surface_key(self, body_name: str) -> str:
         """The key of a body's surface alone, without its light source.
 

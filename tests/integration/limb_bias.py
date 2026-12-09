@@ -186,10 +186,18 @@ class SilhouetteComparison:
     centroid_error_vu: tuple[float, float]
     """The predicted centroid minus the rendered one, in pixels."""
 
+    overlap_px: float
+    """The area the two share: the sum over pixels of the smaller of the two weights."""
+
     @property
     def area_ratio(self) -> float:
         """Predicted area over rendered area."""
         return self.model_area_px / self.render_area_px
+
+    @property
+    def overlap_fraction(self) -> float:
+        """The shared area over the rendered area; a reflected outline lowers it."""
+        return self.overlap_px / self.render_area_px
 
 
 def compare_model_to_render(sim_params: dict[str, Any], body_name: str) -> SilhouetteComparison:
@@ -203,7 +211,7 @@ def compare_model_to_render(sim_params: dict[str, Any], body_name: str) -> Silho
         body_name: The body to compare.
 
     Returns:
-        The areas and the centroid difference.
+        The areas, the centroid difference, and the shared area.
     """
     obs, truth = ObsSim.from_file_with_truth('sim://limb_bias', sim_params=sim_params)
     model = next(m for m in build_models_for_obs(obs) if m.name == f'body:{body_name}')
@@ -222,6 +230,7 @@ def compare_model_to_render(sim_params: dict[str, Any], body_name: str) -> Silho
         model_area_px=float(predicted.sum()),
         render_area_px=float(rendered.sum()),
         centroid_error_vu=(float(delta[0]), float(delta[1])),
+        overlap_px=float(np.minimum(predicted, rendered).sum()),
     )
 
 
