@@ -31,7 +31,7 @@ def _star_obs(
     *,
     spacecraft: str = '2',
     detector: str = 'NAC',
-    filter_name: str = 'CLEAR',
+    filter_name: str | None = 'CLEAR',
     texp: float = 1.0,
     gain: str = 'LO',
 ) -> ObsVoyagerISS:
@@ -39,10 +39,12 @@ def _star_obs(
     return bare_observation(
         ObsVoyagerISS,
         {},
-        subfields={'header_dict': VicarLabelStandIn(LAB03=_LAB03.format(gain=gain))},
+        subfields={
+            'header_dict': VicarLabelStandIn(LAB03=_LAB03.format(gain=gain)),
+            **({} if filter_name is None else {'filter': filter_name}),
+        },
         spacecraft=int(spacecraft),
         detector=detector,
-        filter=filter_name,
         texp=texp,
         _config=DEFAULT_CONFIG,
         _camera_block=packaged_camera('voyager_iss', f'vgiss_{spacecraft}_{detector.lower()}'),
@@ -134,6 +136,12 @@ def test_a_filter_the_camera_lacks_is_refused() -> None:
         ),
     ):
         _star_obs(filter_name='SODIUM').star_max_usable_vmag()
+
+
+def test_a_label_without_a_filter_is_refused() -> None:
+    """A host that carries no filter gives the tables an empty filter, which they lack."""
+    with pytest.raises(ValueError, match=r"filter_mag_offset has no entry for the filter ''"):
+        _star_obs(filter_name=None).star_max_usable_vmag()
 
 
 def test_a_label_without_a_gain_state_is_refused() -> None:

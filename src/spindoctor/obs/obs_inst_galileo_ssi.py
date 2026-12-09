@@ -190,7 +190,8 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
         Raises:
             ValueError: If the label does not give a gain state or telemetry format the
                 camera has, or the block has no ``star_photometry``, or its tables leave
-                out the frame's readout mode, filter, or gain state.
+                out the frame's readout mode, filter, or gain state.  A label that gives
+                no filter leaves the filter empty, which the tables lack.
         """
         if self.texp <= 0.0:
             return -math.inf
@@ -205,7 +206,7 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
             where=_STAR_PHOTOMETRY,
             gain_state=gain_item,
             mode=mode,
-            filter_name=self.filter,
+            filter_name=self.subfields.get('filter', ''),
         )
 
     @property

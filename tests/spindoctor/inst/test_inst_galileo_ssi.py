@@ -22,7 +22,7 @@ from spindoctor.obs.obs_inst_galileo_ssi import ObsGalileoSSI
 
 def _star_obs(
     *,
-    filter_name: str = 'CLEAR',
+    filter_name: str | None = 'CLEAR',
     texp: float = 1.0,
     gain: str = '10K',
     tlmfmt: str = 'HCM',
@@ -37,7 +37,7 @@ def _star_obs(
     return bare_observation(
         ObsGalileoSSI,
         {'GAIN_MODE_ID': gain, 'TELEMETRY_FORMAT_ID': tlmfmt},
-        filter=filter_name,
+        subfields={} if filter_name is None else {'filter': filter_name},
         texp=texp,
         _config=DEFAULT_CONFIG,
         _camera_block=packaged_camera('galileo_ssi', **block_changes),
@@ -103,6 +103,12 @@ def test_a_filter_without_an_offset_is_refused() -> None:
         match=r"star_photometry\.filter_mag_offset has no entry for the filter 'IR-1234'",
     ):
         _star_obs(filter_name='IR-1234').star_max_usable_vmag()
+
+
+def test_a_label_without_a_filter_is_refused() -> None:
+    """A host that carries no filter gives the tables an empty filter, which they lack."""
+    with pytest.raises(ValueError, match=r"filter_mag_offset has no entry for the filter ''"):
+        _star_obs(filter_name=None).star_max_usable_vmag()
 
 
 def test_a_camera_block_without_star_photometry_is_refused() -> None:

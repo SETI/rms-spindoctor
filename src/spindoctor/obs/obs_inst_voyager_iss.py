@@ -238,7 +238,8 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
         Raises:
             ValueError: If the label does not give a gain state, or the block has no
                 ``star_photometry``, or its tables leave out the frame's filter or gain
-                state.
+                state.  A label that gives no filter leaves the filter empty, which the
+                tables lack.
         """
         if self.texp <= 0.0:
             return -math.inf
@@ -251,7 +252,7 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
             where=self._star_photometry_path,
             gain_state=_GAIN_STATES[match.group('gain')],
             mode=_READOUT_MODE,
-            filter_name=self.filter,
+            filter_name=self.subfields.get('filter', ''),
         )
 
     def star_psf_sigma(self) -> float:
