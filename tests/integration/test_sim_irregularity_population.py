@@ -63,6 +63,9 @@ def _draw(
         noise_seed: The scene key ``noise_seed``, or None for the scene's own draw.
         lumpiness: The walk step, as a ``mesh_lumpiness`` value the sweep contains.
         mesh_seeds: The mesh seeds to navigate at that step.
+
+    Raises:
+        ValueError: If the sweep does not hold exactly one step at ``lumpiness``.
     """
     spec = load_sweep(_SWEEP_PATH)
     extreme = [params for value, params in build_sweep_params(spec) if value == lumpiness]
