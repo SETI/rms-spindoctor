@@ -5727,11 +5727,12 @@ sites. It compares each ``noise`` key and each ``detector`` key with the
 are equal on purpose, the scene lists the truth paths in
 ``published_equals_truth``, which silences those warnings. A listed path whose
 values differ fails validation, so an opt-out can't outlive its reason. The
-scene editor carries the list through but doesn't edit it. When an edit
+scene editor lists the declarations on the General tab, each with a remove button, and
+has no control to add one. When an edit
 separates a listed pair, the path stays in the list, so validation refuses the
 scene: the status bar gives the reason, and Save Scene refuses to write the file
-and shows the reason in its error dialog. The author corrects the list in the
-scene file.
+and shows the reason in its error dialog. The author removes the stale path with its
+button.
 
 .. _sim-catalog-workflow:
 
@@ -6194,7 +6195,8 @@ loaded scene carries through unedited:
 * ``instrument_config``, the overrides of the camera's published values, set in YAML
   only;
 * ``published_equals_truth``, the key paths that a scene declares equal on purpose in
-  its own keys and in ``instrument_config``, set in YAML only;
+  its own keys and in ``instrument_config``, which the General tab lists with a remove
+  button on each path and no control to add one;
 * ``expected.techniques``, each navigation technique's expected result keyed by the
   technique's name, set in YAML only; and
 * ``schema_version`` and ``scene_name``, which the save writes from the file format's

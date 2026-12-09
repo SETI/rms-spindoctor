@@ -5,7 +5,8 @@ exposure, seeds, camera, timing, and the star catalog scatter), the Sun, the
 background sky, the planted spacecraft-ephemeris error, and the test-only expected
 outcome.  Each panel
 is generated from the scene's field table.  The tab also holds :class:`PsfPreview`, an
-inset of the camera's star PSF.
+inset of the camera's star PSF, and :class:`TruthDeclarationsPanel`, the list of paths
+the scene declares equal to their published values, each with a remove button.
 """
 
 from collections.abc import Callable, Mapping
@@ -14,7 +15,7 @@ from typing import Any
 import numpy as np
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QImage, QPixmap
-from PyQt6.QtWidgets import QGroupBox, QLabel, QVBoxLayout
+from PyQt6.QtWidgets import QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT, sim_instrument_names
@@ -22,6 +23,7 @@ from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized import SceneSun
 from spindoctor.sim.scene.truth import Expected, SkyCounts, SpkError
+from spindoctor.sim.scene.truth_echo import stale_truth_declarations
 from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.support.status_reason import NavStatusReason
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel
@@ -281,3 +283,137 @@ class PsfPreview:
         )
         self.image_label.setPixmap(pixmap)
         self.info_label.setText(f'sigma = {sigma:.2f} px    FWHM = {2.3548 * sigma:.2f} px')
+
+
+class TruthDeclarationsPanel:
+    """The scene's ``published_equals_truth`` declarations, each with a remove button.
+
+    The panel has no add control: a declaration only means something beside the
+    ``instrument_config`` override that repeats the truth value, and ``instrument_config``
+    is set in the scene file.  A declaration that has gone stale is marked, and the
+    validator's refusal of it shows in the panel, so the operator can remove it and
+    clear the refusal.  Removing one declaration leaves every other declaration as
+    loaded.
+
+    Parameters:
+        scene: Returns the scene being edited.
+        on_edit: Called with the panel after a declaration is removed.
+    """
+
+    #: The scene key the panel edits.
+    key = 'published_equals_truth'
+
+    def __init__(self, scene: Callable[[], dict[str, Any]], on_edit: Callable[[Any], None]) -> None:
+        """Build the group, the declaration rows, and the refusal line."""
+        self._scene = scene
+        self._on_edit = on_edit
+        self._paths: list[str] = []
+        self._stale: set[str] = set()
+        # A value that is not a list is the validator's to refuse, and the panel leaves it.
+        self._not_a_list = False
+        self._group = QGroupBox('Declared equal to published values')
+        layout = QVBoxLayout(self._group)
+        self._rows = QVBoxLayout()
+        layout.addLayout(self._rows)
+        #: The lines of a refusal about the declarations, hidden while there are none.
+        self.refusal = QLabel()
+        self.refusal.setWordWrap(True)
+        self.refusal.setStyleSheet('color: #c62828;')
+        self.refusal.hide()
+        layout.addWidget(self.refusal)
+        self._group.hide()
+
+    @property
+    def widget(self) -> QWidget:
+        """The panel's group box, hidden while the scene declares nothing."""
+        return self._group
+
+    @property
+    def paths(self) -> list[str]:
+        """The declared truth paths, in the scene's order."""
+        return list(self._paths)
+
+    @property
+    def stale_paths(self) -> list[str]:
+        """The declared truth paths marked stale, in the scene's order."""
+        return [path for path in self._paths if path in self._stale]
+
+    def remove(self, path: str) -> None:
+        """Remove one declaration and tell the window.
+
+        Parameters:
+            path: The declared truth path to remove; every other path stays.
+        """
+        self._paths.remove(path)
+        self._stale.discard(path)
+        self._rebuild()
+        self._on_edit(self)
+
+    def _rebuild(self) -> None:
+        """Show one row for each declared path, marking the stale ones."""
+        while self._rows.count():
+            item = self._rows.takeAt(0)
+            widget = item.widget() if item is not None else None
+            if widget is not None:
+                widget.deleteLater()
+        for path in self._paths:
+            row = QWidget()
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            label = QLabel(f'{path} (stale)' if path in self._stale else path)
+            if path in self._stale:
+                label.setStyleSheet('color: #c62828;')
+            row_layout.addWidget(label, stretch=1)
+            button = QPushButton('Remove')
+            button.setObjectName(f'remove_{path}')
+            button.clicked.connect(lambda _checked=False, p=path: self.remove(p))
+            row_layout.addWidget(button)
+            self._rows.addWidget(row)
+        self._group.setVisible(bool(self._paths))
+
+    def load(self, scene: Mapping[str, Any]) -> None:
+        """Show the scene's declarations."""
+        value = scene.get(self.key)
+        self._not_a_list = value is not None and not isinstance(value, list | tuple)
+        self._paths = [str(path) for path in value] if isinstance(value, list | tuple) else []
+        self._stale = set()
+        self.refusal.hide()
+        self._rebuild()
+
+    def save(self, scene: dict[str, Any]) -> None:
+        """Write the declarations into the scene, removing the key when none remain."""
+        if self._not_a_list:
+            return
+        if self._paths:
+            scene[self.key] = list(self._paths)
+        else:
+            scene.pop(self.key, None)
+
+    def show_effective(self, scene: Mapping[str, Any]) -> None:
+        """Clear the stale marks, since validation accepts the scene."""
+        if self._stale:
+            self._stale = set()
+            self._rebuild()
+
+    def show_refusal(self, error: SimSceneValidationError | None) -> None:
+        """Show each line of a refusal about the declarations, and mark the stale ones.
+
+        Parameters:
+            error: Why validation refuses the scene, or None when it accepts it.
+        """
+        lines: list[str] = []
+        stale: set[str] = set()
+        if error is not None:
+            lines = [
+                line.partition(': ')[2] for line in str(error).splitlines() if self.key in line
+            ]
+            if lines:
+                try:
+                    stale = set(stale_truth_declarations(self._scene())) & set(self._paths)
+                except (SimSceneValidationError, TypeError, AttributeError):
+                    stale = set()
+        if stale != self._stale:
+            self._stale = stale
+            self._rebuild()
+        self.refusal.setText('\n'.join(lines))
+        self.refusal.setVisible(bool(lines))

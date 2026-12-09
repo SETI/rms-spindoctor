@@ -17,6 +17,7 @@ from ruamel.yaml import YAML
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
+from spindoctor.sim.scene.validate import validate_sim_params
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
@@ -375,6 +376,59 @@ def test_save_scene_with_a_stale_declaration_shows_the_refusal(
     )
     model.scene_files.save()
     assert "published_equals_truth lists ['noise.read_noise_dn']" in ''.join(shown)
+
+
+def _stale_scene_loaded(model: Any) -> None:
+    """Load a scene whose noise.read_noise_dn declaration is stale next to a valid one."""
+    _declare_then_edit_read_noise(model)
+    model.apply_scene(model.sim_params)
+
+
+def test_the_declarations_panel_marks_and_explains_a_stale_declaration(model: Any) -> None:
+    """A stale declaration is marked in its row and its refusal shows in the panel."""
+    _stale_scene_loaded(model)
+    panel = model._declarations_panel
+    assert panel.stale_paths == ['noise.read_noise_dn']
+    assert 'published_equals_truth lists' in panel.refusal.text()
+
+
+def test_removing_a_stale_declaration_lets_the_scene_validate_and_save(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
+) -> None:
+    """The remove button deletes the stale path, so the scene validates and saves."""
+    _stale_scene_loaded(model)
+    model._declarations_panel.remove('noise.read_noise_dn')
+    validate_sim_params(model.sim_params)
+    out = tmp_path / 'fixed.yaml'
+    monkeypatch.setattr(
+        QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
+    )
+    monkeypatch.setattr(QMessageBox, 'critical', staticmethod(lambda *a, **k: None))
+    model.scene_files.save()
+    assert out.exists()
+
+
+def test_removing_one_declaration_keeps_the_others(model: Any) -> None:
+    """The scene keeps every declaration but the removed one, in order."""
+    _stale_scene_loaded(model)
+    model._declarations_panel.remove('noise.read_noise_dn')
+    assert model.sim_params['published_equals_truth'] == ['detector.saturation_dn']
+
+
+def test_removing_the_last_declaration_drops_the_key(model: Any) -> None:
+    """Removing every declaration leaves the scene without the key."""
+    _stale_scene_loaded(model)
+    model._declarations_panel.remove('noise.read_noise_dn')
+    model._declarations_panel.remove('detector.saturation_dn')
+    assert 'published_equals_truth' not in model.sim_params
+
+
+def test_a_declaration_round_trips_through_the_panel_unchanged(model: Any) -> None:
+    """A load and a save of the declarations panel keeps every path, in order."""
+    _stale_scene_loaded(model)
+    scene: dict[str, Any] = {}
+    model._declarations_panel.save(scene)
+    assert scene['published_equals_truth'] == ['detector.saturation_dn', 'noise.read_noise_dn']
 
 
 def test_load_scene_populates_model(
