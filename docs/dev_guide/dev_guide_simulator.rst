@@ -3514,8 +3514,9 @@ at about two thirds of that on average. A lumpiness of 0.4
 therefore plants a non-ellipsoidal shape error of 5% of the radius RMS on every
 seed. A scene refuses a lumpiness above 1. At 1 the farthest vertex measured 1.69
 times the unit radius at detail octaves 0, 2, and 4 (200 seeds each) and 1.60 at
-octaves 6 (20 seeds) and 8 (10 seeds), so the renderer's drawing box for a small mesh
-stays within twice the body's semi-axes. The unit test repeats the check at octaves 0,
+octaves 6 (20 seeds) and 8 (10 seeds). The renderer sizes a small mesh's drawing box
+from its farthest vertex, so at this limit the box stays within twice the body's
+semi-axes. The unit test repeats the check at octaves 0,
 2, and 4 on 60 seeds; the finer octaves take too long per mesh for the unit suite.
 
 The expected per-degree RMS shares, ``_BASE_DEGREE_RMS`` in the module
