@@ -92,13 +92,13 @@ _CLASSIFIED_DIRS: tuple[tuple[str, dict[KernelClass, int]], ...] = tuple(
     zip(
         _CLASSIFIED_DIR_NAMES,
         (
-            {KernelClass.RECONSTRUCTED: 998},
+            {KernelClass.RECONSTRUCTED: 1003},
             {KernelClass.RECONSTRUCTED: 31},
             {KernelClass.RECONSTRUCTED: 64},
             {KernelClass.GAPFILL: 15},
             {KernelClass.PREDICTED: 104},
             {KernelClass.PREDICTED: 104},
-            {KernelClass.RECONSTRUCTED: 1, KernelClass.UNCLASSIFIED: 29},
+            {KernelClass.RECONSTRUCTED: 1, KernelClass.UNCLASSIFIED: 32},
             {KernelClass.PREDICTED: 1, KernelClass.UNCLASSIFIED: 1},
             {KernelClass.UNCLASSIFIED: 10},
             {KernelClass.UNCLASSIFIED: 52},
@@ -285,7 +285,7 @@ def test_the_cassini_holdings_classify_every_kernel_but_none_as_unclassified() -
     ]
     counts = Counter(kernel_class_for_basename(name) for name in cassini)
     assert dict(counts) == {
-        KernelClass.RECONSTRUCTED: 1093,
+        KernelClass.RECONSTRUCTED: 1098,
         KernelClass.GAPFILL: 15,
         KernelClass.PREDICTED: 208,
     }
@@ -317,4 +317,4 @@ def test_no_holdings_basename_declares_two_classes() -> None:
         for directory, _ in _CLASSIFIED_DIRS
         for name in _holdings_basenames(directory)
     ]
-    assert len(classified) == 1410
+    assert len(classified) == 1418
