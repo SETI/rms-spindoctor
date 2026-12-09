@@ -381,7 +381,12 @@ Shipping subclasses:
 - :class:`~spindoctor.obs.obs_inst_sim.ObsSim` — simulated-image observation
   backed by a validated YAML scene (bodies, rings, stars); renders the frame with
   the simulator's renderer and exposes the navigator the filtered idealized scene view
-  ``obs.nav_params`` (see :doc:`dev_guide_simulator`).
+  ``obs.nav_params`` (see :doc:`dev_guide_simulator`). Its ellipsoid bodies are also
+  registered in oops under identifiers of their own, so the production body
+  model can navigate them. The observation answers four questions for that model:
+  ``has_oops_bodies`` (whether any body is in oops), ``is_in_oops`` (whether one body is),
+  ``oops_key`` (the key a backplane takes for a body and its Sun), and ``oops_surface_key``
+  (the key of the body's surface alone). A real observation answers with the body's name.
 
 Each subclass overrides :meth:`~spindoctor.obs.obs_inst.ObsInst.from_file` to pull the right
 ``oops`` host, wires up the per-instrument PSF and photometric window, and forwards

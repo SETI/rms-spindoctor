@@ -62,9 +62,19 @@ low plateau -- see ``config_300_navigation_techniques.yaml``), and a terminator 
 which is the condition on which trust in its confidences depends.
 
 The model overrides :meth:`~spindoctor.nav_model.nav_model.NavModel.instances_for_obs` to build
-one instance per body of a simulated observation. Its ``inputs`` is ``'scene_view'``, so a
-simulated frame's bodies come from this model and never from
-:class:`~spindoctor.nav_model.nav_model_body.NavModelBody`, which needs SPICE.
+one instance per body of a simulated observation that oops does not hold. Its ``inputs`` is
+``'scene_view'``. A simulated frame's ellipsoid bodies are held in oops by
+:class:`~spindoctor.obs.obs_inst_sim.ObsSim`, which registers an observer, each body with its
+Sun, and a field of view built only from the navigator's view of the scene, so
+:class:`~spindoctor.nav_model.nav_model_body.NavModelBody` navigates them exactly as it
+navigates a real frame. This model builds only for the bodies the observation reports as not
+in oops, which are the polyhedral meshes that oops cannot draw. The observation answers that
+question through ``is_in_oops``, and the model does not repeat the shape test.
+
+The production model assumes the Lambert law. A body drawn with another law (the default
+simulated law is Lommel-Seeliger, which is brightest at the limb) shows a limb fit error
+of a fraction of a pixel along the direction of the light. That error is a property of the
+production model, and the simulator reports it without correcting it.
 
 Theory
 ======

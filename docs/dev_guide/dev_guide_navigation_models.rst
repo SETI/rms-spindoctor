@@ -26,7 +26,10 @@ scene, ``obs.nav_params``. An observation states which one it can supply in
 :class:`~spindoctor.obs.obs_inst_sim.ObsSim`.
 :func:`~spindoctor.nav_model.nav_model.build_models_for_obs` considers a class only when
 its ``inputs`` matches the observation's ``model_source``, so no model has to check
-what kind of observation it was given.
+what kind of observation it was given. The body model is the one exception: it applies to
+any observation that holds bodies in oops. A real camera does, and so does a simulated
+frame whose ellipsoid bodies the observation registered there. A simulated frame therefore
+gets the production body model for its ellipsoids and the simulated one for its meshes.
 
 Every concrete subclass sets ``inputs`` in its own class body; if it doesn't, defining
 the class raises ``TypeError``. Two of the simulated models subclass the real ones
