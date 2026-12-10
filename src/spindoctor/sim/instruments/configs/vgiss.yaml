@@ -76,9 +76,13 @@ vgiss_1_nac:
   star_flux:
     dn_per_s_vmag0: 3.0e+3
 
-  # Plate scale from the published narrow angle value, ~9.3 urad/px.
-  # This is the narrow angle camera's value; it is not yet measured for the Voyager 1 narrow angle camera.
-  sky_pixel_scale_arcsec: 1.910
+  # Plate scale per GEOMED pixel, the frame the simulator renders.  The GEOMED grid is 1000 by
+  # 1000 pixels across 0.4493 degrees (the narrow angle GEOMED field of view of the oops Voyager
+  # ISS host, which the navigator uses), so the center pixel spans
+  # atan(tan(0.4493 deg / 2) / 500) = 1.6175 arcsec.  The raw 800 by 800 frame is 0.000530
+  # degrees per pixel in the Voyager ISS instrument catalog and the instrument kernel,
+  # the same for both spacecraft.  Not yet measured for this camera.
+  sky_pixel_scale_arcsec: 1.6175
 
   detector:
     detector_model: vidicon
@@ -253,9 +257,13 @@ vgiss_1_wac:
   star_flux:
     dn_per_s_vmag0: 3.0e+3
 
-  # Plate scale from the published narrow angle value, ~9.3 urad/px.
-  # This is the narrow angle value, so it does not match the wide angle optics and is not yet measured for the Voyager 1 wide angle camera.
-  sky_pixel_scale_arcsec: 1.910
+  # Plate scale per GEOMED pixel, the frame the simulator renders.  The GEOMED grid is 1000 by
+  # 1000 pixels across 3.364 degrees (the wide angle GEOMED field of view of the oops Voyager
+  # ISS host, which the navigator uses), so the center pixel spans
+  # atan(tan(3.364 deg / 2) / 500) = 12.114 arcsec.  The raw 800 by 800 frame is 0.003960
+  # degrees per pixel in the Voyager ISS instrument catalog and the instrument kernel,
+  # the same for both spacecraft.  Not yet measured for this camera.
+  sky_pixel_scale_arcsec: 12.114
 
   detector:
     detector_model: vidicon
@@ -446,9 +454,13 @@ vgiss_2_nac:
   star_flux:
     dn_per_s_vmag0: 8.7e+4
 
-  # Plate scale from the published narrow angle value, ~9.3 urad/px.
-  # This is the narrow angle camera's value; it is not yet measured for the Voyager 2 narrow angle camera.
-  sky_pixel_scale_arcsec: 1.910
+  # Plate scale per GEOMED pixel, the frame the simulator renders.  The GEOMED grid is 1000 by
+  # 1000 pixels across 0.4493 degrees (the narrow angle GEOMED field of view of the oops Voyager
+  # ISS host, which the navigator uses), so the center pixel spans
+  # atan(tan(0.4493 deg / 2) / 500) = 1.6175 arcsec.  The raw 800 by 800 frame is 0.000530
+  # degrees per pixel in the Voyager ISS instrument catalog and the instrument kernel,
+  # the same for both spacecraft.  Not yet measured for this camera.
+  sky_pixel_scale_arcsec: 1.6175
 
   detector:
     detector_model: vidicon
@@ -635,9 +647,13 @@ vgiss_2_wac:
   star_flux:
     dn_per_s_vmag0: 4.6e+3
 
-  # Plate scale from the published narrow angle value, ~9.3 urad/px.
-  # This is the narrow angle value, so it does not match the wide angle optics and is not yet measured for the Voyager 2 wide angle camera.
-  sky_pixel_scale_arcsec: 1.910
+  # Plate scale per GEOMED pixel, the frame the simulator renders.  The GEOMED grid is 1000 by
+  # 1000 pixels across 3.364 degrees (the wide angle GEOMED field of view of the oops Voyager
+  # ISS host, which the navigator uses), so the center pixel spans
+  # atan(tan(3.364 deg / 2) / 500) = 12.114 arcsec.  The raw 800 by 800 frame is 0.003960
+  # degrees per pixel in the Voyager ISS instrument catalog and the instrument kernel,
+  # the same for both spacecraft.  Not yet measured for this camera.
+  sky_pixel_scale_arcsec: 12.114
 
   detector:
     detector_model: vidicon

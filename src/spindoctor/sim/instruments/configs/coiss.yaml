@@ -102,8 +102,8 @@ coiss_nac:
   star_flux:
     e_per_s_vmag0: 1.97e+8
 
-  # Plate scale from the published value, ~6 urad/px.
-  sky_pixel_scale_arcsec: 1.237
+  # Plate scale from the Cassini ISS instrument kernel: IFOV 6 urad/px, 1.2376 arcsec.
+  sky_pixel_scale_arcsec: 1.2376
 
   detector:
     detector_model: ccd
@@ -558,8 +558,8 @@ coiss_wac:
   star_flux:
     e_per_s_vmag0: 1.9e+7
 
-  # Plate scale from the published value, ~60 urad/px.
-  sky_pixel_scale_arcsec: 12.37
+  # Plate scale from the Cassini ISS instrument kernel: IFOV 60 urad/px, 12.376 arcsec.
+  sky_pixel_scale_arcsec: 12.376
 
   detector:
     detector_model: ccd

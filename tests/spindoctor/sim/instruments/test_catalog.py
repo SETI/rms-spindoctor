@@ -43,6 +43,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_integration_sec,
     resolve_psf_kernel,
     resolve_readout_mode,
+    resolve_sky_pixel_scale_arcsec,
     shutter_offset_profile,
 )
 from spindoctor.sim.instruments.schema import DownlinkTable, MoffatWing, parametric_decoded_dn
@@ -526,3 +527,38 @@ def test_the_galileo_kernel_is_its_fit_to_real_stars() -> None:
     assert kernel.sigma_u == pytest.approx(_GOSSI_FIT_SIGMA_PX, abs=_GOSSI_FIT_SIGMA_ERR_PX)
     assert kernel.w == pytest.approx(_GOSSI_FIT_W, abs=_GOSSI_FIT_W_ERR)
     assert kernel.wing == MoffatWing(form='moffat', r0=_GOSSI_FIT_R0_PX, n=_GOSSI_FIT_N)
+
+
+_ARCSEC_PER_RAD = 180.0 / np.pi * 3600.0
+
+
+def _flat_fov_center_scale_arcsec(fov_deg: float, n_px: int) -> float:
+    """Return the center-pixel scale of a flat field of view `fov_deg` wide over `n_px`."""
+    half = np.radians(fov_deg) / 2.0
+    return float(np.arctan(np.tan(half) / (n_px / 2.0)) * _ARCSEC_PER_RAD)
+
+
+# Each camera's plate scale from the published inputs, not from the catalog: the Cassini ISS
+# instrument kernel's IFOV (6 and 60 microradian per pixel), the Galileo SSI kernel's pixel
+# size over focal length, the LORRI kernel's IFOV, and the Voyager GEOMED field of view (the
+# frame the simulator renders is 1000 pixels across 0.4493 and 3.364 degrees, in the oops
+# Voyager ISS host).  Both spacecraft carry the same Voyager optics.
+_PUBLISHED_PLATE_SCALE_ARCSEC = {
+    'coiss_nac': 6e-6 * _ARCSEC_PER_RAD,
+    'coiss_wac': 60e-6 * _ARCSEC_PER_RAD,
+    'coiss_calib_nac': 6e-6 * _ARCSEC_PER_RAD,
+    'coiss_calib_wac': 60e-6 * _ARCSEC_PER_RAD,
+    'gossi': 15.24e-3 / 1501.039 * _ARCSEC_PER_RAD,
+    'nhlorri': 4.963571e-6 * _ARCSEC_PER_RAD,
+    'vgiss_1_nac': _flat_fov_center_scale_arcsec(0.4493, 1000),
+    'vgiss_2_nac': _flat_fov_center_scale_arcsec(0.4493, 1000),
+    'vgiss_1_wac': _flat_fov_center_scale_arcsec(3.364, 1000),
+    'vgiss_2_wac': _flat_fov_center_scale_arcsec(3.364, 1000),
+}
+
+
+@pytest.mark.parametrize('name', sorted(_PUBLISHED_PLATE_SCALE_ARCSEC))
+def test_each_camera_plate_scale_is_its_published_value(name: str) -> None:
+    """A camera's plate scale matches the value its published instrument data gives."""
+    published = _PUBLISHED_PLATE_SCALE_ARCSEC[name]
+    assert resolve_sky_pixel_scale_arcsec(name) == pytest.approx(published, rel=1e-4)
