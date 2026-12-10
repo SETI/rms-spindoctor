@@ -37,6 +37,7 @@ from spindoctor.sim.artifact_modes.params import DetectorModel, QuantizationMode
 
 __all__ = [
     'BiasDn',
+    'BiasTable',
     'CalibrationColumnResidualE',
     'CalibrationPixelResidualE',
     'CosmicRayAmplitudeE',
@@ -205,6 +206,14 @@ GainTable = Annotated[
 ]
 
 
+#: A bias pedestal table: the bias in DN, keyed by gain state.  A CCD camera's bias
+#: differs with the gain state, so its entry states the pedestal of each state.
+BiasTable = Annotated[
+    dict[Annotated[DigitInt, AfterValidator(_non_negative_key)], NonNeg],
+    AfterValidator(_contiguous_states),
+]
+
+
 @dataclass(frozen=True)
 class VidiconChain:
     """The DN-domain noise of a vidicon's readout.
@@ -233,7 +242,8 @@ class Detector:
         detector_model: The chain the detector stage renders with.
         exposure_ref_sec: The reference exposure, in seconds, at which a signal of
             1.0 fills the scaled well.
-        bias_dn: The bias pedestal, in DN.
+        bias_dn: The bias pedestal, in DN: one value for every gain state, or a table
+            with a value for each state of ``gain_e_per_dn_by_state``.
         saturation_dn: The ADC ceiling, in DN, at which the frame is clipped.
         full_well_dn: The DN full scale of the vidicon chain.  A CCD entry repeats its
             ADC ceiling here, which only a scene that renders the camera through the
@@ -285,7 +295,7 @@ class Detector:
 
     detector_model: DetectorModel
     exposure_ref_sec: ExposureRefSec
-    bias_dn: BiasDn
+    bias_dn: BiasDn | BiasTable
     saturation_dn: SaturationDn
     full_well_dn: FullWellDn
     signal_full_scale_frac: SignalFullScaleFrac
@@ -344,6 +354,13 @@ class Detector:
                 reads=('shutter_offset_sec', 'detector_model'),
             )
         table = self.gain_e_per_dn_by_state or {}
+        if isinstance(self.bias_dn, dict) and sorted(self.bias_dn) != sorted(self.gain_table):
+            raise RuleError(
+                f'the bias states {sorted(self.bias_dn)} differ from the gain states '
+                f'{sorted(self.gain_table)}',
+                at='bias_dn',
+                reads=('bias_dn', 'gain_e_per_dn_by_state'),
+            )
         state = self.default_gain_state
         if state is not None and state not in table:
             raise RuleError(
@@ -360,6 +377,20 @@ class Detector:
         the one state 0 at unit gain.
         """
         return dict(self.gain_e_per_dn_by_state or {0: 1.0})
+
+    def bias_for_state(self, state: int) -> float:
+        """The bias pedestal of one gain state, in DN.
+
+        Parameters:
+            state: The gain state.
+
+        Returns:
+            The state's entry of the bias table, or the one bias value of a detector
+            that states a single value.
+        """
+        if isinstance(self.bias_dn, dict):
+            return float(self.bias_dn[state])
+        return float(self.bias_dn)
 
     def with_readout_mode(self, mode: ReadoutMode) -> Detector:
         """The detector's values in one readout mode.
@@ -417,7 +448,7 @@ class ReadoutMode:
 
     detector_model: DetectorModel | None = None
     exposure_ref_sec: ExposureRefSec | None = None
-    bias_dn: BiasDn | None = None
+    bias_dn: BiasDn | BiasTable | None = None
     saturation_dn: SaturationDn | None = None
     full_well_dn: FullWellDn | None = None
     signal_full_scale_frac: SignalFullScaleFrac | None = None

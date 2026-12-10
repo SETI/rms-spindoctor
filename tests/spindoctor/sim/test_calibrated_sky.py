@@ -141,7 +141,7 @@ def test_vgiss_sky_never_reads_zero_at_any_noise_level(sigma_dn: float) -> None:
 def test_raw_frames_carry_no_sky_residual() -> None:
     """A raw-DN frame's dark sky stays at the bias pedestal, in whole DN."""
     sky = _sky('coiss_nac', 'floor')
-    assert set(np.unique(sky).tolist()) == {20.0}
+    assert set(np.unique(sky).tolist()) == {17.0}
 
 
 @pytest.mark.parametrize('instrument', ['coiss_calib_nac', 'coiss_calib_wac'])

@@ -422,6 +422,16 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
         'gain-state-not-cataloged',
     ),
     (
+        {
+            'cam.yaml': camera_config(
+                camera_with('  bias_dn: 10.0', '  bias_dn: {0: 10.0, 1: 12.0}')
+            )
+        },
+        r'^cam\.yaml: cam: detector\.bias_dn: the bias states \[0, 1\] differ from the gain '
+        r'states \[0\]',
+        'bias-states-differ-from-gain-states',
+    ),
+    (
         {'cam.yaml': camera_config(camera_with('{0: 2.0}', '{-1: 4.0, 0: 2.0}'))},
         r'^cam\.yaml: cam: detector\.gain_e_per_dn_by_state\.-1: expected a non-negative integer '
         r'as the key, got -1',
@@ -821,7 +831,10 @@ def test_a_problem_two_entries_inherit_is_reported_once(tmp_path: Path) -> None:
         ),
         'cam.yaml': camera_config('base: generic\n'),
     }
-    line = 'generic.yaml: generic: detector.bias_dn: expected a non-negative number, got -1.0'
+    line = (
+        'generic.yaml: generic: detector.bias_dn: '
+        'expected a non-negative number or a mapping, got -1.0'
+    )
     with pytest.raises(SchemaError) as caught:
         load_instrument_catalog(config_dir=catalog_dir_with(tmp_path, files))
     assert str(caught.value).splitlines() == [line]

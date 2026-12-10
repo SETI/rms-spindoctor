@@ -1076,7 +1076,7 @@ share above ``max_missing_frac_clean`` outside the unread lines. An empty
 residual is below the blank limit, so the navigator calls it blank; an empty
 ``vgiss`` frame's is above it. The display stretch is relative to the frame, so
 the units are otherwise invisible: a ``vgiss`` frame spanning about 0 to 1 looks
-the same as a ``coiss_nac`` frame spanning 20 to 4095.
+the same as a ``coiss_nac`` frame spanning about 17 to 4095.
 
 The editor validates the scene on the UI thread before it renders the preview. If
 validation refuses the scene, the last valid picture stays on screen, the status bar
@@ -1358,7 +1358,10 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
    read noise is added in electrons.
 6. **Banding, gain to DN, bias structure.** Banding is added in
    electrons; the image is divided by ``gain_e_per_dn`` and offset by the bias
-   pedestal into DN; low-order bias structure (per-image pedestal jitter, row and column
+   pedestal into DN (a camera whose bias depends on the gain state, as the Cassini
+   cameras' does, states a bias for each state, and the frame's gain state picks one;
+   the offset is in 12-bit DN, so a frame the 12-to-8-bit table encodes keeps the
+   same pedestal after decoding); low-order bias structure (per-image pedestal jitter, row and column
    gradients), the fixed pattern's offsets, and the serial tail are added in DN.
 7. **Quantize and clip.** The DN image is quantized by the selected ADC sub-mode
    and clipped at ``saturation_dn``.
@@ -1871,7 +1874,8 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - The detector chain. The ``noise`` and ``cosmic_rays`` groups turn its noise on;
        the rest applies to every frame. Every entry states
-       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``, ``bias_dn``,
+       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``, ``bias_dn`` (one value, or a value for each gain state
+       of the entry's gain table),
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
        ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
        the vidicon chain),

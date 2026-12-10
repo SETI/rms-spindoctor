@@ -137,7 +137,27 @@ coiss_nac:
     gain_e_per_dn_by_state: {0: 233.0, 1: 95.0, 2: 30.0, 3: 13.0}
     default_gain_state: 2
     read_noise_e: 12.0  # published (~12 e-)
-    bias_dn: 20.0
+    # The bias pedestal in 12-bit DN, by gain state, rounded to whole DN: the
+    # quantized noise-free sky sits on the DN grid, and a calibrated frame's inverse
+    # subtracts the same whole number.  Measured 2026-12-09 from the
+    # BIAS_STRIP_MEAN of the overclocked pixels in the labels of 147 raw full-frame
+    # sky frames (TARGET_NAME SKY, shutter enabled, 0.005 to 1200 s, 12-bit and
+    # TABLE) of 2004 to 2017.  The sim adds the bias before the 12-to-8-bit table,
+    # so a TABLE frame lands where the real one does: 10 NAC frames at gain state 2
+    # read 7.18 table codes, which decode to 16.9 DN, against 17.1 DN on the 12-bit
+    # frames.  Per state, with the measured value, frames, scatter, and mean epoch:
+    #   0 (215 e-/DN): no frame measured; the earlier 20 DN stays.
+    #   1 (95 e-/DN): 80.0 DN, 4 frames, sd 0.1, 2009-2013.
+    #   2 (29 e-/DN): 17.1 DN, 47 frames, sd 1.2, 2010.6.
+    #   3 (12 e-/DN): 51.3 DN median, 19 frames, sd 1.5, 2013.3.  Two more frames of
+    #     one 2008-359 sequence read 80.1 DN, the state 1 level, so the electronics
+    #     sat in another bias setting; they are left out (with them the mean is
+    #     54.5 DN, sd 8.6).
+    # The bias drifts upward with the epoch, 0.26 +- 0.02 DN/yr at state 2 (state 3
+    # shows -0.65 +- 0.42, no drift beyond its scatter, and state 1 spans 4 frames).
+    # The sim does not carry the frame's epoch, so each value is the one at the
+    # frames' mean epoch, about 2010.5 for state 2.
+    bias_dn: {0: 20.0, 1: 80.0, 2: 17.0, 3: 51.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
     # selects it; the CCD chain reads signal_full_scale_e.
@@ -156,8 +176,14 @@ coiss_nac:
     # 2017, and 0.09, 0.095, and 0.097 e-/s on the WAC series of 2006, 2008,
     # and 2011 (28 e-/DN), so the dark current is 0.1 e-/s in both cameras.
     # The 2006 NAC series is left out (its 1200 s frames break the settling
-    # curve; a straight line gives 0.11 e-/s).  The residual bulk image of
-    # science frames is not modeled.
+    # curve; a straight line gives 0.11 e-/s).  A residual bulk image of science
+    # frames is not modeled: the 2026-12-09 check on 147 raw sky frames (TARGET_NAME
+    # SKY, 2004 to 2017, exposures to 1200 s; see the bias above) found the sky
+    # above the bias rises with exposure at 0.5 to 2 e-/s on the WAC and 3 to 8
+    # e-/s on the NAC (lower-envelope fits, which include real sky and scattered
+    # light), with no dependence on the epoch or on the prior frame's exposure
+    # (Spearman |rho| 0.01 to 0.29, p above 0.3), so the data show no bulk image
+    # beyond the dark current.
     dark_current_e_per_sec: 0.1
     # Fitted 2026-11-06 in closed loop: dark raw NAC frames rendered at the
     # cohort's exposures and run through the FOM 6 spike detector match the
@@ -573,7 +599,7 @@ coiss_wac:
     # 125,000 e-).  The published ~95k e- would clip a gain-state-2 star near
     # 3,400 DN, where real stars at 12 and 29 e-/DN pile up at the 4095 ADC clip
     # in every readout mode instead; that pile-up needs at least 111,000 e-, and
-    # 114,000 e- clips this entry's 28 e-/DN over its 20 DN bias at 4095.
+    # 114,000 e- clips this entry's 28 e-/DN over its 73 DN bias at 4095.
     full_well_e: 131.0e+3
     # The nominal surface scale, as for the NAC: 0.5 x the 95,000 e- it was derived
     # from before the well was measured (#1339 for how it relates to the stars).
@@ -585,7 +611,15 @@ coiss_wac:
     gain_e_per_dn_by_state: {2: 28.0}
     default_gain_state: 2
     read_noise_e: 12.0  # published (~12 e-)
-    bias_dn: 20.0
+    # The bias pedestal in 12-bit DN, whole DN, measured as in the coiss_nac entry:
+    # 72.6 DN at gain state 2 (29 e-/DN), 36 frames, sd 2.0, mean epoch 2010.3,
+    # drifting upward 0.34 +- 0.05 DN/yr (the sim carries no epoch, so the value is
+    # the one at about 2010.5).  The 8 TABLE frames read 24.6 table codes (a 2004
+    # frame at 33.4, the other seven near 23.2), which decode to 76 to 82 DN.  The
+    # other states are not cataloged for this camera, but the frames measure them:
+    # 60.7 DN at 12 e-/DN (15 frames, sd 1.0, 2010-2017) and 51.1 DN at 95 e-/DN
+    # (6 frames, sd 0.04, 2009-2010).
+    bias_dn: {2: 73.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
     # selects it; the CCD chain reads signal_full_scale_e.
