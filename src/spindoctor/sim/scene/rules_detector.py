@@ -75,6 +75,7 @@ def check_scene_camera(scene: Scene, *, source: str) -> None:
     _check_cataloged(detector, instrument=instrument, source=source)
     defaults = resolve_detector_defaults(instrument, detector.binning or DEFAULT_BINNING)
     _check_gain_state(detector, defaults, instrument=instrument, source=source)
+    _check_bias_cataloged(detector, defaults, instrument=instrument, source=source)
     _check_quantization_keys_used(detector, defaults, source=source)
     _check_downlink_table_ceiling(detector, defaults, instrument=instrument, source=source)
     _check_exposure_outlasts_shutter_offset(scene, detector, defaults, source=source)
@@ -183,6 +184,28 @@ def _check_gain_state(
         raise SimSceneValidationError(
             f'{source}: detector.gain_state {detector.gain_state} is not cataloged for '
             f'instrument {instrument!r}; available states: {sorted(table)}'
+        )
+
+
+def _check_bias_cataloged(
+    detector: DetectorOverride, defaults: Detector, *, instrument: str, source: str
+) -> None:
+    """Refuse a gain state and readout mode that no real frame used.
+
+    The camera's bias table lists the states a real frame read out with, in each
+    readout mode.  A scene that states its own ``bias_dn`` needs no table entry.
+    """
+    if detector.bias_dn is not None:
+        return
+    state = detector.gain_state
+    if state is None:
+        state = defaults.default_gain_state or 0
+    if not defaults.has_bias_for_state(state):
+        binning = detector.binning or DEFAULT_BINNING
+        raise SimSceneValidationError(
+            f'{source}: instrument {instrument!r} has no cataloged bias for gain state '
+            f'{state} at binning {binning}: no real frame used that combination; choose '
+            f'another gain state or readout mode, or set detector.bias_dn'
         )
 
 

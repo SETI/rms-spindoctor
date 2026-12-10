@@ -101,6 +101,7 @@ def _cassini_coincidences(instrument: str) -> list[tuple[int, float]]:
     return [
         (state, k * gain / per_sec)
         for state, gain in catalog.gain_e_per_dn_by_state.items()
+        if catalog.has_bias_for_state(state)
         for k in (1, 2)
     ]
 

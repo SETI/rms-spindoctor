@@ -854,6 +854,15 @@ class InstrumentEntry:
                     at=(*path, gains),
                     reads=((*path, gains), ('detector', gains)),
                 )
+            bias = mode.bias_dn
+            if isinstance(bias, dict) and not set(bias) <= set(table):
+                path_bias = (*path, 'bias_dn')
+                raise RuleError(
+                    f'the bias states {sorted(bias)} are not all among the gain states '
+                    f'{sorted(table)}',
+                    at=path_bias,
+                    reads=(path_bias, ('detector', gains)),
+                )
             state = mode.default_gain_state
             if state is not None and state not in table:
                 default = (*path, 'default_gain_state')

@@ -653,7 +653,9 @@ def _resolve_signal_chain(
         'quantization': str(value_or(detector_block.quantization, detector_defaults.quantization)),
         'signal_full_scale_frac': signal_full_scale_frac,
         'bias_dn': float(
-            value_or(detector_block.bias_dn, detector_defaults.bias_for_state(gain_state))
+            detector_block.bias_dn
+            if detector_block.bias_dn is not None
+            else detector_defaults.bias_for_state(gain_state)
         ),
         'saturation_dn': float(
             value_or(detector_block.saturation_dn, detector_defaults.saturation_dn)

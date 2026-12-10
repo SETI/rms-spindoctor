@@ -116,7 +116,7 @@ def test_the_loss_modes_write_no_value_above_a_scene_ceiling() -> None:
         ('coiss_nac', 1, 80.0),
         ('coiss_nac', 2, 17.0),
         ('coiss_nac', 3, 51.0),
-        ('coiss_wac', 2, 73.0),
+        ('coiss_wac', 2, 72.0),
     ],
 )
 def test_the_bias_is_the_cataloged_one_of_the_cameras_gain_state(

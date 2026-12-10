@@ -90,6 +90,46 @@ def test_a_cataloged_binning_validates() -> None:
     assert validate_sim_params(_scene('nhlorri', 4))['detector']['binning'] == 4
 
 
+@pytest.mark.parametrize(
+    ('instrument', 'binning', 'expected'),
+    [
+        ('coiss_nac', None, 17.0),
+        ('coiss_nac', 2, 118.0),
+        ('coiss_nac', 4, 149.0),
+        ('coiss_wac', None, 72.0),
+        ('coiss_wac', 2, 133.0),
+        ('coiss_wac', 4, 149.0),
+    ],
+)
+def test_the_cassini_bias_follows_the_summation_mode(
+    instrument: str, binning: int | None, expected: float
+) -> None:
+    """The default gain state's bias is the median of the real frames summed that way."""
+    assert settings_for(_scene(instrument, binning)).detector.bias_dn == expected
+
+
+def test_a_gain_state_no_real_frame_used_unbinned_fails_validation() -> None:
+    """NAC state 0 has no unbinned frame, so the refusal names the combination."""
+    scene = _scene('coiss_nac')
+    scene['detector'] = {'gain_state': 0}
+    with pytest.raises(SimSceneValidationError, match=r'gain state 0 at binning 1.*no real frame'):
+        validate_sim_params(scene)
+
+
+def test_a_gain_state_that_summed_frames_used_validates() -> None:
+    """NAC state 0 has frames summed 2x2, so the same state validates there."""
+    scene = _scene('coiss_nac', 2)
+    scene['detector']['gain_state'] = 0
+    assert validate_sim_params(scene)['detector']['gain_state'] == 0
+
+
+def test_a_scene_bias_replaces_the_missing_catalog_entry() -> None:
+    """A scene that states its own bias can select a state the catalog lacks."""
+    scene = _scene('coiss_nac')
+    scene['detector'] = {'gain_state': 0, 'bias_dn': 20.0}
+    assert validate_sim_params(scene)['detector']['bias_dn'] == 20.0
+
+
 def _vidicon_scene() -> dict[str, Any]:
     """A summed NAC scene that asks for the vidicon DN path."""
     scene = _scene('coiss_nac', 2)
@@ -155,8 +195,9 @@ def test_a_binned_pixel_collects_the_extended_signal_of_its_block() -> None:
     """A lit disc renders four times the native DN above bias at 2x2."""
     native, _meta = render_scene(_scene('coiss_nac', **_LIT_BODY))
     binned, _meta = render_scene(_scene('coiss_nac', 2, **_LIT_BODY))
-    bias = float(settings_for(_scene('coiss_nac')).detector.bias_dn)
-    ratio = (float(binned[32, 32]) - bias) / (float(native[32, 32]) - bias)
+    native_bias = float(settings_for(_scene('coiss_nac')).detector.bias_dn)
+    binned_bias = float(settings_for(_scene('coiss_nac', 2)).detector.bias_dn)
+    ratio = (float(binned[32, 32]) - binned_bias) / (float(native[32, 32]) - native_bias)
     assert ratio == pytest.approx(4.0, rel=0.01)
 
 
@@ -227,9 +268,11 @@ def test_a_summed_pixel_saturates_at_its_blocks_well() -> None:
     """
     bright: dict[str, Any] = {**_LIT_BODY, 'exposure_sec': 1.0}
     native_scene = _scene('coiss_calib_nac', **bright)
-    native_scene['detector'] = {'gain_state': 0}
+    # The bias is the scene's own: no real frame used state 0 unbinned, so the
+    # catalog lists no bias for the native frame.
+    native_scene['detector'] = {'gain_state': 0, 'bias_dn': 20.0}
     summed_scene = _scene('coiss_calib_nac', 2, **bright)
-    summed_scene['detector']['gain_state'] = 0
+    summed_scene['detector'].update({'gain_state': 0, 'bias_dn': 20.0})
     native, _meta = render_scene(native_scene)
     summed, _meta = render_scene(summed_scene)
     assert float(summed[32, 32]) == pytest.approx(float(native[32, 32]), rel=1.0 / 236.0)

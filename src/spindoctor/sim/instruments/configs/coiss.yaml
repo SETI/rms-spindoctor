@@ -137,27 +137,37 @@ coiss_nac:
     gain_e_per_dn_by_state: {0: 233.0, 1: 95.0, 2: 30.0, 3: 13.0}
     default_gain_state: 2
     read_noise_e: 12.0  # published (~12 e-)
-    # The bias pedestal in 12-bit DN, by gain state, rounded to whole DN: the
-    # quantized noise-free sky sits on the DN grid, and a calibrated frame's inverse
-    # subtracts the same whole number.  Measured 2026-12-09 from the
-    # BIAS_STRIP_MEAN of the overclocked pixels in the labels of 147 raw full-frame
-    # sky frames (TARGET_NAME SKY, shutter enabled, 0.005 to 1200 s, 12-bit and
-    # TABLE) of 2004 to 2017.  The sim adds the bias before the 12-to-8-bit table,
-    # so a TABLE frame lands where the real one does: 10 NAC frames at gain state 2
-    # read 7.18 table codes, which decode to 16.9 DN, against 17.1 DN on the 12-bit
-    # frames.  Per state, with the measured value, frames, scatter, and mean epoch:
-    #   0 (215 e-/DN): no frame measured; the earlier 20 DN stays.
-    #   1 (95 e-/DN): 80.0 DN, 4 frames, sd 0.1, 2009-2013.
-    #   2 (29 e-/DN): 17.1 DN, 47 frames, sd 1.2, 2010.6.
-    #   3 (12 e-/DN): 51.3 DN median, 19 frames, sd 1.5, 2013.3.  Two more frames of
-    #     one 2008-359 sequence read 80.1 DN, the state 1 level, so the electronics
-    #     sat in another bias setting; they are left out (with them the mean is
-    #     54.5 DN, sd 8.6).
-    # The bias drifts upward with the epoch, 0.26 +- 0.02 DN/yr at state 2 (state 3
-    # shows -0.65 +- 0.42, no drift beyond its scatter, and state 1 spans 4 frames).
-    # The sim does not carry the frame's epoch, so each value is the one at the
-    # frames' mean epoch, about 2010.5 for state 2.
-    bias_dn: {0: 20.0, 1: 80.0, 2: 17.0, 3: 51.0}
+    # The bias pedestal in 12-bit DN, by gain state and summation mode, rounded to
+    # whole DN: the quantized noise-free sky sits on the DN grid, and a calibrated
+    # frame's inverse subtracts the same whole number.  The unbinned values are here
+    # and each summed mode's are under readout_modes, because the bias moves as much
+    # with the summation as with the gain.  Source: the BIAS_STRIP_MEAN of the
+    # overclocked pixels in the labels of every COISS_2 frame (the volume indexes,
+    # 407,299 frames, 2004 to 2017), the median of the 12-bit frames of each camera,
+    # gain state, and INSTRUMENT_MODE_ID.  A combination enters the table with at
+    # least 20 frames, and the others are refused for a scene.  Per state, the
+    # median in DN (frames, p10 to p90) for FULL, SUM2, and SUM4:
+    #   0 (215 e-/DN): FULL none; SUM2 32.3 (57, 31.0 to 32.4); SUM4 32.0 (4333,
+    #     31.9 to 34.4).
+    #   1 (95 e-/DN): 79.9 (125, 78.7 to 79.9); 101.0 (13205, 98.9 to 103.5);
+    #     105.4 (6277, 104.3 to 106.1).
+    #   2 (29 e-/DN): 17.5 (55035, 15.7 to 19.7); 117.6 (42042, 116.3 to 118.5);
+    #     149.1 (18435, 145.7 to 152.7).
+    #   3 (12 e-/DN): 50.6 (8289, 49.8 to 54.5); 355.5 (5626, 354.4 to 358.2);
+    #     441.0 (385, 439.3 to 444.6).
+    # The 8-bit conversions read other levels (8LSB, the low eight bits: 11.8 DN
+    # at state 2 unbinned, 161 frames), but the sim has no 8LSB quantization, so
+    # they have no entry.  A TABLE frame follows the 12-bit bias through the table:
+    # the sim adds the bias before the 12-to-8-bit table, so 10 raw sky frames at
+    # state 2 read 7.18 table codes, which decode to 16.9 DN, against 17.1 DN on
+    # the 12-bit sky frames.  Some frames of one 2008-359 sequence at state 3 read
+    # the state 1 level (80.1 DN), another bias setting of the electronics; they are
+    # a small part of the medians.
+    # The bias drifts upward with the epoch at state 2: 0.21 DN/yr unbinned, 0.11
+    # SUM2, and 0.21 SUM4 (trimmed linear fits, standard errors at most 0.004).
+    # The sim does not carry the frame's epoch, so each value is the median over all
+    # epochs, at the frames' mean epoch (2010.6 unbinned, 2013.5 SUM2, 2012.0 SUM4).
+    bias_dn: {1: 80.0, 2: 17.0, 3: 51.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
     # selects it; the CCD chain reads signal_full_scale_e.
@@ -239,8 +249,8 @@ coiss_nac:
   # on those 2x2 frames) and reach 4095 DN by itself; it is not the well.
   readout_modes:
     1: {}
-    2: {}
-    4: {}
+    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}}
+    4: {bias_dn: {0: 32.0, 1: 105.0, 2: 149.0, 3: 441.0}}
 
   # Electrons per second per native pixel at I/F 1.0, by filter combination.
   #
@@ -611,15 +621,22 @@ coiss_wac:
     gain_e_per_dn_by_state: {2: 28.0}
     default_gain_state: 2
     read_noise_e: 12.0  # published (~12 e-)
-    # The bias pedestal in 12-bit DN, whole DN, measured as in the coiss_nac entry:
-    # 72.6 DN at gain state 2 (29 e-/DN), 36 frames, sd 2.0, mean epoch 2010.3,
-    # drifting upward 0.34 +- 0.05 DN/yr (the sim carries no epoch, so the value is
-    # the one at about 2010.5).  The 8 TABLE frames read 24.6 table codes (a 2004
-    # frame at 33.4, the other seven near 23.2), which decode to 76 to 82 DN.  The
-    # other states are not cataloged for this camera, but the frames measure them:
-    # 60.7 DN at 12 e-/DN (15 frames, sd 1.0, 2010-2017) and 51.1 DN at 95 e-/DN
-    # (6 frames, sd 0.04, 2009-2010).
-    bias_dn: {2: 73.0}
+    # The bias pedestal in 12-bit DN, whole DN, from the COISS_2 label medians as in
+    # the coiss_nac entry: the unbinned values are here and the summed modes' are
+    # under readout_modes.  At gain state 2 (29 e-/DN), the median in DN (frames,
+    # p10 to p90) is 72.4 unbinned (21079, 71.1 to 74.5), 133.3 SUM2 (5404, 131.7
+    # to 142.3), and 149.3 SUM4 (3132, 147.9 to 151.4).  The drift with the epoch
+    # is 0.22 DN/yr unbinned, 0.43 SUM4, and none beyond its error at SUM2 (trimmed
+    # linear fits; the sim carries no epoch, so each value is the median over all
+    # epochs, at the mean epoch 2010.2, 2012.8, and 2013.6).  The 8-bit conversions
+    # have no entry, as for the NAC, and a TABLE frame follows the 12-bit bias.
+    # The other states are not cataloged for this camera, but the frames measure
+    # them, for the entry that adds them.  Median DN (frames) for FULL, SUM2, and
+    # SUM4:
+    #   0 (215 e-/DN): FULL none; SUM2 none; SUM4 116.4 (46).
+    #   1 (95 e-/DN): 51.0 (153); 62.4 (6585); 64.8 (424).
+    #   3 (12 e-/DN): 61.0 (2074); 241.6 (6179); 291.5 (1423).
+    bias_dn: {2: 72.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
     # selects it; the CCD chain reads signal_full_scale_e.
@@ -661,8 +678,8 @@ coiss_wac:
   # e-/DN holds a saturated source.
   readout_modes:
     1: {}
-    2: {}
-    4: {}
+    2: {bias_dn: {2: 133.0}}
+    4: {bias_dn: {2: 149.0}}
 
   # Electrons per second per native pixel at I/F 1.0, by filter combination,
   # measured 2026-11-06 from Cassini ISS raw/CALIB pairs as described in the

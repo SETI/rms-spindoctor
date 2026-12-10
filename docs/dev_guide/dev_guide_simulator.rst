@@ -1359,10 +1359,13 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
 6. **Banding, gain to DN, bias structure.** Banding is added in
    electrons; the image is divided by ``gain_e_per_dn`` and offset by the bias
    pedestal into DN. A camera whose bias depends on the gain state, as the Cassini
-   cameras' does, states a bias for each state, and the frame's gain state picks one.
-   The offset is in 12-bit DN, so a frame the 12-to-8-bit table encodes decodes to the
-   same pedestal. Low-order bias structure (per-image pedestal jitter, row and column
-   gradients), the fixed pattern's offsets, and the serial tail are added in DN.
+   cameras' does, states a bias for each state a real frame used, and a readout mode
+   can state its own table, as the summed modes of the Cassini cameras do. The frame's
+   gain state and binning pick one value, and a scene that picks a combination without
+   one is refused unless it states its own ``bias_dn``. The offset is in 12-bit DN, so
+   a frame the 12-to-8-bit table encodes decodes to the same pedestal. Low-order bias
+   structure (per-image pedestal jitter, row and column gradients), the fixed
+   pattern's offsets, and the serial tail are added in DN.
 7. **Quantize and clip.** The DN image is quantized by the selected ADC sub-mode
    and clipped at ``saturation_dn``.
 
@@ -1874,8 +1877,8 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - The detector chain. The ``noise`` and ``cosmic_rays`` groups turn its noise on;
        the rest applies to every frame. Every entry states
-       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``, ``bias_dn`` (one value, or a value for each gain state
-       of the entry's gain table),
+       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``,
+       ``bias_dn`` (one value, or a value for each gain state that a real frame used),
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
        ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
        the vidicon chain),

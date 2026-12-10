@@ -207,7 +207,8 @@ GainTable = Annotated[
 
 
 #: A bias pedestal table: the bias in DN, keyed by gain state.  A CCD camera's bias
-#: differs with the gain state, so its entry states the pedestal of each state.
+#: differs with the gain state, so its entry states the pedestal of each state that a
+#: real frame used.
 BiasTable = Annotated[
     dict[Annotated[DigitInt, AfterValidator(_non_negative_key)], NonNeg],
     AfterValidator(_contiguous_states),
@@ -243,7 +244,9 @@ class Detector:
         exposure_ref_sec: The reference exposure, in seconds, at which a signal of
             1.0 fills the scaled well.
         bias_dn: The bias pedestal, in DN: one value for every gain state, or a table
-            with a value for each state of ``gain_e_per_dn_by_state``.
+            of the states of ``gain_e_per_dn_by_state`` that a real frame used.  A
+            state the table leaves out is refused for a scene.  A readout mode's own
+            table replaces this one.
         saturation_dn: The ADC ceiling, in DN, at which the frame is clipped.
         full_well_dn: The DN full scale of the vidicon chain.  A CCD entry repeats its
             ADC ceiling here, which only a scene that renders the camera through the
@@ -354,9 +357,9 @@ class Detector:
                 reads=('shutter_offset_sec', 'detector_model'),
             )
         table = self.gain_e_per_dn_by_state or {}
-        if isinstance(self.bias_dn, dict) and sorted(self.bias_dn) != sorted(self.gain_table):
+        if isinstance(self.bias_dn, dict) and not set(self.bias_dn) <= set(self.gain_table):
             raise RuleError(
-                f'the bias states {sorted(self.bias_dn)} differ from the gain states '
+                f'the bias states {sorted(self.bias_dn)} are not all among the gain states '
                 f'{sorted(self.gain_table)}',
                 at='bias_dn',
                 reads=('bias_dn', 'gain_e_per_dn_by_state'),
@@ -378,11 +381,23 @@ class Detector:
         """
         return dict(self.gain_e_per_dn_by_state or {0: 1.0})
 
+    def has_bias_for_state(self, state: int) -> bool:
+        """Whether the detector states a bias pedestal for one gain state.
+
+        Parameters:
+            state: The gain state.
+
+        Returns:
+            True for a detector that states a single bias value, or whose bias table
+            lists the state.
+        """
+        return not isinstance(self.bias_dn, dict) or state in self.bias_dn
+
     def bias_for_state(self, state: int) -> float:
         """The bias pedestal of one gain state, in DN.
 
         Parameters:
-            state: The gain state.
+            state: The gain state, for which :meth:`has_bias_for_state` is true.
 
         Returns:
             The state's entry of the bias table, or the one bias value of a detector

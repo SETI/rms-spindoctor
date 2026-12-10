@@ -427,9 +427,9 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
                 camera_with('  bias_dn: 10.0', '  bias_dn: {0: 10.0, 1: 12.0}')
             )
         },
-        r'^cam\.yaml: cam: detector\.bias_dn: the bias states \[0, 1\] differ from the gain '
-        r'states \[0\]',
-        'bias-states-differ-from-gain-states',
+        r'^cam\.yaml: cam: detector\.bias_dn: the bias states \[0, 1\] are not all among '
+        r'the gain states \[0\]',
+        'bias-state-not-a-gain-state',
     ),
     (
         {'cam.yaml': camera_config(camera_with('{0: 2.0}', '{-1: 4.0, 0: 2.0}'))},
@@ -840,10 +840,28 @@ def test_a_problem_two_entries_inherit_is_reported_once(tmp_path: Path) -> None:
     assert str(caught.value).splitlines() == [line]
 
 
+def test_a_readout_mode_bias_state_outside_the_gain_table_is_reported(tmp_path: Path) -> None:
+    """A readout mode's bias table lists only states the gain table has."""
+    text = (INSTRUMENT_CONFIG_DIR / 'coiss.yaml').read_text()
+    bad = text.replace('    2: {bias_dn: {0: 32.0,', '    2: {bias_dn: {4: 1.0, 0: 32.0,', 1)
+    assert bad != text
+    line = (
+        'coiss.yaml: coiss_nac: readout_modes.2.bias_dn: the bias states [0, 1, 2, 3, 4] are not '
+        'all among the gain states [0, 1, 2, 3]'
+    )
+    with pytest.raises(SchemaError) as caught:
+        load_instrument_catalog(config_dir=catalog_dir_with(tmp_path, {'coiss.yaml': bad}))
+    assert str(caught.value).splitlines() == [line]
+
+
 def test_a_rule_two_entries_break_by_inheriting_is_reported_once(tmp_path: Path) -> None:
     """A rule a base breaks between two of its own keys is one line, for the base alone."""
     text = (INSTRUMENT_CONFIG_DIR / 'coiss.yaml').read_text()
-    bad = text.replace('    2: {}\n', '    2: {gain_e_per_dn_by_state: {0: 1.0}}\n', 1)
+    bad = text.replace(
+        '    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}}\n',
+        '    2: {gain_e_per_dn_by_state: {0: 1.0}}\n',
+        1,
+    )
     assert bad != text
     line = (
         'coiss.yaml: coiss_nac: readout_modes.2.gain_e_per_dn_by_state: the states [0] differ '
