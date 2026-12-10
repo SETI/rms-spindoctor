@@ -600,7 +600,10 @@ Examples
     The standing base scene for the offset sweeps: a 120 px-radius hazy body at 60 degrees
     phase, rendered with a soft haze limb a few pixels above the solid radius so the free-radius
     arc fit has a genuine altitude mismatch to absorb. Across the dense sub-pixel sweep the
-    total recovery error stays between 0.97 and 1.01 px, and across the wide sweep it holds
+    total recovery error stays between 0.97 and 1.01 px, all of it along the Sun axis: the
+    opaque, multiply scattering haze brightens the arc unevenly toward the Sun, so the
+    free-radius circle fit finds a center displaced along that axis by the same amount at
+    every planted offset, about one reported along-track sigma. Across the wide sweep it holds
     flat out to a planted 45 px -- the extended-FOV search margin, not a limit of the method.
     See :doc:`/simulator_report/simulator_report`.
 

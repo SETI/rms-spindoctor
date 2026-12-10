@@ -1483,11 +1483,13 @@ pixel; the distance-transform techniques carry a larger sub-pixel residual:
   0.02 px. See :doc:`/dev_guide/dev_guide_techniques_body_limb` for the
   mechanism.
 - **The haze symmetry fit holds a residual of about 1.0 px** across the dense sweep, and
-  it is a floor rather than a fraction-dependent wobble: the swept axis on the
-  ``titan_haze`` scene is pure cross-track, and the scene deliberately renders a
-  soft optical limb a few pixels above the solid radius, so the free-radius arc
-  fit is absorbing a real altitude mismatch at every step rather than fitting the
-  circle it assumes. See
+  it is a floor rather than a fraction-dependent wobble. The whole residual lies
+  along the Sun axis, and the error across it is zero at every step. The
+  ``titan_haze`` scene renders an opaque haze with multiple scattering, which
+  brightens the arc unevenly toward the Sun, so the free-radius circle fit to the
+  arc finds a center displaced along the Sun axis by the same amount at every
+  planted offset. The fit reports an along-track uncertainty of about 1.0 px, so the
+  residual sits near one reported sigma. See
   :doc:`/dev_guide/dev_guide_techniques_titan_haze`.
 - **The star field recovers every planted offset of the dense sweep**, the
   sub-pixel ones included: the dim field to a median 0.0006 px and the bright field
