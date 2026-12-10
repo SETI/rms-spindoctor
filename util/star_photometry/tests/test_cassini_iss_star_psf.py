@@ -164,7 +164,23 @@ def test_a_frame_of_the_other_camera_is_left_out() -> None:
     }
     chosen, frame_rows, _ = select_stars([record], 'WAC')
     assert chosen == []
-    assert frame_rows[0]['reason'] == 'frame_not_camera_full_clear'
+    assert frame_rows[0]['reason'] == 'frame_not_camera_full_filter'
+
+
+def test_a_frame_through_another_filter_is_left_out() -> None:
+    """A clear-filter frame in a CL1+GRN measurement is left out, with its reason."""
+    record = {
+        'frame': {
+            'image_id': 'N1',
+            'gain_state': '29',
+            'texp': 1.0,
+            'camera': 'WAC',
+            'mode': 'FULL',
+            'filter_name': 'CL1+CL2',
+        }
+    }
+    _, frame_rows, _ = select_stars([record], 'WAC', 'CL1+GRN')
+    assert frame_rows[0]['reason'] == 'frame_not_camera_full_filter'
 
 
 def test_the_star_table_lists_used_and_clean_stars_only() -> None:
@@ -288,10 +304,16 @@ def test_a_failed_fit_removes_the_earlier_summary_and_plot(
     (out / 'wing.png').write_bytes(b'old')
     monkeypatch.setattr(
         'util.star_photometry.cassini_iss_star_psf.measure_profiles',
-        lambda records, camera, *, workers: ([], [], []),
+        lambda records, camera, *, workers, filter_name: ([], [], []),
     )
     args = argparse.Namespace(
-        records=records, out_dir=out, camera='NAC', workers=1, bootstrap=MIN_BOOTSTRAP
+        records=records,
+        out_dir=out,
+        camera='NAC',
+        filter='CL1+CL2',
+        min_snr=None,
+        workers=1,
+        bootstrap=MIN_BOOTSTRAP,
     )
     with pytest.raises(ValueError, match='no star qualifies for the wing measurement'):
         _main_fit(args)
