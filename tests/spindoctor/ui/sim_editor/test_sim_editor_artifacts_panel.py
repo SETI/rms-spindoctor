@@ -754,3 +754,77 @@ def test_an_uncataloged_readout_gives_no_mode_reasons() -> None:
     """A binning that the camera does not catalog gives no reason, 8-bit or not."""
     scene = {'instrument': 'generic', 'detector': {'binning': 3, 'quantization': '8bit'}}
     assert artifact_mode_reasons(scene) == {}
+
+
+# ---- A refused scene ----
+
+# A 512-line frame with a quarter-frame cut that a compression mode and 8-bit words make
+# refused: the cut's unset line count is 128 until then.
+_REFUSED_512: dict[str, Any] = {
+    **_COISS_NAC,
+    'size_v': 512,
+    'artifacts': {'truncated_frame': {'probability': 1.0}},
+}
+
+
+def _refuse(model: Any) -> None:
+    """Turn the scene into one that validation refuses, and show it as the editor does."""
+    model.sim_params['artifacts']['compression_truncated_lines'] = {'probability': 1.0}
+    model.sim_params['detector'] = {'quantization': '8bit'}
+    with pytest.raises(SimSceneValidationError) as refusal:
+        validate_scene(model.sim_params)
+    model._artifacts_panel.show_refusal(refusal.value)
+
+
+def test_a_refused_scene_does_not_write_the_old_line_count(model: Any) -> None:
+    """Checking the line count after the frame shrinks writes nothing stale."""
+    _load(model, _REFUSED_512)
+    _effective(model)
+    assert _row(model, 'truncated_frame', 'lines').editor.value() == 128
+    _refuse(model)
+    model.sim_params['size_v'] = 256
+    _row(model, 'truncated_frame', 'lines').set_check.setChecked(True)
+    assert 'lines' not in model.sim_params['artifacts']['truncated_frame']
+
+
+def test_a_refused_scene_shows_a_blank_line_count(model: Any) -> None:
+    """The unset line count is blank while the scene is refused, and says why."""
+    _load(model, _REFUSED_512)
+    _effective(model)
+    _refuse(model)
+    row = _row(model, 'truncated_frame', 'lines')
+    assert row.editor.text() == ''
+    assert 'refused' in row.set_check.toolTip()
+
+
+def test_a_checked_blank_row_writes_the_typed_value(model: Any) -> None:
+    """A checked blank row enables its control and sets the key once a value is typed."""
+    _load(model, _REFUSED_512)
+    _refuse(model)
+    row = _row(model, 'truncated_frame', 'lines')
+    row.set_check.setChecked(True)
+    assert row.editor.isEnabled()
+    row.editor.setValue(40)
+    assert model.sim_params['artifacts']['truncated_frame']['lines'] == 40
+
+
+def test_an_activation_key_can_be_checked_while_the_scene_is_refused(model: Any) -> None:
+    """Checking a mode's activation key on a refused scene still sets the key."""
+    _load(model, _REFUSED_512)
+    _refuse(model)
+    model.sim_params['artifacts']['truncated_frame'] = {}
+    model._artifacts_panel.modes['truncated_frame'].load({})
+    row = _row(model, 'truncated_frame', 'probability')
+    row.set_check.setChecked(True)
+    row.editor.setValue(0.5)
+    assert model.sim_params['artifacts']['truncated_frame']['probability'] == 0.5
+
+
+def test_a_set_key_can_be_cleared_while_the_scene_is_refused(model: Any) -> None:
+    """Unchecking a set key on a refused scene removes it from the scene."""
+    scene = copy.deepcopy(_REFUSED_512)
+    scene['artifacts']['truncated_frame']['lines'] = 40
+    _load(model, scene)
+    _refuse(model)
+    _row(model, 'truncated_frame', 'lines').set_check.setChecked(False)
+    assert 'lines' not in model.sim_params['artifacts']['truncated_frame']

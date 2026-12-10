@@ -5988,7 +5988,11 @@ object's panel through another.
        a required key that the scene does not use can be cleared. ``limit_row`` narrows
        a number row's range to a bound set by another key, keeping the value shown.
        ``BlockPanel`` edits one top-level block, and ``TopLevelPanel`` edits a few
-       scalar keys at the top level of the scene.
+       scalar keys at the top level of the scene. While validation refuses the scene,
+       the renderer cannot work out any value, so a panel calls ``show_refused`` on its
+       rows: an unset row shows its declared default, or a blank without one. Checking
+       a blank row then checks the box and enables the blank control, and the row
+       leaves the key out of the scene until the operator types a value.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for

@@ -358,6 +358,9 @@ class BodyPanel:
         values = body_effective_values(self._scene(), self.index)
         if values:
             self._show_values(values)
+        else:
+            for controls in self.groups.values():
+                controls.show_refused()
 
     def _show_unused(self) -> None:
         """Gray out each key that the body does not use, and tie the crater radii."""

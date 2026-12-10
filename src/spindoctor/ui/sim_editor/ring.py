@@ -363,6 +363,9 @@ class RingFeaturePanel:
         values = ring_feature_effective_values(self._scene(), self.index)
         if values:
             self._show_values(values)
+        else:
+            for _, controls in self.groups:
+                controls.show_refused()
 
     def _show_unused(self) -> None:
         """Gray out each shape key that the feature's kind does not take, and bound the

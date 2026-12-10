@@ -236,6 +236,13 @@ def test_checking_a_blank_row_writes_its_fallback(controls: BlockControls) -> No
     assert controls.block() == {'scale': controls.rows['scale'].control.fallback}
 
 
+def test_a_refused_scene_writes_a_declared_default(controls: BlockControls) -> None:
+    """A row that declares a default writes it when checked while the scene is refused."""
+    controls.show_refused()
+    controls.rows['fraction'].set_check.setChecked(True)
+    assert controls.block() == {'fraction': 0.5}
+
+
 def test_clearing_a_checked_blank_row_blanks_it_again(controls: BlockControls) -> None:
     """Unchecking a row whose renderer's value is unknown shows the blank again."""
     controls.show_unset({})

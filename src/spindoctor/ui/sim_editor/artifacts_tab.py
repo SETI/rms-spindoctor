@@ -342,8 +342,14 @@ class ArtifactsPanel:
         try:
             validate_scene(scene)
         except SimSceneValidationError:
+            self.show_refused()
             return
         self.show_effective(scene)
+
+    def show_refused(self) -> None:
+        """Show each unset parameter as a refused scene leaves it."""
+        for panel in self.modes.values():
+            panel.show_refused()
 
     def load(self, scene: Mapping[str, Any]) -> None:
         """Show the scene's ``artifacts`` block in the controls."""
@@ -452,6 +458,7 @@ class ArtifactsPanel:
         if error is not None:
             scene = self._scene()
             self.show_availability(scene)
+            self.show_refused()
             for line in str(error).splitlines():
                 _, _, rest = line.partition(': ')
                 about_block = rest.partition(':')[0] == self.key or rest.startswith('artifacts ')
