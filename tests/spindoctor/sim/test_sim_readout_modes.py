@@ -233,3 +233,19 @@ def test_a_summed_pixel_saturates_at_its_blocks_well() -> None:
     native, _meta = render_scene(native_scene)
     summed, _meta = render_scene(summed_scene)
     assert float(summed[32, 32]) == pytest.approx(float(native[32, 32]), rel=1.0 / 236.0)
+
+
+@pytest.mark.parametrize(('state', 'gain'), [(1, 95.1), (3, 11.73)])
+def test_a_wac_frame_reads_dn_in_inverse_proportion_to_its_gain_state(
+    state: int, gain: float
+) -> None:
+    """The DN above bias of a lit disc scales as the state 2 gain over the state's gain."""
+    reference = _scene('coiss_wac', **_LIT_BODY)
+    selected = _scene('coiss_wac', **_LIT_BODY)
+    selected['detector'] = {'gain_state': state}
+    base, _meta = render_scene(reference)
+    image, _meta = render_scene(selected)
+    base_bias = float(settings_for(reference).detector.bias_dn)
+    bias = float(settings_for(selected).detector.bias_dn)
+    ratio = (float(image[32, 32]) - bias) / (float(base[32, 32]) - base_bias)
+    assert ratio == pytest.approx(27.68 / gain, rel=0.02)

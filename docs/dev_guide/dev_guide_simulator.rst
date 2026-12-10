@@ -1770,7 +1770,7 @@ scene's ``detector.filter`` is read element by element, stripped of spaces and
 upper-cased, so the filter table's keys must be written in that form
 (``CL1+GRN``, ``P120+GRN``); the load fails on ``Red`` with a message
 that says to write ``RED``. **Contiguous gain states:** the gain states are
-integers that run without a gap from the lowest one. Both ``{2: 28.0}`` and
+integers that run without a gap from the lowest one. Both ``{2: 27.68}`` and
 ``{0: ..., 1: ..., 2: ..., 3: ...}`` are contiguous. This lets the scene
 editor's gain-state control run from the lowest state to the highest and offer
 only cataloged ones. A readout mode that restates the gain table keeps the same
