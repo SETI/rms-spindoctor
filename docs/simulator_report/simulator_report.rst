@@ -1287,7 +1287,7 @@ consumes do not degrade until the cliff itself.
 Phase-angle sweep
 -----------------
 
-Varying ``bodies.0.phase_angle`` across the full range on the resolved sphere:
+Varying ``sun.phase_angle`` across the full range on the resolved sphere:
 
 .. list-table:: Phase-angle response
    :header-rows: 1

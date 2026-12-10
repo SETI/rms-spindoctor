@@ -536,7 +536,6 @@ camera's blur like a star. Its brightness changes smoothly as its size changes.
        center_u: 64.5
        semi_a_px: 0.4
        semi_b_px: 0.4
-       phase_angle: 30.0
        navigable: false
 
 Rings in a scene
@@ -607,11 +606,15 @@ An edge fills every radius on one side of its orbit, by default everything inwar
 as the stretch where the optical depth doubles. Draw a band as a ringlet, or cut it into a
 sheet as a gap.
 
-The scene's ``sun`` section sets where the sunlight comes from, and the rings take their
-lighting from it. ``illumination_angle`` is the direction of the light on the image, in
-degrees: 0 is from the top of the frame and 90 from the right. ``phase_angle`` is the
-angle between the Sun and the camera, seen from the scene. Both default to 0, the Sun
-behind the camera.
+The scene's ``sun`` section sets where the sunlight comes from, and the rings and every
+body take their lighting from it. ``illumination_angle`` is the direction of the light on
+the image, in degrees: 0 is from the top of the frame, and 90 is from the right.
+``phase_angle`` is the angle between the Sun and the camera, seen from the scene. Both
+default to 0, the Sun behind the camera. A body has no lighting keys of its own, and a
+scene that gives it one is refused. A body takes the Sun's phase angle as it is when the
+scene gives it no physical scale. A body that states both ``range_km`` and ``km_per_pixel``
+is lit as seen from its own place in the frame, so two moons far apart in a wide frame
+differ a little in phase angle and light direction.
 
 To draw the shadows between the rings and their planet, set the ring system's ``planet``
 to the planet's body name. The planet then casts its shadow across the rings, and the
@@ -624,9 +627,8 @@ that breaks one of these rules is refused with a message that states the rule:
   ``rotation_z`` is 180 minus ``node_deg``.
 * Its equator is round: ``semi_c_px`` equals ``semi_b_px``, and ``semi_a_px`` is the
   polar radius.
-* Its ``illumination_angle`` and ``phase_angle`` equal those of the ``sun`` section.
 
-Other bodies keep their own lighting.
+The ``sun`` section lights the planet like any other body.
 
 .. code-block:: yaml
 
@@ -638,8 +640,6 @@ Other bodies keep their own lighting.
        semi_c_px: 89.0
        sub_observer_lat_deg: 20.0
        rotation_z: 180.0
-       illumination_angle: 80.0
-       phase_angle: 50.0
        range_km: 5600000.0
    ring_system:
      planet: SATURN

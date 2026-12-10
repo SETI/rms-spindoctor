@@ -132,6 +132,11 @@ Its fields:
 - ``center_v``, ``center_u`` — the body center, in pixel-corner coordinates (see
   :ref:`coordinate-systems`).
 - ``range_km`` — subject distance in km (defaults to ``+inf``).
+- The lighting comes from the scene's ``sun`` block, which the model reads from the
+  navigator view with the bodies. A body's phase angle and light direction follow from
+  the Sun and the body's position through
+  :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light`; a body has no lighting
+  keys of its own.
 - ``semi_a_px``, ``semi_b_px``, ``semi_c_px`` — the three semi-axes of the ellipsoid in
   pixels, each half its width along that axis. ``semi_c_px`` defaults to
   ``min(semi_a_px, semi_b_px)``
@@ -142,8 +147,6 @@ Its fields:
 - ``sub_observer_lat_deg`` — latitude of the point on the body directly below the
   observer (degrees). Positive tips the north pole, the end of semi-axis a on +v
   before ``rotation_z`` turns it, toward the observer.
-- ``illumination_angle`` — degrees.
-- ``phase_angle`` — degrees.
 - ``shape_model`` — ``ellipsoid`` (default) or ``polyhedral_mesh`` for an irregular body;
   a mesh reads ``mesh_lumpiness``, ``mesh_seed``, and ``pose_euler_deg`` (see
   :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`).
