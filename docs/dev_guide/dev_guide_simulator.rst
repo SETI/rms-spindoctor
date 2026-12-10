@@ -3512,7 +3512,16 @@ scaled so that this non-ellipsoidal part has an RMS of exactly
 ``mesh_lumpiness / 8`` of the radius; the degree 2 part varies with the seed,
 at about two thirds of that on average. A lumpiness of 0.4
 therefore plants a non-ellipsoidal shape error of 5% of the radius RMS on every
-seed. The expected per-degree RMS shares, ``_BASE_DEGREE_RMS`` in the module
+seed. A scene refuses a lumpiness above 1. At 1 the farthest vertex measured 1.69
+times the unit radius at detail octaves 0, 2, and 4 (200 seeds each) and 1.60 at
+octaves 6 (20 seeds) and 8 (10 seeds), so the lumpiness alone keeps every vertex
+within twice the body's semi-axes. The renderer sizes a small mesh's drawing box from
+its farthest vertex after limb relief, which can add up to a tenth of the radius RMS,
+and pads it to whole pixels, so the limit bounds the box's size rather than fixing it
+at twice the body. The unit test repeats the check at octaves 0,
+2, and 4 on 60 seeds; the finer octaves take too long per mesh for the unit suite.
+
+The expected per-degree RMS shares, ``_BASE_DEGREE_RMS`` in the module
 (0.082, 0.092, 0.072, and 0.040 for degrees 2 to 5), are a convention for the
 simulator's bodies. They aren't fitted to any real body's shape spectrum.
 

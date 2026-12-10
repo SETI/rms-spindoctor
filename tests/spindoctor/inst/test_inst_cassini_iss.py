@@ -675,8 +675,10 @@ def test_a_real_image_publishes_its_vicar_label_metadata() -> None:
 
     That label writes its times with a trailing Z, and gives a wide angle frame's back
     optics temperature as -999.0, since the wide angle camera has no rear optics sensor.
-    Its two-element and four-element keywords reach the attributes their positions name,
-    and W1521598221_1_CALIB.IMG's own name states its version.
+    The host reads the label without its null values, so that -999.0 and the ``N/A`` of a
+    lossless frame's compression parameters reach the block as null.  Its two-element and
+    four-element keywords reach the attributes their positions name, and
+    W1521598221_1_CALIB.IMG's own name states its version.
     """
     public = obstcoiss.ObsCassiniISS.from_file(URL_CASSINI_ISS_RHEA_01).get_public_metadata()
     block = public['label_metadata']
@@ -700,8 +702,8 @@ def test_a_real_image_publishes_its_vicar_label_metadata() -> None:
         'cassini:filter_name_1': 'CL1',
         'cassini:filter_name_2': 'VIO',
         'cassini:optics_temperature_front': 6.93953,
-        'cassini:optics_temperature_back': -999.0,
-        'cassini:inst_cmprs_param_malgo': 'N/A',
+        'cassini:optics_temperature_back': None,
+        'cassini:inst_cmprs_param_malgo': None,
         'cassini:pre-pds_version_number': 1,
     }
 
@@ -740,10 +742,15 @@ def test_a_tour_era_label_states_every_keyword_the_attributes_read() -> None:
     The attributes are written out rather than read from the label, so a tour-era label
     carrying a keyword no attribute holds would drop it in silence.  This is what says so
     instead: the six are the ones that do not describe the exposure, and a seventh would
-    fail here.
+    fail here.  The label is read directly rather than through the host, which leaves out
+    a keyword whose value is null, so the keywords counted are the ones the label states.
     """
-    obs = obstcoiss.ObsCassiniISS.from_file(URL_CASSINI_ISS_RHEA_01)
-    stated = set(_property_block_keywords(obs.dict))
+    path = cast(Path, FCPath(URL_CASSINI_ISS_RHEA_01).retrieve())
+    image = vicar.VicarImage.from_file(path, strict=False)
+    assert isinstance(image, vicar.VicarImage), (
+        'a read that asks for no extraneous bytes hands back the image alone'
+    )
+    stated = set(_property_block_keywords(cast(Mapping[str, Any], image.label)))
     read = _read_keywords()
     assert sorted(read - stated) == []
     assert sorted(stated - read) == sorted(_UNREAD_KEYWORDS)
