@@ -121,19 +121,19 @@ bundle, and whether the image file was raw or calibrated.
 The values are read from the host's ``dict``, which merges the PDS3 label and the VICAR
 header under the PDS3 names, except the two raw-product keywords of
 ``_RAW_PRODUCT_KEYWORDS``, which are read from the header.  The host gives each value the
-type the label parser gives it, except a time, which it gives as the text its source
-writes.  A set is the one value a metadata document cannot hold, and it is written as a
-list (see :func:`_document_value`).  A keyword filling several attributes is then split
-by position: ``EXPECTED_MAXIMUM``, ``FILTER_NAME``, ``INST_CMPRS_PARAM``,
-``INST_CMPRS_RATE``, ``OPTICS_TEMPERATURE`` and ``VALID_MAXIMUM`` give their values in
-the label's own order, and each is published as the host gives it.
-A keyword given as one value fills the first of its attributes and leaves the rest None
-(see :func:`_element`).  Everything else keeps the form the host gives: a number stays a
-number and text stays text.
+type given by the label parser, except a time, which it gives as the text written in its
+source.  A set is the one value that cannot be held in a metadata document, and it is
+written as a list (see :func:`_document_value`).  A keyword filling several attributes is
+then split by position: ``EXPECTED_MAXIMUM``, ``FILTER_NAME``, ``INST_CMPRS_PARAM``,
+``INST_CMPRS_RATE``, ``OPTICS_TEMPERATURE`` and ``VALID_MAXIMUM`` give their values in the
+label's own order, and each is published as the host gives it.  A keyword given as one
+value fills the first of its attributes and leaves the rest None (see :func:`_element`).
+Everything else keeps the form given by the host: a number stays a number and text stays
+text.
 
 ``pre-pds_version_number`` is stated by no keyword, which is what its ``None`` keyword
 records; the image's file name states it instead (see :func:`_version_number`).  Every
-other attribute is a keyword the archive's PDS3 labels state.  The host leaves out a
+other attribute is a keyword stated in the archive's PDS3 labels.  The host leaves out a
 value that no label gives, or that a label writes as a placeholder for a missing value,
 such as ``N/A``, or ``-999`` for a temperature.  Such an attribute is published as None,
 so that the published set is the same for every image.
@@ -199,13 +199,13 @@ def _element(value: Any, index: int) -> Any:
 def _document_value(label: Mapping[str, Any], keyword: str) -> Any:
     """Return a keyword's value from the host's metadata in a form a document can hold.
 
-    The host gives a time as the text its source writes, so a time is returned as it is:
-    in the PDS3 label's form, or, for a time the host took from the VICAR header alone,
-    in the header's form, ``YYYY-DDDTHH:MM:SS.sssZ``.  A set has no form in a metadata
-    document, so it is written as a list in the label's order, which the label parser
-    keeps under the keyword with ``_list`` appended.  A set that the host took from the
-    VICAR header has no such list, because the label parser did not read the header, and
-    is written as a sorted list.  Every other value is returned as it is.
+    The host gives a time as the text written in its source, so a time is returned as it
+    is: in the PDS3 label's form, or, for a time taken by the host from the VICAR header
+    alone, in the header's form, ``YYYY-DDDTHH:MM:SS.sssZ``.  A set has no form in a
+    metadata document, so it is written as a list in the label's order, which the label
+    parser keeps under the keyword with ``_list`` appended.  A set taken by the host from
+    the VICAR header has no such list, because the label parser did not read the header,
+    and is written as a sorted list.  Every other value is returned as it is.
 
     Parameters:
         label: The image's metadata, the host's ``dict``.
@@ -225,11 +225,11 @@ def _label_metadata(
 ) -> dict[str, Any]:
     """Return the dictionary attributes an image states, under their own names.
 
-    Every attribute ``_LABEL_METADATA`` names is published, so the block has the same
-    keys for every image; one whose keyword the metadata lacks is None.  When the host
-    read the VICAR header, the keywords of ``_RAW_PRODUCT_KEYWORDS`` are read from it
-    alone (see there), and are None where it lacks them; every other keyword comes from
-    the merged metadata.
+    Every attribute listed in ``_LABEL_METADATA`` is published, so the block has the same
+    keys for every image; one whose keyword is missing from the metadata is None.  When
+    the host read the VICAR header, the keywords of ``_RAW_PRODUCT_KEYWORDS`` are read
+    from it alone (see there), and are None where it lacks them; every other keyword comes
+    from the merged metadata.
 
     Parameters:
         label: The image's metadata, the host's ``dict``.
@@ -247,7 +247,7 @@ def _label_metadata(
             value = _version_number(image_name)
         elif keyword in _RAW_PRODUCT_KEYWORDS and header is not None:
             # Never the merged value, which is the calibrated label's own.  header_dict is
-            # verbatim, so it keeps the placeholders the host leaves out.
+            # verbatim, so it keeps the placeholders left out by the host.
             raw = header.get(keyword)
             value = None if is_pds3_null(raw) else raw
         elif element is None:

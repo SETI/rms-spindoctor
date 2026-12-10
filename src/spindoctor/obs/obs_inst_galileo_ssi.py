@@ -35,8 +35,8 @@ GalileoSSIReadoutMode = Literal['FULL', 'SUMMED']
 full 800 x 800 frame, ``SUMMED`` for a frame read out in 2x2 summation, 400 x 400."""
 
 _GAIN_STATES = ('400K', '100K', '40K', '10K')
-"""The gain states the camera has, spelled the way the label's ``GAIN_MODE_ID`` spells
-them; the host gives a VICAR header's ``GAIN`` code under that name."""
+"""The gain states the camera has, spelled as in the label's ``GAIN_MODE_ID`` item; the
+host gives a VICAR header's ``GAIN`` code under that name."""
 
 _READOUT_MODES: dict[str, GalileoSSIReadoutMode] = {
     'AI8': 'SUMMED',

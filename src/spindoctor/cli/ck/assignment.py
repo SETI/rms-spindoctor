@@ -68,7 +68,7 @@ REPRODUCTION_TOL_RAD = 1e-9
 # spacecraft clock ticks: a fixed part plus a term in the exposure.  A second lookup is
 # made at the far wider ``SNAPPED_LOOKUP_TOL_TICKS``, read from the index rather than
 # restated here: the index widens a frozen-attitude object's coverage by the same
-# tolerance, and an image this lookup can serve but that widening does not admit never
+# tolerance, and an image served by this lookup but not admitted by that widening never
 # reaches this code at all.
 _SNAPPED_TOL_TICKS = 800.0
 _SNAPPED_TOL_EXPOSURE_DIVISOR = 48.0

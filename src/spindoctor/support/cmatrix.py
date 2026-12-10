@@ -42,7 +42,7 @@ that is right at the midtime and wrong at the edges is a moving frame
 misdeclared as a constant one, and the correction is written to a kernel as a
 single body-fixed rotation.
 
-A frame a host freezes from one pointing lookup, rather than evaluating a frame
+A frame frozen by a host from one pointing lookup, rather than evaluated as a frame
 chain, is the exception to the check, not to the convention: ``pxform`` cannot
 evaluate that camera frame at all.  The host marks such an image by setting the
 observation's ``spice_frame_is_frozen`` subfield to True, as the Voyager host does
@@ -53,7 +53,7 @@ The host also gives the C-kernel object a correction is written against and the
 spacecraft clock its time tags are encoded against, in the ``ck_object_id`` and
 ``ck_sclk_id`` subfields.  What stays here is what oops does not do: turning a
 navigated pixel offset into a rotation, refusing a malformed record, checking
-the clock the host gives against SPICE, and gating a recorded attitude before it
+the clock given by the host against SPICE, and gating a recorded attitude before it
 is applied.
 """
 

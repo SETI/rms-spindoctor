@@ -84,7 +84,7 @@ def _if_data(data: NDArrayAnyType, subfields: Mapping[str, Any]) -> NDArrayFloat
 
     The host gives the factor that converts the data to I/F as the ``if_scale``
     subfield: the PDS3 label's REFLECTANCE_SCALING_FACTOR when the label is read, and
-    otherwise the factor the VICAR header states, with the documented Voyager 1
+    otherwise the factor stated in the VICAR header, with the documented Voyager 1
     corrections already applied.
 
     Parameters:

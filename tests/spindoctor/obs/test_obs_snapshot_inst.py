@@ -1,4 +1,4 @@
-"""Tests for choosing the file an instrument's host reads to load an image."""
+"""Tests for choosing the file read by an instrument's host to load an image."""
 
 from pathlib import Path
 from typing import Any
@@ -73,7 +73,7 @@ def _retrieve_failing_inside(monkeypatch: pytest.MonkeyPatch, client_error: Exce
 
     Parameters:
         monkeypatch: The test's monkeypatch fixture.
-        client_error: The error the storage client raised.
+        client_error: The error raised by the storage client.
     """
 
     def retrieve(self: FCPath, *args: Any, **kwargs: Any) -> Path:
@@ -102,7 +102,7 @@ def _retrieve_failing_with(monkeypatch: pytest.MonkeyPatch, response: _Response 
 
 
 def test_an_image_with_a_label_beside_it_is_read_through_the_label(tmp_path: Path) -> None:
-    """The first candidate label that exists is the file the host reads."""
+    """The first candidate label that exists is the file read by the host."""
     image = tmp_path / 'image.IMG'
     image.write_bytes(b'')
     (tmp_path / 'image.LBL').write_text('END\n')
@@ -125,7 +125,7 @@ def test_an_image_with_no_label_beside_it_is_read_alone(tmp_path: Path) -> None:
 
 
 def test_a_given_label_is_read_without_looking_beside_the_image(tmp_path: Path) -> None:
-    """A label the caller gives is the file read, whether or not one is beside the image."""
+    """A label given by the caller is read, whether or not one is beside the image."""
     image = tmp_path / 'image.IMG'
     given = tmp_path / 'elsewhere' / 'image.LBL'
     assert _Camera.host_file(image, label=given) == FCPath(given)
@@ -140,7 +140,7 @@ def test_an_instrument_must_say_where_its_labels_are(tmp_path: Path) -> None:
 def test_a_label_the_server_reports_missing_leaves_the_image_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A label the web server answers 404 for does not exist, so the image is read alone."""
+    """A label for which the web server answers 404 is absent; the image is read alone."""
     _retrieve_failing_with(monkeypatch, _Response(404))
     image = 'https://example.org/holdings/image.IMG'
     assert _Camera.host_file(image) == FCPath(image)
@@ -172,7 +172,7 @@ def test_a_label_s3_denies_access_to_is_an_error(monkeypatch: pytest.MonkeyPatch
 def test_a_label_s3_reports_missing_leaves_the_image_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A label S3 answers 404 for does not exist, so the image is read alone."""
+    """A label for which S3 answers 404 does not exist, so the image is read alone."""
     _retrieve_failing_inside(monkeypatch, _S3ClientError(404))
     image = 's3://holdings/volume/image.IMG'
     assert _Camera.host_file(image) == FCPath(image)

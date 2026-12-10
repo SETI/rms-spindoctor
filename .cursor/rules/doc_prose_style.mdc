@@ -14,9 +14,9 @@ sentence and that one governs the outline.
 `scripts/check-doc-prose.sh` enforces the mechanically detectable half. Run it
 before claiming a documentation change is done; `scripts/run-all-checks.sh` runs
 it too. `--warnings` adds the heuristic tier, whose hits a person has to judge.
-`--diff BASE` runs three of those heuristics, the verb + "no" check, the names
-check, and the "says so" check, over the lines a branch has added since it left
-`BASE` in every file other than the documentation files above and `plans/`: the
+`--diff BASE` runs four of those heuristics, the verb + "no" check, the names
+check, the "says so" check, and the dropped-"that" check, over the lines a branch
+has added since it left `BASE` in every file other than the documentation files above and `plans/`: the
 docstrings, comments, and messages, along with the code around them. Run
 `scripts/check-doc-prose.sh --diff origin/<base>`, where `<base>` is the branch the
 pull request targets (usually `main`), before opening it. The rest of this rule is a
@@ -34,8 +34,8 @@ that they read the prose does not count, and a review of the change's accuracy i
 a different review. The reading is the first item of the review checklist in
 section 8, and no script can do it for you.
 
-The verb + "no" rule, the names rule, and the "says so" rule in section 2 apply to
-all of that prose.
+The verb + "no" rule, the names rule, the "says so" rule, and the dropped-"that"
+rule in section 2 apply to all of that prose.
 The rest of this rule applies only to the files under `docs/`, `README.md`, and
 `CONTRIBUTING.md`.
 
@@ -83,6 +83,7 @@ technique in one plain sentence and cross-reference the developer guide with
 | "one kind of refusal is recorded nowhere" | "this kind of refusal is not recorded" | You cannot record something nowhere. |
 | "an image with no usable pointing" | "an image that has no usable pointing" | You cannot be *with* an absent thing. |
 | "an image the results index has no row for" | "an image that has no row in the results index" | No inverted relative clause with a stranded preposition. |
+| "a count the host does not give is published as None", "the file the host reads" | "a count not given by the host is published as None", "the file read by the host" | A clause that drops "that" and makes the noun its object leaves the reader to find where it ends. See the dropped-"that" rule below. |
 | "an image whose metadata document the ingest could not read" | "an image whose metadata document could not be read" | Same. |
 | "one image that cannot be processed is not in the run" | "an image that cannot be processed is not in the run" | "one" reads as a count. |
 | "the frame passes the system-level gate" | "the frame is accepted only when its uncertainty is below N pixels" | Name what is tested. |
@@ -142,6 +143,22 @@ the fact, say that instead.
 /seti/newnav/capped-run.sh `scripts/check-doc-prose.sh --warnings` flags each use in the documentation files, and
 `--diff BASE` flags it in the lines a branch adds elsewhere. Read each hit before
 changing it.
+
+### The dropped-"that" rule
+
+Do not follow a noun with a relative clause that drops "that" and makes the noun its
+object: "a count the host does not give", "the file the host reads", "a label the
+caller gives", "the text its label writes". Write the participle instead: "a count
+not given by the host", "the file read by the host", "a label given by the caller",
+"the text written in its label". Where the participle reads badly, put "that" back or
+rewrite the sentence. A clause that ends in a preposition is the same mistake: "an
+image the results index has no row for" becomes "an image that has no row in the
+results index".
+
+/seti/newnav/capped-run.sh `scripts/check-doc-prose.sh --warnings` flags the likely cases in the documentation
+files, and `--diff BASE` flags them in the lines a branch adds elsewhere. The check
+looks for a short list of verbs, so it misses some, and it flags some sentences that
+are fine; read each hit.
 
 ### The verb + "no" rule
 

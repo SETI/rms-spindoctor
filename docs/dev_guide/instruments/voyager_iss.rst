@@ -337,8 +337,8 @@ abbreviation that happens to work and is worth not "fixing".
 
 **CK object and clock.** The host gives them as the ``ck_object_id`` and
 ``ck_sclk_id`` subfields: -31100 and -31 for Voyager 1's scan platform, -32100
-and -32 for Voyager 2's. The attitude computation checks the clock the host
-gives against what ``ckmeta`` resolves for the object, so a wrong pairing is
+and -32 for Voyager 2's. The attitude computation checks the clock given by
+the host against what ``ckmeta`` resolves for the object, so a wrong pairing is
 refused instead of producing a self-consistent wrong one. The clock is **not
 derivable by arithmetic**: ``-31100 // 1000`` is -32 in Python, which is the
 other spacecraft. The C-kernel writer, which reads navigation records rather
@@ -370,8 +370,8 @@ in fact does not resolve at all, which an integration test pins.
 The C-kernel steps below still reproduce the lookup at the exposure midtime,
 with a tolerance of ``800 + texp/48`` ticks, and stamp the corrected records at
 the exposure start, midtime, and stop. The host does not look there, so a
-corrected kernel written for a Voyager image does not change the frame the host
-builds.
+corrected kernel written for a Voyager image does not change the frame built by the
+host.
 
 Everything downstream follows from that. The host sets the
 ``spice_frame_is_frozen`` subfield to ``True`` for such a frame, so

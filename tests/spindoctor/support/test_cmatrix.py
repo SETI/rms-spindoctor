@@ -375,7 +375,7 @@ def test_a_flip_just_outside_tolerance_is_refused() -> None:
 
 
 def test_the_missions_own_clock_resolves_and_is_accepted() -> None:
-    """The clock SPICE resolves for a mission's CK object is the one the host gives."""
+    """The clock SPICE resolves for a mission's CK object is the one given by the host."""
     resolved = _sclk_id(_cassini_identity(), 'CASSINI_ISS_NAC')
     assert resolved == _CASSINI_SCLK_ID
 

@@ -69,7 +69,7 @@ def _obs_with_label(label: dict[str, Any]) -> ObsCassiniISS:
 
 
 def _subfields(label: Mapping[str, Any], filter1: str, filter2: str) -> dict[str, Any]:
-    """Return the subfields the host gives an image with this label and these filters.
+    """Return the subfields given by the host for an image with this label and filters.
 
     The host gives the label's clock counts as subfields as well as in ``dict``.
 
@@ -728,12 +728,13 @@ def test_the_metadata_fixture_holds_the_keys_the_host_publishes() -> None:
 def _w1521598221_metadata() -> dict[str, Any]:
     """Return merged metadata modeled on the host's for W1521598221_1_CALIB (COISS_2021).
 
-    The values have the types the host gives when it reads the PDS3 label with the image:
-    a time is the text the label writes; a set is a set, with the label's order beside it
-    under ``_list``; and a value the labels give as a placeholder, such as the -999.0 of
-    the wide angle camera's missing rear optics sensor or the N/A of an uncompressed
-    frame's compression parameters, is missing.  The set's label order is not sorted, so
-    it does not match what the reader writes when the label's order is absent.
+    The values have the types given by the host when it reads the PDS3 label with the
+    image: a time is the text written in the label; a set is a set, with the label's order
+    beside it under ``_list``; and a value given in the labels as a placeholder, such as
+    the -999.0 of the wide angle camera's missing rear optics sensor or the N/A of an
+    uncompressed frame's compression parameters, is missing.  The set's label order is
+    not sorted, so it does not match what the reader writes when the label's order is
+    absent.
 
     Returns:
         The merged metadata.
@@ -785,7 +786,7 @@ def test_the_hosts_metadata_is_published_in_the_documents_form() -> None:
 
 
 def test_a_time_only_the_header_gives_is_written_as_the_header_writes_it() -> None:
-    """A time the host took from the VICAR header alone is written as the header writes it.
+    """A time taken by the host from the VICAR header alone is written as in the header.
 
     The host gives the header's text, trailing ``Z`` included, and the block keeps it.
     """

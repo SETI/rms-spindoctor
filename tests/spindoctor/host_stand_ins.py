@@ -1,6 +1,6 @@
 """Stand-ins for a host package's observation, for loading an image through a reader.
 
-A reader builds its observation from the Snapshot its host returns, and building it
+A reader builds its observation from the Snapshot returned by its host, and building it
 measures the distance to each configured planet.  These stand-ins give a reader a host
 Snapshot without reading a file, and place the planets on fixed paths, so that no SPICE
 kernel is needed.
@@ -22,7 +22,7 @@ def place_planets_without_kernels(monkeypatch: pytest.MonkeyPatch) -> None:
     The planets are registered in copies of the oops registries, which the monkeypatch
     puts back when the test ends, so that no other test sees them.  The frame registries
     are copied too: oops caches a frame without an id under a key that any other such
-    frame matches, so a frame an earlier test built would stand in for the test's own.
+    frame matches, so a frame built by an earlier test would stand in for the test's own.
 
     Parameters:
         monkeypatch: The test's monkeypatch.

@@ -472,7 +472,7 @@ def test_a_frame_without_pointing_from_the_host_records_missing_kernel(
 
 
 def test_navigate_image_files_host_format_error_records_read_error(tmp_path: Path) -> None:
-    """A file the host cannot use is an ``image_read_error``, not an internal error."""
+    """A file unusable by the host is an ``image_read_error``, not an internal error."""
     obs_class = _make_fake_obs_class(raise_on_load=HostFormatError('no exposure in labels'))
     image_files = _make_image_files(tmp_path)
     _success, metadata = navigate_image_files(

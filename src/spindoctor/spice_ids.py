@@ -9,8 +9,8 @@ validating it -- it answers -999 for the nonexistent object -999999 without
 raising -- so a wrong CK object id yields a plausible clock id, a successful
 encoding, and silently wrong time tags on every record.  The writer therefore
 checks what ``ckmeta`` resolves against the mapping below instead of trusting
-it.  The attitude computation makes the same check against the clock each host
-gives in an observation's ``ck_sclk_id`` subfield; the writer reads navigation
+it.  The attitude computation makes the same check against the clock given by
+each host in an observation's ``ck_sclk_id`` subfield; the writer reads navigation
 records and kernel files rather than observations, so it keeps this copy.
 
 The second is which CK object each Voyager spacecraft's scan platform is, and

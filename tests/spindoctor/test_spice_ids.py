@@ -84,6 +84,6 @@ def test_ckmeta_computes_a_clock_for_a_ck_object_that_does_not_exist() -> None:
 
 
 def test_the_recorded_table_is_read_only() -> None:
-    """No consumer can edit the table the writer checks against."""
+    """No consumer can edit the table used by the writer for its check."""
     with pytest.raises(TypeError, match='does not support item assignment'):
         cast(dict[int, int], CK_OBJECT_SCLK_ID)[-82000] = -1

@@ -88,7 +88,7 @@ Label and index dependencies
   ``1347929382.110``. The two counts mark the start and the end of the
   exposure, so ``_published_sclk`` passes ``bracketed=True`` to
   :func:`~spindoctor.support.sclk.exposure_counts` and ``midtime_sclk`` is
-  their exact mean. A count the host does not give is published as ``None``,
+  their exact mean. A count not given by the host is published as ``None``,
   and so is the mean.
 * The ``filter1`` and ``filter2`` subfields, for ``filters``. The host gives
   them only when the labels give both filters, and ``filters`` is otherwise
@@ -145,7 +145,7 @@ Label and index dependencies
   attribute is ``None``, like any other unstated value.
 
   Every attribute is published for every image, so the block is one shape across the
-  archive; an attribute whose keyword the host does not give is ``None``. The
+  archive; an attribute whose keyword is not given by the host is ``None``. The
   keywords read are the observation keywords of the archive's PDS3 label, which states
   the same set throughout. The VICAR label inside a calibrated image carries all of
   them for a tour-era image; an earlier image's label may carry fewer. Such a label may
@@ -166,13 +166,13 @@ agree, it is that value; where they disagree, it is the ``_CALIB.LBL``'s, except
 ``MISSION_PHASE_NAME`` and ``METHOD_DESC``, which the host takes from the VICAR
 label. The values have the PDS3 label's types: reals as the label prints them,
 to six decimal places, ``IMAGE_NUMBER`` as text, and ``IMAGE_OBSERVATION_TYPE``
-as a set. A time is the exception: the host gives it as the text its label
-writes, and it is published as that text, so a time the host took from the
+as a set. A time is the exception: the host gives it as the text written in
+its label, and it is published as that text, so a time taken by the host from the
 VICAR label alone keeps the VICAR label's form, trailing ``Z`` included. A
 metadata document cannot hold a set, so ``_document_value`` writes it as a list
 in the label's order, which the label parser keeps under the keyword with
-``_list`` appended. A set the host took from the VICAR label alone has no such
-list and is written as a sorted list. A value that a label gives as a
+``_list`` appended. A set taken by the host from the VICAR label alone has no
+such list and is written as a sorted list. A value that a label gives as a
 placeholder (``N/A``, ``UNK``, or ``-999`` in a temperature, a data rate, or a
 compression ratio) is left out, so its attribute is ``None``. The
 rms-host-cassini user guide lists the merge rules.

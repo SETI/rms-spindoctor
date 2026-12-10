@@ -826,7 +826,7 @@ Invariants
   ``ckmeta`` computes rather than validates -- it answers -999 for the
   nonexistent object -999999 and raises for neither -- so both call sites return
   the value recorded in :data:`~spindoctor.spice_ids.CK_OBJECT_SCLK_ID`, or for
-  the attitude computation the value the host gives, even though the check has
+  the attitude computation the value given by the host, even though the check has
   just proved the two equal. Weakening the check later
   cannot quietly promote ``ckmeta`` back to being the source.
 * **The cspyce error regime is process-wide.** ``cspyce.use_errors()`` /

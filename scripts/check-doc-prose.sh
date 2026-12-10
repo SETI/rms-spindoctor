@@ -14,10 +14,11 @@
 #
 # --diff BASE reads the lines added in every file outside docs/, plans/, README.md,
 # and CONTRIBUTING.md since the commit where the current branch left BASE (git
-# merge-base BASE HEAD), including changes not yet committed. It runs three
+# merge-base BASE HEAD), including changes not yet committed. It runs four
 # warnings-tier checks over them: a verb followed by "no" and a noun, "names" used
-# as a verb, and "says so". Those lines hold code as well as docstrings, comments,
-# and messages, so read each hit before changing it. Use it on a branch before opening a pull request, for example
+# as a verb, "says so", and a relative clause that drops "that". Those lines hold
+# code as well as docstrings, comments, and messages, so read each hit before
+# changing it. Use it on a branch before opening a pull request, for example
 # "scripts/check-doc-prose.sh --diff origin/main". It always checks the
 # repository this script belongs to, whatever the working directory.
 #
@@ -287,6 +288,16 @@ NAMES_VERB_MSG='"names" as a verb -- say sets, lists, selects, asks for, or refe
 SAYS_SO='(?i)\bsa(y|ys|id|ying)\s+so\b'
 SAYS_SO_MSG='"says so" -- name the message, log line, or entry that records it, and what it holds'
 
+# A noun followed by a clause that drops "that" and makes the noun its object: "a
+# count the host does not give", "the file the host reads". The verbs are the ones
+# that turn up in this documentation; a clause with another verb is not flagged.
+dropped_that_verbs='does not|do not|did not|cannot|gives|give|writes|reads|read|states|'
+dropped_that_verbs+='lists|records|holds|keeps|takes|took|returns|builds|built|needs|'
+dropped_that_verbs+='uses|knows|covers|raised|leaves|carries|publishes|stores|computes'
+DROPPED_THAT="(?i)\\b(?:a|an|any|each|every|the|one)\\s+(?!that\\b|which\\b|who\\b)[a-z]+"
+DROPPED_THAT+="\\s+(?:the|its|their|a|an|each|every)\\s+[a-z]+\\s+(?:${dropped_that_verbs})\\b"
+DROPPED_THAT_MSG='relative clause without "that" -- write "a count not given by the host", not "a count the host does not give"'
+
 plural() { [[ "$1" -eq 1 ]] && echo category || echo categories; }
 
 # finish  -- print the summary and exit with the script's status
@@ -382,6 +393,7 @@ for raw in sys.stdin:
     report WARNING "$VERB_NO_MSG" "$(hits "$VERB_NO" "$ADDED")"
     report WARNING "$NAMES_VERB_MSG" "$(hits "$NAMES_VERB" "$ADDED")"
     report WARNING "$SAYS_SO_MSG" "$(hits "$SAYS_SO" "$ADDED")"
+    report WARNING "$DROPPED_THAT_MSG" "$(hits "$DROPPED_THAT" "$ADDED")"
     finish
 fi
 
@@ -609,6 +621,8 @@ if [[ $SHOW_WARNINGS -eq 1 ]]; then
     report WARNING "$NAMES_VERB_MSG" "$(hits "$NAMES_VERB" "$PROSE_ALL")"
 
     report WARNING "$SAYS_SO_MSG" "$(hits "$SAYS_SO" "$PROSE_ALL")"
+
+    report WARNING "$DROPPED_THAT_MSG" "$(hits "$DROPPED_THAT" "$PROSE_ALL")"
 
     report WARNING "$VERB_NO_MSG" "$(hits "$VERB_NO" "$PROSE_ALL")"
 

@@ -95,7 +95,7 @@ class HostLabel:
     """
 
     dict: dict[Any, Any]
-    """The image's metadata, merged from every label the host read, keyed by keyword.
+    """The image's metadata, merged from every label read by the host, keyed by keyword.
 
     A value that no label gives has no key.
     """
@@ -132,11 +132,11 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         only the label gives.  Given the label, the host reads the label and the image
         file together.  The data are the same either way.
 
-        A label the caller gives, as a dataset does from an index, is the file read.
-        Otherwise the first of :meth:`label_files` that exists is read, and the image
-        file alone only if none exists.  A label whose existence cannot be determined,
-        such as one on a web server that does not answer, is an error: reading the image
-        alone would publish less than the label gives, without any record of it.
+        A label given by the caller, as a dataset gives one from an index, is the file
+        read.  Otherwise the first of :meth:`label_files` that exists is read, and the
+        image file alone only if none exists.  A label whose existence cannot be
+        determined, such as one on a web server that does not answer, is an error: reading
+        the image alone would publish less than the label gives, without any record of it.
 
         Parameters:
             image: The image file, local or remote.

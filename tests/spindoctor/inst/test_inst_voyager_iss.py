@@ -74,7 +74,7 @@ def test_the_data_are_scaled_to_if_by_the_hosts_factor() -> None:
 
 
 def test_an_image_with_no_if_factor_is_refused() -> None:
-    """A product for which no label the host read gives an I/F factor is refused."""
+    """A product for which no label read by the host gives an I/F factor is refused."""
     data = np.array([[100]], dtype=np.uint8)
     with pytest.raises(ValueError, match='no label of the image gives an I/F factor'):
         _if_data(data, {'spacecraft': 2, 'planet': 'JUPITER'})
@@ -238,7 +238,7 @@ def test_voyager_iss_metadata_clock_counts_are_the_pds3_labels() -> None:
 def test_the_reader_scales_the_hosts_image_by_its_factor(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The reader hands the host the label, and scales the image the host returns."""
+    """The reader hands the host the label, and scales the image returned by the host."""
     place_planets_without_kernels(monkeypatch)
     raw = np.full((1000, 1000), 200, dtype=np.uint8)
     snapshot = host_snapshot(raw, if_scale=0.0003345, spacecraft=1, planet='SATURN', detector='NAC')
