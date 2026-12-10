@@ -152,8 +152,6 @@ def _set_offscreen_body_scene(model: Any) -> None:
                     'semi_a_px': 3.0,
                     'semi_b_px': 3.0,
                     'semi_c_px': 3.0,
-                    'illumination_angle': 0.0,
-                    'phase_angle': 0.0,
                 }
             ],
         }
@@ -462,8 +460,6 @@ def _two_overlapping_bodies(model: Any) -> None:
         'semi_a_px': 10.0,
         'semi_b_px': 10.0,
         'semi_c_px': 10.0,
-        'illumination_angle': 0.0,
-        'phase_angle': 0.0,
     }
     model.sim_params.update(
         {

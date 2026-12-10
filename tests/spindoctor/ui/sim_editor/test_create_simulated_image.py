@@ -243,8 +243,6 @@ def _set_body_scene(
                     'semi_a_px': semi_px,
                     'semi_b_px': semi_px,
                     'semi_c_px': semi_px,
-                    'illumination_angle': 0.0,
-                    'phase_angle': 0.0,
                 }
             ],
         }
