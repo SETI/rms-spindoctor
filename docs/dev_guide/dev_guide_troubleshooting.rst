@@ -53,7 +53,7 @@ classification is the top-level ``status_error`` and the evidence is
     The load raised a SPICE coverage error (``CKINSUFFDATA``, ``SPKINSUFFDATA``,
     or ``NOFRAMECONNECT``). No host checks the pointing when it reads an image,
     so the error comes from ``cspyce`` when the observation is first used, which
-    is while the reader builds it. The document records no epoch of its own,
+    is while the reader builds it. The document does not record an epoch of its own,
     since an epoch is the midtime of the observation the load never built, but
     the exception text gives both the frame and the epoch. Check that the kernel
     set covers that epoch: attitude gaps in reconstructed C-kernels are the

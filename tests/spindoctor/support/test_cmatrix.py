@@ -51,7 +51,7 @@ _PLANTED_OFFSET = (8.68, -17.37)
 # The 180-degree flip oops applies on top of the SPICE Cassini ISS frames.
 _CASSINI_FLIP = np.diag([-1.0, -1.0, 1.0])
 
-# The Cassini bus, the CK object the Cassini host names, and the clock it names for it.
+# The Cassini bus, the CK object the Cassini host gives, and the clock it gives for it.
 _CASSINI_CK_OBJECT_ID = -82000
 _CASSINI_SCLK_ID = -82
 
@@ -375,7 +375,7 @@ def test_a_flip_just_outside_tolerance_is_refused() -> None:
 
 
 def test_the_missions_own_clock_resolves_and_is_accepted() -> None:
-    """The clock SPICE resolves for a mission's CK object is the one the host names."""
+    """The clock SPICE resolves for a mission's CK object is the one the host gives."""
     resolved = _sclk_id(_cassini_identity(), 'CASSINI_ISS_NAC')
     assert resolved == _CASSINI_SCLK_ID
 
@@ -468,7 +468,7 @@ def test_a_clock_that_cannot_encode_an_epoch_is_a_pointing_failure() -> None:
 
 
 def test_a_host_with_no_spice_camera_frame_records_nothing() -> None:
-    """An observation whose host names no CK object yields no solution.
+    """An observation whose host does not give a CK object has no solution.
 
     A simulated image has no spacecraft and no furnished camera frame; it is
     returned as "nothing to record" rather than raising, so a simulated

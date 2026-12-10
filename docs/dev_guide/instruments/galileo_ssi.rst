@@ -37,15 +37,16 @@ Loading the image
 :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.host_file` chooses: the
 image's PDS3 label, so that the host reads the label and the VICAR file together,
 or the image file alone if the image has no label.
-:meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.label_files` gives the label of an image
-such as ``C0368211900R.IMG`` as the file beside it with the same name and the suffix
-``.LBL``, as a PDS3 volume of Galileo SSI images places it.
+:meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.label_files`
+gives the label of an image such as ``C0368211900R.IMG`` as the file beside it
+with the same name and the suffix ``.LBL``, as a PDS3 volume of Galileo SSI images
+places it.
 ``full_fov=True`` turns off the host's trimming to the label's cutout window, so
 the navigation models are generated over the whole field of view of the frame's
 telemetry format: 800 x 800, or 400 x 400 for the summed formats AI8 and HIS.
 It does not enlarge a summed frame to 800 x 800. The one other keyword argument
-read is ``label``, the label's URL when the caller knows it, and ``**_kwargs``
-is named with a leading underscore to say so.
+read is ``label``, the label's URL when the caller knows it, and the leading
+underscore of ``**_kwargs`` marks every other keyword argument as unused.
 
 The host records ``obs.image_url``, the absolute source URL, from which the
 published image name is taken. Beyond the host call ``from_file`` reads the
@@ -65,7 +66,7 @@ Label and index dependencies
 ============================
 
 **Host values read.** The ``filter`` subfield, for the single ``filters``
-entry in the metadata, which is empty when the host gives no filter; and the
+entry in the metadata, which is empty when the host does not give a filter; and the
 four fields ``RIM``, ``MOD91``, ``MOD10`` and ``MOD8``, which together are the
 image's frame count. The host gives the first two as the
 ``spacecraft_clock_start_count`` subfield, ``RRRRRRRR.MM`` as the PDS3 label
@@ -174,8 +175,8 @@ magnitude 11.8 at the 10K gain state and 11.5 at 100K, and a summed frame's is 1
 10K. A star of the Sun's color (B-V 0.65) reaches the limit at a V 0.27 mag fainter.
 The
 filter is the label's ``FILTER_NAME``, and the gain state is the label's
-``GAIN_MODE_ID`` item, which the image host gives a VICAR header's ``GAIN`` code as: 1
-is 400K, 2 is 100K, 3 is 40K, and 4 is 10K. The readout mode follows
+``GAIN_MODE_ID`` item, into which the host also converts the VICAR header's
+``GAIN`` code: 1 is 400K, 2 is 100K, 3 is 40K, and 4 is 10K. The readout mode follows
 from the telemetry format, the label's ``TELEMETRY_FORMAT_ID`` item: AI8 and HIS are read out
 in 2x2 summation (``SUMMED``), and every other format is a full frame (``FULL``), the
 same split the image host makes when it gives a summed frame a 400 x 400 field of
@@ -614,7 +615,7 @@ of a label without a known gain state or telemetry format, and of a camera block
 without star photometry, and it pins the star sigma. It also pins
 the published clock count: a fractional number of RIM counts with no midtime or
 end count, and no count at all when one of the finer fields is missing. It
-also pins an empty ``filters`` entry when the host gives no filter.
+also pins an empty ``filters`` entry when the host does not give a filter.
 
 PDS4 hooks
 ==========

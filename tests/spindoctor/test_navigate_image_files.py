@@ -428,7 +428,7 @@ def test_navigate_image_files_spice_load_failure_records_missing_kernel(
 
 
 class _FrameWithoutPointing(oops.frame.Cmatrix):
-    """A camera frame for which the C kernels hold no pointing.
+    """A camera frame for which the C kernels have no pointing.
 
     A host builds the frame without checking it, and cspyce reports the gap, with its
     SPICE code, when the frame is first used.
@@ -456,7 +456,7 @@ def test_a_frame_without_pointing_from_the_host_records_missing_kernel(
 ) -> None:
     """An image whose host loads it without pointing is ``missing_spice_data``.
 
-    The host makes no pointing check, so the gap is raised while the reader builds the
+    The host does not check the pointing, so the gap is raised while the reader builds the
     observation, by cspyce, and the load step records it from the SPICE code.
     """
     place_planets_without_kernels(monkeypatch)

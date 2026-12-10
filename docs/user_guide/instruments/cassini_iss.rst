@@ -333,8 +333,8 @@ Each value is in the PDS3 label's form:
 * A value that a label writes as a placeholder for a missing value is recorded
   as null. The placeholders are text such as ``N/A`` and ``UNK``, and
   ``-999.0`` in a temperature, a data rate, or a compression ratio. What a null
-  means depends on the attribute, and the attribute's row says so where it
-  matters.
+  means depends on the attribute, and the attribute's row gives that meaning where
+  it matters.
 
 Every attribute below is present on every record, so the block carries the same
 keys for every image. An attribute that neither label states is null. The labels

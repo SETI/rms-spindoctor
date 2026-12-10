@@ -1,7 +1,6 @@
 # The hosts give these facts on every observation as the ck_object_id, ck_sclk_id, and
 # spice_frame_is_frozen subfields, but the C-kernel writer never loads an observation, so it
-# keeps this table.  Recording the facts in the metadata document instead, and deleting this
-# module, is #1208.
+# keeps this table until the metadata document records them (#1208).
 """SPICE ids the C-kernel writer reads.
 
 The first fact recorded here is which spacecraft clock a C-kernel object's time
@@ -11,7 +10,7 @@ raising -- so a wrong CK object id yields a plausible clock id, a successful
 encoding, and silently wrong time tags on every record.  The writer therefore
 checks what ``ckmeta`` resolves against the mapping below instead of trusting
 it.  The attitude computation makes the same check against the clock each host
-names in an observation's ``ck_sclk_id`` subfield; the writer reads navigation
+gives in an observation's ``ck_sclk_id`` subfield; the writer reads navigation
 records and kernel files rather than observations, so it keeps this copy.
 
 The second is which CK object each Voyager spacecraft's scan platform is, and
@@ -72,4 +71,5 @@ chain, so a segment for one of these objects carries a single attitude and the
 step that identifies which baseline kernel an image navigated against has to
 make the same lookup rather than evaluating a chain.
 """
-# #1085: that step still makes its lookup at the exposure midtime
+# The baseline step still makes its lookup at the exposure midtime, where the host makes it
+# at the clock stop count (#1085).

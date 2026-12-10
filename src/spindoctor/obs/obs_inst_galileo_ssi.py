@@ -104,7 +104,7 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
     model_source = 'spice'
 
     filter: str
-    """The filter, as the PDS3 label names it; absent when no label gives it."""
+    """The filter, as the PDS3 label writes it; absent when no label gives one."""
 
     @classmethod
     def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:

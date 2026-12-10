@@ -14,10 +14,10 @@ sentence and that one governs the outline.
 `scripts/check-doc-prose.sh` enforces the mechanically detectable half. Run it
 before claiming a documentation change is done; `scripts/run-all-checks.sh` runs
 it too. `--warnings` adds the heuristic tier, whose hits a person has to judge.
-`--diff BASE` runs two of those heuristics, the verb + "no" check and the names
-check, over the lines a branch has added since it left `BASE` in every file
-other than the documentation files above and `plans/`: the docstrings, comments,
-and messages, along with the code around them. Run
+`--diff BASE` runs three of those heuristics, the verb + "no" check, the names
+check, and the "says so" check, over the lines a branch has added since it left
+`BASE` in every file other than the documentation files above and `plans/`: the
+docstrings, comments, and messages, along with the code around them. Run
 `scripts/check-doc-prose.sh --diff origin/<base>`, where `<base>` is the branch the
 pull request targets (usually `main`), before opening it. The rest of this rule is a
 review checklist -- a human or a model has to read the prose to apply it.
@@ -34,7 +34,8 @@ that they read the prose does not count, and a review of the change's accuracy i
 a different review. The reading is the first item of the review checklist in
 section 8, and no script can do it for you.
 
-The verb + "no" rule and the names rule in section 2 apply to all of that prose.
+The verb + "no" rule, the names rule, and the "says so" rule in section 2 apply to
+all of that prose.
 The rest of this rule applies only to the files under `docs/`, `README.md`, and
 `CONTRIBUTING.md`.
 
@@ -88,6 +89,7 @@ technique in one plain sentence and cross-reference the developer guide with
 | "the document shape depends on ..." | "the metadata document's contents depend on ..." | A shape is a physical form. |
 | "exactly as every offset product has always been built" | (delete) | No implementation history. |
 | "every program accepts the same options, so what you learn for one works for the next" | "every program accepts the same options" | Delete clauses that restate the obvious. |
+| "a refused image says so", "reading the image alone would publish less, and nothing would say so" | "a refused image is recorded with the reason it was refused", "reading the image alone would publish less, without any record of it" | Say what records it and where. See the "says so" rule below. |
 | "the scene names the mode", "a run naming a results index" | "the scene sets the mode", "a run that asks for a results index" | Say what happens. See the names rule below. |
 | "the dataset makes no PDS4 bundle", "the section holds no entry for the bundle" | "the dataset does not make a PDS4 bundle", "the section has no entry for the bundle" | A verb followed by "no" and a noun is not how people talk. See the verb + "no" rule below. |
 | "the narrow-angle camera has the largest frame of any camera", "the only camera that ...", "unlike the other instruments" | "the Cassini ISS narrow-angle camera reads out 1024 by 1024 pixels" | State each instrument's facts on their own. See the instrument rules below. |
@@ -129,6 +131,17 @@ sense: "a file named `X`", "named after the class that implements it".
 `scripts/check-doc-prose.sh --warnings` flags the likely verb uses. It flags some
 nouns and misses some verbs, so read each hit before changing it, and do not take a
 clean run to mean none are left.
+
+### The "says so" rule
+
+Do not write that something **says so** (or "said so", "say so"). It leaves the reader
+to work out what is said, by what, and where. Name the message, the log line, the
+metadata document's entry, or the comment, and say what it holds; if nothing records
+the fact, say that instead.
+
+/seti/newnav/capped-run.sh `scripts/check-doc-prose.sh --warnings` flags each use in the documentation files, and
+`--diff BASE` flags it in the lines a branch adds elsewhere. Read each hit before
+changing it.
 
 ### The verb + "no" rule
 

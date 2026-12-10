@@ -5,7 +5,7 @@ before it, and a clock's SCLK kernel gives each field's modulus and offset.
 :func:`fractional_count` turns one reading's fields into an exact number of units of its
 leading field, and :func:`exposure_counts` assembles the start, midtime and end counts a
 host publishes for one image.  Each instrument's host module holds its own clock's
-moduli, offsets and label format; this module holds no instrument's constants.
+moduli, offsets and label format; this module does not hold any instrument's constants.
 """
 
 from collections.abc import Sequence

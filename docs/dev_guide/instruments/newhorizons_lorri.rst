@@ -38,17 +38,18 @@ calls ``host_new_horizons.NewHorizonsLORRI.from_file`` with the file that
 :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.host_file` chooses: the
 image's PDS3 label, so that the host reads the label and the FITS file together,
 or the image file alone if the image has no label.
-:meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.label_files` gives the label of an image
-such as ``lor_0299147641_0x630_sci.fit`` as the file beside it with the same name and the suffix
-``.lbl``, as a PDS3 volume of New Horizons LORRI images places it.
+:meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.label_files`
+gives the label of an image such as ``lor_0299147641_0x630_sci.fit`` as the file beside it
+with the same name and the suffix ``.lbl``, as a PDS3 volume of New Horizons LORRI images
+places it.
 The host gives the data as the FITS file stores them, in DN, and where it can,
 attaches its conversion to I/F as a calibration object, which SpinDoctor does
 not apply. The
 navigation pipeline treats image brightness scale-invariantly --
 normalized cross-correlation, an image-derived noise floor, a magnitude limit
 for stars -- so no conversion is needed. The one other keyword argument read is
-``label``, the label's URL when the caller knows it, and ``**_kwargs`` is named
-with a leading underscore to say so.
+``label``, the label's URL when the caller knows it, and the leading underscore of
+``**_kwargs`` marks every other keyword argument as unused.
 
 Beyond the host call it reads the flat ``newhorizons_lorri`` config section
 and resolves the extended-FOV margin from the size-keyed table by
@@ -72,7 +73,7 @@ past them. ``_sclk_count`` converts it to an exact number of seconds through
 ``31650238 + 48850 / 50000``. The two counts mark the start and the end of the
 exposure, so ``_published_sclk`` passes ``bracketed=True`` to
 :func:`~spindoctor.support.sclk.exposure_counts` and ``midtime_sclk`` is their
-exact mean. Where the host gives no such count, the count is published as
+exact mean. Where the host does not give such a count, the count is published as
 ``None``, and so is the mean.
 
 :meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.get_public_metadata`

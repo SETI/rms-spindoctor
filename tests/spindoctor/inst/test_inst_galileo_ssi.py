@@ -106,7 +106,7 @@ def test_a_filter_without_an_offset_is_refused() -> None:
 
 
 def test_a_label_without_a_filter_is_refused() -> None:
-    """A host that carries no filter gives the tables an empty filter, which they lack."""
+    """A host that does not give a filter gives the tables an empty one, which they lack."""
     with pytest.raises(ValueError, match=r"filter_mag_offset has no entry for the filter ''"):
         _star_obs(filter_name=None).star_max_usable_vmag()
 
@@ -162,7 +162,7 @@ def test_the_published_count_is_a_fractional_rim_count_with_no_stop() -> None:
     """The image's frame count is published in RIM counts, its finer fields a fraction.
 
     C0360361168R's frame count is RIM 3603611, MOD91 68, MOD10 2 and MOD8 4.  A Galileo
-    label records no count at the end of the image, so the midtime and end counts are
+    label does not record a count at the end of the image, so the midtime and end counts are
     null.
     """
     obs = _c0360361168r({'MOD10': 2, 'MOD8': 4})

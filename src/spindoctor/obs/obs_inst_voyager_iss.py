@@ -95,8 +95,8 @@ def _if_data(data: NDArrayAnyType, subfields: Mapping[str, Any]) -> NDArrayFloat
         The data in units of I/F.
 
     Raises:
-        ValueError: If the host gives no ``if_scale``, because no file it read states an
-            I/F factor.
+        ValueError: If the host does not give an ``if_scale``, because no file it read
+            states an I/F factor.
     """
     if 'if_scale' not in subfields:
         raise ValueError(
@@ -133,7 +133,7 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
     """The camera, ``'NAC'`` or ``'WAC'``."""
 
     filter: str
-    """The filter, as the PDS3 label names it; absent when no label gives it."""
+    """The filter, as the PDS3 label writes it; absent when no label gives one."""
 
     planet: str
     """The planet of the encounter the image was taken in, such as ``'SATURN'``."""
@@ -254,8 +254,8 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
         Raises:
             ValueError: If the label does not give a gain state, or the block has no
                 ``star_photometry``, or its tables leave out the frame's filter or gain
-                state.  A label that gives no filter leaves the filter empty, which the
-                tables lack.
+                state.  A label that does not give a filter leaves the filter empty, which
+                the tables lack.
         """
         if self.texp <= 0.0:
             return -math.inf
@@ -309,8 +309,8 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
         """Which Voyager took this observation.
 
         The host's ``spacecraft`` subfield, which every image has.  SPICE frame, kernel
-        and clock identifiers are all keyed per spacecraft, so consumers that must name
-        one derive it here.
+        and clock identifiers are all keyed per spacecraft, so consumers that need one of
+        them derive it from this subfield.
 
         Returns:
             ``'1'`` for Voyager 1 or ``'2'`` for Voyager 2.

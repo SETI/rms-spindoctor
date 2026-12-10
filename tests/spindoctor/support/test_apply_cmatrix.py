@@ -328,7 +328,7 @@ def test_a_foreign_midtime_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_an_unmapped_host_is_refused() -> None:
-    """An observation whose host names no CK object is refused.
+    """An observation whose host does not give a CK object is refused.
 
     The real lookup runs here: the stub carries none of the host's frame
     subfields, so no expected flip exists to gate against and applying anything

@@ -517,7 +517,8 @@ def _expect_the_voyager_kernel_unread(
         round_trip: The frame's findings.
     """
     if round_trip.image_id == _VOYAGER_NAC:
-        # #1085: the CK writer has to stamp a record at the image's clock count
+        # The Voyager host reads a corrected segment only once the CK writer stamps a record
+        # at the image's clock count (#1085).
         request.applymarker(
             pytest.mark.xfail(
                 strict=True,

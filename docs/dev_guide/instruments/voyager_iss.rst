@@ -43,12 +43,13 @@ Loading the image
 :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.host_file` chooses: the
 image's PDS3 label, so that the host reads the label and the VICAR file together,
 or the image file alone if the image has no label.
-:meth:`~spindoctor.obs.obs_inst_voyager_iss.ObsVoyagerISS.label_files` gives the label of an image
-such as ``C2783018_GEOMED.IMG`` as the file beside it with the same name and the suffix
-``.LBL``, as a PDS3 volume of Voyager ISS images places it.
+:meth:`~spindoctor.obs.obs_inst_voyager_iss.ObsVoyagerISS.label_files`
+gives the label of an image such as ``C2783018_GEOMED.IMG`` as the file beside it
+with the same name and the suffix ``.LBL``, as a PDS3 volume of Voyager ISS images
+places it.
 The label gives more than the start clock count. Some VICAR headers have no
 usable time, and some give a clock count one or two FDS minutes late, at which
-the C kernels hold no pointing. The host takes both values from the label.
+the C kernels have no pointing. The host takes both values from the label.
 
 It also **modifies the pixel data**, in ``_if_data``: the data are multiplied
 by the host's ``if_scale`` subfield, the factor that converts the data to I/F.
@@ -59,7 +60,7 @@ x``, divided by 10000, and applies the Voyager 1 corrections the archive
 documents: 3.345 at Saturn, where the archive's calibration computed I/F as
 though the image had been taken at Jupiter's distance from the Sun, 40 for the
 SODIUM filter, and 12.5 for CH4_U. The label's factor already includes them, so
-the reader applies no correction of its own. An image for which no file gives a
+the reader does not apply a correction of its own. An image for which no file gives a
 factor has no ``if_scale``, and the load raises ``ValueError``. Refusing is
 right here: silently skipping the scaling would produce a frame in the wrong
 units that every threshold downstream would then judge.
@@ -100,7 +101,7 @@ Label and index dependencies
   minutes after the shutter closed. The two do not bracket the exposure, so
   ``_published_sclk`` passes ``bracketed=False`` to
   :func:`~spindoctor.support.sclk.exposure_counts` and ``midtime_sclk`` is
-  always ``None``. Where the host gives no such count, the count is published as
+  always ``None``. Where the host does not give such a count, the count is published as
   ``None``.
 
 :meth:`~spindoctor.obs.obs_inst_voyager_iss.ObsVoyagerISS.get_public_metadata`

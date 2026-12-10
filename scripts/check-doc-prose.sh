@@ -14,10 +14,10 @@
 #
 # --diff BASE reads the lines added in every file outside docs/, plans/, README.md,
 # and CONTRIBUTING.md since the commit where the current branch left BASE (git
-# merge-base BASE HEAD), including changes not yet committed. It runs two warnings-tier checks over them: a verb
-# followed by "no" and a noun, and "names" used as a verb. Those lines hold code
-# as well as docstrings, comments, and messages, so read each hit before changing
-# it. Use it on a branch before opening a pull request, for example
+# merge-base BASE HEAD), including changes not yet committed. It runs three
+# warnings-tier checks over them: a verb followed by "no" and a noun, "names" used
+# as a verb, and "says so". Those lines hold code as well as docstrings, comments,
+# and messages, so read each hit before changing it. Use it on a branch before opening a pull request, for example
 # "scripts/check-doc-prose.sh --diff origin/main". It always checks the
 # repository this script belongs to, whatever the working directory.
 #
@@ -283,6 +283,10 @@ NAMES_VERB+="|(?<!${names_noun_before//|/ |} )\\bnam(es|ing)\\b"
 NAMES_VERB+="(?!\\s+(?:${names_noun_after})\\b)"
 NAMES_VERB_MSG='"names" as a verb -- say sets, lists, selects, asks for, or refers to'
 
+# "Says so" leaves the reader to guess what records the fact and where.
+SAYS_SO='(?i)\bsa(y|ys|id|ying)\s+so\b'
+SAYS_SO_MSG='"says so" -- name the message, log line, or entry that records it, and what it holds'
+
 plural() { [[ "$1" -eq 1 ]] && echo category || echo categories; }
 
 # finish  -- print the summary and exit with the script's status
@@ -377,6 +381,7 @@ for raw in sys.stdin:
     echo "check-doc-prose: lines added outside docs/ since $DIFF_BASE ($(git rev-parse --short "$merge_base"))"
     report WARNING "$VERB_NO_MSG" "$(hits "$VERB_NO" "$ADDED")"
     report WARNING "$NAMES_VERB_MSG" "$(hits "$NAMES_VERB" "$ADDED")"
+    report WARNING "$SAYS_SO_MSG" "$(hits "$SAYS_SO" "$ADDED")"
     finish
 fi
 
@@ -602,6 +607,8 @@ if [[ $SHOW_WARNINGS -eq 1 ]]; then
         "$(hits '\bso (what|that means|you|it) \w+' "$PROSE_ALL")"
 
     report WARNING "$NAMES_VERB_MSG" "$(hits "$NAMES_VERB" "$PROSE_ALL")"
+
+    report WARNING "$SAYS_SO_MSG" "$(hits "$SAYS_SO" "$PROSE_ALL")"
 
     report WARNING "$VERB_NO_MSG" "$(hits "$VERB_NO" "$PROSE_ALL")"
 

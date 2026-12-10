@@ -401,7 +401,7 @@ Each real camera is read by a host package, one per mission, whose class method
   choice. Every reader's ``from_file`` takes the label as its ``label`` argument, and
   the programs that load an image from a dataset pass the label URL the dataset
   already holds (``ImageFile.label_file_url``), which is then the file read. For a
-  caller that gives no label, the instrument says where its labels are:
+  caller that does not give a label, the instrument says where its labels are:
   :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.label_files`, which each
   reader defines from the way its archive products are named, lists the candidate
   label files, and the first that exists is read. The image file is read alone only

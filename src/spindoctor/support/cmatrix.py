@@ -44,16 +44,16 @@ single body-fixed rotation.
 
 A frame a host freezes from one pointing lookup, rather than evaluating a frame
 chain, is the exception to the check, not to the convention: ``pxform`` cannot
-evaluate that camera frame at all.  The host says so in the observation's
-``spice_frame_is_frozen`` subfield, as the Voyager host does for an image with a
-pointing record at its own clock count.  The accessor answers correctly there
+evaluate that camera frame at all.  The host marks such an image by setting the
+observation's ``spice_frame_is_frozen`` subfield to True, as the Voyager host does
+for an image with a pointing record at its own clock count.  The accessor answers correctly there
 regardless, so only the cross-check is skipped.
 
-The host also names the C-kernel object a correction is written against and the
+The host also gives the C-kernel object a correction is written against and the
 spacecraft clock its time tags are encoded against, in the ``ck_object_id`` and
 ``ck_sclk_id`` subfields.  What stays here is what oops does not do: turning a
 navigated pixel offset into a rotation, refusing a malformed record, checking
-the clock the host names against SPICE, and gating a recorded attitude before it
+the clock the host gives against SPICE, and gating a recorded attitude before it
 is applied.
 """
 
@@ -695,7 +695,7 @@ def _frame_identity(obs: ObsSnapshotInst) -> _FrameIdentity | None:
 
     Returns:
         The observation's ``_FrameIdentity``, or ``None`` for an observation whose host
-        gives no CK object, such as a simulated image.
+        does not give a CK object, such as a simulated image.
     """
     ck_object_id = getattr(obs, 'ck_object_id', None)
     if ck_object_id is None:
@@ -911,7 +911,7 @@ def _sclk_id(identity: _FrameIdentity, camera_frame: str) -> int:
     wrong for any reason therefore yields a plausible clock id, and every
     clock string built from it encodes the wrong spacecraft's time while
     ``sce2s`` reports success.  The resolved id is checked against the one the
-    host names before any clock string is built.
+    host gives before any clock string is built.
 
     Parameters:
         identity: The instrument's frame facts, carrying both the CK object

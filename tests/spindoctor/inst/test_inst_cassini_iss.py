@@ -752,8 +752,8 @@ def _w1521598221_metadata() -> dict[str, Any]:
 def test_the_hosts_metadata_is_published_in_the_documents_form() -> None:
     """The merged metadata reaches the block, a time as the label writes it, a set as a list.
 
-    The two-element keywords reach the attributes their positions name, a missing value
-    is null, and W1521598221_1_CALIB.IMG's own name states its version.
+    Each item of a two-element keyword reaches the attribute for its position, a missing
+    value is null, and W1521598221_1_CALIB.IMG's own name states its version.
     """
     block = _label_metadata(_w1521598221_metadata(), 'W1521598221_1_CALIB.IMG')
     assert {

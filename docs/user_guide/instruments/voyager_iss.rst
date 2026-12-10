@@ -260,7 +260,7 @@ distinguishes the two spacecraft. The instrument host LID is
 ``...:instrument_host:spacecraft.vg1`` or ``...:spacecraft.vg2``, and the
 instrument LID is ``...:instrument:vg1.issn``, ``vg1.issw``, ``vg2.issn``, or
 ``vg2.issw``. Which spacecraft took a frame is read from the instrument host
-its own labels name, not from the volume it sits in.
+given in its own labels, not from the volume it sits in.
 
 Corrected-pointing C-kernels
 ============================

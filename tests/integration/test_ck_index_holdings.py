@@ -271,9 +271,9 @@ def test_every_kernel_in_a_holdings_directory_classifies(
 
 
 def test_the_cassini_holdings_classify_every_kernel_but_none_as_unclassified() -> None:
-    """Cassini names a class on all 1321 of its kernels, in six directories.
+    """Each of Cassini's 1321 kernels, in six directories, has a class in its name.
 
-    Two of those directories name no class at all, so this is the measurement
+    Two of those directories have no class in their names, so this is the measurement
     the change was made for: reading the directory leaves 95 reconstructed
     kernels ranked below predicted, and reading the basename leaves none.
     """

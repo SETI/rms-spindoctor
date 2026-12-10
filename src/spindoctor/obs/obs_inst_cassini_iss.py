@@ -314,7 +314,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     """The camera, ``'NAC'`` or ``'WAC'``."""
 
     filter1: str
-    """The filter in the first filter wheel, as the label names it.
+    """The filter in the first filter wheel, as the label gives it.
 
     Absent, like ``filter2``, unless the labels give both filters.
     """
@@ -616,8 +616,8 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         The spacecraft clock counts are the host's ``spacecraft_clock_start_count`` and
         ``spacecraft_clock_stop_count``, in seconds of the clock with the ticks as a
         fraction, and their exact mean; each is None when no label gives the counts.  The
-        filters are the host's ``filter1`` and ``filter2``, or none when the labels give no
-        filters.
+        filters are the host's ``filter1`` and ``filter2``, or none when the labels do not
+        give them.
 
         ``label_metadata`` holds what the image's labels state about the exposure, under
         the names the Cassini data dictionary gives those quantities, so that the block
