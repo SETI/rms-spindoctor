@@ -61,25 +61,24 @@ over the network and cached locally, so ``https://pds-rings.seti.org/holdings`` 
 wherever a local holdings directory works. A remote location is convenient for a small
 run and slow for a large one, because every file it reads is a download.
 
-These are the locations the SpinDoctor developers read each kind of data from. Any local
-copy or mirror of the same trees works just as well.
+Each variable points to one tree:
 
 .. list-table::
    :header-rows: 1
    :widths: 26 74
 
    * - Variable
-     - Where it can point
+     - What it points to
    * - ``PDS3_HOLDINGS_DIR``
-     - ``https://pds-rings.seti.org/holdings``
+     - a PDS3 holdings tree, such as ``https://pds-rings.seti.org/holdings``
    * - ``OOPS_RESOURCES``
-     - ``https://storage.googleapis.com/rms-node-oops-resources``
+     - the geometry resource collection (see `Geometry resources`_)
    * - ``SPICE_PATH``
      - the ``SPICE`` directory of that same resource collection
    * - ``UCAC4_PATH``
-     - ``https://storage.googleapis.com/rms-node-star-catalogs/UCAC4``
+     - the root of the UCAC4 star catalog
    * - ``YBSC_PATH``
-     - ``https://storage.googleapis.com/rms-node-star-catalogs/YBSC``
+     - the root of the Yale Bright Star Catalog
 
 SPICE kernels
 -------------
@@ -142,10 +141,8 @@ Star catalogs
 Navigation against the star field needs a star catalog. Set the variable for each
 catalog you have installed:
 
-* ``UCAC4_PATH`` -- the root of the UCAC4 catalog. The Ring-Moon Systems Node publishes
-  it at https://storage.googleapis.com/rms-node-star-catalogs/UCAC4.
-* ``YBSC_PATH`` -- the root of the Yale Bright Star Catalog, published at
-  https://storage.googleapis.com/rms-node-star-catalogs/YBSC.
+* ``UCAC4_PATH`` -- the root of the UCAC4 catalog.
+* ``YBSC_PATH`` -- the root of the Yale Bright Star Catalog.
 * Tycho-2 has no variable of its own. It is shipped as a SPICE star-catalog kernel and is
   read with the SPICE toolkit rather than by SpinDoctor, so it lives with the kernels: in
   a ``Stars`` directory under ``SPICE_PATH``, or in ``SPICE/Stars`` under
@@ -158,9 +155,8 @@ Geometry resources
 ------------------
 
 ``OOPS_RESOURCES`` points to the root of the resource collection that the underlying
-geometry library reads, published at
-https://storage.googleapis.com/rms-node-oops-resources. The collection carries the SPICE
-kernel tree under ``SPICE`` and the Tycho-2 catalog under ``SPICE/Stars``.
+geometry library reads. The collection carries the SPICE kernel tree under ``SPICE`` and
+the Tycho-2 catalog under ``SPICE/Stars``.
 
 A navigation run does not require this variable. Set ``SPICE_PATH`` and it is never
 consulted; leave ``SPICE_PATH`` unset and it is where Tycho-2 is looked for.
