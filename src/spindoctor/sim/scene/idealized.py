@@ -80,6 +80,7 @@ from spindoctor.sim.scene.declare import (
 from spindoctor.sim.scene.fields import default_body_name, default_star_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
 from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem, PhaseAngle
+from spindoctor.sim.shared.lighting import BodyLight, body_light
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
@@ -532,6 +533,42 @@ class IdealizedBody:
             float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
         )
 
+    def light(self, sun: SceneSun | None, frame_shape_vu: tuple[int, int]) -> BodyLight:
+        """The light on this body, from the scene's Sun and the body's own position.
+
+        A body that states ``illumination_angle`` or ``phase_angle`` keeps them, each
+        left out taking 0.  Any other body takes the Sun's light.  A body in a scene
+        that states its physical scale, with both ``range_km`` and ``km_per_pixel``,
+        stands at its angular offset from the frame center, so the phase angle and the
+        in-plane direction of its light differ a little from the Sun's boresight
+        values.  A body without both keys stands on the boresight.
+
+        Parameters:
+            sun: The scene's Sun, or None for the Sun behind the observer.
+            frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
+
+        Returns:
+            The body's illumination and phase angles.
+        """
+        if self.illumination_angle is not None or self.phase_angle is not None:
+            return BodyLight(
+                float(value_or(self.illumination_angle, 0.0)),
+                float(value_or(self.phase_angle, 0.0)),
+            )
+        illumination = 0.0 if sun is None else float(value_or(sun.illumination_angle, 0.0))
+        phase = 0.0 if sun is None else float(value_or(sun.phase_angle, 0.0))
+        rad_per_px = 0.0
+        if self.range_km is not None and self.km_per_pixel is not None:
+            rad_per_px = float(self.km_per_pixel) / float(self.range_km)
+        center_v, center_u = self.center_vu(frame_shape_vu)
+        return body_light(
+            illumination,
+            phase,
+            offset_v_px=center_v - frame_shape_vu[0] / 2.0,
+            offset_u_px=center_u - frame_shape_vu[1] / 2.0,
+            rad_per_px=rad_per_px,
+        )
+
     def semi_axes_px(self) -> tuple[float, float, float]:
         """The body's three semi-axes, in pixels, with semi-axis c at its default.
 
@@ -567,7 +604,11 @@ class IdealizedBody:
 
 @dataclass(frozen=True, kw_only=True)
 class SceneSun:
-    """The direction of the Sun, which lights the ring system and the planet it circles.
+    """The direction of the Sun, which lights the ring system and each body that states no angles.
+
+    The angles are those of a body on the boresight.  A body that states neither
+    ``illumination_angle`` nor ``phase_angle`` takes its own light from them and from its
+    position (see :meth:`IdealizedBody.light`).
 
     The ring system's elevation of the Sun above its plane, and the Sun's longitude in
     that plane, follow from this direction and the ring plane's orientation, so the
@@ -726,7 +767,8 @@ class IdealizedScene:
     )
     sun: SceneSun | None = optional(
         'idealized',
-        'The direction of the Sun, which lights the ring system and the planet it circles.',
+        'The direction of the Sun, which lights the ring system and every body that states '
+        'neither illumination_angle nor phase_angle.',
         when_absent='the Sun behind the observer, at phase angle 0',
     )
 
