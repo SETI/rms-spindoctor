@@ -598,7 +598,11 @@ Every feature needs a ``kind``, an optical depth ``tau``, and an orbit with its 
 ``a_px``. Each kind then takes its own keys. A ringlet, a gap, and a ramp need a
 radial width ``width_px``. An edge and a ramp may name the ``side`` of the orbit that
 carries the optical depth, ``in`` or ``out``. A wave needs a radial wavelength
-``wavelength_px`` and a radial damping length ``density_wave_damping_px``. A key on a
+``wavelength_px`` and a radial damping length ``density_wave_damping_px``. An envelope is
+a smooth halo with no edge, centered on the orbit: it needs either ``fwhm_px`` (a Gaussian
+of that full width at half maximum, with ``tau`` its peak) or a ``profile`` list of
+samples, each with a ``level`` and an offset from the orbit in ``offset_px`` or ``offset_km``
+(every sample in the same unit). The largest level in a profile is scaled to ``tau``. A key on a
 kind that doesn't take it is refused, because it would draw a different feature than the
 one intended.
 

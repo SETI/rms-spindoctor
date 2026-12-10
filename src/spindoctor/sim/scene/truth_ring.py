@@ -33,6 +33,7 @@ from spindoctor.sim.scene.fields import ring_key_sentence
 from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeature,
     IdealizedRingFeatureEdge,
+    IdealizedRingFeatureEnvelope,
     IdealizedRingFeatureGap,
     IdealizedRingFeatureRamp,
     IdealizedRingFeatureRinglet,
@@ -52,6 +53,7 @@ __all__ = [
     'RingFeature',
     'RingFeatureEdge',
     'RingFeatureEntry',
+    'RingFeatureEnvelope',
     'RingFeatureGap',
     'RingFeatureOrbitError',
     'RingFeatureRamp',
@@ -260,9 +262,19 @@ class RingFeatureWave(IdealizedRingFeatureWave, RingFeature):
     """A whole density-wave entry: its idealized keys and its truth keys."""
 
 
+@dataclass(frozen=True, kw_only=True)
+class RingFeatureEnvelope(IdealizedRingFeatureEnvelope, RingFeature):
+    """A whole smooth-envelope entry: its idealized keys and its truth keys."""
+
+
 #: One whole ``ring_system.features`` entry, picked by its kind.
 RingFeatureEntry = Annotated[
-    RingFeatureRinglet | RingFeatureGap | RingFeatureEdge | RingFeatureRamp | RingFeatureWave,
+    RingFeatureRinglet
+    | RingFeatureGap
+    | RingFeatureEdge
+    | RingFeatureRamp
+    | RingFeatureWave
+    | RingFeatureEnvelope,
     tagged('kind'),
 ]
 

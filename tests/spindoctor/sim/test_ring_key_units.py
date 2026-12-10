@@ -32,6 +32,7 @@ from spindoctor.sim.scene.idealized_ring import (
     RING_FEATURE_KINDS,
     RING_KIND_SHAPE_KEYS,
     RING_SHAPE_KEYS,
+    RingEnvelopePoint,
 )
 from spindoctor.sim.scene.idealized_ring_orbit import (
     RingFeatureEdgeWave,
@@ -53,7 +54,9 @@ _SCENE_README = _REPO / 'tests' / 'integration' / 'sim_scenes' / 'README.txt'
 # Each block's length and angle keys, each named with its unit, written out so
 # the types' keys are checked against the intended names.
 _UNIT_KEYS: dict[str, frozenset[str]] = {
-    'ring_system.features': frozenset({'width_px', 'wavelength_px', 'density_wave_damping_px'}),
+    'ring_system.features': frozenset(
+        {'width_px', 'wavelength_px', 'density_wave_damping_px', 'fwhm_px'}
+    ),
     'ring_system.features.orbit': frozenset(
         {'a_px', 'ae_px', 'long_peri_deg', 'rate_peri_deg_per_day'}
     ),
@@ -75,6 +78,7 @@ def _keys(cls: type) -> frozenset[str]:
 # Each block's keys, as its type declares them.
 _INVENTORIES: dict[str, frozenset[str]] = {
     'ring_system.features': _RING_FEATURE_KEYS,
+    'ring_system.features.profile': _keys(RingEnvelopePoint),
     'ring_system.features.orbit': _keys(RingFeatureOrbit),
     'ring_system.features.orbit.modes': _keys(RingFeatureOrbitMode),
     'ring_system.features.orbit.inclination_modes': _keys(RingFeatureInclinationMode),
@@ -107,6 +111,9 @@ _EXPECTED_KIND_TABLE: dict[str, dict[str, str]] = {
         'side': 'rejected',
         'wavelength_px': 'rejected',
         'density_wave_damping_px': 'rejected',
+        'fwhm_px': 'rejected',
+        'fwhm_km': 'rejected',
+        'profile': 'rejected',
     },
     'gap': {
         'width_px': 'one-of',
@@ -115,6 +122,9 @@ _EXPECTED_KIND_TABLE: dict[str, dict[str, str]] = {
         'side': 'rejected',
         'wavelength_px': 'rejected',
         'density_wave_damping_px': 'rejected',
+        'fwhm_px': 'rejected',
+        'fwhm_km': 'rejected',
+        'profile': 'rejected',
     },
     'edge': {
         'width_px': 'rejected',
@@ -123,6 +133,9 @@ _EXPECTED_KIND_TABLE: dict[str, dict[str, str]] = {
         'side': 'optional',
         'wavelength_px': 'rejected',
         'density_wave_damping_px': 'rejected',
+        'fwhm_px': 'rejected',
+        'fwhm_km': 'rejected',
+        'profile': 'rejected',
     },
     'ramp': {
         'width_px': 'one-of',
@@ -131,6 +144,9 @@ _EXPECTED_KIND_TABLE: dict[str, dict[str, str]] = {
         'side': 'optional',
         'wavelength_px': 'rejected',
         'density_wave_damping_px': 'rejected',
+        'fwhm_px': 'rejected',
+        'fwhm_km': 'rejected',
+        'profile': 'rejected',
     },
     'wave': {
         'width_px': 'rejected',
@@ -139,6 +155,20 @@ _EXPECTED_KIND_TABLE: dict[str, dict[str, str]] = {
         'side': 'rejected',
         'wavelength_px': 'required',
         'density_wave_damping_px': 'required',
+        'fwhm_px': 'rejected',
+        'fwhm_km': 'rejected',
+        'profile': 'rejected',
+    },
+    'envelope': {
+        'width_px': 'rejected',
+        'width_km': 'rejected',
+        'outer_orbit': 'rejected',
+        'side': 'rejected',
+        'wavelength_px': 'rejected',
+        'density_wave_damping_px': 'rejected',
+        'fwhm_px': 'one-of',
+        'fwhm_km': 'one-of',
+        'profile': 'one-of',
     },
 }
 _EXPECTED_SIDE_DEFAULTS: dict[str, str] = {'edge': 'in', 'ramp': 'out'}
@@ -146,7 +176,12 @@ _EXPECTED_SIDE_DEFAULTS: dict[str, str] = {'edge': 'in', 'ramp': 'out'}
 
 def _feature(kind: str) -> dict[str, Any]:
     """A feature of ``kind`` carrying exactly the shape keys the kind requires."""
-    values = {'width_px': 8.0, 'wavelength_px': 6.0, 'density_wave_damping_px': 12.0}
+    values = {
+        'width_px': 8.0,
+        'wavelength_px': 6.0,
+        'density_wave_damping_px': 12.0,
+        'fwhm_px': 8.0,
+    }
     feature: dict[str, Any] = {
         'name': 'F1',
         'kind': kind,
@@ -154,7 +189,7 @@ def _feature(kind: str) -> dict[str, Any]:
         'orbit': {'a_px': 40.0},
     }
     for key, rule in _EXPECTED_KIND_TABLE[kind].items():
-        if rule == 'required' or (rule == 'one-of' and key == 'width_px'):
+        if rule == 'required' or (rule == 'one-of' and key in ('width_px', 'fwhm_px')):
             feature[key] = values[key]
     return feature
 
@@ -265,6 +300,8 @@ def _shape_value(key: str) -> Any:
     """A valid value for shape key ``key``."""
     if key == 'outer_orbit':
         return {'a_px': 50.0}
+    if key == 'profile':
+        return [{'offset_px': -5.0, 'level': 0.0}, {'offset_px': 5.0, 'level': 1.0}]
     return 'out' if key == 'side' else 5.0
 
 
@@ -324,7 +361,8 @@ def test_the_validator_enforces_the_kind_shape_table(kind: str, key: str) -> Non
         feature[key] = _shape_value(key)
         assert validate_sim_params(scene) is scene
     elif rule == 'one-of':
-        feature.pop('width_px')
+        feature.pop('width_px', None)
+        feature.pop('fwhm_px', None)
         scene['ring_system'].update(km_per_pixel=2.0, range_km=1.0e6)
         feature[key] = _shape_value(key)
         assert validate_sim_params(scene) is scene

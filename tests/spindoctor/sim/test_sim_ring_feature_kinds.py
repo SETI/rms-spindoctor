@@ -15,11 +15,13 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block
+from tests.spindoctor.sim.scenes import frame_scene, render_ring_mapping, ring_system_block
 
 from spindoctor.schema import parse
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
+from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.ring import (
     RingEdgeWave,
     RingInclinationMode,
@@ -369,6 +371,117 @@ def test_standalone_wave_clips_at_zero_tau() -> None:
     # x = 6 px is a full trough (sin = -1); with nothing to subtract from,
     # the composed tau clips at zero.
     assert _probe(tau_map, 18) == 0.0
+
+
+# ---------------------------------------------------------------------------
+# Smooth envelopes
+# ---------------------------------------------------------------------------
+
+
+def _envelope_feature(**shape: Any) -> dict[str, Any]:
+    """A tau 2 envelope centered at orbit radius 20 px, with the shape keys ``shape``."""
+    return {'kind': 'envelope', 'tau': 2.0, 'orbit': {'a_px': 20.0}, **shape}
+
+
+def test_gaussian_envelope_peaks_at_its_tau_on_the_orbit() -> None:
+    """A Gaussian envelope's optical depth at its orbit radius is ``tau``."""
+    tau_map = _tau_map([_envelope_feature(fwhm_px=10.0)])
+    assert _probe(tau_map, 20) == pytest.approx(2.0, rel=1e-9)
+
+
+def test_gaussian_envelope_halves_at_half_its_fwhm() -> None:
+    """A Gaussian envelope falls to half its peak half a FWHM from the orbit, on both sides."""
+    tau_map = _tau_map([_envelope_feature(fwhm_px=10.0)])
+    assert _probe(tau_map, 25) == pytest.approx(1.0, rel=1e-9)
+    assert _probe(tau_map, 15) == pytest.approx(1.0, rel=1e-9)
+
+
+def test_gaussian_envelope_is_exactly_zero_beyond_eight_sigma() -> None:
+    """The Gaussian is cut at eight standard deviations, where it is 1e-14 of its peak."""
+    sigma = 2.0
+    fwhm = sigma * 2.0 * math.sqrt(2.0 * math.log(2.0))
+    tau_map = _tau_map([_envelope_feature(fwhm_px=fwhm)])
+    assert _probe(tau_map, 20 + 17) == 0.0
+
+
+def test_tabulated_envelope_interpolates_between_its_samples() -> None:
+    """A table is linear between samples, scaled so its largest level is ``tau``."""
+    profile = [
+        {'offset_px': -4.0, 'level': 0.0},
+        {'offset_px': 0.0, 'level': 5.0},
+        {'offset_px': 4.0, 'level': 0.0},
+    ]
+    tau_map = _tau_map([_envelope_feature(profile=profile)])
+    assert _probe(tau_map, 22) == pytest.approx(1.0, rel=1e-9)
+    assert _probe(tau_map, 18) == pytest.approx(1.0, rel=1e-9)
+
+
+def test_tabulated_envelope_in_km_is_scaled_by_the_ring_system_scale() -> None:
+    """A table in km at 2 km per pixel draws the shape that its pixel offsets draw."""
+    profile = [
+        {'offset_km': -8.0, 'level': 0.0},
+        {'offset_km': 0.0, 'level': 5.0},
+        {'offset_km': 8.0, 'level': 0.0},
+    ]
+    tau_map = _tau_map([_envelope_feature(profile=profile)], range_km=400.0, km_per_pixel=2.0)
+    assert _probe(tau_map, 22) == pytest.approx(1.0, rel=1e-9)
+    assert _probe(tau_map, 18) == pytest.approx(1.0, rel=1e-9)
+
+
+def test_tabulated_envelope_is_zero_outside_its_samples() -> None:
+    """A table draws nothing past its first and last offsets."""
+    profile = [{'offset_px': -4.0, 'level': 1.0}, {'offset_px': 4.0, 'level': 1.0}]
+    tau_map = _tau_map([_envelope_feature(profile=profile)])
+    assert _probe(tau_map, 25) == 0.0
+
+
+def _envelope_scene(profile: list[dict[str, float]]) -> dict[str, Any]:
+    """A valid scene whose one feature is a tabulated envelope with ``profile``."""
+    return frame_scene(
+        size=128,
+        seed=7,
+        ring_system={
+            'geometry': {'opening_deg_obs': 30.0},
+            'features': [_envelope_feature(profile=profile)],
+        },
+    )
+
+
+def test_envelope_table_refuses_offsets_that_do_not_increase() -> None:
+    """A table whose offsets repeat or fall is refused, with its offsets in the message."""
+    scene = _envelope_scene([{'offset_px': 4.0, 'level': 1.0}, {'offset_px': 4.0, 'level': 0.5}])
+    with pytest.raises(SimSceneValidationError, match=r'offsets that increase.*\[4\.0, 4\.0\]'):
+        validate_sim_params(scene)
+
+
+def test_envelope_table_refuses_a_sample_with_both_offsets() -> None:
+    """A sample that gives its offset in pixels and in km is refused."""
+    scene = _envelope_scene(
+        [{'offset_px': -4.0, 'offset_km': -4.0, 'level': 0.0}, {'offset_px': 4.0, 'level': 1.0}]
+    )
+    with pytest.raises(SimSceneValidationError, match='exactly one of offset_px and offset_km'):
+        validate_sim_params(scene)
+
+
+def test_envelope_table_refuses_samples_in_mixed_units() -> None:
+    """A table whose samples mix pixel and km offsets is refused."""
+    scene = _envelope_scene([{'offset_px': -4.0, 'level': 0.0}, {'offset_km': 4.0, 'level': 1.0}])
+    with pytest.raises(SimSceneValidationError, match='the same way'):
+        validate_sim_params(scene)
+
+
+def test_envelope_table_refuses_a_negative_level() -> None:
+    """A negative optical depth in a table is refused."""
+    scene = _envelope_scene([{'offset_px': -4.0, 'level': -0.1}, {'offset_px': 4.0, 'level': 0.5}])
+    with pytest.raises(SimSceneValidationError, match='level'):
+        validate_sim_params(scene)
+
+
+def test_envelope_table_refuses_a_single_sample() -> None:
+    """A table needs two samples to interpolate between."""
+    scene = _envelope_scene([{'offset_px': 0.0, 'level': 1.0}])
+    with pytest.raises(SimSceneValidationError, match='at least 2 samples'):
+        validate_sim_params(scene)
 
 
 # ---------------------------------------------------------------------------

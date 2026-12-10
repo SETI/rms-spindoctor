@@ -241,6 +241,21 @@ def test_non_navigable_feature_builds_no_model() -> None:
     assert NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG) == []
 
 
+def test_navigable_envelope_predicts_nothing() -> None:
+    """A smooth envelope has no edge, so a navigator told about it predicts no feature."""
+    envelope = {
+        'name': 'HALO',
+        'kind': 'envelope',
+        'tau': 1.5,
+        'fwhm_px': 12.0,
+        'navigable': True,
+        'orbit': {'a_px': 45.0},
+    }
+    obs = _obs(_scene(envelope))
+    assert float(np.asarray(obs.data).max()) > 0.0
+    assert _nav_features(obs) == []
+
+
 def test_edge_kind_predicts_a_single_boundary() -> None:
     """An 'edge' feature emits one RING_EDGE and no annulus template."""
     feature = {

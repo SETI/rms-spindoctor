@@ -36,6 +36,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.sim.scene.idealized_ring import (
         IdealizedRingFeatureEdge,
         IdealizedRingFeatureEntry,
+        IdealizedRingFeatureEnvelope,
         IdealizedRingFeatureGap,
         IdealizedRingFeatureRamp,
         IdealizedRingFeatureRinglet,
@@ -44,10 +45,12 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
     )
 
 __all__ = [
+    'ENVELOPE_GAUSSIAN_SIGMAS',
     'RING_LAYOUT_KINDS',
     'WAVE_UNDERFLOW_DAMPINGS',
     'RingEdgeLayout',
     'RingEdgeType',
+    'RingEnvelope',
     'RingFeatureLayout',
     'RingProfile',
     'RingRadius',
@@ -64,10 +67,18 @@ exp(-x) underflows to exactly 0.0 in float64 before x reaches 750, so the radial
 bound that uses this stays exact rather than approximate.
 """
 
+ENVELOPE_GAUSSIAN_SIGMAS: float = 8.0
+"""Standard deviations past which a Gaussian envelope's tau is exactly 0.0.
+
+The profile is cut there, where it has fallen to 1.3e-14 of its peak, so that the
+radial bound the renderer uses stays exact and the cut is far below any rendered value.
+"""
+
 #: The form of a feature's optical-depth profile across radius: ``band`` is constant
 #: from the orbit to the widened orbit, ``step`` constant on one side of the orbit,
-#: ``ramp`` linear across a band, and ``wave`` a damped sinusoid outward of the orbit.
-RingProfile = Literal['band', 'step', 'ramp', 'wave']
+#: ``ramp`` linear across a band, ``wave`` a damped sinusoid outward of the orbit, and
+#: ``envelope`` a smooth Gaussian or tabulated shape about the orbit.
+RingProfile = Literal['band', 'step', 'ramp', 'wave', 'envelope']
 
 #: A radius of a feature at each longitude: ``orbit`` is the orbit radius, ``widened``
 #: the radius of the band's outer edge (:func:`band_outer_orbit`: the orbit widened by
@@ -126,6 +137,24 @@ class RingWave:
 
 
 @dataclass(frozen=True)
+class RingEnvelope:
+    """The shape of a smooth envelope's profile: a Gaussian or a table.
+
+    Parameters:
+        sigma: A Gaussian's standard deviation, in the caller's radial unit; None for a
+            tabulated envelope.
+        offsets: A table's sample radii, outward of the orbit, in increasing order and in
+            the caller's radial unit; empty for a Gaussian.
+        levels: A table's relative optical depths, scaled so the largest is 1; empty for a
+            Gaussian.
+    """
+
+    sigma: float | None
+    offsets: tuple[float, ...] = ()
+    levels: tuple[float, ...] = ()
+
+
+@dataclass(frozen=True)
 class RingFeatureLayout:
     """The radial layout of one ring feature, in the caller's radial unit.
 
@@ -150,6 +179,7 @@ class RingFeatureLayout:
         outward_reach: How far outward of the orbit's largest radius the optical depth
             can be nonzero; infinite for an edge that fills outward.  A band with its own
             outer orbit reaches 0 past it, and the caller bounds it by the outer orbit.
+        envelope: The shape of a smooth envelope; None for the other kinds.
     """
 
     profile: RingProfile
@@ -163,6 +193,7 @@ class RingFeatureLayout:
     edges: tuple[RingEdgeLayout, ...]
     inward_reach: float
     outward_reach: float
+    envelope: RingEnvelope | None = None
 
 
 def _width(
@@ -291,6 +322,53 @@ def _wave_layout(
     )
 
 
+def _envelope_layout(
+    feature: IdealizedRingFeatureEnvelope, scale: float, km_per_pixel: float
+) -> RingFeatureLayout:
+    """Return a smooth envelope's layout: a Gaussian or tabulated shape about the orbit.
+
+    The profile has no sharp edge, so the navigator has nothing to fit.
+    """
+    tau = float(feature.tau)
+    if feature.profile is None:
+        fwhm = cast(
+            float, ring_length_px(feature.fwhm_px, feature.fwhm_km, km_per_pixel=km_per_pixel)
+        )
+        sigma = fwhm * scale / (2.0 * math.sqrt(2.0 * math.log(2.0)))
+        envelope = RingEnvelope(sigma=sigma)
+        inward = outward = ENVELOPE_GAUSSIAN_SIGMAS * sigma
+    else:
+        peak = max(point.level for point in feature.profile)
+        envelope = RingEnvelope(
+            sigma=None,
+            offsets=tuple(
+                cast(
+                    float,
+                    ring_length_px(point.offset_px, point.offset_km, km_per_pixel=km_per_pixel),
+                )
+                * scale
+                for point in feature.profile
+            ),
+            levels=tuple(point.level / peak for point in feature.profile),
+        )
+        inward = max(0.0, -envelope.offsets[0])
+        outward = max(0.0, envelope.offsets[-1])
+    return RingFeatureLayout(
+        profile='envelope',
+        tau=tau,
+        subtracts=False,
+        side=None,
+        width=None,
+        slope=None,
+        wave=None,
+        breakpoints=(),
+        edges=(),
+        inward_reach=inward,
+        outward_reach=outward,
+        envelope=envelope,
+    )
+
+
 # Each builder takes its own kind's feature type; the table is keyed by the ``kind``
 # tag that picks that type, so a feature always reaches the builder of its type.
 _LAYOUT_BUILDERS: dict[str, Callable[[Any, float, float], RingFeatureLayout]] = {
@@ -299,6 +377,7 @@ _LAYOUT_BUILDERS: dict[str, Callable[[Any, float, float], RingFeatureLayout]] = 
     'edge': _edge_layout,
     'ramp': _ramp_layout,
     'wave': _wave_layout,
+    'envelope': _envelope_layout,
 }
 
 #: The ring feature kinds that have a layout builder.

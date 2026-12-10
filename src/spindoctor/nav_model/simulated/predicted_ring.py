@@ -326,6 +326,10 @@ def create_predicted_ring_feature(
         return field
 
     layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+    if not layout.edges:
+        # A smooth envelope has no boundary to fit, so the navigator predicts nothing
+        # of it, however well its catalog knows the envelope.
+        return RingFeaturePredicted(template=None, mask=empty_mask, edges=[])
     # The prediction reads the catalog orbit as it is: the navigator side leaves an
     # inclination mode out of the radii, as the production ring model does.
     orbit = ring_orbit(feature.orbit, km_per_pixel=km_per_pixel)

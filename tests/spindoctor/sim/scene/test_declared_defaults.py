@@ -231,6 +231,13 @@ _RING_BASE = frame_scene(
                 'density_wave_damping_px': 4.0,
                 'orbit': {'a_px': 5.0},
             },
+            {
+                'name': 'H',
+                'kind': 'envelope',
+                'tau': 0.1,
+                'fwhm_px': 6.0,
+                'orbit': {'a_px': 9.0},
+            },
         ],
         opening_deg_obs=40.0,
         node_deg=20.0,
