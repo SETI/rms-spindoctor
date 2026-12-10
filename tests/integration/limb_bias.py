@@ -223,6 +223,7 @@ def compare_model_to_render(sim_params: dict[str, Any], body_name: str) -> Silho
     rows, cols = np.mgrid[: rendered.shape[0], : rendered.shape[1]]
 
     def centroid(weight: Any) -> Any:
+        """The weighted mean (row, column) of a mask or coverage image."""
         return np.array([(weight * rows).sum(), (weight * cols).sum()]) / weight.sum()
 
     delta = centroid(predicted) - centroid(rendered)

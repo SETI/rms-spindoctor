@@ -287,20 +287,57 @@ class ObsSim(ObsSnapshotInst):
         return bool(self._oops_names)
 
     def oops_key(self, body_name: str) -> OopsBodyKey:
-        """The backplane event key of a scene body: its light and its oops body."""
+        """The backplane event key of a scene body: its light and its oops body.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The key to hand to a ``Backplane`` method.
+
+        Raises:
+            KeyError: The name is not a body registered in oops; callers check
+                ``is_in_oops`` first.
+        """
         names = self._oops_names[body_name.upper()]
         return (names.light + '<', names.body)
 
     def oops_surface_key(self, body_name: str) -> str:
-        """The oops name of a scene body's surface."""
+        """The oops name of a scene body's surface.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The key that names the body as the thing a ray hits.
+
+        Raises:
+            KeyError: The name is not a body registered in oops; callers check
+                ``is_in_oops`` first.
+        """
         return self._oops_names[body_name.upper()].body
 
     def is_in_oops(self, body_name: str) -> bool:
-        """True when oops draws this body, so the production model navigates it."""
+        """True when oops draws this body, so the production model navigates it.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            True when the scene registered the body in oops.
+        """
         return body_name.upper() in self._oops_names
 
     def candidate_bodies(self, config: Config) -> list[str]:
-        """The scene's ellipsoid bodies, by name."""
+        """The scene's ellipsoid bodies, by name.
+
+        Parameters:
+            config: Configuration the base class uses to list a planet's moons; the
+                scene states its own bodies, so it is not read here.
+
+        Returns:
+            The names of the scene's bodies that oops draws, in scene order.
+        """
         return [
             body.name_at(index)
             for index, body in enumerate(self.nav_params.bodies or ())
