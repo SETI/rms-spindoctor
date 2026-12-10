@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 7
-exposure_sec: 1.0
+exposure_sec: 0.26
+# The scene is shot through CL1 + GRN for 0.26 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 17 km/px and phase 0 to 60 degrees: the most
+# common broadband combination and its median exposure among 66 real frames (Cassini ISS
+# index tables, gain state 2).
+detector:
+  filter: CL1+GRN
 # Photometric-mismatch base: a well-resolved sphere shaded by the Minnaert law.
 # The navigator's disc template always shades Lambert, and Minnaert at k = 1 is
 # exactly Lambert (I = mu0), so this base value is the self-consistency floor.
