@@ -132,3 +132,11 @@ def test_the_reader_hands_the_host_the_label_and_nothing_else(
     label = tmp_path / 'lor_0299147641_0x630_sci.lbl'
     ObsNewHorizonsLORRI.from_file(tmp_path / 'lor_0299147641_0x630_sci.fit', label=label)
     assert (host.args, host.kwargs) == ((FCPath(label),), {})
+
+
+def test_a_new_horizons_lorri_label_is_beside_its_image_with_the_suffix_lbl() -> None:
+    """A New Horizons LORRI image file's label has the image's name and the suffix .lbl."""
+    image = FCPath('volume/data/lor_0299147641_0x630_sci.fit')
+    assert ObsNewHorizonsLORRI.label_files(image) == (
+        FCPath('volume/data/lor_0299147641_0x630_sci.lbl'),
+    )

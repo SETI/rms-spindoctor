@@ -14,7 +14,7 @@ from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
-from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, host_input
+from .obs_snapshot_inst import HostLabel, ObsSnapshotInst
 
 # SCLK01_MODULI_82 and SCLK01_OFFSETS_82 of the Cassini spacecraft clock kernel,
 # $OOPS_RESOURCES/SPICE/Cassini/SCLK/cas00172.tsc: whole seconds, then 1/256-second ticks.
@@ -325,6 +325,22 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     gain_mode: int
     """The gain state, 0 to 3 for 215, 95, 29 and 12 electrons per DN; absent if unknown."""
 
+    @classmethod
+    def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
+        """Return the PDS3 label beside a Cassini ISS image file.
+
+        A PDS3 volume of Cassini ISS images gives each image file, raw
+        (``N1454725799_1.IMG``) or calibrated (``N1454725799_1_CALIB.IMG``), a detached
+        label beside it with the same name and the suffix ``.LBL``.
+
+        Parameters:
+            image: The image file.
+
+        Returns:
+            The label file, whether or not it exists.
+        """
+        return (image.with_suffix('.LBL'),)
+
     @staticmethod
     @logged_section('obs', 'LOAD IMAGE')
     def from_file(
@@ -338,7 +354,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         """Creates an ObsCassiniISS from a Cassini ISS image file.
 
         The host reads the image's PDS3 label together with the image file (see
-        :func:`~spindoctor.obs.obs_snapshot_inst.host_input`).
+        :meth:`label_files`).
 
         Parameters:
             path: Path to the Cassini ISS image file.
@@ -373,7 +389,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         logger.debug(f'  Fast distortion: {fast_distortion}')
         logger.debug(f'  Return all planets: {return_all_planets}')
         obs = host_cassini.CassiniISS.from_file(
-            host_input(path, label=label),
+            ObsCassiniISS.host_file(path, label=label),
             fast_distortion=fast_distortion,
             return_all_planets=return_all_planets,
         )

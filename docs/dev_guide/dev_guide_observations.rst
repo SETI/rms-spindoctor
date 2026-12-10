@@ -397,16 +397,18 @@ Each real camera is read by a host package, one per mission, whose class method
   the two under the PDS3 names. The data are the same either way. Some values come
   only from the PDS3 label, such as a clock count that the image file does not record,
   so every reader passes the label when there is one.
-  :func:`~spindoctor.obs.obs_snapshot_inst.host_input` makes that choice. Every
-  reader's ``from_file`` takes the label as its ``label`` argument, and the programs
-  that load an image from a dataset pass the label URL the dataset already holds
-  (``ImageFile.label_file_url``), which is then the file read. A caller that gives no
-  label gets the file beside the image with the image's name and the suffix ``.LBL``
-  (``.lbl`` when the image's own suffix is lower case), and the image file alone only
-  when that file does not exist. A label that cannot be retrieved for another reason,
-  such as a web server that does not answer, raises ``OSError``, and the image is
-  recorded as ``image_read_error``: reading the image alone would publish less than
-  the label gives without saying so.
+  :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.host_file` makes that
+  choice. Every reader's ``from_file`` takes the label as its ``label`` argument, and
+  the programs that load an image from a dataset pass the label URL the dataset
+  already holds (``ImageFile.label_file_url``), which is then the file read. For a
+  caller that gives no label, the instrument says where its labels are:
+  :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.label_files`, which each
+  reader defines from the way its archive products are named, lists the candidate
+  label files, and the first that exists is read. The image file is read alone only
+  when none exists. A label that cannot be retrieved for another reason, such as a
+  web server that does not answer, raises ``OSError``, and the image is recorded as
+  ``image_read_error``: reading the image alone would publish less than the label
+  gives, without any record of it.
 - **Where values are.** A reader takes what it needs from the host's documented
   subfields by name, such as ``detector``, ``filter``, and the clock counts
   ``spacecraft_clock_start_count`` and ``spacecraft_clock_stop_count``, which every
@@ -490,8 +492,10 @@ The end-to-end checklist lives at
    ``src/spindoctor/obs/obs_inst_<mission>_<inst>.py``, and set
    :attr:`~spindoctor.obs.obs_inst.ObsInst.model_source` to ``'spice'`` in the
    class body.
-2. Implement :meth:`~spindoctor.obs.obs_inst.ObsInst.from_file` (pass
-   ``host_input(path, label=label)`` to the mission's host package, as
+2. Implement :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.label_files`
+   with the instrument's own rule for where an image's label is, and
+   :meth:`~spindoctor.obs.obs_inst.ObsInst.from_file` (pass
+   ``host_file(path, label=label)`` to the mission's host package, as
    `Reading an image through its host`_ describes),
    :meth:`~spindoctor.obs.obs_inst.ObsInst.star_psf`,
    :meth:`~spindoctor.obs.obs_inst.ObsInst.star_min_usable_vmag`,

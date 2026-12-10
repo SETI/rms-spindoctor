@@ -35,9 +35,12 @@ Loading the image
 
 :meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.from_file`
 calls ``host_new_horizons.NewHorizonsLORRI.from_file`` with the file that
-:func:`~spindoctor.obs.obs_snapshot_inst.host_input` chooses: the image's PDS3
-label, so that the host reads the label and the FITS file together, or the
-image file alone if the image has no label.
+:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.host_file` chooses: the
+image's PDS3 label, so that the host reads the label and the FITS file together,
+or the image file alone if the image has no label.
+:meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.label_files` gives the label of an image
+such as ``lor_0299147641_0x630_sci.fit`` as the file beside it with the same name and the suffix
+``.lbl``, as a PDS3 volume of New Horizons LORRI images places it.
 The host gives the data as the FITS file stores them, in DN, and where it can,
 attaches its conversion to I/F as a calibration object, which SpinDoctor does
 not apply. The

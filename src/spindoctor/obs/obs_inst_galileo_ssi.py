@@ -5,13 +5,14 @@ from typing import Any, Literal
 
 import host_galileo
 import numpy as np
+from filecache import FCPath
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, PathLike
 
-from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, host_input
+from .obs_snapshot_inst import HostLabel, ObsSnapshotInst
 
 # SCLK01_MODULI_77 and SCLK01_OFFSETS_77 of the Galileo spacecraft clock kernel,
 # $OOPS_RESOURCES/SPICE/Galileo/SCLK/mk00062a.tsc: the RIM count, then its 91 MOD91
@@ -105,6 +106,21 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
     filter: str
     """The filter, as the PDS3 label names it; absent when no label gives it."""
 
+    @classmethod
+    def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
+        """Return the PDS3 label beside a Galileo SSI image file.
+
+        A PDS3 volume of Galileo SSI images gives each image file (``C0368211900R.IMG``) a
+        detached label beside it with the same name and the suffix ``.LBL``.
+
+        Parameters:
+            image: The image file.
+
+        Returns:
+            The label file, whether or not it exists.
+        """
+        return (image.with_suffix('.LBL'),)
+
     @staticmethod
     @logged_section('obs', 'LOAD IMAGE')
     def from_file(
@@ -118,8 +134,7 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
         """Creates an ObsGalileoSSI from a Galileo SSI image file.
 
         The host reads the image's PDS3 label together with the image file (see
-        :func:`~spindoctor.obs.obs_snapshot_inst.host_input`), and keeps the image's full
-        field of view.
+        :meth:`label_files`), and keeps the image's full field of view.
 
         Parameters:
             path: Path to the Galileo SSI image file.
@@ -147,7 +162,9 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
         # image brightness scale-invariantly (NCC correlation, image-derived
         # MAD noise thresholds, magnitude-based star gate), so no photometric
         # calibration is required here.
-        obs = host_galileo.GalileoSSI.from_file(host_input(path, label=label), full_fov=True)
+        obs = host_galileo.GalileoSSI.from_file(
+            ObsGalileoSSI.host_file(path, label=label), full_fov=True
+        )
         # The host inserts the image as the data subfield, which the Snapshot it returns
         # does not declare.
         data: NDArrayAnyType = obs.subfields['data']

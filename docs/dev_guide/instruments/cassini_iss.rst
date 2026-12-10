@@ -39,12 +39,16 @@ Loading the image
 =================
 
 :meth:`~spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS.from_file` calls
-``host_cassini.CassiniISS.from_file(host_input(path, label=label),
-fast_distortion=..., return_all_planets=...)``.
-:func:`~spindoctor.obs.obs_snapshot_inst.host_input` chooses the image's
-``_CALIB.LBL``, so that the host reads that PDS3 label and the VICAR file
-together, or the image file alone if the image has no label. The two other keyword arguments are read from ``**kwargs`` and default
-to ``True``.
+``host_cassini.CassiniISS.from_file`` with ``fast_distortion`` and
+``return_all_planets`` and the file that
+:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.host_file` chooses: the
+image's PDS3 label, so that the host reads the label and the VICAR file together,
+or the image file alone if the image has no label.
+:meth:`~spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS.label_files` gives the
+label of a raw image ``N1454725799_1.IMG`` or a calibrated one
+``N1454725799_1_CALIB.IMG`` as the file beside it with the suffix ``.LBL``, as a
+PDS3 volume of Cassini ISS images places it. The two keyword arguments are read
+from ``**kwargs`` and default to ``True``.
 ``fast_distortion`` selects the host's polynomial inverse rather than an
 iterative one, which is what makes per-pixel geometry affordable in a batch;
 ``return_all_planets`` makes the host list the kernels of every planet in the

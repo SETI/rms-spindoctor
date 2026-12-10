@@ -4,13 +4,14 @@ from typing import Any, Literal
 
 import host_new_horizons
 import numpy as np
+from filecache import FCPath
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, PathLike
 
-from .obs_snapshot_inst import ObsSnapshotInst, host_input
+from .obs_snapshot_inst import ObsSnapshotInst
 
 _STAR_PHOTOMETRY = 'newhorizons_lorri.star_photometry'
 """The key path of the camera block's star photometry."""
@@ -75,6 +76,22 @@ class ObsNewHorizonsLORRI(ObsSnapshotInst):
 
     model_source = 'spice'
 
+    @classmethod
+    def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
+        """Return the PDS3 label beside a New Horizons LORRI image file.
+
+        A PDS3 volume of New Horizons LORRI images gives each FITS file
+        (``lor_0299147641_0x630_sci.fit``) a detached label beside it with the same name
+        and the suffix ``.lbl``.
+
+        Parameters:
+            image: The image file.
+
+        Returns:
+            The label file, whether or not it exists.
+        """
+        return (image.with_suffix('.lbl'),)
+
     @staticmethod
     @logged_section('obs', 'LOAD IMAGE')
     def from_file(
@@ -88,7 +105,7 @@ class ObsNewHorizonsLORRI(ObsSnapshotInst):
         """Creates an ObsNewHorizonsLORRI from a New Horizons LORRI image file.
 
         The host reads the image's PDS3 label together with the FITS file (see
-        :func:`~spindoctor.obs.obs_snapshot_inst.host_input`).
+        :meth:`label_files`).
 
         Parameters:
             path: Path to the New Horizons LORRI image file.
@@ -115,7 +132,9 @@ class ObsNewHorizonsLORRI(ObsSnapshotInst):
         # can, attaches the conversion to I/F as a calibration, which is not applied:
         # the navigation pipeline treats image brightness scale-invariantly (NCC
         # correlation, image-derived MAD noise thresholds, magnitude-based star gate).
-        obs = host_new_horizons.NewHorizonsLORRI.from_file(host_input(path, label=label))
+        obs = host_new_horizons.NewHorizonsLORRI.from_file(
+            ObsNewHorizonsLORRI.host_file(path, label=label)
+        )
         # The host inserts the image as the data subfield, which the Snapshot it returns
         # does not declare.
         data: NDArrayAnyType = obs.subfields['data']

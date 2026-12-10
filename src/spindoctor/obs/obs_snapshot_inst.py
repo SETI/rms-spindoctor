@@ -63,49 +63,28 @@ def _is_absence(exc: FileNotFoundError) -> bool:
     return _http_status(cause) in _ABSENT_HTTP_STATUSES
 
 
-def host_input(image: PathLike, *, label: PathLike | None = None) -> FCPath:
-    """Return the file to give a host to read an image: its PDS3 label, if it has one.
-
-    A host given an image file reads that file alone, so it lacks every value that only
-    the PDS3 label gives, such as a clock count the image file does not record.  Given
-    the label, the host reads the label and the image file together and merges what the
-    two say.  The data are the same either way.
-
-    A label the caller names, as a dataset does from the PDS3 index, is the file read.
-    Otherwise the label is the file beside the image with the image's name and the
-    suffix ``.LBL``, or ``.lbl`` when the image's own suffix is lower case, as a PDS3
-    volume names it, and the image is read alone only if that file does not exist.  A
-    label whose existence cannot be determined, such as one on a web server that does
-    not answer, is an error: reading the image alone would publish less than the label
-    gives, and nothing would say so.
+def _exists(path: FCPath) -> bool:
+    """Whether a file exists, found by retrieving it.
 
     Parameters:
-        image: The image file, local or remote.
-        label: The image's PDS3 label, if the caller knows it.
+        path: The file, local or remote.
 
     Returns:
-        The label if one is named or exists beside the image, otherwise the image file.
+        True if the file was retrieved, False if the storage confirms it does not exist.
 
     Raises:
-        OSError: If the file beside the image fails with an error that leaves its
-            absence unconfirmed.  An error that the storage client raises as its own
-            type, such as a denied access to a Google Cloud Storage bucket, is not
-            converted and reaches the caller as it was raised.
+        OSError: If the retrieval fails with an error that leaves the file's absence
+            unconfirmed.  An error that the storage client raises as its own type, such
+            as a denied access to a Google Cloud Storage bucket, is not converted and
+            reaches the caller as it was raised.
     """
-    if label is not None:
-        return FCPath(label)
-    image_path = FCPath(image)
-    suffix = image_path.suffix
-    label_path = image_path.with_suffix('.LBL' if suffix == suffix.upper() else '.lbl')
     try:
-        label_path.retrieve()
+        path.retrieve()
     except FileNotFoundError as exc:
         if not _is_absence(exc):
-            raise OSError(
-                f'cannot tell whether the label {label_path.as_posix()} exists: {exc}'
-            ) from exc
-        return image_path
-    return label_path
+            raise OSError(f'cannot tell whether {path.as_posix()} exists: {exc}') from exc
+        return False
+    return True
 
 
 class HostLabel:
@@ -126,6 +105,58 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
     """Mix-in of ObsSnapshot and ObsInst."""
 
     _abstract = True
+
+    @classmethod
+    def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
+        """Return the files that may hold an image file's label, in the order to try them.
+
+        Each instrument knows how the products of its archives are named, so each
+        instrument whose host reads a label defines this.
+
+        Parameters:
+            image: The image file.
+
+        Returns:
+            The candidate label files.
+
+        Raises:
+            NotImplementedError: If the instrument does not define it.
+        """
+        raise NotImplementedError(f'{cls.__name__} does not say where its labels are')
+
+    @classmethod
+    def host_file(cls, image: PathLike, *, label: PathLike | None = None) -> FCPath:
+        """Return the file to give the instrument's host to read an image.
+
+        A host given an image file reads that file alone, so it lacks every value that
+        only the label gives.  Given the label, the host reads the label and the image
+        file together.  The data are the same either way.
+
+        A label the caller gives, as a dataset does from an index, is the file read.
+        Otherwise the first of :meth:`label_files` that exists is read, and the image
+        file alone only if none exists.  A label whose existence cannot be determined,
+        such as one on a web server that does not answer, is an error: reading the image
+        alone would publish less than the label gives, without any record of it.
+
+        Parameters:
+            image: The image file, local or remote.
+            label: The image's label, if the caller knows it.
+
+        Returns:
+            The label if one is given or exists, otherwise the image file.
+
+        Raises:
+            OSError: If a candidate label fails with an error that leaves its absence
+                unconfirmed.  An error that the storage client raises as its own type
+                reaches the caller as it was raised.
+        """
+        if label is not None:
+            return FCPath(label)
+        image_path = FCPath(image)
+        for candidate in cls.label_files(image_path):
+            if _exists(candidate):
+                return candidate
+        return image_path
 
     def __init__(self, snapshot: Snapshot, **kwargs: Any) -> None:
         """Initializes a new ObsSnapshotInst instance.

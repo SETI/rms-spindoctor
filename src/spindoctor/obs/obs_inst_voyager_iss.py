@@ -6,13 +6,14 @@ from typing import Any
 
 import host_voyager
 import numpy as np
+from filecache import FCPath
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, NDArrayFloatType, PathLike
 
-from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, host_input
+from .obs_snapshot_inst import HostLabel, ObsSnapshotInst
 
 _READOUT_MODE = 'ALL'
 """The one readout mode of the star photometry's mode tables: a Voyager camera's star
@@ -140,6 +141,22 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
     spacecraft: int
     """Which Voyager took the image: 1 or 2."""
 
+    @classmethod
+    def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
+        """Return the PDS3 label beside a Voyager ISS image file.
+
+        A PDS3 volume of Voyager ISS images gives each image file, whatever its processing
+        (``C2783018_RAW.IMG``, ``C2783018_CALIB.IMG``, ``C2783018_GEOMED.IMG``), a
+        detached label beside it with the same name and the suffix ``.LBL``.
+
+        Parameters:
+            image: The image file.
+
+        Returns:
+            The label file, whether or not it exists.
+        """
+        return (image.with_suffix('.LBL'),)
+
     @staticmethod
     @logged_section('obs', 'LOAD IMAGE')
     def from_file(
@@ -153,8 +170,7 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
         """Creates an ObsVoyagerISS from a Voyager ISS image file.
 
         The host reads the image's PDS3 label together with the image file (see
-        :func:`~spindoctor.obs.obs_snapshot_inst.host_input`), and the data are converted
-        to I/F.
+        :meth:`label_files`), and the data are converted to I/F.
 
         Parameters:
             path: Path to the Voyager ISS image file.
@@ -178,7 +194,7 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
         logger = IMAGE_LOGGER
 
         logger.debug(f'Reading Voyager ISS image {path}')
-        obs = host_voyager.VoyagerISS.from_file(host_input(path, label=label))
+        obs = host_voyager.VoyagerISS.from_file(ObsVoyagerISS.host_file(path, label=label))
 
         data = _if_data(obs.subfields['data'], obs.subfields)
         obs.insert_subfield('data', data)

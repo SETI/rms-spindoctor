@@ -248,3 +248,9 @@ def test_the_reader_scales_the_hosts_image_by_its_factor(
     obs = ObsVoyagerISS.from_file(tmp_path / 'C3421729_GEOMED.IMG', label=label)
     assert (host.args, host.kwargs) == ((FCPath(label),), {})
     assert float(obs.data[0, 0]) == pytest.approx(0.0669, rel=1e-12)
+
+
+def test_a_voyager_iss_label_is_beside_its_image_with_the_suffix_lbl() -> None:
+    """A Voyager ISS image file's label has the image's name and the suffix .LBL."""
+    image = FCPath('volume/data/C2783018_GEOMED.IMG')
+    assert ObsVoyagerISS.label_files(image) == (FCPath('volume/data/C2783018_GEOMED.LBL'),)

@@ -206,3 +206,9 @@ def test_the_reader_asks_the_host_for_the_full_field_of_view(
         (FCPath(tmp_path / 'C0349673965R.LBL'),),
         {'full_fov': True},
     )
+
+
+def test_a_galileo_ssi_label_is_beside_its_image_with_the_suffix_lbl() -> None:
+    """A Galileo SSI image file's label has the image's name and the suffix .LBL."""
+    image = FCPath('volume/data/C0368211900R.IMG')
+    assert ObsGalileoSSI.label_files(image) == (FCPath('volume/data/C0368211900R.LBL'),)

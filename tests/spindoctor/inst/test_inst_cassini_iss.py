@@ -1094,3 +1094,9 @@ def test_a_full_frame_keeps_every_column() -> None:
 def test_the_cassini_star_width_is_each_readout_modes_own(mode: str, expected: float) -> None:
     """The star PSF has the sigma of the frame's readout mode, in its own pixels."""
     assert _star_obs(mode=mode).star_psf_sigma() == pytest.approx(expected, abs=1e-12)
+
+
+def test_a_cassini_iss_label_is_beside_its_image_with_the_suffix_lbl() -> None:
+    """A Cassini ISS image file's label has the image's name and the suffix .LBL."""
+    image = FCPath('volume/data/N1454725799_1_CALIB.IMG')
+    assert ObsCassiniISS.label_files(image) == (FCPath('volume/data/N1454725799_1_CALIB.LBL'),)

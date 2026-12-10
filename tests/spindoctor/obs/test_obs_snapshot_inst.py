@@ -1,4 +1,4 @@
-"""Tests for choosing the file a host reads to load an image."""
+"""Tests for choosing the file an instrument's host reads to load an image."""
 
 from pathlib import Path
 from typing import Any
@@ -6,7 +6,31 @@ from typing import Any
 import pytest
 from filecache import FCPath
 
-from spindoctor.obs.obs_snapshot_inst import host_input
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
+
+
+class _Camera(ObsSnapshotInst):
+    """An instrument whose label may be beside the image, as ``.LBL`` or else ``.XML``."""
+
+    model_source = 'spice'
+
+    @classmethod
+    def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
+        """Return the two candidate labels, in the order to try them.
+
+        Parameters:
+            image: The image file.
+
+        Returns:
+            The file with the suffix ``.LBL``, then the file with the suffix ``.XML``.
+        """
+        return (image.with_suffix('.LBL'), image.with_suffix('.XML'))
+
+
+class _CameraWithoutLabels(ObsSnapshotInst):
+    """An instrument that does not say where its labels are."""
+
+    model_source = 'spice'
 
 
 class _Response:
@@ -78,49 +102,55 @@ def _retrieve_failing_with(monkeypatch: pytest.MonkeyPatch, response: _Response 
 
 
 def test_an_image_with_a_label_beside_it_is_read_through_the_label(tmp_path: Path) -> None:
-    """The label with the image's name and the suffix .LBL is the file the host reads."""
-    image = tmp_path / 'C2062133_GEOMED.IMG'
+    """The first candidate label that exists is the file the host reads."""
+    image = tmp_path / 'image.IMG'
     image.write_bytes(b'')
-    (tmp_path / 'C2062133_GEOMED.LBL').write_text('END\n')
-    assert host_input(str(image)) == FCPath(tmp_path / 'C2062133_GEOMED.LBL')
+    (tmp_path / 'image.LBL').write_text('END\n')
+    assert _Camera.host_file(str(image)) == FCPath(tmp_path / 'image.LBL')
 
 
-def test_a_lower_case_image_name_has_a_lower_case_label(tmp_path: Path) -> None:
-    """An image whose suffix is lower case has its label's suffix in lower case too."""
-    image = tmp_path / 'lor_0299147641_0x630_sci.fit'
+def test_a_later_candidate_is_read_when_the_first_does_not_exist(tmp_path: Path) -> None:
+    """With the first candidate absent, the next one that exists is read."""
+    image = tmp_path / 'image.IMG'
     image.write_bytes(b'')
-    (tmp_path / 'lor_0299147641_0x630_sci.lbl').write_text('END\n')
-    assert host_input(FCPath(image)) == FCPath(tmp_path / 'lor_0299147641_0x630_sci.lbl')
+    (tmp_path / 'image.XML').write_text('<label/>\n')
+    assert _Camera.host_file(FCPath(image)) == FCPath(tmp_path / 'image.XML')
 
 
 def test_an_image_with_no_label_beside_it_is_read_alone(tmp_path: Path) -> None:
-    """With no label beside it, the host reads the image file itself."""
-    image = tmp_path / 'C0368558239R.IMG'
+    """With no candidate label beside it, the host reads the image file itself."""
+    image = tmp_path / 'image.IMG'
     image.write_bytes(b'')
-    assert host_input(image) == FCPath(image)
+    assert _Camera.host_file(image) == FCPath(image)
 
 
-def test_a_named_label_is_read_without_looking_beside_the_image(tmp_path: Path) -> None:
-    """A label the caller names is the file read, whether or not one is beside the image."""
-    image = tmp_path / 'N1454725799_1_CALIB.IMG'
-    named = tmp_path / 'elsewhere' / 'N1454725799_1_CALIB.LBL'
-    assert host_input(image, label=named) == FCPath(named)
+def test_a_given_label_is_read_without_looking_beside_the_image(tmp_path: Path) -> None:
+    """A label the caller gives is the file read, whether or not one is beside the image."""
+    image = tmp_path / 'image.IMG'
+    given = tmp_path / 'elsewhere' / 'image.LBL'
+    assert _Camera.host_file(image, label=given) == FCPath(given)
 
 
-def test_a_label_the_server_says_is_missing_leaves_the_image_alone(
+def test_an_instrument_must_say_where_its_labels_are(tmp_path: Path) -> None:
+    """An instrument without its own label files cannot choose the file to read."""
+    with pytest.raises(NotImplementedError, match='_CameraWithoutLabels does not say where'):
+        _CameraWithoutLabels.host_file(tmp_path / 'image.IMG')
+
+
+def test_a_label_the_server_reports_missing_leaves_the_image_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A label the web server answers 404 for does not exist, so the image is read alone."""
     _retrieve_failing_with(monkeypatch, _Response(404))
-    image = 'https://example.org/holdings/C3421729_GEOMED.IMG'
-    assert host_input(image) == FCPath(image)
+    image = 'https://example.org/holdings/image.IMG'
+    assert _Camera.host_file(image) == FCPath(image)
 
 
 def test_a_label_the_server_cannot_serve_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """A server error leaves the label's existence unknown, so the load fails."""
     _retrieve_failing_with(monkeypatch, _Response(503))
-    with pytest.raises(OSError, match=r'cannot tell whether the label .*C3421729_GEOMED\.LBL'):
-        host_input('https://example.org/holdings/C3421729_GEOMED.IMG')
+    with pytest.raises(OSError, match=r'cannot tell whether .*image\.LBL exists'):
+        _Camera.host_file('https://example.org/holdings/image.IMG')
 
 
 def test_a_label_on_a_server_that_does_not_answer_is_an_error(
@@ -128,30 +158,30 @@ def test_a_label_on_a_server_that_does_not_answer_is_an_error(
 ) -> None:
     """An unanswered request, such as a timeout, is not the label's absence."""
     _retrieve_failing_with(monkeypatch, None)
-    with pytest.raises(OSError, match=r'cannot tell whether the label .*C3421729_GEOMED\.LBL'):
-        host_input('https://example.org/holdings/C3421729_GEOMED.IMG')
+    with pytest.raises(OSError, match=r'cannot tell whether .*image\.LBL exists'):
+        _Camera.host_file('https://example.org/holdings/image.IMG')
 
 
 def test_a_label_s3_denies_access_to_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """An S3 access denial is not the label's absence, so the load fails."""
     _retrieve_failing_inside(monkeypatch, _S3ClientError(403))
-    with pytest.raises(OSError, match=r'cannot tell whether the label .*N1454725799_1\.LBL'):
-        host_input('s3://holdings/COISS_2001/N1454725799_1.IMG')
+    with pytest.raises(OSError, match=r'cannot tell whether .*image\.LBL exists'):
+        _Camera.host_file('s3://holdings/volume/image.IMG')
 
 
-def test_a_label_s3_says_is_missing_leaves_the_image_alone(
+def test_a_label_s3_reports_missing_leaves_the_image_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A label S3 answers 404 for does not exist, so the image is read alone."""
     _retrieve_failing_inside(monkeypatch, _S3ClientError(404))
-    image = 's3://holdings/COISS_2001/N1454725799_1.IMG'
-    assert host_input(image) == FCPath(image)
+    image = 's3://holdings/volume/image.IMG'
+    assert _Camera.host_file(image) == FCPath(image)
 
 
-def test_a_label_google_storage_says_is_missing_leaves_the_image_alone(
+def test_a_label_google_storage_reports_missing_leaves_the_image_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A label Google Cloud Storage reports missing does not exist; the image is read alone."""
     _retrieve_failing_inside(monkeypatch, _GSNotFoundError())
-    image = 'gs://holdings/COISS_2001/N1454725799_1.IMG'
-    assert host_input(image) == FCPath(image)
+    image = 'gs://holdings/volume/image.IMG'
+    assert _Camera.host_file(image) == FCPath(image)

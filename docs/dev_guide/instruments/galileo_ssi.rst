@@ -34,9 +34,12 @@ Loading the image
 
 :meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.from_file` calls
 ``host_galileo.GalileoSSI.from_file`` with ``full_fov=True`` and the file that
-:func:`~spindoctor.obs.obs_snapshot_inst.host_input` chooses: the image's PDS3
-label, so that the host reads the label and the VICAR file together, or the
-image file alone if the image has no label.
+:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.host_file` chooses: the
+image's PDS3 label, so that the host reads the label and the VICAR file together,
+or the image file alone if the image has no label.
+:meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.label_files` gives the label of an image
+such as ``C0368211900R.IMG`` as the file beside it with the same name and the suffix
+``.LBL``, as a PDS3 volume of Galileo SSI images places it.
 ``full_fov=True`` turns off the host's trimming to the label's cutout window, so
 the navigation models are generated over the whole field of view of the frame's
 telemetry format: 800 x 800, or 400 x 400 for the summed formats AI8 and HIS.
