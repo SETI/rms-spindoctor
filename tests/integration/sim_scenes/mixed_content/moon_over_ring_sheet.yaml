@@ -14,7 +14,7 @@ exposure_sec: 1.0
 # across the arcs, and only their slight curvature fixes it along them; the moon
 # fixes it in both directions.
 #
-# RingEdgeNav slides 8.6 to 9.5 px along the arcs on every draw (the across-arc error
+# RingEdgeNav slides 8.5 to 9.4 px along the arcs on every draw (the across-arc error
 # stays under 0.1 px) and reports a sigma along them of about 0.1 px, at confidence
 # 0.75, the along-edge failure of #755.  The moon carries the frame: BodyLimbNav
 # lands 0.13 to 0.14 px from the truth and BodyDiscCorrelateNav 0.28 px, toward the
@@ -78,7 +78,7 @@ expected:
     # On moon_over_ring_sheet the blob lands 0.53 to 1.16 px off on the 24 draws.
     BodyBlobNav:
       known_error: {smallest: 0.529, largest: 1.157, margin: 0.1257, low: 0.402, high: 1.283}
-    # RingEdgeNav slides 8.6 to 9.5 px along gently curved arcs, with a sigma along them
+    # RingEdgeNav slides 8.5 to 9.4 px along gently curved arcs, with a sigma along them
     # near 0.1 px (#755).
     RingEdgeNav:
       known_error: {smallest: 8.537, largest: 9.446, margin: 0.1819, low: 8.355, high: 9.629}

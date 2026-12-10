@@ -15,7 +15,7 @@ exposure_sec: 1.0
 # camera are both within about 73 deg of overhead, as the realism match measures
 # it.  The brightest pixel fills 45% of the full well, and no pixel of the real
 # disc reads full scale in its raw product.  Measured behavior: still
-# an accurate success, 0.05 to 0.06 px from the planted value.  The texture pulls
+# an accurate success, 0.08 px from the planted value.  The texture pulls
 # the correlation peak, which is the realistic-contrast degradation this scene
 # measures, and the Lambert template's pull toward the Sun on the default
 # lunar-Lambert surface (#1110) nearly cancels it: on a Lambert surface the fused
