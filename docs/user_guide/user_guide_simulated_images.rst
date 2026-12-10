@@ -572,6 +572,15 @@ perspective ring system also needs ``km_per_pixel``, the size of one pixel in ki
 at the distance of the ring center. Perspective matters most in a close view of a whole
 ring system, where the two projections can place an edge tens of pixels apart.
 
+The rings have a vertical thickness, ``thickness_km`` in the ``ring_system`` section, which
+is 0.1 km, the upper end of the thickness of Saturn's main rings, when the section leaves
+it out. A single feature can set its own, as the thicker F ring would. The thickness shows
+only when the ring plane is seen, or lit, nearly edge-on. Seen exactly edge-on, with
+``opening_deg_obs`` of 0, the rings draw a line as wide as the thickness, and a line
+thinner than a pixel still brightens the pixels it crosses, in proportion to the part of
+each pixel it covers. With the Sun exactly in the ring plane the rings are drawn nearly
+invisible. The thickest feature sets the thickness of the whole line.
+
 .. code-block:: yaml
 
    ring_system:

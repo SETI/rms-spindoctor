@@ -4231,6 +4231,53 @@ carries no hidden information. This is what makes a ring scene a false-lock
 stress: the strongest edge in the image is frequently one the model does not
 predict.
 
+.. _sim-ring-thickness:
+
+Vertical thickness and edge-on views
+------------------------------------
+
+Each feature has a vertical thickness, ``thickness_km``, which the system's own
+``thickness_km`` supplies when the feature sets none, and the renderer turns them into one number, the plane's thickness inclination:
+the sine of the least elevation above the ring plane that the plane is drawn at. It is
+``thickness / (2 R)``, with ``thickness`` the largest thickness of any feature and ``R`` the
+largest ``a + ae`` of any feature's orbit or its band's outer orbit. At that elevation the
+system's outermost ellipse has a minor axis as wide as the thickness. For Saturn's main rings out to 140,000 km it is about :math:`4 \times 10^{-7}`
+at the default thickness, 0.07 arcsecond, and a scene that sets the F ring's thickness to
+10 km reaches :math:`4 \times 10^{-5}`.
+
+The inclination enters in two places.
+
+- The observer's opening angle. A plane whose :math:`|\sin B|` is below the inclination is
+  drawn at the inclination, on the same side of the plane, so a plane seen exactly
+  edge-on is the system's ellipses squeezed to the thickness: a line whose width at the
+  ring center is the thickness. The pixel-footprint integration of the renderer weighs each
+  pixel by the part of it the rings cover, so a line thinner than a pixel still lights the
+  pixels it crosses, in proportion to the area it covers. A plane at any larger opening
+  angle is drawn as it always was, and no scene that sits above the inclination changes.
+- The Sun's elevation. A Sun whose :math:`|\sin B_\odot|` is below the inclination lights
+  the plane as if it stood at the inclination, since sunlight reaches the rim of the
+  slab and little else. The plane stays drawn and is nearly invisible: its single-scattering
+  brightness falls in proportion to the Sun's elevation, so for Saturn's main rings the rim
+  is about a millionth of the brightness the same rings have under a Sun 20 degrees above
+  the plane, and the
+  rings still dim the light behind them as their optical depth says. A plane seen or
+  lit exactly edge-on takes the lit form of the photometry.
+
+The thickness is the thickest feature's because the plane is drawn at one opening angle.
+A thick F ring in a scene with the main rings therefore widens the whole line, including
+the stretch that lies over the main rings. The renderer does not draw the extra width that a feature's
+thickness adds to its own radial extent at an opening angle above the inclination, where
+it is far smaller than a pixel at any scale a frame has (a thickness of 100 m seen at
+one degree widens an edge by 6 km).
+
+What navigation sees: an edge-on line constrains one direction, across the line, and
+says nothing about the position along it. The navigator's simulated ring model reads
+only the idealized keys, and the geometric prediction at an exactly edge-on opening
+angle is empty, as it always was. The ring techniques then have nothing to fit, and the
+other techniques decide the offset. A frame at a small nonzero opening
+angle gives the navigator a prediction, and the rendered ring there is drawn at the
+opening angle it has.
+
 Azimuthal clutter, spokes, and moonlets
 ---------------------------------------
 
@@ -4292,9 +4339,9 @@ center, and the shadow falls on the surface that is drawn. The Sun's rays are pa
 both projections, so the planet's shadow on the rings differs between them only in where
 each pixel's line of sight meets the ring plane, and the Sun is placed relative to the
 line of sight to the ring center, so its phase angle holds at the ring center. Rings seen exactly
-edge-on are invisible, and they still shadow the planet. With the Sun exactly
-in the ring plane, the rings emit nothing and leave the whole planet in
-sunlight, and they still dim the light from behind them.
+edge-on draw a line (:ref:`sim-ring-thickness`), and they still shadow the planet. With the
+Sun exactly in the ring plane, the rings leave the whole planet in sunlight, and they are
+nearly invisible while they still dim the light from behind them.
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
@@ -5005,8 +5052,7 @@ mechanics and the measured navigation behavior.
 **Geometry and projection.** The required ``geometry`` block carries
 ``center_v`` / ``center_u`` (the projected ring center), ``opening_deg_obs``
 (the observer's ring opening angle B, in (-90, 90], positive north; required,
-and an exactly edge-on 0 is not drawn, though the rings still shadow their
-planet), ``node_deg`` (the image position angle of the line of nodes at the
+and an exactly edge-on 0 draws a line of the rings' thickness), ``node_deg`` (the image position angle of the line of nodes at the
 ring center, counterclockwise from +u toward -v), and ``projection``. The system
 is rendered in ring-plane coordinates and projected through B and the node, so an
 inclined view produces the foreshortened ellipse geometry, radial resolution
@@ -5212,7 +5258,14 @@ projection takes either unit; in perspective a ring-plane pixel is
 **Outer orbits.** A ringlet or a gap can give its outer edge an orbit of its own,
 ``outer_orbit``, in place of a width, as the catalog does for a feature whose two
 edges have separate orbit fits. An ``outer_orbit`` takes every key of ``orbit``,
-in the same unit, and its semimajor axis exceeds the inner edge's.
+in the same unit, and its semimajor axis exceeds the inner edge's, and the drawn outer
+orbit stays outside the drawn inner orbit at every longitude once ``orbit_error`` is
+applied, or the scene is refused at validation with a message that gives the band's name. A band
+that gives its outer edge an orbit can also give the outer edge's uncertainty in
+``declared_orbit_sigma.outer_orbit``, which takes the same keys as
+``declared_orbit_sigma``; a band without one has the inner edge's uncertainty on its
+outer edge. An ``edge`` or a ``wave`` has no outer edge, and a scene that declares one
+for it is refused.
 
 **The catalog importer.**
 :func:`~spindoctor.sim.scene.ring_catalog.catalog_ring_features` writes one planet's
@@ -5222,7 +5275,10 @@ a feature with one edge becomes an ``edge`` on the side that holds ring material
 Each catalog mode up to 90 becomes an entry of ``modes``, mode 1, breathing modes,
 and negative modes included, and a mode above 90 becomes an inclination mode of
 wavenumber ``mode - 90``. The base orbit's fit residual becomes
-``declared_orbit_sigma.sigma_a_km``. A dated feature is written only when the scene
+``declared_orbit_sigma.sigma_a_km``, and an outer edge's becomes
+``declared_orbit_sigma.outer_orbit.sigma_a_km``. An edge whose catalog entry lacks a
+residual takes the navigator's configured default,
+``sky.rings.default_orbit_radial_sigma_km``. A dated feature is written only when the scene
 time falls within its dates, and the result carries the catalog epoch for the
 scene's ``ring_epoch``. The catalog gives orbits only, so the caller chooses the
 optical depths and the sheets a gap is cut from. The ``dense_rings`` scene
@@ -5239,6 +5295,14 @@ uncertainty the navigator is entitled to know; the drawn error values never
 cross the boundary. Per-feature ``albedo`` and ``phase_g`` (the
 Henyey-Greenstein asymmetry; negative backscatters, positive
 forward-scatters) are photometric truth.
+
+**Vertical thickness (truth).** ``ring_system.thickness_km`` is the thickness of every
+feature that sets none of its own ``thickness_km``. The default, 0.1 km, is the upper end
+of the 10 m to 100 m local thickness of Saturn's A and B rings (Colwell et al. 2009, in
+*Saturn from Cassini-Huygens*, Springer). The F ring and the E ring are thicker, and a scene
+that draws them sets a larger ``thickness_km`` on their features. The navigator never reads
+either key. The thickness shows only where the plane is seen or lit nearly edge-on, as
+:ref:`sim-ring-thickness` describes.
 
 **Azimuthal clutter and moonlets (truth).** The ``azimuthal`` block scales
 the emitted intensity only, never tau: ``modulation``

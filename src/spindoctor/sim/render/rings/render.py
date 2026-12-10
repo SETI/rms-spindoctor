@@ -54,8 +54,14 @@ The photometry is the single-scattering closed form of
 Henyey-Greenstein ``P(g, alpha)`` of
 :func:`~spindoctor.sim.shared.lighting.henyey_greenstein_phase`.
 
-A ring plane seen exactly edge-on renders nothing; with the Sun exactly in the ring
-plane the rings emit nothing and still dim the light behind them.  The unlit
+A ring plane has a vertical thickness (``thickness_km``), which sets its inclination:
+the sine of the least elevation the plane is drawn at, ``thickness / (2 * outermost
+radius)``, so that the system's minor axis is never narrower than its thickness
+(:func:`ring_thickness_inclination`).  An opening angle below it is drawn at it, so a ring
+plane seen exactly edge-on is a line of the thickness, whose pixels the footprint
+integration weighs by the area they cover.  With the Sun exactly in the ring plane the
+rings take the inclination as the Sun's elevation, which draws them nearly invisible, and
+they still dim the light behind them.  The unlit
 branch produces the real inversion: moderate-tau features bright from the
 dark side, high-tau features nearly black.
 
@@ -258,19 +264,23 @@ def render_ring_system(
         depth_km=None,
         shadow_caster=shadow_caster,
     )
-    # A ring plane seen exactly edge-on draws nothing, though its rings still shadow
-    # their planet.  The Sun in the ring plane lights none of the rings, which still
-    # hide what lies behind them.
-    if b_obs == 0.0:
-        return zero_maps
     features = ring_system.features or ()
     moonlets = list(ring_system.moonlets or ())
     if not features and not moonlets:
         return zero_maps
 
+    # The vertical thickness keeps the plane from being thinner than a line: its
+    # inclination is the least elevation, of the observer and of the Sun, the plane is
+    # drawn at (see ring_thickness_inclination).
+    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
+    inclination = ring_thickness_inclination(ring_system, km_per_pixel=km_per_pixel)
+    if abs(math.sin(math.radians(b_obs))) < inclination:
+        b_obs = math.copysign(math.degrees(math.asin(inclination)), b_obs)
+        projection = replace(projection, opening_deg_obs=b_obs)
     mu = abs(math.sin(math.radians(b_obs)))
-    mu0 = sun.mu0
-    lit = (b_obs > 0.0) == (sun.z > 0.0)
+    mu0 = max(sun.mu0, inclination)
+    # A plane seen or lit exactly edge-on shows its lit rim, so it takes the lit form.
+    lit = b_obs == 0.0 or sun.z == 0.0 or (b_obs > 0.0) == (sun.z > 0.0)
     phase_angle = math.radians(phase_angle_deg)
 
     range_km = ring_system.range_km
@@ -316,7 +326,6 @@ def render_ring_system(
     crossing_pixels: list[NDArrayIntType] = []
     crossing_offsets: list[NDArrayFloatType] = []
     slopes: SlopeMap | None = None
-    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
     # An inclination mode's height shows as a radial shift in the plane the pixels are
     # mapped to: height * cot(B) * sin(lam) orthographically, plus a term in the radius
     # in perspective (RingProjection.height_shift).  The image side draws it; the
@@ -544,6 +553,43 @@ def render_ring_system(
         depth_km=depth_km,
         shadow_caster=shadow_caster,
     )
+
+
+def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) -> float:
+    """The sine of the least elevation, above the ring plane, that the plane is drawn at.
+
+    The rings have a vertical thickness, so a plane seen edge-on is a line of that
+    thickness, never a curve with no width.  The line is the system's outermost ellipse
+    at the elevation where its minor axis equals the thickness, ``thickness / (2 * R)``
+    with ``R`` the largest ``a + ae`` of any feature's orbit or its band's outer orbit.  A
+    plane lit edge-on takes the same value as the Sun's elevation: sunlight reaches the
+    rim of the slab and little else.  The thickness is the thickest feature's, which the
+    whole drawn line takes, since the plane is drawn at one opening angle.
+
+    Parameters:
+        ring_system: The scene's typed ``ring_system`` block.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+
+    Returns:
+        The sine of the elevation, at most 1; 0 when the system has no feature.
+    """
+    features = ring_system.features or ()
+    system_thickness = float(declared_value(ring_system, 'thickness_km'))
+    thickness = max(
+        (system_thickness if f.thickness_km is None else float(f.thickness_km) for f in features),
+        default=system_thickness,
+    )
+    reach = 0.0
+    for feature in features:
+        orbit = ring_orbit(feature.orbit, km_per_pixel=km_per_pixel)
+        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+        outer = band_outer_orbit(
+            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda drawn: drawn
+        )
+        reach = max(reach, orbit.a + orbit.ae, 0.0 if outer is None else outer.a + outer.ae)
+    if reach <= 0.0:
+        return 0.0
+    return min(1.0, thickness / km_per_pixel / (2.0 * reach))
 
 
 # Grid rows mapped to the ring plane at a time.  A strip's temporaries stay a few
