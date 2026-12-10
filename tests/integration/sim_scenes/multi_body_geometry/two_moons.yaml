@@ -42,4 +42,4 @@ expected:
     # BodyBlobNav answers far from the truth and does not flag these answers spurious
     # (#975).
     BodyBlobNav:
-      known_error: {smallest: 37.208, largest: 37.689, margin: 0.0963, low: 37.111, high: 37.786}
+      known_error: {smallest: 36.848, largest: 37.155, margin: 0.0614, low: 36.786, high: 37.217}

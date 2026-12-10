@@ -8,11 +8,9 @@ import pytest
 # data trees. Two tiers:
 #
 # REQUIRES_EXTERNAL_DATA needs the oops/SPICE resource tree (OOPS_RESOURCES)
-# in addition to the PDS3 holdings. The resource tree is not publicly
-# downloadable (bulk egress from its cloud bucket is prohibitively
-# expensive, so public access is off), which is why CI does not set
-# OOPS_RESOURCES: these tests run only locally, against a local copy of
-# the oops resources directory.
+# in addition to the PDS3 holdings. The resource tree is not public,
+# which is why CI does not set OOPS_RESOURCES: these tests run only
+# locally, against a local copy of the oops resources directory.
 #
 # REQUIRES_PDS3_HOLDINGS needs only the PDS3 holdings tree. CI does not set
 # PDS3_HOLDINGS_DIR, because the live archive times out under the suite's

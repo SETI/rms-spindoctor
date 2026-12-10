@@ -62,4 +62,4 @@ expected:
   known_offset_error_tol_px: 0.054
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 6.022, largest: 6.043, margin: 0.05, low: 5.972, high: 6.093}
+      known_error: {smallest: 5.941, largest: 5.964, margin: 0.05, low: 5.891, high: 6.014}

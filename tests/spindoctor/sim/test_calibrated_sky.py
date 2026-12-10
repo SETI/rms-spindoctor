@@ -91,13 +91,13 @@ def _cassini_coincidences(instrument: str) -> list[tuple[int, float]]:
     ``dark_current * exposure / gain`` DN and adds the sky residual, which is
     ``residual * frac * full_well / gain`` DN at the same exposure.  Their
     difference is a whole number of DN, so an integer DN lands on exactly 0 I/F,
-    at ``k * gain / (dark_current - residual * frac * full_well)`` seconds.
+    at ``k * gain / abs(dark_current - residual * frac * full_well)`` seconds.
     """
     catalog = resolve_detector_defaults_native(instrument)
     assert catalog.dark_current_e_per_sec is not None
     assert catalog.full_well_e is not None
     assert catalog.gain_e_per_dn_by_state is not None
-    per_sec = catalog.dark_current_e_per_sec - 4.0e-5 * 0.5 * catalog.full_well_e
+    per_sec = abs(catalog.dark_current_e_per_sec - 4.0e-5 * 0.5 * catalog.full_well_e)
     return [
         (state, k * gain / per_sec)
         for state, gain in catalog.gain_e_per_dn_by_state.items()

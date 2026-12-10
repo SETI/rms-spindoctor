@@ -8,8 +8,8 @@ scene_tags:
 - body_irregular
 - epimetheus
 ground_truth:
-  offset_dv_px: -7.9295
-  offset_du_px: -43.2614
+  offset_dv_px: -17.0054
+  offset_du_px: -68.6359
   offset_uncertainty_px: 2.0
   source: operator_verified
   operator: rfrench
@@ -21,6 +21,7 @@ ground_truth:
     Operator verified the pipeline overlay alignment at the proposed offset during batch review (summary PNG plus, for star classes, a hard-stretch star-check PNG with circled catalog positions).
     Pipeline at curation: status=success, confidence=0.4, rank=low, techniques=['BodyBlobNav', 'BodyTerminatorNav'], per-technique offsets={"BodyBlobNav": [-7.9295, -43.2614], "BodyTerminatorNav": [-38.2005, -51.6002]}.
     The NCC/blob covariance carries a size-scaled centroid-model-error term, so the sigma-based tier gate rates the ground-truth-consistent BodyBlobNav solution low.
+    The offset is measured against the sat415 positions of Saturn's small moons. The alignment the operator verified on Epimetheus was set against sat393; it is kept, and the offset is moved by the change in Epimetheus's predicted position from sat393 to sat415, (dv, du) = (-9.08, -25.37) px.
 expected:
   status: success
   confidence_tier: low
