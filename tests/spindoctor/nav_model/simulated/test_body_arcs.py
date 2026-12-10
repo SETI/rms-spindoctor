@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 from tests.shims import bare_nav_context
 from tests.spindoctor.nav_model.simulated.body_fixtures import (
+    LARGE_BODY_SUN,
     LIMB_SIZE,
     body_feature_types,
     large_body,
@@ -33,9 +34,14 @@ from spindoctor.nav_model.simulated.body_arcs import (
     limb_uncertainty_px,
 )
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.scene.idealized import IdealizedBody, SceneSun
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
+
+
+def _phase_sun(phase_angle: float) -> SceneSun:
+    """The scene's Sun at the given phase angle, from the shared test direction."""
+    return SceneSun(illumination_angle=LARGE_BODY_SUN.illumination_angle, phase_angle=phase_angle)
 
 
 def test_large_low_phase_body_emits_limb_arc() -> None:
@@ -52,7 +58,7 @@ def test_body_40_px_across_emits_limb_arc() -> None:
 
 def test_high_phase_body_emits_limb_arc() -> None:
     """A body at phase 120 deg emits a LIMB_ARC from its lit limb."""
-    assert 'LIMB_ARC' in body_feature_types(limb_obs(), large_body(phase_angle=120.0))
+    assert 'LIMB_ARC' in body_feature_types(limb_obs(), large_body(), sun=_phase_sun(120.0))
 
 
 def test_body_with_too_short_a_limb_emits_no_limb_arc() -> None:
@@ -124,7 +130,7 @@ def test_limb_arc_polyline_has_vertices_and_unit_normals() -> None:
     from spindoctor.feature.geometry import LimbPolyline
 
     obs = limb_obs()
-    model = NavModelBodySimulated('body', obs, 'RHEA', large_body())
+    model = NavModelBodySimulated('body', obs, 'RHEA', large_body(), sun=LARGE_BODY_SUN)
     model.create_model()
     limb = next(
         f for f in model.to_features(bare_nav_context(obs)) if f.feature_type.name == 'LIMB_ARC'
@@ -136,20 +142,24 @@ def test_limb_arc_polyline_has_vertices_and_unit_normals() -> None:
     assert np.allclose(norms, 1.0, atol=1e-9)
 
 
-def _ungated_limb_model(body_params: IdealizedBody) -> NavModelBodySimulated:
+def _ungated_limb_model(
+    body_params: IdealizedBody, sun: SceneSun = LARGE_BODY_SUN
+) -> NavModelBodySimulated:
     """Build a model with the limb emission gates disabled (measurement path)."""
     obs = limb_obs()
-    model = NavModelBodySimulated('body', obs, body_params.name_at(0), body_params)
+    model = NavModelBodySimulated('body', obs, body_params.name_at(0), body_params, sun=sun)
     model.apply_limb_emission_gates = False
     model.create_model()
     return model
 
 
-def _ungated_limb_vertices(body_params: IdealizedBody) -> np.ndarray:
+def _ungated_limb_vertices(
+    body_params: IdealizedBody, sun: SceneSun = LARGE_BODY_SUN
+) -> np.ndarray:
     """The gates-off LIMB_ARC vertex array for the given body."""
     from spindoctor.feature.geometry import LimbPolyline
 
-    model = _ungated_limb_model(body_params)
+    model = _ungated_limb_model(body_params, sun)
     limb = next(
         f
         for f in model.to_features(bare_nav_context(model.obs))
@@ -162,7 +172,7 @@ def _ungated_limb_vertices(body_params: IdealizedBody) -> np.ndarray:
 
 def test_gates_off_high_phase_body_emits_limb_arc() -> None:
     """With the gates off, a high-phase body still exposes its limb geometry."""
-    vertices = _ungated_limb_vertices(large_body(phase_angle=120.0))
+    vertices = _ungated_limb_vertices(large_body(), _phase_sun(120.0))
     assert vertices.shape[0] > 0
 
 
@@ -179,7 +189,7 @@ def test_gates_off_limb_is_geometric_not_terminator() -> None:
     which cuts through the disc interior; the lit geometric limb keeps every
     vertex on the silhouette outline (constant radius from the center).
     """
-    vertices = _ungated_limb_vertices(large_body(phase_angle=120.0))
+    vertices = _ungated_limb_vertices(large_body(), _phase_sun(120.0))
     obs = limb_obs()
     cv = LIMB_SIZE / 2.0 + int(obs.extfov_margin_v)
     cu = LIMB_SIZE / 2.0 + int(obs.extfov_margin_u)
@@ -187,7 +197,7 @@ def test_gates_off_limb_is_geometric_not_terminator() -> None:
     assert float(radii.min()) > 62.0
 
 
-def _limb_vertex_incidence_cosines(body_params: IdealizedBody, vertices: np.ndarray) -> np.ndarray:
+def _limb_vertex_incidence_cosines(sun: SceneSun, vertices: np.ndarray) -> np.ndarray:
     """The sun's incidence cosine on the sphere's limb at each vertex's direction.
 
     On the limb the surface normal lies in the image plane along the direction from
@@ -199,8 +209,8 @@ def _limb_vertex_incidence_cosines(body_params: IdealizedBody, vertices: np.ndar
     dv = vertices[:, 0] + PIXEL_CENTER_TO_CORNER_PX - cv
     du = vertices[:, 1] + PIXEL_CENTER_TO_CORNER_PX - cu
     light_v, light_u, _ = illumination_vector(
-        illumination_angle=math.radians(float(body_params.illumination_angle or 0.0)),
-        phase_angle=math.radians(float(body_params.phase_angle or 0.0)),
+        illumination_angle=math.radians(float(sun.illumination_angle or 0.0)),
+        phase_angle=math.radians(float(sun.phase_angle or 0.0)),
     )
     return np.asarray((dv * light_v + du * light_u) / np.hypot(dv, du))
 
@@ -214,29 +224,33 @@ _LIMB_LIT_SLACK = -0.15
 
 def test_gates_off_limb_keeps_only_lit_vertices() -> None:
     """At 120 deg phase no gates-off limb vertex lies on the unlit side."""
-    body = large_body(phase_angle=120.0)
-    vertices = _ungated_limb_vertices(body)
-    assert float(_limb_vertex_incidence_cosines(body, vertices).min()) > _LIMB_LIT_SLACK
+    sun = _phase_sun(120.0)
+    vertices = _ungated_limb_vertices(large_body(), sun)
+    assert float(_limb_vertex_incidence_cosines(sun, vertices).min()) > _LIMB_LIT_SLACK
 
 
 def test_navigation_limb_keeps_only_lit_vertices() -> None:
     """At 60 deg phase, the most the limb gate allows, every limb vertex is lit."""
-    body = large_body(phase_angle=60.0)
+    body = large_body()
+    sun = _phase_sun(60.0)
     obs = limb_obs()
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=sun)
     model.create_model()
     limb = next(
         f for f in model.to_features(bare_nav_context(obs)) if f.feature_type.name == 'LIMB_ARC'
     )
     assert isinstance(limb.geometry, LimbPolyline)
     vertices = np.asarray(limb.geometry.vertices_vu)
-    assert float(_limb_vertex_incidence_cosines(body, vertices).min()) > _LIMB_LIT_SLACK
+    assert float(_limb_vertex_incidence_cosines(sun, vertices).min()) > _LIMB_LIT_SLACK
 
 
-_LOW_PHASE_SPHERE = {'semi_a_px': 60.0, 'semi_b_px': 60.0, 'semi_c_px': 60.0, 'phase_angle': 10.0}
+_LOW_PHASE_SPHERE = {'semi_a_px': 60.0, 'semi_b_px': 60.0, 'semi_c_px': 60.0}
+_LOW_PHASE_SUN = _phase_sun(10.0)
 
 
-def _mean_incidence_lit_limb(obs: ObsSim, body_params: IdealizedBody) -> set[tuple[int, int]]:
+def _mean_incidence_lit_limb(
+    obs: ObsSim, body_params: IdealizedBody, sun: SceneSun
+) -> set[tuple[int, int]]:
     """A body's lit limb pixels by the mean-incidence rule, in extfov.
 
     The rule is computed here from the body's own quadric on a 4 x 4 subpixel grid.
@@ -248,6 +262,7 @@ def _mean_incidence_lit_limb(obs: ObsSim, body_params: IdealizedBody) -> set[tup
     Parameters:
         obs: The observation, whose margins place the pixels.
         body_params: The body, centered in the frame.
+        sun: The scene's Sun, which lights the body.
 
     Returns:
         The lit limb pixels.
@@ -277,8 +292,8 @@ def _mean_incidence_lit_limb(obs: ObsSim, body_params: IdealizedBody) -> set[tup
     depth = (-half_b + np.sqrt(np.maximum(discriminant, 0.0))) / q[2, 2]
     normal = np.einsum('ij,jkl->ikl', q, np.array([v, u, depth]))
     light = illumination_vector(
-        illumination_angle=math.radians(float(body_params.illumination_angle or 0.0)),
-        phase_angle=math.radians(float(body_params.phase_angle or 0.0)),
+        illumination_angle=math.radians(float(sun.illumination_angle or 0.0)),
+        phase_angle=math.radians(float(sun.phase_angle or 0.0)),
     )
     cos_i = np.einsum('ikl,i->kl', normal, np.array(light)) / np.linalg.norm(normal, axis=0)
     angle = np.where(inside, np.arccos(np.clip(cos_i, -1.0, 1.0)), 0.0)
@@ -308,16 +323,18 @@ def test_limb_lit_region_is_the_mean_incidence_rule() -> None:
     """
     obs = limb_obs()
     body = large_body(**_LOW_PHASE_SPHERE)
-    limb = limb_feature(obs, body)
+    limb = limb_feature(obs, body, sun=_LOW_PHASE_SUN)
     assert limb is not None
-    assert _vertex_set(limb.geometry.vertices_vu) == _mean_incidence_lit_limb(obs, body)
+    assert _vertex_set(limb.geometry.vertices_vu) == _mean_incidence_lit_limb(
+        obs, body, _LOW_PHASE_SUN
+    )
 
 
 def test_gates_off_limb_lit_region_is_the_mean_incidence_rule() -> None:
     """The gates-off limb keeps the same outline pixels as the mean-incidence rule."""
     body = large_body(**_LOW_PHASE_SPHERE)
-    vertices = _ungated_limb_vertices(body)
-    assert _vertex_set(vertices) == _mean_incidence_lit_limb(limb_obs(), body)
+    vertices = _ungated_limb_vertices(body, _LOW_PHASE_SUN)
+    assert _vertex_set(vertices) == _mean_incidence_lit_limb(limb_obs(), body, _LOW_PHASE_SUN)
 
 
 def test_a_turned_bodys_limb_is_the_lit_part_of_its_turned_outline() -> None:
@@ -333,14 +350,14 @@ def test_a_turned_bodys_limb_is_the_lit_part_of_its_turned_outline() -> None:
         semi_c_px=75.0,
         rotation_z=30.0,
         sub_observer_lat_deg=50.0,
-        phase_angle=45.0,
     )
+    sun = _phase_sun(45.0)
     obs = limb_obs()
-    expected = _mean_incidence_lit_limb(obs, turned)
+    expected = _mean_incidence_lit_limb(obs, turned, sun)
     equator_on = _mean_incidence_lit_limb(
-        obs, dataclasses.replace(turned, sub_observer_lat_deg=0.0)
+        obs, dataclasses.replace(turned, sub_observer_lat_deg=0.0), sun
     )
-    limb = limb_feature(obs, turned)
+    limb = limb_feature(obs, turned, sun=sun)
     assert limb is not None
     assert len(expected & equator_on) < 0.5 * len(expected)
     assert _vertex_set(limb.geometry.vertices_vu) == expected
@@ -353,14 +370,14 @@ def test_low_phase_limb_fraction_counts_lit_pixels_on_both_sides() -> None:
     of an unclipped render; counting that outline by a different lit rule would put
     it at 0.86.
     """
-    limb = limb_feature(limb_obs(), large_body(**_LOW_PHASE_SPHERE))
+    limb = limb_feature(limb_obs(), large_body(**_LOW_PHASE_SPHERE), sun=_LOW_PHASE_SUN)
     assert limb is not None
     assert float(limb.flags.visible_arc_fraction) == pytest.approx(1.0, abs=0.02)
 
 
-def _terminator_feature(obs: ObsSim, body_params: IdealizedBody) -> Any:
+def _terminator_feature(obs: ObsSim, body_params: IdealizedBody, sun: SceneSun) -> Any:
     """Build the model and return its emitted TERMINATOR_ARC feature, or None."""
-    model = NavModelBodySimulated('body', obs, body_params.name_at(0), body_params)
+    model = NavModelBodySimulated('body', obs, body_params.name_at(0), body_params, sun=sun)
     model.create_model()
     for feature in model.to_features(bare_nav_context(obs)):
         if feature.feature_type.name == 'TERMINATOR_ARC':
@@ -370,17 +387,17 @@ def _terminator_feature(obs: ObsSim, body_params: IdealizedBody) -> Any:
 
 def test_high_phase_body_emits_terminator_arc() -> None:
     """A resolved body at appreciable phase emits a TERMINATOR_ARC."""
-    assert 'TERMINATOR_ARC' in body_feature_types(limb_obs(), large_body(phase_angle=90.0))
+    assert 'TERMINATOR_ARC' in body_feature_types(limb_obs(), large_body(), sun=_phase_sun(90.0))
 
 
 def test_zero_phase_body_emits_no_terminator_arc() -> None:
     """A fully-lit (zero-phase) body has no terminator and emits none."""
-    assert 'TERMINATOR_ARC' not in body_feature_types(limb_obs(), large_body(phase_angle=0.0))
+    assert 'TERMINATOR_ARC' not in body_feature_types(limb_obs(), large_body(), sun=_phase_sun(0.0))
 
 
 def test_near_zero_phase_body_emits_no_terminator_arc() -> None:
     """Below the phase-factor floor the terminator is indistinct from the limb."""
-    assert 'TERMINATOR_ARC' not in body_feature_types(limb_obs(), large_body(phase_angle=1.0))
+    assert 'TERMINATOR_ARC' not in body_feature_types(limb_obs(), large_body(), sun=_phase_sun(1.0))
 
 
 def test_highly_irregular_resolved_body_emits_no_terminator_arc() -> None:
@@ -392,14 +409,14 @@ def test_highly_irregular_resolved_body_emits_no_terminator_arc() -> None:
     not either.
     """
     assert 'TERMINATOR_ARC' not in body_feature_types(
-        limb_obs(), large_body(name='HYPERION', phase_angle=90.0)
+        limb_obs(), large_body(name='HYPERION'), sun=_phase_sun(90.0)
     )
 
 
 def test_regular_body_same_geometry_emits_terminator_arc() -> None:
     """The identical geometry on a regular body still emits TERMINATOR_ARC."""
     assert 'TERMINATOR_ARC' in body_feature_types(
-        limb_obs(), large_body(name='RHEA', phase_angle=90.0)
+        limb_obs(), large_body(name='RHEA'), sun=_phase_sun(90.0)
     )
 
 
@@ -407,7 +424,7 @@ def test_terminator_arc_geometry_is_terminator_polyline() -> None:
     """The emitted TERMINATOR_ARC carries a TerminatorPolyline with enough vertices."""
     from spindoctor.feature.geometry import TerminatorPolyline
 
-    terminator = _terminator_feature(limb_obs(), large_body(phase_angle=90.0))
+    terminator = _terminator_feature(limb_obs(), large_body(), _phase_sun(90.0))
     assert terminator is not None
     assert isinstance(terminator.geometry, TerminatorPolyline)
     assert terminator.geometry.vertices_vu.shape[0] >= 8
@@ -422,7 +439,7 @@ def test_terminator_arc_is_interior_not_geometric_limb() -> None:
     edge.  The mean terminator radius therefore sits well inside the limb.
     """
     obs = limb_obs()
-    terminator = _terminator_feature(obs, large_body(phase_angle=90.0))
+    terminator = _terminator_feature(obs, large_body(), _phase_sun(90.0))
     assert terminator is not None
     vertices = np.asarray(terminator.geometry.vertices_vu)
     cv = LIMB_SIZE / 2.0 + int(obs.extfov_margin_v)
@@ -435,7 +452,7 @@ def test_terminator_arc_is_interior_not_geometric_limb() -> None:
 
 def test_terminator_arc_normals_are_unit_length() -> None:
     """The terminator polyline carries unit outward normals."""
-    terminator = _terminator_feature(limb_obs(), large_body(phase_angle=90.0))
+    terminator = _terminator_feature(limb_obs(), large_body(), _phase_sun(90.0))
     assert terminator is not None
     normals = np.asarray(terminator.geometry.normals_vu)
     norms = np.hypot(normals[:, 0], normals[:, 1])
@@ -444,7 +461,7 @@ def test_terminator_arc_normals_are_unit_length() -> None:
 
 def test_terminator_arc_stays_provisional_via_flags() -> None:
     """The terminator carries its phase-angle factor for the (uncalibrated) technique."""
-    terminator = _terminator_feature(limb_obs(), large_body(phase_angle=90.0))
+    terminator = _terminator_feature(limb_obs(), large_body(), _phase_sun(90.0))
     assert terminator is not None
     assert terminator.flags.body_name == 'RHEA'
     assert terminator.flags.phase_angle_factor == pytest.approx(1.0, abs=0.02)
@@ -461,7 +478,7 @@ def test_terminator_reliability_matches_shared_formula() -> None:
 
     from spindoctor.nav_model.nav_model_body import terminator_reliability
 
-    terminator = _terminator_feature(limb_obs(), large_body(phase_angle=90.0))
+    terminator = _terminator_feature(limb_obs(), large_body(), _phase_sun(90.0))
     assert terminator is not None
     shape = load_body_shape('RHEA')
     expected = terminator_reliability(
@@ -474,14 +491,14 @@ def test_terminator_reliability_matches_shared_formula() -> None:
 
 def test_terminator_reliability_is_not_pinned_at_one() -> None:
     """The albedo/phase penalties keep the reliability strictly below 1.0."""
-    terminator = _terminator_feature(limb_obs(), large_body(phase_angle=90.0))
+    terminator = _terminator_feature(limb_obs(), large_body(), _phase_sun(90.0))
     assert terminator is not None
     assert terminator.reliability < 1.0
 
 
 def test_terminator_arc_fraction_fully_framed_is_near_one() -> None:
     """A fully framed terminator sees almost all of the unclipped ridge."""
-    terminator = _terminator_feature(limb_obs(), large_body(phase_angle=90.0))
+    terminator = _terminator_feature(limb_obs(), large_body(), _phase_sun(90.0))
     assert terminator is not None
     assert terminator.flags.visible_arc_fraction > 0.95
 
@@ -494,7 +511,7 @@ def test_terminator_arc_fraction_drops_when_frame_clips_it() -> None:
     surviving portion, not 1.0, because BodyTerminatorNav's confidence
     reads it.
     """
-    clipped = _terminator_feature(limb_obs(), large_body(phase_angle=90.0, center_v=20.0))
+    clipped = _terminator_feature(limb_obs(), large_body(center_v=20.0), _phase_sun(90.0))
     assert clipped is not None
     assert clipped.flags.visible_arc_fraction < 0.9
     assert clipped.flags.visible_arc_fraction > 0.2
@@ -503,7 +520,7 @@ def test_terminator_arc_fraction_drops_when_frame_clips_it() -> None:
 def test_terminator_reliability_reasons_carry_albedo_penalty() -> None:
     """The reliability breakdown mirrors the real model's terminator fields."""
 
-    terminator = _terminator_feature(limb_obs(), large_body(phase_angle=90.0))
+    terminator = _terminator_feature(limb_obs(), large_body(), _phase_sun(90.0))
     assert terminator is not None
     shape = load_body_shape('RHEA')
     assert terminator.reliability_reasons.albedo_penalty == pytest.approx(
@@ -528,7 +545,7 @@ def test_each_arc_carries_its_own_family_choices(
 ) -> None:
     """Each arc carries its own ID prefix, geometry class, per-vertex sigmas, and type."""
     obs = limb_obs()
-    model = NavModelBodySimulated('body', obs, 'RHEA', large_body(phase_angle=45.0))
+    model = NavModelBodySimulated('body', obs, 'RHEA', large_body(), sun=_phase_sun(45.0))
     model.create_model()
     feature = next(
         f for f in model.to_features(bare_nav_context(obs)) if f.feature_type is feature_type

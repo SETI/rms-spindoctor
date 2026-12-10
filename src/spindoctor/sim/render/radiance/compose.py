@@ -77,6 +77,7 @@ from spindoctor.sim.scene.fields import DEFAULT_BINNING, default_body_range_km, 
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.seeds import derive_effect_seed
+from spindoctor.sim.shared.lighting import BodyLight
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
@@ -370,6 +371,14 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
         # about the frame center, then moved by the planted offset turned by the roll.
         truth_params['center_v'] = render_cv + pointing.shift_v
         truth_params['center_u'] = render_cu + pointing.shift_u
+        # The Sun lights every body; the roll turns its in-plane direction with the frame.
+        sun_light = scene_body.light(scene.sun, (scene.size_v, scene.size_u))
+        light = BodyLight(
+            sun_light.illumination_angle_deg - pointing.roll_deg,
+            sun_light.phase_angle_deg,
+        )
+        truth_params['illumination_angle'] = light.illumination_angle_deg
+        truth_params['phase_angle'] = light.phase_angle_deg
         for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
             axis_val = getattr(body, axis_key, None)
             if axis_val is not None:
@@ -388,6 +397,7 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
                 body=render_body,
                 truth=truth_params,
                 explicit_range=body.range_km is not None,
+                light=light,
             )
         )
     return placed

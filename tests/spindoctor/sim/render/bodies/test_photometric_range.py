@@ -34,7 +34,8 @@ def _night_scene() -> dict[str, Any]:
     return frame_scene(
         size=128,
         noise=quiet_noise(),
-        bodies=[disc_body(64.0, 64.0, 40.0, illumination_angle=0.0, phase_angle=120.0)],
+        sun={'illumination_angle': 0.0, 'phase_angle': 120.0},
+        bodies=[disc_body(64.0, 64.0, 40.0)],
     )
 
 
@@ -115,7 +116,7 @@ def test_bright_transiting_moon_renders_past_one() -> None:
 
 def _spot_scene(instrument: str, albedo_factor: float | None) -> dict[str, Any]:
     """A fully lit sphere, with a spot of ``albedo_factor`` over its center if given."""
-    body = disc_body(32.0, 32.0, 20.0, illumination_angle=0.0, phase_angle=0.0)
+    body = disc_body(32.0, 32.0, 20.0)
     if albedo_factor is not None:
         body['albedo_texture'] = {
             'rms': 0.0,
@@ -162,15 +163,20 @@ def test_mesh_night_side_hides_the_star_behind_it() -> None:
         32.0,
         32.0,
         20.0,
-        illumination_angle=0.0,
-        phase_angle=150.0,
         shape_model='polyhedral_mesh',
         mesh_lumpiness=0.0,
     )
-    without_star, _ = render_scene(frame_scene(size=64, noise=quiet_noise(), bodies=[body]))
+    sun = {'illumination_angle': 0.0, 'phase_angle': 150.0}
+    without_star, _ = render_scene(
+        frame_scene(size=64, noise=quiet_noise(), sun=sun, bodies=[body])
+    )
     with_star, _ = render_scene(
         frame_scene(
-            size=64, noise=quiet_noise(), bodies=[body], stars=[star_entry(40.5, 32.5, 6.0)]
+            size=64,
+            noise=quiet_noise(),
+            sun=sun,
+            bodies=[body],
+            stars=[star_entry(40.5, 32.5, 6.0)],
         )
     )
     assert float(with_star[40, 32]) == float(without_star[40, 32])

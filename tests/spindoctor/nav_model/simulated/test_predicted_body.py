@@ -20,10 +20,12 @@ from spindoctor.nav_model.simulated.predicted_body import (
     render_predicted_body,
 )
 from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.shared.lighting import BodyLight
 from spindoctor.sim.shared.mesh import render_mesh_body_image
 
 _SHAPE_VU = (200, 240)
 _MARGIN_VU = (30, 20)
+_LIGHT = BodyLight(illumination_angle_deg=30.0, phase_angle_deg=45.0)
 
 
 def _mesh_body(**overrides: Any) -> IdealizedBody:
@@ -38,8 +40,6 @@ def _mesh_body(**overrides: Any) -> IdealizedBody:
         'semi_a_px': 30.0,
         'semi_b_px': 18.0,
         'semi_c_px': 18.0,
-        'illumination_angle': 30.0,
-        'phase_angle': 45.0,
         **overrides,
     }
     return IdealizedBody(**params)
@@ -54,7 +54,7 @@ def test_extended_silhouette_keeps_the_sub_pixel_center() -> None:
     body = _mesh_body(center_v=90.5, center_u=130.5)
     expected = render_predicted_body(
         body,
-        math.radians(45.0),
+        _LIGHT,
         shape_vu=(_SHAPE_VU[0] + 2 * _MARGIN_VU[0], _SHAPE_VU[1] + 2 * _MARGIN_VU[1]),
         center_vu=(90.5 + _MARGIN_VU[0], 130.5 + _MARGIN_VU[1]),
     ).silhouette
@@ -122,9 +122,11 @@ def test_silhouette_covers_the_night_side() -> None:
     body = _mesh_body(shape_model='ellipsoid')
     center_vu = (90.7, 130.3)
     crescent = render_predicted_body(
-        body, math.radians(150.0), shape_vu=_SHAPE_VU, center_vu=center_vu
+        body, BodyLight(30.0, 150.0), shape_vu=_SHAPE_VU, center_vu=center_vu
     )
-    face_on = render_predicted_body(body, 0.0, shape_vu=_SHAPE_VU, center_vu=center_vu)
+    face_on = render_predicted_body(
+        body, BodyLight(30.0, 0.0), shape_vu=_SHAPE_VU, center_vu=center_vu
+    )
     assert np.array_equal(crescent.silhouette, face_on.image > 0.0)
 
 
@@ -132,7 +134,7 @@ def test_night_side_carries_the_pedestal() -> None:
     """The night side is the 0.05 pedestal, under a lit maximum of 1.05 and above 0 sky."""
     body = _mesh_body(shape_model='ellipsoid')
     crescent = render_predicted_body(
-        body, math.radians(150.0), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
+        body, BodyLight(30.0, 150.0), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
     )
     night = crescent.silhouette & ~crescent.lit
     assert night.any()
@@ -146,7 +148,7 @@ def test_body_with_no_lit_pixel_is_flat() -> None:
     """A body entirely on its night side is a flat 0.01 on the silhouette, as in production."""
     body = _mesh_body(shape_model='ellipsoid')
     dark = render_predicted_body(
-        body, math.radians(179.9), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
+        body, BodyLight(30.0, 179.9), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
     )
     assert not dark.lit.any()
     assert np.all(dark.image[dark.silhouette] == UNLIT_BODY_BRIGHTNESS)

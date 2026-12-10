@@ -196,12 +196,15 @@ def _pose_scatter_scene(
         'semi_a_px': 75.0,
         'semi_b_px': 55.0,
         'semi_c_px': 47.5,
-        'illumination_angle': 25.0,
-        'phase_angle': 30.0,
     }
     if sigma_deg > 0.0:
         body['pose_scatter'] = {'sigma_deg': sigma_deg}
-    return frame_scene(size=_SIZE, seed=42, bodies=[body])
+    return frame_scene(
+        size=_SIZE,
+        seed=42,
+        sun={'illumination_angle': 25.0, 'phase_angle': 30.0},
+        bodies=[body],
+    )
 
 
 def test_pose_scatter_moves_the_render_by_the_recorded_drawn_amount() -> None:

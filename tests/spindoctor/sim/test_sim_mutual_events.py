@@ -25,14 +25,13 @@ def _two_circle_scene(separation_px: float) -> dict[str, Any]:
     return frame_scene(
         size=256,
         seed=42,
+        sun={'illumination_angle': 20.0, 'phase_angle': 30.0},
         bodies=[
             disc_body(
                 128.0,
                 _FAR_U,
                 _R_FAR,
                 name='FAR',
-                illumination_angle=20.0,
-                phase_angle=30.0,
                 range_km=700000.0,
             ),
             disc_body(
@@ -40,8 +39,6 @@ def _two_circle_scene(separation_px: float) -> dict[str, Any]:
                 _FAR_U + separation_px,
                 _R_NEAR,
                 name='NEAR',
-                illumination_angle=20.0,
-                phase_angle=30.0,
                 range_km=500000.0,
             ),
         ],

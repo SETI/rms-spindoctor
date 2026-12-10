@@ -10,7 +10,7 @@ from spindoctor.config import Config
 from spindoctor.nav_model.nav_model_body import NavModelBody, _PolylineSampler
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.scene.idealized import IdealizedBody, SceneSun
 
 __all__ = [
     'LIMB_SIZE',
@@ -55,12 +55,20 @@ def limb_obs() -> ObsSim:
     )
 
 
-def body_feature_types(obs: ObsSim, body_params: IdealizedBody) -> list[str]:
+def body_feature_types(
+    obs: ObsSim, body_params: IdealizedBody, *, sun: SceneSun | None = None
+) -> list[str]:
     """Build the model and return the feature-type names it emits."""
-    model = NavModelBodySimulated('body', obs, body_params.name_at(0), body_params)
+    model = NavModelBodySimulated(
+        'body', obs, body_params.name_at(0), body_params, sun=sun or LARGE_BODY_SUN
+    )
     model.create_model()
     features = model.to_features(bare_nav_context(obs))
     return [f.feature_type.name for f in features]
+
+
+#: The Sun that lights :func:`large_body`: low phase, from the upper left.
+LARGE_BODY_SUN = SceneSun(illumination_angle=25.0, phase_angle=30.0)
 
 
 def large_body(**overrides: Any) -> IdealizedBody:
@@ -72,8 +80,6 @@ def large_body(**overrides: Any) -> IdealizedBody:
         'semi_a_px': 65.0,
         'semi_b_px': 65.0,
         'semi_c_px': 65.0,
-        'illumination_angle': 25.0,
-        'phase_angle': 30.0,
     }
     params.update(overrides)
     return IdealizedBody(**params)
@@ -84,10 +90,16 @@ def limb_feature(
     body_params: IdealizedBody,
     *,
     sibling_bodies: list[IdealizedBody] | None = None,
+    sun: SceneSun | None = None,
 ) -> Any:
     """Build the model and return its emitted LIMB_ARC feature, or None."""
     model = NavModelBodySimulated(
-        'body', obs, body_params.name_at(0), body_params, sibling_bodies=sibling_bodies
+        'body',
+        obs,
+        body_params.name_at(0),
+        body_params,
+        sibling_bodies=sibling_bodies,
+        sun=sun or LARGE_BODY_SUN,
     )
     model.create_model()
     for feature in model.to_features(bare_nav_context(obs)):

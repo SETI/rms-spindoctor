@@ -54,10 +54,9 @@ def _scene(exposure_sec: float, **extra: Any) -> dict[str, Any]:
                 'semi_a_px': 60.0,
                 'semi_b_px': 60.0,
                 'semi_c_px': 60.0,
-                'illumination_angle': 230.0,
-                'phase_angle': 28.0,
             }
         ],
+        'sun': {'illumination_angle': 230.0, 'phase_angle': 28.0},
     }
     scene.update(extra)
     return scene

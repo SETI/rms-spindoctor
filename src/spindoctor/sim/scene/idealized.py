@@ -80,6 +80,7 @@ from spindoctor.sim.scene.declare import (
 from spindoctor.sim.scene.fields import default_body_name, default_star_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
 from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem, PhaseAngle
+from spindoctor.sim.shared.lighting import BodyLight, body_light
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
@@ -298,8 +299,6 @@ class IdealizedBody:
         semi_c_px: Semi-axis c, in pixels.
         rotation_z: An ellipsoid body's in-plane rotation, in degrees.
         sub_observer_lat_deg: The sub-observer latitude, in degrees.
-        illumination_angle: The image-plane direction of the light, in degrees.
-        phase_angle: The phase angle, in degrees.
         range_km: The body's distance from the observer, in km.
         km_per_pixel: The physical scale at the limb, in km per pixel.
         mesh_lumpiness: A mesh body's relief amplitude.
@@ -382,21 +381,6 @@ class IdealizedBody:
         default=0.0,
         editor=EditorHint(minimum=-90.0, maximum=90.0, decimals=1),
         label='Sub-observer latitude (deg)',
-    )
-    illumination_angle: Float | None = optional(
-        'idealized',
-        'The direction the light comes from in the image plane, in degrees; 0 is from the '
-        'top of the frame.',
-        default=0.0,
-        editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
-        label='Illumination angle (deg)',
-    )
-    phase_angle: Float | None = optional(
-        'idealized',
-        'The phase angle, in degrees: 0 is fully lit, and 180 is lit from behind.',
-        default=0.0,
-        editor=EditorHint(minimum=0.0, maximum=180.0, decimals=1),
-        label='Phase angle (deg)',
     )
     range_km: Positive | None = optional(
         'idealized',
@@ -523,6 +507,35 @@ class IdealizedBody:
             float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
         )
 
+    def light(self, sun: SceneSun | None, frame_shape_vu: tuple[int, int]) -> BodyLight:
+        """The light on this body, from the scene's Sun and the body's own position.
+
+        A body in a scene that states its physical scale, with both ``range_km`` and
+        ``km_per_pixel``, stands at its angular offset from the frame center, so the
+        phase angle and the in-plane direction of its light differ a little from the
+        Sun's boresight values.  A body without both keys stands on the boresight.
+
+        Parameters:
+            sun: The scene's Sun, or None for the Sun behind the observer.
+            frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
+
+        Returns:
+            The body's illumination and phase angles.
+        """
+        illumination = 0.0 if sun is None else float(value_or(sun.illumination_angle, 0.0))
+        phase = 0.0 if sun is None else float(value_or(sun.phase_angle, 0.0))
+        rad_per_px = 0.0
+        if self.range_km is not None and self.km_per_pixel is not None:
+            rad_per_px = float(self.km_per_pixel) / float(self.range_km)
+        center_v, center_u = self.center_vu(frame_shape_vu)
+        return body_light(
+            illumination,
+            phase,
+            offset_v_px=center_v - frame_shape_vu[0] / 2.0,
+            offset_u_px=center_u - frame_shape_vu[1] / 2.0,
+            rad_per_px=rad_per_px,
+        )
+
     def semi_axes_px(self) -> tuple[float, float, float]:
         """The body's three semi-axes, in pixels, with semi-axis c at its default.
 
@@ -558,12 +571,14 @@ class IdealizedBody:
 
 @dataclass(frozen=True, kw_only=True)
 class SceneSun:
-    """The direction of the Sun, which lights the ring system and the planet it circles.
+    """The direction of the Sun, which lights every body and the ring system.
 
-    The ring system's elevation of the Sun above its plane, and the Sun's longitude in
-    that plane, follow from this direction and the ring plane's orientation, so the
-    planet's shadow on the rings and the rings' shadow on the planet fall where this one
-    Sun puts them.
+    The angles are those of a body on the boresight.  A body's own phase angle and light
+    direction follow from them and from the body's position (see
+    :meth:`IdealizedBody.light`).  The ring system's elevation of the Sun above its
+    plane, and the Sun's longitude in that plane, follow from this direction and the ring
+    plane's orientation, so the planet's shadow on the rings and the rings' shadow on the
+    planet fall where this one Sun puts them.
 
     Parameters:
         illumination_angle: The image-plane direction of the sunlight, in degrees.
@@ -717,7 +732,7 @@ class IdealizedScene:
     )
     sun: SceneSun | None = optional(
         'idealized',
-        'The direction of the Sun, which lights the ring system and the planet it circles.',
+        'The direction of the Sun, which lights every body and the ring system.',
         when_absent='the Sun behind the observer, at phase angle 0',
     )
 

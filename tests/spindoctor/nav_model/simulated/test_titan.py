@@ -57,6 +57,9 @@ _STAR_V = 40.5
 _STAR_U = 60.5
 _STAR_REACH_PX = 8
 
+# The scene's Sun: from the right, at a resolved phase.
+_SUN = {'illumination_angle': 90.0, 'phase_angle': 45.0}
+
 
 def _titan(**overrides: Any) -> dict[str, Any]:
     """A simulated Titan carrying every parameter the model needs."""
@@ -68,8 +71,6 @@ def _titan(**overrides: Any) -> dict[str, Any]:
         'semi_a_px': _SOLID_RADIUS_PX,
         'semi_b_px': _SOLID_RADIUS_PX,
         'semi_c_px': _SOLID_RADIUS_PX,
-        'illumination_angle': 90.0,
-        'phase_angle': 45.0,
         'km_per_pixel': _KM_PER_PIXEL,
         'range_km': 1.2e6,
         'atmosphere': {'scale_height_px': 8.0, 'tau_ref': 3.0, 'g': 0.5},
@@ -82,14 +83,16 @@ def _obs(
     stars: list[dict[str, Any]] | None = None,
     *,
     instrument: str = 'coiss_nac',
+    sun: dict[str, float] = _SUN,
 ) -> ObsSim:
-    """Build a simulated observation carrying the given bodies and stars."""
+    """Build a simulated observation carrying the given bodies and stars, lit by ``sun``."""
     scene: dict[str, Any] = {
         'instrument': instrument,
         'size_v': _SIZE,
         'size_u': _SIZE,
         'random_seed': 3,
         'exposure_sec': 1.0,
+        'sun': sun,
         'bodies': bodies,
     }
     if stars is not None:
@@ -111,17 +114,23 @@ def _model_for(obs: ObsSim) -> Any:
     return instances[0]
 
 
-def _model(bodies: list[dict[str, Any]], stars: list[dict[str, Any]] | None = None) -> Any:
+def _model(
+    bodies: list[dict[str, Any]],
+    stars: list[dict[str, Any]] | None = None,
+    *,
+    sun: dict[str, float] = _SUN,
+) -> Any:
     """Build the simulated haze model for a scene, asserting exactly one.
 
     Parameters:
         bodies: Body entries for the scene.
         stars: Star entries for the scene, or None for a starless scene.
+        sun: The scene's Sun.
 
     Returns:
         The one simulated haze model the scene yields.
     """
-    return _model_for(_obs(bodies, stars))
+    return _model_for(_obs(bodies, stars, sun=sun))
 
 
 def _rendered_image(obs: ObsSim) -> NDArrayFloatType:
@@ -228,7 +237,15 @@ def test_predicted_center_is_the_rendered_disc_center() -> None:
     """
     # The generic camera exposes every column alike, so no shutter offset makes the
     # frame brighter on one side than the other.
-    obs = _obs([_titan(center_v=_DISC_V, center_u=_DISC_U, phase_angle=0.0)], instrument='generic')
+    # With no stated range the body takes the Sun's phase, where a stated range would
+    # put this off-center body a fraction of a degree off the Sun's own phase.
+    body = _titan(center_v=_DISC_V, center_u=_DISC_U)
+    del body['range_km']
+    obs = _obs(
+        [body],
+        instrument='generic',
+        sun={'illumination_angle': 90.0, 'phase_angle': 0.0},
+    )
     image = _rendered_image(obs)
     measured = _rendered_disc_center_vu(image)
     predicted = _model_for(obs).geometry_inputs.predicted_center_vu
@@ -258,14 +275,16 @@ def test_symmetry_axis_points_toward_the_sub_solar_side() -> None:
     sunward image direction is ``+u`` and the fitting library's axis vector
     ``(sin theta, cos theta)`` must be ``(0, 1)``.
     """
-    theta = _model([_titan(illumination_angle=90.0)]).geometry_inputs.theta_rad
+    theta = _model([_titan()]).geometry_inputs.theta_rad
     assert math.sin(theta) == pytest.approx(0.0, abs=1e-12)
     assert math.cos(theta) == pytest.approx(1.0)
 
 
 def test_symmetry_axis_follows_the_illumination_angle() -> None:
     """Lighting from the top puts the axis along ``-v``."""
-    theta = _model([_titan(illumination_angle=0.0)]).geometry_inputs.theta_rad
+    theta = _model(
+        [_titan()], sun={'illumination_angle': 0.0, 'phase_angle': 45.0}
+    ).geometry_inputs.theta_rad
     assert math.sin(theta) == pytest.approx(-1.0)
     assert math.cos(theta) == pytest.approx(0.0, abs=1e-12)
 
@@ -283,7 +302,9 @@ def test_axis_is_degenerate_near_zero_phase() -> None:
     minimum axis offset -- the same condition the catalog model tests on its
     incidence backplane.
     """
-    geometry = _model([_titan(phase_angle=0.5)]).geometry_inputs
+    geometry = _model(
+        [_titan()], sun={'illumination_angle': 90.0, 'phase_angle': 0.5}
+    ).geometry_inputs
     assert geometry.axis_degenerate
     assert geometry.theta_rad == 0.0
 
@@ -330,8 +351,6 @@ def _sibling(center: float, *, range_km: float) -> dict[str, Any]:
         'semi_a_px': 10.0,
         'semi_b_px': 10.0,
         'semi_c_px': 10.0,
-        'illumination_angle': 90.0,
-        'phase_angle': 45.0,
         'range_km': range_km,
     }
 

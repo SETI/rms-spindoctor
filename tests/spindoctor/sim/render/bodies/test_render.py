@@ -37,7 +37,6 @@ def _middle_row(
         'semi_a_px': radius_px,
         'semi_b_px': radius_px,
         'semi_c_px': radius_px,
-        'phase_angle': 0.0,
         'photometric_law': 'lommel_seeliger',
     }
     if roughness_rms is not None:

@@ -148,14 +148,18 @@ def _mesh_scene(**body: Any) -> dict[str, Any]:
         'semi_a_px': 30.0,
         'semi_b_px': 23.0,
         'semi_c_px': 23.0,
-        'illumination_angle': 30.0,
-        'phase_angle': 45.0,
         'shape_model': 'polyhedral_mesh',
         'mesh_lumpiness': 0.4,
         'mesh_seed': 2,
     }
     base.update(body)
-    return frame_scene(size=96, noise=quiet_noise(), detector=zero_bias(), bodies=[base])
+    return frame_scene(
+        size=96,
+        noise=quiet_noise(),
+        detector=zero_bias(),
+        sun={'illumination_angle': 30.0, 'phase_angle': 45.0},
+        bodies=[base],
+    )
 
 
 def test_scene_render_mesh_differs_from_ellipsoid() -> None:

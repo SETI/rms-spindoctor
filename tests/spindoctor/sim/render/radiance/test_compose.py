@@ -40,8 +40,6 @@ def _near_body(**keys: Any) -> dict[str, Any]:
         *_NEAR_CENTER,
         _NEAR_RADIUS,
         name='NEAR',
-        illumination_angle=0.0,
-        phase_angle=0.0,
         range_km=1.0e6,
         **keys,
     )
@@ -49,9 +47,7 @@ def _near_body(**keys: Any) -> dict[str, Any]:
 
 def _far_body() -> dict[str, Any]:
     """A large, farther body lit from the observer, bright behind the limb pixel."""
-    return disc_body(
-        34.0, 34.0, 26.0, name='FAR', illumination_angle=0.0, phase_angle=0.0, range_km=2.0e6
-    )
+    return disc_body(34.0, 34.0, 26.0, name='FAR', range_km=2.0e6)
 
 
 def _ring_system() -> dict[str, Any]:
@@ -143,11 +139,10 @@ def test_a_haze_limb_at_a_sub_pixel_position_shows_no_dark_seam() -> None:
         31.7,
         20.0,
         name='HAZE',
-        illumination_angle=90.0,
-        phase_angle=155.0,
         atmosphere={'scale_height_px': 3.0, 'tau_ref': 3.0, 'g': 0.75},
     )
-    row = _compose(bodies=[body]).signal[32]
+    sun = {'illumination_angle': 90.0, 'phase_angle': 155.0}
+    row = _compose(sun=sun, bodies=[body]).signal[32]
     dips = [
         column
         for column in (*range(7, 17), *range(47, 57))

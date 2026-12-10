@@ -79,6 +79,7 @@ from spindoctor.sim.scene.truth_body import (
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 from spindoctor.sim.shared.ellipsoid import outline_half_extents
+from spindoctor.sim.shared.lighting import FRONT_LIT, BodyLight
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -329,6 +330,7 @@ def render_single_body(
     grid: RenderGrid,
     margin: int = 0,
     roll_deg: float = 0.0,
+    light: BodyLight = FRONT_LIT,
     ring_shadow: RingShadowCaster | None = None,
     psf_sigma: float = 0.0,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
@@ -374,6 +376,9 @@ def render_single_body(
             except the crater layout, which is drawn on the image grid: the ellipsoid
             renderer lays the craters out for the unrolled body and turns them by this
             angle.
+        light: The light on the body, from the scene's Sun and the body's position (see
+            :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light`), with the roll
+            already taken off the illumination angle.
         ring_shadow: The ring system's shadow, for the planet the system circles,
             which is an ellipsoid; None for every other body.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.  It
@@ -395,7 +400,7 @@ def render_single_body(
 
     if is_small_body(body):
         reach_px, body_reach_px = _small_body_reach(
-            body, body_streams_seed=body_streams_seed, body_index=body_index, grid=grid
+            body, light, body_streams_seed=body_streams_seed, body_index=body_index, grid=grid
         )
         placed = place_supersampled(
             body,
@@ -411,6 +416,7 @@ def render_single_body(
                 body_streams_seed=body_streams_seed,
                 body_index=body_index,
                 roll_deg=roll_deg,
+                light=light,
                 ring_shadow=ring_shadow,
                 render_factor=grid.factor,
             ),
@@ -426,7 +432,7 @@ def render_single_body(
             body,
             center_v=center_v,
             center_u=center_u,
-            **_mesh_arguments(body, grid),
+            **_mesh_arguments(body, light, grid),
             grid=grid,
             body_streams_seed=body_streams_seed,
             body_index=body_index,
@@ -443,6 +449,7 @@ def render_single_body(
             grid=grid,
             margin=margin,
             roll_deg=roll_deg,
+            light=light,
             ring_shadow=ring_shadow,
             ring_shadow_scale=1.0,
             box_drawing=False,
@@ -471,11 +478,12 @@ class _MeshArguments(TypedDict):
     anti_aliasing: float
 
 
-def _mesh_arguments(body: Body, grid: RenderGrid) -> _MeshArguments:
+def _mesh_arguments(body: Body, light: BodyLight, grid: RenderGrid) -> _MeshArguments:
     """The geometry and lighting a mesh body is drawn with.
 
     Parameters:
         body: The body, on the render grid.
+        light: The light on the body.
         grid: The render grid.
 
     Returns:
@@ -488,8 +496,8 @@ def _mesh_arguments(body: Body, grid: RenderGrid) -> _MeshArguments:
         semi_a_px=semi_a_px,
         semi_b_px=semi_b_px,
         semi_c_px=semi_c_px,
-        illumination_angle=float(np.radians(value_or(body.illumination_angle, 0.0))),
-        phase_angle=float(np.radians(value_or(body.phase_angle, 0.0))),
+        illumination_angle=light.illumination_angle,
+        phase_angle=light.phase_angle,
         # Silhouette anti-aliasing is consumed only on the detector grid, matching the
         # ellipsoid renderer: a finer render grid resolves the limb on its own, and
         # supersampling the mesh rasterizer on top of it would multiply the render cost
@@ -526,6 +534,7 @@ def _place_in_box(
     body_streams_seed: int,
     body_index: int,
     roll_deg: float,
+    light: BodyLight,
     ring_shadow: RingShadowCaster | None,
     render_factor: int,
 ) -> PlacedBody:
@@ -553,7 +562,7 @@ def _place_in_box(
             body,
             center_v=center_v,
             center_u=center_u,
-            **_mesh_arguments(body, grid),
+            **_mesh_arguments(body, light, grid),
             grid=grid,
             body_streams_seed=body_streams_seed,
             body_index=body_index,
@@ -570,6 +579,7 @@ def _place_in_box(
         grid=grid,
         margin=0,
         roll_deg=roll_deg,
+        light=light,
         ring_shadow=ring_shadow,
         ring_shadow_scale=grid.factor / render_factor,
         box_drawing=True,
@@ -587,6 +597,7 @@ def _place_ellipsoid_body(
     grid: RenderGrid,
     margin: int,
     roll_deg: float,
+    light: BodyLight,
     ring_shadow: RingShadowCaster | None,
     ring_shadow_scale: float,
     box_drawing: bool,
@@ -620,7 +631,7 @@ def _place_ellipsoid_body(
     size_u = image_shape[1] - 2 * margin
     seeds = _surface_seeds(body, body_streams_seed=body_streams_seed, body_index=body_index)
     atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
-    reach_v, reach_u = _ellipsoid_reach(body, atmosphere_spec, relief_seed=seeds.relief_seed)
+    reach_v, reach_u = _ellipsoid_reach(body, light, atmosphere_spec, relief_seed=seeds.relief_seed)
     canvas = body_canvas(
         (size_v, size_u),
         center_v=center_v,
@@ -634,7 +645,7 @@ def _place_ellipsoid_body(
         return PlacedBody.unseen()
     # The silhouette comes back separately from the radiance: a transit umbra or a
     # zero-albedo spot renders black but still belongs to the body.
-    ellipsoid_spec = _ellipsoid_spec(body, seeds, roll_deg=roll_deg)
+    ellipsoid_spec = _ellipsoid_spec(body, light, seeds, roll_deg=roll_deg)
     if box_drawing:
         # A fine box's drawing counts the rasterizer's own supersampling in its budget.
         ellipsoid_spec = replace(
@@ -648,6 +659,7 @@ def _place_ellipsoid_body(
         # the unrolled body's frame or plane, and then turns them.
         unrolled_reach = _ellipsoid_reach(
             replace(body, rotation_z=value_or(body.rotation_z, 0.0) + roll_deg),
+            light,
             atmosphere_spec,
             relief_seed=seeds.relief_seed,
         )
@@ -673,7 +685,7 @@ def _place_ellipsoid_body(
         )
     )
     body_shape, halo = _apply_body_atmosphere(
-        ellipsoid_render, body, atmosphere_spec, center=canvas.center
+        ellipsoid_render, body, light, atmosphere_spec, center=canvas.center
     )
     if ring_shadow is not None:
         body_shape = _ring_shadowed(
@@ -760,7 +772,7 @@ def _small_body_shortest_semi_axis(
 
 
 def _small_body_reach(
-    body: Body, *, body_streams_seed: int, body_index: int, grid: RenderGrid
+    body: Body, light: BodyLight, *, body_streams_seed: int, body_index: int, grid: RenderGrid
 ) -> tuple[float, float]:
     """How far a small body's drawing and its outline reach from its center.
 
@@ -789,8 +801,8 @@ def _small_body_reach(
         return reach, reach
     seeds = _surface_seeds(body, body_streams_seed=body_streams_seed, body_index=body_index)
     atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
-    reach = max(_ellipsoid_reach(body, atmosphere_spec, relief_seed=seeds.relief_seed))
-    body_reach = max(_ellipsoid_reach(body, None, relief_seed=seeds.relief_seed))
+    reach = max(_ellipsoid_reach(body, light, atmosphere_spec, relief_seed=seeds.relief_seed))
+    body_reach = max(_ellipsoid_reach(body, light, None, relief_seed=seeds.relief_seed))
     return reach, body_reach
 
 
@@ -840,7 +852,7 @@ def _crater_plane(
 
 
 def _ellipsoid_reach(
-    body: Body, atmosphere_spec: AtmosphereSpec | None, *, relief_seed: int
+    body: Body, light: BodyLight, atmosphere_spec: AtmosphereSpec | None, *, relief_seed: int
 ) -> tuple[float, float]:
     """How far an ellipsoid body, its relief, and its halo reach from its center.
 
@@ -887,7 +899,7 @@ def _ellipsoid_reach(
             semi_c=semi_c_px,
             rotation_z=rotation_z,
             sub_observer_lat=sub_observer_lat,
-            phase_angle=math.radians(value_or(body.phase_angle, 0.0)),
+            phase_angle=light.phase_angle,
         )
         reach_v = max(reach_v, halo_v)
         reach_u = max(reach_u, halo_u)
@@ -947,7 +959,9 @@ def _surface_seeds(body: Body, *, body_streams_seed: int, body_index: int) -> _S
     return _SurfaceSeeds(crater_seed=crater_seed, relief_seed=relief_seed, albedo_seed=albedo_seed)
 
 
-def _ellipsoid_spec(body: Body, seeds: _SurfaceSeeds, *, roll_deg: float) -> EllipsoidBodySpec:
+def _ellipsoid_spec(
+    body: Body, light: BodyLight, seeds: _SurfaceSeeds, *, roll_deg: float
+) -> EllipsoidBodySpec:
     """The ellipsoid renderer's spec for one body: its angles in radians, its seeds set.
 
     Each key the body leaves out takes its declared default here.
@@ -968,8 +982,8 @@ def _ellipsoid_spec(body: Body, seeds: _SurfaceSeeds, *, roll_deg: float) -> Ell
         semi_c_px=semi_c_px,
         rotation_z=float(np.radians(value_or(body.rotation_z, 0.0))),
         sub_observer_lat=float(np.radians(value_or(body.sub_observer_lat_deg, 0.0))),
-        illumination_angle=float(np.radians(value_or(body.illumination_angle, 0.0))),
-        phase_angle=float(np.radians(value_or(body.phase_angle, 0.0))),
+        illumination_angle=light.illumination_angle,
+        phase_angle=light.phase_angle,
         crater_fill=value_or(body.crater_fill, 0.0),
         crater_min_radius=value_or(body.crater_min_radius, DEFAULT_CRATER_MIN_RADIUS),
         crater_max_radius=value_or(body.crater_max_radius, DEFAULT_CRATER_MAX_RADIUS),
@@ -1000,6 +1014,7 @@ def _ellipsoid_spec(body: Body, seeds: _SurfaceSeeds, *, roll_deg: float) -> Ell
 def _apply_body_atmosphere(
     ellipsoid_render: EllipsoidBodyRender,
     body: Body,
+    light: BodyLight,
     atmosphere_spec: AtmosphereSpec | None,
     *,
     center: tuple[float, float],
@@ -1040,8 +1055,8 @@ def _apply_body_atmosphere(
         semi_c=semi_c_px,
         rotation_z=float(np.radians(value_or(body.rotation_z, 0.0))),
         sub_observer_lat=float(np.radians(value_or(body.sub_observer_lat_deg, 0.0))),
-        illumination_angle=float(np.radians(value_or(body.illumination_angle, 0.0))),
-        phase_angle=float(np.radians(value_or(body.phase_angle, 0.0))),
+        illumination_angle=light.illumination_angle,
+        phase_angle=light.phase_angle,
         silhouette=ellipsoid_render.silhouette,
     )
     return layers.disc, layers.halo

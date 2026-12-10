@@ -39,6 +39,7 @@ from spindoctor.sim.shared.ellipsoid import (
     project_ellipsoid,
     render_lambert_ellipsoid,
 )
+from spindoctor.sim.shared.lighting import FRONT_LIT, BodyLight
 from spindoctor.sim.shared.mesh import mesh_projected_reach_px, render_mesh_body_image
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -154,7 +155,7 @@ def _with_pedestal(
 
 def render_predicted_body(
     nav_body: IdealizedBody,
-    phase_angle_rad: float,
+    light: BodyLight,
     *,
     shape_vu: tuple[int, int],
     center_vu: tuple[float, float],
@@ -166,7 +167,8 @@ def render_predicted_body(
 
     Parameters:
         nav_body: The body's entry in the navigator view.
-        phase_angle_rad: Phase angle of the render in radians.
+        light: The light on the body, from the scene's Sun (see
+            :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light`).
         shape_vu: ``(rows, columns)`` of the canvas.
         center_vu: The body center on the canvas, in pixel-corner coordinates.  A
             render on the frame passes the body's
@@ -176,7 +178,8 @@ def render_predicted_body(
         The :class:`PredictedBody` on the canvas.
     """
     semi_axes_px = nav_body.semi_axes_px()
-    illumination_angle_rad = _degrees(nav_body.illumination_angle)
+    illumination_angle_rad = light.illumination_angle
+    phase_angle_rad = light.phase_angle
     if nav_body.effective_shape_model() == 'polyhedral_mesh':
         mesh_render = render_mesh_body_image(
             size=shape_vu,
@@ -223,9 +226,13 @@ def render_predicted_body(
 
 
 def _render_on_frame(
-    nav_body: IdealizedBody, data_shape_vu: tuple[int, int], margin_vu: tuple[int, int]
+    nav_body: IdealizedBody,
+    data_shape_vu: tuple[int, int],
+    margin_vu: tuple[int, int],
 ) -> PredictedBody:
-    """Render a body at its own phase on the frame extended by the margins.
+    """Render a body on the frame extended by the margins, front lit.
+
+    Only the outline is read from this render, and it does not depend on the light.
 
     Parameters:
         nav_body: The body's entry in the navigator view.
@@ -240,7 +247,7 @@ def _render_on_frame(
     center_v, center_u = nav_body.center_vu(data_shape_vu)
     return render_predicted_body(
         nav_body,
-        _degrees(nav_body.phase_angle),
+        FRONT_LIT,
         shape_vu=(data_shape_vu[0] + 2 * margin_vu[0], data_shape_vu[1] + 2 * margin_vu[1]),
         center_vu=(center_v + margin_vu[0], center_u + margin_vu[1]),
     )

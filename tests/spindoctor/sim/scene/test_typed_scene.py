@@ -517,8 +517,6 @@ def _ring_planet_scene() -> dict[str, Any]:
             'range_km': 1.0e6,
             'sub_observer_lat_deg': 30.0,
             'rotation_z': 160.0,
-            'illumination_angle': 70.0,
-            'phase_angle': 40.0,
         }
     )
     scene['sun'] = {'illumination_angle': 70.0, 'phase_angle': 40.0}
@@ -597,18 +595,6 @@ def test_a_ring_planet_that_meets_every_rule_is_accepted() -> None:
             'bodies[0].limb_relief_rms: the ring planet is drawn without limb relief, so '
             "limb_relief_rms is 0: the rings shadow the planet's smooth surface",
         ),
-        (
-            ('bodies', 0, 'illumination_angle'),
-            80.0,
-            "bodies[0].illumination_angle: the ring planet is lit by the scene's sun, from "
-            'illumination_angle 70.0; got 80.0',
-        ),
-        (
-            ('bodies', 0, 'phase_angle'),
-            50.0,
-            "bodies[0].phase_angle: the ring planet is lit by the scene's sun, at "
-            'phase_angle 40.0; got 50.0',
-        ),
     ],
 )
 def test_a_ring_planet_that_breaks_a_rule_is_refused(
@@ -669,6 +655,14 @@ def test_parse_body_returns_the_typed_body() -> None:
     """One body entry parses to the typed body that holds its values."""
     body = parse_body({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'crater_fill': 0.3})
     assert body == Body(semi_a_px=20.0, semi_b_px=15.0, crater_fill=0.3)
+
+
+@pytest.mark.parametrize('key', ['illumination_angle', 'phase_angle'])
+def test_a_body_refuses_its_own_lighting_key(key: str) -> None:
+    """A body takes its light from the scene's Sun, so a lighting key on it is unknown."""
+    scene = body_scene(body={key: 30.0})
+    with pytest.raises(SimSceneValidationError, match=re.escape(f'unknown keys: [{key!r}]')):
+        parse_scene(scene, source='probe')
 
 
 def test_parse_body_refuses_an_unknown_key() -> None:

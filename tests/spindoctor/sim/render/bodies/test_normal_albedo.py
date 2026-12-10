@@ -16,14 +16,16 @@ from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, re
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import parse_body, validate_sim_params
+from spindoctor.sim.shared.lighting import FRONT_LIT, BodyLight
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 64
+_LIGHT = BodyLight(40.0, 30.0)
 
 
 def _ellipsoid(**keys: Any) -> dict[str, Any]:
     """A sphere 40 px across at 30 deg phase, lit from the upper right."""
-    return disc_body(32.0, 32.0, 20.0, illumination_angle=40.0, phase_angle=30.0, **keys)
+    return disc_body(32.0, 32.0, 20.0, **keys)
 
 
 def _mesh(**keys: Any) -> dict[str, Any]:
@@ -36,12 +38,20 @@ def _hazy(**keys: Any) -> dict[str, Any]:
     return _ellipsoid(atmosphere={'scale_height_px': 2.0, 'tau_ref': 0.5}, **keys)
 
 
-def _drawn(body: dict[str, Any]) -> tuple[NDArrayFloatType, dict[str, Any]]:
+def _drawn(
+    body: dict[str, Any], light: BodyLight = _LIGHT
+) -> tuple[NDArrayFloatType, dict[str, Any]]:
     """The body drawn alone into a black frame, with the body's render info."""
     clear_ellipsoid_shape_caches()
     image = np.zeros((_SIZE, _SIZE))
     _mask, info = render_single_body(
-        image, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(image.shape)
+        image,
+        parse_body(body),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(image.shape),
+        light=light,
     )
     return image, info
 
@@ -72,8 +82,8 @@ def test_leaving_the_key_out_draws_the_law_itself() -> None:
     At zero phase the default lunar-Lambert law is Lommel-Seeliger's, 1 everywhere on
     the disc, so the center pixel reads exactly the law.
     """
-    body = disc_body(32.5, 32.5, 20.0, illumination_angle=0.0, phase_angle=0.0)
-    image, _ = _drawn(body)
+    body = disc_body(32.5, 32.5, 20.0)
+    image, _ = _drawn(body, FRONT_LIT)
     assert image[32, 32] == pytest.approx(1.0, rel=1e-12)
 
 

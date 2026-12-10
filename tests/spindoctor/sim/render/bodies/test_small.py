@@ -65,11 +65,10 @@ def _sphere(radius: float, phase_deg: float, **body: Any) -> dict[str, Any]:
     return body_scene(
         radius,
         size=_SIZE,
+        sun={'illumination_angle': 30.0, 'phase_angle': phase_deg},
         body={
             'center_v': _CENTER_V,
             'center_u': _CENTER_U,
-            'phase_angle': phase_deg,
-            'illumination_angle': 30.0,
             'photometric_law': 'lambert',
             **body,
         },
@@ -216,16 +215,15 @@ def test_a_clear_tall_atmosphere_does_not_unsample_a_tiny_body() -> None:
     2, which misses every raster sample of the body; the body is drawn on its own box.
     """
     size = 800
+    sun = {'illumination_angle': 30.0, 'phase_angle': 60.0}
     body = {
         'center_v': 400.0,
         'center_u': 400.0,
-        'phase_angle': 60.0,
-        'illumination_angle': 30.0,
         'photometric_law': 'lambert',
     }
     clear = {'scale_height_px': 1000.0, 'tau_ref': 0.0}
     frames = [
-        _frame(body_scene(0.05, size=size, body={**body, **extra}))
+        _frame(body_scene(0.05, size=size, sun=sun, body={**body, **extra}))
         for extra in ({}, {'atmosphere': clear})
     ]
     plain, hazy = (float(np.sum(f.signal)) / f.grid.factor**2 for f in frames)
@@ -270,11 +268,10 @@ def _hazy_frame(size_u: int, center_u: float) -> SimFrame:
         body_scene(
             1.0,
             size=(_SIZE, size_u),
+            sun={'illumination_angle': 30.0, 'phase_angle': 30.0},
             body={
                 'center_v': _CENTER_V,
                 'center_u': center_u,
-                'phase_angle': 30.0,
-                'illumination_angle': 30.0,
                 'photometric_law': 'lambert',
                 'atmosphere': {'scale_height_px': 2.0, 'tau_ref': 1.0},
             },
@@ -331,11 +328,10 @@ def test_a_small_cratered_body_keeps_its_surface_when_it_moves() -> None:
         scene = body_scene(
             1.2,
             size=_SIZE,
+            sun={'illumination_angle': 30.0, 'phase_angle': 60.0},
             body={
                 'center_v': center,
                 'center_u': center,
-                'phase_angle': 60.0,
-                'illumination_angle': 30.0,
                 'photometric_law': 'lambert',
                 'crater_fill': crater_fill,
                 'crater_max_radius': 0.25,
@@ -363,8 +359,6 @@ def test_an_ellipsoid_long_along_the_line_of_sight_is_drawn_by_its_outline() -> 
             body={
                 'center_v': size / 2.0 - 0.63,
                 'center_u': size / 2.0 + 0.81,
-                'phase_angle': 0.0,
-                'illumination_angle': 0.0,
                 'photometric_law': 'lambert',
                 'semi_c_px': 8.0 * scale,
             },
@@ -399,7 +393,8 @@ def test_small_mesh_drawings_stay_out_of_the_cache_of_frame_shapes() -> None:
         scene = body_scene(
             0.3,
             size=_SIZE,
-            body={'phase_angle': phase_deg, 'shape_model': 'polyhedral_mesh'},
+            sun={'illumination_angle': 0.0, 'phase_angle': phase_deg},
+            body={'shape_model': 'polyhedral_mesh'},
         )
         _frame(scene)
     assert body_mesh._render_mesh_shape_cached.cache_info().currsize == 0
@@ -457,7 +452,6 @@ def test_a_thin_mesh_seen_face_on_spreads_its_light_over_its_outline() -> None:
         'semi_b_px': 3.0,
         'semi_c_px': 0.001,
         'shape_model': 'polyhedral_mesh',
-        'phase_angle': 0.0,
     }
     _mask, info = render_single_body(
         image,
@@ -493,11 +487,10 @@ def test_a_fine_box_at_factor_one_keeps_the_rasterizers_working_grid_within_the_
         body_scene(
             1.0,
             size=1024,
+            sun={'illumination_angle': 30.0, 'phase_angle': 30.0},
             body={
                 'center_v': 512.37,
                 'center_u': 512.81,
-                'phase_angle': 30.0,
-                'illumination_angle': 30.0,
                 'photometric_law': 'lambert',
                 'atmosphere': {'scale_height_px': 100.0, 'tau_ref': 1.0},
             },

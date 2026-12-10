@@ -186,8 +186,9 @@ def test_incidence_cosines_match_the_lambert_renderer() -> None:
 
 def test_a_body_without_a_law_shades_lunar_lambert() -> None:
     """A scene body that leaves the law out renders exactly as a lunar-Lambert body."""
-    body = disc_body(32.0, 32.0, 20.0, illumination_angle=40.0, phase_angle=30.0)
+    body = disc_body(32.0, 32.0, 20.0)
     stated = {**body, 'photometric_law': 'lunar_lambert'}
-    absent_image, _ = render_scene(frame_scene(noise=quiet_noise(), bodies=[body]))
-    stated_image, _ = render_scene(frame_scene(noise=quiet_noise(), bodies=[stated]))
+    sun = {'illumination_angle': 40.0, 'phase_angle': 30.0}
+    absent_image, _ = render_scene(frame_scene(noise=quiet_noise(), sun=sun, bodies=[body]))
+    stated_image, _ = render_scene(frame_scene(noise=quiet_noise(), sun=sun, bodies=[stated]))
     np.testing.assert_array_equal(absent_image, stated_image)

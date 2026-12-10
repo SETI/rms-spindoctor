@@ -12,13 +12,23 @@ import numpy as np
 import pytest
 from tests.shims import bare_nav_context
 from tests.spindoctor.nav_model.simulated.body_fixtures import SIZE, body_feature_types, small_obs
-from tests.spindoctor.nav_model.simulated.test_body import _body_params, _ideal, _mesh_params
+from tests.spindoctor.nav_model.simulated.test_body import (
+    _SUN,
+    _body_params,
+    _ideal,
+    _mesh_params,
+)
 
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
+from spindoctor.sim.scene.idealized import SceneSun
 
 # ---------------------------------------------------------------------------
 # Silhouette overflow: the SPICE-backed model's BODY_DISC and BODY_BLOB gates.
 # ---------------------------------------------------------------------------
+
+
+#: The Sun that lights the spheres below.
+_SPHERE_SUN = SceneSun(illumination_angle=30.0, phase_angle=20.0)
 
 
 def _sphere(center_u: float) -> dict[str, Any]:
@@ -28,44 +38,45 @@ def _sphere(center_u: float) -> dict[str, Any]:
         semi_a_px=30.0,
         semi_b_px=30.0,
         semi_c_px=30.0,
-        phase_angle=20.0,
         center_u=center_u,
     )
 
 
-def _overflow_model(body_params: dict[str, Any]) -> NavModelBodySimulated:
+def _overflow_model(body_params: dict[str, Any], sun: SceneSun = _SUN) -> NavModelBodySimulated:
     """The built model for ``body_params`` on the standard obs."""
     body = _ideal(body_params)
-    model = NavModelBodySimulated('body', small_obs(), body.name_at(0), body)
+    model = NavModelBodySimulated('body', small_obs(), body.name_at(0), body, sun=sun)
     model.create_model()
     return model
 
 
 @pytest.mark.parametrize(
-    'body_params',
-    [_sphere(SIZE / 2.0 + 0.3), _mesh_params()],
+    ('body_params', 'sun'),
+    [(_sphere(SIZE / 2.0 + 0.3), _SPHERE_SUN), (_mesh_params(), _SUN)],
     ids=['sphere', 'mesh'],
 )
-def test_a_framed_body_has_zero_overflow(body_params: dict[str, Any]) -> None:
+def test_a_framed_body_has_zero_overflow(body_params: dict[str, Any], sun: SceneSun) -> None:
     """A body wholly inside the frame overflows by exactly 0."""
-    assert _overflow_model(body_params)._overflow_fraction == 0.0
+    assert _overflow_model(body_params, sun)._overflow_fraction == 0.0
 
 
 def test_a_body_centered_on_the_frame_edge_overflows_by_half() -> None:
     """A sphere centered on the left edge has about half its silhouette off frame."""
-    assert _overflow_model(_sphere(0.0))._overflow_fraction == pytest.approx(0.5, abs=0.02)
+    assert _overflow_model(_sphere(0.0), _SPHERE_SUN)._overflow_fraction == pytest.approx(
+        0.5, abs=0.02
+    )
 
 
 def test_a_body_half_off_the_frame_withholds_its_disc_and_blob() -> None:
     """Past both overflow limits the model emits neither a disc nor a blob."""
-    types = body_feature_types(small_obs(), _ideal(_sphere(0.0)))
+    types = body_feature_types(small_obs(), _ideal(_sphere(0.0)), sun=_SPHERE_SUN)
     assert 'BODY_DISC' not in types
     assert 'BODY_BLOB' not in types
 
 
 def test_a_slightly_clipped_body_keeps_its_disc_and_withholds_its_blob() -> None:
     """About 11 percent off frame is under the disc limit and over the blob limit."""
-    model = _overflow_model(_sphere(20.0))
+    model = _overflow_model(_sphere(20.0), _SPHERE_SUN)
     assert 0.05 < model._overflow_fraction < 0.3
     types = [f.feature_type.name for f in model.to_features(bare_nav_context(small_obs()))]
     assert 'BODY_DISC' in types
@@ -74,7 +85,7 @@ def test_a_slightly_clipped_body_keeps_its_disc_and_withholds_its_blob() -> None
 
 def test_the_disc_reports_its_overflow() -> None:
     """The emitted disc carries the model's overflow fraction in its geometry."""
-    model = _overflow_model(_sphere(20.0))
+    model = _overflow_model(_sphere(20.0), _SPHERE_SUN)
     disc = next(
         f
         for f in model.to_features(bare_nav_context(small_obs()))
@@ -95,7 +106,7 @@ def test_a_frame_filling_body_counts_its_overflow_on_a_bounded_canvas(
     from spindoctor.nav_model.simulated import body as module
 
     body = _sphere(SIZE / 2.0) | {'semi_a_px': 150.0, 'semi_b_px': 150.0, 'semi_c_px': 150.0}
-    full = _overflow_model(body)._overflow_fraction
+    full = _overflow_model(body, _SPHERE_SUN)._overflow_fraction
     sizes: list[int] = []
     original = NavModelBodySimulated._render_prediction
 
@@ -107,7 +118,7 @@ def test_a_frame_filling_body_counts_its_overflow_on_a_bounded_canvas(
 
     monkeypatch.setattr(module, '_OVERFLOW_CANVAS_MAX_PX', 128)
     monkeypatch.setattr(NavModelBodySimulated, '_render_prediction', recording)
-    bounded = _overflow_model(body)._overflow_fraction
+    bounded = _overflow_model(body, _SPHERE_SUN)._overflow_fraction
     assert bounded == pytest.approx(full, abs=0.01)
     assert max(sizes) <= 128
 
@@ -133,7 +144,7 @@ def test_a_turned_body_counts_its_whole_silhouette_in_its_overflow() -> None:
     model = _overflow_model(body)
     pad = 100
     whole = model._render_prediction(
-        math.radians(body['phase_angle']),
+        math.radians(float(_SUN.phase_angle or 0.0)),
         size=(SIZE + 2 * pad, SIZE + 2 * pad),
         center=(body['center_v'] + pad, body['center_u'] + pad),
     ).silhouette
@@ -158,7 +169,7 @@ _LUMPY = {
 def _whole_lumpy_silhouette(model: NavModelBodySimulated, body: dict[str, Any], pad: int) -> Any:
     """The lumpy body drawn on the frame padded by ``pad`` px on every side."""
     return model._render_prediction(
-        math.radians(body['phase_angle']),
+        math.radians(float(_SUN.phase_angle or 0.0)),
         size=(SIZE + 2 * pad, SIZE + 2 * pad),
         center=(body['center_v'] + pad, body['center_u'] + pad),
     ).silhouette

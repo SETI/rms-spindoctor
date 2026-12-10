@@ -135,6 +135,7 @@ def _full_stack_scene() -> dict[str, Any]:
             'read_noise_dn': 4.0,
             'cosmic_ray_events_per_pixel_per_sec': 0.001,
         },
+        sun={'illumination_angle': 20.0, 'phase_angle': 30.0},
         bodies=[
             {
                 'name': 'B',
@@ -143,8 +144,6 @@ def _full_stack_scene() -> dict[str, Any]:
                 'semi_a_px': 15.0,
                 'semi_b_px': 13.0,
                 'semi_c_px': 13.0,
-                'illumination_angle': 20.0,
-                'phase_angle': 30.0,
             }
         ],
         stars=[star_entry(20.0, 70.0, 5.0)],

@@ -675,13 +675,18 @@ def _body_scene(*, oversample: int | None, body_extra: dict[str, Any]) -> dict[s
         'semi_a_px': 22.0,
         'semi_b_px': 20.0,
         'semi_c_px': 20.0,
-        'illumination_angle': 30.0,
-        'phase_angle': 70.0,
         'crater_fill': 0.3,
         'crater_max_radius': 0.2,
     }
     body.update(body_extra)
-    scene = frame_scene(size=80, seed=11, noise=quiet_noise(), detector=zero_bias(), bodies=[body])
+    scene = frame_scene(
+        size=80,
+        seed=11,
+        noise=quiet_noise(),
+        detector=zero_bias(),
+        sun={'illumination_angle': 30.0, 'phase_angle': 70.0},
+        bodies=[body],
+    )
     if oversample is not None:
         scene['oversample'] = oversample
     return scene

@@ -28,8 +28,8 @@ gives.  The radiance stage takes that shift once and moves every star, body, and
 ring system by it, so no object can apply the offset and the roll in another order.
 The planted offset itself stays the truth for the navigator's translation.
 
-Two of a body's angles run the other way.  ``rotation_z`` turns the grid an ellipsoid
-is sampled on, so the drawn outline turns by ``-rotation_z``, and
+Two angles run the other way.  ``rotation_z`` turns the grid an ellipsoid
+is sampled on, so the drawn outline turns by ``-rotation_z``, and the Sun's
 ``illumination_angle`` is measured from the top of the image toward ``+u``, so the
 light direction ``(-cos, sin)`` turns by ``-illumination_angle``.  A roll therefore
 subtracts from both.  A mesh body's pose is ``Rz @ Ry @ Rx`` in camera axes ordered
@@ -266,8 +266,8 @@ def roll_body(body: Body, *, roll_deg: float) -> Body:
     """A scene body turned by the roll about its own center.
 
     The orientation (``rotation_z`` for an ellipsoid, the line-of-sight angle of
-    ``pose_euler_deg`` for a mesh) and ``illumination_angle`` take the roll with the
-    sign each runs in, and a transit's moon and shadow and an atmosphere's clouds,
+    ``pose_euler_deg`` for a mesh) takes the roll with the
+    sign it runs in, and a transit's moon and shadow and an atmosphere's clouds,
     which the scene places by their offset from the body center, have that offset
     turned.  A key the scene leaves out turns from its default.
     The body's relief, albedo texture, and disc texture are fixed to its surface and
@@ -283,9 +283,7 @@ def roll_body(body: Body, *, roll_deg: float) -> Body:
     Returns:
         A new body; the input is unchanged.
     """
-    changes: dict[str, Any] = {
-        'illumination_angle': float(declared_value(body, 'illumination_angle')) - roll_deg
-    }
+    changes: dict[str, Any] = {}
     if declared_value(body, 'shape_model') == 'polyhedral_mesh':
         pose = body.pose_euler_deg if body.pose_euler_deg is not None else (0.0, 0.0, 0.0)
         changes['pose_euler_deg'] = (float(pose[0]), float(pose[1]), float(pose[2]) - roll_deg)

@@ -293,7 +293,7 @@ def disc_body(
         center_u: The body center's ``center_u``.
         radius: The ``semi_a_px``, ``semi_b_px``, and ``semi_c_px`` of the body.
         name: The body's ``name``.
-        **keys: Further body keys (``illumination_angle``, ``range_km``, and so on),
+        **keys: Further body keys (``range_km``, ``rotation_z``, and so on),
             deep-copied into the entry.
 
     Returns:
@@ -345,8 +345,7 @@ def body_scene(
 ) -> dict[str, Any]:
     """A frame holding one fully lit spherical body, named RHEA, at the frame center.
 
-    The body is lit from the observer's direction: its ``illumination_angle`` and
-    ``phase_angle`` are both 0.
+    The scene has no ``sun`` block, so the body is lit from the observer's direction.
 
     Parameters:
         radius: The body's semi-axes, in pixels.
@@ -362,8 +361,6 @@ def body_scene(
         scene['size_u'] / 2.0,
         radius,
         name='RHEA',
-        illumination_angle=0.0,
-        phase_angle=0.0,
     )
     if body is not None:
         entry.update(copy.deepcopy(body))

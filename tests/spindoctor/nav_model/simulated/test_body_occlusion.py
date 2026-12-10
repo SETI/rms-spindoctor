@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 from tests.shims import bare_nav_context
 from tests.spindoctor.nav_model.simulated.body_fixtures import (
+    LARGE_BODY_SUN,
     LIMB_SIZE,
     large_body,
     limb_feature,
@@ -26,7 +27,7 @@ from spindoctor.feature.composition import compose_template_features
 from spindoctor.feature.feature import NavFeature
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.scene.idealized import IdealizedBody, SceneSun
 from spindoctor.support.types import NDArrayFloatType
 
 # ---------------------------------------------------------------------------
@@ -82,8 +83,6 @@ def _near_sibling(**overrides: Any) -> IdealizedBody:
         'semi_a_px': 50.0,
         'semi_b_px': 50.0,
         'semi_c_px': 50.0,
-        'illumination_angle': 25.0,
-        'phase_angle': 30.0,
         'range_km': 500000.0,
     }
     params.update(overrides)
@@ -158,9 +157,10 @@ def test_deeply_occluded_limb_is_not_emitted() -> None:
 
 def test_occluded_terminator_fraction_drops() -> None:
     """Sibling occlusion also reduces the terminator's visible-arc fraction."""
-    body = large_body(phase_angle=90.0, range_km=700000.0)
+    body = large_body(range_km=700000.0)
+    sun = SceneSun(illumination_angle=LARGE_BODY_SUN.illumination_angle, phase_angle=90.0)
     obs = limb_obs()
-    model_alone = NavModelBodySimulated('body', obs, body.name_at(0), body)
+    model_alone = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=sun)
     model_alone.create_model()
     alone = next(
         f
@@ -168,7 +168,7 @@ def test_occluded_terminator_fraction_drops() -> None:
         if f.feature_type.name == 'TERMINATOR_ARC'
     )
     model_occ = NavModelBodySimulated(
-        'body', obs, body.name_at(0), body, sibling_bodies=[_near_sibling()]
+        'body', obs, body.name_at(0), body, sibling_bodies=[_near_sibling()], sun=sun
     )
     model_occ.create_model()
     occluded = next(
@@ -188,6 +188,7 @@ def _disc_feature(
     body_params: IdealizedBody,
     *,
     sibling_bodies: list[IdealizedBody] | None = None,
+    sun: SceneSun = LARGE_BODY_SUN,
 ) -> NavFeature:
     """Build the simulated body model and return its emitted BODY_DISC feature.
 
@@ -197,12 +198,13 @@ def _disc_feature(
         sibling_bodies: The idealized other bodies sharing
             the scene, wired in as occlusion candidates; None for the
             single-body case.
+        sun: The scene's Sun, which lights every body.
 
     Returns:
         The single BODY_DISC feature the model emits for this body.
     """
     model = NavModelBodySimulated(
-        'body', obs, body_params.name_at(0), body_params, sibling_bodies=sibling_bodies
+        'body', obs, body_params.name_at(0), body_params, sibling_bodies=sibling_bodies, sun=sun
     )
     model.create_model()
     return next(
@@ -300,9 +302,10 @@ def test_occluded_disc_lit_fraction_leaves_out_hidden_pixels() -> None:
 
     The sibling covers 31.8% of the body's disc, as in the reliability test above.
     """
-    body = large_body(range_km=700000.0, phase_angle=0.0)
-    alone = _disc_feature(limb_obs(), body)
-    occluded = _disc_feature(limb_obs(), body, sibling_bodies=[_near_sibling()])
+    body = large_body(range_km=700000.0)
+    sun = SceneSun(illumination_angle=LARGE_BODY_SUN.illumination_angle, phase_angle=0.0)
+    alone = _disc_feature(limb_obs(), body, sun=sun)
+    occluded = _disc_feature(limb_obs(), body, sibling_bodies=[_near_sibling()], sun=sun)
     assert alone.reliability_reasons.visible_lit_fraction == pytest.approx(1.0)
     assert occluded.reliability_reasons.visible_lit_fraction == pytest.approx(0.682, abs=0.01)
 

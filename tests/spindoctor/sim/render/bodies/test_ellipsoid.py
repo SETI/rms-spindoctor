@@ -32,6 +32,7 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid, render_lambert_ellipsoid
+from spindoctor.sim.shared.lighting import BodyLight
 from spindoctor.support.types import NDArrayFloatType
 
 
@@ -61,9 +62,8 @@ _ZERO_BODY: dict[str, Any] = {
     'semi_a_px': 40.0,
     'semi_b_px': 35.0,
     'semi_c_px': 35.0,
-    'illumination_angle': 30.0,
-    'phase_angle': 40.0,
 }
+_ZERO_LIGHT = BodyLight(30.0, 40.0)
 
 _ZERO_SETTINGS: dict[str, dict[str, Any]] = {
     'relief': {'limb_relief_rms': 1e-9},
@@ -77,7 +77,15 @@ def _render_body(extra: dict[str, Any]) -> NDArrayFloatType:
     """The zero-test body, plus ``extra`` keys, drawn by the render path at oversample 1."""
     img = np.zeros((128, 128))
     spec = parse_body({**_ZERO_BODY, **extra})
-    render_single_body(img, spec, 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape))
+    render_single_body(
+        img,
+        spec,
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(img.shape),
+        light=_ZERO_LIGHT,
+    )
     return img
 
 

@@ -144,7 +144,7 @@ def test_binning_scales_the_native_dark_current() -> None:
 
 
 _LIT_BODY: dict[str, Any] = {
-    'bodies': [disc_body(32.0, 32.0, 20.0, phase_angle=0.0, illumination_angle=0.0)],
+    'bodies': [disc_body(32.0, 32.0, 20.0)],
     'noise': {'poisson': False},
     # Short enough that four native pixels' charge stays below the ADC clip.
     'exposure_sec': 0.2,

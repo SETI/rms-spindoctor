@@ -520,9 +520,7 @@ def _scene(**extra: Any) -> dict[str, Any]:
 
 
 def _body_at_center(range_km: float) -> dict[str, Any]:
-    return disc_body(
-        48.0, 48.0, 15.0, name='DISC', illumination_angle=0.0, phase_angle=0.0, range_km=range_km
-    )
+    return disc_body(48.0, 48.0, 15.0, name='DISC', range_km=range_km)
 
 
 def _signal_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
@@ -687,8 +685,6 @@ def _ring_planet_scene(*, planet: bool, smear: bool) -> dict[str, Any]:
         48.0,
         15.0,
         name='SATURN',
-        illumination_angle=illumination,
-        phase_angle=phase,
         range_km=1.0e6,
         sub_observer_lat_deg=30.0,
         rotation_z=180.0,

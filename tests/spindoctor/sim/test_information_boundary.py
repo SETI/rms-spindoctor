@@ -182,6 +182,7 @@ def _truth_exercising_scene() -> dict[str, Any]:
         'time': 100.0,
         'ring_epoch': 50.0,
         'closest_planet': 'SATURN',
+        'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
         'bodies': [
             {
                 'name': 'LUMPY',
@@ -191,8 +192,6 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'semi_a_px': 15.0,
                 'semi_b_px': 13.0,
                 'semi_c_px': 13.0,
-                'illumination_angle': 20.0,
-                'phase_angle': 30.0,
                 'range_km': 500000.0,
                 'mesh_lumpiness': _TRUE_MESH_LUMPINESS,
                 'mesh_seed': 3,
@@ -212,8 +211,6 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'semi_a_px': 10.0,
                 'semi_b_px': 9.0,
                 'semi_c_px': 9.0,
-                'illumination_angle': 40.0,
-                'phase_angle': 60.0,
                 'range_km': 800000.0,
                 'crater_fill': _TRUTH_SAMPLES['bodies.crater_fill'],
                 'crater_min_radius': _TRUTH_SAMPLES['bodies.crater_min_radius'],
@@ -239,7 +236,6 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'center_u': 76.0,
                 'semi_a_px': 5.0,
                 'semi_b_px': 5.0,
-                'phase_angle': 20.0,
                 'range_km': 600000.0,
                 'navigable': _TRUTH_SAMPLES['bodies.navigable'],
             },

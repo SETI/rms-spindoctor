@@ -80,7 +80,6 @@ def _elongated_ellipsoid() -> dict[str, Any]:
                 'semi_b_px': 9.0,
                 'semi_c_px': 9.0,
                 'rotation_z': 25.0,
-                'phase_angle': 0.0,
             }
         ]
     }
@@ -89,7 +88,8 @@ def _elongated_ellipsoid() -> dict[str, Any]:
 def _half_lit_sphere() -> dict[str, Any]:
     """A sphere at the frame center lit from 30 degrees at 70 degrees phase."""
     return {
-        'bodies': [disc_body(_CENTER, _CENTER, 20.0, illumination_angle=30.0, phase_angle=70.0)]
+        'bodies': [disc_body(_CENTER, _CENTER, 20.0)],
+        'sun': {'illumination_angle': 30.0, 'phase_angle': 70.0},
     }
 
 
@@ -108,10 +108,9 @@ def _mesh_body() -> dict[str, Any]:
                 'mesh_lumpiness': 0.4,
                 'mesh_seed': 3,
                 'pose_euler_deg': [10.0, 20.0, 30.0],
-                'illumination_angle': 40.0,
-                'phase_angle': 30.0,
             }
-        ]
+        ],
+        'sun': {'illumination_angle': 40.0, 'phase_angle': 30.0},
     }
 
 
@@ -132,7 +131,6 @@ def _cratered_ellipsoid() -> dict[str, Any]:
                 'semi_b_px': 16.0,
                 'semi_c_px': 16.0,
                 'rotation_z': 25.0,
-                'phase_angle': 0.0,
                 # At zero phase craters show only under the Lambert law.
                 'photometric_law': 'lambert',
                 'crater_fill': 0.4,
@@ -150,12 +148,11 @@ def _relief_sphere() -> dict[str, Any]:
                 _CENTER,
                 _CENTER,
                 24.0,
-                illumination_angle=20.0,
-                phase_angle=40.0,
                 limb_relief_rms=0.03,
                 limb_relief_corr_deg=20.0,
             )
-        ]
+        ],
+        'sun': {'illumination_angle': 20.0, 'phase_angle': 40.0},
     }
 
 
@@ -168,7 +165,6 @@ def _textured_sphere() -> dict[str, Any]:
                 _CENTER,
                 _CENTER,
                 24.0,
-                phase_angle=0.0,
                 albedo_texture={'rms': 0.1, 'corr_px': 4.0, 'spots': [spot]},
             )
         ]
@@ -184,7 +180,6 @@ def _banded_sphere() -> dict[str, Any]:
                 _CENTER,
                 _CENTER,
                 24.0,
-                phase_angle=0.0,
                 rotation_z=25.0,
                 disc_texture={'band_amplitude': 0.3, 'band_wavenumber': 5.0, 'storms': [storm]},
             )
@@ -200,7 +195,6 @@ def _transit_sphere() -> dict[str, Any]:
                 _CENTER,
                 _CENTER,
                 24.0,
-                phase_angle=0.0,
                 transits=[
                     {
                         'moon': {
@@ -225,8 +219,6 @@ def _hazy_sphere() -> dict[str, Any]:
                 _CENTER,
                 _CENTER,
                 18.0,
-                illumination_angle=30.0,
-                phase_angle=50.0,
                 atmosphere={
                     'scale_height_px': 2.0,
                     'tau_ref': 0.5,
@@ -235,7 +227,8 @@ def _hazy_sphere() -> dict[str, Any]:
                     'cloud_blobs': [{'center_vu': [-6.0, 4.0], 'sigma_px': 2.0, 'amplitude': 0.3}],
                 },
             )
-        ]
+        ],
+        'sun': {'illumination_angle': 30.0, 'phase_angle': 50.0},
     }
 
 
@@ -279,7 +272,6 @@ def _large_cratered_ellipsoid() -> dict[str, Any]:
                 'semi_b_px': 44.0,
                 'semi_c_px': 44.0,
                 'rotation_z': 25.0,
-                'phase_angle': 0.0,
                 # At zero phase craters show only under the Lambert law.
                 'photometric_law': 'lambert',
                 'crater_fill': 0.4,
@@ -304,7 +296,6 @@ def _latitude_turned_body() -> dict[str, Any]:
                 24.0,
                 semi_a_px=18.0,
                 semi_c_px=30.0,
-                phase_angle=0.0,
                 rotation_z=25.0,
                 sub_observer_lat_deg=35.0,
                 disc_texture={'band_amplitude': 0.3, 'band_wavenumber': 5.0},
@@ -316,7 +307,7 @@ def _latitude_turned_body() -> dict[str, Any]:
 def _star_beside_a_limb() -> dict[str, Any]:
     """A star just outside a body's limb, which dims it by the share the limb covers."""
     return {
-        'bodies': [disc_body(_CENTER, _CENTER - 10.0, 14.0, phase_angle=0.0, range_km=1.0e6)],
+        'bodies': [disc_body(_CENTER, _CENTER - 10.0, 14.0, range_km=1.0e6)],
         'stars': [star_entry(_CENTER + 0.5, _CENTER + 4.4, 2.0)],
     }
 
@@ -338,7 +329,6 @@ def _ringed_planet_in_the_sun() -> dict[str, Any]:
         rotation_z=160.0,
         sub_observer_lat_deg=20.0,
         range_km=5.6e6,
-        **sun,
     )
     ring_system = ring_system_block(
         _CENTER,
@@ -486,7 +476,10 @@ def test_roll_turns_the_lit_side_by_the_roll() -> None:
     The sense is the one a star takes about the frame center, from ``+v`` toward
     ``+u``.
     """
-    blocks = {'bodies': [disc_body(_CENTER, _CENTER, 20.0, phase_angle=90.0)]}
+    blocks = {
+        'bodies': [disc_body(_CENTER, _CENTER, 20.0)],
+        'sun': {'illumination_angle': 0.0, 'phase_angle': 90.0},
+    }
     turned = _light_angle_deg(_render(_ROLL_DEG, blocks)) - _light_angle_deg(_render(0.0, blocks))
     assert abs((turned + 180.0) % 360.0 - 180.0 - _ROLL_DEG) < _ANGLE_TOLERANCE_DEG
 
@@ -509,7 +502,6 @@ def test_roll_turns_an_ellipsoid_outline_by_the_roll() -> None:
         'semi_a_px': 30.0,
         'semi_b_px': 12.0,
         'semi_c_px': 12.0,
-        'phase_angle': 0.0,
     }
     assert abs(_axis_turn_deg({'bodies': [body]}) - _ROLL_DEG) < _ANGLE_TOLERANCE_DEG
 
@@ -574,7 +566,6 @@ def test_quarter_roll_turns_the_craters_of_a_body_only_one_render_fits(
         'semi_b_px': 14.0,
         'semi_c_px': 14.0,
         'rotation_z': rotation_z,
-        'phase_angle': 0.0,
         # At zero phase craters show only under the Lambert law.
         'photometric_law': 'lambert',
         'crater_fill': 0.4,

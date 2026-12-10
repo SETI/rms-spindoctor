@@ -55,6 +55,7 @@ def _sim_obs(bodies: list[dict[str, Any]]) -> ObsSim:
             'size_u': 96,
             'instrument': 'coiss_nac',
             'random_seed': 1,
+            'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
             'bodies': bodies,
         },
     )
@@ -68,8 +69,6 @@ def _body(name: str, center: float) -> dict[str, Any]:
         'semi_a_px': 25.0,
         'semi_b_px': 25.0,
         'semi_c_px': 25.0,
-        'illumination_angle': 20.0,
-        'phase_angle': 30.0,
         # The soft anti-aliased rims of the two-body fixture overlap by a
         # fraction of a pixel, and overlapping bodies must carry explicit
         # compositing depths.

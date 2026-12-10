@@ -106,6 +106,7 @@ _MARK = {'lat_deg': 10.0, 'lon_deg': 80.0, 'radius_deg': 15.0, 'albedo_factor': 
 _BODY_BASE = frame_scene(
     size=64,
     oversample=1,
+    sun={'illumination_angle': 30.0, 'phase_angle': 40.0},
     bodies=[
         {
             'name': 'B',
@@ -116,8 +117,6 @@ _BODY_BASE = frame_scene(
             'semi_c_px': 14.0,
             'rotation_z': 20.0,
             'sub_observer_lat_deg': 15.0,
-            'illumination_angle': 30.0,
-            'phase_angle': 40.0,
             'crater_fill': 0.5,
             'crater_min_radius': 0.08,
             'crater_max_radius': 0.2,
@@ -244,7 +243,7 @@ _RING_BASE = frame_scene(
 )
 
 # A mesh body, which the mesh keys need: the body base's geometry and lighting, drawn
-# from a mesh.
+# from a mesh, lit by the scene's Sun.
 _MESH_BODY = {
     'name': 'B',
     'center_v': 32.0,
@@ -252,8 +251,6 @@ _MESH_BODY = {
     'semi_a_px': 20.0,
     'semi_b_px': 16.0,
     'semi_c_px': 14.0,
-    'illumination_angle': 30.0,
-    'phase_angle': 40.0,
     'shape_model': 'polyhedral_mesh',
 }
 # The mesh body with every mesh key set to a value other than its default.
