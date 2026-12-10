@@ -189,8 +189,14 @@ def test_the_noise_group_turns_on_shot_noise() -> None:
 
 
 def test_the_noise_group_gives_the_cameras_dark_current() -> None:
-    """The noise group alone gives the camera's 5 e-/s dark current."""
-    assert _nac_detector(['noise']).dark_current_e_per_sec == 5.0
+    """The noise group alone gives the camera's 0.1 e-/s dark current."""
+    assert _nac_detector(['noise']).dark_current_e_per_sec == 0.1
+
+
+def test_the_wac_noise_group_gives_the_wac_dark_current() -> None:
+    """The WAC takes the same 0.1 e-/s dark current as the NAC."""
+    scene = disc_scene('coiss_wac', artifacts={'instrument_defaults': ['noise']})
+    assert settings_for(scene).detector.dark_current_e_per_sec == 0.1
 
 
 def test_the_noise_group_leaves_cosmic_rays_off() -> None:
