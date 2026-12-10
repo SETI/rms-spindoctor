@@ -991,3 +991,55 @@ def test_truth_keys_cover_top_level_and_blocks() -> None:
     for block, (_allowed, _idealized, truth) in _OBJECT_BLOCKS.items():
         for key in truth:
             assert f'{block}.{key}' in TRUTH_KEYS
+
+
+def test_validate_sim_params_rejects_an_outer_orbit_crossing_the_inner_one() -> None:
+    """A band whose drawn outer orbit crosses its inner orbit is refused, naming the band."""
+    params = _ring_system_params()
+    params['ring_system']['features'] = [
+        {
+            'name': 'CROSSED',
+            'kind': 'ringlet',
+            'tau': 1.0,
+            'orbit': {'a_px': 20.0, 'ae_px': 1.0},
+            'outer_orbit': {'a_px': 24.0, 'ae_px': 10.0},
+            'orbit_error': {'delta_ae_px': 1.0},
+        }
+    ]
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r"outer orbit inside its inner orbit: the band 'CROSSED' is -5 px wide",
+    ):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_accepts_an_outer_orbit_clear_of_the_inner_one() -> None:
+    """A band whose outer orbit stays outside its inner orbit validates."""
+    params = _ring_system_params()
+    params['ring_system']['features'] = [
+        {
+            'name': 'CLEAR',
+            'kind': 'ringlet',
+            'tau': 1.0,
+            'orbit': {'a_px': 20.0, 'ae_px': 1.0},
+            'outer_orbit': {'a_px': 24.0, 'ae_px': 2.0},
+            'orbit_error': {'delta_ae_px': 1.0},
+        }
+    ]
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_an_outer_edge_uncertainty_on_an_edge() -> None:
+    """A one-sided edge has no outer edge to declare an uncertainty for."""
+    params = _ring_system_params()
+    params['ring_system']['features'] = [
+        {
+            'kind': 'edge',
+            'tau': 1.0,
+            'side': 'out',
+            'orbit': {'a_px': 20.0},
+            'declared_orbit_sigma': {'outer_orbit': {'sigma_a_px': 0.5}},
+        }
+    ]
+    with pytest.raises(SimSceneValidationError, match='outer edge, which this edge does not have'):
+        validate_sim_params(params)
