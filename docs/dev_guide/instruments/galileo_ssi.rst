@@ -26,19 +26,27 @@ Code map
    * - Log key
      - ``other.obs`` governs the image-scoped ``LOAD IMAGE`` section; there is
        no per-instrument logging key
-   * - oops host module
-     - ``oops.hosts.galileo.ssi``, because ``host_galileo.GalileoSSI``, from the
-       ``rms-host-galileo`` package, fails to read some GO_0003 frames
+   * - Host
+     - ``host_galileo.GalileoSSI``, from the ``rms-host-galileo`` package
 
 Loading the image
 =================
 
 :meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.from_file` calls
-``oops.hosts.galileo.ssi.from_file(path, full_fov=True)``. ``full_fov=True``
-asks the host for the whole detector array rather than the summed or windowed
-region the label describes, so the navigation models are generated over the
-same grid whatever readout mode a frame used. No other keyword argument is
-accepted, and ``**_kwargs`` is named with a leading underscore to say so.
+``host_galileo.GalileoSSI.from_file`` with ``full_fov=True`` and the file that
+:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.host_file` chooses: the
+image's PDS3 label, so that the host reads the label and the VICAR file together,
+or the image file alone if the image has no label.
+:meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.label_files`
+gives the label of an image such as ``C0368211900R.IMG`` as the file beside it
+with the same name and the suffix ``.LBL``, as a PDS3 volume of Galileo SSI images
+places it.
+``full_fov=True`` turns off the host's trimming to the label's cutout window, so
+the navigation models are generated over the whole field of view of the frame's
+telemetry format: 800 x 800, or 400 x 400 for the summed formats AI8 and HIS.
+It does not enlarge a summed frame to 800 x 800. The one other keyword argument
+read is ``label``, the label's URL when the caller knows it, and the leading
+underscore of ``**_kwargs`` marks every other keyword argument as unused.
 
 The host records ``obs.image_url``, the absolute source URL, from which the
 published image name is taken. Beyond the host call ``from_file`` reads the
@@ -57,10 +65,13 @@ to navigate.
 Label and index dependencies
 ============================
 
-**Label fields read.** ``filter``, through the base class's property, for the
-single ``filters`` entry in the metadata; and the four VICAR label items
-``RIM``, ``MOD91``, ``MOD10`` and ``MOD8``, which together are the image's
-frame count.
+**Host values read.** The ``filter`` subfield, for the single ``filters``
+entry in the metadata, which is empty when the host does not give a filter; and the
+four fields ``RIM``, ``MOD91``, ``MOD10`` and ``MOD8``, which together are the
+image's frame count. The host gives the first two as the
+``spacecraft_clock_start_count`` subfield, ``RRRRRRRR.MM`` as the PDS3 label
+writes it, and the two finer fields in ``dict`` under their own names, since
+no PDS3 item holds them.
 :meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.get_public_metadata`
 publishes that count as ``start_time_sclk``: ``_sclk_count`` converts it to an
 exact number of RIM counts through
@@ -69,9 +80,9 @@ moduli ``(16777215, 91, 10, 8)`` and offsets ``(0, 0, 0, 0)`` that the clock
 kernel ``mk00062a.tsc`` gives, so the count is
 ``RIM + MOD91 / 91 + MOD10 / 910 + MOD8 / 7280``. The frame count comes a few
 seconds before the exposure and the label records no count at the end of the
-image, so ``midtime_sclk`` and ``end_time_sclk`` are always ``None``. A label
-lacking any one of the four items publishes no count: ``start_time_sclk`` is
-``None`` too.
+image, so ``midtime_sclk`` and ``end_time_sclk`` are always ``None``. When the
+host lacks any one of the four fields, no count is published:
+``start_time_sclk`` is ``None`` too.
 
 **Index columns.** ``_INDEX_COLUMNS`` is ``FILE_SPECIFICATION_NAME``,
 ``_INDEX_CAMERA_COLUMNS`` is ``('INSTRUMENT_ID',)`` and ``_INDEX_CAMERA_MAP``
@@ -132,10 +143,11 @@ Placeholder values, carrying inline ``# PLACEHOLDER`` markers: ``blank_max_dn``,
 and ``marker_value`` are hard facts. The ``_sources`` convention is not used in
 this file.
 
-A summed frame's 400 x 400 image fills one corner of the 800 x 800 array. Half its
-lines are unread, and each line it read out is missing its other half, a quarter of the
-array's pixels in all. That quarter is within ``max_missing_frac_clean``, so the frame
-passes the image classifier and is navigated on the corner that holds the image.
+A summed frame (AI8 or HIS) is a 400 x 400 image, and the host gives it a 400 x 400
+field of view even with ``full_fov=True``. Every other format is 800 x 800. A frame's
+cutout window can leave part of its array unread. The image classifier's
+``max_missing_frac_clean`` counts only the missing pixels outside lines left wholly
+unread, so those lines do not count against it.
 
 ``fit_camera_rotation: false``, commented in place. The residuals it declines
 to fit are real; :doc:`/dev_guide/dev_guide_rotation` carries the reasoning.
@@ -162,9 +174,10 @@ a summed frame 56 DN at 10K), and the limit is that star's camera magnitude plus
 magnitude 11.8 at the 10K gain state and 11.5 at 100K, and a summed frame's is 13.6 at
 10K. A star of the Sun's color (B-V 0.65) reaches the limit at a V 0.27 mag fainter.
 The
-filter is the label's ``FILTER_NAME``, and the gain state is the VICAR label's
-``GAIN`` item: 1 is 400K, 2 is 100K, 3 is 40K, and 4 is 10K. The readout mode follows
-from the telemetry format, the VICAR label's ``TLMFMT`` item: AI8 and HIS are read out
+filter is the label's ``FILTER_NAME``, and the gain state is the label's
+``GAIN_MODE_ID`` item, into which the host also converts the VICAR header's
+``GAIN`` code: 1 is 400K, 2 is 100K, 3 is 40K, and 4 is 10K. The readout mode follows
+from the telemetry format, the label's ``TELEMETRY_FORMAT_ID`` item: AI8 and HIS are read out
 in 2x2 summation (``SUMMED``), and every other format is a full frame (``FULL``), the
 same split the image host makes when it gives a summed frame a 400 x 400 field of
 view. These are the keys of the gain and mode tables. Summing on the chip keeps a
@@ -173,7 +186,7 @@ changes the noise of a pixel and the width of a star in pixels, so
 ``min_detectable_dn`` and ``psf_sigma`` are given per mode. The noise in DN also changes
 with the gain state, so ``min_detectable_dn`` gives each mode a table by gain state. A
 frame is refused when its
-``GAIN`` or ``TLMFMT`` item is not one of these values, or when the tables leave out its
+``GAIN_MODE_ID`` or ``TELEMETRY_FORMAT_ID`` item is not one of these values, or when the tables leave out its
 filter, gain state, or readout mode, and the message gives the key path
 (``instruments.galileo_ssi.star_photometry...``). A frame whose exposure is not positive gets a limit
 of ``-inf``.
@@ -601,7 +614,8 @@ non-positive exposure. It pins the refusal of a filter that the camera block lac
 of a label without a known gain state or telemetry format, and of a camera block
 without star photometry, and it pins the star sigma. It also pins
 the published clock count: a fractional number of RIM counts with no midtime or
-end count, and no count at all from a label lacking one of the four items.
+end count, and no count at all when one of the finer fields is missing. It
+also pins an empty ``filters`` entry when the host does not give a filter.
 
 PDS4 hooks
 ==========
