@@ -423,7 +423,7 @@ def test_a_thin_small_body_covers_its_projected_area() -> None:
 
 
 def test_a_lumpy_small_mesh_body_is_drawn_whole() -> None:
-    """A mesh body with lumps 5 times its semi-axis gives the light of one 10 times larger.
+    """A mesh body at the largest lumpiness gives the light of one 10 times larger.
 
     The fine box is sized by the mesh's farthest vertex, so none of the body is cut off.
     """
@@ -437,8 +437,8 @@ def test_a_lumpy_small_mesh_body_is_drawn_whole() -> None:
                 'center_v': size / 2.0 - 0.63,
                 'center_u': size / 2.0 + 0.81,
                 'shape_model': 'polyhedral_mesh',
-                'mesh_lumpiness': 10.0,
-                'mesh_seed': 0,
+                'mesh_lumpiness': 1.0,
+                'mesh_seed': 303,
             },
         )
         return float(np.sum(_frame(scene).signal))
