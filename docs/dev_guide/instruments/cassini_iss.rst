@@ -1186,9 +1186,14 @@ pixels. It under-predicts ``BL1+CL2`` and ``CL1+IR3``, the two ends.
      - law, about 0.07 px; 7 stars measure 1.334 +- 0.145
 
 The polarizer combinations take the law at the effective wavelength of their own
-passbands. Several of those passbands do not resemble their base filter's (``P60+CB3``
-averages 646 nm, where ``CL1+CB3`` averages 938 nm), so the widths of those combinations
-follow whatever the passband table holds.
+passbands. Eleven of them pass only leakage: the polarizers P0, P60, and P120 with
+``CB3``, ``IR3``, and ``MT3``, and ``IRP0`` with ``BL2`` and ``UV3``. CISSCAL tabulates
+the visible polarizers only to 800 nm, so these pairs have no band, and the 646 nm
+that ``P60+CB3`` averages (``CL1+CB3`` averages 938 nm) is the middle of the tabulated
+range. A combination is a blocked pair when its peak transmission is under 3e-4 of the
+clear combination's peak. Every other narrow angle pair passes at least 0.08 of that peak, and
+the faintest wide angle pair passes 1.0e-3. A blocked pair takes the clear kernel, since
+no wavelength fits it, and its throughput and star limit already show the blocking.
 
 *Wide angle.* The camera's width does not follow the wavelength. The stars' EE50 is 0.52
 px through ``CL1+GRN`` (568 nm), 0.65 px through ``CL1+RED`` (647 nm), 0.56 px through

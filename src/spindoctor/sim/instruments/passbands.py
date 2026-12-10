@@ -38,12 +38,17 @@ from spindoctor.sim.instruments.schema import PowerLawWing, PsfKernel
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
+    'BLOCKED_PEAK_FRACTION',
     'PASSBAND_DIR',
     'Passband',
     'filter_psf_kernel',
     'has_passbands',
+    'is_blocked_pair',
     'solar_weighted_passband',
 ]
+
+# A pair whose peak transmission is under this fraction of the clear pair's peak is blocked.
+BLOCKED_PEAK_FRACTION = 3e-4
 
 PASSBAND_DIR = Path(__file__).resolve().parent / 'passbands'
 """The directory of the passband tables and the solar spectrum."""
@@ -126,6 +131,40 @@ def solar_weighted_passband(instrument: str | None, filter_name: str | None) -> 
     )
 
 
+def is_blocked_pair(instrument: str | None, filter_name: str | None) -> bool:
+    """Whether a filter combination passes only leakage and has no band.
+
+    A combination is a blocked pair when its peak transmission is below
+    :data:`BLOCKED_PEAK_FRACTION` of the peak of the camera's clear combination.  On the
+    Cassini narrow angle camera the 11 blocked pairs (the polarizers P0, P60, and P120
+    with CB3, IR3, and MT3, and IRP0 with BL2 and UV3) peak below 8.3e-5 of the clear
+    peak and every other pair passes at least 0.08 of it.  The wide angle camera's faintest
+    pair passes 1.0e-3, so the limit lies between the two.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The scene's ``detector.filter``, or None for the clear combination.
+
+    Returns:
+        True for a blocked pair.
+
+    Raises:
+        FilterCatalogError: If the camera has no passband table, or the table has no
+            column for the combination.
+    """
+    filters = instrument_entry(instrument).filters
+    if filters is None or filters.passbands is None:
+        raise FilterCatalogError(f'sim instrument {instrument!r} has no passband table')
+    selected = filters.clear if filter_name is None else filter_name
+    combination = canonical_filter(instrument, selected)
+    table = _table(filters.passbands)
+    if combination not in table:
+        raise FilterCatalogError(
+            f'the passband table of sim instrument {instrument!r} has no column for {combination!r}'
+        )
+    return bool(table[combination].max() < BLOCKED_PEAK_FRACTION * table[filters.clear].max())
+
+
 def filter_psf_kernel(instrument: str | None, filter_name: str | None) -> PsfKernel | None:
     """The PSF kernel of a camera seen through a filter combination.
 
@@ -135,8 +174,10 @@ def filter_psf_kernel(instrument: str | None, filter_name: str | None) -> PsfKer
     ``s``, with ``s**2 = (1 - f) + f * (wavelength / anchor) ** 2``, ``f`` the law's
     diffraction fraction, ``wavelength`` the effective wavelength of the combination's
     solar-weighted passband and ``anchor`` that of the camera's clear combination, so the
-    clear combination keeps the kernel itself.  A camera that states neither, and a scene
-    that sets no filter, take the camera's kernel unchanged.
+    clear combination keeps the kernel itself.  A blocked pair (see
+    :func:`is_blocked_pair`: no band, leakage only) has no meaningful effective wavelength
+    and takes the camera's clear kernel.  A camera that states neither, and a scene that
+    sets no filter, take the camera's kernel unchanged.
 
     Parameters:
         instrument: The sim instrument name, an alias, or ``None``.
@@ -157,6 +198,8 @@ def filter_psf_kernel(instrument: str | None, filter_name: str | None) -> PsfKer
         return psf.filter_kernels[combination]
     filters = instrument_entry(instrument).filters
     if psf.filter_law is None or filters is None or combination == filters.clear:
+        return kernel
+    if is_blocked_pair(instrument, combination):
         return kernel
     fraction = psf.filter_law.diffraction_fraction
     ratio = (

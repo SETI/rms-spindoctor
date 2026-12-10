@@ -6,6 +6,7 @@ import pytest
 from spindoctor.sim.instruments.passbands import (
     PASSBAND_DIR,
     filter_psf_kernel,
+    is_blocked_pair,
     solar_weighted_passband,
 )
 from spindoctor.sim.instruments.resolvers import (
@@ -125,3 +126,18 @@ def test_a_measured_wide_angle_filter_takes_its_own_kernel() -> None:
 def test_the_wide_angle_filter_without_a_measurement_takes_the_clear_kernel() -> None:
     """IR5+CL2 has no usable star, so it keeps the clear combination's kernel."""
     assert filter_psf_kernel('coiss_wac', 'IR5+CL2') is resolve_psf_kernel('coiss_wac')
+
+
+def test_a_blocked_pair_takes_the_clear_kernel() -> None:
+    """P60+CB3 passes only leakage (no band), so it keeps the clear kernel, not a widened one."""
+    assert filter_psf_kernel('coiss_nac', 'P60+CB3') is resolve_psf_kernel('coiss_nac')
+
+
+def test_the_polarizers_with_cb3_ir3_and_mt3_are_blocked_pairs() -> None:
+    """P0+IR3 passes under 1e-4 of the clear pair's peak."""
+    assert is_blocked_pair('coiss_nac', 'P0+IR3')
+
+
+def test_a_pair_with_a_band_is_not_a_blocked_pair() -> None:
+    """IRP0+CB3 passes 0.02 and has a band."""
+    assert not is_blocked_pair('coiss_nac', 'IRP0+CB3')
