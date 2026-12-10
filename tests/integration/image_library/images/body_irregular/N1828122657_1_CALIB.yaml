@@ -8,8 +8,8 @@ scene_tags:
 - body_irregular
 - epimetheus
 ground_truth:
-  offset_dv_px: -25.983
-  offset_du_px: -54.4295
+  offset_dv_px: 2.9527
+  offset_du_px: -83.4949
   offset_uncertainty_px: 2.0
   source: operator_verified
   operator: rfrench
@@ -28,10 +28,11 @@ ground_truth:
     predicts more stars in this frame than the old rule of thumb did;
     the star techniques now lead the answer, which stays within
     tolerance (0.00 px in v and 0.00 px in u from truth).
+    The offset is measured against the sat415 positions of Saturn's small moons. The alignment the operator verified on Epimetheus was set against sat393; it is kept, and the offset is moved by the change in Epimetheus's predicted position from sat393 to sat415, (dv, du) = (28.94, -29.07) px.
 expected:
   status: success
   confidence_tier: low
-  primary_technique: StarRefineNav
+  primary_technique: BodyBlobNav
   techniques_must_run:
   - BodyBlobNav
   techniques_must_skip: []

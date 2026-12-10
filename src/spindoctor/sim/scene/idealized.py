@@ -149,11 +149,19 @@ MAX_MESH_SEED = 2147483647
 #: times 2 to the power of the octaves, and its coefficient array grows as the square of
 #: the degree, so 8 octaves keep the largest array near 30 MB.
 MAX_MESH_DETAIL_OCTAVES = 8
+#: The largest mesh lumpiness, the editor's limit. The renderer sizes a small mesh body's
+#: drawing box from its farthest vertex, so an unbounded lumpiness made that box, and its
+#: memory, unbounded. At this value the lumpiness alone keeps every vertex within twice
+#: the semi-axis (measured in the developer guide section "Mesh shading, detail, relief,
+#: and pose scatter"); limb relief and the box's pixel padding add to that.
+MAX_MESH_LUMPINESS = 1.0
 #: The largest side of a star's PSF fitting window, in pixels, the editor's limit.
 MAX_PSF_SIZE = 23
 
 #: A sub-observer latitude, in degrees.
 Latitude = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0))]
+#: A mesh's relief amplitude.
+MeshLumpiness = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_MESH_LUMPINESS))]
 #: A mesh's number of latitude bands.
 MeshLatitudeBands = Annotated[Int, AfterValidator(IntWithin(MIN_MESH_N_LAT, MAX_MESH_N_LAT))]
 #: A mesh's number of longitude divisions.
@@ -418,12 +426,13 @@ class IdealizedBody:
         editor=EditorHint(minimum=0.0001, maximum=1.0e9, decimals=4),
         label='Scale (km/px)',
     )
-    mesh_lumpiness: NonNeg | None = optional(
+    mesh_lumpiness: MeshLumpiness | None = optional(
         'idealized',
         "A mesh body's relief amplitude: the relief that departs from an ellipsoid has an "
-        'RMS of one eighth of it, as a fraction of the radius.',
+        'RMS of one eighth of it, as a fraction of the radius. At most 1, at which this '
+        "relief alone keeps every vertex within twice the body's semi-axes.",
         default=DEFAULT_MESH_LUMPINESS,
-        editor=EditorHint(minimum=0.0, maximum=1.0, decimals=3, step=0.01),
+        editor=EditorHint(minimum=0.0, maximum=MAX_MESH_LUMPINESS, decimals=3, step=0.01),
     )
     mesh_n_lat: MeshLatitudeBands | None = optional(
         'idealized',

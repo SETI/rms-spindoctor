@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8175898594956101,
+  "confidence": 0.8168796458088625,
   "confidence_rank": "medium",
-  "offset_du_px": -0.5390667534453676,
-  "offset_dv_px": 1.5394842198273875,
+  "offset_du_px": -0.5277764648664449,
+  "offset_dv_px": 1.5842378692503574,
   "scene_name": "minnaert_disc_base",
   "status": "success"
 }

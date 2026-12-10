@@ -3511,7 +3511,16 @@ scaled so that this non-ellipsoidal part has an RMS of exactly
 ``mesh_lumpiness / 8`` of the radius; the degree 2 part varies with the seed,
 at about two thirds of that on average. A lumpiness of 0.4
 therefore plants a non-ellipsoidal shape error of 5% of the radius RMS on every
-seed. The expected per-degree RMS shares, ``_BASE_DEGREE_RMS`` in the module
+seed. A scene refuses a lumpiness above 1. At 1 the farthest vertex measured 1.69
+times the unit radius at detail octaves 0, 2, and 4 (200 seeds each) and 1.60 at
+octaves 6 (20 seeds) and 8 (10 seeds), so the lumpiness alone keeps every vertex
+within twice the body's semi-axes. The renderer sizes a small mesh's drawing box from
+its farthest vertex after limb relief, which can add up to a tenth of the radius RMS,
+and pads it to whole pixels, so the limit bounds the box's size rather than fixing it
+at twice the body. The unit test repeats the check at octaves 0,
+2, and 4 on 60 seeds; the finer octaves take too long per mesh for the unit suite.
+
+The expected per-degree RMS shares, ``_BASE_DEGREE_RMS`` in the module
 (0.082, 0.092, 0.072, and 0.040 for degrees 2 to 5), are a convention for the
 simulator's bodies. They aren't fitted to any real body's shape spectrum.
 
@@ -5726,11 +5735,12 @@ sites. It compares each ``noise`` key and each ``detector`` key with the
 are equal on purpose, the scene lists the truth paths in
 ``published_equals_truth``, which silences those warnings. A listed path whose
 values differ fails validation, so an opt-out can't outlive its reason. The
-scene editor carries the list through but doesn't edit it. When an edit
+scene editor lists the declarations on the General tab, each with a remove button, and
+has no control to add one. When an edit
 separates a listed pair, the path stays in the list, so validation refuses the
 scene: the status bar gives the reason, and Save Scene refuses to write the file
-and shows the reason in its error dialog. The author corrects the list in the
-scene file.
+and shows the reason in its error dialog. The author removes the stale path with its
+button.
 
 .. _sim-catalog-workflow:
 
@@ -6193,7 +6203,8 @@ loaded scene carries through unedited:
 * ``instrument_config``, the overrides of the camera's published values, set in YAML
   only;
 * ``published_equals_truth``, the key paths that a scene declares equal on purpose in
-  its own keys and in ``instrument_config``, set in YAML only;
+  its own keys and in ``instrument_config``, which the General tab lists with a remove
+  button on each path and no control to add one;
 * ``expected.techniques``, each navigation technique's expected result keyed by the
   technique's name, set in YAML only; and
 * ``schema_version`` and ``scene_name``, which the save writes from the file format's
