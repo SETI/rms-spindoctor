@@ -8,8 +8,8 @@ scene_tags:
 - ring_plus_body
 - pan
 ground_truth:
-  offset_dv_px: 2.9556
-  offset_du_px: -0.7972
+  offset_dv_px: -8.9142
+  offset_du_px: -3.1444
   offset_uncertainty_px: 1.0
   source: operator_verified
   operator: rfrench
@@ -34,6 +34,7 @@ ground_truth:
     re-pin. RingEdgeNav carries the highest confidence while the
     fused offset stays on operator truth.
 
+    The offset is measured against the sat415 positions of Saturn's small moons. The alignment the operator verified on Pan was set against sat393; it is kept, and the offset is moved by the change in Pan's predicted position from sat393 to sat415, (dv, du) = (-11.87, -2.35) px. Catalog stars in the frame put the pointing 1 to 2 px from this offset.
 expected:
   status: success
   confidence_tier: low

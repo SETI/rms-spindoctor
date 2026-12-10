@@ -12,6 +12,7 @@ exercise the 3-DoF path on any emulated camera, independent of that camera's rea
 rotation-fitting flag.
 """
 
+import copy
 import math
 from collections.abc import Callable
 
@@ -121,7 +122,6 @@ _CHIRAL_RING_SYSTEM = ring_system_block(
         }
     ],
     opening_deg_obs=35.0,
-    opening_deg_sun=35.0,
     node_deg=20.0,
 )
 
@@ -162,6 +162,52 @@ def test_roll_turns_the_whole_ring_pattern_a_quarter_turn() -> None:
     )
     assert not np.array_equal(unrolled, np.rot90(unrolled, 2))
     np.testing.assert_array_equal(rolled, np.rot90(unrolled, 1))
+
+
+def _perspective(ring_system: dict[str, object]) -> dict[str, object]:
+    """The ring system seen in perspective from 200 ring-plane pixels away.
+
+    At that distance the 25 px ringlet's near side is drawn about a quarter wider than its
+    far side, and the system's center sits off the optical axis.
+    """
+    system = copy.deepcopy(ring_system)
+    system['range_km'] = 200.0
+    system['km_per_pixel'] = 1.0
+    geometry = system['geometry']
+    assert isinstance(geometry, dict)
+    geometry['projection'] = 'perspective'
+    return system
+
+
+def test_roll_turns_a_perspective_ring_pattern_a_quarter_turn() -> None:
+    """A +90 deg roll turns a perspective ring system's render a quarter turn, bit for bit.
+
+    The roll turns the camera about its optical axis, so the line of sight to the ring
+    center turns with the center and the perspective pattern turns as a whole.  Leaving
+    the line of sight behind redraws the off-axis system from another direction.
+    """
+    system = _perspective(_CHIRAL_RING_SYSTEM)
+    rolled, _rolled_meta = render_scene(
+        _noiseless_params(instrument='generic', offset_rotation_deg=90.0, ring_system=system)
+    )
+    unrolled, _unrolled_meta = render_scene(
+        _noiseless_params(instrument='generic', offset_rotation_deg=0.0, ring_system=system)
+    )
+    np.testing.assert_array_equal(rolled, np.rot90(unrolled, 1))
+
+
+def test_offset_moves_a_perspective_ring_pattern_as_a_whole() -> None:
+    """A whole-pixel planted offset moves a perspective ring system's render unchanged.
+
+    The navigator models a pointing error as a translation, so the planted offset moves
+    the perspective pattern without redrawing it, as it moves every other object.
+    """
+    system = _perspective(_CHIRAL_RING_SYSTEM)
+    moved, _moved_meta = render_scene(
+        _noiseless_params(instrument='generic', offset_v=4.0, offset_u=-3.0, ring_system=system)
+    )
+    still, _still_meta = render_scene(_noiseless_params(instrument='generic', ring_system=system))
+    np.testing.assert_array_equal(moved[4:, :-3], still[:-4, 3:])
 
 
 def _ring_system_at(center_v: float, center_u: float) -> dict[str, object]:

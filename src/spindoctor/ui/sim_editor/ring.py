@@ -38,7 +38,11 @@ from typing import Any
 from PyQt6.QtWidgets import QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
+from spindoctor.sim.scene.fields import (
+    RING_SIDE_DEFAULTS,
+    default_body_name,
+    default_ring_feature_name,
+)
 from spindoctor.sim.scene.idealized_ring import RING_KIND_SHAPE_KEYS, RING_SHAPE_KEYS
 from spindoctor.sim.scene.truth_ring import RingFeature, RingFeatureEntry, RingSystem
 from spindoctor.sim.scene.validate import parse_scene
@@ -56,6 +60,7 @@ __all__ = [
     'RingSystemPanel',
     'ring_feature_effective_values',
     'ring_feature_unavailable',
+    'ring_planet_choices',
     'ring_system_effective_values',
     'scene_ring_features',
 ]
@@ -94,7 +99,7 @@ def _effective_name(entry: Mapping[str, Any], position: int) -> str:
         The upper-cased name.
     """
     name = entry.get('name')
-    return str(f'RING-FEATURE-{position + 1}' if name is None else name).upper()
+    return str(default_ring_feature_name(position) if name is None else name).upper()
 
 
 def _shape_blocks() -> tuple[tuple[type, tuple[str, ...]], ...]:
@@ -112,6 +117,25 @@ def _shape_blocks() -> tuple[tuple[type, tuple[str, ...]], ...]:
         if keys:
             blocks.append((member, keys))
     return tuple(blocks)
+
+
+def ring_planet_choices(scene: Mapping[str, Any]) -> list[str]:
+    """The bodies offered for ``ring_system.planet``: each body's name, as validation reads it.
+
+    Parameters:
+        scene: The scene being edited.
+
+    Returns:
+        The names, in scene order.
+    """
+    bodies = scene.get('bodies')
+    if not isinstance(bodies, list):
+        return []
+    return [
+        str(body['name']) if 'name' in body else default_body_name(index)
+        for index, body in enumerate(bodies)
+        if isinstance(body, dict)
+    ]
 
 
 def scene_ring_features(scene: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -434,12 +458,14 @@ class RingSystemPanel(BlockPanel):
             scene=scene,
             on_edit=on_edit,
             title='Ring system',
+            choices={'planet': ring_planet_choices},
         )
         self.controls.edited.connect(self._tie_spokes)
 
     def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
-        """A row or group for every key of the ring system but its features."""
-        return BlockControls(block, keys=_SYSTEM_KEYS)
+        """A row or group for every key of the ring system but its features, with the
+        planet offered from the scene's bodies."""
+        return BlockControls(block, keys=_SYSTEM_KEYS, choice_keys=self._choices.keys())
 
     def _concerns(self, path: str) -> bool:
         """Whether a refused key path lies in the ring system outside its features."""
@@ -448,7 +474,12 @@ class RingSystemPanel(BlockPanel):
         return path == self.key or path.startswith(f'{self.key}.')
 
     def load(self, scene: Mapping[str, Any]) -> None:
-        """Show the scene's ring system in the controls."""
+        """Show the scene's ring system in the controls, with the scene's bodies offered as
+        its planet.
+
+        The planet's value is loaded before the bodies are offered, so the offers replace the
+        ones shown before and a value outside them stays listed once.
+        """
         ring_system = scene.get(self.key)
         ring_system = ring_system if isinstance(ring_system, Mapping) else {}
         # The spokes' limits from the scene shown before must not clip the values loaded now.
@@ -456,6 +487,7 @@ class RingSystemPanel(BlockPanel):
         for path in _SPOKES_LIMITED:
             limit_row(rows[path])
         self.controls.load({key: value for key, value in ring_system.items() if key != 'features'})
+        self._offer_choices(scene)
         self.controls.show_unset(ring_system_effective_values(scene))
         self._tie_spokes()
 

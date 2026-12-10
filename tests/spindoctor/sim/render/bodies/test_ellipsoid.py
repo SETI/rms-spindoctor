@@ -429,13 +429,17 @@ def test_limbs_touching_at_one_sample_need_no_ranges() -> None:
     """Two smooth bodies whose limbs meet at one sample do not overlap.
 
     The sample both limbs pass through lies outside both bodies, so neither claims
-    it and the scene renders without the ranges that order overlapping bodies.
+    it and the scene renders without the ranges that order overlapping bodies.  The
+    bodies are large enough for the rasterizer to draw them on the detector grid; a
+    smaller body is drawn on a fine grid of its own, which covers part of the pixel
+    holding that sample.
     """
     scene = frame_scene(
-        size=17,
+        size=69,
+        oversample=1,
         bodies=[
-            disc_body(8.5, 8.5, 2.0, name='A', anti_aliasing=0.0),
-            disc_body(8.5, 12.5, 2.0, name='C', anti_aliasing=0.0),
+            disc_body(34.5, 34.5, 8.0, name='A', anti_aliasing=0.0),
+            disc_body(34.5, 50.5, 8.0, name='C', anti_aliasing=0.0),
         ],
     )
     _, meta = render_scene(scene)

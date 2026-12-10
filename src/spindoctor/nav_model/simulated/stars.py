@@ -91,10 +91,9 @@ class NavModelStarsSimulated(NavModelStars):
         with self.log_section('CREATE SIMULATED STARS MODEL'):
             nav_params = getattr(self.obs, 'nav_params', None)
             entries = nav_params.stars if isinstance(nav_params, NavigatorScene) else None
-            default_v = float(self.obs.data_shape_v) / 2.0
-            default_u = float(self.obs.data_shape_u) / 2.0
+            frame_shape_vu = (int(self.obs.data_shape_v), int(self.obs.data_shape_u))
             stars: list[MutableStar] = [
-                star_record(entry, index=i, default_v=default_v, default_u=default_u)
+                star_record(entry, index=i, frame_shape_vu=frame_shape_vu)
                 for i, entry in enumerate(entries or ())
             ]
             self._stars = stars

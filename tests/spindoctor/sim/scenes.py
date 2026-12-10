@@ -20,6 +20,7 @@ from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import instrument_default_modes
 from spindoctor.sim.render.feature_loci import FeatureLoci
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
+from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
 from spindoctor.sim.render.settings import RenderSettings, resolve_render_settings
 from spindoctor.sim.render.stages import RenderGrid, SimFrame, new_sim_frame
 from spindoctor.sim.render.telemetry.loss import TelemetryContext
@@ -27,6 +28,7 @@ from spindoctor.sim.scene.idealized import CURRENT_SCHEMA_VERSION
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet, RingSystem
 from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.sim.shared.ring_projection import RingProjection
 
 __all__ = [
     'body_scene',
@@ -92,7 +94,7 @@ def typed_scene(scene: dict[str, Any]) -> Scene:
     return parse_scene({'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, **scene})
 
 
-_RING_GEOMETRY: dict[str, Any] = {'opening_deg_obs': 45.0, 'opening_deg_sun': 45.0}
+_RING_GEOMETRY: dict[str, Any] = {'opening_deg_obs': 45.0}
 
 
 def typed_ring_system(ring_system: dict[str, Any]) -> RingSystem:
@@ -110,21 +112,43 @@ def typed_ring_system(ring_system: dict[str, Any]) -> RingSystem:
 
 
 def render_ring_mapping(
-    shape: tuple[int, int], ring_system: dict[str, Any], **kwargs: Any
+    shape: tuple[int, int],
+    ring_system: dict[str, Any],
+    *,
+    opening_deg_sun: float | None = None,
+    **kwargs: Any,
 ) -> RingSystemMaps:
     """Render a ``ring_system`` block a test writes as a mapping.
 
     Parameters:
         shape: The render-grid shape.
         ring_system: The block, which needs a ``geometry``.
+        opening_deg_sun: The Sun's elevation above the ring plane, in degrees, lit
+            by the scene Sun of :func:`sun_for_ring_elevation` at the smallest phase
+            angle that reaches it; None for the Sun behind the observer.
         **kwargs: The keywords of :func:`render_ring_system`; the grid is a
-            detector grid of ``shape`` unless the test passes one.
+            detector grid of ``shape`` unless the test passes one, and the view is
+            orthographic at the block's opening angle and a ``node_deg`` keyword
+            (default 0) unless the test passes a ``projection``.
 
     Returns:
         The rendered maps.
     """
     kwargs.setdefault('grid', RenderGrid(shape))
-    return render_ring_system(shape, typed_ring_system(ring_system), **kwargs)
+    system = typed_ring_system(ring_system)
+    node_deg = float(kwargs.pop('node_deg', 0.0))
+    kwargs.setdefault(
+        'projection', RingProjection(float(system.geometry.opening_deg_obs), node_deg)
+    )
+    if opening_deg_sun is not None:
+        illumination, phase = sun_for_ring_elevation(
+            opening_deg_obs=float(system.geometry.opening_deg_obs),
+            opening_deg_sun=opening_deg_sun,
+            node_deg=float(kwargs['projection'].node_deg),
+        )
+        kwargs['illumination_angle_deg'] = illumination
+        kwargs['phase_angle_deg'] = phase
+    return render_ring_system(shape, system, **kwargs)
 
 
 def typed_ring_feature(feature: dict[str, Any]) -> RingFeatureEntry:
@@ -370,20 +394,18 @@ def ring_system_block(
     features: list[dict[str, Any]],
     *,
     opening_deg_obs: float = 90.0,
-    opening_deg_sun: float = 90.0,
     node_deg: float = 0.0,
     **keys: Any,
 ) -> dict[str, Any]:
-    """A ``ring_system`` block, seen face-on and lit face-on unless told otherwise.
+    """A ``ring_system`` block, seen face-on unless told otherwise.
 
     Parameters:
         center_v: The ring center's ``center_v``.
         center_u: The ring center's ``center_u``.
         features: The ring features, deep-copied into the block.
         opening_deg_obs: The ring opening angle toward the observer, in degrees.
-        opening_deg_sun: The ring opening angle toward the Sun, in degrees.
         node_deg: The sky position angle of the ascending node, in degrees.
-        **keys: Further ``ring_system`` keys (``phase_deg``, ``azimuthal``, and so
+        **keys: Further ``ring_system`` keys (``azimuthal``, ``moonlets``, and so
             on), deep-copied into the block.
 
     Returns:
@@ -394,7 +416,6 @@ def ring_system_block(
             'center_v': center_v,
             'center_u': center_u,
             'opening_deg_obs': opening_deg_obs,
-            'opening_deg_sun': opening_deg_sun,
             'node_deg': node_deg,
         },
         'features': copy.deepcopy(features),

@@ -1,17 +1,26 @@
 """Single-scattering photometry of the ring system, at a point and along a ramp.
 
-With ``mu = |sin B_obs|``, ``mu0 = |sin B_sun|``, the observer on the lit face iff
+With ``mu`` the cosine of the angle between the line of sight and the ring plane's
+normal, ``mu0 = |sin B_sun|``, the observer on the lit face iff
 ``sign(B_obs) == sign(B_sun)``, and the one-term Henyey-Greenstein ``P(g, alpha)``:
 
 - lit:   ``I = A/4 * P * mu0/(mu0 + mu) * (1 - exp(-tau*(1/mu0 + 1/mu)))``
 - unlit: ``I = A/4 * P * mu0/(mu0 - mu) * (exp(-tau/mu0) - exp(-tau/mu))``,
   with the limit ``A/4 * P * (tau/mu) * exp(-tau/mu)`` when ``|mu0 - mu| < 1e-6``.
 
+With the Sun in the ring plane, ``mu0 = 0``, both forms take their limit, 0: the rings
+emit nothing.
+
 The transmission is ``exp(-tau/mu)``.  Every form is a sum of exponentials in tau, or
 tau times an exponential, so its mean over a stretch where tau changes linearly has a
 closed form.  The means here take the stretch's smallest and largest tau and are exact
 for any slope, including a steep one where tau changes by hundreds across a pixel; a
 slope of zero gives the point value.
+
+Orthographically every line of sight is parallel and ``mu = |sin B_obs|`` everywhere, so
+``mu`` is one number.  In perspective each pixel's line of sight meets the plane at its
+own angle, so ``mu`` is an array with a value for each point, and the unlit forms take
+the limit at each point where ``mu`` comes within the tolerance of ``mu0``.
 """
 
 import numpy as np
@@ -35,7 +44,7 @@ _SERIES_LIMIT: float = 1e-2
 
 def ring_reflection_factor(
     tau: NDArrayFloatType,
-    mu: float,
+    mu: float | NDArrayFloatType,
     mu0: float,
     *,
     lit: bool,
@@ -49,8 +58,8 @@ def ring_reflection_factor(
 
     Parameters:
         tau: Normal optical depth per pixel (non-negative).
-        mu: ``|sin B_obs|``, nonzero.
-        mu0: ``|sin B_sun|``, nonzero.
+        mu: The viewing cosine, nonzero: one value, or one per point of ``tau``.
+        mu0: ``|sin B_sun|``; 0 gives 0.
         lit: Whether the observer sees the lit face
             (``sign(B_obs) == sign(B_sun)``).
 
@@ -62,6 +71,9 @@ def ring_reflection_factor(
     # of the plain closed form, so the factor is unchanged to the last bit, and the
     # result has the plain form's shape and type.
     factor = result_array(tau, mu, mu0)
+    if mu0 == 0.0:
+        factor.fill(0.0)
+        return ufunc_result(factor)
     if lit:
         np.negative(tau, out=factor)
         factor *= 1.0 / mu0 + 1.0 / mu
@@ -69,6 +81,8 @@ def ring_reflection_factor(
         np.subtract(1.0, factor, out=factor)
         factor *= mu0 / (mu0 + mu)
         return ufunc_result(factor)
+    if isinstance(mu, np.ndarray):
+        return _unlit_factor_per_point(tau, mu, mu0)
     if abs(mu0 - mu) < _UNLIT_MU_MATCH_TOL:
         # The mu0 -> mu limit of the unlit form (the closed form is 0/0):
         # (tau / mu) * exp(-tau / mu).
@@ -88,6 +102,22 @@ def ring_reflection_factor(
     return ufunc_result(factor)
 
 
+def _unlit_factor_per_point(
+    tau: NDArrayFloatType, mu: NDArrayFloatType, mu0: float
+) -> NDArrayFloatType:
+    """The unlit factor where each point has its own viewing cosine.
+
+    A point whose cosine is within the tolerance of ``mu0`` takes the limit form.
+    """
+    gap = mu0 - mu
+    match = np.abs(gap) < _UNLIT_MU_MATCH_TOL
+    scaled = tau / mu
+    limit = scaled * np.exp(-scaled)
+    closed = (np.exp(-tau / mu0) - np.exp(-scaled)) * (mu0 / np.where(match, 1.0, gap))
+    result: NDArrayFloatType = np.where(match, limit, closed)
+    return result
+
+
 def _mean_exp_fraction(x: NDArrayFloatType) -> NDArrayFloatType:
     """``(1 - exp(-x)) / x`` for ``x >= 0``, which is 1 at ``x = 0``."""
     positive = x > 0.0
@@ -104,7 +134,9 @@ def _exp_minus_tail(x: NDArrayFloatType) -> NDArrayFloatType:
     return result
 
 
-def _mean_exp(tau_lo: NDArrayFloatType, spread: NDArrayFloatType, rate: float) -> NDArrayFloatType:
+def _mean_exp(
+    tau_lo: NDArrayFloatType, spread: NDArrayFloatType, rate: float | NDArrayFloatType
+) -> NDArrayFloatType:
     """The mean of ``exp(-rate * tau)`` as tau runs linearly over its range."""
     result: NDArrayFloatType = np.exp(-rate * tau_lo) * _mean_exp_fraction(rate * spread)
     return result
@@ -113,7 +145,7 @@ def _mean_exp(tau_lo: NDArrayFloatType, spread: NDArrayFloatType, rate: float) -
 def ring_reflection_mean(
     tau_lo: NDArrayFloatType,
     tau_hi: NDArrayFloatType,
-    mu: float,
+    mu: float | NDArrayFloatType,
     mu0: float,
     *,
     lit: bool,
@@ -123,38 +155,54 @@ def ring_reflection_mean(
     Parameters:
         tau_lo: The smallest optical depth of each stretch (non-negative).
         tau_hi: The largest optical depth of each stretch, at least ``tau_lo``.
-        mu: ``|sin B_obs|``, nonzero.
-        mu0: ``|sin B_sun|``, nonzero.
+        mu: The viewing cosine, nonzero: one value, or one per stretch.
+        mu0: ``|sin B_sun|``; 0 gives 0.
         lit: Whether the observer sees the lit face.
 
     Returns:
         The mean geometric factor of each stretch.
     """
     spread = tau_hi - tau_lo
+    if mu0 == 0.0:
+        none: NDArrayFloatType = np.zeros_like(spread)
+        return none
     if lit:
         mean = 1.0 - _mean_exp(tau_lo, spread, 1.0 / mu0 + 1.0 / mu)
         return mu0 / (mu0 + mu) * mean
+    if isinstance(mu, np.ndarray):
+        gap = mu0 - mu
+        match = np.abs(gap) < _UNLIT_MU_MATCH_TOL
+        difference = _mean_exp(tau_lo, spread, 1.0 / mu0) - _mean_exp(tau_lo, spread, 1.0 / mu)
+        closed = mu0 / np.where(match, 1.0, gap) * difference
+        per_point: NDArrayFloatType = np.where(match, _unlit_limit_mean(tau_lo, spread, mu), closed)
+        return per_point
     if abs(mu0 - mu) < _UNLIT_MU_MATCH_TOL:
-        # The mean of a * tau * exp(-a * tau) with a = 1/mu.
-        rate = 1.0 / mu
-        x = rate * spread
-        result: NDArrayFloatType = np.exp(-rate * tau_lo) * (
-            rate * tau_lo * _mean_exp_fraction(x) + _exp_minus_tail(x)
-        )
-        return result
+        return _unlit_limit_mean(tau_lo, spread, mu)
     difference = _mean_exp(tau_lo, spread, 1.0 / mu0) - _mean_exp(tau_lo, spread, 1.0 / mu)
     return mu0 / (mu0 - mu) * difference
 
 
+def _unlit_limit_mean(
+    tau_lo: NDArrayFloatType, spread: NDArrayFloatType, mu: float | NDArrayFloatType
+) -> NDArrayFloatType:
+    """The mean of ``a * tau * exp(-a * tau)`` with ``a = 1/mu``, the unlit form's limit."""
+    rate = 1.0 / mu
+    x = rate * spread
+    result: NDArrayFloatType = np.exp(-rate * tau_lo) * (
+        rate * tau_lo * _mean_exp_fraction(x) + _exp_minus_tail(x)
+    )
+    return result
+
+
 def ring_transmission_mean(
-    tau_lo: NDArrayFloatType, tau_hi: NDArrayFloatType, mu: float
+    tau_lo: NDArrayFloatType, tau_hi: NDArrayFloatType, mu: float | NDArrayFloatType
 ) -> NDArrayFloatType:
     """The mean of ``exp(-tau/mu)`` where tau changes linearly.
 
     Parameters:
         tau_lo: The smallest optical depth of each stretch (non-negative).
         tau_hi: The largest optical depth of each stretch, at least ``tau_lo``.
-        mu: ``|sin B_obs|``, nonzero.
+        mu: The viewing cosine, nonzero: one value, or one per stretch.
 
     Returns:
         The mean transmission of each stretch.

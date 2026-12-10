@@ -45,6 +45,7 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingSystem,
 )
 from spindoctor.sim.shared.ring import ring_length_px
+from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.time import now_dt
@@ -92,7 +93,7 @@ class NavModelRingsSimulated(NavModelRingsBase):
         feature_params: The feature, from ``nav_params.ring_system.features`` (kind,
             shape keys, catalog ``orbit``, ``tau``, ``declared_orbit_sigma``).
         ring_system: The navigator view's ``ring_system`` block (shared
-            ``geometry``, ``range_km``, ``km_per_pixel``, ``phase_deg``).
+            ``geometry``, ``range_km``, ``km_per_pixel``, ``planet``).
         config: Optional ``Config`` override.
     """
 
@@ -197,28 +198,38 @@ class NavModelRingsSimulated(NavModelRingsBase):
         ext_margin_u = int(obs.extfov_margin_u)
         geometry = self._ring_system.geometry
         center_v, center_u = geometry.center_vu((data_size_v, data_size_u))
-        center_v += ext_margin_v
-        center_u += ext_margin_u
         opening_deg_obs = float(geometry.opening_deg_obs)
         node_deg = float(0.0 if geometry.node_deg is None else geometry.node_deg)
+        projection = RingProjection(opening_deg_obs, node_deg)
+        if geometry.projection == 'perspective':
+            # The camera's optical axis passes through the frame center.
+            projection = RingProjection(
+                opening_deg_obs,
+                node_deg,
+                distance=self._subject_range_km / self._km_per_pixel,
+                axis_dv=center_v - data_size_v / 2.0,
+                axis_du=center_u - data_size_u / 2.0,
+            )
+        center_v += ext_margin_v
+        center_u += ext_margin_u
         shape = (data_size_v + 2 * ext_margin_v, data_size_u + 2 * ext_margin_u)
         self._logger.debug(
             'Simulated rings: predicting %r (kind=%s) at extfov center (%.2f, %.2f), '
-            'B=%.2f deg, node=%.2f deg',
+            'B=%.2f deg, node=%.2f deg, %s',
             self._feature_name,
             self._feature_params.kind,
             center_v,
             center_u,
             opening_deg_obs,
             node_deg,
+            'perspective' if projection.perspective else 'orthographic',
         )
         prediction = create_predicted_ring_feature(
             shape,
             self._feature_params,
             center_v=center_v,
             center_u=center_u,
-            opening_deg_obs=opening_deg_obs,
-            node_deg=node_deg,
+            projection=projection,
             km_per_pixel=self._km_per_pixel,
             time=self._time,
             epoch=self._epoch,

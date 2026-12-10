@@ -22,13 +22,14 @@ from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.shared.ring import (
     RingEdgeWave,
+    RingInclinationMode,
     RingOrbit,
     RingOrbitMode,
     compute_edge_wave_dr,
     compute_orbit_radii,
     ring_orbit,
-    ring_sky_from_plane,
 )
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_sky_from_plane
 from spindoctor.support.types import NDArrayFloatType
 
 
@@ -196,6 +197,26 @@ def test_edge_wave_decays_downstream() -> None:
     dr = compute_edge_wave_dr(crest, wave, a=a)
     ratios = dr[1:] / dr[:-1]
     np.testing.assert_allclose(ratios, math.exp(-(wavelength / a) / damp), rtol=1e-9)
+
+
+def test_a_height_shifts_the_radius_through_the_radius_term_alone() -> None:
+    """A height moves the radius by ``z * height_per_radius * r`` when ``height_to_radius`` is 0.
+
+    An edge at 100 px pulled in to 90 px by a breathing mode and raised 10 px at 90
+    degrees, with 0.001 per px of height and of radius, lands at 90.9 px, so the radius
+    term takes the radius before the shift, not the semimajor axis.
+    """
+    orbit = RingOrbit(
+        a=100.0,
+        ae=0.0,
+        long_peri=0.0,
+        rate_peri=0.0,
+        modes=(RingOrbitMode(m=0, amp=10.0, peri=0.0),),
+        inclination_modes=(RingInclinationMode(m=1, amp=10.0, node=0.0),),
+        height_per_radius=0.001,
+    )
+    radius = compute_orbit_radii(np.array([math.pi / 2.0]), orbit, epoch=0.0, time=0.0)
+    assert float(radius[0]) == pytest.approx(90.9, rel=1e-12)
 
 
 def test_edge_wave_applies_through_the_orbit_model() -> None:
@@ -428,8 +449,7 @@ def _projected_probe(
     dv, du = ring_sky_from_plane(
         np.asarray([r]),
         np.asarray([math.radians(lam_deg)]),
-        opening_deg_obs=b_obs,
-        node_deg=node_deg,
+        projection=RingProjection(b_obs, node_deg),
     )
     v = math.floor(center + float(dv[0]))
     u = math.floor(center + float(du[0]))
@@ -460,7 +480,6 @@ def test_m_mode_peri_lives_in_the_ring_plane_frame() -> None:
             _CENTER,
             [feature],
             opening_deg_obs=b_obs,
-            opening_deg_sun=b_obs,
             node_deg=node,
         ),
         center_v=_CENTER,
@@ -480,3 +499,32 @@ def test_m_mode_peri_lives_in_the_ring_plane_frame() -> None:
         tau_map, a + width / 2.0, peri, b_obs=b_obs, node_deg=node, center=_CENTER
     )
     assert unperturbed == 0.0
+
+
+def test_scaling_an_orbit_divides_its_height_per_radius() -> None:
+    """A radius scaled by 4 shifts by 4 times as much, so the per-radius term divides by 4."""
+    orbit = RingOrbit(
+        a=100.0,
+        ae=0.0,
+        long_peri=0.0,
+        rate_peri=0.0,
+        inclination_modes=(RingInclinationMode(m=1, amp=10.0, node=0.0),),
+        height_per_radius=0.001,
+    )
+    lam = np.array([math.pi / 2.0])
+    base = compute_orbit_radii(lam, orbit, epoch=0.0, time=0.0)
+    scaled = compute_orbit_radii(lam, orbit.scaled(4.0), epoch=0.0, time=0.0)
+    assert float(scaled[0]) == pytest.approx(4.0 * float(base[0]), rel=1e-12)
+
+
+def test_an_orthographic_height_shift_is_the_cotangent_alone() -> None:
+    """An orthographic view shifts a height by cot(B) and a zero radius term."""
+    p, q = RingProjection(30.0, 0.0).height_shift()
+    assert p == pytest.approx(1.0 / math.tan(math.radians(30.0)), rel=1e-12)
+    assert q == 0.0
+
+
+def test_an_edge_on_height_shift_is_refused() -> None:
+    """An edge-on view does not turn a height into a radial shift."""
+    with pytest.raises(ValueError, match='edge-on view does not turn a height'):
+        RingProjection(0.0, 0.0).height_shift()

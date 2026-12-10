@@ -22,15 +22,14 @@ from spindoctor.sim.scene.idealized_ring import RING_SHAPE_KEYS
 from spindoctor.sim.scene.truth_ring import RingFeature
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.ring import RING_FEATURE_SUB_PANELS
+from spindoctor.ui.sim_editor.ring import RING_FEATURE_SUB_PANELS, ring_planet_choices
 
 # A frame 100 lines by 140 samples.
 _FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
 # A ring system that sets a key of every block its panels edit.
 _FULL_RING_SYSTEM: dict[str, Any] = {
-    'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 20.0, 'center_v': 40.0},
+    'geometry': {'opening_deg_obs': 30.0, 'center_v': 40.0},
     'range_km': 5.0e5,
-    'phase_deg': 20.0,
     'azimuthal': {
         'spokes': {
             'count': 3,
@@ -113,7 +112,7 @@ def test_an_added_ring_sets_only_its_required_keys(model: Any) -> None:
     model.apply_scene(dict(_FRAME))
     model.object_tabs.add_ring()
     assert model.sim_params['ring_system'] == {
-        'geometry': {'opening_deg_obs': 90.0, 'opening_deg_sun': 90.0},
+        'geometry': {'opening_deg_obs': 90.0},
         'features': [
             {
                 'name': 'Ring1',
@@ -156,6 +155,21 @@ def test_an_unset_center_shows_the_frame_center(model: Any) -> None:
     _loaded(model, refused)
     row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_u']
     assert row.editor.value() == pytest.approx(70.0)
+
+
+def test_the_projection_row_offers_both_projections(model: Any) -> None:
+    """The ring system's projection row is a choice of the two projections."""
+    _loaded(model, _FULL_RING_SYSTEM)
+    combo = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.projection'].editor
+    assert [combo.itemText(i) for i in range(combo.count())] == ['orthographic', 'perspective']
+
+
+def test_an_unset_projection_shows_orthographic(model: Any) -> None:
+    """The ring system's unset projection shows the orthographic default."""
+    _loaded(model, _FULL_RING_SYSTEM)
+    model.display.update_image()
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.projection']
+    assert row._shown_value() == 'orthographic'
 
 
 def test_a_shape_key_the_kind_does_not_take_is_grayed_out(model: Any) -> None:
@@ -376,3 +390,65 @@ def test_a_drag_shows_the_moved_center(model: Any) -> None:
     model.display.move_selected_by(13.0, 10.0)
     row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_v']
     assert row.editor.value() == pytest.approx(43.0)
+
+
+def test_the_planet_row_offers_each_body_by_the_name_validation_reads(model: Any) -> None:
+    """The ring planet row lists the bodies, an unnamed one by the name given by its position."""
+    bodies = [{'name': 'SATURN', 'semi_a_px': 20.0, 'semi_b_px': 20.0}]
+    bodies.append({'semi_a_px': 5.0, 'semi_b_px': 5.0})
+    _loaded(model, _FULL_RING_SYSTEM, bodies=bodies)
+    combo = model.object_tabs.ring_system_panel.controls.all_rows()['planet'].editor
+    offered = [combo.itemText(index) for index in range(combo.count())]
+    assert offered == ['SATURN', 'SIM-BODY-2']
+
+
+def _three_bodies_with_planet(model: Any, planet: str) -> Any:
+    """Load three unnamed bodies and a ring system around ``planet``; return the scene."""
+    bodies = [{'semi_a_px': 5.0, 'semi_b_px': 5.0} for _ in range(3)]
+    _loaded(model, dict(_FULL_RING_SYSTEM, planet=planet), bodies=bodies)
+    return model.sim_params
+
+
+def test_deleting_an_earlier_body_keeps_the_ring_planet_on_its_body(model: Any) -> None:
+    """The third body is the planet; after the first is deleted it is named by position 2."""
+    scene = _three_bodies_with_planet(model, 'SIM-BODY-3')
+    model.object_tabs.delete_object('body', 0)
+    assert scene['ring_system']['planet'] == 'SIM-BODY-2'
+
+
+def test_deleting_the_ring_planet_drops_the_reference(model: Any) -> None:
+    """A reference to a deleted body is dropped, not moved to the body that took its name."""
+    scene = _three_bodies_with_planet(model, 'SIM-BODY-2')
+    model.object_tabs.delete_object('body', 1)
+    assert 'planet' not in scene['ring_system']
+
+
+def test_renaming_the_ring_planet_carries_the_reference(model: Any) -> None:
+    """Renaming the body the rings circle moves ``ring_system.planet`` to the new name."""
+    scene = _three_bodies_with_planet(model, 'SIM-BODY-2')
+    names_before = ring_planet_choices(scene)
+    scene['bodies'][1]['name'] = 'TITAN'
+    model.object_tabs._follow_ring_planet(names_before, None)
+    assert scene['ring_system']['planet'] == 'TITAN'
+
+
+def test_renaming_the_ring_planet_refreshes_the_planet_row_and_survives_a_ring_edit(
+    model: Any,
+) -> None:
+    """Renaming the planet body shows the new name in the planet row at once.
+
+    The row's choices and its selection both follow, so an edit of another ring system key
+    saves the new name rather than writing the old one back.
+    """
+    scene = _three_bodies_with_planet(model, 'SIM-BODY-2')
+    row = model.object_tabs.body_panels[1].rows()['name']
+    row.set_check.setChecked(True)
+    row.editor.setText('TITAN')
+    row.editor.editingFinished.emit()
+    combo = model.object_tabs.ring_system_panel.controls.all_rows()['planet'].editor
+    offered = [combo.itemText(index) for index in range(combo.count())]
+    assert offered == ['SIM-BODY-1', 'TITAN', 'SIM-BODY-3']
+    assert combo.currentText() == 'TITAN'
+    center = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_v']
+    center.editor.setValue(center.editor.value() + 1.0)
+    assert scene['ring_system']['planet'] == 'TITAN'

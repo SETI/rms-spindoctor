@@ -60,6 +60,7 @@ _FULL_SCENE: dict[str, Any] = {
     'ring_epoch': 50.0,
     'sky_counts': {'a': -3.0, 'b': 0.35, 'density_factor': 8.0, 'diffuse_e_per_px': 2.5},
     'star_catalog_scatter_px': 0.4,
+    'sun': {'illumination_angle': 30.0, 'phase_angle': 20.0},
     'expected': {
         'status': 'success',
         'confidence_tier': 'high',
@@ -105,6 +106,7 @@ _FULL_SCENE: dict[str, Any] = {
         'exposure_ref_sec': 1.0,
         'quantization': 'exact',
         'missing_data_rate': 0.01,
+        'star_color_mag_per_bv': 0.3,
     },
     'artifacts': {
         'instrument_defaults': True,
@@ -208,12 +210,10 @@ _FULL_SCENE: dict[str, Any] = {
             'center_v': 64.0,
             'center_u': 64.0,
             'opening_deg_obs': 35.0,
-            'opening_deg_sun': 25.0,
             'node_deg': 20.0,
         },
         'range_km': 2000.0,
         'km_per_pixel': 100.0,
-        'phase_deg': 40.0,
         'features': [
             {
                 'name': 'RingA',
@@ -250,7 +250,6 @@ _FULL_SCENE: dict[str, Any] = {
         ],
         'azimuthal': {
             'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
-            'shadow': {'start_deg': 100.0, 'extent_deg': 40.0, 'darkness': 0.9},
             'spokes': {
                 'count': 3,
                 'r_inner_px': 90.0,
@@ -634,6 +633,20 @@ def test_load_full_scene_syncs_star_asymmetry_controls(
     assert model._expected_panel.controls.block() == model.sim_params['expected']
 
 
+def test_load_full_scene_fills_the_sun_panel(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
+) -> None:
+    """Loading the full scene shows its Sun in the Sun panel."""
+    src = tmp_path / 'full.yaml'
+    save_sim_scene(_FULL_SCENE, src)
+    monkeypatch.setattr(
+        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
+    )
+    _no_critical(monkeypatch)
+    model.scene_files.load()
+    assert model._sun_panel.controls.block() == _FULL_SCENE['sun']
+
+
 def _key_paths(value: Any, prefix: str = '') -> set[str]:
     """Collect every nested mapping key of ``value`` as a dotted path.
 
@@ -675,7 +688,7 @@ _KEYS_WITHOUT_CONTROLS = {
     # Overrides of the camera's published values, set in YAML only.
     'instrument_config': 'set in YAML only',
     # Key paths declared equal on purpose in the scene and in instrument_config, which
-    # is set in YAML only.
+    # is set in YAML only; the General tab lists the declarations and removes them only.
     'published_equals_truth': 'set in YAML only',
     # Each navigation technique's expected result, keyed by technique name.
     'expected.techniques': 'set in YAML only',

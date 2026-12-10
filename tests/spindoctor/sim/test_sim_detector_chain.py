@@ -200,7 +200,7 @@ def test_instrument_defaults_adopt_the_fitted_cosmic_ray_terms(
     ) == pytest.approx(expected)
 
 
-def test_cosmic_ray_scene_value_activates_the_stage() -> None:
+def test_cosmic_ray_noise_key_activates_the_stage() -> None:
     """A scene noise value still turns the cosmic-ray stage on."""
 
     resolved = settings_for(

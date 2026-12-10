@@ -37,10 +37,12 @@ from spindoctor.ui.sim_editor.full_render import FullRender, render_full_frame
 from spindoctor.ui.sim_editor.global_fields import (
     NEW_SCENE_RANDOM_SEED,
     PsfPreview,
+    TruthDeclarationsPanel,
     build_expected_panel,
     build_general_panel,
     build_sky_counts_panel,
     build_spk_error_panel,
+    build_sun_panel,
 )
 from spindoctor.ui.sim_editor.optics import build_optics_panel, build_oversample_panel
 from spindoctor.ui.sim_editor.render_display import RenderDisplay
@@ -138,13 +140,17 @@ class CreateSimulatedImageModel(QMainWindow):
         self._spk_error_panel = build_spk_error_panel(scene, self._on_panel_edited)
         self._artifacts_panel = ArtifactsPanel(scene=scene, on_edit=self._on_panel_edited)
         self._general_panel = build_general_panel(scene, self._on_panel_edited)
+        self._sun_panel = build_sun_panel(scene, self._on_panel_edited)
         self._sky_counts_panel = build_sky_counts_panel(scene, self._on_panel_edited)
         self._expected_panel = build_expected_panel(scene, self._on_panel_edited)
+        self._declarations_panel = TruthDeclarationsPanel(scene, self._on_panel_edited)
         self._scene_panels: list[ScenePanel] = [
             self._general_panel,
             self._spk_error_panel,
+            self._sun_panel,
             self._sky_counts_panel,
             self._expected_panel,
+            self._declarations_panel,
             self._detector_panel,
             self._noise_panel,
             self._artifacts_panel,
@@ -163,8 +169,10 @@ class CreateSimulatedImageModel(QMainWindow):
         gen_layout.addRow(self._general_panel.widget)
         gen_layout.addRow(self._spk_error_panel.widget)
         gen_layout.addRow(self.psf_preview.group)
+        gen_layout.addRow(self._sun_panel.widget)
         gen_layout.addRow(self._sky_counts_panel.widget)
         gen_layout.addRow(self._expected_panel.widget)
+        gen_layout.addRow(self._declarations_panel.widget)
         # The General tab scrolls, so its rows keep their height on a short window.
         general_scroll = QScrollArea()
         general_scroll.setWidgetResizable(True)

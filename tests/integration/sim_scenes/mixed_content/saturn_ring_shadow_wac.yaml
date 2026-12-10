@@ -1,0 +1,82 @@
+schema_version: 2
+scene_name: saturn_ring_shadow_wac
+instrument: coiss_wac
+size_v: 512
+size_u: 512
+random_seed: 7
+exposure_sec: 0.3
+# A whole-system frame on the Cassini WAC read out summed 2 by 2 (SUM2), with the
+# planet's shadow across the rings: the Saturn and the C, B, and A rings of
+# saturn_rings_wac, with the ring system's planet set to SATURN.  Saturn's pole is the
+# ring pole, and one Sun lights the planet and the rings, 20.2 degrees above the rings'
+# lit face at a 50 degree phase angle.  The planet's shadow crosses the far side of all
+# three rings to the left of the planet, its edges straight lines that cut each ring
+# edge at a different longitude, and the rings' shadow lies in a dark band across the
+# planet just south of the rings.
+#
+# RingEdgeNav carries the fused answer and lands 0.06 to 0.31 px off over the 24 draws.
+# The same frame without the ring planet, and so without the shadows, lands 0.01 to
+# 0.08 px off.  The navigator's simulated ring model predicts the ring edges inside the
+# shadow as well (#897).  BodyDiscCorrelateNav lands 0.15 to 0.16 px off, BodyLimbNav
+# 0.15 to 0.29 px, and RingAnnulusNav 0.04 to 0.05 px.  BodyBlobNav lands 6.22 to
+# 6.24 px off at confidence 0.4 and does not flag it (#975).  The frame is a high-tier
+# success on all 24 draws.
+#
+# The pointing error is a WAC-sized one, pointing down and to the left, and the twist
+# is the WAC's measured -0.0115 degrees, unfit, as the camera ships.
+artifacts:
+  instrument_defaults: true
+detector:
+  binning: 2
+sun:
+  illumination_angle: 80.0
+  phase_angle: 50.0
+bodies:
+  - name: SATURN
+    center_v: 270.0
+    center_u: 250.0
+    semi_a_px: 80.3
+    semi_b_px: 89.0
+    semi_c_px: 89.0
+    sub_observer_lat_deg: 20.0
+    rotation_z: 180.0
+    illumination_angle: 80.0
+    phase_angle: 50.0
+    range_km: 5600000.0
+ring_system:
+  planet: SATURN
+  range_km: 5600000.0
+  km_per_pixel: 677.0
+  geometry:
+    center_v: 270.0
+    center_u: 250.0
+    opening_deg_obs: 20.0
+    node_deg: 0.0
+  features:
+    - name: C_RING
+      kind: ringlet
+      tau: 0.1
+      width_px: 25.2
+      orbit: {a_px: 123.5, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+    - name: B_RING
+      kind: ringlet
+      tau: 1.5
+      width_px: 37.7
+      navigable: true
+      orbit: {a_px: 154.8, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+    - name: A_RING
+      kind: ringlet
+      tau: 0.6
+      width_px: 21.8
+      navigable: true
+      orbit: {a_px: 191.1, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+offset_v: 0.94
+offset_u: -1.38
+offset_rotation_deg: -0.0115
+expected:
+  status: success
+  techniques:
+    fused:
+      tolerance: {error_px: 0.099, worst_px: 0.312, spread_px: 0.256, margin_px: 0.07}
+    BodyBlobNav:
+      known_error: {smallest: 6.221, largest: 6.236, margin: 0.05, low: 6.171, high: 6.286}

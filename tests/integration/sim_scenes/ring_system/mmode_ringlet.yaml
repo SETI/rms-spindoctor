@@ -17,7 +17,6 @@ ring_system:
     center_v: 110.0
     center_u: 110.0
     opening_deg_obs: 65.0
-    opening_deg_sun: 65.0
     node_deg: 15.0
   features:
     - name: BRINGEDGE

@@ -144,7 +144,21 @@ coiss_nac:
     full_well_dn: 4095.0
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
-    dark_current_e_per_sec: 5.0  # estimated (dark dominated by residual bulk image)
+    # Fitted 2026-12-09 on the raw 12-bit full-frame dark frames (shutter disabled)
+    # of COISS_2019, COISS_2041, COISS_2069, and COISS_2114 (2006-005, 2008-021,
+    # 2011-182, 2017-171), 20 to 37 frames per camera at gain state 2 (29 e-/DN
+    # on the label; 30 here), 0 to 1200 s.  The frame median rises about 10 DN
+    # from 32 to 1200 s, but the rise slows from 1.3 to 0.09 e-/s between
+    # exposure steps because the bias settles after power-up.  Each series is
+    # fitted frame by frame in time order as bias = a + A exp(-t / tau) plus
+    # rate times exposure (10% trimmed frame mean, tau 1,000-2,300 s).  The
+    # rate is 0.099, 0.107, and 0.113 e-/s on the NAC series of 2008, 2011, and
+    # 2017, and 0.09, 0.095, and 0.097 e-/s on the WAC series of 2006, 2008,
+    # and 2011 (28 e-/DN), so the dark current is 0.1 e-/s in both cameras.
+    # The 2006 NAC series is left out (its 1200 s frames break the settling
+    # curve; a straight line gives 0.11 e-/s).  The residual bulk image of
+    # science frames is not modeled.
+    dark_current_e_per_sec: 0.1
     # Fitted 2026-11-06 in closed loop: dark raw NAC frames rendered at the
     # cohort's exposures and run through the FOM 6 spike detector match the
     # 12-bit dark-sky cohort frames.  Those frames flag about 120-270 spikes per
@@ -578,7 +592,8 @@ coiss_wac:
     full_well_dn: 4095.0
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
-    dark_current_e_per_sec: 5.0
+    # The WAC dark current is fitted with the NAC's, see above.
+    dark_current_e_per_sec: 0.1
     # The NAC's fitted cosmic-ray terms: the two cameras share the CCD and its
     # readout.  The WAC's one 12-bit dark frame (a 26 s star field) flags 1,817
     # spikes per megapixel, above the ~640 these terms deposit, with its stars

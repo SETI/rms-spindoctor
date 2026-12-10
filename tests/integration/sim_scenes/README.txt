@@ -29,7 +29,9 @@ Scene classes
   noise_sweep                 - a fixed scene at varying read-noise level
   smear_sweep                 - varying star smear
   range_sweep                 - a body at varying apparent size / distance
-  multi_body_geometry         - controlled multi-body arrangements
+  multi_body_geometry         - controlled multi-body arrangements, among
+                                them a predicted moon beside a bright moon
+                                the navigator is not told about
   algorithmic_invariants      - clean planted-offset scenes for unit recovery
   regression                  - pinned scenes reproducing fixed defects
   artifact_sweep              - planted-offset scenes under modest structured
@@ -39,7 +41,9 @@ Scene classes
   star_confounder             - one/two/three navigable stars in fields of
                                 non-navigable confounders (the 1/2/3-star lock
                                 regimes), plus a saturated-star and a double-star
-                                scene; the navigator recovers the offset within a
+                                scene, and a star field beside a moon under
+                                a pixel across that the navigator is not told
+                                about; the navigator recovers the offset within a
                                 tolerance that absorbs any centroid bias
   ring_system                 - optical-depth ring systems exercising the
                                 perturbed-orbit and clutter machinery: a
@@ -195,13 +199,19 @@ out.
   closest_planet   (str, optional)   ring-model planet (default SATURN)
   time, ring_epoch (float, opt)      TDB seconds for ring calculations
   bodies           (list, optional)  per-body params (see below)
+  sun              (mapping, opt)    the Sun's direction (illumination_angle,
+                                     phase_angle), which lights the ring system
+                                     and the planet it circles
   ring_system      (mapping, opt)    the optical-depth ring system: a shared
                                      geometry block (center_v/u, opening_deg_obs,
-                                     opening_deg_sun, node_deg), optional
-                                     range_km / km_per_pixel (per-pixel depth
-                                     ordering against bodies) and phase_deg,
+                                     node_deg, projection), optional range_km /
+                                     km_per_pixel (per-pixel depth ordering
+                                     against bodies, and the camera's distance
+                                     in a perspective view) and planet (the body
+                                     the rings circle, which casts and receives
+                                     shadows),
                                      a features list, and truth-side azimuthal
-                                     (modulation / spokes / shadow) and moonlets
+                                     (modulation / spokes) and moonlets
                                      blocks.  Each feature carries kind (ringlet
                                      | gap | edge | ramp | wave), tau, the
                                      kind-specific shape keys (width_px, side,
@@ -277,7 +287,10 @@ out.
                                      signal_full_scale_frac (the fraction of the well
                                      a signal of 1.0 fills), exposure_ref_sec,
                                      missing_data_rate (the fraction of pixels lost in
-                                     the downlink), quantization
+                                     the downlink), star_color_mag_per_bv (the
+                                     magnitudes brighter each star renders per
+                                     magnitude of B-V above 0.65; default 0),
+                                     quantization
                                      (exact | 8bit | uneven_12bit | sqrt_lut | ls8b |
                                      contour_8bit), downlink_table (the table, by
                                      name, sqrt_lut decodes through; one the
@@ -401,7 +414,7 @@ Every body key is optional.  The geometry keys are what the navigator knows:
                        pixel, which only the navigator reads
   mesh_lumpiness       (polyhedral_mesh) the relief amplitude, a number: the
                        non-ellipsoidal relief's RMS is mesh_lumpiness / 8 of
-                       the radius (default 0.3)
+                       the radius (0 to 1, default 0.3)
   mesh_seed            (polyhedral_mesh) which irregular shape, an integer
                        (default 0)
   mesh_n_lat,          (polyhedral_mesh) the tessellation, in latitude and
@@ -479,6 +492,13 @@ predict the same body at a different pose_euler_deg for a pose disagreement.
 The override never changes the center, so the predicted body stays at the
 unshifted position the planted offset is measured from.
 
+A body set navigable: false is drawn, and it hides what lies behind it, but
+the boundary filter leaves it out of nav_params, so the navigator never
+models it, like a moon missing from the navigator's body list.  The render's
+truth records the flag for every body.  A body may be smaller than a pixel:
+it carries the light its whole disc reflects, and below a pixel across that
+light is spread by the PSF as a star's is.
+
 The planted offset_v/offset_u is applied as the rendered offset, so a navigator
 predicting the unshifted geometry must recover it.
 
@@ -538,18 +558,21 @@ Each length and angle key in the ring_system block names its unit, apart from
 geometry.center_v and center_u, which are image-pixel positions (pixel
 corners).  A length ending in _px is in ring-plane pixels: a distance in the
 ring plane, measured in detector pixels.  It may run radially (a_px, width_px)
-or along the orbit (the edge wave's wavelength_px).  It projects to that many
-image pixels along the line of nodes and is foreshortened by sin(B) across it,
-so on a face-on ring (opening angle 90) it is a plain image distance.  The one
+or along the orbit (the edge wave's wavelength_px).  In an orthographic view it
+projects to that many image pixels along the line of nodes and is foreshortened by
+sin(B) across it, so on a face-on ring (opening angle 90) it is a plain image
+distance.  A perspective view scales it by the camera's distance to that point, so
+the lengths vary across the frame.  The one
 exception is a moonlet's radius_px, the radius of its disc in image pixels: the
 disc is drawn on the sky, so it isn't foreshortened.  Every angle is in
 degrees and carries _deg in its name.  Every longitude is measured in the ring
 plane from the ascending node.
 
-  ring_system           phase_deg (the solar phase angle), range_km,
-                        km_per_pixel
+  sun                   illumination_angle, phase_angle
+  ring_system           planet, range_km, km_per_pixel
   geometry              center_v, center_u (pixel corners), opening_deg_obs,
-                        opening_deg_sun, node_deg
+                        node_deg, projection (orthographic, the default, or
+                        perspective, which needs range_km and km_per_pixel)
   features[]            width_px, side, wavelength_px,
                         density_wave_damping_px (the shape keys; see the
                         table below), tau, albedo, phase_g
@@ -576,7 +599,6 @@ plane from the ascending node.
   azimuthal.modulation  amplitude, m (an integer of at least 1, default 1),
                         brightness_peak_longitude_deg (the longitude of a
                         brightness peak)
-  azimuthal.shadow      start_deg, extent_deg, darkness
   azimuthal.spokes      count, r_inner_px, r_outer_px, contrast, width_deg
   moonlets[]            a_px, lam_deg, radius_px (in image pixels), amplitude,
                         and a propeller {length_deg, width_px, contrast}

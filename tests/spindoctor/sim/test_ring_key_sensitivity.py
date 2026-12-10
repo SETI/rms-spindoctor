@@ -24,6 +24,7 @@ from spindoctor.nav_model.simulated.predicted_ring import create_predicted_ring_
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
+from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 _SIZE = 200
@@ -73,10 +74,8 @@ def _scene() -> dict[str, Any]:
                 'center_v': 101.3,
                 'center_u': 98.7,
                 'opening_deg_obs': 35.0,
-                'opening_deg_sun': 25.0,
                 'node_deg': 20.0,
             },
-            'phase_deg': 30.0,
             'features': [
                 {'name': 'SHEET', 'kind': 'edge', 'tau': 0.8, 'orbit': _orbit(150.0)},
                 {
@@ -180,8 +179,9 @@ def _predictions(scene: dict[str, Any]) -> list[NDArrayBoolType]:
             feature,
             center_v=center_v,
             center_u=center_u,
-            opening_deg_obs=geometry.opening_deg_obs,
-            node_deg=0.0 if geometry.node_deg is None else geometry.node_deg,
+            projection=RingProjection(
+                geometry.opening_deg_obs, 0.0 if geometry.node_deg is None else geometry.node_deg
+            ),
             km_per_pixel=1.0,
             time=scene['time'],
             epoch=scene['ring_epoch'],

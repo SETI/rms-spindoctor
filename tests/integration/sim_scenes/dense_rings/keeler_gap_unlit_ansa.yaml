@@ -83,13 +83,14 @@ artifacts:
 detector:
   filter: CL1+IR3
 bodies: []
+sun:
+  illumination_angle: 52.240694
+  phase_angle: 82.1
 ring_system:
-  phase_deg: 82.1
   geometry:
     center_v: 56898.31
     center_u: -399381.74
     opening_deg_obs: -12.83
-    opening_deg_sun: 26.67
     node_deg: 8.0
   features:
     - name: KEELER

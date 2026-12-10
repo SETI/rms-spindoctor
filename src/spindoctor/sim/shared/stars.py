@@ -71,25 +71,22 @@ def star_record(
     star: IdealizedStar,
     *,
     index: int,
-    default_v: float,
-    default_u: float,
+    frame_shape_vu: tuple[int, int],
 ) -> MutableStar:
     """Build one catalog star record from a typed scene star.
 
-    The scene's ``v`` / ``u`` (and the defaults standing in for them) are
-    already the pixel corner coordinate :class:`~spindoctor.support.types.MutableStar`
-    declares, on whatever grid the caller's scene values describe, so they
-    are copied through unchanged.  ``move_v`` / ``move_u`` are displacements
-    and so need no conversion either.
+    The star's position (:meth:`~spindoctor.sim.scene.idealized.IdealizedStar.position_vu`)
+    is the pixel corner coordinate that :class:`~spindoctor.support.types.MutableStar`
+    declares, on whatever grid the caller's frame shape describes, so it is copied
+    through unchanged.  ``move_v`` / ``move_u`` are displacements, so they are copied
+    through unchanged too.
 
     Parameters:
         star: One scene ``stars`` entry (only its idealized fields are read).
         index: Zero-based position in the scene's star list; drives the
             record's unique number and default name.
-        default_v: V position in pixel corner coordinates used when the entry has no ``v``
-            (frame center).
-        default_u: U position in pixel corner coordinates used when the entry has no ``u``
-            (frame center).
+        frame_shape_vu: The frame's ``(v, u)`` size, in pixels, whose center is the
+            position of a star whose entry leaves ``v`` or ``u`` out.
 
     Returns:
         A fully populated star record at the unshifted catalog position, in
@@ -98,10 +95,9 @@ def star_record(
     record = cast(MutableStar, Star())
     record.unique_number = index + 1
     record.catalog_name = DEFAULT_CATALOG_NAME if star.catalog_name is None else star.catalog_name
-    record.pretty_name = f'SIM-{index + 1}' if star.name is None else star.name
+    record.pretty_name = star.name_at(index)
     record.name = record.pretty_name
-    record.v = float(default_v if star.v is None else star.v)
-    record.u = float(default_u if star.u is None else star.u)
+    record.v, record.u = star.position_vu(frame_shape_vu)
     record.move_v = float(0.0 if star.move_v is None else star.move_v)
     record.move_u = float(0.0 if star.move_u is None else star.move_u)
     record.vmag = float(DEFAULT_VMAG if star.vmag is None else star.vmag)

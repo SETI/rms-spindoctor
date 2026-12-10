@@ -898,7 +898,7 @@ keeps its brightness relative to the disc.
   navigate on the planet, and the navigator models the rings only as an annulus,
   which it flags spurious, so the scene marks no ring navigable. As on the real
   frame, the disc correlation passes its quality threshold and the limb fit
-  runs. Over 24 draws the answer lands 0.13 to 0.60 px off, at medium
+  runs. Over 24 draws the answer lands 0.14 to 0.60 px off, at medium
   confidence.
 - ``vgiss_2_nac_star_field``: the Pleiades field of the library frame C1205021 at
   0.48 s, offset 49 px. With the camera's measured star zero point, the star-field

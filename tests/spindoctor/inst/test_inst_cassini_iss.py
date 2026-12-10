@@ -836,7 +836,8 @@ def test_a_tour_era_label_states_every_keyword_the_attributes_read() -> None:
     The attributes are written out rather than read from the label, so a tour-era label
     carrying a keyword no attribute holds would drop it in silence.  This is what says so
     instead: the six are the ones that do not describe the exposure, and a seventh would
-    fail here.
+    fail here.  The keywords are read from the host's ``header_dict``, the VICAR label
+    as the file writes it, nulls included.
     """
     obs = obstcoiss.ObsCassiniISS.from_file(URL_CASSINI_ISS_RHEA_01)
     stated = set(_property_block_keywords(obs.subfields['header_dict']))

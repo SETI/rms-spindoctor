@@ -273,7 +273,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 90.0,
-                    'opening_deg_sun': 90.0,
                     'node_deg': 0.0,
                 },
                 'features': [
@@ -309,7 +308,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 50.0,
-                    'opening_deg_sun': 50.0,
                     'node_deg': 30.0,
                 },
                 'features': [
@@ -351,7 +349,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 65.0,
-                    'opening_deg_sun': 65.0,
                     'node_deg': 15.0,
                 },
                 'features': [
@@ -381,7 +378,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 90.0,
-                    'opening_deg_sun': 90.0,
                     'node_deg': 0.0,
                 },
                 'features': [
@@ -417,7 +413,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 90.0,
-                    'opening_deg_sun': 90.0,
                     'node_deg': 0.0,
                 },
                 'features': [
@@ -449,6 +444,75 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
             },
         ),
         {'gamma': 1.2},
+    ),
+    # Saturn and its rings on a Cassini WAC frame read out summed 2 by 2, as in the
+    # saturn_ring_shadow_wac scene: 20 degrees above the ring plane, one Sun at 50
+    # degrees of phase and 20.2 degrees above the rings' lit face (illumination angle 80).
+    (
+        'ring_planet_shadows',
+        _scene(
+            [
+                _ellipsoid(
+                    name='SATURN',
+                    center_v=270.0,
+                    center_u=250.0,
+                    semi_a_px=80.3,
+                    semi_b_px=89.0,
+                    semi_c_px=89.0,
+                    illumination_angle=80.0,
+                    phase_angle=50.0,
+                    range_km=5600000.0,
+                    sub_observer_lat_deg=20.0,
+                    rotation_z=180.0,
+                )
+            ],
+            instrument='coiss_wac',
+            size_v=512,
+            size_u=512,
+            exposure_sec=0.3,
+            artifacts={'instrument_defaults': True},
+            detector={'binning': 2},
+            sun={'illumination_angle': 80.0, 'phase_angle': 50.0},
+            ring_system={
+                'planet': 'SATURN',
+                'range_km': 5600000.0,
+                'km_per_pixel': 677.0,
+                'geometry': {
+                    'projection': 'perspective',
+                    'center_v': 270.0,
+                    'center_u': 250.0,
+                    'opening_deg_obs': 20.0,
+                    'node_deg': 0.0,
+                },
+                'features': [
+                    {
+                        'name': 'C_RING',
+                        'kind': 'ringlet',
+                        'tau': 0.1,
+                        'albedo': 2.0,
+                        'width_px': 25.2,
+                        'orbit': {'a_px': 123.5},
+                    },
+                    {
+                        'name': 'B_RING',
+                        'kind': 'ringlet',
+                        'tau': 1.5,
+                        'albedo': 2.0,
+                        'width_px': 37.7,
+                        'orbit': {'a_px': 154.8},
+                    },
+                    {
+                        'name': 'A_RING',
+                        'kind': 'ringlet',
+                        'tau': 0.6,
+                        'albedo': 2.0,
+                        'width_px': 21.8,
+                        'orbit': {'a_px': 191.1},
+                    },
+                ],
+            },
+        ),
+        {'gamma': 1.2, 'high_percentile': 100.0},
     ),
     (
         'star_field',
@@ -567,7 +631,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 90.0,
-                    'opening_deg_sun': 90.0,
                     'node_deg': 0.0,
                 },
                 # The moon sits in front of the ring (physical depths).

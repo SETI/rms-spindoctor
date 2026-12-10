@@ -10,7 +10,8 @@ renderer imports from the scene types; the rest are values the renderer writes w
 reads the key, and this test is what holds those to the declarations.  The keys of a body's
 ``nav_override`` are left out: the renderer never reads them, and they are the body's
 own idealized keys, which the test covers on the body.  So are a ring feature's
-``navigable`` and ``declared_orbit_sigma``, which only the navigator reads.  A key every
+``navigable`` and ``declared_orbit_sigma``, which only the navigator reads, and a body's
+``navigable``, which the boundary filter reads and the frame does not.  A key every
 ring feature kind shares is declared once, so it is tested on the first kind; each other
 kind is tested on the keys of its own.
 """
@@ -26,6 +27,7 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_bloc
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.declare import declaration_of, declared_value, typed_blocks
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_optics import OpticsSmear, OpticsStrayLight
 from spindoctor.sim.scene.truth_ring import RingFeature
 from spindoctor.support.types import NDArrayFloatType
@@ -80,7 +82,7 @@ _BASE = frame_scene(
         'ghosts': [{'dv_px': 4.0, 'du_px': 3.0, 'amplitude': 0.1, 'defocus_sigma': 1.5}],
         'stray_light': {'amplitude': 0.05, 'direction_deg': 30.0, 'model': 'radial'},
     },
-    detector={'binning': 2},
+    detector={'binning': 2, 'star_color_mag_per_bv': 0.3},
     sky_counts={'a': -2.5, 'b': 0.4, 'density_factor': 3.0, 'diffuse_e_per_px': 5.0},
 )
 
@@ -161,6 +163,9 @@ _BODY_BASE = frame_scene(
 # The keys of a ring feature that only the navigator reads: whether it is told about the
 # feature, and the error bars it is told.  The render never reads them.
 _NAVIGATOR_ONLY_FEATURE_KEYS = frozenset({'navigable', 'declared_orbit_sigma'})
+# The body key that decides whether the navigator is told about the body, which leaves
+# the frame unchanged.
+_NAVIGATOR_ONLY_BODY_KEYS = frozenset({'navigable'})
 
 # The base of the ring keys: a tilted, lit ring system that sets every ring key to a
 # value other than its default, around a body just behind the ring plane's center, so
@@ -228,14 +233,11 @@ _RING_BASE = frame_scene(
             },
         ],
         opening_deg_obs=40.0,
-        opening_deg_sun=25.0,
         node_deg=20.0,
         range_km=1.0e6,
         km_per_pixel=1000.0,
-        phase_deg=30.0,
         azimuthal={
             'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 40.0},
-            'shadow': {'start_deg': 60.0, 'extent_deg': 40.0, 'darkness': 0.7},
         },
         moonlets=[{'a_px': 12.5, 'lam_deg': 100.0, 'amplitude': 0.6, 'radius_px': 2.0}],
     ),
@@ -289,6 +291,10 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
         )
     },
     ('bodies', 0, 'pose_scatter', 'sigma_deg'): {('bodies', 0): _FULL_MESH_BODY},
+    # The base system draws in perspective, so writing the default projection changes it.
+    ('ring_system', 'geometry', 'projection'): {
+        ('ring_system', 'geometry', 'projection'): 'perspective'
+    },
 }
 
 
@@ -324,6 +330,8 @@ def _defaulted(
         if name == 'nav_override' or (only is not None and name not in only):
             continue
         if issubclass(cls, RingFeature) and name in _NAVIGATOR_ONLY_FEATURE_KEYS:
+            continue
+        if issubclass(cls, Body) and name in _NAVIGATOR_ONLY_BODY_KEYS:
             continue
         path = (*prefix, name)
         declared = declaration_of(item)
@@ -392,7 +400,12 @@ def _with_outer_orbit(scene: dict[str, Any], position: int) -> dict[str, Any]:
 
 def _base_for(path: Path) -> dict[str, Any]:
     """The base scene with the keys the key at ``path`` needs to be read."""
-    bases = {'bodies': _BODY_BASE, 'ring_system': _RING_BASE, 'artifacts': _ARTIFACTS_BASE}
+    bases = {
+        'bodies': _BODY_BASE,
+        'ring_system': _RING_BASE,
+        'sun': {**_RING_BASE, 'sun': {'illumination_angle': 30.0, 'phase_angle': 20.0}},
+        'artifacts': _ARTIFACTS_BASE,
+    }
     scene = bases.get(str(path[0]), _BASE)
     for needed, value in _CONTEXT.get(path, {}).items():
         scene = _with(scene, needed, value)

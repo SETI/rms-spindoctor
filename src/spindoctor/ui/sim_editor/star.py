@@ -17,24 +17,12 @@ from typing import Any
 from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.fields import default_star_name
 from spindoctor.sim.scene.truth import Star
 from spindoctor.sim.shared.stars import DEFAULT_PSF_SIZE
 from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldRow, scrolled
 
-__all__ = ['StarPanel', 'default_star_name', 'star_effective_values', 'star_position']
-
-
-def default_star_name(index: int) -> str:
-    """The name that the renderer gives an unnamed star from its position in the list.
-
-    Parameters:
-        index: The star's zero-based position in the scene's ``stars`` list.
-
-    Returns:
-        ``SIM-<index + 1>``.
-    """
-    return f'SIM-{index + 1}'
+__all__ = ['StarPanel', 'star_effective_values', 'star_position']
 
 
 def star_position(star: Mapping[str, Any], frame: Mapping[str, Any]) -> tuple[float, float]:
@@ -50,9 +38,7 @@ def star_position(star: Mapping[str, Any], frame: Mapping[str, Any]) -> tuple[fl
     Returns:
         The ``(v, u)`` position in pixel corner coordinates.
     """
-    v = float(scene_value(star, 'v', frame['size_v'] / 2.0))
-    u = float(scene_value(star, 'u', frame['size_u'] / 2.0))
-    return v, u
+    return float(star.get('v', frame['size_v'] / 2.0)), float(star.get('u', frame['size_u'] / 2.0))
 
 
 def star_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any]:

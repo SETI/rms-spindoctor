@@ -297,7 +297,10 @@ the two renderers by the body's shape model and puts a body that states no cente
 the frame center, as the renderer does. The haze model's own envelope is a disc of
 the predicted radius, which it paints for itself.
 :class:`~spindoctor.nav_model.simulated.stars.NavModelStarsSimulated` builds its
-catalog star records directly.
+catalog star records with the shared star record builder. The haze model places each
+star it masks at
+:meth:`~spindoctor.sim.scene.idealized.IdealizedStar.position_vu`, as that builder
+does, and gives a star that leaves its magnitude out the builder's default magnitude.
 
 .. _sim-information-boundary:
 
@@ -314,8 +317,8 @@ pointing offset and roll, the RNG realization, the noise and stray-light blocks,
 crater terrain and the limb-relief field, the surface photometric law and
 opposition surge, the albedo and disc textures and transiting moons and their
 shadows, the mesh shading mode and per-frame pose scatter, the per-star PSF
-anomaly and planted catalog error, the background sky, and the ``nav_override``
-channel. **Test-only** keys are the
+anomaly and planted catalog error, the background sky, the ``nav_override``
+channel, and the per-body ``navigable`` flag. **Test-only** keys are the
 scene's declared navigation outcome (the ``expected`` block), read only by the
 integration suite's assertion machinery, and the ``published_equals_truth``
 list, read only by the validator; neither the renderer nor the navigator reads
@@ -343,6 +346,12 @@ applies where. The *channel* is structural:
   reach. Mypy checks every read. A body's ``nav_override`` is overlaid onto its
   idealized fields (the navigator sees what it *believes*, never the true values
   underneath), and a key that ``nav_override`` leaves out keeps the body's own value.
+  A body or star set ``navigable: false`` is left out of the view entirely. A body's
+  flag is a truth field, so the view's body type lacks a ``navigable`` field, and a
+  withheld body looks the same to navigator code as a body that was never planted,
+  with one exception: a later unnamed body keeps the name of its scene position, so
+  it is ``SIM-BODY-2`` behind a withheld first body where it would be ``SIM-BODY-1``
+  without it. The name matches the one the render's truth records.
   The view's types are frozen, and its top-level values are deep copies.
   Three values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as its ``binning`` field (1 when the scene sets
@@ -441,7 +450,8 @@ Sharing code is fine; sharing information is not
 Both sides deliberately call the same geometry helpers and the same idealized types --
 :mod:`spindoctor.sim.shared.ellipsoid`, :mod:`spindoctor.sim.shared.lighting`,
 :mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`,
-:mod:`spindoctor.sim.shared.ring_layout`, and :mod:`spindoctor.sim.shared.stars`.
+:mod:`spindoctor.sim.shared.ring_layout`, :mod:`spindoctor.sim.shared.ring_projection`,
+and :mod:`spindoctor.sim.shared.stars`.
 This is not a boundary leak; it is what makes the measurement clean. With
 shared conventions (the coordinate systems, the sign of ``dv``, edge
 rasterization, record defaults) the planted error is the *only* error in a recovery
@@ -455,7 +465,8 @@ Henyey-Greenstein phase function from that module, so a scattering asymmetry ``g
 means the same thing in both. The discipline the shared helpers follow: they never
 read the scene and never accept a truth key. Most take explicit geometry
 arguments. The star record builder (:func:`spindoctor.sim.shared.stars.star_record`)
-takes an :class:`~spindoctor.sim.scene.idealized.IdealizedStar` and the orbit builder
+takes an :class:`~spindoctor.sim.scene.idealized.IdealizedStar` and the frame size, and
+the orbit builder
 (:func:`spindoctor.sim.shared.ring.ring_orbit`) takes a feature's typed ``orbit``
 block. The ring layout builder
 (:func:`spindoctor.sim.shared.ring_layout.ring_feature_layout`) takes a typed ring
@@ -2441,6 +2452,16 @@ confounders are ``navigable: false`` catalog stars and the raised-brightness
 technique has to lock on the true subset while comparable-brightness clutter
 crowds its search window.
 
+Two scenes plant a moon the navigator is not told about. In
+``unresolved_moon_in_star_field`` a moon 0.8 px across, drawn as a point source a
+little brighter than the faintest of four catalog stars and 5.7 px from it, looks like
+an uncataloged star; every star technique keeps to the catalog stars over all 24 draws,
+and the fused error stays under 0.01 px. In ``unknown_moon_beside_body``
+(``multi_body_geometry``) a bright moon 14 px across sits 13 px past the limb of a
+predicted moon; the disc correlation, the limb fit, and the blob each give the same
+answer with the unknown moon removed, and the fused error is the Lambert template's
+pull toward the Sun, held to a band.
+
 The companion ``star_confounder_density`` sweep (``tests/integration/sim_sweeps/``)
 drives the breakdown: it walks the confounder field's ``density_factor`` from a
 clean frame up past the cliff on the one-star lock geometry, so the recovery goes
@@ -2516,10 +2537,8 @@ other twelve:
 - In ``titan_haze_limb``, the disc correlation reads the edge of a haze the
   navigator does not model as the limb and carries a medium-confidence success
   7.0 to 7.4 px wrong.
-- In ``mutual_grazing`` and ``mutual_half``, the disc template keeps a dark
-  outline that the image doesn't have, and the disc correlation lands on the
-  maximum of its high-pass surface, pulled by that outline and by the template
-  bias.
+- In ``mutual_grazing`` and ``mutual_half``, the disc correlation lands on the
+  maximum of its high-pass surface, pulled by the template bias.
 - In ``mutual_deep``, the far body's crescent and the template bias pull the disc
   correlation.
 - In ``keeler_gap_unlit_ansa``, the edge fit slides along nearly straight edges.
@@ -2779,8 +2798,9 @@ and ``pose_scatter`` are among the errors it plants.
 which builds the ellipsoid renderer's spec and draws the body through a shape cache.
 The ellipsoid renderer carves its craters with
 :mod:`~spindoctor.sim.render.bodies.craters`. Both paths end in
-:func:`~spindoctor.sim.render.bodies.placement.finish_single_body`, which moves the
-drawing into the frame (see :ref:`placing a body <sim-body-placement>`). The
+:func:`~spindoctor.sim.render.bodies.placement.place_single_body`, which moves the
+drawing into the frame (see :ref:`placing a body <sim-body-placement>`), and
+:func:`~spindoctor.sim.render.bodies.placement.composite_body` puts it over the image. The
 imports run one way. The dispatcher imports both renderers and the placement, the
 ellipsoid renderer imports the crater carving, and the mesh renderer imports the
 placement. No body module imports the dispatcher.
@@ -3310,7 +3330,7 @@ The navigator's predicted body is shaded on a grid four times finer than the
 detector's. A smooth body that states ``photometric_law: lambert`` and whose working
 grid has that same factor (oversample 4, the default for a scene with a point-spread
 function, or full anti-aliasing at oversample 1) is shaded exactly as the predicted
-body is. A scene that sets
+body is, unless it is small enough to be drawn on a fine grid of its own. A scene that sets
 another oversample factor samples the body differently from the navigator. On
 the calibrated disc sweep, shading the smooth disc at detector resolution gave
 the disc correlation a steady error of about 0.015 px.
@@ -3492,7 +3512,16 @@ scaled so that this non-ellipsoidal part has an RMS of exactly
 ``mesh_lumpiness / 8`` of the radius; the degree 2 part varies with the seed,
 at about two thirds of that on average. A lumpiness of 0.4
 therefore plants a non-ellipsoidal shape error of 5% of the radius RMS on every
-seed. The expected per-degree RMS shares, ``_BASE_DEGREE_RMS`` in the module
+seed. A scene refuses a lumpiness above 1. At 1 the farthest vertex measured 1.69
+times the unit radius at detail octaves 0, 2, and 4 (200 seeds each) and 1.60 at
+octaves 6 (20 seeds) and 8 (10 seeds), so the lumpiness alone keeps every vertex
+within twice the body's semi-axes. The renderer sizes a small mesh's drawing box from
+its farthest vertex after limb relief, which can add up to a tenth of the radius RMS,
+and pads it to whole pixels, so the limit bounds the box's size rather than fixing it
+at twice the body. The unit test repeats the check at octaves 0,
+2, and 4 on 60 seeds; the finer octaves take too long per mesh for the unit suite.
+
+The expected per-degree RMS shares, ``_BASE_DEGREE_RMS`` in the module
 (0.082, 0.092, 0.072, and 0.040 for degrees 2 to 5), are a convention for the
 simulator's bodies. They aren't fitted to any real body's shape spectrum.
 
@@ -3593,35 +3622,36 @@ Each per-body model knows the other bodies' idealized geometry and explicit
 nearer-or-farther depth order (``range_km`` in the sim; the inventory center
 range under SPICE), and from that it drops the hidden limb and terminator
 vertices from its predicted polylines, reports a ``visible_arc_fraction`` that
-falls with occlusion depth, and trims the hidden region out of the ``BODY_DISC``
-correlation template. So a mutual-event limb scores like the partial arc it is,
-and the disc correlator scores only against disc brightness the image carries.
+falls with occlusion depth, and trims the pixels that a nearer body covers whole out
+of the ``BODY_DISC`` correlation template. A limb pixel of the nearer body keeps the
+farther body's share of the light, as in the image. So a mutual-event limb scores like
+the partial arc it is, and the disc correlator scores only against disc brightness
+the image carries.
 Nothing reads a truth key: the occlusion is derived from the same idealized
 sibling geometry both models already hold.
 
-Over 16 noise seeds the limb fit lands 0.32 to 0.34 px from the planted offset on
-grazing overlap and 0.23 to 0.25 px on half overlap. The disc correlation lands on the
-maximum of its high-pass surface, 0.12 px off on grazing overlap (on 15 of the 16
-seeds) and 0.41 px on half overlap. Its composite template paints the near
-body over the far one wherever the near body touches a pixel, even partly, so the
-template keeps a dark outline at the near body's limb that the image no longer shows,
-and the outline pulls that maximum. With the template drawn by coverage, the same
-correlation lands within 0.02 px. Both
-scenes hold their fused errors, 0.105 to 0.112 px and 0.373 to 0.377 px, to bands. That is a
-statement about these simulated scenes, not a certification of real-frame accuracy: the
-sim renders an idealized occlusion the true optics only approximate. On the deep scene
+Over 24 noise draws the limb fit lands 0.12 to 0.14 px from the planted offset on
+grazing overlap and 0.18 to 0.19 px on half overlap, where it flags itself spurious on
+every draw. The disc correlation lands on the maximum of its high-pass surface, 0.355 px
+off on grazing overlap and 0.302 px on half overlap. Almost all of that error lies
+along v, toward the Sun: both bodies shade with the default lunar-Lambert law, and the
+navigator's Lambert template is biased on it (see :ref:`sim-photometric-laws`). On
+Lambert bodies the same correlation lands 0.07 px off. The scenes hold their fused
+errors, 0.317 to 0.320 px on grazing overlap and 0.302 px on half overlap, to bands.
+These are statements about the simulated scenes, and real frames may differ: the sim
+renders an idealized occlusion, which the true optics only approximate. On the deep scene
 the far body's disc is over 90 percent hidden, so its ``visible_lit_fraction`` collapses
 and its disc feature is dropped for low reliability. The far body's crescent still shows
 beside the near body's limb, and the disc template, which holds only the near body,
-leaves it out, so the crescent pulls the disc correlation about 0.25 px off. The limb fit
-runs on arcs the image actually shows -- the robust Tukey biweight loss is a second line
-of defense against a stray vertex, not the mechanism that carries the result -- and lands
-0.14 to 0.17 px off, but it flags itself spurious on every seed, and the disc correlation
-alone sets the answer. The deep scene holds that 0.24 to 0.26 px error to a band. No
-double-counting conflict arises. The mutual-event scenes pin the arc fractions and
-offsets so a regression toward hidden-arc lock-on fails loudly.
+leaves it out, so the crescent and the template bias pull the disc correlation 0.445 to
+0.452 px off. The limb fit runs on arcs that the image shows, and the robust Tukey
+biweight loss guards against a stray vertex. It lands 0.21 to 0.23 px off, but it flags
+itself spurious on every draw, and the disc correlation alone sets the answer. The deep
+scene holds that error to a band. All 24 draws of each scene are medium-tier
+successes. The mutual-event scenes pin the arc fractions and offsets so a regression
+toward hidden-arc lock-on fails loudly.
 
-.. The grazing and half scenes' template outline is issue 1099.
+.. The deep scene's crescent is issue 1050; the template bias is issue 1110.
 
 .. The deep scene's disc correlation error is tracked in issue 1050.
 
@@ -4208,11 +4238,10 @@ Two system-level truth blocks add non-navigable structure *crossing* the
 features:
 
 - ``azimuthal`` scales the emitted intensity only -- never tau, never the
-  transmission screen -- because all three of its members are
+  transmission screen -- because both of its members are
   albedo/illumination phenomena, not material density: ``modulation`` (a
-  low-frequency brightness asymmetry, the self-gravity-wake signature),
-  ``shadow`` (a planet-shadow wedge -- a strong, sharp, non-radial edge
-  crossing every feature it spans), and ``spokes`` (a seeded field of
+  low-frequency brightness asymmetry, the self-gravity-wake signature)
+  and ``spokes`` (a seeded field of
   azimuthally sharp, radially broad wedges drawn from the
   ``scene_radiance/ring_system/spokes`` stream; negative contrast gives the
   dark low-phase appearance). Stars behind a spoke are therefore *not*
@@ -4228,6 +4257,52 @@ spokes crossing a navigable band) and ``moonlet_propeller`` (an Encke-style
 non-navigable gap plus a bright propeller moonlet at its center) both
 recover the planted offset from the catalog edges alone, with the clutter
 present and unmodeled.
+
+**Shadows between the rings and the planet.** The scene's ``sun`` block lights
+the rings, and when the ring system gives its ``planet``, the Sun also casts
+the shadows between the two (:mod:`spindoctor.sim.render.rings.shadows`).
+Both shadows are cast in the ring frame, with the planet at the origin and its
+equator in the ring plane. The planet, an oblate spheroid, blocks sunlight in
+an elliptic cylinder that runs away from the Sun, and the planet's shadow on the
+rings is where that cylinder meets the ring plane. With the Sun above or below
+the ring plane, the cylinder meets the plane in an ellipse, so the shadow is the
+half of that ellipse away from the Sun: as wide as the planet, and closed by a
+rounded tip. The lower the Sun, the longer the shadow. For a spherical planet of
+radius ``R`` with the Sun 30 degrees above the rings, the tip lies ``2R`` from
+the planet's center. With the Sun in the ring plane, the shadow becomes a strip
+whose straight edges run parallel to the direction away from the Sun, and at
+ring radius ``r`` it spans ``asin(R / r)`` of longitude on either side of that
+direction: wide close to the planet and narrow farther out. The shadow scales
+the rings' emitted intensity by the lit fraction of each pixel and leaves the
+transmission as it is, so the rings hide the scene behind them as much inside
+the shadow as outside it.
+
+The rings' shadow on the planet follows the ray from each visible surface point
+toward the Sun. A point on the far side of the ring plane from the Sun keeps
+``exp(-tau / mu0)`` of its light, where ``tau`` is the optical depth where the
+ray crosses the ring plane and ``mu0`` is the sine of the angle between the
+Sun and the ring plane, on either side of it. A pixel whose crossing spans a ring edge averages the attenuation over its
+radial footprint, split at each edge, so a pixel 30% behind an opaque ringlet
+keeps 70% of its light. The optical depth includes the propeller lobes, and
+the rings lie in the ring plane: the height of an inclination mode is left out
+of the ray's crossing. The surface point under each pixel is found along
+the line parallel to the viewing axis, in perspective as in the orthographic
+projection, because the body renderer draws every body orthographically about its
+center, and the shadow falls on the surface that is drawn. The Sun's rays are parallel in
+both projections, so the planet's shadow on the rings differs between them only in where
+each pixel's line of sight meets the ring plane, and the Sun is placed relative to the
+line of sight to the ring center, so its phase angle holds at the ring center. Rings seen exactly
+edge-on are invisible, and they still shadow the planet. With the Sun exactly
+in the ring plane, the rings emit nothing and leave the whole planet in
+sunlight, and they still dim the light from behind them.
+
+``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
+far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
+the lit face of the rings. Over 24 draws it is a high-tier success every time,
+and RingEdgeNav, which carries the fused answer, lands 0.06 to 0.31 px off. The
+same frame without the ring planet lands 0.01 to 0.08 px off: the shadow's edges
+cross the ring edges, and the navigator's simulated ring model predicts the ring
+edges inside the shadow as well.
 
 .. _sim-dense-rings:
 
@@ -4254,7 +4329,8 @@ outcomes.
 
 One scene, ``huygens_gap_catalog``, takes its features straight from the ring
 catalog in km through the catalog importer, every radial and inclination mode
-included, and a test holds the scene's features to the importer's output.
+included, and a test holds the scene's features to the importer's output. It is
+drawn in perspective from the scene's range, as a real camera sees it.
 
 These frames take longer to render and navigate than the rest of the catalog,
 most of it in the ring renderer at the oversampling the detector chain's blur
@@ -4446,6 +4522,18 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    A bright moonlet with a propeller tau disturbance at the center of a
    non-navigable gap -- a blob/star confounder sitting exactly on the ring.
 
+.. figure:: _sim_images/ring_planet_shadows.png
+   :width: 45%
+   :align: center
+
+   A planet and its rings on a Cassini WAC frame, drawn in perspective from 20 degrees
+   above the ring plane with the Sun at a phase angle of 50 degrees. The rings are
+   bright enough to read at about half the brightness of the planet's lit disc, and the
+   display stretch leaves the planet's shading unclipped. The planet is lit from the
+   right, so its shadow falls across the far side of the rings to its left and cuts each
+   ring short at a different longitude. The rings shadow the planet in a dark band just
+   south of them.
+
 .. figure:: _sim_images/star_field.png
    :width: 45%
    :align: center
@@ -4592,7 +4680,6 @@ ring, a couple of stars, and a planted offset the navigator must recover -- read
        center_v: 110.0
        center_u: 110.0
        opening_deg_obs: 90.0
-       opening_deg_sun: 90.0
        node_deg: 0.0
      features:
        - name: RINGLET
@@ -4758,7 +4845,7 @@ Top-level fields
 A scene either sets a key or leaves it out to take its default. The
 :doc:`dev_guide_simulator_scene_schema` page lists every key of every block, with its
 type, range, default, side, and meaning: the top level, the ``optics``, ``detector``,
-``noise``, ``spk_error``, ``artifacts``, ``instrument_config``, ``sky_counts``, and
+``noise``, ``spk_error``, ``artifacts``, ``instrument_config``, ``sky_counts``, ``sun``, and
 ``expected`` blocks, each artifact mode's map, a ``bodies`` or ``stars`` entry, and the
 ``ring_system`` block with each kind of feature. The page is generated from the scene's
 types when the documentation is built, and lists exactly what the validator accepts.
@@ -4794,6 +4881,48 @@ published shape model of a body is catalog knowledge, so a scene plants shape er
 through ``nav_override``). A ``nav_override`` may set only the idealized keys, and each
 value it sets has the range the body's own value has, so a two-angle ``pose_euler_deg``
 or a ``mesh_n_lat`` of 0 is refused there with the override's key path.
+
+A body set ``navigable: false`` is drawn, and it hides the stars, bodies, and rings
+behind it, but the navigator is never told about it: the boundary filter leaves it out
+of ``nav_params``, so the navigator never models it, as a real pipeline never models a
+moon missing from its body list. The render's truth records the flag for
+every body under ``navigable``. A ``nav_override`` can't set the flag, since the
+override holds idealized keys only.
+
+A body only a few render pixels across is drawn by the same per-body path as every
+other body, on a box of its own that is finer than the render grid. The ellipsoid and
+mesh rasterizers keep a body's light to about a percent once its largest semi-axis spans 8
+render pixels, and lose or inflate it below that: a body 0.3 px across disappeared, and
+one 0.8 px across came out half again too bright. So a body whose outline has a largest
+semi-axis under 8 render pixels is drawn on a box a whole factor finer than the render
+grid, with the factor chosen so that the outline's shortest semi-axis spans at least 128
+fine pixels. The path draws the body in its box, places it by the same translation, and
+then averages each block of fine pixels to one render pixel: the body's light, the
+fraction of the pixel its outline covers, and its haze halo. The averaged body goes over
+the image by the compositing every body takes. A body of 8 render pixels or more takes a
+factor of 1 and the path it always took, so it draws the same bytes.
+
+A box that would hold more than 4 million fine pixels takes a coarser factor, which
+bounds the memory, down to the render grid itself. The box is never larger than the image
+widened by the body's own width along each axis, so a box over 4 million render pixels,
+which only an image nearly that large allows, is drawn on the render grid in about the
+memory the image takes. That limit reaches a body with a semi-axis under about 0.25 px
+and a body with a wide halo, and the body's light stays within 0.3% of its
+disc-integrated value down to a semi-axis of 0.05 px. A halo that reaches past the image
+is cut to the image and the body together, so the box stays bounded however far the halo
+reaches. The box's size depends on the body's reach and the image's size, and the body's
+position doesn't change it, so a moving body keeps its craters. The shape caches are
+keyed by the grid, so a box's drawing never matches a frame's; the drawings of boxes and
+of canvases reaching past the frame share one cache that keeps two entries.
+
+The optics stage blurs the render grid with the PSF, so the averaged drawing is already
+the image of a body under a pixel across. Only a body too small for the capped factor to
+resolve, one whose shortest semi-axis spans under 1 fine pixel, goes to a point mass at its
+center of light, deposited the way a star's is, because a rasterized outline under one
+pixel across has no interior to shade and its light is unreliable. The factor reaches that
+floor only when a tiny body's halo or a very large image holds the factor down. The module
+:mod:`spindoctor.sim.render.bodies.supersample` holds the size rule, the box layout, and
+the averaging.
 
 Ellipsoid bodies read ``rotation_z`` and ``sub_observer_lat_deg``. The body's pole is
 semi-axis a, and its north pole, where latitudes are positive, is the end of semi-axis
@@ -4875,23 +5004,55 @@ mechanics and the measured navigation behavior.
 
 **Geometry and projection.** The required ``geometry`` block carries
 ``center_v`` / ``center_u`` (the projected ring center), ``opening_deg_obs``
-and ``opening_deg_sun`` (the observer and sun ring opening angles B, in
-(-90, 90], positive north; both required, and an exactly edge-on 0 renders
-nothing), and ``node_deg`` (the sky position angle of the ascending node,
-counterclockwise from +u toward -v). The system is rendered in ring-plane
-coordinates and projected through B and the node, so an inclined view
-produces the foreshortened ellipse geometry, radial resolution gradient, and
-near/far-arm asymmetry real ring images have; ``|B| = 90`` reduces to
-sky-plane circles. Ring-plane longitude is measured from the ascending node
-*in the ring plane*: every orbital angle lives in that frame, and the node
-angle enters only the final sky rotation. Both sides project through the
-same helpers (:mod:`spindoctor.sim.shared.ring`), so predicted edges land
-in projected positions by construction.
+(the observer's ring opening angle B, in (-90, 90], positive north; required,
+and an exactly edge-on 0 is not drawn, though the rings still shadow their
+planet), ``node_deg`` (the image position angle of the line of nodes at the
+ring center, counterclockwise from +u toward -v), and ``projection``. The system
+is rendered in ring-plane coordinates and projected through B and the node, so an
+inclined view produces the foreshortened ellipse geometry, radial resolution
+gradient, and near/far-arm asymmetry real ring images have. Ring-plane longitude
+is measured from the ascending node *in the ring plane*: every orbital angle lives
+in that frame, and the node angle enters only the mapping to the image. Both
+sides project through the same view
+(:class:`~spindoctor.sim.shared.ring_projection.RingProjection`), so predicted
+edges land in projected positions by construction.
+
+``projection`` picks one of two projections. ``orthographic``, the default, draws
+every line of sight parallel, as from a camera infinitely far away: one center, one
+opening angle, and one scale for the whole frame, with ``|B| = 90`` drawing
+sky-plane circles. ``perspective`` draws what a pinhole camera at ``range_km`` sees,
+with its optical axis through the frame center and a focal length of
+``range_km / km_per_pixel`` pixels, so a perspective system sets both keys. B is the
+opening angle at the ring center, and the line of sight to the ring center passes
+through ``center_v`` and ``center_u``. Each pixel maps to the ring plane where its
+line of sight crosses the plane. Concentric circles then project as ellipses that
+are not concentric, the near side of the ring larger than the far side, and the
+radial scale changes across the frame; a pixel whose line of sight passes above the
+plane's horizon shows only the background, and the predicted edges stay below it.
+A moonlet behind the camera is not drawn. A camera roll turns the line of sight to
+the ring center with the frame, and the planted offset and an ephemeris parallax
+move the drawn system as they move every other object, so the system predicted by
+the navigator and the one drawn differ by the planted pointing alone, when the
+orbits are free of inclination modes, which the navigator leaves out, and of a
+planted orbit error. The camera's
+lens distortion is drawn by the optics stage, apart from the projection.
+
+The perspective projection is written in the simulator and tested against the ring
+geometry that oops computes for a real frame; the measured agreement is in the
+instrument chapters.
+
+**The Sun.** The scene-level ``sun`` block lights the rings: its
+``illumination_angle`` and ``phase_angle`` give the Sun's direction the way a
+body's keys of the same names give that body's lighting (both default to 0, the
+Sun behind the observer). The Sun's elevation above the ring plane, which side
+of the plane it lights, and its ring longitude all follow from that direction
+and the ring pole. A Sun exactly in the ring plane leaves the rings dark.
 
 **Photometry and compositing.** Brightness derives from the composed tau and
 the viewing/lighting geometry via the single-scattering closed forms with a
-one-term Henyey-Greenstein phase function evaluated at the block's
-``phase_deg``; the unlit side (opening angles of opposite sign) produces the
+one-term Henyey-Greenstein phase function evaluated at the Sun's
+``phase_angle``; the unlit side (the observer and the Sun on opposite sides of
+the ring plane) produces the
 real inversion, moderate-tau features bright from the dark side and high-tau
 features nearly black. The system composites over the body stack as a
 per-pixel transmission screen (``img = I_ring + exp(-tau/mu) * img_behind``)
@@ -4901,15 +5062,24 @@ center's range and the far arm passes behind it, showing through a limb pixel
 in the fraction the limb leaves open, gaps reveal the background
 instead of erasing it, and stars behind the ring attenuate by
 ``exp(-tau/mu)`` (a scene whose system overlaps a body must range both).
+Here ``mu`` is the cosine of the angle between the line of sight and the ring
+plane's normal, so ``tau/mu`` is the optical depth along the slant path through
+the ring. In the orthographic projection every line of sight is parallel and
+``mu`` is ``|sin(B)|`` at every pixel. In perspective each pixel's line of sight
+crosses the plane at its own angle, so each pixel's emission and transmission use
+its own ``mu``, which is larger on the near side of the ring and smaller on the far
+side. A pixel that a boundary cuts uses the ``mu`` at its center across its whole
+footprint.
 
 **Units.** Each length and angle key in the block carries its unit in its name, apart from
 ``geometry.center_v`` and ``center_u``, which are image-pixel positions (pixel
 corners). A key ending in ``_px`` is in *ring-plane pixels*: a distance in the
 ring plane, measured in detector pixels. It may run radially, as ``a_px`` and
 ``width_px`` do, or along the orbit, as the edge wave's ``wavelength_px`` does.
-It projects to that many image pixels along the line of nodes and is
-foreshortened by ``sin(B)`` across it, so on a face-on ring it is a plain image
-distance. The one exception is a moonlet's ``radius_px``, the radius of its
+In an orthographic view it projects to that many image pixels along the line of
+nodes and is foreshortened by ``sin(B)`` across it, so on a face-on ring it is a
+plain image distance. In perspective the same holds near the ring center, and the
+scale changes across the frame as the geometry description above explains. The one exception is a moonlet's ``radius_px``, the radius of its
 disc in image pixels: the disc is drawn on the sky, so it isn't foreshortened.
 Every angle is in degrees and carries ``_deg`` in its name, and the renderer
 converts to radians internally. Every longitude is measured in the ring plane
@@ -4931,9 +5101,10 @@ an orbit's ``ae_px`` stays below its ``a_px``, a feature's ``orbit_error`` keeps
 drawn orbit closed, and the spokes' outer radius exceeds their inner one.
 
 **Unset keys.** An optional key that the block leaves out takes the default its
-declaration gives. The renderer and the sim editor read it through ``scene_value``
-in :mod:`spindoctor.sim.scene.fields`. The orbit builder shared with the navigator-side
-model (:func:`~spindoctor.sim.shared.ring.ring_orbit`) reads the typed ``orbit``
+declaration gives. The renderer reads a typed field through
+:func:`~spindoctor.sim.scene.declare.declared_value`, which looks the default up in the
+field's declaration when the block leaves the key out. The orbit builder
+shared with the navigator-side model (:func:`~spindoctor.sim.shared.ring.ring_orbit`) reads the typed ``orbit``
 block, and the navigator-side model reads its feature's typed fields. Each default other than zero is a constant that
 the declaration and the renderer share, such as
 :data:`~spindoctor.sim.scene.truth_ring.DEFAULT_RING_ALBEDO` or an edge's side from
@@ -5018,8 +5189,11 @@ is at most ``360 / pi``, about 114.59 degrees (2 radians).
 ring plane by ``amp_px*sin(m*(lam - node))``, where ``m`` is an integer from 1 to
 90 (1 tilts the edge as a whole) and ``node`` is ``node_deg`` turned at the mode's
 ``pattern_speed_deg_per_day``. The renderer draws the height through the radial part
-of its shift in the orthographic projection, to first order
-``height * cot(B) * sin(lam)`` for the observer opening angle ``B``. The navigator-side model leaves inclination
+of its shift in the view, to first order ``height * cot(B) * sin(lam)`` for the
+observer opening angle ``B`` in the orthographic projection. In perspective the line
+of sight also tilts outward with distance from the ring center, which adds
+``height * r / (D * sin(B))`` at radius ``r`` for a camera ``D`` ring-plane pixels
+away. The navigator-side model leaves inclination
 modes out, as the production ring model does, so they are structure that the image
 holds and the prediction leaves out.
 
@@ -5031,11 +5205,9 @@ one key of each pair. The ring system's ``km_per_pixel`` turns km into ring-plan
 pixels, so a system that gives a length in km sets ``km_per_pixel``, and
 ``range_km`` with it. An orbit's radial lengths take the unit of its semimajor
 axis, and its ``orbit_error`` takes the same unit. An edge wave's ``amp_px`` and
-``wavelength_px`` stay in ring-plane pixels on either kind of orbit. The projection is
-orthographic in both units: one center, one opening angle, and one scale for the
-whole frame. Fitted to the perspective geometry of real frames, that projection
-leaves about 1.2 px RMS on a narrow-angle frame and 7 to 23 px RMS on close
-wide-angle views of the whole ring system.
+``wavelength_px`` stay in ring-plane pixels on either kind of orbit. Either
+projection takes either unit; in perspective a ring-plane pixel is
+``km_per_pixel`` km, the size of one pixel at the ring center's range.
 
 **Outer orbits.** A ringlet or a gap can give its outer edge an orbit of its own,
 ``outer_orbit``, in place of a width, as the catalog does for a feature whose two
@@ -5073,9 +5245,8 @@ the emitted intensity only, never tau: ``modulation``
 (``{amplitude, m, brightness_peak_longitude_deg}``, the self-gravity-wake
 asymmetry ``1 + amplitude*cos(m*(lam - brightness_peak_longitude_deg))``, where
 ``m`` is an integer of at least 1, default 1, and
-``brightness_peak_longitude_deg`` the longitude of a brightness peak),
-``shadow`` (``{start_deg, extent_deg, darkness}``, a planet-shadow wedge -- a
-strong non-navigable edge crossing every feature), and ``spokes``
+``brightness_peak_longitude_deg`` the longitude of a brightness peak) and
+``spokes``
 (``{count, r_inner_px, r_outer_px, contrast, width_deg}``, a seeded field of
 azimuthally sharp, radially broad wedges drawn from the
 ``scene_radiance/ring_system/spokes`` stream; negative contrast for the dark
@@ -5084,6 +5255,26 @@ ring's depth (``{a_px, lam_deg, radius_px, amplitude}``), each optionally
 carrying a stylized ``propeller`` tau disturbance
 (``{length_deg, width_px, contrast}``): blob/star confounders sitting
 exactly on the navigable features.
+
+**The planet (idealized).** ``planet`` gives the name of the body the rings
+circle. The planet casts its shadow on the rings and the rings cast theirs on
+the planet, both from the scene's ``sun`` (:ref:`sim-ring-renderer`). The
+shadows are cast around the ring system's center, so the scene rules require
+the planet to sit where the ring system puts it, and refuse a scene that breaks
+one of these rules:
+
+- the planet is one of the scene's bodies, drawn as an ellipsoid with no limb relief;
+- its ``center_v`` and ``center_u`` are the ring system's center;
+- the ring system sets ``range_km``, and the planet's ``range_km`` equals it;
+- its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``,
+  and ``rotation_z`` is 180 minus ``node_deg``, modulo 360;
+- its equator is a circle, so ``semi_c_px`` equals ``semi_b_px`` and
+  ``semi_a_px`` is the polar semi-axis;
+- its ``illumination_angle`` and ``phase_angle`` equal those of the scene's
+  ``sun``.
+
+Only the ring planet is tied to the scene's Sun by these rules; every other body
+keeps its own lighting keys.
 
 .. _sim-star-params:
 
@@ -5106,6 +5297,22 @@ The truth-side star keys never reach the navigator. ``catalog_error_v`` and
 from, on top of the scene-level ``star_catalog_scatter_px`` draw. ``companion`` plants
 an unresolved binary whose blended photocenter sits off the catalog position.
 ``delta_mag`` draws a variable star at a brightness other than its cataloged ``vmag``.
+A star's color also changes its brightness when the scene sets the camera's color
+coefficient, ``detector.star_color_mag_per_bv`` (see :ref:`sim-detector-block`).
+
+The color coefficient is the number of magnitudes brighter that a star renders per
+magnitude of its B-V above 0.65, the color of the Sun, at which each camera states its
+star zero point. A star's B-V comes from its spectral class, through the same catalog
+lookup that builds the star's record. A star whose class the scene leaves out is class
+G2, whose B-V is 0.63, so at a positive coefficient it renders 0.02 times the coefficient
+fainter than a star of exactly the reference color. The coefficient is limited to
+-2 through 2, so that no star's flux overflows. The coefficient is a ``detector`` key, so
+it belongs to the scene's filter, and
+it is truth: the boundary filter publishes only the readout binning, the gain state, and
+the filter from the ``detector`` block, so the navigator never sees the coefficient. It
+defaults to 0, which renders every star by its magnitude alone, exactly as a scene
+without the key. A companion renders with its primary's color. The background-sky stars
+render by their magnitudes alone, because the sky model gives them magnitudes only.
 
 **Information asymmetry.** The navigator predicts each surviving star from its
 idealized catalog ``v`` / ``u`` and ``vmag``; the renderer draws it at those
@@ -5316,6 +5523,11 @@ filter's passband sets that haze's optical depth, albedo, and phase function (se
 haze whose block sets its own keys does not depend on the filter, and neither do body
 photometry, star color, or the PSF.
 
+``star_color_mag_per_bv`` is the camera's color coefficient for the scene's filter, 0 by
+default: how many magnitudes brighter each star renders per magnitude of its B-V above
+0.65. It takes a finite value from -2 through 2, so a negative one dims red stars. The star render
+reads it, and it is truth, as :ref:`sim-star-params` describes.
+
 ``binning`` selects a binned or summed readout mode, 1 by default: each frame
 pixel sums a ``b`` by ``b`` block of native pixels. Each instrument entry's
 ``readout_modes`` lists the camera's readout modes, and choosing one it doesn't list
@@ -5524,11 +5736,12 @@ sites. It compares each ``noise`` key and each ``detector`` key with the
 are equal on purpose, the scene lists the truth paths in
 ``published_equals_truth``, which silences those warnings. A listed path whose
 values differ fails validation, so an opt-out can't outlive its reason. The
-scene editor carries the list through but doesn't edit it. When an edit
+scene editor lists the declarations on the General tab, each with a remove button, and
+has no control to add one. When an edit
 separates a listed pair, the path stays in the list, so validation refuses the
 scene: the status bar gives the reason, and Save Scene refuses to write the file
-and shows the reason in its error dialog. The author corrects the list in the
-scene file.
+and shows the reason in its error dialog. The author removes the stale path with its
+button.
 
 .. _sim-catalog-workflow:
 
@@ -5890,7 +6103,7 @@ object's panel through another.
        another field is invalid. With ``spk_error`` set, a ring system without a range
        shows the refusal on its page and in the ``spk_error`` panel; the editor leaves
        the range for the operator to set. An added feature sets its name and the keys
-       required by a ringlet, and an added ring system sets only its opening angles.
+       required by a ringlet, and an added ring system sets only its observer opening angle.
        The last feature cannot be deleted while the system holds azimuthal structure or
        moonlets, since their page is on that feature's tab.
    * - ``star.py``
@@ -5991,7 +6204,8 @@ loaded scene carries through unedited:
 * ``instrument_config``, the overrides of the camera's published values, set in YAML
   only;
 * ``published_equals_truth``, the key paths that a scene declares equal on purpose in
-  its own keys and in ``instrument_config``, set in YAML only;
+  its own keys and in ``instrument_config``, which the General tab lists with a remove
+  button on each path and no control to add one;
 * ``expected.techniques``, each navigation technique's expected result keyed by the
   technique's name, set in YAML only; and
 * ``schema_version`` and ``scene_name``, which the save writes from the file format's

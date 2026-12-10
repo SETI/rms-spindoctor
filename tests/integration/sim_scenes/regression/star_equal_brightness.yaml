@@ -38,11 +38,9 @@ expected:
     # (#1110).
     # mutual_event.  All three scenes carry a known error in their expected blocks
     # instead.  In mutual_deep the far body's crescent, which the disc template leaves
-    # out, pulls the disc correlation off (#1050).  In mutual_grazing and mutual_half
-    # the composite disc template keeps a dark outline at the near body's limb, which
-    # the image does not have (#1099).  Both bodies also shade lunar-Lambert, and the
-    # Lambert template's bias (#1110) adds to those pulls: the fused answers land
-    # 0.45 px, 0.33 px, and 0.35 px off, toward the Sun.
+    # out, pulls the disc correlation off (#1050).  All three scenes' bodies shade
+    # lunar-Lambert, and the Lambert template's bias (#1110) pulls the answers
+    # toward the Sun: the fused answers land 0.45 px, 0.32 px, and 0.30 px off.
     # regression, fused answer.  banded_planet_transit, disc_subpixel_offset,
     # low_phase_limb_misconverge, and relief_psf_stray_light carry a known error in
     # their expected blocks instead (#1110, and #1050 for the relief).

@@ -40,6 +40,9 @@ from spindoctor.sim.shared.ring import (
     RingOrbit,
     compute_orbit_radii,
     ring_orbit,
+)
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
     ring_plane_from_sky,
     ring_sky_from_plane,
 )
@@ -82,6 +85,12 @@ def _sheet() -> dict[str, Any]:
     return {'kind': 'ringlet', 'tau': 1.0, 'width_px': 200.0, 'orbit': _orbit(_RADIUS - 100.0)}
 
 
+class _LitSystem(dict[str, Any]):
+    """A ``ring_system`` mapping with the Sun's elevation above its plane beside it."""
+
+    opening_deg_sun: float = 90.0
+
+
 def _placed_system(
     features: list[dict[str, Any]],
     *,
@@ -106,21 +115,22 @@ def _placed_system(
     dv, du = ring_sky_from_plane(
         np.array([radius]),
         np.array([math.radians(lam_deg)]),
-        opening_deg_obs=b_obs,
-        node_deg=node_deg,
+        projection=RingProjection(b_obs, node_deg),
     )
     if axis == 'u':
         target_v, target_u = _SIZE / 2.0 + 0.5, _SIZE / 2.0 + phase
     else:
         target_v, target_u = _SIZE / 2.0 + phase, _SIZE / 2.0 + 0.5
-    system = ring_system_block(
-        target_v - float(dv[0]),
-        target_u - float(du[0]),
-        features,
-        opening_deg_obs=b_obs,
-        opening_deg_sun=b_sun,
-        node_deg=node_deg,
+    system = _LitSystem(
+        ring_system_block(
+            target_v - float(dv[0]),
+            target_u - float(du[0]),
+            features,
+            opening_deg_obs=b_obs,
+            node_deg=node_deg,
+        )
     )
+    system.opening_deg_sun = b_sun
     return system, (target_u if axis == 'u' else target_v)
 
 
@@ -133,6 +143,7 @@ def _detector_intensity(system: dict[str, Any], *, os: int = 1) -> NDArrayFloatT
         center_v=float(geometry['center_v']) * os,
         center_u=float(geometry['center_u']) * os,
         node_deg=float(geometry['node_deg']),
+        opening_deg_sun=getattr(system, 'opening_deg_sun', None),
         grid=RenderGrid((_SIZE, _SIZE), os),
     )
     reduced: NDArrayFloatType = maps.intensity.reshape(_SIZE, os, _SIZE, os).mean(axis=(1, 3))
@@ -291,8 +302,7 @@ def test_moonlet_rim_is_blurred_only_once_at_oversample_4() -> None:
         (64 * os, 64 * os),
         center_v=32.0 * os,
         center_u=32.0 * os,
-        b_obs=90.0,
-        node_deg=0.0,
+        projection=RingProjection(90.0, 0.0),
         grid=RenderGrid((64, 64), os),
     )
     assert disc is not None
@@ -303,6 +313,24 @@ def test_moonlet_rim_is_blurred_only_once_at_oversample_4() -> None:
     row = 128 - v_slice.start
     column = 218 - u_slice.start
     assert coverage[row, column] == 1.0
+
+
+def test_a_moonlet_behind_a_perspective_camera_is_not_drawn() -> None:
+    """A moonlet behind the camera of a perspective view is out of view.
+
+    Seen at B = 30 degrees from 100 px, the ring-plane point 200 px out at 270 degrees
+    lies behind the camera.
+    """
+    moonlet = typed_moonlet({'a_px': 200.0, 'lam_deg': 270.0, 'radius_px': 3.0, 'amplitude': 1.0})
+    disc = moonlet_disc_coverage(
+        moonlet,
+        (64, 64),
+        center_v=32.0,
+        center_u=32.0,
+        projection=RingProjection(30.0, 0.0, distance=100.0),
+        grid=RenderGrid((64, 64)),
+    )
+    assert disc is None
 
 
 _REFERENCE_SAMPLES = 1_000_000
@@ -343,10 +371,12 @@ def _reference(system: dict[str, Any], columns: list[int], axis: str = 'u') -> N
     """The middle row's (or, along v, column's) intensity, integrated densely along axis."""
     geometry = system['geometry']
     b_obs = float(geometry['opening_deg_obs'])
-    b_sun = float(geometry['opening_deg_sun'])
+    b_sun = float(getattr(system, 'opening_deg_sun', b_obs))
     mu = abs(math.sin(math.radians(b_obs)))
     mu0 = abs(math.sin(math.radians(b_sun)))
-    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+    # The scene Sun reaches the elevation at the smallest phase angle that can.
+    phase = math.radians(abs(b_obs - b_sun))
+    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, phase)
     fractions = (np.arange(_REFERENCE_SAMPLES) + 0.5) / _REFERENCE_SAMPLES
     result = np.zeros(len(columns), dtype=np.float64)
     for index, column in enumerate(columns):
@@ -356,8 +386,7 @@ def _reference(system: dict[str, Any], columns: list[int], axis: str = 'u') -> N
         r, lam, _x, _y = ring_plane_from_sky(
             v - float(geometry['center_v']),
             u - float(geometry['center_u']),
-            opening_deg_obs=b_obs,
-            node_deg=float(geometry['node_deg']),
+            projection=RingProjection(b_obs, float(geometry['node_deg'])),
         )
         tau = np.zeros(r.shape, dtype=np.float64)
         for feature in system['features']:
@@ -383,6 +412,7 @@ def _rendered_maps(system: dict[str, Any], *, os: int = 1) -> tuple[Any, Any]:
         center_v=float(geometry['center_v']) * os,
         center_u=float(geometry['center_u']) * os,
         node_deg=float(geometry['node_deg']),
+        opening_deg_sun=getattr(system, 'opening_deg_sun', None),
         grid=RenderGrid((_SIZE, _SIZE), os),
     )
     row = maps.intensity[_ROW * os : (_ROW + 1) * os].reshape(os, _SIZE, os).mean(axis=(0, 2))
@@ -534,7 +564,9 @@ def test_ramp_at_extreme_optical_depth_matches_the_analytic_integral() -> None:
         return -math.expm1(-rate * tau) / (rate * tau)
 
     mean = mu0 / (mu0 - mu) * (band_mean_exp(1.0 / mu0) - band_mean_exp(1.0 / mu))
-    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+    # The scene Sun reaches the elevation at the smallest phase angle that can.
+    phase = math.radians(abs(b_obs - b_sun))
+    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, phase)
     assert row[math.floor(authored)] == pytest.approx(width * ap * mean, rel=1e-9, abs=0.0)
 
 

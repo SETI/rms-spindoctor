@@ -167,7 +167,6 @@ def _ring_system(radial_deg: float, h: float, a: float, rng: random.Random) -> d
             'center_v': mid_v - a * math.cos(phi),
             'center_u': mid_u - a * math.sin(phi),
             'opening_deg_obs': 90.0,
-            'opening_deg_sun': 90.0,
             'node_deg': 0.0,
         },
         'features': [

@@ -184,14 +184,14 @@ refuses it, because the mesh already carries its own relief.
 
 Each ring feature has a tab of its own, with three pages: Feature, Orbit, and Errors.
 The first feature's tab has a fourth page, Ring system, for the settings shared by every
-feature: the ring plane's geometry, its range and scale, the phase angle, the azimuthal
-structure, and the moonlets. The Feature page lists the radial profile settings of
+feature: the ring plane's geometry, its range and scale, its planet, the azimuthal
+structure, and the moonlets. The planet row offers the scene's bodies. The Feature page lists the radial profile settings of
 every kind of feature. The ones that the feature's kind does not take are grayed out,
 and the tooltip lists the kinds that take them. A setting stays set when you change the
 kind, and the tab shows why the scene is refused until you clear it. If the new kind needs a
 setting that the scene leaves out, such as a wave train's wavelength, the tab shows that
 too until you set it. A new feature is a ringlet with its name, optical depth, width,
-and semimajor axis, and a new ring system sets only its two opening angles. The last
+and semimajor axis, and a new ring system sets only its observer opening angle. The last
 feature cannot be deleted while the ring system has azimuthal structure or moonlets,
 because their page is on that feature's tab.
 
@@ -341,15 +341,17 @@ closest planet, and the two times used by the rings. A scene must set the camera
 frame size, and the random seed, so their check boxes stay checked. While the noise seed
 is unchecked, its row shows the random seed, which the detector noise then follows. A
 random seed above 2147483647, the largest noise seed, leaves both rows blank, and the
-scene keeps it as written. The background sky group and the expected outcome group work
-the same way. The expected
+scene keeps it as written. The Sun group, the background sky group, and the expected
+outcome group work the same way. The expected
 outcome is read only by the tests, and its group shows the reason when the status and
 the confidence tier disagree. A new scene sets only the camera, the frame size, and the
 random seed. Loading a scene file keeps the scene as it is: a setting left out of the
 file stays out until you check its row. A few settings are set in the scene file only:
 the overrides of the camera's published values, the list of values that a scene
 declares equal to them on purpose, and each navigation technique's expected result. A
-loaded scene keeps them as written.
+loaded scene keeps them as written. The General tab lists the declared values, each with a
+Remove button. A declaration whose values no longer match makes the scene refused until you
+remove it, and the button does that without opening the file.
 
 The General tab's spacecraft ephemeris error group plants an error in the spacecraft's
 position, which moves each body and the ring system by parallax. Its displacement rows
@@ -384,6 +386,26 @@ the image's saturation level. On a camera that delivers raw counts the
 navigator keeps using the camera's own level, so a scene can show how navigation copes
 with a detector that saturates early. A calibrated frame has no saturation level for the
 navigator to use.
+
+The detector group also has a star color row, which sets the scene file's
+``detector.star_color_mag_per_bv``: the number of magnitudes brighter that each star
+renders per magnitude of its color above the Sun's. A star's color is its B-V, the
+difference between its Johnson B and V magnitudes, and the Sun's is about 0.65. Stars
+are cataloged by their visual magnitude (V), but a camera that reaches into the red
+records a red star brighter than a blue star of the same visual magnitude. A star's
+color comes from its spectral class, and a star whose class the scene leaves out is
+treated as class G2, whose B-V is 0.63. The adjustment is measured from 0.65, so at a
+positive coefficient such a star renders slightly fainter than a star of exactly the
+Sun's color, and at a negative coefficient slightly brighter. At the default of 0 every star renders by its visual magnitude alone. At 0.3, a
+star whose B-V is 1 above the Sun's renders 0.3 magnitudes brighter:
+
+.. code-block:: yaml
+
+   detector:
+     star_color_mag_per_bv: 0.3
+
+The navigator is not told this value, so the scene shows how navigation copes with stars
+whose brightness differs from the catalog's.
 
 Planting defects in a scene
 ===========================
@@ -493,6 +515,30 @@ keys too, to give the navigator values that differ from the body's own.
        albedo_variation: 0.4
        shape_class_hint: highly_irregular
 
+A body the navigator doesn't know about
+=======================================
+
+Real frames often hold a body the navigator cannot model: a small moon missing from
+its list, or one too small to resolve. Set ``navigable: false`` on a body to draw it in
+the image while keeping it from the navigator. The body still hides whatever lies behind
+it, and the render's truth records it, but the navigator is never told about it, so the
+scene shows whether the body pulls the answer away from the truth.
+
+A body may be smaller than a pixel. Its total brightness is the light its whole disc
+reflects at its size, albedo, and phase, and below a pixel across it is spread by the
+camera's blur like a star. Its brightness changes smoothly as its size changes.
+
+.. code-block:: yaml
+
+   bodies:
+     - name: SMALLMOON
+       center_v: 104.5
+       center_u: 64.5
+       semi_a_px: 0.4
+       semi_b_px: 0.4
+       phase_angle: 30.0
+       navigable: false
+
 Rings in a scene
 ================
 
@@ -512,10 +558,24 @@ pixels.
   ``edge_wave_damping_deg`` is in degrees of longitude, at most ``360 / pi``, about
   114.59.
 
+The ``geometry`` part of the section places the ring plane on the image: the ring
+center, the opening angle toward the camera (``opening_deg_obs``), the direction of the
+line of nodes (``node_deg``), and the ``projection``. With ``orthographic``, the default, every line of sight is parallel, as
+from a camera very far away, and every circular orbit is drawn as an ellipse around the
+same center. With ``perspective``, the rings are drawn as a camera at the section's
+``range_km`` sees them: the near side of the rings looks larger than the far side, and
+circular orbits of different radii are drawn as ellipses with different centers when
+the view is inclined and the whole orbit lies in front of the camera. Points of an
+orbit at or behind the camera's plane are not drawn, and a face-on view centered on the
+rings still draws concentric circles. A
+perspective ring system also needs ``km_per_pixel``, the size of one pixel in kilometers
+at the distance of the ring center. Perspective matters most in a close view of a whole
+ring system, where the two projections can place an edge tens of pixels apart.
+
 .. code-block:: yaml
 
    ring_system:
-     geometry: {opening_deg_obs: 50.0, opening_deg_sun: 50.0, node_deg: 30.0}
+     geometry: {opening_deg_obs: 50.0, node_deg: 30.0}
      features:
        - name: SHEET
          kind: edge
@@ -546,6 +606,49 @@ An edge fills every radius on one side of its orbit, by default everything inwar
 ``a_px``. Two edges therefore can't bound a band. They overlap, and the band shows up only
 as the stretch where the optical depth doubles. Draw a band as a ringlet, or cut it into a
 sheet as a gap.
+
+The scene's ``sun`` section sets where the sunlight comes from, and the rings take their
+lighting from it. ``illumination_angle`` is the direction of the light on the image, in
+degrees: 0 is from the top of the frame and 90 from the right. ``phase_angle`` is the
+angle between the Sun and the camera, seen from the scene. Both default to 0, the Sun
+behind the camera.
+
+To draw the shadows between the rings and their planet, set the ring system's ``planet``
+to the planet's body name. The planet then casts its shadow across the rings, and the
+rings cast theirs on the planet. The planet must sit where the rings put it, and a scene
+that breaks one of these rules is refused with a message that states the rule:
+
+* The planet is drawn as an ellipsoid with no limb relief, centered on the ring system,
+  at the ring system's ``range_km``.
+* Its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``, and
+  ``rotation_z`` is 180 minus ``node_deg``.
+* Its equator is round: ``semi_c_px`` equals ``semi_b_px``, and ``semi_a_px`` is the
+  polar radius.
+* Its ``illumination_angle`` and ``phase_angle`` equal those of the ``sun`` section.
+
+Other bodies keep their own lighting.
+
+.. code-block:: yaml
+
+   sun: {illumination_angle: 80.0, phase_angle: 50.0}
+   bodies:
+     - name: SATURN
+       semi_a_px: 80.3
+       semi_b_px: 89.0
+       semi_c_px: 89.0
+       sub_observer_lat_deg: 20.0
+       rotation_z: 180.0
+       illumination_angle: 80.0
+       phase_angle: 50.0
+       range_km: 5600000.0
+   ring_system:
+     planet: SATURN
+     range_km: 5600000.0
+     km_per_pixel: 677.0
+     geometry: {opening_deg_obs: 20.0, node_deg: 0.0}
+     # The features follow here, as in the example above.
+
+Leaving out the centers puts both the planet and the rings at the frame center.
 
 An unknown ring key is refused when the scene is loaded.
 The developer guide's :doc:`/dev_guide/dev_guide_simulator` chapter lists every ring key

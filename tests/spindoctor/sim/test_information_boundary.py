@@ -8,6 +8,7 @@ The test iterates the frozenset itself, so a truth key added to the schema witho
 filter or test extension fails here.
 """
 
+import copy
 import dataclasses
 import math
 from typing import Any
@@ -61,6 +62,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
         'exposure_ref_sec': 1.0,
         'quantization': 'exact',
         'missing_data_rate': 0.01,
+        'star_color_mag_per_bv': 0.3,
     },
     'artifacts': {
         'instrument_defaults': True,
@@ -124,6 +126,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'bodies.pose_scatter': {'sigma_deg': 2.0},
     'bodies.anti_aliasing': 0.7,
     'bodies.nav_override': {'mesh_lumpiness': 0.0},
+    'bodies.navigable': False,
     'stars.catalog_error_v': 1.2,
     'stars.catalog_error_u': -0.8,
     'stars.companion': {'sep_px': 2.0, 'delta_mag': 1.5, 'angle_deg': 45.0},
@@ -137,7 +140,6 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     },
     'ring_system.azimuthal': {
         'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
-        'shadow': {'start_deg': 100.0, 'extent_deg': 40.0, 'darkness': 0.9},
         'spokes': {
             'count': 3,
             'r_inner_px': 3.0,
@@ -163,6 +165,9 @@ _TRUTH_SAMPLES: dict[str, Any] = {
 _NAMED_HAZE_SAMPLE: dict[str, Any] = {'haze_model': 'titan'}
 
 _TRUE_MESH_LUMPINESS = 0.4
+
+# The probe scene's body that is drawn but withheld from the navigator.
+_WITHHELD_BODY = 'HIDDEN'
 
 
 def _truth_exercising_scene() -> dict[str, Any]:
@@ -227,6 +232,17 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'transits': list(_TRUTH_SAMPLES['bodies.transits']),
                 'atmosphere': dict(_TRUTH_SAMPLES['bodies.atmosphere']),
             },
+            {
+                # A body drawn in the frame but withheld from the navigator.
+                'name': _WITHHELD_BODY,
+                'center_v': 20.0,
+                'center_u': 76.0,
+                'semi_a_px': 5.0,
+                'semi_b_px': 5.0,
+                'phase_angle': 20.0,
+                'range_km': 600000.0,
+                'navigable': _TRUTH_SAMPLES['bodies.navigable'],
+            },
         ],
         'stars': [
             {
@@ -248,12 +264,10 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'center_v': 12.0,
                 'center_u': 12.0,
                 'opening_deg_obs': 30.0,
-                'opening_deg_sun': 20.0,
                 'node_deg': 25.0,
             },
             'range_km': 300000.0,
             'km_per_pixel': 500.0,
-            'phase_deg': 40.0,
             'features': [
                 {
                     'name': 'F1',
@@ -447,7 +461,6 @@ def test_ring_system_geometry_crosses_with_the_navigable_feature() -> None:
     assert ring_system.geometry.node_deg == 25.0
     assert ring_system.range_km == 300000.0
     assert ring_system.km_per_pixel == 500.0
-    assert ring_system.phase_deg == 40.0
     features = ring_system.features or ()
     assert len(features) == 1
     assert features[0].name == 'F1'
@@ -511,9 +524,9 @@ def test_obs_sim_exposes_only_the_navigator_view() -> None:
 def _reachable(roots: list[object]) -> list[object]:
     """Every object reachable from ``roots``.
 
-    The walk follows the values of mappings, the items of lists, tuples, and sets, and
-    the instance attributes of SpinDoctor's own objects.  It does not enter oops,
-    numpy, or logger objects, which do not hold the scene mapping.
+    The walk follows the keys and values of mappings, the items of lists, tuples, and
+    sets, and the instance attributes of SpinDoctor's own objects.  It does not enter
+    oops, numpy, or logger objects, which do not hold the scene mapping.
 
     Parameters:
         roots: The objects to start from.
@@ -531,6 +544,7 @@ def _reachable(roots: list[object]) -> list[object]:
         seen.add(id(item))
         found.append(item)
         if isinstance(item, dict):
+            pending.extend(item.keys())
             pending.extend(item.values())
         elif isinstance(item, list | tuple | set | frozenset):
             pending.extend(item)
@@ -783,6 +797,93 @@ def test_non_navigable_star_is_dropped_but_still_a_catalog_star_for_others() -> 
     ]
     names = {star.name for star in _nav(scene).stars or ()}
     assert names == {'KNOWN'}
+
+
+def test_a_withheld_body_is_left_out_of_the_navigator_view() -> None:
+    """A body set ``navigable: false`` is absent from the navigator view's bodies."""
+    names = {body.name for body in _nav(_truth_exercising_scene()).bodies or ()}
+    assert names == {'LUMPY', 'ROUND'}
+
+
+def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
+    """An unnamed body keeps the name of its scene position when an earlier body is withheld."""
+    scene = frame_scene(
+        bodies=[
+            {
+                'navigable': False,
+                'center_v': 20.0,
+                'center_u': 20.0,
+                'semi_a_px': 5.0,
+                'semi_b_px': 5.0,
+            },
+            {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0},
+        ]
+    )
+    view = _nav(scene)
+    assert [body.name for body in view.bodies or ()] == ['SIM-BODY-2']
+
+
+def test_a_withheld_body_is_drawn() -> None:
+    """A withheld body still lights the frame."""
+    scene = _truth_exercising_scene()
+    without = copy.deepcopy(scene)
+    without['bodies'] = [body for body in scene['bodies'] if body['name'] != _WITHHELD_BODY]
+    image, _meta = render_scene(scene)
+    image_without, _meta = render_scene(without)
+    assert bool((image != image_without).any())
+
+
+def test_withholding_a_body_leaves_the_rendered_image_unchanged() -> None:
+    """The same scene with the body known to the navigator renders the same image."""
+    scene = _truth_exercising_scene()
+    known = copy.deepcopy(scene)
+    for body in known['bodies']:
+        if body['name'] == _WITHHELD_BODY:
+            body['navigable'] = True
+    image, _meta = render_scene(scene)
+    image_known, _meta = render_scene(known)
+    assert bool((image == image_known).all())
+
+
+def test_withholding_a_body_leaves_the_body_masks_unchanged() -> None:
+    """The same scene with the body known to the navigator gives the same body masks."""
+    scene = _truth_exercising_scene()
+    known = copy.deepcopy(scene)
+    for body in known['bodies']:
+        if body['name'] == _WITHHELD_BODY:
+            body['navigable'] = True
+    _image, meta = render_scene(scene)
+    _image, meta_known = render_scene(known)
+    masks = meta['body_mask_map']
+    masks_known = meta_known['body_mask_map']
+    assert bool(masks[_WITHHELD_BODY].any())
+    assert masks.keys() == masks_known.keys()
+    for name, mask in masks.items():
+        assert bool((mask == masks_known[name]).all()), name
+
+
+def test_the_render_truth_records_a_withheld_body() -> None:
+    """The render's truth records the withheld body, flagged as unknown to the navigator."""
+    _image, meta = render_scene(_truth_exercising_scene())
+    assert meta['bodies'][_WITHHELD_BODY]['navigable'] is False
+
+
+def test_the_withheld_body_is_left_without_a_navigator_model() -> None:
+    """The production factory leaves the withheld body without a model."""
+    _scene, roots = _navigator_side()
+    names = {str(getattr(model, 'name', '')).upper() for model in roots[1:]}
+    assert _WITHHELD_BODY not in names
+
+
+def test_no_string_reachable_from_the_navigator_holds_a_withheld_bodys_name() -> None:
+    """No navigator object exposes the withheld body's name."""
+    _scene, roots = _navigator_side()
+    leaks = [
+        item
+        for item in _reachable(roots)
+        if isinstance(item, str) and _WITHHELD_BODY in item.upper()
+    ]
+    assert leaks == []
 
 
 def test_the_navigator_view_cannot_be_changed() -> None:

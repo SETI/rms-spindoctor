@@ -41,8 +41,8 @@ from spindoctor.nav_model.simulated.body_arcs import (
 from spindoctor.nav_model.simulated.predicted_body import (
     PredictedBody,
     predicted_canvas_px,
+    predicted_coverage,
     predicted_reach_px,
-    predicted_silhouette,
     render_predicted_body,
 )
 from spindoctor.obs import ObsSnapshotInst
@@ -202,7 +202,9 @@ class NavModelBodySimulated(NavModelBodyBase):
         self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])
         self._model_img: NDArrayFloatType | None = None
         self._body_mask: NDArrayBoolType | None = None
+        self._coverage: NDArrayFloatType | None = None
         self._occluder_mask: NDArrayBoolType | None = None
+        self._covered_mask: NDArrayBoolType | None = None
         self._predicted_center_vu: tuple[float, float] = (0.0, 0.0)
         self._predicted_diameter_px: float = 0.0
         self._km_per_pixel_at_limb: float = 0.0
@@ -355,8 +357,11 @@ class NavModelBodySimulated(NavModelBodyBase):
         limb_mask_full[slice_v, slice_u] = limb_mask
         body_mask_full[slice_v, slice_u] = body_mask
         lit_mask_full[slice_v, slice_u] = prediction.lit
+        coverage_full = self.obs.make_extfov_zeros()
+        coverage_full[slice_v, slice_u] = prediction.coverage
         self._model_img = model_img_full
         self._body_mask = body_mask_full
+        self._coverage = coverage_full
         # The scene states the body's center in pixel corner coordinates,
         # which is what the silhouette renderer draws against (it puts the
         # center of pixel i at i + 0.5).  The payload is pixel centric, and so
@@ -367,7 +372,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             center_u - PIXEL_CENTER_TO_CORNER_PX + ext_margin_u,
         )
         self._subject_range_km = float('inf') if p.range_km is None else float(p.range_km)
-        self._occluder_mask = self._compute_occluder_mask()
+        self._occluder_mask, self._covered_mask = self._compute_sibling_masks()
         # Predicted disc diameter: the longer pixel extent of the rendered
         # silhouette.  Drives the BODY_BLOB emission gate and covariance.
         self._predicted_diameter_px = _silhouette_diameter_px(body_mask)
@@ -516,21 +521,26 @@ class NavModelBodySimulated(NavModelBodyBase):
         arc_inputs = self._arc_inputs
         if arc_inputs is None:
             return []
+        assert self._coverage is not None
         v_min, u_min, v_max, u_max = self._bbox_extfov_vu
         template_img = arc_inputs.model_img[v_min:v_max, u_min:u_max].copy()
         template_mask = arc_inputs.body_mask[v_min:v_max, u_min:u_max].copy()
+        template_coverage = self._coverage[v_min:v_max, u_min:u_max].copy()
         # A nearer sibling body hides part of this disc; the image shows the
-        # occluder there, not this body.  Drop the occluded pixels from the
-        # correlation template so it scores only against disc brightness the
-        # image actually carries, and report a visible fraction that falls
-        # with occlusion depth (the sim mirror of the SPICE-backed model, so
-        # the two do not desync on disc occlusion).
+        # sibling there, so the pixels that the sibling covers whole are dropped
+        # from the correlation template, which then scores only against disc
+        # brightness carried by the image.  A pixel that the sibling covers in part
+        # keeps this body's light, and the template composer gives it the
+        # share left open by the sibling's coverage.  The visible fraction
+        # falls with occlusion depth.  This mirrors the SPICE-backed model, so
+        # the two agree on disc occlusion.
         disc_visible_fraction = 1.0
-        if self._occluder_mask is not None:
-            occluded_bbox = self._occluder_mask[v_min:v_max, u_min:u_max]
+        if self._covered_mask is not None:
+            covered_bbox = self._covered_mask[v_min:v_max, u_min:u_max]
             total_disc = int(np.count_nonzero(template_mask))
-            template_img[occluded_bbox] = 0.0
-            template_mask[occluded_bbox] = False
+            template_img[covered_bbox] = 0.0
+            template_mask[covered_bbox] = False
+            template_coverage[covered_bbox] = 0.0
             visible_disc = int(np.count_nonzero(template_mask))
             disc_visible_fraction = visible_disc / max(total_disc, 1)
         features: list[NavFeature] = []
@@ -574,6 +584,7 @@ class NavModelBodySimulated(NavModelBodyBase):
                     ),
                     template_img=template_img,
                     template_mask=template_mask,
+                    template_coverage=template_coverage,
                 )
             )
         else:
@@ -602,45 +613,58 @@ class NavModelBodySimulated(NavModelBodyBase):
             features.append(terminator_feature)
         return features
 
-    def _compute_occluder_mask(self) -> NDArrayBoolType | None:
-        """Union silhouette (extfov coords) of explicitly nearer sibling bodies.
+    def _compute_sibling_masks(self) -> tuple[NDArrayBoolType | None, NDArrayBoolType | None]:
+        """Return the extfov pixels that nearer sibling bodies touch and cover.
 
         A sibling occludes this body only when BOTH ranges are explicit and
         the sibling's is strictly smaller -- the navigator-side mirror of the
         renderer's rule that overlapping bodies must all carry an explicit
-        ``range_km`` before their stacking means anything.  Each occluder's
-        silhouette is its own predicted silhouette, the pixels its outline
-        touches: a solid body occludes with its full silhouette, lit or not.
+        ``range_km`` before their stacking means anything.  Each occluder is
+        drawn by its own predicted coverage, lit or not, since a solid body
+        occludes with its whole outline.
+
+        The touched mask is the union of the occluders' silhouettes, the pixels
+        touched by their outlines; it trims the limb and terminator arcs and the
+        visible lit fraction.  The covered mask holds the pixels that one
+        occluder covers whole; it trims the disc template.  A pixel that two
+        occluders cover between them, each in part, stays out of the covered
+        mask, and the template composer blends it by the coverage of each
+        occluder disc painted over it.
 
         Returns:
-            The extfov-shape boolean mask, or ``None`` when no sibling
-            occludes (the common single-body case costs nothing).
+            ``(touched, covered)``, each an extfov-shape boolean mask, or ``None``
+            when it is empty.  A body without a nearer sibling, the common case,
+            gets ``(None, None)`` without a render.
         """
         # Occlusion requires a known depth order: without the subject's own
         # explicit range there is nothing to compare against, so no sibling is
         # treated as nearer and the template is left whole rather than erased.
         own_range = self._nav_body.range_km
         if own_range is None:
-            return None
+            return None, None
         occluders = [
             s for s in self._sibling_bodies if s.range_km is not None and s.range_km < own_range
         ]
         if not occluders:
-            return None
+            return None, None
         data_size_v = int(self.obs.data_shape_v)
         data_size_u = int(self.obs.data_shape_u)
         ext_margin_v = int(self.obs.extfov_margin_v)
         ext_margin_u = int(self.obs.extfov_margin_u)
-        mask_full = self.obs.make_extfov_false()
+        touched_full = self.obs.make_extfov_false()
+        covered_full = self.obs.make_extfov_false()
         for sibling in occluders:
-            mask_full |= predicted_silhouette(
+            coverage = predicted_coverage(
                 sibling,
                 (data_size_v, data_size_u),
                 margin_vu=(ext_margin_v, ext_margin_u),
             )
-        if not mask_full.any():
-            return None
-        return mask_full
+            touched_full |= coverage > 0.0
+            covered_full |= coverage >= 1.0
+        return (
+            touched_full if touched_full.any() else None,
+            covered_full if covered_full.any() else None,
+        )
 
     def to_annotations(self, context: NavContext) -> Annotations:
         """Emit body silhouette + label annotations for the summary PNG."""

@@ -77,9 +77,9 @@ from spindoctor.sim.scene.declare import (
     optional,
     required,
 )
-from spindoctor.sim.scene.fields import default_body_name, value_or
+from spindoctor.sim.scene.fields import default_body_name, default_star_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
-from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem
+from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem, PhaseAngle
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
@@ -100,6 +100,7 @@ __all__ = [
     'IdealizedScene',
     'IdealizedStar',
     'NavigatorScene',
+    'SceneSun',
     'ShapeClass',
     'ShapeModel',
 ]
@@ -148,11 +149,19 @@ MAX_MESH_SEED = 2147483647
 #: times 2 to the power of the octaves, and its coefficient array grows as the square of
 #: the degree, so 8 octaves keep the largest array near 30 MB.
 MAX_MESH_DETAIL_OCTAVES = 8
+#: The largest mesh lumpiness, the editor's limit. The renderer sizes a small mesh body's
+#: drawing box from its farthest vertex, so an unbounded lumpiness made that box, and its
+#: memory, unbounded. At this value the lumpiness alone keeps every vertex within twice
+#: the semi-axis (measured in the developer guide section "Mesh shading, detail, relief,
+#: and pose scatter"); limb relief and the box's pixel padding add to that.
+MAX_MESH_LUMPINESS = 1.0
 #: The largest side of a star's PSF fitting window, in pixels, the editor's limit.
 MAX_PSF_SIZE = 23
 
 #: A sub-observer latitude, in degrees.
 Latitude = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0))]
+#: A mesh's relief amplitude.
+MeshLumpiness = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_MESH_LUMPINESS))]
 #: A mesh's number of latitude bands.
 MeshLatitudeBands = Annotated[Int, AfterValidator(IntWithin(MIN_MESH_N_LAT, MAX_MESH_N_LAT))]
 #: A mesh's number of longitude divisions.
@@ -250,6 +259,32 @@ class IdealizedStar:
         default=True,
     )
 
+    def name_at(self, index: int) -> str:
+        """The star's name, or the name an unnamed star takes from its position.
+
+        Parameters:
+            index: The entry's zero-based position in the scene's ``stars`` list.
+
+        Returns:
+            ``name``, or ``SIM-<index + 1>`` when the entry leaves it out.
+        """
+        return default_star_name(index) if self.name is None else self.name
+
+    def position_vu(self, frame_shape_vu: tuple[int, int]) -> tuple[float, float]:
+        """The star's catalog position, as a pixel corner, at the frame center when unset.
+
+        Parameters:
+            frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
+
+        Returns:
+            ``(v, u)``; an axis left out of the entry is half the frame's size on that
+            axis.
+        """
+        return (
+            float(frame_shape_vu[0] / 2.0 if self.v is None else self.v),
+            float(frame_shape_vu[1] / 2.0 if self.u is None else self.u),
+        )
+
 
 @dataclass(frozen=True, kw_only=True)
 class IdealizedBody:
@@ -322,21 +357,21 @@ class IdealizedBody:
         "Semi-axis a, in pixels: half the body's extent along v before ``rotation_z`` "
         "turns it. The body's pole lies along it.",
         when_absent="the body's value",
-        editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
         label='Semi-axis a (px)',
     )
     semi_b_px: Positive | None = optional(
         'idealized',
         "Semi-axis b, in pixels: half the body's extent along u before ``rotation_z`` turns it.",
         when_absent="the body's value",
-        editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
         label='Semi-axis b (px)',
     )
     semi_c_px: Positive | None = optional(
         'idealized',
         "Semi-axis c, in pixels: half the body's depth along the line of sight.",
         when_absent='the smaller of semi_a_px and semi_b_px',
-        editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
         label='Semi-axis c (px)',
     )
     rotation_z: Float | None = optional(
@@ -391,12 +426,13 @@ class IdealizedBody:
         editor=EditorHint(minimum=0.0001, maximum=1.0e9, decimals=4),
         label='Scale (km/px)',
     )
-    mesh_lumpiness: NonNeg | None = optional(
+    mesh_lumpiness: MeshLumpiness | None = optional(
         'idealized',
         "A mesh body's relief amplitude: the relief that departs from an ellipsoid has an "
-        'RMS of one eighth of it, as a fraction of the radius.',
+        'RMS of one eighth of it, as a fraction of the radius. At most 1, at which this '
+        "relief alone keeps every vertex within twice the body's semi-axes.",
         default=DEFAULT_MESH_LUMPINESS,
-        editor=EditorHint(minimum=0.0, maximum=1.0, decimals=3, step=0.01),
+        editor=EditorHint(minimum=0.0, maximum=MAX_MESH_LUMPINESS, decimals=3, step=0.01),
     )
     mesh_n_lat: MeshLatitudeBands | None = optional(
         'idealized',
@@ -530,6 +566,40 @@ class IdealizedBody:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SceneSun:
+    """The direction of the Sun, which lights the ring system and the planet it circles.
+
+    The ring system's elevation of the Sun above its plane, and the Sun's longitude in
+    that plane, follow from this direction and the ring plane's orientation, so the
+    planet's shadow on the rings and the rings' shadow on the planet fall where this one
+    Sun puts them.
+
+    Parameters:
+        illumination_angle: The image-plane direction of the sunlight, in degrees.
+        phase_angle: The phase angle, in degrees.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    illumination_angle: Float | None = optional(
+        'idealized',
+        'The direction the sunlight comes from in the image plane, in degrees; 0 is from '
+        'the top of the frame, and 90 from the right.',
+        default=0.0,
+        editor=EditorHint(minimum=0.0, maximum=360.0, decimals=2),
+        label='Illumination angle (deg)',
+    )
+    phase_angle: PhaseAngle | None = optional(
+        'idealized',
+        'The angle between the directions to the Sun and to the observer, in degrees: 0 '
+        'lights the scene from behind the observer, and 180 from behind the scene.',
+        default=0.0,
+        editor=EditorHint(minimum=0.0, maximum=180.0, decimals=2),
+        label='Phase angle (deg)',
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
 class IdealizedScene:
     """The top-level keys of a scene that a real pipeline could know.
 
@@ -549,6 +619,7 @@ class IdealizedScene:
         bodies: The bodies in the frame.
         stars: The catalog stars in the frame.
         ring_system: The optical-depth ring system in the frame.
+        sun: The direction of the Sun.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -652,6 +723,11 @@ class IdealizedScene:
         'The optical-depth ring system: its projection, its catalog features, and the '
         'clutter the render plants on it.',
         when_absent='no ring system',
+    )
+    sun: SceneSun | None = optional(
+        'idealized',
+        'The direction of the Sun, which lights the ring system and the planet it circles.',
+        when_absent='the Sun behind the observer, at phase angle 0',
     )
 
     def __post_init__(self) -> None:
