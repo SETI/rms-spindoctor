@@ -1959,7 +1959,7 @@ simulated models, so it isn't a real-frame accuracy either.
    :width: 100%
    :alt: recovery error versus model mismatch for the Section 8 axes
 
-   Recovery error vs model mismatch, one panel per axis.  Seven panels walk a
+   Recovery error vs model mismatch, one panel per axis.  Nine panels walk a
    single render-vs-navigate mismatch from the self-consistency floor -- the
    first point, drawn as a green star, where the render matches the navigator's
    model -- into the mismatched regime, and the recovery-error-vs-mismatch curve
@@ -2013,6 +2013,10 @@ the dedicated sweep or the scene class that drives it:
      - ``optics.smear`` on stars
      - unsmeared prediction
      - sweep ``differential_smear``
+   * - Pointing jitter
+     - ``optics.psf.jitter``, a Gaussian along one direction or a few pointing steps
+     - the commanded pointing, with no spread
+     - sweeps ``jitter_limb_mismatch`` and ``jitter_star_steps``
    * - Ring clutter
      - full ring system rendered
      - navigable subset
@@ -2052,18 +2056,22 @@ the dedicated sweep or the scene class that drives it:
      - not modeled
      - sweep ``artifact_missing_lines`` and ``artifact_sweep`` scene class
 
-Seven of these sweeps -- ``psf_limb_mismatch``, ``psf_limb_wings``,
+Nine of these sweeps -- ``psf_limb_mismatch``, ``psf_limb_wings``,
 ``photometric_minnaert_mismatch``, ``spk_parallax_error``, ``differential_smear``,
-``ring_orbit_error``, and ``atmosphere_haze`` -- each begin at a self-consistency floor:
+``jitter_limb_mismatch``, ``jitter_star_steps``, ``ring_orbit_error``, and
+``atmosphere_haze`` -- each begin at a self-consistency floor:
 their first swept value plants no mismatch, so its recovery error is the floor
 (reproducibility), and the curve measures sensitivity to the mismatch from the second
 point on. The haze-brightness sweep, ``atmosphere_haze_albedo``, runs on a body whose
 surface is black, so its first value, a haze that adds no light, leaves a blank frame;
 its curve shows how bright the haze must be before the body navigates on its edge.
 
-One PSF render knob remains unswept: the renderer has no pointing-jitter
-kernel, so the PSF-mismatch coverage above is core sigma and wing energy only;
-a jitter axis needs a renderer knob before it can be swept.
+Pointing jitter is swept in two forms that a wider round core cannot make. A Gaussian
+track along v, walked from 0 to 3 px rms, raises the limb error from 0.19 to 0.66 px.
+Two equally dwelled pointing positions leave every star centered half their
+separation from where the navigator predicts it, and the recovered error follows that
+half separation to 1.00 px at 2 px; at 4 px the navigator fails. The amplitudes are a
+characterization range, not a published pointing-stability figure.
 
 Calibrated path
 ---------------

@@ -174,6 +174,22 @@ def test_a_psf_matched_to_the_navigator_refuses_a_kernel_key() -> None:
         parse_scene(scene, source='probe')
 
 
+def test_a_jitter_refuses_a_gaussian_and_a_discrete_track_together() -> None:
+    """A jitter block carries a Gaussian track or discrete steps, not both."""
+    jitter = {'sigma_px': 1.0, 'steps': [{'du_px': 1.0}]}
+    scene = frame_scene(optics={'psf': {'match_navigator': True, 'jitter': jitter}})
+    with pytest.raises(SimSceneValidationError, match='exclude each other'):
+        parse_scene(scene, source='probe')
+
+
+def test_a_psf_matched_to_the_navigator_accepts_a_jitter() -> None:
+    """The navigator-matched PSF form may carry a jitter track."""
+    scene = frame_scene(
+        optics={'psf': {'match_navigator': True, 'jitter': {'sigma_px': 1.0, 'angle_deg': 90.0}}}
+    )
+    assert parse_scene(scene, source='probe').optics is not None
+
+
 def test_a_smear_entry_refuses_an_unknown_object_class() -> None:
     """A smear entry's object class is one of the classes the renderer separates."""
     scene = frame_scene(optics={'smear': [{'dv_px': 1.0, 'object_class': 'moons'}]})

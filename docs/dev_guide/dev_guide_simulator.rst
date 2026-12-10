@@ -629,8 +629,7 @@ What it cannot do
   support labels identify them.
 - **See outside its modeled axes.** A model error the renderer does not
   implement contributes nothing to any curve or fit. The main unmodeled axes
-  today: pointing jitter within an exposure, image mid-time error, readout
-  shear, and body-on-body cast shadows
+  today: image mid-time error, readout shear, and body-on-body cast shadows
   (mutual events render occlusion, not shadowing).
 - **Fix the gaps it exposes.** A known-error check is evidence, not
   mitigation. Closing the gap it documents requires ensemble work (consuming
@@ -1161,7 +1160,18 @@ exactly the optical effects it wants and leaves the rest at the floor.
    1e-15 of the peak. In the dark, where a whole-frame FFT leaves residue of that
    size, they leave exact zeros. On the full-size Cassini frame above, the blur
    takes 0.15 s instead of 0.50 s. A star field with more than a few hundred
-   separate stars is blurred whole.
+   separate stars is blurred whole. A scene's pointing jitter
+   (``optics.psf.jitter``) is folded into the same kernel: the track the pointing
+   traced during the exposure, either a Gaussian along one direction or a few
+   discrete positions with dwell weights, is drawn on the same oversampled grid
+   and convolved with the optics kernel. The result is cut to the same window and
+   renormalized, so stars, bodies, rings, and sky all inherit the jitter through
+   the one blur, and a scene without jitter gets the optics kernel unchanged. Each
+   track position is split over the four render pixels around it, which keeps flux
+   and the track's mean position and adds at most a quarter of a render pixel
+   squared of variance across an off-axis track. A round Gaussian jitter would
+   only widen a Gaussian core, which the core-sigma sweep covers; the one-direction
+   and discrete forms are shapes the core cannot make.
 4. **Ghost reflections** (:mod:`~spindoctor.sim.render.optics.ghosts`) add displaced,
    defocused, low-amplitude copies of the formed focal-plane image (internal
    reflections). Each ghost copies the pre-ghost signal, so ghosts do not
@@ -2734,6 +2744,15 @@ sweeps and their floors:
 - ``psf_limb_mismatch`` -- rendered PSF sigma broadened above the navigator's
   Gaussian; the softened limb edge biases the distance-transform fit, and at a
   4 px sigma the lit limb still navigates, 1.2 to 1.5 px off.
+- ``jitter_limb_mismatch`` -- a Gaussian pointing track along v, walked from 0 to 3 px
+  rms, on the navigator-matched PSF; the limb softens only where its normal has a
+  component along the track, and the limb error rises from 0.19 to 0.66 px with every
+  step still a success. The track amplitudes are a characterization range: no published
+  figure for Cassini ISS pointing stability during an exposure was used.
+- ``jitter_star_steps`` -- two equally dwelled pointing positions, the second displaced
+  along u by 0 to 4 px; the stars are drawn spread over the track and centered half the
+  separation away, so the recovered error is half the separation (0.25, 0.50, and 1.00 px
+  at 0.5, 1, and 2 px) and the 4 px step fails.
 - ``photometric_minnaert_mismatch`` -- Minnaert ``k`` walked below 1; the
   limb-brightened disc departs from the Lambert template.
 - ``spk_parallax_error`` -- a spacecraft-position error parallax-shifts the body
@@ -5462,7 +5481,9 @@ is absent.
 The :doc:`dev_guide_simulator_scene_schema` page lists every sub-block's keys.
 ``optics.psf`` is either the explicit core-plus-wing kernel or the navigator-matched
 form ``{match_navigator: true}``, which resolves the PSF to the navigator's own Gaussian
-at the instrument's ``star_psf_sigma`` and allows no other PSF key. ``optics.smear`` is a
+at the instrument's ``star_psf_sigma`` and allows no other kernel key. Either form may
+carry ``jitter``, a pointing track during the exposure (a ``sigma_px`` Gaussian along
+``angle_deg``, or a list of ``steps`` with offsets and dwell weights). ``optics.smear`` is a
 list of motion-smear entries: one ``all`` entry smears the whole scene, and several give
 differential smear. ``optics.ghosts`` is a list of displaced, defocused copies of the
 scene.
