@@ -316,9 +316,9 @@ instrument's value and where it comes from.
        peak at a median 800-1,300 e- over 4-8 pixels (a 1,000 e- deposit
        scale, diffused by 0.6 px).
    * - ``coiss_calib_wac``
-     - 5.0e-6
+     - 3.0e-6
      - 2.0e-5
-     - Hot-pixel population set on the 4-frame WAC cohort's one isolated
+     - Hot-pixel population scaled from the NAC's fraction on the 4-frame WAC cohort's one isolated
        stationary pixel, so the fraction is uncertain by a factor of several (see
        :ref:`the Cassini ISS chapter <coiss-calibrated-hot-pixels>`).  Cosmic-ray terms shared with the NAC: the two
        cameras share the CCD and its readout.  The WAC's one 12-bit dark frame, a 26 s star field,

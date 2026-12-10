@@ -840,12 +840,12 @@ position and grow only weakly with the exposure. Frames of 0.08 to 0.2 s show th
 * The WAC cohort has four frames and one isolated stationary pixel, seen in two of
   them: 2,314 e- at 1.8 s and 2,285 e- at 0.025 s, a mean fraction of 4.8e-7. One pixel
   is too few to fit a fraction on, so the WAC takes the NAC's law, whose amplitude puts
-  that pixel at about 9 to 10 times the 20 e-/s unit. The WAC's fraction is 5.0e-6,
-  the smallest to 1e-6 at which its map holds a pixel of that amplitude, 10.1 at line
-  335, column 447, among 4 in a full frame. The NAC's share of its map that the
-  match flags would give 3.0e-6, where the WAC's map holds none. The realism match
-  measures 7.2e-7 on the four frames, the one pixel in three of them. The real
-  fraction is uncertain by a factor of several.
+  that pixel at about 9 to 10 times the 20 e-/s unit, and scales the NAC's fraction.
+  The NAC's map fraction of 1.7e-5 shows as 2.7e-6 on the matched frames, a detection
+  share of about 0.16, so the WAC's real 4.8e-7 gives a fraction of 3.0e-6. The
+  scaling does not look at the WAC's random map, which at this fraction may hold no
+  stationary pixel of that amplitude. The real fraction is uncertain by a factor of
+  several.
 * The residual pixels' streaks are not measured, so the calibrated population has
   none.
 
@@ -1155,7 +1155,7 @@ On a raw camera ``instrument_defaults`` turns on
 ``hot_pixels``, ``banding``, ``readout_dark``, ``bias_structure``, and ``bloom``. The
 calibrated entries drop ``banding`` and ``bias_structure``, which CISSCAL removes, and
 set the hot-pixel fraction to the calibrated populations described above: 1.7e-5 on
-the narrow angle camera and 5.0e-6 on the wide angle camera.
+the narrow angle camera and 3.0e-6 on the wide angle camera.
 
 **Lost lines.** The raw entries offer ``compression_truncated_lines`` and
 ``downlink_gaps``, and the calibrated entries inherit them. Neither is turned on

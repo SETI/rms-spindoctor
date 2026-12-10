@@ -947,25 +947,23 @@ coiss_calib_wac:
   artifact_modes:
     instrument_defaults:
       # Fitted 2026-12-09 with the residual law in the shape defaults below.
-      hot_pixels: {pixel_fraction: 5.0e-6}
+      hot_pixels: {pixel_fraction: 3.0e-6}
       # CISSCAL's 2-Hz noise removal strips the banding.
       banding: null
       # CISSCAL subtracts the full 2-D bias structure, not just the constant
       # pedestal the calibration inverse already removes.
       bias_structure: null
     shape_defaults:
-      # The NAC's residual law (see the coiss_calib_nac entry), with the fraction
-      # set 2026-12-09 on the 4-frame WAC cohort.  Its isolated stationary spikes
-      # are one pixel in two frames, 2,314 e- at 1.8 s and 2,285 e- at 0.025 s: a
-      # mean fraction of 4.8e-7 per frame, from one pixel, which is too few to fit
-      # a fraction on.  The law puts that pixel at an amplitude of about 9 to 10
-      # (2,285 e- over 20 e-/s times 12.025 s).  The fraction is the smallest, to
-      # 1e-6, at which this detector's map holds a pixel of that amplitude (an
-      # amplitude of 10.1 at line 335, column 447, in a map of 4 pixels in a full
-      # frame); the NAC's detectable share of its map would put it at 3.0e-6,
-      # where the map holds none.  The realism match then measures 7.2e-7, the one
-      # pixel in three of the four frames.  The real fraction is uncertain by a
-      # factor of several.
+      # The NAC's residual law (see the coiss_calib_nac entry).  The 4-frame WAC
+      # cohort holds one isolated stationary pixel, seen in two frames: 2,314 e- at
+      # 1.8 s and 2,285 e- at 0.025 s, a mean fraction of 4.8e-7 per frame.  One
+      # pixel is too few to fit a fraction on, so the fraction is scaled from the
+      # NAC's.  The NAC's fitted map fraction of 1.7e-5 shows as 2.7e-6 on the
+      # realism match, a detection share of about 0.16.  The WAC's real 4.8e-7 over
+      # that share is about 3.0e-6.  The scaling does not look at this detector's
+      # random map, which at this fraction may hold no stationary pixel of that
+      # charge (an amplitude of 9 to 10: 2,285 e- over 20 e-/s times 12.025 s).  The
+      # real fraction is uncertain by a factor of several.
       hot_pixels:
         amplitude_law: power_law
         amplitude_index: 1.0
