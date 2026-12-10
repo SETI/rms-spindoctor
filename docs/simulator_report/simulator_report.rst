@@ -1219,8 +1219,7 @@ Observations:
 * These are single-phase samples, so a given technique can sit above or below its
   multi-offset median in the offset-accuracy section. The sweeps' disc and blob
   bodies shade with the Lambert law, so the disc's median on the dense fractional
-  sweep was ~0.006 px when that table was measured, before the simulator changes
-  noted under it, and a fresh run of the disc offset sweeps gives 0.06 to 0.08 px; the
+  sweep is 0.070 px, against 0.01 px on the phase sweeps; the
   table is a same-phase comparison and a correctness check, not the precision
   benchmark.
 
@@ -1425,7 +1424,7 @@ swept across the dense sub-pixel set and the wide range described under
 
    Recovered-offset error (log scale) vs planted sub-pixel offset, each technique
    pinned. The disc, blob, and star field sit at or below a few hundredths of a
-   pixel; the ring edge (~0.03 px) and the limb (~0.09 px) hold distance-transform
+   pixel; the ring edge (~0.03 px) and the limb (~0.23 px) hold distance-transform
    residuals.
 
 .. list-table:: Sub-pixel recovery error (px) over the dense fractional sweep
@@ -1437,58 +1436,53 @@ swept across the dense sub-pixel set and the wide range described under
      - median
      - max
    * - BodyDiscCorrelateNav
-     - 0.000
-     - 0.006
-     - 0.050
+     - 0.059
+     - 0.070
+     - 0.082
    * - BodyLimbNav
-     - 0.022
-     - 0.092
-     - 0.165
+     - 0.164
+     - 0.228
+     - 0.276
    * - RingEdgeNav
-     - 0.021
+     - 0.023
      - 0.028
-     - 0.034
+     - 0.033
    * - BodyBlobNav
-     - 0.002
-     - 0.006
-     - 0.011
+     - 0.012
+     - 0.018
+     - 0.020
    * - StarFieldFromCatalogNav (dim field)
-     - 0.0004
-     - 0.0009
-     - 0.0018
+     - 0.0001
+     - 0.0006
+     - 0.0012
    * - StarFieldFromCatalogNav (bright field)
      - 0.0002
-     - 0.0012
-     - 0.0028
+     - 0.0013
+     - 0.0023
    * - TitanHazeNav
-     - 0.112
-     - 0.264
-     - 0.291
+     - 0.972
+     - 0.996
+     - 1.007
 
-The two star-field rows come from a fresh run of their sweeps. The rest of this table
-and the two sweep figures in this section were measured before the simulator drew each
-limb pixel by how much of it the body covers, left night sides black, fitted the limb
-on its lit part alone, and shaded bodies with the lunar-Lambert law by default, and
-they have not been regenerated since. Sweeps run after those changes put the haze
-symmetry fit between 0.02 and 0.07 px and the limb at a median of 0.24 px on the dense
-sweep (0.16 to 0.28 px) and 0.22 px on the wide one (0.17 to 0.27 px), the values the
-text below quotes. The limb sweep's body shades with the lunar-Lambert law, which the
+The wide sweep gives a median of 0.065 px for the disc (0.057 to 0.077 px), 0.019 px
+for the blob (0.016 to 0.020 px), 0.031 px for the ring edge (0.023 to 0.058 px), 0.22 px
+for the limb (0.17 to 0.27 px), and 0.98 px for the haze symmetry fit (0.95 to 1.00 px).
+The limb sweep's body shades with the lunar-Lambert law, which the
 navigator's Lambert template does not match (see the invariant table above).
 
 The correlation and centroid techniques sit at or below a few hundredths of a
 pixel; the distance-transform techniques carry a larger sub-pixel residual:
 
-- **Disc and blob recover to <0.01 px** (median 0.006) on the dense fractional
-  sweep as measured before the simulator changes noted under its table; a fresh run of
-  the disc offset sweeps gives 0.06 to 0.08 px. A zero shift between identical frames recovers the disc exactly at ``(0, 0)`` -- the self-consistency
+- **The disc recovers to 0.06 to 0.08 px and the blob to 0.012 to 0.020 px** on the
+  dense fractional sweep, a steady error at every offset. A zero shift between identical frames recovers the disc exactly at ``(0, 0)`` -- the self-consistency
   floor (not accuracy), a reproducibility bound rather than a real-frame result.
-- **The ring edge holds a ~0.03 px residual** and **the limb a ~0.24 px residual**
+- **The ring edge holds a ~0.03 px residual** and **the limb a ~0.23 px residual**
   across the dense sweep. Both are distance-transform effects that vary with the
   sub-pixel phase. On a Lambert body the limb's is 0.22 px, and the Lambert
   template's pull toward the Sun on the sweep's lunar-Lambert body adds about
   0.02 px. See :doc:`/dev_guide/dev_guide_techniques_body_limb` for the
   mechanism.
-- **The haze symmetry fit holds a 0.02 to 0.07 px residual** across the dense sweep, and
+- **The haze symmetry fit holds a residual of about 1.0 px** across the dense sweep, and
   it is a floor rather than a fraction-dependent wobble: the swept axis on the
   ``titan_haze`` scene is pure cross-track, and the scene deliberately renders a
   soft optical limb a few pixels above the solid radius, so the free-radius arc
@@ -1496,8 +1490,8 @@ pixel; the distance-transform techniques carry a larger sub-pixel residual:
   circle it assumes. See
   :doc:`/dev_guide/dev_guide_techniques_titan_haze`.
 - **The star field recovers every planted offset of the dense sweep**, the
-  sub-pixel ones included: the dim field to a median 0.0009 px and the bright field
-  to 0.0012 px. Every star of the bright field is saturated, and the next section
+  sub-pixel ones included: the dim field to a median 0.0006 px and the bright field
+  to 0.0013 px. Every star of the bright field is saturated, and the next section
   explains why that costs almost nothing; the per-star centroiding
   mechanism is in :doc:`/dev_guide/dev_guide_techniques_star_field`.
 
@@ -1512,11 +1506,11 @@ The wide-range sweep confirms each technique recovers across the navigable range
    the body across the full window via its coarse acquisition.
 
 The disc, ring, limb, and star recover with the same accuracy out to their
-ceilings (~48, ~48, ~40, ~20 px). The haze symmetry fit holds its 0.02 to 0.07 px floor
+ceilings (~48, ~48, ~40, ~20 px). The haze symmetry fit holds its 1.0 px floor
 flat out to a planted 45 px -- the extended-FOV search margin, not a limit of the
 method: the mirror-correlation scan searches the whole margin and the arc fit
 recenters once, so nothing degrades across the range. The **blob now holds across the navigable
-range too**: for the 20 px body it stays under ~0.01 px out to ~45 px, where it
+range too**: for the 20 px body it stays under ~0.02 px out to ~45 px, where it
 was previously a ~6 px small-offset technique (degrading to ~5.8 px at 20 px) --
 the blob-shaped-disc coarse acquisition re-centers the integration window on the
 body before the centroid, so the body no longer clips out of the predicted bbox.
@@ -1546,11 +1540,11 @@ star's core is a flat top of 4 to 9 pixels at 4095 DN.
    :alt: Star-field sub-pixel accuracy for dim vs bright fields.
 
    Recovered-offset error (log scale) vs planted offset for the dim and bright
-   star fields. The dim field stays between 0.0004 and 0.0018 px; the bright field,
-   whose stars are all saturated, lies between 0.0002 and 0.0028 px.
+   star fields. The dim field stays between 0.0001 and 0.0012 px; the bright field,
+   whose stars are all saturated, lies between 0.0002 and 0.0023 px.
 
-The dim field recovers to a median 0.0009 px (0.0004 to 0.0018 px) and the bright field
-to 0.0012 px (0.0002 to 0.0028 px). Both fields are bright enough that the star field
+The dim field recovers to a median 0.0006 px (0.0001 to 0.0012 px) and the bright field
+to 0.0013 px (0.0002 to 0.0023 px). Both fields are bright enough that the star field
 locates every unsaturated star by its brightness-weighted center rather than by fitting
 the point-spread function. A star whose core is cut flat at the converter limit would
 pull that center off by a few hundredths of a pixel, so such a core is located by a fit
@@ -2141,13 +2135,13 @@ Summary
 * The disc, blob, ring edge, and star field are quantization-free: they recover
   any offset -- whole, near-boundary, or arbitrary fraction -- to within 0.1 px. The disc and blob recover most tightly (~0.01 px) on the phase
   sweeps' Lambert bodies, and the disc's two offset sweeps carry a steady error of
-  0.06 to 0.08 px. The limb holds a ~0.24 px residual on its lunar-Lambert sweep
+  0.06 to 0.08 px. The limb holds a ~0.23 px residual on its lunar-Lambert sweep
   body and the ring a ~0.03 px residual.
-* The star field recovers a dim field to a median 0.0009 px and a bright field, whose
-  stars all saturate, to a median 0.0012 px: a star whose core is cut flat at the
+* The star field recovers a dim field to a median 0.0006 px and a bright field, whose
+  stars all saturate, to a median 0.0013 px: a star whose core is cut flat at the
   converter limit is located by a fit of its unclipped pixels, with the clipped pixels as
   lower bounds, when that fit succeeds.
-* The haze symmetry fit recovers a hazy body to within 0.07 px across both the dense
+* The haze symmetry fit recovers a hazy body to within 1.01 px across both the dense
   sub-pixel sweep and the full navigable range, against a rendered haze limb that
   is deliberately not the circle it fits. Its randomized planted-truth campaign
   (700 scenes over offset, phase, size, noise, clouds, star fields,
