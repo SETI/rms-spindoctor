@@ -854,6 +854,14 @@ def test_a_readout_mode_bias_state_outside_the_gain_table_is_reported(tmp_path: 
     assert str(caught.value).splitlines() == [line]
 
 
+def test_a_vidicon_readout_mode_states_a_bias_for_its_implicit_state(tmp_path: Path) -> None:
+    """A camera without a gain table offers state 0, so its readout mode may bias it."""
+    config = camera_config('base: vgiss_1_nac\nreadout_modes: {1: {bias_dn: {0: 21.0}}}\n')
+    directory = catalog_dir_with(tmp_path, {'cam.yaml': config})
+    entry = load_instrument_catalog(config_dir=directory).entry('cam')
+    assert entry.readout_modes[1].bias_dn == {0: 21.0}
+
+
 def test_a_rule_two_entries_break_by_inheriting_is_reported_once(tmp_path: Path) -> None:
     """A rule a base breaks between two of its own keys is one line, for the base alone."""
     text = (INSTRUMENT_CONFIG_DIR / 'coiss.yaml').read_text()

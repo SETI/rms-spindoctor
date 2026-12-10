@@ -855,11 +855,13 @@ class InstrumentEntry:
                     reads=((*path, gains), ('detector', gains)),
                 )
             bias = mode.bias_dn
-            if isinstance(bias, dict) and not set(bias) <= set(table):
+            # A camera without a gain table offers the one implicit state of its chain.
+            bias_states = set(table) if table else set(self.detector.gain_table)
+            if isinstance(bias, dict) and not set(bias) <= bias_states:
                 path_bias = (*path, 'bias_dn')
                 raise RuleError(
                     f'the bias states {sorted(bias)} are not all among the gain states '
-                    f'{sorted(table)}',
+                    f'{sorted(bias_states)}',
                     at=path_bias,
                     reads=(path_bias, ('detector', gains)),
                 )
