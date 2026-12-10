@@ -1358,10 +1358,10 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
    read noise is added in electrons.
 6. **Banding, gain to DN, bias structure.** Banding is added in
    electrons; the image is divided by ``gain_e_per_dn`` and offset by the bias
-   pedestal into DN (a camera whose bias depends on the gain state, as the Cassini
-   cameras' does, states a bias for each state, and the frame's gain state picks one;
-   the offset is in 12-bit DN, so a frame the 12-to-8-bit table encodes keeps the
-   same pedestal after decoding); low-order bias structure (per-image pedestal jitter, row and column
+   pedestal into DN. A camera whose bias depends on the gain state, as the Cassini
+   cameras' does, states a bias for each state, and the frame's gain state picks one.
+   The offset is in 12-bit DN, so a frame the 12-to-8-bit table encodes decodes to the
+   same pedestal. Low-order bias structure (per-image pedestal jitter, row and column
    gradients), the fixed pattern's offsets, and the serial tail are added in DN.
 7. **Quantize and clip.** The DN image is quantized by the selected ADC sub-mode
    and clipped at ``saturation_dn``.
@@ -2759,11 +2759,9 @@ sweeps and their floors:
   bright the haze must be before the body navigates on its edge. Its base scene,
   ``haze_limb_black_base``, blackens the surface with a single
   ``albedo_texture`` spot of albedo factor 0 that covers the whole sphere. At
-  albedo 0 the frame is blank, and the two faintest steps, albedo 0 and 0.15, give
-  no answer within 1 px: most draws fail, and the rest lock 41 to 59 px off. At
-  albedo 0.3, the boundary step, the scene may or may not navigate, but it is never
-  confidently wrong: a success lands within 0.5 px. At albedo 0.6 every draw
-  lands 0.25 to 0.44 px off. This axis has no self-consistency floor, since its
+  albedo 0 the frame is blank and every draw fails. At albedo 0.15 and
+  0.3 every draw answers, within 0.26 px of the truth. At albedo 0.6 every draw
+  lands 0.34 to 0.40 px off. This axis has no self-consistency floor, since its
   first step leaves nothing to navigate on.
 
 The remaining Section 8 axes are covered by pre-existing sweeps
