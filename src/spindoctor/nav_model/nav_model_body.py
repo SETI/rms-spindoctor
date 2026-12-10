@@ -1262,9 +1262,13 @@ class NavModelBody(NavModelBodyBase):
             blob_overflow_ok = self._blob_overflow_ok()
             blob_gate_ok = blob_signal_ok and blob_overflow_ok
             if (
-                not suppress_shape_features
-                and limb_vertices >= LIMB_ARC_MIN_VERTICES
-                and limb_uncertainty_px <= LIMB_ARC_MAX_UNCERTAINTY_PX
+                limb_vertices > 0
+                if not self.apply_limb_emission_gates
+                else (
+                    not suppress_shape_features
+                    and limb_vertices >= LIMB_ARC_MIN_VERTICES
+                    and limb_uncertainty_px <= LIMB_ARC_MAX_UNCERTAINTY_PX
+                )
             ):
                 assert self._limb_sampler is not None
                 features.append(

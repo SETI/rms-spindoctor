@@ -157,16 +157,6 @@ def _tight_bbox_extfov(
 class NavModelBodySimulated(NavModelBodyBase):
     """Body NavModel rendered from operator-supplied simulation parameters.
 
-    Attributes:
-        apply_limb_emission_gates: When ``True`` (the default) the LIMB_ARC
-            is emitted by the SPICE-backed body model's emission rule
-            (:func:`~spindoctor.nav_model.simulated.body_arcs.limb_arc_allowed`).
-            Measurement callers (the realism match) set this to ``False``:
-            the silhouette geometry exists regardless of whether a limb fit
-            would be reliable, so the gates-off path skips those gates and
-            emits the silhouette boundary of a phase-0 render, kept where the
-            body is lit at its own phase.
-
     Parameters:
         name: Name of this model instance.
         obs: Observation containing image geometry (used for output shapes
@@ -198,7 +188,6 @@ class NavModelBodySimulated(NavModelBodyBase):
         sibling_bodies: list[IdealizedBody] | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
-        self.apply_limb_emission_gates: bool = True
         self._body_name = body_name.upper()
         self._nav_body = nav_body
         self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])

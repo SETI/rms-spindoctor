@@ -203,6 +203,13 @@ The diameter enters the rule only through the first test, which asks whether a
 and phase, because the SPICE-backed model ignores both. A small body or a thin crescent
 emits a limb when its lit limb is long and precise enough, as it does on a real frame.
 
+The realism match measures limb geometry and does not navigate. On every body model of a
+simulated frame it switches the rule off through
+:attr:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase.apply_limb_emission_gates`,
+an attribute of the shared body base class. Both the SPICE-backed model and the simulated
+model then emit the lit geometric limb whenever it has a vertex, and the matched high-phase
+and small-body scenes keep their sim-side limb. Real frames keep the rule on.
+
 The BODY_DISC follows the SPICE-backed model's disc rule, with that model's constants. The
 disc is emitted only alongside a LIMB_ARC, so the limb rule above also withholds the
 disc of a resolved ``highly_irregular`` body. At least
