@@ -1928,7 +1928,12 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``moffat`` with ``r0`` and ``n``, or ``power_law`` with ``index``,
        ``r_inner``, and ``r_outer``, the outer radius at most ``truncation_px``.
        Without a kernel the frame renders unblurred unless the scene states
-       ``optics.psf``.
+       ``optics.psf``. A camera whose kernel depends on the filter adds
+       ``filter_kernels``, a kernel for each measured filter combination, and
+       ``filter_law``, whose ``diffraction_fraction`` widens the kernel of every other
+       combination with its effective wavelength (the narrow angle camera). A scene
+       that sets ``detector.filter`` gets that filter's kernel, and the clear
+       combination gets ``kernel``.
    * - ``distortion_residual``
      - no
      - ``k1``, ``k2``, and ``nonradial_rms_px``: the distortion left after the
