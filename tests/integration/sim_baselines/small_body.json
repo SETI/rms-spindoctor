@@ -1,8 +1,8 @@
 {
   "confidence": 0.4,
   "confidence_rank": "medium",
-  "offset_du_px": 0.01154319782382629,
-  "offset_dv_px": -0.032130296629134136,
+  "offset_du_px": 0.0059787303929965665,
+  "offset_dv_px": -0.011790720917915108,
   "scene_name": "small_body",
   "status": "success"
 }
