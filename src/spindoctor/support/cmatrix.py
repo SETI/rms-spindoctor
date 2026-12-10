@@ -473,7 +473,7 @@ def compute_pointing(
     Raises:
         NavPointingError: if the furnished kernels cannot supply the attitude,
             the camera frame or the spacecraft clock; if the resolved
-            spacecraft clock is not the one expected for the mission; if the
+            spacecraft clock is not the one the host gives; if the
             measured flip between the oops and SPICE frames differs from the
             constant expected for the instrument or varies across the
             exposure; or if either C-matrix is not a proper orthonormal
@@ -696,6 +696,10 @@ def _frame_identity(obs: ObsSnapshotInst) -> _FrameIdentity | None:
     Returns:
         The observation's ``_FrameIdentity``, or ``None`` for an observation whose host
         does not give a CK object, such as a simulated image.
+
+    Raises:
+        AttributeError: If the host gives a CK object but not its clock or whether the
+            frame is frozen, which is a defect in the host.
     """
     ck_object_id = getattr(obs, 'ck_object_id', None)
     if ck_object_id is None:

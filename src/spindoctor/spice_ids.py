@@ -1,6 +1,3 @@
-# The hosts give these facts on every observation as the ck_object_id, ck_sclk_id, and
-# spice_frame_is_frozen subfields, but the C-kernel writer never loads an observation, so it
-# keeps this table until the metadata document records them (#1208).
 """SPICE ids the C-kernel writer reads.
 
 The first fact recorded here is which spacecraft clock a C-kernel object's time
@@ -26,6 +23,10 @@ its clock explicitly.
 
 This module holds constants and imports only the standard library.
 """
+
+# The hosts give these facts on every observation as the ck_object_id, ck_sclk_id, and
+# spice_frame_is_frozen subfields, but the C-kernel writer never loads an observation, so it
+# keeps this table until the metadata document records them (#1208).
 
 from collections.abc import Mapping
 from types import MappingProxyType

@@ -383,7 +383,7 @@ def test_the_missions_own_clock_resolves_and_is_accepted() -> None:
 class _StubHostObs:
     """Observation stub carrying only the three frame subfields a host gives."""
 
-    def __init__(self, *, ck_object_id: int, ck_sclk_id: int, frozen: bool) -> None:
+    def __init__(self, *, ck_object_id: int | None, ck_sclk_id: int, frozen: bool) -> None:
         """Build the stub around the host's frame subfields.
 
         Parameters:
@@ -396,18 +396,25 @@ class _StubHostObs:
         self.spice_frame_is_frozen = frozen
 
 
-def test_the_frame_identity_is_the_one_the_host_gives() -> None:
+@pytest.mark.parametrize('frozen', [True, False])
+def test_the_frame_identity_is_the_one_the_host_gives(frozen: bool) -> None:
     """The CK object, its clock and whether the frame is frozen come from the host."""
-    obs = _StubHostObs(ck_object_id=-32100, ck_sclk_id=-32, frozen=True)
+    obs = _StubHostObs(ck_object_id=-32100, ck_sclk_id=-32, frozen=frozen)
     assert _frame_identity(cast(ObsSnapshotInst, obs)) == _FrameIdentity(
-        ck_frame_id=-32100, sclk_id=-32, frozen_oops_attitude=True
+        ck_frame_id=-32100, sclk_id=-32, frozen_oops_attitude=frozen
     )
+
+
+def test_a_host_without_a_ck_object_gives_no_frame_identity() -> None:
+    """An observation whose host does not give a CK object has no frame identity."""
+    obs = _StubHostObs(ck_object_id=None, ck_sclk_id=-32, frozen=False)
+    assert _frame_identity(cast(ObsSnapshotInst, obs)) is None
 
 
 def _voyager2_identity_with_the_voyager1_ck_object() -> _FrameIdentity:
     """A Voyager 2 identity carrying Voyager 1's CK object.
 
-    One Voyager instrument key serves two spacecraft, so naming the wrong
+    One Voyager instrument key serves two spacecraft, so giving the wrong
     spacecraft's CK object is the realistic way this mismatch arises.
     """
     return _FrameIdentity(

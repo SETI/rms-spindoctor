@@ -254,13 +254,13 @@ the same snapped lookup.
 .. Issue #1085: the reproduction step still looks up the midtime, and the segment
    lacks a record at the clock count.
 
-The reproduction step does not do that yet. It looks the baseline up as
-``ckgp(ck_id, sce2t(scid, et_mid), 800 + texp/48, 'J2000')``, at the exposure
-midtime, then again at a wider tolerance, and accepts a candidate whose attitude
-matches the recorded one within 1e-9 rad. Where no record the midtime lookups find
-has the attitude of the record at the clock count, none of the candidates matches, and
-the image is omitted as ``no_reproducing_baseline`` although its baseline kernel is
-furnished. The segment's records are stamped at the exposure start, midtime, and
+The reproduction step looks the baseline up at the exposure midtime instead, as
+``ckgp(ck_id, sce2t(scid, et_mid), 800 + texp/48, 'J2000')``, and then again at a
+wider tolerance. It accepts a candidate whose attitude matches the recorded one
+within 1e-9 rad. The recorded attitude is that of the record at the clock count.
+When the records near the midtime have another attitude, none of the candidates
+matches, and the image is omitted as ``no_reproducing_baseline`` although its
+baseline kernel is furnished. The segment's records are stamped at the exposure start, midtime, and
 stop, so the host, which looks at the clock count, does not read them either
 (see :doc:`instruments/voyager_iss`).
 

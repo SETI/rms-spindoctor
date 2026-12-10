@@ -369,9 +369,10 @@ in fact does not resolve at all, which an integration test pins.
 
 The C-kernel steps below still reproduce the lookup at the exposure midtime,
 with a tolerance of ``800 + texp/48`` ticks, and stamp the corrected records at
-the exposure start, midtime, and stop. The host does not look there, so a
-corrected kernel written for a Voyager image does not change the frame built by the
-host.
+the exposure start, midtime, and stop. The host looks at the clock stop count
+instead, so a corrected kernel written for a Voyager image changes the frame built by
+the host only when that count falls within 20 ticks (1.2 s) of a corrected record,
+which happens only near the end of the corrected segment.
 
 Everything downstream follows from that. The host sets the
 ``spice_frame_is_frozen`` subfield to ``True`` for such a frame, so

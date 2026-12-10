@@ -208,7 +208,7 @@ def test_an_image_read_without_its_label_publishes_no_start_count() -> None:
         detector='WAC',
         subfields={'filter': 'CLEAR', 'spacecraft_clock_stop_count': '14805:00:001'},
     )
-    assert published_clock_counts(obs)[0] is None
+    assert published_clock_counts(obs) == [None, None, pytest.approx(14805.0, abs=1e-9)]
 
 
 def test_an_image_with_no_filter_publishes_no_filters() -> None:

@@ -122,8 +122,8 @@ Label and index dependencies
   ones are ``None``. ``OPTICS_TEMPERATURE`` is the keyword this happens on --- an early
   label states one optics reading where a later one states a front reading beside a rear
   reading. That is the same thing the two-value form says when the rear reading is
-  missing, as for a camera with no rear sensor, whose ``-999.0`` the host gives as
-  ``None`` in that position. Reading a single value as no sequence at all would publish the
+  missing, as for a camera with no rear sensor, where the host gives ``None`` in place
+  of ``-999.0`` in that position. Reading a single value as no sequence at all would publish the
   front reading the label does state as ``None``, which is what the cruise-era test
   holds against.
 
@@ -166,7 +166,7 @@ agree, it is that value; where they disagree, it is the ``_CALIB.LBL``'s, except
 ``MISSION_PHASE_NAME`` and ``METHOD_DESC``, which the host takes from the VICAR
 label. The values have the PDS3 label's types: reals as the label prints them,
 to six decimal places, ``IMAGE_NUMBER`` as text, and ``IMAGE_OBSERVATION_TYPE``
-as a set. A time is the exception: the host gives it as the text written in
+as a set. A time is the exception to these types: the host gives it as the text written in
 its label, and it is published as that text, so a time taken by the host from the
 VICAR label alone keeps the VICAR label's form, trailing ``Z`` included. A
 metadata document cannot hold a set, so ``_document_value`` writes it as a list

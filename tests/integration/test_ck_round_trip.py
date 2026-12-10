@@ -509,8 +509,7 @@ def _expect_the_voyager_kernel_unread(
     count, within 20 ticks, and the corrected segment stamps its records at the exposure
     start, midtime and stop, so the host reads the original record and the corrected
     kernel leaves the pointing as it was: the second run measures the first run's offset
-    again.  The
-    mark is strict, so that the fix shows up here.
+    again.  The mark is strict, so that the fix shows up here.
 
     Parameters:
         request: The running test, which takes the mark.
