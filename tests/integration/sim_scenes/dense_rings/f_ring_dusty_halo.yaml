@@ -1,0 +1,68 @@
+schema_version: 2
+scene_name: f_ring_dusty_halo
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 29
+exposure_sec: 2.0
+# The outer A ring at 10 km/px, lit, near the ansa, with an F-ring-like core and a
+# smooth dusty halo drawn at the F ring's real distance outside the A ring's edge.  The
+# navigator is told only about the cataloged edges, which are the same three as in
+# a_ring_edge_f_ring: the Encke gap, the Keeler gap, and the A ring's outer edge.
+#
+# Structure the navigator does not know about, none of it in the catalog: the core, a
+# ringlet at 140,224 km, 20 km wide at tau 0.5 (illustrative, as in a_ring_edge_f_ring),
+# and its halo, a Gaussian envelope on the core's orbit, 400 km wide at half maximum at
+# a peak tau of 0.03.  The halo has no sharp edge, so it adds no edge for a fit to find.
+# The core and the halo scatter like dust (albedo 0.9, g = +0.6).
+#
+# Geometry, planted offset, and the camera's twist are those of a_ring_edge_f_ring.
+#
+# Measured outcome (2026-12-09): success at high tier, RingEdgeNav 0.346 px from the
+# planted offset at a reported sigma that makes it 2.05 sigma, the same answer as
+# a_ring_edge_f_ring: the halo does not pull the fit, because it has no edge to lock onto.
+# The error is the unfit twist, as there.  The measurement covers the committed seed,
+# random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The error is
+# 0.3456 to 0.3484 px and 2.04 to 2.06 sigma, at high tier on every draw.  The band puts each
+# end max(0.05 px, a fifth of the spread) outside the measured range: [0.296, 0.399] px.  The
+# confidence is 0.867, 0.017 above the high tier's 0.85 floor, so the scene is marked as sitting
+# on that threshold: the tier is not pinned, and a success must stay within the top of the band.
+expected:
+  max_success_error_px: 0.399
+artifacts:
+  instrument_defaults: true
+bodies: []
+sun:
+  illumination_angle: 88.53243
+  phase_angle: 35.0
+ring_system:
+  geometry:
+    center_v: -869.64
+    center_u: -13182.117
+    opening_deg_obs: -18.0
+    node_deg: -6.0
+  features:
+    - name: A_RING
+      kind: edge
+      side: in
+      tau: 0.5
+      albedo: 0.9
+      navigable: true
+      orbit: {a_px: 13677.041}
+    - name: ENCKE
+      kind: gap
+      tau: 0.5
+      width_px: 32.16
+      navigable: true
+      orbit: {a_px: 13342.324}
+    - name: KEELER
+      kind: gap
+      tau: 0.5
+      width_px: 3.718
+      navigable: true
+      orbit: {a_px: 13648.491}
+    - {kind: ringlet, tau: 0.5, width_px: 2.0, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 14021.37}}
+    - {kind: envelope, tau: 0.03, fwhm_px: 40.0, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 14022.37}}
+offset_v: 27.63
+offset_u: -12.41
+offset_rotation_deg: 0.0115
