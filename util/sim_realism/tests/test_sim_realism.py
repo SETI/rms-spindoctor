@@ -28,7 +28,7 @@ from util.sim_realism.sim_realism import (
     pool_frame_pairs,
 )
 from util.sim_realism.sim_realism_scenes import matched_scene
-from util.sim_realism.sim_realism_sky import pair_sky
+from util.sim_realism.sim_realism_sky import SkyPairStatus, pair_sky
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
     FrameSky,
@@ -265,6 +265,18 @@ def test_a_dark_sky_pair_adds_sky_noise_on_both_sides() -> None:
     pair_sky(_sky_record(), real, sim, twins_with_sky=True)
     assert 'sky_sigma' in real.samples
     assert 'sky_sigma' in sim.samples
+
+
+def test_a_lossy_compressed_frame_adds_no_sky_to_either_pool() -> None:
+    """A lossy frame's dark sky stays out of both pools and the pair says why."""
+    real = _sky_frame(1e-4)
+    sim = _sky_frame(4e-5)
+    record = _sky_record()
+    record.lossy_compression = True
+    pair = pair_sky(record, real, sim, twins_with_sky=True)
+    assert pair.status is SkyPairStatus.LOSSY_COMPRESSION
+    assert 'sky_sigma' not in real.samples
+    assert 'sky_sigma' not in sim.samples
 
 
 def test_a_noisy_content_frame_leaves_both_sky_pools() -> None:

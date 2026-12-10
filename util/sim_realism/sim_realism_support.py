@@ -136,6 +136,8 @@ class FrameSettings:
             ``detector.quantization`` spells it, or None for the instrument's own.
         clipped: Which of the frame's pixels read the camera's full scale in its raw
             product, in the frame's shape, or None when the reader cannot tell.
+        lossy_compression: Whether the frame was downlinked with lossy compression,
+            which adds block artifacts to its sky that the matched frame does not draw.
         silhouette_radii_km: Radii in km, longest first, keyed by body name, that the
             real silhouettes use in place of the radii the frame's kernels give.
     """
@@ -144,6 +146,7 @@ class FrameSettings:
     gain_state: int | None = None
     quantization: str | None = None
     clipped: NDArrayBoolType | None = None
+    lossy_compression: bool = False
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = field(default_factory=dict)
 
 
