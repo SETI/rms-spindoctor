@@ -491,9 +491,11 @@ is unique. The optical values (the PSF, the residual distortion, the plate scale
 zero point, and the vidicon detector values) are per camera. Apart from the Voyager 2
 cameras' star zero points and PSF kernels, and the plate scale, they hold the same numbers
 in all four entries today, and a comment beside each says where the number comes from and
-that it is not yet measured for that camera. The plate scale is the GEOMED pixel's: 1.6175
-arcsec on the narrow angle cameras and 12.114 arcsec on the wide angle cameras, the same for
-both spacecraft. The values that do not describe a camera's optics (the data
+that it is not yet measured for that camera. The plate scale is the GEOMED pixel's, the pixel field of view in the GEOMED labels of the
+PDS Voyager ISS volumes: 1.6186 arcsec (Voyager 1) and 1.6175 arcsec (Voyager 2) on the narrow
+angle cameras, and 12.132 and 12.110 arcsec on the wide angle cameras. The published raw
+values, 1.908 and 14.256 arcsec, apply to raw frames. The values that do not describe a
+camera's optics (the data
 units, the navigator link, the readout modes, and the artifact-mode availability) are
 repeated in each entry as well, because a shared parent would have to be one of the
 cameras. Every

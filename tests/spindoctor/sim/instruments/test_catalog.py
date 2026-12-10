@@ -532,17 +532,10 @@ def test_the_galileo_kernel_is_its_fit_to_real_stars() -> None:
 _ARCSEC_PER_RAD = 180.0 / np.pi * 3600.0
 
 
-def _flat_fov_center_scale_arcsec(fov_deg: float, n_px: int) -> float:
-    """Return the center-pixel scale of a flat field of view `fov_deg` wide over `n_px`."""
-    half = np.radians(fov_deg) / 2.0
-    return float(np.arctan(np.tan(half) / (n_px / 2.0)) * _ARCSEC_PER_RAD)
-
-
 # Each camera's plate scale from the published inputs, not from the catalog: the Cassini ISS
 # instrument kernel's IFOV (6 and 60 microradian per pixel), the Galileo SSI kernel's pixel
-# size over focal length, the LORRI kernel's IFOV, and the Voyager GEOMED field of view (the
-# frame the simulator renders is 1000 pixels across 0.4493 and 3.364 degrees, in the oops
-# Voyager ISS host).  Both spacecraft carry the same Voyager optics.
+# size over focal length, the LORRI kernel's IFOV, and the HORIZONTAL_PIXEL_FOV of the Voyager
+# GEOMED labels (the frame the simulator renders), in degrees per pixel.
 _PUBLISHED_PLATE_SCALE_ARCSEC = {
     'coiss_nac': 6e-6 * _ARCSEC_PER_RAD,
     'coiss_wac': 60e-6 * _ARCSEC_PER_RAD,
@@ -550,10 +543,10 @@ _PUBLISHED_PLATE_SCALE_ARCSEC = {
     'coiss_calib_wac': 60e-6 * _ARCSEC_PER_RAD,
     'gossi': 15.24e-3 / 1501.039 * _ARCSEC_PER_RAD,
     'nhlorri': 4.963571e-6 * _ARCSEC_PER_RAD,
-    'vgiss_1_nac': _flat_fov_center_scale_arcsec(0.4493, 1000),
-    'vgiss_2_nac': _flat_fov_center_scale_arcsec(0.4493, 1000),
-    'vgiss_1_wac': _flat_fov_center_scale_arcsec(3.364, 1000),
-    'vgiss_2_wac': _flat_fov_center_scale_arcsec(3.364, 1000),
+    'vgiss_1_nac': 4.4960e-4 * 3600.0,
+    'vgiss_2_nac': 4.4930e-4 * 3600.0,
+    'vgiss_1_wac': 3.3700e-3 * 3600.0,
+    'vgiss_2_wac': 3.3640e-3 * 3600.0,
 }
 
 
