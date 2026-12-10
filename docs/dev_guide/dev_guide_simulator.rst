@@ -2731,8 +2731,8 @@ the navigator keeps its default belief while the render departs from it. The
 sweeps and their floors:
 
 - ``psf_limb_mismatch`` -- rendered PSF sigma broadened above the navigator's
-  Gaussian; the softened limb edge biases the distance-transform fit, and at a
-  4 px sigma the lit limb still navigates, 1.2 to 1.5 px off.
+  Gaussian; the softened limb edge biases the distance-transform fit, which stays
+  within 0.7 px through a 3 px sigma and fails on most draws at 4 px.
 - ``photometric_minnaert_mismatch`` -- Minnaert ``k`` walked below 1; the
   limb-brightened disc departs from the Lambert template.
 - ``spk_parallax_error`` -- a spacecraft-position error parallax-shifts the body
