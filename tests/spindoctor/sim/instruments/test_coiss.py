@@ -50,9 +50,19 @@ def test_the_narrow_angle_wing_is_its_fit_to_real_stars() -> None:
     assert wing.r_outer == pytest.approx(_NAC_FIT_R_OUTER_PX, abs=_NAC_FIT_R_OUTER_ERR_PX)
 
 
+# The wide angle kernel fitted to the stacked profile of 120 real stars on 39 CL1+CL2 frames,
+# with the bootstrap errors of each value (#883).
+_WAC_FIT = {'sigma': (0.842, 0.032), 'w': (0.563, 0.107), 'r0': (1.369, 0.209), 'n': (4.196, 0.127)}
+
+
 @pytest.mark.parametrize('name', ['coiss_wac', 'coiss_calib_wac'])
-def test_the_wide_angle_kernel_keeps_its_moffat_wing(name: str) -> None:
-    """Both wide angle entries state the Moffat wing tuned on the library cohort."""
+def test_the_wide_angle_kernel_is_its_fit_to_real_stars(name: str) -> None:
+    """Both wide angle entries state the Moffat kernel fitted to the stars, within its errors."""
     kernel = resolve_psf_kernel(name)
     assert kernel is not None
-    assert kernel.wing == MoffatWing(form='moffat', r0=3.0, n=4.0)
+    wing = kernel.wing
+    assert isinstance(wing, MoffatWing)
+    assert kernel.sigma_v == pytest.approx(_WAC_FIT['sigma'][0], abs=_WAC_FIT['sigma'][1])
+    assert kernel.w == pytest.approx(_WAC_FIT['w'][0], abs=_WAC_FIT['w'][1])
+    assert wing.r0 == pytest.approx(_WAC_FIT['r0'][0], abs=_WAC_FIT['r0'][1])
+    assert wing.n == pytest.approx(_WAC_FIT['n'][0], abs=_WAC_FIT['n'][1])

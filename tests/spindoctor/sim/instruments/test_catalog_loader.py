@@ -59,6 +59,23 @@ def _power_law(**keys: float) -> str:
     return f'{{form: power_law, index: 2.5{extra}}}'
 
 
+def _filter_psf(psf_keys: str, *, wing: str | None = None, passbands: bool = True) -> str:
+    """An entry on the generic base with a PSF per filter, over two cataloged filters.
+
+    Parameters:
+        psf_keys: The ``psf`` keys that state the per-filter kernels or law, in flow style.
+        wing: The wing of the clear kernel; a power law by default.
+        passbands: Whether the filter table names a passband table.
+    """
+    wing = _power_law(r_inner=0.5, r_outer=10.0) if wing is None else wing
+    kernel = f'{{sigma_v: 0.7, sigma_u: 0.7, w: 0.1, wing: {wing}}}'
+    return (
+        f'base: generic\npsf: {{truncation_px: 16, kernel: {kernel}, {psf_keys}}}\n'
+        'filters:\n  throughput_e_per_s_per_if: {CL1+CL2: 1.0, CL1+GRN: 2.0}\n'
+        '  clear: CL1+CL2\n' + ('  passbands: coiss_nac\n' if passbands else '')
+    )
+
+
 _REFUSED: list[tuple[dict[str, str], str, str]] = [
     (
         {'cam.yaml': camera_config(CAMERA_ENTRY + 'sensor: {}\n')},
@@ -225,6 +242,64 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
         },
         r"^cam\.yaml: cam: psf\.kernel\.wing: unknown keys: \['n'\]",
         'psf-power-law-with-a-moffat-key',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                _filter_psf(
+                    'filter_kernels: {CL1+IR3: {sigma_v: 1.0, sigma_u: 1.0, w: 0.1, '
+                    'wing: ' + _power_law(r_inner=0.5, r_outer=10.0) + '}}'
+                )
+            )
+        },
+        r"^cam\.yaml: cam: psf\.filter_kernels\.CL1\+IR3: 'CL1\+IR3' is not in "
+        r'throughput_e_per_s_per_if',
+        'psf-filter-kernel-for-an-uncataloged-filter',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                _filter_psf('filter_law: {diffraction_fraction: 0.7}', passbands=False)
+            )
+        },
+        r'^cam\.yaml: cam: psf\.filter_law: filter_law reads each combination.s effective '
+        r'wavelength, so the entry states filters\.passbands',
+        'psf-filter-law-without-passbands',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                'base: generic\npsf: {truncation_px: 16, filter_law: {diffraction_fraction: 0.7}}\n'
+            )
+        },
+        r'^cam\.yaml: cam: psf\.filter_law: filter_law needs a kernel to start from',
+        'psf-filter-law-without-a-kernel',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                _filter_psf(
+                    'filter_kernels: {CL1+GRN: {sigma_v: 1.0, sigma_u: 1.0, w: 0.1, '
+                    'wing: ' + _power_law(r_inner=0.5, r_outer=20.0) + '}}'
+                )
+            )
+        },
+        r'^cam\.yaml: cam: psf\.filter_kernels\.CL1\+GRN\.wing\.r_outer: r_outer \(20\.0\) '
+        r'must not exceed truncation_px \(16\)',
+        'psf-filter-kernel-past-the-window',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                _filter_psf(
+                    'filter_law: {diffraction_fraction: 0.7}',
+                    wing='{form: moffat, r0: 3.0, n: 4.0}',
+                )
+            )
+        },
+        r'^cam\.yaml: cam: psf\.filter_law: filter_law scales the inner radius of a power-law '
+        r'wing',
+        'psf-filter-law-on-a-moffat-wing',
     ),
     (
         {'cam.yaml': camera_config('base: vgiss_1_nac\ndetector: {vidicon: null}\n')},
@@ -871,7 +946,10 @@ _BASE = keyed(
         (_AS_VIDICON.replace('2: null, ', ''), 'readout_modes.2'),
         (_AS_VIDICON, 'star_flux'),
         (_AS_VIDICON_STARS, 'filters'),
-        (_AS_VIDICON_STARS + 'filters: null\n', 'artifact_modes.offered'),
+        (
+            _AS_VIDICON_STARS + 'filters: null\npsf: {filter_kernels: null, filter_law: null}\n',
+            'artifact_modes.offered',
+        ),
         (
             'base: vgiss_1_nac\n'
             + CAMERA_ENTRY[CAMERA_ENTRY.index('detector:') : CAMERA_ENTRY.index('readout_modes:')],
