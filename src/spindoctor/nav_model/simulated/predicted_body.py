@@ -100,8 +100,9 @@ def _degrees(value: float | None) -> float:
 def predicted_reach_px(nav_body: IdealizedBody) -> float:
     """Return how far a body can reach from its center in the image plane.
 
-    Half again the longest semi-axis, or as far as the mesh's farthest projected
-    vertex when a very lumpy mesh puts that past it.
+    Half again the longest semi-axis, which an ellipsoid of any pose stays inside; a
+    mesh body also reaches as far as its farthest projected vertex, which a very lumpy
+    mesh puts past that.
 
     Parameters:
         nav_body: The body's entry in the navigator view.
@@ -110,7 +111,10 @@ def predicted_reach_px(nav_body: IdealizedBody) -> float:
         The reach in pixels.
     """
     semi_axes_px = nav_body.semi_axes_px()
-    return max(1.5 * max(semi_axes_px), mesh_projected_reach_px(semi_axes_px, nav_body.mesh_spec()))
+    reach = 1.5 * max(semi_axes_px)
+    if nav_body.effective_shape_model() == 'polyhedral_mesh':
+        reach = max(reach, mesh_projected_reach_px(semi_axes_px, nav_body.mesh_spec()))
+    return reach
 
 
 def predicted_canvas_px(nav_body: IdealizedBody) -> int:

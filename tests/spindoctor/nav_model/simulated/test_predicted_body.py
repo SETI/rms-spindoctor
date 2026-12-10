@@ -15,6 +15,7 @@ from spindoctor.nav_model.simulated.predicted_body import (
     BODY_PEDESTAL,
     UNLIT_BODY_BRIGHTNESS,
     predicted_coverage,
+    predicted_reach_px,
     predicted_silhouette,
     predicted_silhouette_bbox,
     render_predicted_body,
@@ -44,6 +45,12 @@ def _mesh_body(**overrides: Any) -> IdealizedBody:
         **overrides,
     }
     return IdealizedBody(**params)
+
+
+def test_ellipsoid_reach_ignores_the_mesh_keys() -> None:
+    """An ellipsoid reaches half again its longest semi-axis, whatever mesh keys it carries."""
+    body = _mesh_body(shape_model='ellipsoid', mesh_lumpiness=3.0, mesh_seed=5)
+    assert predicted_reach_px(body) == pytest.approx(1.5 * 30.0)
 
 
 def test_extended_silhouette_keeps_the_sub_pixel_center() -> None:
