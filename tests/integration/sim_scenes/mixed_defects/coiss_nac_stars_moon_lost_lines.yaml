@@ -115,9 +115,10 @@ bodies:
     semi_a_px: 126.0
     semi_b_px: 126.0
     semi_c_px: 126.0
-    illumination_angle: 250.0
-    phase_angle: 81.0
     normal_albedo: 0.178
+sun:
+  illumination_angle: 250.0
+  phase_angle: 81.0
 stars:
   - {name: S1, v: 313.10, u: 631.06, vmag: 7.29}
   - {name: S2, v: 499.64, u: 252.43, vmag: 9.11}

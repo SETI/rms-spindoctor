@@ -25,11 +25,12 @@ bodies:
     semi_b_px: 95.0
     semi_c_px: 57.0
     rotation_z: -30.0
-    illumination_angle: 60.0
-    phase_angle: 30.0
     normal_albedo: 0.3
     range_km: 300000.0
     km_per_pixel: 1.9
+sun:
+  illumination_angle: 60.0
+  phase_angle: 30.0
 offset_v: -1.62
 offset_u: 2.83
 offset_rotation_deg: 1.43

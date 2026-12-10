@@ -20,11 +20,12 @@ bodies:
     semi_a_px: 5.5
     semi_b_px: 5.5
     semi_c_px: 5.5
-    illumination_angle: 300.0
-    phase_angle: 40.0
     normal_albedo: 0.6
     range_km: 400000.0
     km_per_pixel: 2.4
+sun:
+  illumination_angle: 300.0
+  phase_angle: 40.0
 stars:
   - {name: S01, v: 452.3, u: 470.6, vmag: 8.71}
   - {name: S02, v: 575.8, u: 455.1, vmag: 9.12}

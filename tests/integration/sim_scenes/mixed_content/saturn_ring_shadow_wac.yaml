@@ -40,8 +40,6 @@ bodies:
     semi_c_px: 89.0
     sub_observer_lat_deg: 20.0
     rotation_z: 180.0
-    illumination_angle: 80.0
-    phase_angle: 50.0
     range_km: 5600000.0
 ring_system:
   planet: SATURN

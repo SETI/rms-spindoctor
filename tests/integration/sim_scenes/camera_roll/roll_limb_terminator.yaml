@@ -5,17 +5,22 @@ size_v: 1024
 size_u: 1024
 random_seed: 7
 exposure_sec: 1.0
-# A planted roll on two moons far from the boresight, for the edge fits.  JANUS, at 50 deg
-# phase with its center 304 px from the boresight, has an outline that is an ellipse with
-# axes in the ratio 0.75.  Its lit limb has 366 vertices, but the catalog ellipsoid
-# residual of 3.5 km at 0.7 km/px is 5.0 px of limb uncertainty, above the 3 px that the
-# emission rule allows, so the simulated body model withholds its limb and its disc and
-# emits the blob and a terminator.  TETHYS, at 130 deg phase, runs off the left edge of
-# the frame: 37.6% of its outline lies outside, so the model withholds its blob, and only
-# 17.6% of its silhouette is lit and in view, so it withholds the disc.  Its lit limb has 552 vertices and an
-# uncertainty of 0.47 px (1.25 km at 2.65 km/px), so it emits that limb, a crescent on the
-# right side that reaches 243 px into the frame, and a terminator that reaches 168 px into
-# the frame, about 390 px from the boresight.
+# A planted roll on two moons far from the boresight, for the edge fits.  The scene's one
+# Sun lights both moons from the right of the frame at 90 deg phase, so each moon shows half
+# its disc.  The Sun was chosen by navigating the scene with four lightings, which are
+# (illumination, phase) of (235, 50), (90, 70), (60, 90), and (90, 90).  The last keeps an
+# edge feature of the right kind on each moon at the highest reliabilities.  The first three
+# each lower one or more of them, and (90, 70) lowers the terminator of TETHYS to 0.28,
+# below the 0.30 that the emission rule allows.  JANUS, with its center 304 px from the
+# boresight, has an outline that is an ellipse with axes in the ratio 0.75.  The catalog
+# ellipsoid residual of 3.5 km at 0.7 km/px is 5.0 px of limb uncertainty, above the 3 px
+# that the emission rule allows, so the simulated body model withholds its limb and its disc
+# and emits the blob and a terminator, a vertical arc of 232 vertices that lies 266 to 378
+# px from the boresight.  TETHYS runs off the left edge of the frame: 37.6% of its outline
+# lies outside, so the model withholds its blob and its disc.  Its lit limb has 568 vertices
+# and an uncertainty of 0.47 px (1.25 km at 2.65 km/px), so it emits that limb, a half
+# circle on the right side that reaches 243 px into the frame, and a terminator that is a
+# vertical line of 396 vertices 39 px from the left edge, 472 to 609 px from the boresight.
 artifacts:
   instrument_defaults: true
 fit_camera_rotation: true
@@ -27,8 +32,6 @@ bodies:
     semi_b_px: 145.0
     semi_c_px: 132.1
     rotation_z: 25.0
-    illumination_angle: 235.0
-    phase_angle: 50.0
     normal_albedo: 0.71
     range_km: 117000.0
     km_per_pixel: 0.7
@@ -38,11 +41,12 @@ bodies:
     semi_a_px: 198.6
     semi_b_px: 203.2
     semi_c_px: 199.4
-    illumination_angle: 90.0
-    phase_angle: 130.0
     normal_albedo: 1.23
     range_km: 440000.0
     km_per_pixel: 2.65
+sun:
+  illumination_angle: 90.0
+  phase_angle: 90.0
 offset_v: 2.37
 offset_u: -1.84
 offset_rotation_deg: 1.31
@@ -53,7 +57,7 @@ offset_rotation_deg: 1.31
 # top of the fused error measured over those 6, 3.19 to 4.71 px plus a margin of
 # max(0.05 px, a fifth of the spread).  Each technique's known error is held to a band
 # with the same margin rule:
-# - BodyLimbNav fits the crescent of TETHYS.  It fits a roll of -0.07 to 0.08 deg where
+# - BodyLimbNav fits the limb of TETHYS.  It fits a roll of -0.07 to 0.08 deg where
 #   1.31 deg was planted, and lands 11.01 to 12.26 px off on every draw.  On a
 #   conflicted draw the fused answer is its answer.
 # - BodyBlobNav on JANUS is converted with the limb's roll and lands 3.29 to 6.82 px off.

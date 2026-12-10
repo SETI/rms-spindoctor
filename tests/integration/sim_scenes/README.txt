@@ -145,7 +145,7 @@ which stars are drawn.
 So the roll turns star positions and body centers about the boresight, and
 turns each body about its own center by the same angle: its outline
 (rotation_z, or a mesh body's pose_euler_deg), the side its light comes from
-(illumination_angle), and everything drawn on it -- craters, relief, albedo
+(the Sun's illumination_angle), and everything drawn on it -- craters, relief, albedo
 texture, bands and storms, transiting moons and their shadows, and the haze
 with its clouds.  It adds to the ring system's node_deg, which turns every
 ring feature with it.  It turns each star's smear track (move_v / move_u),
@@ -157,9 +157,9 @@ continued along the same line where the turned frame reaches past the
 unrolled one and clipped at zero there.  It turns the sky_counts background
 field, which also fills the corners the turn brings into view.
 
-Two of a body's angles run against the roll, so the roll subtracts from
+Two angles run against the roll, so the roll subtracts from
 them: rotation_z turns the grid the ellipsoid is sampled on, so the drawn
-outline turns by minus rotation_z, and illumination_angle is measured from the
+outline turns by minus rotation_z, and the Sun's illumination_angle is measured from the
 top of the image toward +u.  A mesh body's line-of-sight pose angle, the third
 entry of pose_euler_deg, runs against it too.  The roll leaves an
 ellipsoid's sub_observer_lat_deg alone: turning the camera about its line of
@@ -200,8 +200,8 @@ out.
   time, ring_epoch (float, opt)      TDB seconds for ring calculations
   bodies           (list, optional)  per-body params (see below)
   sun              (mapping, opt)    the Sun's direction (illumination_angle,
-                                     phase_angle), which lights the ring system
-                                     and the planet it circles
+                                     phase_angle), which lights every body
+                                     and the ring system
   ring_system      (mapping, opt)    the optical-depth ring system: a shared
                                      geometry block (center_v/u, opening_deg_obs,
                                      node_deg, projection), optional range_km /
@@ -403,10 +403,6 @@ Every body key is optional.  The geometry keys are what the navigator knows:
                        foreshortens along the pole to
                        sqrt((a cos lat)^2 + (c sin lat)^2), and latitude
                        bands curve across the disc.
-  illumination_angle   the image-plane direction the light comes from, in
-                       degrees (0 from the top, 90 from the right)
-  phase_angle          the phase angle, in degrees (0 fully lit, 180 lit
-                       from behind)
   range_km             the distance from the observer, in km; a nearer body
                        is drawn in front (default the body's list position
                        plus 1)

@@ -156,10 +156,9 @@ def build_body_scene(
                 'semi_a_px': diameter_px / 2.0,
                 'semi_b_px': diameter_px / 2.0,
                 'semi_c_px': diameter_px / 2.0,
-                'illumination_angle': illumination_deg,
-                'phase_angle': phase_deg,
             }
         ],
+        'sun': {'illumination_angle': illumination_deg, 'phase_angle': phase_deg},
         'offset_v': offset_vu[0],
         'offset_u': offset_vu[1],
         'offset_rotation_deg': 0.0,
