@@ -736,9 +736,9 @@ def _render_twin(
         semi_a_px=radius,
         semi_b_px=radius,
         semi_c_px=radius,
-        illumination_angle=disc.illumination_deg,
         photometric_law=law,
     )
+    scene['sun']['illumination_angle'] = disc.illumination_deg
     if law == 'minnaert':
         body['minnaert_k'] = minnaert_k
     scene['stars'] = []

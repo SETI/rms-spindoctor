@@ -89,9 +89,9 @@ def _star_regime_figure() -> None:
 
     The two sweeps share geometry and planted offset; only the stars' brightness
     differs.  Two to four of the dim field's stars reach the 4,095 DN converter limit,
-    depending on the planted offset, and every bright-field star clips there.  The star techniques locate a saturated core
-    by a fit that leaves out its clipped pixels, so both fields recover the offset to
-    about a thousandth of a pixel.
+    depending on the planted offset, and every bright-field star clips there.  The star
+    techniques locate a saturated core by a fit that leaves out its clipped pixels, so both
+    fields recover the offset to about a thousandth of a pixel.
     """
     if not _all_ran(['star_offset_fine', 'star_offset_fine_bright']):
         return
