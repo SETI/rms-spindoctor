@@ -28,8 +28,6 @@ bodies:
     semi_a_px: 70.0
     semi_b_px: 70.0
     semi_c_px: 70.0
-    illumination_angle: 20.0
-    phase_angle: 35.0
     normal_albedo: 0.497
     albedo_texture:
       rms: 0.25
@@ -43,6 +41,9 @@ bodies:
           lon_deg: 300.0
           radius_deg: 9.0
           albedo_factor: 1.4
+sun:
+  illumination_angle: 20.0
+  phase_angle: 35.0
 artifacts:
   instrument_defaults: [noise]
 offset_v: -2.2

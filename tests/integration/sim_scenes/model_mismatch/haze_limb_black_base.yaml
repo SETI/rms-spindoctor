@@ -26,8 +26,6 @@ bodies:
     semi_a_px: 90.0
     semi_b_px: 90.0
     semi_c_px: 90.0
-    illumination_angle: 90.0
-    phase_angle: 40.0
     albedo_texture:
       spots:
         - lat_deg: 0.0
@@ -39,6 +37,9 @@ bodies:
       tau_ref: 4.0
       ref_altitude_px: 0.0
       g: 0.6
+sun:
+  illumination_angle: 90.0
+  phase_angle: 40.0
 artifacts:
   instrument_defaults: [noise]
 offset_v: 0.0
