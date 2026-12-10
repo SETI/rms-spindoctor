@@ -33,6 +33,7 @@ from util.sim_realism.sim_realism_support import (
     FrameSamples,
     FrameSky,
     add_sky_samples,
+    diagnostic_rows,
 )
 from util.sim_realism.sim_realism_twin_stars import (
     twin_faint_cutoff_vmag,
@@ -442,3 +443,21 @@ def test_a_calibrated_frame_reads_its_downlink_table_from_its_vicar_label(
     monkeypatch.setattr('util.sim_realism.sim_realism._resolve_image_url', lambda url: url)
     _, record, _ = _frame_samples_real(sidecar, 'coiss_calib_nac')
     assert record.quantization == quantization
+
+
+@dataclass
+class _Diagnostics:
+    """A diagnostics record with an infinite margin."""
+
+    brightness_margin_mag: float = float('inf')
+    n_stars: int = 3
+
+
+def test_an_infinite_diagnostic_is_recorded_as_null() -> None:
+    """A diagnostic row holds None for an infinity, which JSON cannot hold."""
+    technique = SimpleNamespace(technique_name='t', confidence=0.5, diagnostics=_Diagnostics())
+    rows = diagnostic_rows(
+        'coiss_calib_wac', 'N1', 'real', SimpleNamespace(per_technique=[technique])
+    )
+    assert rows[0]['brightness_margin_mag'] is None
+    assert rows[0]['n_stars'] == 3

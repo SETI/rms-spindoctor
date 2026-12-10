@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib
+import math
 import pkgutil
 import warnings
 from collections.abc import Callable, Mapping
@@ -773,7 +774,11 @@ def diagnostic_rows(instrument: str, image_id: str, side: str, result: Any) -> l
         diag = tech.diagnostics
         if dataclasses.is_dataclass(diag) and not isinstance(diag, type):
             for key, value in dataclasses.asdict(diag).items():
-                if isinstance(value, (int, float, bool)) or value is None:
+                if isinstance(value, float) and not math.isfinite(value):
+                    # JSON can't hold an infinity, such as the brightness margin of a
+                    # frame with no other star in its window.
+                    row[key] = None
+                elif isinstance(value, (int, float, bool)) or value is None:
                     row[key] = value
         rows.append(row)
     return rows
