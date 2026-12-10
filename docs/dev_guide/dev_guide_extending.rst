@@ -206,9 +206,10 @@ An instrument also needs, in the same change:
    configuration requires of every camera). The keys are listed in
    :ref:`config-camera-blocks`.
 2. **A SPICE frame identity** from the host, as the ``ck_object_id``,
-   ``ck_sclk_id``, and ``spice_frame_is_frozen`` subfields, and a clock row in
-   :data:`~spindoctor.spice_ids.CK_OBJECT_SCLK_ID`, without which no image of
-   the instrument records a corrected attitude and none can reach a C-kernel.
+   ``ck_sclk_id``, and ``spice_frame_is_frozen`` subfields, without which no image
+   of the instrument records a corrected attitude, and a clock row in
+   :data:`~spindoctor.spice_ids.CK_OBJECT_SCLK_ID`, which the C-kernel writer
+   needs before any of its images can reach a C-kernel.
    See :doc:`dev_guide_ck_kernels` for the full list of what a mission needs
    there.
 3. **A chapter in each guide**: ``docs/user_guide/instruments/<name>.rst`` and

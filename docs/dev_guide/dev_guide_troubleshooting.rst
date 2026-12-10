@@ -75,9 +75,11 @@ classification is the top-level ``status_error`` and the evidence is
     into a result: in the load itself, when the exception is of any other
     class, such as a ``ValueError`` from a reader that refuses the product; in
     provenance or context construction, the corrected-pointing computation, the
-    summary PNG, or a defect anywhere between. ``status_exception`` carries the exception type and message and
-    ``status_traceback`` carries the traceback, which the per-image log
-    repeats; the run goes on to the next image. A model or technique that raised is recorded instead as
+    summary PNG, or a defect anywhere between. ``status_exception`` carries the
+    exception type and message and ``status_traceback`` carries the traceback. The
+    run's log repeats the traceback of an exception raised in the load, and the
+    per-image log repeats that of one raised after it; the run goes on to the next
+    image. A model or technique that raised is recorded instead as
     ``status_reason`` ``internal_error`` on a ``failed`` document, with the
     component named in its ``internal_error`` block.
 

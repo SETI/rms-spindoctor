@@ -185,3 +185,31 @@ def test_a_label_google_storage_reports_missing_leaves_the_image_alone(
     _retrieve_failing_inside(monkeypatch, _GSNotFoundError())
     image = 'gs://holdings/volume/image.IMG'
     assert _Camera.host_file(image) == FCPath(image)
+
+
+def test_a_missing_label_inside_an_exception_handler_leaves_the_image_alone(
+    tmp_path: Path,
+) -> None:
+    """An exception the caller is handling is not a cause of the label's absence."""
+    image = tmp_path / 'image.IMG'
+    image.write_bytes(b'')
+    try:
+        raise ValueError('handled by the caller')
+    except ValueError:
+        chosen = _Camera.host_file(image)
+    assert chosen == FCPath(image)
+
+
+class _ForbiddenError(Exception):
+    """A storage client's own error, raised unchanged through the retrieval."""
+
+
+def test_a_storage_clients_own_error_is_an_os_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A storage client's own error leaves the label's existence unknown: an OSError."""
+
+    def retrieve(self: FCPath, *args: Any, **kwargs: Any) -> Path:
+        raise _ForbiddenError('403 GET: access denied')
+
+    monkeypatch.setattr(FCPath, 'retrieve', retrieve)
+    with pytest.raises(OSError, match=r'cannot tell whether .*image\.LBL exists: 403 GET'):
+        _Camera.host_file('gs://holdings/volume/image.IMG')

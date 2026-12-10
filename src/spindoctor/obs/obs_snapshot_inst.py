@@ -1,3 +1,4 @@
+import sys
 from collections.abc import Mapping
 from typing import Any
 
@@ -39,7 +40,7 @@ def _http_status(cause: BaseException) -> int | None:
     return status if isinstance(status, int) else None
 
 
-def _is_absence(exc: FileNotFoundError) -> bool:
+def _is_absence(exc: FileNotFoundError, *, handled: BaseException | None = None) -> bool:
     """Whether a failure to retrieve a file means that the file does not exist.
 
     filecache raises FileNotFoundError for a missing file, but for a web server it also
@@ -49,16 +50,18 @@ def _is_absence(exc: FileNotFoundError) -> bool:
     missing object, in both cases inside the handler of the client's exception, which
     is then the error's context rather than its cause.  A failure says the file is not
     there only if nothing caused it, or if the exception behind it carries an HTTP status
-    of 404 or 410.
+    of 404 or 410.  An exception the caller was already handling when the retrieval
+    began becomes the context of every error raised inside it, so it is not a cause.
 
     Parameters:
         exc: The error raised by retrieving the file.
+        handled: The exception the caller was handling when the retrieval began, if any.
 
     Returns:
         True if the file does not exist, False if its existence is unknown.
     """
     cause = exc.__cause__ if exc.__cause__ is not None else exc.__context__
-    if cause is None:
+    if cause is None or cause is handled:
         return True
     return _http_status(cause) in _ABSENT_HTTP_STATUSES
 
@@ -74,16 +77,23 @@ def _exists(path: FCPath) -> bool:
 
     Raises:
         OSError: If the retrieval fails with an error that leaves the file's absence
-            unconfirmed.  An error that the storage client raises as its own type, such
-            as a denied access to a Google Cloud Storage bucket, is not converted and
-            reaches the caller as it was raised.
+            unconfirmed, including an error that the storage client raises as its own
+            type, such as a denied access to a Google Cloud Storage bucket, which is
+            chained to the OSError.
     """
+    handled = sys.exception()
     try:
         path.retrieve()
     except FileNotFoundError as exc:
-        if not _is_absence(exc):
+        if not _is_absence(exc, handled=handled):
             raise OSError(f'cannot tell whether {path.as_posix()} exists: {exc}') from exc
         return False
+    except OSError:
+        raise
+    except Exception as exc:
+        # A storage client's own error, such as a denied access to a Google Cloud
+        # Storage bucket, leaves the file's existence unknown like any failed retrieval
+        raise OSError(f'cannot tell whether {path.as_posix()} exists: {exc}') from exc
     return True
 
 
@@ -147,8 +157,8 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
 
         Raises:
             OSError: If a candidate label fails with an error that leaves its absence
-                unconfirmed.  An error that the storage client raises as its own type
-                reaches the caller as it was raised.
+                unconfirmed, including an error that the storage client raises as its
+                own type.
         """
         if label is not None:
             return FCPath(label)

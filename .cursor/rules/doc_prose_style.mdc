@@ -140,7 +140,7 @@ to work out what is said, by what, and where. Name the message, the log line, th
 metadata document's entry, or the comment, and say what it holds; if nothing records
 the fact, say that instead.
 
-/seti/newnav/capped-run.sh `scripts/check-doc-prose.sh --warnings` flags each use in the documentation files, and
+`scripts/check-doc-prose.sh --warnings` flags each use in the documentation files, and
 `--diff BASE` flags it in the lines a branch adds elsewhere. Read each hit before
 changing it.
 
@@ -155,7 +155,7 @@ rewrite the sentence. A clause that ends in a preposition is the same mistake: "
 image the results index has no row for" becomes "an image that has no row in the
 results index".
 
-/seti/newnav/capped-run.sh `scripts/check-doc-prose.sh --warnings` flags the likely cases in the documentation
+`scripts/check-doc-prose.sh --warnings` flags the likely cases in the documentation
 files, and `--diff BASE` flags them in the lines a branch adds elsewhere. The check
 looks for a short list of verbs, so it misses some, and it flags some sentences that
 are fine; read each hit.

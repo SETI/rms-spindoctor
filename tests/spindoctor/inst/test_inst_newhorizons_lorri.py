@@ -134,6 +134,17 @@ def test_the_reader_hands_the_host_the_label_and_nothing_else(
     assert (host.args, host.kwargs) == ((FCPath(label),), {})
 
 
+def test_the_reader_keeps_the_hosts_pixels_in_dn(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The pixels the reader publishes are the host's, unscaled."""
+    place_planets_without_kernels(monkeypatch)
+    data = np.arange(1.0, 256 * 256 + 1.0).reshape(256, 256)
+    monkeypatch.setattr(
+        host_new_horizons.NewHorizonsLORRI, 'from_file', HostCall(host_snapshot(data.copy()))
+    )
+    obs = ObsNewHorizonsLORRI.from_file('lor_0299147641_0x630_sci.fit', label='label.lbl')
+    assert np.array_equal(obs.data, data)
+
+
 def test_a_new_horizons_lorri_label_is_beside_its_image_with_the_suffix_lbl() -> None:
     """A New Horizons LORRI image file's label has the image's name and the suffix .lbl."""
     image = FCPath('volume/data/lor_0299147641_0x630_sci.fit')
