@@ -28,7 +28,7 @@ from util.sim_realism.sim_realism import (
     pool_frame_pairs,
 )
 from util.sim_realism.sim_realism_scenes import matched_scene
-from util.sim_realism.sim_realism_sky import pair_sky
+from util.sim_realism.sim_realism_sky import CodeStepModel, SkyPairStatus, pair_sky
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
     FrameSky,
@@ -44,6 +44,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_calibrated_sky_if,
     resolve_native_frame_size_px,
 )
+from spindoctor.sim.render.detector.params import CalibrationMap
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -279,6 +280,59 @@ def test_a_noisy_content_frame_leaves_both_sky_pools() -> None:
     pair_sky(_sky_record(), real, sim, twins_with_sky=True)
     assert 'sky_sigma' not in real.samples
     assert 'sky_sigma' not in sim.samples
+
+
+def _step_model(step_dn: float) -> CodeStepModel:
+    """A code step model whose table has levels ``step_dn`` apart, 4 DN above the bias.
+
+    The scene has a 20 DN bias, 30 e- per DN, and 24 e- of read noise, so the noise
+    before rounding at 24 DN is 0.88 DN and the allowed step is 1.32 DN.
+    """
+    return CodeStepModel(
+        calibration=CalibrationMap(dn_per_if=1e4, bias_dn=20.0, dark_dn=0.0, sky_if=_REF),
+        levels=np.arange(0.0, 100.0, step_dn),
+        bias_dn=20.0,
+        gain_e_per_dn=30.0,
+        read_noise_e=24.0,
+        poisson=True,
+    )
+
+
+# A sky patch 4 DN above the bias, on a boundary between the table's levels 22 and 26.
+_BOUNDARY_PATCH = SkyPatch(v0=0, u0=0, size=32, mean=_REF + 4e-4, sigma=1e-4)
+
+
+def test_a_boundary_tile_at_a_4_dn_step_is_dropped() -> None:
+    """A tile whose level sits between table levels 4 DN apart fails the step test."""
+    model = _step_model(4.0)
+    assert model.step_dn(_BOUNDARY_PATCH) == pytest.approx(4.0)
+    assert not model.allows(_BOUNDARY_PATCH)
+
+
+def test_a_tile_at_a_1_dn_step_is_kept() -> None:
+    """A tile at the same level passes the step test when the table steps by 1 DN."""
+    assert _step_model(1.0).allows(_BOUNDARY_PATCH)
+
+
+def test_a_table_frame_without_a_tile_at_a_small_step_is_quantization_limited() -> None:
+    """A pair with no tile at a small step records the step and adds no sky noise."""
+    real = _sky_frame_of([(_BOUNDARY_PATCH.mean, 3e-4)])
+    sim = _sky_frame_of([(_BOUNDARY_PATCH.mean, 5e-5)])
+    pair = pair_sky(_sky_record(), real, sim, twins_with_sky=True, code_steps=_step_model(4.0))
+    assert pair.status is SkyPairStatus.QUANTIZATION_LIMITED
+    assert pair.real_step_dn == pytest.approx(4.0)
+    assert pair.noise_dn == pytest.approx(0.88, abs=0.01)
+    assert 'sky_sigma' not in real.samples
+    assert 'sky_sigma' not in sim.samples
+
+
+def test_a_table_frame_with_a_tile_at_a_small_step_is_compared() -> None:
+    """The same pair is compared when the table steps by 1 DN."""
+    real = _sky_frame_of([(_BOUNDARY_PATCH.mean, 3e-4)])
+    sim = _sky_frame_of([(_BOUNDARY_PATCH.mean, 5e-5)])
+    pair = pair_sky(_sky_record(), real, sim, twins_with_sky=True, code_steps=_step_model(1.0))
+    assert pair.status is SkyPairStatus.COMPARED
+    assert 'sky_sigma' in real.samples
 
 
 def _grid_patch(v0: int, u0: int, mean: float = _REF) -> SkyPatch:

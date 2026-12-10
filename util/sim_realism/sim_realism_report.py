@@ -525,6 +525,9 @@ def _sky_comparison(comparison: InstrumentComparison) -> dict[str, Any]:
                 'n_real_kept': p.n_real_kept,
                 'n_sim_kept': p.n_sim_kept,
                 'sigma_ratio': _round(p.sigma_ratio, 3),
+                'real_step_dn': _round(p.real_step_dn),
+                'sim_step_dn': _round(p.sim_step_dn),
+                'noise_dn': _round(p.noise_dn),
             }
             for p in comparison.sky_pairs
         ],
