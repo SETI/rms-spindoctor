@@ -53,6 +53,9 @@ class SkyPairStatus(StrEnum):
     - ``NOT_JUDGED``: the instrument doesn't have a dark-sky ceiling, so every patch
       of both frames entered the pools.  Its products are raw DN, or its entry
       doesn't set a ceiling.
+    - ``LOSSY_COMPRESSION``: the real frame was downlinked with lossy compression, which
+      leaves block artifacts in its sky that the simulator does not draw, so neither
+      frame added any patches.
     - ``NO_REAL_SKY``: the real frame has no sky patches, so neither frame added
       any.
     - ``NO_SIM_SKY``: no matched frame of the instrument has sky patches.  The real
@@ -63,6 +66,7 @@ class SkyPairStatus(StrEnum):
     COMPARED = 'compared'
     DROPPED = 'dropped'
     NOT_JUDGED = 'not_judged'
+    LOSSY_COMPRESSION = 'lossy_compression'
     NO_REAL_SKY = 'no_real_sky'
     NO_SIM_SKY = 'no_sim_sky'
 
@@ -172,9 +176,11 @@ def pair_sky(
 ) -> SkyPair:
     """Add one frame pair's FOM 1 sky samples from the patches that lie on dark sky.
 
-    A frame's sky patches are the darkest quarter of its uniform patches whose noise
-    sigma is positive.  The sigma of a constant tile, such as zero-filled missing
-    data, can't be measured, so such a tile never becomes a patch.  On a frame
+    A lossy-compressed real frame is left out: its sky carries block artifacts that the
+    simulator does not draw, so neither frame adds samples.  A frame's sky patches are
+    the darkest quarter of its uniform patches whose noise sigma is positive.  The sigma
+    of a constant tile, such as zero-filled missing data, can't be measured, so such a
+    tile never becomes a patch.  On a frame
     filled with rings or a body, the sky patches lie on that content.  Comparing
     them with the other frame's dark sky would set signal-dependent noise against
     sky noise.  So on an instrument that sets a dark-sky ceiling, a patch of either
@@ -202,7 +208,9 @@ def pair_sky(
     sim_kept: list[SkyPatch] = []
     added_real: list[SkyPatch] = []
     added_sim: list[SkyPatch] = []
-    if not real_patches:
+    if record.lossy_compression:
+        status = SkyPairStatus.LOSSY_COMPRESSION
+    elif not real_patches:
         status = SkyPairStatus.NO_REAL_SKY
     elif not sim_patches and not twins_with_sky:
         # No matched frame of the instrument has sky, so the real frame's sky is
