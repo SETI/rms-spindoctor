@@ -306,10 +306,9 @@ instrument's value and where it comes from.
    * - ``coiss_calib_nac``
      - 1.7e-5
      - 2.0e-5
-     - Hot-pixel population fitted to the 58-frame calibrated NAC cohort's
-       isolated stationary spikes, whose fraction, 3.3e-6, it matches to 2.7e-6
-       on the matched frames (see :ref:`the Cassini ISS chapter
-       <coiss-calibrated-hot-pixels>`).  Cosmic-ray terms fitted in
+     - Hot-pixel population fitted to the calibrated NAC cohort's isolated
+       stationary spikes (the fit and its measured fractions are in :ref:`the
+       Cassini ISS chapter <coiss-calibrated-hot-pixels>`).  Cosmic-ray terms fitted in
        closed loop to the 12-bit dark-sky frames: they flag 120-270 spikes per megapixel at
        every exposure from 60 ms to 2.6 s and 650 at 18 s, so the hits arrive
        mostly while the frame waits to be read (6 s of dwell), and the spikes
@@ -318,8 +317,8 @@ instrument's value and where it comes from.
    * - ``coiss_calib_wac``
      - 3.0e-6
      - 2.0e-5
-     - Hot-pixel population scaled from the NAC's fraction on the 4-frame WAC cohort's one isolated
-       stationary pixel, so the fraction is uncertain by a factor of several (see
+     - Hot-pixel population scaled from the NAC's fraction, so the fraction is uncertain by a
+       factor of several (see
        :ref:`the Cassini ISS chapter <coiss-calibrated-hot-pixels>`).  Cosmic-ray terms shared with the NAC: the two
        cameras share the CCD and its readout.  The WAC's one 12-bit dark frame, a 26 s star field,
        flags more spikes than the terms deposit, its stars adding to the
@@ -745,8 +744,10 @@ EE80 medians are 0.76 and 1.33 px, against 0.91 and 1.79 px real (W1/IQR
 1.14 and 1.10).  The tuned kernel itself is unchanged.  The isolated
 stationary artifact rate is 3.3e-6 of pixels real, with a spread of 1.4e-6, against
 2.7e-6 simulated, with hot pixels recurring at fixed detector positions on both
-sides; :ref:`the Cassini ISS chapter <coiss-calibrated-hot-pixels>` gives the
-fit.  The transient (cosmic-ray) share
+sides.  This comparison counts a spike only where no other spike of its frame lies
+within 6 px, and is a separate measurement from the committed record cited above,
+whose stationary fractions are 1.6e-5 real and 2.8e-5 simulated.  :ref:`The
+Cassini ISS chapter <coiss-calibrated-hot-pixels>` gives the fit.  The transient (cosmic-ray) share
 comes from the catalog's fitted cosmic-ray terms (see the measured-transients
 known gap).  Limb rise widths differ in the
 like-for-like pool (co-populated-strata medians 2.25 sim vs 2.62 px
