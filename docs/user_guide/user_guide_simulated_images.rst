@@ -580,7 +580,8 @@ seen, or lit, nearly edge-on. Seen exactly edge-on, with
 thinner than a pixel still brightens the pixels it crosses, in proportion to the part of
 each pixel it covers. With the Sun exactly in the ring plane and the observer above it,
 the rings are drawn nearly invisible; when the observer is in the plane too, the line
-stays bright. The thickest feature sets the thickness of the whole line.
+stays bright. The thickest feature sets the thickness of the whole line. Real edge-on rings are brighter
+than the simulator draws them.
 
 .. code-block:: yaml
 

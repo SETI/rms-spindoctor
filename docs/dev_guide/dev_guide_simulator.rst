@@ -4283,6 +4283,17 @@ angle gives the navigator a prediction. The rendered ring is drawn at that openi
 only when it is above the thickness inclination. Below the inclination the ring is drawn
 at the inclination, so its geometry can differ from the navigator's prediction.
 
+Six calibrated Cassini frames taken within 0.006 degrees of the ring plane were rendered at
+their real geometry and compared with the real cross-line profiles. At the real opening
+angle the simulated line is as wide as the real one in the distant narrow-angle frames,
+because the pixel and the camera PSF set that width. The line is 10 to 60 times too faint.
+A thickness of about 50 km reproduces the width and peak of the lit B ring frame, but no
+single thickness fits all six, and the unlit face seen near forward scattering is far too
+faint. The thickness therefore has no default. The photometry that a real edge-on line
+needs is missing from the simulator.
+
+.. Issue 1570
+
 Azimuthal clutter, spokes, and moonlets
 ---------------------------------------
 
