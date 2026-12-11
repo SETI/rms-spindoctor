@@ -98,4 +98,4 @@ expected:
     BodyDiscCorrelateNav:
       known_error: {smallest: 1.742, largest: 1.753, margin: 0.05, low: 1.691, high: 1.803}
     BodyLimbNav:
-      known_error: {smallest: 1.824, largest: 1.843, margin: 0.05, low: 1.773, high: 1.893}
+      known_error: {smallest: 1.906, largest: 1.915, margin: 0.05, low: 1.855, high: 1.966}

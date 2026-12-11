@@ -80,7 +80,7 @@ def _ring_system() -> dict[str, Any]:
 
 _SCENES: dict[str, Callable[[], dict[str, Any]]] = {
     'star': lambda: _scene(stars=[star_entry(_STATED, _STATED, 2.0)]),
-    'body': lambda: _scene(bodies=[_sphere()]),
+    'body': lambda: _scene(bodies=[_sphere(shape_model='polyhedral_mesh', mesh_lumpiness=0.0)]),
     'titan': lambda: _scene(bodies=[_titan()]),
     'ringlet': lambda: _scene(ring_system=_ring_system()),
 }

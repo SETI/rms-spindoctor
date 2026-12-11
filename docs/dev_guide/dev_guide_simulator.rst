@@ -278,17 +278,17 @@ that holds only when the scene's PSF is the navigator's own,
 ``optics: {psf: {match_navigator: true}}`` (see :ref:`sim-floor`); without an
 ``optics`` block a star renders as a point, which the navigator's Gaussian
 doesn't match. Its models and the ring renderer live under
-``nav_model/simulated/`` so the package layout states who owns them. The ellipsoid
-body template is the exception, shared on purpose so both sides shade a smooth Lambert
-body the same way: the shared
-:func:`~spindoctor.sim.shared.ellipsoid.render_lambert_ellipsoid` draws the predicted
-template of an ellipsoid body, and
+``nav_model/simulated/`` so the package layout states who owns them. The production
+body model navigates every ellipsoid body of a simulated frame, over a synthetic oops
+observation, so the simulated body model covers the mesh bodies alone.
 :mod:`spindoctor.nav_model.simulated.predicted_ring` draws the
 predicted rings. :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
 and :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated` emit those
 templates as features. A ``polyhedral_mesh`` body is drawn by
-:func:`~spindoctor.sim.shared.mesh.render_mesh_body_image` instead, and the body
-model emits that image as its template in the same way. The body model draws its
+:func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`, and the body
+model emits that image as its template. The shared
+:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` draws the outline of an
+ellipsoid that hides part of a mesh body. The body model draws its
 template and its occluders through
 :mod:`spindoctor.nav_model.simulated.predicted_body`, and
 :class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated` draws the
@@ -479,18 +479,19 @@ added later needs one entry in the builder's table. A body's mesh shape comes fr
 own objects: the navigator the idealized ones from its view, and the renderer the
 truth-bearing ones, which extend them. Either way, only idealized fields are read.
 
-An ellipsoid body shows how far the sharing goes. The navigator's predicted-body
-renderer and the image-side ellipsoid renderer both place the body on a pixel grid with
-:func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, which returns an
-:class:`~spindoctor.sim.shared.ellipsoid.EllipsoidProjection`, and both take its
-surface normals from :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_image_normals`.
-The predicted body is
-:func:`~spindoctor.sim.shared.ellipsoid.render_lambert_ellipsoid` applied to that
-projection. The image-side renderer projects each body onto its working grid and its
-detector grid (see :ref:`sim-shading-grids`) and builds its own image from there,
-with relief, craters, photometric laws, and textures. So the two sides agree on
-which pixels the body covers and which way its surface faces, but each draws its
-own limb.
+An ellipsoid body shows how far the sharing goes. The navigator's predicted outline
+of an occluding ellipsoid and the image-side ellipsoid renderer both place the body on
+a pixel grid with :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, which
+returns an :class:`~spindoctor.sim.shared.ellipsoid.EllipsoidProjection`. The
+navigator takes the outline as
+:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` of that projection. The
+image-side renderer projects each body onto its working grid and its detector grid (see
+:ref:`sim-shading-grids`), takes the surface normals from
+:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_image_normals`, and builds its own
+image from there, with relief, craters, photometric laws, and textures. For a smooth
+body the two sides agree on which pixels the body covers, but each draws its own limb.  A
+body drawn with relief is the deliberate exception: relief displaces its silhouette from
+the reference ellipsoid, so the pixels it covers differ from the navigator's outline.
 
 The shared helpers live in :mod:`spindoctor.sim.shared`. A module under
 ``nav_model/``, ``nav_technique/``, or ``nav_orchestrator/`` may import that package
@@ -2732,8 +2733,8 @@ the navigator keeps its default belief while the render departs from it. The
 sweeps and their floors:
 
 - ``psf_limb_mismatch`` -- rendered PSF sigma broadened above the navigator's
-  Gaussian; the softened limb edge biases the distance-transform fit, and at a
-  4 px sigma the lit limb still navigates, 1.2 to 1.5 px off.
+  Gaussian; the softened limb edge biases the distance-transform fit, which stays
+  within 0.7 px through a 3 px sigma and fails on most draws at 4 px.
 - ``photometric_minnaert_mismatch`` -- Minnaert ``k`` walked below 1; the
   limb-brightened disc departs from the Lambert template.
 - ``spk_parallax_error`` -- a spacecraft-position error parallax-shifts the body
@@ -2785,7 +2786,7 @@ ellipsoid renderer (``bodies/ellipsoid.py``) and the polyhedral-mesh renderer
 renderer draws every ellipsoid body, whatever its settings: a smooth disc, a
 limb-relief field, any photometric law, an opposition surge, craters, surface
 textures, and transits. All of those ingredients are truth keys: the
-navigator predicts an ellipsoid body as the smooth Lambert template, so every one
+production body model predicts an ellipsoid body as a Lambert disc, so every one
 plants a known model error the technique must survive. The default lunar-Lambert
 law is one of them below about 104 degrees phase, where it is not yet Lambert. The
 navigator predicts a

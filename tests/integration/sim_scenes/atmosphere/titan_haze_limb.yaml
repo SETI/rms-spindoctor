@@ -26,8 +26,8 @@ exposure_sec: 5.81
 # dropped as a fallback.  Over the 24 distinct draws (the committed seed, random_seed 101 to 1515, and
 # noise_seed 2101 to 2808; with no random content but the detector noise, the noise
 # seeds do not repeat the random seeds) the frame is a medium-tier success on 20 and
-# conflicted on random_seed 202 and 505 and noise_seed 2202 and 2505.  On the 20 the fused answer lands 7.02 to 7.43 px off, 3.8
-# to 4.9 sigma: a haze-blind navigator is
+# conflicted on random_seed 202 and 505 and noise_seed 2202 and 2505.  On the 20 the fused answer lands 7.02 to 7.43 px off, 3.4
+# to 5.0 sigma: a haze-blind navigator is
 # confidently wrong under an unmodeled thick haze (#1190).  The status and tier
 # asserted below hold that hazard in view; they do not endorse it.
 # Known error: over the 20 successful draws the fused error runs 7.020 to 7.432 px
@@ -59,8 +59,8 @@ expected:
   max_success_error_px: 7.52
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 0.193, largest: 0.198, margin: 0.05, low: 0.142, high: 0.248}
+      known_error: {smallest: 0.766, largest: 0.771, margin: 0.05, low: 0.716, high: 0.822}
     # atmosphere.  A haze-blind navigator reads the edge of an unmodeled thick haze as
-    # the limb and lands 7.02 to 7.43 px off, 3.8 to 4.9 sigmas (#1190).
+    # the limb and lands 7.02 to 7.43 px off, 3.4 to 5.0 sigmas (#1190).
     fused:
-      sigma_band: {smallest: 3.844, largest: 4.925, margin: 0.2162, low: 3.627, high: 5.142}
+      sigma_band: {smallest: 3.44, largest: 5.00, margin: 0.3126, low: 3.12, high: 5.32}

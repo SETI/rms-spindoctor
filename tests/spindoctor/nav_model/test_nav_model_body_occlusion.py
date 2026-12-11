@@ -443,7 +443,7 @@ def test_occluder_helper_masks_the_nearer_sibling() -> None:
     """The shared helper returns the silhouette of a strictly nearer sibling."""
     bp = _helper_backplane(_TARGET_SPHERE, _DISC_OCCLUDER)
     mask = occluder_mask_for_body(
-        bp, _TARGET, [(_OCCLUDER, 5.0e5)], 1.0e6, oversample_v=1, oversample_u=1
+        bp, _TARGET, _TARGET, [(_OCCLUDER, 5.0e5)], 1.0e6, oversample_v=1, oversample_u=1
     )
     assert mask is not None
     assert bool(mask.any()) is True
@@ -453,7 +453,7 @@ def test_occluder_helper_ignores_a_farther_sibling() -> None:
     """A sibling behind the subject body occludes nothing."""
     bp = _helper_backplane(_TARGET_SPHERE, _DISC_OCCLUDER)
     mask = occluder_mask_for_body(
-        bp, _TARGET, [(_OCCLUDER, 2.0e6)], 1.0e6, oversample_v=1, oversample_u=1
+        bp, _TARGET, _TARGET, [(_OCCLUDER, 2.0e6)], 1.0e6, oversample_v=1, oversample_u=1
     )
     assert mask is None
 
@@ -461,7 +461,7 @@ def test_occluder_helper_ignores_a_farther_sibling() -> None:
 def test_occluder_helper_returns_none_without_siblings() -> None:
     """A single-body scene costs nothing and reports no occlusion."""
     bp = _helper_backplane(_TARGET_SPHERE, _DISC_OCCLUDER)
-    mask = occluder_mask_for_body(bp, _TARGET, [], 1.0e6, oversample_v=1, oversample_u=1)
+    mask = occluder_mask_for_body(bp, _TARGET, _TARGET, [], 1.0e6, oversample_v=1, oversample_u=1)
     assert mask is None
 
 
@@ -482,6 +482,7 @@ def test_occluder_helper_fails_on_a_backplane_failure(capsys: pytest.CaptureFixt
     with pytest.raises(ValueError) as exc_info:
         occluder_mask_for_body(
             cast(Any, _RaisingBackplane()),
+            _TARGET,
             _TARGET,
             [(_OCCLUDER, 5.0e5)],
             1.0e6,
