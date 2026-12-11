@@ -19,6 +19,8 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
+from tests.spindoctor.ui.sim_editor.sim_editor_rows import type_number
+
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, FrameFacts, unset_render_values
 from spindoctor.sim.instruments.catalog import load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import instrument_default_modes
@@ -216,8 +218,9 @@ def test_a_list_row_writes_its_values(model: Any) -> None:
     _enable(model, 'cutout_window')
     row = _row(model, 'cutout_window', 'rect')
     row.set_check.setChecked(True)
-    row.editor.items[0].setValue(7)
-    assert model.sim_params['artifacts']['cutout_window']['rect'] == [7, 75, 35, 105]
+    for item, value in zip(row.editor.items, (7, 76, 36, 106), strict=True):
+        item.setValue(value)
+    assert model.sim_params['artifacts']['cutout_window']['rect'] == [7, 76, 36, 106]
 
 
 def test_editing_one_list_item_keeps_the_others_exact(model: Any) -> None:
@@ -754,3 +757,134 @@ def test_an_uncataloged_readout_gives_no_mode_reasons() -> None:
     """A binning that the camera does not catalog gives no reason, 8-bit or not."""
     scene = {'instrument': 'generic', 'detector': {'binning': 3, 'quantization': '8bit'}}
     assert artifact_mode_reasons(scene) == {}
+
+
+# ---- A refused scene ----
+
+# A 512-line frame with a quarter-frame cut that a compression mode and 8-bit words make
+# refused: the cut's unset line count is 128 until then.
+_REFUSED_512: dict[str, Any] = {
+    **_COISS_NAC,
+    'size_v': 512,
+    'artifacts': {'truncated_frame': {'probability': 1.0}},
+}
+
+
+def _refuse(model: Any) -> None:
+    """Turn the scene into one that validation refuses, and show it as the editor does."""
+    model.sim_params['artifacts']['compression_truncated_lines'] = {'probability': 1.0}
+    model.sim_params['detector'] = {'quantization': '8bit'}
+    with pytest.raises(SimSceneValidationError) as refusal:
+        validate_scene(model.sim_params)
+    model._artifacts_panel.show_refusal(refusal.value)
+
+
+def test_a_refused_scene_does_not_write_the_old_line_count(model: Any) -> None:
+    """Checking the line count after the frame shrinks writes nothing stale."""
+    _load(model, _REFUSED_512)
+    _effective(model)
+    assert _row(model, 'truncated_frame', 'lines').editor.value() == 128
+    _refuse(model)
+    model.sim_params['size_v'] = 256
+    _row(model, 'truncated_frame', 'lines').set_check.setChecked(True)
+    assert 'lines' not in model.sim_params['artifacts']['truncated_frame']
+
+
+def test_a_refused_scene_shows_a_blank_line_count(model: Any) -> None:
+    """The unset line count is blank while the scene is refused, and says why."""
+    _load(model, _REFUSED_512)
+    _effective(model)
+    _refuse(model)
+    row = _row(model, 'truncated_frame', 'lines')
+    assert row.editor.text() == ''
+    assert 'refused' in row.set_check.toolTip()
+
+
+def test_a_checked_blank_row_writes_the_typed_value(model: Any) -> None:
+    """A checked blank row enables its control and sets the key once a value is typed."""
+    _load(model, _REFUSED_512)
+    _refuse(model)
+    row = _row(model, 'truncated_frame', 'lines')
+    row.set_check.setChecked(True)
+    assert row.editor.isEnabled()
+    row.editor.setValue(40)
+    assert model.sim_params['artifacts']['truncated_frame']['lines'] == 40
+
+
+def test_an_activation_key_can_be_checked_while_the_scene_is_refused(model: Any) -> None:
+    """Checking a mode's activation key on a refused scene still sets the key."""
+    _load(model, _REFUSED_512)
+    _refuse(model)
+    model.sim_params['artifacts']['truncated_frame'] = {}
+    model._artifacts_panel.modes['truncated_frame'].load({})
+    row = _row(model, 'truncated_frame', 'probability')
+    row.set_check.setChecked(True)
+    row.editor.setValue(0.5)
+    assert model.sim_params['artifacts']['truncated_frame']['probability'] == 0.5
+
+
+def test_a_set_key_can_be_cleared_while_the_scene_is_refused(model: Any) -> None:
+    """Unchecking a set key on a refused scene removes it from the scene."""
+    scene = copy.deepcopy(_REFUSED_512)
+    scene['artifacts']['truncated_frame']['lines'] = 40
+    _load(model, scene)
+    _refuse(model)
+    _row(model, 'truncated_frame', 'lines').set_check.setChecked(False)
+    assert 'lines' not in model.sim_params['artifacts']['truncated_frame']
+
+
+def _blank_rect_row(model: Any) -> Any:
+    """The cut's rectangle row, checked and blank on a refused scene of a camera that cuts."""
+    scene = {**_REFUSED_512, 'instrument': 'nhlorri'}
+    _load(model, {**scene, 'artifacts': {'cutout_window': {'probability': 1.0}}})
+    _effective(model)
+    _refuse(model)
+    row = _row(model, 'cutout_window', 'rect')
+    row.set_check.setChecked(True)
+    return row
+
+
+def test_a_checked_blank_list_waits_for_every_item(model: Any) -> None:
+    """Typing one item of a checked blank list leaves the key out until all are typed."""
+    row = _blank_rect_row(model)
+    row.editor.items[0].setValue(10)
+    assert 'rect' not in model.sim_params['artifacts']['cutout_window']
+
+
+def test_a_checked_blank_list_is_written_once_every_item_is_typed(model: Any) -> None:
+    """The list is written with the typed items once each has been typed."""
+    row = _blank_rect_row(model)
+    for item, value in zip(row.editor.items, (10, 60, 20, 90), strict=True):
+        item.setValue(value)
+    assert model.sim_params['artifacts']['cutout_window']['rect'] == [10, 60, 20, 90]
+
+
+def test_typing_the_number_a_blank_item_replaced_counts_as_input(model: Any) -> None:
+    """Typing into every blank item writes the list, even when a number equals the old one."""
+    row = _blank_rect_row(model)
+    # The old numbers are what the blank items hold behind the blank, so typing them
+    # leaves each value as it was.
+    old = [item.value() for item in row.editor.items]
+    for item, value in zip(row.editor.items, old, strict=True):
+        type_number(item, str(value))
+    assert model.sim_params['artifacts']['cutout_window']['rect'] == old
+
+
+def test_an_unfinished_item_does_not_complete_a_blank_list(model: Any) -> None:
+    """A lone minus sign in the last blank item leaves the list key out of the scene."""
+    row = _blank_rect_row(model)
+    for item in row.editor.items[:-1]:
+        type_number(item, str(item.value()))
+    type_number(row.editor.items[-1], '-')
+    assert 'rect' not in model.sim_params['artifacts']['cutout_window']
+
+
+def test_a_partial_blank_list_survives_a_refusal_refresh(model: Any) -> None:
+    """A refusal shown again between two items keeps the first and waits for the rest."""
+    row = _blank_rect_row(model)
+    row.editor.items[0].setValue(10)
+    _refuse(model)
+    assert 'rect' not in model.sim_params['artifacts']['cutout_window']
+    for item, value in zip(row.editor.items[1:], (60, 20, 90), strict=True):
+        item.setValue(value)
+    assert model.sim_params['artifacts']['cutout_window']['rect'] == [10, 60, 20, 90]

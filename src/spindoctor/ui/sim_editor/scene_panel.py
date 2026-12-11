@@ -40,6 +40,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, Protocol
 
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QValidator
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -139,6 +140,17 @@ _UNKNOWN_NOTES = {
     ),
 }
 
+# The tooltip line of an unset row, while the scene is refused, whose value only the
+# renderer knows.
+_REFUSED_NOTE = (
+    'The scene is refused, so the renderer cannot say what it uses for this key and the row '
+    'is blank while the key is unset.  Checking the row lets you type a value; the key is '
+    'written once you do.'
+)
+
+# The tooltip line of a set row that waits for the operator to type its value.
+_AWAITING_NOTE = 'Type a value for {key}; the scene does not set the key until you do.'
+
 # The tooltip line of an unset row whose renderer's value lies outside the values the row
 # can write.
 _UNWRITABLE_NOTE = (
@@ -192,6 +204,10 @@ class FieldRow(QWidget):
         self._loaded: Any = None
         # Why the scene's camera does not use the key, or None when it does.
         self._unavailable: str | None = None
+        # Whether the scene is refused, so the renderer cannot say the unset key's value.
+        self._refused = False
+        # Whether the box is checked and the row waits for the operator to type a value.
+        self._awaiting = False
         #: Called as the operator checks the box, before the row takes the renderer's
         #: value, so the owning panel can bring that value up to date.
         self.before_set: Callable[[], None] | None = None
@@ -232,7 +248,27 @@ class FieldRow(QWidget):
             if control.step is not None:
                 editor.setSingleStep(control.step)
             editor.valueChanged.connect(self._on_value_edited)
+        if isinstance(editor, QSpinBox | QDoubleSpinBox):
+            line = editor.lineEdit()
+            if line is not None:
+                line.textEdited.connect(self._on_number_typed)
         return editor
+
+    def _on_number_typed(self, text: str) -> None:
+        """Take a number typed into a checked blank row as its value.
+
+        A number equal to the one the blank replaced changes no value, so the control
+        emits no change, and the typing itself ends the wait.  Text that is not yet a
+        number in range leaves the row waiting.
+
+        Parameters:
+            text: The text in the number control.
+        """
+        editor = self.editor
+        if not self._awaiting or not isinstance(editor, QSpinBox | QDoubleSpinBox):
+            return
+        if editor.validate(text, 0)[0] == QValidator.State.Acceptable:
+            self._on_value_edited()
 
     def is_set(self) -> bool:
         """Whether the scene sets the key."""
@@ -250,7 +286,7 @@ class FieldRow(QWidget):
         finer than the control shows survives a save.  In a list, only the items the
         operator edited replace the loaded ones.
         """
-        if not self.is_set():
+        if not self.is_set() or self._awaiting:
             return None
         if self._loaded is not None:
             return self._loaded
@@ -356,9 +392,12 @@ class FieldRow(QWidget):
         renderer's or a blank.
 
         A change of the value control's limits redraws its number, so a caller that
-        changes them shows the row's value again.
+        changes them shows the row's value again.  A row checked while the scene is
+        refused stays blank until the operator types its value.
         """
-        if self.is_set():
+        if self._awaiting:
+            self._show_blank()
+        elif self.is_set():
             self._show(self.value())
         else:
             self._show_unset()
@@ -407,8 +446,12 @@ class FieldRow(QWidget):
         self.editor.setEnabled(available and self.is_set() and self.control.kind != 'flag')
         self.label.setEnabled(available)
         note = '' if available else f'{self._unavailable}\n\n'
-        if not self.is_set() and self._unset_value is None:
-            if self._unwritable is not None:
+        if self._awaiting:
+            note = f'{_AWAITING_NOTE.format(key=self.control.key)}\n\n{note}'
+        elif not self.is_set() and self._unset_value is None:
+            if self._refused:
+                blank = _REFUSED_NOTE
+            elif self._unwritable is not None:
                 blank = _UNWRITABLE_NOTE.format(value=self._unwritable)
             else:
                 reader = 'test' if self.control.declaration.boundary == 'test' else 'render'
@@ -428,6 +471,7 @@ class FieldRow(QWidget):
         self.set_check.setChecked(value is not None)
         self.set_check.blockSignals(False)
         self._loaded = value
+        self._awaiting = False
         if value is None:
             self._show_unset()
         else:
@@ -445,9 +489,23 @@ class FieldRow(QWidget):
                 the declared default, or a blank for a key without one; or
                 :data:`UNKNOWN`, which shows a blank.
         """
+        self._refused = False
         self._unset_value = self._renderer_value(value)
         if not self.is_set():
             self._show_unset()
+        self._refresh_state()
+
+    def show_refused(self) -> None:
+        """Show an unset row as a refused scene leaves it.
+
+        The renderer can only work a value out for a scene that passes validation, so an
+        unset row shows its declared default, or a blank for a key that has none, and
+        never a value worked out for an older scene.  Checking a blank row checks the
+        box and enables the blank control, and the row sets the key once the operator
+        types a value.
+        """
+        self.show_unset(None)
+        self._refused = True
         self._refresh_state()
 
     def set_choices(self, choices: Sequence[Any]) -> None:
@@ -493,12 +551,25 @@ class FieldRow(QWidget):
         until the operator edits the row.  A key whose renderer's value is unknown takes
         the control's fallback, its declared default or its smallest value.  A choice key
         whose renderer's value is not among its choices, such as an unset filter, takes
-        its first choice, and a flag is written true.
+        its first choice, and a flag is written true.  While the scene is refused, a key
+        whose value only the renderer knows is checked with a blank control, and the key
+        is written once the operator types a value.
         """
         if checked:
             if self.before_set is not None:
                 self.before_set()
             value = self._unset_value
+            if value is None and self._refused and self.control.kind != 'flag':
+                # Only the renderer knows the value and the scene is refused: the box is
+                # checked and the operator types the value.
+                self._awaiting = True
+                self._loaded = None
+                # The refusal arrived while the box was already checked, so the
+                # earlier renderer value is still drawn.
+                self._show_blank()
+                self._refresh_state()
+                self.edited.emit()
+                return
             if value is None:
                 value = self.control.fallback
             if self.control.kind == 'flag':
@@ -516,6 +587,7 @@ class FieldRow(QWidget):
             self._show(value)
         else:
             self._loaded = None
+            self._awaiting = False
             self._drop_unselected_extras(keep_current=False)
             self._show_unset()
         self._refresh_state()
@@ -530,6 +602,11 @@ class FieldRow(QWidget):
         """Pass an edit of a set key on, which replaces the value loaded for it."""
         if not self.is_set():
             return
+        if self._awaiting and isinstance(self.editor, ListBox) and not self.editor.is_complete():
+            # A list stays pending until every blank item has its own input, since
+            # the items not typed yet still hold the numbers the blank replaced.
+            return
+        self._awaiting = False
         self._drop_unselected_extras()
         editor = self.editor
         if (
@@ -724,6 +801,14 @@ class BlockControls(QWidget):
         for key, controls in self.nested.items():
             inner = UNKNOWN if values is UNKNOWN else known.get(key)
             controls.show_unset(inner if isinstance(inner, Mapping) or inner is UNKNOWN else {})
+
+    def show_refused(self) -> None:
+        """Show every unset row as a refused scene leaves it: the declared default, or a
+        blank for a key without one."""
+        for row in self.rows.values():
+            row.show_refused()
+        for controls in self.nested.values():
+            controls.show_refused()
 
     def set_choices(self, choices: Mapping[str, Sequence[Any]]) -> None:
         """Offer each choice key the camera's values.
@@ -1000,8 +1085,13 @@ class BlockPanel:
         try:
             validate_scene(scene)
         except SimSceneValidationError:
+            self.show_refused()
             return
         self.show_effective(scene)
+
+    def show_refused(self) -> None:
+        """Show each unset row as a refused scene leaves it."""
+        self.controls.show_refused()
 
     def _offer_choices(self, scene: Mapping[str, Any]) -> None:
         """List, in each choice key's row, the values the scene's camera offers."""
@@ -1044,6 +1134,7 @@ class BlockPanel:
         lines: list[str] = []
         if error is not None:
             self._offer_choices(self._scene())
+            self.show_refused()
             for line in str(error).splitlines():
                 _, _, rest = line.partition(': ')
                 path, _, reason = rest.partition(': ')

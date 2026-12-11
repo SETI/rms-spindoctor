@@ -18,7 +18,10 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
+from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
+
 from spindoctor.sim.scene.declare import scene_key
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_PX, Body
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -98,7 +101,7 @@ def test_setting_every_row_writes_every_key(model: Any) -> None:
     panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
     rows = panel.rows()
     for row in rows.values():
-        row.set_check.setChecked(True)
+        set_row(row)
     body = model.sim_params['bodies'][0]
     written = [path for path in rows if _value_at(body, path) is not None]
     assert written == list(rows)
@@ -361,3 +364,11 @@ def test_every_body_number_at_either_end_validates(model: Any) -> None:
         panel._load_body(before)
         model.sim_params['bodies'][0] = before
     assert refused == []
+
+
+def test_a_refusal_blanks_an_unset_row(model: Any) -> None:
+    """A refusal shown for the body blanks a row whose renderer's value is unknown."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
+    assert panel.rows()['center_v']._shown_value() == 50.0
+    panel.show_refusal(SimSceneValidationError('scene: bodies[0].semi_a_px: refused'))
+    assert panel.rows()['center_v'].editor.text() == ''

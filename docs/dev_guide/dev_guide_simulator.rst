@@ -6026,7 +6026,12 @@ object's panel through another.
        a required key that the scene does not use can be cleared. ``limit_row`` narrows
        a number row's range to a bound set by another key, keeping the value shown.
        ``BlockPanel`` edits one top-level block, and ``TopLevelPanel`` edits a few
-       scalar keys at the top level of the scene.
+       scalar keys at the top level of the scene. While validation refuses the scene,
+       the renderer cannot work out any value, so a panel calls ``show_refused`` on its
+       rows: an unset row shows its declared default, or a blank without one. Checking
+       a blank row then checks the box and enables the blank control, and the row
+       leaves the key out of the scene until the operator types a value, or a value
+       into every item of a list.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for
@@ -6200,7 +6205,9 @@ value the renderer draws with:
   it; the tooltip gives the renderer's number. Examples are the 0 that turns off the
   ``bloom`` mode's ``bloom_length`` and an unset ``noise_seed`` whose random seed is
   larger than the largest noise seed. Checking a blank row writes the declared default,
-  or else the control's first or smallest value.
+  or else the control's first or smallest value. While validation refuses the scene,
+  checking a blank row leaves the key out of the scene until the operator types a value,
+  or a value into every item of a list.
 * **Values outside a control's range.** A control shows the nearest end of its range.
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum. An
   integer too large for a Qt spin box, such as a ``random_seed`` of ``2**31``, shows a
