@@ -28,7 +28,12 @@ from util.sim_realism.sim_realism import (
     pool_frame_pairs,
 )
 from util.sim_realism.sim_realism_scenes import matched_scene
-from util.sim_realism.sim_realism_sky import CodeStepModel, SkyPairStatus, pair_sky
+from util.sim_realism.sim_realism_sky import (
+    CodeStepModel,
+    SkyPairStatus,
+    code_step_model,
+    pair_sky,
+)
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
     FrameSky,
@@ -489,3 +494,36 @@ def test_a_patch_on_the_last_lines_rounds_with_its_readout_dark_added() -> None:
     patch = replace(_BOUNDARY_PATCH, v0=96, size=2)
     assert model.level_dn(patch) == pytest.approx(24.0 + 9.65)
     assert model.step_dn(patch) == pytest.approx(5.0)
+
+
+def _scene_for_code_step(instrument: str, quantization: str | None) -> dict[str, Any]:
+    """A 256 px star field matched to an instrument, with the given quantization."""
+    return matched_scene(
+        'N1',
+        'star_dominated',
+        instrument,
+        0.68,
+        size_vu=(256, 256),
+        stars=[],
+        quantization=quantization,
+    )
+
+
+def test_a_calibrated_sqrt_lut_scene_builds_a_line_dependent_step_model() -> None:
+    """The factory reads the CCD's readout dark, so the level rises down the frame."""
+    model = code_step_model(_scene_for_code_step('coiss_calib_nac', 'sqrt_lut'))
+    assert model is not None
+    first = replace(_BOUNDARY_PATCH, v0=0, size=2)
+    last = replace(_BOUNDARY_PATCH, v0=254, size=2)
+    assert model.level_dn(last) - model.level_dn(first) == pytest.approx(29.0, abs=1.0)
+    assert model.step_dn(last) >= model.step_dn(first)
+
+
+def test_a_calibrated_scene_without_a_companded_table_has_no_step_model() -> None:
+    """An 8-bit calibrated scene has no table, so pooling applies no step filter."""
+    assert code_step_model(_scene_for_code_step('coiss_calib_nac', '8bit')) is None
+
+
+def test_a_raw_dn_scene_has_no_step_model() -> None:
+    """A frame in raw DN has no calibration, so its steps need no model."""
+    assert code_step_model(_scene_for_code_step('coiss_nac', 'sqrt_lut')) is None

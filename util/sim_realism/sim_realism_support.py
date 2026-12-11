@@ -767,6 +767,15 @@ def diagnostic_rows(instrument: str, image_id: str, side: str, result: Any) -> l
     every int, float, bool, or None field of the technique's diagnostics dataclass. A
     non-finite float (an infinity or NaN) becomes None, because JSON cannot hold it.
     Fields of any other type are left out.
+
+    Parameters:
+        instrument: The instrument name, copied into every row.
+        image_id: The frame's image id, copied into every row.
+        side: Which frame of the pair the result is for, copied into every row.
+        result: The navigation result whose ``per_technique`` list is flattened.
+
+    Returns:
+        One row per technique, in the result's order.
     """
     rows: list[dict[str, Any]] = []
     for tech in result.per_technique:
