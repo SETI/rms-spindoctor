@@ -336,6 +336,5 @@ def test_the_calibrated_nac_hot_pixel_charge_grows_weakly_with_the_exposure() ->
         readout_sec=float(cfg['readout_sec'] or 0.0),
         readout_e=float(cfg['readout_e'] or 0.0),
     )
-    assert population.charge_per_unit(10.0) / population.charge_per_unit(0.1) == pytest.approx(
-        22.0 / 12.1
-    )
+    assert population.charge_per_unit(0.1) == pytest.approx(242.0)
+    assert population.charge_per_unit(10.0) == pytest.approx(440.0)

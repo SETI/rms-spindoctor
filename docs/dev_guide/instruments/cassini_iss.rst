@@ -870,9 +870,9 @@ position and grow only weakly with the exposure. Frames of 0.08 to 0.2 s show th
   that pixel at about 9 to 10 times the 20 e-/s unit, and scales the NAC's fraction.
   The NAC's map fraction of 1.7e-5 shows as 2.7e-6 on the matched frames, a detection
   share of about 0.16, so the WAC's real 4.8e-7 gives a fraction of 3.0e-6. The
-  scaling does not look at the WAC's random map, which at this fraction may hold no
-  stationary pixel of that amplitude. The real fraction is uncertain by a factor of
-  several.
+  scaling does not look at the WAC's random map, which at this fraction may not
+  contain a stationary pixel of that amplitude. The real fraction is uncertain by a
+  factor of several.
 * The residual pixels' streaks are not measured, so the calibrated population has
   none.
 
