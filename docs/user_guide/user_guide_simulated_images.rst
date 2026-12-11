@@ -607,8 +607,10 @@ An edge fills every radius on one side of its orbit, by default everything inwar
 as the stretch where the optical depth doubles. Draw a band as a ringlet, or cut it into a
 sheet as a gap.
 
-The scene's ``sun`` section sets where the sunlight comes from, and the rings take their
-lighting from it. ``illumination_angle`` is the direction of the light on the image, in
+The scene's ``sun`` section sets where the sunlight comes from. The rings take their
+lighting from it, and so does every body that sets neither ``illumination_angle`` nor
+``phase_angle``. A body that sets either one is lit at the angles it sets, and an angle it
+does not set is 0. ``illumination_angle`` is the direction of the light on the image, in
 degrees: 0 is from the top of the frame and 90 from the right. ``phase_angle`` is the
 angle between the Sun and the camera, seen from the scene. Both default to 0, the Sun
 behind the camera.
@@ -626,7 +628,7 @@ that breaks one of these rules is refused with a message that states the rule:
   polar radius.
 * Its ``illumination_angle`` and ``phase_angle`` equal those of the ``sun`` section.
 
-Other bodies keep their own lighting.
+Other bodies are lit as described above.
 
 .. code-block:: yaml
 

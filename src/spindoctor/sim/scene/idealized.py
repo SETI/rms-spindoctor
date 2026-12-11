@@ -534,14 +534,19 @@ class IdealizedBody:
         )
 
     def light(self, sun: SceneSun | None, frame_shape_vu: tuple[int, int]) -> BodyLight:
-        """The light on this body, from the scene's Sun and the body's own position.
+        """The light on this body.
 
-        A body that states ``illumination_angle`` or ``phase_angle`` keeps them, each
-        left out taking 0.  Any other body takes the Sun's light.  A body in a scene
-        that states its physical scale, with both ``range_km`` and ``km_per_pixel``,
-        stands at its angular offset from the frame center, so the phase angle and the
-        in-plane direction of its light differ a little from the Sun's boresight
-        values.  A body without both keys stands on the boresight.
+        A body that sets ``illumination_angle``, ``phase_angle``, or both is lit at the
+        angles it sets, and an angle it leaves unset is 0.  A body that leaves both
+        unset is lit by the scene's Sun.
+
+        The Sun's angles are those of a body at the center of the frame.  When the body
+        sets both ``range_km`` and ``km_per_pixel``, ``km_per_pixel / range_km`` is the
+        angle one pixel spans, and the body's distance from the frame center in pixels
+        then shifts its phase angle and the in-plane direction of its light away from
+        the Sun's values, by at most the half field of view.  If either key is unset, the
+        body is treated as at the center and takes the Sun's angles as they are.  This
+        shift applies only to a body lit by the Sun.
 
         Parameters:
             sun: The scene's Sun, or None for the Sun behind the observer.
@@ -604,11 +609,13 @@ class IdealizedBody:
 
 @dataclass(frozen=True, kw_only=True)
 class SceneSun:
-    """The direction of the Sun, which lights the ring system and each body that states no angles.
+    """The direction of the scene's Sun.
 
-    The angles are those of a body on the boresight.  A body that states neither
-    ``illumination_angle`` nor ``phase_angle`` takes its own light from them and from its
-    position (see :meth:`IdealizedBody.light`).
+    The Sun lights the ring system and each body that leaves both of its angles unset.
+
+    The angles are those of a body at the center of the frame.  A body that sets neither
+    ``illumination_angle`` nor ``phase_angle`` is lit by the Sun, and its distance from
+    the center shifts its light a little (see :meth:`IdealizedBody.light`).
 
     The ring system's elevation of the Sun above its plane, and the Sun's longitude in
     that plane, follow from this direction and the ring plane's orientation, so the
@@ -767,8 +774,8 @@ class IdealizedScene:
     )
     sun: SceneSun | None = optional(
         'idealized',
-        'The direction of the Sun, which lights the ring system and every body that states '
-        'neither illumination_angle nor phase_angle.',
+        'The direction of the Sun. It lights the ring system and each body that leaves both '
+        'illumination_angle and phase_angle unset.',
         when_absent='the Sun behind the observer, at phase angle 0',
     )
 
