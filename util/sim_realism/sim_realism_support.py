@@ -449,6 +449,29 @@ def largest_body(
     return best
 
 
+def twin_body_model(model_metadata: dict[str, dict[str, Any]], body_name: str) -> str:
+    """The name of the model a simulated frame emitted for one body.
+
+    An ellipsoid body is built by the production model (``body:NAME``) and a mesh body by
+    the simulated mesh model (``body_sim:NAME``), so the name comes from the frame.
+
+    Parameters:
+        model_metadata: Per-model metadata of the frame, keyed by model name.
+        body_name: The scene body's name.
+
+    Returns:
+        The model's name.
+
+    Raises:
+        ValueError: If the frame holds no model for the body.
+    """
+    for prefix in ('body', 'body_sim'):
+        name = f'{prefix}:{body_name}'
+        if name in model_metadata:
+            return name
+    raise ValueError(f'frame has no body model for {body_name!r}: {sorted(model_metadata)}')
+
+
 def prepare_frame_features(
     obs: ObsSnapshotInst, *, only_models: str | list[str]
 ) -> tuple[NDArrayFloatType, list[NavFeature], dict[str, dict[str, Any]]]:

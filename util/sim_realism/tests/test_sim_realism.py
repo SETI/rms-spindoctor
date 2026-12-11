@@ -28,6 +28,7 @@ from util.sim_realism.sim_realism import (
     pool_frame_pairs,
 )
 from util.sim_realism.sim_realism_frames_cassini import cassini_frame_settings
+from util.sim_realism.sim_realism_limb_peak import LimbSelection, matched_orientation
 from util.sim_realism.sim_realism_scenes import matched_scene
 from util.sim_realism.sim_realism_sky import (
     CodeStepModel,
@@ -40,6 +41,9 @@ from util.sim_realism.sim_realism_support import (
     FrameSky,
     add_sky_samples,
     diagnostic_rows,
+    extract_feature_samples,
+    prepare_frame_features,
+    twin_body_model,
 )
 from util.sim_realism.sim_realism_twin_stars import (
     twin_faint_cutoff_vmag,
@@ -52,7 +56,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_native_frame_size_px,
 )
 from spindoctor.sim.render.detector.params import CalibrationMap
-from spindoctor.sim.scene.fields import default_limb_roughness_rms
+from spindoctor.sim.scene.fields import MESH_UNSUPPORTED_KEYS, default_limb_roughness_rms
 from spindoctor.sim.scene.validate import validate_sim_params
 
 _ALL_CLASSES = (
@@ -217,6 +221,53 @@ def test_a_matched_frame_is_lit_from_its_real_bodys_direction(
     )
     _obs, scene = sim_realism._sim_obs_for_record(record)
     assert scene['bodies'][0]['illumination_angle'] == 123.0
+
+
+@pytest.mark.parametrize(
+    ('shape_model', 'model_name'),
+    [('ellipsoid', 'body:REALISM_BODY'), ('polyhedral_mesh', 'body_sim:REALISM_BODY')],
+)
+def test_a_twin_of_either_body_kind_gives_limb_samples(shape_model: str, model_name: str) -> None:
+    """An ellipsoid twin's limb model is body:NAME and a mesh twin's is body_sim:NAME."""
+    scene = matched_scene(
+        'N1',
+        'body_full_fov',
+        'coiss_calib_nac',
+        0.5,
+        size_vu=(256, 256),
+        stars=[],
+        diameter_px=100.0,
+        phase_angle_deg=60.0,
+        normal_albedo=0.5,
+    )
+    body = scene['bodies'][0]
+    if shape_model == 'polyhedral_mesh':
+        for key in MESH_UNSUPPORTED_KEYS:
+            body.pop(key, None)
+        body['shape_model'] = shape_model
+    obs = ObsSim.from_file('/tmp/sim_realism_limb_twin.yaml', sim_params=scene)
+    image, features, metadata = prepare_frame_features(obs, only_models=['body:*', 'body_sim:*'])
+    model = twin_body_model(metadata, body['name'])
+    samples = extract_feature_samples(
+        image,
+        features,
+        metadata,
+        offset_vu=(0.0, 0.0),
+        extfov_margin_vu=obs.extfov_margin_vu,
+        saturation_level=np.nan,
+        matched_model=model,
+        limb_selection=LimbSelection(matched_orientation(scene)),
+    )
+    limb_kinds = [kind for kind in samples.samples if kind.startswith('limb_width_')]
+    assert model == model_name
+    assert len(limb_kinds) == 1
+    assert len(samples.samples[limb_kinds[0]]) > 0
+
+
+def test_a_twin_without_a_body_model_is_refused() -> None:
+    """The twin's body model name comes from the frame, which must hold one."""
+    with pytest.raises(ValueError, match='no body model for'):
+        twin_body_model({'stars': {}}, 'MOON')
 
 
 def test_aggregate_emits_density_w1_for_curve_kinds() -> None:
