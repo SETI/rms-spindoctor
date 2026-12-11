@@ -67,6 +67,7 @@ def test_body_light_off_axis_front_sun_gains_the_tilt_as_phase() -> None:
     assert light.phase_angle_deg == pytest.approx(
         math.degrees(math.atan(math.hypot(0.1, 0.05))), abs=1e-9
     )
+    assert light.illumination_angle_deg == pytest.approx(math.degrees(math.atan2(50.0, -100.0)))
 
 
 def _moon(**keys: float) -> IdealizedBody:

@@ -378,7 +378,9 @@ def render_single_body(
             angle.
         light: The light on the body, from the scene's Sun and the body's position (see
             :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light`), with the roll
-            already taken off the illumination angle.
+            already taken off the illumination angle.  The body's own lighting keys are
+            not read here, so a caller that wants them applied passes the body's
+            ``light``; the default is a body lit head-on.
         ring_shadow: The ring system's shadow, for the planet the system circles,
             which is an ellipsoid; None for every other body.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.  It
