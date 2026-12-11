@@ -761,7 +761,13 @@ def extract_feature_samples(
 
 
 def diagnostic_rows(instrument: str, image_id: str, side: str, result: Any) -> list[dict[str, Any]]:
-    """Flatten one NavResult's per-technique diagnostics into rows."""
+    """Flatten one NavResult's per-technique diagnostics into rows.
+
+    Each row carries the instrument, image id, side, technique name, and confidence, plus
+    every int, float, bool, or None field of the technique's diagnostics dataclass. A
+    non-finite float (an infinity or NaN) becomes None, because JSON cannot hold it.
+    Fields of any other type are left out.
+    """
     rows: list[dict[str, Any]] = []
     for tech in result.per_technique:
         row: dict[str, Any] = {
