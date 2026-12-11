@@ -511,10 +511,20 @@ def test_a_border_pixel_with_no_resolved_direction_is_no_vertex() -> None:
         assert edge.orbit_partials_px.shape[0] == edge.vertices_vu.shape[0]
 
 
-def test_an_outer_edge_takes_its_own_declared_uncertainty() -> None:
-    """The outer edge's per-vertex sigma follows ``outer_orbit``, the inner edge's the orbit's."""
+@pytest.mark.parametrize(('outer_sigma', 'envelope'), [(1.5, 3.0), (6.0, 6.0)])
+def test_an_outer_edge_takes_its_own_declared_uncertainty(
+    outer_sigma: float, envelope: float
+) -> None:
+    """The outer edge's per-vertex sigma follows ``outer_orbit``, the inner edge's the orbit's.
+
+    The feature's orbit uncertainty is the larger of the two, so an outer declaration
+    above the inner one sets it.
+    """
     params = _feature_params()
-    params['declared_orbit_sigma'] = {'sigma_a_px': 3.0, 'outer_orbit': {'sigma_a_px': 1.5}}
+    params['declared_orbit_sigma'] = {
+        'sigma_a_px': 3.0,
+        'outer_orbit': {'sigma_a_px': outer_sigma},
+    }
     model = _model(params, _ring_system())
     model.create_model()
     edges = [
@@ -527,4 +537,7 @@ def test_an_outer_edge_takes_its_own_declared_uncertainty() -> None:
         assert isinstance(geometry, RingEdgePolyline)
         radius = float(np.mean(np.hypot(*(geometry.vertices_vu - _SIZE / 2.0).T)))
         by_radius.append((radius, float(geometry.sigma_radial_per_vertex_px.min())))
-    assert [sigma for _, sigma in sorted(by_radius)] == pytest.approx([3.0, 1.5], rel=1e-3)
+    assert [sigma for _, sigma in sorted(by_radius)] == pytest.approx([3.0, outer_sigma], rel=1e-3)
+    assert [float(g.sigma_orbit_radial_px) for g in edges if isinstance(g, RingEdgePolyline)] == (
+        pytest.approx([envelope] * len(edges), rel=1e-3)
+    )

@@ -275,6 +275,7 @@ def render_ring_system(
     # drawn at (see ring_thickness_inclination).
     km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
     inclination = ring_thickness_inclination(ring_system, km_per_pixel=km_per_pixel)
+    edge_on = b_obs == 0.0
     if abs(math.sin(math.radians(b_obs))) < inclination:
         b_obs = math.copysign(math.degrees(math.asin(inclination)), b_obs)
         projection = replace(projection, opening_deg_obs=b_obs)
@@ -286,7 +287,7 @@ def render_ring_system(
     # With no thickness and the Sun in the plane, mu0 is 0 and the rings emit nothing.
     mu0 = max(sun.mu0, inclination)
     # A plane seen or lit exactly edge-on shows its lit rim, so it takes the lit form.
-    lit = b_obs == 0.0 or sun.z == 0.0 or (b_obs > 0.0) == (sun.z > 0.0)
+    lit = edge_on or sun.z == 0.0 or (b_obs > 0.0) == (sun.z > 0.0)
     phase_angle = math.radians(phase_angle_deg)
 
     range_km = ring_system.range_km
@@ -567,7 +568,8 @@ def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) 
     The rings have a vertical thickness, so a plane seen edge-on is a line of that
     thickness, never a curve with no width.  The line is the system's outermost ellipse
     at the elevation where its minor axis equals the thickness, ``thickness / (2 * R)``
-    with ``R`` the largest ``a + ae`` of any feature's orbit or its band's outer orbit.  A
+    with ``R`` the largest ``a + ae`` of any feature's drawn orbit (the catalog orbit with
+    its planted orbit error applied) or its band's outer orbit.  A
     plane lit edge-on takes the same value as the Sun's elevation: sunlight reaches the
     rim of the slab and little else.  The thickness is the thickest feature's, which the
     whole drawn line takes, since the plane is drawn at one opening angle.
@@ -587,10 +589,17 @@ def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) 
     )
     reach = 0.0
     for feature in features:
-        orbit = ring_orbit(feature.orbit, km_per_pixel=km_per_pixel)
+
+        def displaced(catalog: RingOrbit, feature: RingFeatureEntry = feature) -> RingOrbit:
+            """The catalog orbit with the feature's planted orbit error applied."""
+            return _orbit_with_error(
+                catalog, feature.orbit_error, unit=feature.orbit.unit, km_per_pixel=km_per_pixel
+            )
+
+        orbit = displaced(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel))
         layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
         outer = band_outer_orbit(
-            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda drawn: drawn
+            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
         )
         reach = max(reach, orbit.a + orbit.ae, 0.0 if outer is None else outer.a + outer.ae)
     if reach <= 0.0:

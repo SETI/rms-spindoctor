@@ -351,6 +351,43 @@ def test_edge_on_system_draws_a_line_of_its_thickness() -> None:
     assert rows.size == 6
 
 
+def test_edge_on_line_width_follows_the_planted_orbit_error() -> None:
+    """A 6 px thick plane is 6 px wide at its center, measured on the displaced outer orbit.
+
+    The orbit error moves the 30 to 42 px ringlet in by 20 px, so the outermost ellipse is
+    22 px and the inclination that squeezes its minor axis to the thickness follows it.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [_ringlet(30.0, 12.0, 1.0, orbit_error={'delta_a_px': -20.0})],
+            b_obs=0.0,
+            thickness_km=6.0,
+        ),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert np.flatnonzero(maps.mask.any(axis=1)).size == 6
+
+
+def test_edge_on_plane_is_lit_whichever_side_the_sun_is_on() -> None:
+    """A plane seen exactly edge-on takes the lit form with the Sun below it too."""
+    above = _edge_on_maps(6.0)
+    below = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=-30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(np.max(np.abs(below.intensity - above.intensity))) < 1e-9
+
+
 def test_edge_on_line_is_centered_on_the_ring_center() -> None:
     """The edge-on line is symmetric about the ring center's row."""
     rows = np.flatnonzero(_edge_on_maps(6.0).mask.any(axis=1))
@@ -358,12 +395,17 @@ def test_edge_on_line_is_centered_on_the_ring_center() -> None:
 
 
 def test_edge_on_line_thinner_than_a_pixel_still_covers_pixels_by_area() -> None:
-    """A plane 0.1 px thick takes up its area, pi (R^2 - r^2) sin(i), of opacity.
+    """A plane 0.1 px thick lights the pixels it crosses, and covers most of its area.
 
     The area is that of the annulus from 30 to 42 px, foreshortened to the elevation
-    where the outermost ellipse's minor axis equals the thickness, sin(i) = 0.1 / 84.  The
-    transmission at tau 1 and that elevation covers 85 percent of that area (measured:
-    2.7488 against 3.2314), since exp(-tau / mu) is not linear in the covered fraction.
+    where the outermost ellipse's minor axis equals the thickness, sin(i) = 0.1 / 84:
+    pi (R^2 - r^2) sin(i) = 3.2314 of opacity.  The transmission at tau 1 and that
+    elevation is zero wherever the rings cover, so the covered opacity is the covered
+    area.  The render covers 85 percent of it (measured: 2.7488).  The shortfall lies in
+    the columns toward the ends of the ellipse, where a boundary curves within one pixel,
+    and the footprint integration treats each footprint as a straight interval along the
+    radial direction.  The figure is the measured one, and a footprint integration that
+    follows the curve would raise it toward 3.2314.
     """
     covered = float(np.sum(1.0 - _edge_on_maps(0.1).transmission))
     assert covered == pytest.approx(2.7488, rel=1e-3)

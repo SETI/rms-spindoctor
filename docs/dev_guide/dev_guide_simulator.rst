@@ -4279,8 +4279,9 @@ says nothing about the position along it. The navigator's simulated ring model r
 only the idealized keys, and the geometric prediction at an exactly edge-on opening
 angle is empty, as it always was. The ring techniques then have nothing to fit, and the
 other techniques decide the offset. A frame at a small nonzero opening
-angle gives the navigator a prediction, and the rendered ring there is drawn at the
-opening angle it has.
+angle gives the navigator a prediction. The rendered ring is drawn at that opening angle
+only when it is above the thickness inclination. Below the inclination the ring is drawn
+at the inclination, so its geometry can differ from the navigator's prediction.
 
 Azimuthal clutter, spokes, and moonlets
 ---------------------------------------
@@ -4344,8 +4345,9 @@ both projections, so the planet's shadow on the rings differs between them only 
 each pixel's line of sight meets the ring plane, and the Sun is placed relative to the
 line of sight to the ring center, so its phase angle holds at the ring center. Rings seen exactly
 edge-on draw a line (:ref:`sim-ring-thickness`), and they still shadow the planet. With the
-Sun exactly in the ring plane, the rings leave the whole planet in sunlight, and they are
-nearly invisible while they still dim the light from behind them.
+Sun exactly in the ring plane, the rings leave the whole planet in sunlight. They are
+nearly invisible to an observer above the thickness inclination, while they still dim the
+light from behind them, and the line stays bright when the observer is in the plane too.
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above

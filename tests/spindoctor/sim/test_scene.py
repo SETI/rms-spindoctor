@@ -1013,6 +1013,41 @@ def test_validate_sim_params_rejects_an_outer_orbit_crossing_the_inner_one() -> 
         validate_sim_params(params)
 
 
+def _opposed_apsides_band(orbit_error: dict[str, float] | None) -> dict[str, Any]:
+    """Scene parameters with a band whose outer and inner orbits have opposite apsides.
+
+    The band is clear (2 px wide at its narrowest) until an eccentricity error grows both
+    orbits.
+    """
+    params = _ring_system_params()
+    feature: dict[str, Any] = {
+        'name': 'OPPOSED',
+        'kind': 'ringlet',
+        'tau': 1.0,
+        'orbit': {'a_px': 20.0, 'ae_px': 1.0, 'long_peri_deg': 0.0},
+        'outer_orbit': {'a_px': 24.0, 'ae_px': 1.0, 'long_peri_deg': 180.0},
+    }
+    if orbit_error is not None:
+        feature['orbit_error'] = orbit_error
+    params['ring_system']['features'] = [feature]
+    return params
+
+
+def test_validate_sim_params_accepts_a_band_that_clears_without_an_orbit_error() -> None:
+    """The band whose orbits cross only under an error validates when no error is declared."""
+    params = _opposed_apsides_band(None)
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_a_band_that_the_orbit_error_makes_cross() -> None:
+    """An eccentricity error that grows both orbits makes the clear band cross, so it is refused."""
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r"outer orbit inside its inner orbit: the band 'OPPOSED' is -2 px wide",
+    ):
+        validate_sim_params(_opposed_apsides_band({'delta_ae_px': 2.0}))
+
+
 def test_validate_sim_params_accepts_an_outer_orbit_clear_of_the_inner_one() -> None:
     """A band whose outer orbit stays outside its inner orbit validates."""
     params = _ring_system_params()
