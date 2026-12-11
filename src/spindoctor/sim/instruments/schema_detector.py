@@ -208,11 +208,8 @@ GainTable = Annotated[
 
 #: A bias pedestal table: the bias in DN, keyed by gain state.  A CCD camera's bias
 #: differs with the gain state, so its entry states the pedestal of each state that a
-#: real frame used.
-BiasTable = Annotated[
-    dict[Annotated[DigitInt, AfterValidator(_non_negative_key)], NonNeg],
-    AfterValidator(_contiguous_states),
-]
+#: real frame used.  A state may be left out, so the keys can have gaps.
+BiasTable = dict[Annotated[DigitInt, AfterValidator(_non_negative_key)], NonNeg]
 
 
 @dataclass(frozen=True)

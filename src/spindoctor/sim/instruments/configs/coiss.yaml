@@ -156,8 +156,10 @@ coiss_nac:
     #   3 (12 e-/DN): 50.6 (8289, 49.8 to 54.5); 355.5 (5626, 354.4 to 358.2);
     #     441.0 (385, 439.3 to 444.6).
     # The 8-bit conversions read other levels (8LSB, the low eight bits: 11.8 DN
-    # at state 2 unbinned, 161 frames), but the sim has no 8LSB quantization, so
-    # they have no entry.  A TABLE frame follows the 12-bit bias through the table:
+    # at state 2 unbinned, 161 frames), which this table does not characterize:
+    # it holds 12-bit frames only.  A scene that selects the ls8b quantization
+    # still reads the 12-bit entry, so it states its own bias_dn to sit at the
+    # 8LSB level.  A TABLE frame follows the 12-bit bias through the table:
     # the sim adds the bias before the 12-to-8-bit table, so 10 raw sky frames at
     # state 2 read 7.18 table codes, which decode to 16.9 DN, against 17.1 DN on
     # the 12-bit sky frames.  Some frames of one 2008-359 sequence at state 3 read

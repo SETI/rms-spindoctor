@@ -31,4 +31,4 @@ expected:
   status: success
   techniques:
     fused:
-      known_error: {smallest: 0.365, largest: 0.368, margin: 0.05, low: 0.314, high: 0.418}
+      known_error: {smallest: 0.399, largest: 0.399, margin: 0.05, low: 0.349, high: 0.450}

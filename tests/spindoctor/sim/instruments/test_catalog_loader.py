@@ -993,3 +993,14 @@ def test_a_readout_mode_types_each_detector_key_as_the_detector_does() -> None:
     detector = get_type_hints(Detector, include_extras=True)
     expected = {name: hint | None for name, hint in detector.items()}
     assert get_type_hints(ReadoutMode, include_extras=True) == expected
+
+
+def test_a_readout_mode_bias_table_may_leave_a_gain_state_out(tmp_path: Path) -> None:
+    """A bias table with a gap among the gain states loads; the gap has no entry."""
+    text = (INSTRUMENT_CONFIG_DIR / 'coiss.yaml').read_text()
+    old = '    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}}\n'
+    gapped = text.replace(old, '    2: {bias_dn: {0: 32.0, 2: 118.0, 3: 355.0}}\n', 1)
+    assert gapped != text
+    directory = catalog_dir_with(tmp_path, {'coiss.yaml': gapped})
+    entry = load_instrument_catalog(config_dir=directory).entry('coiss_nac')
+    assert entry.readout_modes[2].bias_dn == {0: 32.0, 2: 118.0, 3: 355.0}

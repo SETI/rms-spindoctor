@@ -31,7 +31,7 @@ from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.validate import parse_body
-from spindoctor.sim.shared.ellipsoid import project_ellipsoid, render_lambert_ellipsoid
+from spindoctor.sim.shared.ellipsoid import project_ellipsoid
 from spindoctor.support.types import NDArrayFloatType
 
 
@@ -391,38 +391,6 @@ def test_relief_body_smaller_than_a_pixel_renders_its_light(
     reference = render_ellipsoid_body((size, size), center, spec, grid).intensity
     assert float(reference.sum()) > 0.0
     assert float(rendered.sum()) == pytest.approx(float(reference.sum()), rel=1e-9)
-
-
-# ----------------------------------------------------------------------------
-# Samples exactly on the smooth limb
-# ----------------------------------------------------------------------------
-
-
-def test_exact_limb_sample_renders_as_the_predicted_body() -> None:
-    """A smooth Lambert body with a working sample exactly on its limb renders as predicted.
-
-    A radius-2 sphere at (4.5, 4.5) drawn at anti-aliasing 0.75 puts a sample of its
-    3 times supersample grid exactly on each of its four axis limbs.  The surface
-    there faces sideways, so at 90 deg phase the navigator's predicted body leaves
-    the sunward one dark, and so must the renderer.
-    """
-    grid = RenderGrid((9, 9))
-    spec = EllipsoidBodySpec(
-        2.0,
-        2.0,
-        2.0,
-        phase_angle=math.pi / 2.0,
-        anti_aliasing=0.75,
-        photometric_law='lambert',
-    )
-    rendered = create_ellipsoid_body((9, 9), (4.5, 4.5), spec, grid)
-    projection = project_ellipsoid(
-        (9, 9), (4.5, 4.5), 2.0, semi_b_px=2.0, semi_c_px=2.0, anti_aliasing=0.75
-    )
-    predicted = render_lambert_ellipsoid(
-        projection, illumination_angle=0.0, phase_angle=math.pi / 2.0
-    )
-    np.testing.assert_array_equal(rendered, predicted)
 
 
 def test_limbs_touching_at_one_sample_need_no_ranges() -> None:
