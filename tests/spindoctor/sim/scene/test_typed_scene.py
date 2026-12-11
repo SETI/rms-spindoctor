@@ -187,7 +187,13 @@ def test_a_psf_matched_to_the_navigator_accepts_a_jitter() -> None:
     scene = frame_scene(
         optics={'psf': {'match_navigator': True, 'jitter': {'sigma_px': 1.0, 'angle_deg': 90.0}}}
     )
-    assert parse_scene(scene, source='probe').optics is not None
+    optics = parse_scene(scene, source='probe').optics
+    assert optics is not None
+    assert optics.psf is not None
+    assert optics.psf.match_navigator is True
+    assert optics.psf.jitter is not None
+    assert optics.psf.jitter.sigma_px == 1.0
+    assert optics.psf.jitter.angle_deg == 90.0
 
 
 def test_a_smear_entry_refuses_an_unknown_object_class() -> None:

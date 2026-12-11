@@ -335,6 +335,13 @@ def test_a_half_pixel_step_splits_over_the_two_nearest_render_pixels() -> None:
     assert image[8, 10] == pytest.approx(0.5)
 
 
+def test_a_zero_width_track_is_a_unit_center_pixel() -> None:
+    """A Gaussian track of zero sigma leaves the origin pixel at 1 and all others at 0."""
+    image = jitter_kernel(OpticsPsfJitter(sigma_px=0.0), radius=8, grid=_grid(_JITTER_GRID))
+    assert image[8, 8] == 1.0
+    assert float(image.sum()) == 1.0
+
+
 def test_a_track_beyond_the_window_is_refused() -> None:
     """A step outside the kernel window leaves no light to place."""
     jitter = OpticsPsfJitter(steps=(OpticsJitterStep(du_px=50.0),))

@@ -88,7 +88,8 @@ def _track_points(
     """The positions of a jitter track in render pixels, with their weights.
 
     A Gaussian track is sampled every quarter of a render pixel along its direction out
-    to four sigma; a discrete track is its steps and their dwell weights.
+    to four sigma, and one of zero width is a single sample at the origin; a discrete
+    track is its steps and their dwell weights.
 
     Parameters:
         jitter: The track.
@@ -103,6 +104,8 @@ def _track_points(
         weight = np.array([float(declared_value(step, 'dwell')) for step in jitter.steps])
     else:
         sigma = float(declared_value(jitter, 'sigma_px')) * grid.factor
+        if sigma == 0.0:
+            return np.zeros(1), np.zeros(1), np.ones(1)
         angle = np.radians(float(declared_value(jitter, 'angle_deg')))
         reach = max(int(np.ceil(4.0 * sigma / _TRACK_SPACING_PX)), 1)
         along = np.arange(-reach, reach + 1) * _TRACK_SPACING_PX
