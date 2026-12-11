@@ -6,10 +6,10 @@ Overview
 ========
 
 :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated` is the
-simulated-image variant of the body navigation model. It renders a body from
-operator-supplied ellipsoid (or polyhedral-mesh) parameters -- center, axes, rotation,
-lighting -- instead of from SPICE prediction, then emits the body features the navigation
-techniques consume:
+simulated-image variant of the body navigation model, and it builds for the polyhedral-mesh
+bodies of a simulated frame. It renders a body from operator-supplied mesh parameters --
+center, rotation, lighting -- instead of from SPICE prediction, then emits the body
+features that the navigation techniques consume:
 
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC` carrying the
   rendered template, for :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`,
@@ -39,13 +39,11 @@ brightness over the whole body, so the night side is a 0.05 pedestal under a lit
 region, so the body mask comes from the geometry. The coverage is the share of each pixel
 that lies inside the body's outline, lit or not: 1 inside the disc, a fraction on the limb,
 and 0 off the body. It is the share of the pixel's 4 by 4 subpixel centers that fall inside
-the outline (:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` for an ellipsoid,
-the mesh renderer's coverage for a mesh). The body mask is the set of pixels whose coverage
+the outline, which the mesh renderer reports as its coverage. The body mask is the set of pixels whose coverage
 is above 0, the pixels touched by the outline. The simulated image itself keeps its night side
 black. The limb keeps the silhouette
 boundary pixels whose mean angle of incidence is below 90 deg, the rule the SPICE-backed
-model uses for its lit region
-(:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_lit` for an ellipsoid). The terminator
+model uses for its lit region. The terminator
 polyline is the lit pixels adjacent to the interior unlit disc, with the
 limb ring excluded so the polyline stays interior to the disc -- except at the
 cusp-adjacent vertices of a very thin crescent, where terminator and limb meet within a
@@ -62,18 +60,37 @@ low plateau -- see ``config_300_navigation_techniques.yaml``), and a terminator 
 which is the condition on which trust in its confidences depends.
 
 The model overrides :meth:`~spindoctor.nav_model.nav_model.NavModel.instances_for_obs` to build
-one instance per body of a simulated observation. Its ``inputs`` is ``'scene_view'``, so a
-simulated frame's bodies come from this model and never from
-:class:`~spindoctor.nav_model.nav_model_body.NavModelBody`, which needs SPICE.
+one instance per mesh body of a simulated observation, the bodies that oops does not hold. Its ``inputs`` is
+``'scene_view'``. A simulated frame's ellipsoid bodies are held in oops by
+:class:`~spindoctor.obs.obs_inst_sim.ObsSim`, which registers an observer, each body with its
+Sun, and a field of view built only from the navigator's view of the scene, so
+:class:`~spindoctor.nav_model.nav_model_body.NavModelBody` navigates them exactly as it
+navigates a real frame. This model builds only for the bodies that the observation reports as not
+in oops, which are the polyhedral meshes that oops cannot draw. The observation answers that
+question through ``is_in_oops``, and the model does not repeat the shape test.
+
+The observation also fixes the pixel scale of the synthetic oops frame, from the first ellipsoid
+body of the navigator's view that has one. A body that publishes ``km_per_pixel`` has that
+value. Otherwise a named body that the body-shape table lists has the table's radius over its
+first semi-axis in pixels. A scene whose ellipsoid bodies do not provide a scale by those rules
+has 10 km per pixel. Each ellipsoid body that has a scale of its own sits at the distance where
+one pixel spans it, so its resolution is the scale that the scene gives it. A mesh body is not in
+oops, so one that is nearer than an ellipsoid body hides that body through its predicted
+outline: the production model drops the pixels and limb vertices that the mesh covers.
+
+The production model assumes the Lambert law. A body drawn with another law (the default
+simulated law is ``lunar_lambert``, and ``lommel_seeliger``, which is brightest at the limb, is
+another) shows a limb fit error of a fraction of a pixel along the direction of the light. That
+error is a property of the production model, and the simulator reports it without correcting it.
 
 Theory
 ======
 
 Simulated body rendering is a controlled-input version of the same silhouette-extraction
 pipeline that drives :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`. The operator
-specifies a body in image-plane coordinates (center and semi-axes) plus a phase /
-lighting geometry, and the renderer paints the corresponding ellipsoidal body onto an
-extended-FOV image plus matching mask.
+specifies a polyhedral-mesh body in image-plane coordinates (center and size) plus a phase /
+lighting geometry, and the renderer paints the predicted mesh onto an extended-FOV image
+plus matching mask. An ellipsoid body of a simulated frame goes to ``NavModelBody``.
 
 The rendered template is the BODY_DISC feature payload the disc correlation navigates
 against. The blob and limb features extend the simulated body across the technique ladder:
@@ -89,9 +106,10 @@ true offset is known to the pixel.
 Restrictions and assumptions
 ----------------------------
 
-- The operator must supply positive axes. Scene validation refuses a non-finite axis
-  but accepts zero and negative ones, and the model checks neither. An ellipsoid with
-  a zero axis draws no body, while a mesh with zero depth still draws its outline.
+- A mesh with zero depth still draws its outline. The ellipsoid coverage function that
+  the models share with the image side draws nothing for an ellipsoid whose axis is zero;
+  a simulated frame's ellipsoids are navigated by the production body model, and this
+  model uses that function only to draw an ellipsoid sibling that hides part of a mesh.
 - The body appearance keys -- crater terrain, the limb-relief field, the photometric
   law and opposition surge, the albedo and disc textures and transits, the atmospheric
   haze layer, the mesh shading mode and pose scatter, and anti-aliasing -- are truth
@@ -101,8 +119,8 @@ Restrictions and assumptions
 - The atmosphere key deserves its own note, because its mismatch is deliberate rather
   than incidental. When the image side renders a haze layer, the limb becomes a soft
   ramp whose apparent radius sits outside the reference radius and shifts with phase
-  (see :ref:`sim-atmosphere`), while this model still predicts a hard limb at the
-  reference radius. That gap is the substrate for the haze altitude-versus-phase
+  (see :ref:`sim-atmosphere`), while the body model that navigates the frame still predicts
+  a hard limb at the reference radius. That gap is the substrate for the haze altitude-versus-phase
   problem: a limb fit against the haze recovers a small offset toward the sunlit limb
   whose size tracks the phase-dependent apparent limb radius (and the haze
   parameters), and the ``atmosphere`` catalog scenes pin that measured bias. Those
@@ -117,7 +135,7 @@ Sources of uncertainty
 ----------------------
 
 The simulated body has no measurement uncertainty by construction; the rendered template
-is an exact ellipsoid. The downstream technique's reported covariance reflects only the
+is the predicted mesh with no measurement noise. The downstream technique's reported covariance reflects only the
 correlation-curvature CRLB at the chosen NCC peak.
 
 Configuration
@@ -187,6 +205,13 @@ The diameter enters the rule only through the first test, which asks whether a
 ``highly_irregular`` body is resolved. Past that test the rule ignores the body's diameter
 and phase, because the SPICE-backed model ignores both. A small body or a thin crescent
 emits a limb when its lit limb is long and precise enough, as it does on a real frame.
+
+The realism match measures limb geometry and does not navigate. On every body model of a
+simulated frame it switches the rule off through
+:attr:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase.apply_limb_emission_gates`,
+an attribute of the shared body base class. Both the SPICE-backed model and the simulated
+model then emit the lit geometric limb whenever it has a vertex, and the matched high-phase
+and small-body scenes keep their sim-side limb. Real frames keep the rule on.
 
 The BODY_DISC follows the SPICE-backed model's disc rule, with that model's constants. The
 disc is emitted only alongside a LIMB_ARC, so the limb rule above also withholds the
@@ -260,14 +285,14 @@ function that builds the feature.
 Public class :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`, base
 :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`. The class overrides
 :meth:`~spindoctor.nav_model.nav_model.NavModel.instances_for_obs` to build one instance per body
-of a simulated observation, and sets the class attribute ``inputs = 'scene_view'``.
+of a simulated observation that oops does not hold, which are its mesh bodies, and sets the
+class attribute ``inputs = 'scene_view'``.
 
 Public methods (autodocumented at :doc:`/api_reference/api_nav_model`):
 
 - :meth:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated.create_model` —
-  renders the simulated body (an ellipsoid via
-  :func:`~spindoctor.sim.shared.ellipsoid.render_lambert_ellipsoid`,
-  or a mesh via :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`), computes the limb mask via
+  renders the simulated mesh body with :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`,
+  computes the limb mask via
   the shared :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase` helper, and
   records the predicted diameter, tight bounding box, and silhouette overflow fraction
   that decide which features it emits.
@@ -294,14 +319,12 @@ Call path traced through
    dict.
 2. Convert per-axis rotations and angle parameters from degrees to radians.
 3. Render the simulated body image from the semi-axes and geometry with
-   :func:`~spindoctor.nav_model.simulated.predicted_body.render_predicted_body`. An
-   ellipsoid body is projected with
+   :func:`~spindoctor.nav_model.simulated.predicted_body.render_predicted_body`, which
+   draws the ``polyhedral_mesh`` body with
+   :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`. A body whose entry leaves out the
+   center sits at the frame center. A nearer ellipsoid sibling is projected with
    :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, as the image-side renderer
-   does, and shaded with
-   :func:`~spindoctor.sim.shared.ellipsoid.render_lambert_ellipsoid`; a
-   ``polyhedral_mesh`` body is drawn with
-   :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`. A body that states no
-   center sits at the frame center.
+   does, and only its coverage is taken.
 4. Derive the body mask from the geometry: every pixel the outline touches, lit or not.
 5. Compute the limb mask via
    :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`'s shared discrete-mask
@@ -388,8 +411,8 @@ Examples
 ========
 
 The simulated body model is consumed by the simulated-image GUI driver
-(``sd_create_simulated_image``). An operator specifies a body — say a Mimas-like
-ellipsoid centered at ``(512, 512)`` with axes ``200`` pixels across, illumination angle ``60``
+(``sd_create_simulated_image``). An operator specifies a mesh body — say a Mimas-like
+mesh centered at ``(512, 512)`` with axes ``200`` pixels across, illumination angle ``60``
 degrees, phase angle ``30`` degrees — and the simulator renders the corresponding
 extended-FOV image plus mask. The downstream
 :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` correlates the

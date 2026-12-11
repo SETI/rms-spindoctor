@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 260
 size_u: 260
 random_seed: 7
-exposure_sec: 1.0
+exposure_sec: 0.07
+# The scene is shot through CL1 + CL2 for 0.07 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 9.6 km/px and phase 0 to 40 degrees: the most
+# common broadband combination and its median exposure among 118 real frames (Cassini ISS
+# index tables, gain state 2).
+detector:
+  filter: CL1+CL2
 # A well-resolved sphere at phase 10 deg on black sky, noise-free, with a
 # small planted sub-pixel offset.  Near zero phase the lit arc spans almost
 # the whole silhouette and the limb-darkening roll-off is nearly symmetric,
@@ -19,7 +25,7 @@ exposure_sec: 1.0
 # default lunar-Lambert law, and the navigator's Lambert template pulls its
 # answers toward the Sun (#1110).  Measured behavior: the limb fit converges
 # 0.21 px from the planted offset and is not flagged, the disc correlation lands
-# 0.66 px from it, and the fused ensemble result is a success 0.51 px from the
+# 0.66 px from it, and the fused ensemble result is a success 0.58 px from the
 # planted offset, which the expected block holds to a band.  The mis-lock gate
 # itself is covered by the limb technique's unit tests.
 bodies:
@@ -43,5 +49,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.5375
+  known_offset_error_px: 0.5795
   known_offset_error_tol_px: 0.0505

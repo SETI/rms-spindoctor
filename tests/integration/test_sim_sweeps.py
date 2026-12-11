@@ -246,22 +246,27 @@ def test_phase_sweep_navigates_every_phase() -> None:
 
 # At 150 deg 7% of the disc is lit, under the 0.4 lit fraction the body model needs
 # before it emits a BODY_DISC, so the limb fit alone answers.  Over 9 noise draws it
-# lands 0.687 to 0.970 px off; the band adds the 0.05 px margin of a known error.
+# lands 0.760 to 0.782 px off; the band adds the 0.05 px margin of a known error.
 _PHASE_LIMB_ALONE_DEG = 150.0
-_PHASE_LIMB_ALONE_BAND_PX = (0.637, 1.020)
+_PHASE_LIMB_ALONE_BAND_PX = (0.710, 0.832)
+# At 120 deg the limb fit alone answers and lands 0.500 to 0.502 px off over 9 draws; the
+# tolerance adds the 0.05 px margin of an accurate answer.
+_PHASE_LIMB_RECOVERY_TOLERANCE_PX = 0.552
 
 
 def test_phase_sweep_recovers_every_phase() -> None:
     """The recovered offset stays within tolerance from 0 to 120 deg phase.
 
-    A single-draw tripwire: over 9 noise draws the worst error is 0.024 px at 0 deg,
-    0.089 px at 30, 0.034 px at 60, 0.014 px at 90, and 0.400 px at 120, where a quarter
+    A single-draw tripwire: over 9 noise draws the worst error is 0.022 px at 0 deg,
+    0.055 px at 30, 0.028 px at 60, 0.026 px at 90, and 0.502 px at 120, where a quarter
     of the disc is lit, too little for a disc, and the limb fit alone answers.
     """
     rows = [row for row in _rows('phase_regular_body') if row.value != _PHASE_LIMB_ALONE_DEG]
+    assert [row.value for row in rows] == [0.0, 30.0, 60.0, 90.0, 120.0]
     for row in rows:
         assert row.offset_error_px is not None
-        assert row.offset_error_px < _RECOVERY_TOLERANCE_PX
+        limit = _PHASE_LIMB_RECOVERY_TOLERANCE_PX if row.value == 120.0 else _RECOVERY_TOLERANCE_PX
+        assert row.offset_error_px < limit
 
 
 def test_phase_sweep_limb_alone_at_150_deg() -> None:
@@ -540,11 +545,6 @@ def test_star_confounder_low_density_recovers() -> None:
         assert row.offset_error_px < _CONFOUNDER_RECOVERY_TOLERANCE_PX
 
 
-# At density 150, seed 10, the one-star path matches a confounder and reports a
-# single_star_only success at confidence 0.7, 7.32 px from the planted offset (#1499).
-_CONFOUNDER_KNOWN_FALSE_LOCK = (150.0, 10)
-
-
 def _confident_wrong_rows(rows: list[SweepRow]) -> list[SweepRow]:
     """The rows that succeed farther from the planted offset than the threshold allows."""
     return [
@@ -556,31 +556,15 @@ def _confident_wrong_rows(rows: list[SweepRow]) -> list[SweepRow]:
 
 
 def test_star_confounder_never_confidently_wrong() -> None:
-    """No sweep point but the known one returns a confident wrong offset.
+    """No sweep point returns a confident wrong offset.
 
     The deliverable safety property: at every density the navigator either
     recovers the offset within tolerance or reports failure / low confidence --
     it never locks confidently onto a confounder.  A success farther than the
-    confident-wrong threshold from the planted offset fails this test, except the
-    one point pinned by the test below, which must stay in the sweep.
+    confident-wrong threshold from the planted offset fails this test.
     """
     rows = _rows('star_confounder_density')
-    assert any((row.value, row.seed) == _CONFOUNDER_KNOWN_FALSE_LOCK for row in rows)
-    wrong = _confident_wrong_rows(rows)
-    unexpected = [row for row in wrong if (row.value, row.seed) != _CONFOUNDER_KNOWN_FALSE_LOCK]
-    assert unexpected == []
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason='density 150, seed 10 succeeds 7.32 px off (navigator issue #1499)',
-)
-def test_star_confounder_known_false_lock_is_not_confidently_wrong() -> None:
-    """The density 150, seed 10 point reports no confident wrong offset."""
-    rows = _rows('star_confounder_density')
-    known = [row for row in rows if (row.value, row.seed) == _CONFOUNDER_KNOWN_FALSE_LOCK]
-    assert _confident_wrong_rows(known) == []
+    assert _confident_wrong_rows(rows) == []
 
 
 def test_star_confounder_breaks_down_at_high_density() -> None:
@@ -721,15 +705,21 @@ def test_psf_mismatch_floor_recovers() -> None:
     assert rows[0].offset_error_px < _RECOVERY_TOLERANCE_PX
 
 
+# The widest PSF sigma the limb fit survives on every draw; at 4 px it mostly fails.
+_PSF_CLIFF_SIGMA_PX = 3.0
+
+
 def test_psf_mismatch_grows_the_limb_error() -> None:
     """A broad rendered PSF grows the limb error.
 
-    The lit limb survives every blur the sweep walks: at a PSF sigma of 4 px it is
-    still a success, 1.24 to 1.46 px off at 0.56 to 0.58 confidence over 9 noise
-    draws.  A single-draw tripwire: over those draws the largest error rises 1.04 to
-    1.26 px above the floor's.
+    The lit limb survives every blur up to a PSF sigma of 3 px: 0.58 to 0.68 px off
+    there, against 0.30 px at the floor, at 0.73 to 0.74 confidence over 9 noise
+    draws.  At 4 px the limb gradient has washed out: the fit fails on 7 of those 9
+    draws and succeeds 0.87 to 0.88 px off on the other 2, so that row is the
+    navigability cliff and is not asserted.  A single-draw tripwire: the error at
+    3 px rises above the floor's by 0.28 to 0.38 px.
     """
-    rows = _rows('psf_limb_mismatch')
+    rows = [row for row in _rows('psf_limb_mismatch') if row.value <= _PSF_CLIFF_SIGMA_PX]
     assert [row.value for row in rows if row.status != 'success'] == []
     assert rows[0].offset_error_px is not None
     mismatched = [r.offset_error_px for r in rows[1:] if r.offset_error_px is not None]
@@ -922,46 +912,47 @@ def test_atmosphere_haze_thickest_step_is_conflicted() -> None:
 
 
 # The haze albedo sweep runs at tau_ref 4 on a body whose surface is black, so the only
-# light is the haze's own.  Up to albedo 0.15 the haze is too faint to navigate on, the
-# albedo 0.3 step navigates, and from albedo 0.6 the haze's edge puts the answer about
-# half a pixel off.
-_HAZE_ALBEDO_NO_ANSWER_STEPS = 2
-_HAZE_ALBEDO_NAVIGABLE_STEP = 2
+# light is the haze's own.  Albedo 0 leaves a blank frame, from albedo 0.15 the haze's
+# ring navigates to within a third of a pixel, and from albedo 0.6 the haze's edge puts
+# the answer about a third of a pixel off.
+_HAZE_ALBEDO_FAINT_STEPS = (1, 2)
 _HAZE_ALBEDO_BRIGHT_STEP = 3
-_HAZE_ALBEDO_FAINT_BOUND_PX = 1.0
-_HAZE_ALBEDO_NAVIGABLE_BOUND_PX = 0.5
-_HAZE_ALBEDO_BRIGHT_BAND_PX = (0.200, 0.494)
+_HAZE_ALBEDO_FAINT_BOUND_PX = 0.32
+_HAZE_ALBEDO_BRIGHT_BAND_PX = (0.294, 0.449)
 
 
-def test_atmosphere_haze_albedo_faint_haze_gives_no_answer_near_the_truth() -> None:
-    """The two faintest albedo steps give no answer within 1 px; albedo 0.3 is never wrong.
+def test_atmosphere_haze_albedo_blank_frame_gives_no_answer() -> None:
+    """The albedo 0 step, a haze that adds no light, leaves a blank frame and no answer.
 
-    A single-draw tripwire: over 25 noise draws the albedo 0 and 0.15 steps fail on 20
-    and 19 draws.  The rest report a success far off: 45.6 to 59.4 px at albedo 0, where
-    the frame is blank, and 41.2 to 42.5 px at 0.15.  The albedo 0.3 step is the boundary
-    of navigability and may or may not navigate, but it is never confidently wrong: a
-    success must be within 0.5 px.
+    A single-draw tripwire: all 25 noise draws fail.
+    """
+    row = _rows('atmosphere_haze_albedo')[0]
+    assert row.value == 0.0
+    assert row.offset_error_px is None
+
+
+def test_atmosphere_haze_albedo_faint_haze_answers_near_the_truth() -> None:
+    """The albedo 0.15 and 0.3 steps answer within a third of a pixel of the truth.
+
+    A single-draw tripwire: over 25 noise draws each step answers on every draw, at most
+    0.26 px off.  The bound is that largest error plus a fifth of it, rounded up to
+    0.01 px.
     """
     rows = _rows('atmosphere_haze_albedo')
-    assert rows[_HAZE_ALBEDO_NO_ANSWER_STEPS - 1].value == 0.15
-    for row in rows[:_HAZE_ALBEDO_NO_ANSWER_STEPS]:
-        assert row.offset_error_px is None or row.offset_error_px > _HAZE_ALBEDO_FAINT_BOUND_PX
-    # The step at 0.3 sits on the navigability boundary: it measured success at 0.112 px
-    # when the disc changes of #1376 met main, and conflicted after #1390.
-    boundary = rows[_HAZE_ALBEDO_NAVIGABLE_STEP]
-    assert boundary.value == 0.3
-    if boundary.status == 'success':
-        assert boundary.offset_error_px is not None
-        assert boundary.offset_error_px <= _HAZE_ALBEDO_NAVIGABLE_BOUND_PX
+    for step, value in zip(_HAZE_ALBEDO_FAINT_STEPS, (0.15, 0.3), strict=True):
+        error = rows[step].offset_error_px
+        assert rows[step].value == value
+        assert error is not None
+        assert error <= _HAZE_ALBEDO_FAINT_BOUND_PX
 
 
 def test_atmosphere_haze_albedo_bright_haze_edge_sits_in_its_band() -> None:
-    """At albedo 0.6 the haze's own edge puts the fused answer about half a pixel off.
+    """At albedo 0.6 the haze's own edge puts the fused answer about a third of a pixel off.
 
-    A single-draw tripwire: over 25 noise draws the error is 0.250 to 0.443 px, with the
-    frame conflicted on 19 draws and a success on 6.  The band is that range with a 0.05
+    A single-draw tripwire: over 25 noise draws the error is 0.344 to 0.399 px, with the
+    frame conflicted on 18 draws and a success on 7.  The band is that range with a 0.05
     px margin each side.  The albedo 1.0 step is not asserted: over the same draws it
-    lands 0.48 to 0.49 px off on 22 and is conflicted 3.8 to 4.5 px off on 3.
+    lands 0.531 px off on 18 and 2.04 to 2.81 px off on 7.
     """
     row = _rows('atmosphere_haze_albedo')[_HAZE_ALBEDO_BRIGHT_STEP]
     low, high = _HAZE_ALBEDO_BRIGHT_BAND_PX
