@@ -186,6 +186,20 @@ def test_to_features_emits_blob_when_limb_arc_too_short(fake_obs: FakeObs) -> No
     assert NavFeatureType.BODY_BLOB in types
 
 
+def test_to_features_gates_off_emits_limb_the_gates_refuse(fake_obs: FakeObs) -> None:
+    """With the emission gates off, a limb the gates would refuse is still emitted.
+
+    The polyline is below the vertex floor, so the gates-on model emits no
+    LIMB_ARC; the measurement path keeps the lit geometric limb.
+    """
+    model = _build_body(obs=fake_obs, km_per_pixel_at_limb=10.0, limb_vertices=9)
+    model.apply_limb_emission_gates = False
+    features = model.to_features(bare_nav_context(fake_obs))
+    limb = next(f for f in features if f.feature_type is NavFeatureType.LIMB_ARC)
+    assert isinstance(limb.geometry, LimbPolyline)
+    assert limb.geometry.vertices_vu.shape == (9, 2)
+
+
 def test_to_features_emits_disc_alongside_limb_when_visibility_high(
     fake_obs: FakeObs,
 ) -> None:

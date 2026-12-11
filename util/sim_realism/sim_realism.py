@@ -195,6 +195,8 @@ class FrameRecord:
         quantization: ``'sqrt_lut'`` for a frame downlinked through a
             companding table, which the camera's default downlink table models,
             else None.
+        lossy_compression: Whether the frame was downlinked with lossy compression,
+            which the sim does not draw.  Its sky is left out of the pairing.
         stars: For a star frame, its catalog stars as the twin's scene star
             entries, at the frame's verified offset; else None.
         limb_directions_deg: When the real frame's limb gave a gradient peak, the
@@ -223,6 +225,7 @@ class FrameRecord:
     filter_name: str | None = None
     gain_state: int | None = None
     quantization: str | None = None
+    lossy_compression: bool = False
     stars: list[dict[str, Any]] | None = None
     limb_directions_deg: tuple[float, ...] | None = None
     limb_width_directions_deg: tuple[float, ...] = ()
@@ -385,6 +388,7 @@ def _frame_samples_real(
         record.filter_name = settings.filter_name
         record.gain_state = settings.gain_state
         record.quantization = settings.quantization
+        record.lossy_compression = settings.lossy_compression
         silhouette_radii_km = settings.silhouette_radii_km
         if clipped is None:
             clipped = settings.clipped
