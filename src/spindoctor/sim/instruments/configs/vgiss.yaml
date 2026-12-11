@@ -76,9 +76,13 @@ vgiss_1_nac:
   star_flux:
     dn_per_s_vmag0: 3.0e+3
 
-  # Plate scale from the published narrow angle value, ~9.3 urad/px.
-  # This is the narrow angle camera's value; it is not yet measured for the Voyager 1 narrow angle camera.
-  sky_pixel_scale_arcsec: 1.910
+  # Plate scale per GEOMED pixel, the frame the simulator renders: the HORIZONTAL_PIXEL_FOV
+  # of the Voyager 1 narrow angle GEOMED labels in the PDS Voyager ISS volumes, 4.4960E-04 degrees,
+  # 1.6186 arcsec.  The volume documentation says the value is precise for GEOMED images
+  # and only approximate for raw ones.  The GEOMED resample puts the 800 by 800 raw frame on
+  # a finer 1000 by 1000 grid, so the published raw value, 0.000530 degrees per pixel (1.908 arcsec),
+  # applies to raw frames only.  Not yet measured for this camera.
+  sky_pixel_scale_arcsec: 1.6186
 
   detector:
     detector_model: vidicon
@@ -253,9 +257,13 @@ vgiss_1_wac:
   star_flux:
     dn_per_s_vmag0: 3.0e+3
 
-  # Plate scale from the published narrow angle value, ~9.3 urad/px.
-  # This is the narrow angle value, so it does not match the wide angle optics and is not yet measured for the Voyager 1 wide angle camera.
-  sky_pixel_scale_arcsec: 1.910
+  # Plate scale per GEOMED pixel, the frame the simulator renders: the HORIZONTAL_PIXEL_FOV
+  # of the Voyager 1 wide angle GEOMED labels in the PDS Voyager ISS volumes, 3.3700E-03 degrees,
+  # 12.132 arcsec.  The volume documentation says the value is precise for GEOMED images
+  # and only approximate for raw ones.  The GEOMED resample puts the 800 by 800 raw frame on
+  # a finer 1000 by 1000 grid, so the published raw value, 0.003960 degrees per pixel (14.256 arcsec),
+  # applies to raw frames only.  Not yet measured for this camera.
+  sky_pixel_scale_arcsec: 12.132
 
   detector:
     detector_model: vidicon
@@ -446,9 +454,13 @@ vgiss_2_nac:
   star_flux:
     dn_per_s_vmag0: 8.7e+4
 
-  # Plate scale from the published narrow angle value, ~9.3 urad/px.
-  # This is the narrow angle camera's value; it is not yet measured for the Voyager 2 narrow angle camera.
-  sky_pixel_scale_arcsec: 1.910
+  # Plate scale per GEOMED pixel, the frame the simulator renders: the HORIZONTAL_PIXEL_FOV
+  # of the Voyager 2 narrow angle GEOMED labels in the PDS Voyager ISS volumes, 4.4930E-04 degrees,
+  # 1.6175 arcsec.  The volume documentation says the value is precise for GEOMED images
+  # and only approximate for raw ones.  The GEOMED resample puts the 800 by 800 raw frame on
+  # a finer 1000 by 1000 grid, so the published raw value, 0.000530 degrees per pixel (1.908 arcsec),
+  # applies to raw frames only.  Not yet measured for this camera.
+  sky_pixel_scale_arcsec: 1.6175
 
   detector:
     detector_model: vidicon
@@ -635,9 +647,13 @@ vgiss_2_wac:
   star_flux:
     dn_per_s_vmag0: 4.6e+3
 
-  # Plate scale from the published narrow angle value, ~9.3 urad/px.
-  # This is the narrow angle value, so it does not match the wide angle optics and is not yet measured for the Voyager 2 wide angle camera.
-  sky_pixel_scale_arcsec: 1.910
+  # Plate scale per GEOMED pixel, the frame the simulator renders: the HORIZONTAL_PIXEL_FOV
+  # of the Voyager 2 wide angle GEOMED labels in the PDS Voyager ISS volumes, 3.3640E-03 degrees,
+  # 12.110 arcsec.  The volume documentation says the value is precise for GEOMED images
+  # and only approximate for raw ones.  The GEOMED resample puts the 800 by 800 raw frame on
+  # a finer 1000 by 1000 grid, so the published raw value, 0.003960 degrees per pixel (14.256 arcsec),
+  # applies to raw frames only.  Not yet measured for this camera.
+  sky_pixel_scale_arcsec: 12.110
 
   detector:
     detector_model: vidicon
