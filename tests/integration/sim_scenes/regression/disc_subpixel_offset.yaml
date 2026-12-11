@@ -34,9 +34,9 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.3665
-  known_offset_error_tol_px: 0.0505
+  known_offset_error_px: 0.369
+  known_offset_error_tol_px: 0.051
   techniques:
     # The same bias on the regression scene's whole-pixel offset (#1110).
     BodyDiscCorrelateNav:
-      known_error: {smallest: 0.367, largest: 0.367, margin: 0.05, low: 0.316, high: 0.417}
+      known_error: {smallest: 0.381, largest: 0.381, margin: 0.05, low: 0.330, high: 0.431}

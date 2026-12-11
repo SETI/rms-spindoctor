@@ -935,9 +935,14 @@ def _striped_occlusion(
         except Exception as exc:
             IMAGE_LOGGER.error('Titan: mask-box backplane could not be evaluated: %s', exc)
             raise
+        # The sibling ranges stay body names, and Titan goes through oops_key, because this
+        # path runs only on a real frame, where a body's name is its oops key: NavModelTitan
+        # takes its inputs from SPICE, so it never applies to a simulated frame, whose
+        # oops bodies are the scene's ellipsoids and never include Titan.
         body = occluder_mask_for_body(
             strip_bp,
-            TITAN_BODY_NAME,
+            obs.oops_key(TITAN_BODY_NAME),
+            obs.oops_surface_key(TITAN_BODY_NAME),
             sibling_ranges,
             subject_range_km,
             oversample_v=1,

@@ -47,7 +47,7 @@ The feature-by-feature emission rules:
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
@@ -82,8 +82,10 @@ from spindoctor.nav_model.nav_model_body_base import (
     NavModelBodyBase,
     _sigmoid,
 )
+from spindoctor.nav_model.simulated.predicted_body import predicted_coverage
 from spindoctor.nav_model.stars.predicted_snr import psf_sigma_px
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.obs.obs_snapshot_inst import OopsBodyKey
 from spindoctor.support.constants import HALFPI, PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.image import filter_downsample, shift_array
 from spindoctor.support.memory import release_transient_memory
@@ -226,25 +228,25 @@ def bodies_in_extfov(
 ) -> list[tuple[str, dict[str, Any]]]:
     """Return ``(body_name, inventory_entry)`` for each body inside the extfov.
 
-    Queries ``obs.inventory`` once with the planet plus its configured
-    satellites and keeps every body whose ``inventory_body_in_extfov``
-    predicate fires.  Shared by the shape-based body model and the Titan
-    model so both select from the same in-FOV body set.
+    Queries ``obs.inventory`` once with the candidate names that
+    ``obs.candidate_bodies`` supplies (a SPICE observation gives the planet plus its
+    configured satellites, a simulated one the scene's ellipsoid bodies) and keeps every
+    body whose ``inventory_body_in_extfov`` predicate fires.  Shared by the shape-based
+    body model and the Titan model so both select from the same in-FOV body set.
 
     Parameters:
         obs: Observation snapshot.
-        config: Configuration whose satellite catalog decides which bodies are
-            considered; ``None`` uses ``DEFAULT_CONFIG``.
+        config: Configuration passed to ``obs.candidate_bodies``; ``None`` uses
+            ``DEFAULT_CONFIG``.
 
     Returns:
-        List of ``(body_name, inventory_entry)`` pairs in planet-then-satellite
-        order; empty when the observation exposes no usable inventory.
+        List of ``(body_name, inventory_entry)`` pairs in the order
+        ``obs.candidate_bodies`` gives; empty when the observation exposes no usable inventory.
     """
     cfg = config if config is not None else DEFAULT_CONFIG
-    planet = getattr(obs, 'closest_planet', None)
-    if planet is None:
+    body_list = obs.candidate_bodies(cfg)
+    if not body_list:
         return []
-    body_list: list[str] = [planet, *list(cfg.satellites(planet))]
     inventory_method = getattr(obs, 'inventory', None)
     if not callable(inventory_method):
         return []
@@ -366,7 +368,7 @@ def _striped_body_quantities(
 
     Parameters:
         obs: Observation snapshot.
-        body_name: SPICE name of the body.
+        body_name: Name of the body, as the observation's candidate list gives it.
         u_range: ``(min, max)`` pixel-center coordinates of the grid's
             horizontal extent.
         v_range: ``(min, max)`` of its vertical extent.
@@ -382,6 +384,8 @@ def _striped_body_quantities(
     oversample_u, oversample_v = oversample
     u_min, u_max = u_range
     v_min, v_max = v_range
+    body_key = obs.oops_key(body_name)
+    sibling_keys = [(obs.oops_key(name), rng) for name, rng in siblings]
     rows = _sample_count(v_min, v_max, oversample_v)
     cols = _sample_count(u_min, u_max, oversample_u)
     incidence = np.empty((rows, cols), dtype=np.float64)
@@ -401,16 +405,17 @@ def _striped_body_quantities(
                 swap=True,
             ),
         )
-        strip_incidence = strip_bp.incidence_angle(body_name).mvals
+        strip_incidence = strip_bp.incidence_angle(body_key).mvals
         incidence[start:stop] = np.ma.getdata(strip_incidence)
         incidence_mask[start:stop] = np.ma.getmaskarray(strip_incidence)
         if lambert is not None:
-            lambert[start:stop] = strip_bp.lambert_law(body_name).mvals.filled(0.0)
-        resolution[start:stop] = strip_bp.resolution(body_name).mvals.filled(0.0)
+            lambert[start:stop] = strip_bp.lambert_law(body_key).mvals.filled(0.0)
+        resolution[start:stop] = strip_bp.resolution(body_key).mvals.filled(0.0)
         hidden = occluded_fraction_for_body(
             strip_bp,
-            body_name,
-            siblings,
+            body_key,
+            obs.oops_surface_key(body_name),
+            sibling_keys,
             subject_range_km,
             oversample_v=oversample_v,
             oversample_u=oversample_u,
@@ -486,7 +491,7 @@ def body_edge_in_frame(obs: ObsSnapshotInst, body_name: str) -> bool:
 
     Parameters:
         obs: Observation snapshot.
-        body_name: SPICE name of the body.
+        body_name: Name of the body, as the observation's candidate list gives it.
 
     Returns:
         True when the boundary shows sky or both sides of the terminator.
@@ -512,7 +517,7 @@ def body_edge_in_frame(obs: ObsSnapshotInst, body_name: str) -> bool:
                 obs.fov, origin=origin, limit=limit, oversample=(1, 1), swap=True
             ),
         )
-        incidence = edge_bp.incidence_angle(body_name).mvals
+        incidence = edge_bp.incidence_angle(obs.oops_key(body_name)).mvals
         if np.ma.getmaskarray(incidence).any():
             return True
         lit = np.asarray(np.ma.getdata(incidence), dtype=np.float64) < HALFPI
@@ -523,8 +528,9 @@ def body_edge_in_frame(obs: ObsSnapshotInst, body_name: str) -> bool:
 
 def occluded_fraction_for_body(
     restr_bp: Backplane,
-    body_name: str,
-    siblings: list[tuple[str, float]],
+    body_key: OopsBodyKey,
+    surface_key: str,
+    siblings: Sequence[tuple[OopsBodyKey, float]],
     subject_range_km: float,
     *,
     oversample_v: int,
@@ -542,8 +548,9 @@ def occluded_fraction_for_body(
     Parameters:
         restr_bp: Backplane over the subject body's oversampled bbox
             meshgrid.
-        body_name: SPICE name of the subject body.
-        siblings: ``(body_name, range_km)`` for the other bodies in the FOV.
+        body_key: The subject body's key in the backplane, as ``obs.oops_key`` gives it.
+        surface_key: The subject body's surface key, as ``obs.oops_surface_key`` gives it.
+        siblings: ``(oops key, range_km)`` for the other bodies in the FOV.
         subject_range_km: Center range of the subject body in kilometers;
             only strictly nearer siblings are considered.
         oversample_v: Vertical oversample factor of ``restr_bp``'s meshgrid.
@@ -560,21 +567,21 @@ def occluded_fraction_for_body(
             the subject body is visible where a nearer one hides it -- a wrong
             answer rather than no answer.
     """
-    nearer = [name for name, rng in siblings if rng < subject_range_km]
+    nearer = [key for key, rng in siblings if rng < subject_range_km]
     if not nearer:
         return None
     hidden_union: NDArrayBoolType | None = None
-    for sibling_name in nearer:
+    for sibling_key in nearer:
         try:
-            hidden = restr_bp.where_in_front(sibling_name, body_name)
+            hidden = restr_bp.where_in_front(sibling_key, surface_key)
             hidden_over = hidden.mvals.filled(False).astype(bool)
         except Exception as exc:
             # One line here; the orchestrator logs the traceback when it fails
             # the image.
             IMAGE_LOGGER.error(
                 'Body %s: occlusion by %s could not be evaluated: %s',
-                body_name,
-                sibling_name,
+                surface_key,
+                sibling_key,
                 exc,
             )
             raise
@@ -586,8 +593,9 @@ def occluded_fraction_for_body(
 
 def occluder_mask_for_body(
     restr_bp: Backplane,
-    body_name: str,
-    siblings: list[tuple[str, float]],
+    body_key: OopsBodyKey,
+    surface_key: str,
+    siblings: Sequence[tuple[OopsBodyKey, float]],
     subject_range_km: float,
     *,
     oversample_v: int,
@@ -606,8 +614,9 @@ def occluder_mask_for_body(
     Parameters:
         restr_bp: Backplane over the subject body's oversampled bbox
             meshgrid.
-        body_name: SPICE name of the subject body.
-        siblings: ``(body_name, range_km)`` for the other bodies in the FOV.
+        body_key: The subject body's key in the backplane, as ``obs.oops_key`` gives it.
+        surface_key: The subject body's surface key, as ``obs.oops_surface_key`` gives it.
+        siblings: ``(oops key, range_km)`` for the other bodies in the FOV.
         subject_range_km: Center range of the subject body in kilometers;
             only strictly nearer siblings are considered.
         oversample_v: Vertical oversample factor of ``restr_bp``'s meshgrid.
@@ -619,7 +628,8 @@ def occluder_mask_for_body(
     """
     fraction = occluded_fraction_for_body(
         restr_bp,
-        body_name,
+        body_key,
+        surface_key,
         siblings,
         subject_range_km,
         oversample_v=oversample_v,
@@ -708,6 +718,11 @@ class NavModelBody(NavModelBodyBase):
         self._phase_angle_factor: float = 0.0
 
     @classmethod
+    def applies_to(cls, obs: ObsSnapshotInst) -> bool:
+        """Whether ``obs`` has bodies in oops, a real frame's or a simulated one's."""
+        return obs.has_oops_bodies
+
+    @classmethod
     def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return one NavModelBody per body whose bbox lies inside extfov.
 
@@ -726,8 +741,10 @@ class NavModelBody(NavModelBodyBase):
             One ``NavModelBody`` per non-Titan body present in the extfov.
         """
         in_extfov = bodies_in_extfov(obs, config=config)
+        # Subject and sibling ranges share one source, so a nearer body is judged on one scale.
         ranges = {
-            name.upper(): float(entry.get('range', float('inf'))) for name, entry in in_extfov
+            name.upper(): obs.body_range_km(name, float(entry.get('range', float('inf'))))
+            for name, entry in in_extfov
         }
         out: list[NavModel] = []
         for body_name, entry in in_extfov:
@@ -847,18 +864,21 @@ class NavModelBody(NavModelBodyBase):
         inventory = self._inventory
         assert inventory is not None  # resolved in create_model, ahead of the decline
 
-        sub_solar_lon = float(np.degrees(ext_bp.sub_solar_longitude(body_name).vals))
-        sub_solar_lat = float(np.degrees(ext_bp.sub_solar_latitude(body_name).vals))
-        sub_observer_lon = float(np.degrees(ext_bp.sub_observer_longitude(body_name).vals))
-        sub_observer_lat = float(np.degrees(ext_bp.sub_observer_latitude(body_name).vals))
-        phase_angle_deg = float(np.degrees(ext_bp.center_phase_angle(body_name).vals))
+        body_key = obs.oops_key(body_name)
+        sub_solar_lon = float(np.degrees(ext_bp.sub_solar_longitude(body_key).vals))
+        sub_solar_lat = float(np.degrees(ext_bp.sub_solar_latitude(body_key).vals))
+        sub_observer_lon = float(np.degrees(ext_bp.sub_observer_longitude(body_key).vals))
+        sub_observer_lat = float(np.degrees(ext_bp.sub_observer_latitude(body_key).vals))
+        phase_angle_deg = float(np.degrees(ext_bp.center_phase_angle(body_key).vals))
         self._metadata['sub_solar_lon_deg'] = sub_solar_lon
         self._metadata['sub_solar_lat_deg'] = sub_solar_lat
         self._metadata['sub_observer_lon_deg'] = sub_observer_lon
         self._metadata['sub_observer_lat_deg'] = sub_observer_lat
         self._metadata['phase_angle_deg'] = phase_angle_deg
         self._phase_angle_factor = float(np.sin(np.radians(phase_angle_deg)))
-        self._subject_range_km = float(inventory.get('range', float('inf')))
+        self._subject_range_km = obs.body_range_km(
+            body_name, float(inventory.get('range', float('inf')))
+        )
 
         bb_area = float(inventory['u_pixel_size'] * inventory['v_pixel_size'])
         self._metadata['bbox_area_px'] = bb_area
@@ -1122,6 +1142,19 @@ class NavModelBody(NavModelBodyBase):
         # in part, the image still holds this body's share of the light, and
         # the template composer weights it by what the nearer body leaves open.
         hidden_local = strips.hidden_fraction
+        # A mesh body is not in oops, so a nearer one hides this body through its
+        # predicted outline instead of the backplane depth test.
+        for mesh in obs.nearer_unregistered_bodies(self._subject_range_km):
+            mesh_local = predicted_coverage(
+                mesh,
+                (int(obs.data_shape_v), int(obs.data_shape_u)),
+                margin_vu=(int(obs.extfov_margin_v), int(obs.extfov_margin_u)),
+            )[v_slice, u_slice]
+            hidden_local = (
+                mesh_local
+                if hidden_local is None
+                else 1.0 - (1.0 - hidden_local) * (1.0 - mesh_local)
+            )
         occluder_local: NDArrayBoolType | None = None
         occluder_ext = obs.make_extfov_false()
         covered_ext = obs.make_extfov_false()
@@ -1243,9 +1276,13 @@ class NavModelBody(NavModelBodyBase):
             blob_overflow_ok = self._blob_overflow_ok()
             blob_gate_ok = blob_signal_ok and blob_overflow_ok
             if (
-                not suppress_shape_features
-                and limb_vertices >= LIMB_ARC_MIN_VERTICES
-                and limb_uncertainty_px <= LIMB_ARC_MAX_UNCERTAINTY_PX
+                limb_vertices > 0
+                if not self.apply_limb_emission_gates
+                else (
+                    not suppress_shape_features
+                    and limb_vertices >= LIMB_ARC_MIN_VERTICES
+                    and limb_uncertainty_px <= LIMB_ARC_MAX_UNCERTAINTY_PX
+                )
             ):
                 assert self._limb_sampler is not None
                 features.append(

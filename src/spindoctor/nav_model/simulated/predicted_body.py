@@ -12,9 +12,14 @@ same body differently:
 - a body that states no ``semi_c_px`` takes the shorter of its two image-plane
   semi-axes;
 - a ``polyhedral_mesh`` body is drawn as its mesh through
-  :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`, and any other body as an
-  ellipsoid through :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid` and
-  :func:`~spindoctor.sim.shared.ellipsoid.render_lambert_ellipsoid`.
+  :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`.
+
+The production body model navigates every ellipsoid body of a simulated frame, so the
+body model here renders a mesh body alone.  An ellipsoid body still matters here as
+an occluder: a nearer ellipsoid hides part of a mesh body, and the haze model's
+occluders and contaminant boxes include ellipsoids.  The coverage and silhouette
+functions draw that outline through
+:func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, with no shading.
 
 The predicted brightness is 0 on the body's night side, so the silhouette comes from
 the geometry instead: the pixels the outline touches, lit or not.  The SPICE-backed
@@ -33,12 +38,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from spindoctor.sim.scene.idealized import IdealizedBody
-from spindoctor.sim.shared.ellipsoid import (
-    ellipsoid_coverage,
-    ellipsoid_lit,
-    project_ellipsoid,
-    render_lambert_ellipsoid,
-)
+from spindoctor.sim.shared.ellipsoid import ellipsoid_coverage, project_ellipsoid
 from spindoctor.sim.shared.lighting import FRONT_LIT, BodyLight
 from spindoctor.sim.shared.mesh import mesh_projected_reach_px, render_mesh_body_image
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -160,9 +160,9 @@ def render_predicted_body(
     shape_vu: tuple[int, int],
     center_vu: tuple[float, float],
 ) -> PredictedBody:
-    """Render a body's predicted image and silhouette on a canvas.
+    """Render a mesh body's predicted image and silhouette on a canvas.
 
-    The body is drawn at full anti-aliasing, with the shape, pose, and lighting its
+    The body is drawn at full anti-aliasing, with the mesh, pose, and lighting its
     entry states.
 
     Parameters:
@@ -177,62 +177,33 @@ def render_predicted_body(
     Returns:
         The :class:`PredictedBody` on the canvas.
     """
-    semi_axes_px = nav_body.semi_axes_px()
-    illumination_angle_rad = light.illumination_angle
-    phase_angle_rad = light.phase_angle
-    if nav_body.effective_shape_model() == 'polyhedral_mesh':
-        mesh_render = render_mesh_body_image(
-            size=shape_vu,
-            center=center_vu,
-            semi_axes_px=semi_axes_px,
-            spec=nav_body.mesh_spec(),
-            illumination_angle=illumination_angle_rad,
-            phase_angle=phase_angle_rad,
-            anti_aliasing=1.0,
-            with_lit=True,
-        )
-        assert mesh_render.lit is not None
-        mesh_silhouette = np.asarray(mesh_render.coverage > 0.0, dtype=bool)
-        return PredictedBody(
-            image=_with_pedestal(mesh_render.intensity, mesh_silhouette, mesh_render.lit),
-            coverage=mesh_render.coverage,
-            silhouette=mesh_silhouette,
-            lit=mesh_render.lit,
-        )
-    projection = project_ellipsoid(
-        shape_vu,
-        center_vu,
-        semi_axes_px[0],
-        semi_b_px=semi_axes_px[1],
-        semi_c_px=semi_axes_px[2],
-        rotation_z=_degrees(nav_body.rotation_z),
-        sub_observer_lat=_degrees(nav_body.sub_observer_lat_deg),
+    mesh_render = render_mesh_body_image(
+        size=shape_vu,
+        center=center_vu,
+        semi_axes_px=nav_body.semi_axes_px(),
+        spec=nav_body.mesh_spec(),
+        illumination_angle=light.illumination_angle,
+        phase_angle=light.phase_angle,
         anti_aliasing=1.0,
+        with_lit=True,
     )
-    coverage = ellipsoid_coverage(projection)
-    silhouette = np.asarray(coverage > 0.0, dtype=bool)
-    lit = ellipsoid_lit(
-        projection, illumination_angle=illumination_angle_rad, phase_angle=phase_angle_rad
-    )
-    lambert = render_lambert_ellipsoid(
-        projection, illumination_angle=illumination_angle_rad, phase_angle=phase_angle_rad
-    )
+    assert mesh_render.lit is not None
+    silhouette = np.asarray(mesh_render.coverage > 0.0, dtype=bool)
     return PredictedBody(
-        image=_with_pedestal(lambert, silhouette, lit),
-        coverage=coverage,
+        image=_with_pedestal(mesh_render.intensity, silhouette, mesh_render.lit),
+        coverage=mesh_render.coverage,
         silhouette=silhouette,
-        lit=lit,
+        lit=mesh_render.lit,
     )
 
 
-def _render_on_frame(
-    nav_body: IdealizedBody,
-    data_shape_vu: tuple[int, int],
-    margin_vu: tuple[int, int],
-) -> PredictedBody:
-    """Render a body on the frame extended by the margins, front lit.
+def _coverage_on_frame(
+    nav_body: IdealizedBody, data_shape_vu: tuple[int, int], margin_vu: tuple[int, int]
+) -> NDArrayFloatType:
+    """Draw a body's outline, front lit, on the frame extended by the margins.
 
-    Only the outline is read from this render, and it does not depend on the light.
+    A mesh body is rendered as its mesh.  An ellipsoid body is projected and its coverage
+    taken, since an occluder needs only its outline.
 
     Parameters:
         nav_body: The body's entry in the navigator view.
@@ -241,15 +212,27 @@ def _render_on_frame(
         margin_vu: ``(margin_v, margin_u)`` added to the frame on each side.
 
     Returns:
-        The :class:`PredictedBody` on a canvas of the frame's shape plus twice each
-        margin.
+        The coverage on a canvas of the frame's shape plus twice each margin.
     """
     center_v, center_u = nav_body.center_vu(data_shape_vu)
-    return render_predicted_body(
-        nav_body,
-        FRONT_LIT,
-        shape_vu=(data_shape_vu[0] + 2 * margin_vu[0], data_shape_vu[1] + 2 * margin_vu[1]),
-        center_vu=(center_v + margin_vu[0], center_u + margin_vu[1]),
+    shape_vu = (data_shape_vu[0] + 2 * margin_vu[0], data_shape_vu[1] + 2 * margin_vu[1])
+    center_vu = (center_v + margin_vu[0], center_u + margin_vu[1])
+    if nav_body.effective_shape_model() == 'polyhedral_mesh':
+        return render_predicted_body(
+            nav_body, FRONT_LIT, shape_vu=shape_vu, center_vu=center_vu
+        ).coverage
+    semi_axes_px = nav_body.semi_axes_px()
+    return ellipsoid_coverage(
+        project_ellipsoid(
+            shape_vu,
+            center_vu,
+            semi_axes_px[0],
+            semi_b_px=semi_axes_px[1],
+            semi_c_px=semi_axes_px[2],
+            rotation_z=_degrees(nav_body.rotation_z),
+            sub_observer_lat=_degrees(nav_body.sub_observer_lat_deg),
+            anti_aliasing=1.0,
+        )
     )
 
 
@@ -273,7 +256,7 @@ def predicted_silhouette(
         The boolean mask, of the frame's shape plus twice each margin, of the pixels
         the body covers, rendered at its own phase.
     """
-    return _render_on_frame(nav_body, data_shape_vu, margin_vu).silhouette
+    return np.asarray(_coverage_on_frame(nav_body, data_shape_vu, margin_vu) > 0.0, dtype=bool)
 
 
 def predicted_coverage(
@@ -298,7 +281,7 @@ def predicted_coverage(
         on its limb, and 0 off it.  The pixels above 0 form the body's
         :func:`predicted_silhouette`.
     """
-    return _render_on_frame(nav_body, data_shape_vu, margin_vu).coverage
+    return _coverage_on_frame(nav_body, data_shape_vu, margin_vu)
 
 
 def predicted_silhouette_bbox(

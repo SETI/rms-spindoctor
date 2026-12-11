@@ -7,17 +7,16 @@ across frames, so it sets the accuracy floor for every limb-navigated
 image.  This module measures that error under controlled conditions.
 
 The ground truth is the simulator's planted offset.  A sim scene renders a body at
-``center + planted_offset``; the simulated body NavModel predicts the
-unshifted geometry, so the navigator should recover ``planted_offset``
-exactly.  The simulator sets the spacecraft position, the body ephemeris,
-and the pointing by construction, so a residual limb-fit error on a sim
-scene carries no spacecraft-position and no body-ephemeris component.
-What it does carry is the limb fit read against the scene description the
-renderer and the model both work from: it is a difference between two
-sides of one description, so a coordinate convention the two apply alike
-cancels exactly and cannot show up here.
+``center + planted_offset``; the production body model (``NavModelBody``) predicts
+the unshifted geometry from the body's published values through oops, so the
+navigator should recover ``planted_offset``.  The simulator sets the spacecraft
+position, the body ephemeris, and the pointing by construction, so a residual
+limb-fit error on a sim scene carries no spacecraft-position and no
+body-ephemeris component.  The prediction shares no outline code with the
+renderer, so an error in the renderer's limb placement shows up here.
 :func:`measure_sim_limb_bias` returns the signed per-axis error against
-that planted truth.
+that planted truth, and :func:`compare_model_to_render` compares the predicted
+silhouette with the rendered one directly.
 
 A second function, :func:`renderer_centroid_offset`, measures the simulator's
 own body renderer against the center it was asked for, which anchors the
@@ -47,7 +46,9 @@ from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
 __all__ = [
     'LimbBiasSample',
     'RendererCentroidCheck',
+    'SilhouetteComparison',
     'build_body_scene',
+    'compare_model_to_render',
     'measure_sim_limb_bias',
     'renderer_centroid_offset',
     'ridge_inset_phase_zero',
@@ -169,6 +170,68 @@ def build_body_scene(
         else {'poisson': False, 'read_noise_dn': 0.0}
     )
     return scene
+
+
+@dataclass(frozen=True)
+class SilhouetteComparison:
+    """The production body model's predicted silhouette against the rendered one."""
+
+    model_area_px: float
+    """The predicted body's area: the sum of its per-pixel coverage."""
+
+    render_area_px: float
+    """The rendered body's mask area, which counts every pixel the body touches."""
+
+    centroid_error_vu: tuple[float, float]
+    """The predicted centroid minus the rendered one, in pixels."""
+
+    overlap_px: float
+    """The area the two share: the sum over pixels of the smaller of the two weights."""
+
+    @property
+    def area_ratio(self) -> float:
+        """Predicted area over rendered area."""
+        return self.model_area_px / self.render_area_px
+
+    @property
+    def overlap_fraction(self) -> float:
+        """The shared area over the rendered area; a reflected outline lowers it."""
+        return self.overlap_px / self.render_area_px
+
+
+def compare_model_to_render(sim_params: dict[str, Any], body_name: str) -> SilhouetteComparison:
+    """Compare the production model's silhouette of one body with the renderer's.
+
+    The model reads only the body's published geometry through oops and the renderer
+    draws from the scene, so the two share no outline code.
+
+    Parameters:
+        sim_params: A flat sim scene mapping.
+        body_name: The body to compare.
+
+    Returns:
+        The areas, the centroid difference, and the shared area.
+    """
+    obs, truth = ObsSim.from_file_with_truth('sim://limb_bias', sim_params=sim_params)
+    model = next(m for m in build_models_for_obs(obs) if m.name == f'body:{body_name}')
+    model.create_model()
+    coverage = np.asarray(model._coverage, dtype=np.float64)  # type: ignore[attr-defined]
+    rendered = truth.body_mask_map[body_name].astype(np.float64)
+    top, left = -obs.extfov_v_min, -obs.extfov_u_min
+    predicted = coverage[top : top + rendered.shape[0], left : left + rendered.shape[1]]
+    rows, cols = np.mgrid[: rendered.shape[0], : rendered.shape[1]]
+
+    def centroid(weight: Any) -> Any:
+        """The weighted mean (row, column) of a mask or coverage image."""
+        return np.array([(weight * rows).sum(), (weight * cols).sum()]) / weight.sum()
+
+    delta = centroid(predicted) - centroid(rendered)
+    return SilhouetteComparison(
+        model_area_px=float(predicted.sum()),
+        render_area_px=float(rendered.sum()),
+        centroid_error_vu=(float(delta[0]), float(delta[1])),
+        overlap_px=float(np.minimum(predicted, rendered).sum()),
+    )
 
 
 def _navigate(sim_params: dict[str, Any], only_techniques: str) -> Any:

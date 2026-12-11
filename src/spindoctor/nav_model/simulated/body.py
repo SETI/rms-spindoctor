@@ -1,6 +1,8 @@
-"""Simulated-body NavModel.
+"""Simulated-body NavModel for mesh bodies.
 
-Renders a body from operator-supplied geometric parameters (center, axes,
+The production ``NavModelBody`` navigates every ellipsoid body of a simulated frame over
+a synthetic oops observation, so this model builds only for ``polyhedral_mesh`` bodies.
+It renders a body from operator-supplied geometric parameters (center, axes,
 rotation, lighting) rather than from SPICE.  Used by the simulated-image
 GUI to compose synthetic test scenes; the rendered body becomes the features
 that the standard pipeline navigates against.  A body whose lit
@@ -156,16 +158,6 @@ def _tight_bbox_extfov(
 class NavModelBodySimulated(NavModelBodyBase):
     """Body NavModel rendered from operator-supplied simulation parameters.
 
-    Attributes:
-        apply_limb_emission_gates: When ``True`` (the default) the LIMB_ARC
-            is emitted by the SPICE-backed body model's emission rule
-            (:func:`~spindoctor.nav_model.simulated.body_arcs.limb_arc_allowed`).
-            Measurement callers (the realism match) set this to ``False``:
-            the silhouette geometry exists regardless of whether a limb fit
-            would be reliable, so the gates-off path skips those gates and
-            emits the silhouette boundary of a phase-0 render, kept where the
-            body is lit at its own phase.
-
     Parameters:
         name: Name of this model instance.
         obs: Observation containing image geometry (used for output shapes
@@ -200,7 +192,6 @@ class NavModelBodySimulated(NavModelBodyBase):
     ) -> None:
         super().__init__(name, obs, config=config)
         self._sun = sun
-        self.apply_limb_emission_gates: bool = True
         self._body_name = body_name.upper()
         self._nav_body = nav_body
         self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])
@@ -240,7 +231,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         measured from.
 
         Titan is excluded, mirroring the catalog-driven model's own
-        exclusion: its opaque haze hides the surface an ellipsoid limb /
+        exclusion: its opaque haze hides the surface a limb /
         terminator / disc prediction assumes, so the shape-based techniques
         are systematically wrong on it rather than merely noisy.  A
         simulated Titan is navigated by the haze model instead
@@ -254,7 +245,7 @@ class NavModelBodySimulated(NavModelBodyBase):
 
         Returns:
             One ``NavModelBodySimulated`` per non-Titan body in the sim
-            scene.
+            scene that oops does not hold, which is each mesh body.
         """
         nav_params = getattr(obs, 'nav_params', None)
         if not isinstance(nav_params, NavigatorScene):
@@ -264,6 +255,8 @@ class NavModelBodySimulated(NavModelBodyBase):
         for index, body in enumerate(bodies):
             body_name = body.name_at(index)
             if body_name.upper() == TITAN_BODY_NAME:
+                continue
+            if obs.is_in_oops(body_name):
                 continue
             siblings = [other for j, other in enumerate(bodies) if j != index]
             out.append(
@@ -307,7 +300,7 @@ class NavModelBodySimulated(NavModelBodyBase):
 
         The predicted shape is read from this model's own params, which need
         not match what was rendered into the image: an irregular body can be
-        predicted as a mesh (matching pose), as an ellipsoid (shape mismatch),
+        predicted as a mesh with matching pose, as a mesh with a different relief,
         or at a deliberately different pose (chaotic-rotator fixture).
 
         Parameters:

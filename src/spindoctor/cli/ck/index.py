@@ -149,7 +149,8 @@ class _MissionNameRules:
 # patterns carry the reconstructed class because two date conventions are in
 # use and the digit counts are what tell them apart: the Saturn tour and the
 # cruise stamp YYDOY_YYDOY, the Jupiter flyby stamps YYMMDD_YYMMDD, and the
-# earliest flyby release omits the code altogether.  The gapfill kernels are
+# earliest flyby release omits the code altogether.  The Saturn tour's high-fidelity
+# reconstructed kernels append ``_hf`` to the reconstructed name.  The gapfill kernels are
 # ``pa`` names, so the predicted pattern excludes them itself instead of
 # relying on being tested second -- the patterns are mutually exclusive by
 # construction, not by order.  This is the convention rms-spyceman's Cassini
@@ -157,7 +158,7 @@ class _MissionNameRules:
 _CASSINI_NAME_RULES: tuple[tuple[re.Pattern[str], KernelClass], ...] = (
     (re.compile(r'\d{5}_\d{5}p[a-z]_gapfill_v\d+\.bc'), KernelClass.GAPFILL),
     (re.compile(r'\d{5}_\d{5}p[a-z](?!_gapfill).*\.bc'), KernelClass.PREDICTED),
-    (re.compile(r'\d{5}_\d{5}r[a-z]\.bc'), KernelClass.RECONSTRUCTED),
+    (re.compile(r'\d{5}_\d{5}r[a-z](?:_hf)?\.bc'), KernelClass.RECONSTRUCTED),
     (re.compile(r'\d{6}_\d{6}(?:r[a-z])?\.bc'), KernelClass.RECONSTRUCTED),
 )
 

@@ -10,16 +10,22 @@ which only :meth:`ObsSim.from_file_with_truth` returns.
 """
 
 import dataclasses
+import itertools
 import math
 from pathlib import Path
 from typing import Any, cast
 
+import numpy as np
 import oops
 from filecache import FCPath
+from oops.body import Body
+from oops.frame import Cmatrix
 from oops.observation import Snapshot
+from oops.path import LinearPath
+from oops.surface import Ellipsoid
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
-from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst, OopsBodyKey
 from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import (
     navigator_readout_state,
@@ -31,10 +37,15 @@ from spindoctor.sim.instruments.navigator_link import (
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import build_nav_params
-from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC, NavigatorScene
+from spindoctor.sim.scene.idealized import (
+    DEFAULT_EXPOSURE_SEC,
+    IdealizedBody,
+    NavigatorScene,
+)
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
+from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
 
@@ -63,6 +74,199 @@ class SimTruth:
     """Each rendered body's full-frame mask, keyed by body name."""
 
 
+_OBSERVATION_COUNTER = itertools.count(1)
+"""Numbers each observation's oops names; oops keeps its registries for the whole run."""
+
+_MAX_ANGULAR_SCALE = 1.0e-5
+"""The largest angle one pixel spans, in radians.  A scene is orthographic, so its bodies
+sit far enough away for perspective to leave the limb unmoved at this scale."""
+
+_DEFAULT_KM_PER_PIXEL = 10.0
+"""The scale at a body, in km per pixel, for a scene whose bodies state none and name none
+that the body-shape table lists.
+
+An unnamed body, or a named one without a table entry, has no size in kilometers to take
+a scale from, so one fixed scale stands in.  The navigator drops a limb whose shape
+residual is over 3 px.  A body the shape table does not list has a residual of 2 km, so
+at a scale of 1 km per pixel a resolved body loses its limb for a reason that has
+nothing to do with the scene.  At 10 km per pixel the residual is a fraction of a pixel
+and a body of 60 px stands for one 600 km across.
+"""
+
+_REFERENCE_SPEED_KM_S = 1.0e-6
+"""The speed every oops path of a scene shares.  oops divides by an event's speed when it
+corrects for aberration, so a path at rest masks every backplane; a speed common to the
+observer, the bodies, and the lights leaves their relative motion zero."""
+
+_LIGHT_DISTANCE_FACTOR = 1.0e3
+"""How many body ranges away the light of each body sits."""
+
+
+@dataclasses.dataclass(frozen=True)
+class OopsBodyNames:
+    """The names under which one ellipsoid body of a scene is registered in oops."""
+
+    body: str
+    light: str
+    scene_range_km: float
+    """The body's range as the scene states it, before the frame's distance stretch."""
+
+
+def _is_ellipsoid(body: IdealizedBody) -> bool:
+    """Whether a body of the navigator's view is an ellipsoid, which oops can draw."""
+    return body.shape_model in (None, 'ellipsoid')
+
+
+def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
+    """The body's pole, semi-axis b, and semi-axis c as unit vectors in J2000.
+
+    J2000 here is the frame of the camera: x along u, y along v, z away from the
+    observer.  The pole starts on +v and the sub-observer latitude tips it toward the
+    observer about semi-axis b, and then the in-plane rotation turns all three about
+    the line of sight, the same placement as the image renderer's.
+    """
+    lat = math.radians(body.sub_observer_lat_deg or 0.0)
+    rot = math.radians(body.rotation_z or 0.0)
+    pole = np.array([0.0, math.cos(lat), -math.sin(lat)])
+    axis_b = np.array([1.0, 0.0, 0.0])
+    axis_c = np.array([0.0, -math.sin(lat), -math.cos(lat)])
+    cos_r, sin_r = math.cos(rot), math.sin(rot)
+    turn = np.array([[cos_r, -sin_r, 0.0], [sin_r, cos_r, 0.0], [0.0, 0.0, 1.0]])
+    return turn @ pole, turn @ axis_b, turn @ axis_c
+
+
+def _body_range_km(body: IdealizedBody, index: int) -> float:
+    """The published range of a body, or its position counting from 1."""
+    return float(body.range_km) if body.range_km is not None else float(index + 1)
+
+
+def _body_km_per_pixel(body: IdealizedBody, index: int, config: Config) -> float | None:
+    """The scale at a body in km per pixel, from the scene or from the body-shape table.
+
+    A body that publishes ``km_per_pixel`` has it.  Otherwise a named body that the
+    body-shape table lists with radii has the table's first radius, in km, over its
+    first semi-axis, in pixels, so a body drawn at its table size sits at the scale that
+    size implies.  An unnamed body, or a named one the table lacks, has none.
+
+    Parameters:
+        body: The body's entry in the navigator's view.
+        index: The entry's position in the scene's ``bodies`` list.
+        config: The configuration whose body-shape table is read.
+
+    Returns:
+        The scale in km per pixel, or None when the scene and the table give none.
+    """
+    if body.km_per_pixel is not None and body.km_per_pixel > 0.0:
+        return float(body.km_per_pixel)
+    if body.name is None:
+        return None
+    entry = config.sky.body_shape.get(body.name_at(index).upper())
+    if entry is None or entry.radii_km is None or not body.semi_a_px:
+        return None
+    return float(entry.radii_km[0]) / float(body.semi_a_px)
+
+
+def build_oops_geometry(
+    nav_params: NavigatorScene, size_v: int, size_u: int, config: Config
+) -> tuple[oops.fov.FlatFOV, str, dict[str, OopsBodyNames]]:
+    """Registers an observer, and each ellipsoid body with its light, in oops.
+
+    Every value comes from the navigator's view of the scene.  A body's light is the
+    scene Sun's, or the body's own stated angles (see
+    :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light`).  One angular scale holds
+    for the frame.  The first body with a scale in km per pixel fixes it, the scene's own
+    or the body-shape table's (see :func:`_body_km_per_pixel`): the body's range is its
+    distance and the frame's scale is the angle that spans that scale at that distance.
+    A scene whose bodies have none gets the default scale.
+    A scene whose ranges are only a nearest-first order is moved out until the frame's
+    scale is small enough that its bodies are far from the observer, which leaves the
+    order unchanged.  Each body then spans its semi-axes in pixels times that angle.  A
+    body with a scale of its own sits at the distance where one pixel spans that scale,
+    so each body keeps the scale the scene gives it.  A body without one sits at its
+    range.
+
+    Parameters:
+        nav_params: The navigator's view of the scene.
+        size_v: Frame height, in pixels.
+        size_u: Frame width, in pixels.
+        config: The configuration whose body-shape table gives a named body its scale.
+
+    Returns:
+        ``(fov, observer path id, names)``: the frame's field of view, the observer's
+        path, and each ellipsoid body's oops names keyed by the upper-cased body name.
+    """
+    number = next(_OBSERVATION_COUNTER)
+    bodies = list(nav_params.bodies or ())
+    ellipsoids = [(i, b) for i, b in enumerate(bodies) if _is_ellipsoid(b)]
+    reference_range = _body_range_km(ellipsoids[0][1], ellipsoids[0][0]) if ellipsoids else 1.0
+    reference_km_per_pixel = _DEFAULT_KM_PER_PIXEL
+    for index, body in ellipsoids:
+        body_scale = _body_km_per_pixel(body, index, config)
+        if body_scale is not None:
+            reference_range = _body_range_km(body, index)
+            reference_km_per_pixel = body_scale
+            break
+    stretch = max(1.0, reference_km_per_pixel / (reference_range * _MAX_ANGULAR_SCALE))
+    scale = reference_km_per_pixel / (reference_range * stretch)
+    # A body with a scale of its own sits where one pixel spans that scale; the others sit
+    # at their range, stretched like the reference body's.
+    distances: dict[int, float] = {}
+    for index, body in ellipsoids:
+        body_scale = _body_km_per_pixel(body, index, config)
+        distances[index] = (
+            _body_range_km(body, index) * stretch if body_scale is None else body_scale / scale
+        )
+    fov = oops.fov.FlatFOV((scale, scale), (size_u, size_v))
+
+    velocity = (_REFERENCE_SPEED_KM_S, 0.0, 0.0)
+    observer_id = f'SIM{number}_OBSERVER'
+    LinearPath(((0.0, 0.0, 0.0), velocity), 0.0, 'SSB', frame='J2000', path_id=observer_id)
+    names: dict[str, OopsBodyNames] = {}
+    for index, body in ellipsoids:
+        name = body.name_at(index)
+        distance = distances[index]
+        center_v = body.center_v if body.center_v is not None else size_v / 2.0
+        center_u = body.center_u if body.center_u is not None else size_u / 2.0
+        position = np.array(
+            [
+                (center_u - size_u / 2.0) * scale * distance,
+                (center_v - size_v / 2.0) * scale * distance,
+                distance,
+            ]
+        )
+        body_id = f'SIM{number}_BODY{index}'
+        light_id = f'SIM{number}_LIGHT{index}'
+        LinearPath((tuple(position), velocity), 0.0, 'SSB', frame='J2000', path_id=body_id)
+        body_light = body.light(nav_params.sun, (size_v, size_u))
+        light_v, light_u, light_z = illumination_vector(
+            illumination_angle=body_light.illumination_angle,
+            phase_angle=body_light.phase_angle,
+        )
+        light = position + _LIGHT_DISTANCE_FACTOR * distance * np.array(
+            [light_u, light_v, -light_z]
+        )
+        LinearPath((tuple(light), velocity), 0.0, 'SSB', frame='J2000', path_id=light_id)
+        Body(light_id, light_id, 'J2000')  # type: ignore[no-untyped-call]
+        pole, axis_b, axis_c = _body_axes(body)
+        # oops puts the pole on its frame's z axis and draws the radii as (x, y, z).  The
+        # y axis is minus semi-axis b to keep the frame right handed.
+        frame_id = f'SIM{number}_FRAME{index}'
+        Cmatrix(np.array([axis_c, -axis_b, pole]), 'J2000', frame_id=frame_id)
+        angular = scale * distance
+        semi_a = float(body.semi_a_px or 1.0)
+        semi_b = float(body.semi_b_px or semi_a)
+        semi_c = float(body.semi_c_px if body.semi_c_px is not None else min(semi_a, semi_b))
+        oops_body = Body(body_id, body_id, frame_id)  # type: ignore[no-untyped-call]
+        oops_body.apply_surface(  # type: ignore[no-untyped-call]
+            Ellipsoid(body_id, frame_id, (semi_c * angular, semi_b * angular, semi_a * angular)),
+            max(semi_a, semi_b, semi_c) * angular,
+        )
+        names[name.upper()] = OopsBodyNames(
+            body=body_id, light=light_id, scene_range_km=_body_range_km(body, index)
+        )
+    return fov, observer_id, names
+
+
 class ObsSim(ObsSnapshotInst):
     """Observation backed by a description of simulated bodies and stars.
 
@@ -77,8 +281,123 @@ class ObsSim(ObsSnapshotInst):
     """The scene's navigator view, typed by the idealized types: all the navigator may
     read."""
 
+    _oops_names: dict[str, OopsBodyNames]
+    """The oops names of the scene's ellipsoid bodies, keyed by upper-cased body name."""
+
     def __init__(self, snapshot: Snapshot, **kwargs: Any) -> None:
+        """Wrap the oops snapshot, with no ellipsoid body registered in oops yet.
+
+        Parameters:
+            snapshot: The oops snapshot of the simulated frame.
+            **kwargs: Passed to the base class.
+        """
         super().__init__(snapshot, **kwargs)
+        self._oops_names = {}
+
+    @property
+    def has_oops_bodies(self) -> bool:
+        """True when the scene has ellipsoid bodies that oops draws."""
+        return bool(self._oops_names)
+
+    def oops_key(self, body_name: str) -> OopsBodyKey:
+        """The backplane event key of a scene body: its light and its oops body.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The key to hand to a ``Backplane`` method.
+
+        Raises:
+            KeyError: The name is not a body registered in oops; callers check
+                ``is_in_oops`` first.
+        """
+        names = self._oops_names[body_name.upper()]
+        return (names.light + '<', names.body)
+
+    def oops_surface_key(self, body_name: str) -> str:
+        """The oops name of a scene body's surface.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The key that names the body as the thing a ray hits.
+
+        Raises:
+            KeyError: The name is not a body registered in oops; callers check
+                ``is_in_oops`` first.
+        """
+        return self._oops_names[body_name.upper()].body
+
+    def is_in_oops(self, body_name: str) -> bool:
+        """True when oops draws this body, so the production model navigates it.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            True when the scene registered the body in oops.
+        """
+        return body_name.upper() in self._oops_names
+
+    def candidate_bodies(self, config: Config) -> list[str]:
+        """The scene's ellipsoid bodies, by name.
+
+        Parameters:
+            config: Configuration the base class uses to list a planet's moons; the
+                scene states its own bodies, so it is not read here.
+
+        Returns:
+            The names of the scene's bodies that oops draws, in scene order.
+        """
+        return [
+            body.name_at(index)
+            for index, body in enumerate(self.nav_params.bodies or ())
+            if body.name_at(index).upper() in self._oops_names
+        ]
+
+    def inventory(self, bodies: Any, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        """The oops inventory of scene bodies, keyed by the names the caller gave."""
+        given = {name: self._oops_names[name.upper()].body for name in bodies}
+        found = cast(dict[str, Any], super().inventory(list(given.values()), *args, **kwargs))
+        return {name: found[body_id] for name, body_id in given.items() if body_id in found}
+
+    def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
+        """The scene's mesh bodies whose stated range is under the subject's.
+
+        A mesh body is not in oops, so the backplane depth test cannot see it hide an
+        ellipsoid.
+
+        Parameters:
+            subject_range_km: The scene range of the body that they hide.
+
+        Returns:
+            The mesh bodies in front of it, in scene order.
+        """
+        return [
+            body
+            for body in self.nav_params.bodies or ()
+            if not _is_ellipsoid(body)
+            and body.range_km is not None
+            and body.range_km < subject_range_km
+        ]
+
+    def body_range_km(self, body_name: str, oops_range_km: float) -> float:
+        """The body's range as the scene states it, the unit a mesh body's range is in.
+
+        Oops holds each ellipsoid body at its range times the frame's stretch, so the
+        inventory's range is not comparable with a mesh body's.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+            oops_range_km: The range of the body in the oops inventory.
+
+        Returns:
+            The scene's range for the body.
+        """
+        names = self._oops_names.get(body_name.upper())
+        return oops_range_km if names is None else names.scene_range_km
 
     @staticmethod
     def from_file(
@@ -133,7 +452,7 @@ class ObsSim(ObsSnapshotInst):
         Returns:
             The :class:`ObsSim` wrapping the rendered scene, with the rendered image as
             ``data`` and the navigator view as ``nav_params``, and the scene's
-            :class:`SimTruth`.  The observation's ``abspath`` is the local file the
+            :class:`SimTruth`.  The observation's ``image_abspath`` is the local file the
             scene was read from, or, for a scene supplied in memory, ``path`` rendered
             absolute without any storage being touched.
 
@@ -180,17 +499,6 @@ class ObsSim(ObsSnapshotInst):
         # the render used. The observation logs them because it holds the logger.
         render_lines = resolve_render_settings(parse(Scene, sim_params, source=label)).log_lines()
 
-        # Build a basic Snapshot with a flat FOV and dummy geometry
-        fov = oops.fov.FlatFOV((1.0, 1.0), (size_u, size_v))
-        snapshot = Snapshot(
-            axes=('v', 'u'),
-            cadence=oops.cadence.SnapCadence(0.0, 1.0),
-            fov=fov,
-            path='SSB',
-            frame='J2000',
-        )
-        snapshot.insert_subfield('data', img_rendered)
-
         # Select the navigator block of the camera the sim is emulating, so the
         # orchestrator sees the right units / noise / saturation settings.
         # Validation requires every scene to set its instrument.
@@ -220,6 +528,18 @@ class ObsSim(ObsSnapshotInst):
         # from the validation cache.
         nav_params = build_nav_params(validate_scene(sim_params, source=label))
 
+        # The frame's geometry is built in oops from the navigator's view alone, so the
+        # production body model reads it as it reads a real frame's.
+        fov, observer_id, oops_names = build_oops_geometry(nav_params, size_v, size_u, config)
+        snapshot = Snapshot(
+            axes=('v', 'u'),
+            cadence=oops.cadence.SnapCadence(0.0, 1.0),
+            fov=fov,
+            path=observer_id,
+            frame='J2000',
+        )
+        snapshot.insert_subfield('data', img_rendered)
+
         # A body that carries body-shape attributes gets an entry in the navigator's
         # body definitions for this run, so the navigator reads it as it would a
         # cataloged body's.  The observation holds that configuration, and the models
@@ -234,8 +554,9 @@ class ObsSim(ObsSnapshotInst):
             simulated=True,
         )
         new_obs._camera_block = inst_config
+        new_obs._oops_names = oops_names
         new_obs.image_url = str(scene_path.absolute())
-        new_obs.abspath = abspath
+        new_obs.image_abspath = abspath
 
         # The navigator view is the only part of the scene kept by the observation.
         new_obs.nav_params = nav_params

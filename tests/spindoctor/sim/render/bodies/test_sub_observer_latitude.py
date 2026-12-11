@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body
 
-from spindoctor.nav_model.simulated.predicted_body import render_predicted_body
+from spindoctor.nav_model.simulated.predicted_body import predicted_silhouette
 from spindoctor.sim.render.bodies import haze_geometry
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.stages import RenderGrid
@@ -138,13 +138,8 @@ def test_the_image_and_the_navigators_prediction_share_the_turned_outline() -> N
         grid=RenderGrid(img.shape),
         light=light,
     )
-    predicted = render_predicted_body(
-        parse_body(body),
-        light,
-        shape_vu=(_SIZE, _SIZE),
-        center_vu=(_CENTER, _CENTER),
-    )
-    np.testing.assert_array_equal(image_mask, predicted.silhouette)
+    predicted = predicted_silhouette(parse_body(body), (_SIZE, _SIZE))
+    np.testing.assert_array_equal(image_mask, predicted)
 
 
 def test_the_haze_column_at_the_north_limb_lies_below_the_pole() -> None:

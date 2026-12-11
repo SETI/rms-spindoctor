@@ -17,9 +17,9 @@ exposure_sec: 0.3
 # RingEdgeNav carries the fused answer and lands 0.06 to 0.31 px off over the 24 draws.
 # The same frame without the ring planet, and so without the shadows, lands 0.01 to
 # 0.08 px off.  The navigator's simulated ring model predicts the ring edges inside the
-# shadow as well (#897).  BodyDiscCorrelateNav lands 0.15 to 0.16 px off, BodyLimbNav
-# 0.15 to 0.29 px, and RingAnnulusNav 0.04 to 0.05 px.  BodyBlobNav lands 6.22 to
-# 6.24 px off at confidence 0.4 and does not flag it (#975).  The frame is a high-tier
+# shadow as well (#897).  BodyDiscCorrelateNav lands 0.17 to 0.18 px off, BodyLimbNav
+# 0.35 to 0.37 px, and RingAnnulusNav 0.04 to 0.05 px.  BodyBlobNav lands 6.33 to
+# 6.35 px off at confidence 0.4 and does not flag it (#975).  The frame is a high-tier
 # success on all 24 draws.
 #
 # The pointing error is a WAC-sized one, pointing down and to the left, and the twist
@@ -79,4 +79,4 @@ expected:
     fused:
       tolerance: {error_px: 0.099, worst_px: 0.312, spread_px: 0.256, margin_px: 0.07}
     BodyBlobNav:
-      known_error: {smallest: 6.221, largest: 6.236, margin: 0.05, low: 6.171, high: 6.286}
+      known_error: {smallest: 6.329, largest: 6.345, margin: 0.05, low: 6.279, high: 6.396}
