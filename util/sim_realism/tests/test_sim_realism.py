@@ -9,7 +9,7 @@ from __future__ import annotations
 import runpy
 import sys
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -29,11 +29,17 @@ from util.sim_realism.sim_realism import (
 )
 from util.sim_realism.sim_realism_frames_cassini import cassini_frame_settings
 from util.sim_realism.sim_realism_scenes import matched_scene
-from util.sim_realism.sim_realism_sky import SkyPairStatus, pair_sky
+from util.sim_realism.sim_realism_sky import (
+    CodeStepModel,
+    SkyPairStatus,
+    code_step_model,
+    pair_sky,
+)
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
     FrameSky,
     add_sky_samples,
+    diagnostic_rows,
 )
 from util.sim_realism.sim_realism_twin_stars import (
     twin_faint_cutoff_vmag,
@@ -45,6 +51,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_calibrated_sky_if,
     resolve_native_frame_size_px,
 )
+from spindoctor.sim.render.detector.params import CalibrationMap
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -294,6 +301,59 @@ def test_a_noisy_content_frame_leaves_both_sky_pools() -> None:
     assert 'sky_sigma' not in sim.samples
 
 
+def _step_model(step_dn: float) -> CodeStepModel:
+    """A code step model whose table has levels ``step_dn`` apart, 4 DN above the bias.
+
+    The scene has a 20 DN bias, 30 e- per DN, and 24 e- of read noise, so the noise
+    before rounding at 24 DN is 0.88 DN and the allowed step is 1.32 DN.
+    """
+    return CodeStepModel(
+        calibration=CalibrationMap(dn_per_if=1e4, bias_dn=20.0, dark_dn=0.0, sky_if=_REF),
+        levels=np.arange(0.0, 100.0, step_dn),
+        bias_dn=20.0,
+        gain_e_per_dn=30.0,
+        read_noise_e=24.0,
+        poisson=True,
+    )
+
+
+# A sky patch 4 DN above the bias, on a boundary between the table's levels 22 and 26.
+_BOUNDARY_PATCH = SkyPatch(v0=0, u0=0, size=32, mean=_REF + 4e-4, sigma=1e-4)
+
+
+def test_a_boundary_tile_at_a_4_dn_step_is_dropped() -> None:
+    """A tile whose level sits between table levels 4 DN apart fails the step test."""
+    model = _step_model(4.0)
+    assert model.step_dn(_BOUNDARY_PATCH) == pytest.approx(4.0)
+    assert not model.allows(_BOUNDARY_PATCH)
+
+
+def test_a_tile_at_a_1_dn_step_is_kept() -> None:
+    """A tile at the same level passes the step test when the table steps by 1 DN."""
+    assert _step_model(1.0).allows(_BOUNDARY_PATCH)
+
+
+def test_a_table_frame_without_a_tile_at_a_small_step_is_quantization_limited() -> None:
+    """A pair with no tile at a small step records the step and adds no sky noise."""
+    real = _sky_frame_of([(_BOUNDARY_PATCH.mean, 3e-4)])
+    sim = _sky_frame_of([(_BOUNDARY_PATCH.mean, 5e-5)])
+    pair = pair_sky(_sky_record(), real, sim, twins_with_sky=True, code_steps=_step_model(4.0))
+    assert pair.status is SkyPairStatus.QUANTIZATION_LIMITED
+    assert pair.real_step_dn == pytest.approx(4.0)
+    assert pair.noise_dn == pytest.approx(0.88, abs=0.01)
+    assert 'sky_sigma' not in real.samples
+    assert 'sky_sigma' not in sim.samples
+
+
+def test_a_table_frame_with_a_tile_at_a_small_step_is_compared() -> None:
+    """The same pair is compared when the table steps by 1 DN."""
+    real = _sky_frame_of([(_BOUNDARY_PATCH.mean, 3e-4)])
+    sim = _sky_frame_of([(_BOUNDARY_PATCH.mean, 5e-5)])
+    pair = pair_sky(_sky_record(), real, sim, twins_with_sky=True, code_steps=_step_model(1.0))
+    assert pair.status is SkyPairStatus.COMPARED
+    assert 'sky_sigma' in real.samples
+
+
 def _grid_patch(v0: int, u0: int, mean: float = _REF) -> SkyPatch:
     """A 32-px sky patch at ``(v0, u0)`` with mean ``mean``."""
     return SkyPatch(v0=v0, u0=u0, size=32, mean=mean, sigma=1e-4)
@@ -401,6 +461,85 @@ def test_a_calibrated_frame_reads_its_downlink_table_from_its_vicar_label(
     monkeypatch.setattr('util.sim_realism.sim_realism._resolve_image_url', lambda url: url)
     _, record, _ = _frame_samples_real(sidecar, 'coiss_calib_nac')
     assert record.quantization == quantization
+
+
+@dataclass
+class _Diagnostics:
+    """A diagnostics record with an infinite margin."""
+
+    brightness_margin_mag: float = float('inf')
+    n_stars: int = 3
+
+
+def test_an_infinite_diagnostic_is_recorded_as_null() -> None:
+    """A diagnostic row holds None for an infinity, which JSON cannot hold."""
+    technique = SimpleNamespace(technique_name='t', confidence=0.5, diagnostics=_Diagnostics())
+    rows = diagnostic_rows(
+        'coiss_calib_wac', 'N1', 'real', SimpleNamespace(per_technique=[technique])
+    )
+    assert rows[0]['brightness_margin_mag'] is None
+    assert rows[0]['n_stars'] == 3
+
+
+def _step_model_with_readout_dark() -> CodeStepModel:
+    """A model with a table of 1 DN steps up to 25 DN and 5 DN steps above it.
+
+    The readout dark rises from 0 DN on the first line to 9.9 DN on line 99.
+    """
+    base = _step_model(1.0)
+    return replace(
+        base,
+        levels=np.concatenate([np.arange(0.0, 26.0), np.arange(30.0, 100.0, 5.0)]),
+        readout_dark_dn=np.linspace(0.0, 9.9, 100),
+    )
+
+
+def test_a_patch_on_the_first_lines_rounds_at_its_calibrated_level() -> None:
+    """The first lines carry no readout dark, so the patch is rounded in the fine steps."""
+    model = _step_model_with_readout_dark()
+    patch = replace(_BOUNDARY_PATCH, v0=0, size=2)
+    assert model.step_dn(patch) == pytest.approx(1.0)
+
+
+def test_a_patch_on_the_last_lines_rounds_with_its_readout_dark_added() -> None:
+    """The last lines carry the readout dark, which lifts the patch into the coarse steps."""
+    model = _step_model_with_readout_dark()
+    patch = replace(_BOUNDARY_PATCH, v0=96, size=2)
+    assert model.level_dn(patch) == pytest.approx(24.0 + 9.65)
+    assert model.step_dn(patch) == pytest.approx(5.0)
+
+
+def _scene_for_code_step(instrument: str, quantization: str | None) -> dict[str, Any]:
+    """A 256 px star field matched to an instrument, with the given quantization."""
+    return matched_scene(
+        'N1',
+        'star_dominated',
+        instrument,
+        0.68,
+        size_vu=(256, 256),
+        stars=[],
+        quantization=quantization,
+    )
+
+
+def test_a_calibrated_sqrt_lut_scene_builds_a_line_dependent_step_model() -> None:
+    """The factory reads the CCD's readout dark, so the level rises down the frame."""
+    model = code_step_model(_scene_for_code_step('coiss_calib_nac', 'sqrt_lut'))
+    assert model is not None
+    first = replace(_BOUNDARY_PATCH, v0=0, size=2)
+    last = replace(_BOUNDARY_PATCH, v0=254, size=2)
+    assert model.level_dn(last) - model.level_dn(first) == pytest.approx(29.0, abs=1.0)
+    assert model.step_dn(last) >= model.step_dn(first)
+
+
+def test_a_calibrated_scene_without_a_companded_table_has_no_step_model() -> None:
+    """An 8-bit calibrated scene has no table, so pooling applies no step filter."""
+    assert code_step_model(_scene_for_code_step('coiss_calib_nac', '8bit')) is None
+
+
+def test_a_raw_dn_scene_has_no_step_model() -> None:
+    """A frame in raw DN has no calibration, so its steps need no model."""
+    assert code_step_model(_scene_for_code_step('coiss_nac', 'sqrt_lut')) is None
 
 
 @pytest.mark.parametrize(

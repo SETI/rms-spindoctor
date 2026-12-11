@@ -86,7 +86,7 @@ from util.sim_realism.sim_realism_limb_peak import (
     real_silhouette_offsets,
 )
 from util.sim_realism.sim_realism_scenes import STAR_CLASSES, matched_scene
-from util.sim_realism.sim_realism_sky import SkyPair, pair_sky, twins_have_sky
+from util.sim_realism.sim_realism_sky import SkyPair, code_step_model, pair_sky, twins_have_sky
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
     diagnostic_rows,
@@ -461,9 +461,9 @@ def _frame_samples_real(
     return samples, record, rates
 
 
-def _sim_obs_for_record(record: FrameRecord) -> tuple[ObsSim, dict[str, Any]]:
-    """Render the matched sim frame for one cohort record."""
-    scene = matched_scene(
+def _matched_scene_for_record(record: FrameRecord) -> dict[str, Any]:
+    """The matched scene of one cohort record."""
+    return matched_scene(
         record.image_id,
         record.scene_class,
         record.instrument,
@@ -479,6 +479,11 @@ def _sim_obs_for_record(record: FrameRecord) -> tuple[ObsSim, dict[str, Any]]:
         quantization=record.quantization,
         stars=record.stars,
     )
+
+
+def _sim_obs_for_record(record: FrameRecord) -> tuple[ObsSim, dict[str, Any]]:
+    """Render the matched sim frame for one cohort record."""
+    scene = _matched_scene_for_record(record)
     obs = ObsSim.from_file(f'/tmp/sim_realism_{record.image_id}.yaml', sim_params=scene)
     return obs, scene
 
@@ -697,8 +702,15 @@ def pool_frame_pairs(
     for record, real_samples, sim_samples in zip(
         comparison.records, real_frames, sim_frames, strict=True
     ):
+        code_steps = (
+            code_step_model(_matched_scene_for_record(record))
+            if record.quantization == 'sqrt_lut'
+            else None
+        )
         comparison.sky_pairs.append(
-            pair_sky(record, real_samples, sim_samples, twins_with_sky=with_sky)
+            pair_sky(
+                record, real_samples, sim_samples, twins_with_sky=with_sky, code_steps=code_steps
+            )
         )
         comparison.limb_peak_refusals.extend(
             limb_peak_refusals(

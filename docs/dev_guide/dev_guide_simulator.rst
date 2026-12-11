@@ -6495,13 +6495,38 @@ instrument, on seven figures of merit:
    ``lossy_compression``), because its sky carries block artifacts that the
    simulator does not draw.
 
+   A frame downlinked through a companding table has a code step of several DN at
+   the sky's level, which can exceed the noise.  Flat-fielding moves the calibrated
+   frame off the table's levels.  The estimator then reads a tile that straddles two
+   codes as the step's own spread, about half the step, instead of the noise before
+   rounding.  The same noise reads anywhere from a third of its value to four times it,
+   depending on where the sky falls against the code lattice.  So the comparison reads
+   sky noise on such a frame only on tiles whose step is small against the noise.  The
+   matched scene's detector maps each tile's I/F back to DN and adds the readout dark of
+   its lines, which the calibration removes after the rounding.  The table gives the
+   step there.  The detector's read noise and the shot noise of the level give the
+   noise before rounding.  The model takes a tile on a code boundary to read
+   ``sqrt(sigma**2 + step**2 / 4)``, so a tile counts when that stays within 25% of
+   ``sigma``, which is a step of at most 1.5 ``sigma``.  This is a modeling heuristic,
+   not a bound on the estimator, which reads a horizontal-difference median absolute
+   deviation, or a lattice fit on a quantized tile of low noise or clipping, so a
+   counted tile's read can still exceed 25%.  If either frame of the pair has
+   sky tiles and none of them counts, the pair is recorded as ``quantization_limited``
+   and neither frame adds samples to the noise ratio.  The pair's median steps and noise
+   stay in the summary.  A frame that isn't downlinked through a table is not tested.
+
    The JSON summary's ``sky_comparison`` block reports these outcomes for each
    instrument.  It groups the frames by downlink: ``sqrt_lut`` holds the frames
    downlinked through a companding table, and ``native`` holds the rest.  Each
    group counts its frames by outcome (``compared``, ``dropped``,
-   ``not_judged``, ``lossy_compression``, ``no_real_sky``, and ``no_sim_sky``).  It also gives the
-   quartiles, over the compared frames, of the ratio of simulated to real median
-   sky sigma.  The block's ``frames`` list has one entry per frame.  In each
+   ``not_judged``, ``lossy_compression``, ``no_real_sky``, ``no_sim_sky``, and
+   ``quantization_limited``).  It also gives the quartiles, over the compared
+   frames, of the ratio of simulated to real median sky sigma.  The block's
+   ``frames`` list has one entry per frame.  A table frame's entry also has
+   ``real_step_dn``, ``sim_step_dn``, and ``noise_dn``.  Each step is a median
+   over its own frame's sky patches, and ``noise_dn`` is a median at the levels of the
+   real frame's sky patches.  A median is null when its
+   patch list is empty, as when the real frame has none.  In each
    entry, ``real_level`` and ``sim_level`` are the median means of the patches
    each frame kept.  If a frame didn't keep any, its level is the median mean of
    all its sky patches.
