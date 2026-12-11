@@ -6454,7 +6454,8 @@ instrument, on seven figures of merit:
    rounding.  The same noise reads anywhere from a third of its value to four times it,
    depending on where the sky falls against the code lattice.  So the comparison reads
    sky noise on such a frame only on tiles whose step is small against the noise.  The
-   matched scene's detector maps each tile's I/F back to DN, and the table gives the
+   matched scene's detector maps each tile's I/F back to DN and adds the readout dark of
+   its lines, which the calibration removes after the rounding.  The table gives the
    step there.  The detector's read noise and the shot noise of the level give the
    noise before rounding.  A tile on a code boundary reads
    ``sqrt(sigma**2 + step**2 / 4)``, so a tile counts when that stays within 25% of

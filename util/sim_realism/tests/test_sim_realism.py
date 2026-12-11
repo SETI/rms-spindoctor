@@ -9,7 +9,7 @@ from __future__ import annotations
 import runpy
 import sys
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -461,3 +461,31 @@ def test_an_infinite_diagnostic_is_recorded_as_null() -> None:
     )
     assert rows[0]['brightness_margin_mag'] is None
     assert rows[0]['n_stars'] == 3
+
+
+def _step_model_with_readout_dark() -> CodeStepModel:
+    """A model with a table of 1 DN steps up to 25 DN and 5 DN steps above it.
+
+    The readout dark rises from 0 DN on the first line to 9.9 DN on line 99.
+    """
+    base = _step_model(1.0)
+    return replace(
+        base,
+        levels=np.concatenate([np.arange(0.0, 26.0), np.arange(30.0, 100.0, 5.0)]),
+        readout_dark_dn=np.linspace(0.0, 9.9, 100),
+    )
+
+
+def test_a_patch_on_the_first_lines_rounds_at_its_calibrated_level() -> None:
+    """The first lines carry no readout dark, so the patch is rounded in the fine steps."""
+    model = _step_model_with_readout_dark()
+    patch = replace(_BOUNDARY_PATCH, v0=0, size=2)
+    assert model.step_dn(patch) == pytest.approx(1.0)
+
+
+def test_a_patch_on_the_last_lines_rounds_with_its_readout_dark_added() -> None:
+    """The last lines carry the readout dark, which lifts the patch into the coarse steps."""
+    model = _step_model_with_readout_dark()
+    patch = replace(_BOUNDARY_PATCH, v0=96, size=2)
+    assert model.level_dn(patch) == pytest.approx(24.0 + 9.65)
+    assert model.step_dn(patch) == pytest.approx(5.0)

@@ -35,6 +35,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_dark_sky_ceiling_if,
     resolve_data_units,
 )
+from spindoctor.sim.render.detector.dark import readout_dark_profile
 from spindoctor.sim.render.detector.params import CalibrationMap, calibration_map
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.validate import parse_scene
@@ -191,6 +192,11 @@ class CodeStepModel:
         gain_e_per_dn: The scene's gain, in electrons per DN.
         read_noise_e: The scene's read noise, in electrons.
         poisson: Whether the scene applies shot noise.
+        readout_dark_dn: The readout dark of each frame line, in DN, or None when the
+            scene's calibration leaves no readout dark to remove.  The chain rounds
+            the frame with this pedestal in it and the calibration removes it line by
+            line, so a patch's level at the rounding is its calibrated level plus the
+            pedestal of its lines.
     """
 
     calibration: CalibrationMap
@@ -199,12 +205,16 @@ class CodeStepModel:
     gain_e_per_dn: float
     read_noise_e: float
     poisson: bool
+    readout_dark_dn: NDArrayFloatType | None = None
 
     def level_dn(self, patch: SkyPatch) -> float:
-        """The patch's mean level in DN, on the columns the patch covers."""
+        """The patch's mean level in DN at the rounding, over its lines and columns."""
         columns = slice(patch.u0, patch.u0 + patch.size)
         dn = self.calibration.to_dn(np.full(patch.size, patch.mean), columns=columns)
-        return float(np.mean(dn))
+        level = float(np.mean(dn))
+        if self.readout_dark_dn is not None:
+            level += float(np.mean(self.readout_dark_dn[patch.v0 : patch.v0 + patch.size]))
+        return level
 
     def step_dn(self, patch: SkyPatch) -> float:
         """The gap between the two decoded levels that bracket the patch's level."""
@@ -246,6 +256,20 @@ def code_step_model(scene: dict[str, Any]) -> CodeStepModel | None:
     calibration = calibration_map(dp, size_u=int(scene['size_u']))
     if dp.quantization != 'sqrt_lut' or calibration is None or dp.sqrt_lut is None:
         return None
+    # The calibration removes the readout dark of a CCD frame line by line (see
+    # _apply_calibration_inverse in the detector chain), after the rounding.
+    readout_dark = dp.detector_modes.get('readout_dark')
+    readout_dark_dn = None
+    if dp.detector_model == 'ccd' and readout_dark is not None:
+        readout_dark_dn = (
+            readout_dark_profile(
+                int(scene['size_v']),
+                amplitude=float(readout_dark['amplitude'] or 0.0),
+                nonlinear=float(readout_dark['nonlinear']),
+                binning=dp.binning,
+            )
+            / dp.gain_e_per_dn
+        )
     return CodeStepModel(
         calibration=calibration,
         levels=dp.sqrt_lut.levels(),
@@ -253,6 +277,7 @@ def code_step_model(scene: dict[str, Any]) -> CodeStepModel | None:
         gain_e_per_dn=dp.gain_e_per_dn,
         read_noise_e=dp.read_noise_e,
         poisson=dp.poisson,
+        readout_dark_dn=readout_dark_dn,
     )
 
 
