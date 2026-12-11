@@ -32,7 +32,11 @@ from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec, DiscTextureS
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.pipeline import STAGES
 from spindoctor.sim.render.stages import RenderGrid, downsample_to_detector
-from spindoctor.sim.shared.ellipsoid import project_ellipsoid, render_lambert_ellipsoid
+from spindoctor.sim.shared.ellipsoid import (
+    ellipsoid_image_normals,
+    lambert_from_normals,
+    project_ellipsoid,
+)
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
 
@@ -46,7 +50,7 @@ def _predicted_sphere(
     phase_angle: float,
     anti_aliasing: float = 0.0,
 ) -> NDArrayFloatType:
-    """The navigator's predicted body for a sphere: the smooth Lambert ellipsoid.
+    """The reference image of a smooth Lambert sphere, shaded from the shared normals.
 
     Parameters:
         size: ``(rows, columns)`` of the image.
@@ -57,7 +61,7 @@ def _predicted_sphere(
         anti_aliasing: Anti-aliasing amount between 0 and 1.
 
     Returns:
-        The predicted image.
+        The reference image.
     """
     projection = project_ellipsoid(
         size,
@@ -67,9 +71,15 @@ def _predicted_sphere(
         semi_c_px=radius_px,
         anti_aliasing=anti_aliasing,
     )
-    return render_lambert_ellipsoid(
-        projection, illumination_angle=illumination_angle, phase_angle=phase_angle
+    intensity = lambert_from_normals(
+        *ellipsoid_image_normals(projection),
+        illumination_angle=illumination_angle,
+        phase_angle=phase_angle,
     )
+    scale = projection.aa_scale
+    rows, cols = intensity.shape
+    blocks = intensity.reshape(rows // scale, scale, cols // scale, scale).mean(axis=(1, 3))
+    return np.clip(blocks, 0.0, 1.0)
 
 
 def _body_scene(*, oversample: int | None) -> dict[str, Any]:

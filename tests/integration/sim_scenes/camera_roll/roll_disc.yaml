@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 7
-exposure_sec: 1.5
+exposure_sec: 0.1
+# The scene is shot through CL1 + CL2 for 0.1 s, the filter and exposure of a typical
+# full-resolution NAC frame of Hyperion at about 1.9 km/px and phase 0 to 60 degrees: the
+# most common broadband combination and its median exposure among 208 real frames (Cassini
+# ISS index tables, gain state 2).
+detector:
+  filter: CL1+CL2
 # A planted roll on an elongated moon at 30 deg phase, built for BodyDiscCorrelateNav.  The
 # moon's center sits 304 px from the boresight, where the roll moves it by 7.6 px.  Its
 # outline is an ellipse with axes in the ratio 0.74, so turning it about its own center
@@ -43,8 +49,8 @@ offset_rotation_deg: 1.43
 expected:
   status: success
   confidence_tier: low
-  known_offset_error_px: 7.0895
-  known_offset_error_tol_px: 0.0665
+  known_offset_error_px: 7.087
+  known_offset_error_tol_px: 0.065
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 7.074, largest: 7.106, margin: 0.05, low: 7.023, high: 7.156}
+      known_error: {smallest: 7.073, largest: 7.101, margin: 0.05, low: 7.022, high: 7.152}

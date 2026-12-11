@@ -22,7 +22,7 @@ import math
 import re
 import warnings
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -106,7 +106,7 @@ def test_in_memory_scene_creates_nothing_beside_the_process(
     monkeypatch.chdir(tmp_path)
     obs = ObsSim.from_file('sim://in_memory', sim_params=_body_scene())
     assert list(tmp_path.iterdir()) == []
-    assert obs.abspath.name == 'in_memory'
+    assert obs.image_abspath.name == 'in_memory'
 
 
 def test_scene_file_supplies_the_sim_params(tmp_path: Path) -> None:
@@ -311,3 +311,66 @@ def test_a_block_without_photometry_or_a_noise_value_is_refused(key: str) -> Non
         r'its star limit reads noise\.star_flux_dn_per_s_vmag0 and noise\.read_noise_dn',
     ):
         obs.star_max_usable_vmag()
+
+
+def test_a_named_body_without_a_table_entry_gets_the_default_scale() -> None:
+    """A body the shape table lacks spans 10 km per pixel when no body states a scale."""
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=_body_scene())
+    inventory = obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(10.0)
+
+
+def test_a_published_scale_sets_the_scenes_scale() -> None:
+    """A body that states 3 km per pixel spans that at its own range."""
+    scene = _body_scene()
+    scene['bodies'][0]['km_per_pixel'] = 3.0
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
+    inventory = obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(3.0)
+
+
+def test_an_unnamed_body_gets_the_default_scale() -> None:
+    """A body with no name has no table entry, so it spans 10 km per pixel."""
+    scene = _body_scene()
+    del scene['bodies'][0]['name']
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
+    inventory = obs.inventory(['SIM-BODY-1'], return_type='full')['SIM-BODY-1']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(10.0)
+
+
+def test_a_named_body_in_the_shape_table_takes_the_scale_of_its_table_radius() -> None:
+    """RHEA drawn with a semi-axis of 20 px spans its table radius of 765 km over 20 px."""
+    scene = _body_scene()
+    scene['bodies'][0]['name'] = 'RHEA'
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
+    inventory = obs.inventory(['RHEA'], return_type='full')['RHEA']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(765.0 / 20.0)
+
+
+def test_each_body_keeps_the_scale_the_scene_gives_it() -> None:
+    """A second body spans its own 10 km per pixel, not the 2 km its range ratio implies."""
+    scene = _body_scene()
+    first = cast(list[dict[str, Any]], scene['bodies'])[0]
+    first.update(range_km=100.0, km_per_pixel=1.0)
+    second = dict(first, name='BOULDER', range_km=200.0, km_per_pixel=10.0)
+    scene['bodies'].append(second)
+    obs = ObsSim.from_file('sim://two_scales', sim_params=scene)
+    inventory = obs.inventory(['BOULDER'], return_type='full')['BOULDER']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(10.0)
+
+
+def test_body_range_is_the_scene_range_not_the_stretched_distance() -> None:
+    """A body's model range is its scene range, though oops holds it farther."""
+    scene = _body_scene()
+    body = cast(list[dict[str, Any]], scene['bodies'])[0]
+    body['range_km'] = 2.0
+    body['km_per_pixel'] = 10.0
+    obs = ObsSim.from_file('sim://range', sim_params=scene)
+    oops_range = float(obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']['range'])
+    assert oops_range > 2.0
+    assert obs.body_range_km('PEBBLE', oops_range) == 2.0

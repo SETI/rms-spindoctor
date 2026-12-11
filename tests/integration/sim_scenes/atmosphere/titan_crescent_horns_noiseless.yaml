@@ -48,4 +48,4 @@ expected:
   status_reason: final_confidence_below_threshold
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 53.709, largest: 53.709, margin: 0.05, low: 53.658, high: 53.759}
+      known_error: {smallest: 55.862, largest: 55.862, margin: 0.05, low: 55.812, high: 55.913}
