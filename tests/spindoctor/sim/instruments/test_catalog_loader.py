@@ -497,6 +497,16 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
         'gain-state-not-cataloged',
     ),
     (
+        {
+            'cam.yaml': camera_config(
+                camera_with('  bias_dn: 10.0', '  bias_dn: {0: 10.0, 1: 12.0}')
+            )
+        },
+        r'^cam\.yaml: cam: detector\.bias_dn: the bias states \[0, 1\] are not all among '
+        r'the gain states \[0\]',
+        'bias-state-not-a-gain-state',
+    ),
+    (
         {'cam.yaml': camera_config(camera_with('{0: 2.0}', '{-1: 4.0, 0: 2.0}'))},
         r'^cam\.yaml: cam: detector\.gain_e_per_dn_by_state\.-1: expected a non-negative integer '
         r'as the key, got -1',
@@ -896,16 +906,56 @@ def test_a_problem_two_entries_inherit_is_reported_once(tmp_path: Path) -> None:
         ),
         'cam.yaml': camera_config('base: generic\n'),
     }
-    line = 'generic.yaml: generic: detector.bias_dn: expected a non-negative number, got -1.0'
+    line = (
+        'generic.yaml: generic: detector.bias_dn: '
+        'expected a non-negative number or a mapping, got -1.0'
+    )
     with pytest.raises(SchemaError) as caught:
         load_instrument_catalog(config_dir=catalog_dir_with(tmp_path, files))
     assert str(caught.value).splitlines() == [line]
 
 
+def test_a_readout_mode_bias_state_outside_the_gain_table_is_reported(tmp_path: Path) -> None:
+    """A readout mode's bias table lists only states the gain table has."""
+    text = (INSTRUMENT_CONFIG_DIR / 'coiss.yaml').read_text()
+    bad = text.replace('    2: {bias_dn: {0: 32.0,', '    2: {bias_dn: {4: 1.0, 0: 32.0,', 1)
+    assert bad != text
+    line = (
+        'coiss.yaml: coiss_nac: readout_modes.2.bias_dn: the bias states [0, 1, 2, 3, 4] are not '
+        'all among the gain states [0, 1, 2, 3]'
+    )
+    with pytest.raises(SchemaError) as caught:
+        load_instrument_catalog(config_dir=catalog_dir_with(tmp_path, {'coiss.yaml': bad}))
+    assert str(caught.value).splitlines() == [line]
+
+
+def test_a_readout_mode_bias_without_its_ls8b_bias_is_reported(tmp_path: Path) -> None:
+    """A mode that states its bias_dn also states bias_ls8b_dn, as the unbinned table is not its."""
+    text = (INSTRUMENT_CONFIG_DIR / 'coiss.yaml').read_text()
+    old = ', bias_ls8b_dn: {2: 145.0}}\n'
+    bad = text.replace(old, '}\n', 1)
+    assert bad != text
+    with pytest.raises(SchemaError, match=r'readout_modes.4.bias_ls8b_dn: the mode states its own'):
+        load_instrument_catalog(config_dir=catalog_dir_with(tmp_path, {'coiss.yaml': bad}))
+
+
+def test_a_vidicon_readout_mode_states_a_bias_for_its_implicit_state(tmp_path: Path) -> None:
+    """A camera without a gain table offers state 0, so its readout mode may bias it."""
+    config = camera_config('base: vgiss_1_nac\nreadout_modes: {1: {bias_dn: {0: 21.0}}}\n')
+    directory = catalog_dir_with(tmp_path, {'cam.yaml': config})
+    entry = load_instrument_catalog(config_dir=directory).entry('cam')
+    assert entry.readout_modes[1].bias_dn == {0: 21.0}
+
+
 def test_a_rule_two_entries_break_by_inheriting_is_reported_once(tmp_path: Path) -> None:
     """A rule a base breaks between two of its own keys is one line, for the base alone."""
     text = (INSTRUMENT_CONFIG_DIR / 'coiss.yaml').read_text()
-    bad = text.replace('    2: {}\n', '    2: {gain_e_per_dn_by_state: {0: 1.0}}\n', 1)
+    bad = text.replace(
+        '    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}, '
+        'bias_ls8b_dn: {2: 115.0, 3: 97.0}}\n',
+        '    2: {gain_e_per_dn_by_state: {0: 1.0}}\n',
+        1,
+    )
     assert bad != text
     line = (
         'coiss.yaml: coiss_nac: readout_modes.2.gain_e_per_dn_by_state: the states [0] differ '
@@ -1032,3 +1082,14 @@ def test_a_readout_mode_types_each_detector_key_as_the_detector_does() -> None:
     detector = get_type_hints(Detector, include_extras=True)
     expected = {name: hint | None for name, hint in detector.items()}
     assert get_type_hints(ReadoutMode, include_extras=True) == expected
+
+
+def test_a_readout_mode_bias_table_may_leave_a_gain_state_out(tmp_path: Path) -> None:
+    """A bias table with a gap among the gain states loads; the gap has no entry."""
+    text = (INSTRUMENT_CONFIG_DIR / 'coiss.yaml').read_text()
+    old = '    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}, bias_ls8b_dn'
+    gapped = text.replace(old, '    2: {bias_dn: {0: 32.0, 2: 118.0, 3: 355.0}, bias_ls8b_dn', 1)
+    assert gapped != text
+    directory = catalog_dir_with(tmp_path, {'coiss.yaml': gapped})
+    entry = load_instrument_catalog(config_dir=directory).entry('coiss_nac')
+    assert entry.readout_modes[2].bias_dn == {0: 32.0, 2: 118.0, 3: 355.0}

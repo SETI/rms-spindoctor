@@ -128,7 +128,9 @@ tooltip says that the simulator works the value out. A control is blank as well 
 the simulator's value lies outside the values that the control can write, such as the
 zero length that turns a bloom off, and its tooltip gives the simulator's value. This
 holds in every tab. Checking the box of a blank row writes the setting's default, or else
-the control's smallest value. A body's two semi-axes are always set. A new body sets its name, its range, and its semi-axes, and leaves every
+the control's smallest value. While the scene is refused, the simulator cannot work out
+any value, so every clear box whose setting has no default of its own is blank. Checking
+such a box enables the blank control, and the setting joins the scene once you type a value. A body's two semi-axes are always set. A new body sets its name, its range, and its semi-axes, and leaves every
 other setting out.
 
 Each control shows the value used by the simulator to draw the frame. If the scene does not

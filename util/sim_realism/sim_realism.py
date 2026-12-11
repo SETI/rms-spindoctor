@@ -86,7 +86,7 @@ from util.sim_realism.sim_realism_limb_peak import (
     real_silhouette_offsets,
 )
 from util.sim_realism.sim_realism_scenes import STAR_CLASSES, matched_scene
-from util.sim_realism.sim_realism_sky import SkyPair, pair_sky, twins_have_sky
+from util.sim_realism.sim_realism_sky import SkyPair, code_step_model, pair_sky, twins_have_sky
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
     diagnostic_rows,
@@ -195,6 +195,8 @@ class FrameRecord:
         quantization: ``'sqrt_lut'`` for a frame downlinked through a
             companding table, which the camera's default downlink table models,
             else None.
+        lossy_compression: Whether the frame was downlinked with lossy compression,
+            which the sim does not draw.  Its sky is left out of the pairing.
         stars: For a star frame, its catalog stars as the twin's scene star
             entries, at the frame's verified offset; else None.
         limb_directions_deg: When the real frame's limb gave a gradient peak, the
@@ -223,6 +225,7 @@ class FrameRecord:
     filter_name: str | None = None
     gain_state: int | None = None
     quantization: str | None = None
+    lossy_compression: bool = False
     stars: list[dict[str, Any]] | None = None
     limb_directions_deg: tuple[float, ...] | None = None
     limb_width_directions_deg: tuple[float, ...] = ()
@@ -385,6 +388,7 @@ def _frame_samples_real(
         record.filter_name = settings.filter_name
         record.gain_state = settings.gain_state
         record.quantization = settings.quantization
+        record.lossy_compression = settings.lossy_compression
         silhouette_radii_km = settings.silhouette_radii_km
         if clipped is None:
             clipped = settings.clipped
@@ -457,9 +461,9 @@ def _frame_samples_real(
     return samples, record, rates
 
 
-def _sim_obs_for_record(record: FrameRecord) -> tuple[ObsSim, dict[str, Any]]:
-    """Render the matched sim frame for one cohort record."""
-    scene = matched_scene(
+def _matched_scene_for_record(record: FrameRecord) -> dict[str, Any]:
+    """The matched scene of one cohort record."""
+    return matched_scene(
         record.image_id,
         record.scene_class,
         record.instrument,
@@ -475,6 +479,11 @@ def _sim_obs_for_record(record: FrameRecord) -> tuple[ObsSim, dict[str, Any]]:
         quantization=record.quantization,
         stars=record.stars,
     )
+
+
+def _sim_obs_for_record(record: FrameRecord) -> tuple[ObsSim, dict[str, Any]]:
+    """Render the matched sim frame for one cohort record."""
+    scene = _matched_scene_for_record(record)
     obs = ObsSim.from_file(f'/tmp/sim_realism_{record.image_id}.yaml', sim_params=scene)
     return obs, scene
 
@@ -693,8 +702,15 @@ def pool_frame_pairs(
     for record, real_samples, sim_samples in zip(
         comparison.records, real_frames, sim_frames, strict=True
     ):
+        code_steps = (
+            code_step_model(_matched_scene_for_record(record))
+            if record.quantization == 'sqrt_lut'
+            else None
+        )
         comparison.sky_pairs.append(
-            pair_sky(record, real_samples, sim_samples, twins_with_sky=with_sky)
+            pair_sky(
+                record, real_samples, sim_samples, twins_with_sky=with_sky, code_steps=code_steps
+            )
         )
         comparison.limb_peak_refusals.extend(
             limb_peak_refusals(

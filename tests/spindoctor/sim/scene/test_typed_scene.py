@@ -19,7 +19,7 @@ from tests.spindoctor.sim.scenes import body_scene, frame_scene, ring_system_blo
 from spindoctor.config.sections_models import ShapeClass as NavigatorShapeClass
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
-from spindoctor.sim.instruments.schema_detector import Detector, VidiconChain
+from spindoctor.sim.instruments.schema_detector import BiasDn, Detector, VidiconChain
 from spindoctor.sim.render.roll import roll_body
 from spindoctor.sim.scene import boundary
 from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional, typed_blocks
@@ -148,6 +148,9 @@ def test_every_shared_detector_field_takes_the_catalog_type() -> None:
     for owner, name, catalog, catalog_name in _catalog_pairs():
         scene_type = _without_none(get_type_hints(owner, include_extras=True)[name])
         catalog_type = _without_none(get_type_hints(catalog, include_extras=True)[catalog_name])
+        if name == 'bias_dn':
+            # The catalog states a bias for each gain state, and a scene one value.
+            catalog_type = BiasDn
         if scene_type != catalog_type:
             differing.append(f'{owner.__name__}.{name}')
     assert differing == []
@@ -172,6 +175,29 @@ def test_a_psf_matched_to_the_navigator_refuses_a_kernel_key() -> None:
         SimSceneValidationError, match=r"match_navigator is exclusive; drop \['w'\]"
     ):
         parse_scene(scene, source='probe')
+
+
+def test_a_jitter_refuses_a_gaussian_and_a_discrete_track_together() -> None:
+    """A jitter block carries a Gaussian track or discrete steps, not both."""
+    jitter = {'sigma_px': 1.0, 'steps': [{'du_px': 1.0}]}
+    scene = frame_scene(optics={'psf': {'match_navigator': True, 'jitter': jitter}})
+    with pytest.raises(SimSceneValidationError, match='exclude each other'):
+        parse_scene(scene, source='probe')
+
+
+def test_a_psf_matched_to_the_navigator_accepts_a_jitter() -> None:
+    """The navigator-matched PSF form may carry a jitter track."""
+    scene = frame_scene(
+        optics={'psf': {'match_navigator': True, 'jitter': {'sigma_px': 1.0, 'angle_deg': 90.0}}}
+    )
+    optics = parse_scene(scene, source='probe').optics
+    assert optics is not None
+    assert optics.psf is not None
+    assert optics.psf.match_navigator is True
+    assert optics.psf.jitter is not None
+    assert optics.psf.jitter.sigma_px == 1.0
+    assert optics.psf.jitter.angle_deg == 90.0
+    assert optics.psf.jitter.angle_deg == 90.0
 
 
 def test_a_smear_entry_refuses_an_unknown_object_class() -> None:
@@ -366,7 +392,11 @@ def _binned_mode_with_own_gain_states(monkeypatch: pytest.MonkeyPatch) -> None:
         defaults = resolve_detector_defaults(instrument, binning)
         if binning == 2:
             return dataclasses.replace(
-                defaults, gain_e_per_dn_by_state={4: 9.0, 5: 4.0}, default_gain_state=4
+                defaults,
+                gain_e_per_dn_by_state={4: 9.0, 5: 4.0},
+                bias_dn={4: 17.0, 5: 17.0},
+                bias_ls8b_dn={4: 12.0},
+                default_gain_state=4,
             )
         return defaults
 

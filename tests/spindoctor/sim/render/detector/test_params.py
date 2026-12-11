@@ -16,6 +16,7 @@ from spindoctor.nav_orchestrator.instrument_config import instrument_settings_fr
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import instrument_default_modes, resolve_calibrated_sky_if
 from spindoctor.sim.render.detector.params import CalibrationMap
+from spindoctor.sim.render.detector.pixel_defects import HotPixelPopulation
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -108,6 +109,29 @@ def test_the_loss_modes_write_no_value_above_a_scene_ceiling() -> None:
     )
     img, _ = render_scene(scene)
     assert float(img.max()) <= 100.0
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'gain_state', 'bias_dn'),
+    [
+        ('coiss_nac', 1, 80.0),
+        ('coiss_nac', 2, 17.0),
+        ('coiss_nac', 3, 51.0),
+        ('coiss_wac', 2, 72.0),
+    ],
+)
+def test_the_bias_is_the_cataloged_one_of_the_cameras_gain_state(
+    instrument: str, gain_state: int, bias_dn: float
+) -> None:
+    """A Cassini camera's bias pedestal follows the scene's gain state."""
+    scene = disc_scene(instrument, detector={'gain_state': gain_state})
+    assert settings_for(scene).detector.bias_dn == bias_dn
+
+
+def test_a_scene_bias_replaces_the_cataloged_bias_of_every_gain_state() -> None:
+    """The scene's detector.bias_dn is one value, whatever the gain state."""
+    scene = disc_scene('coiss_nac', detector={'gain_state': 3, 'bias_dn': 5.0})
+    assert settings_for(scene).detector.bias_dn == 5.0
 
 
 @pytest.mark.parametrize('key', ['bias_dn', 'signal_full_scale_frac', 'missing_data_rate'])
@@ -264,7 +288,12 @@ _DEFAULT_MODES: dict[str, dict[str, dict[str, Any]]] = {
         'bloom': {},
     },
     'coiss_calib_nac': {
-        'hot_pixels': {'pixel_fraction': 3.3e-5, 'readout_e': 1000.0},
+        'hot_pixels': {
+            'pixel_fraction': 1.7e-5,
+            'rate_e_per_sec': 20.0,
+            'readout_sec': 12.0,
+            'readout_e': 0.0,
+        },
         'readout_dark': {'amplitude': 55.0},
         'bloom': {},
     },
@@ -316,3 +345,19 @@ def test_each_camera_turns_on_its_own_modes(instrument: str) -> None:
         for name, cfg in dp.detector_modes.items()
     }
     assert shown == expected
+
+
+def test_the_calibrated_nac_hot_pixel_charge_grows_weakly_with_the_exposure() -> None:
+    """A calibrated NAC hot pixel collects 12 s of its rate on top of the exposure."""
+    dp = settings_for(
+        disc_scene('coiss_calib_nac', artifacts={'instrument_defaults': True})
+    ).detector
+    cfg = dp.detector_modes['hot_pixels']
+    population = HotPixelPopulation(
+        fraction=float(cfg['pixel_fraction']),
+        rate_e_per_sec=float(cfg['rate_e_per_sec']),
+        readout_sec=float(cfg['readout_sec'] or 0.0),
+        readout_e=float(cfg['readout_e'] or 0.0),
+    )
+    assert population.charge_per_unit(0.1) == pytest.approx(242.0)
+    assert population.charge_per_unit(10.0) == pytest.approx(440.0)

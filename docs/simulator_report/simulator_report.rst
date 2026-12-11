@@ -304,22 +304,21 @@ instrument's value and where it comes from.
      - cosmic_ray_events_per_pixel_per_sec
      - Provenance
    * - ``coiss_calib_nac``
-     - 3.3e-5
+     - 1.7e-5
      - 2.0e-5
-     - Hot-pixel population fitted to the 58-frame calibrated NAC cohort's
-       stationary spikes, whose fraction, 1.6e-5, it predicts at the real
-       frames' spike thresholds (see :ref:`the Cassini ISS chapter
-       <coiss-calibrated-hot-pixels>`).  Cosmic-ray terms fitted in
+     - Hot-pixel population fitted to the calibrated NAC cohort's isolated
+       stationary spikes (the fit and its measured fractions are in :ref:`the
+       Cassini ISS chapter <coiss-calibrated-hot-pixels>`).  Cosmic-ray terms fitted in
        closed loop to the 12-bit dark-sky frames: they flag 120-270 spikes per megapixel at
        every exposure from 60 ms to 2.6 s and 650 at 18 s, so the hits arrive
        mostly while the frame waits to be read (6 s of dwell), and the spikes
        peak at a median 800-1,300 e- over 4-8 pixels (a 1,000 e- deposit
        scale, diffused by 0.6 px).
    * - ``coiss_calib_wac``
-     - 7.9e-7
+     - 3.0e-6
      - 2.0e-5
-     - Hot-pixel population fitted to the 4-frame WAC cohort's one stationary
-       pixel, so the fraction is uncertain by a factor of several (see
+     - Hot-pixel population scaled from the NAC's fraction, so the fraction is uncertain by a
+       factor of several (see
        :ref:`the Cassini ISS chapter <coiss-calibrated-hot-pixels>`).  Cosmic-ray terms shared with the NAC: the two
        cameras share the CCD and its readout.  The WAC's one 12-bit dark frame, a 26 s star field,
        flags more spikes than the terms deposit, its stars adding to the
@@ -742,10 +741,13 @@ ladder.  The simulator draws NAC stars fainter than real stars of the same
 catalog magnitude, so most of each field's stars fall below detection, and
 FOM 2 is only limited on the NAC.  On those 9 cutouts the simulated EE50 and
 EE80 medians are 0.76 and 1.33 px, against 0.91 and 1.79 px real (W1/IQR
-1.14 and 1.10).  The tuned kernel itself is unchanged.  The stationary
-artifact rate is 1.6e-5 of pixels real against 2.8e-5 simulated, with hot pixels
-recurring at fixed detector positions on both sides; :ref:`the Cassini ISS
-chapter <coiss-calibrated-hot-pixels>` explains the difference.  The transient (cosmic-ray) share
+1.14 and 1.10).  The tuned kernel itself is unchanged.  The isolated
+stationary artifact rate is 3.3e-6 of pixels real, with a spread of 1.4e-6, against
+2.7e-6 simulated, with hot pixels recurring at fixed detector positions on both
+sides.  This comparison counts a spike only where no other spike of its frame lies
+within 6 px, and is a separate measurement from the committed record cited above,
+whose stationary fractions are 1.6e-5 real and 2.8e-5 simulated.  :ref:`The
+Cassini ISS chapter <coiss-calibrated-hot-pixels>` gives the fit.  The transient (cosmic-ray) share
 comes from the catalog's fitted cosmic-ray terms (see the measured-transients
 known gap).  Limb rise widths differ in the
 like-for-like pool (co-populated-strata medians 2.25 sim vs 2.62 px
@@ -1959,7 +1961,7 @@ simulated models, so it isn't a real-frame accuracy either.
    :width: 100%
    :alt: recovery error versus model mismatch for the Section 8 axes
 
-   Recovery error vs model mismatch, one panel per axis.  Seven panels walk a
+   Recovery error vs model mismatch, one panel per axis.  Nine panels walk a
    single render-vs-navigate mismatch from the self-consistency floor -- the
    first point, drawn as a green star, where the render matches the navigator's
    model -- into the mismatched regime, and the recovery-error-vs-mismatch curve
@@ -2013,6 +2015,10 @@ the dedicated sweep or the scene class that drives it:
      - ``optics.smear`` on stars
      - unsmeared prediction
      - sweep ``differential_smear``
+   * - Pointing jitter
+     - ``optics.psf.jitter``, a Gaussian along one direction or a few pointing steps
+     - the commanded pointing, with no spread
+     - sweeps ``jitter_limb_mismatch`` and ``jitter_star_steps``
    * - Ring clutter
      - full ring system rendered
      - navigable subset
@@ -2052,18 +2058,22 @@ the dedicated sweep or the scene class that drives it:
      - not modeled
      - sweep ``artifact_missing_lines`` and ``artifact_sweep`` scene class
 
-Seven of these sweeps -- ``psf_limb_mismatch``, ``psf_limb_wings``,
+Nine of these sweeps -- ``psf_limb_mismatch``, ``psf_limb_wings``,
 ``photometric_minnaert_mismatch``, ``spk_parallax_error``, ``differential_smear``,
-``ring_orbit_error``, and ``atmosphere_haze`` -- each begin at a self-consistency floor:
+``jitter_limb_mismatch``, ``jitter_star_steps``, ``ring_orbit_error``, and
+``atmosphere_haze`` -- each begin at a self-consistency floor:
 their first swept value plants no mismatch, so its recovery error is the floor
 (reproducibility), and the curve measures sensitivity to the mismatch from the second
 point on. The haze-brightness sweep, ``atmosphere_haze_albedo``, runs on a body whose
 surface is black, so its first value, a haze that adds no light, leaves a blank frame;
 its curve shows how bright the haze must be before the body navigates on its edge.
 
-One PSF render knob remains unswept: the renderer has no pointing-jitter
-kernel, so the PSF-mismatch coverage above is core sigma and wing energy only;
-a jitter axis needs a renderer knob before it can be swept.
+Pointing jitter is swept in two forms that a wider round core cannot make. A Gaussian
+track along v, walked from 0 to 3 px rms, raises the limb error from 0.30 to 0.52 px.
+Two equally dwelled pointing positions leave every star centered half their
+separation from where the navigator predicts it, and the recovered error follows that
+half separation to 1.00 px at 2 px; at 4 px the navigator fails. The amplitudes are a
+characterization range, not a published pointing-stability figure.
 
 Calibrated path
 ---------------

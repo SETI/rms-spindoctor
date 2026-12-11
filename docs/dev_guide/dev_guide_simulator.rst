@@ -278,17 +278,17 @@ that holds only when the scene's PSF is the navigator's own,
 ``optics: {psf: {match_navigator: true}}`` (see :ref:`sim-floor`); without an
 ``optics`` block a star renders as a point, which the navigator's Gaussian
 doesn't match. Its models and the ring renderer live under
-``nav_model/simulated/`` so the package layout states who owns them. The ellipsoid
-body template is the exception, shared on purpose so both sides shade a smooth Lambert
-body the same way: the shared
-:func:`~spindoctor.sim.shared.ellipsoid.render_lambert_ellipsoid` draws the predicted
-template of an ellipsoid body, and
+``nav_model/simulated/`` so the package layout states who owns them. The production
+body model navigates every ellipsoid body of a simulated frame, over a synthetic oops
+observation, so the simulated body model covers the mesh bodies alone.
 :mod:`spindoctor.nav_model.simulated.predicted_ring` draws the
 predicted rings. :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
 and :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated` emit those
 templates as features. A ``polyhedral_mesh`` body is drawn by
-:func:`~spindoctor.sim.shared.mesh.render_mesh_body_image` instead, and the body
-model emits that image as its template in the same way. The body model draws its
+:func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`, and the body
+model emits that image as its template. The shared
+:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` draws the outline of an
+ellipsoid that hides part of a mesh body. The body model draws its
 template and its occluders through
 :mod:`spindoctor.nav_model.simulated.predicted_body`, and
 :class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated` draws the
@@ -479,18 +479,19 @@ added later needs one entry in the builder's table. A body's mesh shape comes fr
 own objects: the navigator the idealized ones from its view, and the renderer the
 truth-bearing ones, which extend them. Either way, only idealized fields are read.
 
-An ellipsoid body shows how far the sharing goes. The navigator's predicted-body
-renderer and the image-side ellipsoid renderer both place the body on a pixel grid with
-:func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, which returns an
-:class:`~spindoctor.sim.shared.ellipsoid.EllipsoidProjection`, and both take its
-surface normals from :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_image_normals`.
-The predicted body is
-:func:`~spindoctor.sim.shared.ellipsoid.render_lambert_ellipsoid` applied to that
-projection. The image-side renderer projects each body onto its working grid and its
-detector grid (see :ref:`sim-shading-grids`) and builds its own image from there,
-with relief, craters, photometric laws, and textures. So the two sides agree on
-which pixels the body covers and which way its surface faces, but each draws its
-own limb.
+An ellipsoid body shows how far the sharing goes. The navigator's predicted outline
+of an occluding ellipsoid and the image-side ellipsoid renderer both place the body on
+a pixel grid with :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, which
+returns an :class:`~spindoctor.sim.shared.ellipsoid.EllipsoidProjection`. The
+navigator takes the outline as
+:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` of that projection. The
+image-side renderer projects each body onto its working grid and its detector grid (see
+:ref:`sim-shading-grids`), takes the surface normals from
+:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_image_normals`, and builds its own
+image from there, with relief, craters, photometric laws, and textures. For a smooth
+body the two sides agree on which pixels the body covers, but each draws its own limb.  A
+body drawn with relief is the deliberate exception: relief displaces its silhouette from
+the reference ellipsoid, so the pixels it covers differ from the navigator's outline.
 
 The shared helpers live in :mod:`spindoctor.sim.shared`. A module under
 ``nav_model/``, ``nav_technique/``, or ``nav_orchestrator/`` may import that package
@@ -629,8 +630,7 @@ What it cannot do
   support labels identify them.
 - **See outside its modeled axes.** A model error the renderer does not
   implement contributes nothing to any curve or fit. The main unmodeled axes
-  today: pointing jitter within an exposure, image mid-time error, readout
-  shear, and body-on-body cast shadows
+  today: image mid-time error, readout shear, and body-on-body cast shadows
   (mutual events render occlusion, not shadowing).
 - **Fix the gaps it exposes.** A known-error check is evidence, not
   mitigation. Closing the gap it documents requires ensemble work (consuming
@@ -1076,7 +1076,7 @@ share above ``max_missing_frac_clean`` outside the unread lines. An empty
 residual is below the blank limit, so the navigator calls it blank; an empty
 ``vgiss`` frame's is above it. The display stretch is relative to the frame, so
 the units are otherwise invisible: a ``vgiss`` frame spanning about 0 to 1 looks
-the same as a ``coiss_nac`` frame spanning 20 to 4095.
+the same as a ``coiss_nac`` frame spanning about 17 to 4095.
 
 The editor validates the scene on the UI thread before it renders the preview. If
 validation refuses the scene, the last valid picture stays on screen, the status bar
@@ -1161,7 +1161,20 @@ exactly the optical effects it wants and leaves the rest at the floor.
    1e-15 of the peak. In the dark, where a whole-frame FFT leaves residue of that
    size, they leave exact zeros. On the full-size Cassini frame above, the blur
    takes 0.15 s instead of 0.50 s. A star field with more than a few hundred
-   separate stars is blurred whole.
+   separate stars is blurred whole. A scene's pointing jitter
+   (``optics.psf.jitter``) is folded into the same kernel: the track the pointing
+   traced during the exposure, either a Gaussian along one direction or a few
+   discrete positions with dwell weights, is drawn on the same oversampled grid
+   and convolved with the optics kernel. The result is cut to the same window and
+   renormalized, so stars, bodies, rings, and sky all inherit the jitter through
+   the one blur, and a scene without jitter gets the optics kernel unchanged. Each
+   track position is split over the four render pixels around it, which keeps flux
+   and, before any truncation, the track's mean position, and adds at most a quarter
+   of a render pixel squared of variance across an off-axis track. Truncation drops
+   the positions outside the window and renormalizes the rest, which can move the mean
+   of a track that reaches past it. A round Gaussian jitter would
+   only widen a Gaussian core, which the core-sigma sweep covers; the one-direction
+   and discrete forms are shapes the core cannot make.
 4. **Ghost reflections** (:mod:`~spindoctor.sim.render.optics.ghosts`) add displaced,
    defocused, low-amplitude copies of the formed focal-plane image (internal
    reflections). Each ghost copies the pre-ghost signal, so ghosts do not
@@ -1358,8 +1371,22 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
    read noise is added in electrons.
 6. **Banding, gain to DN, bias structure.** Banding is added in
    electrons; the image is divided by ``gain_e_per_dn`` and offset by the bias
-   pedestal into DN; low-order bias structure (per-image pedestal jitter, row and column
-   gradients), the fixed pattern's offsets, and the serial tail are added in DN.
+   pedestal into DN. A camera whose bias depends on the gain state, as the Cassini
+   cameras' does, states a bias for each state a real frame used, and a readout mode
+   can state its own table, as the summed modes of the Cassini cameras do. The frame's
+   gain state and binning pick one value, and a scene that picks a combination without
+   one is refused unless it states its own ``bias_dn``. A frame that selects the ``ls8b``
+   quantization reads the camera's separate ``bias_ls8b_dn`` table, measured on 8LSB
+   frames, because the low eight bits read a different level than the 12-bit frames
+   (the narrow-angle camera at gain state 2 reads 12 DN there, against 17 DN); a state
+   or summation that table leaves out is refused the same way. The other 8-bit
+   quantizations encode the 12-bit frame, so they read the 12-bit table. The bias is
+   added in 12-bit DN
+   before the 12-to-8-bit table encodes the frame, and decoding returns the nearest
+   table level, so a table frame's pedestal can differ slightly from the catalog's
+   (the narrow-angle camera's gain state 3 value of 51 DN decodes to 50 DN). Low-order bias
+   structure (per-image pedestal jitter, row and column gradients), the fixed
+   pattern's offsets, and the serial tail are added in DN.
 7. **Quantize and clip.** The DN image is quantized by the selected ADC sub-mode
    and clipped at ``saturation_dn``.
 
@@ -1871,7 +1898,9 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - The detector chain. The ``noise`` and ``cosmic_rays`` groups turn its noise on;
        the rest applies to every frame. Every entry states
-       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``, ``bias_dn``,
+       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``,
+       ``bias_dn`` (one value, or a value for each gain state that a real frame used;
+       a camera with a table may add ``bias_ls8b_dn``, the table of the 8LSB frames),
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
        ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
        the vidicon chain),
@@ -2737,8 +2766,17 @@ the navigator keeps its default belief while the render departs from it. The
 sweeps and their floors:
 
 - ``psf_limb_mismatch`` -- rendered PSF sigma broadened above the navigator's
-  Gaussian; the softened limb edge biases the distance-transform fit, and at a
-  4 px sigma the lit limb still navigates, 1.2 to 1.5 px off.
+  Gaussian; the softened limb edge biases the distance-transform fit, which stays
+  within 0.7 px through a 3 px sigma and fails on most draws at 4 px.
+- ``jitter_limb_mismatch`` -- a Gaussian pointing track along v, walked from 0 to 3 px
+  rms, on the navigator-matched PSF; the limb softens only where its normal has a
+  component along the track, and the limb error rises from 0.30 to 0.52 px with every
+  step still a success. The track amplitudes are a characterization range: no published
+  figure for Cassini ISS pointing stability during an exposure was used.
+- ``jitter_star_steps`` -- two equally dwelled pointing positions, the second displaced
+  along u by 0 to 4 px; the stars are drawn spread over the track and centered half the
+  separation away, so the recovered error is half the separation (0.25, 0.50, and 1.00 px
+  at 0.5, 1, and 2 px) and the 4 px step fails.
 - ``photometric_minnaert_mismatch`` -- Minnaert ``k`` walked below 1; the
   limb-brightened disc departs from the Lambert template.
 - ``spk_parallax_error`` -- a spacecraft-position error parallax-shifts the body
@@ -2760,11 +2798,9 @@ sweeps and their floors:
   bright the haze must be before the body navigates on its edge. Its base scene,
   ``haze_limb_black_base``, blackens the surface with a single
   ``albedo_texture`` spot of albedo factor 0 that covers the whole sphere. At
-  albedo 0 the frame is blank, and the two faintest steps, albedo 0 and 0.15, give
-  no answer within 1 px: most draws fail, and the rest lock 41 to 59 px off. At
-  albedo 0.3, the boundary step, the scene may or may not navigate, but it is never
-  confidently wrong: a success lands within 0.5 px. At albedo 0.6 every draw
-  lands 0.25 to 0.44 px off. This axis has no self-consistency floor, since its
+  albedo 0 the frame is blank and every draw fails. At albedo 0.15 and
+  0.3 every draw answers, within 0.26 px of the truth. At albedo 0.6 every draw
+  lands 0.34 to 0.40 px off. This axis has no self-consistency floor, since its
   first step leaves nothing to navigate on.
 
 The remaining Section 8 axes are covered by pre-existing sweeps
@@ -2790,7 +2826,7 @@ ellipsoid renderer (``bodies/ellipsoid.py``) and the polyhedral-mesh renderer
 renderer draws every ellipsoid body, whatever its settings: a smooth disc, a
 limb-relief field, any photometric law, an opposition surge, craters, surface
 textures, and transits. All of those ingredients are truth keys: the
-navigator predicts an ellipsoid body as the smooth Lambert template, so every one
+production body model predicts an ellipsoid body as a Lambert disc, so every one
 plants a known model error the technique must survive. The default lunar-Lambert
 law is one of them below about 104 degrees phase, where it is not yet Lambert. The
 navigator predicts a
@@ -5467,7 +5503,9 @@ is absent.
 The :doc:`dev_guide_simulator_scene_schema` page lists every sub-block's keys.
 ``optics.psf`` is either the explicit core-plus-wing kernel or the navigator-matched
 form ``{match_navigator: true}``, which resolves the PSF to the navigator's own Gaussian
-at the instrument's ``star_psf_sigma`` and allows no other PSF key. ``optics.smear`` is a
+at the instrument's ``star_psf_sigma`` and allows no other kernel key. Either form may
+carry ``jitter``, a pointing track during the exposure (a ``sigma_px`` Gaussian along
+``angle_deg``, or a list of ``steps`` with offsets and dwell weights). ``optics.smear`` is a
 list of motion-smear entries: one ``all`` entry smears the whole scene, and several give
 differential smear. ``optics.ghosts`` is a list of displaced, defocused copies of the
 scene.
@@ -5993,7 +6031,12 @@ object's panel through another.
        a required key that the scene does not use can be cleared. ``limit_row`` narrows
        a number row's range to a bound set by another key, keeping the value shown.
        ``BlockPanel`` edits one top-level block, and ``TopLevelPanel`` edits a few
-       scalar keys at the top level of the scene.
+       scalar keys at the top level of the scene. While validation refuses the scene,
+       the renderer cannot work out any value, so a panel calls ``show_refused`` on its
+       rows: an unset row shows its declared default, or a blank without one. Checking
+       a blank row then checks the box and enables the blank control, and the row
+       leaves the key out of the scene until the operator types a value, or a value
+       into every item of a list.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for
@@ -6167,7 +6210,9 @@ value the renderer draws with:
   it; the tooltip gives the renderer's number. Examples are the 0 that turns off the
   ``bloom`` mode's ``bloom_length`` and an unset ``noise_seed`` whose random seed is
   larger than the largest noise seed. Checking a blank row writes the declared default,
-  or else the control's first or smallest value.
+  or else the control's first or smallest value. While validation refuses the scene,
+  checking a blank row leaves the key out of the scene until the operator types a value,
+  or a value into every item of a list.
 * **Values outside a control's range.** A control shows the nearest end of its range.
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum. An
   integer too large for a Qt spin box, such as a ``random_seed`` of ``2**31``, shows a
@@ -6450,15 +6495,43 @@ instrument, on seven figures of merit:
    appear.  If the camera doesn't set a ceiling, all of the real frame's sky
    patches enter.  If only some of an instrument's matched frames have sky
    patches, a pair whose matched frame has none is dropped.  If the real frame has
-   no sky patches, neither frame of the pair adds any.
+   no sky patches, neither frame of the pair adds any.  A real frame whose label
+   says its compression was lossy is left out the same way (status
+   ``lossy_compression``), because its sky carries block artifacts that the
+   simulator does not draw.
+
+   A frame downlinked through a companding table has a code step of several DN at
+   the sky's level, which can exceed the noise.  Flat-fielding moves the calibrated
+   frame off the table's levels.  The estimator then reads a tile that straddles two
+   codes as the step's own spread, about half the step, instead of the noise before
+   rounding.  The same noise reads anywhere from a third of its value to four times it,
+   depending on where the sky falls against the code lattice.  So the comparison reads
+   sky noise on such a frame only on tiles whose step is small against the noise.  The
+   matched scene's detector maps each tile's I/F back to DN and adds the readout dark of
+   its lines, which the calibration removes after the rounding.  The table gives the
+   step there.  The detector's read noise and the shot noise of the level give the
+   noise before rounding.  The model takes a tile on a code boundary to read
+   ``sqrt(sigma**2 + step**2 / 4)``, so a tile counts when that stays within 25% of
+   ``sigma``, which is a step of at most 1.5 ``sigma``.  This is a modeling heuristic,
+   not a bound on the estimator, which reads a horizontal-difference median absolute
+   deviation, or a lattice fit on a quantized tile of low noise or clipping, so a
+   counted tile's read can still exceed 25%.  If either frame of the pair has
+   sky tiles and none of them counts, the pair is recorded as ``quantization_limited``
+   and neither frame adds samples to the noise ratio.  The pair's median steps and noise
+   stay in the summary.  A frame that isn't downlinked through a table is not tested.
 
    The JSON summary's ``sky_comparison`` block reports these outcomes for each
    instrument.  It groups the frames by downlink: ``sqrt_lut`` holds the frames
    downlinked through a companding table, and ``native`` holds the rest.  Each
    group counts its frames by outcome (``compared``, ``dropped``,
-   ``not_judged``, ``no_real_sky``, and ``no_sim_sky``).  It also gives the
-   quartiles, over the compared frames, of the ratio of simulated to real median
-   sky sigma.  The block's ``frames`` list has one entry per frame.  In each
+   ``not_judged``, ``lossy_compression``, ``no_real_sky``, ``no_sim_sky``, and
+   ``quantization_limited``).  It also gives the quartiles, over the compared
+   frames, of the ratio of simulated to real median sky sigma.  The block's
+   ``frames`` list has one entry per frame.  A table frame's entry also has
+   ``real_step_dn``, ``sim_step_dn``, and ``noise_dn``.  Each step is a median
+   over its own frame's sky patches, and ``noise_dn`` is a median at the levels of the
+   real frame's sky patches.  A median is null when its
+   patch list is empty, as when the real frame has none.  In each
    entry, ``real_level`` and ``sim_level`` are the median means of the patches
    each frame kept.  If a frame didn't keep any, its level is the median mean of
    all its sky patches.

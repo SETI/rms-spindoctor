@@ -31,4 +31,4 @@ expected:
   status: success
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 0.129, largest: 0.135, margin: 0.05, low: 0.079, high: 0.185}
+      known_error: {smallest: 0.051, largest: 0.057, margin: 0.05, low: 0.001, high: 0.107}

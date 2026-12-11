@@ -14,6 +14,7 @@ import pdslogger
 import pytest
 from filecache import FCPath
 from tests.packaged_sections import raw_camera
+from tests.shims import OopsSeam
 
 from spindoctor.config import (
     DEFAULT_CONFIG,
@@ -168,10 +169,11 @@ def test_it_is_one_line_per_image(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-class _FakeSnapshot:
+class _FakeSnapshot(OopsSeam):
     """Minimal stand-in for an observation the driver can navigate."""
 
     model_source = 'spice'
+    closest_planet = None
     config = DEFAULT_CONFIG
 
     def __init__(self) -> None:

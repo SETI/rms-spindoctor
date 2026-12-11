@@ -24,9 +24,15 @@ siblings set it to ``'scene_view'``: they read the navigator's view of a simulat
 scene, ``obs.nav_params``. An observation states which one it can supply in
 ``model_source``: ``'spice'`` for the real cameras and ``'scene_view'`` for
 :class:`~spindoctor.obs.obs_inst_sim.ObsSim`.
-:func:`~spindoctor.nav_model.nav_model.build_models_for_obs` considers a class only when
-its ``inputs`` matches the observation's ``model_source``, so no model has to check
-what kind of observation it was given.
+:func:`~spindoctor.nav_model.nav_model.build_models_for_obs` asks each class whether it
+applies to the observation by calling its
+:meth:`~spindoctor.nav_model.nav_model.NavModel.applies_to`. The default compares the
+class's ``inputs`` with the observation's ``model_source``, so only a class that overrides
+it has to check what kind of observation it was given. The body model does: it applies to
+any observation that holds bodies in oops, the body registry of the OOPS geometry library.
+A real camera does, and so does a simulated frame whose ellipsoid bodies the observation registered there. A
+simulated frame therefore gets the production body model for its ellipsoids and the
+simulated one for its meshes.
 
 Every concrete subclass sets ``inputs`` in its own class body; if it doesn't, defining
 the class raises ``TypeError``. Two of the simulated models subclass the real ones
