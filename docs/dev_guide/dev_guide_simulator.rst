@@ -6446,13 +6446,16 @@ instrument, on seven figures of merit:
    appear.  If the camera doesn't set a ceiling, all of the real frame's sky
    patches enter.  If only some of an instrument's matched frames have sky
    patches, a pair whose matched frame has none is dropped.  If the real frame has
-   no sky patches, neither frame of the pair adds any.
+   no sky patches, neither frame of the pair adds any.  A real frame whose label
+   says its compression was lossy is left out the same way (status
+   ``lossy_compression``), because its sky carries block artifacts that the
+   simulator does not draw.
 
    The JSON summary's ``sky_comparison`` block reports these outcomes for each
    instrument.  It groups the frames by downlink: ``sqrt_lut`` holds the frames
    downlinked through a companding table, and ``native`` holds the rest.  Each
    group counts its frames by outcome (``compared``, ``dropped``,
-   ``not_judged``, ``no_real_sky``, and ``no_sim_sky``).  It also gives the
+   ``not_judged``, ``lossy_compression``, ``no_real_sky``, and ``no_sim_sky``).  It also gives the
    quartiles, over the compared frames, of the ratio of simulated to real median
    sky sigma.  The block's ``frames`` list has one entry per frame.  In each
    entry, ``real_level`` and ``sim_level`` are the median means of the patches
