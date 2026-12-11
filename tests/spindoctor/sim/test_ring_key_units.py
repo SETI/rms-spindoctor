@@ -520,3 +520,84 @@ def test_every_ring_block_refuses_a_key_it_does_not_take(block: str) -> None:
     message = f"sim_params: {_BLOCK_LABELS[block]}: unknown keys: ['not_a_key']"
     with pytest.raises(SimSceneValidationError, match=f'^{re.escape(message)}$'):
         validate_sim_params(scene)
+
+
+def _band_scene(
+    inner: dict[str, float], outer: dict[str, float], orbit_error: dict[str, float] | None
+) -> dict[str, Any]:
+    """A scene with one ringlet band between the ``inner`` and ``outer`` orbits."""
+    feature: dict[str, Any] = {
+        'name': 'BAND',
+        'kind': 'ringlet',
+        'tau': 1.0,
+        'orbit': inner,
+        'outer_orbit': outer,
+    }
+    if orbit_error is not None:
+        feature['orbit_error'] = orbit_error
+    return _scene({'geometry': {'opening_deg_obs': 30.0}, 'features': [feature]})
+
+
+def test_an_outer_orbit_crossing_the_inner_one_is_refused() -> None:
+    """A band whose drawn outer orbit crosses its inner orbit is refused, naming the band."""
+    scene = _band_scene(
+        {'a_px': 20.0, 'ae_px': 1.0},
+        {'a_px': 24.0, 'ae_px': 10.0},
+        {'delta_ae_px': 1.0},
+    )
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r"outer orbit inside its inner orbit: the band 'BAND' is -5 px wide",
+    ):
+        validate_sim_params(scene)
+
+
+def test_an_outer_orbit_clear_of_the_inner_one_validates() -> None:
+    """A band whose outer orbit stays outside its inner orbit validates."""
+    scene = _band_scene(
+        {'a_px': 20.0, 'ae_px': 1.0},
+        {'a_px': 24.0, 'ae_px': 2.0},
+        {'delta_ae_px': 1.0},
+    )
+    assert validate_sim_params(scene) is scene
+
+
+def test_a_band_that_clears_without_an_orbit_error_validates() -> None:
+    """A band with opposed apsides that clears with no orbit error validates."""
+    scene = _band_scene(
+        {'a_px': 20.0, 'ae_px': 0.5, 'long_peri_deg': 0.0},
+        {'a_px': 21.0, 'ae_px': 0.0, 'long_peri_deg': 180.0},
+        None,
+    )
+    assert validate_sim_params(scene) is scene
+
+
+def test_an_orbit_error_that_makes_a_clear_band_cross_is_refused() -> None:
+    """An eccentricity error that grows both orbits makes a clear band cross, so it is refused."""
+    scene = _band_scene(
+        {'a_px': 20.0, 'ae_px': 0.5, 'long_peri_deg': 0.0},
+        {'a_px': 21.0, 'ae_px': 0.0, 'long_peri_deg': 180.0},
+        {'delta_ae_px': 0.5},
+    )
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r"outer orbit inside its inner orbit: the band 'BAND' is -0\.5 px wide",
+    ):
+        validate_sim_params(scene)
+
+
+@pytest.mark.parametrize(
+    ('kind', 'extra'), [('edge', {'side': 'out'}), ('wave', {}), ('ramp', {'side': 'in'})]
+)
+def test_an_outer_edge_uncertainty_on_a_one_edged_feature_is_refused(
+    kind: str, extra: dict[str, str]
+) -> None:
+    """A feature with no outer edge has nothing to declare an outer uncertainty for."""
+    feature = _feature(kind)
+    feature.update(extra)
+    feature['declared_orbit_sigma'] = {'outer_orbit': {'sigma_a_px': 0.5}}
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}, 'features': [feature]})
+    with pytest.raises(
+        SimSceneValidationError, match=f'outer edge, which this {kind} does not have'
+    ):
+        validate_sim_params(scene)

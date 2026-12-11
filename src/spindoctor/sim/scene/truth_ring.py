@@ -259,8 +259,10 @@ class RingFeature(IdealizedRingFeature):
         Each edge is drawn from its catalog orbit displaced by the same planted error, with
         its eccentric amplitude clamped at zero, so the clamp, or an outer orbit that was
         already closer than its eccentricities allow, can draw the outer edge inside the
-        inner one.  The check follows the base ellipses at the ring epoch, one degree of
-        longitude at a time; the modes and the precession leave it as it is.
+        inner one.  The check covers only the base ellipses at the ring epoch, one degree of
+        longitude at a time, with no precession and no modes.  A band whose edges precess at
+        different rates can still cross at the observation time, and the feature has no
+        access to that time to check it.
 
         Parameters:
             unit: The unit of the orbits and of the error.

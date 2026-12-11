@@ -285,12 +285,20 @@ class IdealizedRingFeature:
                 declares an uncertainty for one.
         """
         sigma = self.declared_orbit_sigma
-        if sigma is not None and sigma.outer_orbit is not None and self.kind in ('edge', 'wave'):
+        if sigma is not None and sigma.outer_orbit is not None and not self.has_outer_edge():
             raise RuleError(
                 f'declares an uncertainty for an outer edge, which this {self.kind} does not have',
                 at=('declared_orbit_sigma', 'outer_orbit'),
                 reads=(('declared_orbit_sigma', 'outer_orbit'), ('kind',)),
             )
+
+    def has_outer_edge(self) -> bool:
+        """Whether the feature has an outer edge for the navigator to predict.
+
+        Returns:
+            False for an edge and a wave, which are one edge; a ramp overrides it.
+        """
+        return self.kind not in ('edge', 'wave')
 
     def name_at(self, index: int) -> str:
         """The feature's name, or the name an unnamed feature takes from its position.
@@ -428,6 +436,14 @@ class IdealizedRingFeatureRamp(IdealizedRingFeature):
         """Refuse a ramp whose width is given twice, or not at all."""
         super().__post_init__()
         _check_band_outer(self, None)
+
+    def has_outer_edge(self) -> bool:
+        """Whether the ramp has an outer edge: only a ramp that rises outward does.
+
+        Returns:
+            True when the ramp's side is ``out``.
+        """
+        return self.effective_side() == 'out'
 
     def effective_side(self) -> RingSide:
         """The end of the band that carries ``tau``, with the declared default when unset.

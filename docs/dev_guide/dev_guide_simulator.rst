@@ -5270,8 +5270,8 @@ applied, or the scene is refused at validation with a message that gives the ban
 that gives its outer edge an orbit can also give the outer edge's uncertainty in
 ``declared_orbit_sigma.outer_orbit``, which takes the same keys as
 ``declared_orbit_sigma``; a band without one has the inner edge's uncertainty on its
-outer edge. An ``edge`` or a ``wave`` has no outer edge, and a scene that declares one
-for it is refused.
+outer edge. An ``edge``, a ``wave``, and a ``ramp`` that rises inward have no outer
+edge, and a scene that declares one for them is refused.
 
 **The catalog importer.**
 :func:`~spindoctor.sim.scene.ring_catalog.catalog_ring_features` writes one planet's
