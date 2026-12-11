@@ -601,21 +601,24 @@ Every feature needs a ``kind``, an optical depth ``tau``, and an orbit with its 
 radial width ``width_px``. An edge and a ramp may name the ``side`` of the orbit that
 carries the optical depth, ``in`` or ``out``. A wave needs a radial wavelength
 ``wavelength_px`` and a radial damping length ``density_wave_damping_px``. An envelope is
-a smooth halo centered on the orbit: it needs exactly one of three keys. A Gaussian
-takes ``fwhm_px`` or ``fwhm_km`` (its full width at half maximum, with ``tau`` its peak). A
-tabulated envelope takes a ``profile`` list of samples, each with a ``level`` and an offset
-from the orbit in ``offset_px`` or ``offset_km`` (every sample in the same unit). The largest
-level in a profile is scaled to ``tau``. A feature with none of the three, or with more than
-one, is refused, as is a key on a kind that doesn't take it, because it would draw a different
-feature than the one intended.
+a smooth halo drawn about the orbit: it needs exactly one of three keys. A Gaussian
+takes ``fwhm_px`` or ``fwhm_km`` (its full width at half maximum, with ``tau`` its peak),
+and is centered on the orbit. A tabulated envelope takes a ``profile`` list of at least two
+samples, each with a ``level`` and an offset from the orbit in ``offset_px`` or ``offset_km``
+(every sample in the same unit). The offsets increase from one sample to the next, no level is
+negative, and at least one level is above 0. The largest level in a profile is scaled to
+``tau``, and the orbit is the zero of the offsets, so a table may peak anywhere relative to it. An
+envelope with none of the three keys, or with more than one, is refused, as is a key on a kind
+that doesn't take it, because it would draw a different feature than the one intended.
 
-A tabulated envelope in kilometers also needs the ring system's ``range_km`` and
-``km_per_pixel``, even when the orbit is given in pixels. This example draws a dusty halo
+A Gaussian width in ``fwhm_km`` or a profile in ``offset_km`` also needs the ring system's
+``range_km`` and ``km_per_pixel``, even with an orthographic view or an orbit given in pixels,
+and a scene that leaves either out is refused. This example draws a dusty halo
 of peak optical depth 0.03 whose profile rises linearly from zero 400 km inside the orbit
 to a peak at the orbit and falls linearly back to zero 400 km outside it. The offsets
 increase from one sample to the next, and the largest level is scaled to ``tau``. The
 halo leaves the navigator without an edge to fit, whether or not it is marked
-``navigable``.
+``navigable``. The halo shows as a faint elliptical glow about the center of the frame.
 
 .. code-block:: yaml
 
@@ -627,7 +630,7 @@ halo leaves the navigator without an edge to fit, whether or not it is marked
        - name: HALO
          kind: envelope
          tau: 0.03
-         orbit: {a_px: 14022.0}
+         orbit: {a_px: 140.0}
          profile:
            - {offset_km: -400.0, level: 0.0}
            - {offset_km: 0.0, level: 1.0}

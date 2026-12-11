@@ -5161,8 +5161,9 @@ and ``navigable`` (default false). The kinds and their shape keys:
   radial wavelength ``wavelength_px`` and radial e-folding length
   ``density_wave_damping_px``: a density-wave train, typically non-navigable
   clutter riding on a sheet.
-- ``envelope`` — a profile centered on the orbit radius that has no catalog edge, so a
-  fit has none to lock onto. Its peak optical depth is ``tau``. A Gaussian envelope sets its full width at half
+- ``envelope`` — a profile drawn about the orbit radius that has no catalog edge, so a
+  fit has none to lock onto. Its peak optical depth is ``tau``. A Gaussian envelope is centered on the
+  orbit and sets its full width at half
   maximum with ``fwhm_px`` or ``fwhm_km``, and it is exactly zero past eight standard
   deviations, where it is 1e-14 of its peak. A tabulated envelope sets ``profile``, a
   list of ``{offset_px, level}`` or ``{offset_km, level}`` samples whose offsets (positive
