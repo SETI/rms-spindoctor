@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 7
-exposure_sec: 1.0
+exposure_sec: 0.38
+# The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C to A ring: the most common
+# broadband combination and its median exposure among 4604 real frames (Cassini ISS index
+# tables, gain state 2).
+detector:
+  filter: CL1+CL2
 # A flat (rank-1) face-on ring_system ringlet: the ring center sits
 # ~50000 px off-frame to the left, so the two edges crossing the FOV are
 # straight to well under the 1 px FLAT_CURVATURE_THRESHOLD_PX (sagitta

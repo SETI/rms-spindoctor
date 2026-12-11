@@ -51,25 +51,35 @@ classification is the top-level ``status_error`` and the evidence is
 
 ``missing_spice_data``
     The load raised a SPICE coverage error (``CKINSUFFDATA``, ``SPKINSUFFDATA``,
-    or ``NOFRAMECONNECT``). The document records no epoch of its own, since an
-    epoch is the midtime of the observation the load never built, but the
-    exception text gives both the frame and the epoch. Check that the kernel set
-    covers that epoch: attitude gaps in reconstructed C-kernels are the common
-    case, and an epoch outside every loaded CK's coverage bounds cannot be
-    navigated at all.
+    or ``NOFRAMECONNECT``). No host checks the pointing when it reads an image,
+    so the error comes from ``cspyce`` when the observation is first used, which
+    is while the reader builds it. The document does not record an epoch of its own,
+    since an epoch is the midtime of the observation the load never built, but
+    the exception text gives both the frame and the epoch. Check that the kernel
+    set covers that epoch: attitude gaps in reconstructed C-kernels are the
+    common case, and an epoch outside every loaded CK's coverage bounds cannot
+    be navigated at all.
 
 ``image_read_error``
-    Any other load failure -- a truncated, corrupt, or absent file. The
+    The load raised any other ``OSError`` or ``RuntimeError``, a subclass of
+    ``oops.host.HostError``, or an ``oops.OopsValueError`` -- a truncated, corrupt,
+    or absent file, a label that could not be retrieved, a PDS3 label that rms-oops
+    cannot parse, or a file whose labels lack a value needed by the host, such as
+    the exposure. rms-oops reports an unparsable label as an ``OopsValueError`` that
+    gives the label's path, and a host reports a missing value as a ``HostError``. The
     exception text is the reader's own message; verify the holdings path in
     ``observation.image_path`` exists and is readable.
 
 ``internal_error``
     Navigating the image raised an exception the orchestrator does not turn
-    into a result: in provenance or context construction, the
-    corrected-pointing computation, the summary PNG, or a defect anywhere
-    between. ``status_exception`` carries the exception type and message and
-    ``status_traceback`` carries the traceback, which the per-image log
-    repeats; the run goes on to the next image. A model or technique that raised is recorded instead as
+    into a result: in the load itself, when the exception is of any other
+    class, such as a ``ValueError`` from a reader that refuses the product; in
+    provenance or context construction, the corrected-pointing computation, the
+    summary PNG, or a defect anywhere between. ``status_exception`` carries the
+    exception type and message and ``status_traceback`` carries the traceback. The
+    run's log repeats the traceback of an exception raised in the load, and the
+    per-image log repeats that of one raised after it; the run goes on to the next
+    image. A model or technique that raised is recorded instead as
     ``status_reason`` ``internal_error`` on a ``failed`` document, with the
     component named in its ``internal_error`` block.
 
