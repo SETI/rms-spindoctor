@@ -371,9 +371,12 @@ class FieldRow(QWidget):
         renderer's or a blank.
 
         A change of the value control's limits redraws its number, so a caller that
-        changes them shows the row's value again.
+        changes them shows the row's value again.  A row checked while the scene is
+        refused stays blank until the operator types its value.
         """
-        if self.is_set():
+        if self._awaiting:
+            self._show_blank()
+        elif self.is_set():
             self._show(self.value())
         else:
             self._show_unset()

@@ -18,6 +18,8 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
+from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
+
 from spindoctor.sim.scene.idealized_ring import RING_SHAPE_KEYS
 from spindoctor.sim.scene.truth_ring import RingFeature
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -337,7 +339,7 @@ def test_checking_an_integer_row_writes_an_integer(model: Any) -> None:
     _loaded(model, _FULL_RING_SYSTEM)
     row = model.object_tabs.ring_system_panel.controls.all_rows()['azimuthal.spokes.count']
     row.set_check.setChecked(False)
-    row.set_check.setChecked(True)
+    set_row(row)
     assert isinstance(model.sim_params['ring_system']['azimuthal']['spokes']['count'], int)
 
 
