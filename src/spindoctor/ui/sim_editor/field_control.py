@@ -549,6 +549,11 @@ class ListBox(QWidget):
             # the editor's tabs.
             box.setMinimumWidth(_LIST_ITEM_MIN_WIDTH)
             box.valueChanged.connect(lambda _value, index=index: self._on_item_changed(index))
+            # A number typed into a blank item may equal the number the blank replaced,
+            # which changes no value, so the typing itself counts as an edit.
+            editor = box.lineEdit()
+            if editor is not None:
+                editor.textEdited.connect(lambda _text, index=index: self._on_item_typed(index))
             row, column = divmod(index, _LIST_ITEMS_PER_ROW)
             layout.addWidget(box, row, column)
             self.items.append(box)
@@ -569,6 +574,18 @@ class ListBox(QWidget):
         self._edited.add(index)
         self.valueChanged.emit()
 
+    def _on_item_typed(self, index: int) -> None:
+        """Count an item as edited when the operator types into it, and tell the row.
+
+        Parameters:
+            index: The item whose text was edited.
+        """
+        if index in self._edited:
+            return
+        self._edited.add(index)
+        self._displayed[index] = self.items[index].value()
+        self.valueChanged.emit()
+
     def value(self) -> list[Any]:
         """The values shown, in list order, with an item not edited since it was shown exact."""
         return [
@@ -577,6 +594,10 @@ class ListBox(QWidget):
             else box.value()
             for index, box in enumerate(self.items)
         ]
+
+    def is_complete(self) -> bool:
+        """Whether the operator has edited every item since the list was shown."""
+        return len(self._edited) == len(self.items)
 
     def setValue(self, values: Sequence[Any]) -> None:
         """Show ``values``, one per item.

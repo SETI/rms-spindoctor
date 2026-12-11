@@ -20,6 +20,7 @@ except (ImportError, OSError) as exc:
 
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
 
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized_ring import RING_SHAPE_KEYS
 from spindoctor.sim.scene.truth_ring import RingFeature
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -454,3 +455,14 @@ def test_renaming_the_ring_planet_refreshes_the_planet_row_and_survives_a_ring_e
     center = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_v']
     center.editor.setValue(center.editor.value() + 1.0)
     assert scene['ring_system']['planet'] == 'TITAN'
+
+
+def test_a_refusal_blanks_an_unset_feature_row(model: Any) -> None:
+    """A refusal shown for a ring feature blanks a row whose renderer's value is unknown."""
+    system = copy.deepcopy(_FULL_RING_SYSTEM)
+    del system['features'][1]['name']
+    _loaded(model, system)
+    panel = model.object_tabs.ring_panels[1]
+    assert panel.rows()['name'].editor.text() != ''
+    panel.show_refusal(SimSceneValidationError('scene: ring_system.features[1].tau: refused'))
+    assert panel.rows()['name'].editor.text() == ''

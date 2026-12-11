@@ -216,8 +216,9 @@ def test_a_list_row_writes_its_values(model: Any) -> None:
     _enable(model, 'cutout_window')
     row = _row(model, 'cutout_window', 'rect')
     row.set_check.setChecked(True)
-    row.editor.items[0].setValue(7)
-    assert model.sim_params['artifacts']['cutout_window']['rect'] == [7, 75, 35, 105]
+    for item, value in zip(row.editor.items, (7, 76, 36, 106), strict=True):
+        item.setValue(value)
+    assert model.sim_params['artifacts']['cutout_window']['rect'] == [7, 76, 36, 106]
 
 
 def test_editing_one_list_item_keeps_the_others_exact(model: Any) -> None:
@@ -828,3 +829,40 @@ def test_a_set_key_can_be_cleared_while_the_scene_is_refused(model: Any) -> None
     _refuse(model)
     _row(model, 'truncated_frame', 'lines').set_check.setChecked(False)
     assert 'lines' not in model.sim_params['artifacts']['truncated_frame']
+
+
+def test_a_checked_blank_list_waits_for_every_item(model: Any) -> None:
+    """Typing one item of a checked blank list leaves the key out until all are typed."""
+    _load(model, {**_REFUSED_512, 'artifacts': {'cutout_window': {'probability': 1.0}}})
+    _effective(model)
+    _refuse(model)
+    row = _row(model, 'cutout_window', 'rect')
+    row.set_check.setChecked(True)
+    row.editor.items[0].setValue(10)
+    assert 'rect' not in model.sim_params['artifacts']['cutout_window']
+
+
+def test_a_checked_blank_list_is_written_once_every_item_is_typed(model: Any) -> None:
+    """The list is written with the typed items once each has been typed."""
+    _load(model, {**_REFUSED_512, 'artifacts': {'cutout_window': {'probability': 1.0}}})
+    _effective(model)
+    _refuse(model)
+    row = _row(model, 'cutout_window', 'rect')
+    row.set_check.setChecked(True)
+    for item, value in zip(row.editor.items, (10, 60, 20, 90), strict=True):
+        item.setValue(value)
+    assert model.sim_params['artifacts']['cutout_window']['rect'] == [10, 60, 20, 90]
+
+
+def test_typing_the_number_a_blank_item_replaced_counts_as_input(model: Any) -> None:
+    """Typing into every blank item writes the list, even when a number equals the old one."""
+    _load(model, {**_REFUSED_512, 'artifacts': {'cutout_window': {'probability': 1.0}}})
+    _effective(model)
+    _refuse(model)
+    row = _row(model, 'cutout_window', 'rect')
+    row.set_check.setChecked(True)
+    # The old numbers are 128, 384, 128, 384, so typing them leaves each value as it was.
+    for item, value in zip(row.editor.items, (128, 384, 128, 384), strict=True):
+        item.setValue(value)
+        item.lineEdit().textEdited.emit(str(value))
+    assert model.sim_params['artifacts']['cutout_window']['rect'] == [128, 384, 128, 384]

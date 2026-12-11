@@ -357,6 +357,9 @@ class RingFeaturePanel:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
+        if error is not None:
+            for _, controls in self.groups:
+                controls.show_refused()
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""

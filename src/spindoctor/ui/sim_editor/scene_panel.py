@@ -581,6 +581,10 @@ class FieldRow(QWidget):
         """Pass an edit of a set key on, which replaces the value loaded for it."""
         if not self.is_set():
             return
+        if self._awaiting and isinstance(self.editor, ListBox) and not self.editor.is_complete():
+            # A list stays pending until every blank item has its own input, since
+            # the items not typed yet still hold the numbers the blank replaced.
+            return
         self._awaiting = False
         self._drop_unselected_extras()
         editor = self.editor
