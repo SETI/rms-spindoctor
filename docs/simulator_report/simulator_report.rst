@@ -1475,8 +1475,8 @@ pixel; the distance-transform techniques carry a larger sub-pixel residual:
 
 - **The disc recovers to 0.06 to 0.08 px and the blob to 0.012 to 0.020 px** on the
   dense fractional sweep, a steady error at every offset. A zero shift between identical
-  frames recovers the disc exactly at ``(0, 0)`` -- the self-consistency floor (not
-  accuracy), a reproducibility bound rather than a real-frame result.
+  frames recovers the disc exactly at ``(0, 0)``. That is a zero-shift baseline, the
+  self-consistency floor (not accuracy); it does not bound recovery at other offsets.
 - **The ring edge holds a ~0.03 px residual** and **the limb a ~0.23 px residual**
   across the dense sweep. Both are distance-transform effects that vary with the
   sub-pixel phase. On a Lambert body the limb's is 0.22 px, and the Lambert
@@ -1484,9 +1484,9 @@ pixel; the distance-transform techniques carry a larger sub-pixel residual:
   0.02 px. See :doc:`/dev_guide/dev_guide_techniques_body_limb` for the
   mechanism.
 - **The haze symmetry fit holds a recovery error of about 1.0 px** across the dense
-  sweep, the same at every step. The rendered haze limb is not the circle the fit
+  sweep, the same at every step. The rendered haze limb is not the circle that the fit
   assumes, so this is a simulated recovery error under that mismatch rather than the
-  self-consistency floor this section measures elsewhere. The whole residual lies
+  self-consistency floor that this section measures elsewhere. The whole residual lies
   along the Sun axis, and the error across it is zero at every step. The
   ``titan_haze`` scene renders an opaque haze with multiple scattering, which
   brightens the arc unevenly toward the Sun, so the free-radius circle fit to the
