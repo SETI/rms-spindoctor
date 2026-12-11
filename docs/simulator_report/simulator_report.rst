@@ -2067,7 +2067,7 @@ surface is black, so its first value, a haze that adds no light, leaves a blank 
 its curve shows how bright the haze must be before the body navigates on its edge.
 
 Pointing jitter is swept in two forms that a wider round core cannot make. A Gaussian
-track along v, walked from 0 to 3 px rms, raises the limb error from 0.19 to 0.66 px.
+track along v, walked from 0 to 3 px rms, raises the limb error from 0.30 to 0.52 px.
 Two equally dwelled pointing positions leave every star centered half their
 separation from where the navigator predicts it, and the recovered error follows that
 half separation to 1.00 px at 2 px; at 4 px the navigator fails. The amplitudes are a

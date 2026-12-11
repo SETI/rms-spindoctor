@@ -6,13 +6,14 @@ from typing import Any, cast
 
 import numpy as np
 from tests.packaged_sections import NavConfigWith
+from tests.shims import OopsSeam
 
 from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.nav_model_rings import NavModelRings
 
 
-class _FakeJupiterObs:
+class _FakeJupiterObs(OopsSeam):
     """Observation stand-in exposing what ring-model selection inspects."""
 
     closest_planet = 'JUPITER'
@@ -56,7 +57,7 @@ def test_rings_selection_honors_config_override(nav_config_with: NavConfigWith) 
     assert instances[0]._config is config
 
 
-class _FakeSaturnObs:
+class _FakeSaturnObs(OopsSeam):
     """Observation stand-in with an inventory for body-model selection."""
 
     closest_planet = 'saturn'
@@ -86,11 +87,19 @@ def test_body_selection_uses_config_satellite_catalog(nav_config_with: NavConfig
     # satellite: only Saturn remains.
     config = _config_with_titan_only_satellites(nav_config_with)
     instances = NavModelBody.instances_for_obs(cast(Any, _FakeSaturnObs()), config=config)
-    assert sorted(m.name for m in instances) == ['body:saturn']
+    assert sorted(m.name for m in instances) == ['body:SATURN']
     default_instances = NavModelBody.instances_for_obs(
         cast(Any, _FakeSaturnObs()), config=DEFAULT_CONFIG
     )
     assert len(default_instances) > len(instances)
+
+
+def test_candidate_bodies_normalizes_a_lowercase_planet(nav_config_with: NavConfigWith) -> None:
+    # A frame that reports its closest planet in lower case still gets the planet in the
+    # configuration's upper case, followed by that planet's satellites.
+    config = _config_with_titan_only_satellites(nav_config_with)
+    names = _FakeSaturnObs().candidate_bodies(config)
+    assert names == ['SATURN', 'TITAN']
 
 
 def test_body_selection_threads_config_to_instances(nav_config_with: NavConfigWith) -> None:

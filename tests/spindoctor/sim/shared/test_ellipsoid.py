@@ -1,4 +1,4 @@
-"""The shared ellipsoid projection, its normals, and the smooth Lambert render.
+"""The shared ellipsoid projection, its normals, and its coverage.
 
 The projection measures each pixel from its center and rotates it as a hand
 computation does.  A sub-observer latitude turns the ellipsoid as a solid body: a
@@ -7,9 +7,8 @@ body, and the disc center sees the sub-observer latitude.  A cropped projection 
 each pixel's values and its position on the whole grid.  The normals face the way the
 outline does, are perpendicular to the turned surface, lie in the image plane outside
 the limb, and have unit length.
-The Lambert render shades each pixel by its cosine of incidence, leaves the sky and
-the night side dark, and averages its supersampled grid down to the caller's.  The
-coverage is the silhouette a fully lit render draws, whatever the lighting.
+The coverage is the share of each pixel's subpixels inside the limb, whatever the
+lighting.
 """
 
 import math
@@ -22,7 +21,6 @@ from spindoctor.sim.shared.ellipsoid import (
     ellipsoid_coverage,
     ellipsoid_image_normals,
     project_ellipsoid,
-    render_lambert_ellipsoid,
     surface_unit_coords,
 )
 
@@ -290,67 +288,6 @@ def test_normals_are_unit_length_at_every_pixel() -> None:
     normal_v, normal_u, normal_z = ellipsoid_image_normals(_tilted_body())
     length = np.sqrt(normal_v**2 + normal_u**2 + normal_z**2)
     np.testing.assert_allclose(length, 1.0, rtol=0.0, atol=1e-12)
-
-
-def test_render_lambert_ellipsoid_shades_by_incidence() -> None:
-    """Lit head-on, a sphere's pixel is the cosine of incidence at its center."""
-    radius = 20.0
-    projection = project_ellipsoid(
-        (64, 64), (32.0, 32.0), radius, semi_b_px=radius, semi_c_px=radius
-    )
-    image = render_lambert_ellipsoid(projection, illumination_angle=0.0, phase_angle=0.0)
-    r2 = projection.v_coords**2 + projection.u_coords**2
-    cos_i = np.sqrt(np.maximum(0.0, 1.0 - r2 / radius**2))
-    lit = cos_i > 0.02
-    np.testing.assert_allclose(image[lit], cos_i[lit], rtol=0.0, atol=1e-12)
-
-
-def test_render_lambert_ellipsoid_is_dark_outside_the_limb() -> None:
-    """A pixel whose center lies off the body renders 0."""
-    projection = _tilted_body()
-    image = render_lambert_ellipsoid(projection, illumination_angle=1.1, phase_angle=0.5)
-    assert float(image[projection.ellipse_dist_sq > 1.0].max()) == 0.0
-
-
-def test_render_lambert_ellipsoid_averages_the_supersample() -> None:
-    """At full anti-aliasing each pixel is the mean of a 4 x 4 block of a finer render."""
-    coarse = render_lambert_ellipsoid(
-        _tilted_body(anti_aliasing=1.0), illumination_angle=1.1, phase_angle=0.5
-    )
-    fine_projection = project_ellipsoid(
-        (192, 160),
-        (22.3 * 4, 19.6 * 4),
-        14.0 * 4,
-        semi_b_px=10.5 * 4,
-        semi_c_px=12.0 * 4,
-        rotation_z=0.6,
-        sub_observer_lat=0.4,
-    )
-    fine = render_lambert_ellipsoid(fine_projection, illumination_angle=1.1, phase_angle=0.5)
-    np.testing.assert_allclose(
-        coarse, fine.reshape(48, 4, 40, 4).mean(axis=(1, 3)), rtol=0.0, atol=1e-15
-    )
-
-
-def test_render_lambert_ellipsoid_is_dark_on_the_night_side() -> None:
-    """A pixel past the terminator renders 0, as a real airless body's night side does."""
-    radius = 20.0
-    projection = project_ellipsoid(
-        (64, 64), (32.0, 32.0), radius, semi_b_px=radius, semi_c_px=radius
-    )
-    # Lit from the top at 120 deg phase, the half below the center is all night.
-    image = render_lambert_ellipsoid(
-        projection, illumination_angle=0.0, phase_angle=math.radians(120.0)
-    )
-    night = (projection.ellipse_dist_sq < 1.0) & (projection.v_coords > 0.0)
-    assert float(image[night].max()) == 0.0
-
-
-def test_coverage_is_the_fully_lit_silhouette() -> None:
-    """The coverage, which ignores the light, is above 0 on the outline a face-on render draws."""
-    projection = _tilted_body(anti_aliasing=1.0)
-    face_on = render_lambert_ellipsoid(projection, illumination_angle=0.0, phase_angle=0.0)
-    assert np.array_equal(ellipsoid_coverage(projection) > 0.0, face_on > 0.0)
 
 
 def test_coverage_is_the_share_of_subpixels_inside_the_limb() -> None:

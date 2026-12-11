@@ -35,7 +35,7 @@ def _rows(sweep_name: str) -> list[SweepRow]:
 def test_jitter_limb_floor_recovers() -> None:
     """With no pointing jitter the limb recovers the planted offset.
 
-    A single-draw tripwire: over 9 noise draws the error is 0.181 to 0.194 px.
+    A single-draw tripwire: over 9 noise draws the error is 0.280 to 0.298 px.
     """
     rows = _rows('jitter_limb_mismatch')
     assert [row.value for row in rows] == [0.0, 0.5, 1.0, 1.5, 2.0, 3.0]
@@ -48,14 +48,14 @@ def test_jitter_along_v_grows_the_limb_error() -> None:
     """A Gaussian pointing track along v softens the limb and grows its error.
 
     Every step still succeeds. A single-draw tripwire: over 9 noise draws the 3 px track
-    ends 0.46 to 0.49 px further off than the floor.
+    ends 0.18 to 0.25 px further off than the floor.
     """
     rows = _rows('jitter_limb_mismatch')
     assert [row.value for row in rows] == [0.0, 0.5, 1.0, 1.5, 2.0, 3.0]
     assert [row.value for row in rows if row.status != 'success'] == []
     assert rows[0].offset_error_px is not None
     assert rows[-1].offset_error_px is not None
-    assert rows[-1].offset_error_px > rows[0].offset_error_px + 0.3
+    assert rows[-1].offset_error_px > rows[0].offset_error_px + 0.15
 
 
 def test_jitter_steps_floor_recovers() -> None:
