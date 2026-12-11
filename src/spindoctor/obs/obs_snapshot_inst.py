@@ -1,26 +1,172 @@
+import sys
+from collections.abc import Mapping
 from typing import Any
 
+from filecache import FCPath
 from oops.observation import Snapshot
+
+from spindoctor.support.types import PathLike
 
 from .obs_inst import ObsInst
 from .obs_snapshot import ObsSnapshot
 
+# HTTP statuses that say a file does not exist, as opposed to a server that could not
+# answer
+_ABSENT_HTTP_STATUSES = frozenset({404, 410})
+
+
+def _http_status(cause: BaseException) -> int | None:
+    """Return the HTTP status a failed remote request carries, if it carries one.
+
+    A web request's error carries a response with a ``status_code``.  An S3 client
+    error carries its response as a mapping, with the status under
+    ``ResponseMetadata``.  A Google Cloud Storage error carries the status as its
+    ``code``.
+
+    Parameters:
+        cause: The exception behind a failed retrieval.
+
+    Returns:
+        The HTTP status, or None if the exception carries none.
+    """
+    response = getattr(cause, 'response', None)
+    if isinstance(response, Mapping):
+        metadata = response.get('ResponseMetadata')
+        status = metadata.get('HTTPStatusCode') if isinstance(metadata, Mapping) else None
+    else:
+        status = getattr(response, 'status_code', None)
+    if status is None:
+        status = getattr(cause, 'code', None)
+    return status if isinstance(status, int) else None
+
+
+def _is_absence(exc: FileNotFoundError, *, handled: BaseException | None = None) -> bool:
+    """Whether a failure to retrieve a file means that the file does not exist.
+
+    filecache raises FileNotFoundError for a missing file, but for a web server it also
+    raises it for any failed request, such as a timeout, a refused connection or a
+    server error, with the request's exception as the cause.  For S3 it raises it for
+    any client error, such as a denied access, and for Google Cloud Storage for a
+    missing object, in both cases inside the handler of the client's exception, which
+    is then the error's context rather than its cause.  A failure says the file is not
+    there only if nothing caused it, or if the exception behind it carries an HTTP status
+    of 404 or 410.  An exception the caller was already handling when the retrieval
+    began becomes the context of every error raised inside it, so it is not a cause.
+
+    Parameters:
+        exc: The error raised by retrieving the file.
+        handled: The exception the caller was handling when the retrieval began, if any.
+
+    Returns:
+        True if the file does not exist, False if its existence is unknown.
+    """
+    cause = exc.__cause__ if exc.__cause__ is not None else exc.__context__
+    if cause is None or cause is handled:
+        return True
+    return _http_status(cause) in _ABSENT_HTTP_STATUSES
+
+
+def _exists(path: FCPath) -> bool:
+    """Whether a file exists, found by retrieving it.
+
+    Parameters:
+        path: The file, local or remote.
+
+    Returns:
+        True if the file was retrieved, False if the storage confirms it does not exist.
+
+    Raises:
+        OSError: If the retrieval fails with an error that leaves the file's absence
+            unconfirmed, including an error that the storage client raises as its own
+            type, such as a denied access to a Google Cloud Storage bucket, which is
+            chained to the OSError.
+    """
+    handled = sys.exception()
+    try:
+        path.retrieve()
+    except FileNotFoundError as exc:
+        if not _is_absence(exc, handled=handled):
+            raise OSError(f'cannot tell whether {path.as_posix()} exists: {exc}') from exc
+        return False
+    except OSError:
+        raise
+    except Exception as exc:
+        # A storage client's own error, such as a denied access to a Google Cloud
+        # Storage bucket, leaves the file's existence unknown like any failed retrieval
+        raise OSError(f'cannot tell whether {path.as_posix()} exists: {exc}') from exc
+    return True
+
 
 class HostLabel:
-    """Mix-in for an observation whose host keeps the image's label on the snapshot.
+    """Mix-in for an observation whose host keeps the image's metadata on the snapshot.
 
-    The label is declared here rather than on the instrument's class, whose methods
+    The metadata is declared here rather than on the instrument's class, whose methods
     annotate their own results as ``dict`` and would otherwise name this attribute.
     """
 
     dict: dict[Any, Any]
-    """The image's label items, keyed by keyword, as the host read them."""
+    """The image's metadata, merged from every label read by the host, keyed by keyword.
+
+    A value that no label gives has no key.
+    """
 
 
 class ObsSnapshotInst(ObsSnapshot, ObsInst):
     """Mix-in of ObsSnapshot and ObsInst."""
 
     _abstract = True
+
+    @classmethod
+    def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
+        """Return the files that may hold an image file's label, in the order to try them.
+
+        Each instrument knows how the products of its archives are named, so each
+        instrument whose host reads a label defines this.
+
+        Parameters:
+            image: The image file.
+
+        Returns:
+            The candidate label files.
+
+        Raises:
+            NotImplementedError: If the instrument does not define it.
+        """
+        raise NotImplementedError(f'{cls.__name__} does not say where its labels are')
+
+    @classmethod
+    def host_file(cls, image: PathLike, *, label: PathLike | None = None) -> FCPath:
+        """Return the file to give the instrument's host to read an image.
+
+        A host given an image file reads that file alone, so it lacks every value that
+        only the label gives.  Given the label, the host reads the label and the image
+        file together.  The data are the same either way.
+
+        A label given by the caller, as a dataset gives one from an index, is the file
+        read.  Otherwise the first of :meth:`label_files` that exists is read, and the
+        image file alone only if none exists.  A label whose existence cannot be
+        determined, such as one on a web server that does not answer, is an error: reading
+        the image alone would publish less than the label gives, without any record of it.
+
+        Parameters:
+            image: The image file, local or remote.
+            label: The image's label, if the caller knows it.
+
+        Returns:
+            The label if one is given or exists, otherwise the image file.
+
+        Raises:
+            OSError: If a candidate label fails with an error that leaves its absence
+                unconfirmed, including an error that the storage client raises as its
+                own type.
+        """
+        if label is not None:
+            return FCPath(label)
+        image_path = FCPath(image)
+        for candidate in cls.label_files(image_path):
+            if _exists(candidate):
+                return candidate
+        return image_path
 
     def __init__(self, snapshot: Snapshot, **kwargs: Any) -> None:
         """Initializes a new ObsSnapshotInst instance.

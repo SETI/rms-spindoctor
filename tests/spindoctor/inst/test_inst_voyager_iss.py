@@ -1,8 +1,13 @@
 import math
+from pathlib import Path
 
+import host_voyager
+import numpy as np
 import pytest
+from filecache import FCPath
 from tests.config import REQUIRES_EXTERNAL_DATA, URL_VOYAGER_ISS_IO_01
 from tests.packaged_sections import packaged_camera
+from tests.spindoctor.host_stand_ins import HostCall, host_snapshot, place_planets_without_kernels
 from tests.spindoctor.inst.conftest import (
     VicarLabelStandIn,
     bare_observation,
@@ -11,18 +16,14 @@ from tests.spindoctor.inst.conftest import (
 
 import spindoctor.obs.obs_inst_voyager_iss as obstvgiss
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.obs.obs_inst_voyager_iss import (
-    ObsVoyagerISS,
-    _voyager_if_factor,
-    _voyager_spacecraft_digit,
-)
+from spindoctor.obs.obs_inst_voyager_iss import ObsVoyagerISS, _if_data
 
-# The marker is applied per test rather than module-wide: the tests of label strings,
-# clock counts and the star gate fetch nothing, so they run even where the external
-# trees are absent.
+# The marker is applied per test rather than module-wide: the tests of the I/F
+# conversion, clock counts and the star gate fetch nothing, so they run even where the
+# external trees are absent.
 
 # A real LAB03 record (fixed format), captured from a holdings GEOMED image, with the
-# gain state written in.
+# gain state written in; the host keeps the VICAR header as ``header_dict``.
 _LAB03 = 'NA CAMERA  EXP    5760.0 MSEC FILT 2(BLUE  )  {gain} GAIN  SCAN RATE  1:1  C'
 
 
@@ -30,28 +31,24 @@ def _star_obs(
     *,
     spacecraft: str = '2',
     detector: str = 'NAC',
-    filter_name: str = 'CLEAR',
+    filter_name: str | None = 'CLEAR',
     texp: float = 1.0,
     gain: str = 'LO',
 ) -> ObsVoyagerISS:
     """Build a bare observation carrying what the star limit reads."""
-    lab02 = _LAB02_V1 if spacecraft == '1' else _LAB02_V2
     return bare_observation(
         ObsVoyagerISS,
-        VicarLabelStandIn(LAB02=lab02, LAB03=_LAB03.format(gain=gain)),
+        {},
+        subfields={
+            'header_dict': VicarLabelStandIn(LAB03=_LAB03.format(gain=gain)),
+            **({} if filter_name is None else {'filter': filter_name}),
+        },
+        spacecraft=int(spacecraft),
         detector=detector,
-        filter=filter_name,
         texp=texp,
         _config=DEFAULT_CONFIG,
         _camera_block=packaged_camera('voyager_iss', f'vgiss_{spacecraft}_{detector.lower()}'),
     )
-
-
-# Real Voyager VICAR LAB02 records (fixed-format strings; index 4 is the
-# spacecraft digit).  Captured from a holdings GEOMED image.
-_LAB02_V1 = 'VGR-1   FDS 20621.33   PICNO 1326J2-002   SCET 79.189 16:08:47         C'
-_LAB02_V2 = 'VGR-2   FDS 20621.33   PICNO 1326J2-002   SCET 79.189 16:08:47         C'
-_LABEL3 = 'FOR (I/F)*10000., MULTIPLY DN VALUE BY               1.00000'
 
 
 @REQUIRES_EXTERNAL_DATA
@@ -62,64 +59,32 @@ def test_voyager_iss_basic() -> None:
 
 @REQUIRES_EXTERNAL_DATA
 def test_voyager_iss_metadata_spacecraft_lid() -> None:
-    """Public metadata derives the instrument-host LID from LAB02."""
+    """Public metadata derives the instrument-host LID from the host's spacecraft."""
     obs = obstvgiss.ObsVoyagerISS.from_file(URL_VOYAGER_ISS_IO_01)
     meta = obs.get_public_metadata()
-    # The IO test image is a Voyager 2 (VGR-2) frame.
+    # The IO test image is a Voyager 2 frame.
     assert meta['instrument_host_lid'].endswith('spacecraft.vg2')
 
 
-def test_spacecraft_digit_voyager1() -> None:
-    """A VGR-1 LAB02 record yields spacecraft digit '1'."""
-    assert _voyager_spacecraft_digit(_LAB02_V1) == '1'
+def test_the_data_are_scaled_to_if_by_the_hosts_factor() -> None:
+    """The data are multiplied by the host's ``if_scale``, and by nothing else."""
+    data = np.array([[100, 200]], dtype=np.uint8)
+    if_data = _if_data(data, {'if_scale': 0.0003345, 'spacecraft': 1, 'planet': 'SATURN'})
+    assert if_data == pytest.approx(np.array([[0.03345, 0.0669]]), rel=1e-12)
 
 
-def test_spacecraft_digit_voyager2() -> None:
-    """A VGR-2 LAB02 record yields spacecraft digit '2'."""
-    assert _voyager_spacecraft_digit(_LAB02_V2) == '2'
+def test_an_image_with_no_if_factor_is_refused() -> None:
+    """A product for which no label read by the host gives an I/F factor is refused."""
+    data = np.array([[100]], dtype=np.uint8)
+    with pytest.raises(ValueError, match='no label of the image gives an I/F factor'):
+        _if_data(data, {'spacecraft': 2, 'planet': 'JUPITER'})
 
 
-def test_spacecraft_digit_too_short_raises() -> None:
-    """A LAB02 string shorter than 5 chars raises a clear ValueError."""
-    with pytest.raises(ValueError, match='Unexpected Voyager LAB02 format'):
-        _voyager_spacecraft_digit('VGR')
-
-
-def test_spacecraft_digit_non_string_raises() -> None:
-    """A non-string LAB02 value raises a clear ValueError."""
-    with pytest.raises(ValueError, match='Unexpected Voyager LAB02 format'):
-        _voyager_spacecraft_digit(None)
-
-
-def test_spacecraft_digit_unknown_id_raises() -> None:
-    """A LAB02 with an out-of-range spacecraft id raises ValueError."""
-    bad = 'VGR-3   FDS 20621.33'
-    with pytest.raises(ValueError, match='expected 1 or 2'):
-        _voyager_spacecraft_digit(bad)
-
-
-def test_if_factor_parses_value() -> None:
-    """A well-formed LABEL3 yields its trailing numeric factor."""
-    assert _voyager_if_factor(_LABEL3) == 1.0
-
-
-def test_if_factor_missing_phrase_raises() -> None:
-    """A LABEL3 lacking the fixed phrase raises a clear ValueError."""
-    with pytest.raises(ValueError, match='Unexpected Voyager LABEL3 format'):
-        _voyager_if_factor('SOME OTHER LABEL 1.0')
-
-
-def test_if_factor_non_numeric_remainder_raises() -> None:
-    """A LABEL3 whose remainder is not numeric raises a clear ValueError."""
-    bad = 'FOR (I/F)*10000., MULTIPLY DN VALUE BY    NOT_A_NUMBER'
-    with pytest.raises(ValueError, match='Unexpected Voyager LABEL3 format'):
-        _voyager_if_factor(bad)
-
-
-def test_if_factor_non_string_raises() -> None:
-    """A non-string LABEL3 value raises a clear ValueError."""
-    with pytest.raises(ValueError, match='Unexpected Voyager LABEL3 format'):
-        _voyager_if_factor(None)
+def test_the_spacecraft_digit_is_the_hosts_spacecraft() -> None:
+    """The spacecraft digit is the host's ``spacecraft`` subfield, as text."""
+    obs = object.__new__(ObsVoyagerISS)
+    obs.spacecraft = 1
+    assert obs.spacecraft_digit == '1'
 
 
 @pytest.mark.parametrize(
@@ -173,6 +138,12 @@ def test_a_filter_the_camera_lacks_is_refused() -> None:
         _star_obs(filter_name='SODIUM').star_max_usable_vmag()
 
 
+def test_a_label_without_a_filter_is_refused() -> None:
+    """A host that does not give a filter gives the tables an empty one, which they lack."""
+    with pytest.raises(ValueError, match=r"filter_mag_offset has no entry for the filter ''"):
+        _star_obs(filter_name=None).star_max_usable_vmag()
+
+
 def test_a_label_without_a_gain_state_is_refused() -> None:
     """The limit needs the gain state, so a LAB03 record without one is refused."""
     with pytest.raises(ValueError, match='NAC label does not give a gain state in LAB03'):
@@ -198,13 +169,13 @@ def test_a_block_without_a_color_term_sees_v() -> None:
 
 @REQUIRES_EXTERNAL_DATA
 def test_voyager_iss_reports_spacecraft_digit() -> None:
-    """The spacecraft digit is read from the image label."""
+    """The spacecraft digit comes from the host."""
     obs = obstvgiss.ObsVoyagerISS.from_file(URL_VOYAGER_ISS_IO_01)
     assert obs.spacecraft_digit == '2'
 
 
 def test_the_published_counts_are_fractional_leading_units_with_no_midtime() -> None:
-    """The label's counts are published in the clock's leading units, with no midtime.
+    """The host's counts are published in the clock's leading units, with no midtime.
 
     C1480500_GEOMED's label counts, 14804:59:784 and 14805:00:001, cross a leading
     unit.  A frame is 1/60 of a leading unit, and a line, counted from 1, is 1/800 of a
@@ -213,10 +184,14 @@ def test_the_published_counts_are_fractional_leading_units_with_no_midtime() -> 
     """
     obs = bare_observation(
         ObsVoyagerISS,
-        VicarLabelStandIn(LAB02=_LAB02_V1),
+        {},
+        spacecraft=1,
         detector='WAC',
-        filter='CLEAR',
-        _label_clock_counts=('14804:59:784', '14805:00:001'),
+        subfields={
+            'filter': 'CLEAR',
+            'spacecraft_clock_start_count': '14804:59:784',
+            'spacecraft_clock_stop_count': '14805:00:001',
+        },
     )
     start, midtime, end = published_clock_counts(obs)
     assert start == pytest.approx(14804 + 59 / 60 + (784 - 1) / (60 * 800), abs=1e-9)
@@ -224,12 +199,31 @@ def test_the_published_counts_are_fractional_leading_units_with_no_midtime() -> 
     assert end == pytest.approx(14805.0, abs=1e-9)
 
 
+def test_an_image_read_without_its_label_publishes_no_start_count() -> None:
+    """The VICAR header gives only the stop count, so without the label there is no start."""
+    obs = bare_observation(
+        ObsVoyagerISS,
+        {},
+        spacecraft=1,
+        detector='WAC',
+        subfields={'filter': 'CLEAR', 'spacecraft_clock_stop_count': '14805:00:001'},
+    )
+    assert published_clock_counts(obs) == [None, None, pytest.approx(14805.0, abs=1e-9)]
+
+
+def test_an_image_with_no_filter_publishes_no_filters() -> None:
+    """When no label gives the filter, no filter is published."""
+    obs = bare_observation(ObsVoyagerISS, {}, spacecraft=2, detector='NAC', subfields={})
+    assert obs.get_public_metadata()['filters'] == []
+
+
 @REQUIRES_EXTERNAL_DATA
 def test_voyager_iss_metadata_clock_counts_are_the_pds3_labels() -> None:
     """The published clock counts are those of the PDS3 label beside the image.
 
-    The IO test image's PDS3 label gives 20621:32:798 and 20621:33:001; the VICAR label
-    the observation keeps carries neither.
+    The IO test image's PDS3 label gives 20621:32:798 and 20621:33:001.  The VICAR
+    header gives the stop count alone, so the start count comes from the host's read of
+    the label.
     """
     obs = obstvgiss.ObsVoyagerISS.from_file(URL_VOYAGER_ISS_IO_01)
     meta = obs.get_public_metadata()
@@ -239,3 +233,24 @@ def test_voyager_iss_metadata_clock_counts_are_the_pds3_labels() -> None:
         None,
         pytest.approx(20621 + 33 / 60, abs=1e-9),
     ]
+
+
+def test_the_reader_scales_the_hosts_image_by_its_factor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reader hands the host the label, and scales the image returned by the host."""
+    place_planets_without_kernels(monkeypatch)
+    raw = np.full((1000, 1000), 200, dtype=np.uint8)
+    snapshot = host_snapshot(raw, if_scale=0.0003345, spacecraft=1, planet='SATURN', detector='NAC')
+    host = HostCall(snapshot)
+    monkeypatch.setattr(host_voyager.VoyagerISS, 'from_file', host)
+    label = tmp_path / 'C3421729_GEOMED.LBL'
+    obs = ObsVoyagerISS.from_file(tmp_path / 'C3421729_GEOMED.IMG', label=label)
+    assert (host.args, host.kwargs) == ((FCPath(label),), {})
+    assert float(obs.data[0, 0]) == pytest.approx(0.0669, rel=1e-12)
+
+
+def test_a_voyager_iss_label_is_beside_its_image_with_the_suffix_lbl() -> None:
+    """A Voyager ISS image file's label has the image's name and the suffix .LBL."""
+    image = FCPath('volume/data/C2783018_GEOMED.IMG')
+    assert ObsVoyagerISS.label_files(image) == (FCPath('volume/data/C2783018_GEOMED.LBL'),)

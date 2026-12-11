@@ -7,6 +7,7 @@ from typing import Any
 import host_cassini
 import numpy as np
 from filecache import FCPath
+from oops.host import is_pds3_null
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.support.sclk import exposure_counts, fractional_count
@@ -117,20 +118,35 @@ The names are the dictionary's rather than the label's so that one navigation do
 says the same thing whether it was built from a PDS3 volume or from a PDS4 source
 bundle, and whether the image file was raw or calibrated.
 
-A keyword filling several attributes is split by position, which is the only
-transformation made: ``EXPECTED_MAXIMUM``, ``FILTER_NAME``, ``INST_CMPRS_PARAM``,
-``INST_CMPRS_RATE``, ``OPTICS_TEMPERATURE`` and ``VALID_MAXIMUM`` state their values in
-the label's own order, and each is published as the label states it.  A label stating
-one value for such a keyword fills the first of its attributes and leaves the rest None
-(see :func:`_element`).  Everything else keeps the label's own form: a number stays a
-number, text stays text, and a time stays the label's own text.
+The values are read from the host's ``dict``, which merges the PDS3 label and the VICAR
+header under the PDS3 names, except the two raw-product keywords of
+``_RAW_PRODUCT_KEYWORDS``, which are read from the header.  The host gives each value the
+type given by the label parser, except a time, which it gives as the text written in its
+source.  A set is the one value that cannot be held in a metadata document, and it is
+written as a list (see :func:`_document_value`).  A keyword filling several attributes is
+then split by position: ``EXPECTED_MAXIMUM``, ``FILTER_NAME``, ``INST_CMPRS_PARAM``,
+``INST_CMPRS_RATE``, ``OPTICS_TEMPERATURE`` and ``VALID_MAXIMUM`` give their values in the
+label's own order, and each is published as the host gives it.  A keyword given as one
+value fills the first of its attributes and leaves the rest None (see :func:`_element`).
+Everything else keeps the form given by the host: a number stays a number and text stays
+text.
 
 ``pre-pds_version_number`` is stated by no keyword, which is what its ``None`` keyword
 records; the image's file name states it instead (see :func:`_version_number`).  Every
-other attribute is a keyword the archive's PDS3 labels state, and the label inside a
-calibrated image carries all of them for a tour-era image.  An earlier image's label may
-carry fewer, and an attribute whose keyword such a label does not state is published as
-None, so that the published set is the same for every image.
+other attribute is a keyword stated in the archive's PDS3 labels.  The host leaves out a
+value that no label gives, or that a label writes as a placeholder for a missing value,
+such as ``N/A``, or ``-999`` for a temperature.  Such an attribute is published as None,
+so that the published set is the same for every image.
+"""
+
+_RAW_PRODUCT_KEYWORDS = frozenset({'DESCRIPTION', 'PRODUCT_CREATION_TIME'})
+"""The keywords whose attributes describe the raw image product, read from its header.
+
+The data dictionary's ``limitations`` and ``pds3_product_creation_time`` are the raw
+product's.  The VICAR header of a calibrated image keeps the raw product's values, while
+its PDS3 label gives the calibrated product's own: the calibration's history and the
+date it ran, such as 2019-06-09.  The host's merged ``dict`` takes the label's, so these
+two are read from ``header_dict``, which the host keeps verbatim.
 """
 
 _IMAGE_NAME_VERSION = re.compile(r'^[NW]\d{10}_(\d+)(?:_|\.|$)', re.IGNORECASE)
@@ -163,33 +179,63 @@ def _element(value: Any, index: int) -> Any:
     A keyword stating several values fills the attribute at each position from the value
     written there.  A keyword stating a single value fills the first attribute with it
     and leaves the later ones None, because one value is a reading the label has and the
-    later positions are readings it does not: a label stating ``OPTICS_TEMPERATURE`` as
-    one number states a front optics temperature and no rear one, which is what the
-    two-value form says as well when the rear reading is the ``-999.0`` of a camera with
-    no rear sensor.
+    later positions are readings it does not: ``OPTICS_TEMPERATURE`` given as one number
+    is a front optics temperature and no rear one, which is what the two-value form says
+    as well when its rear reading is missing, as for a camera with no rear sensor.
 
     Parameters:
-        value: What the label states for the keyword, or None when it states nothing.
+        value: What the host gives for the keyword, or None when it gives nothing.
         index: Which position to take, counting from zero.
 
     Returns:
-        The value at that position, as the label states it, or None when the label
-        states nothing reaching it.
+        The value at that position, as the host gives it, or None when nothing reaches
+        that position.
     """
     if not isinstance(value, list | tuple):
         return value if index == 0 else None
     return value[index] if index < len(value) else None
 
 
-def _label_metadata(label: Mapping[str, Any], image_name: str) -> dict[str, Any]:
-    """Return the dictionary attributes an image states, under their own names.
+def _document_value(label: Mapping[str, Any], keyword: str) -> Any:
+    """Return a keyword's value from the host's metadata in a form a document can hold.
 
-    Every attribute ``_LABEL_METADATA`` names is published, so the block has the same
-    shape for every image; one whose keyword the label does not state is None.
+    The host gives a time as the text written in its source, so a time is returned as it
+    is: in the PDS3 label's form, or, for a time taken by the host from the VICAR header
+    alone, in the header's form, ``YYYY-DDDTHH:MM:SS.sssZ``.  A set has no form in a
+    metadata document, so it is written as a list in the label's order, which the label
+    parser keeps under the keyword with ``_list`` appended.  A set taken by the host from
+    the VICAR header has no such list, because the label parser did not read the header,
+    and is written as a sorted list.  Every other value is returned as it is.
 
     Parameters:
-        label: The image's VICAR label items.
+        label: The image's metadata, the host's ``dict``.
+        keyword: The keyword to read.
+
+    Returns:
+        The value, or None when the metadata does not give the keyword.
+    """
+    value = label.get(keyword, None)
+    if isinstance(value, set | frozenset):
+        return label.get(f'{keyword}_list', sorted(value))
+    return value
+
+
+def _label_metadata(
+    label: Mapping[str, Any], image_name: str, *, header: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """Return the dictionary attributes an image states, under their own names.
+
+    Every attribute listed in ``_LABEL_METADATA`` is published, so the block has the same
+    keys for every image; one whose keyword is missing from the metadata is None.  When
+    the host read the VICAR header, the keywords of ``_RAW_PRODUCT_KEYWORDS`` are read
+    from it alone (see there), and are None where it lacks them; every other keyword comes
+    from the merged metadata.
+
+    Parameters:
+        label: The image's metadata, the host's ``dict``.
         image_name: Basename of the image file, which states the version number.
+        header: The image's VICAR header, the host's ``header_dict``, or None when the
+            host did not read it.
 
     Returns:
         The value of each attribute, keyed by that attribute behind
@@ -199,10 +245,15 @@ def _label_metadata(label: Mapping[str, Any], image_name: str) -> dict[str, Any]
     for attribute, keyword, element in _LABEL_METADATA:
         if keyword is None:
             value = _version_number(image_name)
+        elif keyword in _RAW_PRODUCT_KEYWORDS and header is not None:
+            # Never the merged value, which is the calibrated label's own.  header_dict is
+            # verbatim, so it keeps the placeholders left out by the host.
+            raw = header.get(keyword)
+            value = None if is_pds3_null(raw) else raw
         elif element is None:
-            value = label.get(keyword, None)
+            value = _document_value(label, keyword)
         else:
-            value = _element(label.get(keyword, None), element)
+            value = _element(_document_value(label, keyword), element)
         metadata[f'{_METADATA_PREFIX}{attribute}'] = value
     return metadata
 
@@ -263,13 +314,32 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     """The camera, ``'NAC'`` or ``'WAC'``."""
 
     filter1: str
-    """The filter in the first filter wheel, as the label names it."""
+    """The filter in the first filter wheel, as the label gives it.
+
+    Absent, like ``filter2``, unless the labels give both filters.
+    """
 
     filter2: str
     """The filter in the second filter wheel, as the label names it."""
 
-    gain_mode: int | None
-    """The gain state, 0 to 3 for 215, 95, 29 and 12 electrons per DN, or None if unknown."""
+    gain_mode: int
+    """The gain state, 0 to 3 for 215, 95, 29 and 12 electrons per DN; absent if unknown."""
+
+    @classmethod
+    def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
+        """Return the PDS3 label beside a Cassini ISS image file.
+
+        A PDS3 volume of Cassini ISS images gives each image file, raw
+        (``N1454725799_1.IMG``) or calibrated (``N1454725799_1_CALIB.IMG``), a detached
+        label beside it with the same name and the suffix ``.LBL``.
+
+        Parameters:
+            image: The image file.
+
+        Returns:
+            The label file, whether or not it exists.
+        """
+        return (image.with_suffix('.LBL'),)
 
     @staticmethod
     @logged_section('obs', 'LOAD IMAGE')
@@ -278,15 +348,20 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         *,
         config: Config | None = None,
         extfov_margin_vu: tuple[int, int] | None = None,
+        label: PathLike | None = None,
         **kwargs: Any,
     ) -> 'ObsCassiniISS':
         """Creates an ObsCassiniISS from a Cassini ISS image file.
+
+        The host reads the image's PDS3 label together with the image file (see
+        :meth:`label_files`).
 
         Parameters:
             path: Path to the Cassini ISS image file.
             config: Configuration object to use. If None, uses the default configuration.
             extfov_margin_vu: Optional tuple that overrides the extended field of view margins
                 found in the config.
+            label: The image's PDS3 label, if known; otherwise the label beside the image.
             **kwargs: Additional keyword arguments:
 
                 - fast_distortion: Whether to use a fast distortion model.
@@ -296,6 +371,12 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
 
         Returns:
             An ObsCassiniISS object containing the image data and metadata.
+
+        Raises:
+            OSError, RuntimeError: If the SPICE kernels lack data the image needs, such as
+                its pointing, which cspyce reports when the observation is first used.
+            oops.host.HostError: If the host cannot read the image or its label.
+            ValueError: If the configuration has no section for the image's camera.
         """
 
         config = config or DEFAULT_CONFIG
@@ -308,7 +389,9 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         logger.debug(f'  Fast distortion: {fast_distortion}')
         logger.debug(f'  Return all planets: {return_all_planets}')
         obs = host_cassini.CassiniISS.from_file(
-            path, fast_distortion=fast_distortion, return_all_planets=return_all_planets
+            ObsCassiniISS.host_file(path, label=label),
+            fast_distortion=fast_distortion,
+            return_all_planets=return_all_planets,
         )
         # The host inserts the camera and the image as subfields, which the Snapshot it
         # returns does not declare.
@@ -382,9 +465,10 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         Raises:
             ValueError: If the label does not give a known gain state.
         """
-        if self.gain_mode is None or not 0 <= self.gain_mode < len(_GAIN_STATES):
-            raise ValueError(f'ISS label does not give a known gain state: {self.gain_mode!r}')
-        return _GAIN_STATES[self.gain_mode]
+        gain_mode = getattr(self, 'gain_mode', None)
+        if gain_mode is None or not 0 <= gain_mode < len(_GAIN_STATES):
+            raise ValueError(f'ISS label does not give a known gain state: {gain_mode!r}')
+        return _GAIN_STATES[gain_mode]
 
     def saturation_level(self) -> float | None:
         """Return the DN at and above which a pixel of this frame is saturated.
@@ -403,9 +487,10 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             ValueError: If the label does not give a readout mode the camera has.
         """
         mode = self.readout_mode
-        if self.gain_mode is None or not 0 <= self.gain_mode < len(_GAIN_STATES):
+        gain_mode = getattr(self, 'gain_mode', None)
+        if gain_mode is None or not 0 <= gain_mode < len(_GAIN_STATES):
             IMAGE_LOGGER.warning(
-                f'ISS label does not give a known gain state ({self.gain_mode!r}); '
+                f'ISS label does not give a known gain state ({gain_mode!r}); '
                 'using the camera saturation level'
             )
             return self.inst_config.noise.saturation_dn
@@ -511,8 +596,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         consumer correcting that attitude can honor only one of them.
 
         Returns:
-            The ``SHUTTER_MODE_ID`` label value, or None when the label
-            carries none or carries a null.
+            The ``SHUTTER_MODE_ID`` label value, or None when no label gives one.
 
         Raises:
             ValueError: if the label value is not text.  ``str()`` would
@@ -522,8 +606,6 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         if 'SHUTTER_MODE_ID' not in self.dict:
             return None
         value = self.dict['SHUTTER_MODE_ID']
-        if value is None:
-            return None
         if not isinstance(value, str):
             raise ValueError(f'SHUTTER_MODE_ID is not text: {value!r}')
         return value
@@ -531,15 +613,17 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     def get_public_metadata(self) -> dict[str, Any]:
         """Returns the public metadata for Cassini ISS.
 
-        The spacecraft clock counts are the label's start and stop counts, in seconds of
-        the clock with the ticks as a fraction, and their exact mean; each is None when
-        the label carries no counts.
+        The spacecraft clock counts are the host's ``spacecraft_clock_start_count`` and
+        ``spacecraft_clock_stop_count``, in seconds of the clock with the ticks as a
+        fraction, and their exact mean; each is None when no label gives the counts.  The
+        filters are the host's ``filter1`` and ``filter2``, or none when the labels do not
+        give them.
 
-        ``label_metadata`` holds what the image itself states about the exposure, under
+        ``label_metadata`` holds what the image's labels state about the exposure, under
         the names the Cassini data dictionary gives those quantities, so that the block
         reads the same whether the document was built from a PDS3 volume or a PDS4
-        source bundle.  Every attribute is present on every image, and one the image
-        does not state is None.  ``_LABEL_METADATA`` lists them.
+        source bundle.  Every attribute is present on every image, and one the labels
+        do not state is None.  ``_LABEL_METADATA`` lists them.
 
         Returns:
             A dictionary containing the public metadata for Cassini ISS.
@@ -568,12 +652,18 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             'midtime_et': self.midtime,
             'end_time_et': self.time[1],
             **_published_sclk(
-                self.dict.get('SPACECRAFT_CLOCK_START_COUNT', None),
-                self.dict.get('SPACECRAFT_CLOCK_STOP_COUNT', None),
+                self.subfields.get('spacecraft_clock_start_count'),
+                self.subfields.get('spacecraft_clock_stop_count'),
             ),
             'image_shape_xy': self.data_shape_uv,
             'camera': self.camera,
             'exposure_time': self.texp,
-            'filters': [self.filter1, self.filter2],
-            'label_metadata': _label_metadata(self.dict, image_name),
+            'filters': (
+                [self.subfields['filter1'], self.subfields['filter2']]
+                if 'filter1' in self.subfields
+                else []
+            ),
+            'label_metadata': _label_metadata(
+                self.dict, image_name, header=self.subfields.get('header_dict')
+            ),
         }
