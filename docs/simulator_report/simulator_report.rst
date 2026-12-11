@@ -1482,8 +1482,10 @@ pixel; the distance-transform techniques carry a larger sub-pixel residual:
   template's pull toward the Sun on the sweep's lunar-Lambert body adds about
   0.02 px. See :doc:`/dev_guide/dev_guide_techniques_body_limb` for the
   mechanism.
-- **The haze symmetry fit holds a residual of about 1.0 px** across the dense sweep, and
-  it is a floor rather than a fraction-dependent wobble. The whole residual lies
+- **The haze symmetry fit holds a recovery error of about 1.0 px** across the dense
+  sweep, the same at every step. The rendered haze limb is not the circle the fit
+  assumes, so this is a simulated recovery error under that mismatch rather than the
+  self-consistency floor this section measures elsewhere. The whole residual lies
   along the Sun axis, and the error across it is zero at every step. The
   ``titan_haze`` scene renders an opaque haze with multiple scattering, which
   brightens the arc unevenly toward the Sun, so the free-radius circle fit to the
@@ -1508,7 +1510,7 @@ The wide-range sweep confirms each technique recovers across the navigable range
    the body across the full window via its coarse acquisition.
 
 The disc, ring, limb, and star recover with the same accuracy out to their
-ceilings (~48, ~48, ~40, ~20 px). The haze symmetry fit holds its 1.0 px floor
+ceilings (~48, ~48, ~40, ~20 px). The haze symmetry fit holds its 1.0 px recovery error
 flat out to a planted 45 px -- the extended-FOV search margin, not a limit of the
 method: the mirror-correlation scan searches the whole margin and the arc fit
 recenters once, so nothing degrades across the range. The **blob now holds across the navigable
