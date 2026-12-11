@@ -405,14 +405,26 @@ def test_edge_on_line_thinner_than_a_pixel_still_covers_pixels_by_area() -> None
     where the outermost ellipse's minor axis equals the thickness, sin(i) = 0.1 / 84:
     pi (R^2 - r^2) sin(i) = 3.2314 of opacity.  The transmission at tau 1 and that
     elevation is zero wherever the rings cover, so the covered opacity is the covered
-    area.  The render covers 85 percent of it (measured: 2.7488).  The shortfall lies in
+    area.  The render covers 76 percent of it (measured: 2.4614).  The shortfall lies in
     the columns toward the ends of the ellipse, where a boundary curves within one pixel,
     and the footprint integration treats each footprint as a straight interval along the
     radial direction.  The figure is the measured one, and a footprint integration that
     follows the curve would raise it toward 3.2314.
     """
     covered = float(np.sum(1.0 - _edge_on_maps(0.1).transmission))
-    assert covered == pytest.approx(2.7488, rel=1e-3)
+    assert covered == pytest.approx(2.4614, rel=1e-3)
+
+
+def test_edge_on_line_thinner_than_a_pixel_ends_at_the_outer_edge() -> None:
+    """A plane 0.1 px thick covers its columns inside the outer edge and none beyond it.
+
+    The ringlet ends 42 px from the center, which lies between columns 47 and 48, so columns
+    91 and above lie outside it, and so do columns 4 and below.
+    """
+    opacity = 1.0 - _edge_on_maps(0.1).transmission
+    assert float(np.max(opacity[:, 7:90])) > 0.0
+    assert float(np.max(opacity[:, 91:])) == 0.0
+    assert float(np.max(opacity[:, :4])) == 0.0
 
 
 def test_edge_on_system_with_no_thickness_draws_nothing() -> None:

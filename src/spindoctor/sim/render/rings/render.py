@@ -374,6 +374,13 @@ def render_ring_system(
                 # A pixel above the horizon sees past the ring plane; its radius is
                 # infinite, which an outward edge's unbounded band would take in.
                 sel &= np.isfinite(r_sub)
+            else:
+                # The footprint margin lets a pixel whose center lies beyond the feature
+                # take part, since its footprint may reach in.  Along a nearly edge-on
+                # plane the margin is far wider than the plane, and the footprint reaches
+                # the feature only if the pixel itself lies within the feature's radius.
+                floor = _pixel_floor_radius(sub_v, sub_u, center_v, center_u)
+                sel &= floor <= hi - footprint_margin
             if not bool(np.any(sel)):
                 continue
             r_sel = r_sub[sel]
@@ -675,6 +682,35 @@ def _ring_plane_grid(
             xy[0][rows] = x_rows
             xy[1][rows] = y_rows
     return r, lam, radial_scale, xy
+
+
+def _pixel_floor_radius(
+    rows: slice, columns: slice, center_v: float, center_u: float
+) -> NDArrayFloatType:
+    """The distance from the ring center to the nearest point of each pixel.
+
+    An orthographic view never draws the ring plane larger than it is, so no point of a
+    pixel has a ring-plane radius below its image distance from the ring center: along the
+    major axis one pixel is one unit of radius, and the minor axis only lengthens it.
+
+    Parameters:
+        rows: The grid rows to cover.
+        columns: The grid columns to cover.
+        center_v: Ring-system center v on the render grid.
+        center_u: Ring-system center u on the render grid.
+
+    Returns:
+        The distance, in render-grid pixels, per pixel of the rows and columns.
+    """
+    dv = np.arange(rows.start, rows.stop, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v
+    du = (
+        np.arange(columns.start, columns.stop, dtype=np.float64)
+        + PIXEL_CENTER_TO_CORNER_PX
+        - center_u
+    )
+    near_v = np.maximum(np.abs(dv) - FOOTPRINT_HALF_WIDTH_PX, 0.0)
+    near_u = np.maximum(np.abs(du) - FOOTPRINT_HALF_WIDTH_PX, 0.0)
+    return np.hypot(near_v[:, np.newaxis], near_u[np.newaxis, :])
 
 
 @dataclass(frozen=True)
