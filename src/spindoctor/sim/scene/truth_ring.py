@@ -277,13 +277,13 @@ class RingFeature(IdealizedRingFeature):
             RuleError: If the drawn outer edge is not outside the drawn inner edge at every
                 sampled longitude.
         """
+        # Only the ringlet and gap members carry an outer orbit; the other kinds are
+        # one edge, with nothing to cross.
         outer = getattr(self, 'outer_orbit', None)
         if outer is None:
             return
         error = self.orbit_error
-        shift = (
-            0.0 if error is None or error.delta_long_peri_deg is None else error.delta_long_peri_deg
-        )
+        shift = 0.0 if error is None else float(declared_value(error, 'delta_long_peri_deg'))
         gap = min(
             self._drawn_radius(outer, longitude, delta_a, delta_ae, shift)
             - self._drawn_radius(self.orbit, longitude, delta_a, delta_ae, shift)

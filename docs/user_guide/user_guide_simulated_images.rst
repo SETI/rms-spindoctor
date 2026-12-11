@@ -578,8 +578,9 @@ it out. A single feature can set its own, as the thicker F ring would. The thick
 only when the ring plane is seen, or lit, nearly edge-on. Seen exactly edge-on, with
 ``opening_deg_obs`` of 0, the rings draw a line as wide as the thickness, and a line
 thinner than a pixel still brightens the pixels it crosses, in proportion to the part of
-each pixel it covers. With the Sun exactly in the ring plane the rings are drawn nearly
-invisible. The thickest feature sets the thickness of the whole line.
+each pixel it covers. With the Sun exactly in the ring plane and the observer above it,
+the rings are drawn nearly invisible; when the observer is in the plane too, the line
+stays bright. The thickest feature sets the thickness of the whole line.
 
 .. code-block:: yaml
 

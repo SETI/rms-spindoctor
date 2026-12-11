@@ -348,24 +348,49 @@ def _edge_on_maps(thickness_km: float) -> render_module.RingSystemMaps:
 def test_edge_on_system_draws_a_line_of_its_thickness() -> None:
     """A plane seen exactly edge-on, 6 px thick, covers 6 rows of pixels."""
     rows = np.flatnonzero(_edge_on_maps(6.0).mask.any(axis=1))
-    assert rows.size == pytest.approx(6, abs=1)
+    assert rows.size == 6
 
 
 def test_edge_on_line_is_centered_on_the_ring_center() -> None:
     """The edge-on line is symmetric about the ring center's row."""
     rows = np.flatnonzero(_edge_on_maps(6.0).mask.any(axis=1))
-    assert float(rows[0] + rows[-1] + 1) == pytest.approx(96.0, abs=1.0)
+    assert float(rows[0] + rows[-1] + 1) == 96.0
 
 
 def test_edge_on_line_thinner_than_a_pixel_still_covers_pixels_by_area() -> None:
     """A plane 0.1 px thick takes up its area, pi (R^2 - r^2) sin(i), of opacity.
 
     The area is that of the annulus from 30 to 42 px, foreshortened to the elevation
-    where the outermost ellipse's minor axis equals the thickness, sin(i) = 0.1 / 84.
+    where the outermost ellipse's minor axis equals the thickness, sin(i) = 0.1 / 84.  The
+    transmission at tau 1 and that elevation covers 85 percent of that area (measured:
+    2.7488 against 3.2314), since exp(-tau / mu) is not linear in the covered fraction.
     """
     covered = float(np.sum(1.0 - _edge_on_maps(0.1).transmission))
-    expected = math.pi * (42.0**2 - 30.0**2) * 0.1 / 84.0
-    assert covered == pytest.approx(expected, rel=0.25)
+    assert covered == pytest.approx(2.7488, rel=1e-3)
+
+
+def test_edge_on_system_with_no_thickness_draws_nothing() -> None:
+    """A plane of thickness 0 seen exactly edge-on has no width and covers no pixel."""
+    maps = _edge_on_maps(0.0)
+    assert bool(np.all(np.isfinite(maps.intensity)))
+    assert bool(np.all(np.isfinite(maps.transmission)))
+    assert not bool(maps.mask.any())
+
+
+def test_moonlet_only_system_lit_edge_on_stays_finite() -> None:
+    """A system with only moonlets, with the Sun in the ring plane, emits no ring light."""
+    moonlet = {'a_px': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([], b_obs=30.0, moonlets=[moonlet]),
+        opening_deg_sun=0.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert bool(np.all(np.isfinite(maps.intensity)))
+    assert bool(np.all(np.isfinite(maps.transmission)))
 
 
 def test_edge_on_line_thinner_than_a_pixel_emits_light() -> None:

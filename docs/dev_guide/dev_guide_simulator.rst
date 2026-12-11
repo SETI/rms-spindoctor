@@ -4237,13 +4237,16 @@ Vertical thickness and edge-on views
 ------------------------------------
 
 Each feature has a vertical thickness, ``thickness_km``, which the system's own
-``thickness_km`` supplies when the feature sets none, and the renderer turns them into one number, the plane's thickness inclination:
-the sine of the least elevation above the ring plane that the plane is drawn at. It is
-``thickness / (2 R)``, with ``thickness`` the largest thickness of any feature and ``R`` the
-largest ``a + ae`` of any feature's orbit or its band's outer orbit. At that elevation the
-system's outermost ellipse has a minor axis as wide as the thickness. For Saturn's main rings out to 140,000 km it is about :math:`4 \times 10^{-7}`
-at the default thickness, 0.07 arcsecond, and a scene that sets the F ring's thickness to
-10 km reaches :math:`4 \times 10^{-5}`.
+``thickness_km`` supplies when the feature sets none, and the renderer turns them into one
+number, the plane's thickness inclination: the sine of the least elevation above the ring
+plane that the plane is drawn at. It is ``thickness / (2 R)``, with ``thickness`` the
+largest thickness of any feature and ``R`` the largest ``a + ae`` of any feature's orbit
+or its band's outer orbit. At that elevation the system's outermost ellipse has a minor
+axis as wide as the thickness. For Saturn's main rings out to 140,000 km it is about
+:math:`4 \times 10^{-7}` at the default thickness, 0.07 arcsecond, and a scene that sets
+the F ring's thickness to 10 km reaches :math:`4 \times 10^{-5}`. A system with no
+feature, or with a thickness of 0, has an inclination of 0, and a plane seen exactly
+edge-on then draws nothing, while a Sun exactly in the plane lights nothing.
 
 The inclination enters in two places.
 
@@ -4253,22 +4256,23 @@ The inclination enters in two places.
   ring center is the thickness. The pixel-footprint integration of the renderer weighs each
   pixel by the part of it the rings cover, so a line thinner than a pixel still lights the
   pixels it crosses, in proportion to the area it covers. A plane at any larger opening
-  angle is drawn as it always was, and no scene that sits above the inclination changes.
+  angle is drawn at its own opening angle.
 - The Sun's elevation. A Sun whose :math:`|\sin B_\odot|` is below the inclination lights
   the plane as if it stood at the inclination, since sunlight reaches the rim of the
-  slab and little else. The plane stays drawn and is nearly invisible: its single-scattering
-  brightness falls in proportion to the Sun's elevation, so for Saturn's main rings the rim
-  is about a millionth of the brightness the same rings have under a Sun 20 degrees above
-  the plane, and the
-  rings still dim the light behind them as their optical depth says. A plane seen or
-  lit exactly edge-on takes the lit form of the photometry.
+  slab and little else. The plane stays drawn and is nearly invisible when the observer
+  sees it at a larger opening angle: its single-scattering brightness falls in proportion
+  to the Sun's elevation, so for Saturn's main rings the rim is about a millionth of the
+  brightness the same rings have under a Sun 20 degrees above the plane, and the rings
+  still dim the light behind them as their optical depth says. A plane seen or lit
+  exactly edge-on takes the lit form of the photometry. When the observer and the Sun
+  are both in the plane, both elevations are the inclination, and the line stays bright.
 
 The thickness is the thickest feature's because the plane is drawn at one opening angle.
 A thick F ring in a scene with the main rings therefore widens the whole line, including
-the stretch that lies over the main rings. The renderer does not draw the extra width that a feature's
-thickness adds to its own radial extent at an opening angle above the inclination, where
-it is far smaller than a pixel at any scale a frame has (a thickness of 100 m seen at
-one degree widens an edge by 6 km).
+the stretch that lies over the main rings. The renderer does not draw the extra width that
+a feature's thickness adds to its own radial extent at an opening angle above the
+inclination, where it is far smaller than a pixel at any scale a frame has (a thickness
+of 100 m seen at one degree widens an edge by 6 km).
 
 What navigation sees: an edge-on line constrains one direction, across the line, and
 says nothing about the position along it. The navigator's simulated ring model reads

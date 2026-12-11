@@ -61,8 +61,9 @@ radius)``, so that the system's minor axis is never narrower than its thickness
 plane seen exactly edge-on is a line of the thickness, whose pixels the footprint
 integration weighs by the area they cover.  With the Sun exactly in the ring plane the
 rings take the inclination as the Sun's elevation, which draws them nearly invisible, and
-they still dim the light behind them.  The unlit
-branch produces the real inversion: moderate-tau features bright from the
+they still dim the light behind them.  A system with no thickness has an inclination of
+0: seen exactly edge-on it draws nothing, and with the Sun in its plane it emits nothing.
+The unlit branch produces the real inversion: moderate-tau features bright from the
 dark side, high-tau features nearly black.
 
 The albedo ``A`` and asymmetry ``g`` are per-feature truth keys; where
@@ -277,7 +278,12 @@ def render_ring_system(
     if abs(math.sin(math.radians(b_obs))) < inclination:
         b_obs = math.copysign(math.degrees(math.asin(inclination)), b_obs)
         projection = replace(projection, opening_deg_obs=b_obs)
+    # With no thickness a plane seen exactly edge-on is a curve with no width and draws
+    # nothing, though its rings still shadow their planet.
+    if b_obs == 0.0:
+        return zero_maps
     mu = abs(math.sin(math.radians(b_obs)))
+    # With no thickness and the Sun in the plane, mu0 is 0 and the rings emit nothing.
     mu0 = max(sun.mu0, inclination)
     # A plane seen or lit exactly edge-on shows its lit rim, so it takes the lit form.
     lit = b_obs == 0.0 or sun.z == 0.0 or (b_obs > 0.0) == (sun.z > 0.0)
