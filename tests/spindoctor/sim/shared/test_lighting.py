@@ -11,7 +11,13 @@ from typing import Any
 import pytest
 
 from spindoctor.sim.scene.idealized import IdealizedBody, SceneSun
-from spindoctor.sim.shared.lighting import body_light, henyey_greenstein_phase
+from spindoctor.sim.shared.lighting import (
+    BodyLight,
+    body_light,
+    camera_frame_light,
+    henyey_greenstein_phase,
+    illumination_vector,
+)
 
 
 def test_henyey_greenstein_backscatter_peak() -> None:
@@ -84,7 +90,7 @@ def _moon(**keys: float) -> IdealizedBody:
 
 
 def test_body_light_method_gives_the_sun_to_a_body_without_a_scale() -> None:
-    """A body that states no physical scale is lit by the Sun's angles as they are."""
+    """A body that leaves its physical scale unset is lit by the Sun's angles as they are."""
     light = _moon().light(SceneSun(illumination_angle=70.0, phase_angle=50.0), (200, 200))
     assert light.phase_angle_deg == 50.0
 
@@ -103,17 +109,38 @@ def test_body_light_method_without_a_sun_is_front_lit() -> None:
     assert _moon().light(None, (200, 200)).phase_angle_deg == 0.0
 
 
-def test_body_light_method_keeps_a_stated_illumination_angle() -> None:
-    """A body that states an illumination angle is lit as it states, not by the Sun."""
-    light = _moon(illumination_angle=30.0).light(
-        SceneSun(illumination_angle=70.0, phase_angle=50.0), (200, 200)
-    )
-    assert light.illumination_angle_deg == 30.0
+@pytest.mark.parametrize(
+    ('keys', 'expected'),
+    [
+        ({'illumination_angle': 30.0}, BodyLight(30.0, 0.0)),
+        ({'phase_angle': 40.0}, BodyLight(0.0, 40.0)),
+        ({'illumination_angle': 30.0, 'phase_angle': 40.0}, BodyLight(30.0, 40.0)),
+        ({'illumination_angle': 0.0, 'phase_angle': 0.0}, BodyLight(0.0, 0.0)),
+    ],
+)
+def test_body_light_method_keeps_the_stated_angles(
+    keys: dict[str, float], expected: BodyLight
+) -> None:
+    """A body that states either angle keeps it and takes 0 for the other, not the Sun's."""
+    sun = SceneSun(illumination_angle=70.0, phase_angle=50.0)
+    assert _moon(**keys).light(sun, (200, 200)) == expected
 
 
-def test_body_light_method_leaves_a_phase_angle_unstated_at_zero() -> None:
-    """A body that states only an illumination angle takes phase 0, not the Sun's."""
-    light = _moon(illumination_angle=30.0).light(
-        SceneSun(illumination_angle=70.0, phase_angle=50.0), (200, 200)
+def test_camera_frame_light_undoes_the_body_light_turn() -> None:
+    """The camera-frame direction is the Sun's own direction for any body position."""
+    offsets = {'offset_v_px': 100.0, 'offset_u_px': -60.0, 'rad_per_px': 1e-3}
+    light = body_light(40.0, 35.0, **offsets)
+    expected = illumination_vector(
+        illumination_angle=math.radians(40.0), phase_angle=math.radians(35.0)
     )
-    assert light.phase_angle_deg == 0.0
+    assert camera_frame_light(light, **offsets) == pytest.approx(expected, abs=1e-12)
+
+
+def test_camera_frame_light_on_the_boresight_is_the_light() -> None:
+    """A body with no angular offset keeps its light direction."""
+    expected = illumination_vector(
+        illumination_angle=math.radians(40.0), phase_angle=math.radians(35.0)
+    )
+    light = BodyLight(40.0, 35.0)
+    result = camera_frame_light(light, offset_v_px=0.0, offset_u_px=0.0, rad_per_px=1e-3)
+    assert result == pytest.approx(expected, abs=1e-12)

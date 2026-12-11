@@ -331,7 +331,9 @@ def test_faint_relief_on_a_turned_body_shades_like_the_smooth_body() -> None:
 
 
 def _render_lit(**keys: Any) -> NDArrayFloatType:
-    """Render one body at the frame center, lit as the keys set.
+    """Render one body at the frame center, lit at illumination 120 and phase 50 degrees.
+
+    The light is fixed, so the keys never select it.
 
     Parameters:
         **keys: The body keys beyond its center and radius.

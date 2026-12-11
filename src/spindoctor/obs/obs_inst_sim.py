@@ -45,7 +45,7 @@ from spindoctor.sim.scene.idealized import (
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
-from spindoctor.sim.shared.lighting import illumination_vector
+from spindoctor.sim.shared.lighting import camera_frame_light
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
 
@@ -238,9 +238,14 @@ def build_oops_geometry(
         light_id = f'SIM{number}_LIGHT{index}'
         LinearPath((tuple(position), velocity), 0.0, 'SSB', frame='J2000', path_id=body_id)
         body_light = body.light(nav_params.sun, (size_v, size_u))
-        light_v, light_u, light_z = illumination_vector(
-            illumination_angle=body_light.illumination_angle,
-            phase_angle=body_light.phase_angle,
+        # oops finds the phase angle against the body's own tilted line to the observer,
+        # which body.light has already allowed for, so the direction is turned back to the
+        # camera frame here.
+        light_v, light_u, light_z = camera_frame_light(
+            body_light,
+            offset_v_px=center_v - size_v / 2.0,
+            offset_u_px=center_u - size_u / 2.0,
+            rad_per_px=scale,
         )
         light = position + _LIGHT_DISTANCE_FACTOR * distance * np.array(
             [light_u, light_v, -light_z]

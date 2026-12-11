@@ -13,7 +13,7 @@ detector:
   filter: CL1+GRN
 # A clean, well-resolved sphere with a planted offset, sized with room to spare.
 # It is the base scene the T3 single-variable sweeps drive: the noise sweep
-# varies ``noise.read_noise_dn``, the phase sweep varies ``bodies.0.phase_angle``,
+# varies ``noise.read_noise_dn``, the phase sweep varies ``sun.phase_angle``,
 # and the range sweep shrinks ``bodies.0.semi_{a,b,c}_px`` together.  At its base
 # value (semi-axes 45, so 90 px across, phase 30, read noise 0.4 DN) it navigates by
 # the disc correlation and recovers the planted offset exactly.
