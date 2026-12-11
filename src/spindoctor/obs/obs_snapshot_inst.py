@@ -6,6 +6,7 @@ from filecache import FCPath
 from oops.observation import Snapshot
 
 from spindoctor.config import Config
+from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.support.types import PathLike
 
 from .obs_inst import ObsInst
@@ -223,6 +224,18 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
             The oops range, for a real frame.
         """
         return oops_range_km
+
+    def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
+        """The bodies that oops does not hold and that sit in front of a body.
+
+        Parameters:
+            subject_range_km: The range of the body they hide, in the unit of
+                :meth:`body_range_km`.
+
+        Returns:
+            An empty list, for a real frame, whose bodies are all in oops.
+        """
+        return []
 
     def oops_surface_key(self, body_name: str) -> str:
         """The key of a body's surface alone, without its light source.

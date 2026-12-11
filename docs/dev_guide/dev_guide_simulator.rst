@@ -488,8 +488,10 @@ navigator takes the outline as
 image-side renderer projects each body onto its working grid and its detector grid (see
 :ref:`sim-shading-grids`), takes the surface normals from
 :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_image_normals`, and builds its own
-image from there, with relief, craters, photometric laws, and textures. So the two
-sides agree on which pixels the body covers, but each draws its own limb.
+image from there, with relief, craters, photometric laws, and textures. For a smooth
+body the two sides agree on which pixels the body covers, but each draws its own limb.  A
+body drawn with relief is the deliberate exception: relief displaces its silhouette from
+the reference ellipsoid, so the pixels it covers differ from the navigator's outline.
 
 The shared helpers live in :mod:`spindoctor.sim.shared`. A module under
 ``nav_model/``, ``nav_technique/``, or ``nav_orchestrator/`` may import that package

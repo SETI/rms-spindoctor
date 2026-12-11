@@ -351,6 +351,19 @@ def test_a_named_body_in_the_shape_table_takes_the_scale_of_its_table_radius() -
     assert km_per_pixel == pytest.approx(765.0 / 20.0)
 
 
+def test_each_body_keeps_the_scale_the_scene_gives_it() -> None:
+    """A second body spans its own 10 km per pixel, not the 2 km its range ratio implies."""
+    scene = _body_scene()
+    first = cast(list[dict[str, Any]], scene['bodies'])[0]
+    first.update(range_km=100.0, km_per_pixel=1.0)
+    second = dict(first, name='BOULDER', range_km=200.0, km_per_pixel=10.0)
+    scene['bodies'].append(second)
+    obs = ObsSim.from_file('sim://two_scales', sim_params=scene)
+    inventory = obs.inventory(['BOULDER'], return_type='full')['BOULDER']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(10.0)
+
+
 def test_body_range_is_the_scene_range_not_the_stretched_distance() -> None:
     """A body's model range is its scene range, though oops holds it farther."""
     scene = _body_scene()

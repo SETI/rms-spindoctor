@@ -226,3 +226,38 @@ def test_sim_sibling_ranges_are_in_the_scene_unit() -> None:
     models = {m.name: m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody)}
     siblings = cast(Any, models['body:RHEA'])._siblings
     assert siblings == [('DIONE', 3.0)]
+
+
+def _occluder_pixels(mesh_range_km: float) -> int:
+    """Pixels of a Rhea ellipsoid at 1000 km that a mesh at the given range hides."""
+    ellipsoid = {**_body('RHEA', 40.0), 'range_km': 1000.0}
+    mesh = {
+        **_body('MESH', 56.0),
+        'shape_model': 'polyhedral_mesh',
+        'range_km': mesh_range_km,
+    }
+    models = build_models_for_obs(_sim_obs([ellipsoid, mesh]))
+    (model,) = [m for m in models if isinstance(m, NavModelBody)]
+    model.create_model()
+    occluder = model._occluder_mask
+    assert occluder is not None
+    return int(occluder.sum())
+
+
+def test_a_nearer_mesh_hides_part_of_an_ellipsoid() -> None:
+    """A mesh at 500 km in front of an ellipsoid at 1000 km removes its pixels."""
+    assert _occluder_pixels(500.0) > 0
+
+
+def test_a_farther_mesh_hides_nothing_of_an_ellipsoid() -> None:
+    """A mesh at 2000 km behind an ellipsoid at 1000 km removes none of its pixels."""
+    assert _occluder_pixels(2000.0) == 0
+
+
+def test_two_observations_with_one_filename_keep_their_own_geometry() -> None:
+    """A later observation of the same file and body name leaves the first one's geometry."""
+    first = _sim_obs([_body('RHEA', 30.0)])
+    before = first.inventory(['RHEA'], return_type='full')['RHEA']['range']
+    _sim_obs([{**_body('RHEA', 66.0), 'range_km': 9.0e5}])
+    after = first.inventory(['RHEA'], return_type='full')['RHEA']['range']
+    assert float(after) == float(before)

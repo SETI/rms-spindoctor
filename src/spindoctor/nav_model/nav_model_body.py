@@ -82,6 +82,7 @@ from spindoctor.nav_model.nav_model_body_base import (
     NavModelBodyBase,
     _sigmoid,
 )
+from spindoctor.nav_model.simulated.predicted_body import predicted_coverage
 from spindoctor.nav_model.stars.predicted_snr import psf_sigma_px
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_snapshot_inst import OopsBodyKey
@@ -1141,6 +1142,19 @@ class NavModelBody(NavModelBodyBase):
         # in part, the image still holds this body's share of the light, and
         # the template composer weights it by what the nearer body leaves open.
         hidden_local = strips.hidden_fraction
+        # A mesh body is not in oops, so a nearer one hides this body through its
+        # predicted outline instead of the backplane depth test.
+        for mesh in obs.nearer_unregistered_bodies(self._subject_range_km):
+            mesh_local = predicted_coverage(
+                mesh,
+                (int(obs.data_shape_v), int(obs.data_shape_u)),
+                margin_vu=(int(obs.extfov_margin_v), int(obs.extfov_margin_u)),
+            )[v_slice, u_slice]
+            hidden_local = (
+                mesh_local
+                if hidden_local is None
+                else 1.0 - (1.0 - hidden_local) * (1.0 - mesh_local)
+            )
         occluder_local: NDArrayBoolType | None = None
         occluder_ext = obs.make_extfov_false()
         covered_ext = obs.make_extfov_false()

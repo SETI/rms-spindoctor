@@ -178,8 +178,10 @@ def build_oops_geometry(
     A scene whose bodies have none gets the default scale.
     A scene whose ranges are only a nearest-first order is moved out until the frame's
     scale is small enough that its bodies are far from the observer, which leaves the
-    order unchanged.  Each body then sits at its range and spans its semi-axes in pixels
-    times that angle.
+    order unchanged.  Each body then spans its semi-axes in pixels times that angle.  A
+    body with a scale of its own sits at the distance where one pixel spans that scale,
+    so each body keeps the scale the scene gives it.  A body without one sits at its
+    range.
 
     Parameters:
         nav_params: The navigator's view of the scene.
@@ -204,6 +206,14 @@ def build_oops_geometry(
             break
     stretch = max(1.0, reference_km_per_pixel / (reference_range * _MAX_ANGULAR_SCALE))
     scale = reference_km_per_pixel / (reference_range * stretch)
+    # A body with a scale of its own sits where one pixel spans that scale; the others sit
+    # at their range, stretched like the reference body's.
+    distances: dict[int, float] = {}
+    for index, body in ellipsoids:
+        body_scale = _body_km_per_pixel(body, index, config)
+        distances[index] = (
+            _body_range_km(body, index) * stretch if body_scale is None else body_scale / scale
+        )
     fov = oops.fov.FlatFOV((scale, scale), (size_u, size_v))
 
     velocity = (_REFERENCE_SPEED_KM_S, 0.0, 0.0)
@@ -212,7 +222,7 @@ def build_oops_geometry(
     names: dict[str, OopsBodyNames] = {}
     for index, body in ellipsoids:
         name = body.name_at(index)
-        distance = _body_range_km(body, index) * stretch
+        distance = distances[index]
         center_v = body.center_v if body.center_v is not None else size_v / 2.0
         center_u = body.center_u if body.center_u is not None else size_u / 2.0
         position = np.array(
@@ -349,6 +359,26 @@ class ObsSim(ObsSnapshotInst):
         given = {name: self._oops_names[name.upper()].body for name in bodies}
         found = cast(dict[str, Any], super().inventory(list(given.values()), *args, **kwargs))
         return {name: found[body_id] for name, body_id in given.items() if body_id in found}
+
+    def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
+        """The scene's mesh bodies whose stated range is under the subject's.
+
+        A mesh body is not in oops, so the backplane depth test cannot see it hide an
+        ellipsoid.
+
+        Parameters:
+            subject_range_km: The scene range of the body that they hide.
+
+        Returns:
+            The mesh bodies in front of it, in scene order.
+        """
+        return [
+            body
+            for body in self.nav_params.bodies or ()
+            if not _is_ellipsoid(body)
+            and body.range_km is not None
+            and body.range_km < subject_range_km
+        ]
 
     def body_range_km(self, body_name: str, oops_range_km: float) -> float:
         """The body's range as the scene states it, the unit a mesh body's range is in.

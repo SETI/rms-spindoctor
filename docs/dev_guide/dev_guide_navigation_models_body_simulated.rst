@@ -9,7 +9,7 @@ Overview
 simulated-image variant of the body navigation model, and it builds for the polyhedral-mesh
 bodies of a simulated frame. It renders a body from operator-supplied mesh parameters --
 center, rotation, lighting -- instead of from SPICE prediction, then emits the body
-features the navigation techniques consume:
+features that the navigation techniques consume:
 
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC` carrying the
   rendered template, for :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`,
@@ -65,15 +65,18 @@ one instance per mesh body of a simulated observation, the bodies that oops does
 :class:`~spindoctor.obs.obs_inst_sim.ObsSim`, which registers an observer, each body with its
 Sun, and a field of view built only from the navigator's view of the scene, so
 :class:`~spindoctor.nav_model.nav_model_body.NavModelBody` navigates them exactly as it
-navigates a real frame. This model builds only for the bodies the observation reports as not
+navigates a real frame. This model builds only for the bodies that the observation reports as not
 in oops, which are the polyhedral meshes that oops cannot draw. The observation answers that
 question through ``is_in_oops``, and the model does not repeat the shape test.
 
 The observation also fixes the pixel scale of the synthetic oops frame, from the first ellipsoid
-body of the navigator's view that gives one. A body that publishes ``km_per_pixel`` has that
+body of the navigator's view that has one. A body that publishes ``km_per_pixel`` has that
 value. Otherwise a named body that the body-shape table lists has the table's radius over its
-first semi-axis in pixels. A scene whose ellipsoid bodies give no scale by those rules has 10 km
-per pixel.
+first semi-axis in pixels. A scene whose ellipsoid bodies do not provide a scale by those rules
+has 10 km per pixel. Each ellipsoid body that has a scale of its own sits at the distance where
+one pixel spans it, so its resolution is the scale that the scene gives it. A mesh body is not in
+oops, so one that is nearer than an ellipsoid body hides that body through its predicted
+outline: the production model drops the pixels and limb vertices that the mesh covers.
 
 The production model assumes the Lambert law. A body drawn with another law (the default
 simulated law is ``lunar_lambert``, and ``lommel_seeliger``, which is brightest at the limb, is
@@ -85,9 +88,9 @@ Theory
 
 Simulated body rendering is a controlled-input version of the same silhouette-extraction
 pipeline that drives :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`. The operator
-specifies a body in image-plane coordinates (center and semi-axes) plus a phase /
-lighting geometry, and the renderer paints the corresponding ellipsoidal body onto an
-extended-FOV image plus matching mask.
+specifies a polyhedral-mesh body in image-plane coordinates (center and size) plus a phase /
+lighting geometry, and the renderer paints the predicted mesh onto an extended-FOV image
+plus matching mask. An ellipsoid body of a simulated frame goes to ``NavModelBody``.
 
 The rendered template is the BODY_DISC feature payload the disc correlation navigates
 against. The blob and limb features extend the simulated body across the technique ladder:
@@ -132,7 +135,7 @@ Sources of uncertainty
 ----------------------
 
 The simulated body has no measurement uncertainty by construction; the rendered template
-is an exact ellipsoid. The downstream technique's reported covariance reflects only the
+is the predicted mesh with no measurement noise. The downstream technique's reported covariance reflects only the
 correlation-curvature CRLB at the chosen NCC peak.
 
 Configuration
@@ -408,8 +411,8 @@ Examples
 ========
 
 The simulated body model is consumed by the simulated-image GUI driver
-(``sd_create_simulated_image``). An operator specifies a body — say a Mimas-like
-ellipsoid centered at ``(512, 512)`` with axes ``200`` pixels across, illumination angle ``60``
+(``sd_create_simulated_image``). An operator specifies a mesh body — say a Mimas-like
+mesh centered at ``(512, 512)`` with axes ``200`` pixels across, illumination angle ``60``
 degrees, phase angle ``30`` degrees — and the simulator renders the corresponding
 extended-FOV image plus mask. The downstream
 :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` correlates the

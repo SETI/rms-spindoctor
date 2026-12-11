@@ -151,6 +151,10 @@ class OopsSeam:
         """The oops range, as for a real frame."""
         return oops_range_km
 
+    def nearer_unregistered_bodies(self, subject_range_km: float) -> list[Any]:
+        """No bodies, as for a real frame."""
+        return []
+
     def candidate_bodies(self, config: Config) -> list[str]:
         """The closest planet and its satellites, by the real frame's own default."""
         return ObsSnapshotInst.candidate_bodies(cast(Any, self), config)

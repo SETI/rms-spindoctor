@@ -198,7 +198,8 @@ def outlier_draw_ids(cases: list[tuple[str, str, OutlierDraw]]) -> list[str]:
 def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: OutlierDraw) -> None:
     """Navigate one named outlier draw and assert its answer keeps the band recorded for it.
 
-    A single technique's answer must also stay unflagged, as on the scene's own draw.
+    A single technique's answer must also stay unflagged, as on the scene's own draw.  A
+    scene with a ``max_success_error_px`` limit holds the draw's fused answer to it.
 
     Parameters:
         scene: The validated scene mapping.
@@ -206,6 +207,17 @@ def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: Ou
         outlier: The named outlier draw.
     """
     result = navigate_scene(outlier.draw(scene))
+    expected = expected_from_scene(scene)
+    if expected is not None and expected.max_success_error_px is not None:
+        # A scene on the conflict threshold holds every draw's fused answer to the
+        # limit: conflicted is valid, and a success must land within it.
+        planted = (float(scene.get('offset_v', 0.0)), float(scene.get('offset_u', 0.0)))
+        assert_result_matches_expected(
+            scene_name=f'{scene["scene_name"]} ({outlier.label})',
+            expected=expected,
+            result=result,
+            planted_offset_vu=planted,
+        )
     offset = result.offset_px
     if technique != FUSED:
         name = f'{scene["scene_name"]} ({outlier.label})'
