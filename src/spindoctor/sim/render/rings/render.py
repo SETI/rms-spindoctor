@@ -155,6 +155,7 @@ from spindoctor.sim.shared.ring_projection import (
     ring_view_cosine,
 )
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
+from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
@@ -710,7 +711,7 @@ def _pixel_floor_radius(
     )
     near_v = np.maximum(np.abs(dv) - FOOTPRINT_HALF_WIDTH_PX, 0.0)
     near_u = np.maximum(np.abs(du) - FOOTPRINT_HALF_WIDTH_PX, 0.0)
-    return np.hypot(near_v[:, np.newaxis], near_u[np.newaxis, :])
+    return stable_hypot(near_v[:, np.newaxis], near_u[np.newaxis, :])
 
 
 @dataclass(frozen=True)
