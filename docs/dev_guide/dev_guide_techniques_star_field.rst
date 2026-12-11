@@ -310,9 +310,9 @@ fit refines all six inliers and the recovered-offset median falls from 0.013 px
 0.031 px to 0.022 px. The sweep's own dim field (vmag 6.14-7.14, box SNR 87 to 129) sits
 above the ceiling, so its stars keep the moment, where forcing the PSF fit would *raise*
 the error, except its two brightest, which reach the converter's limit. The dim field
-recovers its offset to a median 0.0009 px (0.0004 to 0.0018 px) and the bright field
-(vmag 3.14-3.94), every star of which reaches that limit, to 0.0012 px (0.0002 to
-0.0028 px). `Saturated stars`_ below describes how the stars at the limit are measured.
+recovers its offset to a median 0.0006 px (0.0001 to 0.0012 px) and the bright field
+(vmag 3.14-3.94), every star of which reaches that limit, to 0.0013 px (0.0002 to
+0.0023 px). `Saturated stars`_ below describes how the stars at the limit are measured.
 
 .. _dev_guide_star_field_saturated_stars:
 
@@ -364,7 +364,7 @@ gives where its cameras clip.
 The simulated narrow angle camera clips at the converter's 4,095 DN at gain state 2, the
 level the navigator flags, so the sweeps above exercise the fit. With the moment alone the
 bright field recovered to a median 0.075 px and the dim field to 0.009 px; the fit brings
-them to 0.0012 px and 0.0009 px.
+them to 0.0013 px and 0.0006 px.
 
 On 83 Cassini frames with an independent pointing fix from the star-photometry run
 (``util/star_photometry``), each saturated star's centroid was compared with where the
