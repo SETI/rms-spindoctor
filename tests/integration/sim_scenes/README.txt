@@ -632,11 +632,14 @@ tau, and an orbit with orbit.a_px or orbit.a_km.  The validator rejects a shape 
 that does not take it, so a stray key cannot silently author a different
 feature.  A one-of key places a band's outer edge: a ringlet and a gap set
 exactly one of width_px, width_km, and outer_orbit, and a ramp sets exactly one
-of width_px and width_km.  An envelope's one-of keys choose its shape instead:
-exactly one of fwhm_px (a Gaussian's full width at half maximum, in pixels),
-fwhm_km (the same in km), and profile.  A profile is a list of samples, each a
-level (the largest is scaled to tau) and one offset from the orbit, outward
-positive, in offset_px or offset_km, one unit for the whole list:
+of width_px and width_km.  An envelope's one-of keys choose its shape instead,
+and none of them is an edge position: exactly one of fwhm_px (a Gaussian's full
+width at half maximum, in pixels), fwhm_km (the same in km), and profile.  A
+profile is a list of at least two samples, each a level (zero or more; the
+largest must be above zero and is scaled to tau) and one offset from the orbit,
+outward positive, in offset_px or offset_km.  Every sample uses the same offset
+key, and the offsets increase from one sample to the next.  The profile is zero
+outside its first and last offsets:
 
   profile: [{offset_px: -30, level: 0}, {offset_px: 0, level: 1}, {offset_px: 30, level: 0}]
 

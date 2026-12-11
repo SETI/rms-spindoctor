@@ -511,6 +511,27 @@ def test_envelope_table_refuses_levels_that_are_all_zero() -> None:
         validate_sim_params(scene)
 
 
+def test_envelope_table_refuses_a_sample_with_no_offset() -> None:
+    """A sample that gives neither offset_px nor offset_km is refused."""
+    scene = _envelope_scene([{'level': 0.0}, {'offset_px': 4.0, 'level': 1.0}])
+    with pytest.raises(SimSceneValidationError, match='exactly one of offset_px and offset_km'):
+        validate_sim_params(scene)
+
+
+def test_envelope_refuses_both_gaussian_widths() -> None:
+    """An envelope that gives both fwhm_px and fwhm_km is refused."""
+    scene = frame_scene(
+        size=128,
+        seed=7,
+        ring_system={
+            'geometry': {'opening_deg_obs': 30.0},
+            'features': [_envelope_feature(fwhm_px=10.0, fwhm_km=20.0)],
+        },
+    )
+    with pytest.raises(SimSceneValidationError, match='this feature sets 2'):
+        validate_sim_params(scene)
+
+
 def test_envelope_refuses_a_gaussian_width_and_a_table_together() -> None:
     """An envelope that gives both fwhm_px and a profile is refused."""
     scene = frame_scene(

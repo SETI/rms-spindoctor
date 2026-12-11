@@ -509,7 +509,8 @@ class IdealizedRingFeatureEnvelope(IdealizedRingFeature):
 
     The orbit is the envelope's center line, and ``tau`` is its peak optical depth.  A
     Gaussian envelope sets its full width at half maximum; a tabulated one lists samples
-    of its shape.  The profile has no sharp edge, so the navigator has no edge to fit.
+    of its shape.  An envelope exposes no boundary to the navigator, even
+    when a table's sharp cutoff makes an edge in the rendered image.
 
     Parameters:
         kind: ``envelope``.

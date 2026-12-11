@@ -599,12 +599,12 @@ Every feature needs a ``kind``, an optical depth ``tau``, and an orbit with its 
 radial width ``width_px``. An edge and a ramp may name the ``side`` of the orbit that
 carries the optical depth, ``in`` or ``out``. A wave needs a radial wavelength
 ``wavelength_px`` and a radial damping length ``density_wave_damping_px``. An envelope is
-a smooth halo with no edge, centered on the orbit: it needs exactly one of three keys:
-``fwhm_px`` or ``fwhm_km`` (a Gaussian of that full width at half maximum, with ``tau``
-its peak) or a ``profile`` list of samples, each with a ``level`` and an offset from the
-orbit in ``offset_px`` or ``offset_km`` (every sample in the same unit). The largest level
-in a profile is scaled to ``tau``. A feature with none of the three, or with more than one,
-is refused, as is a key on a kind that doesn't take it, because it would draw a different
+a smooth halo centered on the orbit: it needs exactly one of three keys. A Gaussian
+takes ``fwhm_px`` or ``fwhm_km`` (its full width at half maximum, with ``tau`` its peak). A
+tabulated envelope takes a ``profile`` list of samples, each with a ``level`` and an offset
+from the orbit in ``offset_px`` or ``offset_km`` (every sample in the same unit). The largest
+level in a profile is scaled to ``tau``. A feature with none of the three, or with more than
+one, is refused, as is a key on a kind that doesn't take it, because it would draw a different
 feature than the one intended.
 
 An edge fills every radius on one side of its orbit, by default everything inward of
