@@ -419,7 +419,7 @@ class ObsSim(ObsSnapshotInst):
         Returns:
             The :class:`ObsSim` wrapping the rendered scene, with the rendered image as
             ``data`` and the navigator view as ``nav_params``, and the scene's
-            :class:`SimTruth`.  The observation's ``abspath`` is the local file the
+            :class:`SimTruth`.  The observation's ``image_abspath`` is the local file the
             scene was read from, or, for a scene supplied in memory, ``path`` rendered
             absolute without any storage being touched.
 
@@ -523,7 +523,7 @@ class ObsSim(ObsSnapshotInst):
         new_obs._camera_block = inst_config
         new_obs._oops_names = oops_names
         new_obs.image_url = str(scene_path.absolute())
-        new_obs.abspath = abspath
+        new_obs.image_abspath = abspath
 
         # The navigator view is the only part of the scene kept by the observation.
         new_obs.nav_params = nav_params
