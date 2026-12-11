@@ -74,7 +74,7 @@ def test_jitter_steps_absorb_half_the_separation() -> None:
     """Two equally dwelled positions leave the stars centered half their separation away.
 
     The navigator absorbs the stars' mean displacement into its offset estimate, so
-    its error against the commanded pointing is half the separation. A single-draw
+    its error against the planted offset is half the separation. A single-draw
     tripwire: over 9 noise draws the 2 px step ends 0.998 to 1.000 px off.
     """
     rows = _rows('jitter_star_steps')

@@ -194,6 +194,7 @@ def test_a_psf_matched_to_the_navigator_accepts_a_jitter() -> None:
     assert optics.psf.jitter is not None
     assert optics.psf.jitter.sigma_px == 1.0
     assert optics.psf.jitter.angle_deg == 90.0
+    assert optics.psf.jitter.angle_deg == 90.0
 
 
 def test_a_smear_entry_refuses_an_unknown_object_class() -> None:
