@@ -287,7 +287,9 @@ def render_ring_system(
     # With no thickness and the Sun in the plane, mu0 is 0 and the rings emit nothing.
     mu0 = max(sun.mu0, inclination)
     # A plane seen or lit exactly edge-on shows its lit rim, so it takes the lit form.
-    lit = edge_on or sun.z == 0.0 or (b_obs > 0.0) == (sun.z > 0.0)
+    lit = (b_obs > 0.0) == (sun.z > 0.0)
+    if inclination > 0.0:
+        lit = lit or edge_on or sun.z == 0.0
     phase_angle = math.radians(phase_angle_deg)
 
     range_km = ring_system.range_km
@@ -579,14 +581,17 @@ def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) 
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
-        The sine of the elevation, at most 1; 0 when the system has no feature.
+        The sine of the elevation, at most 1; 0 when the system has no feature or no
+        thickness.
     """
     features = ring_system.features or ()
-    system_thickness = float(declared_value(ring_system, 'thickness_km'))
+    system_thickness = float(ring_system.thickness_km or 0.0)
     thickness = max(
         (system_thickness if f.thickness_km is None else float(f.thickness_km) for f in features),
         default=system_thickness,
     )
+    if thickness <= 0.0:
+        return 0.0
     reach = 0.0
     for feature in features:
 

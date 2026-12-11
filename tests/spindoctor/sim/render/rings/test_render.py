@@ -332,11 +332,15 @@ def test_inclined_system_foreshortens_the_minor_axis() -> None:
     assert half_v == pytest.approx(26.0 * math.sin(math.radians(30.0)), abs=1.0)
 
 
-def _edge_on_maps(thickness_km: float) -> render_module.RingSystemMaps:
-    """A ringlet from 30 to 42 px seen exactly edge-on, with the Sun 30 degrees above it."""
+def _edge_on_maps(thickness_km: float | None) -> render_module.RingSystemMaps:
+    """A ringlet from 30 to 42 px seen exactly edge-on, with the Sun 30 degrees above it.
+
+    A thickness of None leaves ``thickness_km`` out of the scene.
+    """
+    extra = {} if thickness_km is None else {'thickness_km': thickness_km}
     return render_ring_mapping(
         (96, 96),
-        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, thickness_km=thickness_km),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, **extra),
         opening_deg_sun=30.0,
         center_v=48.0,
         center_u=48.0,
@@ -419,6 +423,13 @@ def test_edge_on_system_with_no_thickness_draws_nothing() -> None:
     assert not bool(maps.mask.any())
 
 
+def test_edge_on_system_that_leaves_thickness_out_is_a_thin_plane() -> None:
+    """A scene with no ``thickness_km`` has thickness 0: it draws nothing edge-on."""
+    maps = _edge_on_maps(None)
+    assert not bool(maps.mask.any())
+    assert float(np.sum(1.0 - maps.transmission)) == 0.0
+
+
 def test_moonlet_only_system_lit_edge_on_stays_finite() -> None:
     """A system with only moonlets, with the Sun in the ring plane, emits no ring light."""
     moonlet = {'a_px': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
@@ -456,10 +467,10 @@ def test_opening_angle_inside_the_thickness_limit_draws_the_edge_on_line() -> No
 
 
 def _grazing_maps(opening_deg_sun: float = 0.0) -> render_module.RingSystemMaps:
-    """A ringlet of optical depth 2 at B = 45, with the Sun in the ring plane by default."""
+    """A ringlet of optical depth 2 and thickness 0.1 at B = 45, the Sun in the plane by default."""
     return render_ring_mapping(
         (64, 64),
-        _system([_ringlet(20.0, 8.0, 2.0)], b_obs=45.0),
+        _system([_ringlet(20.0, 8.0, 2.0)], b_obs=45.0, thickness_km=0.1),
         opening_deg_sun=opening_deg_sun,
         center_v=32.0,
         center_u=32.0,

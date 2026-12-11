@@ -4242,11 +4242,10 @@ number, the plane's thickness inclination: the sine of the least elevation above
 plane that the plane is drawn at. It is ``thickness / (2 R)``, with ``thickness`` the
 largest thickness of any feature and ``R`` the largest ``a + ae`` of any feature's orbit
 or its band's outer orbit. At that elevation the system's outermost ellipse has a minor
-axis as wide as the thickness. For Saturn's main rings out to 140,000 km it is about
-:math:`4 \times 10^{-7}` at the default thickness, 0.07 arcsecond, and a scene that sets
-the F ring's thickness to 10 km reaches :math:`4 \times 10^{-5}`. A system with no
-feature, or with a thickness of 0, has an inclination of 0, and a plane seen exactly
-edge-on then draws nothing, while a Sun exactly in the plane lights nothing.
+axis as wide as the thickness. The thickness is a scene setting, so a sweep can vary it. A
+scene that leaves it out at both levels has a thickness of 0, and so does a system with no
+feature. Their inclination is 0, a plane seen exactly edge-on then draws nothing, and a Sun
+exactly in the plane lights nothing. Only a positive thickness turns the line on.
 
 The inclination enters in two places.
 
@@ -5303,12 +5302,9 @@ Henyey-Greenstein asymmetry; negative backscatters, positive
 forward-scatters) are photometric truth.
 
 **Vertical thickness (truth).** ``ring_system.thickness_km`` is the thickness of every
-feature that sets none of its own ``thickness_km``. The default, 0.1 km, is the upper end
-of the 10 m to 100 m local thickness of Saturn's A and B rings (Colwell et al. 2009, in
-*Saturn from Cassini-Huygens*, Springer). The F ring and the E ring are thicker, and a scene
-that draws them sets a larger ``thickness_km`` on their features. The navigator never reads
-either key. The thickness shows only where the plane is seen or lit nearly edge-on, as
-:ref:`sim-ring-thickness` describes.
+feature that sets none of its own ``thickness_km``. A scene that leaves both out has a
+thickness of 0, a thin plane. The navigator never reads either key. The thickness shows
+only where the plane is seen or lit nearly edge-on, as :ref:`sim-ring-thickness` describes.
 
 **Azimuthal clutter and moonlets (truth).** The ``azimuthal`` block scales
 the emitted intensity only, never tau: ``modulation``

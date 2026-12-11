@@ -48,7 +48,6 @@ __all__ = [
     'DEFAULT_MOONLET_RADIUS_PX',
     'DEFAULT_RING_ALBEDO',
     'DEFAULT_RING_PHASE_G',
-    'DEFAULT_RING_THICKNESS_KM',
     'RingAzimuthal',
     'RingAzimuthalModulation',
     'RingAzimuthalSpokes',
@@ -74,11 +73,6 @@ DEFAULT_RING_ALBEDO = 0.5
 #: The Henyey-Greenstein asymmetry of a feature that leaves ``phase_g`` out: the main
 #: rings' backscatter; dusty features set about +0.6.
 DEFAULT_RING_PHASE_G = -0.3
-#: The vertical thickness, in km, of a ring system that leaves ``thickness_km`` out: the
-#: upper end of the 10 m to 100 m local thickness of Saturn's A and B rings (Colwell et al.
-#: 2009, in Saturn from Cassini-Huygens, Springer, pp. 375-412).  The F ring and the E ring
-#: are thicker, and a scene gives their features a larger ``thickness_km``.
-DEFAULT_RING_THICKNESS_KM = 0.1
 #: The azimuthal wavenumber of a brightness modulation that leaves ``m`` out.
 DEFAULT_MODULATION_M = 1
 #: The radius, in image pixels, of the disc of a moonlet that leaves ``radius_px`` out.
@@ -191,7 +185,7 @@ class RingFeature(IdealizedRingFeature):
         'truth',
         "The feature's vertical thickness, in km, which shows when the ring plane is seen "
         'edge-on. The navigator never reads it.',
-        when_absent="the ring system's ``thickness_km``",
+        when_absent="the ring system's ``thickness_km``, or zero when that is left out",
         editor=EditorHint(minimum=0.0, maximum=1.0e4, decimals=3),
         label='Thickness (km)',
     )
@@ -558,7 +552,7 @@ class RingSystem(IdealizedRingSystem):
         'The vertical thickness, in km, of every feature that sets none of its own. It '
         'decides how wide a ring plane seen edge-on draws, and how bright the plane is when '
         'the Sun is in it. The navigator never reads it.',
-        default=DEFAULT_RING_THICKNESS_KM,
+        when_absent='a plane of zero thickness',
         editor=EditorHint(minimum=0.0, maximum=1.0e4, decimals=3),
         label='Thickness (km)',
     )
