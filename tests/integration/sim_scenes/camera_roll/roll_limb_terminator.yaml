@@ -49,27 +49,28 @@ offset_rotation_deg: 1.31
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
 # 2101 to 2808).  The scene sits on the conflict threshold: 23 draws, the committed one
 # among them, are conflicted_techniques, and one (random_seed 1414) is a low-confidence
-# success 3.50 px off, within the limit below.  The production body model shades each
+# success 4.56 px off, within the limit below.  The production body model shades each
 # body with the Lambert law, so the limb fit of the crescent is far from the planted
-# roll.  Each technique's known error is held to a band with the rule of sim_truth.py:
+# roll.  The bands moved when the light on each body was corrected (the camera frame
+# was tilted twice), which changes the shading BodyBlobNav and BodyLimbNav fit.  Each technique's known error is held to a band with the rule of sim_truth.py:
 # - BodyLimbNav fits the crescent of TETHYS and lands 38.2 to 43.4 px off on 23 draws,
 #   and 8.09 px off on random_seed 1414, which has a band of its own.  On a conflicted
 #   draw the fused answer is its answer.
-# - BodyBlobNav on JANUS lands 10.0 to 20.1 px off, and 4.39 px off on random_seed 1414.
-# - BodyTerminatorNav is not flagged spurious on any draw and lands 3.21 to 6.37 px off.
-# - The success lands 3.50 px off.
+# - BodyBlobNav on JANUS lands 14.0 to 20.0 px off, and 5.13 px off on random_seed 1414.
+# - BodyTerminatorNav is not flagged spurious on any draw and lands 5.92 to 6.13 px off.
+# - The success lands 4.56 px off.
 expected:
-  max_success_error_px: 5.01
+  max_success_error_px: 5.48
   techniques:
     BodyLimbNav:
-      known_error: {smallest: 38.175, largest: 43.426, margin: 1.0502, low: 37.124, high: 44.477}
+      known_error: {smallest: 38.176, largest: 43.427, margin: 1.0502, low: 37.125, high: 44.478}
       outliers:
         - random_seed: 1414
-          known_error: {smallest: 8.089, largest: 8.089, margin: 0.05, low: 8.039, high: 8.139}
+          known_error: {smallest: 8.092, largest: 8.092, margin: 0.05, low: 8.042, high: 8.143}
     BodyBlobNav:
-      known_error: {smallest: 10.009, largest: 20.088, margin: 2.0158, low: 7.993, high: 22.104}
+      known_error: {smallest: 13.977, largest: 20.02, margin: 1.2086, low: 12.768, high: 21.229}
       outliers:
         - random_seed: 1414
-          known_error: {smallest: 4.389, largest: 4.389, margin: 0.05, low: 4.339, high: 4.439}
+          known_error: {smallest: 5.127, largest: 5.127, margin: 0.05, low: 5.077, high: 5.177}
     BodyTerminatorNav:
-      known_error: {smallest: 3.212, largest: 6.365, margin: 0.6306, low: 2.581, high: 6.996}
+      known_error: {smallest: 5.915, largest: 6.128, margin: 0.05, low: 5.865, high: 6.178}
