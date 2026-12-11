@@ -396,6 +396,12 @@ def test_gaussian_envelope_halves_at_half_its_fwhm() -> None:
     assert _probe(tau_map, 15) == pytest.approx(1.0, rel=1e-9)
 
 
+def test_gaussian_envelope_in_km_is_scaled_by_the_ring_system_scale() -> None:
+    """A Gaussian given in km at 2 km per pixel halves 5 px from the orbit."""
+    tau_map = _tau_map([_envelope_feature(fwhm_km=20.0)], range_km=400.0, km_per_pixel=2.0)
+    assert _probe(tau_map, 25) == pytest.approx(1.0, rel=1e-9)
+
+
 def test_gaussian_envelope_is_exactly_zero_beyond_eight_sigma() -> None:
     """The Gaussian is cut at eight standard deviations, where it is 1e-14 of its peak."""
     sigma = 2.0
@@ -481,6 +487,46 @@ def test_envelope_table_refuses_a_single_sample() -> None:
     """A table needs two samples to interpolate between."""
     scene = _envelope_scene([{'offset_px': 0.0, 'level': 1.0}])
     with pytest.raises(SimSceneValidationError, match='at least 2 samples'):
+        validate_sim_params(scene)
+
+
+def test_envelope_table_refuses_levels_that_are_all_zero() -> None:
+    """A table with no level above 0 is refused, which also guards the peak division."""
+    scene = _envelope_scene([{'offset_px': -4.0, 'level': 0.0}, {'offset_px': 4.0, 'level': 0.0}])
+    with pytest.raises(SimSceneValidationError, match='level above 0'):
+        validate_sim_params(scene)
+
+
+def test_envelope_refuses_a_gaussian_width_and_a_table_together() -> None:
+    """An envelope that gives both fwhm_px and a profile is refused."""
+    scene = frame_scene(
+        size=128,
+        seed=7,
+        ring_system={
+            'geometry': {'opening_deg_obs': 30.0},
+            'features': [
+                _envelope_feature(
+                    fwhm_px=10.0,
+                    profile=[{'offset_px': -4.0, 'level': 0.0}, {'offset_px': 4.0, 'level': 1.0}],
+                )
+            ],
+        },
+    )
+    with pytest.raises(SimSceneValidationError, match='exactly one of fwhm_px'):
+        validate_sim_params(scene)
+
+
+def test_envelope_refuses_having_no_shape_key() -> None:
+    """An envelope that gives none of fwhm_px, fwhm_km, and profile is refused."""
+    scene = frame_scene(
+        size=128,
+        seed=7,
+        ring_system={
+            'geometry': {'opening_deg_obs': 30.0},
+            'features': [_envelope_feature()],
+        },
+    )
+    with pytest.raises(SimSceneValidationError, match='this feature sets 0'):
         validate_sim_params(scene)
 
 

@@ -252,7 +252,9 @@ def test_navigable_envelope_predicts_nothing() -> None:
         'orbit': {'a_px': 45.0},
     }
     obs = _obs(_scene(envelope))
-    assert float(np.asarray(obs.data).max()) > 0.0
+    empty = _obs(_scene({**envelope, 'tau': 1e-6}))
+    # The same scene with a negligible envelope is the empty-sky baseline.
+    assert float(np.asarray(obs.data).max()) > float(np.asarray(empty.data).max()) + 1e-3
     assert _nav_features(obs) == []
 
 
