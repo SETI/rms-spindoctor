@@ -1,0 +1,11 @@
+sweep_name: jitter_limb_mismatch
+# Pointing-jitter axis, one-directional form: the pointing wanders along v during the
+# exposure with a Gaussian track of the swept rms, on top of the navigator-matched PSF
+# the base scene renders.  At 0 the kernel is the navigator's own Gaussian -- the
+# self-consistency floor.  Unlike a wider round core (psf_limb_mismatch), the track
+# blurs the limb only where its normal has a component along v, so the recovered
+# offset error depends on the limb's orientation.  Pinned to BodyLimbNav.
+base_scene: model_mismatch/psf_limb_body.yaml
+parameters: [optics.psf.jitter.sigma_px]
+values: [0.0, 0.5, 1.0, 1.5, 2.0, 3.0]
+technique: BodyLimbNav

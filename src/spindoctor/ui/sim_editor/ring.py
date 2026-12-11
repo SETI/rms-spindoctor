@@ -357,12 +357,18 @@ class RingFeaturePanel:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
+        if error is not None:
+            for _, controls in self.groups:
+                controls.show_refused()
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""
         values = ring_feature_effective_values(self._scene(), self.index)
         if values:
             self._show_values(values)
+        else:
+            for _, controls in self.groups:
+                controls.show_refused()
 
     def _show_unused(self) -> None:
         """Gray out each shape key that the feature's kind does not take, and bound the

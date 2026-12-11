@@ -843,39 +843,49 @@ map positions, with a population of its own. CISSCAL's dark subtraction removes 
 raw camera's hot pixels: where the nearest dark series has a pixel hotter than
 20 e-/s, a calibrated frame holds less than the frame around it, by 0.2 to 1.3
 times the raw charge. What a calibrated frame keeps are spikes that recur at one
-position and do not grow with the exposure. Frames of 0.08 to 0.2 s show them at
+position and grow only weakly with the exposure. Frames of 0.08 to 0.2 s show them at
 2,000 to 9,000 e-, more than any raw hot pixel collects in that time.
 
-* The calibrated population is fitted to the stationary spikes of the 58-frame NAC
-  cohort: 957 spikes, a mean fraction of 1.57e-5 of each frame's pixels. A charge
-  of the same size whatever the exposure fits the frames' counts better than a
-  charge in proportion to the exposure.
-* ``pixel_fraction`` is 3.3e-5, the fraction of pixels holding 1,000 e- or more
-  (``readout_e``), and ``rate_e_per_sec`` is 0. The number above a charge falls as
-  one over that charge (the fitted index is 0.97) up to the full well. At the real
-  frames' spike thresholds the population predicts the cohort's fraction of
-  1.57e-5. The realism match measures 2.8e-5 on the matched frames: the NAC's map
-  holds 41 such pixels in a full frame where 35 are expected, and the matched
-  frames' own spike thresholds flag about 1.5 times more of the population.
-* Two frames 14 days apart, N1487595731 (0.18 s) and N1488823805 (1.2 s), share
-  192 positions at about the same charge, all in one square of rows and columns
-  512 to 767. Their 384 detections make up 40% of the 957 that the match counted.
-  In its own frame, each of their spikes has a nearest neighbor at 1.0, 2.0, 2.2,
-  or 4.0 px or closer (50th, 90th, 95th, and 99th percentile), which is how scene
-  texture looks, where a hot pixel stands alone. The realism match counts a spike
-  only where no other spike of its frame lies within 6 px. Chance puts an
-  unrelated spike that close to a hot pixel in 1.2% of cases in the median frame,
-  by its spike density, against 2.2% at 8 px. Between 4 and 12 px the cohort's
-  stationary fraction moves only from 3.4e-6 to 3.2e-6, so the choice does not
-  change the count there. On the cohort the count is 202 spikes at 70 positions,
-  a mean fraction of 3.3e-6 of each frame's pixels. The most that any two frames
-  share is 26 of the 70 positions, 26% of the spikes. The fit above used the count that included the
-  cluster, and a refit on the isolated count is pending.
-* The WAC cohort has four frames and one stationary pixel, seen in two of them:
-  2,314 e- at 1.8 s and 2,285 e- at 0.025 s. The NAC's law with a fraction of
-  7.9e-7 predicts its mean fraction of 4.8e-7, but one pixel leaves that fraction
-  uncertain by a factor of several. The WAC's map holds no pixel that rare in a
-  full frame, so the realism match measures none.
+* The calibrated population is fitted to the isolated stationary spikes of the
+  58-frame NAC cohort: 202 spikes at 70 positions, a mean fraction of 3.3e-6 of each
+  frame's pixels. The realism match counts a spike only where no other spike of its
+  frame lies within 6 px. Two frames 14 days apart, N1487595731 (0.18 s) and
+  N1488823805 (1.2 s), share 192 positions at about the same charge, all in one
+  square of rows and columns 512 to 767. Each of their spikes has a nearest neighbor
+  at 1.0, 2.0, 2.2, or 4.0 px or closer (50th, 90th, 95th, and 99th percentile),
+  which is how scene texture looks, where a hot pixel stands alone, so the isolation
+  test leaves them out. Between 4 and 12 px the count moves only from 3.4e-6 to
+  3.2e-6. The most that any two frames share is 26 of the 70 positions. The spread
+  is 1.4e-6: the frames' fraction recomputed on 300 random subsets that leave out 12
+  of the 58 frames, with the standard deviation of those results scaled by the
+  delete-d jackknife factor.
+* A spike's charge is the excess over the 3x3 median of its neighbors in the raw
+  frame, in electrons. At the 43 positions seen over a range of at least 3 in
+  exposure, the slope of log charge against log exposure has a median of 0.59 (16th
+  to 84th percentile 0.06 to 0.86), so the charge is neither fixed nor in
+  proportion to the exposure. A pooled charge of a * (exposure + t0) leaves a
+  scatter of a factor of 3.5 for any t0 of 12 s or more, and a larger one below that.
+* The law is that charge with ``rate_e_per_sec`` 20 and ``readout_sec`` 12: a
+  pixel of unit amplitude collects 240 e- in a frame of no exposure and 20 e-
+  more for each second. Each position's amplitude, its charge over the exposure
+  plus 12 s, has the 0, 10, 25, 50, 75, 90, and 100 percentiles 13.6, 17, 21, 36,
+  66, 138, and 371 e-/s. Above 20 e-/s the number above an amplitude falls as one
+  over it (a maximum-likelihood index of 1.02), so the amplitude index is 1.0 and
+  ``amplitude_max`` is 18.5, which is 371 e-/s over the 20 e-/s unit.
+* ``pixel_fraction`` is fitted on the realism match's isolated stationary
+  fraction. At 8.0e-6 the matched frames show 1.6e-6, and at 1.7e-5 they show
+  2.7e-6, inside the real spread around 3.3e-6, so the fraction is 1.7e-5. The
+  NAC's map holds 15 such pixels in a full frame, and the matched frames' spike
+  thresholds flag about one in six of them.
+* The WAC cohort has four frames and one isolated stationary pixel, seen in two of
+  them: 2,314 e- at 1.8 s and 2,285 e- at 0.025 s, a mean fraction of 4.8e-7. One pixel
+  is too few to fit a fraction on, so the WAC takes the NAC's law, whose amplitude puts
+  that pixel at about 9 to 10 times the 20 e-/s unit, and scales the NAC's fraction.
+  The NAC's map fraction of 1.7e-5 shows as 2.7e-6 on the matched frames, a detection
+  share of about 0.16, so the WAC's real 4.8e-7 gives a fraction of 3.0e-6. The
+  scaling does not look at the WAC's random map, which at this fraction may not
+  contain a stationary pixel of that amplitude. The real fraction is uncertain by a
+  factor of several.
 * The residual pixels' streaks are not measured, so the calibrated population has
   none.
 
@@ -1184,8 +1194,8 @@ states one exclusion reason, for ``shutter_shading`` (see the shutter offset abo
 On a raw camera ``instrument_defaults`` turns on
 ``hot_pixels``, ``banding``, ``readout_dark``, ``bias_structure``, and ``bloom``. The
 calibrated entries drop ``banding`` and ``bias_structure``, which CISSCAL removes, and
-set the hot-pixel fraction to the calibrated populations described above: 3.3e-5 on
-the narrow angle camera and 7.9e-7 on the wide angle camera.
+set the hot-pixel fraction to the calibrated populations described above: 1.7e-5 on
+the narrow angle camera and 3.0e-6 on the wide angle camera.
 
 **Lost lines.** The raw entries offer ``compression_truncated_lines`` and
 ``downlink_gaps``, and the calibrated entries inherit them. Neither is turned on
