@@ -27,8 +27,9 @@ from util.sim_realism.sim_realism import (
     discover_cohort,
     pool_frame_pairs,
 )
+from util.sim_realism.sim_realism_frames_cassini import cassini_frame_settings
 from util.sim_realism.sim_realism_scenes import matched_scene
-from util.sim_realism.sim_realism_sky import pair_sky
+from util.sim_realism.sim_realism_sky import SkyPairStatus, pair_sky
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
     FrameSky,
@@ -267,6 +268,18 @@ def test_a_dark_sky_pair_adds_sky_noise_on_both_sides() -> None:
     assert 'sky_sigma' in sim.samples
 
 
+def test_a_lossy_compressed_frame_adds_no_sky_to_either_pool() -> None:
+    """A lossy frame's dark sky stays out of both pools and the pair says why."""
+    real = _sky_frame(1e-4)
+    sim = _sky_frame(4e-5)
+    record = _sky_record()
+    record.lossy_compression = True
+    pair = pair_sky(record, real, sim, twins_with_sky=True)
+    assert pair.status is SkyPairStatus.LOSSY_COMPRESSION
+    assert 'sky_sigma' not in real.samples
+    assert 'sky_sigma' not in sim.samples
+
+
 def test_a_noisy_content_frame_leaves_both_sky_pools() -> None:
     """A real frame on content is dropped however noisy its patches are.
 
@@ -388,3 +401,27 @@ def test_a_calibrated_frame_reads_its_downlink_table_from_its_vicar_label(
     monkeypatch.setattr('util.sim_realism.sim_realism._resolve_image_url', lambda url: url)
     _, record, _ = _frame_samples_real(sidecar, 'coiss_calib_nac')
     assert record.quantization == quantization
+
+
+@pytest.mark.parametrize(
+    ('label_items', 'lossy'),
+    [
+        ({'INST_CMPRS_TYPE': 'LOSSY'}, True),
+        ({'INST_CMPRS_TYPE': 'LOSSLESS'}, False),
+    ],
+    ids=['lossy', 'lossless'],
+)
+def test_a_cassini_frame_is_lossy_only_when_its_label_says_so(
+    monkeypatch: pytest.MonkeyPatch, label_items: dict[str, str], lossy: bool
+) -> None:
+    """The label's INST_CMPRS_TYPE of LOSSY, and no other value, marks lossy compression."""
+    frame = SimpleNamespace(
+        dict=VicarLabelStandIn(label_items), filter1='CL1', filter2='CL2', gain_mode=2
+    )
+    monkeypatch.setattr(
+        'util.sim_realism.sim_realism_frames_cassini.cassini_clipped_pixels', lambda *_args: None
+    )
+    settings = cassini_frame_settings(
+        frame, image_id='N0000000000', instrument='coiss_calib_nac', image_path='unused'
+    )
+    assert settings.lossy_compression is lossy

@@ -102,8 +102,8 @@ coiss_nac:
   star_flux:
     e_per_s_vmag0: 1.97e+8
 
-  # Plate scale from the published value, ~6 urad/px.
-  sky_pixel_scale_arcsec: 1.237
+  # Plate scale from the Cassini ISS instrument kernel: IFOV 6 urad/px, 1.2376 arcsec.
+  sky_pixel_scale_arcsec: 1.2376
 
   detector:
     detector_model: ccd
@@ -137,7 +137,51 @@ coiss_nac:
     gain_e_per_dn_by_state: {0: 233.0, 1: 95.0, 2: 30.0, 3: 13.0}
     default_gain_state: 2
     read_noise_e: 12.0  # published (~12 e-)
-    bias_dn: 20.0
+    # The bias pedestal in 12-bit DN, by gain state and summation mode, rounded to
+    # whole DN: the quantized noise-free sky sits on the DN grid, and a calibrated
+    # frame's inverse subtracts the same whole number.  The unbinned values are here
+    # and each summed mode's are under readout_modes, because the bias moves as much
+    # with the summation as with the gain.  Source: the BIAS_STRIP_MEAN of the
+    # overclocked pixels in the labels of every COISS_2 frame (the volume indexes,
+    # 407,299 frames, 2004 to 2017), the median of the 12-bit frames of each camera,
+    # gain state, and INSTRUMENT_MODE_ID.  A combination enters the table with at
+    # least 20 frames, and the others are refused for a scene.  Per state, the
+    # median in DN (frames, p10 to p90) for FULL, SUM2, and SUM4:
+    #   0 (215 e-/DN): FULL none; SUM2 32.3 (57, 31.0 to 32.4); SUM4 32.0 (4333,
+    #     31.9 to 34.4).
+    #   1 (95 e-/DN): 79.9 (125, 78.7 to 79.9); 101.0 (13205, 98.9 to 103.5);
+    #     105.4 (6277, 104.3 to 106.1).
+    #   2 (29 e-/DN): 17.5 (55035, 15.7 to 19.7); 117.6 (42042, 116.3 to 118.5);
+    #     149.1 (18435, 145.7 to 152.7).
+    #   3 (12 e-/DN): 50.6 (8289, 49.8 to 54.5); 355.5 (5626, 354.4 to 358.2);
+    #     441.0 (385, 439.3 to 444.6).
+    # The 8LSB frames (the low eight bits kept) read other levels, so they have a
+    # table of their own, bias_ls8b_dn below, from the same labels and the same
+    # rule (the median of the 8LSB frames of each camera, gain state, and
+    # INSTRUMENT_MODE_ID, at least 20 frames; p10 to p90 in parentheses).  A scene
+    # that selects the ls8b quantization at a state or summation this table leaves
+    # out is refused unless it states its own bias_dn.  The NAC's 8LSB medians in DN
+    # (frames, p10 to p90) for FULL, SUM2, and SUM4:
+    #   2 (29 e-/DN): 11.8 (161, 10.8 to 16.0); 114.6 (42, 114.4 to 114.7);
+    #     144.8 (32, 144.5 to 145.0).
+    #   3 (12 e-/DN): 49.4 (86, 37.7 to 53.4); 97.4 (49, 97.2 to 97.9); none.
+    # The unbinned values are broad (standard deviations 8.3 and 9.4 DN), because
+    # the bias moves between sequences; the summed ones are tight (at most 0.3 DN).
+    # States 0 and 1 have fewer than 20 8LSB frames in every mode.  The other 8-bit
+    # conversions (8bit, sqrt_lut, and contour_8bit) encode the 12-bit frame, bias
+    # included, so they read the 12-bit table above.  A TABLE frame follows the
+    # 12-bit bias through the table:
+    # the sim adds the bias before the 12-to-8-bit table, so 10 raw sky frames at
+    # state 2 read 7.18 table codes, which decode to 16.9 DN, against 17.1 DN on
+    # the 12-bit sky frames.  Some frames of one 2008-359 sequence at state 3 read
+    # the state 1 level (80.1 DN), another bias setting of the electronics; they are
+    # a small part of the medians.
+    # The bias drifts upward with the epoch at state 2: 0.21 DN/yr unbinned, 0.11
+    # SUM2, and 0.21 SUM4 (trimmed linear fits, standard errors at most 0.004).
+    # The sim does not carry the frame's epoch, so each value is the median over all
+    # epochs, at the frames' mean epoch (2010.6 unbinned, 2013.5 SUM2, 2012.0 SUM4).
+    bias_dn: {1: 80.0, 2: 17.0, 3: 51.0}
+    bias_ls8b_dn: {2: 12.0, 3: 49.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
     # selects it; the CCD chain reads signal_full_scale_e.
@@ -156,8 +200,14 @@ coiss_nac:
     # 2017, and 0.09, 0.095, and 0.097 e-/s on the WAC series of 2006, 2008,
     # and 2011 (28 e-/DN), so the dark current is 0.1 e-/s in both cameras.
     # The 2006 NAC series is left out (its 1200 s frames break the settling
-    # curve; a straight line gives 0.11 e-/s).  The residual bulk image of
-    # science frames is not modeled.
+    # curve; a straight line gives 0.11 e-/s).  A residual bulk image of science
+    # frames is not modeled: the 2026-12-09 check on 147 raw sky frames (TARGET_NAME
+    # SKY, 2004 to 2017, exposures to 1200 s; see the bias above) found the sky
+    # above the bias rises with exposure at 0.5 to 2 e-/s on the WAC and 3 to 8
+    # e-/s on the NAC (lower-envelope fits, which include real sky and scattered
+    # light), with no dependence on the epoch or on the prior frame's exposure
+    # (Spearman |rho| 0.01 to 0.29, p above 0.3), so the data show no bulk image
+    # beyond the dark current.
     dark_current_e_per_sec: 0.1
     # Fitted 2026-11-06 in closed loop: dark raw NAC frames rendered at the
     # cohort's exposures and run through the FOM 6 spike detector match the
@@ -213,8 +263,8 @@ coiss_nac:
   # on those 2x2 frames) and reach 4095 DN by itself; it is not the well.
   readout_modes:
     1: {}
-    2: {}
-    4: {}
+    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}, bias_ls8b_dn: {2: 115.0, 3: 97.0}}
+    4: {bias_dn: {0: 32.0, 1: 105.0, 2: 149.0, 3: 441.0}, bias_ls8b_dn: {2: 145.0}}
 
   # Electrons per second per native pixel at I/F 1.0, by filter combination.
   #
@@ -558,8 +608,8 @@ coiss_wac:
   star_flux:
     e_per_s_vmag0: 1.9e+7
 
-  # Plate scale from the published value, ~60 urad/px.
-  sky_pixel_scale_arcsec: 12.37
+  # Plate scale from the Cassini ISS instrument kernel: IFOV 60 urad/px, 12.376 arcsec.
+  sky_pixel_scale_arcsec: 12.376
 
   detector:
     detector_model: ccd
@@ -573,7 +623,7 @@ coiss_wac:
     # 125,000 e-).  The published ~95k e- would clip a gain-state-2 star near
     # 3,400 DN, where real stars at 12 and 29 e-/DN pile up at the 4095 ADC clip
     # in every readout mode instead; that pile-up needs at least 111,000 e-, and
-    # 114,000 e- clips this entry's 28 e-/DN over its 20 DN bias at 4095.
+    # 114,000 e- clips this entry's 28 e-/DN over its 73 DN bias at 4095.
     full_well_e: 131.0e+3
     # The nominal surface scale, as for the NAC: 0.5 x the 95,000 e- it was derived
     # from before the well was measured (#1339 for how it relates to the stars).
@@ -585,7 +635,26 @@ coiss_wac:
     gain_e_per_dn_by_state: {2: 28.0}
     default_gain_state: 2
     read_noise_e: 12.0  # published (~12 e-)
-    bias_dn: 20.0
+    # The bias pedestal in 12-bit DN, whole DN, from the COISS_2 label medians as in
+    # the coiss_nac entry: the unbinned values are here and the summed modes' are
+    # under readout_modes.  At gain state 2 (29 e-/DN), the median in DN (frames,
+    # p10 to p90) is 72.4 unbinned (21079, 71.1 to 74.5), 133.3 SUM2 (5404, 131.7
+    # to 142.3), and 149.3 SUM4 (3132, 147.9 to 151.4).  The drift with the epoch
+    # is 0.22 DN/yr unbinned, 0.43 SUM4, and none beyond its error at SUM2 (trimmed
+    # linear fits; the sim carries no epoch, so each value is the median over all
+    # epochs, at the mean epoch 2010.2, 2012.8, and 2013.6).  The 8LSB frames of
+    # this camera are at gain state 0 (215 e-/DN: 115.2 DN unbinned in 192 frames,
+    # 76.7 DN SUM2 in 128), which the gain table does not catalog, so the WAC has no
+    # bias_ls8b_dn and a scene that selects ls8b states its own bias_dn.  The other
+    # 8-bit conversions encode the 12-bit frame, and a TABLE frame follows the
+    # 12-bit bias.
+    # The other states are not cataloged for this camera, but the frames measure
+    # them, for the entry that adds them.  Median DN (frames) for FULL, SUM2, and
+    # SUM4:
+    #   0 (215 e-/DN): FULL none; SUM2 none; SUM4 116.4 (46).
+    #   1 (95 e-/DN): 51.0 (153); 62.4 (6585); 64.8 (424).
+    #   3 (12 e-/DN): 61.0 (2074); 241.6 (6179); 291.5 (1423).
+    bias_dn: {2: 72.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
     # selects it; the CCD chain reads signal_full_scale_e.
@@ -627,8 +696,8 @@ coiss_wac:
   # e-/DN holds a saturated source.
   readout_modes:
     1: {}
-    2: {}
-    4: {}
+    2: {bias_dn: {2: 133.0}}
+    4: {bias_dn: {2: 149.0}}
 
   # Electrons per second per native pixel at I/F 1.0, by filter combination,
   # measured 2026-11-06 from Cassini ISS raw/CALIB pairs as described in the
