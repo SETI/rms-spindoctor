@@ -219,7 +219,9 @@ out.
                                      fwhm_px, fwhm_km, profile),
                                      navigable (false by default: non-navigable
                                      features render as
-                                     confounders the navigator never learns), a
+                                     confounders the navigator never learns; an
+                                     envelope renders but never gives the
+                                     navigator a prediction, navigable or not), a
                                      catalog orbit (a_px, ae_px, long_peri_deg,
                                      rate_peri_deg_per_day, radial modes,
                                      inclination modes, edge_wave), an
@@ -630,7 +632,13 @@ tau, and an orbit with orbit.a_px or orbit.a_km.  The validator rejects a shape 
 that does not take it, so a stray key cannot silently author a different
 feature.  A one-of key places a band's outer edge: a ringlet and a gap set
 exactly one of width_px, width_km, and outer_orbit, and a ramp sets exactly one
-of width_px and width_km.
+of width_px and width_km.  An envelope's one-of keys choose its shape instead:
+exactly one of fwhm_px (a Gaussian's full width at half maximum, in pixels),
+fwhm_km (the same in km), and profile.  A profile is a list of samples, each a
+level (the largest is scaled to tau) and one offset from the orbit, outward
+positive, in offset_px or offset_km, one unit for the whole list:
+
+  profile: [{offset_px: -30, level: 0}, {offset_px: 0, level: 1}, {offset_px: 30, level: 0}]
 
   key                      ringlet   gap       edge      ramp      wave      envelope
   width_px                 one-of    one-of    rejected  one-of    rejected  rejected

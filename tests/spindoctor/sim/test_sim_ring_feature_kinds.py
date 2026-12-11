@@ -407,7 +407,21 @@ def test_gaussian_envelope_is_exactly_zero_beyond_eight_sigma() -> None:
     sigma = 2.0
     fwhm = sigma * 2.0 * math.sqrt(2.0 * math.log(2.0))
     tau_map = _tau_map([_envelope_feature(fwhm_px=fwhm)])
+    assert _probe(tau_map, 20 + 15) > 0.0
     assert _probe(tau_map, 20 + 17) == 0.0
+
+
+def test_envelope_is_unchanged_by_a_transparent_edge_inside_its_pixel() -> None:
+    """A boundary through a pixel does not change the envelope drawn there.
+
+    The envelope is narrower than a pixel, so sampling it at the cells of a cut pixel
+    instead of its center would change its optical depth.
+    """
+    envelope = _envelope_feature(fwhm_px=0.5)
+    edge = {'kind': 'edge', 'tau': 1e-12, 'side': 'out', 'orbit': {'a_px': 20.0}}
+    alone = _probe(_tau_map([envelope]), 20)
+    with_edge = _probe(_tau_map([envelope, edge]), 20)
+    assert with_edge == pytest.approx(alone, rel=1e-9)
 
 
 def test_tabulated_envelope_interpolates_between_its_samples() -> None:

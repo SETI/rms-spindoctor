@@ -11,7 +11,7 @@ exposure_sec: 2.0
 # a_ring_edge_f_ring: the Encke gap, the Keeler gap, and the A ring's outer edge.
 #
 # Structure the navigator does not know about, none of it in the catalog: the core, a
-# ringlet at 140,224 km, 20 km wide at tau 0.5 (illustrative, as in a_ring_edge_f_ring),
+# ringlet centered at 140,224 km, 20 km wide at tau 0.5 (illustrative, as in a_ring_edge_f_ring),
 # and its halo, a Gaussian envelope on the core's orbit, 400 km wide at half maximum at
 # a peak tau of 0.03.  The halo has no sharp edge, so it adds no edge for a fit to find.
 # The core and the halo scatter like dust (albedo 0.9, g = +0.6).

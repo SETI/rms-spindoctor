@@ -5143,7 +5143,7 @@ and ``navigable`` (default false). The kinds and their shape keys:
 
 An envelope has no boundary for the navigator to fit, so a navigator told about one
 (``navigable: true``) predicts nothing from it, and the scene still draws it. A
-non-navigable envelope is clutter the navigator never hears of, as for any other kind.
+non-navigable envelope is clutter that is never given to the navigator, as for any other kind.
 
 Every kind requires ``kind``, ``tau``, and an ``orbit`` with its semimajor axis,
 ``orbit.a_px`` or ``orbit.a_km``. Each kind is
@@ -5158,8 +5158,8 @@ When a switch makes a shape key required and the key is absent, the switch write
 starting value for that key. A rejected key fails validation. A ``one-of`` key belongs
 to the group that places a band's outer edge: a ringlet and a gap set exactly one of
 ``width_px``, ``width_km``, and ``outer_orbit``, and a ramp sets exactly one of
-``width_px`` and ``width_km``. An envelope's ``one-of`` keys give its shape instead: it
-sets exactly one of ``fwhm_px``, ``fwhm_km``, and ``profile``.
+``width_px`` and ``width_km``. For an envelope, the ``one-of`` keys in the table are
+the three ways to give its profile, and exactly one of them is required.
 
 ===========================  ========  ========  ========  ========  ========  ========
 key                          ringlet   gap       edge      ramp      wave      envelope

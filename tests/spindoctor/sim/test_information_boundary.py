@@ -523,6 +523,15 @@ def test_non_navigable_envelope_is_clutter_only() -> None:
     img_without, _meta0 = render_scene(scene)
     img_with, _meta1 = render_scene(with_halo)
     assert bool((img_with != img_without).any())
+    navigable = {**halo, 'navigable': True}
+    with_navigable = _truth_exercising_scene()
+    with_navigable['ring_system']['features'] = [
+        *with_navigable['ring_system']['features'],
+        navigable,
+    ]
+    validate_sim_params(with_navigable, source='boundary_probe')
+    # Told to the navigator, the same halo does change its view, so the equality above filters.
+    assert _nav(with_navigable).ring_system != _nav(scene).ring_system
 
 
 def test_obs_sim_exposes_only_the_navigator_view() -> None:
