@@ -6457,9 +6457,11 @@ instrument, on seven figures of merit:
    matched scene's detector maps each tile's I/F back to DN and adds the readout dark of
    its lines, which the calibration removes after the rounding.  The table gives the
    step there.  The detector's read noise and the shot noise of the level give the
-   noise before rounding.  A tile on a code boundary reads
+   noise before rounding.  The model takes a tile on a code boundary to read
    ``sqrt(sigma**2 + step**2 / 4)``, so a tile counts when that stays within 25% of
-   ``sigma``, which is a step of at most 1.5 ``sigma``.  If either frame of the pair has
+   ``sigma``, which is a step of at most 1.5 ``sigma``.  This is a modeling heuristic,
+   not a bound on the estimator, which reads a horizontal-difference median absolute
+   deviation, so a counted tile's read can still exceed 25%.  If either frame of the pair has
    sky tiles and none of them counts, the pair is recorded as ``quantization_limited``
    and neither frame adds samples to the noise ratio.  The pair's median steps and noise
    stay in the summary.  A frame that isn't downlinked through a table is not tested.

@@ -165,12 +165,15 @@ class SkyPair:
 
 
 #: The largest rise, as a fraction, in a tile's read sigma that the code step may cause.
-#: The estimator reads a quantized, flat-fielded tile's spread after rounding.  Its
-#: worst case is a tile whose level sits on a code boundary: pixels split between two
-#: codes one step apart, whose spread is step / 2.  Against the pre-rounding noise
-#: ``sigma`` that reads ``sqrt(sigma**2 + step**2 / 4)``.  A rise of at most this
-#: fraction ``f`` allows a step of ``2 * sigma * sqrt((1 + f)**2 - 1)``, which is 1.5
-#: sigma at 0.25, or step / sqrt(12) of 0.43 sigma.
+#: This is a modeling heuristic, not a bound on the noise estimator, which reads a
+#: horizontal-difference median absolute deviation and not a variance.  The model takes
+#: a tile whose level sits on a code boundary, with pixels split between two codes one
+#: step apart, to spread by step / 2.  Against the pre-rounding noise ``sigma`` that
+#: reads ``sqrt(sigma**2 + step**2 / 4)``.  A rise of at most this fraction ``f`` allows
+#: a step of ``2 * sigma * sqrt((1 + f)**2 - 1)``, which is 1.5 sigma at 0.25, or
+#: step / sqrt(12) of 0.43 sigma.  The estimator's own rise can exceed ``f`` at that
+#: step, so the rule screens out tiles the step dominates and does not guarantee the
+#: noise ratio from the tiles it keeps.
 MAX_ROUNDING_INFLATION = 0.25
 
 
