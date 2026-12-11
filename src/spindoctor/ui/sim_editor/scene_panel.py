@@ -543,6 +543,9 @@ class FieldRow(QWidget):
                 # checked and the operator types the value.
                 self._awaiting = True
                 self._loaded = None
+                # The refusal arrived while the box was already checked, so the
+                # earlier renderer value is still drawn.
+                self._show_blank()
                 self._refresh_state()
                 self.edited.emit()
                 return

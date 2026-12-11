@@ -243,6 +243,15 @@ def test_a_refused_scene_writes_a_declared_default(controls: BlockControls) -> N
     assert controls.block() == {'fraction': 0.5}
 
 
+def test_a_row_refused_while_being_checked_shows_blank(controls: BlockControls) -> None:
+    """A scene that becomes refused as a row is checked clears the earlier renderer value."""
+    controls.show_unset({'scale': 3.0})
+    row = controls.rows['scale']
+    row.before_set = row.show_refused
+    row.set_check.setChecked(True)
+    assert _spin(controls, 'scale').text() == ''
+
+
 def test_clearing_a_checked_blank_row_blanks_it_again(controls: BlockControls) -> None:
     """Unchecking a row whose renderer's value is unknown shows the blank again."""
     controls.show_unset({})
