@@ -1,8 +1,8 @@
 {
-  "confidence": 0.9397637261241755,
+  "confidence": 0.9299935099433726,
   "confidence_rank": "high",
-  "offset_du_px": 12.34264666275127,
-  "offset_dv_px": 7.710870859243711,
+  "offset_du_px": 12.322380795231375,
+  "offset_dv_px": 7.7170671580327115,
   "scene_name": "crescent_stars",
   "status": "success"
 }
