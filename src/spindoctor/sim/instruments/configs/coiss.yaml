@@ -155,11 +155,22 @@ coiss_nac:
     #     149.1 (18435, 145.7 to 152.7).
     #   3 (12 e-/DN): 50.6 (8289, 49.8 to 54.5); 355.5 (5626, 354.4 to 358.2);
     #     441.0 (385, 439.3 to 444.6).
-    # The 8-bit conversions read other levels (8LSB, the low eight bits: 11.8 DN
-    # at state 2 unbinned, 161 frames), which this table does not characterize:
-    # it holds 12-bit frames only.  A scene that selects the ls8b quantization
-    # still reads the 12-bit entry, so it states its own bias_dn to sit at the
-    # 8LSB level.  A TABLE frame follows the 12-bit bias through the table:
+    # The 8LSB frames (the low eight bits kept) read other levels, so they have a
+    # table of their own, bias_ls8b_dn below, from the same labels and the same
+    # rule (the median of the 8LSB frames of each camera, gain state, and
+    # INSTRUMENT_MODE_ID, at least 20 frames; p10 to p90 in parentheses).  A scene
+    # that selects the ls8b quantization at a state or summation this table leaves
+    # out is refused unless it states its own bias_dn.  The NAC's 8LSB medians in DN
+    # (frames, p10 to p90) for FULL, SUM2, and SUM4:
+    #   2 (29 e-/DN): 11.8 (161, 10.8 to 16.0); 114.6 (42, 114.4 to 114.7);
+    #     144.8 (32, 144.5 to 145.0).
+    #   3 (12 e-/DN): 49.4 (86, 37.7 to 53.4); 97.4 (49, 97.2 to 97.9); none.
+    # The unbinned values are broad (standard deviations 8.3 and 9.4 DN), because
+    # the bias moves between sequences; the summed ones are tight (at most 0.3 DN).
+    # States 0 and 1 have fewer than 20 8LSB frames in every mode.  The other 8-bit
+    # conversions (8bit, sqrt_lut, and contour_8bit) encode the 12-bit frame, bias
+    # included, so they read the 12-bit table above.  A TABLE frame follows the
+    # 12-bit bias through the table:
     # the sim adds the bias before the 12-to-8-bit table, so 10 raw sky frames at
     # state 2 read 7.18 table codes, which decode to 16.9 DN, against 17.1 DN on
     # the 12-bit sky frames.  Some frames of one 2008-359 sequence at state 3 read
@@ -170,6 +181,7 @@ coiss_nac:
     # The sim does not carry the frame's epoch, so each value is the median over all
     # epochs, at the frames' mean epoch (2010.6 unbinned, 2013.5 SUM2, 2012.0 SUM4).
     bias_dn: {1: 80.0, 2: 17.0, 3: 51.0}
+    bias_ls8b_dn: {2: 12.0, 3: 49.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
     # selects it; the CCD chain reads signal_full_scale_e.
@@ -251,8 +263,8 @@ coiss_nac:
   # on those 2x2 frames) and reach 4095 DN by itself; it is not the well.
   readout_modes:
     1: {}
-    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}}
-    4: {bias_dn: {0: 32.0, 1: 105.0, 2: 149.0, 3: 441.0}}
+    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}, bias_ls8b_dn: {2: 115.0, 3: 97.0}}
+    4: {bias_dn: {0: 32.0, 1: 105.0, 2: 149.0, 3: 441.0}, bias_ls8b_dn: {2: 145.0}}
 
   # Electrons per second per native pixel at I/F 1.0, by filter combination.
   #
@@ -630,8 +642,12 @@ coiss_wac:
     # to 142.3), and 149.3 SUM4 (3132, 147.9 to 151.4).  The drift with the epoch
     # is 0.22 DN/yr unbinned, 0.43 SUM4, and none beyond its error at SUM2 (trimmed
     # linear fits; the sim carries no epoch, so each value is the median over all
-    # epochs, at the mean epoch 2010.2, 2012.8, and 2013.6).  The 8-bit conversions
-    # have no entry, as for the NAC, and a TABLE frame follows the 12-bit bias.
+    # epochs, at the mean epoch 2010.2, 2012.8, and 2013.6).  The 8LSB frames of
+    # this camera are at gain state 0 (215 e-/DN: 115.2 DN unbinned in 192 frames,
+    # 76.7 DN SUM2 in 128), which the gain table does not catalog, so the WAC has no
+    # bias_ls8b_dn and a scene that selects ls8b states its own bias_dn.  The other
+    # 8-bit conversions encode the 12-bit frame, and a TABLE frame follows the
+    # 12-bit bias.
     # The other states are not cataloged for this camera, but the frames measure
     # them, for the entry that adds them.  Median DN (frames) for FULL, SUM2, and
     # SUM4:

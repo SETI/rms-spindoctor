@@ -1363,7 +1363,13 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
    cameras' does, states a bias for each state a real frame used, and a readout mode
    can state its own table, as the summed modes of the Cassini cameras do. The frame's
    gain state and binning pick one value, and a scene that picks a combination without
-   one is refused unless it states its own ``bias_dn``. The bias is added in 12-bit DN
+   one is refused unless it states its own ``bias_dn``. A frame that selects the ``ls8b``
+   quantization reads the camera's separate ``bias_ls8b_dn`` table, measured on 8LSB
+   frames, because the low eight bits read a different level than the 12-bit frames
+   (the narrow-angle camera at gain state 2 reads 12 DN there, against 17 DN); a state
+   or summation that table leaves out is refused the same way. The other 8-bit
+   quantizations encode the 12-bit frame, so they read the 12-bit table. The bias is
+   added in 12-bit DN
    before the 12-to-8-bit table encodes the frame, and decoding returns the nearest
    table level, so a table frame's pedestal can differ slightly from the catalog's
    (the narrow-angle camera's gain state 3 value of 51 DN decodes to 50 DN). Low-order bias
@@ -1881,7 +1887,8 @@ The keys of an entry, all directly under the instrument's top-level key:
      - The detector chain. The ``noise`` and ``cosmic_rays`` groups turn its noise on;
        the rest applies to every frame. Every entry states
        ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``,
-       ``bias_dn`` (one value, or a value for each gain state that a real frame used),
+       ``bias_dn`` (one value, or a value for each gain state that a real frame used;
+       a camera with a table may add ``bias_ls8b_dn``, the table of the 8LSB frames),
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
        ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
        the vidicon chain),

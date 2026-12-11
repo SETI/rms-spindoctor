@@ -372,6 +372,7 @@ def _binned_mode_with_own_gain_states(monkeypatch: pytest.MonkeyPatch) -> None:
                 defaults,
                 gain_e_per_dn_by_state={4: 9.0, 5: 4.0},
                 bias_dn={4: 17.0, 5: 17.0},
+                bias_ls8b_dn={4: 12.0},
                 default_gain_state=4,
             )
         return defaults

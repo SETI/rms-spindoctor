@@ -255,6 +255,12 @@ class Detector:
         missing_data_rate: The fraction of the pixels lost at random in the downlink.
         quantization: How the frame is quantized to DN.
         cosmic_ray_events_per_pixel_per_sec: The cosmic-ray rate.
+        bias_ls8b_dn: The bias pedestal of a frame read out with the ``ls8b``
+            quantization, in DN, by gain state.  The low eight bits read a different
+            level than the 12-bit frames of ``bias_dn``, so a camera whose ``bias_dn``
+            is a table lists the states it measured at that level, and a scene that
+            selects ``ls8b`` at another state is refused unless it states its own
+            ``bias_dn``.  A readout mode's own table replaces this one.
         full_well_e: The full well, in electrons.  It sets where a pixel clips and
             nothing else.
         signal_full_scale_e: The nominal surface scale of the CCD chain: the
@@ -302,6 +308,7 @@ class Detector:
     missing_data_rate: MissingDataRate
     quantization: QuantizationMode
     cosmic_ray_events_per_pixel_per_sec: CosmicRayEventsPerPixelPerSec
+    bias_ls8b_dn: BiasTable | None = None
     full_well_e: Positive | None = None
     signal_full_scale_e: Positive | None = None
     gain_e_per_dn_by_state: GainTable | None = None
@@ -354,13 +361,15 @@ class Detector:
                 reads=('shutter_offset_sec', 'detector_model'),
             )
         table = self.gain_e_per_dn_by_state or {}
-        if isinstance(self.bias_dn, dict) and not set(self.bias_dn) <= set(self.gain_table):
-            raise RuleError(
-                f'the bias states {sorted(self.bias_dn)} are not all among the gain states '
-                f'{sorted(self.gain_table)}',
-                at='bias_dn',
-                reads=('bias_dn', 'gain_e_per_dn_by_state'),
-            )
+        for key in ('bias_dn', 'bias_ls8b_dn'):
+            bias = getattr(self, key)
+            if isinstance(bias, dict) and not set(bias) <= set(self.gain_table):
+                raise RuleError(
+                    f'the bias states {sorted(bias)} are not all among the gain states '
+                    f'{sorted(self.gain_table)}',
+                    at=key,
+                    reads=(key, 'gain_e_per_dn_by_state'),
+                )
         state = self.default_gain_state
         if state is not None and state not in table:
             raise RuleError(
@@ -378,29 +387,39 @@ class Detector:
         """
         return dict(self.gain_e_per_dn_by_state or {0: 1.0})
 
-    def has_bias_for_state(self, state: int) -> bool:
+    def has_bias_for_state(self, state: int, quantization: str | None = None) -> bool:
         """Whether the detector states a bias pedestal for one gain state.
 
         Parameters:
             state: The gain state.
+            quantization: The frame's quantization, or None for the detector's own.
 
         Returns:
-            True for a detector that states a single bias value, or whose bias table
-            lists the state.
+            True for a detector that states a single bias value.  For a bias table,
+            true when the table lists the state, or, for the ``ls8b`` quantization,
+            when ``bias_ls8b_dn`` lists it.
         """
-        return not isinstance(self.bias_dn, dict) or state in self.bias_dn
+        if not isinstance(self.bias_dn, dict):
+            return True
+        if (quantization or self.quantization) == 'ls8b':
+            return state in (self.bias_ls8b_dn or {})
+        return state in self.bias_dn
 
-    def bias_for_state(self, state: int) -> float:
+    def bias_for_state(self, state: int, quantization: str | None = None) -> float:
         """The bias pedestal of one gain state, in DN.
 
         Parameters:
             state: The gain state, for which :meth:`has_bias_for_state` is true.
+            quantization: The frame's quantization, or None for the detector's own.
 
         Returns:
-            The state's entry of the bias table, or the one bias value of a detector
-            that states a single value.
+            The state's entry of the bias table (of ``bias_ls8b_dn`` for the ``ls8b``
+            quantization), or the one bias value of a detector that states a single
+            value.
         """
         if isinstance(self.bias_dn, dict):
+            if (quantization or self.quantization) == 'ls8b':
+                return float((self.bias_ls8b_dn or {})[state])
             return float(self.bias_dn[state])
         return float(self.bias_dn)
 
@@ -438,6 +457,7 @@ class ReadoutMode:
         missing_data_rate: As :class:`Detector`.
         quantization: As :class:`Detector`.
         cosmic_ray_events_per_pixel_per_sec: As :class:`Detector`.
+        bias_ls8b_dn: As :class:`Detector`.
         full_well_e: As :class:`Detector`.
         signal_full_scale_e: As :class:`Detector`.
         gain_e_per_dn_by_state: As :class:`Detector`.
@@ -467,6 +487,7 @@ class ReadoutMode:
     missing_data_rate: MissingDataRate | None = None
     quantization: QuantizationMode | None = None
     cosmic_ray_events_per_pixel_per_sec: CosmicRayEventsPerPixelPerSec | None = None
+    bias_ls8b_dn: BiasTable | None = None
     full_well_e: Positive | None = None
     signal_full_scale_e: Positive | None = None
     gain_e_per_dn_by_state: GainTable | None = None

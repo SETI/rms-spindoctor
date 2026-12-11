@@ -130,6 +130,35 @@ def test_a_scene_bias_replaces_the_missing_catalog_entry() -> None:
     assert validate_sim_params(scene)['detector']['bias_dn'] == 20.0
 
 
+def test_a_measured_ls8b_frame_reads_the_ls8b_bias() -> None:
+    """NAC state 2 unbinned has 161 8LSB frames, so ls8b reads 12 DN, not the 17 DN of 12 bits."""
+    scene = _scene('coiss_nac')
+    scene['detector'] = {'quantization': 'ls8b'}
+    assert settings_for(scene).detector.bias_dn == 12.0
+
+
+def test_an_ls8b_frame_follows_the_summation_mode() -> None:
+    """NAC state 2 summed 2x2 reads the 115 DN of its own 8LSB frames."""
+    scene = _scene('coiss_nac', 2)
+    scene['detector']['quantization'] = 'ls8b'
+    assert settings_for(scene).detector.bias_dn == 115.0
+
+
+def test_an_unmeasured_ls8b_frame_without_a_bias_is_refused() -> None:
+    """NAC state 1 has no 8LSB frame, so ls8b there is refused, naming the missing level."""
+    scene = _scene('coiss_nac')
+    scene['detector'] = {'gain_state': 1, 'quantization': 'ls8b'}
+    with pytest.raises(SimSceneValidationError, match=r'gain state 1 at binning 1 with the ls8b'):
+        validate_sim_params(scene)
+
+
+def test_an_unmeasured_ls8b_frame_with_a_bias_keeps_it() -> None:
+    """A scene that states its own bias can select ls8b at a state with no 8LSB frame."""
+    scene = _scene('coiss_nac')
+    scene['detector'] = {'gain_state': 1, 'quantization': 'ls8b', 'bias_dn': 30.0}
+    assert settings_for(scene).detector.bias_dn == 30.0
+
+
 def _vidicon_scene() -> dict[str, Any]:
     """A summed NAC scene that asks for the vidicon DN path."""
     scene = _scene('coiss_nac', 2)

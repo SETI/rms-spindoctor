@@ -854,6 +854,16 @@ def test_a_readout_mode_bias_state_outside_the_gain_table_is_reported(tmp_path: 
     assert str(caught.value).splitlines() == [line]
 
 
+def test_a_readout_mode_bias_without_its_ls8b_bias_is_reported(tmp_path: Path) -> None:
+    """A mode that states its bias_dn also states bias_ls8b_dn, as the unbinned table is not its."""
+    text = (INSTRUMENT_CONFIG_DIR / 'coiss.yaml').read_text()
+    old = ', bias_ls8b_dn: {2: 145.0}}\n'
+    bad = text.replace(old, '}\n', 1)
+    assert bad != text
+    with pytest.raises(SchemaError, match=r'readout_modes.4.bias_ls8b_dn: the mode states its own'):
+        load_instrument_catalog(config_dir=catalog_dir_with(tmp_path, {'coiss.yaml': bad}))
+
+
 def test_a_vidicon_readout_mode_states_a_bias_for_its_implicit_state(tmp_path: Path) -> None:
     """A camera without a gain table offers state 0, so its readout mode may bias it."""
     config = camera_config('base: vgiss_1_nac\nreadout_modes: {1: {bias_dn: {0: 21.0}}}\n')
@@ -866,7 +876,8 @@ def test_a_rule_two_entries_break_by_inheriting_is_reported_once(tmp_path: Path)
     """A rule a base breaks between two of its own keys is one line, for the base alone."""
     text = (INSTRUMENT_CONFIG_DIR / 'coiss.yaml').read_text()
     bad = text.replace(
-        '    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}}\n',
+        '    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}, '
+        'bias_ls8b_dn: {2: 115.0, 3: 97.0}}\n',
         '    2: {gain_e_per_dn_by_state: {0: 1.0}}\n',
         1,
     )
@@ -998,8 +1009,8 @@ def test_a_readout_mode_types_each_detector_key_as_the_detector_does() -> None:
 def test_a_readout_mode_bias_table_may_leave_a_gain_state_out(tmp_path: Path) -> None:
     """A bias table with a gap among the gain states loads; the gap has no entry."""
     text = (INSTRUMENT_CONFIG_DIR / 'coiss.yaml').read_text()
-    old = '    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}}\n'
-    gapped = text.replace(old, '    2: {bias_dn: {0: 32.0, 2: 118.0, 3: 355.0}}\n', 1)
+    old = '    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}, bias_ls8b_dn'
+    gapped = text.replace(old, '    2: {bias_dn: {0: 32.0, 2: 118.0, 3: 355.0}, bias_ls8b_dn', 1)
     assert gapped != text
     directory = catalog_dir_with(tmp_path, {'coiss.yaml': gapped})
     entry = load_instrument_catalog(config_dir=directory).entry('coiss_nac')
