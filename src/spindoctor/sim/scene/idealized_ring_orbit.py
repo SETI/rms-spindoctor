@@ -27,6 +27,7 @@ __all__ = [
     'InclinationWavenumber',
     'ModeWavenumber',
     'RadialUnit',
+    'RingEdgeSigma',
     'RingFeatureEdgeWave',
     'RingFeatureInclinationMode',
     'RingFeatureOrbit',
@@ -383,8 +384,8 @@ class RingFeatureOrbit:
 
 
 @dataclass(frozen=True, kw_only=True)
-class RingFeatureOrbitSigma:
-    """The orbit uncertainty the navigator is told: the error bars, never the errors.
+class RingEdgeSigma:
+    """The uncertainty of one edge's orbit, as the navigator is told it: the error bars.
 
     Parameters:
         sigma_a_px: The 1-sigma uncertainty of the semimajor axis, in ring-plane pixels.
@@ -440,6 +441,26 @@ class RingFeatureOrbitSigma:
         """
         for stem in ('sigma_a', 'sigma_ae'):
             _refuse_both(self, stem)
+
+
+@dataclass(frozen=True, kw_only=True)
+class RingFeatureOrbitSigma(RingEdgeSigma):
+    """The orbit uncertainty the navigator is told: the error bars, never the errors.
+
+    The keys of :class:`RingEdgeSigma` are those of the feature's orbit, its inner edge
+    for a band.
+
+    Parameters:
+        outer_orbit: The uncertainty of a band's outer edge, when it differs from the
+            inner edge's.
+    """
+
+    outer_orbit: RingEdgeSigma | None = optional(
+        'idealized',
+        "The 1-sigma uncertainty of the band's outer edge, with the same keys, for a band "
+        'whose outer edge is not the orbit widened by a width.',
+        when_absent="the outer edge takes the orbit's uncertainty",
+    )
 
 
 def _refuse_both(block: object, stem: str) -> None:

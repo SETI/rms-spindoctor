@@ -54,9 +54,16 @@ The photometry is the single-scattering closed form of
 Henyey-Greenstein ``P(g, alpha)`` of
 :func:`~spindoctor.sim.shared.lighting.henyey_greenstein_phase`.
 
-A ring plane seen exactly edge-on renders nothing; with the Sun exactly in the ring
-plane the rings emit nothing and still dim the light behind them.  The unlit
-branch produces the real inversion: moderate-tau features bright from the
+A ring plane has a vertical thickness (``thickness_km``), which sets its inclination:
+the sine of the least elevation the plane is drawn at, ``thickness / (2 * outermost
+radius)``, so that the system's minor axis is never narrower than its thickness
+(:func:`ring_thickness_inclination`).  An opening angle below it is drawn at it, so a ring
+plane seen exactly edge-on is a line of the thickness, whose pixels the footprint
+integration weighs by the area they cover.  With the Sun exactly in the ring plane the
+rings take the inclination as the Sun's elevation, which draws them nearly invisible, and
+they still dim the light behind them.  A system with no thickness has an inclination of
+0: seen exactly edge-on it draws nothing, and with the Sun in its plane it emits nothing.
+The unlit branch produces the real inversion: moderate-tau features bright from the
 dark side, high-tau features nearly black.
 
 The albedo ``A`` and asymmetry ``g`` are per-feature truth keys; where
@@ -148,6 +155,7 @@ from spindoctor.sim.shared.ring_projection import (
     ring_view_cosine,
 )
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
+from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
@@ -258,19 +266,31 @@ def render_ring_system(
         depth_km=None,
         shadow_caster=shadow_caster,
     )
-    # A ring plane seen exactly edge-on draws nothing, though its rings still shadow
-    # their planet.  The Sun in the ring plane lights none of the rings, which still
-    # hide what lies behind them.
-    if b_obs == 0.0:
-        return zero_maps
     features = ring_system.features or ()
     moonlets = list(ring_system.moonlets or ())
     if not features and not moonlets:
         return zero_maps
 
+    # The vertical thickness keeps the plane from being thinner than a line: its
+    # inclination is the least elevation, of the observer and of the Sun, the plane is
+    # drawn at (see ring_thickness_inclination).
+    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
+    inclination = ring_thickness_inclination(ring_system, km_per_pixel=km_per_pixel)
+    edge_on = b_obs == 0.0
+    if abs(math.sin(math.radians(b_obs))) < inclination:
+        b_obs = math.copysign(math.degrees(math.asin(inclination)), b_obs)
+        projection = replace(projection, opening_deg_obs=b_obs)
+    # With no thickness a plane seen exactly edge-on is a curve with no width and draws
+    # nothing, though its rings still shadow their planet.
+    if b_obs == 0.0:
+        return zero_maps
     mu = abs(math.sin(math.radians(b_obs)))
-    mu0 = sun.mu0
+    # With no thickness and the Sun in the plane, mu0 is 0 and the rings emit nothing.
+    mu0 = max(sun.mu0, inclination)
+    # A plane seen or lit exactly edge-on shows its lit rim, so it takes the lit form.
     lit = (b_obs > 0.0) == (sun.z > 0.0)
+    if inclination > 0.0:
+        lit = lit or edge_on or sun.z == 0.0
     phase_angle = math.radians(phase_angle_deg)
 
     range_km = ring_system.range_km
@@ -316,7 +336,6 @@ def render_ring_system(
     crossing_pixels: list[NDArrayIntType] = []
     crossing_offsets: list[NDArrayFloatType] = []
     slopes: SlopeMap | None = None
-    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
     # An inclination mode's height shows as a radial shift in the plane the pixels are
     # mapped to: height * cot(B) * sin(lam) orthographically, plus a term in the radius
     # in perspective (RingProjection.height_shift).  The image side draws it; the
@@ -356,6 +375,13 @@ def render_ring_system(
                 # A pixel above the horizon sees past the ring plane; its radius is
                 # infinite, which an outward edge's unbounded band would take in.
                 sel &= np.isfinite(r_sub)
+            else:
+                # The footprint margin lets a pixel whose center lies beyond the feature
+                # take part, since its footprint may reach in.  Along a nearly edge-on
+                # plane the margin is far wider than the plane, and the footprint reaches
+                # the feature only if the pixel itself lies within the feature's radius.
+                floor = _pixel_floor_radius(sub_v, sub_u, center_v, center_u)
+                sel &= floor <= hi - footprint_margin
             if not bool(np.any(sel)):
                 continue
             r_sel = r_sub[sel]
@@ -546,6 +572,54 @@ def render_ring_system(
     )
 
 
+def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) -> float:
+    """The sine of the least elevation, above the ring plane, that the plane is drawn at.
+
+    The rings have a vertical thickness, so a plane seen edge-on is a line of that
+    thickness, never a curve with no width.  The line is the system's outermost ellipse
+    at the elevation where its minor axis equals the thickness, ``thickness / (2 * R)``
+    with ``R`` the largest ``a + ae`` of any feature's drawn orbit (the catalog orbit with
+    its planted orbit error applied) or its band's outer orbit.  A
+    plane lit edge-on takes the same value as the Sun's elevation: sunlight reaches the
+    rim of the slab and little else.  The thickness is the thickest feature's, which the
+    whole drawn line takes, since the plane is drawn at one opening angle.
+
+    Parameters:
+        ring_system: The scene's typed ``ring_system`` block.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+
+    Returns:
+        The sine of the elevation, at most 1; 0 when the system has no feature or no
+        thickness.
+    """
+    features = ring_system.features or ()
+    system_thickness = float(ring_system.thickness_km or 0.0)
+    thickness = max(
+        (system_thickness if f.thickness_km is None else float(f.thickness_km) for f in features),
+        default=system_thickness,
+    )
+    if thickness <= 0.0:
+        return 0.0
+    reach = 0.0
+    for feature in features:
+
+        def displaced(catalog: RingOrbit, feature: RingFeatureEntry = feature) -> RingOrbit:
+            """The catalog orbit with the feature's planted orbit error applied."""
+            return _orbit_with_error(
+                catalog, feature.orbit_error, unit=feature.orbit.unit, km_per_pixel=km_per_pixel
+            )
+
+        orbit = displaced(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel))
+        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+        outer = band_outer_orbit(
+            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
+        )
+        reach = max(reach, orbit.a + orbit.ae, 0.0 if outer is None else outer.a + outer.ae)
+    if reach <= 0.0:
+        return 0.0
+    return min(1.0, thickness / km_per_pixel / (2.0 * reach))
+
+
 # Grid rows mapped to the ring plane at a time.  A strip's temporaries stay a few
 # megabytes on a 4,000-pixel-wide render grid, where whole-grid temporaries
 # would each cost a fresh allocation larger than its arithmetic.
@@ -609,6 +683,35 @@ def _ring_plane_grid(
             xy[0][rows] = x_rows
             xy[1][rows] = y_rows
     return r, lam, radial_scale, xy
+
+
+def _pixel_floor_radius(
+    rows: slice, columns: slice, center_v: float, center_u: float
+) -> NDArrayFloatType:
+    """The distance from the ring center to the nearest point of each pixel.
+
+    An orthographic view never draws the ring plane larger than it is, so no point of a
+    pixel has a ring-plane radius below its image distance from the ring center: along the
+    major axis one pixel is one unit of radius, and the minor axis only lengthens it.
+
+    Parameters:
+        rows: The grid rows to cover.
+        columns: The grid columns to cover.
+        center_v: Ring-system center v on the render grid.
+        center_u: Ring-system center u on the render grid.
+
+    Returns:
+        The distance, in render-grid pixels, per pixel of the rows and columns.
+    """
+    dv = np.arange(rows.start, rows.stop, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v
+    du = (
+        np.arange(columns.start, columns.stop, dtype=np.float64)
+        + PIXEL_CENTER_TO_CORNER_PX
+        - center_u
+    )
+    near_v = np.maximum(np.abs(dv) - FOOTPRINT_HALF_WIDTH_PX, 0.0)
+    near_u = np.maximum(np.abs(du) - FOOTPRINT_HALF_WIDTH_PX, 0.0)
+    return stable_hypot(near_v[:, np.newaxis], near_u[np.newaxis, :])
 
 
 @dataclass(frozen=True)

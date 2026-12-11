@@ -87,7 +87,8 @@ Restrictions and assumptions
 - A density wave train emits one edge at its launch radius, the orbit radius. A one-sided
   ``edge`` emits its single boundary.
 - An exactly edge-on geometry (``opening_deg_obs`` of 0) predicts nothing, because the
-  renderer draws nothing there either.
+  prediction has no ring-plane map there. The renderer draws a line of the rings'
+  thickness, which the navigator is not told about.
 
 Sources of uncertainty
 ----------------------

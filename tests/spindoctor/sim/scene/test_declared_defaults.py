@@ -311,6 +311,11 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
         )
     },
     ('bodies', 0, 'pose_scatter', 'sigma_deg'): {('bodies', 0): _FULL_MESH_BODY},
+    # The thickness shows only in a ring plane seen edge-on.
+    ('ring_system', 'thickness_km'): {
+        ('ring_system', 'geometry', 'opening_deg_obs'): 0.0,
+        ('ring_system', 'thickness_km'): 6.0,
+    },
     # The base system draws in perspective, so writing the default projection changes it.
     ('ring_system', 'geometry', 'projection'): {
         ('ring_system', 'geometry', 'projection'): 'perspective'

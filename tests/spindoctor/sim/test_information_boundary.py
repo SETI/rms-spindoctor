@@ -133,6 +133,8 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'stars.delta_mag': 0.7,
     'ring_system.features.albedo': 0.7,
     'ring_system.features.phase_g': 0.4,
+    'ring_system.features.thickness_km': 0.3,
+    'ring_system.thickness_km': 0.2,
     'ring_system.features.orbit_error': {
         'delta_a_px': 1.5,
         'delta_ae_px': 0.4,
@@ -288,9 +290,11 @@ def _truth_exercising_scene() -> dict[str, Any]:
                     },
                     'albedo': _TRUTH_SAMPLES['ring_system.features.albedo'],
                     'phase_g': _TRUTH_SAMPLES['ring_system.features.phase_g'],
+                    'thickness_km': _TRUTH_SAMPLES['ring_system.features.thickness_km'],
                     'orbit_error': dict(_TRUTH_SAMPLES['ring_system.features.orbit_error']),
                 }
             ],
+            'thickness_km': _TRUTH_SAMPLES['ring_system.thickness_km'],
             'azimuthal': dict(_TRUTH_SAMPLES['ring_system.azimuthal']),
             'moonlets': list(_TRUTH_SAMPLES['ring_system.moonlets']),
         },
