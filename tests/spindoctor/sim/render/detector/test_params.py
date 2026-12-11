@@ -111,6 +111,29 @@ def test_the_loss_modes_write_no_value_above_a_scene_ceiling() -> None:
     assert float(img.max()) <= 100.0
 
 
+@pytest.mark.parametrize(
+    ('instrument', 'gain_state', 'bias_dn'),
+    [
+        ('coiss_nac', 1, 80.0),
+        ('coiss_nac', 2, 17.0),
+        ('coiss_nac', 3, 51.0),
+        ('coiss_wac', 2, 72.0),
+    ],
+)
+def test_the_bias_is_the_cataloged_one_of_the_cameras_gain_state(
+    instrument: str, gain_state: int, bias_dn: float
+) -> None:
+    """A Cassini camera's bias pedestal follows the scene's gain state."""
+    scene = disc_scene(instrument, detector={'gain_state': gain_state})
+    assert settings_for(scene).detector.bias_dn == bias_dn
+
+
+def test_a_scene_bias_replaces_the_cataloged_bias_of_every_gain_state() -> None:
+    """The scene's detector.bias_dn is one value, whatever the gain state."""
+    scene = disc_scene('coiss_nac', detector={'gain_state': 3, 'bias_dn': 5.0})
+    assert settings_for(scene).detector.bias_dn == 5.0
+
+
 @pytest.mark.parametrize('key', ['bias_dn', 'signal_full_scale_frac', 'missing_data_rate'])
 def test_a_detector_value_in_the_noise_block_is_refused(key: str) -> None:
     """The noise block holds only noise, so a detector value there is an unknown key."""
