@@ -145,7 +145,9 @@ def _tilt_to_observer(
     return np.asarray(
         vector * cos_tilt
         + np.cross(axis, vector) * sin_tilt
-        + axis * float(np.dot(axis, vector)) * (1.0 - cos_tilt),
+        + axis
+        * float(axis[0] * vector[0] + axis[1] * vector[1] + axis[2] * vector[2])
+        * (1.0 - cos_tilt),
         dtype=np.float64,
     )
 
