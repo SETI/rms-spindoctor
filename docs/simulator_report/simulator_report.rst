@@ -1624,9 +1624,10 @@ intrinsic brightness, so the curves occupy different SNR bands.
    the limb and star field return no result (their curves are absent). Stray light
    is a larger threat to the faint-feature techniques than read noise alone.
 
-The disc and ring sub-pixel residuals are off-grid effects (zero at integer and
-half-pixel offsets), measured here against an off-grid planted offset. Their
-mechanisms are documented in
+The disc and ring sub-pixel residuals are off-grid effects, measured here against an
+off-grid planted offset. The sweeps of this section measure a steady disc error of 0.06
+to 0.08 px at every offset, so the zero crossings of the mechanism's offset curve
+do not appear in them. The mechanisms are documented in
 :doc:`/dev_guide/dev_guide_techniques_body_disc` and
 :doc:`/dev_guide/dev_guide_techniques_ring_edge`.
 
@@ -1639,8 +1640,7 @@ panels share a y-range so the degradation as SNR drops reads directly.
    :alt: Per-technique error vs injected offset, high SNR.
 
    High SNR (read noise 1 DN). Every technique recovers to a few hundredths of a pixel with
-   no dependence on the fractional part (the disc drops below 0.001 px at several offsets);
-   only the limb's bias floor stands out. This panel matches the dense fractional sweep.
+   no dependence on the fractional part; only the limb's bias floor stands out. This panel matches the dense fractional sweep.
 
 .. figure:: _figures/technique_offset_medium_snr.png
    :width: 100%
