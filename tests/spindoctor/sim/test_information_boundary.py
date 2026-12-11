@@ -530,8 +530,14 @@ def test_non_navigable_envelope_is_clutter_only() -> None:
         navigable,
     ]
     validate_sim_params(with_navigable, source='boundary_probe')
-    # Told to the navigator, the same halo does change its view, so the equality above filters.
-    assert _nav(with_navigable).ring_system != _nav(scene).ring_system
+    # Told to the navigator, the same halo is added to its view, so the equality above filters.
+    base_ring = _nav(scene).ring_system
+    view_ring = _nav(with_navigable).ring_system
+    assert base_ring is not None
+    assert view_ring is not None
+    base_names = [feature.name for feature in base_ring.features or ()]
+    view_names = [feature.name for feature in view_ring.features or ()]
+    assert view_names == [*base_names, 'HALO']
 
 
 def test_obs_sim_exposes_only_the_navigator_view() -> None:

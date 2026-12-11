@@ -607,6 +607,30 @@ level in a profile is scaled to ``tau``. A feature with none of the three, or wi
 one, is refused, as is a key on a kind that doesn't take it, because it would draw a different
 feature than the one intended.
 
+A tabulated envelope in kilometers also needs the ring system's ``range_km`` and
+``km_per_pixel``, even when the orbit is given in pixels. This example draws a dusty halo
+of peak optical depth 0.03 whose profile rises linearly from zero 400 km inside the orbit
+to a peak at the orbit and falls linearly back to zero 400 km outside it. The offsets
+increase from one sample to the next, and the largest level is scaled to ``tau``. The
+halo leaves the navigator without an edge to fit, whether or not it is marked
+``navigable``.
+
+.. code-block:: yaml
+
+   ring_system:
+     range_km: 600000.0
+     km_per_pixel: 10.0
+     geometry: {opening_deg_obs: 18.0, node_deg: -6.0}
+     features:
+       - name: HALO
+         kind: envelope
+         tau: 0.03
+         orbit: {a_px: 14022.0}
+         profile:
+           - {offset_km: -400.0, level: 0.0}
+           - {offset_km: 0.0, level: 1.0}
+           - {offset_km: 400.0, level: 0.0}
+
 An edge fills every radius on one side of its orbit, by default everything inward of
 ``a_px``. Two edges therefore can't bound a band. They overlap, and the band shows up only
 as the stretch where the optical depth doubles. Draw a band as a ringlet, or cut it into a

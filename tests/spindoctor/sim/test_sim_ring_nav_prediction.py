@@ -256,6 +256,7 @@ def test_navigable_envelope_predicts_nothing() -> None:
     # The same scene with a negligible envelope is the empty-sky baseline.
     assert bool((np.asarray(obs.data) != np.asarray(empty.data)).any())
     assert _nav_features(obs) == []
+    assert _nav_features(empty) == []
 
 
 def test_edge_kind_predicts_a_single_boundary() -> None:

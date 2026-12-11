@@ -86,8 +86,9 @@ Restrictions and assumptions
   otherwise.
 - A density wave train emits one edge at its launch radius, the orbit radius. A one-sided
   ``edge`` emits its single boundary.
-- A smooth envelope has no boundary, so the model predicts no feature for it. The renderer
-  draws it whether or not the navigator is told about it.
+- An envelope has no catalog edges, so the model predicts no feature for it, even when
+  a tabulated profile ends at a nonzero level and the render has a sharp cutoff there. The
+  renderer draws it whether or not the navigator is told about it.
 - An exactly edge-on geometry (``opening_deg_obs`` of 0) predicts nothing, because the
   renderer draws nothing there either.
 

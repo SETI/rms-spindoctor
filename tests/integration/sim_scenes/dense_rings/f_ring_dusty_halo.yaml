@@ -11,22 +11,49 @@ exposure_sec: 2.0
 # a_ring_edge_f_ring: the Encke gap, the Keeler gap, and the A ring's outer edge.
 #
 # Structure the navigator does not know about, none of it in the catalog: the core, a
-# ringlet centered at 140,224 km, 20 km wide at tau 0.5 (illustrative, as in a_ring_edge_f_ring),
-# and its halo, a Gaussian envelope on the core's orbit, 400 km wide at half maximum at
-# a peak tau of 0.03.  The halo has no sharp edge, so it adds no edge for a fit to find.
-# The core and the halo scatter like dust (albedo 0.9, g = +0.6).
+# ringlet centered at 140,224 km, 20 km wide at tau 0.25 and g = +0.35, and its halo, a
+# Gaussian envelope on the core's orbit, 400 km wide at half maximum at a peak tau of 0.03
+# and g = +0.6.  The halo has no sharp edge, so a fit has none to lock onto.  Both
+# have albedo 0.9.
+#
+# Sources.  The core's normal equivalent depth, tau times width, is 5.0 km: Voyager 2
+# photopolarimeter 4.33 +- 0.13 km and Cassini VIMS occultations 5.00 +- 0.3 km, as
+# tabulated in French et al. 2012 (Icarus 219, 181).  The halo's peak tau matches that
+# paper's effective photometric optical depth of 0.033 +- 0.008, and its width the 580 +-
+# 70 km (90 percent of the equivalent width) photometric width, which is a Gaussian of
+# about 410 km at half maximum.  French et al. 2012, after Showalter et al. 1992, find the
+# regions outside the core richer in forward-scattering dust than the core, so the core
+# takes the smaller g.  Its g of 0.35 and its tau were set by the measurement below.
+#
+# Measurement against real frames (2026-12-11).  Eleven calibrated Cassini NAC frames of
+# the outer A ring and the F ring, 5 to 11 km/px, phase 23 to 46 deg, lit face, observer
+# ring elevation 10 to 26 deg: N1840805238, N1778442880, N1796433614, N1796432244,
+# N1792422069, N1596682272, N1596701542, N1610124216, N1614668948, N1618071663, and
+# N1611809119.  Each radial profile was recentered on the core per longitude chunk.  The
+# five frames at the sun elevation of 20 to 26 deg, whose A ring is as bright as this
+# scene's (I/F 0.135 to 0.21, median 0.16), give a core peak over the A ring of 0.065 to
+# 0.203 (median 0.148) and a core equivalent width over the A ring of 2.5 to 14 km (median
+# 7.8 km).  All eleven give a core peak of I/F 0.0023 to 0.033 (median 0.019).  Rendered
+# through coiss_calib_nac and measured the same way, the scene's A ring is I/F 0.161 and
+# the core peak 0.0209, a ratio of 0.130, and the core equivalent width over the A ring is
+# 5.8 km.  Before this change (core tau 0.5, g 0.6) the peak was 0.0109, a ratio of 0.068,
+# and the equivalent width ratio 4.1 km.  The halo's peak above the scattered light is
+# I/F 0.0037 in the real median profile and 0.0036 here.  The scene does not draw scattered
+# light, so its far wings fall to zero where real frames hold I/F 0.001 to 0.004.  The band
+# for the F/A core peak ratio is the real range, 0.065 to 0.203.
 #
 # Geometry, planted offset, and the camera's twist are those of a_ring_edge_f_ring.
 #
-# Measured outcome (2026-12-09): success at high tier, RingEdgeNav 0.346 px from the
+# Measured outcome (2026-12-11): success at high tier, RingEdgeNav 0.346 px from the
 # planted offset at a reported sigma that makes it 2.05 sigma, the same answer as
 # a_ring_edge_f_ring: the halo does not pull the fit, because it has no edge to lock onto.
 # The error is the unfit twist, as there.  The measurement covers the committed seed,
 # random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The error is
-# 0.3456 to 0.3484 px and 2.04 to 2.06 sigma, at high tier on every draw.  The band puts each
+# 0.3456 to 0.3484 px and 2.04 to 2.07 sigma, at high tier on every draw.  The band puts each
 # end max(0.05 px, a fifth of the spread) outside the measured range: [0.296, 0.399] px.  The
 # confidence is 0.867, 0.017 above the high tier's 0.85 floor, so the scene is marked as sitting
 # on that threshold: the tier is not pinned, and a success must stay within the top of the band.
+# The brighter core leaves the measured error and confidence unchanged to four digits.
 expected:
   max_success_error_px: 0.399
 artifacts:
@@ -61,7 +88,7 @@ ring_system:
       width_px: 3.718
       navigable: true
       orbit: {a_px: 13648.491}
-    - {kind: ringlet, tau: 0.5, width_px: 2.0, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 14021.37}}
+    - {kind: ringlet, tau: 0.25, width_px: 2.0, albedo: 0.9, phase_g: 0.35, orbit: {a_px: 14021.37}}
     - {kind: envelope, tau: 0.03, fwhm_px: 40.0, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 14022.37}}
 offset_v: 27.63
 offset_u: -12.41

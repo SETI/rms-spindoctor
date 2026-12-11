@@ -5140,17 +5140,18 @@ and ``navigable`` (default false). The kinds and their shape keys:
   radial wavelength ``wavelength_px`` and radial e-folding length
   ``density_wave_damping_px``: a density-wave train, typically non-navigable
   clutter riding on a sheet.
-- ``envelope`` — a smooth profile centered on the orbit radius that never steps. Its
-  peak optical depth is ``tau``. A Gaussian envelope sets its full width at half
+- ``envelope`` — a profile centered on the orbit radius that has no catalog edge, so a
+  fit has none to lock onto. Its peak optical depth is ``tau``. A Gaussian envelope sets its full width at half
   maximum with ``fwhm_px`` or ``fwhm_km``, and it is exactly zero past eight standard
   deviations, where it is 1e-14 of its peak. A tabulated envelope sets ``profile``, a
-  list of ``{offset_px, level}`` or ``{offset_km, level}`` samples whose offsets (outward of
-  the orbit radius, negative inward, in ring-plane pixels or in km, one unit for the whole
-  table) increase from one sample to the next, so a measured radial profile in km can be
+  list of ``{offset_px, level}`` or ``{offset_km, level}`` samples whose offsets (positive
+  outward of the orbit radius and negative inward, in ring-plane pixels or in km, one unit for
+  the whole table) increase from one sample to the next, so a measured radial profile in km can be
   entered directly. The renderer
   interpolates the levels linearly, scales them so the largest equals ``tau``, and draws
-  nothing outside the first and last offsets, so a table should start and end at level 0
-  unless it means to end in a sharp edge. Both forms follow the orbit's eccentricity and
+  zero outside the first and last offsets, so a table should start and end at level 0
+  unless it means to end in a sharp cutoff, which the render draws but no
+  catalog edge predicts. Both forms follow the orbit's eccentricity and
   modes. An envelope is the shape of a dusty halo, such as the F ring's, or of a broad glow
   such as the E ring's. The renderer evaluates it at each pixel center on the oversampled
   grid, so a Gaussian narrower than a few oversampled pixels is drawn coarsely.

@@ -327,7 +327,8 @@ def _envelope_layout(
 ) -> RingFeatureLayout:
     """Return a smooth envelope's layout: a Gaussian or tabulated shape about the orbit.
 
-    The profile has no sharp edge, so the navigator has nothing to fit.
+    The layout has no edges, so a fit has none to lock onto, even where a tabulated
+    profile starts or ends at a nonzero level and the render is sharp there.
     """
     tau = float(feature.tau)
     if feature.profile is None:

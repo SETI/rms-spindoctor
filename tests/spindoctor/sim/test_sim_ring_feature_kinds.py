@@ -452,6 +452,9 @@ def test_tabulated_envelope_is_zero_outside_its_samples() -> None:
     """A table draws nothing past its first and last offsets."""
     profile = [{'offset_px': -4.0, 'level': 1.0}, {'offset_px': 4.0, 'level': 1.0}]
     tau_map = _tau_map([_envelope_feature(profile=profile)])
+    assert _probe(tau_map, 15) == 0.0
+    assert _probe(tau_map, 16) == pytest.approx(2.0, rel=1e-9)
+    assert _probe(tau_map, 24) == pytest.approx(2.0, rel=1e-9)
     assert _probe(tau_map, 25) == 0.0
 
 
