@@ -1,5 +1,5 @@
 {
-  "code_commit": "d2ad8751696e34de37ae3fe07c19bc5a36445dd8",
+  "code_commit": "ac7dc8f7180edf50bf785e4fa9adc50434bf4517",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -1013,12 +1013,12 @@
             "n_real_patches": 86,
             "n_sim_kept": 0,
             "n_sim_patches": 148,
-            "noise_dn": 0.782883,
+            "noise_dn": 0.791316,
             "real_level": 0.00219797,
             "real_step_dn": 3.0,
             "sigma_ratio": null,
             "sim_level": 9.24908e-06,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1163,12 +1163,12 @@
             "n_real_patches": 175,
             "n_sim_kept": 0,
             "n_sim_patches": 129,
-            "noise_dn": 1.51528,
+            "noise_dn": 1.60294,
             "real_level": 0.000860429,
             "real_step_dn": 4.0,
             "sigma_ratio": null,
             "sim_level": 2.63326e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
@@ -1178,12 +1178,12 @@
             "n_real_patches": 25,
             "n_sim_kept": 0,
             "n_sim_patches": 138,
-            "noise_dn": 1.63397,
+            "noise_dn": 1.64216,
             "real_level": 0.00234033,
             "real_step_dn": 5.0,
             "sigma_ratio": null,
             "sim_level": 3.42732e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1198,7 +1198,7 @@
             "real_step_dn": null,
             "sigma_ratio": null,
             "sim_level": 1.26279e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1213,7 +1213,7 @@
             "real_step_dn": null,
             "sigma_ratio": null,
             "sim_level": 2.58173e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1243,7 +1243,7 @@
             "real_step_dn": null,
             "sigma_ratio": null,
             "sim_level": 4.02489e-06,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1268,12 +1268,12 @@
             "n_real_patches": 56,
             "n_sim_kept": 0,
             "n_sim_patches": 140,
-            "noise_dn": 1.01588,
+            "noise_dn": 1.0292,
             "real_level": 0.00049203,
             "real_step_dn": 4.0,
             "sigma_ratio": null,
             "sim_level": 3.65745e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1303,7 +1303,7 @@
             "real_step_dn": null,
             "sigma_ratio": null,
             "sim_level": 3.30028e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1393,7 +1393,7 @@
             "real_step_dn": null,
             "sigma_ratio": null,
             "sim_level": 3.29578e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1478,12 +1478,12 @@
             "n_real_patches": 5,
             "n_sim_kept": 0,
             "n_sim_patches": 141,
-            "noise_dn": 0.675093,
+            "noise_dn": 0.710258,
             "real_level": 0.00160363,
             "real_step_dn": 3.0,
             "sigma_ratio": null,
             "sim_level": 5.19515e-06,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1493,12 +1493,12 @@
             "n_real_patches": 2,
             "n_sim_kept": 0,
             "n_sim_patches": 143,
-            "noise_dn": 1.20646,
+            "noise_dn": 1.32887,
             "real_level": 0.00197459,
             "real_step_dn": 3.0,
             "sigma_ratio": null,
             "sim_level": -3.85257e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
@@ -1553,12 +1553,12 @@
             "n_real_patches": 66,
             "n_sim_kept": 0,
             "n_sim_patches": 176,
-            "noise_dn": 11.221,
+            "noise_dn": 11.2277,
             "real_level": 0.580866,
             "real_step_dn": 19.0,
             "sigma_ratio": null,
             "sim_level": -4.20381e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
@@ -1573,7 +1573,7 @@
             "real_step_dn": null,
             "sigma_ratio": null,
             "sim_level": -6.19669e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
@@ -1588,7 +1588,7 @@
             "real_step_dn": null,
             "sigma_ratio": null,
             "sim_level": -0.00013236,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
@@ -1628,12 +1628,12 @@
             "n_real_patches": 61,
             "n_sim_kept": 0,
             "n_sim_patches": 115,
-            "noise_dn": 9.42386,
+            "noise_dn": 9.42543,
             "real_level": 0.816308,
             "real_step_dn": 24.0,
             "sigma_ratio": null,
             "sim_level": -2.42085e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1643,12 +1643,12 @@
             "n_real_patches": 53,
             "n_sim_kept": 0,
             "n_sim_patches": 233,
-            "noise_dn": 9.78267,
+            "noise_dn": 9.78321,
             "real_level": 0.881954,
             "real_step_dn": 25.0,
             "sigma_ratio": null,
             "sim_level": -3.10451e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1658,12 +1658,12 @@
             "n_real_patches": 4,
             "n_sim_kept": 0,
             "n_sim_patches": 142,
-            "noise_dn": 0.918202,
+            "noise_dn": 0.939865,
             "real_level": 0.00222173,
             "real_step_dn": 3.5,
             "sigma_ratio": null,
             "sim_level": 2.02877e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1678,7 +1678,7 @@
             "real_step_dn": null,
             "sigma_ratio": null,
             "sim_level": 7.91857e-06,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1748,12 +1748,12 @@
             "n_real_patches": 6,
             "n_sim_kept": 0,
             "n_sim_patches": 114,
-            "noise_dn": 0.535887,
+            "noise_dn": 0.558665,
             "real_level": 0.00091547,
             "real_step_dn": 4.0,
             "sigma_ratio": null,
             "sim_level": -6.68324e-07,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1763,12 +1763,12 @@
             "n_real_patches": 3,
             "n_sim_kept": 0,
             "n_sim_patches": 197,
-            "noise_dn": 0.573409,
+            "noise_dn": 0.62215,
             "real_level": 0.000934238,
-            "real_step_dn": 4.0,
+            "real_step_dn": 3.0,
             "sigma_ratio": null,
             "sim_level": 2.55e-08,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1793,12 +1793,12 @@
             "n_real_patches": 102,
             "n_sim_kept": 0,
             "n_sim_patches": 188,
-            "noise_dn": 4.08065,
+            "noise_dn": 4.10401,
             "real_level": 0.0136616,
             "real_step_dn": 7.0,
             "sigma_ratio": null,
             "sim_level": 1.56757e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
@@ -1808,12 +1808,12 @@
             "n_real_patches": 48,
             "n_sim_kept": 0,
             "n_sim_patches": 202,
-            "noise_dn": 2.49378,
+            "noise_dn": 2.49435,
             "real_level": 0.0195307,
             "real_step_dn": 7.0,
             "sigma_ratio": null,
             "sim_level": 1.54626e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1828,7 +1828,7 @@
             "real_step_dn": null,
             "sigma_ratio": null,
             "sim_level": 2.14103e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
@@ -1838,12 +1838,12 @@
             "n_real_patches": 32,
             "n_sim_kept": 0,
             "n_sim_patches": 204,
-            "noise_dn": 2.42991,
+            "noise_dn": 2.43285,
             "real_level": 0.0201376,
             "real_step_dn": 7.0,
             "sigma_ratio": null,
             "sim_level": 1.2719e-05,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1853,12 +1853,12 @@
             "n_real_patches": 43,
             "n_sim_kept": 0,
             "n_sim_patches": 143,
-            "noise_dn": 3.82226,
+            "noise_dn": 3.82375,
             "real_level": 0.0764249,
             "real_step_dn": 10.0,
             "sigma_ratio": null,
             "sim_level": 4.38938e-06,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -1868,12 +1868,12 @@
             "n_real_patches": 21,
             "n_sim_kept": 0,
             "n_sim_patches": 143,
-            "noise_dn": 3.91771,
+            "noise_dn": 3.91807,
             "real_level": 0.0803168,
             "real_step_dn": 10.0,
             "sigma_ratio": null,
             "sim_level": 2.78075e-06,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           }
         ]
@@ -2379,12 +2379,12 @@
             "n_real_patches": 90,
             "n_sim_kept": 0,
             "n_sim_patches": 251,
-            "noise_dn": 0.445319,
+            "noise_dn": 0.448436,
             "real_level": 9.4625e-05,
             "real_step_dn": 2.0,
             "sigma_ratio": null,
             "sim_level": -9.96075e-06,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           },
           {
@@ -2424,12 +2424,12 @@
             "n_real_patches": 98,
             "n_sim_kept": 0,
             "n_sim_patches": 110,
-            "noise_dn": 0.704301,
+            "noise_dn": 0.722147,
             "real_level": 0.00626308,
             "real_step_dn": 3.0,
             "sigma_ratio": null,
             "sim_level": -0.000167837,
-            "sim_step_dn": 3.0,
+            "sim_step_dn": 2.0,
             "status": "quantization_limited"
           }
         ]
@@ -6321,5 +6321,5 @@
       }
     }
   },
-  "runtime_sec": 3252.9
+  "runtime_sec": 4068.3
 }
