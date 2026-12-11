@@ -1077,7 +1077,7 @@ share above ``max_missing_frac_clean`` outside the unread lines. An empty
 residual is below the blank limit, so the navigator calls it blank; an empty
 ``vgiss`` frame's is above it. The display stretch is relative to the frame, so
 the units are otherwise invisible: a ``vgiss`` frame spanning about 0 to 1 looks
-the same as a ``coiss_nac`` frame spanning 20 to 4095.
+the same as a ``coiss_nac`` frame spanning about 17 to 4095.
 
 The editor validates the scene on the UI thread before it renders the preview. If
 validation refuses the scene, the last valid picture stays on screen, the status bar
@@ -1359,8 +1359,22 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
    read noise is added in electrons.
 6. **Banding, gain to DN, bias structure.** Banding is added in
    electrons; the image is divided by ``gain_e_per_dn`` and offset by the bias
-   pedestal into DN; low-order bias structure (per-image pedestal jitter, row and column
-   gradients), the fixed pattern's offsets, and the serial tail are added in DN.
+   pedestal into DN. A camera whose bias depends on the gain state, as the Cassini
+   cameras' does, states a bias for each state a real frame used, and a readout mode
+   can state its own table, as the summed modes of the Cassini cameras do. The frame's
+   gain state and binning pick one value, and a scene that picks a combination without
+   one is refused unless it states its own ``bias_dn``. A frame that selects the ``ls8b``
+   quantization reads the camera's separate ``bias_ls8b_dn`` table, measured on 8LSB
+   frames, because the low eight bits read a different level than the 12-bit frames
+   (the narrow-angle camera at gain state 2 reads 12 DN there, against 17 DN); a state
+   or summation that table leaves out is refused the same way. The other 8-bit
+   quantizations encode the 12-bit frame, so they read the 12-bit table. The bias is
+   added in 12-bit DN
+   before the 12-to-8-bit table encodes the frame, and decoding returns the nearest
+   table level, so a table frame's pedestal can differ slightly from the catalog's
+   (the narrow-angle camera's gain state 3 value of 51 DN decodes to 50 DN). Low-order bias
+   structure (per-image pedestal jitter, row and column gradients), the fixed
+   pattern's offsets, and the serial tail are added in DN.
 7. **Quantize and clip.** The DN image is quantized by the selected ADC sub-mode
    and clipped at ``saturation_dn``.
 
@@ -1872,7 +1886,9 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - The detector chain. The ``noise`` and ``cosmic_rays`` groups turn its noise on;
        the rest applies to every frame. Every entry states
-       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``, ``bias_dn``,
+       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``,
+       ``bias_dn`` (one value, or a value for each gain state that a real frame used;
+       a camera with a table may add ``bias_ls8b_dn``, the table of the 8LSB frames),
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
        ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
        the vidicon chain),
@@ -2756,11 +2772,9 @@ sweeps and their floors:
   bright the haze must be before the body navigates on its edge. Its base scene,
   ``haze_limb_black_base``, blackens the surface with a single
   ``albedo_texture`` spot of albedo factor 0 that covers the whole sphere. At
-  albedo 0 the frame is blank, and the two faintest steps, albedo 0 and 0.15, give
-  no answer within 1 px: most draws fail, and the rest lock 41 to 59 px off. At
-  albedo 0.3, the boundary step, the scene may or may not navigate, but it is never
-  confidently wrong: a success lands within 0.5 px. At albedo 0.6 every draw
-  lands 0.25 to 0.44 px off. This axis has no self-consistency floor, since its
+  albedo 0 the frame is blank and every draw fails. At albedo 0.15 and
+  0.3 every draw answers, within 0.26 px of the truth. At albedo 0.6 every draw
+  lands 0.34 to 0.40 px off. This axis has no self-consistency floor, since its
   first step leaves nothing to navigate on.
 
 The remaining Section 8 axes are covered by pre-existing sweeps

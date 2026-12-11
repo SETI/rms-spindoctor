@@ -854,6 +854,30 @@ class InstrumentEntry:
                     at=(*path, gains),
                     reads=((*path, gains), ('detector', gains)),
                 )
+            # A camera without a gain table offers the one implicit state of its chain.
+            bias_states = set(table) if table else set(self.detector.gain_table)
+            for key in ('bias_dn', 'bias_ls8b_dn'):
+                bias = getattr(mode, key)
+                if isinstance(bias, dict) and not set(bias) <= bias_states:
+                    path_bias = (*path, key)
+                    raise RuleError(
+                        f'the bias states {sorted(bias)} are not all among the gain states '
+                        f'{sorted(bias_states)}',
+                        at=path_bias,
+                        reads=(path_bias, ('detector', gains)),
+                    )
+            if (
+                mode.bias_dn is not None
+                and mode.bias_ls8b_dn is None
+                and self.detector.bias_ls8b_dn is not None
+            ):
+                path_ls8b = (*path, 'bias_ls8b_dn')
+                raise RuleError(
+                    'the mode states its own bias_dn, so it must state its own bias_ls8b_dn '
+                    'too: the detector-level ls8b table holds the unbinned levels',
+                    at=path_ls8b,
+                    reads=((*path, 'bias_dn'), ('detector', 'bias_ls8b_dn')),
+                )
             state = mode.default_gain_state
             if state is not None and state not in table:
                 default = (*path, 'default_gain_state')
