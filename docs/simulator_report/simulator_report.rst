@@ -1474,8 +1474,9 @@ The correlation and centroid techniques sit at or below a few hundredths of a
 pixel; the distance-transform techniques carry a larger sub-pixel residual:
 
 - **The disc recovers to 0.06 to 0.08 px and the blob to 0.012 to 0.020 px** on the
-  dense fractional sweep, a steady error at every offset. A zero shift between identical frames recovers the disc exactly at ``(0, 0)`` -- the self-consistency
-  floor (not accuracy), a reproducibility bound rather than a real-frame result.
+  dense fractional sweep, a steady error at every offset. A zero shift between identical
+  frames recovers the disc exactly at ``(0, 0)`` -- the self-consistency floor (not
+  accuracy), a reproducibility bound rather than a real-frame result.
 - **The ring edge holds a ~0.03 px residual** and **the limb a ~0.23 px residual**
   across the dense sweep. Both are distance-transform effects that vary with the
   sub-pixel phase. On a Lambert body the limb's is 0.22 px, and the Lambert
