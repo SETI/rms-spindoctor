@@ -1,10 +1,9 @@
 """Pointing-jitter sweep invariants.
 
 Each sweep under ``sim_sweeps/`` named ``jitter_*`` drives one catalog scene by
-varying the width of a pointing-jitter track and navigates every step.  The checks are
-split from ``test_sim_sweeps`` to keep that module under the line limit; they follow
-the same rule, a single-draw tripwire on the scene's own noise draw whose docstring
-records the spread measured over other draws.
+varying the width of a pointing-jitter track and navigates every step.  Each check is
+a single-draw tripwire on the scene's own noise draw whose docstring records the spread
+measured over other draws.
 
 Run in-process, so the module is ``@pytest.mark.integration``.
 """

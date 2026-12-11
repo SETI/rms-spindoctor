@@ -1168,8 +1168,10 @@ exactly the optical effects it wants and leaves the rest at the floor.
    renormalized, so stars, bodies, rings, and sky all inherit the jitter through
    the one blur, and a scene without jitter gets the optics kernel unchanged. Each
    track position is split over the four render pixels around it, which keeps flux
-   and the track's mean position and adds at most a quarter of a render pixel
-   squared of variance across an off-axis track. A round Gaussian jitter would
+   and, before any truncation, the track's mean position, and adds at most a quarter
+   of a render pixel squared of variance across an off-axis track. Truncation drops
+   the positions outside the window and renormalizes the rest, which can move the mean
+   of a track that reaches past it. A round Gaussian jitter would
    only widen a Gaussian core, which the core-sigma sweep covers; the one-direction
    and discrete forms are shapes the core cannot make.
 4. **Ghost reflections** (:mod:`~spindoctor.sim.render.optics.ghosts`) add displaced,

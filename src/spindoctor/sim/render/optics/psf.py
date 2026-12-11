@@ -59,7 +59,7 @@ __all__ = [
     'wing_profile',
 ]
 
-#: The spacing, in render pixels, of the samples along a Gaussian jitter track.
+#: The widest spacing, in render pixels, of the samples along a Gaussian jitter track.
 _TRACK_SPACING_PX = 0.25
 
 
@@ -87,9 +87,9 @@ def _track_points(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """The positions of a jitter track in render pixels, with their weights.
 
-    A Gaussian track is sampled every quarter of a render pixel along its direction out
-    to four sigma, and one of zero width is a single sample at the origin; a discrete
-    track is its steps and their dwell weights.
+    A Gaussian track is sampled along its direction out to four sigma, every quarter of
+    a render pixel or every half sigma when that is finer, and one of zero width is a
+    single sample at the origin; a discrete track is its steps and their dwell weights.
 
     Parameters:
         jitter: The track.
@@ -107,8 +107,9 @@ def _track_points(
         if sigma == 0.0:
             return np.zeros(1), np.zeros(1), np.ones(1)
         angle = np.radians(float(declared_value(jitter, 'angle_deg')))
-        reach = max(int(np.ceil(4.0 * sigma / _TRACK_SPACING_PX)), 1)
-        along = np.arange(-reach, reach + 1) * _TRACK_SPACING_PX
+        spacing = min(_TRACK_SPACING_PX, sigma / 2.0)
+        reach = max(int(np.ceil(4.0 * sigma / spacing)), 1)
+        along = np.arange(-reach, reach + 1) * spacing
         weight = np.exp(-0.5 * (along / sigma) ** 2)
         dv, du = along * np.cos(angle), along * np.sin(angle)
         return dv, du, weight / weight.sum()

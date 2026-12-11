@@ -25,6 +25,7 @@ from spindoctor.sim.render.optics.psf import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_optics import OpticsJitterStep, OpticsPsfJitter
+from spindoctor.support.types import NDArrayFloatType
 
 
 def _grid(factor: int) -> RenderGrid:
@@ -275,14 +276,14 @@ def test_a_power_law_kernel_sums_to_one() -> None:
 _JITTER_GRID = 4
 
 
-def _moment(image: np.ndarray, axis: int) -> float:
+def _moment(image: NDArrayFloatType, axis: int) -> float:
     """The kernel's second moment about its center along one axis, in detector pixels."""
     offsets = (np.arange(image.shape[0]) - image.shape[0] // 2) / _JITTER_GRID
     dv, du = np.meshgrid(offsets, offsets, indexing='ij')
     return float((image * (dv if axis == 0 else du) ** 2).sum())
 
 
-def _jittered(jitter: OpticsPsfJitter | None) -> np.ndarray:
+def _jittered(jitter: OpticsPsfJitter | None) -> NDArrayFloatType:
     """The default kernel with a jitter track."""
     kernel = moffat_kernel(0.7, 0.7, 0.0, r0=2.0, n=3.0)
     return psf_kernel(kernel, truncation_px=8, grid=_grid(_JITTER_GRID), jitter=jitter)
@@ -299,6 +300,13 @@ def test_a_one_directional_jitter_widens_the_kernel_along_its_angle() -> None:
     image = _jittered(OpticsPsfJitter(sigma_px=1.0, angle_deg=0.0))
     assert _moment(image, 0) == pytest.approx(_moment(base, 0) + 1.0, rel=0.01)
     assert _moment(image, 1) == pytest.approx(_moment(base, 1), rel=1e-6)
+
+
+def test_a_track_narrower_than_the_sample_spacing_still_widens_the_kernel() -> None:
+    """A track a hundredth of a detector pixel wide is not lost between samples."""
+    base = _jittered(None)
+    image = _jittered(OpticsPsfJitter(sigma_px=0.01, angle_deg=0.0))
+    assert _moment(image, 0) > _moment(base, 0) + 1e-4
 
 
 def test_a_diagonal_jitter_splits_its_variance_between_the_axes() -> None:
