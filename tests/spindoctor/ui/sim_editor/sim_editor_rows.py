@@ -5,6 +5,7 @@ Import this only after the importing test module has made sure PyQt6 is usable.
 
 from typing import Any
 
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QCheckBox, QComboBox, QLineEdit
 
 from spindoctor.ui.sim_editor.field_control import ListBox
@@ -46,3 +47,15 @@ def _nudge(box: Any) -> None:
     """
     target = min(box.value() + 10 * box.singleStep(), box.maximum())
     box.setValue(target if target != box.value() else box.value() - box.singleStep())
+
+
+def type_number(box: Any, text: str) -> None:
+    """Type ``text`` into a number box key by key, as an operator does.
+
+    Unlike a call of ``setValue``, this emits the line edit's ``textEdited`` signal, and
+    it does so for a number equal to the one the box already holds.
+    """
+    editor = box.lineEdit()
+    editor.selectAll()
+    # The PyQt6 stub declares this static method as an instance method.
+    QTest.keyClicks(editor, text)  # type: ignore[call-arg, arg-type]

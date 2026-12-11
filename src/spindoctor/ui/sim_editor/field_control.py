@@ -532,6 +532,9 @@ class ListBox(QWidget):
         # did not edit keeps the value it was shown from, however finely the control rounds.
         self._shown: list[Any] = []
         self._edited: set[int] = set()
+        # The items that hold valid input of their own: a change of the displayed value, or
+        # typed text that reads as a number in range.
+        self._valid: set[int] = set()
         for index in range(control.length):
             box: QSpinBox | NumberBox
             if control.item_kind == 'int':
@@ -553,7 +556,9 @@ class ListBox(QWidget):
             # which changes no value, so the typing itself counts as an edit.
             editor = box.lineEdit()
             if editor is not None:
-                editor.textEdited.connect(lambda _text, index=index: self._on_item_typed(index))
+                editor.textEdited.connect(
+                    lambda text, index=index: self._on_item_typed(index, text)
+                )
             row, column = divmod(index, _LIST_ITEMS_PER_ROW)
             layout.addWidget(box, row, column)
             self.items.append(box)
@@ -572,16 +577,25 @@ class ListBox(QWidget):
             return
         self._displayed[index] = shown
         self._edited.add(index)
+        self._valid.add(index)
         self.valueChanged.emit()
 
-    def _on_item_typed(self, index: int) -> None:
-        """Count an item as edited when the operator types into it, and tell the row.
+    def _on_item_typed(self, index: int, text: str) -> None:
+        """Count an item as having input when the operator types a number into it.
+
+        Text that is blank or unfinished, such as a lone minus sign, takes the item out
+        of the items with input, since the item's number is still the one it replaced.
 
         Parameters:
             index: The item whose text was edited.
+            text: The text in the item's control.
         """
-        if index in self._edited:
+        if self.items[index].validate(text, 0)[0] != QValidator.State.Acceptable:
+            self._valid.discard(index)
             return
+        if index in self._valid:
+            return
+        self._valid.add(index)
         self._edited.add(index)
         self._displayed[index] = self.items[index].value()
         self.valueChanged.emit()
@@ -596,8 +610,8 @@ class ListBox(QWidget):
         ]
 
     def is_complete(self) -> bool:
-        """Whether the operator has edited every item since the list was shown."""
-        return len(self._edited) == len(self.items)
+        """Whether every item holds valid input from the operator since the list was shown."""
+        return len(self._valid) == len(self.items)
 
     def setValue(self, values: Sequence[Any]) -> None:
         """Show ``values``, one per item.
@@ -607,6 +621,7 @@ class ListBox(QWidget):
         """
         self._shown = list(values)
         self._edited = set()
+        self._valid = set()
         for box, value in zip(self.items, values, strict=False):
             box.blockSignals(True)
             if isinstance(box, QSpinBox):
@@ -622,4 +637,5 @@ class ListBox(QWidget):
             box.clear()
         self._shown = []
         self._edited = set()
+        self._valid = set()
         self._displayed = [box.value() for box in self.items]

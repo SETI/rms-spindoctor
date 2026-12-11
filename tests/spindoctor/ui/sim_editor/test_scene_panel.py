@@ -21,6 +21,8 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
+from tests.spindoctor.ui.sim_editor.sim_editor_rows import type_number
+
 from spindoctor.schema import Bool, Float, NonNegInt, Positive, Unit
 from spindoctor.sim.artifact_modes.params import int_list
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
@@ -250,6 +252,26 @@ def test_a_row_refused_while_being_checked_shows_blank(controls: BlockControls) 
     row.before_set = row.show_refused
     row.set_check.setChecked(True)
     assert _spin(controls, 'scale').text() == ''
+
+
+def test_typing_the_number_a_blank_row_replaced_writes_the_key(controls: BlockControls) -> None:
+    """A number typed into a checked blank row counts as input when it equals the old one."""
+    controls.show_unset({'scale': 3.0})
+    row = controls.rows['scale']
+    row.before_set = row.show_refused
+    row.set_check.setChecked(True)
+    type_number(_spin(controls, 'scale'), '3')
+    assert controls.block() == {'scale': 3.0}
+
+
+def test_an_unfinished_number_leaves_a_blank_row_waiting(controls: BlockControls) -> None:
+    """A lone minus sign typed into a checked blank row does not write the key."""
+    controls.show_unset({'scale': 3.0})
+    row = controls.rows['scale']
+    row.before_set = row.show_refused
+    row.set_check.setChecked(True)
+    type_number(_spin(controls, 'scale'), '-')
+    assert controls.block() == {}
 
 
 def test_clearing_a_checked_blank_row_blanks_it_again(controls: BlockControls) -> None:

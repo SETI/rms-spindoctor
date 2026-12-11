@@ -19,6 +19,8 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
+from tests.spindoctor.ui.sim_editor.sim_editor_rows import type_number
+
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, FrameFacts, unset_render_values
 from spindoctor.sim.instruments.catalog import load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import instrument_default_modes
@@ -831,24 +833,27 @@ def test_a_set_key_can_be_cleared_while_the_scene_is_refused(model: Any) -> None
     assert 'lines' not in model.sim_params['artifacts']['truncated_frame']
 
 
-def test_a_checked_blank_list_waits_for_every_item(model: Any) -> None:
-    """Typing one item of a checked blank list leaves the key out until all are typed."""
-    _load(model, {**_REFUSED_512, 'artifacts': {'cutout_window': {'probability': 1.0}}})
+def _blank_rect_row(model: Any) -> Any:
+    """The cut's rectangle row, checked and blank on a refused scene of a camera that cuts."""
+    scene = {**_REFUSED_512, 'instrument': 'nhlorri'}
+    _load(model, {**scene, 'artifacts': {'cutout_window': {'probability': 1.0}}})
     _effective(model)
     _refuse(model)
     row = _row(model, 'cutout_window', 'rect')
     row.set_check.setChecked(True)
+    return row
+
+
+def test_a_checked_blank_list_waits_for_every_item(model: Any) -> None:
+    """Typing one item of a checked blank list leaves the key out until all are typed."""
+    row = _blank_rect_row(model)
     row.editor.items[0].setValue(10)
     assert 'rect' not in model.sim_params['artifacts']['cutout_window']
 
 
 def test_a_checked_blank_list_is_written_once_every_item_is_typed(model: Any) -> None:
     """The list is written with the typed items once each has been typed."""
-    _load(model, {**_REFUSED_512, 'artifacts': {'cutout_window': {'probability': 1.0}}})
-    _effective(model)
-    _refuse(model)
-    row = _row(model, 'cutout_window', 'rect')
-    row.set_check.setChecked(True)
+    row = _blank_rect_row(model)
     for item, value in zip(row.editor.items, (10, 60, 20, 90), strict=True):
         item.setValue(value)
     assert model.sim_params['artifacts']['cutout_window']['rect'] == [10, 60, 20, 90]
@@ -856,13 +861,30 @@ def test_a_checked_blank_list_is_written_once_every_item_is_typed(model: Any) ->
 
 def test_typing_the_number_a_blank_item_replaced_counts_as_input(model: Any) -> None:
     """Typing into every blank item writes the list, even when a number equals the old one."""
-    _load(model, {**_REFUSED_512, 'artifacts': {'cutout_window': {'probability': 1.0}}})
-    _effective(model)
+    row = _blank_rect_row(model)
+    # The old numbers are what the blank items hold behind the blank, so typing them
+    # leaves each value as it was.
+    old = [item.value() for item in row.editor.items]
+    for item, value in zip(row.editor.items, old, strict=True):
+        type_number(item, str(value))
+    assert model.sim_params['artifacts']['cutout_window']['rect'] == old
+
+
+def test_an_unfinished_item_does_not_complete_a_blank_list(model: Any) -> None:
+    """A lone minus sign in the last blank item leaves the list key out of the scene."""
+    row = _blank_rect_row(model)
+    for item in row.editor.items[:-1]:
+        type_number(item, str(item.value()))
+    type_number(row.editor.items[-1], '-')
+    assert 'rect' not in model.sim_params['artifacts']['cutout_window']
+
+
+def test_a_partial_blank_list_survives_a_refusal_refresh(model: Any) -> None:
+    """A refusal shown again between two items keeps the first and waits for the rest."""
+    row = _blank_rect_row(model)
+    row.editor.items[0].setValue(10)
     _refuse(model)
-    row = _row(model, 'cutout_window', 'rect')
-    row.set_check.setChecked(True)
-    # The old numbers are 128, 384, 128, 384, so typing them leaves each value as it was.
-    for item, value in zip(row.editor.items, (128, 384, 128, 384), strict=True):
+    assert 'rect' not in model.sim_params['artifacts']['cutout_window']
+    for item, value in zip(row.editor.items[1:], (60, 20, 90), strict=True):
         item.setValue(value)
-        item.lineEdit().textEdited.emit(str(value))
-    assert model.sim_params['artifacts']['cutout_window']['rect'] == [128, 384, 128, 384]
+    assert model.sim_params['artifacts']['cutout_window']['rect'] == [10, 60, 20, 90]

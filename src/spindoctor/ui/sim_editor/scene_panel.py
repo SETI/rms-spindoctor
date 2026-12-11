@@ -40,6 +40,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, Protocol
 
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QValidator
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -247,7 +248,27 @@ class FieldRow(QWidget):
             if control.step is not None:
                 editor.setSingleStep(control.step)
             editor.valueChanged.connect(self._on_value_edited)
+        if isinstance(editor, QSpinBox | QDoubleSpinBox):
+            line = editor.lineEdit()
+            if line is not None:
+                line.textEdited.connect(self._on_number_typed)
         return editor
+
+    def _on_number_typed(self, text: str) -> None:
+        """Take a number typed into a checked blank row as its value.
+
+        A number equal to the one the blank replaced changes no value, so the control
+        emits no change, and the typing itself ends the wait.  Text that is not yet a
+        number in range leaves the row waiting.
+
+        Parameters:
+            text: The text in the number control.
+        """
+        editor = self.editor
+        if not self._awaiting or not isinstance(editor, QSpinBox | QDoubleSpinBox):
+            return
+        if editor.validate(text, 0)[0] == QValidator.State.Acceptable:
+            self._on_value_edited()
 
     def is_set(self) -> bool:
         """Whether the scene sets the key."""
