@@ -648,7 +648,7 @@ coiss_wac:
     read_noise_e: 12.0  # published (~12 e-)
     # The bias pedestal in 12-bit DN, whole DN, from the COISS_2 label medians as in
     # the coiss_nac entry: the unbinned values are here and the summed modes' are
-    # under readout_modes.  At gain state 2 (29 e-/DN), the median in DN (frames,
+    # under readout_modes.  At gain state 2 (27.68 e-/DN), the median in DN (frames,
     # p10 to p90) is 72.4 unbinned (21079, 71.1 to 74.5), 133.3 SUM2 (5404, 131.7
     # to 142.3), and 149.3 SUM4 (3132, 147.9 to 151.4).  The drift with the epoch
     # is 0.22 DN/yr unbinned, 0.43 SUM4, and none beyond its error at SUM2 (trimmed
