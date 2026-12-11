@@ -1,0 +1,32 @@
+schema_version: 2
+scene_name: jitter_star_field
+instrument: coiss_nac
+size_v: 128
+size_u: 128
+random_seed: 7
+exposure_sec: 1.0
+# Pointing-jitter base: a bright star field with an explicit navigator-matched PSF and a
+# two-step pointing track whose steps coincide at this base value -- the self-consistency
+# floor, where the rendered stars are the navigator's own Gaussian.  A sweep that walks
+# the second step's offset along u spreads each star over the track and moves its center
+# to the dwell-weighted mean position, which the navigator does not predict.
+optics:
+  psf:
+    match_navigator: true
+    jitter:
+      steps:
+        - {dv_px: 0.0, du_px: 0.0, dwell: 1.0}
+        - {dv_px: 0.0, du_px: 0.0, dwell: 1.0}
+bodies: []
+stars:
+  - {name: F1, v: 30.5, u: 40.5, vmag: 6.14}
+  - {name: F2, v: 80.5, u: 35.5, vmag: 6.74}
+  - {name: F3, v: 55.5, u: 90.5, vmag: 6.44}
+  - {name: F4, v: 95.5, u: 95.5, vmag: 7.14}
+  - {name: F5, v: 40.5, u: 100.5, vmag: 6.94}
+  - {name: F6, v: 100.5, u: 50.5, vmag: 6.64}
+artifacts:
+  instrument_defaults: [noise]
+offset_v: 1.43
+offset_u: -0.61
+offset_rotation_deg: 0.0

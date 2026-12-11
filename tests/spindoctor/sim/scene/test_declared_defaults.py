@@ -76,7 +76,13 @@ _BASE = frame_scene(
     ring_system=ring_system_block(24.0, 24.0, [_RINGLET], range_km=2.0e6),
     spk_error={'dv_px': 0.8, 'du_px': -0.6, 'reference_range_km': 1.0e6},
     optics={
-        'psf': {'sigma_v': 1.0, 'w': 0.2, 'r0': 2.5, 'n': 2.5},
+        'psf': {
+            'sigma_v': 1.0,
+            'w': 0.2,
+            'r0': 2.5,
+            'n': 2.5,
+            'jitter': {'sigma_px': 1.5, 'angle_deg': 30.0},
+        },
         'smear': [{'dv_px': 1.5, 'du_px': 0.7, 'object_class': 'stars'}],
         'distortion': {'k1': 0.02, 'k2': 0.01, 'nonradial_rms_px': 0.3},
         'ghosts': [{'dv_px': 4.0, 'du_px': 3.0, 'amplitude': 0.1, 'defocus_sigma': 1.5}],
@@ -275,6 +281,14 @@ _FULL_MESH_BODY = _MESH_BODY | {
     'pose_scatter': {'sigma_deg': 2.0},
 }
 
+# A discrete jitter track of two positions, every key set to a value other than its default.
+_JITTER_STEPS = {
+    'steps': [
+        {'dv_px': 1.0, 'du_px': 2.0, 'dwell': 3.0},
+        {'dv_px': -1.0, 'du_px': 0.5, 'dwell': 1.0},
+    ]
+}
+
 # The keys a key needs set before the render reads it, where the base cannot set them
 # for every key at once.  The contour step is read only by the contour quantization, and
 # the ramp direction only by the linear stray-light model.
@@ -284,6 +298,12 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
         ('detector', 'contour_step'): 5,
     },
     ('optics', 'stray_light', 'direction_deg'): {('optics', 'stray_light', 'model'): 'linear'},
+    # A discrete jitter track excludes a Gaussian one, and its dwell weights matter only
+    # beside a second position.
+    **{
+        ('optics', 'psf', 'jitter', 'steps', 0, key): {('optics', 'psf', 'jitter'): _JITTER_STEPS}
+        for key in ('dv_px', 'du_px', 'dwell')
+    },
     # A mesh body writing the default shape keeps every key an ellipsoid accepts.
     ('bodies', 0, 'shape_model'): {('bodies', 0): _MESH_BODY},
     **{

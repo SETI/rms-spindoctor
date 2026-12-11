@@ -33,6 +33,7 @@ except (ImportError, OSError) as exc:
     )
 
 from tests.spindoctor.sim.scenes import settings_for
+from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
 
 from spindoctor.sim.scene.boundary import TOP_LEVEL_KEYS
 from spindoctor.sim.scene.declare import scene_key, typed_blocks
@@ -709,9 +710,10 @@ def _set_every_key(panel: Any) -> None:
     ]:
         for entries in empty:
             entries.add_button.click()
-    for row in panel.widget.findChildren(FieldRow):
-        if not row.is_set():
-            row.set_check.setChecked(True)
+    # A second pass gives a row whose limits another row's typing has just widened.
+    for row in [*panel.widget.findChildren(FieldRow)] * 2:
+        if not row.is_set() or row.value() is None:
+            set_row(row)
 
 
 def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> None:
@@ -741,7 +743,7 @@ def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> Non
         _set_every_key(panel)
     authored = _key_paths(model.sim_params)
     for mode in artifacts.modes.values():
-        mode.controls.rows[mode.mode.activation].set_check.setChecked(True)
+        set_row(mode.controls.rows[mode.mode.activation])
     authored |= _key_paths(model.sim_params)
     declared = _type_key_paths(Scene)
     exempt = {

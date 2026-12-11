@@ -352,12 +352,18 @@ class BodyPanel:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
+        if error is not None:
+            for controls in self.groups.values():
+                controls.show_refused()
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""
         values = body_effective_values(self._scene(), self.index)
         if values:
             self._show_values(values)
+        else:
+            for controls in self.groups.values():
+                controls.show_refused()
 
     def _show_unused(self) -> None:
         """Gray out each key that the body does not use, and tie the crater radii."""
