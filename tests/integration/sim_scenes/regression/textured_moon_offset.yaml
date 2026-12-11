@@ -15,7 +15,7 @@ exposure_sec: 1.0
 # camera are both within about 73 deg of overhead, as the realism match measures
 # it.  The brightest pixel fills 45% of the full well, and no pixel of the real
 # disc reads full scale in its raw product.  Measured behavior: still
-# an accurate success, 0.05 to 0.06 px from the planted value.  The texture pulls
+# an accurate success, 0.08 px from the planted value.  The texture pulls
 # the correlation peak, which is the realistic-contrast degradation this scene
 # measures, and the Lambert template's pull toward the Sun on the default
 # lunar-Lambert surface (#1110) nearly cancels it: on a Lambert surface the fused
@@ -52,12 +52,12 @@ expected:
   status: success
   confidence_tier: medium
   techniques:
-    # Measured on the 16 noise draws, which keep the albedo texture: 0.165 to 0.174 px.
+    # Measured on the 16 noise draws, which keep the albedo texture: 0.079 to 0.083 px.
     # The Lambert template's pull toward the Sun (#1110) partly offsets the texture's
     # pull, which left 0.362 to 0.370 px on a Lambert surface at the same albedo.
     fused:
-      tolerance: {error_px: 0.066, worst_px: 0.066, spread_px: 0.004, margin_px: 0.05}
+      tolerance: {error_px: 0.079, worst_px: 0.083, spread_px: 0.005, margin_px: 0.05}
     # These two are measured on the 16 noise draws, which keep the albedo texture and
-    # the limb relief.  The spreads are 0.009 px and 0.013 px.
+    # the limb relief.  The blob's spread is 0.007 px.
     BodyBlobNav:
-      known_error: {smallest: 1.313, largest: 1.321, margin: 0.05, low: 1.262, high: 1.371}
+      known_error: {smallest: 0.397, largest: 0.404, margin: 0.05, low: 0.347, high: 0.454}

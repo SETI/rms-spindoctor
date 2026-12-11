@@ -8,10 +8,10 @@ conventions the planted scene error is the only error in a recovery measurement;
 independent implementations would each carry their own conventions and any delta
 between them would contaminate the measurement as an unknown systematic.
 
-The navigator's predicted body is the smooth Lambert ellipsoid that
-:func:`render_lambert_ellipsoid` draws.  The image side composes its own image from
-the same projection and normals, adding relief, craters, photometric laws, and
-textures, so the two sides never share a finished limb.
+The navigator draws only the outline of an ellipsoid, through
+:func:`ellipsoid_coverage`, as an occluder of a mesh body or of the haze envelope.  The
+image side composes its own image from the same projection and normals, adding relief,
+craters, photometric laws, and textures, so the two sides never share a finished limb.
 
 These helpers take explicit geometry arguments only.  They never read a
 scene parameter mapping, so they cannot carry truth-side information across
@@ -27,19 +27,17 @@ from spindoctor.sim.shared.inplace import result_array
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
-from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'EllipsoidGeometry',
     'EllipsoidProjection',
     'ellipsoid_coverage',
     'ellipsoid_image_normals',
-    'ellipsoid_lit',
     'lambert_from_normals',
     'outline_half_extents',
     'outline_semi_a',
     'project_ellipsoid',
-    'render_lambert_ellipsoid',
     'supersampling_scale',
     'surface_normals',
     'surface_unit_coords',
@@ -679,55 +677,13 @@ def lambert_from_normals(
     return cast(NDArrayFloatType, illum_strength)
 
 
-def render_lambert_ellipsoid(
-    projection: EllipsoidProjection,
-    *,
-    illumination_angle: float,
-    phase_angle: float,
-) -> NDArrayFloatType:
-    """Render a smooth ellipsoid with Lambert shading.
-
-    This is the navigator's predicted body.  Each pixel of the projection's grid is
-    shaded by :func:`lambert_from_normals` with the normals from
-    :func:`ellipsoid_image_normals`.  The result is then averaged over blocks of
-    ``aa_scale`` by ``aa_scale`` pixels.  Before averaging, a pixel whose center lies
-    outside the limb or past the terminator is 0.  The night side is therefore 0 too,
-    so the brightness does not mark the silhouette; :func:`ellipsoid_coverage` does.
-
-    Parameters:
-        projection: The ellipsoid's projection onto its grid, whose dimensions must
-            be multiples of ``aa_scale``, as :func:`project_ellipsoid` builds them.
-        illumination_angle: In-plane light direction in radians; 0 is from the
-            top of the image, pi/2 from the right.
-        phase_angle: Phase angle in radians; 0 is fully lit, pi is backlit.
-
-    Returns:
-        The intensity in [0, 1], on the grid the caller stated the geometry on: the
-        projection's grid divided by ``aa_scale`` along each axis.
-    """
-    # Outside the limb every normal lies in the image plane, so the Lambert term is
-    # already 0 there and the image needs no outline mask.
-    intensity = lambert_from_normals(
-        *ellipsoid_image_normals(projection),
-        illumination_angle=illumination_angle,
-        phase_angle=phase_angle,
-    )
-    scale = projection.aa_scale
-    if scale > 1:
-        rows, cols = intensity.shape
-        intensity = intensity.reshape(rows // scale, scale, cols // scale, scale).mean(axis=(1, 3))
-    return np.clip(intensity, 0.0, 1.0)
-
-
 def ellipsoid_coverage(projection: EllipsoidProjection) -> NDArrayFloatType:
     """The share of each pixel that an ellipsoid's outline covers, lit or not.
 
     The share is the fraction of the pixel's ``aa_scale`` by ``aa_scale`` subpixels
     whose centers lie strictly inside the limb: 1 inside the disc, a fraction on the
-    limb, and 0 off the body.  The pixels where it is above 0 are exactly the pixels
-    where :func:`render_lambert_ellipsoid` averages at least one subpixel of the
-    visible hemisphere, so they form the silhouette that render draws, night side
-    included.  The coverage of the mesh renderer has the same meaning.
+    limb, and 0 off the body.  The pixels where it is above 0 form the silhouette, night
+    side included.  The coverage of the mesh renderer has the same meaning.
 
     Parameters:
         projection: The ellipsoid's projection onto its grid, whose dimensions must
@@ -748,44 +704,3 @@ def ellipsoid_coverage(projection: EllipsoidProjection) -> NDArrayFloatType:
         axis=(1, 3), dtype=np.float64
     )
     return coverage
-
-
-def ellipsoid_lit(
-    projection: EllipsoidProjection,
-    *,
-    illumination_angle: float,
-    phase_angle: float,
-) -> NDArrayBoolType:
-    """The pixels whose mean angle of incidence is below 90 deg.
-
-    The mean is taken over the pixel's ``aa_scale`` by ``aa_scale`` subpixels whose
-    centers lie strictly inside the limb, the subpixels :func:`ellipsoid_coverage`
-    counts.  It is the rule the SPICE-backed body model uses for its lit region: a
-    pixel straddling the terminator is lit only when most of its angle lies on the
-    sunlit side, not whenever any part of it does.
-
-    Parameters:
-        projection: The ellipsoid's projection onto its grid, whose dimensions must
-            be multiples of ``aa_scale``, as :func:`project_ellipsoid` builds them.
-        illumination_angle: In-plane light direction in radians; 0 is from the
-            top of the image, pi/2 from the right.
-        phase_angle: Phase angle in radians; 0 is fully lit, pi is backlit.
-
-    Returns:
-        The boolean lit mask on the grid the caller stated the geometry on.
-    """
-    normal_v, normal_u, normal_z = ellipsoid_image_normals(projection)
-    illum_v, illum_u, illum_z = illumination_vector(
-        illumination_angle=illumination_angle, phase_angle=phase_angle
-    )
-    cos_incidence = normal_v * illum_v + normal_u * illum_u + normal_z * illum_z
-    inside = projection.ellipse_dist_sq < 1.0
-    angle = np.where(inside, np.arccos(np.clip(cos_incidence, -1.0, 1.0)), 0.0)
-    scale = projection.aa_scale
-    rows, cols = inside.shape
-    angle_sum = angle.reshape(rows // scale, scale, cols // scale, scale).sum(axis=(1, 3))
-    count = inside.reshape(rows // scale, scale, cols // scale, scale).sum(axis=(1, 3))
-    lit: NDArrayBoolType = np.asarray(
-        (count > 0) & (angle_sum < 0.5 * np.pi * np.maximum(count, 1)), dtype=bool
-    )
-    return lit

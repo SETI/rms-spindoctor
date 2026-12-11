@@ -2,7 +2,7 @@
 
 ``NavModelBodySimulated`` renders the *predicted* body silhouette from its own
 params, which need not match what was rendered into the image.  These tests
-cover the mesh-vs-ellipsoid prediction split, the pose-disagreement fixture, that
+cover the mesh prediction, the pose-disagreement fixture, that
 the predicted mesh reproduces the rendered data when the params agree, and the blob
 feature.
 """
@@ -35,8 +35,14 @@ from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 
 
 def _body_params(**overrides: Any) -> dict[str, Any]:
-    """Centered irregular-body params for prediction and rendering."""
+    """Centered mesh-body params for prediction and rendering.
+
+    The mesh has no relief unless an override gives it some, so it is the smooth limit
+    of the body the production model would draw as an ellipsoid.
+    """
     params = {
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
         'name': 'HYPERION',
         'center_v': SIZE / 2.0,
         'center_u': SIZE / 2.0,
@@ -114,14 +120,6 @@ def test_the_label_anchors_on_the_pixel_the_body_center_falls_in(
     assert anchors[0] == (math.floor(params['center_v']), math.floor(params['center_u']))
 
 
-def test_mesh_prediction_differs_from_ellipsoid() -> None:
-    """Predicting a mesh vs an ellipsoid of equal axes gives different masks."""
-    obs = small_obs()
-    mesh = _predicted_mask(obs, _mesh_params())
-    ellipsoid = _predicted_mask(obs, _body_params())
-    assert int((mesh != ellipsoid).sum()) > 50
-
-
 def test_mesh_prediction_pose_disagreement_changes_mask() -> None:
     """A different assumed pose changes the predicted mesh (chaotic-rotator)."""
     obs = small_obs()
@@ -164,7 +162,7 @@ def test_prediction_centers_on_the_center_the_scene_states() -> None:
 
     The anchor is outside both sides of the round trip above: the scene states
     a pixel corner center, the mask is addressed by rows and columns, and the
-    ellipsoid is symmetric about its center, so the centroid of the marked
+    mesh without relief is symmetric about its center, so the centroid of the marked
     pixels is the stated number less the half pixel that converts between the
     two coordinate systems, exactly.  A model reading the scene's center pixel
     centric fails here by that half pixel.
@@ -183,13 +181,6 @@ def test_mesh_prediction_is_deterministic() -> None:
     first = _predicted_mask(obs, _mesh_params())
     second = _predicted_mask(obs, _mesh_params())
     assert np.array_equal(first, second)
-
-
-def test_ellipsoid_prediction_still_renders() -> None:
-    """The default ellipsoid prediction path remains non-empty."""
-    obs = small_obs()
-    ellipsoid = _predicted_mask(obs, _body_params())
-    assert int(ellipsoid.sum()) > 0
 
 
 @pytest.mark.parametrize('body_name', ['RHEA', 'HYPERION'])

@@ -124,6 +124,19 @@ class NavModelBodyBase(NavModel):
     withhold a clipped body's blob at the same fraction.
     """
 
+    apply_limb_emission_gates: bool = True
+    """Whether the LIMB_ARC emission rule applies; ``True`` by default.
+
+    With the gates on, a body emits its LIMB_ARC only when the navigation emission rule
+    allows it: the body is not a resolved ``highly_irregular`` shape, the lit limb keeps
+    at least ``LIMB_ARC_MIN_VERTICES`` vertices, and the limb uncertainty is at most
+    ``LIMB_ARC_MAX_UNCERTAINTY_PX``.  Measurement callers (the realism match) set this to
+    ``False``: the silhouette geometry exists whether or not a limb fit would be
+    reliable, so a model with the gates off skips that rule and emits the lit geometric
+    limb whenever it has any vertex.  Both ``NavModelBody`` and ``NavModelBodySimulated``
+    honor it.
+    """
+
     _body_name: str
     """Upper-case name of the body this model is for.
 
