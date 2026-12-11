@@ -47,7 +47,7 @@ expected:
     # The 120 deg crescents' blob is pulled toward the disc center by the template's
     # pedestal (#1382), so the blob, and with it the frame, lands about 9.2 px off.
     BodyBlobNav:
-      known_error: {smallest: 9.217, largest: 9.229, margin: 0.05, low: 9.166, high: 9.279}
+      known_error: {smallest: 9.170, largest: 9.181, margin: 0.05, low: 9.119, high: 9.231}
     fused:
-      known_error: {smallest: 9.217, largest: 9.229, margin: 0.05, low: 9.166, high: 9.279}
-      sigma_band: {smallest: 6.13, largest: 6.14, margin: 0.1, low: 6.03, high: 6.24}
+      known_error: {smallest: 9.170, largest: 9.181, margin: 0.05, low: 9.119, high: 9.231}
+      sigma_band: {smallest: 6.10, largest: 6.11, margin: 0.1, low: 5.99, high: 6.21}

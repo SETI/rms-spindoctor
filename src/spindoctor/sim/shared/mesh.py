@@ -20,7 +20,7 @@ cross the boundary here.  A body's :class:`MeshBodySpec` comes from
 its idealized mesh keys.
 
 The output contract matches the ellipsoid renderers (``render_ellipsoid_body`` on
-the image side, ``render_lambert_ellipsoid`` and ``ellipsoid_coverage`` on the
+the image side, and ``ellipsoid_coverage`` on the
 navigator side): a ``(size_v, size_u)`` brightness in [0, 1], lit by the same
 Lambertian convention so a mesh body and an ellipsoid body can be compared directly,
 and the silhouette beside it.  The night side renders black, so the brightness does

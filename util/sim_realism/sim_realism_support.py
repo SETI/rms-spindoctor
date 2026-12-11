@@ -58,9 +58,10 @@ from spindoctor.feature import NavFeatureType
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.geometry import LimbPolyline, RingEdgePolyline, StarGeometry
 from spindoctor.nav_model import build_models_for_obs
-from spindoctor.nav_model.simulated.body import NavModelBodySimulated
+from spindoctor.nav_model.nav_model_body_base import NavModelBodyBase
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -465,17 +466,18 @@ def prepare_frame_features(
         translated into sensor pixel coordinates, and per-model metadata.
     """
     models = build_models_for_obs(obs)
-    # Measurement, not navigation: the simulated body model's LIMB_ARC
-    # emission gates (minimum resolved diameter, maximum phase) are
-    # navigation policy, and applying them here would leave the matched
-    # high-phase and small-body scenes with no sim-side limb geometry --
-    # their FOM 3 strata would silently compare different scene mixtures.
-    # Gates off, the model emits the lit geometric limb (the real body
-    # model's LIMB_ARC definition).  A real obs builds no simulated
-    # models, so this changes only the sim side.
-    for model in models:
-        if isinstance(model, NavModelBodySimulated):
-            model.apply_limb_emission_gates = False
+    # Measurement, not navigation: a body model's LIMB_ARC emission gates
+    # (minimum resolved diameter, maximum phase) are navigation policy, and
+    # applying them here would leave the matched high-phase and small-body
+    # scenes with no sim-side limb geometry -- their FOM 3 strata would
+    # silently compare different scene mixtures.  Gates off, every body model
+    # of a simulated frame (the production ellipsoid model and the simulated
+    # mesh model alike) emits the lit geometric limb.  A real frame keeps the
+    # gates on, so the real side is what the navigator emits.
+    if isinstance(obs, ObsSim):
+        for model in models:
+            if isinstance(model, NavModelBodyBase):
+                model.apply_limb_emission_gates = False
     orchestrator = NavOrchestrator(models, only_models=only_models)
     prep = orchestrator.prepare(obs, apply_gate=False)
     margin_v, margin_u = obs.extfov_margin_vu

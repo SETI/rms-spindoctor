@@ -987,7 +987,7 @@ def test_striped_occlusion_matches_the_whole_box_evaluation(
     )
     whole_bp, _ = geometry_module._restricted_backplane(cast(Any, obs), bbox)
     body_whole = occluder_mask_for_body(
-        whole_bp, 'TITAN', sibling_ranges, 1.2e6, oversample_v=1, oversample_u=1
+        whole_bp, 'TITAN', 'TITAN', sibling_ranges, 1.2e6, oversample_v=1, oversample_u=1
     )
     ring_whole = geometry_module._ring_occlusion_local(whole_bp, 'SATURN', 1.2e6, ring_radii_km)
     assert body_striped is not None

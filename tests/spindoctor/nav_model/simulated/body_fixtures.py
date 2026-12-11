@@ -72,6 +72,8 @@ def large_body(**overrides: Any) -> IdealizedBody:
         'semi_a_px': 65.0,
         'semi_b_px': 65.0,
         'semi_c_px': 65.0,
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
         'illumination_angle': 25.0,
         'phase_angle': 30.0,
     }

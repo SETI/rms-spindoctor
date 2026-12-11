@@ -74,9 +74,11 @@ def _scene_entry(body: IdealizedBody) -> dict[str, Any]:
 
 
 def _near_sibling(**overrides: Any) -> IdealizedBody:
-    """A nearer sibling sphere overlapping the large_body silhouette."""
+    """A nearer sibling sphere overlapping the large_body silhouette, as a mesh."""
     params: dict[str, Any] = {
         'name': 'DIONE',
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
         'center_v': LIMB_SIZE / 2.0,
         'center_u': LIMB_SIZE / 2.0 + 55.0,
         'semi_a_px': 50.0,
@@ -378,6 +380,18 @@ def test_pixel_a_nearer_sibling_covers_whole_leaves_the_template() -> None:
     disc = _disc_feature(
         limb_obs(), large_body(range_km=700000.0), sibling_bodies=[_half_hiding_sibling()]
     )
+    assert _template_value(disc, 'template_mask', _WHOLLY_HIDDEN_VU) == 0.0
+
+
+def test_a_nearer_ellipsoid_sibling_hides_a_mesh_subject() -> None:
+    """A nearer ellipsoid drops the template pixels inside its outline from a mesh subject.
+
+    The production body model navigates the ellipsoid, but its outline still hides part
+    of the mesh body that this model predicts.
+    """
+    sibling = _near_sibling(shape_model='ellipsoid', mesh_lumpiness=None)
+    far = large_body(range_km=700000.0)
+    disc = _disc_feature(limb_obs(), far, sibling_bodies=[sibling])
     assert _template_value(disc, 'template_mask', _WHOLLY_HIDDEN_VU) == 0.0
 
 

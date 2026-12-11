@@ -5,10 +5,15 @@ from typing import Any
 from filecache import FCPath
 from oops.observation import Snapshot
 
+from spindoctor.config import Config
+from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.support.types import PathLike
 
 from .obs_inst import ObsInst
 from .obs_snapshot import ObsSnapshot
+
+OopsBodyKey = str | tuple[str, str]
+"""How a backplane names a body: its SPICE name, or its light source and body together."""
 
 # HTTP statuses that say a file does not exist, as opposed to a server that could not
 # answer
@@ -176,3 +181,85 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
             **kwargs: Additional keyword arguments used by subclasses.
         """
         super().__init__(snapshot, **kwargs)
+
+    @property
+    def has_oops_bodies(self) -> bool:
+        """True when oops holds the frame's bodies, as it does for a real frame."""
+        return True
+
+    def oops_key(self, body_name: str) -> OopsBodyKey:
+        """The oops event key that names a body in this observation's backplanes.
+
+        A real frame's bodies are registered under their SPICE names, so the name is the
+        key.  An observation that builds its own oops bodies gives the key of its
+        light source and the body's registered name.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The key to hand to a ``Backplane`` method.
+        """
+        return body_name
+
+    def is_in_oops(self, body_name: str) -> bool:
+        """True when oops holds this body, so the production body model draws it.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            True for every body of a real frame.
+        """
+        return True
+
+    def body_range_km(self, body_name: str, oops_range_km: float) -> float:
+        """The range of a body in the unit the models compare ranges in.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+            oops_range_km: The range of the body in the oops inventory.
+
+        Returns:
+            The oops range, for a real frame.
+        """
+        return oops_range_km
+
+    def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
+        """The bodies that oops does not hold and that sit in front of a body.
+
+        Parameters:
+            subject_range_km: The range of the body they hide, in the unit of
+                :meth:`body_range_km`.
+
+        Returns:
+            An empty list, for a real frame, whose bodies are all in oops.
+        """
+        return []
+
+    def oops_surface_key(self, body_name: str) -> str:
+        """The key of a body's surface alone, without its light source.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The key that names the body as the thing a ray hits.
+        """
+        return body_name
+
+    def candidate_bodies(self, config: Config) -> list[str]:
+        """The names of the bodies a frame may contain, nearest planet first.
+
+        Parameters:
+            config: Configuration whose satellite catalog lists a planet's moons.
+
+        Returns:
+            The closest planet, in the upper case the configuration and oops use, and its
+            configured satellites, or an empty list when the frame has no closest planet.
+        """
+        planet = self.closest_planet
+        if planet is None:
+            return []
+        planet = planet.upper()
+        return [planet, *config.satellites(planet)]
