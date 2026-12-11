@@ -6461,7 +6461,8 @@ instrument, on seven figures of merit:
    ``sqrt(sigma**2 + step**2 / 4)``, so a tile counts when that stays within 25% of
    ``sigma``, which is a step of at most 1.5 ``sigma``.  This is a modeling heuristic,
    not a bound on the estimator, which reads a horizontal-difference median absolute
-   deviation, so a counted tile's read can still exceed 25%.  If either frame of the pair has
+   deviation, or a lattice fit on a quantized tile of low noise or clipping, so a
+   counted tile's read can still exceed 25%.  If either frame of the pair has
    sky tiles and none of them counts, the pair is recorded as ``quantization_limited``
    and neither frame adds samples to the noise ratio.  The pair's median steps and noise
    stay in the summary.  A frame that isn't downlinked through a table is not tested.
@@ -6474,7 +6475,10 @@ instrument, on seven figures of merit:
    ``quantization_limited``).  It also gives the quartiles, over the compared
    frames, of the ratio of simulated to real median sky sigma.  The block's
    ``frames`` list has one entry per frame.  A table frame's entry also has
-   ``real_step_dn``, ``sim_step_dn``, and ``noise_dn``.  In each
+   ``real_step_dn``, ``sim_step_dn``, and ``noise_dn``.  Each step is a median
+   over its own frame's sky patches, and ``noise_dn`` is a median at the levels of the
+   real frame's sky patches.  A median is null when its
+   patch list is empty, as when the real frame has none.  In each
    entry, ``real_level`` and ``sim_level`` are the median means of the patches
    each frame kept.  If a frame didn't keep any, its level is the median mean of
    all its sky patches.

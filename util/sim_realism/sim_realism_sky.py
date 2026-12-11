@@ -166,7 +166,8 @@ class SkyPair:
 
 #: The largest rise, as a fraction, in a tile's read sigma that the code step may cause.
 #: This is a modeling heuristic, not a bound on the noise estimator, which reads a
-#: horizontal-difference median absolute deviation and not a variance.  The model takes
+#: horizontal-difference median absolute deviation, or a lattice fit for a quantized
+#: patch of low noise or clipping, and not a variance.  The model takes
 #: a tile whose level sits on a code boundary, with pixels split between two codes one
 #: step apart, to spread by step / 2.  Against the pre-rounding noise ``sigma`` that
 #: reads ``sqrt(sigma**2 + step**2 / 4)``.  A rise of at most this fraction ``f`` allows
