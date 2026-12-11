@@ -25,12 +25,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import polymath
 
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
+
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from spindoctor.config import Config
     from tests.shims.backplane import FakeBackplane
 
 __all__ = [
@@ -121,8 +124,44 @@ class FakeUV:
         return polymath.Scalar(self.u_vals), polymath.Scalar(self.v_vals)
 
 
+class OopsSeam:
+    """The observation seam a body model reaches oops through, for a stand-in observation.
+
+    A stand-in is a real frame as far as the seam goes: bodies keep their names as oops
+    keys, and the candidates are the closest planet and its configured satellites.
+    """
+
+    closest_planet: str | None
+
+    has_oops_bodies: bool = True
+
+    def oops_key(self, body_name: str) -> str:
+        """The body's name, as for a real frame."""
+        return body_name
+
+    def oops_surface_key(self, body_name: str) -> str:
+        """The body's name, as for a real frame."""
+        return body_name
+
+    def is_in_oops(self, body_name: str) -> bool:
+        """True: every body of a real frame is in oops."""
+        return True
+
+    def body_range_km(self, body_name: str, oops_range_km: float) -> float:
+        """The oops range, as for a real frame."""
+        return oops_range_km
+
+    def nearer_unregistered_bodies(self, subject_range_km: float) -> list[Any]:
+        """No bodies, as for a real frame."""
+        return []
+
+    def candidate_bodies(self, config: Config) -> list[str]:
+        """The closest planet and its satellites, by the real frame's own default."""
+        return ObsSnapshotInst.candidate_bodies(cast(Any, self), config)
+
+
 @dataclass
-class FakeObs:
+class FakeObs(OopsSeam):
     """Numpy-array stand-in for an ``ObsSnapshotInst``.
 
     Parameters:

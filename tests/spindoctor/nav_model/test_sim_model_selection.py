@@ -12,6 +12,7 @@ import pytest
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model import NavModel, build_models_for_obs
+from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_model.simulated.titan import (
     REQUIRED_SIM_PARAMS,
@@ -82,16 +83,29 @@ def _titan_body(center: float = 48.0, **overrides: Any) -> dict[str, Any]:
     return {**_body('TITAN', center), 'km_per_pixel': 80.0, **overrides}
 
 
-def test_sim_obs_builds_simulated_body_model() -> None:
-    """A simulated obs yields a NavModelBodySimulated for its body."""
+def test_sim_ellipsoid_body_builds_the_production_body_model() -> None:
+    """An ellipsoid body of a simulated obs is modeled by the production NavModelBody."""
     models = build_models_for_obs(_sim_obs([_body('RHEA', 48.0)]))
-    assert any(isinstance(m, NavModelBodySimulated) for m in models)
+    assert [m.name for m in models if isinstance(m, NavModelBody)] == ['body:RHEA']
+
+
+def test_sim_ellipsoid_body_builds_no_simulated_body_model() -> None:
+    """An ellipsoid body is never modeled twice."""
+    models = build_models_for_obs(_sim_obs([_body('RHEA', 48.0)]))
+    assert not any(isinstance(m, NavModelBodySimulated) for m in models)
+
+
+def test_sim_mesh_body_builds_the_simulated_body_model() -> None:
+    """A mesh body, which oops cannot draw, keeps the simulated body model."""
+    mesh = {**_body('RHEA', 48.0), 'shape_model': 'polyhedral_mesh'}
+    models = build_models_for_obs(_sim_obs([mesh]))
+    assert [m.name for m in models if isinstance(m, NavModelBodySimulated)] == ['body_sim:RHEA']
 
 
 def test_sim_obs_builds_one_model_per_body() -> None:
-    """Each body in the sim scene gets its own simulated model."""
+    """Each body in the sim scene gets its own model."""
     models = build_models_for_obs(_sim_obs([_body('A', 30.0), _body('B', 66.0)]))
-    body_models = [m for m in models if isinstance(m, NavModelBodySimulated)]
+    body_models = [m for m in models if isinstance(m, NavModelBody)]
     assert len(body_models) == 2
 
 
@@ -108,13 +122,13 @@ def test_sim_titan_does_not_build_a_body_model() -> None:
     shape-based techniques would fit an ellipsoid limb the haze hides.
     """
     models = build_models_for_obs(_sim_obs([_titan_body()]))
-    assert not any(isinstance(m, NavModelBodySimulated) for m in models)
+    assert not any(isinstance(m, (NavModelBody, NavModelBodySimulated)) for m in models)
 
 
 def test_sim_non_titan_body_is_unaffected_by_the_exclusion() -> None:
-    """Every other body still gets its simulated body model."""
+    """Every other body still gets its body model."""
     models = build_models_for_obs(_sim_obs([_body('RHEA', 48.0)]))
-    assert any(isinstance(m, NavModelBodySimulated) for m in models)
+    assert any(isinstance(m, NavModelBody) for m in models)
 
 
 def test_sim_non_titan_body_builds_no_haze_model() -> None:
@@ -126,9 +140,9 @@ def test_sim_non_titan_body_builds_no_haze_model() -> None:
 def test_sim_mixed_scene_routes_each_body_once() -> None:
     """In a Titan-plus-moon scene each body reaches exactly one model family."""
     models = build_models_for_obs(_sim_obs([_titan_body(30.0), _body('RHEA', 70.0)]))
-    body_models = [m for m in models if isinstance(m, NavModelBodySimulated)]
+    body_models = [m for m in models if isinstance(m, NavModelBody)]
     haze_models = [m for m in models if isinstance(m, NavModelTitanSimulated)]
-    assert [m.name for m in body_models] == ['body_sim:RHEA']
+    assert [m.name for m in body_models] == ['body:RHEA']
     assert [m.name for m in haze_models] == ['titan_sim:TITAN']
 
 
@@ -193,3 +207,57 @@ def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
         'NavModelTitan',
         'NavModelTitanSimulated',
     ]
+
+
+def test_sim_ellipsoid_body_model_ranges_in_the_scene_unit() -> None:
+    """An ellipsoid's model range is the scene's, though oops holds it at a stretched distance."""
+    body = {**_body('RHEA', 48.0), 'range_km': 2.0, 'km_per_pixel': 10.0}
+    obs = _sim_obs([body])
+    model = next(m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody))
+    model.create_model()
+    assert cast(Any, model)._subject_range_km == 2.0
+
+
+def test_sim_sibling_ranges_are_in_the_scene_unit() -> None:
+    """A sibling's range is read from the same source as the subject's, the scene's."""
+    near = {**_body('RHEA', 48.0), 'range_km': 1.0, 'km_per_pixel': 10.0}
+    far = {**_body('DIONE', 48.0), 'range_km': 3.0, 'km_per_pixel': 10.0}
+    obs = _sim_obs([near, far])
+    models = {m.name: m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody)}
+    siblings = cast(Any, models['body:RHEA'])._siblings
+    assert siblings == [('DIONE', 3.0)]
+
+
+def _occluder_pixels(mesh_range_km: float) -> int:
+    """Pixels of a Rhea ellipsoid at 1000 km that a mesh at the given range hides."""
+    ellipsoid = {**_body('RHEA', 40.0), 'range_km': 1000.0}
+    mesh = {
+        **_body('MESH', 56.0),
+        'shape_model': 'polyhedral_mesh',
+        'range_km': mesh_range_km,
+    }
+    models = build_models_for_obs(_sim_obs([ellipsoid, mesh]))
+    (model,) = [m for m in models if isinstance(m, NavModelBody)]
+    model.create_model()
+    occluder = model._occluder_mask
+    assert occluder is not None
+    return int(occluder.sum())
+
+
+def test_a_nearer_mesh_hides_part_of_an_ellipsoid() -> None:
+    """A mesh at 500 km in front of an ellipsoid at 1000 km removes its pixels."""
+    assert _occluder_pixels(500.0) > 0
+
+
+def test_a_farther_mesh_hides_nothing_of_an_ellipsoid() -> None:
+    """A mesh at 2000 km behind an ellipsoid at 1000 km removes none of its pixels."""
+    assert _occluder_pixels(2000.0) == 0
+
+
+def test_two_observations_with_one_filename_keep_their_own_geometry() -> None:
+    """A later observation of the same file and body name leaves the first one's geometry."""
+    first = _sim_obs([_body('RHEA', 30.0)])
+    before = first.inventory(['RHEA'], return_type='full')['RHEA']['range']
+    _sim_obs([{**_body('RHEA', 66.0), 'range_km': 9.0e5}])
+    after = first.inventory(['RHEA'], return_type='full')['RHEA']['range']
+    assert float(after) == float(before)

@@ -128,4 +128,4 @@ expected:
     # vgiss_1_nac_disc shades lunar-Lambert and carries a known error in its expected
     # block (#1110).
     fused:
-      tolerance: {error_px: 0.291, worst_px: 0.601, spread_px: 0.467, margin_px: 0.13}
+      tolerance: {error_px: 0.198, worst_px: 0.633, spread_px: 0.459, margin_px: 0.1265}

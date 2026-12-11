@@ -35,7 +35,14 @@ import numpy as np
 import polymath
 import pytest
 from tests.packaged_sections import packaged_bodies, replace_in_group
-from tests.shims import BodyBackplaneData, FakeBackplane, FakeMeshgrid, FakeObs, bare_nav_context
+from tests.shims import (
+    BodyBackplaneData,
+    FakeBackplane,
+    FakeMeshgrid,
+    FakeObs,
+    OopsSeam,
+    bare_nav_context,
+)
 
 import spindoctor.nav_model.nav_model_body as nav_model_body_module
 from spindoctor.annotation import Annotations
@@ -1039,15 +1046,19 @@ def test_disc_template_matches_model_crop(monkeypatch: pytest.MonkeyPatch) -> No
 # ---------------------------------------------------------------------------
 
 
+class _NamespaceObs(OopsSeam, types.SimpleNamespace):
+    """A stand-in observation of the attributes a test sets, with the oops seam."""
+
+
 def test_instances_for_obs_requires_closest_planet() -> None:
     """No closest planet means no candidate body list."""
-    obs = types.SimpleNamespace(closest_planet=None)
+    obs = _NamespaceObs(closest_planet=None)
     assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_requires_callable_inventory() -> None:
     """A non-callable inventory attribute yields no instances."""
-    obs = types.SimpleNamespace(closest_planet='SATURN', inventory=None)
+    obs = _NamespaceObs(closest_planet='SATURN', inventory=None)
     assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
@@ -1058,7 +1069,7 @@ def test_instances_for_obs_tolerates_inventory_failure() -> None:
         """Raise the error the SPICE-less inventory path produces."""
         raise ValueError('no SPICE kernels')
 
-    obs = types.SimpleNamespace(closest_planet='SATURN', inventory=_raise)
+    obs = _NamespaceObs(closest_planet='SATURN', inventory=_raise)
     assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 

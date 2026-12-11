@@ -102,8 +102,8 @@ coiss_nac:
   star_flux:
     e_per_s_vmag0: 1.97e+8
 
-  # Plate scale from the published value, ~6 urad/px.
-  sky_pixel_scale_arcsec: 1.237
+  # Plate scale from the Cassini ISS instrument kernel: IFOV 6 urad/px, 1.2376 arcsec.
+  sky_pixel_scale_arcsec: 1.2376
 
   detector:
     detector_model: ccd
@@ -137,7 +137,51 @@ coiss_nac:
     gain_e_per_dn_by_state: {0: 233.0, 1: 95.0, 2: 30.0, 3: 13.0}
     default_gain_state: 2
     read_noise_e: 12.0  # published (~12 e-)
-    bias_dn: 20.0
+    # The bias pedestal in 12-bit DN, by gain state and summation mode, rounded to
+    # whole DN: the quantized noise-free sky sits on the DN grid, and a calibrated
+    # frame's inverse subtracts the same whole number.  The unbinned values are here
+    # and each summed mode's are under readout_modes, because the bias moves as much
+    # with the summation as with the gain.  Source: the BIAS_STRIP_MEAN of the
+    # overclocked pixels in the labels of every COISS_2 frame (the volume indexes,
+    # 407,299 frames, 2004 to 2017), the median of the 12-bit frames of each camera,
+    # gain state, and INSTRUMENT_MODE_ID.  A combination enters the table with at
+    # least 20 frames, and the others are refused for a scene.  Per state, the
+    # median in DN (frames, p10 to p90) for FULL, SUM2, and SUM4:
+    #   0 (215 e-/DN): FULL none; SUM2 32.3 (57, 31.0 to 32.4); SUM4 32.0 (4333,
+    #     31.9 to 34.4).
+    #   1 (95 e-/DN): 79.9 (125, 78.7 to 79.9); 101.0 (13205, 98.9 to 103.5);
+    #     105.4 (6277, 104.3 to 106.1).
+    #   2 (29 e-/DN): 17.5 (55035, 15.7 to 19.7); 117.6 (42042, 116.3 to 118.5);
+    #     149.1 (18435, 145.7 to 152.7).
+    #   3 (12 e-/DN): 50.6 (8289, 49.8 to 54.5); 355.5 (5626, 354.4 to 358.2);
+    #     441.0 (385, 439.3 to 444.6).
+    # The 8LSB frames (the low eight bits kept) read other levels, so they have a
+    # table of their own, bias_ls8b_dn below, from the same labels and the same
+    # rule (the median of the 8LSB frames of each camera, gain state, and
+    # INSTRUMENT_MODE_ID, at least 20 frames; p10 to p90 in parentheses).  A scene
+    # that selects the ls8b quantization at a state or summation this table leaves
+    # out is refused unless it states its own bias_dn.  The NAC's 8LSB medians in DN
+    # (frames, p10 to p90) for FULL, SUM2, and SUM4:
+    #   2 (29 e-/DN): 11.8 (161, 10.8 to 16.0); 114.6 (42, 114.4 to 114.7);
+    #     144.8 (32, 144.5 to 145.0).
+    #   3 (12 e-/DN): 49.4 (86, 37.7 to 53.4); 97.4 (49, 97.2 to 97.9); none.
+    # The unbinned values are broad (standard deviations 8.3 and 9.4 DN), because
+    # the bias moves between sequences; the summed ones are tight (at most 0.3 DN).
+    # States 0 and 1 have fewer than 20 8LSB frames in every mode.  The other 8-bit
+    # conversions (8bit, sqrt_lut, and contour_8bit) encode the 12-bit frame, bias
+    # included, so they read the 12-bit table above.  A TABLE frame follows the
+    # 12-bit bias through the table:
+    # the sim adds the bias before the 12-to-8-bit table, so 10 raw sky frames at
+    # state 2 read 7.18 table codes, which decode to 16.9 DN, against 17.1 DN on
+    # the 12-bit sky frames.  Some frames of one 2008-359 sequence at state 3 read
+    # the state 1 level (80.1 DN), another bias setting of the electronics; they are
+    # a small part of the medians.
+    # The bias drifts upward with the epoch at state 2: 0.21 DN/yr unbinned, 0.11
+    # SUM2, and 0.21 SUM4 (trimmed linear fits, standard errors at most 0.004).
+    # The sim does not carry the frame's epoch, so each value is the median over all
+    # epochs, at the frames' mean epoch (2010.6 unbinned, 2013.5 SUM2, 2012.0 SUM4).
+    bias_dn: {1: 80.0, 2: 17.0, 3: 51.0}
+    bias_ls8b_dn: {2: 12.0, 3: 49.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
     # selects it; the CCD chain reads signal_full_scale_e.
@@ -156,8 +200,14 @@ coiss_nac:
     # 2017, and 0.09, 0.095, and 0.097 e-/s on the WAC series of 2006, 2008,
     # and 2011 (28 e-/DN), so the dark current is 0.1 e-/s in both cameras.
     # The 2006 NAC series is left out (its 1200 s frames break the settling
-    # curve; a straight line gives 0.11 e-/s).  The residual bulk image of
-    # science frames is not modeled.
+    # curve; a straight line gives 0.11 e-/s).  A residual bulk image of science
+    # frames is not modeled: the 2026-12-09 check on 147 raw sky frames (TARGET_NAME
+    # SKY, 2004 to 2017, exposures to 1200 s; see the bias above) found the sky
+    # above the bias rises with exposure at 0.5 to 2 e-/s on the WAC and 3 to 8
+    # e-/s on the NAC (lower-envelope fits, which include real sky and scattered
+    # light), with no dependence on the epoch or on the prior frame's exposure
+    # (Spearman |rho| 0.01 to 0.29, p above 0.3), so the data show no bulk image
+    # beyond the dark current.
     dark_current_e_per_sec: 0.1
     # Fitted 2026-11-06 in closed loop: dark raw NAC frames rendered at the
     # cohort's exposures and run through the FOM 6 spike detector match the
@@ -213,8 +263,8 @@ coiss_nac:
   # on those 2x2 frames) and reach 4095 DN by itself; it is not the well.
   readout_modes:
     1: {}
-    2: {}
-    4: {}
+    2: {bias_dn: {0: 32.0, 1: 101.0, 2: 118.0, 3: 355.0}, bias_ls8b_dn: {2: 115.0, 3: 97.0}}
+    4: {bias_dn: {0: 32.0, 1: 105.0, 2: 149.0, 3: 441.0}, bias_ls8b_dn: {2: 145.0}}
 
   # Electrons per second per native pixel at I/F 1.0, by filter combination.
   #
@@ -558,8 +608,8 @@ coiss_wac:
   star_flux:
     e_per_s_vmag0: 1.9e+7
 
-  # Plate scale from the published value, ~60 urad/px.
-  sky_pixel_scale_arcsec: 12.37
+  # Plate scale from the Cassini ISS instrument kernel: IFOV 60 urad/px, 12.376 arcsec.
+  sky_pixel_scale_arcsec: 12.376
 
   detector:
     detector_model: ccd
@@ -573,7 +623,7 @@ coiss_wac:
     # 125,000 e-).  The published ~95k e- would clip a gain-state-2 star near
     # 3,400 DN, where real stars at 12 and 29 e-/DN pile up at the 4095 ADC clip
     # in every readout mode instead; that pile-up needs at least 111,000 e-, and
-    # 114,000 e- clips this entry's 28 e-/DN over its 20 DN bias at 4095.
+    # 114,000 e- clips this entry's 28 e-/DN over its 73 DN bias at 4095.
     full_well_e: 131.0e+3
     # The nominal surface scale, as for the NAC: 0.5 x the 95,000 e- it was derived
     # from before the well was measured (#1339 for how it relates to the stars).
@@ -585,7 +635,26 @@ coiss_wac:
     gain_e_per_dn_by_state: {2: 28.0}
     default_gain_state: 2
     read_noise_e: 12.0  # published (~12 e-)
-    bias_dn: 20.0
+    # The bias pedestal in 12-bit DN, whole DN, from the COISS_2 label medians as in
+    # the coiss_nac entry: the unbinned values are here and the summed modes' are
+    # under readout_modes.  At gain state 2 (29 e-/DN), the median in DN (frames,
+    # p10 to p90) is 72.4 unbinned (21079, 71.1 to 74.5), 133.3 SUM2 (5404, 131.7
+    # to 142.3), and 149.3 SUM4 (3132, 147.9 to 151.4).  The drift with the epoch
+    # is 0.22 DN/yr unbinned, 0.43 SUM4, and none beyond its error at SUM2 (trimmed
+    # linear fits; the sim carries no epoch, so each value is the median over all
+    # epochs, at the mean epoch 2010.2, 2012.8, and 2013.6).  The 8LSB frames of
+    # this camera are at gain state 0 (215 e-/DN: 115.2 DN unbinned in 192 frames,
+    # 76.7 DN SUM2 in 128), which the gain table does not catalog, so the WAC has no
+    # bias_ls8b_dn and a scene that selects ls8b states its own bias_dn.  The other
+    # 8-bit conversions encode the 12-bit frame, and a TABLE frame follows the
+    # 12-bit bias.
+    # The other states are not cataloged for this camera, but the frames measure
+    # them, for the entry that adds them.  Median DN (frames) for FULL, SUM2, and
+    # SUM4:
+    #   0 (215 e-/DN): FULL none; SUM2 none; SUM4 116.4 (46).
+    #   1 (95 e-/DN): 51.0 (153); 62.4 (6585); 64.8 (424).
+    #   3 (12 e-/DN): 61.0 (2074); 241.6 (6179); 291.5 (1423).
+    bias_dn: {2: 72.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
     # selects it; the CCD chain reads signal_full_scale_e.
@@ -627,8 +696,8 @@ coiss_wac:
   # e-/DN holds a saturated source.
   readout_modes:
     1: {}
-    2: {}
-    4: {}
+    2: {bias_dn: {2: 133.0}}
+    4: {bias_dn: {2: 149.0}}
 
   # Electrons per second per native pixel at I/F 1.0, by filter combination,
   # measured 2026-11-06 from Cassini ISS raw/CALIB pairs as described in the
@@ -853,8 +922,8 @@ coiss_calib_nac:
 
   artifact_modes:
     instrument_defaults:
-      # Fitted 2026-11-23 with the residual law in the shape defaults below.
-      hot_pixels: {pixel_fraction: 3.3e-5}
+      # Fitted 2026-12-09 with the residual law in the shape defaults below.
+      hot_pixels: {pixel_fraction: 1.7e-5}
       # CISSCAL's 2-Hz noise removal strips the banding, and the cohort sky floor
       # sits below the level at which the raw chain's 30 e- bands would register.
       banding: null
@@ -862,40 +931,45 @@ coiss_calib_nac:
       # pedestal the calibration inverse already removes.
       bias_structure: null
     shape_defaults:
-      # The hot pixels CISSCAL leaves in a CALIB product, fitted 2026-11-23 on the
-      # 58-frame NAC cohort's stationary spikes (spikes the realism match flags at
-      # one position in two or more frames of one size): 957 spikes, a mean
-      # fraction of 1.57e-5 per frame.
+      # The hot pixels CISSCAL leaves in a CALIB product, fitted 2026-12-09 on the
+      # 58-frame NAC cohort's isolated stationary spikes (spikes the realism match
+      # flags at one position in two or more frames of one size, with no other
+      # spike of their frame within 6 px): 202 spikes at 70 positions, a mean
+      # fraction of 3.3e-6 per frame, with a spread of 1.4e-6 (a delete-12 jackknife
+      # over the frames).
       # - CISSCAL's dark subtraction removes the raw camera's hot pixels.  At the
       #   pixels hotter than 20 e-/s in the nearest dark series, a CALIB frame holds
       #   less than the frame around them, by 0.2 to 1.3 times the raw charge on
       #   the frames with the most such pixels.
-      # - The stationary spikes do not grow with the exposure.  Frames of 0.08 to
-      #   0.2 s show spikes of 2,000 to 9,000 e-, rates no raw hot pixel reaches,
-      #   and two frames 14 days apart (N1487595731 at 0.18 s, N1488823805 at 1.2 s)
-      #   share 192 spikes at about the same charge, all in rows and columns 512 to
-      #   767 (48% of the cohort's stationary spikes).
-      # - A population of fixed charge whatever the exposure fits the frames'
-      #   spike counts better than charge in proportion to the exposure: a
-      #   fraction of 3.3e-5 of the pixels holding 1,000 e- or more (readout_e),
-      #   the count above a charge falling as its inverse (fitted index 0.97) up
-      #   to the full well (amplitude_max, 110 times 1,000 e-).  At the real
-      #   frames' spike thresholds it predicts the cohort's fraction, 1.57e-5.
-      #   The frames' counts scatter far more than any one law allows, as scene
-      #   content that repeats between frames adds to them.
-      # - The realism match measures 2.8e-5 on the matched frames (2026-11-23).
-      #   This detector's map holds 41 pixels of a full frame at this fraction,
-      #   where 35 are expected, and the matched frames' own spike thresholds
-      #   flag about 1.5 times more of the population than the real frames' do.
+      # - A stationary spike's charge follows neither a fixed value nor the
+      #   exposure.  At the 43 positions seen over a range of at least 3 in
+      #   exposure, the slope of log charge against log exposure has a median of
+      #   0.59 (16th to 84th percentile 0.06 to 0.86).  A pooled charge of
+      #   a * (exposure + t0) leaves a scatter of a factor 3.5 and is flat for t0 of 12 s
+      #   or more.  The charge is the raw excess over the 3x3 median at the spike,
+      #   in electrons.
+      # - The law is a * (exposure + 12 s) with the unit amplitude at 20 e-/s
+      #   (rate_e_per_sec 20, readout_sec 12), so a pixel collects 240 e- in a frame
+      #   of zero exposure and 20 e- more for each second.  The per-position
+      #   amplitude a = charge / (exposure + 12 s) has percentiles of 13.6, 17, 21,
+      #   36, 66, 138, and 371 e-/s at 0, 10, 25, 50, 75, 90, and 100 percent.  Above
+      #   20 e-/s the number above an amplitude falls as one over it (a maximum
+      #   likelihood index of 1.02), so amplitude_index is 1.0 and amplitude_max is
+      #   18.5 (371 / 20).
+      # - The fraction is fitted on the realism match's isolated stationary
+      #   fraction.  Fractions of 8.0e-6 and 1.7e-5 gave 1.6e-6 and 2.7e-6 on the
+      #   matched frames, so 1.7e-5 is within the real spread of 3.3e-6.  The
+      #   detector's map holds 15 pixels of a full frame at this fraction, and the
+      #   matched frames' spike thresholds flag about one in six of them.
       # - The residual pixels' streaks are not measured, so the population has
       #   none.
       hot_pixels:
         amplitude_law: power_law
         amplitude_index: 1.0
-        amplitude_max: 110.0
-        rate_e_per_sec: 0.0
-        readout_sec: null
-        readout_e: 1000.0
+        amplitude_max: 18.5
+        rate_e_per_sec: 20.0
+        readout_sec: 12.0
+        readout_e: 0.0
         streak_sec: null
 
   # The image library's CALIB frames from this camera are matched against this
@@ -941,29 +1015,31 @@ coiss_calib_wac:
 
   artifact_modes:
     instrument_defaults:
-      # Fitted 2026-11-23 with the residual law in the shape defaults below.
-      hot_pixels: {pixel_fraction: 7.9e-7}
+      # Fitted 2026-12-09 with the residual law in the shape defaults below.
+      hot_pixels: {pixel_fraction: 3.0e-6}
       # CISSCAL's 2-Hz noise removal strips the banding.
       banding: null
       # CISSCAL subtracts the full 2-D bias structure, not just the constant
       # pedestal the calibration inverse already removes.
       bias_structure: null
     shape_defaults:
-      # The NAC's residual law (see the coiss_calib_nac entry), up to this camera's
-      # full well (amplitude_max, 95 times 1,000 e-), with the fraction fitted
-      # 2026-11-23 on the 4-frame WAC cohort.  Its stationary spikes are one pixel
-      # in two frames, 2,314 e- at 1.8 s and 2,285 e- at 0.025 s: a mean fraction
-      # of 4.8e-7 per frame, which the fraction predicts at the real frames' spike
-      # thresholds.  One pixel says little, so the fraction is uncertain by a
-      # factor of several.  This detector's map holds no pixel that rare in a full
-      # frame (its rarest draw is 3.3e-6), so the realism match measures none.
+      # The NAC's residual law (see the coiss_calib_nac entry).  The 4-frame WAC
+      # cohort holds one isolated stationary pixel, seen in two frames: 2,314 e- at
+      # 1.8 s and 2,285 e- at 0.025 s, a mean fraction of 4.8e-7 per frame.  One
+      # pixel is too few to fit a fraction on, so the fraction is scaled from the
+      # NAC's.  The NAC's fitted map fraction of 1.7e-5 shows as 2.7e-6 on the
+      # realism match, a detection share of about 0.16.  The WAC's real 4.8e-7 over
+      # that share is about 3.0e-6.  The scaling does not look at this detector's
+      # random map, which at this fraction may hold no stationary pixel of that
+      # charge (an amplitude of 9 to 10: 2,285 e- over 20 e-/s times 12.025 s).  The
+      # real fraction is uncertain by a factor of several.
       hot_pixels:
         amplitude_law: power_law
         amplitude_index: 1.0
-        amplitude_max: 95.0
-        rate_e_per_sec: 0.0
-        readout_sec: null
-        readout_e: 1000.0
+        amplitude_max: 18.5
+        rate_e_per_sec: 20.0
+        readout_sec: 12.0
+        readout_e: 0.0
         streak_sec: null
 
   # The image library's CALIB frames from this camera are matched against this

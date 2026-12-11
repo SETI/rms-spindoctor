@@ -46,7 +46,12 @@ from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps, instrument_default_groups
-from spindoctor.sim.scene.truth_optics import OpticsDistortion, OpticsPsf, OpticsSmear
+from spindoctor.sim.scene.truth_optics import (
+    OpticsDistortion,
+    OpticsPsf,
+    OpticsPsfJitter,
+    OpticsSmear,
+)
 
 __all__ = ['RenderSettings', 'resolve_render_settings']
 
@@ -71,6 +76,7 @@ class RenderSettings:
         psf: The whole-scene PSF kernel the optics stage applies, radii in detector
             pixels, or None when no PSF is active.
         psf_truncation_px: The camera's PSF truncation radius, in detector pixels.
+        psf_jitter: The pointing track folded into the PSF kernel, or None.
         distortion: The residual distortion block the optics stage applies, or None
             when the render applies none.
         smear: The scene's motion-smear entries, which the optics stage applies; empty
@@ -87,6 +93,7 @@ class RenderSettings:
     preview: bool
     psf: PsfKernel | None
     psf_truncation_px: int
+    psf_jitter: OpticsPsfJitter | None
     distortion: OpticsDistortion | None
     smear: tuple[OpticsSmear, ...]
     detector: DetectorParams
@@ -130,6 +137,8 @@ class RenderSettings:
             f'Distortion: {_format_block(self.distortion)}',
             _detector_line(det),
         ]
+        if self.psf_jitter is not None:
+            lines.insert(4, f'PSF jitter: {_format_block(self.psf_jitter)}')
         for name, cfg in sorted(det.detector_modes.items()):
             lines.append(f'Detector mode {name}: {_format_block(cfg)}')
         for name, cfg in sorted(self.telemetry_modes.items()):
@@ -173,7 +182,9 @@ def _detector_line(det: DetectorParams) -> str:
     )
 
 
-def _format_block(block: Mapping[str, Any] | PsfKernel | OpticsDistortion | None) -> str:
+def _format_block(
+    block: Mapping[str, Any] | PsfKernel | OpticsDistortion | OpticsPsfJitter | None,
+) -> str:
     """Format one resolved configuration block on a line.
 
     An absent block reads ``none`` and an empty one ``default``; any other lists the
@@ -240,6 +251,7 @@ def resolve_render_settings(scene: Scene, *, preview: bool = False) -> RenderSet
         preview=preview,
         psf=psf,
         psf_truncation_px=psf_truncation_px,
+        psf_jitter=_resolve_psf_jitter(scene),
         distortion=distortion,
         smear=tuple(scene.optics.smear or ()) if scene.optics is not None else (),
         detector=resolve_detector_params(scene, default_groups=groups),
@@ -276,6 +288,12 @@ def _resolve_psf(scene: Scene, *, optics_defaults: bool) -> PsfKernel | None:
             binning = value_or(scene.detector.binning if scene.detector else None, DEFAULT_BINNING)
             return binned_psf_kernel(kernel, binning)
     return None
+
+
+def _resolve_psf_jitter(scene: Scene) -> OpticsPsfJitter | None:
+    """The pointing track of an explicit ``optics.psf`` block, or None."""
+    explicit = scene.optics.psf if scene.optics is not None else None
+    return explicit.jitter if explicit is not None else None
 
 
 def _scene_psf_kernel(psf: OpticsPsf) -> PsfKernel:

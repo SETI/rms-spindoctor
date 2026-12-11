@@ -14,6 +14,7 @@ from typing import Literal
 
 from spindoctor.schema import SCHEMA_CONFIG, Bool, Float, NonNeg, Positive, RuleError, Unit
 from spindoctor.sim.scene.declare import EditorHint, optional
+from spindoctor.sim.scene.fields import value_or
 
 __all__ = [
     'DEFAULT_PSF_N',
@@ -25,7 +26,9 @@ __all__ = [
     'Optics',
     'OpticsDistortion',
     'OpticsGhost',
+    'OpticsJitterStep',
     'OpticsPsf',
+    'OpticsPsfJitter',
     'OpticsSmear',
     'OpticsStrayLight',
     'SmearObjectClass',
@@ -67,6 +70,7 @@ class OpticsPsf:
         w: The fraction of the energy in the Moffat wing.
         r0: The Moffat core radius, in pixels.
         n: The Moffat index.
+        jitter: The pointing track during the exposure.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -114,6 +118,13 @@ class OpticsPsf:
         editor=EditorHint(minimum=0.1, maximum=20.0, decimals=3, step=0.1),
         label='Moffat index',
     )
+    jitter: OpticsPsfJitter | None = optional(
+        'truth',
+        'The pointing track during the exposure, convolved into the kernel. It applies on '
+        "top of an explicit kernel or the navigator's own Gaussian.",
+        when_absent='no pointing jitter',
+        label='Pointing jitter',
+    )
 
     def __post_init__(self) -> None:
         """Refuse a false ``match_navigator``, a mixed form, or a kernel with no core."""
@@ -137,6 +148,92 @@ class OpticsPsf:
                 'an explicit kernel needs sigma_v, its core width (or write the '
                 'match_navigator form)',
                 at='sigma_v',
+            )
+
+
+@dataclass(frozen=True, kw_only=True)
+class OpticsJitterStep:
+    """One pointing position of a discrete jitter track.
+
+    Parameters:
+        dv_px: The position's offset along v from the commanded pointing, in pixels.
+        du_px: The position's offset along u from the commanded pointing, in pixels.
+        dwell: How long the pointing stays here, relative to the other steps.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    dv_px: Float | None = optional(
+        'truth',
+        "The position's offset along v from the commanded pointing, in pixels.",
+        default=0.0,
+        editor=EditorHint(minimum=-20.0, maximum=20.0, decimals=3, step=0.1),
+        label='Offset v (px)',
+    )
+    du_px: Float | None = optional(
+        'truth',
+        "The position's offset along u from the commanded pointing, in pixels.",
+        default=0.0,
+        editor=EditorHint(minimum=-20.0, maximum=20.0, decimals=3, step=0.1),
+        label='Offset u (px)',
+    )
+    dwell: Positive | None = optional(
+        'truth',
+        'How long the pointing stays at this position, relative to the other steps. The '
+        'weights are normalized, so only their ratios matter.',
+        default=1.0,
+        editor=EditorHint(minimum=0.001, maximum=1000.0, decimals=3, step=0.1),
+        label='Dwell (relative)',
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class OpticsPsfJitter:
+    """The pointing track during the exposure, folded into the PSF.
+
+    The camera's pointing wanders while the shutter is open, so every point of light
+    is spread over the path the pointing traced.  The track is either a Gaussian
+    along one direction (``sigma_px`` and ``angle_deg``) or a few discrete pointing
+    positions (``steps``); the two forms exclude each other.
+
+    Parameters:
+        sigma_px: The rms of the Gaussian track along its direction, in pixels.
+        angle_deg: The Gaussian track's direction, in degrees from +v toward +u.
+        steps: The discrete pointing positions.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    sigma_px: NonNeg | None = optional(
+        'truth',
+        'The rms of a Gaussian pointing track along one direction, in pixels. Zero turns '
+        'the Gaussian track off.',
+        default=0.0,
+        editor=EditorHint(minimum=0.0, maximum=20.0, decimals=3, step=0.05),
+        label='Track sigma (px)',
+    )
+    angle_deg: Float | None = optional(
+        'truth',
+        "The Gaussian track's direction, in degrees from +v toward +u.",
+        default=0.0,
+        editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
+        label='Track direction (deg)',
+    )
+    steps: tuple[OpticsJitterStep, ...] | None = optional(
+        'truth',
+        'A discrete pointing track: the positions the pointing visits, each with its dwell '
+        'weight. It excludes a nonzero sigma_px.',
+        when_absent='no discrete track',
+        label='Discrete track',
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse a Gaussian and a discrete track together."""
+        if self.steps and float(value_or(self.sigma_px, 0.0)) > 0.0:
+            raise RuleError(
+                'a Gaussian track (sigma_px) and a discrete track (steps) exclude each other',
+                at='steps',
+                reads=('steps', 'sigma_px'),
             )
 
 
