@@ -2869,8 +2869,8 @@ seed from the body's identity. The renderer builds them with
 
 The stage also writes each body's entry in the render truth. The entry starts as a
 copy of the scene entry. Under a planted roll the entry is the turned one, and the
-angles the roll turns (``illumination_angle``, and ``rotation_z`` or
-``pose_euler_deg``) are always present: one the scene leaves out
+angles the roll turns (``rotation_z`` or ``pose_euler_deg``, and the light's
+``illumination_angle`` and ``phase_angle`` from the Sun) are always present: one the scene leaves out
 carries its default turned by the roll. The stage then puts in the render-grid centers
 and axes, fills in the name and range when the scene leaves them out, and, for a mesh
 body, adds the pose scatter it drew.
@@ -4777,8 +4777,9 @@ ring, a couple of stars, and a planted offset the navigator must recover -- read
        semi_a_px: 75.0
        semi_b_px: 55.0
        semi_c_px: 47.5
-       illumination_angle: 25.0
-       phase_angle: 40.0
+   sun:
+     illumination_angle: 25.0
+     phase_angle: 40.0
    ring_system:
      geometry:
        center_v: 110.0
@@ -4899,9 +4900,9 @@ The roll turns:
   moves every other object, and the tiles drawn are those that hold the stars it
   carries onto the frame or margin.
 
-:mod:`spindoctor.sim.render.roll` does the turning for bodies. Three body angles run
+:mod:`spindoctor.sim.render.roll` does the turning for bodies. Three angles run
 against the roll, so the roll subtracts from them. ``rotation_z`` turns the grid an
-ellipsoid is sampled on, so the drawn outline turns by ``-rotation_z``.
+ellipsoid is sampled on, so the drawn outline turns by ``-rotation_z``. The Sun's
 ``illumination_angle`` is measured from the top of the image toward ``+u``, so the
 light direction ``(-cos, sin)`` turns by ``-illumination_angle``. A mesh body's pose is
 ``Rz @ Ry @ Rx`` in camera axes ordered ``(u, v, depth)``, so its line-of-sight angle,
@@ -5144,11 +5145,10 @@ geometry that oops computes for a real frame; the measured agreement is in the
 instrument chapters.
 
 **The Sun.** The scene-level ``sun`` block lights the rings: its
-``illumination_angle`` and ``phase_angle`` give the Sun's direction the way a
-body's keys of the same names give that body's lighting (both default to 0, the
-Sun behind the observer). The Sun's elevation above the ring plane, which side
-of the plane it lights, and its ring longitude all follow from that direction
-and the ring pole. A Sun exactly in the ring plane leaves the rings dark.
+``illumination_angle`` and ``phase_angle`` give the Sun's direction (both default
+to 0, the Sun behind the observer), and the same Sun lights every body. The Sun's
+elevation above the ring plane, which side of the plane it lights, and its ring
+longitude all follow from that direction and the ring pole. A Sun exactly in the ring plane leaves the rings dark.
 
 **Photometry and compositing.** Brightness derives from the composed tau and
 the viewing/lighting geometry via the single-scattering closed forms with a
@@ -5410,13 +5410,9 @@ one of these rules:
 - its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``,
   and ``rotation_z`` is 180 minus ``node_deg``, modulo 360;
 - its equator is a circle, so ``semi_c_px`` equals ``semi_b_px`` and
-  ``semi_a_px`` is the polar semi-axis;
-- its ``illumination_angle`` and ``phase_angle`` equal those of the scene's
-  ``sun``.
+  ``semi_a_px`` is the polar semi-axis.
 
-These rules tie the ring planet to the scene's Sun. Any other body that sets neither
-``illumination_angle`` nor ``phase_angle`` is also lit by the Sun, and a body that sets
-either one is lit at the angles it sets, with an angle it does not set at 0.
+One Sun lights the planet and the rings, so the planet needs no lighting of its own.
 
 .. _sim-star-params:
 

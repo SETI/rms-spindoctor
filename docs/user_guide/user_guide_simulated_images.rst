@@ -552,7 +552,6 @@ camera's blur like a star. Its brightness changes smoothly as its size changes.
        center_u: 64.5
        semi_a_px: 0.4
        semi_b_px: 0.4
-       phase_angle: 30.0
        navigable: false
 
 Rings in a scene
@@ -666,23 +665,20 @@ An edge fills every radius on one side of its orbit, by default everything inwar
 as the stretch where the optical depth doubles. Draw a band as a ringlet, or cut it into a
 sheet as a gap.
 
-The scene's ``sun`` section sets where the sunlight comes from. The rings take their
-lighting from it, and so does every body that sets neither ``illumination_angle`` nor
-``phase_angle``. A body that sets either one is lit at the angles it sets, and an angle it
-does not set is 0. ``illumination_angle`` is the direction of the light on the image, in
-degrees: 0 is from the top of the frame and 90 from the right. ``phase_angle`` is the
-angle between the Sun and the camera, seen from the scene. Both default to 0, the Sun
-behind the camera.
+The scene's ``sun`` section sets where the sunlight comes from. The rings and every body
+take their lighting from it, so a body has no lighting keys of its own and all the bodies
+in a scene are lit from the same direction. ``illumination_angle`` is the direction of
+the light on the image, in degrees: 0 is from the top of the frame and 90 from the right.
+``phase_angle`` is the angle between the Sun and the camera, seen from the scene. Both
+default to 0, the Sun behind the camera.
 
-The ``sun`` angles are those of a body at the center of the frame. A body that takes
-the Sun's light and sets both ``range_km`` and ``km_per_pixel`` is lit as seen from where
-it stands, because the angle one pixel spans is ``km_per_pixel`` divided by ``range_km``.
-A body away from the center then has a different phase angle and a rotated light
+The ``sun`` angles are those of a body at the center of the frame. A body that sets both
+``range_km`` and ``km_per_pixel`` is lit as seen from where it stands, because the angle
+one pixel spans is ``km_per_pixel`` divided by ``range_km``. A body away from the center then has a different phase angle and a rotated light
 direction. For example, with ``phase_angle`` 0 in the ``sun`` section, a body near the edge
 of the frame has a small nonzero phase angle, at most the half field of view. If either
 key is missing, the body is treated as being at the center and takes the Sun's angles
-as they are. A body that sets ``illumination_angle`` or ``phase_angle`` keeps exactly the
-angles it sets.
+as they are.
 
 To draw the shadows between the rings and their planet, set the ring system's ``planet``
 to the planet's body name. The planet then casts its shadow across the rings, and the
@@ -695,9 +691,6 @@ that breaks one of these rules is refused with a message that states the rule:
   ``rotation_z`` is 180 minus ``node_deg``.
 * Its equator is round: ``semi_c_px`` equals ``semi_b_px``, and ``semi_a_px`` is the
   polar radius.
-* Its ``illumination_angle`` and ``phase_angle`` equal those of the ``sun`` section.
-
-Other bodies are lit as described above.
 
 .. code-block:: yaml
 
@@ -709,8 +702,6 @@ Other bodies are lit as described above.
        semi_c_px: 89.0
        sub_observer_lat_deg: 20.0
        rotation_z: 180.0
-       illumination_angle: 80.0
-       phase_angle: 50.0
        range_km: 5600000.0
    ring_system:
      planet: SATURN

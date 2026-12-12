@@ -1291,7 +1291,9 @@ consumes do not degrade until the cliff itself.
 Phase-angle sweep
 -----------------
 
-Varying ``sun.phase_angle`` across the full range on the resolved sphere:
+One Sun lights every scene, bodies and rings alike, so each sweep step changes the
+Sun's phase angle for the whole frame. Varying ``sun.phase_angle`` across the full range
+on the resolved sphere:
 
 .. list-table:: Phase-angle response
    :header-rows: 1
