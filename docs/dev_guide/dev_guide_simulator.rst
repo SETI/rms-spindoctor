@@ -4403,8 +4403,8 @@ light from behind them, and the line stays bright when the observer is in the pl
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
-the lit face of the rings. Over 24 draws it is a high-tier success every time,
-and RingEdgeNav, which carries the fused answer, lands 0.06 to 0.31 px off. The
+the lit face of the rings. Over 24 draws it is a success every time, high-tier on 19
+of them. RingEdgeNav, which carries the fused answer, lands 0.10 to 0.28 px off. The
 same frame without the ring planet lands 0.01 to 0.08 px off: the shadow's edges
 cross the ring edges, and the navigator's simulated ring model predicts the ring
 edges inside the shadow as well.

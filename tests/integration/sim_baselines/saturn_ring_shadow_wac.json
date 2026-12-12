@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8399636003375547,
+  "confidence": 0.839975791659349,
   "confidence_rank": "medium",
-  "offset_du_px": -1.2901543926823487,
-  "offset_dv_px": 1.0327939188154154,
+  "offset_du_px": -1.4342686769784483,
+  "offset_dv_px": 0.7353862227773268,
   "scene_name": "saturn_ring_shadow_wac",
   "status": "success"
 }
