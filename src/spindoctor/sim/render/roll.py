@@ -268,8 +268,8 @@ def roll_body(body: Body, *, roll_deg: float) -> Body:
     The orientation (``rotation_z`` for an ellipsoid, the line-of-sight angle of
     ``pose_euler_deg`` for a mesh) takes the roll with the sign it runs in, and a
     transit's moon and shadow and an atmosphere's clouds, which the scene places by
-    their offset from the body center, have that offset turned.  A key the scene leaves
-    out turns from its default.
+    their offset from the body center, have that offset turned.  A key left out of
+    the scene turns from its default.
     The body's relief, albedo texture, and disc texture are fixed to its surface and
     turn with its orientation.  Its craters are drawn on the image grid, so the
     renderer turns their layout itself (see the ``roll_deg`` argument of
