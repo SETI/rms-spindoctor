@@ -100,39 +100,45 @@ scene's. The planet that carries a ring system sits at the
 ring system's ``km_per_pixel``, not the body-shape table's, so its center and the ring center
 coincide; every other body keeps its own scale.
 
-The ring renderer draws an orthographic view, in which every sight line is parallel, so a
-ring's drawn size and shape do not depend on any distance. oops models a pinhole camera, in
-which the sight lines spread from one point, so the nearer parts of the ring plane look larger
-and the projected ring differs slightly from the orthographic drawing. The two drawings agree
-only when the oops camera is far away. The observation therefore places the camera at a
-distance D that is far enough for the radius that oops reads at each pixel to match the
-renderer's to 0.01 px. For a plane open by an angle B, a ring-plane radius of r pixels lands about
-``r**2 * sin(B) * cos(B) / D`` pixels from the renderer's at a camera D pixels away, which is
-the reciprocal of the frame's angular scale. The observation starts D at
-``100 * r_max**2 * sin(B) * cos(B)``, with ``r_max`` the largest ring-plane radius any corner
-of the frame reaches, which holds the worst edge within 0.01 px of the renderer's when the
-ring center is on the frame's optical axis. A ring center off the axis adds an error of order
-``r**2 * offset / D**2``; a face-on plane, whose opening term is zero, has only this error. The
-observation therefore measures the pinhole camera's radius against the renderer's on a grid
-of the frame, divided by the renderer's radial gradient, and when the error at the starting D
-is over 0.01 px it doubles D until the error is within 0.01 px, then bisects to the smallest D
-that is within it. A
-ring center at ``(-5000, 256)`` on a 512 by 512 frame, face on, needs ``8.7e5`` pixels, and its
-edges end 0.009 px off. D is never below the distance that a frame without rings has,
-``1e5`` pixels. Above ``1e10`` pixels, double-precision positions are good to only about
-``1e-5`` px, so a frame that needs more than ``1e10`` cannot
-meet the 0.01 px tolerance: the observation does not register a ring plane for it, logs one
-line giving the distance that the frame needs and the ``1e10`` limit, and answers None from
-``oops_ring_key``, so the frame keeps the simulated ring model. A ring center far off the
-frame needs such a distance, because ``r_max`` grows with the offset. The frame's angular
-scale and the distance of every body follow from D, so a farther camera moves every body of
-the frame.
-On ``saturn_ring_shadow_wac`` D is 2.2e7 pixels, and the SATURN limb altitude moves by a
-median of 0.002 px relative to the same frame with the camera at ``1e5`` pixels. A ring
-system with ``projection: perspective`` is drawn by a pinhole camera in the renderer too, so
-it has no such error: it takes its own focal length, ``range_km`` over ``km_per_pixel``, and
-oops matches the renderer's map to rounding. The planet that carries the ring system sits at its distance from
-the camera along the line of sight through its pixel. The ring center sits on that same line,
+The ring renderer draws an orthographic view: every sight line is parallel, so a ring's
+drawn size and shape do not depend on how far away it is. oops models a pinhole camera: every
+sight line passes through one point, so the nearer parts of the ring plane look larger and the
+projected ring differs slightly from the orthographic drawing. The difference shrinks as the
+camera moves away. It matters because the navigator predicts the rings from oops: wherever the
+radius oops reads at a pixel differs from the radius the renderer drew there, the prediction
+is off by that much before the navigator measures anything, and the simulator would count that
+error against the navigator.
+
+The observation therefore places the oops camera at a distance D, in pixels, far enough that
+the radius read by oops at each pixel matches the renderer's to 0.01 px. For a plane open by
+an angle B, a ring-plane radius of r pixels lands about ``r**2 * sin(B) * cos(B) / D`` pixels
+from the renderer's. The observation starts D at ``100 * r_max**2 * sin(B) * cos(B)``, with
+``r_max`` the largest ring-plane radius reached by any corner of the frame, which holds every
+edge within 0.01 px when the ring center is on the frame's optical axis. A ring center off the
+axis adds an error of order ``r**2 * offset / D**2``, and a face-on plane, whose opening term
+is zero, has only this error. So the observation also measures the error on a grid across the
+frame (the difference in radius divided by the renderer's radial gradient), and when it is over
+0.01 px it doubles D until it is within 0.01 px, then bisects to the smallest D that is within
+it. A face-on ring centered at ``(-5000, 256)`` on a 512 by 512 frame needs ``8.7e5`` pixels,
+and its edges end 0.009 px off. D is never below ``1e5`` pixels, the distance used for a frame
+without rings.
+
+Above ``1e10`` pixels, double-precision positions are good to only about ``1e-5`` px, so a frame
+that needs a farther camera cannot meet the 0.01 px tolerance. The observation does not
+register a ring plane for it, logs one line giving the distance that the frame needs and the
+``1e10`` limit, and answers None from ``oops_ring_key``, so the frame keeps the simulated ring
+model. A ring center far off the frame needs such a distance, because ``r_max`` grows with the
+offset. The frame's angular scale and the distance of every body follow from D, so a farther
+camera moves every body of the frame. On ``saturn_ring_shadow_wac`` D is 2.2e7 pixels, and the
+SATURN limb altitude moves by a median of 0.002 px relative to the same frame with the camera
+at ``1e5`` pixels.
+
+A ring system with ``projection: perspective`` is drawn by a pinhole camera in the renderer
+too, so the two drawings agree without a distant camera: oops uses the renderer's own focal
+length, ``range_km`` over ``km_per_pixel``, and matches the renderer's map to rounding.
+
+The planet that carries the ring system sits at its distance from the camera along the line of
+sight through its pixel. The ring center sits on that same line,
 so the planet's center is the ring center. Every other body sits at its depth along the
 unnormalized ray through its pixel, as in a frame without rings. The same rotation that tips
 the ring pole toward the ring center's line of sight also turns the planet's pole, so the two
