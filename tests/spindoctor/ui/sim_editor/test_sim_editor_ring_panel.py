@@ -107,7 +107,10 @@ def test_the_ring_system_page_is_on_the_first_feature_only(model: Any) -> None:
         [panel.pages.tabText(page) for page in range(panel.pages.count())]
         for panel in model.object_tabs.ring_panels
     ]
-    assert titles == [['Feature', 'Orbit', 'Errors', 'Ring system'], ['Feature', 'Orbit', 'Errors']]
+    assert titles == [
+        ['Feature', 'Orbit', 'Errors', 'Structure', 'Ring system'],
+        ['Feature', 'Orbit', 'Errors', 'Structure'],
+    ]
 
 
 def test_an_added_ring_sets_only_its_required_keys(model: Any) -> None:

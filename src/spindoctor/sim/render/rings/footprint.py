@@ -46,6 +46,7 @@ from spindoctor.sim.render.rings.photometry import (
 )
 from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
+    FeatureStructure,
     FootprintCells,
     SlopedBand,
     feature_boundaries,
@@ -109,6 +110,11 @@ class PlacedFeature:
             any planted error, or None for a kind without a band.
         lo: The smallest render-grid radius where the feature can carry tau.
         hi: The largest render-grid radius where the feature can carry tau.
+        structure: The feature's arc and clumps, or None for a feature that is uniform
+            around the ring.
+        brightness: The feature's brightness factor at ring-plane radii and longitudes
+            (``r`` and ``lam``, in render-grid units and radians), or None for a feature
+            whose brightness does not vary.
     """
 
     feature: RingFeatureEntry
@@ -117,6 +123,8 @@ class PlacedFeature:
     outer_orbit: RingOrbit | None
     lo: float
     hi: float
+    structure: FeatureStructure | None = None
+    brightness: Callable[..., NDArrayFloatType] | None = None
 
 
 @dataclass(frozen=True)
@@ -177,6 +185,7 @@ def accumulate_feature(
     ap_weight: NDArrayFloatType,
     sel: NDArrayBoolType | NDArrayIntType,
     phase_angle: float,
+    brightness: NDArrayFloatType | None = None,
 ) -> None:
     """Add one feature's tau to the composed tau and its photometry to the weights.
 
@@ -191,6 +200,9 @@ def accumulate_feature(
         ap_weight: The sum of the positive tau, updated in place at ``sel``.
         sel: The points ``contribution`` belongs to, as a mask or as indices.
         phase_angle: The phase angle in radians.
+        brightness: The feature's brightness factor at the selected points, or None for a
+            feature whose brightness does not vary.  It scales ``A/4 * P`` and leaves the
+            optical depth alone.
     """
     if item.layout.subtracts:
         tau[sel] -= contribution
@@ -204,6 +216,8 @@ def accumulate_feature(
     ap_weight[sel] += positive
     # Scaled in place once the weight has it; ap * positive, to the last bit.
     positive *= ap
+    if brightness is not None:
+        positive *= brightness
     ap_weighted[sel] += positive
 
 
@@ -550,7 +564,12 @@ def _evaluate(
             continue
         sel = by_radius[start:stop]
         bounds = feature_boundaries(
-            item.orbit, item.outer_orbit, lam_point[sel], epoch=epoch, time=time
+            item.orbit,
+            item.outer_orbit,
+            lam_point[sel],
+            epoch=epoch,
+            time=time,
+            structure=item.structure,
         )
         # A smooth envelope is evaluated at the pixel center whether or not a boundary
         # cuts the pixel, so a neighbor's edge cannot change the envelope's rendering.
@@ -563,6 +582,11 @@ def _evaluate(
             ap_weight=ap_weight,
             sel=sel,
             phase_angle=photometry.phase_angle,
+            brightness=(
+                None
+                if item.brightness is None
+                else item.brightness(r=r_feature[sel], lam=lam_point[sel])
+            ),
         )
     return tau, ap_weighted, ap_weight
 

@@ -216,6 +216,27 @@ _RING_BASE = frame_scene(
                     'delta_ae_px': 0.3,
                     'delta_long_peri_deg': 10.0,
                 },
+                'structure': {
+                    'lon_start_deg': 20.0,
+                    'lon_end_deg': 250.0,
+                    'lon_taper_deg': 10.0,
+                    'clumps': [{'lam_deg': 100.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
+                    'kinks': [{'lam_deg': 150.0, 'fwhm_deg': 30.0, 'amp_px': 0.4}],
+                    'azimuthal': {
+                        'modulation': {
+                            'amplitude': 0.3,
+                            'm': 2,
+                            'brightness_peak_longitude_deg': 40.0,
+                        },
+                        'spokes': {
+                            'count': 2,
+                            'r_inner_px': 6.0,
+                            'r_outer_px': 12.0,
+                            'contrast': 0.4,
+                            'width_deg': 10.0,
+                        },
+                    },
+                },
             },
             {'name': 'E', 'kind': 'edge', 'tau': 0.2, 'side': 'out', 'orbit': {'a_px': 24.0}},
             {

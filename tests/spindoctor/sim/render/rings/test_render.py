@@ -27,6 +27,7 @@ from tests.spindoctor.sim.scenes import (
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
+from spindoctor.sim.render.rings import placement as placement_module
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.curved import CURVATURE_TOLERANCE, find_curved_pixels
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
@@ -165,7 +166,9 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
         shape, system, center_v=center_v, center_u=center_u, projection=view, grid=RenderGrid(shape)
     )
 
-    monkeypatch.setattr(render_module, '_feature_radial_bounds', lambda *_a, **_k: (0.0, math.inf))
+    monkeypatch.setattr(
+        placement_module, 'feature_radial_bounds', lambda *_a, **_k: (0.0, math.inf)
+    )
     monkeypatch.setattr(
         render_module._RadialReach,
         'box',
@@ -233,7 +236,7 @@ def test_radial_bounds_take_in_a_perspective_height_shift() -> None:
         height_per_radius=q,
     )
     radii = compute_orbit_radii(np.linspace(0.0, 2.0 * math.pi, 3601), orbit, epoch=0.0, time=0.0)
-    lo, hi = render_module._orbit_radial_bounds(orbit)
+    lo, hi = placement_module.orbit_radial_bounds(orbit)
     assert float(np.max(radii)) <= hi
     assert lo <= float(np.min(radii))
 

@@ -600,6 +600,19 @@ plane from the ascending node.
                         brightness_peak_longitude_deg (the longitude of a
                         brightness peak)
   azimuthal.spokes      count, r_inner_px, r_outer_px, contrast, width_deg
+  structure             lon_start_deg, lon_end_deg (an arc, prograde from the
+                        start to the end, longer than 0 and shorter than 360
+                        degrees), lon_taper_deg (a raised-cosine ramp at each
+                        end), and the lists below; a ringlet, gap, envelope,
+                        or ramp takes all of it, and an edge or a wave takes
+                        only kinks and azimuthal
+  structure.clumps[]    lam_deg, fwhm_deg, tau_gain (at least -1; the feature's
+                        optical depth is multiplied by one plus the gain times
+                        the clump's Gaussian)
+  structure.kinks[]     lam_deg, fwhm_deg, amp_px (amp_km on a km orbit); a
+                        Gaussian radial displacement of the feature's edges
+  structure.azimuthal   the azimuthal.modulation and azimuthal.spokes blocks
+                        above, applied to this feature's light alone
   moonlets[]            a_px, lam_deg, radius_px (in image pixels), amplitude,
                         and a propeller {length_deg, width_px, contrast}
 

@@ -43,6 +43,9 @@ from spindoctor.sim.scene.idealized_ring_orbit import (
 from spindoctor.sim.scene.truth_ring import (
     RingAzimuthalModulation,
     RingAzimuthalSpokes,
+    RingFeatureClump,
+    RingFeatureKink,
+    RingFeatureStructure,
     RingMoonlet,
 )
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -67,6 +70,9 @@ _UNIT_KEYS: dict[str, frozenset[str]] = {
     'ring_system.azimuthal.modulation': frozenset({'brightness_peak_longitude_deg'}),
     'ring_system.azimuthal.spokes': frozenset({'r_inner_px', 'r_outer_px', 'width_deg'}),
     'ring_system.moonlets': frozenset({'a_px', 'lam_deg', 'radius_px'}),
+    'ring_system.features.structure': frozenset({'lon_start_deg', 'lon_end_deg', 'lon_taper_deg'}),
+    'ring_system.features.structure.clumps': frozenset({'lam_deg', 'fwhm_deg'}),
+    'ring_system.features.structure.kinks': frozenset({'lam_deg', 'fwhm_deg', 'amp_px'}),
 }
 
 
@@ -86,6 +92,9 @@ _INVENTORIES: dict[str, frozenset[str]] = {
     'ring_system.azimuthal.modulation': _keys(RingAzimuthalModulation),
     'ring_system.azimuthal.spokes': _keys(RingAzimuthalSpokes),
     'ring_system.moonlets': _keys(RingMoonlet),
+    'ring_system.features.structure': _keys(RingFeatureStructure),
+    'ring_system.features.structure.clumps': _keys(RingFeatureClump),
+    'ring_system.features.structure.kinks': _keys(RingFeatureKink),
 }
 
 # Where each block sits in _full_scene().
@@ -490,6 +499,87 @@ def test_a_perspective_view_needs_a_finite_positive_focal_length(
     with pytest.raises(
         SimSceneValidationError, match='focal length in pixels, to a finite, positive value'
     ):
+        validate_sim_params(scene)
+
+
+def _structure_scene(kind: str, structure: dict[str, Any], **feature_keys: Any) -> dict[str, Any]:
+    """A scene whose one feature of ``kind`` carries ``structure``."""
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}, 'km_per_pixel': 2.0, 'range_km': 1.0e6})
+    feature = _feature(kind)
+    feature.update(feature_keys)
+    feature['structure'] = structure
+    scene['ring_system']['features'] = [feature]
+    return scene
+
+
+@pytest.mark.parametrize('kind', ['edge', 'wave'])
+@pytest.mark.parametrize(
+    'structure',
+    [
+        {'lon_start_deg': 10.0, 'lon_end_deg': 90.0},
+        {'clumps': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'tau_gain': 1.0}]},
+    ],
+    ids=['arc', 'clump'],
+)
+def test_an_arc_or_clump_on_an_edge_or_a_wave_is_refused(
+    kind: str, structure: dict[str, Any]
+) -> None:
+    """An edge and a wave have no extent for an arc or a clump to select."""
+    with pytest.raises(SimSceneValidationError, match=f'on a {kind}, which is one edge'):
+        validate_sim_params(_structure_scene(kind, structure))
+
+
+@pytest.mark.parametrize('kind', ['edge', 'wave'])
+def test_a_kink_and_a_brightness_modulation_are_accepted_on_an_edge_or_a_wave(kind: str) -> None:
+    """Kinks and brightness variation make sense for one edge, so they validate."""
+    structure = {
+        'kinks': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'amp_px': 1.0}],
+        'azimuthal': {'modulation': {'amplitude': 0.2}},
+    }
+    scene = _structure_scene(kind, structure)
+    assert validate_sim_params(scene) is scene
+
+
+def test_one_end_of_an_arc_is_refused() -> None:
+    """An arc needs both its start and its end."""
+    scene = _structure_scene('ringlet', {'lon_start_deg': 10.0})
+    with pytest.raises(SimSceneValidationError, match='sets one end of the arc'):
+        validate_sim_params(scene)
+
+
+def test_an_arc_of_the_whole_ring_is_refused() -> None:
+    """An arc from 0 to 360 degrees is not an arc."""
+    scene = _structure_scene('ringlet', {'lon_start_deg': 0.0, 'lon_end_deg': 360.0})
+    with pytest.raises(SimSceneValidationError, match='an arc of 0 or 360 degrees'):
+        validate_sim_params(scene)
+
+
+def test_a_taper_without_an_arc_is_refused() -> None:
+    """A taper has an arc's ends to ramp."""
+    scene = _structure_scene('ringlet', {'lon_taper_deg': 5.0})
+    with pytest.raises(SimSceneValidationError, match='sets no arc'):
+        validate_sim_params(scene)
+
+
+def test_tapers_longer_than_the_arc_are_refused() -> None:
+    """Two tapers of 50 degrees do not fit in an arc of 80."""
+    structure = {'lon_start_deg': 0.0, 'lon_end_deg': 80.0, 'lon_taper_deg': 50.0}
+    with pytest.raises(SimSceneValidationError, match=r'more than fits in the 80\.0 degree arc'):
+        validate_sim_params(_structure_scene('ringlet', structure))
+
+
+def test_a_clump_gain_below_minus_one_is_refused() -> None:
+    """A gain under -1 would make a lone clump's optical depth negative."""
+    structure = {'clumps': [{'lam_deg': 0.0, 'fwhm_deg': 10.0, 'tau_gain': -1.5}]}
+    with pytest.raises(SimSceneValidationError, match='tau_gain'):
+        validate_sim_params(_structure_scene('ringlet', structure))
+
+
+def test_a_kink_in_the_other_unit_is_refused() -> None:
+    """A kink in pixels on an orbit in km is refused."""
+    structure = {'kinks': [{'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_px': 1.0}]}
+    scene = _structure_scene('ringlet', structure, orbit={'a_km': 80.0})
+    with pytest.raises(SimSceneValidationError, match='set amp_km instead'):
         validate_sim_params(scene)
 
 

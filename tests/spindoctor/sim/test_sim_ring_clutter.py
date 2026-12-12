@@ -10,6 +10,7 @@ bit-identically and reseeds with the scene seed.
 """
 
 import math
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -22,8 +23,10 @@ from tests.spindoctor.sim.scenes import (
 )
 
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.radiance.compose import _ring_feature_truth
 from spindoctor.sim.render.rings.render import RingSystemMaps
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
+from spindoctor.sim.shared.ring import RingKink, RingOrbit, compute_orbit_radii
 
 _SIZE = 96
 _CENTER = 48.5
@@ -221,3 +224,381 @@ def test_full_scene_with_spokes_renders_deterministically() -> None:
     img_a, _m0 = render_scene(scene)
     img_b, _m1 = render_scene(scene)
     np.testing.assert_array_equal(img_a, img_b)
+
+
+# ---------------------------------------------------------------------------
+# Structure around a single feature: arcs, clumps, kinks, and its own brightness
+# ---------------------------------------------------------------------------
+
+
+def _probe(lam_deg: float, radius: float = 20.0) -> tuple[int, int]:
+    """The pixel at ring-plane longitude ``lam_deg`` and ``radius``, face-on."""
+    return (
+        48 - round(radius * math.sin(math.radians(lam_deg))),
+        48 + round(radius * math.cos(math.radians(lam_deg))),
+    )
+
+
+def _feature(kind: str = 'ringlet', **extra: Any) -> dict[str, Any]:
+    """A feature that covers ring-plane radii 15 to 25, so radius 20 is inside it."""
+    feature: dict[str, Any] = {
+        'kind': kind,
+        'tau': 1.0,
+        'orbit': {'a_px': 15.0},
+        'width_px': 10.0,
+    }
+    feature.update(extra)
+    return feature
+
+
+def _render_features(features: list[dict[str, Any]]) -> RingSystemMaps:
+    """Render ``features`` face-on in the 96-pixel frame."""
+    return render_ring_mapping(
+        (_SIZE, _SIZE),
+        ring_system_block(_CENTER, _CENTER, features),
+        center_v=_CENTER,
+        center_u=_CENTER,
+        node_deg=0.0,
+    )
+
+
+def _with_structure(structure: dict[str, Any], kind: str = 'ringlet') -> RingSystemMaps:
+    """Render one feature of ``kind`` with ``structure``."""
+    return _render_features([_feature(kind, structure=structure)])
+
+
+_ARC = {'lon_start_deg': 20.0, 'lon_end_deg': 100.0}
+
+
+def test_an_arc_draws_no_material_before_its_start() -> None:
+    """A pixel just before the arc's start has no optical depth."""
+    assert not bool(_with_structure(_ARC).mask[_probe(5.0)])
+
+
+def test_an_arc_draws_no_material_after_its_end() -> None:
+    """A pixel just after the arc's end has no optical depth."""
+    assert not bool(_with_structure(_ARC).mask[_probe(115.0)])
+
+
+def test_an_arc_draws_no_material_on_the_far_side_of_the_ring() -> None:
+    """A pixel opposite the arc has full transmission."""
+    assert _with_structure(_ARC).transmission[_probe(250.0)] == 1.0
+
+
+def test_an_arc_draws_the_feature_inside_its_range() -> None:
+    """Inside the arc the feature is the same as a feature with no structure."""
+    plain = _render_features([_feature()])
+    arc = _with_structure(_ARC)
+    assert arc.intensity[_probe(60.0)] == plain.intensity[_probe(60.0)]
+
+
+def test_an_arc_wraps_through_360_degrees() -> None:
+    """An arc from 300 to 60 degrees holds the pixel at 0 degrees."""
+    wrapped = _with_structure({'lon_start_deg': 300.0, 'lon_end_deg': 60.0})
+    assert bool(wrapped.mask[_probe(0.0)])
+
+
+def test_a_wrapped_arc_draws_no_material_opposite_its_middle() -> None:
+    """An arc from 300 to 60 degrees leaves the pixel at 180 degrees empty."""
+    wrapped = _with_structure({'lon_start_deg': 300.0, 'lon_end_deg': 60.0})
+    assert not bool(wrapped.mask[_probe(180.0)])
+
+
+def test_an_arc_taper_thins_the_optical_depth_inside_the_arc() -> None:
+    """Inside a taper the arc lets more light through than at its full depth."""
+    tapered = _with_structure({**_ARC, 'lon_taper_deg': 40.0})
+    assert tapered.transmission[_probe(30.0)] > tapered.transmission[_probe(60.0)]
+
+
+def test_an_arc_taper_leaves_the_middle_at_full_depth() -> None:
+    """The middle of a tapered arc is the feature with no structure."""
+    plain = _render_features([_feature()])
+    tapered = _with_structure({**_ARC, 'lon_taper_deg': 20.0})
+    assert tapered.transmission[_probe(60.0)] == plain.transmission[_probe(60.0)]
+
+
+def test_a_gap_with_an_arc_cuts_the_sheet_only_inside_the_arc() -> None:
+    """A gap on a sheet empties the arc and leaves the rest of the sheet."""
+    sheet = _feature(width_px=30.0, orbit={'a_px': 8.0})
+    gap = _feature('gap', structure=_ARC)
+    maps = _render_features([sheet, gap])
+    assert bool(maps.mask[_probe(250.0)])
+
+
+def test_a_gap_with_an_arc_empties_the_sheet_inside_the_arc() -> None:
+    """A gap on a sheet with a gap arc has full transmission in the arc."""
+    sheet = _feature(width_px=30.0, orbit={'a_px': 8.0})
+    gap = _feature('gap', structure=_ARC)
+    assert _render_features([sheet, gap]).transmission[_probe(60.0)] == 1.0
+
+
+def test_an_envelope_with_an_arc_draws_nothing_outside_the_arc() -> None:
+    """A smooth envelope with an arc has no optical depth outside it."""
+    envelope = _feature('envelope', fwhm_px=8.0, orbit={'a_px': 20.0}, structure=_ARC)
+    del envelope['width_px']
+    assert not bool(_render_features([envelope]).mask[_probe(250.0)])
+
+
+def _clump_pair() -> tuple[RingSystemMaps, RingSystemMaps]:
+    """The feature with no structure and with one clump at 90 degrees."""
+    clump = {'lam_deg': 90.0, 'fwhm_deg': 20.0, 'tau_gain': 1.0}
+    return _render_features([_feature()]), _with_structure({'clumps': [clump]})
+
+
+def test_a_clump_raises_the_optical_depth_at_its_longitude() -> None:
+    """The pixel at the clump's longitude is more opaque than without the clump."""
+    plain, clumped = _clump_pair()
+    assert clumped.transmission[_probe(90.0)] < plain.transmission[_probe(90.0)]
+
+
+def test_a_clump_leaves_the_intensity_far_from_it_unchanged() -> None:
+    """Far from the clump, the intensity is bit for bit the plain feature's."""
+    plain, clumped = _clump_pair()
+    assert clumped.intensity[_probe(270.0)] == plain.intensity[_probe(270.0)]
+
+
+def test_a_clump_leaves_the_transmission_far_from_it_unchanged() -> None:
+    """Far from the clump, the transmission is bit for bit the plain feature's."""
+    plain, clumped = _clump_pair()
+    assert clumped.transmission[_probe(270.0)] == plain.transmission[_probe(270.0)]
+
+
+def test_a_clump_changes_nothing_beyond_its_reach() -> None:
+    """A clump 20 degrees wide changes no pixel more than 90 degrees from its center."""
+    plain, clumped = _clump_pair()
+    far = np.array([_probe(lam) for lam in range(190, 350, 10)])
+    assert np.array_equal(
+        clumped.transmission[far[:, 0], far[:, 1]], plain.transmission[far[:, 0], far[:, 1]]
+    )
+
+
+def test_a_negative_clump_gain_thins_the_feature_at_its_longitude() -> None:
+    """A gain of -1 empties the clump's center."""
+    clump = {'lam_deg': 90.0, 'fwhm_deg': 20.0, 'tau_gain': -1.0}
+    assert _with_structure({'clumps': [clump]}).transmission[_probe(90.0)] > 0.99
+
+
+def test_a_kink_moves_the_radius_at_its_longitude_by_its_amplitude() -> None:
+    """The orbit radius at the kink's center grows by the kink's amplitude."""
+    base = RingOrbit(a=20.0, ae=0.0, long_peri=0.0, rate_peri=0.0)
+    kinked = replace(base, kinks=(RingKink(lam=math.pi / 2.0, sigma=0.2, amp=3.0),))
+    lam = np.array([math.pi / 2.0])
+    moved = compute_orbit_radii(lam, kinked, epoch=0.0, time=0.0)
+    assert moved[0] == pytest.approx(23.0, rel=1e-12)
+
+
+def test_a_kink_moves_the_radius_nowhere_far_from_it() -> None:
+    """Far from a kink the orbit radius is the unkinked radius, to the last bit."""
+    base = RingOrbit(a=20.0, ae=0.0, long_peri=0.0, rate_peri=0.0)
+    kinked = replace(base, kinks=(RingKink(lam=math.pi / 2.0, sigma=0.05, amp=3.0),))
+    lam = np.array([math.pi + 0.5, 3.0 * math.pi / 2.0])
+    far = compute_orbit_radii(lam, kinked, epoch=0.0, time=0.0)
+    assert bool(np.all(far == 20.0))
+
+
+def _narrow_pair(kink: dict[str, Any]) -> tuple[RingSystemMaps, RingSystemMaps]:
+    """A band from 20 to 24 with no structure and with ``kink``."""
+    band = _feature(width_px=4.0, orbit={'a_px': 20.0})
+    kinked = {**band, 'structure': {'kinks': [kink]}}
+    return _render_features([band]), _render_features([kinked])
+
+
+def test_a_kink_moves_the_drawn_band_at_its_longitude() -> None:
+    """A kink of 3 px at 90 degrees empties the pixel at radius 21 there."""
+    plain, kinked = _narrow_pair({'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 3.0})
+    assert bool(plain.mask[_probe(90.0, 21.0)])
+    assert not bool(kinked.mask[_probe(90.0, 21.0)])
+
+
+def test_a_kink_moves_the_band_outer_edge_too() -> None:
+    """The same kink fills the pixel at radius 26, outside the plain band."""
+    plain, kinked = _narrow_pair({'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 3.0})
+    assert not bool(plain.mask[_probe(90.0, 26.0)])
+    assert bool(kinked.mask[_probe(90.0, 26.0)])
+
+
+def test_a_kink_leaves_the_band_unchanged_far_from_it() -> None:
+    """Opposite the kink the intensity is bit for bit the plain band's."""
+    plain, kinked = _narrow_pair({'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 3.0})
+    assert kinked.intensity[_probe(270.0, 21.0)] == plain.intensity[_probe(270.0, 21.0)]
+
+
+def test_a_kink_in_km_is_scaled_by_the_ring_system() -> None:
+    """A kink of 3000 km at 1000 km per pixel moves the band as a kink of 3 px does."""
+    band = _feature(width_px=4.0, orbit={'a_km': 20000.0})
+    system = ring_system_block(
+        _CENTER,
+        _CENTER,
+        [{**band, 'structure': {'kinks': [{'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': 3000.0}]}}],
+        km_per_pixel=1000.0,
+        range_km=1.0e6,
+    )
+    maps = render_ring_mapping(
+        (_SIZE, _SIZE), system, center_v=_CENTER, center_u=_CENTER, node_deg=0.0
+    )
+    assert not bool(maps.mask[_probe(90.0, 21.0)])
+
+
+def _two_bands(structure: dict[str, Any]) -> tuple[RingSystemMaps, RingSystemMaps]:
+    """Two bands, 12 to 18 and 24 to 30, with ``structure`` on the first only."""
+    inner = _feature(width_px=6.0, orbit={'a_px': 12.0})
+    outer = _feature(width_px=6.0, orbit={'a_px': 24.0})
+    return (
+        _render_features([inner, outer]),
+        _render_features([{**inner, 'structure': structure}, outer]),
+    )
+
+
+_FEATURE_MODULATION = {
+    'azimuthal': {'modulation': {'amplitude': 0.4, 'm': 1, 'brightness_peak_longitude_deg': 0.0}}
+}
+_FEATURE_SPOKES = {
+    'azimuthal': {
+        'spokes': {
+            'count': 6,
+            'r_inner_px': 10.0,
+            'r_outer_px': 20.0,
+            'contrast': -0.8,
+            'width_deg': 40.0,
+        }
+    }
+}
+
+
+def test_a_feature_modulation_changes_the_brightness_of_its_feature() -> None:
+    """A modulation on the inner band scales the inner band's light by its cosine."""
+    plain, modulated = _two_bands(_FEATURE_MODULATION)
+    assert modulated.intensity[_probe(0.0, 15.0)] == pytest.approx(
+        1.4 * plain.intensity[_probe(0.0, 15.0)], rel=1e-12
+    )
+
+
+def test_a_feature_modulation_leaves_the_other_feature_unchanged() -> None:
+    """A modulation on the inner band leaves the outer band's light bit for bit."""
+    plain, modulated = _two_bands(_FEATURE_MODULATION)
+    assert modulated.intensity[_probe(0.0, 27.0)] == plain.intensity[_probe(0.0, 27.0)]
+
+
+def test_a_feature_modulation_leaves_the_transmission_unchanged() -> None:
+    """A modulation scales the light and never the optical depth."""
+    plain, modulated = _two_bands(_FEATURE_MODULATION)
+    np.testing.assert_array_equal(modulated.transmission, plain.transmission)
+
+
+def test_feature_spokes_change_the_brightness_of_their_feature() -> None:
+    """Spokes on the inner band darken it somewhere."""
+    plain, spoked = _two_bands(_FEATURE_SPOKES)
+    assert bool((spoked.intensity < plain.intensity - 1e-9).any())
+
+
+def test_feature_spokes_leave_the_other_feature_unchanged() -> None:
+    """Spokes on the inner band leave every pixel of the outer band as it was."""
+    plain, spoked = _two_bands(_FEATURE_SPOKES)
+    outside = np.array([[v, u] for v in range(_SIZE) for u in range(_SIZE)])
+    radius = np.hypot(outside[:, 0] - 48.0, outside[:, 1] - 48.0)
+    far = outside[radius > 21.0]
+    assert np.array_equal(
+        spoked.intensity[far[:, 0], far[:, 1]], plain.intensity[far[:, 0], far[:, 1]]
+    )
+
+
+def test_feature_spokes_leave_the_transmission_unchanged() -> None:
+    """Spokes scale the light and never the optical depth."""
+    plain, spoked = _two_bands(_FEATURE_SPOKES)
+    np.testing.assert_array_equal(spoked.transmission, plain.transmission)
+
+
+def test_two_features_draw_their_spokes_at_different_longitudes() -> None:
+    """Each feature's spokes come from its own stream, so two features differ."""
+    inner = _feature(width_px=6.0, orbit={'a_px': 12.0}, structure=_FEATURE_SPOKES)
+    outer = _feature(width_px=6.0, orbit={'a_px': 24.0}, structure=_FEATURE_SPOKES)
+    first = _render_features([inner, outer])
+    swapped = _render_features([outer, inner])
+    assert bool((first.intensity != swapped.intensity).any())
+
+
+def test_a_feature_modulation_works_on_an_edge() -> None:
+    """An edge takes a brightness modulation, which scales its light."""
+    edge = _feature('edge', side='in', orbit={'a_px': 30.0})
+    del edge['width_px']
+    plain = _render_features([edge])
+    modulated = _render_features([{**edge, 'structure': _FEATURE_MODULATION}])
+    assert modulated.intensity[_probe(0.0, 20.0)] == pytest.approx(
+        1.4 * plain.intensity[_probe(0.0, 20.0)], rel=1e-12
+    )
+
+
+def test_a_kink_works_on_an_edge() -> None:
+    """A kink moves an edge's radius at its longitude."""
+    edge = _feature('edge', side='in', orbit={'a_px': 20.0})
+    del edge['width_px']
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 3.0}
+    kinked = _render_features([{**edge, 'structure': {'kinks': [kink]}}])
+    assert bool(kinked.mask[_probe(90.0, 22.0)])
+
+
+def _ramp(**extra: Any) -> dict[str, Any]:
+    """An outward ramp from radius 15 to 25 that then holds full depth to 35."""
+    ramp = _feature('ramp', side='out', width_px=10.0, **extra)
+    return ramp
+
+
+def test_a_ramp_arc_draws_no_material_outside_its_range() -> None:
+    """A ramp with an arc has no optical depth opposite the arc."""
+    maps = _render_features([_ramp(structure=_ARC)])
+    assert not bool(maps.mask[_probe(250.0, 24.0)])
+
+
+def test_a_ramp_arc_draws_the_ramp_inside_its_range() -> None:
+    """Inside the arc a ramp is the plain ramp, to the last bit."""
+    plain = _render_features([_ramp()])
+    arc = _render_features([_ramp(structure=_ARC)])
+    assert arc.transmission[_probe(60.0, 20.0)] == plain.transmission[_probe(60.0, 20.0)]
+
+
+def test_a_ramp_clump_scales_the_ramps_slope_at_its_longitude() -> None:
+    """A clump on a ramp makes the ramp more opaque at the clump."""
+    clump = {'lam_deg': 90.0, 'fwhm_deg': 20.0, 'tau_gain': 1.0}
+    plain = _render_features([_ramp()])
+    clumped = _render_features([_ramp(structure={'clumps': [clump]})])
+    assert clumped.transmission[_probe(90.0, 22.0)] < plain.transmission[_probe(90.0, 22.0)]
+
+
+def test_a_ramp_clump_leaves_the_ramp_unchanged_far_from_it() -> None:
+    """Far from the clump the ramp's transmission is the plain ramp's."""
+    clump = {'lam_deg': 90.0, 'fwhm_deg': 20.0, 'tau_gain': 1.0}
+    plain = _render_features([_ramp()])
+    clumped = _render_features([_ramp(structure={'clumps': [clump]})])
+    assert clumped.transmission[_probe(270.0, 22.0)] == plain.transmission[_probe(270.0, 22.0)]
+
+
+def test_a_ramp_feature_modulation_changes_only_the_ramps_brightness() -> None:
+    """A modulation on a ramp scales its light and leaves its transmission alone."""
+    plain = _render_features([_ramp()])
+    modulated = _render_features([_ramp(structure=_FEATURE_MODULATION)])
+    np.testing.assert_array_equal(modulated.transmission, plain.transmission)
+
+
+def test_an_empty_structure_renders_the_feature_it_decorates() -> None:
+    """A structure that sets nothing draws the same maps as no structure."""
+    plain = _render_features([_feature()])
+    empty = _with_structure({})
+    np.testing.assert_array_equal(empty.intensity, plain.intensity)
+
+
+def test_the_frame_truth_records_a_features_planted_structure() -> None:
+    """The truth the renderer records for a feature holds the keys its structure sets."""
+    structure = {
+        'lon_start_deg': 20.0,
+        'lon_end_deg': 100.0,
+        'clumps': [{'lam_deg': 60.0, 'fwhm_deg': 10.0, 'tau_gain': 0.5}],
+    }
+    scene = validate_sim_params(
+        frame_scene(
+            size=_SIZE,
+            seed=3,
+            ring_system=ring_system_block(_CENTER, _CENTER, [_feature(structure=structure)]),
+        )
+    )
+    truth = _ring_feature_truth(parse_scene(scene))
+    assert truth[0]['structure'] == structure

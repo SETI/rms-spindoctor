@@ -234,6 +234,33 @@ def test_orbit_error_never_reaches_the_prediction() -> None:
     assert not np.array_equal(np.asarray(planted.data), np.asarray(clean.data))
 
 
+def _structure_keys() -> dict[str, Any]:
+    """A structure that uses every key a feature's structure takes."""
+    return {
+        'lon_start_deg': 20.0,
+        'lon_end_deg': 250.0,
+        'lon_taper_deg': 10.0,
+        'clumps': [{'lam_deg': 100.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
+        'kinks': [{'lam_deg': 150.0, 'fwhm_deg': 30.0, 'amp_px': 2.0}],
+        'azimuthal': {'modulation': {'amplitude': 0.3}},
+    }
+
+
+def test_structure_never_reaches_the_prediction() -> None:
+    """A feature's arc, clumps, kinks, and brightness change the render, not the prediction.
+
+    The same scene with and without the structure predicts byte-identical edges, while
+    the rendered images differ.
+    """
+    clean = _obs(_scene(_ringlet()))
+    planted = _obs(_scene(_ringlet(structure=_structure_keys())))
+    clean_edges = _edge_vertices_data(clean)
+    planted_edges = _edge_vertices_data(planted)
+    np.testing.assert_array_equal(planted_edges['inner'], clean_edges['inner'])
+    np.testing.assert_array_equal(planted_edges['outer'], clean_edges['outer'])
+    assert not np.array_equal(np.asarray(planted.data), np.asarray(clean.data))
+
+
 def test_non_navigable_feature_builds_no_model() -> None:
     """A rendered confounder feature produces no navigator-side model."""
     obs = _obs(_scene({**_ringlet(), 'navigable': False}))

@@ -73,6 +73,7 @@ RING_FEATURE_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     ('Orbit', ('orbit',)),
     ('Errors', ('orbit_error', 'declared_orbit_sigma')),
+    ('Structure', ('structure',)),
 )
 
 # The keys of every feature, whatever its kind.

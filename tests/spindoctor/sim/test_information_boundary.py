@@ -140,6 +140,23 @@ _TRUTH_SAMPLES: dict[str, Any] = {
         'delta_ae_px': 0.4,
         'delta_long_peri_deg': 10.0,
     },
+    'ring_system.features.structure': {
+        'lon_start_deg': 20.0,
+        'lon_end_deg': 200.0,
+        'lon_taper_deg': 15.0,
+        'clumps': [{'lam_deg': 90.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
+        'kinks': [{'lam_deg': 120.0, 'fwhm_deg': 30.0, 'amp_px': 0.4}],
+        'azimuthal': {
+            'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 10.0},
+            'spokes': {
+                'count': 2,
+                'r_inner_px': 3.0,
+                'r_outer_px': 6.0,
+                'contrast': 0.4,
+                'width_deg': 10.0,
+            },
+        },
+    },
     'ring_system.azimuthal': {
         'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
         'spokes': {
@@ -292,6 +309,7 @@ def _truth_exercising_scene() -> dict[str, Any]:
                     'phase_g': _TRUTH_SAMPLES['ring_system.features.phase_g'],
                     'thickness_km': _TRUTH_SAMPLES['ring_system.features.thickness_km'],
                     'orbit_error': dict(_TRUTH_SAMPLES['ring_system.features.orbit_error']),
+                    'structure': dict(_TRUTH_SAMPLES['ring_system.features.structure']),
                 }
             ],
             'thickness_km': _TRUTH_SAMPLES['ring_system.thickness_km'],
