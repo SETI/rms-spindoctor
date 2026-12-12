@@ -199,7 +199,6 @@ def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
     ]
     assert shipped == [
         'NavModelStars',
-        'NavModelStarsSimulated',
         'NavModelBody',
         'NavModelBodySimulated',
         'NavModelRings',

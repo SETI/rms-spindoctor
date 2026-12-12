@@ -87,6 +87,10 @@ class _FakeObs:
     def extfov_data_sensor_mask(self) -> np.ndarray:
         return self._sensor_mask
 
+    def star_catalog_names(self, config: Any) -> tuple[str, ...]:
+        """The catalogs the frame queries, as a real frame names them."""
+        return tuple(config.sky.stars.catalogs)
+
     def saturation_level(self) -> float | None:
         return self.saturation_dn
 

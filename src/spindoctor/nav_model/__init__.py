@@ -34,8 +34,7 @@ from spindoctor.nav_model.nav_model import NavModel, build_models_for_obs
 
 # Each model registers when its module is imported, and build_models_for_obs builds
 # models in registration order.  The blocks below fix that order: each model family
-# registers its real model and then its simulated sibling.
-from spindoctor.nav_model.simulated.stars import NavModelStarsSimulated
+# registers its real model and then its simulated sibling, where it has one.
 from spindoctor.nav_model.stars import NavModelStars
 
 # isort: split
@@ -62,7 +61,6 @@ __all__ = [
     'NavModelRingsBase',
     'NavModelRingsSimulated',
     'NavModelStars',
-    'NavModelStarsSimulated',
     'NavModelTitan',
     'NavModelTitanSimulated',
     'TitanGeometryInputs',

@@ -217,6 +217,20 @@ Each star has a tab of its own. If the scene does not set a star's name, the edi
 shows the name given to it by the simulator, such as ``SIM-1`` for the first star, and a
 star without a position shows the center of the frame. A new star sets only its name.
 
+The star smear is one setting of the whole frame, in the frame group of the General tab,
+and not a setting of a star. It is how far the camera's pointing carries every catalog star
+across the frame during the exposure, in pixels along v and then u, and each star renders
+as a streak of that length. A positive value moves the stars toward larger v or u over the
+exposure, and the default is ``[0.0, 0.0]``, which draws every star as a point. The scene
+file sets it with the ``star_smear`` key:
+
+.. code-block:: yaml
+
+   star_smear: [1.5, -0.8]
+
+The navigator is told the smear, as it would be told the spacecraft's pointing motion, and
+predicts each star as a streak too. The stars of the background sky are not smeared.
+
 The camera's own defaults
 =========================
 
@@ -338,8 +352,8 @@ oversampling.
 
 The General tab works the same way. Its frame group has a row for each setting of the
 whole frame: the camera, the frame size, the exposure, the planted pointing offset and
-roll, the seeds, the star catalog scatter, the camera-rotation fit, the midtime, the
-closest planet, and the two times used by the rings. A scene must set the camera, the
+roll, the seeds, the star catalog scatter, the star smear, the camera-rotation fit, the
+midtime, the closest planet, and the two times used by the rings. A scene must set the camera, the
 frame size, and the random seed, so their check boxes stay checked. While the noise seed
 is unchecked, its row shows the random seed, which the detector noise then follows. A
 random seed above 2147483647, the largest noise seed, leaves both rows blank, and the

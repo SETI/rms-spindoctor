@@ -111,6 +111,7 @@ from spindoctor.nav_model.nav_model_body import (
 )
 from spindoctor.nav_model.stars.catalog import stars_in_extfov
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.obs.obs_snapshot_inst import StarCatalogName
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.memory import release_transient_memory
 from spindoctor.support.types import NDArrayBoolType
@@ -802,7 +803,7 @@ def _paint_bright_stars(
     half pixel comes off and the extfov margins go on before painting: the disc
     has to land on the pixels the star's light actually fell on.
     """
-    queries = (
+    queries: tuple[tuple[StarCatalogName, float, float], ...] = (
         ('ybsc', STAR_MASK_YBSC_MIN_VMAG, STAR_MASK_PHOTOMETRY_SPLIT_VMAG),
         ('tycho2', STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
     )
