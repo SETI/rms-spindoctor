@@ -161,11 +161,11 @@ def sweep_scenes(
         scene = copy.deepcopy(base)
         body = scene['bodies'][0]
         if axis == 'phase':
-            body['phase_angle'] = value
+            scene['sun']['phase_angle'] = value
         elif axis == 'diameter':
             body['semi_a_px'] = body['semi_b_px'] = body['semi_c_px'] = value / 2.0
         elif axis == 'illumination':
-            body['illumination_angle'] = value
+            scene['sun']['illumination_angle'] = value
         elif axis == 'offset_v':
             scene['offset_v'] = value
         elif axis == 'offset_u':

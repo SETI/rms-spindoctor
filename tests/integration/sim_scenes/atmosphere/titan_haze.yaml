@@ -51,12 +51,13 @@ bodies:
     semi_a_px: 60.0
     semi_b_px: 60.0
     semi_c_px: 60.0
-    illumination_angle: 90.0
-    phase_angle: 60.0
     km_per_pixel: 42.917
     range_km: 1200000.0
     atmosphere:
       haze_model: titan
+sun:
+  illumination_angle: 90.0
+  phase_angle: 60.0
 noise:
   poisson: true
   read_noise_dn: 0.4
