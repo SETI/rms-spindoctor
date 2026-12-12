@@ -348,13 +348,24 @@ def test_an_unnamed_body_gets_the_default_scale() -> None:
 
 
 def test_a_named_body_in_the_shape_table_takes_the_scale_of_its_table_radius() -> None:
-    """RHEA drawn with a semi-axis of 20 px spans its table radius of 765 km over 20 px."""
+    """RHEA drawn with a polar semi-axis of 20 px spans its polar radius of 762.4 km."""
     scene = _body_scene()
     scene['bodies'][0]['name'] = 'RHEA'
     obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
     inventory = obs.inventory(['RHEA'], return_type='full')['RHEA']
     km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
-    assert km_per_pixel == pytest.approx(765.0 / 20.0)
+    assert km_per_pixel == pytest.approx(762.4 / 20.0)
+
+
+def test_an_oblate_body_takes_its_scale_from_matching_axes() -> None:
+    """SATURN's polar radius over its polar semi-axis gives 677 km per pixel, not 750."""
+    scene = _body_scene()
+    scene['bodies'][0].update(name='SATURN', semi_a_px=80.3, semi_b_px=89.0, semi_c_px=89.0)
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
+    inventory = obs.inventory(['SATURN'], return_type='full')['SATURN']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(54364.0 / 80.3)
+    assert km_per_pixel == pytest.approx(60268.0 / 89.0, rel=1e-3)
 
 
 def test_each_body_keeps_the_scale_the_scene_gives_it() -> None:
