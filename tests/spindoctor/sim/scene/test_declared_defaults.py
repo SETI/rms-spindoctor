@@ -62,7 +62,6 @@ _BASE = frame_scene(
             10.0,
             38.0,
             7.0,
-            catalog_name='TYCHO',
             spectral_class='K5',
             navigable=False,
             catalog_error_v=0.4,

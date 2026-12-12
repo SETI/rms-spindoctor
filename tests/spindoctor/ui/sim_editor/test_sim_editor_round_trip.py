@@ -273,7 +273,6 @@ _FULL_SCENE: dict[str, Any] = {
     'stars': [
         {
             'name': 'S1',
-            'catalog_name': 'UCAC4',
             'v': 30.0,
             'u': 40.0,
             'vmag': 6.0,
@@ -284,7 +283,6 @@ _FULL_SCENE: dict[str, Any] = {
             # a planted catalog-position error, an unresolved companion, and a
             # variable-brightness delta.
             'name': 'S2',
-            'catalog_name': 'UCAC4',
             'v': 80.0,
             'u': 90.0,
             'vmag': 8.0,

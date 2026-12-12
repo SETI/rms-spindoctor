@@ -86,7 +86,7 @@ from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_N_LON,
     MeshBodySpec,
 )
-from spindoctor.sim.shared.stars import DEFAULT_CATALOG_NAME, DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
+from spindoctor.sim.shared.stars import DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
 
 __all__ = [
     'BODY_SHAPE_KEYS',
@@ -176,7 +176,6 @@ class IdealizedStar:
 
     Parameters:
         name: The star's name.
-        catalog_name: The catalog the star's record gives.
         v: The star's catalog position along v, in pixels.
         u: The star's catalog position along u, in pixels.
         vmag: The star's cataloged visual magnitude.
@@ -190,11 +189,6 @@ class IdealizedStar:
         'idealized',
         "The star's name in the render's star records and in the navigator's catalog.",
         when_absent="``SIM-<n>``, where n is the entry's position counting from 1",
-    )
-    catalog_name: Str | None = optional(
-        'idealized',
-        "The catalog the star's record gives.",
-        default=DEFAULT_CATALOG_NAME,
     )
     v: Float | None = optional(
         'idealized',

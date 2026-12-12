@@ -33,7 +33,6 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
 
 __all__ = [
     'DEFAULT_BMV',
-    'DEFAULT_CATALOG_NAME',
     'DEFAULT_SPECTRAL_CLASS',
     'DEFAULT_VMAG',
     'star_b_minus_v',
@@ -42,9 +41,6 @@ __all__ = [
 
 # The spectral class of a star entry that omits one.  G2 is the Sun's class.
 DEFAULT_SPECTRAL_CLASS = 'G2'
-
-# The catalog a star entry's record gives when the entry omits one.
-DEFAULT_CATALOG_NAME = 'SIM'
 
 # The visual magnitude of a star entry that omits one.
 DEFAULT_VMAG = 8.0
@@ -98,7 +94,6 @@ def star_record(
     """
     record = cast(MutableStar, Star())
     record.unique_number = index + 1
-    record.catalog_name = DEFAULT_CATALOG_NAME if star.catalog_name is None else star.catalog_name
     record.pretty_name = star.name_at(index)
     record.name = record.pretty_name
     record.v, record.u = star.position_vu(frame_shape_vu)
