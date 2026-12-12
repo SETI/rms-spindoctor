@@ -28,7 +28,12 @@ from util.sim_realism.sim_realism import (
     pool_frame_pairs,
 )
 from util.sim_realism.sim_realism_frames_cassini import cassini_frame_settings
-from util.sim_realism.sim_realism_limb_peak import LimbSelection, matched_orientation
+from util.sim_realism.sim_realism_limb_peak import (
+    LIMB_PEAK_KIND_PREFIX,
+    LimbSelection,
+    matched_orientation,
+    matched_silhouette_offsets,
+)
 from util.sim_realism.sim_realism_scenes import matched_scene
 from util.sim_realism.sim_realism_sky import (
     CodeStepModel,
@@ -223,12 +228,8 @@ def test_a_matched_frame_is_lit_from_its_real_bodys_direction(
     assert scene['bodies'][0]['illumination_angle'] == 123.0
 
 
-@pytest.mark.parametrize(
-    ('shape_model', 'model_name'),
-    [('ellipsoid', 'body:REALISM_BODY'), ('polyhedral_mesh', 'body_sim:REALISM_BODY')],
-)
-def test_a_twin_of_either_body_kind_gives_limb_samples(shape_model: str, model_name: str) -> None:
-    """An ellipsoid twin's limb model is body:NAME and a mesh twin's is body_sim:NAME."""
+def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:
+    """Return the twin's body model name and its limb samples, with the limb peak measured."""
     scene = matched_scene(
         'N1',
         'body_full_fov',
@@ -256,12 +257,37 @@ def test_a_twin_of_either_body_kind_gives_limb_samples(shape_model: str, model_n
         extfov_margin_vu=obs.extfov_margin_vu,
         saturation_level=np.nan,
         matched_model=model,
+        silhouette_offsets=matched_silhouette_offsets(scene, obs),
+        limb_peak_model=model,
         limb_selection=LimbSelection(matched_orientation(scene)),
     )
+    return model, samples
+
+
+@pytest.mark.parametrize(
+    ('shape_model', 'model_name'),
+    [('ellipsoid', 'body:REALISM_BODY'), ('polyhedral_mesh', 'body_sim:REALISM_BODY')],
+)
+def test_a_twin_of_either_body_kind_gives_limb_samples(shape_model: str, model_name: str) -> None:
+    """An ellipsoid twin's limb model is body:NAME and a mesh twin's is body_sim:NAME."""
+    model, samples = _limb_twin_samples(shape_model)
     limb_kinds = [kind for kind in samples.samples if kind.startswith('limb_width_')]
     assert model == model_name
     assert len(limb_kinds) == 1
     assert len(samples.samples[limb_kinds[0]]) > 0
+
+
+def test_an_ellipsoid_twin_gives_a_limb_peak_in_the_width_bin() -> None:
+    """The ellipsoid twin's limb peak is a finite offset, binned like its limb width."""
+    _, samples = _limb_twin_samples('ellipsoid')
+    limb_label = next(k for k in samples.samples if k.startswith('limb_width_'))
+    assert samples.limb_peak is not None
+    assert samples.limb_peak.offset_px is not None
+    assert np.isfinite(samples.limb_peak.offset_px)
+    assert list(samples.samples) == [
+        limb_label,
+        LIMB_PEAK_KIND_PREFIX + limb_label[len('limb_width_') :],
+    ]
 
 
 def test_a_twin_without_a_body_model_is_refused() -> None:

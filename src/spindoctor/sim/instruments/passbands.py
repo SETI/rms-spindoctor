@@ -28,6 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
+from spindoctor.schema.errors import RuleError
 from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
@@ -209,6 +210,14 @@ def filter_psf_kernel(instrument: str | None, filter_name: str | None) -> PsfKer
     scale = math.sqrt((1.0 - fraction) + fraction * ratio**2)
     # The schema gives a camera with a width law a power-law wing.
     assert isinstance(kernel.wing, PowerLawWing)
+    if kernel.wing.r_inner * scale >= kernel.wing.r_outer:
+        raise RuleError(
+            f'the filter law scales {combination} to an inner radius of '
+            f'{kernel.wing.r_inner * scale:.4g} px, which is not inside the fixed outer '
+            f'radius of {kernel.wing.r_outer} px',
+            at=('psf', 'filter_law'),
+            reads=(('psf', 'filter_law'), ('psf', 'kernel', 'wing', 'r_outer')),
+        )
     return dataclasses.replace(
         kernel,
         sigma_v=kernel.sigma_v * scale,

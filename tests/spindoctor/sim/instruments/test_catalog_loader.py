@@ -259,6 +259,19 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
     (
         {
             'cam.yaml': camera_config(
+                _filter_psf(
+                    'filter_kernels: {CL1+CL2: {sigma_v: 1.0, sigma_u: 1.0, w: 0.1, '
+                    'wing: ' + _power_law(r_inner=0.5, r_outer=10.0) + '}}'
+                )
+            )
+        },
+        r"^cam\.yaml: cam: psf\.filter_kernels\.CL1\+CL2: the clear combination 'CL1\+CL2' "
+        r'takes the camera kernel',
+        'psf-filter-kernel-differing-for-the-clear-combination',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
                 _filter_psf('filter_law: {diffraction_fraction: 0.7}', passbands=False)
             )
         },

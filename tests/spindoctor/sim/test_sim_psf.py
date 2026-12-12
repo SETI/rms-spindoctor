@@ -23,6 +23,7 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.instruments.passbands import filter_psf_kernel
 from spindoctor.sim.instruments.resolvers import resolve_psf_kernel
+from spindoctor.sim.instruments.schema import MoffatWing, PsfKernel
 from spindoctor.sim.render.driver import render_scene
 
 
@@ -124,4 +125,11 @@ def test_an_explicit_psf_wins_over_the_filter() -> None:
     through_filter = settings_for(
         _optics_scene({'filter': 'CL1+IR3'}, optics={'psf': explicit})
     ).psf
-    assert through_filter == settings_for(_optics_scene(None, optics={'psf': explicit})).psf
+    expected = PsfKernel(
+        sigma_v=0.9,
+        sigma_u=0.9,
+        w=0.1,
+        wing=MoffatWing(form='moffat', r0=2.0, n=3.0),
+    )
+    assert through_filter == expected
+    assert settings_for(_optics_scene(None, optics={'psf': explicit})).psf == expected

@@ -1,8 +1,12 @@
 """Unit tests for the simulated cameras' filter passbands."""
 
+import dataclasses
+
 import numpy as np
 import pytest
 
+from spindoctor.schema.errors import RuleError
+from spindoctor.sim.instruments import passbands
 from spindoctor.sim.instruments.passbands import (
     PASSBAND_DIR,
     filter_psf_kernel,
@@ -141,3 +145,17 @@ def test_the_polarizers_with_cb3_ir3_and_mt3_are_blocked_pairs() -> None:
 def test_a_pair_with_a_band_is_not_a_blocked_pair() -> None:
     """IRP0+CB3 passes 0.02 and has a band."""
     assert not is_blocked_pair('coiss_nac', 'IRP0+CB3')
+
+
+def test_a_law_scaled_inner_radius_past_the_outer_radius_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A wing whose inner radius the law scales past the fixed outer radius is refused."""
+    base = resolve_psf_kernel('coiss_nac')
+    assert base is not None
+    wing = PowerLawWing(form='power_law', index=2.67, r_inner=15.0, r_outer=18.5)
+    monkeypatch.setattr(
+        passbands, 'resolve_psf_kernel', lambda _inst: dataclasses.replace(base, wing=wing)
+    )
+    with pytest.raises(RuleError, match=r'IR2\+IR3.*not inside the fixed outer radius'):
+        filter_psf_kernel('coiss_nac', 'IR2+IR3')

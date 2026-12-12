@@ -897,6 +897,15 @@ class InstrumentEntry:
                     at=('psf', 'filter_kernels', name),
                     reads=(('psf', 'filter_kernels', name), ('filters', table, name)),
                 )
+        clear = self.filters.clear
+        stated_clear = (psf.filter_kernels or {}).get(clear)
+        if stated_clear is not None and stated_clear != psf.kernel:
+            raise RuleError(
+                f'the clear combination {clear!r} takes the camera kernel, so a '
+                'filter_kernels entry for it must equal psf.kernel',
+                at=('psf', 'filter_kernels', clear),
+                reads=(('psf', 'filter_kernels', clear), ('psf', 'kernel')),
+            )
         if psf.filter_law is not None and self.filters.passbands is None:
             raise RuleError(
                 "filter_law reads each combination's effective wavelength, so the entry "
