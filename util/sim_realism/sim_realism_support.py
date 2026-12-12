@@ -396,7 +396,9 @@ def extract_pixel_samples(
     return out, rates
 
 
-def add_sky_samples(frame: FrameSamples, patches: list[SkyPatch]) -> None:
+def add_sky_samples(
+    frame: FrameSamples, patches: list[SkyPatch], *, with_level: bool = True
+) -> None:
     """Add a frame's FOM 1 sky samples from the sky patches kept for its pair.
 
     Parameters:
@@ -404,12 +406,16 @@ def add_sky_samples(frame: FrameSamples, patches: list[SkyPatch]) -> None:
         patches: The sky patches kept for the comparison (a subset of
             ``frame.sky.patches``).  A tile's power spectrum goes into the
             frame-averaged sky spectrum only when all four of its patches were kept.
+        with_level: Whether the patches' levels above the frame's floor enter the
+            pool.  A frame whose sky level is left out of the comparison adds its
+            noise and spectrum only.
     """
     sky = frame.sky
     if sky is None or not patches:
         return
     frame.add('sky_sigma', [p.sigma for p in patches])
-    frame.add('sky_mean_minus_floor', [p.mean - sky.floor for p in patches])
+    if with_level:
+        frame.add('sky_mean_minus_floor', [p.mean - sky.floor for p in patches])
     kept = set(patches)
     psd_curves = [power for cells, power in sky.psd_tiles if all(c in kept for c in cells)]
     if psd_curves:

@@ -92,6 +92,14 @@ class SkyPairStatus(StrEnum):
     QUANTIZATION_LIMITED = 'quantization_limited'
 
 
+TABLE_LEVEL_EXCLUDED_REASON = (
+    'The level of a table frame comes only from patches that survive the uniformity '
+    'test.  On a frame downlinked through the 12-to-8-bit table those patches lie where '
+    'the sky spans a code boundary, that is, in content-bright fields carrying scattered '
+    "light that the simulated twins do not draw.  The frame's sky noise is compared."
+)
+
+
 @dataclass(frozen=True)
 class SkyPair:
     """How one real frame's FOM 1 sky patches compared with its matched frame's.
@@ -122,6 +130,10 @@ class SkyPair:
         noise_dn: The median noise before rounding, in DN, that the matched scene's
             detector gives at the levels of the real frame's sky patches.  NaN unless
             the frame went through a companding table.
+        level_excluded_reason: Why the pair's sky levels are left out of the comparison
+            (:data:`TABLE_LEVEL_EXCLUDED_REASON` for a table frame), else None.  Both
+            levels are then NaN and the patches' levels stay out of the pooled sky
+            level.
     """
 
     image_id: str
@@ -138,6 +150,7 @@ class SkyPair:
     real_step_dn: float = float('nan')
     sim_step_dn: float = float('nan')
     noise_dn: float = float('nan')
+    level_excluded_reason: str | None = None
 
     @property
     def compared(self) -> bool:
@@ -348,6 +361,9 @@ def pair_sky(
     table's code step is small against the noise (:class:`CodeStepModel`).  The test
     runs on the patches of both frames.  If either frame has sky patches and none of
     them passes, the pair is quantization-limited and neither frame adds samples.
+    The levels of a table frame's patches stay out of the pooled sky level and out of
+    the pair's reported levels, for the reason in :data:`TABLE_LEVEL_EXCLUDED_REASON`.
+    Its noise and spectrum are compared.
 
     Parameters:
         record: The real frame's record.
@@ -421,15 +437,16 @@ def pair_sky(
             added_sim = sim_kept
         else:
             status = SkyPairStatus.DROPPED
-    add_sky_samples(real, added_real)
-    add_sky_samples(sim, added_sim)
+    level_excluded = code_steps is not None
+    add_sky_samples(real, added_real, with_level=not level_excluded)
+    add_sky_samples(sim, added_sim, with_level=not level_excluded)
     nan = float('nan')
     return SkyPair(
         image_id=record.image_id,
         quantization=record.quantization,
         status=status,
-        real_level=reported_sky_level(real_kept, all_real),
-        sim_level=reported_sky_level(sim_kept, all_sim),
+        real_level=nan if level_excluded else reported_sky_level(real_kept, all_real),
+        sim_level=nan if level_excluded else reported_sky_level(sim_kept, all_sim),
         n_real_patches=len(all_real),
         n_sim_patches=len(all_sim),
         n_real_kept=len(real_kept),
@@ -439,4 +456,5 @@ def pair_sky(
         real_step_dn=nan if code_steps is None else code_steps.median_step_dn(all_real),
         sim_step_dn=nan if code_steps is None else code_steps.median_step_dn(all_sim),
         noise_dn=nan if code_steps is None else code_steps.median_noise_dn(all_real),
+        level_excluded_reason=TABLE_LEVEL_EXCLUDED_REASON if level_excluded else None,
     )
