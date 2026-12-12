@@ -105,8 +105,9 @@ class FootprintCells:
             has a boundary inside its footprint or lies across a ramp's band.
         slot: For each cell, the index into ``pixels`` of its pixel.
         lo: For each cell, where it starts, in render-grid pixels from the pixel center.
-        length: For each cell, its length as a fraction of the footprint; the lengths of
-            one pixel sum to 1.
+        length: For each cell, its length as a radial interval in render-grid pixels.  The
+            lengths of a pixel sum to 1 for a straight footprint, and to the width of
+            its span for a pixel integrated over its square.
         linear: For each cell, whether the optical depth changes along it.  Such a
             cell lies in a pixel that a ramp's band overlaps; every other cell has a
             constant optical depth.
@@ -360,16 +361,17 @@ def footprint_cells(
     """Cut pixel footprints at the boundaries inside them.
 
     Each pixel's footprint runs from -0.5 to 0.5 footprints from its center, or over the
-    ``span`` it is given.  The boundaries a
-    pixel lists split it into segments, and a segment of zero length is dropped.  Each
-    segment is one cell, except in a curved pixel, where it is cut into that
-    pixel's ``curved_cells`` equal cells.  A cell in a sloped pixel is linear.
+    ``span`` it is given.  The boundaries a pixel lists split it into segments, and a
+    segment of zero length is dropped.  Each segment is one cell, except in a curved
+    pixel, where it is cut into that pixel's ``curved_cells`` equal cells.  A cell in a
+    sloped pixel is linear.
 
     Parameters:
         pixels: The flat grid index of each boundary crossing; a pixel appears once for
             every boundary inside its footprint.
         offsets: The offset of each crossing from its pixel center, in render-grid
-            pixels, strictly between -0.5 and 0.5.
+            pixels, strictly inside the pixel's footprint: between -0.5 and 0.5, or
+            between the ends of the pixel's ``span``.
         sloped_pixels: The flat grid index of each pixel a ramp's band overlaps, in any
             order and with repeats.
         curved_pixels: The sloped pixels whose optical depth also curves, because a

@@ -4168,10 +4168,15 @@ inside it as before, and each piece is weighed by the fraction of the square at 
 radii instead of by its length. That fraction is found by cutting the square into 512
 columns and solving the model's quadratic along each. A ramp pixel integrated this way
 takes 32 pieces per segment, because its pieces weigh unequally. Against the geometric
-area, the same three planes now cover 100.000001%, 100.000001%, and 100.03%. The error is
-bounded by 2% of a feature's coverage of a pixel that stays straight, and by 1.1e-4
-of the pixel for each boundary of a pixel integrated over its square, which is the
-largest error of the column sum measured over 3000 random pixels. In CPU time for the
+area, the same three planes now cover 100.000001%, 100.000001%, and 100.03%. The 2%
+limit on the departure bounds only the error from the radius's curvature in a pixel that
+stays straight. The straight footprint also spreads the pixel's area evenly along the
+radius, while a square crossed by a linear radius whose gradient runs diagonally to the
+pixel's axes spreads it as a trapezoid, so a boundary's coverage can differ by as much as
+0.043 of the pixel (measured with the gradient at 45 degrees) however straight the radius
+is. For each boundary of a pixel integrated over its square, the largest error of the
+column sum observed over 3000 random pixels was 1.1e-4 of the pixel; that is an observed
+maximum, not a bound. In CPU time for the
 twelve-feature budget scene's ring system, the 512 by 512 frame takes 1.25 s against
 1.19 s, and the 1024 by 1024 frame takes 4.26 s against 4.17 s.
 
