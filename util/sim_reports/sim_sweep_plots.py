@@ -341,6 +341,56 @@ def _mismatch_axes_figure() -> None:
     plt.close(fig)
 
 
+# The thickness at which the ring_thickness sweep's drawn line fills the ring's projected
+# width: 2 * R * sin(B), with R = 14037.87 km and B = 2.5 degrees (the arithmetic is in the
+# sweep spec's comment).
+_RING_THICKNESS_FILL_KM = 1224.7
+
+
+def _ring_thickness_figure() -> None:
+    """Plot ring-edge error and confidence against ring thickness, one point per draw.
+
+    Top panel: the ring technique's offset error per noise draw on a log axis, with a
+    draw whose fused status failed drawn as an open marker (the fused answer is lost
+    there).  Bottom panel: the technique's confidence.  A dashed line marks the
+    thickness at which the drawn line fills the ring's projected width.
+    """
+    if not _all_ran(['ring_thickness']):
+        return
+    rows = _load('ring_thickness')
+    fig, (ax_err, ax_conf) = plt.subplots(2, 1, figsize=(7.5, 7.0), sharex=True)
+    for ok, marker_fill, label in (
+        (True, 'tab:blue', 'fused status success'),
+        (False, 'none', 'fused status failed'),
+    ):
+        picked = [
+            (r['value'], r['per_technique']['RingEdgeNav'])
+            for r in rows
+            if (r['status'] == 'success') == ok and 'RingEdgeNav' in r['per_technique']
+        ]
+        if not picked:
+            continue
+        xs = [v for v, _ in picked]
+        errs = [max(t['offset_error_px'], _MISMATCH_ERROR_DISPLAY_FLOOR_PX) for _, t in picked]
+        confs = [t['confidence'] for _, t in picked]
+        for ax, ys in ((ax_err, errs), (ax_conf, confs)):
+            ax.scatter(xs, ys, s=22, facecolors=marker_fill, edgecolors='tab:blue', label=label)
+    for ax in (ax_err, ax_conf):
+        ax.axvline(
+            _RING_THICKNESS_FILL_KM, color='tab:gray', ls='--', label='line fills the ring width'
+        )
+        ax.grid(True, which='both', ls=':', alpha=0.5)
+    ax_err.set_yscale('log')
+    ax_err.set_ylabel('RingEdgeNav offset error (px)')
+    ax_err.set_title('Ring-edge answer against ring thickness (nearly edge-on scene)')
+    ax_err.legend(fontsize=8, loc='best')
+    ax_conf.set_ylabel('RingEdgeNav confidence')
+    ax_conf.set_xlabel('ring thickness, test setting (km; one ring-plane pixel is 1 km)')
+    fig.tight_layout()
+    fig.savefig(_FIGURES_ROOT / 'ring_thickness.png', dpi=110)
+    plt.close(fig)
+
+
 def generate_plots() -> list[Path]:
     """Render the report figures from the sweep results; return every figure's path.
 
@@ -364,6 +414,7 @@ def generate_plots() -> list[Path]:
     _mesh_irregularity_figure()
     _mesh_pose_figure()
     _mismatch_axes_figure()
+    _ring_thickness_figure()
     return sorted(_FIGURES_ROOT.glob('*.png'))
 
 

@@ -4327,6 +4327,25 @@ single thickness fits all six, and the unlit face seen near forward scattering i
 faint. The thickness therefore has no default. The photometry that a real edge-on line
 needs is missing from the simulator.
 
+The sensitivity of the ring answer to the thickness is the sweep ``ring_thickness``, whose
+base scene is ``dense_rings/a_ring_low_opening`` (2.5 degrees open, scene scale 1 km per
+ring-plane pixel, so ``R`` is 14,037.87 km). It sets ``ring_system.thickness_km`` to 13
+values from 0 to 5000 km over four noise draws, and the sweep runner records each
+technique's own error, confidence, and spurious flag in each row's ``per_technique``, with
+the fused tier in ``confidence_rank``. The grid values are test settings. They do not describe
+the real rings. Only ``RingEdgeNav`` answers on the scene. Its answer is the
+zero-thickness answer (0.93 to 0.96 px, confidence 0.682, medium) at every thickness up to 1200
+km, since the plane is drawn at its own opening angle until the inclination reaches
+:math:`\sin B`, at a thickness of :math:`2 R \sin B = 1224.7` km. At 1250 km the error is 22.2
+to 22.5 px, at 1300 km 11.3 to 20.1 px, and at 1400 and 1600 km 66.6 to 72.9 px, each
+fused as success at medium tier with a confidence of 0.575 to 0.726. From 2000 km the fused
+status is failed on every draw. The ring answers therefore stop being navigable at the
+fill value, and between 1.02 and 1.3 times it a frame is a confident wrong answer, because
+the technique's confidence does not fall with the error. The simulator's navigator
+predicts at the scene's opening angle, so a plane seen nearer the edge than the thickness
+inclination is drawn more open than it predicts. The figure and table are in the
+simulator report.
+
 .. Issue 1570
 
 Azimuthal clutter, spokes, and moonlets
