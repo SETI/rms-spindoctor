@@ -9,6 +9,12 @@ from the neighbors, which is exact for an orthographic view, and gives the fract
 square inside any radius (:meth:`CurvedPixels.area_below`) and the radii the square spans
 (:meth:`CurvedPixels.span`).  :func:`find_curved_pixels` picks the pixels.
 
+The model is exact for an orthographic view only.  In a perspective view the radius is
+not quadratic, so a pixel is curved there only where the model's span holds the true radius
+at the square's corners, edge midpoints, and center, and reaches no lower than
+:data:`CANDIDATE_REACH_PX` below the pixel's radius; any other pixel keeps the straight
+footprint, which crosses each boundary within its reach of the pixel.
+
 The distribution of radius over the square replaces the footprint's uniform distribution:
 the renderer cuts the footprint at the boundaries inside the square as it does a straight
 one (:mod:`spindoctor.sim.render.rings.footprint`), and weighs each piece by its area.
@@ -27,6 +33,7 @@ measured was 1.1e-4 of the pixel, a little more than ``AREA_SAMPLES ** -1.5`` (8
 the rate at which the rule converges where a chord's length has a square-root edge.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -66,6 +73,8 @@ radius changes across the square).
 AREA_SAMPLES: int = 512
 """How many columns of its square a curved pixel's area below a radius is summed over."""
 
+# Rounding slack in comparing a modeled square's reach with the candidate reach.
+_REACH_SLACK: float = 1.0e-9
 # How many candidate pixels are tested for curvature at once.
 _CURVE_CHUNK: int = 1 << 17
 # How many (pixel, radius) pairs have their area below the radius computed at once.
@@ -212,6 +221,8 @@ def find_curved_pixels(
     radial_scale: NDArrayFloatType,
     candidates: NDArrayIntType,
     widths: NDArrayFloatType,
+    *,
+    exact_radius: Callable[[NDArrayFloatType, NDArrayFloatType], NDArrayFloatType] | None = None,
 ) -> CurvedPixels:
     """Find which candidate pixels have a radius too curved for a straight footprint.
 
@@ -228,6 +239,11 @@ def find_curved_pixels(
             repeats: those that a boundary can reach (see :data:`CANDIDATE_REACH_PX`).
         widths: For each candidate, the width in ring-plane units of the feature whose
             boundary reaches it, or infinity for a feature with one boundary.
+        exact_radius: For a view whose radius the neighbors model only approximately (a
+            perspective view), the true radius at grid positions given as ``(v, u)`` in
+            pixel-center indices; a pixel whose modeled span leaves out the true radius at
+            its corners, edge midpoints, or center stays straight.  None where the model
+            is exact.
 
     Returns:
         The curved pixels.  A pixel on the grid's outer rows or columns has no neighbor
@@ -248,7 +264,11 @@ def find_curved_pixels(
     with np.errstate(invalid='ignore', over='ignore', divide='ignore'):
         for start in range(0, rows.size, _CURVE_CHUNK):
             part = slice(start, start + _CURVE_CHUNK)
-            parts.append(_curved_among(r, radial_scale, rows[part], cols[part], narrowest[part]))
+            parts.append(
+                _curved_among(
+                    r, radial_scale, rows[part], cols[part], narrowest[part], exact_radius
+                )
+            )
     parts = [part for part in parts if part.pixels.size]
     if not parts:
         return CurvedPixels.empty()
@@ -268,6 +288,7 @@ def _curved_among(
     rows: NDArrayIntType,
     cols: NDArrayIntType,
     narrowest: NDArrayFloatType,
+    exact_radius: Callable[[NDArrayFloatType, NDArrayFloatType], NDArrayFloatType] | None,
 ) -> CurvedPixels:
     """The curved pixels among those at ``rows`` and ``cols``, which have neighbors all round."""
 
@@ -294,12 +315,18 @@ def _curved_among(
 
     half = FOOTPRINT_HALF_WIDTH_PX
     departure = np.zeros(rows.size, dtype=np.float64)
+    true_lo = np.full(rows.size, np.inf)
+    true_hi = np.zeros(rows.size, dtype=np.float64)
     for pu in (-half, 0.0, half):
         for pv in (-half, 0.0, half):
             # The radius is a cone at the ring center, which has no tangent line.
             line = radius + (a_u * pu + a_v * pv) / np.where(radius > 0.0, radius, 1.0)
             root = np.sqrt(np.maximum(squared_radius_at(pu, pv), 0.0))
             departure = np.maximum(departure, np.abs(root - line) / scale)
+            if exact_radius is not None:
+                true = exact_radius(rows + pv, cols + pu)
+                true_lo = np.minimum(true_lo, true)
+                true_hi = np.maximum(true_hi, true)
     departure = np.where(radius > 0.0, departure, np.inf)
     curved = usable & (departure > CURVATURE_TOLERANCE * np.minimum(1.0, narrowest / scale))
     keep = np.flatnonzero(curved)
@@ -307,13 +334,25 @@ def _curved_among(
     model = model[keep]
     radius, scale = radius[keep], scale[keep]
     r_min, r_max = _square_radius_range(model, det[keep])
+    span_lo = (r_min - radius) / scale
+    span_hi = (r_max - radius) / scale
+    # The candidates were chosen on the square reaching no lower than CANDIDATE_REACH_PX below its
+    # center, so a model whose square reaches lower would cut at boundaries that were never
+    # candidates.  Where the true radius is known, the span must also hold the true radius
+    # at the square's corners, edge midpoints, and center: a model whose span leaves one
+    # out puts a boundary that the square holds outside it, which the straight footprint
+    # does not.  Either failure leaves the pixel straight.
+    within = span_lo >= -CANDIDATE_REACH_PX - _REACH_SLACK
+    if exact_radius is not None:
+        slack = CURVATURE_TOLERANCE * scale
+        within &= (true_lo[keep] >= r_min - slack) & (true_hi[keep] <= r_max + slack)
     return CurvedPixels(
-        pixels=cast(NDArrayIntType, rows * r.shape[1] + cols),
-        radius=radius,
-        scale=scale,
-        model=model,
-        span_lo=(r_min - radius) / scale,
-        span_hi=(r_max - radius) / scale,
+        pixels=cast(NDArrayIntType, rows * r.shape[1] + cols)[within],
+        radius=radius[within],
+        scale=scale[within],
+        model=model[within],
+        span_lo=span_lo[within],
+        span_hi=span_hi[within],
     )
 
 

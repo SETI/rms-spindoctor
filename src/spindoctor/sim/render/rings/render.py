@@ -97,6 +97,7 @@ changes rendering cost with feature count, never the rendered values.
 
 import functools
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -465,6 +466,7 @@ def render_ring_system(
         radial_scale,
         _concat_int(reached_pixels + [b.pixels for b in kept]),
         _concat_float(reached_widths + [b.width for b in kept]),
+        exact_radius=_exact_radius_of(center_v, center_u, projection),
     )
     if slopes is not None:
         slopes.resolve(curved)
@@ -674,6 +676,35 @@ def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) 
 # megabytes on a 4,000-pixel-wide render grid, where whole-grid temporaries
 # would each cost a fresh allocation larger than its arithmetic.
 _GRID_STRIP_ROWS = 256
+
+
+def _exact_radius_of(
+    center_v: float, center_u: float, projection: RingProjection
+) -> Callable[[NDArrayFloatType, NDArrayFloatType], NDArrayFloatType] | None:
+    """The true ring-plane radius at grid positions, for a view that needs it.
+
+    Parameters:
+        center_v: Ring-system center v on the render grid.
+        center_u: Ring-system center u on the render grid.
+        projection: The view on the render grid.
+
+    Returns:
+        A function from ``(v, u)`` positions in pixel-center indices to the radius there
+        through the shared inverse projection, for a perspective view; None for an
+        orthographic one, whose neighbor model is exact.
+    """
+    if not projection.perspective:
+        return None
+
+    def radius_at(v: NDArrayFloatType, u: NDArrayFloatType) -> NDArrayFloatType:
+        r, _lam, _x, _y = ring_plane_from_sky(
+            v + PIXEL_CENTER_TO_CORNER_PX - center_v,
+            u + PIXEL_CENTER_TO_CORNER_PX - center_u,
+            projection=projection,
+        )
+        return r
+
+    return radius_at
 
 
 def _ring_plane_grid(

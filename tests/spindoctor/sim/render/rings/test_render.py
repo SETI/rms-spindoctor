@@ -42,6 +42,7 @@ from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_plane_from_sky,
     ring_radial_scale,
+    ring_view_cosine,
 )
 from spindoctor.support.types import NDArrayFloatType
 
@@ -408,12 +409,14 @@ def test_edge_on_plane_covers_the_geometric_area(thickness_px: float) -> None:
     pi (R^2 - r^2) sin(i) of opacity, since the transmission at tau 1 and that elevation
     is zero wherever the rings cover.  Near the ends of the ellipse a boundary curves
     across the pixel, and a pixel whose radius departs from its tangent line integrates
-    over its square.  A pixel that stays straight has each boundary's coverage off by at
-    most CURVATURE_TOLERANCE of the band's coverage of it, so both boundaries together
-    cost at most twice that of the area; a pixel integrated over its square has each
-    boundary's coverage off by at most QUADRATURE_ERROR, the largest error measured over
-    3000 random pixels at AREA_SAMPLES columns.  Every pixel the band touches can carry
-    either, so the area is within the sum of the two bounds.  The straight footprint
+    over its square.  A pixel that stays straight has each boundary's coverage off by
+    about CURVATURE_TOLERANCE of the band's coverage of it from the radius's curvature, so
+    both boundaries together cost about twice that of the area; a pixel integrated over its
+    square has each boundary's coverage off by about the quadrature error, which is 1.1e-4
+    at most over 3000 random pixels at AREA_SAMPLES columns.  Both are empirical: the
+    curvature tolerance limits only the radius's curvature, and the quadrature error is
+    the largest observed.  Every pixel the band touches can carry either, so the test
+    takes the sum of the two as an empirical regression tolerance.  The straight footprint
     alone covered 76 percent of the area at 0.1 px (measured: 2.4614 of 3.2314), 88
     percent at 1 px, and 99.9 percent at 6 px.
     """
@@ -1059,3 +1062,55 @@ def test_a_perspective_ramp_step_pixel_transmits_along_its_own_slant_path() -> N
     inner = np.mean(np.exp(-tau / view.mu[cut][:, np.newaxis]), axis=1)
     expected = inner_length * inner + (1.0 - inner_length)
     np.testing.assert_allclose(maps.transmission[cut], expected, rtol=1e-6, atol=0.0)
+
+
+_PERSPECTIVE_ORBIT = {'a_px': 0.5, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
+
+
+def test_a_perspective_pixel_whose_square_holds_the_ring_center_edge_keeps_the_crossing() -> None:
+    """An inward edge at 0.5 px crosses a pixel beside a perspective ring center.
+
+    The view is B = 30 degrees from 3 px, with the ring center on the edge of the pixel
+    below the center row.  The neighbor model of the pixel's squared radius has a smallest
+    radius of 0.767 px, while the square reaches the ring center, so its span would leave
+    the edge out and the pixel would render empty.  The pixel keeps the straight footprint,
+    which crosses the edge.  A 300 by 300 average of the pixel's square gives the
+    reference (measured: 0.7664 against 0.7408 rendered, and 1.0 before).
+    """
+    tau = 2.0
+    view = RingProjection(30.0, 0.0, distance=3.0)
+    edge = {'kind': 'edge', 'tau': tau, 'side': 'in', 'orbit': _PERSPECTIVE_ORBIT}
+    center_v, center_u = 2.0, 2.5
+    system = ring_system_block(center_v, center_u, [edge], opening_deg_obs=30.0, node_deg=0.0)
+    maps = render_ring_mapping(
+        (5, 5), system, center_v=center_v, center_u=center_u, projection=view
+    )
+    samples = (np.arange(300) + 0.5) / 300
+    v, u = np.meshgrid(2 + samples, 2 + samples, indexing='ij')
+    r, _lam, x, y = ring_plane_from_sky(v - center_v, u - center_u, projection=view)
+    covered = np.where(r <= 0.5, tau, 0.0)
+    expected = float(np.mean(np.exp(-covered / ring_view_cosine(x, y, projection=view))))
+    assert maps.transmission[2, 2] == pytest.approx(expected, abs=0.03)
+
+
+def test_a_perspective_pixel_whose_model_reaches_past_its_candidates_is_straight() -> None:
+    """A pixel whose modeled square holds radii its true square does not stays straight.
+
+    The view is B = 30 degrees at node 60 degrees from 4 px, and the pixel is (2, 2) of a
+    5 by 5 grid centered on (1.5, 1.5).  The neighbor model puts the square's smallest
+    radius at 1.128 px, where the true smallest is 1.068 px (measured over 200 by 200
+    points), so a boundary at 1.18 px lies in the square but beyond the model's span.
+    """
+    view = RingProjection(30.0, 60.0, distance=4.0)
+    center = 1.5
+    r, _lam, scale, _xy = render_module._ring_plane_grid(
+        (5, 5), center_v=center, center_u=center, projection=view, with_xy=False
+    )
+    curved = find_curved_pixels(
+        r,
+        scale,
+        np.array([12]),
+        np.array([np.inf]),
+        exact_radius=render_module._exact_radius_of(center, center, view),
+    )
+    assert 12 not in curved.pixels
