@@ -6,6 +6,7 @@ not run the file.
 
 from __future__ import annotations
 
+import math
 import runpy
 import sys
 import warnings
@@ -36,6 +37,7 @@ from util.sim_realism.sim_realism_limb_peak import (
 )
 from util.sim_realism.sim_realism_scenes import matched_scene
 from util.sim_realism.sim_realism_sky import (
+    TABLE_LEVEL_EXCLUDED_REASON,
     CodeStepModel,
     SkyPairStatus,
     code_step_model,
@@ -429,6 +431,29 @@ def test_a_table_frame_with_a_tile_at_a_small_step_is_compared() -> None:
     pair = pair_sky(_sky_record(), real, sim, twins_with_sky=True, code_steps=_step_model(1.0))
     assert pair.status is SkyPairStatus.COMPARED
     assert 'sky_sigma' in real.samples
+
+
+def test_a_compared_table_frame_leaves_its_level_out_with_the_reason() -> None:
+    """A compared table frame reports no sky level and pools none, for the stated reason."""
+    real = _sky_frame_of([(_BOUNDARY_PATCH.mean, 3e-4)])
+    sim = _sky_frame_of([(_BOUNDARY_PATCH.mean, 5e-5)])
+    pair = pair_sky(_sky_record(), real, sim, twins_with_sky=True, code_steps=_step_model(1.0))
+    assert pair.status is SkyPairStatus.COMPARED
+    assert math.isnan(pair.real_level)
+    assert math.isnan(pair.sim_level)
+    assert pair.level_excluded_reason == TABLE_LEVEL_EXCLUDED_REASON
+    assert 'sky_mean_minus_floor' not in real.samples
+    assert 'sky_sigma' in real.samples
+
+
+def test_a_12_bit_frame_keeps_its_sky_level() -> None:
+    """A frame outside the table keeps its reported and pooled sky level."""
+    real = _sky_frame(1e-4)
+    sim = _sky_frame(4e-5)
+    pair = pair_sky(_sky_record(), real, sim, twins_with_sky=True)
+    assert pair.real_level == pytest.approx(1e-4)
+    assert pair.level_excluded_reason is None
+    assert 'sky_mean_minus_floor' in real.samples
 
 
 def _grid_patch(v0: int, u0: int, mean: float = _REF) -> SkyPatch:

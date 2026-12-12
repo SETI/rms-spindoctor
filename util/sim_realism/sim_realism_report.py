@@ -528,6 +528,7 @@ def _sky_comparison(comparison: InstrumentComparison) -> dict[str, Any]:
                 'real_step_dn': _round(p.real_step_dn),
                 'sim_step_dn': _round(p.sim_step_dn),
                 'noise_dn': _round(p.noise_dn),
+                'level_excluded_reason': p.level_excluded_reason,
             }
             for p in comparison.sky_pairs
         ],
