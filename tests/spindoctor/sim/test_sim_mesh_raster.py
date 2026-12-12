@@ -1,18 +1,33 @@
 """Rasterization rules of the shared mesh renderer.
 
+The ray cast that the navigator side uses, :func:`raycast_mesh_body_image`, is held
+here against the rasterizer on a committed mesh scene, and against analytic bodies.
+
 Most meshes here are built directly in pixel units (unit semi-axes, zero pose, no
 supersampling, light from the observer), so a vertex sits exactly where its
 coordinates say and a flat face's shade is the depth component of its unit normal.
 """
 
 import math
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
 
+from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.shared import mesh as shared_mesh
-from spindoctor.sim.shared.mesh import Mesh, MeshBodyRender, render_polyhedral_body
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.sim.shared.mesh import (
+    RAYCAST_LATTICE,
+    Mesh,
+    MeshBodyRender,
+    MeshBodySpec,
+    raycast_mesh_body_image,
+    render_mesh_body_image,
+    render_polyhedral_body,
+)
+from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
 
 # A fold: two faces sharing a vertical ridge through the pixel centers of column 10
 # at depth 0, sloping away to feet at different depths, so both faces cover the
@@ -204,3 +219,173 @@ def test_gouraud_blends_three_vertices_inside_a_face() -> None:
     ridge = 256.0 / math.hypot(64.0, 256.0)
     expected = 0.625 * ridge + 0.375 * 2.0 / math.sqrt(5.0)
     assert image[10, 7] == pytest.approx(expected)
+
+
+_COMMITTED_SCENE = (
+    Path(__file__).parents[2]
+    / 'integration'
+    / 'sim_scenes'
+    / 'algorithmic_invariants'
+    / 'planted_offset_irregular.yaml'
+)
+
+
+def _committed_mesh_args() -> dict[str, Any]:
+    """The render arguments of the committed irregular mesh scene's one body."""
+    scene = load_sim_scene(_COMMITTED_SCENE)
+    size = (scene['size_v'], scene['size_u'])
+    body = IdealizedBody(**scene['bodies'][0])
+    return {
+        'size': size,
+        'center': body.center_vu(size),
+        'semi_axes_px': body.semi_axes_px(),
+        'spec': body.mesh_spec(),
+        'illumination_angle': math.radians(scene['sun']['illumination_angle']),
+        'phase_angle': math.radians(scene['sun']['phase_angle']),
+    }
+
+
+@pytest.fixture(scope='module')
+def committed_cast() -> MeshBodyRender:
+    """The ray cast of the committed scene's body."""
+    return raycast_mesh_body_image(**_committed_mesh_args(), with_lit=True)
+
+
+@pytest.fixture(scope='module')
+def committed_raster() -> MeshBodyRender:
+    """The rasterizer's drawing of the committed scene's body, at the navigator's 4 x 4."""
+    return render_mesh_body_image(**_committed_mesh_args(), anti_aliasing=1.0, with_lit=True)
+
+
+def _centroid_vu(coverage: NDArrayFloatType) -> NDArrayFloatType:
+    """The coverage-weighted centroid in pixel-corner coordinates."""
+    rows, cols = np.indices(coverage.shape)
+    total = coverage.sum()
+    return np.array([(rows * coverage).sum(), (cols * coverage).sum()]) / total + 0.5
+
+
+def test_raycast_silhouette_differs_from_the_rasterizer_on_few_pixels(
+    committed_cast: MeshBodyRender, committed_raster: MeshBodyRender
+) -> None:
+    """The two silhouettes disagree on limb slivers only: 10 of 4618 pixels measured."""
+    differing = (committed_cast.coverage > 0) != (committed_raster.coverage > 0)
+    assert differing.sum() < 20
+
+
+def test_raycast_centroid_matches_the_rasterizer(
+    committed_cast: MeshBodyRender, committed_raster: MeshBodyRender
+) -> None:
+    """The coverage centroids agree to 0.01 px on each axis; 0.0032 px measured."""
+    diff = _centroid_vu(committed_cast.coverage) - _centroid_vu(committed_raster.coverage)
+    assert np.abs(diff).max() < 0.01
+
+
+def test_raycast_intensity_matches_the_rasterizer_on_average(
+    committed_cast: MeshBodyRender, committed_raster: MeshBodyRender
+) -> None:
+    """The mean brightness difference over the silhouette is under 0.01; 0.006 measured."""
+    body = (committed_cast.coverage > 0) | (committed_raster.coverage > 0)
+    diff = np.abs(committed_cast.intensity - committed_raster.intensity)
+    assert diff[body].mean() < 0.01
+
+
+def test_raycast_lit_pixels_match_the_rasterizer(
+    committed_cast: MeshBodyRender, committed_raster: MeshBodyRender
+) -> None:
+    """The lit regions differ on under 25 pixels, all on edges; 11 measured."""
+    assert committed_cast.lit is not None
+    assert committed_raster.lit is not None
+    assert (committed_cast.lit != committed_raster.lit).sum() < 25
+
+
+def _mixed_pixels(state: NDArrayIntType) -> set[tuple[int, int]]:
+    """Pixels whose 3 x 3 neighborhood holds more than one state, found pixel by pixel."""
+    rows, cols = state.shape
+    found = set()
+    for v in range(rows):
+        for u in range(cols):
+            block = state[max(v - 1, 0) : v + 2, max(u - 1, 0) : u + 2]
+            if (block != state[v, u]).any():
+                found.add((v, u))
+    return found
+
+
+@pytest.fixture
+def cast_calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
+    """Record every ray batch the caster is given, with the faces it returns."""
+    calls: list[tuple[Any, ...]] = []
+    original = shared_mesh._TriangleCaster.cast
+
+    def spy(self: Any, x: NDArrayFloatType, y: NDArrayFloatType) -> NDArrayIntType:
+        seen = original(self, x, y)
+        calls.append((self.face_cos, x, y, seen))
+        return seen
+
+    monkeypatch.setattr(shared_mesh._TriangleCaster, 'cast', spy)
+    return calls
+
+
+def test_raycast_refines_exactly_the_mixed_pixels(cast_calls: list[tuple[Any, ...]]) -> None:
+    """The lattice rays fall on the pixels whose center-ray state differs from a neighbor."""
+    args = _committed_mesh_args()
+    raycast_mesh_body_image(**args)
+    face_cos, _, _, seen = cast_calls[0]
+    state = np.where(seen >= 0, np.where(face_cos[np.maximum(seen, 0)] > 0, 2, 1), 0)
+    expected = _mixed_pixels(state.reshape(args['size']))
+    refined: set[tuple[int, int]] = set()
+    for _, x, y, _ in cast_calls[1:]:
+        refined.update(
+            zip(
+                np.floor(y + args['center'][0]).astype(int).tolist(),
+                np.floor(x + args['center'][1]).astype(int).tolist(),
+                strict=True,
+            )
+        )
+    assert refined == expected
+
+
+def test_raycast_casts_a_lattice_only_on_the_refined_pixels(
+    cast_calls: list[tuple[Any, ...]],
+) -> None:
+    """A frame costs one ray per pixel plus a 5 x 5 lattice on the limb and terminator."""
+    args = _committed_mesh_args()
+    raycast_mesh_body_image(**args)
+    pixels = args['size'][0] * args['size'][1]
+    lattice_rays = sum(len(call[1]) for call in cast_calls[1:])
+    assert lattice_rays < 0.2 * pixels * RAYCAST_LATTICE**2
+
+
+def test_raycast_sphere_area_is_the_ellipse_area() -> None:
+    """A smooth body's coverage adds up to the area of its outline ellipse, to 0.5%."""
+    render = raycast_mesh_body_image(
+        size=(120, 140),
+        center=(60.0, 70.0),
+        semi_axes_px=(40.0, 30.0, 20.0),
+        spec=MeshBodySpec(lumpiness=0.0, n_lat=64, n_lon=128),
+    )
+    assert render.coverage.sum() == pytest.approx(math.pi * 40.0 * 30.0, rel=0.005)
+
+
+def test_raycast_centroid_is_the_stated_center() -> None:
+    """A symmetric body's centroid sits at the stated center, in pixel-corner coordinates."""
+    render = raycast_mesh_body_image(
+        size=(80, 90),
+        center=(30.3, 40.7),
+        semi_axes_px=(20.0, 20.0, 20.0),
+        spec=MeshBodySpec(lumpiness=0.0, n_lat=64, n_lon=128),
+    )
+    assert _centroid_vu(render.coverage) == pytest.approx([30.3, 40.7], abs=0.01)
+
+
+def test_raycast_back_lit_body_has_no_lit_pixel() -> None:
+    """With the Sun behind the body, every visible face is turned away and none is lit."""
+    render = raycast_mesh_body_image(
+        size=(80, 90),
+        center=(40.0, 45.0),
+        semi_axes_px=(20.0, 20.0, 20.0),
+        spec=MeshBodySpec(lumpiness=0.3),
+        phase_angle=math.pi,
+        with_lit=True,
+    )
+    assert render.lit is not None
+    assert not render.lit.any()

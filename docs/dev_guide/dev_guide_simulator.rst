@@ -285,7 +285,7 @@ observation, so the simulated body model covers the mesh bodies alone.
 predicted rings. :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
 and :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated` emit those
 templates as features. A ``polyhedral_mesh`` body is drawn by
-:func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`, and the body
+:func:`~spindoctor.sim.shared.mesh.raycast_mesh_body_image`, and the body
 model emits that image as its template. The shared
 :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` draws the outline of an
 ellipsoid that hides part of a mesh body. The body model draws its
@@ -2739,12 +2739,12 @@ geometry through oops and does not use the renderer's outline code, so a placeme
 the renderer shows up as a bias.
 
 The harness refuses a scene whose body model is the simulated one. A polyhedral mesh body
-builds only the simulated body model, which uses the renderer's own rasterizer, so
-``require_production_body_models`` raises a ``ValueError`` for that scene in both the
-navigation measurement and the silhouette comparison. Without the refusal, the prediction
-and the rendered frame would share one outline routine, and a placement error in it would
-cancel out of the measurement. A bias reported by the harness therefore comes from the
-production prediction.
+builds only the simulated body model, so ``require_production_body_models`` raises a
+``ValueError`` for that scene in both the navigation measurement and the silhouette
+comparison. The simulated body model casts rays at the mesh with an outline routine of its
+own, so a placement error in the renderer shows as an offset in a navigation
+of the scene; the harness measures the production prediction alone, though, and a bias it
+reports therefore comes from the production prediction.
 
 The phase sweep covers 0 to 60 degrees and then 90, 120, and 135 degrees. The probe is a
 160 px sphere lit from 25 degrees. The measured results are in
@@ -3498,8 +3498,8 @@ toward it. The blob centroid lands 0.27 px away from the Sun. Over noise draws e
 of these errors varies by 0.02 px or less. The 120 degree crescents shade Lambert,
 and their blob centroids land within 0.02 px. The truth checks hold these answers to
 bands around their known errors, so a change to the template shows up as a change. A
-mesh body has no law key and always shades Lambert, through the rasterizer the
-navigator's predicted mesh shares.
+mesh body has no law key and always shades Lambert, in the image through the rasterizer
+and in the navigator's prediction through a ray cast.
 
 .. The template bias is tracked in #1110.
 
@@ -3561,7 +3561,8 @@ Mesh shading, detail, relief, and pose scatter
 ----------------------------------------------
 
 The mesh renderer builds the same irregular polyhedron the navigator predicts
-(the primitives live in the shared :mod:`spindoctor.sim.shared.mesh` module). The polyhedron is a
+(the primitives live in the shared :mod:`spindoctor.sim.shared.mesh` module). The
+renderer draws it with a rasterizer, and the navigator casts rays at its triangles. The polyhedron is a
 latitude-longitude sphere of ``mesh_n_lat`` bands and ``mesh_n_lon`` divisions.
 Each vertex sits at radius ``1 + mesh_lumpiness * h(u)`` along its unit direction
 ``u``, floored at 0.2. The relief ``h`` is a random sum of real spherical
@@ -3628,9 +3629,8 @@ prediction consumes:
 
 - ``shading`` (truth) selects the shared rasterizer's mode for the *rendered*
   image: ``flat`` (default) or ``gouraud`` per-vertex smooth shading. The
-  rasterizer capability is shared, and each side chooses its own mode; the
-  navigator's predicted mesh keeps flat shading because the key never crosses
-  the boundary. The gallery renders the same body flat and gouraud so the
+  rasterizer chooses a mode for the image, and the navigator's predicted mesh keeps
+  flat shading because the key never crosses the boundary. The gallery renders the same body flat and gouraud so the
   difference is visible.
 - ``mesh_detail_octaves`` (idealized) adds bands of higher harmonic degrees to
   the base relief (0 = base only). Octave ``k`` covers degrees ``5 * 2**(k-1) + 1``

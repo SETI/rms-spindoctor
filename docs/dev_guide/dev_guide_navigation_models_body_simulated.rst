@@ -38,8 +38,16 @@ brightness over the whole body, so the night side is a 0.05 pedestal under a lit
 1.05, and a body with no lit pixel is a flat 0.01. The brightness does not mark the lit
 region, so the body mask comes from the geometry. The coverage is the share of each pixel
 that lies inside the body's outline, lit or not: 1 inside the disc, a fraction on the limb,
-and 0 off the body. It is the share of the pixel's 4 by 4 subpixel centers that fall inside
-the outline, which the mesh renderer reports as its coverage. The body mask is the set of pixels whose coverage
+and 0 off the body. A ray cast through the mesh's triangles finds it, one ray through each
+pixel center. A pixel is on the limb or the terminator when its center ray disagrees with
+any of its eight neighbors about hitting the body, or about the lit side against the night
+side. It takes a 5 by 5 lattice of rays instead: its coverage is the share of those rays that hit,
+and its brightness is their mean. Every other pixel takes its center ray's face, flat shaded,
+with a coverage of 1 or 0. The ray cast uses code and sampling of its own. The image side's rasterizer
+supersamples each pixel on a regular 4 by 4 lattice, so an error in the rasterizer's outline or
+placement shows up as an offset instead of canceling. On the six committed mesh scenes the two
+silhouettes differ on 6 to 14 pixels of 4200 to 12300, and their coverage centroids lie within
+0.004 px. The body mask is the set of pixels whose coverage
 is above 0, the pixels touched by the outline. The simulated image itself keeps its night side
 black. The limb keeps the silhouette
 boundary pixels whose mean angle of incidence is below 90 deg, the rule the SPICE-backed
@@ -114,8 +122,7 @@ Restrictions and assumptions
   law and opposition surge, the albedo and disc textures and transits, the atmospheric
   haze layer, the mesh shading mode and pose scatter, and anti-aliasing -- are truth
   keys the boundary filter strips, so this model never sees them; the predicted
-  template always renders as a smooth Lambert body at maximum anti-aliasing and zero
-  surface relief.
+  template always casts as a smooth Lambert body at zero surface relief.
 - The atmosphere key deserves its own note, because its mismatch is deliberate rather
   than incidental. When the image side renders a haze layer, the limb becomes a soft
   ramp whose apparent radius sits outside the reference radius and shifts with phase
@@ -255,7 +262,7 @@ exercise:
   pose. The only residual is shape; the disc correlation still aligns the two
   filled silhouettes and the recovered centroid bias grows with the rendered
   relief. Realizing the ellipsoidal prediction as the smooth limit of the mesh
-  keeps both silhouettes on one renderer, so the residual is purely the shape
+  keeps both silhouettes on one mesh generator, so the residual is purely the shape
   mismatch under test.
 - **Pose disagreement** -- render the mesh at the true pose, predict the same
   mesh at a different ``pose_euler_deg``. The wrong-pose silhouette boundary
@@ -291,7 +298,8 @@ class attribute ``inputs = 'scene_view'``.
 Public methods (autodocumented at :doc:`/api_reference/api_nav_model`):
 
 - :meth:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated.create_model` —
-  renders the simulated mesh body with :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`,
+  casts rays at the simulated mesh body with
+  :func:`~spindoctor.sim.shared.mesh.raycast_mesh_body_image`,
   computes the limb mask via
   the shared :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase` helper, and
   records the predicted diameter, tight bounding box, and silhouette overflow fraction
@@ -321,7 +329,7 @@ Call path traced through
 3. Render the simulated body image from the semi-axes and geometry with
    :func:`~spindoctor.nav_model.simulated.predicted_body.render_predicted_body`, which
    draws the ``polyhedral_mesh`` body with
-   :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`. A body whose entry leaves out the
+   :func:`~spindoctor.sim.shared.mesh.raycast_mesh_body_image`. A body whose entry leaves out the
    center sits at the frame center. A nearer ellipsoid sibling is projected with
    :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, as the image-side renderer
    does, and only its coverage is taken.

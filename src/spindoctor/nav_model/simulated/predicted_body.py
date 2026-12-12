@@ -11,8 +11,10 @@ same body differently:
   renderer puts it;
 - a body that states no ``semi_c_px`` takes the shorter of its two image-plane
   semi-axes;
-- a ``polyhedral_mesh`` body is drawn as its mesh through
-  :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`.
+- a ``polyhedral_mesh`` body is drawn as its mesh by a ray cast through
+  :func:`~spindoctor.sim.shared.mesh.raycast_mesh_body_image`, which draws with code of
+  its own, not the image side's rasterizer, so an error in the rasterizer's outline or
+  placement shows as an offset instead of canceling.
 
 The production body model navigates every ellipsoid body of a simulated frame, so the
 body model here renders a mesh body alone.  An ellipsoid body still matters here as
@@ -39,7 +41,7 @@ import numpy as np
 
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.shared.ellipsoid import ellipsoid_coverage, project_ellipsoid
-from spindoctor.sim.shared.mesh import mesh_projected_reach_px, render_mesh_body_image
+from spindoctor.sim.shared.mesh import mesh_projected_reach_px, raycast_mesh_body_image
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 BODY_PEDESTAL: float = 0.05
@@ -161,8 +163,8 @@ def render_predicted_body(
 ) -> PredictedBody:
     """Render a mesh body's predicted image and silhouette on a canvas.
 
-    The body is drawn at full anti-aliasing, with the mesh, pose, and lighting its
-    entry states.
+    The body is cast from the mesh, pose, and lighting its entry states: one ray per
+    pixel center, and a lattice of rays on each limb and terminator pixel.
 
     Parameters:
         nav_body: The body's entry in the navigator view.
@@ -175,14 +177,13 @@ def render_predicted_body(
     Returns:
         The :class:`PredictedBody` on the canvas.
     """
-    mesh_render = render_mesh_body_image(
+    mesh_render = raycast_mesh_body_image(
         size=shape_vu,
         center=center_vu,
         semi_axes_px=nav_body.semi_axes_px(),
         spec=nav_body.mesh_spec(),
         illumination_angle=_degrees(nav_body.illumination_angle),
         phase_angle=phase_angle_rad,
-        anti_aliasing=1.0,
         with_lit=True,
     )
     assert mesh_render.lit is not None
@@ -200,7 +201,7 @@ def _coverage_on_frame(
 ) -> NDArrayFloatType:
     """Draw a body's outline, front lit, on the frame extended by the margins.
 
-    A mesh body is rendered as its mesh.  An ellipsoid body is projected and its coverage
+    A mesh body is cast as its mesh.  An ellipsoid body is projected and its coverage
     taken, since an occluder needs only its outline.
 
     Parameters:
