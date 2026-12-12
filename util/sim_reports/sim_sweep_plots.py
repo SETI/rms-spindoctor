@@ -341,9 +341,10 @@ def _mismatch_axes_figure() -> None:
     plt.close(fig)
 
 
-# The thickness at which the ring_thickness sweep's drawn line fills the ring's projected
-# width: 2 * R * sin(B), with R = 14037.87 km and B = 2.5 degrees (the arithmetic is in the
-# sweep spec's comment).
+# The thickness at which the ring_thickness sweep's thickness inclination reaches the
+# scene's opening angle: 2 * R * sin(B), with R = 14037.87 km and B = 2.5 degrees (the
+# arithmetic is in the sweep spec's comment).  Above it the plane is drawn more open than
+# the navigator predicts.
 _RING_THICKNESS_FILL_KM = 1224.7
 
 
@@ -352,8 +353,9 @@ def _ring_thickness_figure() -> None:
 
     Top panel: the ring technique's offset error per noise draw on a log axis, with a
     draw whose fused status failed drawn as an open marker (the fused answer is lost
-    there).  Bottom panel: the technique's confidence.  A dashed line marks the
-    thickness at which the drawn line fills the ring's projected width.
+    there).  A draw on which the technique gave no offset has no error point.  Bottom
+    panel: the technique's confidence.  A dashed line marks the thickness at which the
+    thickness inclination reaches the scene's opening angle.
     """
     if not _all_ran(['ring_thickness']):
         return
@@ -370,14 +372,20 @@ def _ring_thickness_figure() -> None:
         ]
         if not picked:
             continue
-        xs = [v for v, _ in picked]
-        errs = [max(t['offset_error_px'], _MISMATCH_ERROR_DISPLAY_FLOOR_PX) for _, t in picked]
+        with_error = [(v, t) for v, t in picked if t['offset_error_px'] is not None]
+        errs = [max(t['offset_error_px'], _MISMATCH_ERROR_DISPLAY_FLOOR_PX) for _, t in with_error]
         confs = [t['confidence'] for _, t in picked]
-        for ax, ys in ((ax_err, errs), (ax_conf, confs)):
+        for ax, xs, ys in (
+            (ax_err, [v for v, _ in with_error], errs),
+            (ax_conf, [v for v, _ in picked], confs),
+        ):
             ax.scatter(xs, ys, s=22, facecolors=marker_fill, edgecolors='tab:blue', label=label)
     for ax in (ax_err, ax_conf):
         ax.axvline(
-            _RING_THICKNESS_FILL_KM, color='tab:gray', ls='--', label='line fills the ring width'
+            _RING_THICKNESS_FILL_KM,
+            color='tab:gray',
+            ls='--',
+            label='inclination reaches the opening angle',
         )
         ax.grid(True, which='both', ls=':', alpha=0.5)
     ax_err.set_yscale('log')
