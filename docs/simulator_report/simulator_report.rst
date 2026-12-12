@@ -2134,8 +2134,8 @@ what belongs to one realization (2026-12-12 measurement, one noise draw):
   draw tried, until the veto catches it. Over 25 noise draws the veto fires on
   1 to 4 of the 13 shapes per draw (seeds 1, 5, 6, 8, 11, and 12), so these
   counts are one draw's measurement. Seed 2 also ends ``conflicted`` on 20 of
-  the 25 draws, but because its disc and limb disagree with each other, not
-  because of the veto.
+  the 25 draws, because its disc and limb disagree with each other; the veto
+  did not fire.
 
   .. The veto gap is tracked as issue #790.
 
