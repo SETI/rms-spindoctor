@@ -2587,11 +2587,12 @@ other twelve:
   emits the blob alone. No technique fits the roll. The fused answer is the blob's, stated
   with the roll left at 0, and it lands 7.07 to 7.11 px off as a low-confidence success.
 - In ``roll_limb_terminator``, the elongated moon's limb uncertainty is 5.0 px, so its limb
-  and disc are withheld, and the limb fit runs on the crescent of the large moon instead.
-  That fit lands 11.0 to 12.3 px off with a roll near 0. The scene sits on the conflict
-  threshold: 18 of 24 draws are conflicted, and the 6 successes are low-confidence and
-  land 3.2 to 4.7 px off. The blob lands 3.3 to 6.8 px off, and the terminator fit, which
-  is not flagged spurious, lands 2.9 to 5.7 px off.
+  is withheld, and the limb fit runs on the crescent of the large moon instead. Both
+  moons are lit by the scene's one Sun, at 90 degrees illumination and 90 degrees phase.
+  The frame is a low-confidence success on all 24 draws, with a confidence of 0.58. The
+  limb fit, which carries the fused answer, lands 11.56 to 11.70 px off with a roll near
+  0. The blob lands 12.20 to 12.23 px off, and the terminator fit is flagged spurious on
+  every draw and lands 2.9 to 38.6 px off.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
 answer as correct behavior. So the scene also declares ``known_offset_error_px``
@@ -2684,10 +2685,10 @@ distance a roll of 1.3 degrees moves a feature by about 7 px, so a shift stated 
 the wrong point misses by several pixels. Each scene feeds a different kind of
 technique:
 
-- ``roll_limb_terminator``: an elongated moon at 50 degrees phase, whose limb is too
-  uncertain to emit, and a large moon at 130 degrees phase that runs off the frame
-  edge, whose lit crescent feeds ``BodyLimbNav`` and whose terminator feeds
-  ``BodyTerminatorNav``.
+- ``roll_limb_terminator``: an elongated moon whose limb is too uncertain to emit, and a
+  large moon that runs off the frame edge, whose lit crescent feeds ``BodyLimbNav`` and
+  whose terminator feeds ``BodyTerminatorNav``, both lit by one Sun at 90 degrees
+  phase.
 - ``roll_ring_edges``: an inclined ringlet whose two edges are ellipses, so the edge
   fit constrains both axes and the roll.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for

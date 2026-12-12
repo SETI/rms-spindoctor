@@ -23,6 +23,9 @@ exposure_sec: 1.0
 # 0.33 px off at medium tier on all 24 draws.  BodyBlobNav lands 0.53 to 1.16 px off and
 # does not flag it (#975).  RingAnnulusNav flags its answer spurious on every draw.
 #
+# The moon is lit by the scene's one Sun, at illumination 88.202262 and phase 40 degrees,
+# the Sun the rings were built from.
+#
 # The planet is left out of this frame, since the simulator draws no shadow between
 # rings and planet (#896).  saturn_rings_wac holds a distant planet with its rings,
 # where the missing shadow covers a smaller share of the frame.
