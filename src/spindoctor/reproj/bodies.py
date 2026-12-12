@@ -1023,9 +1023,13 @@ class BodyMosaic:
 
         bp = override_backplane if override_backplane is not None else oops.backplane.Backplane(obs)
 
-        sub_solar_lon = float(bp.sub_solar_longitude(self.body_name).vals)
+        sub_solar_lon = float(
+            bp.sub_solar_longitude(self.body_name, direction=self._lon_direction).vals
+        )
         sub_solar_lat = float(bp.sub_solar_latitude(self.body_name).vals)
-        sub_observer_lon = float(bp.sub_observer_longitude(self.body_name).vals)
+        sub_observer_lon = float(
+            bp.sub_observer_longitude(self.body_name, direction=self._lon_direction).vals
+        )
         sub_observer_lat = float(bp.sub_observer_latitude(self.body_name).vals)
 
         if self._max_incidence is not None or not mask_only:

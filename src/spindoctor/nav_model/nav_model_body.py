@@ -830,9 +830,9 @@ class NavModelBody(NavModelBodyBase):
         self._logger.info(
             'Subsolar (lon, lat) = (%.2f, %.2f) deg; '
             'subobserver (lon, lat) = (%.2f, %.2f) deg; phase = %.2f deg',
-            meta.get('sub_solar_lon_deg', float('nan')),
+            meta.get('sub_solar_lon_east_deg', float('nan')),
             meta.get('sub_solar_lat_deg', float('nan')),
-            meta.get('sub_observer_lon_deg', float('nan')),
+            meta.get('sub_observer_lon_east_deg', float('nan')),
             meta.get('sub_observer_lat_deg', float('nan')),
             meta.get('phase_angle_deg', float('nan')),
         )
@@ -865,14 +865,18 @@ class NavModelBody(NavModelBodyBase):
         assert inventory is not None  # resolved in create_model, ahead of the decline
 
         body_key = obs.oops_key(body_name)
-        sub_solar_lon = float(np.degrees(ext_bp.sub_solar_longitude(body_key).vals))
+        sub_solar_lon = float(
+            np.degrees(ext_bp.sub_solar_longitude(body_key, direction='east').vals)
+        )
         sub_solar_lat = float(np.degrees(ext_bp.sub_solar_latitude(body_key).vals))
-        sub_observer_lon = float(np.degrees(ext_bp.sub_observer_longitude(body_key).vals))
+        sub_observer_lon = float(
+            np.degrees(ext_bp.sub_observer_longitude(body_key, direction='east').vals)
+        )
         sub_observer_lat = float(np.degrees(ext_bp.sub_observer_latitude(body_key).vals))
         phase_angle_deg = float(np.degrees(ext_bp.center_phase_angle(body_key).vals))
-        self._metadata['sub_solar_lon_deg'] = sub_solar_lon
+        self._metadata['sub_solar_lon_east_deg'] = sub_solar_lon
         self._metadata['sub_solar_lat_deg'] = sub_solar_lat
-        self._metadata['sub_observer_lon_deg'] = sub_observer_lon
+        self._metadata['sub_observer_lon_east_deg'] = sub_observer_lon
         self._metadata['sub_observer_lat_deg'] = sub_observer_lat
         self._metadata['phase_angle_deg'] = phase_angle_deg
         self._phase_angle_factor = float(np.sin(np.radians(phase_angle_deg)))

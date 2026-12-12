@@ -154,13 +154,15 @@ class FakeBackplane:
         """
         return SimpleNamespace(vals=self._center_res)
 
-    def sub_solar_longitude(self, name: str) -> SimpleNamespace:
-        """Return the sub-solar longitude wrapper.
+    def sub_solar_longitude(self, name: str, direction: str = 'west') -> SimpleNamespace:
+        """Return the sub-solar longitude wrapper, west by default like oops.
 
         Parameters:
             name: Body name (ignored).
+            direction: ``'east'`` returns ``2*pi`` minus the stored west value.
         """
-        return SimpleNamespace(vals=self._sub_solar[0])
+        lon = self._sub_solar[0]
+        return SimpleNamespace(vals=2.0 * math.pi - lon if direction == 'east' else lon)
 
     def sub_solar_latitude(self, name: str) -> SimpleNamespace:
         """Return the sub-solar latitude wrapper.
@@ -170,13 +172,15 @@ class FakeBackplane:
         """
         return SimpleNamespace(vals=self._sub_solar[1])
 
-    def sub_observer_longitude(self, name: str) -> SimpleNamespace:
-        """Return the sub-observer longitude wrapper.
+    def sub_observer_longitude(self, name: str, direction: str = 'west') -> SimpleNamespace:
+        """Return the sub-observer longitude wrapper, west by default like oops.
 
         Parameters:
             name: Body name (ignored).
+            direction: ``'east'`` returns ``2*pi`` minus the stored west value.
         """
-        return SimpleNamespace(vals=self._sub_observer[0])
+        lon = self._sub_observer[0]
+        return SimpleNamespace(vals=2.0 * math.pi - lon if direction == 'east' else lon)
 
     def sub_observer_latitude(self, name: str) -> SimpleNamespace:
         """Return the sub-observer latitude wrapper.
@@ -510,10 +514,17 @@ class TestReprojectGrid:
         result = _reproject(_make_mosaic(), obs, bp, image_name='img_stem')
         assert result.time == pytest.approx(1000.0)
         assert result.image_name == 'img_stem'
-        assert result.sub_solar_lon == pytest.approx(0.1)
+        assert result.sub_solar_lon == pytest.approx(2.0 * math.pi - 0.1)
         assert result.sub_solar_lat == pytest.approx(0.2)
-        assert result.sub_observer_lon == pytest.approx(0.3)
+        assert result.sub_observer_lon == pytest.approx(2.0 * math.pi - 0.3)
         assert result.sub_observer_lat == pytest.approx(0.4)
+
+    def test_sub_point_longitudes_follow_west_grid(self) -> None:
+        """A west grid records the sub-point longitudes west, as the grid is."""
+        _data, obs, bp = _scene()
+        result = _reproject(_make_mosaic(lon_direction='west'), obs, bp)
+        assert result.sub_solar_lon == pytest.approx(0.1)
+        assert result.sub_observer_lon == pytest.approx(0.3)
 
     def test_grid_configuration_echoed_on_result(self) -> None:
         """Resolutions, latlon_type, lon_direction, and body_name echo the mosaic."""
@@ -653,7 +664,7 @@ class TestReprojectMasking:
         assert bool(ma.getmaskarray(result.img).all())
         assert result.time == pytest.approx(1000.0)
         assert result.image_name == 'off_fov'
-        assert result.sub_solar_lon == pytest.approx(0.1)
+        assert result.sub_solar_lon == pytest.approx(2.0 * math.pi - 0.1)
 
     def test_all_zero_data_returns_fully_masked_result(self) -> None:
         """An observation with no nonzero pixels produces a fully masked 2x2 result."""
