@@ -338,6 +338,10 @@ def _base_scene(rng: random.Random, seed: int) -> tuple[dict[str, Any], float]:
         'offset_v': round(offset_mag * math.sin(offset_dir), 5),
         'offset_u': round(offset_mag * math.cos(offset_dir), 5),
         'offset_rotation_deg': 0.0,
+        'sun': {
+            'illumination_angle': illumination_deg,
+            'phase_angle': round(rng.uniform(MIN_PHASE_DEG, MAX_PHASE_DEG), 4),
+        },
         'bodies': [
             {
                 'name': 'TITAN',
@@ -347,9 +351,7 @@ def _base_scene(rng: random.Random, seed: int) -> tuple[dict[str, Any], float]:
                 'semi_a_px': semi_px,
                 'semi_b_px': semi_px,
                 'semi_c_px': semi_px,
-                'illumination_angle': illumination_deg,
                 'rotation_z': round(illumination_deg + BODY_ROLL_FROM_SUN_DEG, 4),
-                'phase_angle': round(rng.uniform(MIN_PHASE_DEG, MAX_PHASE_DEG), 4),
                 'km_per_pixel': round(TITAN_RADIUS_KM / r_solid_px, 6),
                 'range_km': RANGE_KM,
                 'atmosphere': _haze_block(),

@@ -225,7 +225,7 @@ def test_a_matched_frame_is_lit_from_its_real_bodys_direction(
         light_deg=123.0,
     )
     _obs, scene = sim_realism._sim_obs_for_record(record)
-    assert scene['bodies'][0]['illumination_angle'] == 123.0
+    assert scene['sun']['illumination_angle'] == 123.0
 
 
 def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:

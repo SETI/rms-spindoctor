@@ -52,6 +52,7 @@ def _scene(bodies: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
         'offset_u': 0.0,
         'noise': {'poisson': True, 'read_noise_dn': 3.0},
         'bodies': bodies,
+        'sun': {'illumination_angle': 25.0, 'phase_angle': 35.0},
     }
     params.update(extra)
     return params
@@ -65,8 +66,6 @@ def _ellipsoid(**over: Any) -> dict[str, Any]:
         'semi_a_px': 80.0,
         'semi_b_px': 60.0,
         'semi_c_px': 55.0,
-        'illumination_angle': 25.0,
-        'phase_angle': 35.0,
     }
     body.update(over)
     return body
@@ -146,7 +145,11 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         _scene([_ellipsoid(semi_b_px=75.0, crater_fill=0.5, crater_max_radius=0.3)]),
         {'gamma': 1.1},
     ),
-    ('crescent_body', _scene([_mesh(phase_angle=130.0)]), {'gamma': 1.4}),
+    (
+        'crescent_body',
+        _scene([_mesh()], sun={'illumination_angle': 25.0, 'phase_angle': 130.0}),
+        {'gamma': 1.4},
+    ),
     (
         'topographic_limb',
         _scene([_ellipsoid(limb_relief_rms=0.03, limb_relief_corr_deg=12.0)]),
@@ -154,7 +157,10 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
     ),
     (
         'ragged_terminator',
-        _scene([_ellipsoid(phase_angle=125.0, limb_relief_rms=0.035, limb_relief_corr_deg=10.0)]),
+        _scene(
+            [_ellipsoid(limb_relief_rms=0.035, limb_relief_corr_deg=10.0)],
+            sun={'illumination_angle': 25.0, 'phase_angle': 125.0},
+        ),
         {'gamma': 1.4},
     ),
     (
@@ -165,11 +171,10 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_a_px=85.0,
                     semi_b_px=85.0,
                     semi_c_px=85.0,
-                    illumination_angle=90.0,
-                    phase_angle=40.0,
                     atmosphere={'scale_height_px': 8.0, 'tau_ref': 3.0, 'g': 0.6},
                 )
-            ]
+            ],
+            sun={'illumination_angle': 90.0, 'phase_angle': 40.0},
         ),
         {'gamma': 1.2},
     ),
@@ -181,11 +186,10 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_a_px=85.0,
                     semi_b_px=85.0,
                     semi_c_px=85.0,
-                    illumination_angle=90.0,
-                    phase_angle=150.0,
                     atmosphere={'scale_height_px': 8.0, 'tau_ref': 3.0, 'g': 0.75},
                 )
-            ]
+            ],
+            sun={'illumination_angle': 90.0, 'phase_angle': 150.0},
         ),
         {'gamma': 1.5},
     ),
@@ -197,8 +201,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_a_px=90.0,
                     semi_b_px=90.0,
                     semi_c_px=90.0,
-                    illumination_angle=20.0,
-                    phase_angle=25.0,
                     disc_texture={
                         'band_amplitude': 0.22,
                         'band_wavenumber': 8.0,
@@ -230,7 +232,8 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                         },
                     ],
                 )
-            ]
+            ],
+            sun={'illumination_angle': 20.0, 'phase_angle': 25.0},
         ),
         {'gamma': 1.1},
     ),
@@ -245,8 +248,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_a_px=55.0,
                     semi_b_px=55.0,
                     semi_c_px=55.0,
-                    illumination_angle=20.0,
-                    phase_angle=30.0,
                     range_km=700000.0,
                 ),
                 _ellipsoid(
@@ -256,11 +257,10 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_a_px=60.0,
                     semi_b_px=60.0,
                     semi_c_px=60.0,
-                    illumination_angle=20.0,
-                    phase_angle=30.0,
                     range_km=500000.0,
                 ),
-            ]
+            ],
+            sun={'illumination_angle': 20.0, 'phase_angle': 30.0},
         ),
         {'gamma': 1.1},
     ),
@@ -459,8 +459,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_a_px=80.3,
                     semi_b_px=89.0,
                     semi_c_px=89.0,
-                    illumination_angle=80.0,
-                    phase_angle=50.0,
                     range_km=5600000.0,
                     sub_observer_lat_deg=20.0,
                     rotation_z=180.0,
@@ -590,10 +588,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_a_px=75.0,
                     semi_b_px=75.0,
                     semi_c_px=75.0,
-                    illumination_angle=25.0,
-                    phase_angle=30.0,
                 )
             ],
+            sun={'illumination_angle': 25.0, 'phase_angle': 30.0},
             artifacts={
                 'missing_lines': {'expected_events': 10.0},
                 'partial_lines': {'expected_events': 10.0},

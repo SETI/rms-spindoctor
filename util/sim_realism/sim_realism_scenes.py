@@ -215,11 +215,13 @@ def limb_scene(
             'semi_a_px': semi_px,
             'semi_b_px': semi_px,
             'semi_c_px': semi_px,
-            'illumination_angle': float(illumination_deg),
-            'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
             'photometric_law': MATCHED_BODY_LAW,
         }
     ]
+    scene['sun'] = {
+        'illumination_angle': float(illumination_deg),
+        'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
+    }
     _set_normal_albedo(scene, normal_albedo)
     scene['stars'] = _star_list(seed, 5, size_vu, vmag_bright=9.0, vmag_step=0.5)
     return scene
@@ -332,11 +334,13 @@ def ring_scene(
                 'semi_a_px': semi_px,
                 'semi_b_px': semi_px,
                 'semi_c_px': semi_px,
-                'illumination_angle': float(illumination_deg),
-                'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
                 'photometric_law': MATCHED_BODY_LAW,
             }
         ]
+        scene['sun'] = {
+            'illumination_angle': float(illumination_deg),
+            'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
+        }
         _set_normal_albedo(scene, normal_albedo)
     scene['stars'] = _star_list(seed, 5, size_vu, vmag_bright=9.5, vmag_step=0.5)
     return scene

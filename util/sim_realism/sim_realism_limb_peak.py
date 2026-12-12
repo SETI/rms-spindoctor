@@ -256,7 +256,7 @@ def matched_orientation(scene: Mapping[str, Any]) -> LimbOrientation:
             float(body['center_v']) - PIXEL_CENTER_TO_CORNER_PX,
             float(body['center_u']) - PIXEL_CENTER_TO_CORNER_PX,
         ),
-        light_deg=float(body['illumination_angle']),
+        light_deg=float(scene['sun']['illumination_angle']),
     )
 
 
@@ -496,9 +496,9 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
             float(body['center_u']) - PIXEL_CENTER_TO_CORNER_PX + margin_u,
         ]
     )
-    light_angle = np.radians(float(body['illumination_angle']))
+    light_angle = np.radians(float(scene['sun']['illumination_angle']))
     toward_light_vu = np.array([-np.cos(light_angle), np.sin(light_angle)])
-    phase_deg = float(body['phase_angle'])
+    phase_deg = float(scene['sun']['phase_angle'])
     sin_phase = float(np.sin(np.radians(phase_deg)))
 
     def offsets(
