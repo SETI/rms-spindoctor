@@ -290,11 +290,15 @@ class NavModelRings(NavModelRingsBase):
         max_feature_extent = max(f.max_extent_radius for f in features)
         ring_target = obs.oops_ring_key(planet)
         if ring_target is None:
-            self._logger.info('The observation holds no ring plane for planet %s', planet)
+            self._logger.info(
+                'The observation does not register a ring plane for planet %s;'
+                ' the ring step is skipped',
+                planet,
+            )
             return
-        # The planet and the ring's shadow event are named as the observation's oops names
-        # them: a real frame's planet is its lower-cased SPICE name, and a simulated frame's
-        # is the body and light its scene registered.
+        # The planet and the ring's shadow event take the keys that the observation gives
+        # them: a real frame's planet key is its lower-cased SPICE name, and a simulated
+        # frame's is the body and light that its scene registered.
         planet_event_key = obs.oops_key(planet.lower())
         planet_surface_key = obs.oops_surface_key(planet.lower())
         ring_event_key = obs.oops_ring_event_key(planet)

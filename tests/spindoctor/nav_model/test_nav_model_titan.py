@@ -1003,7 +1003,7 @@ def test_striped_occlusion_matches_the_whole_box_evaluation(
 def test_a_frame_without_a_ring_plane_has_no_ring_mask(
     scene: type[_SceneBackplane], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A frame whose ring key is None asks the rings nothing, as one without a planet does."""
+    """A frame whose ring key is None skips the ring step, as one without a planet does."""
     scene.titan_center_vu = (60.5, 60.5)
     scene.titan_radius_px = 26.0
     scene.ring_radius_at_u = 100_000.0

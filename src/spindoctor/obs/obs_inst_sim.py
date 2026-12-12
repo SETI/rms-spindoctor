@@ -241,18 +241,17 @@ def build_oops_geometry(
     scale is small enough that its bodies are far from the observer, which leaves the
     order unchanged.  Each body then spans its semi-axes in pixels times that angle.  A
     body with a scale of its own sits at the distance where one pixel spans that scale,
-    so each body keeps the scale the scene gives it, except that the planet carrying a ring
-    system takes the ring system's ``km_per_pixel``, so its center and the ring center
-    coincide.  A body without one sits at its
-    range.  A scene with a ring system moves the camera out to the distance
-    ``ring_camera_distance_px`` gives, which sets the frame's angular scale and with it
-    every body's distance; a ring system with a perspective projection takes its own
-    focal length.  A ring system whose frame needs a camera past the largest distance
-    oops can place is left out (see ``supported_ring_system``), and the frame keeps the
-    simulated ring model.  The planet that carries the ring sits its distance from the
-    camera along the line of sight through its pixel, as the ring center does, and has its
-    pole turned with the ring pole; every other body sits at its depth along the pixel's
-    unnormalized ray.
+    so each body keeps the scale that the scene gives it, except that the planet carrying a
+    ring system takes the ring system's ``km_per_pixel``, so its center and the ring center
+    coincide.  A body without a scale sits at its range.  A scene with a ring system moves
+    the camera out to the distance that ``ring_camera_distance_px`` gives, which sets the
+    frame's angular scale and with it every body's distance; a ring system with a
+    perspective projection takes its own focal length.  A ring system whose frame needs a
+    camera past the largest distance that oops can place is left out (see
+    ``supported_ring_system``), and the frame keeps the simulated ring model.  The planet
+    that carries the ring sits at its distance from the camera along the line of sight
+    through its pixel, as the ring center does, and has its pole turned with the ring pole;
+    every other body sits at its depth along the pixel's unnormalized ray.
 
     Parameters:
         nav_params: The navigator's view of the scene.
@@ -276,7 +275,7 @@ def build_oops_geometry(
 
     def scale_of(index: int, body: IdealizedBody) -> float | None:
         # The planet that carries a ring system shares the ring system's scale, so the two
-        # centers sit at one distance; every other body keeps the scale it states or the
+        # centers sit at one distance; every other body keeps the scale that it states or that the
         # body-shape table gives it.
         if (
             ring is not None
@@ -300,8 +299,10 @@ def build_oops_geometry(
     if ring is not None:
         assert ring.range_km is not None
         assert ring.km_per_pixel is not None
-        # The pinhole camera sits as far as the ring edges need, and never nearer than a
-        # frame without rings puts it.  A perspective system sits at its own focal length.
+        # The renderer's ring view is orthographic and oops's camera is a pinhole, which
+        # agree only from far away, so the camera sits far enough out for the ring edges to
+        # match and never nearer than a frame without rings puts it.
+        # A perspective system sits at its own focal length.
         max_scale = min(max_scale, 1.0 / max(1.0, ring_camera_distance_px(ring, size_v, size_u)))
         if ring.geometry.projection == 'perspective':
             max_scale = float('inf')
@@ -598,7 +599,7 @@ class ObsSim(ObsSnapshotInst):
             The key to hand to a ``Backplane`` method as the ring plane's event.
 
         Raises:
-            KeyError: The scene registered no ring plane for this planet; callers check
+            KeyError: The scene did not register a ring plane for this planet; callers check
                 ``oops_ring_key`` first.
         """
         ring = self._oops_ring

@@ -915,8 +915,8 @@ def _striped_occlusion(
     width = u_max - u_min + 1
     if height <= 0 or width <= 0:
         return None, None
-    # A frame whose observation holds no ring plane asks the rings nothing, as one
-    # without a planet does.
+    # A frame whose observation does not register a ring plane skips the ring step, as a
+    # frame without a planet does.
     ring_target = None if planet is None else obs.oops_ring_key(planet)
     # Preallocated and written into a strip at a time, as the ring model's
     # striping is: keeping every strip and stacking at the end would hold the

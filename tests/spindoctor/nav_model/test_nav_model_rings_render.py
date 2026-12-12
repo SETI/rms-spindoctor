@@ -709,7 +709,7 @@ def _render_with_recording_backplane(
 def test_a_real_frame_asks_the_planet_calls_with_the_planets_own_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A real frame's shadow and occlusion calls name the planet ``saturn`` and the ring plane."""
+    """A real frame's shadow and occlusion calls use the keys ``saturn`` and ``saturn:ring``."""
     recorder = _render_with_recording_backplane(monkeypatch)
     assert recorder.shadow_calls
     assert set(recorder.shadow_calls) == {(_TARGET, 'saturn')}

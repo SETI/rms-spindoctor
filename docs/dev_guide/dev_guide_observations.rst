@@ -387,11 +387,12 @@ Shipping subclasses:
   (whether it holds one body), ``oops_key`` (the key a backplane method takes for a body and
   its Sun), ``oops_surface_key`` (the key of the body's surface alone), ``body_range_km``
   (a body's range in the unit the models compare ranges in), ``candidate_bodies``
-  (the names of the bodies the frame may contain, nearest planet first), and
-  ``oops_ring_key`` (the backplane name of a planet's ring plane, or None), and
+  (the names of the bodies the frame may contain, nearest planet first),
+  ``oops_ring_key`` (the backplane name of a planet's ring plane, or None),
   ``oops_ring_event_key`` (that ring plane with its light source, the event a shadow is
   asked of), and ``ring_occlusion_annuli`` (the planet's opaque annuli that can hide a star,
-  from the configured table for a real frame and none for a scene). A real observation answers each from SPICE: ``has_oops_bodies`` and
+  from the configured table for a real frame and none for a scene). A real observation
+  answers each from SPICE: ``has_oops_bodies`` and
   ``is_in_oops`` answer true, ``oops_key`` and ``oops_surface_key`` return the body's name,
   ``oops_ring_key`` and ``oops_ring_event_key`` return ``'<planet>:ring'``,
   ``body_range_km`` returns the oops range unchanged, and ``candidate_bodies`` lists the

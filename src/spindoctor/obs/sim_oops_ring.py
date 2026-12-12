@@ -2,14 +2,22 @@
 
 A real frame's rings are a ``RingPlane`` that oops holds on the planet's path, read by the
 backplanes ``ring_radius``, ``ring_longitude``, and ``distance`` under the name
-``'<planet>:ring'``.  A simulated frame with a ``ring_system`` that names its planet and
-states its range and its scale in km per pixel registers the same thing, built from the
+``'<planet>:ring'``.  A simulated frame with a ``ring_system`` that sets its planet, its
+range, and its scale in km per pixel registers the same thing, built from the
 navigator's view of the scene alone: the opening angle and node angle of the published
 ``ring_system.geometry`` set the ring frame's pole and ascending node, the system's range
 and scale place the ring center, and the scene's one Sun lights it.
 
-oops is a pinhole camera and the scene's renderer is orthographic, so the two agree only
-as the camera recedes.  :func:`ring_camera_distance_px` sets how far,
+The scene's renderer draws the rings in an orthographic view, in which every sight line is
+parallel, so a ring's drawn size and shape do not depend on distance.  oops models a pinhole
+camera, in which the sight lines spread from one point, so the nearer parts of the ring plane
+look larger and the projected ring differs slightly from the orthographic drawing.  The two
+agree only when the oops camera is far away, so the observation places the camera far enough
+that the radius oops reads at each pixel matches the renderer's to
+:data:`RING_EDGE_TOLERANCE_PX`.  A frame that would need a camera farther out than double
+precision can place cannot be matched and keeps the simulated ring model.  A perspective ring
+system is drawn by a pinhole camera in the renderer too, so it takes its own focal length and
+has no such error.  :func:`ring_camera_distance_px` sets how far,
 :func:`supported_ring_system` drops a system whose frame needs a camera beyond what
 double precision can place, and :func:`register_ring_system` places everything in the units
 of the frame's other bodies, which are km.
@@ -45,17 +53,23 @@ __all__ = [
 ]
 
 RING_EDGE_TOLERANCE_PX = 0.01
-"""How far, in pixels, the pinhole camera may put the worst ring edge from the renderer's."""
+"""How far, in pixels, the pinhole camera may put the worst ring edge from the renderer's.
+
+The renderer draws an orthographic view and oops a pinhole camera, which differ unless the
+camera is far away, so this is the mismatch that the camera distance is chosen to stay under."""
 
 MAX_RING_CAMERA_DISTANCE_PX = 1.0e10
 """The farthest the camera can sit, in ring-plane pixels.
 
 Positions of that size carry a double-precision rounding of about 1e-5 of a pixel.  A frame
 that needs a camera farther out than this cannot meet :data:`RING_EDGE_TOLERANCE_PX`, and
-:func:`supported_ring_system` gives it no ring plane in oops."""
+:func:`supported_ring_system` does not give it a ring plane in oops."""
 
 _ERROR_GRID = 9
-"""How many points per side of the frame's grid the pinhole error is measured at."""
+"""How many points per side of the frame's grid the pinhole error is measured at.
+
+The pinhole error is the difference between the radius that oops's pinhole camera reads and
+the radius that the renderer's orthographic view draws at a pixel."""
 
 _BISECTIONS = 40
 """How many times the camera distance search halves its bracket, in log distance."""
@@ -88,9 +102,9 @@ def ring_system_of(scene: IdealizedScene) -> IdealizedRingSystem | None:
         scene: The navigator's view of the scene.
 
     Returns:
-        The ring system when it names its planet, the planet is one of the scene's
-        ellipsoid bodies, it states its range, and it is not edge-on, which has no plane
-        to project onto; None otherwise.
+        The ring system when it sets its planet, that planet is one of the scene's
+        ellipsoid bodies, it sets its range and scale, and it is not edge-on (an edge-on
+        system has no plane to project onto); None otherwise.
     """
     ring = scene.ring_system
     if ring is None or ring.planet is None or ring.range_km is None:
@@ -106,7 +120,11 @@ def ring_system_of(scene: IdealizedScene) -> IdealizedRingSystem | None:
 
 
 def _is_perspective(ring: IdealizedRingSystem) -> bool:
-    """Whether the system projects as a pinhole camera at its own range."""
+    """Whether the renderer draws the system with a pinhole camera at its own range.
+
+    A perspective system is a pinhole camera in the renderer too, so it has no mismatch with
+    oops's pinhole camera and needs no distant camera.
+    """
     return ring.geometry.projection == 'perspective'
 
 
@@ -138,10 +156,12 @@ def _pinhole_error_px(
 ) -> float:
     """The largest distance the pinhole camera puts a ring-plane edge from the renderer's.
 
-    Both projections map a grid of frame points to ring-plane radii, the renderer's
-    orthographic and oops's pinhole at ``distance`` with the optical axis at the frame
-    center, so a ring center off the frame center is included.  The difference of the two
-    radii over the orthographic radial gradient is the error in pixels.
+    The renderer draws an orthographic view, with parallel sight lines, and oops a pinhole
+    camera, with sight lines that spread from one point, so the radii differ unless the
+    camera is far away.  Both projections map a grid of frame points to ring-plane radii, the
+    renderer's orthographic and oops's pinhole at ``distance`` with the optical axis at the
+    frame center, so a ring center off the frame center is included.  The difference of the
+    two radii over the orthographic radial gradient is the error in pixels.
 
     Parameters:
         ring: The ring system, orthographic.
@@ -186,11 +206,12 @@ def ring_camera_distance_px(ring: IdealizedRingSystem, size_v: int, size_u: int)
     """The camera's distance from the ring center that the frame needs, in ring-plane pixels.
 
     A perspective system uses its own focal length, ``range_km / km_per_pixel``, which
-    oops reproduces to rounding.  An orthographic system is drawn by a pinhole camera that
-    is far enough away for its edges to land within :data:`RING_EDGE_TOLERANCE_PX` of the
-    renderer's.  A plane open by B puts a ring-plane radius r about
-    ``r**2 * sin(B) * cos(B) / D`` pixels off at distance D when the ring center is on
-    the optical axis, so the search starts at
+    oops reproduces to rounding.  An orthographic system has parallel sight lines in the
+    renderer, which oops's pinhole camera, whose sight lines spread from one point, matches
+    only from far away, so the camera is placed far enough that its edges land within
+    :data:`RING_EDGE_TOLERANCE_PX` of the renderer's.
+    A plane open by B puts a ring-plane radius r about ``r**2 * sin(B) * cos(B) / D``
+    pixels off at distance D when the ring center is on the optical axis, so the search starts at
     ``r_max**2 * sin(B) * cos(B) / tolerance`` for the frame's largest radius.  A ring
     center off the optical axis adds a term of order ``r**2 * offset / D**2``, which
     leaves a face-on plane off by more than the tolerance at that distance.  When the
@@ -200,7 +221,7 @@ def ring_camera_distance_px(ring: IdealizedRingSystem, size_v: int, size_u: int)
     :data:`MAX_RING_CAMERA_DISTANCE_PX` is one :func:`supported_ring_system` refuses.
 
     Parameters:
-        ring: A system :func:`ring_system_of` returned.
+        ring: A system that :func:`ring_system_of` returned.
         size_v: Frame height, in pixels.
         size_u: Frame width, in pixels.
 
@@ -241,7 +262,7 @@ def supported_ring_system(
     A system :func:`ring_system_of` returns is dropped, with one log line giving the
     distance the frame needs and the farthest that can be placed, when an orthographic
     system needs a camera beyond :data:`MAX_RING_CAMERA_DISTANCE_PX`; the frame then
-    keeps the simulated ring model and registers no ring plane.  A perspective system
+    keeps the simulated ring model and does not register a ring plane.  A perspective system
     takes its own focal length and is never dropped here.
 
     Parameters:
@@ -250,7 +271,7 @@ def supported_ring_system(
         size_u: Frame width, in pixels.
 
     Returns:
-        The ring system, or None when it has none oops can hold or its frame needs a
+        The ring system, or None when it has none that oops can hold or its frame needs a
         camera past the cap.
     """
     ring = ring_system_of(scene)
@@ -300,7 +321,7 @@ def ring_sight(ring: IdealizedRingSystem, scale: float, size_v: int, size_u: int
     """The unit line of sight from the camera to the ring center.
 
     Parameters:
-        ring: A system :func:`ring_system_of` returned.
+        ring: A system that :func:`ring_system_of` returned.
         scale: The frame's angular scale, in radians per pixel.
         size_v: Frame height, in pixels.
         size_u: Frame width, in pixels.
@@ -325,7 +346,7 @@ def ring_frame_rotation(
     own pole and semi-axes, which keeps its pole equal to the ring pole.
 
     Parameters:
-        ring: A system :func:`ring_system_of` returned.
+        ring: A system that :func:`ring_system_of` returned.
         scale: The frame's angular scale, in radians per pixel.
         size_v: Frame height, in pixels.
         size_u: Frame width, in pixels.
@@ -366,11 +387,11 @@ def register_ring_system(
     ``km_per_pixel`` km at the ring center, so a backplane reads radii in km.
 
     Parameters:
-        ring: A system :func:`ring_system_of` returned.
+        ring: A system that :func:`ring_system_of` returned.
         scene: The navigator's view of the scene, for its Sun.
         number: The observation's number, which makes the oops names unique.
         camera_id: The camera frame that every path is placed in.
-        velocity: The speed every path of the frame shares.
+        velocity: The speed that every path of the frame shares.
         scale: The frame's angular scale, in radians per pixel.
         size_v: Frame height, in pixels.
         size_u: Frame width, in pixels.
@@ -378,7 +399,7 @@ def register_ring_system(
             include the ring system's planet.
 
     Returns:
-        The names the ring system is registered under.
+        The names under which the ring system is registered.
     """
     assert ring.planet is not None
     assert ring.km_per_pixel is not None

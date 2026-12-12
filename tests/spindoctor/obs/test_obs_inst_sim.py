@@ -740,7 +740,7 @@ def _worst_edge_error_px(obs: ObsSim, scene: dict[str, Any], projection: RingPro
 
 
 def test_a_scene_without_a_ring_planet_has_no_ring_key() -> None:
-    """A ring system that names no planet registers no ring plane in oops."""
+    """A ring system with no planet does not register a ring plane in oops."""
     obs = ObsSim.from_file(
         'sim://no_planet', sim_params=_ring_scene('mixed_content/saturn_rings_wac.yaml')
     )
@@ -754,7 +754,7 @@ def test_a_scene_without_a_ring_system_has_no_ring_key() -> None:
 
 
 def test_a_ring_planet_gives_the_ring_key_of_that_planet_only() -> None:
-    """The key names the scene's ring plane for its planet, in any case, and no other planet."""
+    """The key is the scene's ring plane for its planet, in any case, and None for another."""
     obs = ObsSim.from_file(
         'sim://ring_planet', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     )
@@ -764,7 +764,7 @@ def test_a_ring_planet_gives_the_ring_key_of_that_planet_only() -> None:
 
 
 def test_the_ring_plane_rides_on_the_planets_oops_body() -> None:
-    """The ring key names the scene's own planet body, so oops reads its ring body."""
+    """The ring key belongs to the scene's own planet body, so oops reads its ring body."""
     obs = ObsSim.from_file(
         'sim://ring_body', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     )
@@ -792,7 +792,7 @@ def test_a_planet_without_a_ring_plane_has_no_ring_event() -> None:
 
 
 def test_the_ring_pole_is_the_planets_pole() -> None:
-    """The ring frame's pole is the pole the scene gives the planet body, to rounding."""
+    """The ring frame's pole is the pole that the scene gives the planet body, to rounding."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     obs = ObsSim.from_file('sim://pole', sim_params=scene)
     geometry = scene['ring_system']['geometry']
@@ -813,7 +813,7 @@ def test_oops_ring_radius_matches_the_renderers_edges_on_saturn_ring_shadow_wac(
 
 
 def test_a_perspective_ring_system_uses_its_own_focal_length() -> None:
-    """A perspective system sits at range over scale and matches the renderer's own map."""
+    """A perspective system sits at its range over its scale and matches the renderer's own map."""
     scene = _ring_scene('dense_rings/huygens_gap_catalog.yaml', planet='SATURN')
     scene['bodies'] = [
         {
@@ -887,7 +887,7 @@ def test_a_scene_without_rings_keeps_the_camera_distance() -> None:
 def test_a_ring_system_that_needs_a_camera_past_the_cap_registers_no_ring_plane(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """An off-center system needing over 1e10 px gets no ring key and one log line."""
+    """An off-center system that needs over 1e10 px has a None ring key and logs one line."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene['ring_system']['geometry'].update(center_u=-40000.0, opening_deg_obs=45.0, node_deg=0.0)
     scene['bodies'][0].update(center_u=-40000.0, sub_observer_lat_deg=45.0)
@@ -962,7 +962,7 @@ def test_a_body_that_is_not_the_ring_planet_sits_along_its_unnormalized_ray() ->
     scene['bodies'] = [planet, moon]
     obs = ObsSim.from_file('sim://unnormalized_ray', sim_params=scene)
     body_id = obs._oops_names['MIMAS'].body
-    # The path is registered in the camera frame, so its position needs no turn.
+    # The path is registered in the camera frame, so its position is not turned.
     position = np.asarray(OopsPath.as_path(body_id).event_at_time(0.0).pos.vals)
     scale = float(cast(Any, obs.fov).uv_scale.vals[0])
     size_v, size_u = obs.data.shape
@@ -1015,7 +1015,7 @@ class _StarAt:
 
 
 def _conflict_of_star_at_radius_px(obs: ObsSim, radius_px: float) -> tuple[str, float]:
-    """The conflict a star ``radius_px`` right of the ring center gets, and its radius in km."""
+    """The conflict flag of a star ``radius_px`` right of the ring center, and its radius in km."""
     star = _StarAt(256.0, 256.0 + radius_px)
     _check_one_star(
         obs=obs,
@@ -1047,7 +1047,7 @@ def test_a_scene_star_inside_the_real_b_ring_interval_is_not_marked_occluded() -
 
 
 def test_a_scene_keeps_its_ring_key_for_the_ring_consumers() -> None:
-    """The simulated frame still names its ring plane while it has no real annuli."""
+    """The simulated frame still registers its ring plane with an empty set of real annuli."""
     obs = ObsSim.from_file('sim://conflict_key', sim_params=_centered_face_on_scene())
     assert obs.oops_ring_key('SATURN') is not None
     assert not obs.ring_occlusion_annuli('SATURN', _REAL_SATURN_ANNULI)
@@ -1065,8 +1065,9 @@ def test_a_real_frame_gives_the_configured_annuli_of_a_planet() -> None:
 def test_an_off_center_face_on_ring_stays_within_the_edge_tolerance() -> None:
     """A ring center 5000 px off the frame, face on, has its edges within 0.01 px or is dropped.
 
-    The ring-center term of the pinhole error, which a face-on plane has without the
-    opening-angle term, sets the camera distance.
+    The renderer's orthographic view and oops's pinhole camera differ by a term from the
+    ring center's offset even for a face-on plane, which has no opening-angle term, and that
+    term sets how far the camera must sit.
     """
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene['ring_system']['geometry'].update(
@@ -1094,7 +1095,7 @@ def test_an_off_center_face_on_ring_stays_within_the_edge_tolerance() -> None:
 
 
 def test_the_ring_planet_and_its_ring_share_a_center_on_saturn_ring_shadow_wac() -> None:
-    """The planet takes the ring system's scale, though the scene gives the planet none."""
+    """The planet takes the ring system's scale, though the scene gives the planet no scale."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     obs = ObsSim.from_file('sim://shared_center', sim_params=scene)
     planet_id = obs._oops_names['SATURN'].body
