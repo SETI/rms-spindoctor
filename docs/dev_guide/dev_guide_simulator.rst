@@ -6659,7 +6659,7 @@ instrument, on seven figures of merit:
    patches that pass the uniformity test, and on such a frame those patches lie where
    the sky spans a code boundary.  They are content-bright fields that carry scattered
    light, which the simulated twins do not draw.  The frame's patches add to the sky
-   noise pools as before, and add nothing to the pooled sky level above the floor.
+   noise pools as before, and their levels stay out of the pooled sky level above the floor.
    Every other frame's ``level_excluded_reason`` is null.
 
    The support label of figure 1 counts, on each side, every frame that adds any

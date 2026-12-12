@@ -434,7 +434,7 @@ def test_a_table_frame_with_a_tile_at_a_small_step_is_compared() -> None:
 
 
 def test_a_compared_table_frame_leaves_its_level_out_with_the_reason() -> None:
-    """A compared table frame reports no sky level and pools none, for the stated reason."""
+    """A compared table frame leaves its sky level out of the report and pool, with the reason."""
     real = _sky_frame_of([(_BOUNDARY_PATCH.mean, 3e-4)])
     sim = _sky_frame_of([(_BOUNDARY_PATCH.mean, 5e-5)])
     pair = pair_sky(_sky_record(), real, sim, twins_with_sky=True, code_steps=_step_model(1.0))
