@@ -390,3 +390,49 @@ def test_to_features_rms_less_feature_uses_config_default_orbit_sigma(
     default_km = DEFAULT_CONFIG.sky.rings.default_orbit_radial_sigma_km
     assert default_km == pytest.approx(2.0)
     assert features[0].geometry.sigma_orbit_radial_px == pytest.approx(default_km / 5.0)
+
+
+class _StopRenderError(Exception):
+    """Ends ``_render`` at the visibility check, once the ring key has been read."""
+
+
+def _ring_keys_the_visibility_check_receives(
+    obs: FakeObs, monkeypatch: pytest.MonkeyPatch
+) -> list[str]:
+    """Run ``_render`` up to the visibility pre-check and return the ring keys it was given."""
+    keys: list[str] = []
+
+    def _record(self: NavModelRings, ring_target: str, planet: str, extent: float) -> bool:
+        keys.append(ring_target)
+        raise _StopRenderError
+
+    monkeypatch.setattr(NavModelRings, '_ring_disc_outside_frame', _record)
+    model = NavModelRings('rings:SATURN', cast(Any, obs))
+    with pytest.raises(_StopRenderError):
+        model._render()
+    return keys
+
+
+def test_a_real_frame_builds_the_ring_model_on_the_planets_ring_key(
+    fake_obs: FakeObs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A real frame's ring model reads the ring plane named ``<planet>:ring``."""
+    assert _ring_keys_the_visibility_check_receives(fake_obs, monkeypatch) == ['saturn:ring']
+
+
+def test_a_frame_without_a_ring_plane_builds_no_ring_model(
+    fake_obs: FakeObs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A frame whose ring key is None skips the ring branch, as a frame without rings does."""
+    calls: list[str] = []
+
+    def _record(self: NavModelRings, ring_target: str, planet: str, extent: float) -> bool:
+        calls.append(ring_target)
+        return True
+
+    monkeypatch.setattr(NavModelRings, '_ring_disc_outside_frame', _record)
+    monkeypatch.setattr(fake_obs, 'oops_ring_key', lambda planet: None)
+    model = NavModelRings('rings:SATURN', cast(Any, fake_obs))
+    model._render()
+    assert calls == []
+    assert model._render_results == []

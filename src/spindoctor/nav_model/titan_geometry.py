@@ -146,10 +146,6 @@ the range the mask covers.
 """
 
 
-_RING_TARGET_SUFFIX: str = ':ring'
-"""Suffix appended to a lowercase planet name to name its ring surface."""
-
-
 OCCLUDER_STRIP_ROWS: int = 128
 """How many rows one sibling-occlusion evaluation covers at a time.
 
@@ -696,7 +692,7 @@ def _symmetry_axis(
 
 def _ring_occlusion_local(
     bp: Backplane,
-    planet: str,
+    ring_target: str,
     subject_range_km: float,
     radii_km: tuple[float, float],
 ) -> NDArrayBoolType | None:
@@ -716,7 +712,6 @@ def _ring_occlusion_local(
         Exception: Whatever the backplane raises when the ring radius or
             distance cannot be evaluated, after one log line naming the stage.
     """
-    ring_target = f'{planet.lower()}{_RING_TARGET_SUFFIX}'
     try:
         radius = np.asarray(bp.ring_radius(ring_target).mvals.filled(np.nan), dtype=np.float64)
         distance = np.asarray(bp.distance(ring_target).mvals.filled(np.inf), dtype=np.float64)
@@ -920,6 +915,9 @@ def _striped_occlusion(
     width = u_max - u_min + 1
     if height <= 0 or width <= 0:
         return None, None
+    # A frame whose observation does not register a ring plane skips the ring step, as a
+    # frame without a planet does.
+    ring_target = None if planet is None else obs.oops_ring_key(planet)
     # Preallocated and written into a strip at a time, as the ring model's
     # striping is: keeping every strip and stacking at the end would hold the
     # assembled mask twice over while it stacked.
@@ -954,8 +952,8 @@ def _striped_occlusion(
             any_body = True
         ring = (
             None
-            if planet is None
-            else _ring_occlusion_local(strip_bp, planet, subject_range_km, ring_radii_km)
+            if ring_target is None
+            else _ring_occlusion_local(strip_bp, ring_target, subject_range_km, ring_radii_km)
         )
         if ring is not None:
             ring_mask[start:stop, :] = ring
