@@ -213,12 +213,15 @@ out.
                                      a features list, and truth-side azimuthal
                                      (modulation / spokes) and moonlets
                                      blocks.  Each feature carries kind (ringlet
-                                     | gap | edge | ramp | wave), tau, the
+                                     | gap | edge | ramp | wave | envelope), tau, the
                                      kind-specific shape keys (width_px, side,
-                                     wavelength_px, density_wave_damping_px),
+                                     wavelength_px, density_wave_damping_px,
+                                     fwhm_px, fwhm_km, profile),
                                      navigable (false by default: non-navigable
                                      features render as
-                                     confounders the navigator never learns), a
+                                     confounders the navigator never learns; an
+                                     envelope renders but never gives the
+                                     navigator a prediction, navigable or not), a
                                      catalog orbit (a_px, ae_px, long_peri_deg,
                                      rate_peri_deg_per_day, radial modes,
                                      inclination modes, edge_wave), an
@@ -574,7 +577,8 @@ plane from the ascending node.
                         node_deg, projection (orthographic, the default, or
                         perspective, which needs range_km and km_per_pixel)
   features[]            width_px, side, wavelength_px,
-                        density_wave_damping_px (the shape keys; see the
+                        density_wave_damping_px, fwhm_px, fwhm_km, profile
+                        (the shape keys; see the
                         table below), tau, albedo, phase_g
   features[].orbit      a_px (the semimajor axis; it or a_km is required),
                         ae_px (the eccentricity times a_px), long_peri_deg,
@@ -628,16 +632,28 @@ tau, and an orbit with orbit.a_px or orbit.a_km.  The validator rejects a shape 
 that does not take it, so a stray key cannot silently author a different
 feature.  A one-of key places a band's outer edge: a ringlet and a gap set
 exactly one of width_px, width_km, and outer_orbit, and a ramp sets exactly one
-of width_px and width_km.
+of width_px and width_km.  An envelope's one-of keys choose its shape instead,
+and none of them is an edge position: exactly one of fwhm_px (a Gaussian's full
+width at half maximum, in pixels), fwhm_km (the same in km), and profile.  A
+profile is a list of at least two samples, each a level (zero or more; the
+largest must be above zero and is scaled to tau) and one offset from the orbit,
+outward positive, in offset_px or offset_km.  Every sample uses the same offset
+key, and the offsets increase from one sample to the next.  The profile is zero
+outside its first and last offsets:
 
-  key                      ringlet   gap       edge      ramp      wave
-  width_px                 one-of    one-of    rejected  one-of    rejected
-  width_km                 one-of    one-of    rejected  one-of    rejected
-  outer_orbit              one-of    one-of    rejected  rejected  rejected
-  side                     rejected  rejected  optional  optional  rejected
-  wavelength_px            rejected  rejected  rejected  rejected  required
-  density_wave_damping_px  rejected  rejected  rejected  rejected  required
-  default side             n/a       n/a       in        out       n/a
+  profile: [{offset_px: -30, level: 0}, {offset_px: 0, level: 1}, {offset_px: 30, level: 0}]
+
+  key                      ringlet   gap       edge      ramp      wave      envelope
+  width_px                 one-of    one-of    rejected  one-of    rejected  rejected
+  width_km                 one-of    one-of    rejected  one-of    rejected  rejected
+  outer_orbit              one-of    one-of    rejected  rejected  rejected  rejected
+  side                     rejected  rejected  optional  optional  rejected  rejected
+  wavelength_px            rejected  rejected  rejected  rejected  required  rejected
+  density_wave_damping_px  rejected  rejected  rejected  rejected  required  rejected
+  fwhm_px                  rejected  rejected  rejected  rejected  rejected  one-of
+  fwhm_km                  rejected  rejected  rejected  rejected  rejected  one-of
+  profile                  rejected  rejected  rejected  rejected  rejected  one-of
+  default side             n/a       n/a       in        out       n/a       n/a
 
 An edge is a half-plane, not a line.  The features compose into one shared
 optical-depth map, and an edge fills every radius on one side of its orbit:

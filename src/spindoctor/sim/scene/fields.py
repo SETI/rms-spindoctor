@@ -253,10 +253,18 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
     'ring_system.features': {
         'width_px': 'the radial width, in ring-plane pixels',
         'width_km': 'the radial width, in km',
+        'fwhm_px': "the 'envelope' Gaussian's full width at half maximum, in ring-plane pixels",
+        'fwhm_km': "the 'envelope' Gaussian's full width at half maximum, in km",
+        'profile': "the 'envelope' tabulated shape, a list of samples",
         'wavelength_px': "the 'wave' train's radial wavelength, in ring-plane pixels",
         'density_wave_damping_px': (
             "the 'wave' train's radial e-folding length, in ring-plane pixels"
         ),
+    },
+    'ring_system.features.profile': {
+        'offset_px': "the sample's radius, in ring-plane pixels outward of the orbit",
+        'offset_km': "the sample's radius, in km outward of the orbit",
+        'level': "the sample's relative optical depth",
     },
     'ring_system.features.orbit': {
         'a_px': 'the semimajor axis, in ring-plane pixels',
