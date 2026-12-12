@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.integration.sim_sweep import SweepRow
 from util.sim_reports import sim_sweep_plots
 
 
@@ -85,3 +87,31 @@ def test_an_offset_figure_waits_for_every_technique(
     for _key, fine, wide, _marker, _label in sim_sweep_plots._OFFSET_TECHNIQUES[1:]:
         _write_result(results, fine if which == 'fine' else wide)
     assert sim_sweep_plots.generate_plots() == []
+
+
+def test_the_saved_sweep_row_keeps_each_technique_answer() -> None:
+    """The row dictionary written to the sweep JSON carries ``per_technique``."""
+    row = SweepRow(
+        value=1.0,
+        status='success',
+        status_reason='',
+        offset_error_px=0.1,
+        rotation_error_deg=None,
+        confidence=0.9,
+        primary_technique='RingEdgeNav',
+        seed=0,
+        per_technique={'RingEdgeNav': {'offset_error_px': 0.1, 'confidence': 0.9}},
+    )
+    assert asdict(row)['per_technique']['RingEdgeNav']['offset_error_px'] == 0.1
+
+
+def test_the_ring_opening_angle_figure_reads_a_result_without_technique_answers(
+    plot_dirs: tuple[Path, Path],
+) -> None:
+    """A sweep result saved without ``per_technique`` draws the figure without an error."""
+    results, figures = plot_dirs
+    figures.mkdir()
+    rows = [{'value': 1.0, 'status': 'success', 'offset_error_px': 0.1, 'confidence': 0.9}]
+    (results / 'ring_opening_angle.json').write_text(json.dumps({'rows': rows}))
+    sim_sweep_plots._ring_opening_angle_figure()
+    assert (figures / 'ring_opening_angle.png').is_file()

@@ -2078,11 +2078,11 @@ The observer's opening angle above the ring plane is swept on the base scene
 ``a_ring_low_opening``, a lit A ring scene committed at 2.5 degrees. The sweep walks the
 opening angle over 11 values from 0.25 to 5 degrees, four noise draws each, with the ring
 thickness left out, so the plane has zero thickness and the navigator predicts at the same
-opening angle the frame is drawn at. The scene's Sun is fixed by its illumination and phase
+opening angle at which the frame is drawn. The scene's Sun is fixed by its illumination and phase
 angles, so its elevation above the plane follows the observer: 10.25 degrees at an opening
 angle of 0.25 degrees, 12.0 degrees at 2.5, and 13.93 degrees at 5. The Sun is above the
 plane at every value. Saturn's rings are about 30 m thick, which changes the drawn plane only
-within about 0.000006 degrees of edge-on, so the thickness is not the axis this sweep needs.
+within about 0.000006 degrees of edge-on, so the thickness is not the axis needed by this sweep.
 
 Only the ring-edge fit answers on this scene. The ring annulus fit does not answer at any
 opening angle, and the fused result is a success at medium tier at every value.
@@ -2152,8 +2152,8 @@ the fit lands within 1 px of the planted offset. At 1.25 degrees and below it la
 28.9 px off, an error that is nearly constant over that range. The confidence does not
 signal the loss: it is 0.733 to 0.735 on the frames that are 28 px wrong and 0.679 to 0.699
 on the frames that are right, and the fused result is a success at medium tier on all of
-them. The sweep steps the opening angle in 0.25 degree increments, so it places the change
-only between the two values.
+them. The samples at 1.25 and 1.5 degrees bound the observed change, so the sweep places it
+only between those two values.
 
 Calibrated path
 ---------------

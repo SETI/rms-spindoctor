@@ -365,7 +365,7 @@ def _ring_opening_angle_figure() -> None:
             picked = [
                 (r['value'], r['per_technique'][technique])
                 for r in rows
-                if (r['status'] == 'success') == ok and technique in r['per_technique']
+                if (r['status'] == 'success') == ok and technique in r.get('per_technique', {})
             ]
             if not picked:
                 continue
@@ -384,7 +384,8 @@ def _ring_opening_angle_figure() -> None:
     ax_err.set_yscale('log')
     ax_err.set_ylabel('offset error (px)')
     ax_err.set_title('Ring technique answers against the observer opening angle')
-    ax_err.legend(fontsize=8, loc='best')
+    if ax_err.get_legend_handles_labels()[0]:
+        ax_err.legend(fontsize=8, loc='best')
     ax_conf.set_ylabel('technique confidence')
     ax_conf.set_xlabel('observer opening angle above the ring plane (degrees)')
     fig.tight_layout()

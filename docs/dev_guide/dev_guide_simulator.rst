@@ -4338,9 +4338,10 @@ The sweep measures the ring techniques' error and confidence at observer opening
 from 0.25 to 5 degrees on the base scene ``dense_rings/a_ring_low_opening``, with the
 thickness left out. The scene's Sun elevation follows the observer's opening angle, because
 the scene fixes the Sun by its illumination and phase angles. The results and figure are in
-the simulator report. A scene cannot draw the ring plane at a different opening angle from
-the one the navigator predicts, so the sweep does not measure the effect of an error in the
-opening angle.
+the simulator report. Because this sweep leaves the thickness unset, its frame and the navigator's
+prediction share the opening angle, so it does not measure the effect of an error in the
+opening angle. Below the thickness inclination, the renderer draws the plane at that
+inclination instead.
 
 .. Issue 1570
 
