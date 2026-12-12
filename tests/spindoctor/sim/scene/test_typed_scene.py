@@ -711,7 +711,7 @@ def test_parse_body_refuses_an_explicit_null() -> None:
 
 @pytest.mark.parametrize('key', ['illumination_angle', 'phase_angle'])
 def test_parse_body_refuses_a_lighting_key_naming_it(key: str) -> None:
-    """A body has no lighting of its own, so either angle is an unknown key."""
+    """A body takes its light from the scene Sun, so either angle is an unknown key."""
     entry = {'semi_a_px': 20.0, 'semi_b_px': 15.0, key: 30.0}
     with pytest.raises(SimSceneValidationError, match=rf"probe: unknown keys: \['{key}'\]"):
         parse_body(entry, source='probe')

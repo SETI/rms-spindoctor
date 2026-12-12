@@ -295,7 +295,7 @@ def build_oops_geometry(
         LinearPath((tuple(position), velocity), 0.0, 'SSB', frame=camera_id, path_id=body_id)
         illumination, phase = body.light_angles(nav_params.sun, (size_v, size_u))
         # oops finds the phase angle against the body's own tilted line to the observer,
-        # which body.light_angles has already allowed for, so the direction is turned back to the
+        # which body.light_angles has applied, so the direction is turned back to the
         # camera frame here.
         light_v, light_u, light_z = camera_frame_light(
             illumination,

@@ -666,8 +666,9 @@ as the stretch where the optical depth doubles. Draw a band as a ringlet, or cut
 sheet as a gap.
 
 The scene's ``sun`` section sets where the sunlight comes from. The rings and every body
-take their lighting from it, so a body has no lighting keys of its own and all the bodies
-in a scene are lit from the same direction. ``illumination_angle`` is the direction of
+take their lighting from it, so all the bodies in a scene are lit from the same
+direction, and a body that gives its own ``illumination_angle`` or ``phase_angle`` is
+refused. ``illumination_angle`` is the direction of
 the light on the image, in degrees: 0 is from the top of the frame and 90 from the right.
 ``phase_angle`` is the angle between the Sun and the camera, seen from the scene. Both
 default to 0, the Sun behind the camera.

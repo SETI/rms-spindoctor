@@ -5474,7 +5474,7 @@ one of these rules:
 - its equator is a circle, so ``semi_c_px`` equals ``semi_b_px`` and
   ``semi_a_px`` is the polar semi-axis.
 
-One Sun lights the planet and the rings, so the planet needs no lighting of its own.
+One Sun lights the planet and the rings, so the planet takes its light from the scene Sun.
 
 .. _sim-star-params:
 
