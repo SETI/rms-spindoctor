@@ -15,8 +15,9 @@ exposure_sec: 1.0
 # (mesh_lumpiness 0.1) while NavModelBodySimulated predicts mesh_lumpiness 0.0,
 # the zero-relief (ellipsoidal) limit of the same mesh.  Realizing the
 # ellipsoidal prediction as the smooth limit of the mesh keeps both silhouettes
-# on one renderer with a consistent axis/pose convention, so the residual is pure
-# shape mismatch rather than a renderer-convention skew.
+# on one mesh generator with a consistent axis/pose convention, so the residual is pure
+# shape mismatch rather than a convention skew.  The image is drawn by the rasterizer
+# and the prediction is cast by rays, so the two share no drawing code.
 #
 # The point is that the body still navigates despite the shape mismatch: the disc
 # correlation aligns the two filled silhouettes and the full ensemble recovers
@@ -73,7 +74,7 @@ expected:
   techniques:
     # The prediction is the smooth limit of the rendered lumpy mesh.  This error is the
     # cost of that mismatch: the disc correlation lands 0.84 px off and the limb fit
-    # 1.13 to 1.14 px off, and the blob (0.21 px off) carries little weight.  Measured
+    # 1.11 to 1.13 px off, and the blob (0.21 to 0.22 px off) carries little weight.  Measured
     # over the 24 truth draws with the body drawn as Janus.
     fused:
-      tolerance: {error_px: 0.874, worst_px: 0.874, spread_px: 0.009, margin_px: 0.18}
+      tolerance: {error_px: 0.871, worst_px: 0.871, spread_px: 0.009, margin_px: 0.18}

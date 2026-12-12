@@ -8,11 +8,11 @@ sweep_name: pose_disagreement
 # error grows with the disagreement, the curve that says a wrong-pose limb is
 # confidently wrong.  This is a degradation sweep, not an exact-recovery
 # invariant.  The walk skips the 60-85 deg band.  On this noise draw the limb
-# reads 5.79, 7.16, and 6.75 px off at 65, 70, and 75 deg and flags itself spurious
-# at 60, 80, 85, 95, and 100 deg.  On this noise draw it also flags the 55, 90, and
-# 110 deg steps; over 25 noise draws it flags the 55 deg step on 18, the 90 deg step
-# on 20, and the 110 deg step on 18, and never the 35 or 45 deg step.  The walk keeps
-# every step.  Measured 2026-12-03 with the body drawn as Janus.
+# reads 1.51, 2.58, and 6.71 px off at 60, 70, and 75 deg and flags itself spurious
+# at 65, 80, 85, 95, and 100 deg.  On this noise draw it also flags the 90 and 110 deg
+# steps; over 25 noise draws it flags the 90 deg step on 19 and the 110 deg step on
+# 17, and never the 35, 45, or 55 deg step.  The walk keeps every step.  Measured
+# 2026-12-12 with the ray-cast prediction.
 base_scene: phase_sweep_irregular_body/janus_pose_disagree.yaml
 parameters: [bodies.0.nav_override.pose_euler_deg.1]
 values: [35.0, 45.0, 55.0, 90.0, 110.0]

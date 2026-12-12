@@ -7,17 +7,18 @@ through a scene-supplied pose and rasterizes the shaded silhouette.  It is
 sim-only: the body's orientation is ground truth from the scene, not from
 SPICE.
 
-This module is deliberately shared between the image-side renderer
-(``spindoctor.sim.render.bodies.mesh``) and the navigator-side predicted-body
-renderer (``spindoctor.nav_model.simulated.body``): the mesh shape,
-pose, and rasterization conventions are idealized information both sides may
-know, and sharing one implementation guarantees that a scene's planted
-geometry error (via ``nav_override``) is the only difference between the
-rendered and the predicted silhouette.  Every function takes explicit
-geometry arguments; none reads the scene, so no truth-side information can
-cross the boundary here.  A body's :class:`MeshBodySpec` comes from
-:meth:`spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`, which reads only
-its idealized mesh keys.
+This module is shared by the image-side renderer (``spindoctor.sim.render.bodies.mesh``)
+and the navigator-side predicted-body renderer
+(``spindoctor.nav_model.simulated.predicted_body``): the mesh shape and pose are idealized
+information both sides may know.  The image side draws the mesh with the rasterizer,
+:func:`render_polyhedral_body`.  The navigator side casts rays at the same triangles with
+:func:`raycast_mesh_body_image`, which restates the pose and light conventions and draws
+with code of its own, so an error in the rasterizer's outline or placement
+shows as an offset between the frame and its prediction.  Every function takes explicit
+geometry arguments and none reads the scene, so no truth-side information crosses the
+boundary here.  A body's :class:`MeshBodySpec` comes from
+:meth:`spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`, which reads only its
+idealized mesh keys.
 
 The output contract matches the ellipsoid renderers (``render_ellipsoid_body`` on
 the image side, and ``ellipsoid_coverage`` on the
@@ -637,6 +638,17 @@ class MeshBodySpec:
     detail_octaves: int = 0
 
 
+def _mesh_from_spec(spec: MeshBodySpec) -> Mesh:
+    """Build the unit-radius mesh described by a :class:`MeshBodySpec`."""
+    return make_irregular_mesh(
+        n_lat=spec.n_lat,
+        n_lon=spec.n_lon,
+        lumpiness=spec.lumpiness,
+        seed=spec.seed,
+        detail_octaves=spec.detail_octaves,
+    )
+
+
 def mesh_projected_reach_px(semi_axes_px: tuple[float, float, float], spec: MeshBodySpec) -> float:
     """Return how far a mesh body reaches from its center in the image plane.
 
@@ -652,13 +664,7 @@ def mesh_projected_reach_px(semi_axes_px: tuple[float, float, float], spec: Mesh
     Returns:
         The largest image-plane distance of any vertex from the body center.
     """
-    mesh = make_irregular_mesh(
-        n_lat=spec.n_lat,
-        n_lon=spec.n_lon,
-        lumpiness=spec.lumpiness,
-        seed=spec.seed,
-        detail_octaves=spec.detail_octaves,
-    )
+    mesh = _mesh_from_spec(spec)
     semi_a, semi_b, semi_c = semi_axes_px
     verts_cam = stable_matmul3(
         mesh.vertices * np.array([semi_b, semi_a, semi_c]), _rotation_matrix(spec.pose_euler_deg).T
@@ -696,13 +702,7 @@ def render_mesh_body_image(
     Returns:
         The :class:`MeshBodyRender` on the ``size`` grid.
     """
-    mesh = make_irregular_mesh(
-        n_lat=spec.n_lat,
-        n_lon=spec.n_lon,
-        lumpiness=spec.lumpiness,
-        seed=spec.seed,
-        detail_octaves=spec.detail_octaves,
-    )
+    mesh = _mesh_from_spec(spec)
     return render_polyhedral_body(
         size=size,
         center=center,
@@ -713,6 +713,256 @@ def render_mesh_body_image(
         phase_angle=phase_angle,
         anti_aliasing=anti_aliasing,
         with_lit=with_lit,
+    )
+
+
+_RAY_GRID_CELL_PX = 2.0  # hash grid cell of the ray cast, pixels
+_RAY_BATCH = 20000  # rays tested per batch
+RAYCAST_LATTICE = 5  # rays per side on a limb pixel: odd, so never aligned with the rasterizer's
+
+
+def _camera_rotation(euler_deg: tuple[float, float, float]) -> NDArrayFloatType:
+    """Return the body-to-camera rotation for intrinsic X, Y, Z Euler angles in degrees.
+
+    This restates the pose convention and does not call the rasterizer's matrix helper,
+    so a slip in that helper shows as a disagreement between the two.
+
+    Parameters:
+        euler_deg: Body orientation as intrinsic X, Y, Z Euler angles, deg.
+
+    Returns:
+        The 3 x 3 rotation matrix ``Rz @ Ry @ Rx``.
+    """
+    ax, ay, az = (math.radians(a) for a in euler_deg)
+    rx = np.array(
+        [[1.0, 0.0, 0.0], [0.0, math.cos(ax), -math.sin(ax)], [0.0, math.sin(ax), math.cos(ax)]]
+    )
+    ry = np.array(
+        [[math.cos(ay), 0.0, math.sin(ay)], [0.0, 1.0, 0.0], [-math.sin(ay), 0.0, math.cos(ay)]]
+    )
+    rz = np.array(
+        [[math.cos(az), -math.sin(az), 0.0], [math.sin(az), math.cos(az), 0.0], [0.0, 0.0, 1.0]]
+    )
+    return np.asarray(stable_matmul3(stable_matmul3(rz, ry), rx), dtype=np.float64)
+
+
+def _dot_rows(left: NDArrayFloatType, right: NDArrayFloatType) -> NDArrayFloatType:
+    """Return the row dot products, in plain multiplies and adds that round the same on every CPU.
+
+    Parameters:
+        left: The ``(N, 3)`` left rows.
+        right: The ``(N, 3)`` right rows.
+
+    Returns:
+        The ``(N,)`` row dot products.
+    """
+    return np.asarray(
+        left[:, 0] * right[:, 0] + left[:, 1] * right[:, 1] + left[:, 2] * right[:, 2],
+        dtype=np.float64,
+    )
+
+
+class _TriangleCaster:
+    """A mesh's triangles in camera axes, hashed on a pixel grid, for orthographic rays.
+
+    The camera axes are ``x`` along u, ``y`` along v, and ``z`` toward the observer.
+    A ray runs along ``-z`` from above the body, and the nearest triangle that it crosses
+    is the one that it sees.  Every triangle is tested, whichever way it faces.
+
+    Parameters:
+        spec: The mesh shape and pose.
+        semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
+        illumination_angle: Image-plane light azimuth in radians (0 = top of the
+            image, pi / 2 = right).
+        phase_angle: Phase angle in radians.
+    """
+
+    def __init__(
+        self,
+        spec: MeshBodySpec,
+        semi_axes_px: tuple[float, float, float],
+        illumination_angle: float,
+        phase_angle: float,
+    ) -> None:
+        mesh = _mesh_from_spec(spec)
+        semi_a, semi_b, semi_c = semi_axes_px
+        camera = stable_matmul3(
+            mesh.vertices * np.array([semi_b, semi_a, semi_c]),
+            _camera_rotation(spec.pose_euler_deg).T,
+        )
+        tri = camera[mesh.faces]
+        self._origin = tri[:, 0]
+        self._edge1 = tri[:, 1] - tri[:, 0]
+        self._edge2 = tri[:, 2] - tri[:, 0]
+        normal = np.cross(self._edge1, self._edge2)
+        normal = normal / np.maximum(np.linalg.norm(normal, axis=1), 1e-12)[:, np.newaxis]
+        # Body-to-Sun direction in (u, v, toward-observer) axes.
+        sun = np.array(
+            [
+                math.sin(illumination_angle) * math.sin(phase_angle),
+                -math.cos(illumination_angle) * math.sin(phase_angle),
+                math.cos(phase_angle),
+            ]
+        )
+        self.face_cos = stable_matmul3(normal, sun)
+        self._ray_z = float(camera[:, 2].max()) + 1.0
+        # The hash grid, as sorted (cell, triangle) pairs with a start index per cell.
+        low = np.floor(tri[:, :, :2].min(axis=1) / _RAY_GRID_CELL_PX).astype(np.int64)
+        high = np.floor(tri[:, :, :2].max(axis=1) / _RAY_GRID_CELL_PX).astype(np.int64)
+        self._cell_min = low.min(axis=0)
+        self._cells = high.max(axis=0) - self._cell_min + 1
+        span_x = high[:, 0] - low[:, 0] + 1
+        count = span_x * (high[:, 1] - low[:, 1] + 1)
+        face = np.repeat(np.arange(len(tri)), count)
+        within = np.arange(int(count.sum())) - np.repeat(np.cumsum(count) - count, count)
+        cell_x = low[face, 0] + within % span_x[face] - self._cell_min[0]
+        cell_y = low[face, 1] + within // span_x[face] - self._cell_min[1]
+        key = cell_x * self._cells[1] + cell_y
+        order = np.argsort(key, kind='stable')
+        self._pair_face = face[order]
+        self._start = np.searchsorted(key[order], np.arange(self._cells[0] * self._cells[1] + 1))
+
+    def _cast_batch(self, x: NDArrayFloatType, y: NDArrayFloatType) -> NDArrayIntType:
+        """Cast a batch of rays and return the face seen by each ray, or -1 for a miss."""
+        count = len(x)
+        cell_x = np.floor(x / _RAY_GRID_CELL_PX).astype(np.int64) - self._cell_min[0]
+        cell_y = np.floor(y / _RAY_GRID_CELL_PX).astype(np.int64) - self._cell_min[1]
+        inside = (
+            (cell_x >= 0) & (cell_y >= 0) & (cell_x < self._cells[0]) & (cell_y < self._cells[1])
+        )
+        key = np.where(inside, cell_x * self._cells[1] + cell_y, 0)
+        per_ray = np.where(inside, self._start[key + 1] - self._start[key], 0)
+        ray = np.repeat(np.arange(count), per_ray)
+        within = np.arange(int(per_ray.sum())) - np.repeat(np.cumsum(per_ray) - per_ray, per_ray)
+        face = self._pair_face[self._start[key][ray] + within]
+        # Moller-Trumbore for a ray from (x, y, ray_z) along (0, 0, -1).
+        direction = np.array([0.0, 0.0, -1.0])
+        edge1, edge2 = self._edge1[face], self._edge2[face]
+        p_vec = np.cross(direction, edge2)
+        det = _dot_rows(edge1, p_vec)
+        usable = np.abs(det) > 1e-12
+        inv_det = np.where(usable, 1.0 / np.where(usable, det, 1.0), 0.0)
+        to_ray = np.stack([x[ray], y[ray], np.full(len(ray), self._ray_z)], axis=1)
+        to_ray -= self._origin[face]
+        bary_u = _dot_rows(to_ray, p_vec) * inv_det
+        q_vec = np.cross(to_ray, edge1)
+        bary_v = -q_vec[:, 2] * inv_det
+        dist = _dot_rows(edge2, q_vec) * inv_det
+        hit = usable & (bary_u >= 0) & (bary_v >= 0) & (bary_u + bary_v <= 1) & (dist > 0)
+        ray, face, dist = ray[hit], face[hit], dist[hit]
+        order = np.lexsort((dist, ray))
+        ray, face = ray[order], face[order]
+        first = np.ones(len(ray), dtype=bool)
+        first[1:] = ray[1:] != ray[:-1]
+        seen = np.full(count, -1, dtype=np.int64)
+        seen[ray[first]] = face[first]
+        return seen
+
+    def cast(self, x: NDArrayFloatType, y: NDArrayFloatType) -> NDArrayIntType:
+        """Cast rays through camera-plane points and return the face seen by each ray.
+
+        Parameters:
+            x: Ray positions along u, in pixels from the body center.
+            y: Ray positions along v, in pixels from the body center.
+
+        Returns:
+            The index of the nearest face each ray crosses, or -1 where it misses.
+        """
+        seen = np.full(len(x), -1, dtype=np.int64)
+        for start in range(0, len(x), _RAY_BATCH):
+            sl = slice(start, start + _RAY_BATCH)
+            seen[sl] = self._cast_batch(x[sl], y[sl])
+        return seen
+
+
+def _differs_from_neighbor(state: NDArrayIntType) -> NDArrayBoolType:
+    """Mark the pixels whose state differs from that of any of their eight neighbors.
+
+    Parameters:
+        state: The per-pixel integer state; the frame edge repeats its edge pixels.
+
+    Returns:
+        True where a neighbor's state is not the pixel's own.
+    """
+    padded = np.pad(state, 1, mode='edge')
+    rows, cols = state.shape
+    mixed = np.zeros(state.shape, dtype=bool)
+    for dv in range(3):
+        for du in range(3):
+            if (dv, du) != (1, 1):
+                mixed |= padded[dv : dv + rows, du : du + cols] != state
+    return mixed
+
+
+def raycast_mesh_body_image(
+    *,
+    size: tuple[int, int],
+    center: tuple[float, float],
+    semi_axes_px: tuple[float, float, float],
+    spec: MeshBodySpec,
+    illumination_angle: float = 0.0,
+    phase_angle: float = 0.0,
+    with_lit: bool = False,
+) -> MeshBodyRender:
+    """Render a mesh body by casting rays at its triangles, independently of the rasterizer.
+
+    One ray goes through each pixel center.  A pixel whose center ray disagrees with
+    any of its eight neighbors on hitting the body, or on the lit side against the
+    night side, lies on the limb or the terminator, and takes a regular
+    :data:`RAYCAST_LATTICE` by :data:`RAYCAST_LATTICE` lattice of rays instead.  Every
+    other pixel takes its center ray's face, flat shaded, with a coverage of 1 or 0.
+    The outline never meets the rasterizer's code or sampling: the triangles are placed
+    in continuous camera coordinates from the true center and tested for each ray by plane
+    intersection, with every face kept.  Only the mesh generator is shared, and the light and
+    Euler conventions are restated here.
+
+    Parameters:
+        size: ``(size_v, size_u)`` output image size in pixels.
+        center: ``(v, u)`` body center in pixel-corner coordinates.
+        semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
+        spec: The mesh shape and pose.
+        illumination_angle: Image-plane light azimuth in radians (0 = top).
+        phase_angle: Phase angle in radians.
+        with_lit: Whether to also find the lit pixels.
+
+    Returns:
+        The :class:`MeshBodyRender` on the ``size`` grid, with the same meaning for
+        each field as :func:`render_polyhedral_body` gives it.
+    """
+    caster = _TriangleCaster(spec, semi_axes_px, illumination_angle, phase_angle)
+    rows, cols = size
+    pix_u = np.tile(np.arange(cols), rows)
+    pix_v = np.repeat(np.arange(rows), cols)
+
+    def sample(at: NDArrayIntType, off_v: float, off_u: float) -> tuple[NDArrayFloatType, ...]:
+        """Cast one ray per listed pixel; return its hit, clipped cosine, and angle."""
+        seen = caster.cast(pix_u[at] + off_u - center[1], pix_v[at] + off_v - center[0])
+        hit = seen >= 0
+        cos = caster.face_cos[np.where(hit, seen, 0)]
+        return (
+            hit.astype(np.float64),
+            np.where(hit, np.clip(cos, 0.0, 1.0), 0.0),
+            np.where(hit, np.arccos(np.clip(cos, -1.0, 1.0)), 0.0),
+        )
+
+    every = np.arange(rows * cols)
+    covered, intensity, angle = sample(every, 0.5, 0.5)
+    rays = np.ones(rows * cols)
+    # 0 off the body, 1 on its night side, 2 on its lit side.
+    lit_state = np.where(covered > 0, np.where(intensity > 0, 2, 1), 0).reshape(size)
+    edge = np.nonzero(_differs_from_neighbor(lit_state).ravel())[0]
+    offsets = (np.arange(RAYCAST_LATTICE) + 0.5) / RAYCAST_LATTICE
+    lattice = [sample(edge, off_v, off_u) for off_v in offsets for off_u in offsets]
+    rays[edge] = len(lattice)
+    covered[edge], intensity[edge], angle[edge] = (sum(t[k] for t in lattice) for k in range(3))
+    lit = None
+    if with_lit:
+        # Mean angle of incidence over the covered rays, as a sum so an empty pixel stays out.
+        lit = ((covered > 0) & (angle < 0.5 * math.pi * covered)).reshape(size)
+    return MeshBodyRender(
+        intensity=_as_float64((intensity / rays).reshape(size)),
+        coverage=(covered / rays).reshape(size),
+        lit=lit,
     )
 
 

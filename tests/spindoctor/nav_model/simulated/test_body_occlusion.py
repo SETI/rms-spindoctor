@@ -354,14 +354,14 @@ def test_disc_coverage_is_zero_off_the_body() -> None:
 
 
 def test_disc_coverage_splits_a_limb_pixel() -> None:
-    """A pixel that the limb cuts in half has a coverage of 0.5.
+    """A pixel that the limb cuts in half has a coverage of 0.4.
 
     The radius-65 disc is centered at (110.0, 110.5), so its right limb runs through
-    the middle of column 175 on row 110: two of each subrow's four subpixel centers lie
-    inside it.
+    the middle of column 175 on row 110.  Two of each row of the pixel's five rays lie
+    inside it and the middle ray, on the limb, lies outside, so 10 of 25 rays hit.
     """
     disc = _disc_feature(limb_obs(), large_body(center_u=110.5))
-    assert _template_value(disc, 'template_coverage', (110, 175)) == 0.5
+    assert _template_value(disc, 'template_coverage', (110, 175)) == pytest.approx(0.4)
 
 
 # The nearer sibling's left limb at u = 115.5 cuts frame pixel (110, 115) in half,
@@ -406,7 +406,11 @@ def test_pixel_a_nearer_sibling_covers_in_part_keeps_the_far_light() -> None:
 
 
 def test_composite_keeps_the_far_share_of_a_half_hidden_pixel() -> None:
-    """The composite template holds the near light plus half the far light there."""
+    """The composite template holds the near light plus the far light the near body leaves.
+
+    The nearer sibling's coverage of the pixel is 0.4 (10 of 25 rays, as for any limb that
+    runs through the middle of a pixel), so the far body keeps 0.6 of its light there.
+    """
     far = large_body(range_km=700000.0)
     near = _half_hiding_sibling()
     far_disc = _disc_feature(limb_obs(), far, sibling_bodies=[near])
@@ -420,7 +424,8 @@ def test_composite_keeps_the_far_share_of_a_half_hidden_pixel() -> None:
             _HALF_HIDDEN_VU[1] + int(obs.extfov_margin_u),
         ]
     )
-    expected = _template_value(near_disc, 'template_img', _HALF_HIDDEN_VU) + 0.5 * (
+    near_share = _template_value(near_disc, 'template_coverage', _HALF_HIDDEN_VU)
+    expected = _template_value(near_disc, 'template_img', _HALF_HIDDEN_VU) + (1.0 - near_share) * (
         _template_value(far_disc, 'template_img', _HALF_HIDDEN_VU)
     )
     assert composite == pytest.approx(expected, rel=1e-12)

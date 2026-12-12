@@ -141,8 +141,8 @@ def _render_mesh_shape(
 
     The truth-side upgrades (shading mode, relief field) are part of the cache key
     of ``_render_mesh_shape_cached``; at their defaults ('flat', relief off) the
-    intensity is exactly the shared ``render_mesh_body_image`` result the navigator
-    predicts.
+    intensity is the rasterizer's flat-shaded drawing, which the navigator does not
+    share: it predicts the same body with a ray cast.
     """
     return render_polyhedral_body(
         size=shape,

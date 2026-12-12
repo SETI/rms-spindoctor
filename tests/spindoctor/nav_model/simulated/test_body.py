@@ -33,6 +33,9 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 
+# The most pixels on which the rasterized and the cast mask of one body may differ.
+_LIMB_SLIVER_BOUND = 8
+
 
 def _body_params(**overrides: Any) -> dict[str, Any]:
     """Centered mesh-body params for prediction and rendering.
@@ -129,13 +132,14 @@ def test_mesh_prediction_pose_disagreement_changes_mask() -> None:
 
 
 def test_mesh_prediction_matches_rendered_data() -> None:
-    """With identical params the predicted mesh is the rendered shape, pixel for pixel.
+    """With identical params the predicted mesh is the rendered shape, to limb slivers.
 
-    Both sides call the same mesh renderer, so this is a round trip: it pins
-    that the model passes the scene's params through unaltered and lands the
-    result on the same grid, and it is blind to a coordinate convention the
-    two sides get wrong together.  Being a round trip, it can be exact, and an
-    overlap ratio would only hide the pixels that a placement error moves.
+    The rasterizer draws the image and a ray cast draws the prediction, so the two
+    agree on every pixel except those on the limb where their sub-pixel samples
+    disagree about a sliver of coverage.  This pins that the model passes the scene's
+    params through unaltered and lands the result on the same grid: a placement error
+    of even a tenth of a pixel moves 48 pixels, far more than the bound of 8 allows.  The
+    masks differ on 4 pixels of 2282 as measured.
     """
     obs = small_obs()
     body = _mesh_params()
@@ -154,7 +158,7 @@ def test_mesh_prediction_matches_rendered_data() -> None:
     # The night side renders black, so the rendered shape is the body's mask in the
     # render truth, which covers every pixel the outline touches.
     rendered = meta['body_mask_map']['HYPERION']
-    assert np.array_equal(predicted, rendered)
+    assert int((predicted != rendered).sum()) <= _LIMB_SLIVER_BOUND
 
 
 def test_prediction_centers_on_the_center_the_scene_states() -> None:
