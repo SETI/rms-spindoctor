@@ -27,6 +27,8 @@ from typing import Any, cast
 import numpy as np
 import pytest
 from oops.backplane import Backplane
+from oops.frame import Frame
+from oops.path import Path as OopsPath
 from starcat import Star
 
 from spindoctor.config import IMAGE_LOGGER
@@ -838,3 +840,59 @@ def test_a_scene_without_rings_keeps_the_camera_distance() -> None:
     scene['bodies'][0]['range_km'] = 1.0e3
     obs = ObsSim.from_file('sim://no_rings', sim_params=scene)
     assert _camera_distance_px(obs) == pytest.approx(1.0 / _MAX_ANGULAR_SCALE)
+
+
+def test_a_ring_system_that_needs_a_camera_past_the_cap_registers_no_ring_plane(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An off-center system needing over 1e10 px gets no ring key and one log line."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['ring_system']['geometry'].update(center_u=-40000.0, opening_deg_obs=45.0, node_deg=0.0)
+    scene['bodies'][0].update(center_u=-40000.0, sub_observer_lat_deg=45.0)
+    set_log_levels(LogLevels(image='DEBUG', modules={'obs': 'DEBUG'}))
+    with IMAGE_LOGGER.open('IMAGE', level='DEBUG'):
+        obs = ObsSim.from_file('sim://past_cap', sim_params=scene)
+    out = capsys.readouterr().out
+    assert obs.oops_ring_key('SATURN') is None
+    assert out.count('Ring system not registered in oops') == 1
+    assert 'no more than 1e+10 px can be placed' in out
+
+
+def test_a_ring_system_within_the_cap_keeps_its_ring_key() -> None:
+    """The committed scene needs a camera inside the cap, so its ring plane is registered."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    obs = ObsSim.from_file('sim://within_cap', sim_params=scene)
+    assert obs.oops_ring_key('SATURN') is not None
+
+
+def test_an_off_axis_perspective_planet_and_ring_share_a_center_and_a_pole() -> None:
+    """The planet's oops center is the ring center and its oops pole is the ring pole."""
+    scene = _ring_scene('dense_rings/huygens_gap_catalog.yaml', planet='SATURN')
+    scene['bodies'] = [
+        {
+            'name': 'SATURN',
+            'center_v': 9743.98,
+            'center_u': -57776.427,
+            'semi_a_px': 30000.0,
+            'semi_b_px': 30000.0,
+            'semi_c_px': 30000.0,
+            'sub_observer_lat_deg': 18.0,
+            'rotation_z': 171.0,
+            'range_km': 333000.0,
+            'km_per_pixel': 2.0,
+            'illumination_angle': 86.921925,
+            'phase_angle': 40.0,
+        }
+    ]
+    obs = ObsSim.from_file('sim://off_axis', sim_params=scene)
+    planet_id = obs._oops_names['SATURN'].body
+    prefix = planet_id.split('_')[0]
+    planet_center = np.asarray(OopsPath.as_path(planet_id).event_at_time(0.0).pos.vals)
+    ring_center = np.asarray(OopsPath.as_path(f'{prefix}_RING_CENTER').event_at_time(0.0).pos.vals)
+    assert np.linalg.norm(planet_center - ring_center) < 1.0e-6
+    assert np.linalg.norm(planet_center) == pytest.approx(333000.0)
+    planet_frame = Frame.as_frame(f'{prefix}_FRAME0').transform_at_time(0.0)
+    planet_pole = np.asarray(planet_frame.matrix.vals)[2]
+    ring_frame = Frame.as_frame(f'{prefix}_RING_FRAME').transform_at_time(0.0)
+    ring_pole = np.asarray(ring_frame.matrix.vals)[2]
+    assert np.allclose(planet_pole, ring_pole, atol=1.0e-9)

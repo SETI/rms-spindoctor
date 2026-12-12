@@ -35,7 +35,8 @@ from spindoctor.obs.sim_oops_ring import (
     OopsRingNames,
     register_ring_system,
     ring_camera_distance_px,
-    ring_system_of,
+    ring_frame_rotation,
+    supported_ring_system,
 )
 from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
 from spindoctor.schema import parse
@@ -240,7 +241,11 @@ def build_oops_geometry(
     range.  A scene with a ring system moves the camera out to the distance
     ``ring_camera_distance_px`` gives, which sets the frame's angular scale and with it
     every body's distance; a ring system with a perspective projection takes its own
-    focal length.
+    focal length.  A ring system whose frame needs a camera past the largest distance
+    oops can place is left out (see ``supported_ring_system``), and the frame keeps the
+    simulated ring model.  A body sits its distance from the camera along the line of
+    sight through its pixel, as the ring center does, and the planet that carries the
+    ring has its pole turned with the ring pole.
 
     Parameters:
         nav_params: The navigator's view of the scene.
@@ -270,7 +275,7 @@ def build_oops_geometry(
             reference_km_per_pixel = body_scale
             has_reference = True
             break
-    ring = ring_system_of(nav_params)
+    ring = supported_ring_system(nav_params, size_v, size_u)
     max_scale = _MAX_ANGULAR_SCALE
     if ring is not None:
         assert ring.range_km is not None
@@ -309,13 +314,12 @@ def build_oops_geometry(
         distance = distances[index]
         center_v = body.center_v if body.center_v is not None else size_v / 2.0
         center_u = body.center_u if body.center_u is not None else size_u / 2.0
-        position = np.array(
-            [
-                (center_u - size_u / 2.0) * scale * distance,
-                (center_v - size_v / 2.0) * scale * distance,
-                distance,
-            ]
+        # The body sits `distance` from the camera along the line of sight through its
+        # pixel, the placement the ring center takes.
+        sight = np.array(
+            [(center_u - size_u / 2.0) * scale, (center_v - size_v / 2.0) * scale, 1.0]
         )
+        position = distance * sight / np.linalg.norm(sight)
         body_id = f'SIM{number}_BODY{index}'
         light_id = f'SIM{number}_LIGHT{index}'
         LinearPath((tuple(position), velocity), 0.0, 'SSB', frame=camera_id, path_id=body_id)
@@ -329,6 +333,11 @@ def build_oops_geometry(
         LinearPath((tuple(light), velocity), 0.0, 'SSB', frame=camera_id, path_id=light_id)
         Body(light_id, light_id, camera_id)  # type: ignore[no-untyped-call]
         pole, axis_b, axis_c = _body_axes(body)
+        if ring is not None and name.upper() == str(ring.planet).upper():
+            # The ring pole follows the line of sight to the ring center, so the planet
+            # that carries the ring turns with it.
+            turn = ring_frame_rotation(ring, scale, size_v, size_u)
+            pole, axis_b, axis_c = turn @ pole, turn @ axis_b, turn @ axis_c
         # oops puts the pole on its frame's z axis and draws the radii as (x, y, z).  The
         # y axis is minus semi-axis b to keep the frame right handed.
         frame_id = f'SIM{number}_FRAME{index}'

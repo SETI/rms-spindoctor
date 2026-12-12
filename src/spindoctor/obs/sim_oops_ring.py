@@ -9,9 +9,10 @@ navigator's view of the scene alone: the opening angle and node angle of the pub
 and scale place the ring center, and the scene's one Sun lights it.
 
 oops is a pinhole camera and the scene's renderer is orthographic, so the two agree only
-as the camera recedes.  :func:`ring_camera_distance_px` sets how far, and
-:func:`register_ring_system` places everything in the units of the frame's other bodies,
-which are km.
+as the camera recedes.  :func:`ring_camera_distance_px` sets how far,
+:func:`supported_ring_system` drops a system whose frame needs a camera beyond what
+double precision can place, and :func:`register_ring_system` places everything in the units
+of the frame's other bodies, which are km.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from oops.frame import Cmatrix
 from oops.path import LinearPath
 from oops.surface import RingPlane
 
+from spindoctor.config import IMAGE_LOGGER
 from spindoctor.sim.scene.idealized import IdealizedScene
 from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem
 from spindoctor.sim.shared.lighting import illumination_vector
@@ -37,17 +39,20 @@ __all__ = [
     'OopsRingNames',
     'register_ring_system',
     'ring_camera_distance_px',
+    'ring_frame_rotation',
     'ring_system_of',
+    'supported_ring_system',
 ]
 
 RING_EDGE_TOLERANCE_PX = 0.01
 """How far, in pixels, the pinhole camera may put the worst ring edge from the renderer's."""
 
 MAX_RING_CAMERA_DISTANCE_PX = 1.0e10
-"""The farthest the camera sits, in ring-plane pixels.
+"""The farthest the camera can sit, in ring-plane pixels.
 
-Positions of that size carry a double-precision rounding of about 1e-5 of a pixel, and
-the error budget is spent well before then for any scene whose frame meets the rule."""
+Positions of that size carry a double-precision rounding of about 1e-5 of a pixel.  A frame
+that needs a camera farther out than this cannot meet :data:`RING_EDGE_TOLERANCE_PX`, and
+:func:`supported_ring_system` gives it no ring plane in oops."""
 
 _RING_LIGHT_DISTANCE_FACTOR = 1.0e3
 """How many ring-center ranges away the ring system's Sun sits."""
@@ -130,8 +135,9 @@ def ring_camera_distance_px(ring: IdealizedRingSystem, size_v: int, size_u: int)
     is far enough away for its edges to land within :data:`RING_EDGE_TOLERANCE_PX` of the
     renderer's.  A plane open by B puts a ring-plane radius r about
     ``r**2 * sin(B) * cos(B) / D`` pixels off at distance D, so the distance is
-    ``r_max**2 * sin(B) * cos(B) / tolerance`` for the frame's largest radius, never over
-    :data:`MAX_RING_CAMERA_DISTANCE_PX`.
+    ``r_max**2 * sin(B) * cos(B) / tolerance`` for the frame's largest radius.  The value
+    is not capped: a frame that needs more than :data:`MAX_RING_CAMERA_DISTANCE_PX` is one
+    :func:`supported_ring_system` refuses.
 
     Parameters:
         ring: A system :func:`ring_system_of` returned.
@@ -149,7 +155,41 @@ def ring_camera_distance_px(ring: IdealizedRingSystem, size_v: int, size_u: int)
     opening = math.radians(ring.geometry.opening_deg_obs)
     radius = _max_radius_px(ring, size_v, size_u)
     needed = radius * radius * abs(math.sin(opening) * math.cos(opening)) / RING_EDGE_TOLERANCE_PX
-    return min(needed, MAX_RING_CAMERA_DISTANCE_PX)
+    return needed
+
+
+def supported_ring_system(
+    scene: IdealizedScene, size_v: int, size_u: int
+) -> IdealizedRingSystem | None:
+    """The scene's ring system when oops can hold it to the edge tolerance, else None.
+
+    A system :func:`ring_system_of` returns is dropped, with one log line giving the
+    distance the frame needs and the farthest that can be placed, when an orthographic
+    system needs a camera beyond :data:`MAX_RING_CAMERA_DISTANCE_PX`; the frame then
+    keeps the simulated ring model and registers no ring plane.  A perspective system
+    takes its own focal length and is never dropped here.
+
+    Parameters:
+        scene: The navigator's view of the scene.
+        size_v: Frame height, in pixels.
+        size_u: Frame width, in pixels.
+
+    Returns:
+        The ring system, or None when it has none oops can hold or its frame needs a
+        camera past the cap.
+    """
+    ring = ring_system_of(scene)
+    if ring is None or _is_perspective(ring):
+        return ring
+    needed = ring_camera_distance_px(ring, size_v, size_u)
+    if needed > MAX_RING_CAMERA_DISTANCE_PX:
+        IMAGE_LOGGER.warning(
+            f'Ring system not registered in oops: its edges need a camera {needed:.4g} px '
+            f'away to stay within {RING_EDGE_TOLERANCE_PX} px, and no more than '
+            f'{MAX_RING_CAMERA_DISTANCE_PX:.4g} px can be placed'
+        )
+        return None
+    return ring
 
 
 def _ring_axes(
@@ -181,6 +221,52 @@ def _ring_axes(
     return axis_x, axis_y, pole
 
 
+def ring_sight(ring: IdealizedRingSystem, scale: float, size_v: int, size_u: int) -> NDArrayAnyType:
+    """The unit line of sight from the camera to the ring center.
+
+    Parameters:
+        ring: A system :func:`ring_system_of` returned.
+        scale: The frame's angular scale, in radians per pixel.
+        size_v: Frame height, in pixels.
+        size_u: Frame width, in pixels.
+
+    Returns:
+        The unit vector in the camera frame, ``(u, v, boresight)``, through the ring
+        center's pixel.
+    """
+    center_v, center_u = ring.geometry.center_vu((size_v, size_u))
+    sight = np.array([(center_u - size_u / 2.0) * scale, (center_v - size_v / 2.0) * scale, 1.0])
+    unit: NDArrayAnyType = sight / float(np.linalg.norm(sight))
+    return unit
+
+
+def ring_frame_rotation(
+    ring: IdealizedRingSystem, scale: float, size_v: int, size_u: int
+) -> NDArrayAnyType:
+    """The turn that carries the ring frame's on-axis axes onto its off-axis axes.
+
+    The ring pole follows the line of sight to the ring center, so a ring center off the
+    boresight tips the pole.  The planet that carries the ring applies this turn to its
+    own pole and semi-axes, which keeps its pole equal to the ring pole.
+
+    Parameters:
+        ring: A system :func:`ring_system_of` returned.
+        scale: The frame's angular scale, in radians per pixel.
+        size_v: Frame height, in pixels.
+        size_u: Frame width, in pixels.
+
+    Returns:
+        The 3 x 3 rotation matrix, which is the identity for a ring center on the
+        boresight.
+    """
+    geometry = ring.geometry
+    args = (geometry.opening_deg_obs, geometry.node_deg or 0.0)
+    on_axis = np.array(_ring_axes(*args, np.array([0.0, 0.0, 1.0])))
+    off_axis = np.array(_ring_axes(*args, ring_sight(ring, scale, size_v, size_u)))
+    turn: NDArrayAnyType = off_axis.T @ on_axis
+    return turn
+
+
 def register_ring_system(
     ring: IdealizedRingSystem,
     scene: IdealizedScene,
@@ -198,8 +284,10 @@ def register_ring_system(
     The ring plane is a ``RingPlane`` on a path at the ring center, in a frame whose
     third axis is the pole and whose first axis is the ascending node, both from the
     published geometry.  The planet is the scene's ellipsoid body of that name, which
-    carries the ring plane as its ``ring_body``; the scene's validation keeps its pole
-    equal to the ring pole.  Lengths are km: one ring-plane pixel is
+    carries the ring plane as its ``ring_body``.  The planet's center and the ring center sit
+    at the same distance along the same line of sight, and the planet's axes are turned by
+    :func:`ring_frame_rotation`, so its pole is the ring pole off the boresight as on it.
+    Lengths are km: one ring-plane pixel is
     ``km_per_pixel`` km at the ring center, so a backplane reads radii in km.
 
     Parameters:
@@ -221,9 +309,7 @@ def register_ring_system(
     assert ring.km_per_pixel is not None
     km_per_pixel = float(ring.km_per_pixel)
     geometry = ring.geometry
-    center_v, center_u = geometry.center_vu((size_v, size_u))
-    sight = np.array([(center_u - size_u / 2.0) * scale, (center_v - size_v / 2.0) * scale, 1.0])
-    sight /= np.linalg.norm(sight)
+    sight = ring_sight(ring, scale, size_v, size_u)
     distance = km_per_pixel / scale
     position = distance * sight
     axis_x, axis_y, pole = _ring_axes(geometry.opening_deg_obs, geometry.node_deg or 0.0, sight)

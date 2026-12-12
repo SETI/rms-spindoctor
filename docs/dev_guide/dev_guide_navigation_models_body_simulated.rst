@@ -99,14 +99,21 @@ camera recedes. For a plane open by an angle B, a ring-plane radius of r pixels 
 the reciprocal of the frame's angular scale. The observation sets D for each frame to
 ``100 * r_max**2 * sin(B) * cos(B)``, with ``r_max`` the largest ring-plane radius any corner
 of the frame reaches, so the worst edge is within 0.01 px of the renderer's. D is never below the
-distance a frame without rings has, ``1e5`` pixels, and never above ``1e10``, where
-double-precision positions limit it to about ``1e-5`` px. The frame's angular scale and the
+distance a frame without rings has, ``1e5`` pixels. Above ``1e10`` pixels, double-precision
+positions are good to only about ``1e-5`` px, so a frame that needs more than ``1e10`` cannot
+meet the 0.01 px tolerance: the observation registers no ring plane for it, logs one line
+giving the distance the frame needs and the ``1e10`` limit, and answers None from
+``oops_ring_key``, so the frame keeps the simulated ring model. A ring center far off the
+frame needs such a distance, because ``r_max`` grows with the offset. The frame's angular scale and the
 distance of every body follow from D, so a farther camera moves every body of the frame.
 On ``saturn_ring_shadow_wac`` D is 2.2e7 pixels, and the SATURN limb altitude moves by a
 median of 0.002 px relative to the same frame with the camera at ``1e5`` pixels. A ring
 system with ``projection: perspective`` is a pinhole camera in the renderer too, so it
 takes its own focal length, ``range_km`` over ``km_per_pixel``, and oops matches the
-renderer's map to rounding.
+renderer's map to rounding. Every body sits its distance from the camera along the line of
+sight through its pixel, which is where the ring center sits, so the planet's center is the
+ring center. The planet's pole is turned by the same rotation that tips the ring pole toward
+the ring center's line of sight, so the two poles agree off the boresight as on it.
 
 The production model assumes the Lambert law. A body drawn with another law (the default
 simulated law is ``lunar_lambert``, and ``lommel_seeliger``, which is brightest at the limb, is
