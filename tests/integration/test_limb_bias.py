@@ -82,6 +82,79 @@ def test_photometric_law_mismatch_pulls_the_limb_fit() -> None:
     assert errors[1] > errors[0] + 0.3
 
 
+def test_harness_refuses_a_scene_with_the_simulated_body_model() -> None:
+    """A mesh body builds only the simulated body model, so the measurement is refused."""
+    scene = build_body_scene(
+        diameter_px=120.0, phase_deg=30.0, illumination_deg=0.0, offset_vu=(0.0, 0.0)
+    )
+    scene['bodies'][0]['shape_model'] = 'polyhedral_mesh'
+    with pytest.raises(ValueError, match='production NavModelBody'):
+        measure_sim_limb_bias(scene)
+
+
+def test_silhouette_comparison_refuses_the_simulated_body_model() -> None:
+    """The silhouette comparison refuses a scene whose body model is the simulated one."""
+    scene = build_body_scene(
+        diameter_px=120.0, phase_deg=0.0, illumination_deg=0.0, offset_vu=(0.0, 0.0)
+    )
+    scene['bodies'][0]['shape_model'] = 'polyhedral_mesh'
+    with pytest.raises(ValueError, match='production NavModelBody'):
+        compare_model_to_render(scene, 'RHEA')
+
+
+# Measured over 24 draws of each phase (the scene seed, random_seed 101 to 1515 in steps of
+# 101, and noise_seed 2101 to 2808 in steps of 101) for a 160 px sphere lit from 25 degrees
+# and planted at (0.3, 0.3): the limb fit's signed (dv, du) error range plus a margin of
+# max(0.05 px, spread / 5).  These bands hold for that one planted offset only; at 90 degrees
+# the error changes by up to 0.6 px with the planted sub-pixel offset (see the second table
+# in the simulator guide and the test below).
+_HIGH_PHASE_BANDS_PX = {
+    60.0: ((-0.371, -0.265), (-0.075, 0.051)),
+    90.0: ((-0.376, -0.269), (-0.073, 0.064)),
+    120.0: ((-0.383, -0.254), (0.014, 0.198)),
+    135.0: ((-0.375, -0.265), (0.110, 0.244)),
+}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize('phase_deg', sorted(_HIGH_PHASE_BANDS_PX))
+def test_limb_bias_at_high_phase_stays_in_its_measured_band(phase_deg: float) -> None:
+    """The limb fit's signed error at phase 60 to 135 degrees stays in its measured band."""
+    scene = build_body_scene(
+        diameter_px=160.0, phase_deg=phase_deg, illumination_deg=25.0, offset_vu=(0.3, 0.3)
+    )
+    sample = measure_sim_limb_bias(scene)
+    assert sample.error_vu is not None
+    (v_lo, v_hi), (u_lo, u_hi) = _HIGH_PHASE_BANDS_PX[phase_deg]
+    assert v_lo < sample.error_vu[0] < v_hi
+    assert u_lo < sample.error_vu[1] < u_hi
+
+
+# The same rule at 90 degrees for other planted offsets: the measured range over the same 24
+# draws plus a margin of max(0.05 px, spread / 5), keyed by the planted (dv, du).
+_OFFSET_BANDS_90_PX = {
+    (0.0, 0.0): ((-0.071, 0.040), (0.050, 0.166)),
+    (-0.3, 0.0): ((-0.645, -0.537), (-0.016, 0.089)),
+    (0.0, 0.3): ((-0.100, 0.004), (0.452, 0.583)),
+}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize('offset_vu', sorted(_OFFSET_BANDS_90_PX))
+def test_limb_bias_at_90_degrees_depends_on_the_planted_offset(
+    offset_vu: tuple[float, float],
+) -> None:
+    """The limb fit's signed error at 90 degrees phase stays in the band for its offset."""
+    scene = build_body_scene(
+        diameter_px=160.0, phase_deg=90.0, illumination_deg=25.0, offset_vu=offset_vu
+    )
+    sample = measure_sim_limb_bias(scene)
+    assert sample.error_vu is not None
+    (v_lo, v_hi), (u_lo, u_hi) = _OFFSET_BANDS_90_PX[offset_vu]
+    assert v_lo < sample.error_vu[0] < v_hi
+    assert u_lo < sample.error_vu[1] < u_hi
+
+
 @pytest.mark.integration
 def test_sim_limb_navigation_recovers_offset() -> None:
     """The limb technique recovers a planted offset to better than one pixel."""
