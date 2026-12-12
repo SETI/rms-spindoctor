@@ -721,7 +721,17 @@ class ObsSim(ObsSnapshotInst):
         return new_obs, truth
 
     def star_min_usable_vmag(self) -> float:
-        return 0.0
+        """Returns the brightest camera magnitude of a catalog star the star model uses.
+
+        A real camera's value is 0.0, a catalog cut that leaves out the brightest stars.
+        The simulated camera has no such cut: the scene states every star it holds, and a
+        bright one that the renderer saturates is flagged by the saturation mask, not
+        removed from the catalog.
+
+        Returns:
+            ``-inf``, so that no scene star is too bright.
+        """
+        return -math.inf
 
     def star_max_usable_vmag(self) -> float:
         """Returns the faintest camera magnitude of a catalog star the star model uses.

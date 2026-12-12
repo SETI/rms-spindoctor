@@ -81,7 +81,8 @@ def general_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     """The value used by the renderer for each general key that it derives from another.
 
     The detector noise follows the random seed while the scene leaves ``noise_seed``
-    out.  Every other general key falls back to its declared default.
+    out, and the star smear is the zero vector while the scene leaves it out.  Every other
+    general key falls back to its declared default.
 
     Parameters:
         scene: A scene mapping.
@@ -93,7 +94,8 @@ def general_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
         typed = parse_scene(scene)
     except SimSceneValidationError:
         return {}
-    return {'noise_seed': typed.random_seed}
+    smear = (0.0, 0.0) if typed.star_smear is None else typed.star_smear
+    return {'noise_seed': typed.random_seed, 'star_smear': smear}
 
 
 def build_general_panel(

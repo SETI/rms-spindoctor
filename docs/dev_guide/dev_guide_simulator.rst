@@ -6457,7 +6457,7 @@ Every body path, light, and body frame sits in that camera frame, so a body is p
 it would be with the boresight on the frame's third axis. A scene star's catalog pixel
 becomes a sky position through the same camera, and the position returns to its pixel
 through production's projection to a few parts in ``1e7`` of a pixel (the observer's
-reference speed of 1 micrometer per second leaves a stellar aberration of that size). The
+reference speed of 1 millimeter per second leaves a stellar aberration of that size). The
 information boundary holds for the catalog: it is built from ``obs.nav_params`` alone, and
 a test builds the observation from scenes with wild truth keys and shows the catalog does
 not change. In tests the scene is usually driven directly:

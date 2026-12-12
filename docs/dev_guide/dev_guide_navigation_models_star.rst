@@ -15,8 +15,10 @@ ring annulus, and emits one
 per star that is at least as bright as the limiting magnitude and whose conflict flags
 allow it.
 
-The orchestrator builds exactly one instance of this model per observation regardless of
-scene content; star navigation is the universal fallback when other navigation paths fail.
+The orchestrator builds one instance of this model for each observation that names at
+least one star catalog, which is every real frame and every simulated frame whose scene
+holds navigator-visible stars; star navigation is the universal fallback when other
+navigation paths fail.
 
 Theory
 ======
@@ -430,7 +432,9 @@ catalogs a frame queries come from
 frame answers with the UCAC4, Tycho-2, and YBSC readers and the configured list. A
 simulated frame (:class:`~spindoctor.obs.obs_inst_sim.ObsSim`) answers with the catalog
 ``sim`` alone, so it never falls back to a real catalog, and no packaged configuration
-names ``sim``.
+names ``sim``. A scene without navigator-visible stars answers with no catalog, and
+:meth:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars.applies_to` then gives
+that frame no star model.
 
 The ``sim`` catalog (:class:`~spindoctor.obs.sim_star_catalog.SimStarCatalog`) holds the
 scene's navigator-visible stars, which are the idealized keys of each ``stars`` entry: the

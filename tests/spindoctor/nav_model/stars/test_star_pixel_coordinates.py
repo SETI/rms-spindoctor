@@ -334,3 +334,12 @@ def test_a_scene_star_predicts_where_the_renderer_draws_it(tmp_path: Path) -> No
     assert measured is not None
     assert predicted[0] == pytest.approx(measured[0], abs=_RENDER_CENTROID_TOL_PX)
     assert predicted[1] == pytest.approx(measured[1], abs=_RENDER_CENTROID_TOL_PX)
+
+
+def test_a_scene_star_brighter_than_magnitude_zero_yields_a_star_feature(tmp_path: Path) -> None:
+    """A negative-magnitude scene star is not cut as too bright; it gives a STAR feature."""
+    entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': -1.0}
+    obs = ObsSim.from_file(str(tmp_path / 'bright_star.yaml'), sim_params=_scene_with_star(entry))
+    model = NavModelStars('stars', obs)
+    model.create_model()
+    assert len(model.stars) == 1

@@ -13,11 +13,12 @@ simulated frames, mostly Cassini NAC frames with a few Voyager ISS ones, and non
 real-frame accuracy. A recovery on a clean frame is a self-consistency floor, except where
 a body shades differently from the navigator's template (see below); a sweep that plants a
 deliberate mismatch (a shape, a ring orbit, a PSF, a haze altitude) measures sensitivity
-to that one mismatch. On a simulated frame the navigator's body and ring models are
+to that one mismatch. On a simulated frame the navigator's ring and mesh-body models are
 simulated counterparts that share the renderer's geometry, point-spread function, and ring
-projection; the production models that navigate real frames never run for them. The star
-model is the production one, which reads the scene's stars from a simulated star catalog
-and smears them by the scene's star smear. The simulated body and ring models do not
+projection; the production models that navigate real frames never run for them. An
+ellipsoid body is the exception: the production body model navigates it. The star model
+is the production one, which reads the scene's stars from a simulated star catalog
+and smears them by the scene's star smear. The navigator's body and ring models do not
 share the renderer's body shading. A body renders with the lunar-Lambert law unless its
 scene states another, and the navigator's body template shades with the Lambert law. Below
 about 104 degrees phase the two laws differ, so there a clean recovery measures the

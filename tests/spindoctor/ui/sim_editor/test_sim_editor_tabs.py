@@ -242,3 +242,10 @@ def _ring(model: Any) -> Any:
 # ---------------------------------------------------------------------------
 # Scene positions: the editor's own coordinate system
 # ---------------------------------------------------------------------------
+
+
+def test_an_unset_star_smear_shows_the_zero_vector(model: Any) -> None:
+    """While the scene leaves star_smear out, its row shows the zero smear the renderer uses."""
+    model.apply_scene(dict(_SCENE))
+    model._general_panel.show_effective(model.sim_params)
+    assert _row(model._general_panel, 'star_smear').editor.value() == [0.0, 0.0]
