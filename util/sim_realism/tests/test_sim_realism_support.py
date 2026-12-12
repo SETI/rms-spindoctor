@@ -1,6 +1,6 @@
 """Tests of the realism match's shared feature extraction: which limbs give FOM 3 widths.
 
-The frames are built in memory, so nothing here reads holdings.  CI runs the file.
+The frames are built in memory, so the tests read from memory, and CI runs the file.
 """
 
 from __future__ import annotations

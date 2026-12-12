@@ -1,7 +1,7 @@
 """Tests of what the realism match takes from the largest body of a real frame.
 
 The real frame here is a stand-in: its offset backplane is a sphere's analytic angles at
-the image's pixels, so nothing reads holdings or SPICE.  CI runs the file.
+the image's pixels, so the test reads from the image alone, and CI runs the file.
 """
 
 from __future__ import annotations

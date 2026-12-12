@@ -7,8 +7,8 @@ rendered output must regenerate them in the same change.  This module
 enforces that rule mechanically: it regenerates every gallery image into a
 temporary directory and asserts each committed PNG matches its fresh
 counterpart, failing with the list of stale files and the regeneration command
-to run.  A match is byte-identical, or the same size with no pixel channel
-differing by more than one gray level on at most 2% of the pixels; that
+to run.  A match is byte-identical, or the same size with every pixel channel
+within one gray level on at most 2% of the pixels; that
 tolerance absorbs the rounding that differs between platforms in the
 shadowed-ring image, and any larger change is stale.
 
