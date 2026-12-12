@@ -537,14 +537,13 @@ def test_full_parameter_round_trip(
                     },
                 }
             ],
+            'star_smear': [1.0, -2.0],
             'stars': [
                 {
                     'name': 'S',
                     'v': 30.0,
                     'u': 40.0,
                     'vmag': 6.0,
-                    'move_v': 1.0,
-                    'move_u': -2.0,
                     'catalog_name': 'UCAC4',
                 }
             ],
@@ -575,7 +574,7 @@ def test_full_parameter_round_trip(
     assert body['km_per_pixel'] == 5.0
     assert body['nav_override']['shape_model'] == 'ellipsoid'
     star = p['stars'][0]
-    assert star['move_v'] == 1.0
+    assert p['star_smear'] == [1.0, -2.0]
     assert star['catalog_name'] == 'UCAC4'
 
 

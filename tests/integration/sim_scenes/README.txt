@@ -124,7 +124,7 @@ backplane, and star-record code underneath already use, so a position written
 here is the same number those read.
 
 Displacements carry no origin convention and need no such care: offset_v /
-offset_u, move_v / move_u, catalog_error_v / catalog_error_u, and a
+offset_u, star_smear, catalog_error_v / catalog_error_u, and a
 companion's sep_px are differences between two positions.
 
 The planted offset_rotation_deg is a roll of the camera about its boresight.
@@ -148,7 +148,7 @@ turns each body about its own center by the same angle: its outline
 (illumination_angle), and everything drawn on it -- craters, relief, albedo
 texture, bands and storms, transiting moons and their shadows, and the haze
 with its clouds.  It adds to the ring system's node_deg, which turns every
-ring feature with it.  It turns each star's smear track (move_v / move_u),
+ring feature with it.  It turns the stars' smear track (star_smear),
 its companion's offset, and its catalog error.  It turns the motion smear in
 the optics block, which is the scene drifting across the detector, and a
 linear stray-light ramp, which rises toward a bright source beyond the field

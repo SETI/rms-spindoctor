@@ -318,6 +318,7 @@ def _render_point_sources(
         catalog_scatter_px=float(declared_value(scene, 'star_catalog_scatter_px')),
         catalog_scatter_seed=streams.catalog_scatter,
         margin=frame.margin,
+        smear_vu=(0.0, 0.0) if scene.star_smear is None else scene.star_smear,
     )
     return star_list, star_info
 

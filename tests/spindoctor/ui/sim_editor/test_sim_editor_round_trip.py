@@ -269,6 +269,7 @@ _FULL_SCENE: dict[str, Any] = {
             }
         ],
     },
+    'star_smear': [1.0, -2.0],
     'stars': [
         {
             'name': 'S1',
@@ -277,9 +278,6 @@ _FULL_SCENE: dict[str, Any] = {
             'u': 40.0,
             'vmag': 6.0,
             'spectral_class': 'G2',
-            'move_v': 1.0,
-            'move_u': -2.0,
-            'psf_size': [11, 11],
         },
         {
             # A non-navigable confounder star carrying every truth-side star key:

@@ -1,7 +1,7 @@
 """The scene panels of the General tab.
 
 The scalar keys at the top level of the scene (image size, planted offset and roll,
-exposure, seeds, camera, timing, and the star catalog scatter), the Sun, the
+exposure, seeds, camera, timing, the star catalog scatter, and the star smear), the Sun, the
 background sky, the planted spacecraft-ephemeris error, and the test-only expected
 outcome.  Each panel
 is generated from the scene's field table.  The tab also holds :class:`PsfPreview`, an
@@ -43,6 +43,7 @@ GENERAL_KEYS = (
     'random_seed',
     'noise_seed',
     'star_catalog_scatter_px',
+    'star_smear',
     'fit_camera_rotation',
     'midtime_utc',
     'closest_planet',

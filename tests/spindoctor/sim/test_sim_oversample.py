@@ -388,10 +388,10 @@ def test_oversample_star_records_are_detector_scale() -> None:
     """The truth star records return to detector units alongside star_info.
 
     At oversample 4 the radiance stage builds the records from os-scaled scene
-    entries, so the downsample must rescale them (position, motion vector, PSF
-    window) or they disagree with the detector-unit ``star_info`` entries by a
-    factor of the oversample.  A record's position is the scene's own pixel corner coordinates,
-    so it comes back the number the scene stated.
+    entries, so the downsample must rescale their position or they disagree with the
+    detector-unit ``star_info`` entries by a factor of the oversample.  A record's
+    position is the scene's own pixel corner coordinates, so it comes back the number the
+    scene stated.
     """
     scene = frame_scene(
         size=60,
@@ -401,15 +401,12 @@ def test_oversample_star_records_are_detector_scale() -> None:
         offset_u=-1.0,
         noise=quiet_noise(),
         detector=zero_bias(),
-        stars=[star_entry(20.5, 24.5, 5.0, move_v=2.0, move_u=-4.0, psf_size=[11, 11])],
+        stars=[star_entry(20.5, 24.5, 5.0)],
     )
     _, meta = render_scene(scene)
     star = meta['stars'][0]
     assert star.v == 20.5
     assert star.u == 24.5
-    assert star.move_v == 2.0
-    assert star.move_u == -4.0
-    assert star.psf_size == (11, 11)
     # The records agree with the detector-unit hit-test entries: the rendered
     # center is the pixel the record's catalog position lands on, plus the
     # planted offset.  The hit-test entry reports where in the array the star
@@ -423,25 +420,6 @@ def test_oversample_star_records_are_detector_scale() -> None:
     # the downsample's divide lands exactly at the editor's 1-px click floor.
     assert info['psf_half_v'] == 1.0
     assert info['psf_half_u'] == 1.0
-
-
-def test_oversample_defaulted_psf_size_survives_the_round_trip() -> None:
-    """A star with no explicit psf_size keeps the default window at oversample 4.
-
-    The radiance stage materializes and scales the record builder's default
-    window alongside the explicit entries, so the downsample's divide returns
-    it to the default detector-pixel size instead of (11 // os, 11 // os).
-    """
-    scene = frame_scene(
-        size=60,
-        seed=3,
-        oversample=4,
-        noise=quiet_noise(),
-        detector=zero_bias(),
-        stars=[star_entry(20.5, 24.5, 5.0)],
-    )
-    _, meta = render_scene(scene)
-    assert meta['stars'][0].psf_size == (11, 11)
 
 
 def test_optics_scene_renders_deterministically() -> None:
