@@ -87,7 +87,12 @@ def test_a_star_behind_a_crescents_unlit_side_is_hidden(extra: dict[str, Any]) -
     """A star behind the dark side of a 150 degree crescent adds no light."""
     crescent = _body(**extra)
     sun = {'illumination_angle': 0.0, 'phase_angle': 150.0}
-    assert _star_light(_scene(crescent, sun=sun), 76.5, 64.5) == 0.0
+    scene = _scene(crescent, sun=sun)
+    image, meta = render_scene(scene)
+    sky, _meta = render_scene(_scene(sun=sun))
+    assert bool(meta['body_masks'][0][76, 64])
+    assert image[76, 64] == sky[76, 64]
+    assert _star_light(scene, 76.5, 64.5) == 0.0
 
 
 def _relief_outline_pixel(kind: str) -> tuple[int, int]:

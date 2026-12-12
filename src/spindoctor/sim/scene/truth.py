@@ -828,7 +828,7 @@ class Scene(IdealizedScene):
 
 
 #: How far, in degrees or pixels, a ring planet's stated pose, center, or lighting may
-#: stray from the value the ring system gives it.
+#: stray from the value supplied by the ring system.
 _PLANET_TOLERANCE = 1.0e-6
 
 

@@ -244,6 +244,20 @@ def test_disc_lit_fraction_floor_matches_the_spice_backed_body_model(phase_angle
     assert simulated == spice
 
 
+@pytest.mark.parametrize(('phase_angle', 'expected'), [(30.0, True), (140.0, False)])
+def test_disc_is_present_at_a_high_lit_fraction_and_absent_at_a_low_one(
+    phase_angle: float, expected: bool
+) -> None:
+    """BODY_DISC is emitted at 30 deg phase and withheld at 140 deg."""
+    obs = limb_obs(phase_angle=phase_angle)
+    model = NavModelBodySimulated(
+        'body', obs, 'RHEA', large_body(km_per_pixel=1000.0), sun=obs.nav_params.sun
+    )
+    model.create_model()
+    features = model.to_features(bare_nav_context(obs))
+    assert ('BODY_DISC' in [f.feature_type.name for f in features]) is expected
+
+
 def test_visible_lit_fraction_is_the_lit_share_of_the_disc() -> None:
     """A sphere at 90 deg phase shows half its disc lit."""
     obs = limb_obs(phase_angle=90.0)

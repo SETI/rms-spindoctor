@@ -2902,8 +2902,9 @@ seed from the body's identity. The renderer builds them with
 The stage also writes each body's entry in the render truth. The entry starts as a
 copy of the scene entry. Under a planted roll the entry is the turned one, and the
 angles the roll turns (``rotation_z`` or ``pose_euler_deg``, and the light's
-``illumination_angle`` and ``phase_angle`` from the Sun) are always present: one the scene leaves out
-carries its default turned by the roll. The stage then puts in the render-grid centers
+``illumination_angle`` from the Sun) are always present: one left out of the scene
+carries its default turned by the roll. The light's ``phase_angle`` from the Sun is also
+always present, and the roll leaves it unchanged. The stage then puts in the render-grid centers
 and axes, fills in the name and range when the scene leaves them out, and, for a mesh
 body, adds the pose scatter it drew.
 

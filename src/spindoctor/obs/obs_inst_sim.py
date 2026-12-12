@@ -220,9 +220,9 @@ def build_oops_geometry(
 ) -> OopsGeometry:
     """Registers a camera, an observer, and each ellipsoid body with its light, in oops.
 
-    Every value comes from the navigator's view of the scene.  A body's light is the
-    scene Sun's, or the body's own stated angles (see
-    :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light_angles`).  One angular scale holds
+    Every value comes from the navigator's view of the scene.  Each body's light comes
+    from the scene Sun, through
+    :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light_angles`.  One angular scale holds
     for the frame.  The first body with a scale in km per pixel fixes it, the scene's own
     or the body-shape table's (see :func:`_body_km_per_pixel`): the body's range is its
     distance and the frame's scale is the angle that spans that scale at that distance.

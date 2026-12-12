@@ -22,12 +22,12 @@ _SIZE = 64
 
 
 def _ellipsoid(**keys: Any) -> dict[str, Any]:
-    """A sphere 40 px across at 30 deg phase, lit from the upper right."""
+    """The geometry of a sphere 40 px across, centered in the frame."""
     return disc_body(32.0, 32.0, 20.0, **keys)
 
 
 def _mesh(**keys: Any) -> dict[str, Any]:
-    """A lumpy mesh body 40 px across at 30 deg phase."""
+    """The geometry of a lumpy mesh body 40 px across."""
     return _ellipsoid(shape_model='polyhedral_mesh', mesh_lumpiness=0.3, **keys)
 
 
@@ -39,7 +39,10 @@ def _hazy(**keys: Any) -> dict[str, Any]:
 def _drawn(
     body: dict[str, Any], *, illumination: float = 40.0, phase: float = 30.0
 ) -> tuple[NDArrayFloatType, dict[str, Any]]:
-    """The body drawn alone into a black frame, with the body's render info."""
+    """The body drawn alone into a black frame, with the body's render info.
+
+    The light defaults to 40 deg illumination angle and 30 deg phase angle.
+    """
     clear_ellipsoid_shape_caches()
     image = np.zeros((_SIZE, _SIZE))
     _mask, info = render_single_body(
