@@ -5395,7 +5395,7 @@ Star parameters
 
 Each entry of ``stars`` is a mapping. The :doc:`dev_guide_simulator_scene_schema` page
 lists every key of a star entry, with its type, range, default, side, and meaning. A
-star's name, catalog name, ``v`` / ``u`` position (a pixel corner, like every other
+star's name, ``v`` / ``u`` position (a pixel corner, like every other
 scene position -- see :ref:`sim-pixel-convention`), ``vmag`` (visual magnitude; lower
 is brighter), spectral class, and ``navigable`` flag are idealized: they are the catalog
 knowledge a real pipeline has. The navigator reads them as the ``sim`` star catalog, and
@@ -5404,7 +5404,9 @@ The smear belongs to the frame, not to a star: the top-level ``star_smear`` key
 (``[v, u]``, in pixels over the exposure) is idealized, since a real pipeline predicts a
 smear from the spacecraft's attitude. The renderer draws every catalog star as a streak of
 that length, and the observation predicts it as an attitude that varies over the
-exposure, for stars alone. The background sky stars of ``sky_counts`` are not smeared. ``navigable`` defaults to true; setting it to
+exposure, for stars alone. The planted roll turns the rendered streak with the rest of the
+frame, and the predicted streak is not turned, because the navigator is not told the roll.
+The background sky stars of ``sky_counts`` are not smeared. ``navigable`` defaults to true; setting it to
 ``false`` renders the star but drops it from the navigator view entirely, so the flag
 of every star the navigator sees is true and hides nothing, which is why it is idealized
 rather than truth.

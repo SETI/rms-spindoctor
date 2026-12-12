@@ -25,7 +25,12 @@ from oops.path import LinearPath
 from oops.surface import Ellipsoid
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
-from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst, OopsBodyKey, StarCatalogReader
+from spindoctor.obs.obs_snapshot_inst import (
+    ObsSnapshotInst,
+    OopsBodyKey,
+    StarCatalogName,
+    StarCatalogReader,
+)
 from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
 from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import (
@@ -344,7 +349,7 @@ class ObsSim(ObsSnapshotInst):
         self._oops_names = {}
         self._star_catalog = None
 
-    def star_catalog_names(self, config: Config) -> tuple[str, ...]:
+    def star_catalog_names(self, config: Config) -> tuple[StarCatalogName, ...]:
         """The catalogs this frame's star model queries: the scene's own, when it has stars.
 
         A simulated frame never falls back to a real catalog, whatever the configuration
@@ -358,7 +363,7 @@ class ObsSim(ObsSnapshotInst):
         """
         return ('sim',) if self.nav_params.stars else ()
 
-    def star_catalog(self, name: str) -> StarCatalogReader:
+    def star_catalog(self, name: StarCatalogName) -> StarCatalogReader:
         """The catalog of the scene's stars.
 
         Parameters:

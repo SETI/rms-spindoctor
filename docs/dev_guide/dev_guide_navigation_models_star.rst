@@ -440,7 +440,8 @@ the prediction and the image differ as a real catalog differs from the sky. A st
 position becomes a sky position through the synthetic camera, which is aimed at right
 ascension 180 degrees and declination +10 degrees, off the celestial pole, so that right
 ascension is defined across the frame. The catalog is treated like Tycho-2 and the Yale
-catalog: its magnitudes are authoritative, so no bright-end correction touches them.
+catalog: a simulated frame queries only its own catalog, so there is no other catalog to
+correct it against, and no bright-end correction touches it.
 
 Everything after the query is production code: the magnitude cuts, the duplicate merge, the
 edge culling by PSF window, and the body conflict check, which marks a star behind one of
@@ -586,9 +587,13 @@ Source files:
   builder.
 - ``src/spindoctor/nav_model/stars/catalog/catalog_helpers.py`` —
   :mod:`spindoctor.nav_model.stars.catalog.catalog_helpers`, the shared pieces: the query
-  margins, UCAC4 Johnson photometry, the cached catalog getters, stellar aberration,
+  margins, UCAC4 Johnson photometry, stellar aberration,
   proper motion, and
   :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.CATALOG_MAGNITUDE_BINS`.
+- ``src/spindoctor/support/star_catalogs.py`` —
+  :mod:`spindoctor.support.star_catalogs`, the shared, lazily built readers of the UCAC4,
+  Tycho-2, and YBSC catalogs, which a real frame returns from
+  :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.star_catalog`.
 - ``src/spindoctor/nav_model/stars/catalog/catalog_query.py`` —
   :mod:`spindoctor.nav_model.stars.catalog.catalog_query`, the stars of one catalog in the
   extfov, projected and culled for PSF support.

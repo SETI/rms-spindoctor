@@ -89,6 +89,7 @@ class _FakeBackplane:
     """Stand-in Backplane serving canned body and ring answers."""
 
     ring_radii: np.ndarray = np.zeros((1, 1))
+    ring_calls: ClassVar[list[str]] = []
 
     def __init__(self, obs: Any, meshgrid: Any) -> None:
         del obs, meshgrid
@@ -99,8 +100,8 @@ class _FakeBackplane:
         return np.zeros((2, 2), dtype=bool)
 
     def ring_radius(self, ring_target: str) -> _FakeScalar:
-        """Serve the canned ring-radius window."""
-        del ring_target
+        """Serve the canned ring-radius window, noting that it was asked for."""
+        self.ring_calls.append(ring_target)
         return _FakeScalar(self.ring_radii)
 
 
@@ -238,6 +239,7 @@ def test_a_frame_with_no_ring_plane_in_oops_skips_the_ring_check(
     monkeypatch.setattr(conflicts_module, 'Meshgrid', _FakeMeshgrid)
     monkeypatch.setattr(conflicts_module, 'Backplane', _FakeBackplane)
     monkeypatch.setattr(_FakeBackplane, 'ring_radii', np.full((2, 2), 80000.0))
+    monkeypatch.setattr(_FakeBackplane, 'ring_calls', [])
     obs = _FakeObsWithSaturn()
     monkeypatch.setattr(obs, 'oops_ring_key', lambda planet: None)
     obs_any = cast(Any, obs)
@@ -252,7 +254,15 @@ def test_a_frame_with_no_ring_plane_in_oops_skips_the_ring_check(
         body_conflict_margin=2.0,
         ring_min_opaque_fraction=0.25,
     )
-    assert star.conflicts == ''
+    assert _FakeBackplane.ring_calls == []
+
+
+def test_the_same_window_with_a_ring_key_is_a_ring_conflict(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The control for the None ring key: the same radii, with a key, mark the star."""
+    star = _run_check_one_star(monkeypatch, np.full((2, 2), 80000.0), min_opaque_fraction=0.25)
+    assert star.conflicts == 'RING: SATURN'
 
 
 def test_the_conflict_body_list_leaves_out_a_body_oops_does_not_hold() -> None:

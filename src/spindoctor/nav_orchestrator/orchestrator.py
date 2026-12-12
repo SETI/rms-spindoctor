@@ -1495,7 +1495,9 @@ class NavOrchestrator(NavBase):
         :func:`collect_provenance_metadata`.
         """
         timestamp = datetime.now(UTC).isoformat(timespec='seconds').replace('+00:00', 'Z')
-        meta = collect_provenance_metadata(self.config)
+        meta = collect_provenance_metadata(
+            self.config, star_catalog_names=obs.star_catalog_names(self.config)
+        )
         return Provenance(
             spindoctor_version=self._spindoctor_version,
             image_et=float(obs.midtime),

@@ -16,6 +16,7 @@ so a pipeline that reads uv pixel centric fails here by the half pixel that
 separates the two systems.
 """
 
+from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
@@ -301,7 +302,7 @@ def test_the_star_log_line_reads_a_star_with_no_spectral_class() -> None:
     assert 'SCLASS  XX' in star_short_info(star)
 
 
-def test_a_scene_star_predicts_where_the_renderer_draws_it() -> None:
+def test_a_scene_star_predicts_where_the_renderer_draws_it(tmp_path: Path) -> None:
     """A prediction built from a scene entry lands on the star the renderer drew.
 
     The simulator's two sides read the same scene mapping: the image side
@@ -312,7 +313,7 @@ def test_a_scene_star_predicts_where_the_renderer_draws_it() -> None:
     pixel that separates the two systems.
     """
     entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
-    obs = ObsSim.from_file('/tmp/star_pixel.yaml', sim_params=_scene_with_star(entry))
+    obs = ObsSim.from_file(str(tmp_path / 'star_pixel.yaml'), sim_params=_scene_with_star(entry))
     model = NavModelStars('stars', obs)
     model.create_model()
     assert len(model.stars) == 1

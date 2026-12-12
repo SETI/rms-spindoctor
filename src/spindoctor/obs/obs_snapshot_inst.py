@@ -1,12 +1,13 @@
 import sys
 from collections.abc import Iterable, Mapping
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from filecache import FCPath
 from oops.observation import Snapshot
 
 from spindoctor.config import Config
 from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.support import star_catalogs
 from spindoctor.support.types import PathLike
 
 from .obs_inst import ObsInst
@@ -14,6 +15,11 @@ from .obs_snapshot import ObsSnapshot
 
 OopsBodyKey = str | tuple[str, str]
 """How a backplane names a body: its SPICE name, or its light source and body together."""
+
+
+StarCatalogName = Literal['ucac4', 'tycho2', 'ybsc', 'sim']
+"""A star catalog a frame can name: the three real catalogs, and ``sim``, the catalog of a
+simulated scene's stars, which only a simulated frame names and no configuration lists."""
 
 
 class StarCatalogReader(Protocol):
@@ -267,7 +273,7 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return body_name
 
-    def star_catalog_names(self, config: Config) -> tuple[str, ...]:
+    def star_catalog_names(self, config: Config) -> tuple[StarCatalogName, ...]:
         """The catalogs the star model queries for this frame, most precise first.
 
         Parameters:
@@ -279,7 +285,7 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return tuple(config.sky.stars.catalogs)
 
-    def star_catalog(self, name: str) -> StarCatalogReader:
+    def star_catalog(self, name: StarCatalogName) -> StarCatalogReader:
         """The reader of one star catalog, by the name the configuration gives it.
 
         A real frame reads the catalogs' own files, one shared reader for each.  A
@@ -294,15 +300,12 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         Raises:
             ValueError: If ``name`` is not a catalog of a real frame.
         """
-        # The catalog helpers sit in the navigation models, whose package imports this one.
-        from spindoctor.nav_model.stars.catalog import catalog_helpers
-
         if name == 'ucac4':
-            return catalog_helpers.get_ucac4_catalog()
+            return star_catalogs.get_ucac4_catalog()
         if name == 'tycho2':
-            return catalog_helpers.get_tycho2_catalog()
+            return star_catalogs.get_tycho2_catalog()
         if name == 'ybsc':
-            return catalog_helpers.get_ybsc_catalog()
+            return star_catalogs.get_ybsc_catalog()
         raise ValueError(f'Invalid star catalog: {name!r}')
 
     def candidate_bodies(self, config: Config) -> list[str]:

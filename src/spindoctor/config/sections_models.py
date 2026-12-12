@@ -68,9 +68,8 @@ Channel = Annotated[Int, Ge(0), Le(255)]
 Rgb = tuple[Channel, Channel, Channel]
 #: An annulus of the ring plane, written as ``[inner_km, outer_km]``.
 AnnulusKm = tuple[NonNeg, NonNeg]
-#: A star catalog the star model can read.  ``sim`` is the catalog of a simulated scene's
-#: stars: a simulated frame names it for itself, and no configuration lists it.
-StarCatalog = Literal['ucac4', 'tycho2', 'ybsc', 'sim']
+#: A star catalog a configuration can list.
+StarCatalog = Literal['ucac4', 'tycho2', 'ybsc']
 
 
 #: A body's coarse shape class, from a regular ellipsoid to a highly irregular body.

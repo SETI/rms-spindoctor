@@ -17,11 +17,11 @@ import pytest
 from tests.shims import FakeObs, install_fake_catalogs, make_star
 
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.nav_model.stars.catalog import catalog_helpers as nav_query
 from spindoctor.nav_model.stars.catalog.catalog_query import (
     _find_stars_in_one_catalog,
     stars_in_extfov,
 )
+from spindoctor.support import star_catalogs
 
 
 @pytest.fixture
@@ -89,7 +89,7 @@ def test_find_stars_in_one_catalog_rejects_invalid_catalog_name(fake_obs: FakeOb
         _find_stars_in_one_catalog(
             obs=obs,
             config=config,
-            catalog_name='klingon',
+            catalog_name=cast(Any, 'klingon'),
             ra_min=0.0,
             ra_max=1.0,
             dec_min=0.0,
@@ -264,8 +264,8 @@ def test_stars_in_extfov_skips_records_with_missing_radec(
     # Inject a star whose ``ra`` is None into the FakeStarCatalog list so
     # the post-filter reduction loop hits the early-skip branch.  The
     # patched getter is reached via dynamic attribute lookup on the
-    # catalog module so monkeypatch's swap is honored.
-    cat = cast(Any, nav_query).get_ucac4_catalog()
+    # star-catalogs module so monkeypatch's swap is honored.
+    cat = cast(Any, star_catalogs).get_ucac4_catalog()
     bad = make_star(unique_number=2, ra=0.05, dec=0.05, vmag=5.0)
     bad.ra = None
     cat.stars.append(bad)
@@ -405,7 +405,7 @@ def test_stars_in_extfov_returns_empty_when_every_star_drops_pre_projection(
         monkeypatch,
         ucac4=[make_star(unique_number=1, ra=0.05, dec=0.05, vmag=5.0)],
     )
-    cat = cast(Any, nav_query).get_ucac4_catalog()
+    cat = cast(Any, star_catalogs).get_ucac4_catalog()
     cat.stars[0].ra = None
     out = stars_in_extfov(
         cast(Any, fake_obs),
@@ -469,7 +469,7 @@ def test_stars_in_extfov_ybsc_leaves_the_catalogs_own_record_unchanged(
             yield stored
 
     monkeypatch.setattr(
-        'spindoctor.nav_model.stars.catalog.catalog_helpers.get_ybsc_catalog',
+        'spindoctor.support.star_catalogs.get_ybsc_catalog',
         _SharedRecordCatalog,
     )
     stars_in_extfov(

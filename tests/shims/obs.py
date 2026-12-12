@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 import polymath
 
-from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst, StarCatalogName
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.config import Config
@@ -163,11 +163,11 @@ class OopsSeam:
         """The closest planet and its satellites, by the real frame's own default."""
         return ObsSnapshotInst.candidate_bodies(cast(Any, self), config)
 
-    def star_catalog_names(self, config: Config) -> tuple[str, ...]:
+    def star_catalog_names(self, config: Config) -> tuple[StarCatalogName, ...]:
         """The configured catalogs, by the real frame's own default."""
         return ObsSnapshotInst.star_catalog_names(cast(Any, self), config)
 
-    def star_catalog(self, name: str) -> Any:
+    def star_catalog(self, name: StarCatalogName) -> Any:
         """The catalog's reader, by the real frame's own default."""
         return ObsSnapshotInst.star_catalog(cast(Any, self), name)
 

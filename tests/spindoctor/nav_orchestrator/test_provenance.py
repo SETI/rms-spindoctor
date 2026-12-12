@@ -232,6 +232,12 @@ def test_collect_provenance_metadata_records_overrides(tmp_path: Path) -> None:
     assert meta.config_overrides == (str(override),)
 
 
+def test_collect_provenance_metadata_records_the_catalogs_a_frame_queried() -> None:
+    """A simulated frame records the ``sim`` catalog it queried, not the configured ones."""
+    meta = collect_provenance_metadata(star_catalog_names=('sim',))
+    assert dict(meta.star_catalogs) == {'sim': ''}
+
+
 def test_static_data_hashes_skips_unreadable_files(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

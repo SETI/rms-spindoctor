@@ -384,6 +384,27 @@ def test_oversample_inventory_is_detector_scale() -> None:
     assert abs(inv['v_pixel_size'] - 24.0) < 1.0
 
 
+def test_oversample_star_smear_streak_is_detector_scale() -> None:
+    """A star's smear streak has the same length at oversample 4 as at oversample 1."""
+    widths = []
+    for oversample in (1, 4):
+        scene = frame_scene(
+            size=60,
+            seed=3,
+            oversample=oversample,
+            noise=quiet_noise(),
+            detector=zero_bias(),
+            stars=[star_entry(30.5, 30.5, 5.0)],
+            star_smear=[0.0, 12.0],
+        )
+        image, _ = render_scene(scene)
+        weight = np.clip(image - np.median(image), 0.0, None)
+        u_index = np.indices(weight.shape)[1]
+        mean_u = (weight * u_index).sum() / weight.sum()
+        widths.append(float(np.sqrt((weight * (u_index - mean_u) ** 2).sum() / weight.sum())))
+    assert widths[1] == pytest.approx(widths[0], rel=0.02)
+
+
 def test_oversample_star_records_are_detector_scale() -> None:
     """The truth star records return to detector units alongside star_info.
 

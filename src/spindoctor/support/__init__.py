@@ -24,6 +24,8 @@ Modules:
     ``misc``
         Miscellaneous helpers, including sky-coordinate formatting and oops-backed
         utilities.
+    ``star_catalogs``
+        The shared, lazily built readers of the UCAC4, Tycho-2, and YBSC catalogs.
     ``time``
         Wall-clock helpers (ISO strings, timezone-aware datetimes), and the one
         conversion of an ET into UTC, in the plain and the PDS4 spelling.

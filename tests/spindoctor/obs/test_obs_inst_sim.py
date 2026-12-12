@@ -421,7 +421,7 @@ def test_a_simulated_frame_refuses_a_real_catalog(name: str) -> None:
     with pytest.raises(
         ValueError, match=re.escape(f"a simulated frame has no star catalog '{name}'")
     ):
-        _star_obs().star_catalog(name)
+        _star_obs().star_catalog(cast(Any, name))
 
 
 def test_the_camera_points_off_the_celestial_pole() -> None:
@@ -464,6 +464,26 @@ def test_the_catalog_answers_a_box_of_sky_and_magnitude() -> None:
     assert stars[0] in wrapped
 
 
+def test_the_catalog_box_keeps_only_the_stars_inside_it_in_each_axis() -> None:
+    """A box around one star returns that star, and a box that misses it in either axis, none."""
+    obs = _star_obs()
+    catalog = obs.star_catalog('sim')
+    star = cast(Any, catalog).stars[0]
+    pad = 1e-6
+    magnitudes = {'vmag_min': 0.0, 'vmag_max': 20.0}
+    around = {
+        'ra_min': star.ra - pad,
+        'ra_max': star.ra + pad,
+        'dec_min': star.dec - pad,
+        'dec_max': star.dec + pad,
+    }
+    assert [s.unique_number for s in catalog.find_stars(**around, **magnitudes)] == [1]
+    off_ra = {**around, 'ra_min': star.ra + 2 * pad, 'ra_max': star.ra + 3 * pad}
+    assert list(catalog.find_stars(**off_ra, **magnitudes)) == []
+    off_dec = {**around, 'dec_min': star.dec + 2 * pad, 'dec_max': star.dec + 3 * pad}
+    assert list(catalog.find_stars(**off_dec, **magnitudes)) == []
+
+
 def test_the_catalog_gives_each_star_the_color_of_its_spectral_class() -> None:
     """A star's B - V and temperature follow from its spectral class, as the renderer's do."""
     stars = cast(Any, _star_obs().star_catalog('sim')).stars
@@ -476,6 +496,16 @@ def test_the_star_smear_is_what_production_predicts_from_the_attitude() -> None:
     """The model's smear vector is the scene's ``star_smear``, from the attitude alone."""
     obs = _star_obs(star_smear=[2.0, -3.0])
     assert compute_smear_vector_px(obs) == pytest.approx((2.0, -3.0), abs=1e-5)
+
+
+def test_the_predicted_star_smear_ignores_the_planted_roll() -> None:
+    """The prediction comes from published inputs, so the planted roll never turns it.
+
+    The image turns the streak with the roll, and the navigator is not told the roll, so
+    the predicted streak keeps the published direction.
+    """
+    obs = _star_obs(star_smear=[8.0, 0.0], offset_rotation_deg=90.0)
+    assert compute_smear_vector_px(obs) == pytest.approx((8.0, 0.0), abs=1e-5)
 
 
 def test_a_scene_without_star_smear_predicts_none() -> None:
@@ -507,9 +537,7 @@ def test_the_star_model_never_reads_a_real_catalog_for_a_simulated_frame(
         raise AssertionError('a real catalog was read')
 
     for name in ('ucac4', 'tycho2', 'ybsc'):
-        monkeypatch.setattr(
-            f'spindoctor.nav_model.stars.catalog.catalog_helpers.get_{name}_catalog', _fail
-        )
+        monkeypatch.setattr(f'spindoctor.support.star_catalogs.get_{name}_catalog', _fail)
     model = NavModelStars('stars', _star_obs())
     model.create_model()
     assert len(model.stars) == 3

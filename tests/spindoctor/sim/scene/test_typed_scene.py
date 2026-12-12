@@ -513,6 +513,23 @@ def test_a_star_refuses_a_smear_of_its_own() -> None:
         parse_scene(scene, source='probe')
 
 
+@pytest.mark.parametrize(
+    ('value', 'message'),
+    [
+        ([1.0], 'star_smear: expected a list of exactly 2 items'),
+        ([1.0, 2.0, 3.0], 'star_smear: expected a list of exactly 2 items'),
+        (['a', 1.0], 'star_smear[0]: expected a number'),
+        ([float('nan'), 1.0], 'star_smear[0]: expected a finite number'),
+    ],
+)
+def test_a_star_smear_that_is_not_two_finite_numbers_is_refused(
+    value: list[Any], message: str
+) -> None:
+    """The scene's ``star_smear`` takes exactly two finite numbers."""
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        parse_scene(frame_scene(star_smear=value), source='probe')
+
+
 def test_an_integer_too_large_for_a_float_is_refused() -> None:
     """A 400-digit integer where a number belongs is refused, not raised as an overflow."""
     scene = body_scene(body={'semi_a_px': 10**400})

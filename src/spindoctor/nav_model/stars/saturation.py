@@ -145,8 +145,9 @@ REFERENCE_CATALOGS: frozenset[str] = frozenset({'ybsc', 'tycho2', 'sim'})
 Records drawn from these catalogs serve as the correction reference and
 are never treated as saturation-correction candidates, so a reference is
 never corrected against itself.  Only UCAC4 (and any other catalog outside
-this set) saturates.  The catalog of a simulated scene's stars (``sim``) lists the
-magnitudes the scene gives its stars, which are authoritative by construction.
+this set) saturates.  The catalog of a simulated scene's stars (``sim``) is in the set
+because a simulated frame queries only that catalog: no other catalog exists to correct
+it against, and it must not be corrected against itself.
 """
 
 

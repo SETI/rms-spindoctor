@@ -1,7 +1,7 @@
 """Tests for choosing the file read by an instrument's host to load an image."""
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -229,7 +229,7 @@ def test_a_real_frame_reads_each_catalog_from_the_shared_reader(
 ) -> None:
     """A real frame's catalog is the one shared reader the catalog helpers hold."""
     readers = install_fake_catalogs(monkeypatch)
-    assert ObsSnapshotInst.star_catalog(_real_frame(), name) is readers[name]
+    assert ObsSnapshotInst.star_catalog(_real_frame(), cast(Any, name)) is readers[name]
 
 
 def test_a_real_frame_has_no_catalog_of_a_simulated_scene() -> None:
@@ -247,6 +247,16 @@ def test_a_real_frame_queries_the_configured_catalogs_in_order() -> None:
 def test_no_packaged_configuration_names_the_simulated_catalog() -> None:
     """The ``sim`` catalog is a simulated frame's own, so the packaged list leaves it out."""
     assert 'sim' not in DEFAULT_CONFIG.sky.stars.catalogs
+
+
+def test_a_real_frame_names_a_body_surface_by_the_name_it_is_given() -> None:
+    """A real frame's surface key is the body's own name, as the backplane takes it."""
+    assert ObsSnapshotInst.oops_surface_key(_real_frame(), 'MIMAS') == 'MIMAS'
+
+
+def test_a_real_frame_holds_every_body_in_oops() -> None:
+    """A real frame's every body is in oops, so no candidate body is left out."""
+    assert ObsSnapshotInst.is_in_oops(_real_frame(), 'MIMAS')
 
 
 def test_a_real_frame_names_the_ring_plane_of_its_planet() -> None:

@@ -31,6 +31,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
 
     from spindoctor.config import Config
     from spindoctor.obs import ObsSnapshotInst
+    from spindoctor.obs.obs_snapshot_inst import StarCatalogName
     from spindoctor.support.types import MutableStar
 
 
@@ -38,7 +39,7 @@ def _find_stars_in_one_catalog(
     *,
     obs: ObsSnapshotInst,
     config: Config,
-    catalog_name: str,
+    catalog_name: StarCatalogName,
     ra_min: float,
     ra_max: float,
     dec_min: float,
@@ -122,9 +123,10 @@ def _find_stars_in_one_catalog(
             star.johnson_mag_v = None
             star.johnson_mag_b = None
     elif catalog_name in ('ybsc', 'sim'):
-        # The YBSC reader yields its own stored records, so each is copied before any
-        # field is written to it; so does the simulated frame's.  Both list Johnson V
-        # and a B - V color.
+        # The simulated frame's catalog takes this arm because its records have YBSC's
+        # fields (Johnson V as ``vmag``, ``b_v``, and a spectral class) and the same need
+        # to be copied before any field is written, as the YBSC reader yields its own
+        # stored records.  A change to this arm must keep the sim records working.
         raw = [
             cast('MutableStar', copy.deepcopy(record))
             for record in catalog.find_stars(
@@ -358,7 +360,7 @@ def stars_in_extfov(
     obs: ObsSnapshotInst,
     config: Config,
     *,
-    catalog_name: str,
+    catalog_name: StarCatalogName,
     mag_min: float,
     mag_max: float,
     catalog_window: tuple[float, float] | None = None,
