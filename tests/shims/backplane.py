@@ -305,16 +305,16 @@ class FakeBackplane:
         """Return scalar sub-solar longitude (radians), west by default like oops."""
         return _scalar(_in_direction(self._body(body_name).sub_solar_lon_rad, direction))
 
-    def sub_solar_latitude(self, body_name: str) -> polymath.Scalar:
-        """Return scalar sub-solar latitude (radians)."""
+    def sub_solar_latitude(self, body_name: str, lat_type: str = 'centric') -> polymath.Scalar:
+        """Return scalar sub-solar latitude (radians); the table holds one value for any type."""
         return _scalar(self._body(body_name).sub_solar_lat_rad)
 
     def sub_observer_longitude(self, body_name: str, direction: str = 'west') -> polymath.Scalar:
         """Return scalar sub-observer longitude (radians), west by default like oops."""
         return _scalar(_in_direction(self._body(body_name).sub_observer_lon_rad, direction))
 
-    def sub_observer_latitude(self, body_name: str) -> polymath.Scalar:
-        """Return scalar sub-observer latitude (radians)."""
+    def sub_observer_latitude(self, body_name: str, lat_type: str = 'centric') -> polymath.Scalar:
+        """Return scalar sub-observer latitude (radians); the table holds one value for any type."""
         return _scalar(self._body(body_name).sub_observer_lat_rad)
 
     def center_phase_angle(self, body_name: str) -> polymath.Scalar:

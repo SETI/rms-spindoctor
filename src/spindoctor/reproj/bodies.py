@@ -1023,14 +1023,21 @@ class BodyMosaic:
 
         bp = override_backplane if override_backplane is not None else oops.backplane.Backplane(obs)
 
+        # oops gives the sub-points no squashed latitude, so a squashed grid records
+        # planetocentric ones
+        sub_point_lat_type = 'graphic' if self._latlon_type == 'graphic' else 'centric'
         sub_solar_lon = float(
             bp.sub_solar_longitude(self.body_name, direction=self._lon_direction).vals
         )
-        sub_solar_lat = float(bp.sub_solar_latitude(self.body_name).vals)
+        sub_solar_lat = float(
+            bp.sub_solar_latitude(self.body_name, lat_type=sub_point_lat_type).vals
+        )
         sub_observer_lon = float(
             bp.sub_observer_longitude(self.body_name, direction=self._lon_direction).vals
         )
-        sub_observer_lat = float(bp.sub_observer_latitude(self.body_name).vals)
+        sub_observer_lat = float(
+            bp.sub_observer_latitude(self.body_name, lat_type=sub_point_lat_type).vals
+        )
 
         if self._max_incidence is not None or not mask_only:
             bp_incidence = bp.incidence_angle(self.body_name).mvals.astype(self._metadata_dtype)

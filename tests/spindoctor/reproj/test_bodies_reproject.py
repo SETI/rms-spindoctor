@@ -164,13 +164,16 @@ class FakeBackplane:
         lon = self._sub_solar[0]
         return SimpleNamespace(vals=2.0 * math.pi - lon if direction == 'east' else lon)
 
-    def sub_solar_latitude(self, name: str) -> SimpleNamespace:
-        """Return the sub-solar latitude wrapper.
+    def sub_solar_latitude(self, name: str, lat_type: str = 'centric') -> SimpleNamespace:
+        """Return the sub-solar latitude wrapper, planetocentric by default like oops.
 
         Parameters:
             name: Body name (ignored).
+            lat_type: ``'graphic'`` returns the stored value plus 0.05, so a test can
+                tell which type was asked for.
         """
-        return SimpleNamespace(vals=self._sub_solar[1])
+        lat = self._sub_solar[1]
+        return SimpleNamespace(vals=lat + 0.05 if lat_type == 'graphic' else lat)
 
     def sub_observer_longitude(self, name: str, direction: str = 'west') -> SimpleNamespace:
         """Return the sub-observer longitude wrapper, west by default like oops.
@@ -182,13 +185,16 @@ class FakeBackplane:
         lon = self._sub_observer[0]
         return SimpleNamespace(vals=2.0 * math.pi - lon if direction == 'east' else lon)
 
-    def sub_observer_latitude(self, name: str) -> SimpleNamespace:
-        """Return the sub-observer latitude wrapper.
+    def sub_observer_latitude(self, name: str, lat_type: str = 'centric') -> SimpleNamespace:
+        """Return the sub-observer latitude wrapper, planetocentric by default like oops.
 
         Parameters:
             name: Body name (ignored).
+            lat_type: ``'graphic'`` returns the stored value plus 0.05, so a test can
+                tell which type was asked for.
         """
-        return SimpleNamespace(vals=self._sub_observer[1])
+        lat = self._sub_observer[1]
+        return SimpleNamespace(vals=lat + 0.05 if lat_type == 'graphic' else lat)
 
 
 class FakeObs:
@@ -518,6 +524,36 @@ class TestReprojectGrid:
         assert result.sub_solar_lat == pytest.approx(0.2)
         assert result.sub_observer_lon == pytest.approx(2.0 * math.pi - 0.3)
         assert result.sub_observer_lat == pytest.approx(0.4)
+
+    def test_sub_point_latitudes_follow_graphic_grid(self) -> None:
+        """A planetographic grid records the sub-point latitudes planetographic."""
+
+        class _Surface:
+            """Surface stub whose graphic coordinates are the squashed ones."""
+
+            def lon_from_graphic(self, lon: Any) -> Any:
+                """Return the longitude unchanged.
+
+                Parameters:
+                    lon: Planetographic longitude Scalar.
+                """
+                return lon
+
+            def lat_from_graphic(self, lat: Any, lon: Any) -> Any:
+                """Return the latitude unchanged.
+
+                Parameters:
+                    lat: Planetographic latitude Scalar.
+                    lon: Longitude Scalar (ignored).
+                """
+                return lat
+
+        _data, obs, bp = _scene()
+        mosaic = _make_mosaic(latlon_type='graphic')
+        with patch('oops.Body.lookup', return_value=SimpleNamespace(surface=_Surface())):
+            result = mosaic.reproject(obs, override_backplane=bp)
+        assert result.sub_solar_lat == pytest.approx(0.25)
+        assert result.sub_observer_lat == pytest.approx(0.45)
 
     def test_sub_point_longitudes_follow_west_grid(self) -> None:
         """A west grid records the sub-point longitudes west, as the grid is."""

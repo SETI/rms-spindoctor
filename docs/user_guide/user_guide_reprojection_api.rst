@@ -386,8 +386,11 @@ Sub-solar and sub-observer geometry
 
 For bodies, each :class:`~spindoctor.reproj.bodies.BodyReprojResult` records the
 sub-solar and sub-observer longitude and latitude on the body at the observation
-midtime, in the same ``latlon_type`` and ``lon_direction`` as the reprojection, so a
-recorded longitude names the same place as that value on the grid.
+midtime. The longitudes are measured in the reprojection's ``lon_direction``. The
+latitudes are planetographic on a ``graphic`` grid and planetocentric otherwise, including
+on a ``squashed`` grid, which has no sub-point equivalent. On a ``squashed`` grid of a
+triaxial body, the grid's longitudes are also computed differently from the recorded ones,
+so the recorded point can sit slightly off the grid point with the same values.
 The fields are ``sub_solar_lon``, ``sub_solar_lat``, ``sub_observer_lon``, and
 ``sub_observer_lat``, all in radians, and ``save()`` and ``load()`` carry them
 alongside the image and geometry arrays.
