@@ -5,14 +5,19 @@ The gallery PNGs under ``docs/dev_guide/_sim_images/`` and
 by ``python -m util.sim_reports.sim_doc_images``; any change that alters
 rendered output must regenerate them in the same change.  This module
 enforces that rule mechanically: it regenerates every gallery image into a
-temporary directory and asserts each committed PNG is byte-identical to its
-fresh counterpart, failing with the list of stale files and the regeneration
-command to run.
+temporary directory and asserts each committed PNG matches its fresh
+counterpart, failing with the list of stale files and the regeneration command
+to run.  A match is byte-identical, or the same size with no pixel channel
+differing by more than one gray level on at most 2% of the pixels; that
+tolerance absorbs the rounding that differs between platforms in the
+shadowed-ring image, and any larger change is stale.
 
 Regenerating both galleries renders a few dozen small frames, so the module
 is ``@pytest.mark.integration`` -- the deliberate tier, not the fast unit
 suite.  Everything renders in-process (no holdings or SPICE), so it is also
-``@pytest.mark.sim_integration``, which CI runs.
+``@pytest.mark.sim_integration``, which CI runs: the CI test job collects the
+test directories under ``util/`` along with ``tests/`` and applies the same
+marker filter to both.
 """
 
 from __future__ import annotations
@@ -33,6 +38,9 @@ _COMMITTED_DIRS: dict[str, Path] = {
     'dev_guide': _DOCS / 'dev_guide' / '_sim_images',
     'report': _DOCS / 'simulator_report' / '_scene_images',
 }
+# Platform rounding moves a few pixels by one gray level; anything beyond this is a changed render.
+_MAX_ROUNDING_LEVELS = 1
+_MAX_ROUNDING_FRACTION = 0.02
 _REGEN_COMMAND = 'python -m util.sim_reports.sim_doc_images'
 
 
@@ -45,27 +53,31 @@ def regenerated_dirs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path
     return dirs
 
 
-def _pixel_difference(committed: Path, fresh: Path) -> str:
-    """Describe how far a committed image is from its fresh render, for a message.
+def _pixel_difference(committed: Path, fresh: Path) -> tuple[str, bool]:
+    """Compare a committed image with its fresh render.
 
-    Gives the count of differing pixels and the largest per-channel difference, so
-    a last-bit change reads differently from a changed scene.
+    Returns a description for a message, giving the count of differing pixels and the
+    largest per-channel difference so a last-bit change reads differently from a changed
+    scene, and whether the difference is within the rounding tolerance.
     """
     if not committed.is_file():
-        return 'not committed'
+        return 'not committed', False
     with Image.open(committed) as old_image, Image.open(fresh) as new_image:
         old_pixels = np.asarray(old_image, dtype=np.int32)
         new_pixels = np.asarray(new_image, dtype=np.int32)
     if old_pixels.shape != new_pixels.shape:
-        return f'shape {old_pixels.shape} != {new_pixels.shape}'
+        return f'shape {old_pixels.shape} != {new_pixels.shape}', False
     diff = np.abs(old_pixels - new_pixels)
     if diff.ndim == 3:
         diff = diff.max(axis=2)
-    return f'{int(np.count_nonzero(diff))} of {diff.size} pixels differ, by up to {int(diff.max())}'
+    count = int(np.count_nonzero(diff))
+    largest = int(diff.max())
+    within = largest <= _MAX_ROUNDING_LEVELS and count <= _MAX_ROUNDING_FRACTION * diff.size
+    return f'{count} of {diff.size} pixels differ, by up to {largest}', within
 
 
 def test_committed_gallery_images_are_current(regenerated_dirs: dict[str, Path]) -> None:
-    """Every committed gallery PNG is byte-identical to a fresh render.
+    """Every committed gallery PNG matches a fresh render, within the rounding tolerance.
 
     A mismatch means a rendering change landed without regenerating the
     committed galleries; rerun the generator and review the image diff.
@@ -82,9 +94,12 @@ def test_committed_gallery_images_are_current(regenerated_dirs: dict[str, Path])
             empty.append(gallery)
         for fresh in fresh_images:
             committed = committed_dir / fresh.name
-            if not committed.is_file() or committed.read_bytes() != fresh.read_bytes():
+            if committed.is_file() and committed.read_bytes() == fresh.read_bytes():
+                continue
+            description, within_tolerance = _pixel_difference(committed, fresh)
+            if not within_tolerance:
                 name = str(committed.relative_to(_DOCS.parent))
-                stale.append(f'{name} ({_pixel_difference(committed, fresh)})')
+                stale.append(f'{name} ({description})')
     assert not empty, f'the generator produced no images for gallery/galleries: {empty}'
     assert not stale, (
         f'{len(stale)} committed doc image(s) no longer match a fresh render: '

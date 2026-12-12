@@ -6046,9 +6046,10 @@ The two documentation galleries (``docs/dev_guide/_sim_images/`` and
 ``python -m util.sim_reports.sim_doc_images``) are re-rendered under the same
 rule. ``util/sim_reports/tests/test_sim_doc_images.py`` regenerates every
 gallery image into a temporary directory and fails, listing the stale files and
-the regeneration command, whenever a committed PNG no longer matches a fresh
-render. Run it on demand with ``pytest util/sim_reports/tests -m ""``; CI does
-not run it. When the render-diff check fails in CI, the job uploads the fresh
+the regeneration command, whenever a committed PNG differs from a fresh
+render by more than platform rounding (one gray level on at most 2% of the
+pixels). CI runs it with the simulator tests; to run it locally, use
+``pytest util/sim_reports/tests -m ""``. When the render-diff check fails in CI, the job uploads the fresh
 render of each stale scene's ``current/`` PNG as a ``sim-renders`` artifact.
 
 .. _sim-gui:
@@ -7190,7 +7191,7 @@ the read noise shows in the dynamic-range and star statistics instead.
 
 The unit tests of the helpers, the statistics modules, and the study are in
 ``util/sim_realism/tests/``.  Run them from the root of the checkout with
-``python -m pytest util/sim_realism/tests``.  CI does not run them.
+``python -m pytest util/sim_realism/tests``.  CI runs them with the rest of the unit tests.
 
 .. _sim-realism-limb-peak:
 
