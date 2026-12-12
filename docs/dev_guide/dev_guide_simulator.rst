@@ -5414,8 +5414,9 @@ one of these rules:
 - its ``illumination_angle`` and ``phase_angle`` equal those of the scene's
   ``sun``.
 
-Only the ring planet is tied to the scene's Sun by these rules; every other body
-keeps its own lighting keys.
+These rules tie the ring planet to the scene's Sun. Any other body that sets neither
+``illumination_angle`` nor ``phase_angle`` is also lit by the Sun, and a body that sets
+either one is lit at the angles it sets, with an angle it does not set at 0.
 
 .. _sim-star-params:
 

@@ -21,10 +21,11 @@ bodies:
     semi_a_px: 85.0
     semi_b_px: 85.0
     semi_c_px: 85.0
-    illumination_angle: 90.0
-    phase_angle: 155.0
     atmosphere:
       haze_model: titan
+sun:
+  illumination_angle: 90.0
+  phase_angle: 155.0
 noise:
   poisson: true
   read_noise_dn: 0.4

@@ -84,8 +84,9 @@ bodies:
     semi_a_px: 200.0
     semi_b_px: 200.0
     semi_c_px: 200.0
-    illumination_angle: 120.0
-    phase_angle: 47.0
+sun:
+  illumination_angle: 120.0
+  phase_angle: 47.0
 offset_v: -204.37
 offset_u: 161.29
 offset_rotation_deg: -0.0526

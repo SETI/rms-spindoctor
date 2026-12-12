@@ -26,6 +26,8 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from oops import Meshgrid
+from oops.backplane import Backplane
 from starcat import Star
 
 from spindoctor.config import IMAGE_LOGGER
@@ -378,6 +380,45 @@ def test_body_range_is_the_scene_range_not_the_stretched_distance() -> None:
     oops_range = float(obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']['range'])
     assert oops_range > 2.0
     assert obs.body_range_km('PEBBLE', oops_range) == 2.0
+
+
+def test_the_production_models_incidence_follows_the_scene_sun() -> None:
+    """A body that leaves its light unset is lit from the scene Sun, as the renderer lights it."""
+    scene = _body_scene()
+    scene['sun'] = {'illumination_angle': 90.0, 'phase_angle': 50.0}
+    body = cast(list[dict[str, Any]], scene['bodies'])[0]
+    body.update(semi_b_px=20.0)
+    obs = ObsSim.from_file('sim://sun_incidence', sim_params=scene)
+    bp = Backplane(
+        obs, meshgrid=Meshgrid.for_fov(obs.fov, origin=(_SIZE / 2.0,) * 2, limit=(_SIZE / 2.0,) * 2)
+    )
+    incidence = float(np.degrees(bp.incidence_angle(obs.oops_key('PEBBLE')).vals.ravel()[0]))
+    assert incidence == pytest.approx(50.0, abs=0.1)
+
+
+@pytest.mark.parametrize('km_per_pixel', [1.0, 8.0])
+def test_the_production_models_phase_matches_the_renderers_off_axis(km_per_pixel: float) -> None:
+    """oops finds the phase the renderer's body light states, whatever its angular stretch."""
+    scene = _body_scene()
+    scene['sun'] = {'illumination_angle': 90.0, 'phase_angle': 50.0}
+    body = cast(list[dict[str, Any]], scene['bodies'])[0]
+    body.update(range_km=2.0e3, km_per_pixel=km_per_pixel, center_u=_SIZE - 20.0)
+    obs = ObsSim.from_file('sim://off_axis_phase', sim_params=scene)
+    expected = (obs.nav_params.bodies or ())[0].lit_by(obs.nav_params.sun, (_SIZE, _SIZE))
+    origin = (_SIZE - 20.0, _SIZE / 2.0)
+    bp = Backplane(obs, meshgrid=Meshgrid.for_fov(obs.fov, origin=origin, limit=origin))
+    phase = float(np.degrees(bp.phase_angle(obs.oops_key('PEBBLE')).vals.ravel()[0]))
+    assert phase == pytest.approx(expected.phase_angle, abs=0.01)
+
+
+def test_a_loaded_body_that_omits_both_angles_takes_the_sun() -> None:
+    """A scene's omitted body angles load as unset, so the Sun's phase reaches the body."""
+    scene = _body_scene()
+    scene['sun'] = {'illumination_angle': 90.0, 'phase_angle': 90.0}
+    obs = ObsSim.from_file('sim://omitted_angles', sim_params=scene)
+    body = (obs.nav_params.bodies or ())[0]
+    assert body.phase_angle is None
+    assert body.lit_by(obs.nav_params.sun, (_SIZE, _SIZE)).phase_angle == 90.0
 
 
 def _star_scene(**keys: Any) -> dict[str, Any]:

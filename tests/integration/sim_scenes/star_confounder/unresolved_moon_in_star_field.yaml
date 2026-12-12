@@ -21,9 +21,10 @@ bodies:
     center_u: 64.5
     semi_a_px: 0.4
     semi_b_px: 0.4
-    phase_angle: 30.0
-    illumination_angle: 20.0
     navigable: false
+sun:
+  illumination_angle: 20.0
+  phase_angle: 30.0
 stars:
   - {name: N1, v: 100.5, u: 60.5, vmag: 9.8}
   - {name: N2, v: 40.5, u: 150.5, vmag: 9.0}

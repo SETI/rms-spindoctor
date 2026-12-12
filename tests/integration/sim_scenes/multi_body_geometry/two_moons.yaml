@@ -13,8 +13,6 @@ bodies:
     semi_a_px: 20.0
     semi_b_px: 20.0
     semi_c_px: 20.0
-    illumination_angle: 20.0
-    phase_angle: 30.0
     range_km: 500000.0
   - name: DIONE
     shape_model: ellipsoid
@@ -23,9 +21,10 @@ bodies:
     semi_a_px: 17.0
     semi_b_px: 17.0
     semi_c_px: 17.0
-    illumination_angle: 20.0
-    phase_angle: 30.0
     range_km: 700000.0
+sun:
+  illumination_angle: 20.0
+  phase_angle: 30.0
 artifacts:
   instrument_defaults: [noise]
 offset_v: 1.37
