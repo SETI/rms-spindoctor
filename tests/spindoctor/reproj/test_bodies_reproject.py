@@ -170,8 +170,14 @@ class FakeBackplane:
         Parameters:
             name: Body name (ignored).
             lat_type: ``'graphic'`` returns the stored value plus 0.05, so a test can
-                tell which type was asked for.
+                tell which type was asked for; a type oops does not offer raises, as
+                oops does.
+
+        Raises:
+            ValueError: If ``lat_type`` is neither ``'centric'`` nor ``'graphic'``.
         """
+        if lat_type not in ('centric', 'graphic'):
+            raise ValueError(f'invalid latitude type: {lat_type!r}')
         lat = self._sub_solar[1]
         return SimpleNamespace(vals=lat + 0.05 if lat_type == 'graphic' else lat)
 
@@ -191,8 +197,14 @@ class FakeBackplane:
         Parameters:
             name: Body name (ignored).
             lat_type: ``'graphic'`` returns the stored value plus 0.05, so a test can
-                tell which type was asked for.
+                tell which type was asked for; a type oops does not offer raises, as
+                oops does.
+
+        Raises:
+            ValueError: If ``lat_type`` is neither ``'centric'`` nor ``'graphic'``.
         """
+        if lat_type not in ('centric', 'graphic'):
+            raise ValueError(f'invalid latitude type: {lat_type!r}')
         lat = self._sub_observer[1]
         return SimpleNamespace(vals=lat + 0.05 if lat_type == 'graphic' else lat)
 
