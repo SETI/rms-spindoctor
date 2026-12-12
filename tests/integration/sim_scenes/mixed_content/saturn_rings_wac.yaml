@@ -27,9 +27,9 @@ exposure_sec: 0.3
 # Saturn (#895).
 #
 # The planet shades with the default lunar-Lambert law, which the navigator's
-# Lambert template does not match (#1110): BodyDiscCorrelateNav lands 0.38 px
-# off and BodyLimbNav 0.27 to 0.32 px off, both with wider sigmas.
-# BodyBlobNav lands 7.01 to 7.02 px off at confidence 0 and does not flag it (#975),
+# Lambert template does not match (#1110): BodyDiscCorrelateNav lands 0.40 px
+# off and BodyLimbNav 0.31 to 0.38 px off, both with wider sigmas.
+# BodyBlobNav lands 7.16 to 7.17 px off at confidence 0 and does not flag it (#975),
 # and RingAnnulusNav flags its answer spurious on every draw.  The frame is a
 # high-tier success on all 24 draws.
 #
@@ -86,7 +86,6 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.115, worst_px: 0.121, spread_px: 0.027, margin_px: 0.05}
-      sigma_band: {smallest: 3.331, largest: 4.343, margin: 0.2024, low: 3.128, high: 4.546}
+      tolerance: {error_px: 0.087, worst_px: 0.087, spread_px: 0.067, margin_px: 0.05}
     BodyBlobNav:
-      known_error: {smallest: 7.008, largest: 7.02, margin: 0.05, low: 6.958, high: 7.07}
+      known_error: {smallest: 7.162, largest: 7.175, margin: 0.05, low: 7.112, high: 7.225}

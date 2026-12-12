@@ -346,11 +346,10 @@ Goal: understand the synthetic-image renderer and the simulated-image
 sibling of each model family. These are used both by
 ``sd_create_simulated_image`` and by tests.
 
-- :doc:`dev_guide_navigation_models_star_simulated`
 - :doc:`dev_guide_navigation_models_body_simulated`
 - :doc:`dev_guide_navigation_models_ring_simulated`
 - :doc:`dev_guide_navigation_models_titan_simulated`
-- :mod:`spindoctor.nav_model.simulated.stars`
+- :mod:`spindoctor.obs.sim_star_catalog`
 - :mod:`spindoctor.nav_model.simulated.body`
 - :mod:`spindoctor.nav_model.simulated.body_arcs`
 - :mod:`spindoctor.nav_model.simulated.rings`

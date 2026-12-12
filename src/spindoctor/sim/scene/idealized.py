@@ -52,8 +52,8 @@ have, so mypy checks the information boundary.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Annotated, Literal
+from dataclasses import dataclass, replace
+from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator
 
@@ -80,13 +80,14 @@ from spindoctor.sim.scene.declare import (
 from spindoctor.sim.scene.fields import default_body_name, default_star_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
 from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem, PhaseAngle
+from spindoctor.sim.shared.lighting import body_light
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
     DEFAULT_MESH_N_LON,
     MeshBodySpec,
 )
-from spindoctor.sim.shared.stars import DEFAULT_CATALOG_NAME, DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
+from spindoctor.sim.shared.stars import DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
 
 __all__ = [
     'BODY_SHAPE_KEYS',
@@ -155,8 +156,6 @@ MAX_MESH_DETAIL_OCTAVES = 8
 #: the semi-axis (measured in the developer guide section "Mesh shading, detail, relief,
 #: and pose scatter"); limb relief and the box's pixel padding add to that.
 MAX_MESH_LUMPINESS = 1.0
-#: The largest side of a star's PSF fitting window, in pixels, the editor's limit.
-MAX_PSF_SIZE = 23
 
 #: A sub-observer latitude, in degrees.
 Latitude = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0))]
@@ -170,8 +169,6 @@ MeshLongitudeDivisions = Annotated[Int, AfterValidator(IntWithin(MIN_MESH_N_LON,
 MeshSeed = Annotated[Int, AfterValidator(IntWithin(0, MAX_MESH_SEED))]
 #: A mesh's number of detail octaves.
 MeshDetailOctaves = Annotated[Int, AfterValidator(IntWithin(0, MAX_MESH_DETAIL_OCTAVES))]
-#: One side of a star's PSF fitting window, in pixels.
-PsfWindowSide = Annotated[Int, AfterValidator(IntWithin(1, MAX_PSF_SIZE))]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -180,14 +177,10 @@ class IdealizedStar:
 
     Parameters:
         name: The star's name.
-        catalog_name: The catalog the star's record gives.
         v: The star's catalog position along v, in pixels.
         u: The star's catalog position along u, in pixels.
         vmag: The star's cataloged visual magnitude.
         spectral_class: The star's spectral class.
-        move_v: The star's smear along v over the exposure, in pixels.
-        move_u: The star's smear along u over the exposure, in pixels.
-        psf_size: The window the navigator fits the star's PSF in, in pixels.
         navigable: Whether the navigator is told about the star.
     """
 
@@ -197,11 +190,6 @@ class IdealizedStar:
         'idealized',
         "The star's name in the render's star records and in the navigator's catalog.",
         when_absent="``SIM-<n>``, where n is the entry's position counting from 1",
-    )
-    catalog_name: Str | None = optional(
-        'idealized',
-        "The catalog the star's record gives.",
-        default=DEFAULT_CATALOG_NAME,
     )
     v: Float | None = optional(
         'idealized',
@@ -230,27 +218,6 @@ class IdealizedStar:
         "The star's spectral class, such as ``G2``, which sets the color and temperature "
         'its catalog record gives.',
         default=DEFAULT_SPECTRAL_CLASS,
-    )
-    move_v: Float | None = optional(
-        'idealized',
-        "The star's smear along v over the exposure, in pixels: the streak a real "
-        "pipeline predicts from the spacecraft's attitude.",
-        default=0.0,
-        editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=2),
-        label='Smear v (px)',
-    )
-    move_u: Float | None = optional(
-        'idealized',
-        "The star's smear along u over the exposure, in pixels.",
-        default=0.0,
-        editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=2),
-        label='Smear u (px)',
-    )
-    psf_size: tuple[PsfWindowSide, PsfWindowSide] | None = optional(
-        'idealized',
-        "The window the navigator fits the star's PSF in, in pixels along v and u.",
-        when_absent='``[11, 11]``',
-        label='PSF window (px)',
     )
     navigable: Bool | None = optional(
         'idealized',
@@ -532,6 +499,49 @@ class IdealizedBody:
             float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
         )
 
+    def lit_by(self, sun: SceneSun | None, frame_shape_vu: tuple[int, int]) -> Self:
+        """A copy of this body with the light on it set in its two angle keys.
+
+        A body that sets ``illumination_angle``, ``phase_angle``, or both is lit at the
+        angles it sets, and an angle it leaves unset is 0.  A body that leaves both
+        unset is lit by the scene's Sun.
+
+        The Sun's angles are those of a body at the center of the frame.  When the body
+        sets both ``range_km`` and ``km_per_pixel``, ``km_per_pixel / range_km`` is the
+        angle one pixel spans, and the body's distance from the frame center in pixels
+        then shifts its phase angle and the in-plane direction of its light away from
+        the Sun's values, by at most the half field of view.  If either key is unset, the
+        body is treated as at the center and takes the Sun's angles as they are.  This
+        shift applies only to a body lit by the Sun.
+
+        Parameters:
+            sun: The scene's Sun, or None for the Sun behind the observer.
+            frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
+
+        Returns:
+            The body, with ``illumination_angle`` and ``phase_angle`` both set.
+        """
+        if self.illumination_angle is not None or self.phase_angle is not None:
+            return replace(
+                self,
+                illumination_angle=float(value_or(self.illumination_angle, 0.0)),
+                phase_angle=float(value_or(self.phase_angle, 0.0)),
+            )
+        illumination = 0.0 if sun is None else float(value_or(sun.illumination_angle, 0.0))
+        phase = 0.0 if sun is None else float(value_or(sun.phase_angle, 0.0))
+        rad_per_px = 0.0
+        if self.range_km is not None and self.km_per_pixel is not None:
+            rad_per_px = float(self.km_per_pixel) / float(self.range_km)
+        center_v, center_u = self.center_vu(frame_shape_vu)
+        illumination, phase = body_light(
+            illumination,
+            phase,
+            offset_v_px=center_v - frame_shape_vu[0] / 2.0,
+            offset_u_px=center_u - frame_shape_vu[1] / 2.0,
+            rad_per_px=rad_per_px,
+        )
+        return replace(self, illumination_angle=illumination, phase_angle=phase)
+
     def semi_axes_px(self) -> tuple[float, float, float]:
         """The body's three semi-axes, in pixels, with semi-axis c at its default.
 
@@ -567,7 +577,13 @@ class IdealizedBody:
 
 @dataclass(frozen=True, kw_only=True)
 class SceneSun:
-    """The direction of the Sun, which lights the ring system and the planet it circles.
+    """The direction of the scene's Sun.
+
+    The Sun lights the ring system and each body that leaves both of its angles unset.
+
+    The angles are those of a body at the center of the frame.  A body that sets neither
+    ``illumination_angle`` nor ``phase_angle`` is lit by the Sun, and its distance from
+    the center shifts its light a little (see :meth:`IdealizedBody.lit_by`).
 
     The ring system's elevation of the Sun above its plane, and the Sun's longitude in
     that plane, follow from this direction and the ring plane's orientation, so the
@@ -618,6 +634,8 @@ class IdealizedScene:
         instrument_config: The keys the scene changes in its camera's navigator block.
         bodies: The bodies in the frame.
         stars: The catalog stars in the frame.
+        star_smear: How far the camera's attitude carries the stars across the frame over
+            the exposure, in pixels.
         ring_system: The optical-depth ring system in the frame.
         sun: The direction of the Sun.
     """
@@ -718,6 +736,14 @@ class IdealizedScene:
         'errors the render plants on it.',
         when_absent='no catalog stars',
     )
+    star_smear: tuple[Float, Float] | None = optional(
+        'idealized',
+        "How far the camera's attitude carries every star across the frame over the "
+        'exposure, in pixels along v and u: the streak a real pipeline predicts from the '
+        "spacecraft's attitude. It moves the stars alone, never a body or a ring.",
+        when_absent='no smear',
+        label='Star smear (px, v and u)',
+    )
     ring_system: IdealizedRingSystem | None = optional(
         'idealized',
         'The optical-depth ring system: its projection, its catalog features, and the '
@@ -726,7 +752,8 @@ class IdealizedScene:
     )
     sun: SceneSun | None = optional(
         'idealized',
-        'The direction of the Sun, which lights the ring system and the planet it circles.',
+        'The direction of the Sun. It lights the ring system and each body that leaves both '
+        'illumination_angle and phase_angle unset.',
         when_absent='the Sun behind the observer, at phase angle 0',
     )
 

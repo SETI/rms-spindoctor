@@ -54,6 +54,7 @@ _BASE = frame_scene(
     offset_u=-0.7,
     offset_rotation_deg=3.0,
     star_catalog_scatter_px=0.4,
+    star_smear=[1.5, -0.8],
     oversample=1,
     bodies=[disc_body(30.0, 18.0, 6.0, range_km=1.0e6)],
     stars=[
@@ -61,10 +62,7 @@ _BASE = frame_scene(
             10.0,
             38.0,
             7.0,
-            catalog_name='TYCHO',
             spectral_class='K5',
-            move_v=1.5,
-            move_u=-0.8,
             navigable=False,
             catalog_error_v=0.4,
             catalog_error_u=-0.3,
@@ -236,6 +234,13 @@ _RING_BASE = frame_scene(
                 'wavelength_px': 2.0,
                 'density_wave_damping_px': 4.0,
                 'orbit': {'a_px': 5.0},
+            },
+            {
+                'name': 'H',
+                'kind': 'envelope',
+                'tau': 0.1,
+                'fwhm_px': 6.0,
+                'orbit': {'a_px': 9.0},
             },
         ],
         opening_deg_obs=40.0,
@@ -499,10 +504,10 @@ def test_a_left_out_semi_axis_c_renders_as_the_smaller_of_a_and_b() -> None:
     _left_out_matches(_BODY_BASE, path, 16.0, other=10.0)
 
 
-def test_a_left_out_psf_window_renders_as_eleven_by_eleven() -> None:
-    """A star without a PSF window gets the 11 by 11 window."""
-    path: Path = ('stars', 0, 'psf_size')
-    _left_out_matches(_with(_BASE, path, [13, 13]), path, [11, 11], other=[15, 15])
+def test_a_left_out_star_smear_renders_as_no_smear() -> None:
+    """A scene without a star smear draws its stars as points."""
+    path: Path = ('star_smear',)
+    _left_out_matches(_BASE, path, [0.0, 0.0], other=[3.0, 0.0])
 
 
 def test_a_left_out_mesh_pose_renders_as_no_turn() -> None:

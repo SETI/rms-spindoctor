@@ -15,8 +15,10 @@ ring annulus, and emits one
 per star that is at least as bright as the limiting magnitude and whose conflict flags
 allow it.
 
-The orchestrator builds exactly one instance of this model per observation regardless of
-scene content; star navigation is the universal fallback when other navigation paths fail.
+The orchestrator builds one instance of this model for each observation that names at
+least one star catalog, which is every real frame and every simulated frame whose scene
+holds navigator-visible stars; star navigation is the universal fallback when other
+navigation paths fail.
 
 Theory
 ======
@@ -418,6 +420,50 @@ occlusion is the only thing that makes one unusable; the saturation and cosmic-r
 masks are not consulted at the predicted position, so the
 :class:`~spindoctor.feature.flags.StarFlags` saturation flags stay clear.
 
+.. _star-simulated-frames:
+
+Simulated frames
+================
+
+A simulated frame runs this model, not a copy of it. Every catalog is reached through
+:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.star_catalog`, and the
+catalogs a frame queries come from
+:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.star_catalog_names`. A real
+frame answers with the UCAC4, Tycho-2, and YBSC readers and the configured list. A
+simulated frame (:class:`~spindoctor.obs.obs_inst_sim.ObsSim`) answers with the catalog
+``sim`` alone, so it never falls back to a real catalog, and no packaged configuration
+names ``sim``. A scene without navigator-visible stars answers with no catalog, and
+:meth:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars.applies_to` then gives
+that frame no star model.
+
+The ``sim`` catalog (:class:`~spindoctor.obs.sim_star_catalog.SimStarCatalog`) holds the
+scene's navigator-visible stars, which are the idealized keys of each ``stars`` entry: the
+catalog position, the magnitude, and the spectral class. The renderer draws a star at its
+catalog position plus a planted catalog error, and the catalog never holds that error, so
+the prediction and the image differ as a real catalog differs from the sky. A star's pixel
+position becomes a sky position through the synthetic camera, which is aimed at right
+ascension 180 degrees and declination +10 degrees, off the celestial pole, so that right
+ascension is defined across the frame. The catalog is treated like Tycho-2 and the Yale
+catalog: a simulated frame queries only its own catalog, so there is no other catalog to
+correct it against, and no bright-end correction touches it.
+The catalog is a subclass of the star catalog base class the real readers use, so a box
+that wraps past right ascension 0 or across a celestial pole is split by the base class, as
+it is for a real catalog.
+
+Everything after the query is production code: the magnitude cuts, the duplicate merge, the
+edge culling by PSF window, and the body conflict check, which marks a star behind one of
+the scene's ellipsoid bodies with ``BODY:`` as it marks one behind a moon. A simulated
+frame registers no ring plane in oops, so the ring branch of the conflict check is skipped
+(:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.oops_ring_key` answers None).
+
+The scene's ``star_smear`` is the attitude change over the exposure. The observation
+projects a sky position at the start, middle, and end of the exposure through
+:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.uv_from_ra_and_dec`, which moves a star by the
+smear and leaves a body or ring where it is, so
+:func:`~spindoctor.nav_model.stars.smeared_psf.compute_smear_vector_px` predicts the
+smear as it does on a real frame. The smear the image shows is never published
+by any other key.
+
 Configuration
 =============
 
@@ -548,9 +594,13 @@ Source files:
   builder.
 - ``src/spindoctor/nav_model/stars/catalog/catalog_helpers.py`` —
   :mod:`spindoctor.nav_model.stars.catalog.catalog_helpers`, the shared pieces: the query
-  margins, UCAC4 Johnson photometry, the cached catalog getters, stellar aberration,
+  margins, UCAC4 Johnson photometry, stellar aberration,
   proper motion, and
   :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.CATALOG_MAGNITUDE_BINS`.
+- ``src/spindoctor/support/star_catalogs.py`` —
+  :mod:`spindoctor.support.star_catalogs`, the shared, lazily built readers of the UCAC4,
+  Tycho-2, and YBSC catalogs, which a real frame returns from
+  :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.star_catalog`.
 - ``src/spindoctor/nav_model/stars/catalog/catalog_query.py`` —
   :mod:`spindoctor.nav_model.stars.catalog.catalog_query`, the stars of one catalog in the
   extfov, projected and culled for PSF support.

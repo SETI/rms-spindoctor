@@ -1,7 +1,7 @@
 """The scene panels of the General tab.
 
 The scalar keys at the top level of the scene (image size, planted offset and roll,
-exposure, seeds, camera, timing, and the star catalog scatter), the Sun, the
+exposure, seeds, camera, timing, the star catalog scatter, and the star smear), the Sun, the
 background sky, the planted spacecraft-ephemeris error, and the test-only expected
 outcome.  Each panel
 is generated from the scene's field table.  The tab also holds :class:`PsfPreview`, an
@@ -43,6 +43,7 @@ GENERAL_KEYS = (
     'random_seed',
     'noise_seed',
     'star_catalog_scatter_px',
+    'star_smear',
     'fit_camera_rotation',
     'midtime_utc',
     'closest_planet',
@@ -80,7 +81,8 @@ def general_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     """The value used by the renderer for each general key that it derives from another.
 
     The detector noise follows the random seed while the scene leaves ``noise_seed``
-    out.  Every other general key falls back to its declared default.
+    out, and the star smear is the zero vector while the scene leaves it out.  Every other
+    general key falls back to its declared default.
 
     Parameters:
         scene: A scene mapping.
@@ -92,7 +94,8 @@ def general_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
         typed = parse_scene(scene)
     except SimSceneValidationError:
         return {}
-    return {'noise_seed': typed.random_seed}
+    smear = (0.0, 0.0) if typed.star_smear is None else typed.star_smear
+    return {'noise_seed': typed.random_seed, 'star_smear': smear}
 
 
 def build_general_panel(

@@ -20,6 +20,7 @@ from __future__ import annotations
 import dataclasses
 import math
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast, get_args, get_type_hints
 
 from pydantic import AfterValidator
@@ -59,6 +60,7 @@ __all__ = [
     'IdealizedRingFeature',
     'IdealizedRingFeatureEdge',
     'IdealizedRingFeatureEntry',
+    'IdealizedRingFeatureEnvelope',
     'IdealizedRingFeatureGap',
     'IdealizedRingFeatureRamp',
     'IdealizedRingFeatureRinglet',
@@ -66,6 +68,7 @@ __all__ = [
     'IdealizedRingSystem',
     'OpeningAngle',
     'PhaseAngle',
+    'RingEnvelopePoint',
     'RingFeatureKind',
     'RingProjectionKind',
     'RingSide',
@@ -73,7 +76,7 @@ __all__ = [
 ]
 
 #: The radial profile a ring feature draws.
-RingFeatureKind = Literal['ringlet', 'gap', 'edge', 'ramp', 'wave']
+RingFeatureKind = Literal['ringlet', 'gap', 'edge', 'ramp', 'wave', 'envelope']
 #: Every ring feature kind.
 RING_FEATURE_KINDS: tuple[str, ...] = get_args(RingFeatureKind)
 #: The side of its orbit a one-sided feature fills.
@@ -478,13 +481,160 @@ class IdealizedRingFeatureWave(IdealizedRingFeature):
     )
 
 
+_ENVELOPE_PROFILE = 'ring_system.features.profile'
+_ENVELOPE_OFFSET_RULE = 'A sample sets exactly one of ``offset_px`` and ``offset_km``.'
+_ENVELOPE_SHAPE_RULE = 'An envelope sets exactly one of ``fwhm_px``, ``fwhm_km``, and ``profile``.'
+
+
+@dataclass(frozen=True, kw_only=True)
+class RingEnvelopePoint:
+    """One sample of a tabulated envelope: its relative optical depth at a radial offset.
+
+    A sample gives its offset in ring-plane pixels or in km, and sets exactly one of the two.
+
+    Parameters:
+        offset_px: The sample's radius, in ring-plane pixels outward of the orbit.
+        offset_km: The sample's radius, in km outward of the orbit.
+        level: The sample's relative optical depth.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    offset_px: Float | None = optional(
+        'idealized',
+        ring_key_sentence(_ENVELOPE_PROFILE, 'offset_px', more=_ENVELOPE_OFFSET_RULE),
+        when_absent='``offset_km`` gives the offset',
+        editor=EditorHint(minimum=-1.0e5, maximum=1.0e5, decimals=2),
+        label='Offset from orbit (px)',
+    )
+    offset_km: Float | None = optional(
+        'idealized',
+        ring_key_sentence(_ENVELOPE_PROFILE, 'offset_km', more=_ENVELOPE_OFFSET_RULE),
+        when_absent='``offset_px`` gives the offset',
+        editor=EditorHint(minimum=-1.0e9, maximum=1.0e9, decimals=3),
+        label='Offset from orbit (km)',
+    )
+    level: NonNeg = required(
+        'idealized',
+        ring_key_sentence(_ENVELOPE_PROFILE, 'level'),
+        editor=EditorHint(minimum=0.0, maximum=1.0e6, decimals=4),
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse a sample that gives its offset twice or not at all."""
+        if (self.offset_px is None) == (self.offset_km is None):
+            raise RuleError(
+                'sets exactly one of offset_px and offset_km',
+                at=(),
+                reads=('offset_px', 'offset_km'),
+            )
+
+
+@dataclass(frozen=True, kw_only=True)
+class IdealizedRingFeatureEnvelope(IdealizedRingFeature):
+    """A smooth radial envelope: a Gaussian or a tabulated profile of ``tau``.
+
+    The orbit is the envelope's center line, and ``tau`` is its peak optical depth.  A
+    Gaussian envelope sets its full width at half maximum; a tabulated one lists samples
+    of its shape.  An envelope exposes no boundary to the navigator, even
+    when a table's sharp cutoff makes an edge in the rendered image.
+
+    Parameters:
+        kind: ``envelope``.
+        fwhm_px: A Gaussian envelope's full width at half maximum, in ring-plane pixels.
+        fwhm_km: A Gaussian envelope's full width at half maximum, in km.
+        profile: A tabulated envelope's samples, in order of increasing offset.
+    """
+
+    kind: Literal['envelope'] = _kind('envelope')
+    fwhm_px: Positive | None = optional(
+        'idealized',
+        ring_key_sentence(_FEATURES, 'fwhm_px', more=_ENVELOPE_SHAPE_RULE),
+        when_absent='``fwhm_km`` or ``profile`` gives the shape',
+        editor=EditorHint(minimum=0.1, maximum=1.0e5, decimals=1),
+    )
+    fwhm_km: Positive | None = optional(
+        'idealized',
+        ring_key_sentence(_FEATURES, 'fwhm_km', more=_ENVELOPE_SHAPE_RULE),
+        when_absent='``fwhm_px`` or ``profile`` gives the shape',
+        editor=EditorHint(minimum=0.001, maximum=1.0e9, decimals=3),
+    )
+    profile: tuple[RingEnvelopePoint, ...] | None = optional(
+        'idealized',
+        ring_key_sentence(
+            _FEATURES,
+            'profile',
+            more=(
+                f'{_ENVELOPE_SHAPE_RULE} The offsets increase from one sample to the next, '
+                'the offsets are all in pixels or all in km, and the levels are scaled so that the '
+                'largest is ``tau``. The profile is '
+                'zero outside the listed offsets, so a table that ends above zero ends in a '
+                'sharp edge.'
+            ),
+        ),
+        when_absent='``fwhm_px`` or ``fwhm_km`` gives the shape',
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse an envelope whose shape is given twice or not at all, or a bad table."""
+        super().__post_init__()
+        given = [
+            key
+            for key, value in (
+                ('fwhm_px', self.fwhm_px),
+                ('fwhm_km', self.fwhm_km),
+                ('profile', self.profile),
+            )
+            if value is not None
+        ]
+        if len(given) != 1:
+            raise RuleError(
+                'sets exactly one of fwhm_px, fwhm_km, and profile, which give the shape; '
+                f'this feature sets {len(given)}',
+                at=(),
+                reads=tuple(given) or ('fwhm_px',),
+            )
+        if self.profile is None:
+            return
+        if len(self.profile) < 2:
+            raise RuleError(
+                f'needs at least 2 samples; got {len(self.profile)}',
+                at=('profile',),
+                reads=('profile',),
+            )
+        if len({point.offset_px is None for point in self.profile}) != 1:
+            raise RuleError(
+                'needs every sample to give its offset the same way, all in offset_px or '
+                'all in offset_km',
+                at=('profile',),
+                reads=('profile',),
+            )
+        offsets = [
+            cast(float, point.offset_px if point.offset_px is not None else point.offset_km)
+            for point in self.profile
+        ]
+        if any(later <= earlier for earlier, later in pairwise(offsets)):
+            raise RuleError(
+                f'needs offsets that increase from one sample to the next; got {offsets!r}',
+                at=('profile',),
+                reads=('profile',),
+            )
+        if max(point.level for point in self.profile) <= 0.0:
+            raise RuleError(
+                'needs at least one sample with a level above 0',
+                at=('profile',),
+                reads=('profile',),
+            )
+
+
 #: One ``ring_system.features`` entry as the navigator may read it, picked by its kind.
 IdealizedRingFeatureEntry = Annotated[
     IdealizedRingFeatureRinglet
     | IdealizedRingFeatureGap
     | IdealizedRingFeatureEdge
     | IdealizedRingFeatureRamp
-    | IdealizedRingFeatureWave,
+    | IdealizedRingFeatureWave
+    | IdealizedRingFeatureEnvelope,
     tagged('kind'),
 ]
 

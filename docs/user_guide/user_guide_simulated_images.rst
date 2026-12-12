@@ -217,6 +217,20 @@ Each star has a tab of its own. If the scene does not set a star's name, the edi
 shows the name given to it by the simulator, such as ``SIM-1`` for the first star, and a
 star without a position shows the center of the frame. A new star sets only its name.
 
+The star smear is one setting of the whole frame, in the frame group of the General tab,
+and not a setting of a star. It is how far the camera's pointing carries every catalog star
+across the frame during the exposure, in pixels along v and then u, and each star renders
+as a streak of that length. A positive value moves the stars toward larger v or u over the
+exposure, and the default is ``[0.0, 0.0]``, which draws every star as a point. The scene
+file sets it with the ``star_smear`` key:
+
+.. code-block:: yaml
+
+   star_smear: [1.5, -0.8]
+
+The navigator is told the smear, as it would be told the spacecraft's pointing motion, and
+predicts each star as a streak too. The stars of the background sky are not smeared.
+
 The camera's own defaults
 =========================
 
@@ -338,8 +352,8 @@ oversampling.
 
 The General tab works the same way. Its frame group has a row for each setting of the
 whole frame: the camera, the frame size, the exposure, the planted pointing offset and
-roll, the seeds, the star catalog scatter, the camera-rotation fit, the midtime, the
-closest planet, and the two times used by the rings. A scene must set the camera, the
+roll, the seeds, the star catalog scatter, the star smear, the camera-rotation fit, the
+midtime, the closest planet, and the two times used by the rings. A scene must set the camera, the
 frame size, and the random seed, so their check boxes stay checked. While the noise seed
 is unchecked, its row shows the random seed, which the detector noise then follows. A
 random seed above 2147483647, the largest noise seed, leaves both rows blank, and the
@@ -611,20 +625,64 @@ Every feature needs a ``kind``, an optical depth ``tau``, and an orbit with its 
 ``a_px``. Each kind then takes its own keys. A ringlet, a gap, and a ramp need a
 radial width ``width_px``. An edge and a ramp may name the ``side`` of the orbit that
 carries the optical depth, ``in`` or ``out``. A wave needs a radial wavelength
-``wavelength_px`` and a radial damping length ``density_wave_damping_px``. A key on a
-kind that doesn't take it is refused, because it would draw a different feature than the
-one intended.
+``wavelength_px`` and a radial damping length ``density_wave_damping_px``. An envelope is
+a smooth halo drawn about the orbit: it needs exactly one of three keys. A Gaussian
+takes ``fwhm_px`` or ``fwhm_km`` (its full width at half maximum, with ``tau`` its peak),
+and is centered on the orbit. A tabulated envelope takes a ``profile`` list of at least two
+samples, each with a ``level`` and an offset from the orbit in ``offset_px`` or ``offset_km``
+(every sample in the same unit). The offsets increase from one sample to the next, no level is
+negative, and at least one level is above 0. The largest level in a profile is scaled to
+``tau``, and the orbit is the zero of the offsets, so a table may peak anywhere relative to it. An
+envelope with none of the three keys, or with more than one, is refused, as is a key on a kind
+that doesn't take it, because it would draw a different feature than the one intended.
+
+A Gaussian width in ``fwhm_km`` or a profile in ``offset_km`` also needs the ring system's
+``range_km`` and ``km_per_pixel``, even with an orthographic view or an orbit given in pixels,
+and a scene that leaves either out is refused. This example draws a dusty halo
+of peak optical depth 0.03 whose profile rises linearly from zero 400 km inside the orbit
+to a peak at the orbit and falls linearly back to zero 400 km outside it. The offsets
+increase from one sample to the next, and the largest level is scaled to ``tau``. The
+halo leaves the navigator without an edge to fit, whether or not it is marked
+``navigable``. The halo shows as a faint elliptical glow about the center of the frame.
+
+.. code-block:: yaml
+
+   ring_system:
+     range_km: 600000.0
+     km_per_pixel: 10.0
+     geometry: {opening_deg_obs: 18.0, node_deg: -6.0}
+     features:
+       - name: HALO
+         kind: envelope
+         tau: 0.03
+         orbit: {a_px: 140.0}
+         profile:
+           - {offset_km: -400.0, level: 0.0}
+           - {offset_km: 0.0, level: 1.0}
+           - {offset_km: 400.0, level: 0.0}
 
 An edge fills every radius on one side of its orbit, by default everything inward of
 ``a_px``. Two edges therefore can't bound a band. They overlap, and the band shows up only
 as the stretch where the optical depth doubles. Draw a band as a ringlet, or cut it into a
 sheet as a gap.
 
-The scene's ``sun`` section sets where the sunlight comes from, and the rings take their
-lighting from it. ``illumination_angle`` is the direction of the light on the image, in
+The scene's ``sun`` section sets where the sunlight comes from. The rings take their
+lighting from it, and so does every body that sets neither ``illumination_angle`` nor
+``phase_angle``. A body that sets either one is lit at the angles it sets, and an angle it
+does not set is 0. ``illumination_angle`` is the direction of the light on the image, in
 degrees: 0 is from the top of the frame and 90 from the right. ``phase_angle`` is the
 angle between the Sun and the camera, seen from the scene. Both default to 0, the Sun
 behind the camera.
+
+The ``sun`` angles are those of a body at the center of the frame. A body that takes
+the Sun's light and sets both ``range_km`` and ``km_per_pixel`` is lit as seen from where
+it stands, because the angle one pixel spans is ``km_per_pixel`` divided by ``range_km``.
+A body away from the center then has a different phase angle and a rotated light
+direction. For example, with ``phase_angle`` 0 in the ``sun`` section, a body near the edge
+of the frame has a small nonzero phase angle, at most the half field of view. If either
+key is missing, the body is treated as being at the center and takes the Sun's angles
+as they are. A body that sets ``illumination_angle`` or ``phase_angle`` keeps exactly the
+angles it sets.
 
 To draw the shadows between the rings and their planet, set the ring system's ``planet``
 to the planet's body name. The planet then casts its shadow across the rings, and the
@@ -639,7 +697,7 @@ that breaks one of these rules is refused with a message that states the rule:
   polar radius.
 * Its ``illumination_angle`` and ``phase_angle`` equal those of the ``sun`` section.
 
-Other bodies keep their own lighting.
+Other bodies are lit as described above.
 
 .. code-block:: yaml
 

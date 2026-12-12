@@ -1,0 +1,139 @@
+schema_version: 2
+scene_name: f_ring_dusty_halo
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 29
+exposure_sec: 0.22
+# Saturn's F ring alone, at 2.0 km/px across and 2.6 km/px radially, seen from the unlit
+# face at phase 156 deg: the narrow core, two strands, and the wide dust envelope with no
+# edge.  The point is to see that structure on a full 1024 x 1024 narrow-angle frame.  The
+# navigator knows the background stars and one cataloged ring feature, the core (a
+# ringlet).  It is not told of the strands or the envelope, which are drawn and have
+# no catalog entry, so a ring fit has no edge to take from them.
+#
+# Geometry and its source.  Calibrated Cassini NAC frames N1862691489 and N1870725911
+# (clear filters CL1+CL2, 12-bit, full frame; exposures 560 ms and 220 ms, of which the
+# second is used) share a Sun elevation: incidence 63.3 deg, so the Sun stands 26.7 deg
+# above the ring plane, the phase is 154.2 and 157.9 deg (156 deg here), and the observer
+# stands 51.4 and 47.7 deg below the plane (49.5 deg here, mu 0.76), the unlit face.  Their
+# radial resolution is 2.81 and 2.47 km/px (2.6 here), which at mu 0.76 is 1.977 sky km/px,
+# so a_px of this file is the radius in km over 1.977.  The core runs across the frame with
+# the nominal core radius, 140,220 km, 270 px from the top edge before the planted offset:
+# 700 km of the outer side and 1,960 km of the inner side are in view, which holds the
+# envelope's 0.1 percent level (about 1,500 km inside, 700 km outside).  The numbers below
+# are measured on those two frames: each was split into eight longitude chunks whose median
+# radial profiles (2 km bins) were recentered on the core centroid and stacked.  The same
+# method, applied to 12 clear-filter frames, gave the field of view needed.
+#
+# Features.  Every I/F below is the peak of the stacked profile of the two frames above
+# the sky, measured the same way on the rendered frame; the tau values were iterated until
+# the rendered numbers sat inside the two frames' spread.
+#   core: the cataloged ringlet F_RING_CORE, 12.3 km FWHM (rendered 12.3 km; the file width
+#     is 12.8 km, 6.47 px, which the camera's blur widens to that), peak I/F 0.138
+#     [0.106 to 0.170 in the two frames].  Its normal tau of 0.331 is the full unlit form
+#     solved for that I/F, not the thin-layer relation, which gives 0.17.
+#   inner strand: -96 km, FWHM 25 km (27 km in N1862691489), peak 0.0115 above its local
+#     baseline (rendered 0.0103).
+#   outer strand: +79 km, FWHM 14 km, peak 0.0084 (N1870725911; rendered 0.0085).  The
+#     second frame holds a different inner strand, at -42 km (FWHM 9 km, peak 0.0084), that
+#     is not drawn: strand positions differ from frame to frame and the file keeps one
+#     frame's inner strand and the other's outer one.
+#   dust envelope: three Gaussian envelopes, fitted (differential evolution on the sum of
+#     squared normalized log residuals) to the 12 profile values at 50, 100, 200, 300, 500,
+#     and 700 km on each side, with the strands above held in the fit.  A narrow central
+#     component (offset +26 km, FWHM 118 km, peak I/F 0.0148) carries the shoulders of the
+#     core at 20 to 60 km, which two Gaussians could not reach, and two wings on the inner
+#     side carry the slow power-law inner tail: (-180 km, FWHM 360 km, 0.0053) and
+#     (-517 km, FWHM 1,360 km, 0.0007).  The first wing was fitted at (-164 km, 377 km,
+#     0.0055) and trimmed by hand to cut the profile at -100 km, which the strand's tail
+#     had pushed above the measured range.
+#     The envelope's pedestal in the real frames peaks at I/F 0.011 with half widths of
+#     102 km inside and 62 km outside.
+#
+# Photometry and the g caveat.  The measurements fix only the product albedo x P(g, 156
+# deg) x tau.  Albedo is 0.9 on every feature, and g is a choice that one phase does not
+# constrain: 0.35 for the core and 0.6 for the strands and the envelope, the values of the
+# scene this one replaces, which keep the core's smaller g from French et al. 2012
+# (Icarus 219, 181) and Showalter et al. 1992, who find the regions outside the core richer
+# in forward-scattering dust.  A different g changes every tau by the ratio of the phase
+# functions, 2.6 for g = 0.35 and 4.7 for g = 0.6 at 156 deg, and leaves the render the same.
+#
+# Rendering check.  Rendered through coiss_calib_nac, measured as the real frames were, the
+# core peak is 0.137, the strands 0.0103 and 0.0085, and the 12 profile values at 50 to 700
+# km each side fall in the two frames' range within 6 percent (in the inner side at 100,
+# 200, and 300 km they sit 5, -5, and 3 percent outside the extremes).  The renderer
+# draws no scattered light, so its far wings fall to the blank frame's level, 4.1e-5,
+# where the real frames hold 6e-5 to 8e-5 above their darkest bin.
+#
+# What the simulator does not draw: the kinks and clumps along the ring, the strands' drift
+# in radius with longitude, the true core of about 1 km (below the resolution), scattered
+# light, and any strand closer than 25 km to the core (the shoulder component stands in for
+# them).  The core curves by about 3 px from the middle of the frame to its edges.
+#
+# Planted offset, and the camera's twist, are those of a_ring_edge_f_ring.
+#
+# Measured outcome (2026-12-11): conflicted on every draw, with the reason
+# conflicted_techniques and a fused confidence of 0.1995.  The measurement covers the
+# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
+# draws.  The two star techniques agree and 13 of the 14 stars are matched on every draw:
+# StarFieldFromCatalogNav lands 0.010 to 0.025 px from the planted offset at confidence 0.95,
+# and StarUniqueMatchNav lands 0.051 to 0.088 px at confidence 0.80.  RingEdgeNav answers
+# 16.6 to 29.4 px from the planted offset at confidence 0.750 to 0.751, not flagged spurious,
+# and the ensemble excludes it from the consensus.  The fit has no edge to take on the
+# strands or the envelope, which the catalog does not hold, so it locks onto the core alone,
+# a ringlet that only fixes the offset across the ring, and the reading along the ring is not
+# constrained by the frame (on the committed draw the 25 px lie along the ring).  RingAnnulusNav
+# and StarRefineNav are flagged spurious on every draw (15.4 to 18.4 and 30.3 px off).  The
+# conflict is therefore the navigator's own: a confident ring answer that the stars
+# contradict.  The fused offset takes the star answer, 0.0097 to 0.0251 px (0.032 to 0.086 sigma) from the planted
+# offset, but the status stays conflicted.
+#
+# expected band: the status and tier are pinned, because the outcome is the same on all 24
+# draws.  A conflicted result carries no known-error check (the schema allows that check on a
+# success only), so the spreads above stand as the record.  Each end of the fused-error band
+# would sit max(0.05 px, a fifth of the spread) outside the measured range, 0.0154 px wide:
+# 0 to 0.075 px.
+expected:
+  status: conflicted
+  confidence_tier: conflicted
+  status_reason: conflicted_techniques
+detector:
+  filter: CL1+CL2
+artifacts:
+  instrument_defaults: true
+bodies: []
+stars:
+  - {name: S01, v: 730.04, u: 913.92, vmag: 7.68}
+  - {name: S02, v: 917.91, u: 741.23, vmag: 7.89}
+  - {name: S03, v: 735.06, u: 33.69, vmag: 7.94}
+  - {name: S04, v: 108.08, u: 265.24, vmag: 8.17}
+  - {name: S05, v: 975.0, u: 191.64, vmag: 8.2}
+  - {name: S06, v: 762.12, u: 351.51, vmag: 8.37}
+  - {name: S07, v: 109.29, u: 837.6, vmag: 8.74}
+  - {name: S08, v: 450.34, u: 362.64, vmag: 8.77}
+  - {name: S09, v: 284.21, u: 435.66, vmag: 8.88}
+  - {name: S10, v: 520.05, u: 612.47, vmag: 9.01}
+  - {name: S11, v: 73.86, u: 971.69, vmag: 9.09}
+  - {name: S12, v: 88.34, u: 520.84, vmag: 9.15}
+  - {name: S13, v: 252.25, u: 197.05, vmag: 9.42}
+  - {name: S14, v: 879.72, u: 251.19, vmag: 9.46}
+sun:
+  illumination_angle: 158.24846
+  phase_angle: 156.0
+ring_system:
+  geometry:
+    center_v: 54173.14
+    center_u: 512.0
+    opening_deg_obs: -49.5
+    node_deg: 0.0
+  features:
+    - {name: F_RING_CORE, kind: ringlet, tau: 0.3308, width_px: 6.474, albedo: 0.9, phase_g: 0.35, navigable: true, orbit: {a_px: 70920.416}}
+    - {kind: envelope, tau: 0.00886, fwhm_px: 12.645, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 70875.096}}
+    - {kind: envelope, tau: 0.00747, fwhm_px: 6.677, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 70963.612}}
+    - {kind: envelope, tau: 0.01075, fwhm_px: 59.584, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 70936.956}}
+    - {kind: envelope, tau: 0.00382, fwhm_px: 182.089, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 70832.609}}
+    - {kind: envelope, tau: 0.00051, fwhm_px: 687.892, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 70662.305}}
+offset_v: 27.63
+offset_u: -12.41
+offset_rotation_deg: 0.0115

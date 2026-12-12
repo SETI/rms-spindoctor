@@ -25,8 +25,6 @@ bodies:
     semi_a_px: 100.0
     semi_b_px: 100.0
     semi_c_px: 100.0
-    illumination_angle: 20.0
-    phase_angle: 30.0
     disc_texture:
       band_amplitude: 0.25
       band_wavenumber: 8.0
@@ -46,6 +44,9 @@ bodies:
           du_px: -35.0
           radius_px: 10.0
           darkness: 0.85
+sun:
+  illumination_angle: 20.0
+  phase_angle: 30.0
 artifacts:
   instrument_defaults: [noise]
 offset_v: 3.27
