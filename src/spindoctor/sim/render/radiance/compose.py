@@ -588,7 +588,8 @@ def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
     """The ring-system feature truth: each feature's identity, navigability, and error.
 
     The per-feature applied orbit error is the planted ephemeris misplacement the
-    navigator must absorb, recorded for the recovery harnesses.
+    navigator must absorb, recorded for the recovery harnesses.  The structure is the
+    feature's planted arc, clumps, kinks, and brightness variation.
 
     Parameters:
         scene: The typed scene.
@@ -615,9 +616,34 @@ def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
                         if getattr(error, item.name) is not None
                     }
                 ),
+                'structure': {} if feature.structure is None else _set_keys(feature.structure),
             }
         )
     return truth
+
+
+def _set_keys(block: Any) -> dict[str, Any]:
+    """The keys a typed scene block sets, nested blocks and lists included.
+
+    Parameters:
+        block: A typed scene block (a dataclass).
+
+    Returns:
+        The block's keys that are not None, as plain mappings and lists.
+    """
+
+    def plain(value: Any) -> Any:
+        if dataclasses.is_dataclass(value) and not isinstance(value, type):
+            return _set_keys(value)
+        if isinstance(value, tuple):
+            return [plain(item) for item in value]
+        return value
+
+    return {
+        item.name: plain(getattr(block, item.name))
+        for item in dataclasses.fields(block)
+        if getattr(block, item.name) is not None
+    }
 
 
 def _body_occlusion_truth(

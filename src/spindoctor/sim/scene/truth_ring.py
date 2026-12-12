@@ -20,6 +20,8 @@ import math
 from dataclasses import dataclass
 from typing import Annotated
 
+from pydantic import AfterValidator
+
 from spindoctor.schema import (
     SCHEMA_CONFIG,
     Float,
@@ -29,7 +31,14 @@ from spindoctor.schema import (
     RuleError,
     tagged,
 )
-from spindoctor.sim.scene.declare import Asymmetry, EditorHint, declared_value, optional, required
+from spindoctor.sim.scene.declare import (
+    Asymmetry,
+    EditorHint,
+    FloatWithin,
+    declared_value,
+    optional,
+    required,
+)
 from spindoctor.sim.scene.fields import ring_key_sentence
 from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeature,
@@ -53,13 +62,16 @@ __all__ = [
     'RingAzimuthalModulation',
     'RingAzimuthalSpokes',
     'RingFeature',
+    'RingFeatureClump',
     'RingFeatureEdge',
     'RingFeatureEntry',
     'RingFeatureEnvelope',
     'RingFeatureGap',
+    'RingFeatureKink',
     'RingFeatureOrbitError',
     'RingFeatureRamp',
     'RingFeatureRinglet',
+    'RingFeatureStructure',
     'RingFeatureWave',
     'RingMoonlet',
     'RingMoonletPropeller',
@@ -82,6 +94,109 @@ DEFAULT_MOONLET_RADIUS_PX = 1.0
 
 _MODULATION = 'ring_system.azimuthal.modulation'
 _SPOKES = 'ring_system.azimuthal.spokes'
+
+
+@dataclass(frozen=True, kw_only=True)
+class RingAzimuthalModulation:
+    """A low-frequency brightness modulation in longitude, as self-gravity wakes make.
+
+    Parameters:
+        amplitude: The modulation's amplitude.
+        m: The modulation's azimuthal wavenumber.
+        brightness_peak_longitude_deg: The longitude of a brightness peak, in degrees.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    amplitude: NonNeg = required(
+        'truth',
+        'The fractional amplitude of the brightness modulation.',
+    )
+    m: PositiveInt | None = optional(
+        'truth',
+        "The modulation's azimuthal wavenumber: the number of brightness peaks around the ring.",
+        default=DEFAULT_MODULATION_M,
+        label='Wavenumber m',
+    )
+    brightness_peak_longitude_deg: Float | None = optional(
+        'truth',
+        ring_key_sentence(_MODULATION, 'brightness_peak_longitude_deg'),
+        default=0.0,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class RingAzimuthalSpokes:
+    """A seeded field of spokes: wedges sharp in longitude and broad in radius.
+
+    Parameters:
+        count: The number of spokes.
+        r_inner_px: The inner radius of the spoke band, in ring-plane pixels.
+        r_outer_px: The outer radius of the spoke band, in ring-plane pixels.
+        contrast: The spokes' fractional brightness change.
+        width_deg: Each spoke's width in longitude, in degrees.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    count: PositiveInt = required(
+        'truth',
+        'The number of spokes, placed at seeded longitudes.',
+    )
+    r_inner_px: Positive = required(
+        'truth',
+        ring_key_sentence(_SPOKES, 'r_inner_px'),
+        label='Inner radius (px)',
+    )
+    r_outer_px: Positive = required(
+        'truth',
+        ring_key_sentence(_SPOKES, 'r_outer_px', more='It exceeds ``r_inner_px``.'),
+        label='Outer radius (px)',
+    )
+    contrast: Float = required(
+        'truth',
+        "The spokes' fractional brightness change; a negative contrast darkens.",
+    )
+    width_deg: Positive = required(
+        'truth',
+        "Each spoke's width in longitude, in degrees.",
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse a spoke band whose outer radius does not exceed its inner one.
+
+        Raises:
+            RuleError: If ``r_outer_px`` is not greater than ``r_inner_px``.
+        """
+        if self.r_outer_px <= self.r_inner_px:
+            raise RuleError(
+                f'must exceed r_inner_px; got {self.r_inner_px!r}..{self.r_outer_px!r}',
+                at=('r_outer_px',),
+                reads=('r_inner_px', 'r_outer_px'),
+            )
+
+
+@dataclass(frozen=True, kw_only=True)
+class RingAzimuthal:
+    """Brightness structure in longitude, which scales the light and never the depth.
+
+    Parameters:
+        modulation: A low-frequency brightness modulation.
+        spokes: A seeded field of spokes.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    modulation: RingAzimuthalModulation | None = optional(
+        'truth',
+        'A low-frequency brightness modulation in longitude.',
+        when_absent='no modulation',
+    )
+    spokes: RingAzimuthalSpokes | None = optional(
+        'truth',
+        'A seeded field of spokes between two radii.',
+        when_absent='no spokes',
+    )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -157,6 +272,199 @@ class RingFeatureOrbitError:
     )
 
 
+#: A clump's gain in optical depth: at least -1, so a lone clump never makes the depth negative.
+ClumpGain = Annotated[Float, AfterValidator(FloatWithin(-1.0, 1.0e4))]
+
+_STRUCTURE = 'ring_system.features.structure'
+_CLUMPS = 'ring_system.features.structure.clumps'
+_KINKS = 'ring_system.features.structure.kinks'
+# The kinds that draw one edge or a train from an edge, which have no extent for an arc or
+# a clump to select a part of.
+_KINDS_WITHOUT_ARCS = ('edge', 'wave')
+
+
+@dataclass(frozen=True, kw_only=True)
+class RingFeatureClump:
+    """A clump: a Gaussian bump in a feature's optical depth at one longitude.
+
+    Parameters:
+        lam_deg: The longitude of the clump's center, in degrees.
+        fwhm_deg: The clump's full width at half maximum in longitude, in degrees.
+        tau_gain: The fractional gain in optical depth at the clump's center.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    lam_deg: Float = required(
+        'truth',
+        "The longitude of the clump's center, in degrees from the ascending node.",
+    )
+    fwhm_deg: Positive = required(
+        'truth',
+        "The clump's full width at half maximum in longitude, in degrees.",
+    )
+    tau_gain: ClumpGain = required(
+        'truth',
+        "The fractional gain in the feature's optical depth at the clump's center: the "
+        "depth is multiplied by one plus the gain times the clump's Gaussian. A gain of -1 "
+        'empties the center, and the clumps of a feature add before the multiplication.',
+        editor=EditorHint(minimum=-1.0, maximum=1.0e4, decimals=3),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class RingFeatureKink:
+    """A kink: a Gaussian radial displacement of a feature's edges at one longitude.
+
+    Parameters:
+        lam_deg: The longitude of the kink's center, in degrees.
+        fwhm_deg: The kink's full width at half maximum in longitude, in degrees.
+        amp_px: The radial displacement at the center, in ring-plane pixels.
+        amp_km: The radial displacement at the center, in km.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    lam_deg: Float = required(
+        'truth',
+        "The longitude of the kink's center, in degrees from the ascending node.",
+    )
+    fwhm_deg: Positive = required(
+        'truth',
+        "The kink's full width at half maximum in longitude, in degrees.",
+    )
+    amp_px: Float | None = optional(
+        'truth',
+        "The radial displacement at the kink's center, in ring-plane pixels; positive moves "
+        'the edge outward. A band moves both edges together. It is left out when ``amp_km`` '
+        'is set.',
+        default=0.0,
+        editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=2),
+    )
+    amp_km: Float | None = optional(
+        'truth',
+        "The radial displacement at the kink's center, in km, set in place of ``amp_px`` when "
+        "the orbit's semimajor axis is in km.",
+        when_absent='``amp_px`` gives the displacement',
+        editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=2),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class RingFeatureStructure:
+    """The structure of a feature around the ring, which the frame has and the catalog lacks.
+
+    An arc is the part of the ring a feature fills, and a clump is a Gaussian gain in its
+    optical depth at one longitude; both scale the optical depth, so they show in the
+    transmission as well as the brightness.  A kink displaces the feature's edges, and the
+    azimuthal block scales the feature's brightness alone, as the ring system's own
+    azimuthal block does for every feature.  The navigator never sees any of it.
+
+    Parameters:
+        lon_start_deg: The longitude where the arc begins, in degrees.
+        lon_end_deg: The longitude where the arc ends, in degrees.
+        lon_taper_deg: The length of the raised-cosine ramp at each end of the arc, in degrees.
+        clumps: The feature's clumps.
+        kinks: The feature's kinks.
+        azimuthal: Brightness modulation and spokes that scale this feature alone.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    lon_start_deg: Float | None = optional(
+        'truth',
+        'The longitude where the arc begins, in degrees from the ascending node. The arc '
+        'runs prograde from here to ``lon_end_deg`` and may pass 360. It is set with '
+        '``lon_end_deg``.',
+        when_absent='the feature fills the whole ring',
+        editor=EditorHint(minimum=-360.0, maximum=720.0, decimals=2),
+    )
+    lon_end_deg: Float | None = optional(
+        'truth',
+        'The longitude where the arc ends, in degrees. The arc spans more than 0 and fewer '
+        'than 360 degrees. It is set with ``lon_start_deg``.',
+        when_absent='the feature fills the whole ring',
+        editor=EditorHint(minimum=-360.0, maximum=720.0, decimals=2),
+    )
+    lon_taper_deg: NonNeg | None = optional(
+        'truth',
+        'The length of the raised-cosine ramp at each end of the arc, in degrees, from no '
+        'optical depth at the end to the full depth. Two tapers fit within the arc.',
+        default=0.0,
+        editor=EditorHint(minimum=0.0, maximum=180.0, decimals=2),
+    )
+    clumps: tuple[RingFeatureClump, ...] | None = optional(
+        'truth',
+        "Gaussian gains in the feature's optical depth, each at its own longitude.",
+        when_absent='no clumps',
+    )
+    kinks: tuple[RingFeatureKink, ...] | None = optional(
+        'truth',
+        "Gaussian radial displacements of the feature's edges, each at its own longitude.",
+        when_absent='no kinks',
+    )
+    azimuthal: RingAzimuthal | None = optional(
+        'truth',
+        "Brightness modulation and spokes that scale this feature's light alone, never its "
+        'optical depth. The spoke radii are ring-plane pixels, as in the ring system block, '
+        "and each feature's spokes fall at their own seeded longitudes.",
+        when_absent="no variation of this feature's brightness",
+    )
+
+    @property
+    def has_arc(self) -> bool:
+        """Whether the structure limits the feature to an arc."""
+        return self.lon_start_deg is not None
+
+    def __post_init__(self) -> None:
+        """Refuse half an arc, an empty or full-circle arc, and a taper that does not fit.
+
+        Raises:
+            RuleError: If only one end of the arc is set, the arc is 0 or 360 degrees long,
+                a taper is set without an arc, or two tapers exceed the arc.
+        """
+        if (self.lon_start_deg is None) != (self.lon_end_deg is None):
+            missing = 'lon_end_deg' if self.lon_end_deg is None else 'lon_start_deg'
+            raise RuleError(
+                'sets one end of the arc and not the other',
+                at=(missing,),
+                reads=('lon_start_deg', 'lon_end_deg'),
+            )
+        taper = float(declared_value(self, 'lon_taper_deg'))
+        if not self.has_arc:
+            if taper > 0.0:
+                raise RuleError(
+                    'tapers the ends of an arc, and the structure does not set an arc',
+                    at=('lon_taper_deg',),
+                    reads=('lon_taper_deg', 'lon_start_deg'),
+                )
+            return
+        span = self.arc_span_deg
+        if span <= 0.0:
+            raise RuleError(
+                'sets an arc of 0 or 360 degrees; an arc spans more than 0 and fewer than 360',
+                at=('lon_end_deg',),
+                reads=('lon_start_deg', 'lon_end_deg'),
+            )
+        if 2.0 * taper > span:
+            raise RuleError(
+                f'tapers both ends by {taper!r} degrees, more than fits in the {span!r} degree arc',
+                at=('lon_taper_deg',),
+                reads=('lon_taper_deg', 'lon_start_deg', 'lon_end_deg'),
+            )
+
+    @property
+    def arc_span_deg(self) -> float:
+        """The arc's length in degrees, 0 when the ends coincide modulo 360.
+
+        Returns:
+            The prograde length from start to end, in degrees.
+        """
+        if self.lon_start_deg is None or self.lon_end_deg is None:
+            return 360.0
+        return (float(self.lon_end_deg) - float(self.lon_start_deg)) % 360.0
+
+
 @dataclass(frozen=True, kw_only=True)
 class RingFeature(IdealizedRingFeature):
     """The keys every ``ring_system.features`` entry adds to its idealized keys.
@@ -169,6 +477,7 @@ class RingFeature(IdealizedRingFeature):
         phase_g: The feature's Henyey-Greenstein asymmetry.
         thickness_km: The feature's vertical thickness, in km.
         orbit_error: The planted error in the feature's orbit.
+        structure: The feature's arc, clumps, kinks, and brightness variation around the ring.
     """
 
     albedo: NonNeg | None = optional(
@@ -197,6 +506,13 @@ class RingFeature(IdealizedRingFeature):
         'navigator never sees.',
         when_absent='no error',
     )
+    structure: RingFeatureStructure | None = optional(
+        'truth',
+        "The feature's structure around the ring: an arc, clumps, kinks, and brightness "
+        'variation. The renderer draws it and the navigator never sees it. An edge or a wave '
+        'takes the kinks and the brightness variation only.',
+        when_absent='the feature is uniform around the ring',
+    )
 
     def __post_init__(self) -> None:
         """Refuse an orbit error that leaves the drawn orbit unphysical.
@@ -211,6 +527,7 @@ class RingFeature(IdealizedRingFeature):
                 orbit of a band crosses its inner orbit.
         """
         super().__post_init__()
+        self._check_structure()
         error = self.orbit_error
         if error is None:
             self._check_outer_orbit_stays_outside(self.orbit.unit, 0.0, 0.0)
@@ -252,6 +569,37 @@ class RingFeature(IdealizedRingFeature):
                 ),
             )
         self._check_outer_orbit_stays_outside(unit, delta_a, delta_ae)
+
+    def _check_structure(self) -> None:
+        """Refuse an arc or a clump on an edge or a wave, and a kink in the other unit.
+
+        Raises:
+            RuleError: If an edge or a wave sets an arc or clumps, or a kink gives its
+                amplitude in the unit the orbit does not use.
+        """
+        structure = self.structure
+        if structure is None:
+            return
+        if self.kind in _KINDS_WITHOUT_ARCS:
+            for key in ('lon_start_deg', 'clumps'):
+                if getattr(structure, key) is not None:
+                    raise RuleError(
+                        f'sets {key} on a {self.kind}, which is one edge or a train from an '
+                        'edge and has no extent to select a part of; set it on a ringlet, '
+                        'gap, ramp, or envelope',
+                        at=('structure', key),
+                        reads=('kind', ('structure', key)),
+                    )
+        unit = self.orbit.unit
+        other = 'px' if unit == 'km' else 'km'
+        for index, kink in enumerate(structure.kinks or ()):
+            if getattr(kink, f'amp_{other}') is not None:
+                raise RuleError(
+                    f'is in {other}, and the orbit gives its semimajor axis in {unit}; set '
+                    f'amp_{unit} instead',
+                    at=('structure', 'kinks', index, f'amp_{other}'),
+                    reads=(('orbit', f'a_{unit}'), ('structure', 'kinks', index, f'amp_{other}')),
+                )
 
     def _check_outer_orbit_stays_outside(
         self, unit: RadialUnit, delta_a: float, delta_ae: float
@@ -373,109 +721,6 @@ RingFeatureEntry = Annotated[
     | RingFeatureEnvelope,
     tagged('kind'),
 ]
-
-
-@dataclass(frozen=True, kw_only=True)
-class RingAzimuthalModulation:
-    """A low-frequency brightness modulation in longitude, as self-gravity wakes make.
-
-    Parameters:
-        amplitude: The modulation's amplitude.
-        m: The modulation's azimuthal wavenumber.
-        brightness_peak_longitude_deg: The longitude of a brightness peak, in degrees.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    amplitude: NonNeg = required(
-        'truth',
-        'The fractional amplitude of the brightness modulation.',
-    )
-    m: PositiveInt | None = optional(
-        'truth',
-        "The modulation's azimuthal wavenumber: the number of brightness peaks around the ring.",
-        default=DEFAULT_MODULATION_M,
-        label='Wavenumber m',
-    )
-    brightness_peak_longitude_deg: Float | None = optional(
-        'truth',
-        ring_key_sentence(_MODULATION, 'brightness_peak_longitude_deg'),
-        default=0.0,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class RingAzimuthalSpokes:
-    """A seeded field of spokes: wedges sharp in longitude and broad in radius.
-
-    Parameters:
-        count: The number of spokes.
-        r_inner_px: The inner radius of the spoke band, in ring-plane pixels.
-        r_outer_px: The outer radius of the spoke band, in ring-plane pixels.
-        contrast: The spokes' fractional brightness change.
-        width_deg: Each spoke's width in longitude, in degrees.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    count: PositiveInt = required(
-        'truth',
-        'The number of spokes, placed at seeded longitudes.',
-    )
-    r_inner_px: Positive = required(
-        'truth',
-        ring_key_sentence(_SPOKES, 'r_inner_px'),
-        label='Inner radius (px)',
-    )
-    r_outer_px: Positive = required(
-        'truth',
-        ring_key_sentence(_SPOKES, 'r_outer_px', more='It exceeds ``r_inner_px``.'),
-        label='Outer radius (px)',
-    )
-    contrast: Float = required(
-        'truth',
-        "The spokes' fractional brightness change; a negative contrast darkens.",
-    )
-    width_deg: Positive = required(
-        'truth',
-        "Each spoke's width in longitude, in degrees.",
-    )
-
-    def __post_init__(self) -> None:
-        """Refuse a spoke band whose outer radius does not exceed its inner one.
-
-        Raises:
-            RuleError: If ``r_outer_px`` is not greater than ``r_inner_px``.
-        """
-        if self.r_outer_px <= self.r_inner_px:
-            raise RuleError(
-                f'must exceed r_inner_px; got {self.r_inner_px!r}..{self.r_outer_px!r}',
-                at=('r_outer_px',),
-                reads=('r_inner_px', 'r_outer_px'),
-            )
-
-
-@dataclass(frozen=True, kw_only=True)
-class RingAzimuthal:
-    """Brightness structure in longitude, which scales the light and never the depth.
-
-    Parameters:
-        modulation: A low-frequency brightness modulation.
-        spokes: A seeded field of spokes.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    modulation: RingAzimuthalModulation | None = optional(
-        'truth',
-        'A low-frequency brightness modulation in longitude.',
-        when_absent='no modulation',
-    )
-    spokes: RingAzimuthalSpokes | None = optional(
-        'truth',
-        'A seeded field of spokes between two radii.',
-        when_absent='no spokes',
-    )
 
 
 @dataclass(frozen=True, kw_only=True)

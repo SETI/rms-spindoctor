@@ -20,6 +20,11 @@ falls inside it.  Any other pixel is evaluated at its center.  On an oversampled
 the box downsample then averages the render-grid pixels into each detector pixel, so a
 boundary is integrated over exactly one detector pixel.
 
+A feature's arc and clumps (:class:`FeatureStructure`) weight its optical depth by
+longitude.  The weight is computed with the orbit radii, in
+:func:`feature_boundaries`, and :func:`feature_tau` and :func:`feature_sloped_band`
+multiply by it, so a ramp's slope across a pixel scales with its tau.
+
 Each function here reads a feature's radial layout
 (:func:`spindoctor.sim.shared.ring_layout.ring_feature_layout`), built at the
 oversampling factor, which tells the kinds apart and scales their shape keys to the
@@ -69,6 +74,8 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayI
 __all__ = [
     'FOOTPRINT_HALF_WIDTH_PX',
     'FeatureBoundaries',
+    'FeatureClump',
+    'FeatureStructure',
     'FootprintCells',
     'SlopedBand',
     'feature_boundaries',
@@ -83,6 +90,74 @@ FOOTPRINT_HALF_WIDTH_PX: float = 0.5
 
 
 @dataclass(frozen=True)
+class FeatureClump:
+    """A Gaussian gain in a feature's optical depth at one longitude.
+
+    Parameters:
+        lam: The longitude of the center, in radians.
+        sigma: The Gaussian's standard deviation in longitude, in radians.
+        gain: The fractional gain in optical depth at the center.
+    """
+
+    lam: float
+    sigma: float
+    gain: float
+
+
+@dataclass(frozen=True)
+class FeatureStructure:
+    """How a feature's optical depth varies around the ring: an arc and clumps.
+
+    The weight at a longitude multiplies the feature's optical depth.  Inside the arc it
+    is 1, less a raised-cosine taper of ``taper`` radians at each end, and outside the arc
+    it is 0; the clumps then multiply it by one plus each clump's gain times its Gaussian.
+    The weight never goes below 0.
+
+    Parameters:
+        arc_start: The longitude where the arc begins, in radians, or None for the whole
+            ring.
+        arc_span: The prograde length of the arc, in radians.
+        taper: The length of the taper at each end of the arc, in radians.
+        clumps: The feature's clumps.
+    """
+
+    arc_start: float | None = None
+    arc_span: float = 2.0 * math.pi
+    taper: float = 0.0
+    clumps: tuple[FeatureClump, ...] = ()
+
+    def weight(self, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """Return the optical-depth weight at longitudes ``lam``.
+
+        Parameters:
+            lam: Ring-plane longitudes from the ascending node, in radians.
+
+        Returns:
+            The weight at each longitude.
+        """
+        weight = np.ones(np.shape(lam), dtype=np.float64)
+        if self.arc_start is not None:
+            along = np.mod(lam - self.arc_start, 2.0 * math.pi)
+            inside = along <= self.arc_span
+            weight = inside.astype(np.float64)
+            if self.taper > 0.0:
+                ramp = np.clip(np.minimum(along, self.arc_span - along) / self.taper, 0.0, 1.0)
+                weight *= 0.5 * (1.0 - np.cos(math.pi * ramp))
+        if self.clumps:
+            gain = np.zeros_like(weight)
+            for clump in self.clumps:
+                dlam = np.mod(lam - clump.lam + math.pi, 2.0 * math.pi) - math.pi
+                gain += clump.gain * np.exp(-0.5 * (dlam / clump.sigma) ** 2)
+            weight *= np.clip(1.0 + gain, 0.0, None)
+        return weight
+
+    @property
+    def varies_tau(self) -> bool:
+        """Whether the structure changes the optical depth: it has an arc or a clump."""
+        return self.arc_start is not None or bool(self.clumps)
+
+
+@dataclass(frozen=True)
 class FeatureBoundaries:
     """A feature's orbit radii at a set of longitudes.
 
@@ -90,10 +165,13 @@ class FeatureBoundaries:
         inner: The orbit radius ``r_e`` at each longitude.
         outer: The radius of a band's outer edge at each longitude, or None for the
             kinds without a band (``edge`` and ``wave``).
+        weight: The factor that the feature's arc and clumps give its optical depth at
+            each longitude, or None for a feature that is uniform around the ring.
     """
 
     inner: NDArrayFloatType
     outer: NDArrayFloatType | None
+    weight: NDArrayFloatType | None = None
 
 
 @dataclass(frozen=True)
@@ -127,6 +205,7 @@ def feature_boundaries(
     *,
     epoch: float,
     time: float,
+    structure: FeatureStructure | None = None,
 ) -> FeatureBoundaries:
     """Return a feature's orbit radii at ring-plane longitudes ``lam``.
 
@@ -138,15 +217,18 @@ def feature_boundaries(
         lam: Ring-plane longitudes from the ascending node, in radians.
         epoch: Ring epoch in TDB seconds.
         time: Scene time in TDB seconds.
+        structure: The feature's arc and clumps, or None for a feature that is uniform
+            around the ring.
 
     Returns:
-        The radii, in render-grid ring-plane units.
+        The radii, in render-grid ring-plane units, and the optical-depth weight.
     """
     inner = compute_orbit_radii(lam, orbit, epoch=epoch, time=time)
     outer: NDArrayFloatType | None = None
     if outer_orbit is not None:
         outer = compute_orbit_radii(lam, outer_orbit, epoch=epoch, time=time)
-    return FeatureBoundaries(inner=inner, outer=outer)
+    weight = None if structure is None or not structure.varies_tau else structure.weight(lam)
+    return FeatureBoundaries(inner=inner, outer=outer, weight=weight)
 
 
 def _outer(bounds: FeatureBoundaries) -> NDArrayFloatType:
@@ -272,12 +354,15 @@ def feature_tau(
     Parameters:
         layout: The feature's radial layout, in render-grid units.
         r: Ring-plane radii in render-grid units, one for each entry of ``bounds``.
-        bounds: The feature's orbit radii at the longitudes of ``r``.
+        bounds: The feature's orbit radii and optical-depth weight at the longitudes of ``r``.
 
     Returns:
-        The optical depth at each radius.
+        The optical depth at each radius, times the weight.
     """
-    return _PROFILE_TAU[layout.profile](layout, r, bounds)
+    tau = _PROFILE_TAU[layout.profile](layout, r, bounds)
+    if bounds.weight is None:
+        return tau
+    return cast(NDArrayFloatType, tau * bounds.weight)
 
 
 def feature_breakpoint_radii(
@@ -311,12 +396,13 @@ class SlopedBand:
         outer: The band's outer radius at each longitude: where the ramp's linear part
             ends, or an outward ramp's outer boundary if that comes first.
         rate: The change in optical depth per render-grid ring-plane unit of radius:
-            positive for a ramp that rises outward, negative for one that falls.
+            positive for a ramp that rises outward, negative for one that falls.  A ramp
+            with an arc or clumps has a rate at each longitude, scaled by the weight.
     """
 
     inner: NDArrayFloatType
     outer: NDArrayFloatType
-    rate: float
+    rate: float | NDArrayFloatType
 
 
 def feature_sloped_band(layout: RingFeatureLayout, bounds: FeatureBoundaries) -> SlopedBand | None:
@@ -334,13 +420,16 @@ def feature_sloped_band(layout: RingFeatureLayout, bounds: FeatureBoundaries) ->
     if slope is None:
         return None
     linear_end = _radius('linear_end', layout, bounds)
+    rate: float | NDArrayFloatType = slope.rate
+    if bounds.weight is not None:
+        rate = slope.rate * bounds.weight
     if slope.capped:
         return SlopedBand(
             inner=bounds.inner,
             outer=cast(NDArrayFloatType, np.minimum(linear_end, _outer(bounds))),
-            rate=slope.rate,
+            rate=rate,
         )
-    return SlopedBand(inner=bounds.inner, outer=linear_end, rate=slope.rate)
+    return SlopedBand(inner=bounds.inner, outer=linear_end, rate=rate)
 
 
 def _straight_span(pixels: NDArrayIntType) -> tuple[NDArrayFloatType, NDArrayFloatType]:

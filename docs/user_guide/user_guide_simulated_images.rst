@@ -184,7 +184,9 @@ this body's hills have an RMS height of 0.2 percent of its radius:
 Only ellipsoid bodies use the key. A body whose shape model is a polyhedral mesh
 refuses it, because the mesh already carries its own relief.
 
-Each ring feature has a tab of its own, with three pages: Feature, Orbit, and Errors.
+Each ring feature has a tab of its own, with four pages: Feature, Orbit, Errors, and
+Structure. The Structure page limits the feature to an arc, adds clumps of optical depth,
+kinks its edges, and varies its brightness around the ring. The navigator is not told about any of it.
 The first feature's tab has a fourth page, Ring system, for the settings shared by every
 feature: the ring plane's geometry, its range and scale, its planet, the azimuthal
 structure, and the moonlets. The planet row offers the scene's bodies. The Feature page lists the radial profile settings of
