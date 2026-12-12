@@ -229,7 +229,8 @@ def test_a_real_frame_reads_each_catalog_from_the_shared_reader(
 ) -> None:
     """A real frame's catalog is the one shared reader the catalog helpers hold."""
     readers = install_fake_catalogs(monkeypatch)
-    assert ObsSnapshotInst.star_catalog(_real_frame(), cast(Any, name)) is readers[name]
+    catalog: object = ObsSnapshotInst.star_catalog(_real_frame(), cast(Any, name))
+    assert catalog is readers[name]
 
 
 def test_a_real_frame_has_no_catalog_of_a_simulated_scene() -> None:

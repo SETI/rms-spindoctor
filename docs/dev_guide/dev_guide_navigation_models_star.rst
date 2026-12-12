@@ -446,6 +446,9 @@ ascension 180 degrees and declination +10 degrees, off the celestial pole, so th
 ascension is defined across the frame. The catalog is treated like Tycho-2 and the Yale
 catalog: a simulated frame queries only its own catalog, so there is no other catalog to
 correct it against, and no bright-end correction touches it.
+The catalog is a subclass of the star catalog base class the real readers use, so a box
+that wraps past right ascension 0 or across a celestial pole is split by the base class, as
+it is for a real catalog.
 
 Everything after the query is production code: the magnitude cuts, the duplicate merge, the
 edge culling by PSF window, and the body conflict check, which marks a star behind one of

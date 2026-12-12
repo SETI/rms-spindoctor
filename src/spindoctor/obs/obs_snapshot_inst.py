@@ -1,9 +1,10 @@
 import sys
-from collections.abc import Iterable, Mapping
-from typing import Any, Literal, Protocol
+from collections.abc import Mapping
+from typing import Any, Literal
 
 from filecache import FCPath
 from oops.observation import Snapshot
+from starcat import StarCatalog
 
 from spindoctor.config import Config
 from spindoctor.sim.scene.idealized import IdealizedBody
@@ -20,13 +21,6 @@ OopsBodyKey = str | tuple[str, str]
 StarCatalogName = Literal['ucac4', 'tycho2', 'ybsc', 'sim']
 """A star catalog a frame can name: the three real catalogs, and ``sim``, the catalog of a
 simulated scene's stars, which only a simulated frame names and no configuration lists."""
-
-
-class StarCatalogReader(Protocol):
-    """What the star model asks of a catalog: the stars in a box of sky and magnitude."""
-
-    def find_stars(self, *args: Any, **kwargs: Any) -> Iterable[Any]:
-        """Return the catalog's stars inside a box of right ascension, declination, and V."""
 
 
 # HTTP statuses that say a file does not exist, as opposed to a server that could not
@@ -285,7 +279,7 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return tuple(config.sky.stars.catalogs)
 
-    def star_catalog(self, name: StarCatalogName) -> StarCatalogReader:
+    def star_catalog(self, name: StarCatalogName) -> StarCatalog:
         """The reader of one star catalog, by the name the configuration gives it.
 
         A real frame reads the catalogs' own files, one shared reader for each.  A

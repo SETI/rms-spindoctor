@@ -33,6 +33,7 @@ from spindoctor.config.logging_config import LogLevels, set_log_levels
 from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
 from spindoctor.nav_model.stars.smeared_psf import compute_smear_vector_px
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.obs.sim_star_catalog import SimStarCatalog
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.io import save_sim_scene
 from spindoctor.sim.scene.truth_echo import SimSceneTruthEchoWarning
@@ -410,7 +411,7 @@ def test_a_scene_with_stars_queries_only_its_own_catalog() -> None:
 def test_a_scene_without_stars_queries_no_catalog() -> None:
     """A scene with no stars has no catalog to query, and no UCAC4 to fall back to."""
     scene = _star_scene()
-    del scene['stars']
+    scene.pop('stars')
     obs = ObsSim.from_file('sim://no_stars', sim_params=scene)
     assert obs.star_catalog_names(obs.config) == ()
 
@@ -445,43 +446,76 @@ def test_a_catalog_star_returns_to_its_pixel_through_the_navigators_projection()
 def test_the_catalog_answers_a_box_of_sky_and_magnitude() -> None:
     """A box query returns the stars inside it, in the scene's order."""
     obs = _star_obs()
-    stars = cast(Any, obs.star_catalog('sim')).stars
     ra_min, ra_max, dec_min, dec_max = obs.ra_dec_limits_ext()
-    everything = {'ra_min': ra_min, 'ra_max': ra_max, 'dec_min': dec_min, 'dec_max': dec_max}
-    catalog = obs.star_catalog('sim')
-    found = list(catalog.find_stars(**everything, vmag_min=0.0, vmag_max=8.6))
-    assert [star.unique_number for star in found] == [1, 2]
-    wrapped = list(
-        catalog.find_stars(
-            ra_min=stars[0].ra,
-            ra_max=stars[0].ra - 1.0,
-            dec_min=dec_min,
-            dec_max=dec_max,
-            vmag_min=0.0,
-            vmag_max=20.0,
-        )
+    found = obs.star_catalog('sim').find_stars(
+        ra_min=ra_min, ra_max=ra_max, dec_min=dec_min, dec_max=dec_max, vmag_min=0.0, vmag_max=8.6
     )
-    assert stars[0] in wrapped
+    assert [star.unique_number for star in found] == [1, 2]
+
+
+def test_the_catalog_takes_no_magnitude_limit_as_no_limit() -> None:
+    """A box with no magnitude limits returns every star in the sky box."""
+    obs = _star_obs()
+    ra_min, ra_max, dec_min, dec_max = obs.ra_dec_limits_ext()
+    found = obs.star_catalog('sim').find_stars(
+        ra_min=ra_min, ra_max=ra_max, dec_min=dec_min, dec_max=dec_max
+    )
+    assert [star.unique_number for star in found] == [1, 2, 3]
+
+
+def test_the_catalog_box_wraps_past_right_ascension_zero() -> None:
+    """A box whose lower right ascension exceeds its upper one holds a star on either side."""
+    obs = _star_obs()
+    catalog = obs.star_catalog('sim')
+    star = cast(Any, catalog).stars[0]
+    found = catalog.find_stars(
+        ra_min=star.ra, ra_max=star.ra - 1.0, dec_min=star.dec - 1e-3, dec_max=star.dec + 1e-3
+    )
+    assert star in list(found)
+
+
+def test_the_catalog_box_wraps_across_a_celestial_pole() -> None:
+    """A box whose lower declination exceeds its upper one holds a star near that pole."""
+    catalog = SimStarCatalog([_record(ra=1.0, dec=math.radians(89.0))])
+    found = catalog.find_stars(
+        ra_min=0.0, ra_max=2 * math.pi, dec_min=math.radians(85.0), dec_max=math.radians(-85.0)
+    )
+    assert [star.unique_number for star in found] == [1]
 
 
 def test_the_catalog_box_keeps_only_the_stars_inside_it_in_each_axis() -> None:
     """A box around one star returns that star, and a box that misses it in either axis, none."""
-    obs = _star_obs()
-    catalog = obs.star_catalog('sim')
+    catalog = _star_obs().star_catalog('sim')
     star = cast(Any, catalog).stars[0]
     pad = 1e-6
-    magnitudes = {'vmag_min': 0.0, 'vmag_max': 20.0}
-    around = {
-        'ra_min': star.ra - pad,
-        'ra_max': star.ra + pad,
-        'dec_min': star.dec - pad,
-        'dec_max': star.dec + pad,
-    }
-    assert [s.unique_number for s in catalog.find_stars(**around, **magnitudes)] == [1]
-    off_ra = {**around, 'ra_min': star.ra + 2 * pad, 'ra_max': star.ra + 3 * pad}
-    assert list(catalog.find_stars(**off_ra, **magnitudes)) == []
-    off_dec = {**around, 'dec_min': star.dec + 2 * pad, 'dec_max': star.dec + 3 * pad}
-    assert list(catalog.find_stars(**off_dec, **magnitudes)) == []
+    around = catalog.find_stars(
+        ra_min=star.ra - pad, ra_max=star.ra + pad, dec_min=star.dec - pad, dec_max=star.dec + pad
+    )
+    assert [s.unique_number for s in around] == [1]
+    off_ra = catalog.find_stars(
+        ra_min=star.ra + 2 * pad,
+        ra_max=star.ra + 3 * pad,
+        dec_min=star.dec - pad,
+        dec_max=star.dec + pad,
+    )
+    assert list(off_ra) == []
+    off_dec = catalog.find_stars(
+        ra_min=star.ra - pad,
+        ra_max=star.ra + pad,
+        dec_min=star.dec + 2 * pad,
+        dec_max=star.dec + 3 * pad,
+    )
+    assert list(off_dec) == []
+
+
+def _record(*, ra: float, dec: float) -> Star:
+    """Build a one-star catalog record at a sky position."""
+    record = Star()
+    record.unique_number = 1
+    record.ra = ra
+    record.dec = dec
+    record.vmag = 5.0
+    return record
 
 
 def test_the_catalog_gives_each_star_the_color_of_its_spectral_class() -> None:
@@ -546,7 +580,7 @@ def test_the_star_model_never_reads_a_real_catalog_for_a_simulated_frame(
 def test_the_star_model_is_built_only_for_a_scene_with_stars() -> None:
     """A scene with no stars is given no star model."""
     scene = _star_scene()
-    del scene['stars']
+    scene.pop('stars')
     obs = ObsSim.from_file('sim://no_stars', sim_params=scene)
     assert not NavModelStars.applies_to(obs)
     assert NavModelStars.applies_to(_star_obs())

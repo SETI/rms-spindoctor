@@ -23,13 +23,13 @@ from oops.frame import Cmatrix
 from oops.observation import Snapshot
 from oops.path import LinearPath
 from oops.surface import Ellipsoid
+from starcat import StarCatalog
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.obs.obs_snapshot_inst import (
     ObsSnapshotInst,
     OopsBodyKey,
     StarCatalogName,
-    StarCatalogReader,
 )
 from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
 from spindoctor.schema import parse
@@ -363,7 +363,7 @@ class ObsSim(ObsSnapshotInst):
         """
         return ('sim',) if self.nav_params.stars else ()
 
-    def star_catalog(self, name: StarCatalogName) -> StarCatalogReader:
+    def star_catalog(self, name: StarCatalogName) -> StarCatalog:
         """The catalog of the scene's stars.
 
         Parameters:

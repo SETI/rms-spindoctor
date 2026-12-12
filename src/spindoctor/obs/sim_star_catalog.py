@@ -15,9 +15,9 @@ that the navigator is never given, so none of them can reach a record here.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Sequence
-from typing import cast
+from typing import Any, cast
 
-from starcat import Star
+from starcat import Star, StarCatalog
 
 from spindoctor.sim.scene.idealized import IdealizedStar
 from spindoctor.sim.shared.stars import (
@@ -33,7 +33,7 @@ _DEFAULT_TEMPERATURE_K = 5780.0
 """The temperature of a star whose spectral class the catalog cannot map."""
 
 
-class SimStarCatalog:
+class SimStarCatalog(StarCatalog):
     """The stars of a simulated scene, answering a catalog reader's box query.
 
     Parameters:
@@ -41,6 +41,7 @@ class SimStarCatalog:
     """
 
     def __init__(self, stars: Sequence[Star]) -> None:
+        super().__init__()
         self._stars = tuple(stars)
 
     @property
@@ -48,45 +49,47 @@ class SimStarCatalog:
         """The catalog's records, in the scene's star order."""
         return self._stars
 
-    def find_stars(
+    def _find_stars(
         self,
-        *,
-        allow_double: bool = True,
-        allow_galaxy: bool = False,
         ra_min: float,
         ra_max: float,
         dec_min: float,
         dec_max: float,
-        vmag_min: float,
-        vmag_max: float,
+        vmag_min: float | None = None,
+        vmag_max: float | None = None,
+        full_result: bool = True,
+        **kwargs: Any,
     ) -> Iterator[Star]:
-        """Yield the stars inside a box of sky and of magnitude.
+        """Yield the stars inside one box of sky and of magnitude that does not wrap.
+
+        The base class splits a box that wraps past right ascension zero or across a pole
+        before it calls this method.
 
         Parameters:
-            allow_double: Accepted for the catalog reader's signature; no scene star is
-                flagged double.
-            allow_galaxy: Accepted for the catalog reader's signature; no scene star is a
-                galaxy.
             ra_min: Lower right ascension of the box, in radians.
-            ra_max: Upper right ascension of the box, in radians.  A box that wraps past
-                zero has ``ra_min`` above ``ra_max``.
+            ra_max: Upper right ascension of the box, in radians.
             dec_min: Lower declination of the box, in radians.
             dec_max: Upper declination of the box, in radians.
-            vmag_min: Brightest magnitude, inclusive.
-            vmag_max: Faintest magnitude, inclusive.
+            vmag_min: Brightest magnitude, inclusive, or None for no limit.
+            vmag_max: Faintest magnitude, inclusive, or None for no limit.
+            full_result: Accepted for the catalog interface; every record is complete.
+            kwargs: Further criteria of a real catalog, such as ``allow_double``; no scene
+                star is double or a galaxy, so none changes the result.
 
         Yields:
             The stars in the box, in the scene's star order.
         """
-        del allow_double, allow_galaxy
-        wraps = ra_min > ra_max
         for star in self._stars:
             ra, dec, vmag = star.ra, star.dec, star.vmag
             if ra is None or dec is None or vmag is None:
                 continue
-            in_ra = (ra >= ra_min or ra <= ra_max) if wraps else ra_min <= ra <= ra_max
-            if in_ra and dec_min <= dec <= dec_max and vmag_min <= vmag <= vmag_max:
-                yield star
+            if not (ra_min <= ra <= ra_max and dec_min <= dec <= dec_max):
+                continue
+            if vmag_min is not None and vmag < vmag_min:
+                continue
+            if vmag_max is not None and vmag > vmag_max:
+                continue
+            yield star
 
 
 def build_sim_star_catalog(
