@@ -43,7 +43,6 @@ from spindoctor.sim.instruments.navigator_link import (
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import build_nav_params
-from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized import (
     DEFAULT_EXPOSURE_SEC,
     IdealizedBody,
@@ -221,7 +220,7 @@ def build_oops_geometry(
 
     Every value comes from the navigator's view of the scene.  A body's light is the
     scene Sun's, or the body's own stated angles (see
-    :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.lit_by`).  One angular scale holds
+    :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light_angles`).  One angular scale holds
     for the frame.  The first body with a scale in km per pixel fixes it, the scene's own
     or the body-shape table's (see :func:`_body_km_per_pixel`): the body's range is its
     distance and the frame's scale is the angle that spans that scale at that distance.
@@ -292,13 +291,13 @@ def build_oops_geometry(
         body_id = f'SIM{number}_BODY{index}'
         light_id = f'SIM{number}_LIGHT{index}'
         LinearPath((tuple(position), velocity), 0.0, 'SSB', frame=camera_id, path_id=body_id)
-        lit = body.lit_by(nav_params.sun, (size_v, size_u))
+        illumination, phase = body.light_angles(nav_params.sun, (size_v, size_u))
         # oops finds the phase angle against the body's own tilted line to the observer,
-        # which body.lit_by has already allowed for, so the direction is turned back to the
+        # which body.light_angles has already allowed for, so the direction is turned back to the
         # camera frame here.
         light_v, light_u, light_z = camera_frame_light(
-            float(value_or(lit.illumination_angle, 0.0)),
-            float(value_or(lit.phase_angle, 0.0)),
+            illumination,
+            phase,
             offset_v_px=center_v - size_v / 2.0,
             offset_u_px=center_u - size_u / 2.0,
             rad_per_px=scale,

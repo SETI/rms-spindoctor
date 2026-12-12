@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
 from spindoctor.sim.render.bodies import ellipsoid, ellipsoid_relief
 from spindoctor.sim.render.bodies.ellipsoid import (
@@ -30,7 +30,6 @@ from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid
 from spindoctor.support.types import NDArrayFloatType
 
@@ -61,8 +60,6 @@ _ZERO_BODY: dict[str, Any] = {
     'semi_a_px': 40.0,
     'semi_b_px': 35.0,
     'semi_c_px': 35.0,
-    'illumination_angle': 30.0,
-    'phase_angle': 40.0,
 }
 
 _ZERO_SETTINGS: dict[str, dict[str, Any]] = {
@@ -76,7 +73,7 @@ _ZERO_SETTINGS: dict[str, dict[str, Any]] = {
 def _render_body(extra: dict[str, Any]) -> NDArrayFloatType:
     """The zero-test body, plus ``extra`` keys, drawn by the render path at oversample 1."""
     img = np.zeros((128, 128))
-    spec = parse_body({**_ZERO_BODY, **extra})
+    spec = lit_body({**_ZERO_BODY, **extra}, illumination_angle=30.0, phase_angle=40.0)
     render_single_body(img, spec, 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape))
     return img
 

@@ -154,6 +154,7 @@ def _with_pedestal(
 
 def render_predicted_body(
     nav_body: IdealizedBody,
+    illumination_angle_rad: float,
     phase_angle_rad: float,
     *,
     shape_vu: tuple[int, int],
@@ -166,6 +167,7 @@ def render_predicted_body(
 
     Parameters:
         nav_body: The body's entry in the navigator view.
+        illumination_angle_rad: Direction of the light in the image plane, in radians.
         phase_angle_rad: Phase angle of the render in radians.
         shape_vu: ``(rows, columns)`` of the canvas.
         center_vu: The body center on the canvas, in pixel-corner coordinates.  A
@@ -180,7 +182,7 @@ def render_predicted_body(
         center=center_vu,
         semi_axes_px=nav_body.semi_axes_px(),
         spec=nav_body.mesh_spec(),
-        illumination_angle=_degrees(nav_body.illumination_angle),
+        illumination_angle=illumination_angle_rad,
         phase_angle=phase_angle_rad,
         anti_aliasing=1.0,
         with_lit=True,
@@ -216,7 +218,9 @@ def _coverage_on_frame(
     shape_vu = (data_shape_vu[0] + 2 * margin_vu[0], data_shape_vu[1] + 2 * margin_vu[1])
     center_vu = (center_v + margin_vu[0], center_u + margin_vu[1])
     if nav_body.effective_shape_model() == 'polyhedral_mesh':
-        return render_predicted_body(nav_body, 0.0, shape_vu=shape_vu, center_vu=center_vu).coverage
+        return render_predicted_body(
+            nav_body, 0.0, 0.0, shape_vu=shape_vu, center_vu=center_vu
+        ).coverage
     semi_axes_px = nav_body.semi_axes_px()
     return ellipsoid_coverage(
         project_ellipsoid(

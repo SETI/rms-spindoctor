@@ -32,7 +32,7 @@ from spindoctor.sim.render.rings.shadows import RingShadowCaster
 from spindoctor.sim.render.roll import Pointing
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.truth_body import Body
+from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
@@ -298,7 +298,7 @@ class PlacedBody:
     """
 
     index: int
-    body: Body
+    body: LitBody
     truth: dict[str, Any]
     explicit_range: bool
 

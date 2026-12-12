@@ -28,8 +28,6 @@ def _body(**extra: Any) -> dict[str, Any]:
         'semi_a_px': 30.0,
         'semi_b_px': 30.0,
         'semi_c_px': 30.0,
-        'phase_angle': 0.0,
-        'illumination_angle': 0.0,
         'range_km': 1.0e6,
         **extra,
     }
@@ -87,8 +85,9 @@ def test_a_farther_body_behind_a_full_umbra_is_hidden() -> None:
 )
 def test_a_star_behind_a_crescents_unlit_side_is_hidden(extra: dict[str, Any]) -> None:
     """A star behind the dark side of a 150 degree crescent adds no light."""
-    crescent = _body(phase_angle=150.0, **extra)
-    assert _star_light(_scene(crescent), 76.5, 64.5) == 0.0
+    crescent = _body(**extra)
+    sun = {'illumination_angle': 0.0, 'phase_angle': 150.0}
+    assert _star_light(_scene(crescent, sun=sun), 76.5, 64.5) == 0.0
 
 
 def _relief_outline_pixel(kind: str) -> tuple[int, int]:

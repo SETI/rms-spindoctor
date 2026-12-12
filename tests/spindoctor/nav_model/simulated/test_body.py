@@ -49,8 +49,6 @@ def _body_params(**overrides: Any) -> dict[str, Any]:
         'semi_a_px': 30.0,
         'semi_b_px': 23.0,
         'semi_c_px': 23.0,
-        'illumination_angle': 30.0,
-        'phase_angle': 45.0,
     }
     params.update(overrides)
     return params
@@ -64,7 +62,7 @@ def _ideal(params: dict[str, Any]) -> IdealizedBody:
 def _predicted_mask(obs: ObsSim, body_params: dict[str, Any]) -> np.ndarray:
     """Build the model and return its predicted body mask (extfov coords)."""
     body = _ideal(body_params)
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
     model.create_model()
     assert model._body_mask is not None
     return np.asarray(model._body_mask)
@@ -114,7 +112,7 @@ def test_the_label_anchors_on_the_pixel_the_body_center_falls_in(
     obs = small_obs()
     params = _body_params(center_v=40.7, center_u=52.7)
     body = _ideal(params)
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
     model.create_model()
     model.to_annotations(bare_nav_context(obs))
     assert anchors[0] == (math.floor(params['center_v']), math.floor(params['center_u']))
@@ -148,6 +146,7 @@ def test_mesh_prediction_matches_rendered_data() -> None:
             'instrument': 'coiss_nac',
             'noise': {'poisson': False, 'read_noise_dn': 0.0},
             'detector': {'bias_dn': 0.0},
+            'sun': {'illumination_angle': 30.0, 'phase_angle': 45.0},
             'bodies': [body],
         }
     )
@@ -228,9 +227,9 @@ def test_disc_lit_fraction_floor_matches_the_spice_backed_body_model(phase_angle
     The lit fraction of a sphere is about 0.93 at 30 deg phase and 0.12 at 140 deg, on
     either side of the SPICE-backed model's floor.
     """
-    obs = limb_obs()
+    obs = limb_obs(phase_angle=phase_angle)
     model = NavModelBodySimulated(
-        'body', obs, 'RHEA', large_body(phase_angle=phase_angle, km_per_pixel=1000.0)
+        'body', obs, 'RHEA', large_body(km_per_pixel=1000.0), sun=obs.nav_params.sun
     )
     model.create_model()
     features = model.to_features(bare_nav_context(obs))
@@ -247,7 +246,8 @@ def test_disc_lit_fraction_floor_matches_the_spice_backed_body_model(phase_angle
 
 def test_visible_lit_fraction_is_the_lit_share_of_the_disc() -> None:
     """A sphere at 90 deg phase shows half its disc lit."""
-    model = NavModelBodySimulated('body', limb_obs(), 'RHEA', large_body(phase_angle=90.0))
+    obs = limb_obs(phase_angle=90.0)
+    model = NavModelBodySimulated('body', obs, 'RHEA', large_body(), sun=obs.nav_params.sun)
     model.create_model()
     assert model._visible_lit_fraction == pytest.approx(0.5, abs=0.03)
 
@@ -261,8 +261,9 @@ def test_visible_lit_fraction_counts_the_whole_silhouette() -> None:
     inset = 20.0
     segment = radius**2 * math.acos(inset / radius) - inset * math.sqrt(radius**2 - inset**2)
     expected = 1.0 - segment / (math.pi * radius**2)
+    obs = limb_obs(phase_angle=0.0)
     model = NavModelBodySimulated(
-        'body', limb_obs(), 'RHEA', large_body(phase_angle=0.0, center_u=inset)
+        'body', obs, 'RHEA', large_body(center_u=inset), sun=obs.nav_params.sun
     )
     model.create_model()
     assert model._visible_lit_fraction == pytest.approx(expected, abs=0.01)
@@ -271,7 +272,7 @@ def test_visible_lit_fraction_counts_the_whole_silhouette() -> None:
 def test_metadata_records_predicted_diameter() -> None:
     """The model metadata carries the rendered silhouette diameter."""
     obs = limb_obs()
-    model = NavModelBodySimulated('body', obs, 'RHEA', large_body())
+    model = NavModelBodySimulated('body', obs, 'RHEA', large_body(), sun=obs.nav_params.sun)
     model.create_model()
     assert model.metadata['predicted_diameter_px'] == pytest.approx(130.0, abs=3.0)
 
@@ -305,7 +306,7 @@ def test_scale_is_zero_for_a_body_outside_the_catalog() -> None:
 def _blob_feature(obs: ObsSim, body_params: dict[str, Any], context: NavContext) -> Any:
     """Build the model and return its emitted BODY_BLOB feature."""
     body = _ideal(body_params)
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
     model.create_model()
     features = model.to_features(context)
     return next(f for f in features if f.feature_type.name == 'BODY_BLOB')
@@ -320,8 +321,6 @@ def _small_body(obs: ObsSim) -> dict[str, Any]:
         'semi_a_px': 6.0,
         'semi_b_px': 6.0,
         'semi_c_px': 6.0,
-        'illumination_angle': 0.0,
-        'phase_angle': 10.0,
     }
 
 
@@ -342,7 +341,7 @@ def test_blob_gated_on_pure_noise_image() -> None:
     sigma individually; the null-level subtraction must keep the
     detection SNR near zero regardless.
     """
-    obs = small_obs()
+    obs = small_obs(illumination_angle=0.0, phase_angle=10.0)
     image = _noise_image(obs, seed=20260710)
     blob = _blob_feature(obs, _small_body(obs), bare_nav_context(obs, image))
     assert blob.reliability < 0.2
@@ -355,7 +354,7 @@ def test_blob_admits_small_bright_body_off_prediction() -> None:
     inside the extfov capture range (the pointing error is unknown), and
     the resulting reliability must clear the 0.20 BODY_BLOB gate.
     """
-    obs = small_obs()
+    obs = small_obs(illumination_angle=0.0, phase_angle=10.0)
     image = _noise_image(obs, seed=20260711)
     # Plant a bright disc displaced (12, -9) px from the predicted center
     # (extfov coords), well inside the 50 px extfov margins.
@@ -380,7 +379,7 @@ def test_blob_snr_ignores_off_sensor_flux() -> None:
     """
     import dataclasses
 
-    obs = small_obs()
+    obs = small_obs(illumination_angle=0.0, phase_angle=10.0)
     # Body centered 2 px inside the frame edge: roughly half the 20 px
     # silhouette hangs past the sensor into the extfov margin.
     params = dict(_small_body(obs))
@@ -397,7 +396,7 @@ def test_blob_snr_ignores_off_sensor_flux() -> None:
     image[(np.hypot(vv - center_v, uu - center_u) <= 10.0) & sensor] += 25.0
     context = dataclasses.replace(bare_nav_context(obs, image), sensor_mask_ext=sensor)
     body = _ideal(params)
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
     model.create_model()
     blob = model._build_blob_feature(load_body_shape(params['name']), context=context)
     assert blob.reliability >= 0.2

@@ -78,8 +78,6 @@ BODY_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
             'semi_c_px',
             'rotation_z',
             'sub_observer_lat_deg',
-            'illumination_angle',
-            'phase_angle',
             'range_km',
             'km_per_pixel',
             'anti_aliasing',

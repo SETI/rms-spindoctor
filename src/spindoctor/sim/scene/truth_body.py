@@ -22,8 +22,8 @@ too, so each is written once.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Annotated, Literal, get_args
+from dataclasses import dataclass, fields
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import AfterValidator
 
@@ -74,6 +74,7 @@ __all__ = [
     'BodyTransit',
     'BodyTransitMoon',
     'BodyTransitShadow',
+    'LitBody',
     'MeshShading',
     'PhotometricLaw',
 ]
@@ -675,3 +676,35 @@ class Body(IdealizedBody):
             roughness of the body its ``name`` names, or 0.0 for a body with none.
         """
         return value_or(self.limb_roughness_rms, default_limb_roughness_rms(self.name))
+
+
+@dataclass(frozen=True, kw_only=True)
+class LitBody(Body):
+    """A scene body with the light of the scene's Sun on it, as the renderer draws it.
+
+    A scene never states these two angles of a body: the Sun gives them (see
+    :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light_angles`), and a roll
+    turns the first.
+
+    Parameters:
+        illumination_angle: The image-plane direction of the light, in degrees.
+        phase_angle: The phase angle, in degrees.
+    """
+
+    illumination_angle: float = 0.0
+    phase_angle: float = 0.0
+
+    @classmethod
+    def lit(cls, body: Body, *, illumination_angle: float, phase_angle: float) -> Self:
+        """The body with the light on it.
+
+        Parameters:
+            body: The scene body.
+            illumination_angle: The image-plane direction of the light, in degrees.
+            phase_angle: The phase angle, in degrees.
+
+        Returns:
+            The body, with every key of ``body`` and the two angles.
+        """
+        keys = {field.name: getattr(body, field.name) for field in fields(Body)}
+        return cls(**keys, illumination_angle=illumination_angle, phase_angle=phase_angle)
