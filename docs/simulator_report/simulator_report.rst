@@ -1351,7 +1351,8 @@ sub-pixel offset. The harness (see :ref:`dev_guide_simulator_limb_bias_harness`)
 the recovered minus the planted offset on each axis. For a sphere planted at
 (0.3, 0.3) px, each phase was measured on 24 draws: the scene seed, ``random_seed`` 101 to
 1515 in steps of 101, and ``noise_seed`` 2101 to 2808 in steps of 101, with detector noise
-on. The mean signed error in ``(dv, du)`` and the spread of each axis over the draws are:
+on. The table gives the mean signed error in ``(dv, du)`` and the spread of each axis over
+the draws.
 
 .. list-table::
    :header-rows: 1
@@ -1661,10 +1662,11 @@ axis that was not planted.
      - 0.140
      - 0.027
      - -0.044
+
 The recovered offset stays near a whole pixel and jumps by about one pixel partway across
 each period, near a planted fraction of 0.75 in ``dv`` and near 0.25 in ``du``. The error
-is therefore a sawtooth with a period of one pixel, reaching 0.59 px in ``dv`` and 0.51 px
-in ``du`` on the noise-free draw. A noisy draw differs from the noise-free draw by at most
+is therefore a sawtooth with a period of one pixel. On the noise-free draw it reaches
+0.59 px in ``dv`` and 0.51 px in ``du``. A noisy draw differs from the noise-free draw by at most
 0.04 px. The error on the axis that was not planted ranges from 0.03 to 0.12 px for
 planted offsets along ``dv``, and from -0.09 to -0.01 px for planted offsets along ``du``.
 
