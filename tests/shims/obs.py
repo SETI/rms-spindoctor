@@ -23,7 +23,7 @@ so the test failure is informative.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
@@ -144,6 +144,16 @@ class OopsSeam:
         return body_name
 
     def oops_ring_key(self, planet: str) -> str | None:
+        """The planet's ring plane name, as for a real frame."""
+        return f'{planet.lower()}:ring'
+
+    def ring_occlusion_annuli(
+        self, planet: str, configured: Mapping[str, Sequence[tuple[float, float]]]
+    ) -> Sequence[tuple[float, float]]:
+        """The configured annuli of the planet, as for a real frame."""
+        return configured.get(planet.upper(), ())
+
+    def oops_ring_event_key(self, planet: str) -> str:
         """The planet's ring plane name, as for a real frame."""
         return f'{planet.lower()}:ring'
 

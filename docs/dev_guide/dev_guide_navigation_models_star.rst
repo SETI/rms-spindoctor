@@ -453,8 +453,13 @@ it is for a real catalog.
 Everything after the query is production code: the magnitude cuts, the duplicate merge, the
 edge culling by PSF window, and the body conflict check, which marks a star behind one of
 the scene's ellipsoid bodies with ``BODY:`` as it marks one behind a moon. A simulated
-frame registers no ring plane in oops, so the ring branch of the conflict check is skipped
+frame registers a ring plane in oops only when its ring system sets its planet and
+its range, and the conflict check skips the ring branch of a frame that has none
 (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.oops_ring_key` answers None).
+The ring branch also skips a simulated frame whose ring plane is registered, because the
+configured annuli describe the real planet's rings and not the scene's
+(:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.ring_occlusion_annuli` answers none
+for it).
 
 The scene's ``star_smear`` is the attitude change over the exposure. The observation
 projects a sky position at the start, middle, and end of the exposure through

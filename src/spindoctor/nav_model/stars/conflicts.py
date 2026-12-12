@@ -120,7 +120,7 @@ def _check_one_star(
             return True
 
     if rings_can_conflict and obs.closest_planet is not None:
-        annuli = ring_annuli.get(obs.closest_planet.upper(), ())
+        annuli = obs.ring_occlusion_annuli(obs.closest_planet, ring_annuli)
         ring_target = obs.oops_ring_key(obs.closest_planet)
         if annuli and ring_target is not None:
             bp_radii = backplane.ring_radius(ring_target)

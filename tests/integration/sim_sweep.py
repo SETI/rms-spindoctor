@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import copy
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -66,7 +66,13 @@ class SweepSpec:
 
 @dataclass(frozen=True)
 class SweepRow:
-    """One navigated step of a sweep (one value at one seed)."""
+    """One navigated step of a sweep (one value at one seed).
+
+    ``confidence_rank`` is the fused result's tier.  ``per_technique`` maps each
+    technique that ran to its own ``offset_error_px`` (``None`` when it gave no offset),
+    ``confidence``, and ``spurious`` flag, so a sweep run with every technique can be
+    read technique by technique.
+    """
 
     value: float
     status: str
@@ -76,6 +82,8 @@ class SweepRow:
     confidence: float
     primary_technique: str | None
     seed: int
+    confidence_rank: str = ''
+    per_technique: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 def load_sweep(path: Path) -> SweepSpec:
@@ -346,6 +354,21 @@ def run_sweep_steps(
                     confidence=float(result.confidence),
                     primary_technique=_primary_technique(result),
                     seed=seed,
+                    confidence_rank=str(result.confidence_rank),
+                    per_technique={
+                        str(t.technique_name): {
+                            'offset_error_px': (
+                                None
+                                if t.offset_px is None
+                                else math.hypot(
+                                    t.offset_px[0] - planted_v, t.offset_px[1] - planted_u
+                                )
+                            ),
+                            'confidence': float(t.confidence),
+                            'spurious': bool(t.spurious),
+                        }
+                        for t in result.per_technique
+                    },
                 )
             )
     return rows
