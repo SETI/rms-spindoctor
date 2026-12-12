@@ -31,6 +31,12 @@ from spindoctor.obs.obs_snapshot_inst import (
     OopsBodyKey,
     StarCatalogName,
 )
+from spindoctor.obs.sim_oops_ring import (
+    OopsRingNames,
+    register_ring_system,
+    ring_camera_distance_px,
+    ring_system_of,
+)
 from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
 from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import (
@@ -148,6 +154,9 @@ class OopsGeometry:
     names: dict[str, 'OopsBodyNames']
     """Each ellipsoid body's oops names, keyed by the upper-cased body name."""
 
+    ring: OopsRingNames | None = None
+    """The ring system's oops names, or None for a scene without a ring system oops holds."""
+
 
 @dataclasses.dataclass(frozen=True)
 class OopsBodyNames:
@@ -250,13 +259,30 @@ def build_oops_geometry(
     ellipsoids = [(i, b) for i, b in enumerate(bodies) if _is_ellipsoid(b)]
     reference_range = _body_range_km(ellipsoids[0][1], ellipsoids[0][0]) if ellipsoids else 1.0
     reference_km_per_pixel = _DEFAULT_KM_PER_PIXEL
+    has_reference = False
     for index, body in ellipsoids:
         body_scale = _body_km_per_pixel(body, index, config)
         if body_scale is not None:
             reference_range = _body_range_km(body, index)
             reference_km_per_pixel = body_scale
+            has_reference = True
             break
-    stretch = max(1.0, reference_km_per_pixel / (reference_range * _MAX_ANGULAR_SCALE))
+    ring = ring_system_of(nav_params)
+    max_scale = _MAX_ANGULAR_SCALE
+    if ring is not None:
+        assert ring.range_km is not None
+        assert ring.km_per_pixel is not None
+        # The pinhole camera sits as far as the ring edges need, and never nearer than a
+        # frame without rings puts it.  A perspective system sits at its own focal length.
+        max_scale = min(max_scale, 1.0 / max(1.0, ring_camera_distance_px(ring, size_v, size_u)))
+        if ring.geometry.projection == 'perspective':
+            max_scale = float('inf')
+            reference_range = float(ring.range_km)
+            reference_km_per_pixel = float(ring.km_per_pixel)
+        elif not has_reference:
+            reference_range = float(ring.range_km)
+            reference_km_per_pixel = float(ring.km_per_pixel)
+    stretch = max(1.0, reference_km_per_pixel / (reference_range * max_scale))
     scale = reference_km_per_pixel / (reference_range * stretch)
     # A body with a scale of its own sits where one pixel spans that scale; the others sit
     # at their range, stretched like the reference body's.
@@ -274,6 +300,7 @@ def build_oops_geometry(
     observer_id = f'SIM{number}_OBSERVER'
     LinearPath(((0.0, 0.0, 0.0), velocity), 0.0, 'SSB', frame=camera_id, path_id=observer_id)
     names: dict[str, OopsBodyNames] = {}
+    oops_bodies: dict[str, Body] = {}
     for index, body in ellipsoids:
         name = body.name_at(index)
         distance = distances[index]
@@ -315,7 +342,25 @@ def build_oops_geometry(
         names[name.upper()] = OopsBodyNames(
             body=body_id, light=light_id, scene_range_km=_body_range_km(body, index)
         )
-    return OopsGeometry(fov=fov, observer_id=observer_id, frame_id=camera_id, names=names)
+        oops_bodies[name.upper()] = oops_body
+    ring_names = (
+        None
+        if ring is None
+        else register_ring_system(
+            ring,
+            nav_params,
+            number=number,
+            camera_id=camera_id,
+            velocity=velocity,
+            scale=scale,
+            size_v=size_v,
+            size_u=size_u,
+            planet_bodies=oops_bodies,
+        )
+    )
+    return OopsGeometry(
+        fov=fov, observer_id=observer_id, frame_id=camera_id, names=names, ring=ring_names
+    )
 
 
 class ObsSim(ObsSnapshotInst):
@@ -335,6 +380,9 @@ class ObsSim(ObsSnapshotInst):
     _oops_names: dict[str, OopsBodyNames]
     """The oops names of the scene's ellipsoid bodies, keyed by upper-cased body name."""
 
+    _oops_ring: OopsRingNames | None
+    """The oops names of the scene's ring system, or None when oops holds none."""
+
     _star_catalog: SimStarCatalog | None
     """The catalog of the scene's stars, built on first use."""
 
@@ -347,6 +395,7 @@ class ObsSim(ObsSnapshotInst):
         """
         super().__init__(snapshot, **kwargs)
         self._oops_names = {}
+        self._oops_ring = None
         self._star_catalog = None
 
     def star_catalog_names(self, config: Config) -> tuple[StarCatalogName, ...]:
@@ -463,15 +512,19 @@ class ObsSim(ObsSnapshotInst):
         return self._oops_names[body_name.upper()].body
 
     def oops_ring_key(self, planet: str) -> str | None:
-        """None: a simulated frame registers no ring plane in oops.
+        """The backplane name of the scene's ring plane, when the scene registered one.
 
         Parameters:
             planet: The planet's name.
 
         Returns:
-            None.
+            The ring plane's name in oops when the scene's ring system circles this
+            planet and states its range and scale; None otherwise.
         """
-        return None
+        ring = self._oops_ring
+        if ring is None or planet.upper() != ring.planet:
+            return None
+        return ring.key
 
     def is_in_oops(self, body_name: str) -> bool:
         """True when oops draws this body, so the production model navigates it.
@@ -698,6 +751,7 @@ class ObsSim(ObsSnapshotInst):
         )
         new_obs._camera_block = inst_config
         new_obs._oops_names = geometry.names
+        new_obs._oops_ring = geometry.ring
         new_obs.image_url = str(scene_path.absolute())
         new_obs.image_abspath = abspath
 
