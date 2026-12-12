@@ -64,8 +64,6 @@ def _bodies(
             center_v=100.0,
             center_u=100.0,
             radius=radius,
-            phase=30.0,
-            illumination=10.0,
             irregular_fraction=irregular_fraction,
             pose_error_deg=pose_error_deg,
         )

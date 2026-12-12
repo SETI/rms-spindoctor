@@ -46,7 +46,10 @@ ringlet's full brightness and 70% of what lies beside it, and a boundary lands
 at its authored radius whatever its optical depth.  A pixel that a ramp's
 band overlaps is integrated along its footprint in closed form, because the
 emission is not linear in the ramp's changing tau
-(:mod:`spindoctor.sim.render.rings.footprint`).  Any other pixel is evaluated
+(:mod:`spindoctor.sim.render.rings.footprint`).  Where the radius curves across
+a pixel too much for a straight footprint, as near the ends of a nearly edge-on
+ellipse, the pixel is integrated over its square and each piece is weighed by its
+area (:mod:`spindoctor.sim.render.rings.curved`).  Any other pixel is evaluated
 at its center.
 
 The photometry is the single-scattering closed form of
@@ -94,6 +97,7 @@ changes rendering cost with feature count, never the rendered values.
 
 import functools
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -104,6 +108,7 @@ from spindoctor.sim.render.rings.clutter import (
     propeller_radial_reach,
     propeller_tau_factor,
 )
+from spindoctor.sim.render.rings.curved import CANDIDATE_REACH_PX, find_curved_pixels
 from spindoctor.sim.render.rings.footprint import (
     PlacedFeature,
     RingGrid,
@@ -333,8 +338,6 @@ def render_ring_system(
     ap_weighted = np.zeros(shape, dtype=np.float64)
     ap_weight = np.zeros(shape, dtype=np.float64)
     placed: list[PlacedFeature] = []
-    crossing_pixels: list[NDArrayIntType] = []
-    crossing_offsets: list[NDArrayFloatType] = []
     slopes: SlopeMap | None = None
     # An inclination mode's height shows as a radial shift in the plane the pixels are
     # mapped to: height * cot(B) * sin(lam) orthographically, plus a term in the radius
@@ -342,6 +345,15 @@ def render_ring_system(
     # navigator side predicts without it, as the production ring model does.
     height_to_radius, height_per_radius = projection.height_shift()
 
+    # Every boundary that a pixel's square can reach: the pixel, the boundary's offset
+    # from its center in footprints, and whether the view allows it a footprint.  The
+    # straight footprint reaches only the boundaries within half a footprint, but a
+    # pixel whose radius curves across its square reaches others, which is known once
+    # every boundary has been seen.
+    reached_pixels: list[NDArrayIntType] = []
+    reached_offsets: list[NDArrayFloatType] = []
+    reached_allowed: list[NDArrayBoolType] = []
+    reached_widths: list[NDArrayFloatType] = []
     for feature in features:
         item = _place_feature(
             feature,
@@ -404,9 +416,17 @@ def render_ring_system(
                 continue
             scale_sel = radial_scale[sub_v, sub_u][sel]
             box = _BoxIndex(sel=sel, sub_v=sub_v, sub_u=sub_u, size_u=size_u)
+            # The width of the feature, which its boundaries' coverage is measured against.
+            if bounds.outer is not None:
+                feature_width = bounds.outer - bounds.inner
+            else:
+                feature_width = np.full(
+                    r_sel.shape, np.inf if layout.width is None else layout.width
+                )
             for r_break in breakpoints:
                 offset = (r_break - r_sel) / scale_sel
-                inside = np.abs(offset) < FOOTPRINT_HALF_WIDTH_PX
+                near = (offset > -CANDIDATE_REACH_PX) & (r_break - r_sel < footprint_margin)
+                allowed = np.ones(near.shape, dtype=np.bool_)
                 if projection.perspective:
                     # The scale is the slope of the radius at the pixel center.  Where
                     # the footprint reaches past the ring center the radius is not
@@ -416,18 +436,48 @@ def render_ring_system(
                     # ring-plane pixel is not one of them.
                     half_reach = FOOTPRINT_HALF_WIDTH_PX * scale_sel
                     assert projection.distance is not None
-                    inside &= half_reach <= np.maximum(r_sel, max(projection.distance, 1.0))
-                if bool(np.any(inside)):
-                    crossing_pixels.append(box.flat(inside))
-                    crossing_offsets.append(offset[inside])
+                    allowed = half_reach <= np.maximum(r_sel, max(projection.distance, 1.0))
+                if bool(np.any(near)):
+                    reached_pixels.append(box.flat(near))
+                    reached_offsets.append(offset[near])
+                    reached_allowed.append(allowed[near])
+                    reached_widths.append(feature_width[near])
             if band is not None:
                 # A ramp's optical depth changes across every pixel its band overlaps,
                 # so each such pixel is integrated along its footprint.
                 if slopes is None:
                     slopes = SlopeMap.empty(shape)
-                slopes.add(band, r=r_sel, radial_scale=scale_sel, sel=sel, sub_v=sub_v, sub_u=sub_u)
+                slopes.add(
+                    band,
+                    r=r_sel,
+                    radial_scale=scale_sel,
+                    sel=sel,
+                    sub_v=sub_v,
+                    sub_u=sub_u,
+                    flat_of=box.flat,
+                    margin=footprint_margin,
+                )
+    # A pixel whose radius curves across its square too much for a straight footprint is
+    # integrated over its square, and its footprint reaches the boundaries and ramp
+    # bands the square does.
+    kept = [] if slopes is None else slopes.pending
+    curved = find_curved_pixels(
+        r,
+        radial_scale,
+        _concat_int(reached_pixels + [b.pixels for b in kept]),
+        _concat_float(reached_widths + [b.width for b in kept]),
+        exact_radius=_exact_radius_of(center_v, center_u, projection),
+    )
+    if slopes is not None:
+        slopes.resolve(curved)
+    pixels_reached = _concat_int(reached_pixels)
+    offsets_reached = _concat_float(reached_offsets)
+    span_start, span_end = curved.span(pixels_reached)
+    inside = (offsets_reached > span_start) & (offsets_reached < span_end)
+    inside &= np.concatenate(reached_allowed) if reached_allowed else inside
+    all_crossings = pixels_reached[inside]
+    crossing_offsets = offsets_reached[inside]
     ring_grid = RingGrid(r=r, lam=lam, radial_scale=radial_scale)
-    all_crossings = _concat_int(crossing_pixels)
     split = split_sloped_pixels(
         slopes,
         all_crossings,
@@ -436,6 +486,7 @@ def render_ring_system(
         grid=ring_grid,
         unclipped_tau=tau_map,
         render_grid=grid,
+        curved=curved,
         epoch=epoch,
         time=time,
     )
@@ -498,7 +549,7 @@ def render_ring_system(
     if all_crossings.size or split.cell_pixels.size:
         pixels, pixel_emission, pixel_transmission, pixel_mask = integrate_footprints(
             all_crossings,
-            _concat_float(crossing_offsets),
+            crossing_offsets,
             split.cell_pixels,
             split.curved_pixels,
             split.curved_cells,
@@ -507,6 +558,7 @@ def render_ring_system(
             grid=ring_grid,
             photometry=photometry,
             render_grid=grid,
+            squares=curved,
             epoch=epoch,
             time=time,
         )
@@ -624,6 +676,35 @@ def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) 
 # megabytes on a 4,000-pixel-wide render grid, where whole-grid temporaries
 # would each cost a fresh allocation larger than its arithmetic.
 _GRID_STRIP_ROWS = 256
+
+
+def _exact_radius_of(
+    center_v: float, center_u: float, projection: RingProjection
+) -> Callable[[NDArrayFloatType, NDArrayFloatType], NDArrayFloatType] | None:
+    """The true ring-plane radius at grid positions, for a view that needs it.
+
+    Parameters:
+        center_v: Ring-system center v on the render grid.
+        center_u: Ring-system center u on the render grid.
+        projection: The view on the render grid.
+
+    Returns:
+        A function from ``(v, u)`` positions in pixel-center indices to the radius there
+        through the shared inverse projection, for a perspective view; None for an
+        orthographic one, whose neighbor model is exact.
+    """
+    if not projection.perspective:
+        return None
+
+    def radius_at(v: NDArrayFloatType, u: NDArrayFloatType) -> NDArrayFloatType:
+        r, _lam, _x, _y = ring_plane_from_sky(
+            v + PIXEL_CENTER_TO_CORNER_PX - center_v,
+            u + PIXEL_CENTER_TO_CORNER_PX - center_u,
+            projection=projection,
+        )
+        return r
+
+    return radius_at
 
 
 def _ring_plane_grid(

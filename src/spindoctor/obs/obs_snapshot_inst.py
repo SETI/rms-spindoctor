@@ -1,5 +1,5 @@
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from filecache import FCPath
@@ -218,6 +218,36 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
 
         Returns:
             The ring plane's name in oops, or None when the frame holds no ring plane.
+        """
+        return f'{planet.lower()}:ring'
+
+    def ring_occlusion_annuli(
+        self, planet: str, configured: Mapping[str, Sequence[tuple[float, float]]]
+    ) -> Sequence[tuple[float, float]]:
+        """The opaque ring annuli of a planet that can hide a star, in km.
+
+        A real frame's rings are the planet's real ones, so the configured table applies.
+
+        Parameters:
+            planet: The planet's name.
+            configured: Each planet's opaque annuli, keyed by upper-cased SPICE name.
+
+        Returns:
+            The planet's ``(inner, outer)`` radii in km, empty when it has none.
+        """
+        return configured.get(planet.upper(), ())
+
+    def oops_ring_event_key(self, planet: str) -> OopsBodyKey:
+        """The backplane event key of a planet's ring plane, with its light source.
+
+        A real frame lights its ring plane with the Sun, which oops assumes for a bare
+        name, so the key is the ring plane's name.
+
+        Parameters:
+            planet: The planet's name.
+
+        Returns:
+            The key to hand to a ``Backplane`` method as the ring plane's event.
         """
         return f'{planet.lower()}:ring'
 

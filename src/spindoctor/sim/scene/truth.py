@@ -939,7 +939,12 @@ def _check_ring_planet(scene: Scene) -> None:
         )
     sun_illumination = 0.0 if sun is None else float(value_or(sun.illumination_angle, 0.0))
     sun_phase = 0.0 if sun is None else float(value_or(sun.phase_angle, 0.0))
-    illumination = float(value_or(body.illumination_angle, 0.0))
+    # The renderer lights a body that sets either angle at the angles it sets, with 0 for the
+    # one left out; only a body with both angles unset takes the Sun's angles.
+    unlit_default = body.illumination_angle is None and body.phase_angle is None
+    illumination = float(
+        value_or(body.illumination_angle, sun_illumination if unlit_default else 0.0)
+    )
     if _angle_gap_deg(illumination, sun_illumination) > _PLANET_TOLERANCE:
         refuse(
             'illumination_angle',
@@ -947,7 +952,7 @@ def _check_ring_planet(scene: Scene) -> None:
             f'{illumination!r}',
             ('sun', 'illumination_angle'),
         )
-    phase = float(value_or(body.phase_angle, 0.0))
+    phase = float(value_or(body.phase_angle, sun_phase if unlit_default else 0.0))
     if abs(phase - sun_phase) > _PLANET_TOLERANCE:
         refuse(
             'phase_angle',

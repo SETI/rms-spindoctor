@@ -36,7 +36,7 @@ from typing import Any
 
 import numpy as np
 
-from spindoctor.nav_model import build_models_for_obs
+from spindoctor.nav_model import NavModel, NavModelBody, NavModelBodySimulated, build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
@@ -51,6 +51,7 @@ __all__ = [
     'compare_model_to_render',
     'measure_sim_limb_bias',
     'renderer_centroid_offset',
+    'require_production_body_models',
     'ridge_inset_phase_zero',
     'technique_offset',
 ]
@@ -213,7 +214,9 @@ def compare_model_to_render(sim_params: dict[str, Any], body_name: str) -> Silho
         The areas, the centroid difference, and the shared area.
     """
     obs, truth = ObsSim.from_file_with_truth('sim://limb_bias', sim_params=sim_params)
-    model = next(m for m in build_models_for_obs(obs) if m.name == f'body:{body_name}')
+    models = build_models_for_obs(obs)
+    require_production_body_models(models)
+    model = next(m for m in models if m.name == f'body:{body_name}')
     model.create_model()
     coverage = np.asarray(model._coverage, dtype=np.float64)  # type: ignore[attr-defined]
     rendered = truth.body_mask_map[body_name].astype(np.float64)
@@ -234,11 +237,38 @@ def compare_model_to_render(sim_params: dict[str, Any], body_name: str) -> Silho
     )
 
 
+def require_production_body_models(models: list[NavModel]) -> None:
+    """Refuse a model list whose body models are not the production ``NavModelBody``.
+
+    ``NavModelBodySimulated`` predicts a body from the simulator's own geometry, so
+    a bias measured with it would come from code shared with the renderer and not
+    from the production prediction.  A scene with a body that only the simulated
+    model can predict, such as a polyhedral mesh, is refused for the same reason.
+
+    Parameters:
+        models: The models built for one observation.
+
+    Raises:
+        ValueError: If any body model is a ``NavModelBodySimulated``, or if the
+            list has no ``NavModelBody`` among its models.
+    """
+    simulated = [m.name for m in models if isinstance(m, NavModelBodySimulated)]
+    if simulated:
+        raise ValueError(
+            f'limb-bias measurement needs the production NavModelBody, but the scene '
+            f'built the simulated body model for {simulated}'
+        )
+    if not any(isinstance(m, NavModelBody) for m in models):
+        raise ValueError('limb-bias measurement needs a NavModelBody and the scene built none')
+
+
 def _navigate(sim_params: dict[str, Any], only_techniques: str) -> Any:
     """Navigate an in-memory sim scene, returning the fused ``NavResult``."""
     obs = ObsSim.from_file('sim://limb_bias', sim_params=sim_params)
+    models = build_models_for_obs(obs)
+    require_production_body_models(models)
     orchestrator = NavOrchestrator(
-        build_models_for_obs(obs),
+        models,
         config=obs.config,
         only_models='*',
         only_techniques=only_techniques,

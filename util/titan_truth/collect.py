@@ -152,8 +152,8 @@ def _navigate_one(task: tuple[str, str, dict[str, Any]]) -> dict[str, Any]:
         'planted': {'dv': planted_v, 'du': planted_u},
         'geometry': {
             'r_solid_px': float(body['semi_a_px']),
-            'phase_deg': float(body['phase_angle']),
-            'illumination_deg': float(body['illumination_angle']),
+            'phase_deg': float(sim_params['sun']['phase_angle']),
+            'illumination_deg': float(sim_params['sun']['illumination_angle']),
             'read_noise_dn': float(sim_params['noise']['read_noise_dn']),
         },
         # The haze structure keys the scene planted, so an error can be

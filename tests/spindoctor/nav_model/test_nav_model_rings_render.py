@@ -31,7 +31,7 @@ import dataclasses
 import math
 import types
 from collections.abc import Sequence
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 import numpy as np
 import polymath
@@ -670,6 +670,70 @@ def _strip_quantities() -> list[_StripQuantity]:
             failure='Planet occlusion of rings for SATURN',
         ),
     ]
+
+
+class _RecordingBackplane(_DelegatingBackplane):
+    """Delegating stand-in that records the keys of the shadow and occlusion calls."""
+
+    shadow_calls: ClassVar[list[tuple[Any, Any]]] = []
+    front_calls: ClassVar[list[tuple[Any, Any]]] = []
+
+    def where_inside_shadow(self, ring_target: Any, planet: Any) -> Any:
+        """Record the call, then answer it from the dense tables."""
+        self.shadow_calls.append((ring_target, planet))
+        return super().where_inside_shadow(_TARGET, 'saturn')
+
+    def where_in_front(self, near_target: Any, far_target: Any) -> Any:
+        """Record the call, then answer it from the dense tables."""
+        self.front_calls.append((near_target, far_target))
+        return super().where_in_front('saturn', _TARGET)
+
+
+def _render_with_recording_backplane(
+    monkeypatch: pytest.MonkeyPatch, obs_edit: Any = None
+) -> type[_RecordingBackplane]:
+    """Render the shadowed ring model and return the backplane class that recorded its calls."""
+    config = _ring_config({'TESTR': _ringlet(103_000.0, 107_000.0)})
+    model, obs = _make_model(monkeypatch, _ramp_ring(), config)
+    if obs_edit is not None:
+        obs_edit(obs)
+    recorder = cast(
+        type[_RecordingBackplane],
+        type('_Recorder', (_RecordingBackplane,), {'shadow_calls': [], 'front_calls': []}),
+    )
+    monkeypatch.setattr(nav_model_rings_module, 'Backplane', recorder)
+    model.create_model()
+    return recorder
+
+
+def test_a_real_frame_asks_the_planet_calls_with_the_planets_own_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real frame's shadow and occlusion calls use the keys ``saturn`` and ``saturn:ring``."""
+    recorder = _render_with_recording_backplane(monkeypatch)
+    assert recorder.shadow_calls
+    assert set(recorder.shadow_calls) == {(_TARGET, 'saturn')}
+    assert set(recorder.front_calls) == {('saturn', _TARGET)}
+
+
+def test_a_simulated_frame_asks_the_planet_calls_with_its_registered_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A frame with its own oops names has the planet calls use them, not the SPICE names."""
+
+    def _rename(obs: FakeObs) -> None:
+        monkeypatch.setattr(
+            obs, 'oops_key', lambda name: ('SIM1_LIGHT<', 'SIM1_BODY0'), raising=False
+        )
+        monkeypatch.setattr(obs, 'oops_surface_key', lambda name: 'SIM1_BODY0', raising=False)
+        monkeypatch.setattr(
+            obs, 'oops_ring_event_key', lambda planet: ('SIM1_RING_LIGHT<', _TARGET), raising=False
+        )
+
+    recorder = _render_with_recording_backplane(monkeypatch, _rename)
+    assert recorder.shadow_calls
+    assert set(recorder.shadow_calls) == {(('SIM1_RING_LIGHT<', _TARGET), 'SIM1_BODY0')}
+    assert set(recorder.front_calls) == {(('SIM1_LIGHT<', 'SIM1_BODY0'), _TARGET)}
 
 
 def test_striped_backplanes_assemble_the_whole_frame_arrays(

@@ -647,6 +647,12 @@ def test_a_ring_planet_that_meets_every_rule_is_accepted() -> None:
             "bodies[0].phase_angle: the ring planet is lit by the scene's sun, at "
             'phase_angle 40.0; got 50.0',
         ),
+        (
+            ('bodies', 0, 'illumination_angle'),
+            None,
+            "bodies[0].illumination_angle: the ring planet is lit by the scene's sun, from "
+            'illumination_angle 70.0; got 0.0',
+        ),
     ],
 )
 def test_a_ring_planet_that_breaks_a_rule_is_refused(

@@ -1,8 +1,8 @@
 {
-  "confidence": 0.9353723064477992,
+  "confidence": 0.9382987499245186,
   "confidence_rank": "high",
-  "offset_du_px": 1.7374380105211658,
-  "offset_dv_px": -1.3166522608019793,
+  "offset_du_px": 1.7345221382852232,
+  "offset_dv_px": -1.445161151792216,
   "scene_name": "saturn_rings_wac",
   "status": "success"
 }
