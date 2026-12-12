@@ -17,7 +17,7 @@ import pytest
 from tests.shims import FakeObs, install_fake_catalogs, make_star
 
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.nav_model.stars.catalog import catalog_query as nav_query
+from spindoctor.nav_model.stars.catalog import catalog_helpers as nav_query
 from spindoctor.nav_model.stars.catalog.catalog_query import (
     _find_stars_in_one_catalog,
     stars_in_extfov,
@@ -81,9 +81,9 @@ def _ucac4_window(monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs, **star: ob
     )
 
 
-def test_find_stars_in_one_catalog_rejects_invalid_catalog_name() -> None:
+def test_find_stars_in_one_catalog_rejects_invalid_catalog_name(fake_obs: FakeObs) -> None:
     """An unknown catalog name raises ``ValueError`` naming the bad string."""
-    obs: Any = object()
+    obs: Any = fake_obs
     config: Any = object()
     with pytest.raises(ValueError, match=r"Invalid star catalog: 'klingon'"):
         _find_stars_in_one_catalog(
@@ -469,7 +469,7 @@ def test_stars_in_extfov_ybsc_leaves_the_catalogs_own_record_unchanged(
             yield stored
 
     monkeypatch.setattr(
-        'spindoctor.nav_model.stars.catalog.catalog_query.get_ybsc_catalog',
+        'spindoctor.nav_model.stars.catalog.catalog_helpers.get_ybsc_catalog',
         _SharedRecordCatalog,
     )
     stars_in_extfov(

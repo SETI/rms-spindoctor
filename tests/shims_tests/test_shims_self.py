@@ -14,7 +14,7 @@ import numpy as np
 import polymath
 import pytest
 
-from spindoctor.nav_model.stars.catalog import catalog_query as nav_catalog
+from spindoctor.nav_model.stars.catalog import catalog_helpers as nav_catalog
 from tests.shims import (
     BodyBackplaneData,
     FakeBackplane,

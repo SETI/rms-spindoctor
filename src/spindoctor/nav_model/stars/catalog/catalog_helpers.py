@@ -142,7 +142,7 @@ def catalog_query_margin(catalog_name: str, color_term: float) -> float:
     """Return how far a catalog query reaches past the ends of the camera magnitudes it serves.
 
     Parameters:
-        catalog_name: One of ``'ucac4'``, ``'tycho2'``, ``'ybsc'``.
+        catalog_name: One of ``'ucac4'``, ``'tycho2'``, ``'ybsc'``, ``'sim'``.
         color_term: The camera's color term.
 
     Returns:

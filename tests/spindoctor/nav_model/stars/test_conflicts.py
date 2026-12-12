@@ -7,19 +7,20 @@ from typing import Any, ClassVar, cast
 import numpy as np
 import pytest
 from tests.packaged_sections import NavConfigWith
+from tests.shims.obs import OopsSeam
 
 import spindoctor.nav_model.stars.conflicts as conflicts_module
 from spindoctor.config import Config
 from spindoctor.nav_model.stars.conflicts import _conflict_body_list, _ring_opaque_fraction
 
 
-class _FakeObsWithSaturn:
+class _FakeObsWithSaturn(OopsSeam):
     """Stand-in for an observation whose closest planet is Saturn."""
 
     closest_planet = 'SATURN'
 
 
-class _FakeObsNoPlanet:
+class _FakeObsNoPlanet(OopsSeam):
     """Stand-in for an observation with no closest planet."""
 
     closest_planet: str | None = None
@@ -228,3 +229,43 @@ def test_check_one_star_clears_star_when_median_falls_in_thin_annulus(
     ring_radii = np.array([[60000.0, 70000.0, 74500.0], [95000.0, 100000.0, 105000.0]])
     star = _run_check_one_star(monkeypatch, ring_radii, min_opaque_fraction=0.25)
     assert star.conflicts == ''
+
+
+def test_a_frame_with_no_ring_plane_in_oops_skips_the_ring_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A frame whose ring key is None is never asked for a ring radius, even over a ring."""
+    monkeypatch.setattr(conflicts_module, 'Meshgrid', _FakeMeshgrid)
+    monkeypatch.setattr(conflicts_module, 'Backplane', _FakeBackplane)
+    monkeypatch.setattr(_FakeBackplane, 'ring_radii', np.full((2, 2), 80000.0))
+    obs = _FakeObsWithSaturn()
+    monkeypatch.setattr(obs, 'oops_ring_key', lambda planet: None)
+    obs_any = cast(Any, obs)
+    obs_any.fov = object()
+    star = _FakeStar()
+    conflicts_module._check_one_star(
+        obs=obs_any,
+        star=cast(Any, star),
+        body_list=[],
+        ring_annuli={'SATURN': [(74490.0, 91980.0)]},
+        rings_can_conflict=True,
+        body_conflict_margin=2.0,
+        ring_min_opaque_fraction=0.25,
+    )
+    assert star.conflicts == ''
+
+
+def test_the_conflict_body_list_leaves_out_a_body_oops_does_not_hold() -> None:
+    """A candidate body that is not in oops is not checked for an intercept."""
+
+    class _Frame(OopsSeam):
+        closest_planet = 'SATURN'
+
+        def is_in_oops(self, body_name: str) -> bool:
+            return body_name != 'MIMAS'
+
+    config = Config()
+    assert _conflict_body_list(cast(Any, _Frame()), config) == [
+        'SATURN',
+        *[name for name in config.satellites('SATURN') if name != 'MIMAS'],
+    ]

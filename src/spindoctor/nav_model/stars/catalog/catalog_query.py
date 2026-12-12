@@ -17,9 +17,6 @@ from starcat import (
 from spindoctor.nav_model.stars.catalog.catalog_helpers import (
     aberrate_star,
     catalog_query_margin,
-    get_tycho2_catalog,
-    get_ucac4_catalog,
-    get_ybsc_catalog,
     set_ucac4_johnson_photometry,
 )
 from spindoctor.nav_model.stars.predicted_snr import SCLASS_TO_B_MINUS_V, star_camera_mag
@@ -64,7 +61,7 @@ def _find_stars_in_one_catalog(
             extfov bounds).
         config: Project ``Config`` (provides
             ``sky.stars.default_star_class`` and stellar-aberration toggle).
-        catalog_name: One of ``'ucac4'``, ``'tycho2'``, ``'ybsc'``.
+        catalog_name: One of ``'ucac4'``, ``'tycho2'``, ``'ybsc'``, ``'sim'``.
         ra_min, ra_max, dec_min, dec_max: Search box in radians.
         mag_min, mag_max: Camera magnitude bounds, inclusive (see
             :func:`~spindoctor.nav_model.stars.predicted_snr.star_camera_mag`).  A UCAC4
@@ -87,9 +84,12 @@ def _find_stars_in_one_catalog(
         List of mutable star records with all derived fields set.
     """
     raw: list[MutableStar]
+    # Every catalog is reached through the observation, which answers for a real frame with
+    # the catalogs' own readers and for a simulated frame with its scene's.
+    catalog = obs.star_catalog(catalog_name)
     if catalog_name == 'ucac4':
         raw = []
-        for record in get_ucac4_catalog().find_stars(
+        for record in catalog.find_stars(
             allow_double=True,
             allow_galaxy=False,
             ra_min=ra_min,
@@ -107,7 +107,7 @@ def _find_stars_in_one_catalog(
     elif catalog_name == 'tycho2':
         raw = [
             cast('MutableStar', copy.deepcopy(record))
-            for record in get_tycho2_catalog().find_stars(
+            for record in catalog.find_stars(
                 allow_double=True,
                 ra_min=ra_min,
                 ra_max=ra_max,
@@ -121,12 +121,13 @@ def _find_stars_in_one_catalog(
             star.catalog_vmag = star.vmag
             star.johnson_mag_v = None
             star.johnson_mag_b = None
-    elif catalog_name == 'ybsc':
+    elif catalog_name in ('ybsc', 'sim'):
         # The YBSC reader yields its own stored records, so each is copied before any
-        # field is written to it.
+        # field is written to it; so does the simulated frame's.  Both list Johnson V
+        # and a B - V color.
         raw = [
             cast('MutableStar', copy.deepcopy(record))
-            for record in get_ybsc_catalog().find_stars(
+            for record in catalog.find_stars(
                 allow_double=True,
                 ra_min=ra_min,
                 ra_max=ra_max,
@@ -372,7 +373,7 @@ def stars_in_extfov(
     Parameters:
         obs: Observation snapshot.
         config: Project config.
-        catalog_name: One of ``'ucac4'``, ``'tycho2'``, ``'ybsc'``.
+        catalog_name: One of ``'ucac4'``, ``'tycho2'``, ``'ybsc'``, ``'sim'``.
         mag_min, mag_max: Camera magnitude window, inclusive (see
             :func:`~spindoctor.nav_model.stars.predicted_snr.star_camera_mag`; for
             UCAC4 it starts from the Johnson V of

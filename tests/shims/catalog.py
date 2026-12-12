@@ -293,7 +293,7 @@ def install_fake_catalogs(
     }
     for name in cat_map:
         monkeypatch.setattr(
-            f'spindoctor.nav_model.stars.catalog.catalog_query.get_{name}_catalog',
+            f'spindoctor.nav_model.stars.catalog.catalog_helpers.get_{name}_catalog',
             lambda _name=name: cat_map[_name],
         )
     return cat_map
