@@ -5,7 +5,7 @@ measures its centroids in pixel centric ones, because each one builds its
 coordinate array with ``np.arange`` over the slice it reads the image
 with.  These tests pin the conversion between the two at the seam where the
 model hands a predicted position to a technique, for a record from the real
-catalog reduction and for one built from a simulated scene.
+catalog reduction and for one the star model builds from a simulated scene.
 
 The anchor is external to the pipeline in every case: ``oops`` puts a default
 ``FlatFOV`` optical axis at ``uv_los``, a star image that is symmetric about
@@ -16,6 +16,7 @@ so a pipeline that reads uv pixel centric fails here by the half pixel that
 separates the two systems.
 """
 
+from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
@@ -33,9 +34,8 @@ from spindoctor.nav_model.stars.nav_model_stars import (
 )
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_technique._star_helpers import local_centroid
+from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.scene.idealized import IdealizedStar
-from spindoctor.sim.shared.stars import star_record
 from spindoctor.support.types import MutableStar
 
 # Odd, so the FOV's optical axis falls on the center of one pixel rather than
@@ -89,9 +89,9 @@ def _star_image(v_pos: float, u_pos: float) -> np.ndarray:
     return _STAR_PEAK_DN * np.exp(-r2 / (2.0 * _STAR_SIGMA_PX**2))
 
 
-def _rendered_scene_star(entry: dict[str, Any]) -> np.ndarray:
-    """Return a quiet frame holding only the star the scene entry describes."""
-    scene: dict[str, Any] = {
+def _scene_with_star(entry: dict[str, Any]) -> dict[str, Any]:
+    """Return a quiet scene holding only the star the scene entry describes."""
+    return {
         'size_v': _FOV_SIZE,
         'size_u': _FOV_SIZE,
         'random_seed': 11,
@@ -102,7 +102,11 @@ def _rendered_scene_star(entry: dict[str, Any]) -> np.ndarray:
         'detector': {'bias_dn': 0.0},
         'stars': [entry],
     }
-    img, _meta = render_scene(scene)
+
+
+def _rendered_scene_star(entry: dict[str, Any]) -> np.ndarray:
+    """Return the frame that renders from a scene holding only the star the entry describes."""
+    img, _meta = render_scene(_scene_with_star(entry))
     return img
 
 
@@ -272,8 +276,7 @@ def test_a_recorded_star_position_is_the_one_the_scene_states() -> None:
     so what is recorded is the scene's position and not the pixel centric
     coordinate the light falls on, half a pixel below it.
     """
-    entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
-    star = star_record(IdealizedStar(**entry), index=0, frame_shape_vu=(0, 0))
+    star = cast(MutableStar, _StarRecord(v=_SCENE_STAR_V, u=_SCENE_STAR_U))
     summary = star_summary(star)
     assert summary['v'] == pytest.approx(_SCENE_STAR_V, abs=1e-9)
     assert summary['u'] == pytest.approx(_SCENE_STAR_U, abs=1e-9)
@@ -286,8 +289,7 @@ def test_the_star_log_line_carries_the_recorded_position() -> None:
     ``U`` and ``V`` fields are the scene's own numbers, to the three decimals
     the line prints.
     """
-    entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
-    star = star_record(IdealizedStar(**entry), index=0, frame_shape_vu=(0, 0))
+    star = cast(MutableStar, _StarRecord(v=_SCENE_STAR_V, u=_SCENE_STAR_U))
     line = star_short_info(star)
     assert _logged_position(line, 'V') == pytest.approx(_SCENE_STAR_V, abs=5e-4)
     assert _logged_position(line, 'U') == pytest.approx(_SCENE_STAR_U, abs=5e-4)
@@ -295,13 +297,12 @@ def test_the_star_log_line_carries_the_recorded_position() -> None:
 
 def test_the_star_log_line_reads_a_star_with_no_spectral_class() -> None:
     """A star whose spectral class is missing or empty logs the fallback class."""
-    entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
-    star = star_record(IdealizedStar(**entry), index=0, frame_shape_vu=(0, 0))
+    star = cast(MutableStar, _StarRecord(v=_SCENE_STAR_V, u=_SCENE_STAR_U))
     star.spectral_class = ''
     assert 'SCLASS  XX' in star_short_info(star)
 
 
-def test_a_scene_star_predicts_where_the_renderer_draws_it() -> None:
+def test_a_scene_star_predicts_where_the_renderer_draws_it(tmp_path: Path) -> None:
     """A prediction built from a scene entry lands on the star the renderer drew.
 
     The simulator's two sides read the same scene mapping: the image side
@@ -312,8 +313,11 @@ def test_a_scene_star_predicts_where_the_renderer_draws_it() -> None:
     pixel that separates the two systems.
     """
     entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
-    star = star_record(IdealizedStar(**entry), index=0, frame_shape_vu=(0, 0))
-    predicted = _predicted_vu(star, extfov_margin=0)
+    obs = ObsSim.from_file(str(tmp_path / 'star_pixel.yaml'), sim_params=_scene_with_star(entry))
+    model = NavModelStars('stars', obs)
+    model.create_model()
+    assert len(model.stars) == 1
+    predicted = _predicted_vu(model.stars[0], extfov_margin=0)
     measured, _peak = local_centroid(
         _rendered_scene_star(entry),
         predicted,
@@ -330,3 +334,12 @@ def test_a_scene_star_predicts_where_the_renderer_draws_it() -> None:
     assert measured is not None
     assert predicted[0] == pytest.approx(measured[0], abs=_RENDER_CENTROID_TOL_PX)
     assert predicted[1] == pytest.approx(measured[1], abs=_RENDER_CENTROID_TOL_PX)
+
+
+def test_a_scene_star_brighter_than_magnitude_zero_yields_a_star_feature(tmp_path: Path) -> None:
+    """A negative-magnitude scene star is not cut as too bright; it gives a STAR feature."""
+    entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': -1.0}
+    obs = ObsSim.from_file(str(tmp_path / 'bright_star.yaml'), sim_params=_scene_with_star(entry))
+    model = NavModelStars('stars', obs)
+    model.create_model()
+    assert len(model.stars) == 1

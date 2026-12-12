@@ -87,7 +87,7 @@ from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_N_LON,
     MeshBodySpec,
 )
-from spindoctor.sim.shared.stars import DEFAULT_CATALOG_NAME, DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
+from spindoctor.sim.shared.stars import DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
 
 __all__ = [
     'BODY_SHAPE_KEYS',
@@ -156,8 +156,6 @@ MAX_MESH_DETAIL_OCTAVES = 8
 #: the semi-axis (measured in the developer guide section "Mesh shading, detail, relief,
 #: and pose scatter"); limb relief and the box's pixel padding add to that.
 MAX_MESH_LUMPINESS = 1.0
-#: The largest side of a star's PSF fitting window, in pixels, the editor's limit.
-MAX_PSF_SIZE = 23
 
 #: A sub-observer latitude, in degrees.
 Latitude = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0))]
@@ -171,8 +169,6 @@ MeshLongitudeDivisions = Annotated[Int, AfterValidator(IntWithin(MIN_MESH_N_LON,
 MeshSeed = Annotated[Int, AfterValidator(IntWithin(0, MAX_MESH_SEED))]
 #: A mesh's number of detail octaves.
 MeshDetailOctaves = Annotated[Int, AfterValidator(IntWithin(0, MAX_MESH_DETAIL_OCTAVES))]
-#: One side of a star's PSF fitting window, in pixels.
-PsfWindowSide = Annotated[Int, AfterValidator(IntWithin(1, MAX_PSF_SIZE))]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -181,14 +177,10 @@ class IdealizedStar:
 
     Parameters:
         name: The star's name.
-        catalog_name: The catalog the star's record gives.
         v: The star's catalog position along v, in pixels.
         u: The star's catalog position along u, in pixels.
         vmag: The star's cataloged visual magnitude.
         spectral_class: The star's spectral class.
-        move_v: The star's smear along v over the exposure, in pixels.
-        move_u: The star's smear along u over the exposure, in pixels.
-        psf_size: The window the navigator fits the star's PSF in, in pixels.
         navigable: Whether the navigator is told about the star.
     """
 
@@ -198,11 +190,6 @@ class IdealizedStar:
         'idealized',
         "The star's name in the render's star records and in the navigator's catalog.",
         when_absent="``SIM-<n>``, where n is the entry's position counting from 1",
-    )
-    catalog_name: Str | None = optional(
-        'idealized',
-        "The catalog the star's record gives.",
-        default=DEFAULT_CATALOG_NAME,
     )
     v: Float | None = optional(
         'idealized',
@@ -231,27 +218,6 @@ class IdealizedStar:
         "The star's spectral class, such as ``G2``, which sets the color and temperature "
         'its catalog record gives.',
         default=DEFAULT_SPECTRAL_CLASS,
-    )
-    move_v: Float | None = optional(
-        'idealized',
-        "The star's smear along v over the exposure, in pixels: the streak a real "
-        "pipeline predicts from the spacecraft's attitude.",
-        default=0.0,
-        editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=2),
-        label='Smear v (px)',
-    )
-    move_u: Float | None = optional(
-        'idealized',
-        "The star's smear along u over the exposure, in pixels.",
-        default=0.0,
-        editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=2),
-        label='Smear u (px)',
-    )
-    psf_size: tuple[PsfWindowSide, PsfWindowSide] | None = optional(
-        'idealized',
-        "The window the navigator fits the star's PSF in, in pixels along v and u.",
-        when_absent='``[11, 11]``',
-        label='PSF window (px)',
     )
     navigable: Bool | None = optional(
         'idealized',
@@ -668,6 +634,8 @@ class IdealizedScene:
         instrument_config: The keys the scene changes in its camera's navigator block.
         bodies: The bodies in the frame.
         stars: The catalog stars in the frame.
+        star_smear: How far the camera's attitude carries the stars across the frame over
+            the exposure, in pixels.
         ring_system: The optical-depth ring system in the frame.
         sun: The direction of the Sun.
     """
@@ -767,6 +735,14 @@ class IdealizedScene:
         'The catalog stars in the frame, each a mapping of its catalog entry and of the '
         'errors the render plants on it.',
         when_absent='no catalog stars',
+    )
+    star_smear: tuple[Float, Float] | None = optional(
+        'idealized',
+        "How far the camera's attitude carries every star across the frame over the "
+        'exposure, in pixels along v and u: the streak a real pipeline predicts from the '
+        "spacecraft's attitude. It moves the stars alone, never a body or a ring.",
+        when_absent='no smear',
+        label='Star smear (px, v and u)',
     )
     ring_system: IdealizedRingSystem | None = optional(
         'idealized',

@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 import polymath
 
-from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst, StarCatalogName
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.config import Config
@@ -143,6 +143,10 @@ class OopsSeam:
         """The body's name, as for a real frame."""
         return body_name
 
+    def oops_ring_key(self, planet: str) -> str | None:
+        """The planet's ring plane name, as for a real frame."""
+        return f'{planet.lower()}:ring'
+
     def is_in_oops(self, body_name: str) -> bool:
         """True: every body of a real frame is in oops."""
         return True
@@ -158,6 +162,14 @@ class OopsSeam:
     def candidate_bodies(self, config: Config) -> list[str]:
         """The closest planet and its satellites, by the real frame's own default."""
         return ObsSnapshotInst.candidate_bodies(cast(Any, self), config)
+
+    def star_catalog_names(self, config: Config) -> tuple[StarCatalogName, ...]:
+        """The configured catalogs, by the real frame's own default."""
+        return ObsSnapshotInst.star_catalog_names(cast(Any, self), config)
+
+    def star_catalog(self, name: StarCatalogName) -> Any:
+        """The catalog's reader, by the real frame's own default."""
+        return ObsSnapshotInst.star_catalog(cast(Any, self), name)
 
 
 @dataclass

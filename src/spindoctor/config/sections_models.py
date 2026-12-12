@@ -68,7 +68,7 @@ Channel = Annotated[Int, Ge(0), Le(255)]
 Rgb = tuple[Channel, Channel, Channel]
 #: An annulus of the ring plane, written as ``[inner_km, outer_km]``.
 AnnulusKm = tuple[NonNeg, NonNeg]
-#: A star catalog the star model can read.
+#: A star catalog a configuration can list.
 StarCatalog = Literal['ucac4', 'tycho2', 'ybsc']
 
 

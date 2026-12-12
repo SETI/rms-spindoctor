@@ -42,6 +42,11 @@ feature's orbit radius at the pixel's longitude, ``r_o`` the orbit radius widene
 - ``wave``: ``tau * exp(-x / damping) * sin(2 * pi * x / wavelength)`` for
   ``x = r - r_e >= 0``, and zero inward of the launch radius.  It is continuous, so it
   has no sharp boundary.
+- ``envelope``: ``tau * exp(-x**2 / (2 * sigma**2))`` for ``x = r - r_e`` (a Gaussian of
+  full width at half maximum ``2 * sqrt(2 * ln 2) * sigma``, cut to exactly zero past 8
+  sigma), or ``tau`` times a table of relative optical depth interpolated linearly in
+  ``x`` and zero outside the table.  It has no boundary the footprint integration cuts
+  at: each pixel is evaluated at its center.
 """
 
 import math
@@ -53,7 +58,12 @@ import numpy as np
 
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.sim.shared.ring import RingOrbit, compute_orbit_radii
-from spindoctor.sim.shared.ring_layout import RingFeatureLayout, RingProfile, RingRadius
+from spindoctor.sim.shared.ring_layout import (
+    ENVELOPE_GAUSSIAN_SIGMAS,
+    RingFeatureLayout,
+    RingProfile,
+    RingRadius,
+)
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
@@ -218,6 +228,24 @@ def _wave_tau(
     return ufunc_result(envelope)
 
 
+def _envelope_tau(
+    layout: RingFeatureLayout, r: NDArrayFloatType, bounds: FeatureBoundaries
+) -> NDArrayFloatType:
+    """Return a smooth envelope's optical depth: a Gaussian or a table about the orbit."""
+    envelope = layout.envelope
+    if envelope is None:
+        raise ValueError('a smooth envelope needs its shape')
+    x = cast(NDArrayFloatType, r - bounds.inner)
+    if envelope.sigma is None:
+        # Zero outside the listed offsets, so an envelope that ends above zero is cut.
+        shape = np.interp(x, envelope.offsets, envelope.levels, left=0.0, right=0.0)
+        return cast(NDArrayFloatType, layout.tau * shape)
+    z = x / envelope.sigma
+    gauss = np.exp(-0.5 * z * z)
+    inside = np.abs(z) <= ENVELOPE_GAUSSIAN_SIGMAS
+    return cast(NDArrayFloatType, np.where(inside, layout.tau * gauss, 0.0))
+
+
 # One profile function per profile form, so that the kinds are told apart only by the
 # layout's builder table.
 _PROFILE_TAU: dict[
@@ -228,6 +256,7 @@ _PROFILE_TAU: dict[
     'step': _step_tau,
     'ramp': _ramp_tau,
     'wave': _wave_tau,
+    'envelope': _envelope_tau,
 }
 
 

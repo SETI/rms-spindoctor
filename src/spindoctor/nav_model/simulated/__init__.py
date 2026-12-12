@@ -17,8 +17,6 @@ Modules:
         ``NavModelRingsSimulated``, one model per navigable ring feature.
     ``titan``
         ``NavModelTitanSimulated``, the haze-envelope model.
-    ``stars``
-        ``NavModelStarsSimulated``, the star model.
     ``predicted_body``
         The predicted body image and silhouette the body and haze models draw.
     ``predicted_ring``

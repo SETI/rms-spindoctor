@@ -23,9 +23,15 @@ from oops.frame import Cmatrix
 from oops.observation import Snapshot
 from oops.path import LinearPath
 from oops.surface import Ellipsoid
+from starcat import StarCatalog
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
-from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst, OopsBodyKey
+from spindoctor.obs.obs_snapshot_inst import (
+    ObsSnapshotInst,
+    OopsBodyKey,
+    StarCatalogName,
+)
+from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
 from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import (
     navigator_readout_state,
@@ -102,6 +108,47 @@ observer, the bodies, and the lights leaves their relative motion zero."""
 _LIGHT_DISTANCE_FACTOR = 1.0e3
 """How many body ranges away the light of each body sits."""
 
+_CAMERA_RA_DEC_DEG = (180.0, 10.0)
+"""The sky direction the camera's boresight points at, ``(ra, dec)`` in degrees.
+
+The scene is drawn with the boresight on the third axis of its frame.  Pointing that axis
+at J2000's, the celestial pole, would leave right ascension undefined across the frame, so
+the camera frame is turned off the pole and away from the right ascension wrap."""
+
+
+def _camera_matrix() -> NDArrayAnyType:
+    """The rotation from J2000 to the camera frame, whose rows are the camera's axes.
+
+    The camera's x axis (u) points east, its z axis (the boresight) at
+    :data:`_CAMERA_RA_DEC_DEG`, and its y axis (v) completes the right-handed frame.
+
+    Returns:
+        The 3 by 3 matrix that takes a J2000 vector to the camera frame.
+    """
+    ra, dec = (math.radians(angle) for angle in _CAMERA_RA_DEC_DEG)
+    boresight = np.array(
+        [math.cos(dec) * math.cos(ra), math.cos(dec) * math.sin(ra), math.sin(dec)]
+    )
+    axis_u = np.array([-math.sin(ra), math.cos(ra), 0.0])
+    return np.array([axis_u, np.cross(boresight, axis_u), boresight])
+
+
+@dataclasses.dataclass(frozen=True)
+class OopsGeometry:
+    """What a scene registers in oops: the camera, its observer, and the scene's bodies."""
+
+    fov: oops.fov.FlatFOV
+    """The frame's field of view."""
+
+    observer_id: str
+    """The observer's path."""
+
+    frame_id: str
+    """The camera frame, which every path and body frame of the scene is placed in."""
+
+    names: dict[str, 'OopsBodyNames']
+    """Each ellipsoid body's oops names, keyed by the upper-cased body name."""
+
 
 @dataclasses.dataclass(frozen=True)
 class OopsBodyNames:
@@ -119,9 +166,9 @@ def _is_ellipsoid(body: IdealizedBody) -> bool:
 
 
 def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
-    """The body's pole, semi-axis b, and semi-axis c as unit vectors in J2000.
+    """The body's pole, semi-axis b, and semi-axis c as unit vectors in the camera frame.
 
-    J2000 here is the frame of the camera: x along u, y along v, z away from the
+    The camera frame is x along u, y along v, z away from the
     observer.  The pole starts on +v and the sub-observer latitude tips it toward the
     observer about semi-axis b, and then the in-plane rotation turns all three about
     the line of sight, the same placement as the image renderer's.
@@ -169,8 +216,8 @@ def _body_km_per_pixel(body: IdealizedBody, index: int, config: Config) -> float
 
 def build_oops_geometry(
     nav_params: NavigatorScene, size_v: int, size_u: int, config: Config
-) -> tuple[oops.fov.FlatFOV, str, dict[str, OopsBodyNames]]:
-    """Registers an observer, and each ellipsoid body with its light, in oops.
+) -> OopsGeometry:
+    """Registers a camera, an observer, and each ellipsoid body with its light, in oops.
 
     Every value comes from the navigator's view of the scene.  A body's light is the
     scene Sun's, or the body's own stated angles (see
@@ -192,9 +239,14 @@ def build_oops_geometry(
         size_u: Frame width, in pixels.
         config: The configuration whose body-shape table gives a named body its scale.
 
+    The camera frame is a fixed turn of J2000 that points the boresight at
+    :data:`_CAMERA_RA_DEC_DEG`.  Every path, light, and body frame is placed in it, so the
+    bodies sit where they would in a J2000 frame whose pole is the boresight, and the
+    camera's sky position is that of an ordinary frame.
+
     Returns:
-        ``(fov, observer path id, names)``: the frame's field of view, the observer's
-        path, and each ellipsoid body's oops names keyed by the upper-cased body name.
+        The frame's field of view, the observer's path, the camera frame, and each
+        ellipsoid body's oops names.
     """
     number = next(_OBSERVATION_COUNTER)
     bodies = list(nav_params.bodies or ())
@@ -220,8 +272,10 @@ def build_oops_geometry(
     fov = oops.fov.FlatFOV((scale, scale), (size_u, size_v))
 
     velocity = (_REFERENCE_SPEED_KM_S, 0.0, 0.0)
+    camera_id = f'SIM{number}_CAMERA'
+    Cmatrix(_camera_matrix(), 'J2000', frame_id=camera_id)
     observer_id = f'SIM{number}_OBSERVER'
-    LinearPath(((0.0, 0.0, 0.0), velocity), 0.0, 'SSB', frame='J2000', path_id=observer_id)
+    LinearPath(((0.0, 0.0, 0.0), velocity), 0.0, 'SSB', frame=camera_id, path_id=observer_id)
     names: dict[str, OopsBodyNames] = {}
     for index, body in ellipsoids:
         name = body.name_at(index)
@@ -237,7 +291,7 @@ def build_oops_geometry(
         )
         body_id = f'SIM{number}_BODY{index}'
         light_id = f'SIM{number}_LIGHT{index}'
-        LinearPath((tuple(position), velocity), 0.0, 'SSB', frame='J2000', path_id=body_id)
+        LinearPath((tuple(position), velocity), 0.0, 'SSB', frame=camera_id, path_id=body_id)
         lit = body.lit_by(nav_params.sun, (size_v, size_u))
         # oops finds the phase angle against the body's own tilted line to the observer,
         # which body.lit_by has already allowed for, so the direction is turned back to the
@@ -252,13 +306,13 @@ def build_oops_geometry(
         light = position + _LIGHT_DISTANCE_FACTOR * distance * np.array(
             [light_u, light_v, -light_z]
         )
-        LinearPath((tuple(light), velocity), 0.0, 'SSB', frame='J2000', path_id=light_id)
-        Body(light_id, light_id, 'J2000')  # type: ignore[no-untyped-call]
+        LinearPath((tuple(light), velocity), 0.0, 'SSB', frame=camera_id, path_id=light_id)
+        Body(light_id, light_id, camera_id)  # type: ignore[no-untyped-call]
         pole, axis_b, axis_c = _body_axes(body)
         # oops puts the pole on its frame's z axis and draws the radii as (x, y, z).  The
         # y axis is minus semi-axis b to keep the frame right handed.
         frame_id = f'SIM{number}_FRAME{index}'
-        Cmatrix(np.array([axis_c, -axis_b, pole]), 'J2000', frame_id=frame_id)
+        Cmatrix(np.array([axis_c, -axis_b, pole]), camera_id, frame_id=frame_id)
         angular = scale * distance
         semi_a = float(body.semi_a_px or 1.0)
         semi_b = float(body.semi_b_px or semi_a)
@@ -271,7 +325,7 @@ def build_oops_geometry(
         names[name.upper()] = OopsBodyNames(
             body=body_id, light=light_id, scene_range_km=_body_range_km(body, index)
         )
-    return fov, observer_id, names
+    return OopsGeometry(fov=fov, observer_id=observer_id, frame_id=camera_id, names=names)
 
 
 class ObsSim(ObsSnapshotInst):
@@ -291,6 +345,9 @@ class ObsSim(ObsSnapshotInst):
     _oops_names: dict[str, OopsBodyNames]
     """The oops names of the scene's ellipsoid bodies, keyed by upper-cased body name."""
 
+    _star_catalog: SimStarCatalog | None
+    """The catalog of the scene's stars, built on first use."""
+
     def __init__(self, snapshot: Snapshot, **kwargs: Any) -> None:
         """Wrap the oops snapshot, with no ellipsoid body registered in oops yet.
 
@@ -300,6 +357,84 @@ class ObsSim(ObsSnapshotInst):
         """
         super().__init__(snapshot, **kwargs)
         self._oops_names = {}
+        self._star_catalog = None
+
+    def star_catalog_names(self, config: Config) -> tuple[StarCatalogName, ...]:
+        """The catalogs this frame's star model queries: the scene's own, when it has stars.
+
+        A simulated frame never falls back to a real catalog, whatever the configuration
+        lists, because the sky of a simulated frame is not the real sky.
+
+        Parameters:
+            config: Not read; the scene states its own stars.
+
+        Returns:
+            ``('sim',)`` for a scene with stars, else an empty tuple.
+        """
+        return ('sim',) if self.nav_params.stars else ()
+
+    def star_catalog(self, name: StarCatalogName) -> StarCatalog:
+        """The catalog of the scene's stars.
+
+        Parameters:
+            name: Must be ``'sim'``.
+
+        Returns:
+            The catalog, with each star at the sky position its catalog pixel position
+            has in the simulated camera.
+
+        Raises:
+            ValueError: If ``name`` is not ``'sim'``.
+        """
+        if name != 'sim':
+            raise ValueError(f'a simulated frame has no star catalog {name!r}')
+        if self._star_catalog is None:
+            self._star_catalog = build_sim_star_catalog(
+                self.nav_params.stars or (),
+                frame_shape_vu=(int(self.data_shape_v), int(self.data_shape_u)),
+                ra_dec_from_vu=self._ra_dec_from_vu,
+            )
+        return self._star_catalog
+
+    def _ra_dec_from_vu(self, v: float, u: float) -> tuple[float, float]:
+        """The sky position of a pixel corner position of the frame.
+
+        Parameters:
+            v: The position along v.
+            u: The position along u.
+
+        Returns:
+            ``(ra, dec)`` in radians, with the right ascension in ``[0, 2 pi)``.
+        """
+        los = self.fov.los_from_uv(oops.Pair((u, v)))
+        direction = _camera_matrix().T @ np.asarray(los.vals, dtype=np.float64)
+        ra = math.atan2(direction[1], direction[0]) % (2.0 * math.pi)
+        return ra, math.asin(float(direction[2]))
+
+    def uv_from_ra_and_dec(self, ra: Any, dec: Any, *, tfrac: Any = 0.5, **kwargs: Any) -> Any:
+        """The frame position of a sky position, carried across the frame by the star smear.
+
+        The camera's attitude is fixed for the bodies and rings, which the scene draws
+        without smear.  A star moves along the scene's ``star_smear`` over the exposure,
+        and the model of the stars asks where one is at the start, middle, and end of it,
+        which is how production predicts a smear from an attitude.  The position at the
+        middle of the exposure is the fixed attitude's.
+
+        Parameters:
+            ra: Right ascensions, in radians.
+            dec: Declinations, in radians.
+            tfrac: The fraction of the exposure, 0 at its start and 1 at its end.
+            **kwargs: Passed to the base class.
+
+        Returns:
+            The frame positions, ``(u, v)``.
+        """
+        uv = super().uv_from_ra_and_dec(ra, dec, tfrac=0.5, **kwargs)
+        smear = self.nav_params.star_smear
+        if smear is None or (smear[0] == 0.0 and smear[1] == 0.0):
+            return uv
+        fraction = oops.Scalar.as_scalar(tfrac) - 0.5
+        return uv + oops.Pair.from_scalars(fraction * smear[1], fraction * smear[0])
 
     @property
     def has_oops_bodies(self) -> bool:
@@ -336,6 +471,17 @@ class ObsSim(ObsSnapshotInst):
                 ``is_in_oops`` first.
         """
         return self._oops_names[body_name.upper()].body
+
+    def oops_ring_key(self, planet: str) -> str | None:
+        """None: a simulated frame registers no ring plane in oops.
+
+        Parameters:
+            planet: The planet's name.
+
+        Returns:
+            None.
+        """
+        return None
 
     def is_in_oops(self, body_name: str) -> bool:
         """True when oops draws this body, so the production model navigates it.
@@ -537,13 +683,13 @@ class ObsSim(ObsSnapshotInst):
 
         # The frame's geometry is built in oops from the navigator's view alone, so the
         # production body model reads it as it reads a real frame's.
-        fov, observer_id, oops_names = build_oops_geometry(nav_params, size_v, size_u, config)
+        geometry = build_oops_geometry(nav_params, size_v, size_u, config)
         snapshot = Snapshot(
             axes=('v', 'u'),
             cadence=oops.cadence.SnapCadence(0.0, 1.0),
-            fov=fov,
-            path=observer_id,
-            frame='J2000',
+            fov=geometry.fov,
+            path=geometry.observer_id,
+            frame=geometry.frame_id,
         )
         snapshot.insert_subfield('data', img_rendered)
 
@@ -561,7 +707,7 @@ class ObsSim(ObsSnapshotInst):
             simulated=True,
         )
         new_obs._camera_block = inst_config
-        new_obs._oops_names = oops_names
+        new_obs._oops_names = geometry.names
         new_obs.image_url = str(scene_path.absolute())
         new_obs.image_abspath = abspath
 
@@ -585,7 +731,17 @@ class ObsSim(ObsSnapshotInst):
         return new_obs, truth
 
     def star_min_usable_vmag(self) -> float:
-        return 0.0
+        """Returns the brightest camera magnitude of a catalog star the star model uses.
+
+        A real camera's value is 0.0, a catalog cut that leaves out the brightest stars.
+        The simulated camera has no such cut: the scene states every star it holds, and a
+        bright one that the renderer saturates is flagged by the saturation mask, not
+        removed from the catalog.
+
+        Returns:
+            ``-inf``, so that no scene star is too bright.
+        """
+        return -math.inf
 
     def star_max_usable_vmag(self) -> float:
         """Returns the faintest camera magnitude of a catalog star the star model uses.

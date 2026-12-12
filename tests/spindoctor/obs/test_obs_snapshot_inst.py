@@ -1,11 +1,14 @@
 """Tests for choosing the file read by an instrument's host to load an image."""
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
+import numpy as np
 import pytest
 from filecache import FCPath
+from tests.shims import FakeObs, install_fake_catalogs
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 
 
@@ -213,3 +216,50 @@ def test_a_storage_clients_own_error_is_an_os_error(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(FCPath, 'retrieve', retrieve)
     with pytest.raises(OSError, match=r'cannot tell whether .*image\.LBL exists: 403 GET'):
         _Camera.host_file('gs://holdings/volume/image.IMG')
+
+
+def _real_frame() -> Any:
+    """A stand-in for a real frame, which answers the star catalog seam as one does."""
+    return FakeObs(data=np.zeros((4, 4)))
+
+
+@pytest.mark.parametrize('name', ['ucac4', 'tycho2', 'ybsc'])
+def test_a_real_frame_reads_each_catalog_from_the_shared_reader(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """A real frame's catalog is the one shared reader the catalog helpers hold."""
+    readers = install_fake_catalogs(monkeypatch)
+    catalog: object = ObsSnapshotInst.star_catalog(_real_frame(), cast(Any, name))
+    assert catalog is readers[name]
+
+
+def test_a_real_frame_has_no_catalog_of_a_simulated_scene() -> None:
+    """The ``sim`` catalog belongs to a simulated frame, so a real frame refuses it."""
+    with pytest.raises(ValueError, match="Invalid star catalog: 'sim'"):
+        ObsSnapshotInst.star_catalog(_real_frame(), 'sim')
+
+
+def test_a_real_frame_queries_the_configured_catalogs_in_order() -> None:
+    """A real frame's catalogs are the configured list, unchanged."""
+    names = ObsSnapshotInst.star_catalog_names(_real_frame(), DEFAULT_CONFIG)
+    assert names == tuple(DEFAULT_CONFIG.sky.stars.catalogs)
+
+
+def test_no_packaged_configuration_names_the_simulated_catalog() -> None:
+    """The ``sim`` catalog is a simulated frame's own, so the packaged list leaves it out."""
+    assert 'sim' not in DEFAULT_CONFIG.sky.stars.catalogs
+
+
+def test_a_real_frame_names_a_body_surface_by_the_name_it_is_given() -> None:
+    """A real frame's surface key is the body's own name, as the backplane takes it."""
+    assert ObsSnapshotInst.oops_surface_key(_real_frame(), 'MIMAS') == 'MIMAS'
+
+
+def test_a_real_frame_holds_every_body_in_oops() -> None:
+    """A real frame's every body is in oops, so no candidate body is left out."""
+    assert ObsSnapshotInst.is_in_oops(_real_frame(), 'MIMAS')
+
+
+def test_a_real_frame_names_the_ring_plane_of_its_planet() -> None:
+    """A real frame's ring plane is the planet's lower-case name and ``:ring``."""
+    assert ObsSnapshotInst.oops_ring_key(_real_frame(), 'SATURN') == 'saturn:ring'

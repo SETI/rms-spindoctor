@@ -25,7 +25,7 @@ from oops.backplane import Backplane
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.config import Config
-    from spindoctor.obs import ObsSnapshot
+    from spindoctor.obs import ObsSnapshotInst
     from spindoctor.support.types import MutableStar
 
 __all__ = [
@@ -33,12 +33,14 @@ __all__ = [
 ]
 
 
-def _conflict_body_list(obs: ObsSnapshot, config: Config) -> list[str]:
-    """Return the bodies the star pipeline checks for occlusion conflicts."""
-    closest = obs.closest_planet
-    body_list: list[str] = [closest] if closest is not None else []
-    body_list += list(config.satellites(closest or ''))
-    return body_list
+def _conflict_body_list(obs: ObsSnapshotInst, config: Config) -> list[str]:
+    """Return the bodies the star pipeline checks for occlusion conflicts.
+
+    A real frame's are its closest planet and the planet's configured satellites, and a
+    simulated frame's are the bodies of its scene that oops holds (see
+    :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.candidate_bodies`).
+    """
+    return [name for name in obs.candidate_bodies(config) if obs.is_in_oops(name)]
 
 
 def _ring_opaque_fraction(
@@ -69,7 +71,7 @@ def _ring_opaque_fraction(
 
 def _check_one_star(
     *,
-    obs: ObsSnapshot,
+    obs: ObsSnapshotInst,
     star: MutableStar,
     body_list: list[str],
     ring_annuli: Mapping[str, Sequence[tuple[float, float]]],
@@ -112,15 +114,15 @@ def _check_one_star(
     backplane = Backplane(obs, meshgrid)
 
     for body_name in body_list:
-        intercepted = backplane.where_intercepted(body_name)
+        intercepted = backplane.where_intercepted(obs.oops_surface_key(body_name))
         if intercepted.any():
             star.conflicts = f'BODY: {body_name}'
             return True
 
     if rings_can_conflict and obs.closest_planet is not None:
         annuli = ring_annuli.get(obs.closest_planet.upper(), ())
-        if annuli:
-            ring_target = f'{obs.closest_planet.lower()}:ring'
+        ring_target = obs.oops_ring_key(obs.closest_planet)
+        if annuli and ring_target is not None:
             bp_radii = backplane.ring_radius(ring_target)
             if not bp_radii.is_all_masked():
                 radii_km = np.asarray(bp_radii.vals, dtype=np.float64)
@@ -133,7 +135,7 @@ def _check_one_star(
 
 
 def mark_body_and_ring_conflicts(
-    obs: ObsSnapshot,
+    obs: ObsSnapshotInst,
     config: Config,
     stars: list[MutableStar],
 ) -> None:

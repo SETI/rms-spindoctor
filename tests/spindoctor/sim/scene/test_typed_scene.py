@@ -475,16 +475,6 @@ def test_a_400_digit_body_integer_is_refused_with_its_range(key: str, expected: 
         parse_scene(scene, source='probe')
 
 
-def test_a_400_digit_star_window_is_refused_with_its_range() -> None:
-    """A 400-digit star PSF window is refused with the window's range."""
-    scene = frame_scene(stars=[star_entry(5.0, 5.0, 6.0, psf_size=[11, 10**400])])
-    with pytest.raises(
-        SimSceneValidationError,
-        match=re.escape('stars[0].psf_size[1]: expected an integer from 1 to 23'),
-    ):
-        parse_scene(scene, source='probe')
-
-
 def test_a_star_refuses_a_psf_width_of_its_own() -> None:
     """A star has no PSF width of its own, so ``psf_sigma`` is an unknown key."""
     scene = frame_scene(stars=[star_entry(5.0, 5.0, 6.0, psf_sigma=1.0)])
@@ -514,14 +504,30 @@ def test_an_atmosphere_without_a_haze_column_is_refused() -> None:
         parse_scene(scene, source='probe')
 
 
-def test_a_star_window_of_no_pixels_is_refused() -> None:
-    """A star's PSF fitting window is at least one pixel along each axis."""
-    scene = frame_scene(stars=[star_entry(5.0, 5.0, 6.0, psf_size=[0, 11])])
+def test_a_star_refuses_a_smear_of_its_own() -> None:
+    """A star has no smear of its own, so ``move_v`` is an unknown key."""
+    scene = frame_scene(stars=[star_entry(5.0, 5.0, 6.0, move_v=1.0)])
     with pytest.raises(
-        SimSceneValidationError,
-        match=re.escape('stars[0].psf_size[0]: expected an integer from 1 to 23, got 0'),
+        SimSceneValidationError, match=re.escape("stars[0]: unknown keys: ['move_v']")
     ):
         parse_scene(scene, source='probe')
+
+
+@pytest.mark.parametrize(
+    ('value', 'message'),
+    [
+        ([1.0], 'star_smear: expected a list of exactly 2 items'),
+        ([1.0, 2.0, 3.0], 'star_smear: expected a list of exactly 2 items'),
+        (['a', 1.0], 'star_smear[0]: expected a number'),
+        ([float('nan'), 1.0], 'star_smear[0]: expected a finite number'),
+    ],
+)
+def test_a_star_smear_that_is_not_two_finite_numbers_is_refused(
+    value: list[Any], message: str
+) -> None:
+    """The scene's ``star_smear`` takes exactly two finite numbers."""
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        parse_scene(frame_scene(star_smear=value), source='probe')
 
 
 def test_an_integer_too_large_for_a_float_is_refused() -> None:

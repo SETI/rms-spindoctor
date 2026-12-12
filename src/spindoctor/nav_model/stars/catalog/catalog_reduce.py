@@ -55,8 +55,10 @@ def reduce_catalogs(
 ) -> list[MutableStar]:
     """Walk every configured catalog, deduplicate, and return the merged list.
 
-    Catalogs are walked in the order configured in
-    ``config.sky.stars.catalogs``.
+    Catalogs are walked in the order the observation names them
+    (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.star_catalog_names`): the order
+    configured in ``config.sky.stars.catalogs`` for a real frame, and the scene's own
+    catalog for a simulated one.
     Within each catalog the search proceeds bin-by-bin against
     ``CATALOG_MAGNITUDE_BINS`` until the configured ``max_stars`` budget
     is hit.  The bins split the magnitude the catalog lists (UCAC4's
@@ -115,7 +117,8 @@ def search_catalogs(
     photometry_reference: list[MutableStar] = []
     budget_reached = False
 
-    for catalog_name in stars_config.catalogs:
+    catalog_names = obs.star_catalog_names(config)
+    for catalog_name in catalog_names:
         next_per_catalog: list[MutableStar] = []
         margin = catalog_query_margin(catalog_name, color_term)
         first_bin = True
@@ -199,16 +202,14 @@ def search_catalogs(
     # whenever a reference catalog is configured, even when its in-field query
     # returned nothing: a bright UCAC4 record with no reference in either catalog
     # must still be flagged saturated rather than silently trusted.
-    reference_configured = any(
-        name in _PHOTOMETRY_REFERENCE_CATALOGS for name in stars_config.catalogs
-    )
+    reference_configured = any(name in _PHOTOMETRY_REFERENCE_CATALOGS for name in catalog_names)
     if reference_configured:
         kept = correct_star_photometry(
             kept,
             photometry_reference,
             match_radius_rad=duplicate_radec,
             duplicate_vmag=duplicate_vmag,
-            catalog_order=stars_config.catalogs,
+            catalog_order=catalog_names,
             color_term=color_term,
             saturation_limit=UCAC4_SATURATION_VMAG_LIMIT,
         )

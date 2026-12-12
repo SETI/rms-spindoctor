@@ -100,7 +100,6 @@ class NavModelStars(NavModel):
     """
 
     _abstract = False
-    # Annotated so that mypy accepts NavModelStarsSimulated's 'scene_view'.
     inputs: ClassVar[ModelSource] = 'spice'
 
     def __init__(
@@ -114,6 +113,22 @@ class NavModelStars(NavModel):
         self._stars_config = self._config.sky.stars
         self._stars: list[MutableStar] = []
         self._smear_vu: tuple[float, float] = (0.0, 0.0)
+
+    @classmethod
+    def applies_to(cls, obs: ObsSnapshotInst) -> bool:
+        """Whether the observation names any star catalog to query.
+
+        A real frame names the configured catalogs.  A simulated frame names the catalog
+        of its scene's stars, or none for a scene without stars, so such a scene is given
+        no star model.
+
+        Parameters:
+            obs: Observation snapshot to inspect.
+
+        Returns:
+            True when ``obs`` names at least one catalog.
+        """
+        return bool(obs.star_catalog_names(obs.config))
 
     @classmethod
     def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:

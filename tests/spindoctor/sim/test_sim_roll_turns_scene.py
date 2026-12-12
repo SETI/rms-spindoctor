@@ -241,7 +241,7 @@ def _hazy_sphere() -> dict[str, Any]:
 
 def _smeared_star() -> dict[str, Any]:
     """A star off the frame center whose image drifts during the exposure."""
-    return {'stars': [star_entry(30.5, 60.5, 2.0, move_v=2.0, move_u=7.0)]}
+    return {'stars': [star_entry(30.5, 60.5, 2.0)], 'star_smear': [2.0, 7.0]}
 
 
 def _star_with_companion() -> dict[str, Any]:
@@ -515,13 +515,14 @@ def test_roll_turns_an_ellipsoid_outline_by_the_roll() -> None:
 
 
 def test_roll_turns_a_star_smear_track_by_the_roll() -> None:
-    """A 30 degree roll turns a star's own smear track by 30 degrees.
+    """A 30 degree roll turns the stars' smear track by 30 degrees.
 
     The star sits at the frame center, so the roll moves it nowhere and turns only
     its track.
     """
-    star = star_entry(_CENTER, _CENTER, 5.2, move_v=4.0, move_u=14.0)
-    assert abs(_axis_turn_deg({'stars': [star]}) - _ROLL_DEG) < _ANGLE_TOLERANCE_DEG
+    star = star_entry(_CENTER, _CENTER, 5.2)
+    blocks = {'stars': [star], 'star_smear': [4.0, 14.0]}
+    assert abs(_axis_turn_deg(blocks) - _ROLL_DEG) < _ANGLE_TOLERANCE_DEG
 
 
 def test_roll_turns_the_optics_smear_by_the_roll() -> None:
