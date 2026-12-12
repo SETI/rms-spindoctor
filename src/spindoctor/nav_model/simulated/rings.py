@@ -44,6 +44,7 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeatureEntry,
     IdealizedRingSystem,
 )
+from spindoctor.sim.scene.idealized_ring_orbit import RingEdgeSigma
 from spindoctor.sim.shared.ring import ring_length_px
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -255,8 +256,14 @@ class NavModelRingsSimulated(NavModelRingsBase):
             ext_margin_u + data_size_u,
         )
 
-    def _declared_sigmas(self) -> NDArrayFloatType:
-        """The declared 1-sigma orbit uncertainties of this feature.
+    def _declared_sigmas(self, edge_type: str) -> NDArrayFloatType:
+        """The declared 1-sigma orbit uncertainties of one edge of this feature.
+
+        An outer edge takes the ``outer_orbit`` uncertainty when the scene declares one,
+        and every other edge, and an outer edge without its own, takes the feature's.
+
+        Parameters:
+            edge_type: The edge's type, ``'inner'``, ``'outer'``, or ``'edge'``.
 
         Returns:
             ``(sigma_a_px, sigma_ae_px, sigma_long_peri)`` with the pericenter
@@ -264,9 +271,12 @@ class NavModelRingsSimulated(NavModelRingsBase):
             ``orbit_partials_px`` columns.  A key the scene omits contributes
             zero.
         """
-        sigma = self._feature_params.declared_orbit_sigma
-        if sigma is None:
+        declared = self._feature_params.declared_orbit_sigma
+        if declared is None:
             return np.zeros(3, dtype=np.float64)
+        sigma: RingEdgeSigma = declared
+        if edge_type == 'outer' and declared.outer_orbit is not None:
+            sigma = declared.outer_orbit
         scale = self._km_per_pixel
         return np.array(
             [
@@ -298,10 +308,14 @@ class NavModelRingsSimulated(NavModelRingsBase):
             The declared sigma in image pixels; ``0.0`` when the scene declares
             no orbit uncertainty or no edge has vertices.
         """
-        partials = [edge.orbit_partials_px for edge in edges if edge.vertices_vu.shape[0] > 0]
+        partials = [
+            edge.orbit_partials_px * self._declared_sigmas(edge.edge_type)
+            for edge in edges
+            if edge.vertices_vu.shape[0] > 0
+        ]
         if not partials:
             return 0.0
-        displacement = np.concatenate(partials, axis=0) * self._declared_sigmas()
+        displacement = np.concatenate(partials, axis=0)
         return float(np.sqrt(np.sum(displacement * displacement, axis=1)).max())
 
     def _declared_radial_sigma_px(self, edge: RingEdgePredicted) -> NDArrayFloatType:
@@ -325,7 +339,9 @@ class NavModelRingsSimulated(NavModelRingsBase):
         Returns:
             One radial sigma per vertex, in pixels.
         """
-        declared = np.sum(np.abs(edge.orbit_partials_px) * self._declared_sigmas(), axis=1)
+        declared = np.sum(
+            np.abs(edge.orbit_partials_px) * self._declared_sigmas(edge.edge_type), axis=1
+        )
         result: NDArrayFloatType = np.maximum(_RING_EDGE_SIGMA_RADIAL_PX, declared)
         return result
 

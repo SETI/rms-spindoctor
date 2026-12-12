@@ -90,7 +90,8 @@ Restrictions and assumptions
   a tabulated profile ends at a nonzero level and the render has a sharp cutoff there. The
   renderer draws it whether or not the navigator is told about it.
 - An exactly edge-on geometry (``opening_deg_obs`` of 0) predicts nothing, because the
-  renderer draws nothing there either.
+  prediction has no ring-plane map there. The renderer draws a line of the rings'
+  thickness, which the navigator is not told about.
 
 Sources of uncertainty
 ----------------------

@@ -19,8 +19,13 @@ exposure_sec: 0.3
 # 0.08 px off.  The navigator's simulated ring model predicts the ring edges inside the
 # shadow as well (#897).  BodyDiscCorrelateNav lands 0.17 to 0.18 px off, BodyLimbNav
 # 0.35 to 0.37 px, and RingAnnulusNav 0.04 to 0.05 px.  BodyBlobNav lands 6.33 to
-# 6.35 px off at confidence 0.4 and does not flag it (#975).  The frame is a high-tier
-# success on all 24 draws.
+# 6.35 px off at confidence 0.4 and does not flag it (#975).  The frame is a success on
+# every draw, high-tier on 15 of the 17 draws re-measured with the PSF per filter (the
+# committed seed, random_seed 101 to 808, and noise_seed 2101 to 2808).  On the other two,
+# the committed draw and random_seed 808, the RingEdgeNav Levenberg-Marquardt fit stops
+# short of convergence, its confidence takes the 0.84 cap, and the fused frame is medium
+# tier at 0.84.  The gain state 2 value of 27.68 e-/DN with the filter kernels causes it:
+# at the earlier 28.0 e-/DN the committed draw converges and reads high at 0.929.
 #
 # The pointing error is a WAC-sized one, pointing down and to the left, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.

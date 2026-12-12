@@ -298,7 +298,8 @@ def create_predicted_ring_feature(
 
     Returns:
         The rendered :class:`RingFeaturePredicted`.  Empty (no edges, no
-        coverage) for an exactly edge-on geometry, which renders nothing.
+        coverage) for an exactly edge-on geometry, which has no ring-plane map to predict
+        from.
     """
     size_v, size_u = shape
     empty_mask: NDArrayBoolType = np.zeros(shape, dtype=np.bool_)

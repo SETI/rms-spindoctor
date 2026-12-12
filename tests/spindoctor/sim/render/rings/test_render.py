@@ -332,27 +332,158 @@ def test_inclined_system_foreshortens_the_minor_axis() -> None:
     assert half_v == pytest.approx(26.0 * math.sin(math.radians(30.0)), abs=1.0)
 
 
-def test_edge_on_system_renders_nothing() -> None:
-    """A ring plane seen exactly edge-on renders nothing."""
-    maps = render_ring_mapping(
-        (64, 64),
-        _system([_ringlet(20.0, 8.0, 1.0)], b_obs=0.0),
+def _edge_on_maps(thickness_km: float | None) -> render_module.RingSystemMaps:
+    """A ringlet from 30 to 42 px seen exactly edge-on, with the Sun 30 degrees above it.
+
+    A thickness of None leaves ``thickness_km`` out of the scene.
+    """
+    extra = {} if thickness_km is None else {'thickness_km': thickness_km}
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, **extra),
         opening_deg_sun=30.0,
-        center_v=32.0,
-        center_u=32.0,
+        center_v=48.0,
+        center_u=48.0,
         node_deg=0.0,
-        grid=RenderGrid((64, 64)),
+        grid=RenderGrid((96, 96)),
     )
-    assert not maps.mask.any()
-    assert float(np.max(maps.intensity)) == 0.0
 
 
-def _grazing_maps() -> render_module.RingSystemMaps:
-    """A ringlet of optical depth 2 at B = 45, with the Sun in the ring plane."""
+def test_edge_on_system_draws_a_line_of_its_thickness() -> None:
+    """A plane seen exactly edge-on, 6 px thick, covers 6 rows of pixels."""
+    rows = np.flatnonzero(_edge_on_maps(6.0).mask.any(axis=1))
+    assert rows.size == 6
+
+
+def test_edge_on_line_width_follows_the_planted_orbit_error() -> None:
+    """A 6 px thick plane is 6 px wide at its center, measured on the displaced outer orbit.
+
+    The orbit error moves the 30 to 42 px ringlet in by 20 px, so the outermost ellipse is
+    22 px and the inclination that squeezes its minor axis to the thickness follows it.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [_ringlet(30.0, 12.0, 1.0, orbit_error={'delta_a_px': -20.0})],
+            b_obs=0.0,
+            thickness_km=6.0,
+        ),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert np.flatnonzero(maps.mask.any(axis=1)).size == 6
+
+
+def test_edge_on_plane_is_lit_whichever_side_the_sun_is_on() -> None:
+    """A plane seen exactly edge-on takes the lit form with the Sun below it too."""
+    above = _edge_on_maps(6.0)
+    below = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=-30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(np.max(np.abs(below.intensity - above.intensity))) < 1e-9
+
+
+def test_edge_on_line_is_centered_on_the_ring_center() -> None:
+    """The edge-on line is symmetric about the ring center's row."""
+    rows = np.flatnonzero(_edge_on_maps(6.0).mask.any(axis=1))
+    assert float(rows[0] + rows[-1] + 1) == 96.0
+
+
+def test_edge_on_line_thinner_than_a_pixel_still_covers_pixels_by_area() -> None:
+    """A plane 0.1 px thick lights the pixels it crosses, and covers most of its area.
+
+    The area is that of the annulus from 30 to 42 px, foreshortened to the elevation
+    where the outermost ellipse's minor axis equals the thickness, sin(i) = 0.1 / 84:
+    pi (R^2 - r^2) sin(i) = 3.2314 of opacity.  The transmission at tau 1 and that
+    elevation is zero wherever the rings cover, so the covered opacity is the covered
+    area.  The render covers 76 percent of it (measured: 2.4614).  The shortfall lies in
+    the columns toward the ends of the ellipse, where a boundary curves within one pixel,
+    and the footprint integration treats each footprint as a straight interval along the
+    radial direction.  The figure is the measured one, and a footprint integration that
+    follows the curve would raise it toward 3.2314.
+    """
+    covered = float(np.sum(1.0 - _edge_on_maps(0.1).transmission))
+    assert covered == pytest.approx(2.4614, rel=1e-3)
+
+
+def test_edge_on_line_thinner_than_a_pixel_ends_at_the_outer_edge() -> None:
+    """A plane 0.1 px thick covers its columns inside the outer edge and none beyond it.
+
+    The ringlet ends 42 px from the center, which lies between columns 47 and 48, so columns
+    91 and above lie outside it, and so do columns 4 and below.
+    """
+    opacity = 1.0 - _edge_on_maps(0.1).transmission
+    assert float(np.max(opacity[:, 7:90])) > 0.0
+    assert float(np.max(opacity[:, 91:])) == 0.0
+    assert float(np.max(opacity[:, :4])) == 0.0
+
+
+def test_edge_on_system_with_no_thickness_draws_nothing() -> None:
+    """A plane of thickness 0 seen exactly edge-on has no width and covers no pixel."""
+    maps = _edge_on_maps(0.0)
+    assert bool(np.all(np.isfinite(maps.intensity)))
+    assert bool(np.all(np.isfinite(maps.transmission)))
+    assert not bool(maps.mask.any())
+
+
+def test_edge_on_system_that_leaves_thickness_out_is_a_thin_plane() -> None:
+    """A scene with no ``thickness_km`` has thickness 0: it draws nothing edge-on."""
+    maps = _edge_on_maps(None)
+    assert not bool(maps.mask.any())
+    assert float(np.sum(1.0 - maps.transmission)) == 0.0
+
+
+def test_moonlet_only_system_lit_edge_on_stays_finite() -> None:
+    """A system with only moonlets, with the Sun in the ring plane, emits no ring light."""
+    moonlet = {'a_px': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([], b_obs=30.0, moonlets=[moonlet]),
+        opening_deg_sun=0.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert bool(np.all(np.isfinite(maps.intensity)))
+    assert bool(np.all(np.isfinite(maps.transmission)))
+
+
+def test_edge_on_line_thinner_than_a_pixel_emits_light() -> None:
+    """A plane 0.1 px thick, seen edge-on, is lit where it covers pixels."""
+    assert float(np.max(_edge_on_maps(0.1).intensity)) > 0.0
+
+
+def test_opening_angle_inside_the_thickness_limit_draws_the_edge_on_line() -> None:
+    """An opening angle of 0.001 degrees, below the 6 px thick plane's limit, matches B = 0."""
+    edge_on = _edge_on_maps(6.0)
+    tilted = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.001, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(np.max(np.abs(tilted.intensity - edge_on.intensity))) < 1e-3
+
+
+def _grazing_maps(opening_deg_sun: float = 0.0) -> render_module.RingSystemMaps:
+    """A ringlet of optical depth 2 and thickness 0.1 at B = 45, the Sun in the plane by default."""
     return render_ring_mapping(
         (64, 64),
-        _system([_ringlet(20.0, 8.0, 2.0)], b_obs=45.0),
-        opening_deg_sun=0.0,
+        _system([_ringlet(20.0, 8.0, 2.0)], b_obs=45.0, thickness_km=0.1),
+        opening_deg_sun=opening_deg_sun,
         center_v=32.0,
         center_u=32.0,
         node_deg=0.0,
@@ -360,9 +491,16 @@ def _grazing_maps() -> render_module.RingSystemMaps:
     )
 
 
-def test_sun_in_the_ring_plane_lights_none_of_the_rings() -> None:
-    """With the Sun in the ring plane, the rings emit nothing."""
-    assert float(np.max(_grazing_maps().intensity)) == 0.0
+def test_sun_in_the_ring_plane_draws_a_nearly_invisible_plane() -> None:
+    """With the Sun in the ring plane, the rings emit under 1/100 of what they do at 20 degrees."""
+    in_plane = float(np.max(_grazing_maps().intensity))
+    lit = float(np.max(_grazing_maps(20.0).intensity))
+    assert in_plane < 1.0e-2 * lit
+
+
+def test_sun_in_the_ring_plane_still_draws_the_rings() -> None:
+    """With the Sun in the ring plane, the rings are lit by their rim, not erased."""
+    assert float(np.max(_grazing_maps().intensity)) > 0.0
 
 
 def test_sun_in_the_ring_plane_leaves_the_rings_dimming_the_background() -> None:
@@ -377,7 +515,7 @@ def test_sun_in_the_ring_plane_leaves_the_rings_dimming_the_background() -> None
 def test_sun_in_the_ring_plane_around_a_planet_renders_finite_dark_rings(
     kind: str, distance: float | None
 ) -> None:
-    """A planet's rings lit edge-on emit zero, stay finite, and keep dimming the background.
+    """A planet's rings lit edge-on emit almost nothing, stay finite, and dim the background.
 
     The Sun at illumination 180 and phase 30 lies in the plane of rings seen from 30
     degrees, and the perspective view's horizon pixels have an infinite radius.
@@ -396,7 +534,7 @@ def test_sun_in_the_ring_plane_around_a_planet_renders_finite_dark_rings(
     )
     assert bool(np.all(np.isfinite(maps.intensity)))
     assert bool(np.all(np.isfinite(maps.transmission)))
-    assert float(np.max(maps.intensity)) == 0.0
+    assert float(np.max(maps.intensity)) < 1.0e-2
     assert float(np.min(maps.transmission)) < 0.1
 
 
@@ -413,11 +551,6 @@ def _edge_on_planet_maps() -> render_module.RingSystemMaps:
         phase_angle_deg=30.0,
         planet=RingPlanet(name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0)),
     )
-
-
-def test_edge_on_rings_draw_nothing_around_their_planet() -> None:
-    """Rings seen exactly edge-on around a planet draw nothing."""
-    assert not _edge_on_planet_maps().mask.any()
 
 
 def test_edge_on_rings_still_shadow_their_planet() -> None:

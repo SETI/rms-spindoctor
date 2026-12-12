@@ -126,9 +126,8 @@ class RingSystemGeometry:
     opening_deg_obs: OpeningAngle = required(
         'idealized',
         "The ring plane's opening angle toward the observer, in degrees, in (-90, 90]. "
-        'Zero is edge-on: the rings are invisible, though they still shadow their planet. '
-        'It has no default, since 90 would draw '
-        'sky-plane circles.',
+        'Zero is edge-on: the rings draw a line of their vertical thickness, and the navigator '
+        'predicts nothing. It has no default, since 90 would draw sky-plane circles.',
         editor=EditorHint(minimum=-89.9, maximum=90.0, decimals=1),
         label='Opening angle to observer (deg)',
     )
@@ -282,7 +281,27 @@ class IdealizedRingFeature:
     )
 
     def __post_init__(self) -> None:
-        """Check the keys that every feature takes; each kind's member adds its own checks."""
+        """Check the keys that every feature takes; each kind's member adds its own checks.
+
+        Raises:
+            RuleError: If the feature is an edge or a wave, which have no outer edge, and
+                declares an uncertainty for one.
+        """
+        sigma = self.declared_orbit_sigma
+        if sigma is not None and sigma.outer_orbit is not None and not self.has_outer_edge():
+            raise RuleError(
+                f'declares an uncertainty for an outer edge, which this {self.kind} does not have',
+                at=('declared_orbit_sigma', 'outer_orbit'),
+                reads=(('declared_orbit_sigma', 'outer_orbit'), ('kind',)),
+            )
+
+    def has_outer_edge(self) -> bool:
+        """Whether the feature has an outer edge for the navigator to predict.
+
+        Returns:
+            False for an edge and a wave, which are one edge; a ramp overrides it.
+        """
+        return self.kind not in ('edge', 'wave')
 
     def name_at(self, index: int) -> str:
         """The feature's name, or the name an unnamed feature takes from its position.
@@ -420,6 +439,14 @@ class IdealizedRingFeatureRamp(IdealizedRingFeature):
         """Refuse a ramp whose width is given twice, or not at all."""
         super().__post_init__()
         _check_band_outer(self, None)
+
+    def has_outer_edge(self) -> bool:
+        """Whether the ramp has an outer edge: only a ramp that rises outward does.
+
+        Returns:
+            True when the ramp's side is ``out``.
+        """
+        return self.effective_side() == 'out'
 
     def effective_side(self) -> RingSide:
         """The end of the band that carries ``tau``, with the declared default when unset.
