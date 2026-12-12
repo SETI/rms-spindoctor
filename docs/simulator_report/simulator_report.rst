@@ -2407,6 +2407,87 @@ separation from where the navigator predicts it, and the recovered error follows
 half separation to 1.00 px at 2 px; at 4 px the navigator fails. The amplitudes are a
 characterization range, not a published pointing-stability figure.
 
+The observer's opening angle above the ring plane is swept on the base scene
+``a_ring_low_opening``, a lit A ring scene committed at 2.5 degrees. The sweep walks the
+opening angle over 11 values from 0.25 to 5 degrees, four noise draws each, with the ring
+thickness left out, so the plane has zero thickness and each frame is drawn at the opening
+angle predicted by the navigator. The scene's Sun is fixed by its illumination and phase
+angles, so its elevation above the plane follows the observer: 10.25 degrees at an opening
+angle of 0.25 degrees, 12.0 degrees at 2.5, and 13.93 degrees at 5. The Sun is above the
+plane at every value. Saturn's rings are about 30 m thick, which changes the drawn plane only
+within about 0.000006 degrees of edge-on, so the thickness is not the axis needed by this sweep.
+
+Only the ring-edge fit answers on this scene. The ring annulus fit does not answer at any
+opening angle, and the fused result is a success at medium tier at every value.
+
+.. figure:: _figures/ring_opening_angle.png
+   :width: 100%
+   :alt: ring-edge offset error and confidence against the observer opening angle
+
+   The ring-edge fit's error from the planted offset, and its confidence, against the
+   observer's opening angle, one point per noise draw. The error axis is logarithmic.
+
+.. list-table:: Ring-edge answer against the observer's opening angle (four draws per value)
+   :header-rows: 1
+   :widths: 25 25 25 25
+
+   * - Opening angle (degrees)
+     - Error (px)
+     - Confidence
+     - Fused status and tier
+   * - 0.25
+     - 28.8 to 28.9
+     - 0.735
+     - success, medium
+   * - 0.5
+     - 27.7 to 27.8
+     - 0.733
+     - success, medium
+   * - 0.75
+     - 28.4
+     - 0.734
+     - success, medium
+   * - 1.0
+     - 28.4
+     - 0.734
+     - success, medium
+   * - 1.25
+     - 27.6 to 28.1
+     - 0.733
+     - success, medium
+   * - 1.5
+     - 0.46 to 0.48
+     - 0.679
+     - success, medium
+   * - 2.0
+     - 0.89 to 0.93
+     - 0.680
+     - success, medium
+   * - 2.5
+     - 0.93 to 0.96
+     - 0.682
+     - success, medium
+   * - 3.0
+     - 0.95 to 0.97
+     - 0.685
+     - success, medium
+   * - 4.0
+     - 0.76 to 0.78
+     - 0.691
+     - success, medium
+   * - 5.0
+     - 0.45 to 0.46
+     - 0.699
+     - success, medium
+
+Navigability by ring edges changes between 1.25 and 1.5 degrees. At 1.5 degrees and above
+the fit lands within 1 px of the planted offset. At 1.25 degrees and below it lands 27.6 to
+28.9 px off, an error that is nearly constant over that range. The confidence does not
+signal the loss: it is 0.733 to 0.735 on the frames that are 28 px wrong and 0.679 to 0.699
+on the frames that are right, and the fused result is a success at medium tier on all of
+them. The samples at 1.25 and 1.5 degrees bound the observed change, so the sweep places it
+only between those two values.
+
 Calibrated path
 ---------------
 

@@ -2587,11 +2587,12 @@ other twelve:
   emits the blob alone. No technique fits the roll. The fused answer is the blob's, stated
   with the roll left at 0, and it lands 7.07 to 7.11 px off as a low-confidence success.
 - In ``roll_limb_terminator``, the elongated moon's limb uncertainty is 5.0 px, so its limb
-  and disc are withheld, and the limb fit runs on the crescent of the large moon instead.
-  That fit lands 11.0 to 12.3 px off with a roll near 0. The scene sits on the conflict
-  threshold: 18 of 24 draws are conflicted, and the 6 successes are low-confidence and
-  land 3.2 to 4.7 px off. The blob lands 3.3 to 6.8 px off, and the terminator fit, which
-  is not flagged spurious, lands 2.9 to 5.7 px off.
+  is withheld, and the limb fit runs on the crescent of the large moon instead. Both
+  moons are lit by the scene's one Sun, at 90 degrees illumination and 90 degrees phase.
+  The frame is a low-confidence success on all 24 draws, with a confidence of 0.58. The
+  limb fit, which carries the fused answer, lands 11.56 to 11.70 px off with a roll near
+  0. The blob lands 12.20 to 12.23 px off, and the terminator fit is flagged spurious on
+  every draw and lands 2.9 to 38.6 px off.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
 answer as correct behavior. So the scene also declares ``known_offset_error_px``
@@ -2684,10 +2685,10 @@ distance a roll of 1.3 degrees moves a feature by about 7 px, so a shift stated 
 the wrong point misses by several pixels. Each scene feeds a different kind of
 technique:
 
-- ``roll_limb_terminator``: an elongated moon at 50 degrees phase, whose limb is too
-  uncertain to emit, and a large moon at 130 degrees phase that runs off the frame
-  edge, whose lit crescent feeds ``BodyLimbNav`` and whose terminator feeds
-  ``BodyTerminatorNav``.
+- ``roll_limb_terminator``: an elongated moon whose limb is too uncertain to emit, and a
+  large moon that runs off the frame edge, whose lit crescent feeds ``BodyLimbNav`` and
+  whose terminator feeds ``BodyTerminatorNav``, both lit by one Sun at 90 degrees
+  phase.
 - ``roll_ring_edges``: an inclined ringlet whose two edges are ellipses, so the edge
   fit constrains both axes and the roll.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
@@ -4182,6 +4183,36 @@ found by straight-line interpolation between pixel centers, can't measure an
 unblurred edge that finely: on a correctly drawn edge it still reads 1/12 px
 (0.083 px) off when the edge sits a quarter of a pixel from a pixel boundary.
 
+A footprint that is one straight interval along the radial direction holds where the
+radius is nearly linear across the pixel. Near the end of a nearly edge-on ellipse it is
+not: the pixel square straddles the minor axis, where the radius falls and rises again
+across the square, and the interval puts the pixel's area at the wrong radii, so a thin
+band loses intensity there. A straight footprint covers 76% of the geometric area of a
+plane 0.1 px thick seen edge-on (2.4614 of 3.2314), 88% at 1 px thick, and 99.9% at 6 px
+thick. The renderer therefore tests every pixel that a boundary or a ramp's band can
+reach. It models the pixel's squared radius to second order from the neighboring pixels,
+which is exact for an orthographic view, and integrates the pixel over its square when the
+radius departs from its tangent line across the square by more than 2% of a footprint, or
+by more than 2% of the width of a feature narrower than a footprint, which covers only
+that fraction of the pixel. The footprint of such a pixel runs from the smallest radius in
+its square to the largest, it is cut at the boundaries inside it, and each piece is
+weighed by the fraction of the square at its radii instead of by its length. That fraction
+is found by cutting the square into 512 columns and solving the model's quadratic along
+each. A ramp pixel integrated this way takes 32 pieces per segment, because its pieces
+weigh unequally. Integrating over the square covers 100.000001%, 100.000001%, and 100.03%
+of the geometric area of the same three planes. The 2% limit on the departure bounds only
+the error from the radius's curvature in a pixel that stays straight. The straight
+footprint also spreads the pixel's area evenly along the radius, while a square crossed by
+a linear radius whose gradient runs diagonally to the pixel's axes spreads it as a
+trapezoid, so a boundary's coverage can differ by as much as 0.043 of the pixel (measured
+with the gradient at 45 degrees) however straight the radius is. For each boundary of a
+pixel integrated over its square, the largest error of the column sum observed over 3000
+random pixels was 1.1e-4 of the pixel; that is an observed maximum, not a bound. The best
+of three single-core CPU times for the twelve-feature budget scene's ring system is 1.25 s
+at 512 by 512 and 5.17 s at 1024 by 1024, against 1.26 s and 6.42 s with the straight
+footprint. The runs on that machine varied by as much as 60%, so the square integration
+did not measurably raise the cost.
+
 Across a ramp, the optical depth changes along the pixel, and brightness and
 transmission don't change in proportion to it. So every pixel that a ramp's band
 overlaps is integrated along its footprint. Between boundaries the optical depth
@@ -4363,6 +4394,21 @@ single thickness fits all six, and the unlit face seen near forward scattering i
 faint. The thickness therefore has no default. The photometry that a real edge-on line
 needs is missing from the simulator.
 
+Saturn's rings are about 30 m thick. With ``R`` of 140,000 km, the thickness inclination
+is about 0.000006 degrees, so the thickness changes only a frame seen or lit within that
+angle of the ring plane. The renderer's floor on both elevations is
+:math:`\sin B_{\min} = T / (2 R)`. A thickness large enough to change a frame at a
+resolvable opening angle is a test setting, and the sweep ``ring_opening_angle`` walks the
+opening angle itself.
+
+The sweep measures the ring techniques' error and confidence at observer opening angles
+from 0.25 to 5 degrees on the base scene ``dense_rings/a_ring_low_opening``, with the
+thickness left out. The scene's Sun elevation follows the observer's opening angle, because
+the scene fixes the Sun by its illumination and phase angles. Because the sweep leaves the
+thickness unset, each frame is drawn at the opening angle predicted by the navigator. With a
+thickness set, a frame seen closer to edge-on than the thickness inclination is drawn at that
+inclination instead. The results and figure are in the simulator report.
+
 .. Issue 1570
 
 Azimuthal clutter, spokes, and moonlets
@@ -4433,8 +4479,8 @@ light from behind them, and the line stays bright when the observer is in the pl
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
-the lit face of the rings. Over 24 draws it is a high-tier success every time,
-and RingEdgeNav, which carries the fused answer, lands 0.06 to 0.31 px off. The
+the lit face of the rings. Over 24 draws it is a success every time, high-tier on 19
+of them. RingEdgeNav, which carries the fused answer, lands 0.10 to 0.28 px off. The
 same frame without the ring planet lands 0.01 to 0.08 px off: the shadow's edges
 cross the ring edges, and the navigator's simulated ring model predicts the ring
 edges inside the shadow as well.

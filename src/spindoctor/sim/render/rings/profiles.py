@@ -105,8 +105,9 @@ class FootprintCells:
             has a boundary inside its footprint or lies across a ramp's band.
         slot: For each cell, the index into ``pixels`` of its pixel.
         lo: For each cell, where it starts, in render-grid pixels from the pixel center.
-        length: For each cell, its length as a fraction of the footprint; the lengths of
-            one pixel sum to 1.
+        length: For each cell, its length as a radial interval in render-grid pixels.  The
+            lengths of a pixel sum to 1 for a straight footprint, and to the width of
+            its span for a pixel integrated over its square.
         linear: For each cell, whether the optical depth changes along it.  Such a
             cell lies in a pixel that a ramp's band overlaps; every other cell has a
             constant optical depth.
@@ -342,6 +343,12 @@ def feature_sloped_band(layout: RingFeatureLayout, bounds: FeatureBoundaries) ->
     return SlopedBand(inner=bounds.inner, outer=linear_end, rate=slope.rate)
 
 
+def _straight_span(pixels: NDArrayIntType) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """Return the straight footprint's start and end for each pixel."""
+    half = FOOTPRINT_HALF_WIDTH_PX
+    return np.full(pixels.size, -half), np.full(pixels.size, half)
+
+
 def footprint_cells(
     pixels: NDArrayIntType,
     offsets: NDArrayFloatType,
@@ -349,30 +356,34 @@ def footprint_cells(
     sloped_pixels: NDArrayIntType,
     curved_pixels: NDArrayIntType,
     curved_cells: NDArrayIntType,
+    span: Callable[[NDArrayIntType], tuple[NDArrayFloatType, NDArrayFloatType]] | None = None,
 ) -> FootprintCells:
     """Cut pixel footprints at the boundaries inside them.
 
-    Each pixel's footprint runs from -0.5 to 0.5 render-grid pixels.  The boundaries a
-    pixel lists split it into segments, and a segment of zero length is dropped.  Each
-    segment is one cell, except in a curved pixel, where it is cut into that
-    pixel's ``curved_cells`` equal cells.  A cell in a sloped pixel is linear.
+    Each pixel's footprint runs from -0.5 to 0.5 footprints from its center, or over the
+    ``span`` it is given.  The boundaries listed for a pixel split it into segments, and a
+    segment of zero length is dropped.  Each segment is one cell, except in a curved
+    pixel, where it is cut into that pixel's ``curved_cells`` equal cells.  A cell in a
+    sloped pixel is linear.
 
     Parameters:
         pixels: The flat grid index of each boundary crossing; a pixel appears once for
             every boundary inside its footprint.
         offsets: The offset of each crossing from its pixel center, in render-grid
-            pixels, strictly between -0.5 and 0.5.
+            pixels, strictly inside the pixel's footprint: between -0.5 and 0.5, or
+            between the ends of the pixel's ``span``.
         sloped_pixels: The flat grid index of each pixel a ramp's band overlaps, in any
             order and with repeats.
         curved_pixels: The sloped pixels whose optical depth also curves, because a
             propeller or a density wave reaches them; sorted and unique.
         curved_cells: For each curved pixel, how many cells each of its segments is cut
             into.
+        span: For flat grid indices, where each footprint starts and ends in footprints
+            from its pixel center, or None for every footprint to run from -0.5 to 0.5.
 
     Returns:
         The cells.
     """
-    half = FOOTPRINT_HALF_WIDTH_PX
     order = np.lexsort((offsets, pixels))
     cut_pixels = pixels[order]
     cut_offsets = offsets[order]
@@ -386,7 +397,9 @@ def footprint_cells(
     run_end[:-1] = run_start[1:]
     previous = np.empty_like(cut_offsets)
     previous[1:] = cut_offsets[:-1]
-    previous[run_start] = -half
+    bounds = _straight_span if span is None else span
+    start_of, end_of = bounds(cut_pixels)
+    previous[run_start] = start_of[run_start]
     cut_unique = cut_pixels[run_start]
     sloped_unique = np.unique(sloped_pixels)
     uncut = sloped_unique
@@ -395,9 +408,10 @@ def footprint_cells(
         hit = found < cut_unique.size
         hit[hit] = cut_unique[found[hit]] == uncut[hit]
         uncut = uncut[~hit]
+    uncut_start, uncut_end = bounds(uncut)
     seg_pixels = np.concatenate([cut_pixels, cut_pixels[run_end], uncut])
-    lo = np.concatenate([previous, cut_offsets[run_end], np.full(uncut.size, -half)])
-    hi = np.concatenate([cut_offsets, np.full(int(run_end.sum()), half), np.full(uncut.size, half)])
+    lo = np.concatenate([previous, cut_offsets[run_end], uncut_start])
+    hi = np.concatenate([cut_offsets, end_of[run_end], uncut_end])
     length = hi - lo
     keep = length > 0.0
     lo = lo[keep]
