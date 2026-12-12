@@ -53,18 +53,21 @@ def _classes_asked(
                 model_source=model_source,
                 config=DEFAULT_CONFIG,
                 has_oops_bodies=has_oops_bodies,
+                star_catalog_names=lambda config: (
+                    ('sim',) if model_source == 'scene_view' else ('ucac4',)
+                ),
             ),
         )
     )
     return [name for name in asked if name in shipped]
 
 
-def test_scene_view_observation_asks_only_the_simulated_models(
+def test_scene_view_observation_asks_the_star_model_and_the_simulated_models(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A simulated frame's models come from the classes that read the scene view."""
+    """A simulated frame is given the production star model and the simulated models."""
     assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=False) == [
-        'NavModelStarsSimulated',
+        'NavModelStars',
         'NavModelBodySimulated',
         'NavModelRingsSimulated',
         'NavModelTitanSimulated',
@@ -76,7 +79,7 @@ def test_scene_view_observation_with_oops_bodies_also_asks_the_production_body_m
 ) -> None:
     """A simulated frame whose bodies are in oops is also given the production body model."""
     assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=True) == [
-        'NavModelStarsSimulated',
+        'NavModelStars',
         'NavModelBody',
         'NavModelBodySimulated',
         'NavModelRingsSimulated',
@@ -123,6 +126,7 @@ def test_models_take_the_observation_configuration(
             config=config,
             has_oops_bodies=True,
             body_range_km=lambda name, oops_range_km: oops_range_km,
+            star_catalog_names=lambda config: ('ucac4',),
         ),
     )
     for cls in NavModel._registry:
@@ -145,6 +149,7 @@ def test_models_take_the_observation_configuration(
             config=DEFAULT_CONFIG,
             has_oops_bodies=True,
             body_range_km=lambda name, oops_range_km: oops_range_km,
+            star_catalog_names=lambda config: ('ucac4',),
         ),
     )
     default_models = build_models_for_obs(default_obs)

@@ -26,9 +26,12 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from starcat import Star
 
 from spindoctor.config import IMAGE_LOGGER
 from spindoctor.config.logging_config import LogLevels, set_log_levels
+from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
+from spindoctor.nav_model.stars.smeared_psf import compute_smear_vector_px
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.io import save_sim_scene
@@ -374,3 +377,194 @@ def test_body_range_is_the_scene_range_not_the_stretched_distance() -> None:
     oops_range = float(obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']['range'])
     assert oops_range > 2.0
     assert obs.body_range_km('PEBBLE', oops_range) == 2.0
+
+
+def _star_scene(**keys: Any) -> dict[str, Any]:
+    """A scene of three stars, with the keys given added at the top level."""
+    scene: dict[str, Any] = {
+        'size_v': _SIZE,
+        'size_u': _SIZE,
+        'instrument': 'coiss_nac',
+        'random_seed': 7,
+        'stars': [
+            {'name': 'A', 'v': 20.5, 'u': 30.5, 'vmag': 7.0, 'spectral_class': 'K0'},
+            {'name': 'B', 'v': 60.25, 'u': 70.75, 'vmag': 8.5},
+            {'name': 'C', 'v': 40.5, 'u': 10.5, 'vmag': 9.0, 'spectral_class': 'B5'},
+        ],
+    }
+    scene.update(keys)
+    return scene
+
+
+def _star_obs(**keys: Any) -> ObsSim:
+    """The observation of :func:`_star_scene`."""
+    return ObsSim.from_file('sim://stars', sim_params=_star_scene(**keys))
+
+
+def test_a_scene_with_stars_queries_only_its_own_catalog() -> None:
+    """A simulated frame queries the ``sim`` catalog, whatever the configuration lists."""
+    obs = _star_obs()
+    assert obs.star_catalog_names(obs.config) == ('sim',)
+
+
+def test_a_scene_without_stars_queries_no_catalog() -> None:
+    """A scene with no stars has no catalog to query, and no UCAC4 to fall back to."""
+    scene = _star_scene()
+    del scene['stars']
+    obs = ObsSim.from_file('sim://no_stars', sim_params=scene)
+    assert obs.star_catalog_names(obs.config) == ()
+
+
+@pytest.mark.parametrize('name', ['ucac4', 'tycho2', 'ybsc'])
+def test_a_simulated_frame_refuses_a_real_catalog(name: str) -> None:
+    """A simulated frame never reads UCAC4, Tycho-2, or the Yale catalog."""
+    with pytest.raises(
+        ValueError, match=re.escape(f"a simulated frame has no star catalog '{name}'")
+    ):
+        _star_obs().star_catalog(name)
+
+
+def test_the_camera_points_off_the_celestial_pole() -> None:
+    """The frame's right ascension is defined, and clear of the wrap, across its width."""
+    ra_min, ra_max, dec_min, dec_max = _star_obs().ra_dec_limits_ext()
+    assert math.pi - 0.1 < ra_min < ra_max < math.pi + 0.1
+    assert math.radians(5.0) < dec_min < dec_max < math.radians(15.0)
+
+
+def test_a_catalog_star_returns_to_its_pixel_through_the_navigators_projection() -> None:
+    """Each star's sky position projects back to the pixel the scene gives it."""
+    obs = _star_obs()
+    stars = cast(Any, obs.star_catalog('sim')).stars
+    ra = [star.ra for star in stars]
+    dec = [star.dec for star in stars]
+    u, v = obs.uv_from_ra_and_dec(ra, dec, apparent=True).to_scalars()
+    assert u.vals == pytest.approx([30.5, 70.75, 10.5], abs=1e-5)
+    assert v.vals == pytest.approx([20.5, 60.25, 40.5], abs=1e-5)
+
+
+def test_the_catalog_answers_a_box_of_sky_and_magnitude() -> None:
+    """A box query returns the stars inside it, in the scene's order."""
+    obs = _star_obs()
+    stars = cast(Any, obs.star_catalog('sim')).stars
+    ra_min, ra_max, dec_min, dec_max = obs.ra_dec_limits_ext()
+    everything = {'ra_min': ra_min, 'ra_max': ra_max, 'dec_min': dec_min, 'dec_max': dec_max}
+    catalog = obs.star_catalog('sim')
+    found = list(catalog.find_stars(**everything, vmag_min=0.0, vmag_max=8.6))
+    assert [star.unique_number for star in found] == [1, 2]
+    wrapped = list(
+        catalog.find_stars(
+            ra_min=stars[0].ra,
+            ra_max=stars[0].ra - 1.0,
+            dec_min=dec_min,
+            dec_max=dec_max,
+            vmag_min=0.0,
+            vmag_max=20.0,
+        )
+    )
+    assert stars[0] in wrapped
+
+
+def test_the_catalog_gives_each_star_the_color_of_its_spectral_class() -> None:
+    """A star's B - V and temperature follow from its spectral class, as the renderer's do."""
+    stars = cast(Any, _star_obs().star_catalog('sim')).stars
+    assert stars[0].b_v == pytest.approx(Star.bmv_from_sclass('K0'))
+    assert stars[2].temperature == pytest.approx(Star.temperature_from_sclass('B5'))
+    assert [star.name for star in stars] == ['A', 'B', 'C']
+
+
+def test_the_star_smear_is_what_production_predicts_from_the_attitude() -> None:
+    """The model's smear vector is the scene's ``star_smear``, from the attitude alone."""
+    obs = _star_obs(star_smear=[2.0, -3.0])
+    assert compute_smear_vector_px(obs) == pytest.approx((2.0, -3.0), abs=1e-5)
+
+
+def test_a_scene_without_star_smear_predicts_none() -> None:
+    """A scene that sets no ``star_smear`` has a fixed attitude."""
+    assert compute_smear_vector_px(_star_obs()) == pytest.approx((0.0, 0.0), abs=1e-5)
+
+
+def test_the_star_model_takes_its_stars_from_the_scene_catalog() -> None:
+    """Production reduces the scene's stars as its ``sim`` catalog, smear and all."""
+    obs = _star_obs(star_smear=[1.0, 2.0])
+    model = NavModelStars('stars', obs)
+    model.create_model()
+    by_name = {star.name: star for star in model.stars}
+    assert set(by_name) == {'A', 'B', 'C'}
+    star = by_name['B']
+    assert star.catalog_name == 'sim'
+    assert star.v == pytest.approx(60.25, abs=1e-5)
+    assert star.u == pytest.approx(70.75, abs=1e-5)
+    assert star.move_v == pytest.approx(1.0, abs=1e-5)
+    assert star.move_u == pytest.approx(2.0, abs=1e-5)
+
+
+def test_the_star_model_never_reads_a_real_catalog_for_a_simulated_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A simulated frame's stars come out even when every real catalog would fail."""
+
+    def _fail() -> None:
+        raise AssertionError('a real catalog was read')
+
+    for name in ('ucac4', 'tycho2', 'ybsc'):
+        monkeypatch.setattr(
+            f'spindoctor.nav_model.stars.catalog.catalog_helpers.get_{name}_catalog', _fail
+        )
+    model = NavModelStars('stars', _star_obs())
+    model.create_model()
+    assert len(model.stars) == 3
+
+
+def test_the_star_model_is_built_only_for_a_scene_with_stars() -> None:
+    """A scene with no stars is given no star model."""
+    scene = _star_scene()
+    del scene['stars']
+    obs = ObsSim.from_file('sim://no_stars', sim_params=scene)
+    assert not NavModelStars.applies_to(obs)
+    assert NavModelStars.applies_to(_star_obs())
+
+
+def test_a_star_behind_a_body_is_marked_as_a_body_conflict() -> None:
+    """Production's conflict check runs on a simulated frame's bodies."""
+    scene = _star_scene()
+    scene['bodies'] = [
+        {'name': 'PEBBLE', 'center_v': 40.5, 'center_u': 10.5, 'semi_a_px': 8.0, 'semi_b_px': 8.0}
+    ]
+    obs = ObsSim.from_file('sim://hidden_star', sim_params=scene)
+    model = NavModelStars('stars', obs)
+    model.create_model()
+    conflicts = {star.name: star.conflicts for star in model.stars}
+    assert conflicts['C'] == 'BODY: PEBBLE'
+    assert conflicts['A'] == ''
+
+
+def test_the_navigators_inputs_do_not_change_with_the_scenes_truth_keys() -> None:
+    """Truth keys of stars and of the scene leave the navigator's view and catalog alone."""
+    wild: dict[str, Any] = {
+        'offset_v': 3.5,
+        'offset_u': -2.5,
+        'offset_rotation_deg': 4.0,
+        'star_catalog_scatter_px': 2.0,
+    }
+    scene = _star_scene(**wild)
+    for star in scene['stars']:
+        star.update(
+            catalog_error_v=4.0,
+            catalog_error_u=-3.0,
+            delta_mag=2.5,
+            companion={'sep_px': 3.0, 'delta_mag': 0.5, 'angle_deg': 40.0},
+        )
+    scene['stars'].append({'name': 'HIDDEN', 'v': 50.5, 'u': 50.5, 'vmag': 8.0, 'navigable': False})
+    plain = _star_obs()
+    planted = ObsSim.from_file('sim://wild', sim_params=scene)
+    assert planted.nav_params.stars == plain.nav_params.stars
+    plain_records = [vars(star) for star in cast(Any, plain.star_catalog('sim')).stars]
+    planted_records = [vars(star) for star in cast(Any, planted.star_catalog('sim')).stars]
+    assert planted_records == plain_records
+    planted_model = NavModelStars('stars', planted)
+    planted_model.create_model()
+    plain_model = NavModelStars('stars', plain)
+    plain_model.create_model()
+    assert [(s.v, s.u, s.vmag) for s in planted_model.stars] == [
+        (s.v, s.u, s.vmag) for s in plain_model.stars
+    ]
