@@ -418,6 +418,11 @@ spindoctor.sim.render.rings
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.render.rings.curved
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.render.rings.footprint
    :members:
    :undoc-members:

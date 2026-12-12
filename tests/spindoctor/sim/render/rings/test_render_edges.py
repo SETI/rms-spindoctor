@@ -550,7 +550,8 @@ def test_ramp_at_extreme_optical_depth_matches_the_analytic_integral() -> None:
     Its optical depth over ``mu`` reaches about 28,600 across the band, so the emission
     is confined to a sliver of the pixel next to the ramp's zero end.  The band is
     0.3 px wide inside one pixel, where tau falls linearly from 50 to 0, so the pixel's
-    emission is 0.3 times the band's mean of the closed form, which integrates exactly.
+    emission is 0.3 times the band's mean of the closed form, which integrates exactly
+    over a straight footprint.
     """
     b_obs, b_sun, tau, width = 0.1, -0.3, 50.0, 0.3
     system, authored = _placed_system(
@@ -567,7 +568,46 @@ def test_ramp_at_extreme_optical_depth_matches_the_analytic_integral() -> None:
     # The scene Sun reaches the elevation at the smallest phase angle that can.
     phase = math.radians(abs(b_obs - b_sun))
     ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, phase)
-    assert row[math.floor(authored)] == pytest.approx(width * ap * mean, rel=1e-9, abs=0.0)
+    # The pixel is integrated over its square, whose distribution of radius differs from
+    # the straight footprint's by about 1e-3 here (measured: 1.04303e-05 against 1.04180e-05
+    # for the straight footprint's integral).
+    assert row[math.floor(authored)] == pytest.approx(width * ap * mean, rel=2e-3, abs=0.0)
+
+
+def test_wide_ramp_pixel_beside_the_major_axis_is_integrated_over_its_square() -> None:
+    """A pixel inside a 1 to 1000 px ramp, seen 0.1 deg from edge-on, matches its square.
+
+    The pixel's square reaches radii from about 30 to 288 px while a boundary of the ramp
+    is nowhere near, so only the ramp's own band makes the pixel a candidate.  The
+    reference averages the photometry over a 600 by 600 grid of points in each square
+    (measured: the rendered values are within 6e-4 of it, where the footprint through the
+    pixel's center is 2.6 times too dark).
+    """
+    size, tau0, b_obs, center_v, center_u = 64, 0.01, 0.1, 32.5, 2.0
+    feature = {'kind': 'ramp', 'tau': tau0, 'width_px': 999.0, 'side': 'out', 'orbit': _orbit(1.0)}
+    system = ring_system_block(center_v, center_u, [feature], opening_deg_obs=b_obs, node_deg=0.0)
+    maps = render_ring_mapping(
+        (size, size),
+        system,
+        center_v=center_v,
+        center_u=center_u,
+        node_deg=0.0,
+        opening_deg_sun=b_obs,
+        grid=RenderGrid((size, size), 1),
+    )
+    mu = math.sin(math.radians(b_obs))
+    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+    samples = (np.arange(600) + 0.5) / 600
+    columns = [10, 32, 55]
+    expected = []
+    for column in columns:
+        v, u = np.meshgrid(32 + samples, column + samples, indexing='ij')
+        r, _lam, _x, _y = ring_plane_from_sky(
+            v - center_v, u - center_u, projection=RingProjection(b_obs, 0.0)
+        )
+        tau = np.where(r <= 1000.0, tau0 * np.clip((r - 1.0) / 999.0, 0.0, 1.0), 0.0)
+        expected.append(float(np.mean(ap * ring_reflection_factor(tau, mu, mu, lit=True))))
+    assert maps.intensity[32, columns] == pytest.approx(expected, rel=2e-3)
 
 
 def test_sub_pixel_ringlet_matches_the_reference() -> None:
