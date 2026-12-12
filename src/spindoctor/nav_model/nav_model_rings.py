@@ -288,7 +288,10 @@ class NavModelRings(NavModelRingsBase):
             return
         features = [RingFeature.from_entry(key, entry) for key, entry in catalog.features.items()]
         max_feature_extent = max(f.max_extent_radius for f in features)
-        ring_target = f'{planet.lower()}:ring'
+        ring_target = obs.oops_ring_key(planet)
+        if ring_target is None:
+            self._logger.info('The observation holds no ring plane for planet %s', planet)
+            return
         # Cheap visibility pre-check: skips the dense extended-frame
         # backplane, several seconds per frame, when the ring plane out to
         # the catalog's outermost feature provably lies outside the frame.

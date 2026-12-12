@@ -989,13 +989,35 @@ def test_striped_occlusion_matches_the_whole_box_evaluation(
     body_whole = occluder_mask_for_body(
         whole_bp, 'TITAN', 'TITAN', sibling_ranges, 1.2e6, oversample_v=1, oversample_u=1
     )
-    ring_whole = geometry_module._ring_occlusion_local(whole_bp, 'SATURN', 1.2e6, ring_radii_km)
+    ring_whole = geometry_module._ring_occlusion_local(
+        whole_bp, 'saturn:ring', 1.2e6, ring_radii_km
+    )
     assert body_striped is not None
     assert body_whole is not None
     assert np.array_equal(body_striped, body_whole)
     assert ring_striped is not None
     assert ring_whole is not None
     assert np.array_equal(ring_striped, ring_whole)
+
+
+def test_a_frame_without_a_ring_plane_has_no_ring_mask(
+    scene: type[_SceneBackplane], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A frame whose ring key is None asks the rings nothing, as one without a planet does."""
+    scene.titan_center_vu = (60.5, 60.5)
+    scene.titan_radius_px = 26.0
+    scene.ring_radius_at_u = 100_000.0
+    obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
+    monkeypatch.setattr(obs, 'oops_ring_key', lambda planet: None)
+    _, ring_mask = geometry_module._striped_occlusion(
+        obs=cast(Any, obs),
+        bbox_nominal=(0, 119, 0, 3),
+        sibling_ranges=[],
+        subject_range_km=1.2e6,
+        planet='SATURN',
+        ring_radii_km=(74490.0, 140500.0),
+    )
+    assert ring_mask is None
 
 
 def test_a_strided_envelope_box_still_points_the_axis_sunward(
