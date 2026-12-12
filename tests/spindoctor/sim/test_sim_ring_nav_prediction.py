@@ -235,7 +235,7 @@ def test_orbit_error_never_reaches_the_prediction() -> None:
 
 
 def _structure_keys() -> dict[str, Any]:
-    """A structure that uses every key a feature's structure takes."""
+    """A structure that uses every key that a feature's structure takes."""
     return {
         'lon_start_deg': 20.0,
         'lon_end_deg': 250.0,

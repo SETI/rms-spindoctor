@@ -587,7 +587,7 @@ def test_an_empty_structure_renders_the_feature_it_decorates() -> None:
 
 
 def test_the_frame_truth_records_a_features_planted_structure() -> None:
-    """The truth the renderer records for a feature holds the keys its structure sets."""
+    """The truth that the renderer records for a feature holds the keys that its structure sets."""
     structure = {
         'lon_start_deg': 20.0,
         'lon_end_deg': 100.0,

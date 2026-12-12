@@ -1,6 +1,6 @@
 """Where each ring feature is drawn: its orbits, radial band, structure, and brightness.
 
-A scene's feature is the catalog the navigator knows plus the truth the frame adds.  This
+A scene's feature is the catalog that the navigator knows plus the truth that the frame adds.  This
 module turns one feature into a :class:`~spindoctor.sim.render.rings.footprint.PlacedFeature`
 on the render grid: the catalog orbit with the planted ephemeris error and the kinks of the
 feature's structure applied (the navigator predicts from the catalog orbit alone), the
