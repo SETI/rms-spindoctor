@@ -2077,8 +2077,8 @@ characterization range, not a published pointing-stability figure.
 The observer's opening angle above the ring plane is swept on the base scene
 ``a_ring_low_opening``, a lit A ring scene committed at 2.5 degrees. The sweep walks the
 opening angle over 11 values from 0.25 to 5 degrees, four noise draws each, with the ring
-thickness left out, so the plane has zero thickness and the navigator predicts at the same
-opening angle at which the frame is drawn. The scene's Sun is fixed by its illumination and phase
+thickness left out, so the plane has zero thickness and each frame is drawn at the opening
+angle predicted by the navigator. The scene's Sun is fixed by its illumination and phase
 angles, so its elevation above the plane follows the observer: 10.25 degrees at an opening
 angle of 0.25 degrees, 12.0 degrees at 2.5, and 13.93 degrees at 5. The Sun is above the
 plane at every value. Saturn's rings are about 30 m thick, which changes the drawn plane only
