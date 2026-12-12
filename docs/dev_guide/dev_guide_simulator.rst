@@ -4329,23 +4329,26 @@ needs is missing from the simulator.
 
 The sensitivity of the ring answer to the thickness is the sweep ``ring_thickness``, whose
 base scene is ``dense_rings/a_ring_low_opening`` (2.5 degrees open, scene scale 1 km per
-ring-plane pixel, so ``R`` is 14,037.87 km). It sets ``ring_system.thickness_km`` to 13
+ring-plane pixel, so ``R``, the largest outer edge, is 14,047.37 km). It sets ``ring_system.thickness_km`` to 13
 values from 0 to 5000 km over four noise draws, and the sweep runner records each
 technique's own error, confidence, and spurious flag in each row's ``per_technique``, with
 the fused tier in ``confidence_rank``. The grid values are test settings. Saturn's rings
 are about 30 m thick, so with ``R`` of 140,000 km the thickness inclination is about
-0.000006 degrees and changes only a frame seen that close to the plane. The sweep instead
+0.000006 degrees and changes only a frame seen or lit that close to the plane, since the
+renderer takes it as the least elevation of both the observer and the Sun. The scene's Sun
+is 12.0 degrees above the plane, above the grid's largest inclination (10.25 degrees at
+5000 km), so only the observer's limit acts in this sweep. The sweep instead
 uses the thickness to draw the plane more open than the navigator predicts, since the
 navigator predicts at the scene's opening angle. Only ``RingEdgeNav`` answers on the
 scene. Its answer is the zero-thickness answer (0.93 to 0.96 px, confidence 0.682, medium)
 at every thickness up to 1200 km, since the plane is drawn at its own opening angle until
-the inclination reaches :math:`\sin B`, at a thickness of :math:`2 R \sin B = 1224.7` km.
+the inclination reaches :math:`\sin B`, at a thickness of :math:`2 R \sin B = 1225.5` km.
 Above that each thickness is an opening-angle error: 1250 km draws the plane 0.05 degrees
 more open (error 22.2 to 22.5 px), 1300 km 0.15 degrees (11.3 to 20.1 px), and 1400 and
-1600 km 0.36 and 0.77 degrees (66.6 to 72.9 px), each fused as success at medium tier
-with a confidence of 0.575 to 0.726. From 2000 km (1.59 degrees) the fused status is
+1600 km 0.36 and 0.76 degrees (66.6 to 72.9 px), each fused as success at medium tier
+with a confidence of 0.575 to 0.726. From 2000 km (1.58 degrees) the fused status is
 failed on every draw. The technique's confidence does not fall with the error, so an
-opening angle wrong by 0.05 to 0.77 degrees gives a confident wrong answer. The figure and
+opening angle wrong by 0.05 to 0.76 degrees gives a confident wrong answer. The figure and
 table are in the simulator report.
 
 .. Issue 1570

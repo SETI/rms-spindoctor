@@ -2078,21 +2078,24 @@ Ring thickness is swept on the base scene ``a_ring_low_opening``, the committed 
 closest to the ring plane whose ring answer is good at zero thickness: the ring plane is
 2.5 degrees open, and at zero thickness the ring-edge fit lands 0.93 to 0.96 px from the
 planted offset on four noise draws, at medium tier. The renderer uses the system thickness
-(``ring_system.thickness_km``) only as a lower limit on the angle at which it draws the
-plane: it draws the plane at the larger of the observer's opening angle B and the
-thickness inclination, whose sine is T / (2 R), with R the radius of the outermost
-feature. Saturn's rings are about 30 m thick, so with R of 140,000 km the thickness
-inclination is about 0.000006 degrees, and the thickness changes only a frame seen that
-close to the plane. A ring 30 m thick also spans less than a pixel vertically in any
+(``ring_system.thickness_km``) as a lower limit on two elevations above the plane, the
+thickness inclination, whose sine is T / (2 R), with R the largest outer edge of any
+feature. It draws the plane at the larger of the observer's opening angle B and the
+inclination, and it lights the plane at the larger of the Sun's elevation and the
+inclination. Saturn's rings are about 30 m thick, so with R of 140,000 km the thickness
+inclination is about 0.000006 degrees, and the thickness changes only a frame seen or lit
+that close to the plane. A ring 30 m thick also spans less than a pixel vertically in any
 frame coarser than 30 m per pixel.
 
 The sweep therefore uses the thickness to draw the plane more open than the navigator
 predicts. It walks the thickness over 13 values from 0 to 5000 km, four draws each. The
-scene's ring-plane pixel is 1 km, so its outermost feature is at 14,038 km, and the
+scene's ring-plane pixel is 1 km, so its largest outer edge is at 14,047 km, and the
 thickness inclination reaches the scene's opening angle at a thickness of 2 R sin B,
-1224.7 km. Up to 1200 km the frame is the zero-thickness frame: the same error and
-confidence on every draw. Above 1224.7 km each thickness is an opening-angle error, the
-drawn angle less the 2.5 degrees the navigator predicts, which the table lists.
+1225.5 km. The scene's Sun is 12.0 degrees above the plane, above the largest inclination
+of the grid (10.25 degrees at 5000 km), so only the observer's limit acts. Up to 1200 km
+the frame is the zero-thickness frame: the same error and confidence on every draw. Above
+1225.5 km each thickness is an opening-angle error, the drawn angle less the 2.5 degrees
+the navigator predicts, which the table lists.
 
 .. figure:: _figures/ring_thickness.png
    :width: 100%
@@ -2133,12 +2136,12 @@ drawn angle less the 2.5 degrees the navigator predicts, which the table lists.
      - 0.575 to 0.577
      - success, medium
    * - 1600
-     - 0.77
+     - 0.76
      - 68.0 to 72.9
      - 0.576 to 0.585
      - success, medium
    * - 2000
-     - 1.59
+     - 1.58
      - 96.2 to 101.0
      - 0.557 to 0.565
      - failed
@@ -2148,7 +2151,7 @@ drawn angle less the 2.5 degrees the navigator predicts, which the table lists.
      - 0.645 to 0.647
      - failed
    * - 5000
-     - 7.76
+     - 7.75
      - 60.9 to 72.2
      - 0.666 to 0.672
      - failed
@@ -2156,9 +2159,9 @@ drawn angle less the 2.5 degrees the navigator predicts, which the table lists.
 The ring-edge fit is the only ring technique that answers on this scene, at every
 thickness; the annulus fit does not answer here. Its answer does not degrade gradually
 with the opening-angle error. An error of 0.05 degrees moves it 22 px, an error of 0.36
-degrees 67 px, and from 1.59 degrees the fused status is failed on every draw. The grid
+degrees 67 px, and from 1.58 degrees the fused status is failed on every draw. The grid
 has no point between zero error and 0.05 degrees, so the sweep does not show how small an
-error the fit tolerates. The hazard is the band from 0.05 to 0.77 degrees: the frame is
+error the fit tolerates. The hazard is the band from 0.05 to 0.76 degrees: the frame is
 reported as a success at medium tier, with a confidence of 0.58 to 0.73 against 0.68 at
 zero error, and the answer is 11 to 73 px wrong. The confidence does not signal the loss.
 The navigator takes the opening angle from the frame's geometry, so on a plane seen

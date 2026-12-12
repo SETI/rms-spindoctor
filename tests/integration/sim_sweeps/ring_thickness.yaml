@@ -17,11 +17,12 @@ sweep_name: ring_thickness
 #
 # The grid's arithmetic.  The renderer draws the plane at the larger of the observer's
 # opening angle and the thickness inclination, thickness / (2 R), with R the largest
-# a + ae of any feature: here the outer F-ring strand at a_px 14037.37 plus its half
-# width, 14037.87 ring-plane pixels, and the scene leaves km_per_pixel out, so a pixel is
-# 1 km and R is 14037.87 km.  The line fills the ring's projected width when the
-# inclination reaches sin(2.5 deg) = 0.043619, at a thickness of
-# 2 * 14037.87 * 0.043619 = 1224.7 km.  Below that the plane is drawn at the observer's own
+# outer edge of any feature: here the 50 px ringlet at a_px 13997.37, whose band reaches
+# 14047.37 ring-plane pixels, and the scene leaves km_per_pixel out, so a pixel is 1 km
+# and R is 14047.37 km.  The line fills the ring's projected width when the inclination
+# reaches sin(2.5 deg) = 0.043619, at a thickness of 2 * 14047.37 * 0.043619 = 1225.5 km.
+# The renderer also lights the plane at no less than the inclination; the scene's Sun is
+# 12.0 deg above the plane, above the grid's largest inclination (10.25 deg at 5000 km).  Below that the plane is drawn at the observer's own
 # opening angle and every frame is the zero-thickness frame; above it the plane is drawn
 # at a larger opening angle than the navigator predicts.  The grid runs from 0 to about
 # 4 times the fill value, 5000 km, with steps close around the fill value.  In Saturn's

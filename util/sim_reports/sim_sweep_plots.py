@@ -342,10 +342,10 @@ def _mismatch_axes_figure() -> None:
 
 
 # The thickness at which the ring_thickness sweep's thickness inclination reaches the
-# scene's opening angle: 2 * R * sin(B), with R = 14037.87 km and B = 2.5 degrees (the
-# arithmetic is in the sweep spec's comment).  Above it the plane is drawn more open than
-# the navigator predicts.
-_RING_THICKNESS_FILL_KM = 1224.7
+# scene's opening angle: 2 * R * sin(B), with R = 14047.37 km (the largest outer edge)
+# and B = 2.5 degrees (the arithmetic is in the sweep spec's comment).  Above it the plane
+# is drawn more open than the navigator predicts.
+_RING_THICKNESS_FILL_KM = 1225.5
 
 
 def _ring_thickness_figure() -> None:
