@@ -76,6 +76,7 @@ from spindoctor.sim.scene.truth_body import (
     DEFAULT_PHOTOMETRIC_LAW,
     DEFAULT_SURGE_WIDTH_DEG,
     Body,
+    LitBody,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 from spindoctor.sim.shared.ellipsoid import outline_half_extents
@@ -320,7 +321,7 @@ def clear_ellipsoid_shape_caches() -> None:
 
 def render_single_body(
     img: NDArrayFloatType,
-    body: Body,
+    body: LitBody,
     shift_v: float,
     *,
     shift_u: float,
@@ -471,7 +472,7 @@ class _MeshArguments(TypedDict):
     anti_aliasing: float
 
 
-def _mesh_arguments(body: Body, grid: RenderGrid) -> _MeshArguments:
+def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
     """The geometry and lighting a mesh body is drawn with.
 
     Parameters:
@@ -488,8 +489,8 @@ def _mesh_arguments(body: Body, grid: RenderGrid) -> _MeshArguments:
         semi_a_px=semi_a_px,
         semi_b_px=semi_b_px,
         semi_c_px=semi_c_px,
-        illumination_angle=float(np.radians(value_or(body.illumination_angle, 0.0))),
-        phase_angle=float(np.radians(value_or(body.phase_angle, 0.0))),
+        illumination_angle=float(np.radians(body.illumination_angle)),
+        phase_angle=float(np.radians(body.phase_angle)),
         # Silhouette anti-aliasing is consumed only on the detector grid, matching the
         # ellipsoid renderer: a finer render grid resolves the limb on its own, and
         # supersampling the mesh rasterizer on top of it would multiply the render cost
@@ -500,7 +501,7 @@ def _mesh_arguments(body: Body, grid: RenderGrid) -> _MeshArguments:
     )
 
 
-def _inventory_half_extents(body: Body) -> tuple[float, float]:
+def _inventory_half_extents(body: LitBody) -> tuple[float, float]:
     """The half-extents of a body's outline along v and u, as its inventory records them.
 
     Parameters:
@@ -517,7 +518,7 @@ def _inventory_half_extents(body: Body) -> tuple[float, float]:
 
 
 def _place_in_box(
-    body: Body,
+    body: LitBody,
     *,
     image_shape: tuple[int, int],
     center_v: float,
@@ -578,7 +579,7 @@ def _place_in_box(
 
 def _place_ellipsoid_body(
     image_shape: tuple[int, int],
-    body: Body,
+    body: LitBody,
     *,
     center_v: float,
     center_u: float,
@@ -733,7 +734,7 @@ def _ring_shadowed(
 
 
 def _small_body_shortest_semi_axis(
-    body: Body, *, body_streams_seed: int, body_index: int
+    body: LitBody, *, body_streams_seed: int, body_index: int
 ) -> float | None:
     """The shortest semi-axis of a small mesh body's posed outline, or None.
 
@@ -760,7 +761,7 @@ def _small_body_shortest_semi_axis(
 
 
 def _small_body_reach(
-    body: Body, *, body_streams_seed: int, body_index: int, grid: RenderGrid
+    body: LitBody, *, body_streams_seed: int, body_index: int, grid: RenderGrid
 ) -> tuple[float, float]:
     """How far a small body's drawing and its outline reach from its center.
 
@@ -840,7 +841,7 @@ def _crater_plane(
 
 
 def _ellipsoid_reach(
-    body: Body, atmosphere_spec: AtmosphereSpec | None, *, relief_seed: int
+    body: LitBody, atmosphere_spec: AtmosphereSpec | None, *, relief_seed: int
 ) -> tuple[float, float]:
     """How far an ellipsoid body, its relief, and its halo reach from its center.
 
@@ -887,7 +888,7 @@ def _ellipsoid_reach(
             semi_c=semi_c_px,
             rotation_z=rotation_z,
             sub_observer_lat=sub_observer_lat,
-            phase_angle=math.radians(value_or(body.phase_angle, 0.0)),
+            phase_angle=math.radians(body.phase_angle),
         )
         reach_v = max(reach_v, halo_v)
         reach_u = max(reach_u, halo_u)
@@ -910,7 +911,7 @@ class _SurfaceSeeds:
     albedo_seed: int
 
 
-def _surface_seeds(body: Body, *, body_streams_seed: int, body_index: int) -> _SurfaceSeeds:
+def _surface_seeds(body: LitBody, *, body_streams_seed: int, body_index: int) -> _SurfaceSeeds:
     """The seeds of an ellipsoid's craters, relief terrain, and albedo noise.
 
     All three derive from the body's identity seed
@@ -947,7 +948,7 @@ def _surface_seeds(body: Body, *, body_streams_seed: int, body_index: int) -> _S
     return _SurfaceSeeds(crater_seed=crater_seed, relief_seed=relief_seed, albedo_seed=albedo_seed)
 
 
-def _ellipsoid_spec(body: Body, seeds: _SurfaceSeeds, *, roll_deg: float) -> EllipsoidBodySpec:
+def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> EllipsoidBodySpec:
     """The ellipsoid renderer's spec for one body: its angles in radians, its seeds set.
 
     Each key the body leaves out takes its declared default here.
@@ -968,8 +969,8 @@ def _ellipsoid_spec(body: Body, seeds: _SurfaceSeeds, *, roll_deg: float) -> Ell
         semi_c_px=semi_c_px,
         rotation_z=float(np.radians(value_or(body.rotation_z, 0.0))),
         sub_observer_lat=float(np.radians(value_or(body.sub_observer_lat_deg, 0.0))),
-        illumination_angle=float(np.radians(value_or(body.illumination_angle, 0.0))),
-        phase_angle=float(np.radians(value_or(body.phase_angle, 0.0))),
+        illumination_angle=float(np.radians(body.illumination_angle)),
+        phase_angle=float(np.radians(body.phase_angle)),
         crater_fill=value_or(body.crater_fill, 0.0),
         crater_min_radius=value_or(body.crater_min_radius, DEFAULT_CRATER_MIN_RADIUS),
         crater_max_radius=value_or(body.crater_max_radius, DEFAULT_CRATER_MAX_RADIUS),
@@ -999,7 +1000,7 @@ def _ellipsoid_spec(body: Body, seeds: _SurfaceSeeds, *, roll_deg: float) -> Ell
 
 def _apply_body_atmosphere(
     ellipsoid_render: EllipsoidBodyRender,
-    body: Body,
+    body: LitBody,
     atmosphere_spec: AtmosphereSpec | None,
     *,
     center: tuple[float, float],
@@ -1040,14 +1041,14 @@ def _apply_body_atmosphere(
         semi_c=semi_c_px,
         rotation_z=float(np.radians(value_or(body.rotation_z, 0.0))),
         sub_observer_lat=float(np.radians(value_or(body.sub_observer_lat_deg, 0.0))),
-        illumination_angle=float(np.radians(value_or(body.illumination_angle, 0.0))),
-        phase_angle=float(np.radians(value_or(body.phase_angle, 0.0))),
+        illumination_angle=float(np.radians(body.illumination_angle)),
+        phase_angle=float(np.radians(body.phase_angle)),
         silhouette=ellipsoid_render.silhouette,
     )
     return layers.disc, layers.halo
 
 
-def _projected_half_extents(body: Body) -> tuple[float, float]:
+def _projected_half_extents(body: LitBody) -> tuple[float, float]:
     """The half-extents of an ellipsoid's silhouette along the image axes.
 
     The silhouette is the outline the shared projection draws, foreshortened along

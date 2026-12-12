@@ -18,7 +18,7 @@ _RADIUS = 15.0
 
 def _compose_body() -> dict[str, Any]:
     """A centered atmospheric body with an explicit haze column."""
-    body = disc_body(_CENTER, _CENTER, _RADIUS, name='TITAN', illumination_angle=0.0)
+    body = disc_body(_CENTER, _CENTER, _RADIUS, name='TITAN')
     body['atmosphere'] = {'scale_height_px': 5.0, 'tau_ref': 2.0, 'g': 0.6}
     return body
 

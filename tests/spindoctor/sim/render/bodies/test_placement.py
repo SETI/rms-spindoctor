@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body
+from tests.spindoctor.sim.scenes import disc_body, lit_body
 
 from spindoctor.sim.render.bodies import mesh as body_mesh
 from spindoctor.sim.render.bodies import render as body_render
@@ -29,7 +29,6 @@ from spindoctor.sim.render.bodies.placement import (
 )
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid
 from spindoctor.support.types import NDArrayFloatType
 
@@ -38,7 +37,9 @@ _SIZE = 64
 # both frames place the body by the same fractional translation.
 _PAD = 160
 # Rendered without noise or detector effects: only the body's own light.
-_SHADING: dict[str, Any] = {'anti_aliasing': 1.0, 'phase_angle': 30.0, 'illumination_angle': 20.0}
+_SHADING: dict[str, Any] = {'anti_aliasing': 1.0}
+# The light on every body, in degrees: the scene's Sun, as the renderer takes it.
+_LIGHT: dict[str, float] = {'illumination_angle': 20.0, 'phase_angle': 30.0}
 
 
 def _render(
@@ -67,7 +68,7 @@ def _render(
     }
     _, info = render_single_body(
         img,
-        parse_body(shifted),
+        lit_body(shifted, **_LIGHT),
         0.0,
         shift_u=0.0,
         body_streams_seed=11,
@@ -376,7 +377,7 @@ def test_body_that_misses_the_frame_is_never_drawn(
     img = np.zeros((_SIZE, _SIZE))
     body = {**disc_body(-200.0, 32.0, 50.0, name='far'), **keys}
     mask, info = render_single_body(
-        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
+        img, lit_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
     )
     assert not mask.any()
     assert info['inventory']['v_max_unclipped'] == pytest.approx(-150.0)
@@ -536,7 +537,7 @@ def test_a_placed_body_cannot_write_through_to_the_cached_drawing(
     monkeypatch.setattr(body_render, 'composite_body', spy)
     body_render.clear_ellipsoid_shape_caches()
     image = np.zeros((64, 64))
-    body = parse_body(
+    body = lit_body(
         {
             'name': 'b',
             'center_v': 32.0,

@@ -235,12 +235,13 @@ class NavModelTitanSimulated(NavModelTitan):
         km_per_px = _required(params.km_per_pixel, 'km_per_pixel')
         r_solid_px = _mean_semi_axis_px(params)
         r_env_px = r_solid_px + titan_config.atmosphere_height / km_per_px
-        lit = params.lit_by(self._sun, (int(self.obs.data_shape_v), int(self.obs.data_shape_u)))
-        phase_deg = float(lit.phase_angle or 0.0)
+        illumination_deg, phase_deg = params.light_angles(
+            self._sun, (int(self.obs.data_shape_v), int(self.obs.data_shape_u))
+        )
         theta_rad, axis_degenerate = self._symmetry_axis(
             r_solid_px=r_solid_px,
             phase_deg=phase_deg,
-            illumination_deg=float(lit.illumination_angle or 0.0),
+            illumination_deg=illumination_deg,
             axis_min_offset_px=titan_config.navigation.axis_min_offset_px,
         )
         contaminant, occluded_fraction = self._contaminant_mask(

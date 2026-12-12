@@ -37,9 +37,8 @@ def _disc(instrument: str, **extra: Any) -> dict[str, Any]:
         size=96,
         seed=7,
         artifacts=dict(_COMPRESSION),
-        bodies=[
-            disc_body(48.0, 48.0, 25.0, name='RHEA', illumination_angle=18.0, phase_angle=30.0)
-        ],
+        bodies=[disc_body(48.0, 48.0, 25.0, name='RHEA')],
+        sun={'illumination_angle': 18.0, 'phase_angle': 30.0},
     )
     scene.update(extra)
     return scene

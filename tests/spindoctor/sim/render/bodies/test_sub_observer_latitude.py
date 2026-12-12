@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body
+from tests.spindoctor.sim.scenes import disc_body, lit_body
 
 from spindoctor.nav_model.simulated.predicted_body import predicted_silhouette
 from spindoctor.sim.render.bodies import haze_geometry
@@ -47,14 +47,12 @@ def _render(**keys: Any) -> tuple[NDArrayFloatType, dict[str, Any]]:
         _CENTER,
         _CENTER,
         _RADIUS,
-        illumination_angle=0.0,
-        phase_angle=0.0,
         anti_aliasing=0.0,
         **keys,
     )
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     _mask, info = render_single_body(
-        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
+        img, lit_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
     )
     return img, info
 
@@ -118,8 +116,6 @@ def test_the_image_and_the_navigators_prediction_share_the_turned_outline() -> N
         _CENTER,
         _CENTER,
         _RADIUS,
-        illumination_angle=0.0,
-        phase_angle=120.0,
         semi_a_px=25.0,
         semi_c_px=45.0,
         rotation_z=30.0,
@@ -128,7 +124,7 @@ def test_the_image_and_the_navigators_prediction_share_the_turned_outline() -> N
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     image_mask, _info = render_single_body(
         img,
-        parse_body(body),
+        lit_body(body, illumination_angle=0.0, phase_angle=120.0),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
@@ -319,8 +315,6 @@ def test_faint_relief_on_a_turned_body_shades_like_the_smooth_body() -> None:
         'semi_a_px': 25.0,
         'semi_c_px': 45.0,
         'sub_observer_lat_deg': 35.0,
-        'phase_angle': 50.0,
-        'illumination_angle': 120.0,
         'anti_aliasing': 1.0,
     }
     smooth = _render_lit(**keys)
@@ -340,7 +334,12 @@ def _render_lit(**keys: Any) -> NDArrayFloatType:
     body = {**disc_body(_CENTER, _CENTER, _RADIUS), **keys}
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     render_single_body(
-        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
+        img,
+        lit_body(body, illumination_angle=120.0, phase_angle=50.0),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(img.shape),
     )
     return img
 

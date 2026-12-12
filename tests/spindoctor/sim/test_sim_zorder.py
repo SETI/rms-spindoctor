@@ -58,7 +58,7 @@ def _scene(ring_range_km: float | None) -> dict[str, Any]:
         seed=5,
         noise=quiet_noise(),
         detector=zero_bias(),
-        bodies=[disc_body(30.0, 30.0, 10.0, phase_angle=0.0, range_km=1.0e6)],
+        bodies=[disc_body(30.0, 30.0, 10.0, range_km=1.0e6)],
         ring_system=ring_system,
     )
 
@@ -176,8 +176,6 @@ def _rb_radiance(*, body: bool, ring: bool, tau: float = _RB_TAU) -> NDArrayFloa
                 _RB_CENTER,
                 _RB_CENTER,
                 _RB_RADIUS,
-                illumination_angle=0.0,
-                phase_angle=0.0,
                 range_km=1.0e6,
             )
         ]

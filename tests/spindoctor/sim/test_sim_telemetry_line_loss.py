@@ -212,7 +212,8 @@ def test_a_moon_on_dark_sky_fits_the_compressor() -> None:
             'instrument_defaults': True,
             'compression_truncated_lines': {'probability': 1.0},
         },
-        bodies=[disc_body(128.0, 128.0, 60.0, name='RHEA', illumination_angle=18.0)],
+        bodies=[disc_body(128.0, 128.0, 60.0, name='RHEA')],
+        sun={'illumination_angle': 18.0, 'phase_angle': 0.0},
     )
     _img, truth = render_scene(scene)
     assert truth['artifacts']['compression_truncated_lines']['cuts'] == []

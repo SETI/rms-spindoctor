@@ -828,7 +828,7 @@ class Scene(IdealizedScene):
 
 
 #: How far, in degrees or pixels, a ring planet's stated pose, center, or lighting may
-#: stray from the value the ring system and the scene's Sun give it.
+#: stray from the value supplied by the ring system.
 _PLANET_TOLERANCE = 1.0e-6
 
 
@@ -845,7 +845,7 @@ def _check_ring_planet(scene: Scene) -> None:
     an ellipsoid body at that center and range, with its pole on the ring pole (its
     sub-observer latitude the opening angle toward the observer, and its in-plane
     rotation 180 degrees minus the node angle), an equator that is a circle
-    (``semi_c_px`` equal to ``semi_b_px``), and the scene Sun's lighting.
+    (``semi_c_px`` equal to ``semi_b_px``).
 
     Parameters:
         scene: The scene.
@@ -871,7 +871,6 @@ def _check_ring_planet(scene: Scene) -> None:
     index = named[0]
     body = (scene.bodies or ())[index]
     geometry = ring_system.geometry
-    sun = scene.sun
     at_planet = ('ring_system', 'planet')
 
     def refuse(key: str, message: str, *reads: tuple[str | int, ...]) -> None:
@@ -936,26 +935,4 @@ def _check_ring_planet(scene: Scene) -> None:
             f'has its pole on the ring pole, so rotation_z is 180 minus the node angle, '
             f'{wanted!r} (modulo 360); got {rotation!r}',
             ('ring_system', 'geometry', 'node_deg'),
-        )
-    sun_illumination = 0.0 if sun is None else float(value_or(sun.illumination_angle, 0.0))
-    sun_phase = 0.0 if sun is None else float(value_or(sun.phase_angle, 0.0))
-    # The renderer lights a body that sets either angle at the angles it sets, with 0 for the
-    # one left out; only a body with both angles unset takes the Sun's angles.
-    unlit_default = body.illumination_angle is None and body.phase_angle is None
-    illumination = float(
-        value_or(body.illumination_angle, sun_illumination if unlit_default else 0.0)
-    )
-    if _angle_gap_deg(illumination, sun_illumination) > _PLANET_TOLERANCE:
-        refuse(
-            'illumination_angle',
-            f"is lit by the scene's sun, from illumination_angle {sun_illumination!r}; got "
-            f'{illumination!r}',
-            ('sun', 'illumination_angle'),
-        )
-    phase = float(value_or(body.phase_angle, sun_phase if unlit_default else 0.0))
-    if abs(phase - sun_phase) > _PLANET_TOLERANCE:
-        refuse(
-            'phase_angle',
-            f"is lit by the scene's sun, at phase_angle {sun_phase!r}; got {phase!r}",
-            ('sun', 'phase_angle'),
         )

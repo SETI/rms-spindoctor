@@ -28,6 +28,10 @@ _SHAPE_VU = (200, 240)
 _MARGIN_VU = (30, 20)
 
 
+# Direction of the light in the image plane, in radians, for every body below.
+_LIGHT_RAD = math.radians(30.0)
+
+
 def _mesh_body(**overrides: Any) -> IdealizedBody:
     """A lumpy mesh body off the frame center, at a fractional center."""
     params: dict[str, Any] = {
@@ -40,8 +44,6 @@ def _mesh_body(**overrides: Any) -> IdealizedBody:
         'semi_a_px': 30.0,
         'semi_b_px': 18.0,
         'semi_c_px': 18.0,
-        'illumination_angle': 30.0,
-        'phase_angle': 45.0,
         **overrides,
     }
     return IdealizedBody(**params)
@@ -62,6 +64,7 @@ def test_extended_silhouette_keeps_the_sub_pixel_center() -> None:
     body = _mesh_body(center_v=90.5, center_u=130.5)
     expected = render_predicted_body(
         body,
+        _LIGHT_RAD,
         math.radians(45.0),
         shape_vu=(_SHAPE_VU[0] + 2 * _MARGIN_VU[0], _SHAPE_VU[1] + 2 * _MARGIN_VU[1]),
         center_vu=(90.5 + _MARGIN_VU[0], 130.5 + _MARGIN_VU[1]),
@@ -78,7 +81,7 @@ def test_mesh_coverage_is_the_mesh_renderers_coverage() -> None:
         center=body.center_vu(_SHAPE_VU),
         semi_axes_px=body.semi_axes_px(),
         spec=body.mesh_spec(),
-        illumination_angle=math.radians(30.0),
+        illumination_angle=_LIGHT_RAD,
         phase_angle=math.radians(45.0),
         anti_aliasing=1.0,
     ).coverage
@@ -149,9 +152,9 @@ def test_silhouette_covers_the_night_side() -> None:
     body = _mesh_body()
     center_vu = (90.7, 130.3)
     crescent = render_predicted_body(
-        body, math.radians(150.0), shape_vu=_SHAPE_VU, center_vu=center_vu
+        body, _LIGHT_RAD, math.radians(150.0), shape_vu=_SHAPE_VU, center_vu=center_vu
     )
-    face_on = render_predicted_body(body, 0.0, shape_vu=_SHAPE_VU, center_vu=center_vu)
+    face_on = render_predicted_body(body, _LIGHT_RAD, 0.0, shape_vu=_SHAPE_VU, center_vu=center_vu)
     assert np.array_equal(crescent.silhouette, face_on.image > 0.0)
 
 
@@ -159,7 +162,7 @@ def test_night_side_carries_the_pedestal() -> None:
     """The night side is the 0.05 pedestal, under a lit maximum of 1.05 and above 0 sky."""
     body = _mesh_body()
     crescent = render_predicted_body(
-        body, math.radians(150.0), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
+        body, _LIGHT_RAD, math.radians(150.0), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
     )
     night = crescent.silhouette & ~crescent.lit
     assert night.any()
@@ -173,7 +176,7 @@ def test_body_with_no_lit_pixel_is_flat() -> None:
     """A body entirely on its night side is a flat 0.01 on the silhouette, as in production."""
     body = _mesh_body()
     dark = render_predicted_body(
-        body, math.radians(179.9), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
+        body, _LIGHT_RAD, math.radians(179.9), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
     )
     assert not dark.lit.any()
     assert np.all(dark.image[dark.silhouette] == UNLIT_BODY_BRIGHTNESS)

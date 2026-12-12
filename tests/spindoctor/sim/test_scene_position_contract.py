@@ -49,8 +49,6 @@ def _sphere(name: str = 'BODY', **extra: Any) -> dict[str, Any]:
         _STATED,
         10.0,
         name=name,
-        phase_angle=0.0,
-        illumination_angle=0.0,
         range_km=1.0e6,
         **extra,
     )

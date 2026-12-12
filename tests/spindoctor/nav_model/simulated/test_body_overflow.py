@@ -21,6 +21,10 @@ from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 # ---------------------------------------------------------------------------
 
 
+# The phase angle of the standard obs's Sun, which lights every body in these tests.
+_SUN_PHASE_RAD = math.radians(45.0)
+
+
 def _sphere(center_u: float) -> dict[str, Any]:
     """A 60 px lit sphere centered on the frame's middle row at ``center_u``."""
     return _body_params(
@@ -28,7 +32,6 @@ def _sphere(center_u: float) -> dict[str, Any]:
         semi_a_px=30.0,
         semi_b_px=30.0,
         semi_c_px=30.0,
-        phase_angle=20.0,
         center_u=center_u,
     )
 
@@ -36,7 +39,8 @@ def _sphere(center_u: float) -> dict[str, Any]:
 def _overflow_model(body_params: dict[str, Any]) -> NavModelBodySimulated:
     """The built model for ``body_params`` on the standard obs."""
     body = _ideal(body_params)
-    model = NavModelBodySimulated('body', small_obs(), body.name_at(0), body)
+    obs = small_obs()
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
     model.create_model()
     return model
 
@@ -133,7 +137,7 @@ def test_a_turned_body_counts_its_whole_silhouette_in_its_overflow() -> None:
     model = _overflow_model(body)
     pad = 100
     whole = model._render_prediction(
-        math.radians(body['phase_angle']),
+        _SUN_PHASE_RAD,
         size=(SIZE + 2 * pad, SIZE + 2 * pad),
         center=(body['center_v'] + pad, body['center_u'] + pad),
     ).silhouette
@@ -169,7 +173,7 @@ _OLD_CANVAS_HALF_PX = (math.ceil(2.0 * 1.5 * _LUMPY['semi_a_px']) + 16) / 2.0
 def _whole_lumpy_silhouette(model: NavModelBodySimulated, body: dict[str, Any], pad: int) -> Any:
     """The lumpy body drawn on the frame padded by ``pad`` px on every side."""
     return model._render_prediction(
-        math.radians(body['phase_angle']),
+        _SUN_PHASE_RAD,
         size=(SIZE + 2 * pad, SIZE + 2 * pad),
         center=(body['center_v'] + pad, body['center_u'] + pad),
     ).silhouette

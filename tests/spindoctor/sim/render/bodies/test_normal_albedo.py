@@ -10,24 +10,24 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.validate import parse_body, validate_sim_params
+from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 64
 
 
 def _ellipsoid(**keys: Any) -> dict[str, Any]:
-    """A sphere 40 px across at 30 deg phase, lit from the upper right."""
-    return disc_body(32.0, 32.0, 20.0, illumination_angle=40.0, phase_angle=30.0, **keys)
+    """The geometry of a sphere 40 px across, centered in the frame."""
+    return disc_body(32.0, 32.0, 20.0, **keys)
 
 
 def _mesh(**keys: Any) -> dict[str, Any]:
-    """A lumpy mesh body 40 px across at 30 deg phase."""
+    """The geometry of a lumpy mesh body 40 px across."""
     return _ellipsoid(shape_model='polyhedral_mesh', mesh_lumpiness=0.3, **keys)
 
 
@@ -36,12 +36,22 @@ def _hazy(**keys: Any) -> dict[str, Any]:
     return _ellipsoid(atmosphere={'scale_height_px': 2.0, 'tau_ref': 0.5}, **keys)
 
 
-def _drawn(body: dict[str, Any]) -> tuple[NDArrayFloatType, dict[str, Any]]:
-    """The body drawn alone into a black frame, with the body's render info."""
+def _drawn(
+    body: dict[str, Any], *, illumination: float = 40.0, phase: float = 30.0
+) -> tuple[NDArrayFloatType, dict[str, Any]]:
+    """The body drawn alone into a black frame, with the body's render info.
+
+    The light defaults to 40 deg illumination angle and 30 deg phase angle.
+    """
     clear_ellipsoid_shape_caches()
     image = np.zeros((_SIZE, _SIZE))
     _mask, info = render_single_body(
-        image, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(image.shape)
+        image,
+        lit_body(body, illumination_angle=illumination, phase_angle=phase),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(image.shape),
     )
     return image, info
 
@@ -72,8 +82,8 @@ def test_leaving_the_key_out_draws_the_law_itself() -> None:
     At zero phase the default lunar-Lambert law is Lommel-Seeliger's, 1 everywhere on
     the disc, so the center pixel reads exactly the law.
     """
-    body = disc_body(32.5, 32.5, 20.0, illumination_angle=0.0, phase_angle=0.0)
-    image, _ = _drawn(body)
+    body = disc_body(32.5, 32.5, 20.0)
+    image, _ = _drawn(body, illumination=0.0, phase=0.0)
     assert image[32, 32] == pytest.approx(1.0, rel=1e-12)
 
 
