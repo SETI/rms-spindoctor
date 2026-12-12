@@ -1346,8 +1346,8 @@ draws. The confidence eases from 0.83 to 0.67 as the lit fraction shrinks.
 Limb bias at high phase
 -----------------------
 
-The limb technique alone, on a 160 px sphere lit from 25 degrees, planted at a known
-sub-pixel offset. The harness (see :ref:`dev_guide_simulator_limb_bias_harness`) reports
+These measurements navigate a 160 px sphere, lit from 25 degrees and planted at a known
+sub-pixel offset, with the limb technique alone. The harness (see :ref:`dev_guide_simulator_limb_bias_harness`) reports
 the recovered minus the planted offset on each axis. For a sphere planted at
 (0.3, 0.3) px, each phase was measured on 24 draws: the scene seed, ``random_seed`` 101 to
 1515 in steps of 101, and ``noise_seed`` 2101 to 2808 in steps of 101, with detector noise
@@ -1666,8 +1666,8 @@ axis that was not planted.
 The recovered offset stays near a whole pixel and jumps by about one pixel partway across
 each period, near a planted fraction of 0.75 in ``dv`` and near 0.25 in ``du``. The error
 is therefore a sawtooth with a period of one pixel. On the noise-free draw it reaches
-0.59 px in ``dv`` and 0.51 px in ``du``. A noisy draw differs from the noise-free draw by at most
-0.04 px. The error on the axis that was not planted ranges from 0.03 to 0.12 px for
+0.59 px in ``dv`` and 0.51 px in ``du``. A noisy draw differs from the noise-free draw by
+at most 0.04 px. The error on the axis that was not planted ranges from 0.03 to 0.12 px for
 planted offsets along ``dv``, and from -0.09 to -0.01 px for planted offsets along ``du``.
 
 Body-size (range) sweep
