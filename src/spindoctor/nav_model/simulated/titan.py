@@ -50,7 +50,7 @@ from spindoctor.nav_model.titan_geometry import (
     paint_disc,
 )
 from spindoctor.obs import ObsSnapshotInst
-from spindoctor.sim.scene.idealized import IdealizedBody, IdealizedStar, NavigatorScene
+from spindoctor.sim.scene.idealized import IdealizedBody, IdealizedStar, NavigatorScene, SceneSun
 from spindoctor.sim.shared.stars import DEFAULT_VMAG
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType
@@ -129,6 +129,7 @@ class NavModelTitanSimulated(NavModelTitan):
             contributes its bounding box to the contaminant mask, because a moon
             beside the limb sits in the symmetry annulus whether it hides anything
             or not.
+        sun: The scene's Sun, from ``obs.nav_params.sun``, which lights the body.
         stars: The stars of the same navigator view; those
             brighter than the configured mask limit contribute a masked
             disc, mirroring the real model's catalog queries.
@@ -145,10 +146,12 @@ class NavModelTitanSimulated(NavModelTitan):
         *,
         sibling_bodies: list[IdealizedBody] | None = None,
         stars: list[IdealizedStar] | None = None,
+        sun: SceneSun | None = None,
         config: Config | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
         self._body_params = body_params
+        self._sun = sun
         self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])
         self._stars: list[IdealizedStar] = list(stars or [])
 
@@ -192,6 +195,7 @@ class NavModelTitanSimulated(NavModelTitan):
                     body,
                     sibling_bodies=siblings,
                     stars=stars,
+                    sun=nav_params.sun,
                     config=config,
                 )
             )
@@ -231,11 +235,12 @@ class NavModelTitanSimulated(NavModelTitan):
         km_per_px = _required(params.km_per_pixel, 'km_per_pixel')
         r_solid_px = _mean_semi_axis_px(params)
         r_env_px = r_solid_px + titan_config.atmosphere_height / km_per_px
-        phase_deg = float(0.0 if params.phase_angle is None else params.phase_angle)
+        lit = params.lit_by(self._sun, (int(self.obs.data_shape_v), int(self.obs.data_shape_u)))
+        phase_deg = float(lit.phase_angle or 0.0)
         theta_rad, axis_degenerate = self._symmetry_axis(
-            params,
             r_solid_px=r_solid_px,
             phase_deg=phase_deg,
+            illumination_deg=float(lit.illumination_angle or 0.0),
             axis_min_offset_px=titan_config.navigation.axis_min_offset_px,
         )
         contaminant, occluded_fraction = self._contaminant_mask(
@@ -270,17 +275,17 @@ class NavModelTitanSimulated(NavModelTitan):
 
     @staticmethod
     def _symmetry_axis(
-        params: IdealizedBody,
         *,
         r_solid_px: float,
         phase_deg: float,
+        illumination_deg: float,
         axis_min_offset_px: float,
     ) -> tuple[float, bool]:
         """Return ``(theta_rad, axis_degenerate)`` for a simulated body.
 
         The renderer states the in-plane light direction directly, so the
         sub-solar image direction needs no backplane: the scene's
-        ``illumination_angle`` runs from the top of the image clockwise
+        illumination angle runs from the top of the image clockwise
         toward the right, while the fitting library's ``theta`` has
         ``a_hat = (sin theta, cos theta)`` pointing sunward, which is the
         same direction a quarter turn earlier.
@@ -292,9 +297,9 @@ class NavModelTitanSimulated(NavModelTitan):
         on a disc that is rotationally symmetric anyway.
 
         Parameters:
-            params: The body, from the navigator view.
             r_solid_px: The solid-body radius in pixels.
             phase_deg: Phase angle in degrees.
+            illumination_deg: The image-plane direction of the light, in degrees.
             axis_min_offset_px: Offset below which the axis is degenerate.
 
         Returns:
@@ -303,7 +308,6 @@ class NavModelTitanSimulated(NavModelTitan):
         offset_px = r_solid_px * abs(math.sin(math.radians(phase_deg)))
         if offset_px < axis_min_offset_px:
             return 0.0, True
-        illumination_deg = 0.0 if params.illumination_angle is None else params.illumination_angle
         illumination_rad = math.radians(float(illumination_deg))
         return illumination_rad - 0.5 * math.pi, False
 

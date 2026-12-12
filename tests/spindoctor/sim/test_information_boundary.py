@@ -510,6 +510,40 @@ def test_non_navigable_ring_feature_is_dropped_but_still_renders() -> None:
     assert bool((img_with != img_without).any())
 
 
+def test_non_navigable_envelope_is_clutter_only() -> None:
+    """A smooth envelope that is not navigable is drawn and never reaches the navigator."""
+    scene = _truth_exercising_scene()
+    with_halo = _truth_exercising_scene()
+    halo = {
+        'name': 'HALO',
+        'kind': 'envelope',
+        'tau': 1.0,
+        'fwhm_px': 6.0,
+        'orbit': {'a_px': 8.0},
+    }
+    with_halo['ring_system']['features'] = [*with_halo['ring_system']['features'], halo]
+    validate_sim_params(with_halo, source='boundary_probe')
+    assert _nav(with_halo).ring_system == _nav(scene).ring_system
+    img_without, _meta0 = render_scene(scene)
+    img_with, _meta1 = render_scene(with_halo)
+    assert bool((img_with != img_without).any())
+    navigable = {**halo, 'navigable': True}
+    with_navigable = _truth_exercising_scene()
+    with_navigable['ring_system']['features'] = [
+        *with_navigable['ring_system']['features'],
+        navigable,
+    ]
+    validate_sim_params(with_navigable, source='boundary_probe')
+    # Told to the navigator, the same halo is added to its view, so the equality above filters.
+    base_ring = _nav(scene).ring_system
+    view_ring = _nav(with_navigable).ring_system
+    assert base_ring is not None
+    assert view_ring is not None
+    base_names = [feature.name for feature in base_ring.features or ()]
+    view_names = [feature.name for feature in view_ring.features or ()]
+    assert view_names == [*base_names, 'HALO']
+
+
 def test_obs_sim_exposes_only_the_navigator_view() -> None:
     """ObsSim publishes nav_params and no renderer star records."""
     obs = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=_truth_exercising_scene())

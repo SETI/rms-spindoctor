@@ -477,9 +477,12 @@ def _evaluate(
         bounds = feature_boundaries(
             item.orbit, item.outer_orbit, lam_point[sel], epoch=epoch, time=time
         )
+        # A smooth envelope is evaluated at the pixel center whether or not a boundary
+        # cuts the pixel, so a neighbor's edge cannot change the envelope's rendering.
+        r_feature = r_center if item.layout.profile == 'envelope' else r_point
         accumulate_feature(
             item,
-            feature_tau(item.layout, r_point[sel], bounds),
+            feature_tau(item.layout, r_feature[sel], bounds),
             tau=tau,
             ap_weighted=ap_weighted,
             ap_weight=ap_weight,

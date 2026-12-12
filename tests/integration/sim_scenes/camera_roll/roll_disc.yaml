@@ -44,13 +44,13 @@ offset_rotation_deg: 1.43
 # BodyBlobNav alone, whose known error is held to a band with a margin of max(0.05 px, a
 # fifth of its spread):
 # - BodyBlobNav does not report an angle, and no technique fits one, so the fused answer is
-#   stated with the roll left at 0 (1.43 deg short of the planted one).  It lands 7.07 to
-#   7.11 px off, 1.57 to 1.58 sigmas of its reported covariance, at confidence 0.40.
+#   stated with the roll left at 0 (1.43 deg short of the planted one).  It lands 7.09 to
+#   7.10 px off, 1.57 to 1.58 sigmas of its reported covariance, at confidence 0.40.
 expected:
   status: success
   confidence_tier: low
-  known_offset_error_px: 7.087
-  known_offset_error_tol_px: 0.065
+  known_offset_error_px: 7.092
+  known_offset_error_tol_px: 0.055
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 7.073, largest: 7.101, margin: 0.05, low: 7.022, high: 7.152}
+      known_error: {smallest: 7.087, largest: 7.096, margin: 0.05, low: 7.037, high: 7.146}

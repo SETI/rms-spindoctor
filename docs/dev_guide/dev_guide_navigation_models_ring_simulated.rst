@@ -86,6 +86,9 @@ Restrictions and assumptions
   otherwise.
 - A density wave train emits one edge at its launch radius, the orbit radius. A one-sided
   ``edge`` emits its single boundary.
+- An envelope has no catalog edges, so the model predicts no feature for it, even when
+  a tabulated profile ends at a nonzero level and the render has a sharp cutoff there. The
+  renderer draws it whether or not the navigator is told about it.
 - An exactly edge-on geometry (``opening_deg_obs`` of 0) predicts nothing, because the
   prediction has no ring-plane map there. The renderer draws a line of the rings'
   thickness, which the navigator is not told about.
@@ -183,8 +186,9 @@ observation's navigator view, ``obs.nav_params``:
   also divides it by ``ring_system.km_per_pixel`` to get the camera's distance in
   ring-plane pixels.
 - ``ring_system.features``: the navigable features only. Each carries ``name``, ``kind``
-  (``ringlet``, ``gap``, ``edge``, ``ramp``, or ``wave``), the kind's shape keys
-  (``width_px``, ``side``, ``wavelength_px``, and ``density_wave_damping_px``), the catalog
+  (``ringlet``, ``gap``, ``edge``, ``ramp``, ``wave``, or ``envelope``), the kind's shape keys
+  (``width_px``, ``side``, ``wavelength_px``, ``density_wave_damping_px``, ``fwhm_px``,
+  ``fwhm_km``, and ``profile``), the catalog
   ``orbit`` (``a_px``, ``ae_px``, ``long_peri_deg``, ``rate_peri_deg_per_day``, ``modes``,
   and ``edge_wave``), and an optional ``declared_orbit_sigma``.
 - ``time`` and ``ring_epoch``: the scene time and the ring epoch, which set how far the

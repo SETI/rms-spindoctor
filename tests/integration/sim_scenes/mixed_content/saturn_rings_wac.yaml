@@ -19,10 +19,10 @@ exposure_sec: 0.3
 #
 # The planet shades with the default lunar-Lambert law, which the navigator's
 # Lambert template does not match (#1110): BodyDiscCorrelateNav lands 0.40 px
-# off and BodyLimbNav 0.12 to 0.23 px off, both with wider sigmas.
-# BodyBlobNav lands 7.22 to 7.23 px off at confidence 0 and does not flag it (#975),
+# off and BodyLimbNav 0.31 to 0.38 px off, both with wider sigmas.
+# BodyBlobNav lands 7.16 to 7.17 px off at confidence 0 and does not flag it (#975),
 # and RingAnnulusNav flags its answer spurious on every draw.  The frame is a
-# high-tier success on 22 of the 24 draws and a medium-tier one on the other 2.
+# high-tier success on all 24 draws.
 #
 # The pointing error is a WAC-sized one, pointing up and to the right, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.
@@ -77,6 +77,6 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.096, worst_px: 0.096, spread_px: 0.079, margin_px: 0.05}
+      tolerance: {error_px: 0.087, worst_px: 0.087, spread_px: 0.067, margin_px: 0.05}
     BodyBlobNav:
-      known_error: {smallest: 7.221, largest: 7.233, margin: 0.05, low: 7.171, high: 7.283}
+      known_error: {smallest: 7.162, largest: 7.175, margin: 0.05, low: 7.112, high: 7.225}

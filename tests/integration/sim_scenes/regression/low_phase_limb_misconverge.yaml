@@ -36,8 +36,9 @@ bodies:
     semi_a_px: 80.0
     semi_b_px: 80.0
     semi_c_px: 80.0
-    illumination_angle: 25.0
-    phase_angle: 10.0
+sun:
+  illumination_angle: 25.0
+  phase_angle: 10.0
 noise:
   poisson: false
   read_noise_dn: 0.0

@@ -5227,6 +5227,26 @@ and ``navigable`` (default false). The kinds and their shape keys:
   radial wavelength ``wavelength_px`` and radial e-folding length
   ``density_wave_damping_px``: a density-wave train, typically non-navigable
   clutter riding on a sheet.
+- ``envelope`` — a profile drawn about the orbit radius that has no catalog edge, so a
+  fit has none to lock onto. Its peak optical depth is ``tau``. A Gaussian envelope is centered on the
+  orbit and sets its full width at half
+  maximum with ``fwhm_px`` or ``fwhm_km``, and it is exactly zero past eight standard
+  deviations, where it is 1e-14 of its peak. A tabulated envelope sets ``profile``, a
+  list of ``{offset_px, level}`` or ``{offset_km, level}`` samples whose offsets (positive
+  outward of the orbit radius and negative inward, in ring-plane pixels or in km, one unit for
+  the whole table) increase from one sample to the next, so a measured radial profile in km can be
+  entered directly. The renderer
+  interpolates the levels linearly, scales them so the largest equals ``tau``, and draws
+  zero outside the first and last offsets, so a table should start and end at level 0
+  unless it means to end in a sharp cutoff, which the render draws but no
+  catalog edge predicts. Both forms follow the orbit's eccentricity and
+  modes. An envelope is the shape of a dusty halo, such as the F ring's, or of a broad glow
+  such as the E ring's. The renderer evaluates it at each pixel center on the oversampled
+  grid, so a Gaussian narrower than a few oversampled pixels is drawn coarsely.
+
+An envelope has no boundary for the navigator to fit, so a navigator told about one
+(``navigable: true``) predicts nothing from it, and the scene still draws it. A
+non-navigable envelope is clutter that is never given to the navigator, as for any other kind.
 
 Every kind requires ``kind``, ``tau``, and an ``orbit`` with its semimajor axis,
 ``orbit.a_px`` or ``orbit.a_km``. Each kind is
@@ -5241,19 +5261,23 @@ When a switch makes a shape key required and the key is absent, the switch write
 starting value for that key. A rejected key fails validation. A ``one-of`` key belongs
 to the group that places a band's outer edge: a ringlet and a gap set exactly one of
 ``width_px``, ``width_km``, and ``outer_orbit``, and a ramp sets exactly one of
-``width_px`` and ``width_km``.
+``width_px`` and ``width_km``. For an envelope, the ``one-of`` keys in the table are
+the three ways to give its profile, and exactly one of them is required.
 
-===========================  ========  ========  ========  ========  ========
-key                          ringlet   gap       edge      ramp      wave
-===========================  ========  ========  ========  ========  ========
-``width_px``                 one-of    one-of    rejected  one-of    rejected
-``width_km``                 one-of    one-of    rejected  one-of    rejected
-``outer_orbit``              one-of    one-of    rejected  rejected  rejected
-``side``                     rejected  rejected  optional  optional  rejected
-``wavelength_px``            rejected  rejected  rejected  rejected  required
-``density_wave_damping_px``  rejected  rejected  rejected  rejected  required
-default side                 n/a       n/a       in        out       n/a
-===========================  ========  ========  ========  ========  ========
+===========================  ========  ========  ========  ========  ========  ========
+key                          ringlet   gap       edge      ramp      wave      envelope
+===========================  ========  ========  ========  ========  ========  ========
+``width_px``                 one-of    one-of    rejected  one-of    rejected  rejected
+``width_km``                 one-of    one-of    rejected  one-of    rejected  rejected
+``outer_orbit``              one-of    one-of    rejected  rejected  rejected  rejected
+``side``                     rejected  rejected  optional  optional  rejected  rejected
+``wavelength_px``            rejected  rejected  rejected  rejected  required  rejected
+``density_wave_damping_px``  rejected  rejected  rejected  rejected  required  rejected
+``fwhm_px``                  rejected  rejected  rejected  rejected  rejected  one-of
+``fwhm_km``                  rejected  rejected  rejected  rejected  rejected  one-of
+``profile``                  rejected  rejected  rejected  rejected  rejected  one-of
+default side                 n/a       n/a       in        out       n/a       n/a
+===========================  ========  ========  ========  ========  ========  ========
 
 An ``edge`` is a semi-infinite sheet: features compose as a union of radial
 half-planes over one shared optical-depth map, so ``side: 'in'`` fills every
@@ -5390,8 +5414,9 @@ one of these rules:
 - its ``illumination_angle`` and ``phase_angle`` equal those of the scene's
   ``sun``.
 
-Only the ring planet is tied to the scene's Sun by these rules; every other body
-keeps its own lighting keys.
+These rules tie the ring planet to the scene's Sun. Any other body that sets neither
+``illumination_angle`` nor ``phase_angle`` is also lit by the Sun, and a body that sets
+either one is lit at the angles it sets, with an angle it does not set at 0.
 
 .. _sim-star-params:
 

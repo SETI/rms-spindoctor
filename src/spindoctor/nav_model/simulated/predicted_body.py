@@ -198,7 +198,7 @@ def render_predicted_body(
 def _coverage_on_frame(
     nav_body: IdealizedBody, data_shape_vu: tuple[int, int], margin_vu: tuple[int, int]
 ) -> NDArrayFloatType:
-    """Draw a body's outline at its own phase on the frame extended by the margins.
+    """Draw a body's outline, front lit, on the frame extended by the margins.
 
     A mesh body is rendered as its mesh.  An ellipsoid body is projected and its coverage
     taken, since an occluder needs only its outline.
@@ -216,9 +216,7 @@ def _coverage_on_frame(
     shape_vu = (data_shape_vu[0] + 2 * margin_vu[0], data_shape_vu[1] + 2 * margin_vu[1])
     center_vu = (center_v + margin_vu[0], center_u + margin_vu[1])
     if nav_body.effective_shape_model() == 'polyhedral_mesh':
-        return render_predicted_body(
-            nav_body, _degrees(nav_body.phase_angle), shape_vu=shape_vu, center_vu=center_vu
-        ).coverage
+        return render_predicted_body(nav_body, 0.0, shape_vu=shape_vu, center_vu=center_vu).coverage
     semi_axes_px = nav_body.semi_axes_px()
     return ellipsoid_coverage(
         project_ellipsoid(

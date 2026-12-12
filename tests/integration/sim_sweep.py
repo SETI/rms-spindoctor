@@ -153,7 +153,7 @@ def iter_sweep_paths(root: Path) -> list[Path]:
 def _set_dotted(params: dict[str, Any], dotted: str, value: float) -> None:
     """Set ``value`` at a dotted path into a sim-params mapping.
 
-    Supports mapping keys and integer list indices, e.g. ``bodies.0.phase_angle``
+    Supports mapping keys and integer list indices, e.g. ``sun.phase_angle``
     or ``noise.read_noise_dn``.  A missing intermediate mapping key is created
     (an empty map) as the path is walked, so a sweep can address a nested key the
     base scene omits -- for example ``artifacts.missing_lines.expected_events`` on a
