@@ -904,7 +904,7 @@ class InstrumentEntry:
                 f'the clear combination {clear!r} takes the camera kernel, so a '
                 'filter_kernels entry for it must equal psf.kernel',
                 at=('psf', 'filter_kernels', clear),
-                reads=(('psf', 'filter_kernels', clear), ('psf', 'kernel')),
+                reads=(('psf', 'filter_kernels', clear), ('psf', 'kernel'), ('filters', 'clear')),
             )
         if psf.filter_law is not None and self.filters.passbands is None:
             raise RuleError(

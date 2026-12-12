@@ -1960,7 +1960,7 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``optics.psf``. A camera whose kernel depends on the filter adds
        ``filter_kernels``, a kernel for each measured filter combination, and
        ``filter_law``, whose ``diffraction_fraction`` widens the kernel of every other
-       combination with its effective wavelength (the narrow angle camera). A scene
+       combination with its effective wavelength. A scene
        that sets ``detector.filter`` gets that filter's kernel, and the clear
        combination gets ``kernel``.
    * - ``distortion_residual``
