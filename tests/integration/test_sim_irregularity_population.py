@@ -37,7 +37,7 @@ _EXTREME_LUMPINESS = 0.7
 # the 325 frames in all, on mesh seeds 1, 5, 6, 8, 11, and 12 (seed 11 on 24 draws).
 # Over any 5 of the 25 draws it fires 9 to 19 times (median 14); over the 5 draws the
 # test reads, 11 times.  Seed 2 also ends conflicted on 20 of the draws, but because its
-# disc and limb disagree with each other; the veto plays no part.  A veto that stopped firing
+# disc and limb disagree with each other; the veto does not flag it.  A veto that stopped firing
 # on these shapes would count 0.  The floor is the smallest count over any 5 of the 25
 # draws.
 _MIN_VETOED = 9
