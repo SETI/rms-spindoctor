@@ -14,18 +14,18 @@ exposure_sec: 0.3
 # edge at a different longitude, and the rings' shadow lies in a dark band across the
 # planet just south of the rings.
 #
-# RingEdgeNav carries the fused answer and lands 0.06 to 0.31 px off over the 24 draws.
-# The same frame without the ring planet, and so without the shadows, lands 0.01 to
-# 0.08 px off.  The navigator's simulated ring model predicts the ring edges inside the
-# shadow as well (#897).  BodyDiscCorrelateNav lands 0.17 to 0.18 px off, BodyLimbNav
-# 0.35 to 0.37 px, and RingAnnulusNav 0.04 to 0.05 px.  BodyBlobNav lands 6.33 to
-# 6.35 px off at confidence 0.4 and does not flag it (#975).  The frame is a success on
-# every draw, high-tier on 15 of the 17 draws re-measured with the PSF per filter (the
-# committed seed, random_seed 101 to 808, and noise_seed 2101 to 2808).  On the other two,
-# the committed draw and random_seed 808, the RingEdgeNav Levenberg-Marquardt fit stops
-# short of convergence, its confidence takes the 0.84 cap, and the fused frame is medium
-# tier at 0.84.  The gain state 2 value of 27.68 e-/DN with the filter kernels causes it:
-# at the earlier 28.0 e-/DN the committed draw converges and reads high at 0.929.
+# The rings' orbits are their inner edges, each drawn outward by its width at 677 km/px:
+# the C ring from 110.0 px (74,500 km) by 25.2 px, the B ring from 135.95 px (about 92,040
+# km) by 37.7 px, and the A ring from 180.2 px (about 122,000 km) by 21.8 px.
+#
+# RingEdgeNav carries the fused answer and lands 0.10 to 0.26 px off over the 24 draws,
+# 2.1 to 8.2 of its reported sigmas, so the fused answer is held to a band on that measure.
+# The navigator's simulated ring model predicts the ring edges inside the shadow as well
+# (#897).  BodyDiscCorrelateNav lands 0.16 to 0.17 px off, BodyLimbNav 0.34 to 0.36 px, and
+# RingAnnulusNav 0.04 to 0.05 px.  BodyBlobNav lands 7.62 to 7.64 px off at confidence 0 and does not flag it (#975).  The frame is a success
+# on every draw, high-tier on 21 of the 24 draws (the committed seed, random_seed 101 to
+# 1515, and noise_seed 2101 to 2808).  On the other three, random_seed 101, 909, and 1515,
+# the RingEdgeNav confidence takes the 0.84 cap and the fused frame is medium tier at 0.84.
 #
 # The pointing error is a WAC-sized one, pointing down and to the left, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.
@@ -62,19 +62,19 @@ ring_system:
       kind: ringlet
       tau: 0.1
       width_px: 25.2
-      orbit: {a_px: 123.5, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      orbit: {a_px: 110.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: B_RING
       kind: ringlet
       tau: 1.5
       width_px: 37.7
       navigable: true
-      orbit: {a_px: 154.8, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      orbit: {a_px: 135.95, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: A_RING
       kind: ringlet
       tau: 0.6
       width_px: 21.8
       navigable: true
-      orbit: {a_px: 191.1, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      orbit: {a_px: 180.2, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
 offset_v: 0.94
 offset_u: -1.38
 offset_rotation_deg: -0.0115
@@ -82,6 +82,7 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.099, worst_px: 0.312, spread_px: 0.256, margin_px: 0.07}
+      tolerance: {error_px: 0.207, worst_px: 0.259, spread_px: 0.164, margin_px: 0.05}
+      sigma_band: {smallest: 2.128, largest: 8.238, margin: 1.2221, low: 0.905, high: 9.461}
     BodyBlobNav:
-      known_error: {smallest: 6.329, largest: 6.345, margin: 0.05, low: 6.279, high: 6.396}
+      known_error: {smallest: 7.621, largest: 7.642, margin: 0.05, low: 7.571, high: 7.693}
