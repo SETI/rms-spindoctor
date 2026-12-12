@@ -96,7 +96,7 @@ TABLE_LEVEL_EXCLUDED_REASON = (
     'The level of a table frame comes only from patches that survive the uniformity '
     'test.  On a frame downlinked through the 12-to-8-bit table those patches lie where '
     'the sky spans a code boundary, that is, in content-bright fields carrying scattered '
-    'light that the simulated twins do not draw.  The frame\'s sky noise is compared.'
+    "light that the simulated twins do not draw.  The frame's sky noise is compared."
 )
 
 
