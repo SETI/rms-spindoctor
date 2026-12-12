@@ -121,7 +121,7 @@ class CurvedPixels:
 
     @classmethod
     def empty(cls) -> 'CurvedPixels':
-        """Return the set with no pixel.
+        """Return an empty set.
 
         Returns:
             The empty set.

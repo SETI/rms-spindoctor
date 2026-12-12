@@ -4155,8 +4155,9 @@ A footprint that is one straight interval along the radial direction holds where
 radius is nearly linear across the pixel. Near the end of a nearly edge-on ellipse it
 is not: the pixel square straddles the minor axis, where the radius falls and rises
 again across the square, and the interval puts the pixel's area at the wrong radii, so
-a thin band loses intensity there. A plane 0.1 px thick seen edge-on covered 76% of the
-area it should (2.4614 of 3.2314), 88% at 1 px thick, and 99.9% at 6 px thick. The
+a thin band loses intensity there. A straight footprint covers 76% of the
+geometric area of a plane 0.1 px thick seen edge-on (2.4614 of 3.2314), 88% at 1 px
+thick, and 99.9% at 6 px thick. The
 renderer therefore tests every pixel that a boundary or a ramp's band can reach. It
 models the pixel's squared radius to second order from the neighboring pixels, which is
 exact for an orthographic view, and integrates the pixel over its square when the
@@ -4167,8 +4168,8 @@ from the smallest radius in its square to the largest, it is cut at the boundari
 inside it as before, and each piece is weighed by the fraction of the square at its
 radii instead of by its length. That fraction is found by cutting the square into 512
 columns and solving the model's quadratic along each. A ramp pixel integrated this way
-takes 32 pieces per segment, because its pieces weigh unequally. Against the geometric
-area, the same three planes now cover 100.000001%, 100.000001%, and 100.03%. The 2%
+takes 32 pieces per segment, because its pieces weigh unequally. Integrating over the square covers
+100.000001%, 100.000001%, and 100.03% of the geometric area of the same three planes. The 2%
 limit on the departure bounds only the error from the radius's curvature in a pixel that
 stays straight. The straight footprint also spreads the pixel's area evenly along the
 radius, while a square crossed by a linear radius whose gradient runs diagonally to the
@@ -4176,9 +4177,11 @@ pixel's axes spreads it as a trapezoid, so a boundary's coverage can differ by a
 0.043 of the pixel (measured with the gradient at 45 degrees) however straight the radius
 is. For each boundary of a pixel integrated over its square, the largest error of the
 column sum observed over 3000 random pixels was 1.1e-4 of the pixel; that is an observed
-maximum, not a bound. In CPU time for the
-twelve-feature budget scene's ring system, the 512 by 512 frame takes 1.25 s against
-1.19 s, and the 1024 by 1024 frame takes 4.26 s against 4.17 s.
+maximum, not a bound. The best of three
+single-core CPU times for the twelve-feature budget scene's ring system is 1.25 s at
+512 by 512 and 5.17 s at 1024 by 1024, against 1.26 s and 6.42 s with the straight
+footprint. The runs on that machine varied by as much as 60%, so the square integration
+did not measurably raise the cost.
 
 Across a ramp, the optical depth changes along the pixel, and brightness and
 transmission don't change in proportion to it. So every pixel that a ramp's band

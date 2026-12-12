@@ -361,7 +361,7 @@ def footprint_cells(
     """Cut pixel footprints at the boundaries inside them.
 
     Each pixel's footprint runs from -0.5 to 0.5 footprints from its center, or over the
-    ``span`` it is given.  The boundaries a pixel lists split it into segments, and a
+    ``span`` it is given.  The boundaries listed for a pixel split it into segments, and a
     segment of zero length is dropped.  Each segment is one cell, except in a curved
     pixel, where it is cut into that pixel's ``curved_cells`` equal cells.  A cell in a
     sloped pixel is linear.
