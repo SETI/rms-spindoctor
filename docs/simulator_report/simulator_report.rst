@@ -2084,7 +2084,7 @@ angle of 0.25 degrees, 12.0 degrees at 2.5, and 13.93 degrees at 5. The Sun is a
 plane at every value. Saturn's rings are about 30 m thick, which changes the drawn plane only
 within about 0.000006 degrees of edge-on, so the thickness is not the axis this sweep needs.
 
-Only the ring-edge fit answers on this scene. The ring annulus fit gives no answer at any
+Only the ring-edge fit answers on this scene. The ring annulus fit does not answer at any
 opening angle, and the fused result is a success at medium tier at every value.
 
 .. figure:: _figures/ring_opening_angle.png

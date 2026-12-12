@@ -349,9 +349,9 @@ def _ring_opening_angle_figure() -> None:
 
     Top panel: each ring technique's offset error per noise draw on a log axis, with a
     draw whose fused status failed drawn as an open marker (the fused answer is lost
-    there).  A draw on which the technique gave no offset has no error point.  Bottom
-    panel: each technique's confidence.  A technique that never ran in the sweep is left
-    out.
+    there).  A draw on which the technique gave no offset is left off the error panel.
+    Bottom panel: each technique's confidence.  A technique that never ran in the sweep is
+    left out.
     """
     if not _all_ran(['ring_opening_angle']):
         return
