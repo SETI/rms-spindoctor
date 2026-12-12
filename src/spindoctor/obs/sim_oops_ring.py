@@ -123,7 +123,7 @@ def _is_perspective(ring: IdealizedRingSystem) -> bool:
     """Whether the renderer draws the system with a pinhole camera at its own range.
 
     A perspective system is a pinhole camera in the renderer too, so it has no mismatch with
-    oops's pinhole camera and needs no distant camera.
+    oops's pinhole camera and does not need a distant camera.
     """
     return ring.geometry.projection == 'perspective'
 

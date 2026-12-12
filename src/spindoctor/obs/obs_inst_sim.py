@@ -158,7 +158,7 @@ class OopsGeometry:
     """Each ellipsoid body's oops names, keyed by the upper-cased body name."""
 
     ring: OopsRingNames | None = None
-    """The ring system's oops names, or None for a scene without a ring system oops holds."""
+    """The ring system's oops names, or None when oops cannot hold the scene's ring system."""
 
 
 @dataclasses.dataclass(frozen=True)

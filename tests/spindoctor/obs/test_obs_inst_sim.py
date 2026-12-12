@@ -740,7 +740,7 @@ def _worst_edge_error_px(obs: ObsSim, scene: dict[str, Any], projection: RingPro
 
 
 def test_a_scene_without_a_ring_planet_has_no_ring_key() -> None:
-    """A ring system with no planet does not register a ring plane in oops."""
+    """A ring system without a planet does not register a ring plane in oops."""
     obs = ObsSim.from_file(
         'sim://no_planet', sim_params=_ring_scene('mixed_content/saturn_rings_wac.yaml')
     )
