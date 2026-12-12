@@ -2074,99 +2074,86 @@ separation from where the navigator predicts it, and the recovered error follows
 half separation to 1.00 px at 2 px; at 4 px the navigator fails. The amplitudes are a
 characterization range, not a published pointing-stability figure.
 
-Ring thickness is swept on the base scene ``a_ring_low_opening``, the committed scene seen
-closest to the ring plane whose ring answer is good at zero thickness: the ring plane is
-2.5 degrees open, and at zero thickness the ring-edge fit lands 0.93 to 0.96 px from the
-planted offset on four noise draws, at medium tier. The renderer uses the system thickness
-(``ring_system.thickness_km``) as a lower limit on two elevations above the plane, the
-thickness inclination, whose sine is T / (2 R), with R the largest outer edge of any
-feature. It draws the plane at the larger of the observer's opening angle B and the
-inclination, and it lights the plane at the larger of the Sun's elevation and the
-inclination. Saturn's rings are about 30 m thick, so with R of 140,000 km the thickness
-inclination is about 0.000006 degrees, and the thickness changes only a frame seen or lit
-that close to the plane. A ring 30 m thick also spans less than a pixel vertically in any
-frame coarser than 30 m per pixel.
+The observer's opening angle above the ring plane is swept on the base scene
+``a_ring_low_opening``, a lit A ring scene committed at 2.5 degrees. The sweep walks the
+opening angle over 11 values from 0.25 to 5 degrees, four noise draws each, with the ring
+thickness left out, so the plane has zero thickness and the navigator predicts at the same
+opening angle the frame is drawn at. The scene's Sun is fixed by its illumination and phase
+angles, so its elevation above the plane follows the observer: 10.25 degrees at an opening
+angle of 0.25 degrees, 12.0 degrees at 2.5, and 13.93 degrees at 5. The Sun is above the
+plane at every value. Saturn's rings are about 30 m thick, which changes the drawn plane only
+within about 0.000006 degrees of edge-on, so the thickness is not the axis this sweep needs.
 
-The sweep therefore uses the thickness to draw the plane more open than the navigator
-predicts. It walks the thickness over 13 values from 0 to 5000 km, four draws each. The
-scene's ring-plane pixel is 1 km, so its largest outer edge is at 14,047 km, and the
-thickness inclination reaches the scene's opening angle at a thickness of 2 R sin B,
-1225.5 km. The scene's Sun is 12.0 degrees above the plane, above the largest inclination
-of the grid (10.25 degrees at 5000 km), so only the observer's limit acts. Up to 1200 km
-the frame is the zero-thickness frame: the same error and confidence on every draw. Above
-1225.5 km each thickness is an opening-angle error, the drawn angle less the 2.5 degrees
-the navigator predicts, which the table lists.
+Only the ring-edge fit answers on this scene. The ring annulus fit gives no answer at any
+opening angle, and the fused result is a success at medium tier at every value.
 
-.. figure:: _figures/ring_thickness.png
+.. figure:: _figures/ring_opening_angle.png
    :width: 100%
-   :alt: ring-edge offset error and confidence against ring thickness
+   :alt: ring-edge offset error and confidence against the observer opening angle
 
    The ring-edge fit's error from the planted offset, and its confidence, against the
-   system thickness, one point per noise draw. Open markers are draws on which the fused
-   answer failed. The dashed line is the thickness at which the thickness inclination
-   reaches the scene's opening angle. The error axis is logarithmic.
+   observer's opening angle, one point per noise draw. The error axis is logarithmic.
 
-.. list-table:: Ring-edge answer against ring thickness and opening-angle error (four draws per value)
+.. list-table:: Ring-edge answer against the observer's opening angle (four draws per value)
    :header-rows: 1
-   :widths: 15 20 20 15 30
+   :widths: 25 25 25 25
 
-   * - Thickness (km)
-     - Opening-angle error (degrees)
+   * - Opening angle (degrees)
      - Error (px)
      - Confidence
      - Fused status and tier
-   * - 0 to 1200 (six values)
-     - 0
+   * - 0.25
+     - 28.8 to 28.9
+     - 0.735
+     - success, medium
+   * - 0.5
+     - 27.7 to 27.8
+     - 0.733
+     - success, medium
+   * - 0.75
+     - 28.4
+     - 0.734
+     - success, medium
+   * - 1.0
+     - 28.4
+     - 0.734
+     - success, medium
+   * - 1.25
+     - 27.6 to 28.1
+     - 0.733
+     - success, medium
+   * - 1.5
+     - 0.46 to 0.48
+     - 0.679
+     - success, medium
+   * - 2.0
+     - 0.89 to 0.93
+     - 0.680
+     - success, medium
+   * - 2.5
      - 0.93 to 0.96
      - 0.682
      - success, medium
-   * - 1250
-     - 0.05
-     - 22.2 to 22.5
-     - 0.725 to 0.726
+   * - 3.0
+     - 0.95 to 0.97
+     - 0.685
      - success, medium
-   * - 1300
-     - 0.15
-     - 11.3 to 20.1
-     - 0.653 to 0.669
+   * - 4.0
+     - 0.76 to 0.78
+     - 0.691
      - success, medium
-   * - 1400
-     - 0.36
-     - 66.6 to 67.6
-     - 0.575 to 0.577
+   * - 5.0
+     - 0.45 to 0.46
+     - 0.699
      - success, medium
-   * - 1600
-     - 0.76
-     - 68.0 to 72.9
-     - 0.576 to 0.585
-     - success, medium
-   * - 2000
-     - 1.58
-     - 96.2 to 101.0
-     - 0.557 to 0.565
-     - failed
-   * - 3000
-     - 3.63
-     - 69.7 to 70.8
-     - 0.645 to 0.647
-     - failed
-   * - 5000
-     - 7.75
-     - 60.9 to 72.2
-     - 0.666 to 0.672
-     - failed
 
-The ring-edge fit is the only ring technique that answers on this scene, at every
-thickness; the annulus fit does not answer here. Its answer does not degrade gradually
-with the opening-angle error. An error of 0.05 degrees moves it 22 px, an error of 0.36
-degrees 67 px, and from 1.58 degrees the fused status is failed on every draw. The grid
-has no point between zero error and 0.05 degrees, so the sweep does not show how small an
-error the fit tolerates. The hazard is the band from 0.05 to 0.76 degrees: the frame is
-reported as a success at medium tier, with a confidence of 0.58 to 0.73 against 0.68 at
-zero error, and the answer is 11 to 73 px wrong. The confidence does not signal the loss.
-The navigator takes the opening angle from the frame's geometry, so on a plane seen
-2.5 degrees open, an error in that geometry of a twentieth of a degree is enough to put
-the ring-edge answer tens of pixels off.
+Navigability by ring edges changes between 1.25 and 1.5 degrees. At 1.5 degrees and above
+the fit lands within 1 px of the planted offset. At 1.25 degrees and below it lands 27.6 to
+28.9 px off, an error that is nearly constant over that range. The confidence does not
+signal the loss: it is 0.733 to 0.735 on the frames that are 28 px wrong and 0.679 to 0.699
+on the frames that are right, and the fused result is a success at medium tier on all of
+them. The sweep steps the opening angle in 0.25 degree increments, so it places the change
+only between the two values.
 
 Calibrated path
 ---------------
