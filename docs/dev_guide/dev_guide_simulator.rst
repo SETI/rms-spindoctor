@@ -2725,6 +2725,8 @@ point masses, never pre-spread-then-convolved), a floor scene's rendered star
 sigma equals the navigator's configured sigma exactly and the only residual is
 the one the scene plants elsewhere.
 
+.. _dev_guide_simulator_limb_bias_harness:
+
 Limb-bias harness
 =================
 
@@ -2739,179 +2741,18 @@ the renderer shows up as a bias.
 The harness refuses a scene whose body model is the simulated one. A polyhedral mesh body
 builds only the simulated body model, which uses the renderer's own rasterizer, so
 ``require_production_body_models`` raises a ``ValueError`` for that scene in both the
-navigation measurement and the silhouette comparison. A bias reported by the harness
-therefore comes from the production prediction.
+navigation measurement and the silhouette comparison. Without the refusal, the prediction
+and the rendered frame would share one outline routine, and a placement error in it would
+cancel out of the measurement. A bias reported by the harness therefore comes from the
+production prediction.
 
 The phase sweep covers 0 to 60 degrees and then 90, 120, and 135 degrees. The probe is a
-160 px sphere lit from 25 degrees. For a sphere planted at (0.3, 0.3) px, each phase was
-measured on 24 draws (the scene seed, ``random_seed`` 101 to 1515 in steps of 101, and
-``noise_seed`` 2101 to 2808 in steps of 101, with detector noise on). The mean signed error
-in ``(dv, du)`` and the spread of each axis over the draws are:
-
-.. list-table::
-   :header-rows: 1
-
-   * - Phase
-     - Mean ``dv`` error (px)
-     - ``dv`` spread (px)
-     - Mean ``du`` error (px)
-     - ``du`` spread (px)
-   * - 60 degrees
-     - -0.317
-     - 0.006
-     - -0.017
-     - 0.027
-   * - 90 degrees
-     - -0.323
-     - 0.007
-     - -0.004
-     - 0.037
-   * - 120 degrees
-     - -0.318
-     - 0.028
-     - 0.122
-     - 0.085
-   * - 135 degrees
-     - -0.320
-     - 0.010
-     - 0.179
-     - 0.034
-
-These values describe one planted offset. The limb fit's error at high phase depends on the
-planted sub-pixel offset, so the table for one offset does not give the error for another.
-The same 24 draws were repeated at 30, 90, and 135 degrees for six planted offsets. The
-planted offset, the mean signed error, and the spread over the draws are:
-
-.. list-table::
-   :header-rows: 1
-
-   * - Phase
-     - Planted ``(dv, du)`` (px)
-     - Mean ``dv`` error (px)
-     - ``dv`` spread (px)
-     - Mean ``du`` error (px)
-     - ``du`` spread (px)
-   * - 30 degrees
-     - (0, 0)
-     - -0.241
-     - 0.002
-     - 0.221
-     - 0.010
-   * - 30 degrees
-     - (0.3, 0)
-     - -0.288
-     - 0.004
-     - 0.122
-     - 0.006
-   * - 30 degrees
-     - (-0.3, 0)
-     - -0.467
-     - 0.017
-     - 0.078
-     - 0.013
-   * - 30 degrees
-     - (0, 0.3)
-     - -0.211
-     - 0.026
-     - 0.331
-     - 0.019
-   * - 30 degrees
-     - (0, -0.3)
-     - -0.240
-     - 0.012
-     - 0.187
-     - 0.007
-   * - 30 degrees
-     - (0.3, 0.3)
-     - -0.300
-     - 0.018
-     - 0.091
-     - 0.021
-   * - 90 degrees
-     - (0, 0)
-     - -0.017
-     - 0.010
-     - 0.109
-     - 0.015
-   * - 90 degrees
-     - (0.3, 0)
-     - -0.305
-     - 0.003
-     - 0.090
-     - 0.003
-   * - 90 degrees
-     - (-0.3, 0)
-     - -0.588
-     - 0.007
-     - 0.035
-     - 0.004
-   * - 90 degrees
-     - (0, 0.3)
-     - -0.048
-     - 0.002
-     - 0.512
-     - 0.030
-   * - 90 degrees
-     - (0, -0.3)
-     - -0.017
-     - 0.003
-     - 0.291
-     - 0.002
-   * - 90 degrees
-     - (0.3, 0.3)
-     - -0.323
-     - 0.007
-     - -0.004
-     - 0.037
-   * - 135 degrees
-     - (0, 0)
-     - -0.496
-     - 0.084
-     - 0.160
-     - 0.049
-   * - 135 degrees
-     - (0.3, 0)
-     - -0.390
-     - 0.010
-     - 0.203
-     - 0.021
-   * - 135 degrees
-     - (-0.3, 0)
-     - -0.511
-     - 0.010
-     - 0.095
-     - 0.025
-   * - 135 degrees
-     - (0, 0.3)
-     - -0.450
-     - 0.155
-     - 0.191
-     - 0.269
-   * - 135 degrees
-     - (0, -0.3)
-     - -0.372
-     - 0.007
-     - 0.261
-     - 0.045
-   * - 135 degrees
-     - (0.3, 0.3)
-     - -0.320
-     - 0.010
-     - 0.179
-     - 0.034
-
-At 30 degrees the mean error ranges from -0.47 to -0.21 px in ``dv`` and from +0.08 to
-+0.33 px in ``du``. At 90 degrees it ranges from -0.59 to -0.02 px in ``dv`` and from -0.004
-to +0.51 px in ``du``. At 135 degrees it ranges from -0.51 to -0.32 px in ``dv`` and from
-+0.10 to +0.26 px in ``du``. The spread over the draws is at most 0.04 px at 30 and
-90 degrees. At 135 degrees it is at most 0.16 px in ``dv`` and 0.27 px in ``du``, both for
-the planted offset (0, 0.3). All 24 draws of each case return a result, and the noise-free
-draw of each case is not flagged spurious. The causes of the dependence on the planted
-offset have not been established.
+160 px sphere lit from 25 degrees. The measured results are in
+:ref:`simulator_report_limb_bias`.
 
 The test ``test_limb_bias_at_high_phase_stays_in_its_measured_band`` holds the signed
-error of the scene's own noise-free draw to a band around each range of the first table,
-with a margin of the larger of 0.05 px and a fifth of the spread. The test
+error of the scene's own noise-free draw to a band around each measured range, with a
+margin of the larger of 0.05 px and a fifth of the spread. The test
 ``test_limb_bias_at_90_degrees_depends_on_the_planted_offset`` applies the same rule to
 three other planted offsets at 90 degrees.
 
