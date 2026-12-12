@@ -436,7 +436,7 @@ a regression test, and each also shows where the veto's coverage ends:
   extreme mesh-vs-ellipsoid shape mismatch (``mesh_lumpiness`` 0.7, a
   non-ellipsoidal relief of 8.75% of the radius RMS) the disc correlation and
   the limb fit lock onto the mismatched model. Over mesh seeds 0 to 12 the
-  veto fires on 1 to 5 of the 13 shapes, depending on the noise draw, and
+  veto fires on 1 to 4 of the 13 shapes, depending on the noise draw, and
   reports each one ``conflicted``, with the status reason
   ``body_shape_lock_suspect``. On such a shape the pose-free blob, which does
   not chase the shape, sits pixels from the consensus, and its separation clears
@@ -447,13 +447,14 @@ a regression test, and each also shows where the veto's coverage ends:
   each other, and the veto plays no part. On the remaining shapes the blob
   either carries the result itself at low confidence or is displaced together
   with the lock, so the disagreement the veto reads never appears. One shape
-  ends a success 11.7 px off at 0.91 confidence on every one of 25 noise draws,
-  and two others end successes 5.4 and 6.4 px off at 0.69 confidence on 12 of
-  them, each carried by the disc correlation. Those wrong results are a known
+  ends a success 11.3 to 11.7 px off at 0.63 to 0.91 confidence on every one of
+  25 noise draws, and two others end successes 5.3 to 5.4 px off at 0.68 to 0.92
+  confidence on every draw and 6.4 to 6.5 px off at 0.69 confidence on 5 of them,
+  each carried by the disc correlation. Those wrong results are a known
   gap, held by a strict expected-failure test until the veto catches them. The
   sweep's own walk uses a typical shape (``mesh_seed`` 4, chosen by its
   silhouette mismatch). On every one of 25 noise draws its extreme step is a
-  0.40-confidence success 4.7 px off, carried by the blob. Its clean
+  0.40-confidence success 4.65 px off, carried by the blob. Its clean
   (zero-relief) step recovers
   the planted offset sub-pixel and stays a success, so the veto doesn't blanket
   the walk.

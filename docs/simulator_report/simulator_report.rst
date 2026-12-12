@@ -2086,10 +2086,10 @@ term is meant to capture.
 
    Recovered-offset error (red) and fused confidence (blue) vs rendered mesh
    lumpiness for one mesh realization (``mesh_seed`` 4), with the prediction
-   pinned to the zero-relief limit. On this shape the error grows from 0.06 px
-   to 5.2 px at lumpiness 0.7. It holds at 2.89 px from lumpiness 0.4 to 0.6
-   and rises at every other step. The confidence holds at 0.99 through
-   lumpiness 0.2, falls step by step from 0.82 to 0.74, and ends at 0.40, where
+   pinned to the zero-relief limit. On this shape the error grows from 0.10 px
+   to 4.65 px at lumpiness 0.7. It rises at every step but one, falling from
+   3.99 px at lumpiness 0.5 to 3.84 px at 0.6. The confidence holds at 0.99
+   through lumpiness 0.5, falls to 0.74 at 0.6, and ends at 0.40, where
    the blob carries a success. The shape-lock veto doesn't fire on this shape.
    Which of these behaviors hold for other shapes is set out below the figure.
 
@@ -2097,42 +2097,45 @@ The walk is a single realization. The scene's ``mesh_seed`` follows a rule fixed
 before any navigation: among seeds 0 to 12, the one whose silhouette at
 lumpiness 0.7 has the median mismatch with the predicted smooth silhouette (see
 the scene file). It is a typical shape, chosen without regard to how it
-navigates. On it the error is 0.06, 0.67, 1.26, 1.89, 2.89, 2.89, 2.89, and
-5.25 px at lumpiness 0.0 through 0.7 (2026-11-17 measurement). At lumpiness 0.6
-it falls by less than a thousandth of a pixel. The fused confidence is 0.99
-through lumpiness 0.2, a 1.3 px error, then 0.82, 0.79, 0.77, and 0.74, and it
-ends at 0.40 at 0.7. Every step reports ``success``. At 0.7 the disc and limb
+navigates. On it the error is 0.10, 0.87, 1.81, 2.75, 3.55, 3.99, 3.84, and
+4.65 px at lumpiness 0.0 through 0.7 (2026-12-12 measurement). At lumpiness 0.6
+it falls by 0.15 px. The fused confidence is 0.99 through lumpiness 0.5, a
+4.0 px error, then 0.74 at 0.6, and it ends at 0.40 at 0.7. Over 25 noise draws
+the error at lumpiness 0.7 is 4.65 px on every draw. At 0.6 the confidence is
+0.73 to 0.74 (3.84 to 3.86 px off) on 23 draws and 0.99 (4.34 to 4.35 px off) on 2. Every step reports ``success``. At 0.7 the disc and limb
 lock onto the mismatched shape and the pose-free blob carries the fused result.
 
 The same walk over mesh seeds 0 to 12 separates what holds for every shape from
-what belongs to one realization (2026-11-17 measurement, one noise draw):
+what belongs to one realization (2026-12-12 measurement, one noise draw):
 
-- Every walk starts 0.06 px off and ends 2.7 to 12.7 px off at lumpiness 0.7.
-  The error never falls from one step to the next on 6 of the 13 shapes
-  (seeds 2, 5, 7, 9, 10, and 12). On the other 7 it rises and falls between
-  steps, and at about half of those falls the primary technique changes
+- Every walk starts 0.10 px off and ends 1.6 to 13.7 px off at lumpiness 0.7.
+  The error never falls from one step to the next on 4 of the 13 shapes
+  (seeds 2, 7, 10, and 11). On the other 9 it rises and falls between
+  steps, and at 9 of the 15 falls the primary technique changes
   among the disc, the limb, and the blob.
-- On 12 of the 13 walks the confidence dips at least 0.3 below the clean
-  step's 0.99 somewhere; the smallest of those dips is seed 9's, 0.37. Seed 7
-  dips only 0.10, to 0.89 at lumpiness 0.7, while 5.1 px off. Twelve of the
-  13 walks also report a confidence of 0.98 or more at some mismatched step,
-  so the confidence doesn't track the error step by step. On 6 of them every
-  such step is within 1.9 px of the planted offset. The other 6 (seeds 2, 3,
-  6, 7, 9, and 10) report such a confidence at a step 1.99 to 7.71 px off.
+- On all 13 walks the confidence dips at least 0.3 below the clean
+  step's 0.99 somewhere; 11 of them dip at least 0.47, and the smallest dips
+  are seed 7's, 0.31, and seed 10's, 0.32. Twelve of the
+  13 walks report a confidence of 0.98 or more at some mismatched step,
+  so the confidence doesn't track the error step by step. On 5 of them every
+  such step is within 1.5 px of the planted offset (seeds 0, 1, 6, 7, and 11).
+  The other 7 (seeds 2, 3, 4, 5, 9, 10, and 12) report such a confidence at a
+  step 2.29 to 7.79 px off.
 - At lumpiness 0.7 the shape-lock veto reports 1 of the 13 shapes
-  ``conflicted`` (seed 5; see
-  :doc:`/dev_guide/dev_guide_orchestrator_ensemble`). A second shape (seed 2)
-  also ends ``conflicted``, but because its disc and limb disagree with each
-  other, and the veto plays no part. The other 11 end in a ``success``. Eight
-  of them are carried by the blob at 0.40 confidence, and seed 9 ends at 0.62.
-  Seed 7 ends at 0.89, 5.1 px off. Seed 10 ends a 0.91-confidence success
-  12.7 px off: its blob is displaced along with the disc lock, so the blob
-  agrees with the shape-locked disc. This confident wrong result is a known
-  gap in the veto. The strict expected-failure test holds it on seed 10
-  at lumpiness 0.6, where the frame ends a 0.97-confidence success 10.9 px
-  off on every noise draw tried, until the veto catches it. On the noise draw before the simulator drew shot noise pixel
-  by pixel, the veto fired on 3 of the 13 shapes, so these counts are one
-  draw's measurement.
+  ``conflicted`` (seed 11; see
+  :doc:`/dev_guide/dev_guide_orchestrator_ensemble`). The other 12 end in a
+  ``success``. Six of them are carried by the blob at 0.40 confidence, and the
+  others end between 0.42 and 0.91 confidence. Seed 7 ends at 0.90, 5.35 px off.
+  Seed 10 ends a 0.91-confidence success 11.7 px off: its blob is displaced
+  along with the disc lock, so the blob agrees with the shape-locked disc. This
+  confident wrong result is a known gap in the veto. The strict
+  expected-failure test holds it on seed 10 at lumpiness 0.6, where the frame
+  ends a success 10.7 to 11.0 px off at 0.67 to 0.97 confidence on every noise
+  draw tried, until the veto catches it. Over 25 noise draws the veto fires on
+  1 to 4 of the 13 shapes per draw (seeds 1, 5, 6, 8, 11, and 12), so these
+  counts are one draw's measurement. Seed 2 also ends ``conflicted`` on 20 of
+  the 25 draws, but because its disc and limb disagree with each other, and the
+  veto plays no part.
 
   .. The veto gap is tracked as issue #790.
 
@@ -2166,20 +2169,22 @@ limb fit:
 
    Pinned-limb recovered-offset error vs the predicted pose's disagreement with
    the true (rendered) pose (a tumble about the body's long axis). The limb's
-   error climbs from 0.17 px at the true pose to 5.4 px at a 75 deg disagreement.
-   At 10 and 55 deg (the dashed lines) the pinned limb self-flags spurious and
-   the frame fails, so no line joins the three points it does read.
+   error is 0.38 px at the true pose and 0.83 px at 10 deg. At 55 and 75 deg (the
+   dashed lines) the pinned limb self-flags spurious and the frame fails, so no
+   line joins the three points it does read.
 
-The limb error climbs from 0.17 px at the true pose through 1.26 px at 20 deg
-of disagreement to 5.39 px at 75 deg (2026-11-17 measurement), still reporting
-``success`` at 0.55-0.62 confidence. At 10 and 55 deg of disagreement the limb
-self-flags spurious and the frame fails, so the error there is not plotted.
-Which steps self-flag depends on the noise draw: on the draw before the
-simulator drew shot noise pixel by pixel, only the 55 deg step did.
+The limb error is 0.38 px at the true pose, 0.83 px at 10 deg of disagreement,
+and 0.78 px at 20 deg (2026-12-12 measurement), reporting ``success`` at
+0.48 to 0.68 confidence. At 55 and 75 deg of disagreement the limb self-flags
+spurious and the frame fails on this noise draw, so the error there is not
+plotted. Which steps self-flag depends on the noise draw: over 25 noise draws
+the limb reads the first three steps on every draw (0.38 to 0.39, 0.81 to 0.83,
+and 0.76 to 0.78 px), reads the 55 deg step on 6 draws (4.64 to 4.69 px off),
+and reads the 75 deg step on 8 draws (3.63 to 3.83 px off).
 A wrong in-plane roll degrades the limb far more
-sharply: a 20 deg roll puts it 19.9 px off, and there it does self-flag
-spurious (2026-11-17 measurement). The pose-free blob centroid, by contrast,
-stays within 0.66 px on the same wrong-pose body. This body's relief is low (``mesh_lumpiness`` 0.1), so its
+sharply: a 20 deg roll puts it 3.45 px off (2026-12-12 measurement). The
+pose-free blob centroid, by contrast,
+stays within 0.05 px of the planted offset on the same wrong-pose body. This body's relief is low (``mesh_lumpiness`` 0.1), so its
 shape is mostly the scene's triaxial ellipsoid, and its lit-weighted centroid
 barely moves under rotation. This is the behavior the ``test_sim_irregular_pose``
 per-technique test pins: on a wrong-pose body the

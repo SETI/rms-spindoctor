@@ -636,8 +636,8 @@ What it cannot do
   mitigation. Closing the gap it documents requires ensemble work (consuming
   declared model-error bars, cross-technique vetoes). The body-witness veto
   closes part of the shape-mismatch mode: at the irregularity sweep's extreme
-  step it declines 1 to 5 of 13 irregular shapes per noise draw, but some of
-  the others still end disc-carried successes 5.4 to 11.7 px wrong at 0.69 to
+  step it declines 1 to 4 of 13 irregular shapes per noise draw, but some of
+  the others still end disc-carried successes 5.3 to 11.7 px wrong at 0.63 to
   0.92 confidence. It does not close the haze mode: in
   ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
   7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other

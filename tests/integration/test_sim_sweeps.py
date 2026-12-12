@@ -361,7 +361,7 @@ def test_star_rotation_sweep_recovers_roll() -> None:
 _CONFIDENT = 0.9
 # This walk dips 0.59 below the clean step's confidence on each of 9 noise draws; the
 # bound is about half that.  Over mesh seeds 0 to 12, 11 dip 0.47 or more, seed 7 dips
-# 0.30, and seed 10 only 0.08.  Measured 2026-12-03 with the body drawn as Janus.
+# 0.31, and seed 10 0.32.  Measured 2026-12-12 with the ray-cast prediction.
 _IRREGULARITY_MIN_CONFIDENCE_DROP = 0.3
 
 
@@ -369,14 +369,14 @@ _IRREGULARITY_MIN_CONFIDENCE_DROP = 0.3
 def test_irregularity_sweep_starts_matched() -> None:
     """At zero relief the fused recovery stays sub-half-pixel.
 
-    The fused offset precision-weights the disc correlation (0.073 px off
-    here) against the limb DT fit (which carries the documented gradient-peak/model
-    offset and, fitting only the lit limb, is 0.32 to 0.33 px off here).  With the
+    The fused offset precision-weights the disc correlation (0.067 to 0.073 px
+    off here) against the limb DT fit (which carries the documented gradient-peak/model
+    offset and, fitting only the lit limb, is 0.35 to 0.36 px off here).  With the
     per-technique model-error floors, both report comparable sigmas, so the fused
     value is their blend rather than whichever technique used to claim the
     tighter covariance; the bound reflects that blend, not a single
     technique's floor.  A single-draw tripwire: over 9 noise draws the error is
-    0.104 to 0.106 px.
+    0.102 to 0.108 px.
     """
     rows = _rows('irregularity_shape_mismatch')
     assert rows[0].offset_error_px is not None
@@ -386,12 +386,12 @@ def test_irregularity_sweep_starts_matched() -> None:
 def test_irregularity_sweep_bias_grows() -> None:
     """Shape mismatch grows the recovered centroid bias as relief increases.
 
-    On the scene's own draw this realization ends 4.7 px off, carried by the
-    pose-free blob.  Mesh seeds 0 to 12 end 2.0 to 13.3 px off (seeds 9 and 3 the
-    least, at 2.02 and 2.09 px), and the error never falls between steps on 4 of them
+    On the scene's own draw this realization ends 4.65 px off, carried by the
+    pose-free blob.  Mesh seeds 0 to 12 end 1.6 to 13.7 px off (seeds 3 and 9 the
+    least, at 1.63 and 2.02 px), and the error never falls between steps on 4 of them
     (seeds 2, 7, 10, and 11).  This realization's error falls once, from 3.99 px at
-    lumpiness 0.5 to 3.83 px at 0.6.  A single-draw tripwire: over 9 noise draws the
-    last step is 4.65 to 4.66 px off, carried by the blob, on every draw.
+    lumpiness 0.5 to 3.84 px at 0.6.  A single-draw tripwire: over 9 noise draws the
+    last step is 4.65 px off, carried by the blob, on every draw.
     """
     rows = _rows('irregularity_shape_mismatch')
     assert rows[-1].offset_error_px is not None
@@ -409,8 +409,8 @@ def test_irregularity_sweep_confidence_drops() -> None:
     own draw this walk dips 0.59, to 0.40 at lumpiness 0.7, where the pose-free blob
     carries the step, and it dips 0.59 on each of 9 noise draws, so a failure here
     means the walk changed, and the population is what to measure next.  The dip does
-    not hold for every shape: 11 of mesh seeds 0 to 12 dip 0.47 or more, seed 7 dips
-    0.30, and seed 10 dips only 0.08, staying at 0.91 or more while its error grows to
+    not hold equally for every shape: all 13 of mesh seeds 0 to 12 dip 0.3 or more, 11 of
+    them 0.47 or more, while seed 7 dips 0.31 and seed 10 dips 0.32 as its error grows to
     11.7 px.
 
     Falling that far at every mismatched step holds on none of the seeds, from
@@ -428,10 +428,10 @@ def test_irregularity_sweep_extreme_step_is_not_a_confident_success() -> None:
 
     At lumpiness 0.7 this realization's disc and limb lock onto the mismatched
     shape.  On the scene's own draw the pose-free blob carries the step, a
-    0.40-confidence success 4.7 px off.  The veto's rate over shapes is asserted on
+    0.40-confidence success 4.65 px off.  The veto's rate over shapes is asserted on
     the population in ``test_sim_irregularity_population``, and so is the wrong lock
     this tripwire guards on this one shape.  Over 9 noise draws the step is a
-    0.40-confidence success 4.65 to 4.66 px off, carried by the blob, on every draw.
+    0.40-confidence success 4.65 px off, carried by the blob, on every draw.
     """
     rows = _rows('irregularity_shape_mismatch')
     extreme = rows[-1]
@@ -451,7 +451,7 @@ def test_irregularity_sweep_clean_step_still_succeeds() -> None:
 def test_pose_disagreement_starts_clean() -> None:
     """With the predicted pose agreeing, the limb recovers the planted offset.
 
-    A single-draw tripwire: over 25 noise draws the error is 0.33 to 0.35 px.
+    A single-draw tripwire: over 25 noise draws the error is 0.38 to 0.39 px.
     """
     rows = _rows('pose_disagreement')
     assert rows[0].status == 'success'
@@ -459,11 +459,11 @@ def test_pose_disagreement_starts_clean() -> None:
     assert rows[0].offset_error_px < 1.0
 
 
-# Measured on 25 noise draws with the body drawn as Janus.  The pinned limb never flags
-# the 35 and 45 deg steps, which read 0.33 to 0.35 and 0.83 to 0.86 px off.  It flags
-# the 55 deg step on 18 draws, the 90 deg step on 20, and the 110 deg step on 18.  On
-# the draws where the limb reads those steps, the errors are 3.02, 4.66 to 9.40, and
-# 3.68 to 3.96 px.
+# Measured on 25 noise draws with the body drawn as Janus and the ray-cast prediction.
+# The pinned limb never flags the 35, 45, and 55 deg steps, which read 0.38 to 0.39,
+# 0.81 to 0.83, and 0.76 to 0.78 px off.  It flags the 90 deg step on 19 draws and the
+# 110 deg step on 17.  On the draws where the limb reads those steps, the errors are
+# 4.64 to 4.69 px (6 draws) and 3.63 to 3.83 px (8 draws).
 _POSE_ALWAYS_READ = (35.0, 45.0)
 
 
