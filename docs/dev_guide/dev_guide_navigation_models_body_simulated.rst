@@ -124,9 +124,10 @@ On ``saturn_ring_shadow_wac`` D is 2.2e7 pixels, and the SATURN limb altitude mo
 median of 0.002 px relative to the same frame with the camera at ``1e5`` pixels. A ring
 system with ``projection: perspective`` is a pinhole camera in the renderer too, so it
 takes its own focal length, ``range_km`` over ``km_per_pixel``, and oops matches the
-renderer's map to rounding. Every body sits its distance from the camera along the line of
-sight through its pixel, which is where the ring center sits, so the planet's center is the
-ring center. The planet's pole is turned by the same rotation that tips the ring pole toward
+renderer's map to rounding. The planet that carries the ring system sits its distance from
+the camera along the line of sight through its pixel, which is where the ring center sits, so
+the planet's center is the ring center. Every other body sits at its depth along the
+unnormalized ray through its pixel, as in a frame without rings. The planet's pole is turned by the same rotation that tips the ring pole toward
 the ring center's line of sight, so the two poles agree off the boresight as on it.
 
 The production model assumes the Lambert law. A body drawn with another law (the default

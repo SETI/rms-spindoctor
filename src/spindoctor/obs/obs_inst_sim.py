@@ -249,9 +249,10 @@ def build_oops_geometry(
     every body's distance; a ring system with a perspective projection takes its own
     focal length.  A ring system whose frame needs a camera past the largest distance
     oops can place is left out (see ``supported_ring_system``), and the frame keeps the
-    simulated ring model.  A body sits its distance from the camera along the line of
-    sight through its pixel, as the ring center does, and the planet that carries the
-    ring has its pole turned with the ring pole.
+    simulated ring model.  The planet that carries the ring sits its distance from the
+    camera along the line of sight through its pixel, as the ring center does, and has its
+    pole turned with the ring pole; every other body sits at its depth along the pixel's
+    unnormalized ray.
 
     Parameters:
         nav_params: The navigator's view of the scene.
@@ -333,12 +334,17 @@ def build_oops_geometry(
         distance = distances[index]
         center_v = body.center_v if body.center_v is not None else size_v / 2.0
         center_u = body.center_u if body.center_u is not None else size_u / 2.0
-        # The body sits `distance` from the camera along the line of sight through its
-        # pixel, the placement the ring center takes.
-        sight = np.array(
-            [(center_u - size_u / 2.0) * scale, (center_v - size_v / 2.0) * scale, 1.0]
-        )
-        position = distance * sight / np.linalg.norm(sight)
+        offset_u = (center_u - size_u / 2.0) * scale
+        offset_v = (center_v - size_v / 2.0) * scale
+        is_ring_planet = ring is not None and name.upper() == str(ring.planet).upper()
+        if is_ring_planet:
+            # The ring planet sits `distance` from the camera along the line of sight through
+            # its pixel, the placement the ring center takes, so the two coincide.
+            sight = np.array([offset_u, offset_v, 1.0])
+            position = distance * sight / np.linalg.norm(sight)
+        else:
+            # Every other body sits at its depth along the pixel's unnormalized ray.
+            position = np.array([offset_u * distance, offset_v * distance, distance])
         body_id = f'SIM{number}_BODY{index}'
         light_id = f'SIM{number}_LIGHT{index}'
         LinearPath((tuple(position), velocity), 0.0, 'SSB', frame=camera_id, path_id=body_id)
@@ -359,7 +365,7 @@ def build_oops_geometry(
         LinearPath((tuple(light), velocity), 0.0, 'SSB', frame=camera_id, path_id=light_id)
         Body(light_id, light_id, camera_id)  # type: ignore[no-untyped-call]
         pole, axis_b, axis_c = _body_axes(body)
-        if ring is not None and name.upper() == str(ring.planet).upper():
+        if ring is not None and is_ring_planet:
             # The ring pole follows the line of sight to the ring center, so the planet
             # that carries the ring turns with it.
             turn = ring_frame_rotation(ring, scale, size_v, size_u)

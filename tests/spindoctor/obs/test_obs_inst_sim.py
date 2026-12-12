@@ -940,6 +940,37 @@ def test_an_off_axis_perspective_planet_and_ring_share_a_center_and_a_pole() -> 
     assert np.allclose(planet_pole, ring_pole, atol=1.0e-9)
 
 
+def test_a_body_that_is_not_the_ring_planet_sits_along_its_unnormalized_ray() -> None:
+    """A second body's oops position is its depth along the pixel's unnormalized ray."""
+    scene = _ring_scene('dense_rings/huygens_gap_catalog.yaml', planet='SATURN')
+    planet = {
+        'name': 'SATURN',
+        'center_v': 9743.98,
+        'sub_observer_lat_deg': 18.0,
+        'rotation_z': 171.0,
+        'center_u': -57776.427,
+        'semi_a_px': 30000.0,
+        'semi_b_px': 30000.0,
+        'semi_c_px': 30000.0,
+        'range_km': 333000.0,
+        'km_per_pixel': 2.0,
+        'illumination_angle': 86.921925,
+        'phase_angle': 40.0,
+    }
+    moon = dict(planet, name='MIMAS', center_v=-20000.0, center_u=30000.0, semi_a_px=8.0)
+    moon.update(semi_b_px=8.0, semi_c_px=8.0, range_km=200.0, km_per_pixel=1.0)
+    scene['bodies'] = [planet, moon]
+    obs = ObsSim.from_file('sim://unnormalized_ray', sim_params=scene)
+    body_id = obs._oops_names['MIMAS'].body
+    # The path is registered in the camera frame, so its position needs no turn.
+    position = np.asarray(OopsPath.as_path(body_id).event_at_time(0.0).pos.vals)
+    scale = float(cast(Any, obs.fov).uv_scale.vals[0])
+    size_v, size_u = obs.data.shape
+    assert position[0] / position[2] == pytest.approx((30000.0 - size_u / 2.0) * scale)
+    assert position[1] / position[2] == pytest.approx((-20000.0 - size_v / 2.0) * scale)
+    assert position[2] == pytest.approx(1.0 / scale)
+
+
 _REAL_SATURN_ANNULI = {'SATURN': [(74490.0, 91980.0), (91980.0, 117580.0)]}
 """A slice of the configured real Saturn annuli: the C and B rings, in km."""
 
