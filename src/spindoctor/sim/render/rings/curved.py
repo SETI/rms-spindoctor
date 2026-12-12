@@ -11,7 +11,7 @@ square inside any radius (:meth:`CurvedPixels.area_below`) and the radii the squ
 
 The model is exact for an orthographic view only.  In a perspective view the radius is
 not quadratic, so a pixel is curved there only where the model's span holds the true radius
-at the square's corners, edge midpoints, and center, and reaches no lower than
+at the square's corners, edge midpoints, and center, and extends at least
 :data:`CANDIDATE_REACH_PX` below the pixel's radius; any other pixel keeps the straight
 footprint, which crosses each boundary within its reach of the pixel.
 
