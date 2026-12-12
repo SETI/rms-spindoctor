@@ -8,19 +8,20 @@ navigator's view of the scene alone: the opening angle and node angle of the pub
 ``ring_system.geometry`` set the ring frame's pole and ascending node, the system's range
 and scale place the ring center, and the scene's one Sun lights it.
 
-The scene's renderer draws the rings in an orthographic view, in which every sight line is
-parallel, so a ring's drawn size and shape do not depend on distance.  oops models a pinhole
-camera, in which the sight lines spread from one point, so the nearer parts of the ring plane
-look larger and the projected ring differs slightly from the orthographic drawing.  The two
-agree only when the oops camera is far away, so the observation places the camera far enough
-that the radius oops reads at each pixel matches the renderer's to
+By default the scene's renderer draws the rings in an orthographic view, in which every
+sight line is parallel, so a ring's drawn size and shape do not depend on distance; a ring
+system that sets ``projection: perspective`` is drawn in perspective instead.  oops models
+a pinhole camera, in which the sight lines spread from one point, so the nearer parts of
+the ring plane look larger and the projected ring differs slightly from the orthographic
+drawing.  The two agree only when the oops camera is far away, so the observation places
+the camera far enough that the radius oops reads at each pixel matches the renderer's to
 :data:`RING_EDGE_TOLERANCE_PX`.  A frame that would need a camera farther out than double
-precision can place cannot be matched and keeps the simulated ring model.  A perspective ring
-system is drawn by a pinhole camera in the renderer too, so it takes its own focal length and
-has no such error.  :func:`ring_camera_distance_px` sets how far,
-:func:`supported_ring_system` drops a system whose frame needs a camera beyond what
-double precision can place, and :func:`register_ring_system` places everything in the units
-of the frame's other bodies, which are km.
+precision can place cannot be matched and keeps the simulated ring model.  A perspective
+ring system is drawn by a pinhole camera in the renderer too, so it takes its own focal
+length and has no such error.  :func:`ring_camera_distance_px` sets how far,
+:func:`supported_ring_system` drops a system whose frame needs a camera beyond what double
+precision can place, and :func:`register_ring_system` places everything in the units of
+the frame's other bodies, which are km.
 """
 
 from __future__ import annotations
@@ -55,7 +56,7 @@ __all__ = [
 RING_EDGE_TOLERANCE_PX = 0.01
 """How far, in pixels, the pinhole camera may put the worst ring edge from the renderer's.
 
-The renderer draws an orthographic view and oops a pinhole camera, which differ unless the
+The renderer's default orthographic view and oops's pinhole camera differ unless the
 camera is far away, so this is the mismatch that the camera distance is chosen to stay under."""
 
 MAX_RING_CAMERA_DISTANCE_PX = 1.0e10
@@ -156,9 +157,9 @@ def _pinhole_error_px(
 ) -> float:
     """The largest distance the pinhole camera puts a ring-plane edge from the renderer's.
 
-    The renderer draws an orthographic view, with parallel sight lines, and oops a pinhole
-    camera, with sight lines that spread from one point, so the radii differ unless the
-    camera is far away.  Both projections map a grid of frame points to ring-plane radii, the
+    The renderer's default orthographic view has parallel sight lines, and oops's pinhole
+    camera has sight lines that spread from one point, so the radii differ unless the camera
+    is far away.  Both projections map a grid of frame points to ring-plane radii, the
     renderer's orthographic and oops's pinhole at ``distance`` with the optical axis at the
     frame center, so a ring center off the frame center is included.  The difference of the
     two radii over the orthographic radial gradient is the error in pixels.

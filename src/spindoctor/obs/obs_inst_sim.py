@@ -301,9 +301,9 @@ def build_oops_geometry(
     if ring is not None:
         assert ring.range_km is not None
         assert ring.km_per_pixel is not None
-        # The renderer's ring view is orthographic and oops's camera is a pinhole, which
-        # agree only from far away, so the camera sits far enough out for the ring edges to
-        # match and never nearer than a frame without rings puts it.
+        # By default the renderer's ring view is orthographic and oops's camera is a pinhole,
+        # which agree only from far away, so the camera sits far enough out for the ring edges
+        # to match and never nearer than a frame without rings puts it.
         # A perspective system sits at its own focal length.
         max_scale = min(max_scale, 1.0 / max(1.0, ring_camera_distance_px(ring, size_v, size_u)))
         if ring.geometry.projection == 'perspective':

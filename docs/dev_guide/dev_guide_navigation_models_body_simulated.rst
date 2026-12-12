@@ -100,14 +100,15 @@ scene's. The planet that carries a ring system sits at the
 ring system's ``km_per_pixel``, not the body-shape table's, so its center and the ring center
 coincide; every other body keeps its own scale.
 
-The ring renderer draws an orthographic view: every sight line is parallel, so a ring's
-drawn size and shape do not depend on how far away it is. oops models a pinhole camera: every
-sight line passes through one point, so the nearer parts of the ring plane look larger and the
-projected ring differs slightly from the orthographic drawing. The difference shrinks as the
-camera moves away. It matters because the navigator predicts the rings from oops: wherever the
-radius oops reads at a pixel differs from the radius the renderer drew there, the prediction
-is off by that much before the navigator measures anything, and the simulator would count that
-error against the navigator.
+By default the ring renderer draws an orthographic view: every sight line is parallel, so a
+ring's drawn size and shape do not depend on how far away it is. A ring system that sets
+``projection: perspective`` is drawn in perspective instead, as described below. oops models a
+pinhole camera: every sight line passes through one point, so the nearer parts of the ring
+plane look larger and the projected ring differs slightly from the orthographic drawing. The
+difference shrinks as the camera moves away. It matters because the navigator predicts the
+rings from oops: wherever the radius oops reads at a pixel differs from the radius the renderer
+drew there, the prediction is off by that much before the navigator measures anything, and the
+simulator would count that error against the navigator.
 
 The observation therefore places the oops camera at a distance D, in pixels, far enough that
 the radius read by oops at each pixel matches the renderer's to 0.01 px. For a plane open by
