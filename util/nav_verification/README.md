@@ -14,6 +14,11 @@ produce, and there are two kinds available.
 | `bundle_cassini_fring.py` | The published Cassini F ring bundle read as an independent pointing answer: where its per-frame supplementary files live, what they say, the plate scales of both cameras, and the wide angle frame offset most of its WAC C-matrices were written without. |
 | `compare_pointing.py` | Per-frame comparison of a results root against that bundle. |
 | `measure_core_radius.py` | Where the ring core lands in a co-rotating mosaic, which needs no external answer at all. |
+| `benchmark_truth.py` | The cross-mission benchmark's candidate frames: each frame's true boresight from catalog stars, and what is in its field of view. The star-fix half reads the holdings and the SPICE kernels. |
+| `split_frames.py` | Places the candidates in cells, finds the frames that may not be held out, and splits them into held-out, reserve, and tuning; also writes a batch run's image lists and applies the burn rule. |
+| `pertech.py` | Scores a run on the benchmark, final answer and every technique, and compares two scorings under the pass rules. |
+| `adjudicate.py` | Lets the image stars decide between a run's answer and the benchmark truth when they disagree. |
+| `benchmark/` | The committed frame list, its exclusion list, and the record of the seed and parameters that drew it. |
 | `tests/` | Unit tests on the arithmetic. No holdings and no SPICE needed. |
 
 ## Comparing against an independently navigated answer
@@ -133,6 +138,123 @@ The wrong count rises because the shared difference of about 0.76 px had been hi
 differences of other kinds. 75 of the 102 are the spoke movie ISS_201RI_SPOKEMOV009,
 which the bundle navigated on rings and whose frames show too few stars to say which
 answer is right. The NAC frames are unchanged.
+
+## The cross-mission benchmark
+
+The benchmark is a fixed set of real frames from every supported camera, each with pointing
+fixed on catalog stars by something other than the techniques it judges. It is split once into
+a held-out set, a reserve, and a tuning set, and a change to navigation is judged on the
+held-out set against `main`. The split is in `benchmark/benchmark_frames.csv`, one row per
+frame with its truth as a right ascension and declination, its cell, its side, and why it may
+not be held out where that applies. `benchmark/benchmark_split.json` records the seed, every
+parameter, and how many frames each cell received.
+
+### Running a scoring
+
+A scoring is a batch run of one side of the split from a worktree frozen at the commit being
+judged, followed by `pertech.py score`. Each run gets its own root, named after the branch and
+commit.  A second run of the same commit, such as a control, needs a fresh root of its own:
+add a suffix to `RUN` (for example `_control`) so that the two runs keep separate results.
+
+```bash
+source /seti/newnav/setup.sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+CODE=/seti/newnav/wt-batch/frozen-main          # a worktree checked out at the commit judged
+RUN=/data/nav-benchmark/main_$(git -C $CODE rev-parse --short=8 HEAD)
+export PYTHONPATH=$CODE/src:$CODE
+python -c 'import spindoctor; print(spindoctor.__file__)'   # must print $CODE/src/...
+mkdir -p $RUN/logs
+git -C $CODE rev-parse HEAD > $RUN/CODE_COMMIT
+/seti/newnav/capped-run.sh python util/nav_verification/split_frames.py parts \
+    --frames util/nav_verification/benchmark/benchmark_frames.csv --workers 5 --out-dir $RUN/logs
+PIDS=()
+for list in $RUN/logs/*_part_*.txt; do
+    inst=$(basename $list | cut -d_ -f1); vols=${list/_part_/_vols_}
+    [ -s $list ] || continue
+    /seti/newnav/capped-run.sh python $CODE/src/spindoctor/cli/sd_offset.py ${inst^^} --nav-results-root $RUN/results \
+        --volumes $(cat $vols) --image-file-list $list --no-log-main-to-console \
+        > $RUN/logs/$(basename $list .txt).log 2>&1 &
+    PIDS+=($!)
+done
+for pid in "${PIDS[@]}"; do
+    wait $pid || { echo "a worker failed; read the logs in $RUN/logs before scoring"; exit 1; }
+done
+/seti/newnav/capped-run.sh python util/nav_verification/pertech.py score --run-root $RUN \
+    --frames util/nav_verification/benchmark/benchmark_frames.csv --label main
+```
+
+To score the tuning side, give both `parts` and `score` the argument `--side tuning`, and use a
+fresh `RUN` root so that the two sides keep separate results.
+
+Run the workers under `heavy_slot.sh` when other heavy jobs share the machine. `score` writes
+`per_frame.csv` (one row per frame and answer: the final answer, then each technique) and
+`per_cell_report.txt` (verdict counts per cell, then calibration per confidence tier) into the
+run root. A frame the run left no record of is scored as refused. Every held-out scoring is
+counted in `/data/nav-benchmark/held_out_scorings.csv` under its `--label`, and a label other
+than `main` is refused a third one; score the tuning set (`--side tuning`) for anything more.
+
+The comparison in the layout described above, camera by camera, with the difference every
+frame shares, comes from the command below. The two Voyager detectors are reported
+separately, each with its own shared difference.
+
+```bash
+/seti/newnav/capped-run.sh python util/nav_verification/compare_pointing.py \
+    --nav-results-root $RUN/results \
+    --truth-csv util/nav_verification/benchmark/benchmark_frames.csv
+```
+
+### Comparing two runs
+
+Score `main` twice first: navigation is not bit-for-bit repeatable, and the second run is the
+control that says how much churn to expect. Then compare a candidate against the first,
+naming the cells the change says it improves:
+
+```bash
+/seti/newnav/capped-run.sh python util/nav_verification/adjudicate.py --run-root $CANDIDATE \
+    --frames util/nav_verification/benchmark/benchmark_frames.csv \
+    --scores $CANDIDATE/per_frame.csv --output $CANDIDATE/adjudication.csv
+/seti/newnav/capped-run.sh python util/nav_verification/pertech.py compare \
+    --base $MAIN/per_frame.csv --candidate $CANDIDATE/per_frame.csv \
+    --control $MAIN2/per_frame.csv --targets 'Cassini NAC:mixed' \
+    --truth-wrong $CANDIDATE/adjudication.csv --library-new-failures 0
+```
+
+`compare` prints a transition table per cell (base verdict by candidate verdict) and the
+outcome of each pass rule, and ends with `PASS: True` or `PASS: False`. `--answer` selects a
+technique to compare that technique's own answers instead of the final ones, so a change to
+a ring technique is seen even where stars decide the final answer. The adjudication looks for
+each predicted star near both answers, and a frame where the stars show the truth to be wrong
+leaves both runs.
+
+### Rebuilding the split
+
+The split is drawn once. Rebuild it only to change a parameter the operator has ruled on, and
+expect every held-out scoring before it to stop being comparable.
+
+```bash
+/seti/newnav/capped-run.sh python util/nav_verification/benchmark_truth.py bundle \
+    --run-root /data/fring-bundle-nav/full_2026-10-27 --output bundle.csv
+/seti/newnav/capped-run.sh python util/nav_verification/benchmark_truth.py star-fixes --instrument vgiss \
+    --records /data/star-limits-130/voyager.jsonl --output voyager.csv --workers 4
+/seti/newnav/capped-run.sh python util/nav_verification/split_frames.py exclusions --named FROZEN_PR_TEXT \
+    --listed /data/fring-bundle-nav/nav* --output util/nav_verification/benchmark/benchmark_exclusions.csv
+/seti/newnav/capped-run.sh python util/nav_verification/split_frames.py build --candidates bundle.csv voyager.csv ... \
+    --exclusions util/nav_verification/benchmark/benchmark_exclusions.csv \
+    --frames-tsv /data/fring-bundle-nav/full_2026-10-27/frames.tsv \
+    --output-dir util/nav_verification/benchmark
+```
+
+When a held-out frame has been examined one by one, retire it:
+
+```bash
+/seti/newnav/capped-run.sh python util/nav_verification/split_frames.py burn --frames util/nav_verification/benchmark/benchmark_frames.csv \
+    --images N1234567890 --seed N --note 'date, reason' \
+    --exclusions util/nav_verification/benchmark/benchmark_exclusions.csv
+```
+
+This moves the frame's observation to tuning and promotes reserve observations of the same
+cell. Adding the frame to the exclusion list keeps a later rebuild from putting its observation
+back in the held-out set.
 
 ## Measuring the mosaic instead
 
