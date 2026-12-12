@@ -125,6 +125,7 @@ jobs:
           # render and navigate simulated frames alone (the simulator baselines,
           # sweeps, expected outcomes, and the render currency check), so this job runs them.  The simulator performance budgets
           # are integration-only, because they need a quiet host.
+          # Without a path argument, pytest collects the testpaths of pyproject.toml: tests/ and util/
           python -m pytest --cov --cov-report=xml -n 4 --dist=loadfile \
             -m "(not integration or sim_integration) and not postgres"
 
