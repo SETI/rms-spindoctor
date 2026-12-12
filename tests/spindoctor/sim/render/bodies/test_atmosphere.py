@@ -36,7 +36,7 @@ from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
 from spindoctor.sim.scene.validate import parse_body, validate_sim_params
-from spindoctor.sim.shared.lighting import BodyLight, illumination_vector
+from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
 
@@ -70,6 +70,8 @@ def _render_haze_body(
         _CENTER,
         _RADIUS,
         name='HAZE',
+        illumination_angle=illumination_deg,
+        phase_angle=phase_deg,
         anti_aliasing=1.0,
     )
     if atmosphere is not None:
@@ -81,7 +83,6 @@ def _render_haze_body(
         shift_u=0.0,
         body_streams_seed=7,
         grid=RenderGrid(img.shape),
-        light=BodyLight(illumination_deg, phase_deg),
     )
     return img
 
@@ -610,7 +611,9 @@ _C_SPEC = AtmosphereSpec(scale_height_px=5.0, tau_ref=2.0, g=0.6)
 
 def _compose_body(*, atmosphere: bool = True, **extra: Any) -> dict[str, Any]:
     """The compositing scenes' centered atmospheric body entry."""
-    body = disc_body(_C_CENTER, _C_CENTER, _C_RADIUS, name='TITAN')
+    body = disc_body(
+        _C_CENTER, _C_CENTER, _C_RADIUS, name='TITAN', illumination_angle=0.0, phase_angle=0.0
+    )
     if atmosphere:
         body['atmosphere'] = {
             'scale_height_px': _C_SPEC.scale_height_px,

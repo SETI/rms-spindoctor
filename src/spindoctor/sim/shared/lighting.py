@@ -14,49 +14,17 @@ Every function takes explicit angles in radians and never reads a scene mapping.
 """
 
 import math
-from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
 
 __all__ = [
-    'FRONT_LIT',
-    'BodyLight',
     'body_light',
     'camera_frame_light',
     'henyey_greenstein_phase',
     'illumination_vector',
     'in_plane_light_direction',
 ]
-
-
-@dataclass(frozen=True)
-class BodyLight:
-    """The light on one body, as the body sees it.
-
-    Parameters:
-        illumination_angle_deg: The image-plane direction the light comes from, in
-            degrees; 0 is from the top of the frame and 90 from the right.
-        phase_angle_deg: The body's phase angle, in degrees; 0 is fully lit and 180 is
-            lit from behind.
-    """
-
-    illumination_angle_deg: float = 0.0
-    phase_angle_deg: float = 0.0
-
-    @property
-    def illumination_angle(self) -> float:
-        """The illumination angle, in radians."""
-        return math.radians(self.illumination_angle_deg)
-
-    @property
-    def phase_angle(self) -> float:
-        """The phase angle, in radians."""
-        return math.radians(self.phase_angle_deg)
-
-
-#: The light on a body the Sun lights head-on from behind the observer.
-FRONT_LIT = BodyLight()
 
 
 def body_light(
@@ -66,7 +34,7 @@ def body_light(
     offset_v_px: float = 0.0,
     offset_u_px: float = 0.0,
     rad_per_px: float = 0.0,
-) -> BodyLight:
+) -> tuple[float, float]:
     """The light on a body, from the Sun and from where the body stands in the frame.
 
     The Sun is far enough away that its direction is the same everywhere in the scene;
@@ -85,10 +53,10 @@ def body_light(
         rad_per_px: The angle one pixel subtends at the body, in radians.
 
     Returns:
-        The body's illumination and phase angles.
+        The body's illumination and phase angles, in degrees, in that order.
     """
     if rad_per_px == 0.0 or (offset_v_px == 0.0 and offset_u_px == 0.0):
-        return BodyLight(float(sun_illumination_deg), float(sun_phase_deg))
+        return float(sun_illumination_deg), float(sun_phase_deg)
     sun = np.array(
         illumination_vector(
             illumination_angle=math.radians(sun_illumination_deg),
@@ -100,10 +68,10 @@ def body_light(
     )
     phase = math.acos(min(1.0, max(-1.0, float(turned[2]))))
     if math.hypot(float(turned[0]), float(turned[1])) < 1e-12:
-        return BodyLight(float(sun_illumination_deg), math.degrees(phase))
+        return float(sun_illumination_deg), math.degrees(phase)
     # The in-plane direction is (-cos(illumination), sin(illumination)) in (v, u).
     illumination = math.atan2(float(turned[1]), -float(turned[0]))
-    return BodyLight(math.degrees(illumination) % 360.0, math.degrees(phase))
+    return math.degrees(illumination) % 360.0, math.degrees(phase)
 
 
 def _tilt_to_observer(
@@ -153,7 +121,8 @@ def _tilt_to_observer(
 
 
 def camera_frame_light(
-    light: BodyLight,
+    illumination_deg: float,
+    phase_deg: float,
     *,
     offset_v_px: float,
     offset_u_px: float,
@@ -164,10 +133,12 @@ def camera_frame_light(
     This undoes the turn :func:`body_light` makes, for a geometry that works out the
     body's phase angle from the camera-frame direction itself: the phase angle found
     between the returned direction and the body's tilted body-to-observer line is
-    ``light.phase_angle_deg``.
+    ``phase_deg``.
 
     Parameters:
-        light: The body's illumination and phase angles, as :func:`body_light` gives.
+        illumination_deg: The body's illumination angle, in degrees, as :func:`body_light`
+            gives it.
+        phase_deg: The body's phase angle, in degrees, as :func:`body_light` gives it.
         offset_v_px: The body center's offset from the frame center along v, in pixels.
         offset_u_px: The body center's offset from the frame center along u, in pixels.
         rad_per_px: The angle one pixel subtends at the body, in radians.
@@ -177,7 +148,8 @@ def camera_frame_light(
     """
     vector = np.array(
         illumination_vector(
-            illumination_angle=light.illumination_angle, phase_angle=light.phase_angle
+            illumination_angle=math.radians(illumination_deg),
+            phase_angle=math.radians(phase_deg),
         )
     )
     if rad_per_px != 0.0 and (offset_v_px != 0.0 or offset_u_px != 0.0):

@@ -33,7 +33,6 @@ from spindoctor.sim.render.roll import Pointing
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_body import Body
-from spindoctor.sim.shared.lighting import BodyLight
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
@@ -296,15 +295,12 @@ class PlacedBody:
         truth: The values the body is drawn with, for the truth metadata, its center
             moved by the boresight shift.
         explicit_range: Whether the scene states the body's range.
-        light: The light on the body, from the scene's Sun, with the roll taken off the
-            illumination angle.
     """
 
     index: int
     body: Body
     truth: dict[str, Any]
     explicit_range: bool
-    light: BodyLight
 
     @property
     def range_km(self) -> float:
@@ -446,7 +442,6 @@ class _Stack:
             grid=frame.grid,
             margin=frame.margin,
             roll_deg=pointing.roll_deg,
-            light=placed.light,
             ring_shadow=_ring_shadow_on(composite, placed),
             psf_sigma=frame.settings.psf_sigma,
         )
@@ -637,7 +632,6 @@ def bodies_and_rings_layers(
             grid=frame.grid,
             margin=frame.margin,
             roll_deg=pointing.roll_deg,
-            light=placed.light,
             ring_shadow=_ring_shadow_on(composite, placed),
             psf_sigma=frame.settings.psf_sigma,
         )

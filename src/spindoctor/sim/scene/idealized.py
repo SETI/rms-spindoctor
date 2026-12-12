@@ -52,8 +52,8 @@ have, so mypy checks the information boundary.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Annotated, Literal
+from dataclasses import dataclass, replace
+from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator
 
@@ -80,7 +80,7 @@ from spindoctor.sim.scene.declare import (
 from spindoctor.sim.scene.fields import default_body_name, default_star_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
 from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem, PhaseAngle
-from spindoctor.sim.shared.lighting import BodyLight, body_light
+from spindoctor.sim.shared.lighting import body_light
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
@@ -533,8 +533,8 @@ class IdealizedBody:
             float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
         )
 
-    def light(self, sun: SceneSun | None, frame_shape_vu: tuple[int, int]) -> BodyLight:
-        """The light on this body.
+    def lit_by(self, sun: SceneSun | None, frame_shape_vu: tuple[int, int]) -> Self:
+        """A copy of this body with the light on it set in its two angle keys.
 
         A body that sets ``illumination_angle``, ``phase_angle``, or both is lit at the
         angles it sets, and an angle it leaves unset is 0.  A body that leaves both
@@ -553,12 +553,13 @@ class IdealizedBody:
             frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
 
         Returns:
-            The body's illumination and phase angles.
+            The body, with ``illumination_angle`` and ``phase_angle`` both set.
         """
         if self.illumination_angle is not None or self.phase_angle is not None:
-            return BodyLight(
-                float(value_or(self.illumination_angle, 0.0)),
-                float(value_or(self.phase_angle, 0.0)),
+            return replace(
+                self,
+                illumination_angle=float(value_or(self.illumination_angle, 0.0)),
+                phase_angle=float(value_or(self.phase_angle, 0.0)),
             )
         illumination = 0.0 if sun is None else float(value_or(sun.illumination_angle, 0.0))
         phase = 0.0 if sun is None else float(value_or(sun.phase_angle, 0.0))
@@ -566,13 +567,14 @@ class IdealizedBody:
         if self.range_km is not None and self.km_per_pixel is not None:
             rad_per_px = float(self.km_per_pixel) / float(self.range_km)
         center_v, center_u = self.center_vu(frame_shape_vu)
-        return body_light(
+        illumination, phase = body_light(
             illumination,
             phase,
             offset_v_px=center_v - frame_shape_vu[0] / 2.0,
             offset_u_px=center_u - frame_shape_vu[1] / 2.0,
             rad_per_px=rad_per_px,
         )
+        return replace(self, illumination_angle=illumination, phase_angle=phase)
 
     def semi_axes_px(self) -> tuple[float, float, float]:
         """The body's three semi-axes, in pixels, with semi-axis c at its default.
@@ -615,7 +617,7 @@ class SceneSun:
 
     The angles are those of a body at the center of the frame.  A body that sets neither
     ``illumination_angle`` nor ``phase_angle`` is lit by the Sun, and its distance from
-    the center shifts its light a little (see :meth:`IdealizedBody.light`).
+    the center shifts its light a little (see :meth:`IdealizedBody.lit_by`).
 
     The ring system's elevation of the Sun above its plane, and the Sun's longitude in
     that plane, follow from this direction and the ring plane's orientation, so the

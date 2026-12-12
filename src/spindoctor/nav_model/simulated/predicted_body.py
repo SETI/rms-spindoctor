@@ -39,7 +39,6 @@ import numpy as np
 
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.shared.ellipsoid import ellipsoid_coverage, project_ellipsoid
-from spindoctor.sim.shared.lighting import FRONT_LIT, BodyLight
 from spindoctor.sim.shared.mesh import mesh_projected_reach_px, render_mesh_body_image
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -155,7 +154,7 @@ def _with_pedestal(
 
 def render_predicted_body(
     nav_body: IdealizedBody,
-    light: BodyLight,
+    phase_angle_rad: float,
     *,
     shape_vu: tuple[int, int],
     center_vu: tuple[float, float],
@@ -167,8 +166,7 @@ def render_predicted_body(
 
     Parameters:
         nav_body: The body's entry in the navigator view.
-        light: The light on the body, from the scene's Sun (see
-            :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light`).
+        phase_angle_rad: Phase angle of the render in radians.
         shape_vu: ``(rows, columns)`` of the canvas.
         center_vu: The body center on the canvas, in pixel-corner coordinates.  A
             render on the frame passes the body's
@@ -182,8 +180,8 @@ def render_predicted_body(
         center=center_vu,
         semi_axes_px=nav_body.semi_axes_px(),
         spec=nav_body.mesh_spec(),
-        illumination_angle=light.illumination_angle,
-        phase_angle=light.phase_angle,
+        illumination_angle=_degrees(nav_body.illumination_angle),
+        phase_angle=phase_angle_rad,
         anti_aliasing=1.0,
         with_lit=True,
     )
@@ -218,9 +216,7 @@ def _coverage_on_frame(
     shape_vu = (data_shape_vu[0] + 2 * margin_vu[0], data_shape_vu[1] + 2 * margin_vu[1])
     center_vu = (center_v + margin_vu[0], center_u + margin_vu[1])
     if nav_body.effective_shape_model() == 'polyhedral_mesh':
-        return render_predicted_body(
-            nav_body, FRONT_LIT, shape_vu=shape_vu, center_vu=center_vu
-        ).coverage
+        return render_predicted_body(nav_body, 0.0, shape_vu=shape_vu, center_vu=center_vu).coverage
     semi_axes_px = nav_body.semi_axes_px()
     return ellipsoid_coverage(
         project_ellipsoid(

@@ -45,7 +45,7 @@ behind every stacking decision, lives in the sibling
 """
 
 import dataclasses
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -77,7 +77,6 @@ from spindoctor.sim.scene.fields import DEFAULT_BINNING, default_body_range_km, 
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.seeds import derive_effect_seed
-from spindoctor.sim.shared.lighting import BodyLight
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
@@ -373,13 +372,11 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
         truth_params['center_u'] = render_cu + pointing.shift_u
         # The body's light comes from the scene's Sun unless the body states its own; the
         # roll turns its in-plane direction with the frame.
-        unrolled_light = scene_body.light(scene.sun, (scene.size_v, scene.size_u))
-        light = BodyLight(
-            unrolled_light.illumination_angle_deg - pointing.roll_deg,
-            unrolled_light.phase_angle_deg,
-        )
-        truth_params['illumination_angle'] = light.illumination_angle_deg
-        truth_params['phase_angle'] = light.phase_angle_deg
+        unrolled = scene_body.lit_by(scene.sun, (scene.size_v, scene.size_u))
+        lit_illumination = float(value_or(unrolled.illumination_angle, 0.0)) - pointing.roll_deg
+        lit_phase = float(value_or(unrolled.phase_angle, 0.0))
+        truth_params['illumination_angle'] = lit_illumination
+        truth_params['phase_angle'] = lit_phase
         for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
             axis_val = getattr(body, axis_key, None)
             if axis_val is not None:
@@ -392,13 +389,15 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
             grid=grid,
             preview=frame.settings.preview,
         )
+        render_body = replace(
+            render_body, illumination_angle=lit_illumination, phase_angle=lit_phase
+        )
         placed.append(
             PlacedBody(
                 index=body_number,
                 body=render_body,
                 truth=truth_params,
                 explicit_range=body.range_km is not None,
-                light=light,
             )
         )
     return placed

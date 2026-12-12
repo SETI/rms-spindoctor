@@ -31,7 +31,6 @@ from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid
-from spindoctor.sim.shared.lighting import BodyLight
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 64
@@ -39,8 +38,7 @@ _SIZE = 64
 # both frames place the body by the same fractional translation.
 _PAD = 160
 # Rendered without noise or detector effects: only the body's own light.
-_SHADING: dict[str, Any] = {'anti_aliasing': 1.0}
-_LIGHT = BodyLight(20.0, 30.0)
+_SHADING: dict[str, Any] = {'anti_aliasing': 1.0, 'phase_angle': 30.0, 'illumination_angle': 20.0}
 
 
 def _render(
@@ -74,7 +72,6 @@ def _render(
         shift_u=0.0,
         body_streams_seed=11,
         grid=RenderGrid((img.shape[0] // oversample, img.shape[1] // oversample), oversample),
-        light=_LIGHT,
     )
     window = slice(pad * oversample, (pad + _SIZE) * oversample)
     return img[window, window], info

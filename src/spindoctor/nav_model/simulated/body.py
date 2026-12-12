@@ -49,7 +49,6 @@ from spindoctor.nav_model.simulated.predicted_body import (
 )
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene, SceneSun
-from spindoctor.sim.shared.lighting import BodyLight
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX, containing_pixel
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.time import now_dt
@@ -324,25 +323,24 @@ class NavModelBodySimulated(NavModelBodyBase):
         """
         p = self._nav_body if params is None else params
         data_shape_vu = (int(self.obs.data_shape_v), int(self.obs.data_shape_u))
-        light = self._light(p, data_shape_vu)
         return render_predicted_body(
-            p,
-            BodyLight(light.illumination_angle_deg, math.degrees(phase_angle_rad)),
+            self._lit(p, data_shape_vu),
+            phase_angle_rad,
             shape_vu=data_shape_vu if size is None else size,
             center_vu=p.center_vu(data_shape_vu) if center is None else center,
         )
 
-    def _light(self, params: IdealizedBody, data_shape_vu: tuple[int, int]) -> BodyLight:
-        """The light on a body, from the scene Sun the navigator view publishes.
+    def _lit(self, params: IdealizedBody, data_shape_vu: tuple[int, int]) -> IdealizedBody:
+        """A body lit by the scene Sun the navigator view publishes, or at its own angles.
 
         Parameters:
             params: The body.
             data_shape_vu: ``(rows, columns)`` of the frame.
 
         Returns:
-            The body's illumination and phase angles.
+            The body, with its illumination and phase angles set.
         """
-        return params.light(self._sun, data_shape_vu)
+        return params.lit_by(self._sun, data_shape_vu)
 
     def _render(self) -> None:
         """Generate the simulated image and the matching masks."""
@@ -351,7 +349,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         data_size_u = int(self.obs.data_shape_u)
         ext_margin_v = int(self.obs.extfov_margin_v)
         ext_margin_u = int(self.obs.extfov_margin_u)
-        phase_angle_deg = self._light(p, (data_size_v, data_size_u)).phase_angle_deg
+        phase_angle_deg = float(self._lit(p, (data_size_v, data_size_u)).phase_angle or 0.0)
         phase_angle_rad = float(np.radians(phase_angle_deg))
         center_v, center_u = p.center_vu((data_size_v, data_size_u))
         prediction = self._render_prediction(phase_angle_rad)
