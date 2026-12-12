@@ -364,7 +364,7 @@ def test_a_clump_leaves_the_transmission_far_from_it_unchanged() -> None:
 
 
 def test_a_clump_changes_nothing_beyond_its_reach() -> None:
-    """A clump 20 degrees wide changes no pixel more than 90 degrees from its center."""
+    """A clump 20 degrees wide leaves every pixel over 90 degrees from its center unchanged."""
     plain, clumped = _clump_pair()
     far = np.array([_probe(lam) for lam in range(190, 350, 10)])
     assert np.array_equal(

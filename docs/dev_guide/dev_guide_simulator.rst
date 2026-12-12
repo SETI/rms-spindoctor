@@ -4452,8 +4452,8 @@ frame that the modes and moonlets use.
 
 - ``lon_start_deg`` and ``lon_end_deg`` limit the feature to an arc. The arc runs
   prograde from start to end, may pass 360, and spans more than 0 and fewer than 360
-  degrees. The optical depth is zero outside the arc, so neither the brightness nor the
-  transmission shows the feature there. ``lon_taper_deg`` (default 0) ramps the optical
+  degrees. The optical depth is zero outside the arc, so the feature is absent from both
+  the brightness and the transmission there. ``lon_taper_deg`` (default 0) ramps the optical
   depth from zero to its full value over that many degrees at each end, by a raised
   cosine; two tapers fit within the arc. A hard end is sampled at pixel centers and
   antialiased by the render grid's box downsample, and a taper gives an end that is
