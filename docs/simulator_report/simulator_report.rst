@@ -1170,8 +1170,8 @@ recovers the same offset as the full ensemble.
    * - ``planted_offset_irregular``
      - BodyDiscCorrelateNav (mesh)
      - (1.43, -0.61) px
-     - (1.43, -0.61) px
-     - 0.00 px
+     - (1.48, -0.62) px
+     - 0.05 px
    * - ``planted_offset_blob``
      - BodyBlobNav
      - (1.43, -0.61) px
@@ -1214,7 +1214,7 @@ Observations:
   around their known errors instead, because their lunar-Lambert bodies at 30 deg
   phase bias the navigator's Lambert template. Every technique lands inside its
   check.
-* At this phase (2026-11-25 measurement) the mesh disc recovers exactly, the ring
+* At this phase the mesh disc recovers to 0.05 px (2026-12-12 measurement), the ring
   edge to ~0.03 px, and the fused star field to ~0.04 px. On the ellipsoid bodies
   the template bias puts the disc 0.44 px and the limb 0.22 px toward the Sun, and
   the blob centroid 0.27 px away from it. Each error varies by 0.02 px or less over
@@ -2007,7 +2007,7 @@ the centroid up to 2.3%). ``mesh_seed`` selects the realization, and the scenes
 below use a 64 by 128 tessellation so that no facets show (see
 :doc:`/dev_guide/dev_guide_simulator`). By default the
 navigator predicts the body from the same mesh and pose the renderer drew, so the
-recovery is exact by construction; the cases below also drive the navigator with a
+only difference is how each draws it; the cases below also drive the navigator with a
 deliberately *wrong* shape or pose through the ``nav_override`` channel
 (:doc:`/dev_guide/dev_guide_simulator`), which is what makes a chaotic rotator's
 genuinely unknown orientation testable.
@@ -2024,52 +2024,53 @@ genuinely unknown orientation testable.
    * - ``planted_offset_irregular``
      - BodyDiscCorrelateNav (mesh = mesh)
      - (1.43, -0.61) px
-     - (1.43, -0.61) px
-     - 0.00 px
+     - (1.48, -0.62) px
+     - 0.05 px
    * - ``planted_offset_limb_mesh``
      - BodyLimbNav (mesh = mesh)
      - (1.43, -0.61) px
-     - (1.51, -0.45) px
-     - 0.18 px
+     - (1.83, -0.76) px
+     - 0.43 px
    * - ``planted_offset_blob_mesh_crescent``
      - BodyBlobNav (mesh, 120 deg)
      - (1.43, -0.61) px
-     - (0.98, -0.42) px
-     - 0.49 px
+     - (-17.99, 7.05) px
+     - 20.88 px
    * - ``planted_offset_shapemismatch``
      - full ensemble (predict ellipsoid)
      - (1.43, -0.61) px
-     - (1.47, -1.28) px
-     - 0.67 px
+     - (1.45, -1.48) px
+     - 0.87 px
 
-When the predicted geometry matches the rendered mesh, these three scenes, the
-mesh disc, mesh limb, and mesh crescent, recover the planted offset to half a
-pixel or better (0.00-0.49 px; 2026-11-17 measurement, as is every number in
-this paragraph). Each renders one mesh shape, and other shapes spread around
-these figures, as the limb and crescent seed ranges below show. The limb row
-pins ``BodyLimbNav`` and reports its own fix; the full ensemble on the same
-scene fuses it with the disc correlation and recovers (1.50, -0.58), 0.08 px
-off, the offset the scene's regression baseline holds. The limb's 0.18 px is
-the fit's error on a lumpy silhouette, measured by varying one thing at a time.
-With the noise off it is 0.22 px, so on this noise draw the noise moves it by
-about 0.04 px, toward the planted offset. On the smooth (zero-lumpiness) mesh
-it is 0.11 px, so the relief adds about 0.07 px. Over mesh seeds 0 to 12 it
-ranges from 0.10 to 0.44 px, and this shape's 0.18 px is the median, so the
-shape is typical. Tessellation matters too: at the default 16 by 32 the same
-fit errs 0.50 px on this shape and 0.70 px on the smooth mesh, which is one
-reason the mesh scenes use 64 by 128. The mesh crescent is the loosest of the
-three at 0.49 px: its body is clearly irregular (``mesh_lumpiness`` 0.2), and only
-a thin lit sliver of it constrains the centroid. The ellipsoid crescent, which the
-default law shades Lambert at its 120 deg phase, errs 0.01 px. Over mesh seeds 0 to
-12 the same pinned blob errs 0.33 to 0.56 px
-(median 0.45 px), and 5 of the 13 shapes land above half a pixel, so this
-shape is typical and about half a pixel is the crescent's typical error, not a
-bound.
+When the predicted geometry matches the rendered mesh, the mesh disc and the
+mesh limb recover the planted offset to half a pixel or better (0.05 and
+0.43 px; 2026-12-12 measurement, as is every number in this paragraph). The
+image is drawn by a rasterizer and the prediction is cast by rays, so the two
+agree only to the sub-pixel sampling of their limbs: on the six mesh scenes
+they differ on 6 to 14 pixels of a silhouette of 4200 to 12300 pixels, and
+their coverage centroids lie within 0.004 px. Each scene renders one mesh
+shape, and other shapes spread around these figures, as the limb and crescent
+seed ranges below show. The limb row pins ``BodyLimbNav`` and reports its own
+fix; the full ensemble on the same scene fuses it with the disc correlation and
+recovers (1.54, -0.66), 0.12 px off, the offset the scene's regression baseline
+holds. The limb's 0.43 px is the fit's error on a lumpy silhouette, measured by
+varying one thing at a time. With the noise off it is 0.43 px as well, so the
+noise moves it by under 0.01 px. On the smooth (zero-lumpiness) mesh it is
+0.35 px, so the relief adds about 0.08 px. Over mesh seeds 0 to 12 it ranges
+from 0.30 to 0.47 px with a median of 0.41 px, so this shape sits a little above
+the median. At the default 16 by 32 tessellation the same fit errs 0.39 px on
+this shape and 0.23 px on the smooth mesh; the mesh scenes use 64 by 128 so that
+no facets show. The mesh crescent's blob lands 20.88 px off, because the
+predicted body carries the production template's 0.05 brightness pedestal over
+its whole silhouette and the lit-weighted centroid weights it, which pulls the
+predicted centroid toward the center of the disc while the image's night side is
+black. Over mesh seeds 0 to 12 the same pinned blob errs 15.2 to 23.2 px
+(median 18.2 px), so this shape sits a little above the median.
 The fourth row is the shape-mismatch case: the frame renders a
 mildly irregular mesh (``mesh_lumpiness`` 0.1, a 1.25% RMS non-ellipsoidal
 relief) but the navigator predicts its smooth (ellipsoidal) limit at the same
 pose, and the body still navigates. The disc correlation aligns the two filled
-silhouettes and recovers to about two thirds of a pixel.
+silhouettes and recovers to about nine tenths of a pixel.
 
 Shape mismatch vs irregularity
 ------------------------------

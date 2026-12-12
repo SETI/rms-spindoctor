@@ -50,10 +50,10 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.116, worst_px: 0.120, spread_px: 0.011, margin_px: 0.05}
+      tolerance: {error_px: 0.121, worst_px: 0.123, spread_px: 0.005, margin_px: 0.05}
     # algorithmic_invariants, one technique navigated alone.  StarRefineNav is read from
     # the fused run, because it needs the pass-1 prior.  The ellipsoid full-disc blob and
     # limb scenes, and the 120 deg crescents, carry a known error instead (see
     # KNOWN_ERRORS).
     BodyLimbNav:
-      tolerance: {error_px: 0.366, worst_px: 0.393, spread_px: 0.033, margin_px: 0.08}
+      tolerance: {error_px: 0.429, worst_px: 0.442, spread_px: 0.020, margin_px: 0.09}
