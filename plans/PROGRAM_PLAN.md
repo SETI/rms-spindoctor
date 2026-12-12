@@ -63,14 +63,15 @@ The host session owns this phase.
 
 | Issue | Priority | Exit | Status | Subject |
 |---|---|---|---|---|
-| #1088 | 2 Essential | yes |  | Install the rms-oops type 1 inverse in CI and fresh environments |
+| #1088 | 2 Essential | yes |  | Install the rms-oops type 1 inverse in CI and fresh environments (waits on SETI/rms-oops#243 and a release carrying it) |
 | #1085 | 2 Essential | yes |  | Voyager corrected C-kernels not seen through the host package |
-| #949 | 2 Essential | yes |  | Cassini frames timed one exposure late (waits on the rms-host-cassini rebuild) |
-| #1087 | 2 Essential | yes |  | Restore released version floors for rms-oops and the hosts (last, after the releases) |
-| #1039 | 3 Important | yes |  | Voyager 1 SODIUM images 40 times too dim in I/F |
+| #949 | 2 Essential | yes | **Done (PR #1083)** | Cassini frames timed one exposure late (waits on the rms-host-cassini rebuild) |
+| #1087 | 2 Essential | yes | **Done (PR #1083)** | Restore released version floors for rms-oops and the hosts (last, after the releases) |
+| #1039 | 3 Important | yes | **Done (PR #1083)** | Voyager 1 SODIUM images 40 times too dim in I/F |
 | #1089 | 3 Important |  |  | Galileo dataset drops GO_0022 GARBLED and REPAIRED images |
 | #1090 | 4 Useful |  |  | Check the host packages' published values in CI |
 | #628 | 4 Useful |  |  | Choose the source of the observation block's clock counts |
+| #1208 | 4 Useful |  |  | Record the host's C-kernel facts in the metadata document and drop spice_ids |
 
 **Exit:** every camera is read through a released host package, the Cassini frames of #949 carry the right time, and a corrected kernel moves the pointing of the image it corrects.
 
