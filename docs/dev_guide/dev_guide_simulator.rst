@@ -4451,7 +4451,7 @@ the catalog orbit. Longitudes are degrees from the ascending node, in the ring-p
 frame that the modes and moonlets use.
 
 - ``lon_start_deg`` and ``lon_end_deg`` limit the feature to an arc. The arc runs
-  prograde from start to end, may pass 360, and is longer than 0 and shorter than 360
+  prograde from start to end, may pass 360, and spans more than 0 and fewer than 360
   degrees. The optical depth is zero outside the arc, so neither the brightness nor the
   transmission shows the feature there. ``lon_taper_deg`` (default 0) ramps the optical
   depth from zero to its full value over that many degrees at each end, by a raised
@@ -4479,13 +4479,13 @@ Which kinds take which keys follows what the keys mean. A ringlet, gap, envelope
 ramp take all of them: a gap's arc cuts the sheet only inside the arc, an envelope's arc
 and clumps weight its Gaussian or tabulated profile, and a ramp's weight multiplies both
 the optical depth at each pixel and the slope that its sloped band integrates across the
-pixel. An edge and a wave are one edge, or a train launched from one, with no extent to
-select a part of, so they take kinks and ``azimuthal`` and refuse an arc and clumps.
+pixel. An edge and a wave are one edge, or a train launched from one, so they have no extent
+to select a part of. They take kinks and ``azimuthal`` and refuse an arc and clumps.
 
 The renderer applies the weight of the arc and the clumps in one place, the
 per-longitude factor that every evaluation of a feature's optical depth shares: the
 composed map, the footprint integration, and the shadow that the rings cast on the
-planet. A feature with no ``structure`` takes the same code path with no weight, so its
+planet. A feature with no ``structure`` takes the same code path unweighted, so its
 render is unchanged to the last bit.
 
 

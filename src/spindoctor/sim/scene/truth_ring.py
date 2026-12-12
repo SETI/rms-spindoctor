@@ -381,7 +381,7 @@ class RingFeatureStructure:
     )
     lon_end_deg: Float | None = optional(
         'truth',
-        'The longitude where the arc ends, in degrees. The arc is longer than 0 and shorter '
+        'The longitude where the arc ends, in degrees. The arc spans more than 0 and fewer '
         'than 360 degrees. It is set with ``lon_start_deg``.',
         when_absent='the feature fills the whole ring',
         editor=EditorHint(minimum=-360.0, maximum=720.0, decimals=2),
@@ -421,7 +421,7 @@ class RingFeatureStructure:
 
         Raises:
             RuleError: If only one end of the arc is set, the arc is 0 or 360 degrees long,
-                a taper is set without an arc, or two tapers are longer than the arc.
+                a taper is set without an arc, or two tapers exceed the arc.
         """
         if (self.lon_start_deg is None) != (self.lon_end_deg is None):
             missing = 'lon_end_deg' if self.lon_end_deg is None else 'lon_start_deg'
@@ -434,7 +434,7 @@ class RingFeatureStructure:
         if not self.has_arc:
             if taper > 0.0:
                 raise RuleError(
-                    'tapers the ends of an arc, and the structure sets no arc',
+                    'tapers the ends of an arc, and the structure does not set an arc',
                     at=('lon_taper_deg',),
                     reads=('lon_taper_deg', 'lon_start_deg'),
                 )
@@ -442,7 +442,7 @@ class RingFeatureStructure:
         span = self.arc_span_deg
         if span <= 0.0:
             raise RuleError(
-                'sets an arc of 0 or 360 degrees; an arc is longer than 0 and shorter than 360',
+                'sets an arc of 0 or 360 degrees; an arc spans more than 0 and fewer than 360',
                 at=('lon_end_deg',),
                 reads=('lon_start_deg', 'lon_end_deg'),
             )

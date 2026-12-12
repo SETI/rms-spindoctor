@@ -286,7 +286,7 @@ def test_an_arc_draws_no_material_on_the_far_side_of_the_ring() -> None:
 
 
 def test_an_arc_draws_the_feature_inside_its_range() -> None:
-    """Inside the arc the feature is the same as a feature with no structure."""
+    """Inside the arc the feature is the same as one that leaves its structure out."""
     plain = _render_features([_feature()])
     arc = _with_structure(_ARC)
     assert arc.intensity[_probe(60.0)] == plain.intensity[_probe(60.0)]
@@ -311,7 +311,7 @@ def test_an_arc_taper_thins_the_optical_depth_inside_the_arc() -> None:
 
 
 def test_an_arc_taper_leaves_the_middle_at_full_depth() -> None:
-    """The middle of a tapered arc is the feature with no structure."""
+    """The middle of a tapered arc is the feature drawn without structure."""
     plain = _render_features([_feature()])
     tapered = _with_structure({**_ARC, 'lon_taper_deg': 20.0})
     assert tapered.transmission[_probe(60.0)] == plain.transmission[_probe(60.0)]
@@ -340,7 +340,7 @@ def test_an_envelope_with_an_arc_draws_nothing_outside_the_arc() -> None:
 
 
 def _clump_pair() -> tuple[RingSystemMaps, RingSystemMaps]:
-    """The feature with no structure and with one clump at 90 degrees."""
+    """The feature drawn without structure and with one clump at 90 degrees."""
     clump = {'lam_deg': 90.0, 'fwhm_deg': 20.0, 'tau_gain': 1.0}
     return _render_features([_feature()]), _with_structure({'clumps': [clump]})
 
@@ -397,7 +397,7 @@ def test_a_kink_moves_the_radius_nowhere_far_from_it() -> None:
 
 
 def _narrow_pair(kink: dict[str, Any]) -> tuple[RingSystemMaps, RingSystemMaps]:
-    """A band from 20 to 24 with no structure and with ``kink``."""
+    """A band from 20 to 24 drawn without structure and with ``kink``."""
     band = _feature(width_px=4.0, orbit={'a_px': 20.0})
     kinked = {**band, 'structure': {'kinks': [kink]}}
     return _render_features([band]), _render_features([kinked])
@@ -580,7 +580,7 @@ def test_a_ramp_feature_modulation_changes_only_the_ramps_brightness() -> None:
 
 
 def test_an_empty_structure_renders_the_feature_it_decorates() -> None:
-    """A structure that sets nothing draws the same maps as no structure."""
+    """An empty structure draws the same maps as an omitted one."""
     plain = _render_features([_feature()])
     empty = _with_structure({})
     np.testing.assert_array_equal(empty.intensity, plain.intensity)

@@ -601,8 +601,8 @@ plane from the ascending node.
                         brightness peak)
   azimuthal.spokes      count, r_inner_px, r_outer_px, contrast, width_deg
   structure             lon_start_deg, lon_end_deg (an arc, prograde from the
-                        start to the end, longer than 0 and shorter than 360
-                        degrees), lon_taper_deg (a raised-cosine ramp at each
+                        start to the end, spanning more than 0 and fewer
+                        than 360 degrees), lon_taper_deg (a raised-cosine ramp at each
                         end), and the lists below; a ringlet, gap, envelope,
                         or ramp takes all of it, and an edge or a wave takes
                         only kinks and azimuthal

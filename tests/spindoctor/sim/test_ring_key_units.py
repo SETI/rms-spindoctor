@@ -557,7 +557,7 @@ def test_an_arc_of_the_whole_ring_is_refused() -> None:
 def test_a_taper_without_an_arc_is_refused() -> None:
     """A taper has an arc's ends to ramp."""
     scene = _structure_scene('ringlet', {'lon_taper_deg': 5.0})
-    with pytest.raises(SimSceneValidationError, match='sets no arc'):
+    with pytest.raises(SimSceneValidationError, match='does not set an arc'):
         validate_sim_params(scene)
 
 
