@@ -456,7 +456,7 @@ real IQR):
    the pooled sky statistics hold only 12-bit frames.  The TABLE frames'
    sky level is left out of the comparison in any case.  It comes only from
    patches that survive the uniformity test, and on a TABLE frame those lie
-   where the sky spans a code boundary, which is a content-bright field
+   where the sky spans a code boundary, that is, in content-bright fields
    carrying scattered light that the matched frames do not draw.  The real
    TABLE skies that have a patch sit 4.5e-4 to 2.3e-3 I/F above the
    residual, while the matched frames' skies sit within 5e-5 I/F of it.

@@ -95,8 +95,8 @@ class SkyPairStatus(StrEnum):
 TABLE_LEVEL_EXCLUDED_REASON = (
     'The level of a table frame comes only from patches that survive the uniformity '
     'test.  On a frame downlinked through the 12-to-8-bit table those patches lie where '
-    'the sky spans a code boundary, which is a content-bright field carrying scattered '
-    'light that the simulated twins do not draw.  The sky noise comparison is unchanged.'
+    'the sky spans a code boundary, that is, in content-bright fields carrying scattered '
+    'light that the simulated twins do not draw.  The frame\'s sky noise is compared.'
 )
 
 
@@ -363,7 +363,7 @@ def pair_sky(
     them passes, the pair is quantization-limited and neither frame adds samples.
     The levels of a table frame's patches stay out of the pooled sky level and out of
     the pair's reported levels, for the reason in :data:`TABLE_LEVEL_EXCLUDED_REASON`.
-    Its noise and spectrum are compared as before.
+    Its noise and spectrum are compared.
 
     Parameters:
         record: The real frame's record.

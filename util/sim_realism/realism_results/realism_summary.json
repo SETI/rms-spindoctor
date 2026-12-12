@@ -1011,7 +1011,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1447064164_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 86,
             "n_sim_kept": 0,
@@ -1171,7 +1171,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1484688342_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 175,
             "n_sim_kept": 0,
@@ -1187,7 +1187,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1486991973_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 25,
             "n_sim_kept": 0,
@@ -1203,7 +1203,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1487595731_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1219,7 +1219,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1488823805_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1251,7 +1251,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1489603610_2_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1283,7 +1283,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1492091163_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 56,
             "n_sim_kept": 0,
@@ -1315,7 +1315,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1506004925_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1411,7 +1411,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1555145539_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1507,7 +1507,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1598065103_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 5,
             "n_sim_kept": 0,
@@ -1523,7 +1523,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1598093741_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 2,
             "n_sim_kept": 0,
@@ -1587,7 +1587,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1637475277_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 66,
             "n_sim_kept": 0,
@@ -1603,7 +1603,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1644754596_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1619,7 +1619,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1644757096_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1667,7 +1667,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1699263827_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 61,
             "n_sim_kept": 0,
@@ -1683,7 +1683,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1716186428_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 53,
             "n_sim_kept": 0,
@@ -1699,7 +1699,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1747232897_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 4,
             "n_sim_kept": 0,
@@ -1715,7 +1715,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1777325846_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1795,7 +1795,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1855878123_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 6,
             "n_sim_kept": 0,
@@ -1811,7 +1811,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1858933303_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 3,
             "n_sim_kept": 0,
@@ -1843,7 +1843,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1863268207_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 102,
             "n_sim_kept": 0,
@@ -1859,7 +1859,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1863269418_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 48,
             "n_sim_kept": 0,
@@ -1875,7 +1875,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1863269466_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1891,7 +1891,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1863269574_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 32,
             "n_sim_kept": 0,
@@ -1907,7 +1907,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1867601758_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 43,
             "n_sim_kept": 0,
@@ -1923,7 +1923,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1867602424_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 21,
             "n_sim_kept": 0,
@@ -2437,7 +2437,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "W1444747627_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 90,
             "n_sim_kept": 0,
@@ -2485,7 +2485,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "W1637520502_1_CALIB",
-            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, that is, in content-bright fields carrying scattered light that the simulated twins do not draw.  The frame's sky noise is compared.",
             "n_real_kept": 0,
             "n_real_patches": 98,
             "n_sim_kept": 0,
