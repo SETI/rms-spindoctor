@@ -52,8 +52,8 @@ and its full render are both such renders. The navigator side -- how a simulated
 frame is turned into ``NavFeature`` objects and navigated -- is documented in the
 simulated-model chapters
 (:doc:`dev_guide_navigation_models_body_simulated`,
-:doc:`dev_guide_navigation_models_ring_simulated`,
-:doc:`dev_guide_navigation_models_star_simulated`); this chapter documents the
+:doc:`dev_guide_navigation_models_ring_simulated`) and, for stars, in
+:ref:`star-simulated-frames`; this chapter documents the
 architecture, the rendering side, and the scene formats.
 
 .. _sim-glossary:
@@ -296,8 +296,8 @@ bodies that hide or crowd Titan's haze through it too. That module chooses betwe
 the two renderers by the body's shape model and puts a body that states no center at
 the frame center, as the renderer does. The haze model's own envelope is a disc of
 the predicted radius, which it paints for itself.
-:class:`~spindoctor.nav_model.simulated.stars.NavModelStarsSimulated` builds its
-catalog star records with the shared star record builder. The haze model places each
+The catalog of a scene's stars, :class:`~spindoctor.obs.sim_star_catalog.SimStarCatalog`,
+takes its defaults from the shared star record builder. The haze model places each
 star it masks at
 :meth:`~spindoctor.sim.scene.idealized.IdealizedStar.position_vu`, as that builder
 does, and gives a star that leaves its magnitude out the builder's default magnitude.
@@ -4831,7 +4831,7 @@ annulus templates must be painted there too: each template's centroid, placed at
 its bounding box, lands on the rendered centroid.
 
 The scene's displacements need no conversion: the planted ``offset_v`` /
-``offset_u``, a star's ``move_v`` / ``move_u`` smear vector, a planted
+``offset_u``, the ``star_smear`` vector, a planted
 ``catalog_error_v`` / ``catalog_error_u``, and a companion's ``sep_px``.
 
 .. _sim-planted-roll:
@@ -4873,8 +4873,7 @@ The roll turns:
   storms, transiting moons and their shadows, and the haze with its clouds);
 - the ring system, through its ``node_deg``, with every feature and azimuthal pattern
   on it;
-- each star's ``move_v`` / ``move_u`` smear track, its companion's offset, and its
-  catalog error;
+- the ``star_smear`` track, each star's companion offset, and its catalog error;
 - the whole-scene and per-class motion smear in the ``optics`` block. Smear is the
   scene drifting across the detector during the exposure, so its direction is a
   direction in the field of view and turns with it;
@@ -5398,9 +5397,14 @@ Each entry of ``stars`` is a mapping. The :doc:`dev_guide_simulator_scene_schema
 lists every key of a star entry, with its type, range, default, side, and meaning. A
 star's name, catalog name, ``v`` / ``u`` position (a pixel corner, like every other
 scene position -- see :ref:`sim-pixel-convention`), ``vmag`` (visual magnitude; lower
-is brighter), spectral class, smear vector ``move_v`` / ``move_u``, PSF fitting-window
-size ``psf_size``, and ``navigable`` flag are idealized: they are the catalog and
-instrument knowledge a real pipeline has. ``navigable`` defaults to true; setting it to
+is brighter), spectral class, and ``navigable`` flag are idealized: they are the catalog
+knowledge a real pipeline has. The navigator reads them as the ``sim`` star catalog, and
+the PSF window of each star comes from the camera's navigator block, not from the scene.
+The smear belongs to the frame, not to a star: the top-level ``star_smear`` key
+(``[v, u]``, in pixels over the exposure) is idealized, since a real pipeline predicts a
+smear from the spacecraft's attitude. The renderer draws every catalog star as a streak of
+that length, and the observation predicts it as an attitude that varies over the
+exposure, for stars alone. The background sky stars of ``sky_counts`` are not smeared. ``navigable`` defaults to true; setting it to
 ``false`` renders the star but drops it from the navigator view entirely, so the flag
 of every star the navigator sees is true and hides nothing, which is why it is idealized
 rather than truth.
@@ -6438,11 +6442,23 @@ that loads the scene via :func:`spindoctor.sim.scene.io.load_sim_scene`, renders
 frame with the simulator's renderer, and exposes the navigator view
 ``obs.nav_params`` to the navigator (see
 :ref:`sim-information-boundary`). Because ``ObsSim``'s ``model_source`` is
-``scene_view``, the navigator builds only the simulated models
-(``NavModelBodySimulated``, ``NavModelRingsSimulated``, ``NavModelStarsSimulated``,
-and ``NavModelTitanSimulated``), which read that navigator view, and none of the
-models that need SPICE. From there the same techniques run and produce the same
-``NavResult``. In tests the scene is usually driven directly:
+``scene_view``, the navigator builds the simulated models
+(``NavModelBodySimulated``, ``NavModelRingsSimulated``, and ``NavModelTitanSimulated``),
+which read that navigator view, the production star model, which reads the scene's stars
+as the ``sim`` catalog, and none of the models that need SPICE. From there the same
+techniques run and produce the same ``NavResult``.
+
+The observation's oops geometry is a synthetic camera. Its frame is a fixed turn of J2000
+whose boresight points at right ascension 180 degrees and declination +10 degrees, off the
+celestial pole, so every sky position the star model reads is defined across the frame.
+Every body path, light, and body frame sits in that camera frame, so a body is placed as
+it would be with the boresight on the frame's third axis. A scene star's catalog pixel
+becomes a sky position through the same camera, and the position returns to its pixel
+through production's projection to a few parts in ``1e7`` of a pixel (the observer's
+reference speed of 1 micrometer per second leaves a stellar aberration of that size). The
+information boundary holds for the catalog: it is built from ``obs.nav_params`` alone, and
+a test builds the observation from scenes with wild truth keys and shows the catalog does
+not change. In tests the scene is usually driven directly:
 
 .. code-block:: python
 
@@ -7806,7 +7822,7 @@ See also
 
 - :doc:`dev_guide_navigation_models_body_simulated`,
   :doc:`dev_guide_navigation_models_ring_simulated`,
-  :doc:`dev_guide_navigation_models_star_simulated` -- the navigator side.
+  and :ref:`star-simulated-frames` -- the navigator side.
 - :doc:`dev_guide_testing` -- the test kinds the simulator drives, including
   the information-boundary test.
 - :doc:`/simulator_report/simulator_report` -- the sensitivity and

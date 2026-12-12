@@ -35,10 +35,12 @@ simulated frame therefore gets the production body model for its ellipsoids and 
 simulated one for its meshes.
 
 Every concrete subclass sets ``inputs`` in its own class body; if it doesn't, defining
-the class raises ``TypeError``. Two of the simulated models subclass the real ones
-(:class:`~spindoctor.nav_model.simulated.stars.NavModelStarsSimulated` and
-:class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated`). Without this
+the class raises ``TypeError``. One of the simulated models subclasses a real one
+(:class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated`). Without this
 rule, one that left ``inputs`` out would quietly inherit its parent's ``'spice'``.
+The production star model overrides the rule too: it applies to any observation that
+names a star catalog (``obs.star_catalog_names``), which a real frame does by its
+configuration and a simulated frame does when its scene has stars.
 
 :func:`~spindoctor.nav_model.nav_model.build_models_for_obs` takes only the observation,
 and builds every model from the observation's own configuration, ``obs.config``. The class
@@ -55,10 +57,7 @@ Registered concrete models, grouped by feature family:
 
 - **Stars** (:doc:`dev_guide_navigation_models_stars`) —
   :class:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars` (catalog-driven; one
-  instance per observation) and the simulated-image sibling
-  :class:`~spindoctor.nav_model.simulated.stars.NavModelStarsSimulated`
-  (sources the star list from the sim renderer's output; documented at
-  :doc:`dev_guide_navigation_models_star_simulated`).
+  instance per observation, on a simulated frame too).
 - **Bodies** (:doc:`dev_guide_navigation_models_bodies`) —
   :class:`~spindoctor.nav_model.nav_model_body.NavModelBody` (catalog-driven; one instance per
   body whose bounding box overlaps the extended FOV) and

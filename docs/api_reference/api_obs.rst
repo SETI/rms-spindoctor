@@ -47,3 +47,8 @@ spindoctor.obs
    :members:
    :undoc-members:
    :show-inheritance:
+
+.. automodule:: spindoctor.obs.sim_star_catalog
+   :members:
+   :undoc-members:
+   :show-inheritance:
