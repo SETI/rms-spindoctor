@@ -209,7 +209,7 @@ def accumulate_feature(
 
 @dataclass(frozen=True)
 class _PendingBand:
-    """Pixels a ramp's band can reach only if they are curved, with the band at each."""
+    """Pixels a ramp's band can reach, kept to see which are curved, with the band at each."""
 
     pixels: NDArrayIntType
     inner: NDArrayFloatType
@@ -263,8 +263,9 @@ class SlopeMap:
     ) -> None:
         """Add one ramp, evaluated at the selected pixels of a bounding box.
 
-        A pixel whose straight footprint reaches the band is marked at once.  A pixel the
-        band can reach only if the pixel is curved is kept until :meth:`resolve`.
+        A pixel whose straight footprint reaches the band is marked at once.  Every pixel
+        the band can reach, those pixels included, is kept until :meth:`resolve`, because a
+        curved pixel inside the band has a square that reaches radii its center is far from.
 
         Parameters:
             band: The ramp's band at the selected pixels.
@@ -280,7 +281,6 @@ class SlopeMap:
         reach = FOOTPRINT_HALF_WIDTH_PX * radial_scale
         overlap = (r + reach > band.inner) & (r - reach < band.outer)
         near = (r + margin > band.inner) & (r - CANDIDATE_REACH_PX * radial_scale < band.outer)
-        near &= ~overlap
         if bool(np.any(near)):
             self.pending.append(
                 _PendingBand(
@@ -631,7 +631,8 @@ def integrate_footprints(
     Parameters:
         crossing_pixels: The flat grid index of each boundary inside a footprint.
         crossing_offsets: Each boundary's offset from its pixel center, in render-grid
-            pixels, strictly between -0.5 and 0.5.
+            pixels, strictly inside its pixel's footprint: between -0.5 and 0.5, or
+            between the span of a pixel integrated over its square.
         sloped_pixels: The flat grid indices of the sloped pixels to integrate by cells.
         curved_pixels: The sloped pixels that a propeller or a density wave reaches,
             sorted and unique.

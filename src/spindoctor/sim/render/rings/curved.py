@@ -13,13 +13,18 @@ The distribution of radius over the square replaces the footprint's uniform dist
 the renderer cuts the footprint at the boundaries inside the square as it does a straight
 one (:mod:`spindoctor.sim.render.rings.footprint`), and weighs each piece by its area.
 
-The error is bounded by two things.  A pixel that stays straight has each boundary's
-coverage within :data:`CURVATURE_TOLERANCE` of the pixel, or of a feature's coverage where
-the feature is narrower than a footprint.  A curved pixel has each coverage within the
-midpoint rule's error over :data:`AREA_SAMPLES` columns, which is the largest of the
-errors of the chord lengths summed; over 3000 random pixels at 512 columns it measured
-1.1e-4 of the pixel at most, a little more than ``AREA_SAMPLES ** -1.5``, the rate at which
-the rule converges where a chord's length has a square-root edge.
+The two integrations differ in error, and the first has a part that curvature does not
+bound.  A pixel that stays straight has its radius within :data:`CURVATURE_TOLERANCE` of
+a line across its square, which limits the error from the radius's curvature alone.  The
+footprint also spreads the pixel's area evenly along the radial direction, while a square
+crossed by a linear radius whose gradient runs diagonally to the pixel's axes spreads it
+as a trapezoid.  With the gradient at 45 degrees, a boundary at 0.2 of a footprint from the
+center has 0.74284 of the square inside it against the footprint's 0.7, and the two differ
+by 0.043 of the pixel at most (measured over boundary offsets), however straight the
+radius.  A curved pixel has each coverage summed by the midpoint rule over
+:data:`AREA_SAMPLES` columns; over 3000 random pixels at 512 columns the largest error
+measured was 1.1e-4 of the pixel, a little more than ``AREA_SAMPLES ** -1.5`` (8.6e-5),
+the rate at which the rule converges where a chord's length has a square-root edge.
 """
 
 from dataclasses import dataclass
@@ -43,9 +48,9 @@ CURVATURE_TOLERANCE: float = 2.0e-2
 
 A pixel whose radius departs from a line across its square by more than this fraction of
 a footprint (the radial scale), or of the width of a feature narrower than that, is
-integrated over the square instead (see :class:`CurvedPixels`).  A boundary inside a
-pixel the straight footprint keeps then has its coverage wrong by at most this fraction
-of the pixel, or of the coverage of a feature narrower than the footprint.
+integrated over the square instead (see :class:`CurvedPixels`).  The tolerance limits only
+the error from the radius's curvature; the straight footprint's even spread along the
+radius differs from the square's by a further amount (see the module docstring).
 """
 
 CANDIDATE_REACH_PX: float = 0.5 * 2.0**0.5
@@ -163,9 +168,9 @@ class CurvedPixels:
 
         The square is cut into :data:`AREA_SAMPLES` columns along the axis of the larger
         curvature, and each column's length inside the radius is found exactly from the
-        model's quadratic.  The sum is a midpoint rule over the columns, whose error is at
-        most ``AREA_SAMPLES ** -1.5`` of the pixel where the radius touches the square's
-        edge or its tangent.
+        model's quadratic.  The sum is a midpoint rule over the columns, which converges at
+        about ``AREA_SAMPLES ** -1.5`` of the pixel where the radius touches the square's
+        edge or its tangent; the largest error measured is given in the module docstring.
 
         Parameters:
             pixels: Flat grid indices of curved pixels.
@@ -196,7 +201,9 @@ class CurvedPixels:
             root = np.sqrt(np.maximum(disc, 0.0))
             low = np.clip((-beta - root) / h_k, -0.5, 0.5)
             high = np.clip((-beta + root) / h_k, -0.5, 0.5)
-            area[part] = np.where(disc > 0.0, high - low, 0.0).mean(axis=1)
+            inside = np.where(disc > 0.0, high - low, 0.0).mean(axis=1)
+            # A radius below zero has no points inside it, whatever its square is.
+            area[part] = np.where(radius > 0.0, inside, 0.0)
         return area
 
 
@@ -278,7 +285,7 @@ def _curved_among(
     radius = r[rows, cols]
     scale = radial_scale[rows, cols]
     usable = np.isfinite(r0 + a_u + a_v + h_uu + h_vv + h_uv + scale)
-    usable &= (radius > 0.0) & (scale > 0.0) & (h_uu > 0.0) & (h_vv > 0.0) & (det > 0.0)
+    usable &= (radius >= 0.0) & (scale > 0.0) & (h_uu > 0.0) & (h_vv > 0.0) & (det > 0.0)
     model = np.stack([r0, a_u, a_v, h_uu, h_uv, h_vv], axis=1)
 
     def squared_radius_at(pu: NDArrayFloatType | float, pv: NDArrayFloatType | float) -> Any:
@@ -289,9 +296,11 @@ def _curved_among(
     departure = np.zeros(rows.size, dtype=np.float64)
     for pu in (-half, 0.0, half):
         for pv in (-half, 0.0, half):
-            line = radius + (a_u * pu + a_v * pv) / radius
+            # The radius is a cone at the ring center, which has no tangent line.
+            line = radius + (a_u * pu + a_v * pv) / np.where(radius > 0.0, radius, 1.0)
             root = np.sqrt(np.maximum(squared_radius_at(pu, pv), 0.0))
             departure = np.maximum(departure, np.abs(root - line) / scale)
+    departure = np.where(radius > 0.0, departure, np.inf)
     curved = usable & (departure > CURVATURE_TOLERANCE * np.minimum(1.0, narrowest / scale))
     keep = np.flatnonzero(curved)
     rows, cols = rows[keep], cols[keep]

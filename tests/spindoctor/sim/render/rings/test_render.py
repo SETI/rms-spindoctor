@@ -1024,10 +1024,16 @@ def test_a_perspective_ramp_transmits_along_each_pixels_own_slant_path() -> None
 
     The ramp's optical depth rises from 0 at radius 10 to 2 at radius 40, linearly
     across each footprint; the mean of ``exp(-tau / mu)`` along it is sampled densely.
+    Pixels whose radius curves across them are left out.
     """
     view = _slant_view()
     maps = _render_slant(_SLANT_RAMP)
     inside = (view.r - 10.0 > view.scale) & (40.0 - view.r > view.scale)
+    # A pixel whose radius curves across it takes the distribution of radius over its
+    # square instead, so the straight footprint's mean applies to the others.
+    flat = np.flatnonzero(inside)
+    curved = find_curved_pixels(view.r, view.scale, flat, np.full(flat.size, 30.0))
+    inside.flat[curved.pixels] = False
     steps = (np.arange(2001) + 0.5) / 2001 - 0.5
     radius = view.r[inside][:, np.newaxis] + steps * view.scale[inside][:, np.newaxis]
     tau = 2.0 * (radius - 10.0) / 30.0

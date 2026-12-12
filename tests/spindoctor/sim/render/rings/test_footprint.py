@@ -268,6 +268,23 @@ def test_a_pixel_beside_a_ring_center_is_curved_and_spans_its_square() -> None:
     assert curved.span_hi[0] == pytest.approx(math.hypot(1.5, 0.5) - 1.0, abs=1e-12)
 
 
+def test_area_below_a_negative_radius_is_empty() -> None:
+    """A query radius below zero has no point of the square inside it, however it squares."""
+    radius, scale = _straight_grid()
+    curved = find_curved_pixels(radius, scale, np.array([13]), np.array([np.inf]))
+    area = float(curved.area_below(np.array([13]), np.array([-3.0]))[0])
+    assert area == 0.0
+
+
+def test_a_pixel_centered_on_the_ring_center_is_curved_and_spans_its_corner() -> None:
+    """A pixel at radius zero takes its square's radii, from the center to the corner."""
+    radius, scale = _straight_grid()
+    curved = find_curved_pixels(radius, scale, np.array([12]), np.array([np.inf]))
+    assert curved.pixels.tolist() == [12]
+    assert curved.span_lo[0] == pytest.approx(0.0, abs=1e-12)
+    assert curved.span_hi[0] == pytest.approx(math.sqrt(0.5), abs=1e-12)
+
+
 def test_a_narrow_feature_makes_a_slightly_curved_pixel_curved() -> None:
     """The same slight curvature is curved against a narrow feature and straight otherwise."""
     dv, du = np.meshgrid(np.arange(5.0), np.arange(5.0), indexing='ij')
