@@ -727,6 +727,26 @@ def test_the_ring_plane_rides_on_the_planets_oops_body() -> None:
     assert obs.oops_ring_key('SATURN') == f'{obs.oops_surface_key("SATURN")}:RING'
 
 
+def test_the_ring_event_is_the_ring_plane_with_the_ring_systems_own_light() -> None:
+    """The ring event pairs the ring plane's key with the registered light of the ring system."""
+    obs = ObsSim.from_file(
+        'sim://ring_event', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    event = obs.oops_ring_event_key('SATURN')
+    assert isinstance(event, tuple)
+    assert event[1] == obs.oops_ring_key('SATURN')
+    assert event[0].endswith('_RING_LIGHT<')
+
+
+def test_a_planet_without_a_ring_plane_has_no_ring_event() -> None:
+    """A planet the scene's ring system does not circle has no ring event to ask for."""
+    obs = ObsSim.from_file(
+        'sim://ring_event_none', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    with pytest.raises(KeyError, match='JUPITER'):
+        obs.oops_ring_event_key('JUPITER')
+
+
 def test_the_ring_pole_is_the_planets_pole() -> None:
     """The ring frame's pole is the pole the scene gives the planet body, to rounding."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
@@ -803,7 +823,7 @@ def test_the_camera_sits_where_the_worst_ring_edge_needs_it() -> None:
 
 
 def test_a_face_on_ring_leaves_the_camera_where_a_frame_without_rings_puts_it() -> None:
-    """A face-on plane has no perspective error, so the camera keeps today's distance."""
+    """A face-on plane has no perspective error, so the camera sits at the default distance."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene['ring_system']['geometry']['opening_deg_obs'] = 90.0
     scene['bodies'][0]['sub_observer_lat_deg'] = 90.0
@@ -812,7 +832,7 @@ def test_a_face_on_ring_leaves_the_camera_where_a_frame_without_rings_puts_it() 
 
 
 def test_a_scene_without_rings_keeps_the_camera_distance() -> None:
-    """The ring rule leaves a scene without a ring system at the distance it always had."""
+    """A scene without a ring system puts the camera at ``1 / _MAX_ANGULAR_SCALE`` pixels."""
     scene = _body_scene()
     scene['bodies'][0]['km_per_pixel'] = 3.0
     scene['bodies'][0]['range_km'] = 1.0e3

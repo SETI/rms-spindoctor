@@ -237,7 +237,10 @@ def build_oops_geometry(
     order unchanged.  Each body then spans its semi-axes in pixels times that angle.  A
     body with a scale of its own sits at the distance where one pixel spans that scale,
     so each body keeps the scale the scene gives it.  A body without one sits at its
-    range.
+    range.  A scene with a ring system moves the camera out to the distance
+    ``ring_camera_distance_px`` gives, which sets the frame's angular scale and with it
+    every body's distance; a ring system with a perspective projection takes its own
+    focal length.
 
     Parameters:
         nav_params: The navigator's view of the scene.
@@ -251,8 +254,8 @@ def build_oops_geometry(
     camera's sky position is that of an ordinary frame.
 
     Returns:
-        The frame's field of view, the observer's path, the camera frame, and each
-        ellipsoid body's oops names.
+        The frame's field of view, the observer's path, the camera frame, each ellipsoid
+        body's oops names, and the ring system's oops names when oops holds one.
     """
     number = next(_OBSERVATION_COUNTER)
     bodies = list(nav_params.bodies or ())
@@ -525,6 +528,24 @@ class ObsSim(ObsSnapshotInst):
         if ring is None or planet.upper() != ring.planet:
             return None
         return ring.key
+
+    def oops_ring_event_key(self, planet: str) -> OopsBodyKey:
+        """The backplane event key of the scene's ring plane: its light and its name.
+
+        Parameters:
+            planet: The planet's name.
+
+        Returns:
+            The key to hand to a ``Backplane`` method as the ring plane's event.
+
+        Raises:
+            KeyError: The scene registered no ring plane for this planet; callers check
+                ``oops_ring_key`` first.
+        """
+        ring = self._oops_ring
+        if ring is None or planet.upper() != ring.planet:
+            raise KeyError(planet)
+        return (ring.light + '<', ring.key)
 
     def is_in_oops(self, body_name: str) -> bool:
         """True when oops draws this body, so the production model navigates it.

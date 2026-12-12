@@ -147,6 +147,10 @@ class OopsSeam:
         """The planet's ring plane name, as for a real frame."""
         return f'{planet.lower()}:ring'
 
+    def oops_ring_event_key(self, planet: str) -> str:
+        """The planet's ring plane name, as for a real frame."""
+        return f'{planet.lower()}:ring'
+
     def is_in_oops(self, body_name: str) -> bool:
         """True: every body of a real frame is in oops."""
         return True

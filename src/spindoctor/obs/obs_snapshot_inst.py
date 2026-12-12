@@ -221,6 +221,20 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return f'{planet.lower()}:ring'
 
+    def oops_ring_event_key(self, planet: str) -> OopsBodyKey:
+        """The backplane event key of a planet's ring plane, with its light source.
+
+        A real frame lights its ring plane with the Sun, which oops assumes for a bare
+        name, so the key is the ring plane's name.
+
+        Parameters:
+            planet: The planet's name.
+
+        Returns:
+            The key to hand to a ``Backplane`` method as the ring plane's event.
+        """
+        return f'{planet.lower()}:ring'
+
     def is_in_oops(self, body_name: str) -> bool:
         """True when oops holds this body, so the production body model draws it.
 

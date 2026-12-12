@@ -416,7 +416,7 @@ def _ring_keys_the_visibility_check_receives(
 def test_a_real_frame_builds_the_ring_model_on_the_planets_ring_key(
     fake_obs: FakeObs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A real frame's ring model reads the ring plane named ``<planet>:ring``, as before."""
+    """A real frame's ring model reads the ring plane named ``<planet>:ring``."""
     assert _ring_keys_the_visibility_check_receives(fake_obs, monkeypatch) == ['saturn:ring']
 
 

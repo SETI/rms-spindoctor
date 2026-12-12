@@ -263,3 +263,8 @@ def test_a_real_frame_holds_every_body_in_oops() -> None:
 def test_a_real_frame_names_the_ring_plane_of_its_planet() -> None:
     """A real frame's ring plane is the planet's lower-case name and ``:ring``."""
     assert ObsSnapshotInst.oops_ring_key(_real_frame(), 'SATURN') == 'saturn:ring'
+
+
+def test_a_real_frame_lights_its_ring_plane_with_the_sun() -> None:
+    """A real frame's ring event is the ring plane's bare name, which oops lights with the Sun."""
+    assert ObsSnapshotInst.oops_ring_event_key(_real_frame(), 'SATURN') == 'saturn:ring'

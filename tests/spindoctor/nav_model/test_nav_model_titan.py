@@ -1009,6 +1009,14 @@ def test_a_frame_without_a_ring_plane_has_no_ring_mask(
     scene.ring_radius_at_u = 100_000.0
     obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
     monkeypatch.setattr(obs, 'oops_ring_key', lambda planet: None)
+    ring_queries: list[str] = []
+
+    def _record_query(*args: object, **kwargs: object) -> None:
+        ring_queries.append('queried')
+        raise AssertionError('a frame without a ring plane queried the rings')
+
+    monkeypatch.setattr(scene, 'ring_radius', _record_query)
+    monkeypatch.setattr(scene, 'distance', _record_query)
     _, ring_mask = geometry_module._striped_occlusion(
         obs=cast(Any, obs),
         bbox_nominal=(0, 119, 0, 3),
@@ -1018,6 +1026,7 @@ def test_a_frame_without_a_ring_plane_has_no_ring_mask(
         ring_radii_km=(74490.0, 140500.0),
     )
     assert ring_mask is None
+    assert ring_queries == []
 
 
 def test_a_strided_envelope_box_still_points_the_axis_sunward(

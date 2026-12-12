@@ -103,9 +103,10 @@ distance a frame without rings has, ``1e5`` pixels, and never above ``1e10``, wh
 double-precision positions limit it to about ``1e-5`` px. The frame's angular scale and the
 distance of every body follow from D, so a farther camera moves every body of the frame.
 On ``saturn_ring_shadow_wac`` D is 2.2e7 pixels, and the SATURN limb altitude moves by a
-median of 0.002 px against the frame's earlier scale. A ring system with ``projection:
-perspective`` is a pinhole camera in the renderer too, so it takes its own focal length,
-``range_km`` over ``km_per_pixel``, and oops matches the renderer's map to rounding.
+median of 0.002 px relative to the same frame with the camera at ``1e5`` pixels. A ring
+system with ``projection: perspective`` is a pinhole camera in the renderer too, so it
+takes its own focal length, ``range_km`` over ``km_per_pixel``, and oops matches the
+renderer's map to rounding.
 
 The production model assumes the Lambert law. A body drawn with another law (the default
 simulated law is ``lunar_lambert``, and ``lommel_seeliger``, which is brightest at the limb, is

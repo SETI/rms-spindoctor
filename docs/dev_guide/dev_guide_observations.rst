@@ -382,18 +382,21 @@ Shipping subclasses:
   the simulator's renderer and exposes the navigator the filtered idealized scene view
   ``obs.nav_params`` (see :doc:`dev_guide_simulator`). Its ellipsoid bodies are also
   registered in oops under identifiers of their own, so the production body
-  model can navigate them. The observation base class gives the models seven members:
+  model can navigate them. The observation base class gives the models eight members:
   ``has_oops_bodies`` (whether oops holds any of the frame's bodies), ``is_in_oops``
   (whether it holds one body), ``oops_key`` (the key a backplane method takes for a body and
   its Sun), ``oops_surface_key`` (the key of the body's surface alone), ``body_range_km``
   (a body's range in the unit the models compare ranges in), ``candidate_bodies``
   (the names of the bodies the frame may contain, nearest planet first), and
-  ``oops_ring_key`` (the backplane name of a planet's ring plane, or None). A real observation
-  answers each from SPICE: ``has_oops_bodies`` and ``is_in_oops`` answer true,
-  ``oops_key`` and ``oops_surface_key`` return the body's name, ``oops_ring_key`` returns
-  ``'<planet>:ring'``, ``body_range_km`` returns the oops range unchanged, and
-  ``candidate_bodies`` lists the closest planet and its configured satellites. ``ObsSim`` overrides all seven and answers from the oops bodies it registered
-  for its ellipsoid bodies, so its keys differ from the body's name.
+  ``oops_ring_key`` (the backplane name of a planet's ring plane, or None), and
+  ``oops_ring_event_key`` (that ring plane with its light source, the event a shadow is
+  asked of). A real observation answers each from SPICE: ``has_oops_bodies`` and
+  ``is_in_oops`` answer true, ``oops_key`` and ``oops_surface_key`` return the body's name,
+  ``oops_ring_key`` and ``oops_ring_event_key`` return ``'<planet>:ring'``,
+  ``body_range_km`` returns the oops range unchanged, and ``candidate_bodies`` lists the
+  closest planet and its configured satellites.
+  ``ObsSim`` overrides all eight and answers from the oops bodies and ring plane it
+  registered, so its keys differ from the body's name.
 
 Each real-camera subclass overrides :meth:`~spindoctor.obs.obs_inst.ObsInst.from_file` to
 call its host, wires up the per-instrument PSF and photometric window, and forwards

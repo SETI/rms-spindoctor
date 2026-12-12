@@ -292,6 +292,12 @@ class NavModelRings(NavModelRingsBase):
         if ring_target is None:
             self._logger.info('The observation holds no ring plane for planet %s', planet)
             return
+        # The planet and the ring's shadow event are named as the observation's oops names
+        # them: a real frame's planet is its lower-cased SPICE name, and a simulated frame's
+        # is the body and light its scene registered.
+        planet_event_key = obs.oops_key(planet.lower())
+        planet_surface_key = obs.oops_surface_key(planet.lower())
+        ring_event_key = obs.oops_ring_event_key(planet)
         # Cheap visibility pre-check: skips the dense extended-frame
         # backplane, several seconds per frame, when the ring plane out to
         # the catalog's outermost feature provably lies outside the frame.
@@ -402,7 +408,7 @@ class NavModelRings(NavModelRingsBase):
             quantities.append(
                 _StripQuantity(
                     key='planet_shadow',
-                    evaluate=lambda bp: bp.where_inside_shadow(ring_target, planet.lower()),
+                    evaluate=lambda bp: bp.where_inside_shadow(ring_event_key, planet_surface_key),
                     fill=False,
                     dtype=bool,
                     failure=f'Planet shadow for {planet}',
@@ -422,7 +428,7 @@ class NavModelRings(NavModelRingsBase):
         quantities.append(
             _StripQuantity(
                 key='ring_occlusion',
-                evaluate=lambda bp: bp.where_in_front(planet.lower(), ring_target),
+                evaluate=lambda bp: bp.where_in_front(planet_event_key, ring_target),
                 fill=False,
                 dtype=bool,
                 failure=f'Planet occlusion of rings for {planet}',
