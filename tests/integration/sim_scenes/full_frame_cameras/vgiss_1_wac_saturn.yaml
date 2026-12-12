@@ -75,8 +75,6 @@ bodies:
     semi_c_px: 47.29
     sub_observer_lat_deg: -8.64
     rotation_z: 58.6
-    illumination_angle: 306.66934
-    phase_angle: 13.0
     range_km: 21700000.0
     photometric_law: minnaert
     minnaert_k: 0.75
