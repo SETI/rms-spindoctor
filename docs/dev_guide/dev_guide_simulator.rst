@@ -630,8 +630,7 @@ What it cannot do
   support labels identify them.
 - **See outside its modeled axes.** A model error the renderer does not
   implement contributes nothing to any curve or fit. The main unmodeled axes
-  today: pointing jitter within an exposure, image mid-time error, readout
-  shear, and body-on-body cast shadows
+  today: image mid-time error, readout shear, and body-on-body cast shadows
   (mutual events render occlusion, not shadowing).
 - **Fix the gaps it exposes.** A known-error check is evidence, not
   mitigation. Closing the gap it documents requires ensemble work (consuming
@@ -1077,7 +1076,7 @@ share above ``max_missing_frac_clean`` outside the unread lines. An empty
 residual is below the blank limit, so the navigator calls it blank; an empty
 ``vgiss`` frame's is above it. The display stretch is relative to the frame, so
 the units are otherwise invisible: a ``vgiss`` frame spanning about 0 to 1 looks
-the same as a ``coiss_nac`` frame spanning 20 to 4095.
+the same as a ``coiss_nac`` frame spanning about 17 to 4095.
 
 The editor validates the scene on the UI thread before it renders the preview. If
 validation refuses the scene, the last valid picture stays on screen, the status bar
@@ -1162,7 +1161,20 @@ exactly the optical effects it wants and leaves the rest at the floor.
    1e-15 of the peak. In the dark, where a whole-frame FFT leaves residue of that
    size, they leave exact zeros. On the full-size Cassini frame above, the blur
    takes 0.15 s instead of 0.50 s. A star field with more than a few hundred
-   separate stars is blurred whole.
+   separate stars is blurred whole. A scene's pointing jitter
+   (``optics.psf.jitter``) is folded into the same kernel: the track the pointing
+   traced during the exposure, either a Gaussian along one direction or a few
+   discrete positions with dwell weights, is drawn on the same oversampled grid
+   and convolved with the optics kernel. The result is cut to the same window and
+   renormalized, so stars, bodies, rings, and sky all inherit the jitter through
+   the one blur, and a scene without jitter gets the optics kernel unchanged. Each
+   track position is split over the four render pixels around it, which keeps flux
+   and, before any truncation, the track's mean position, and adds at most a quarter
+   of a render pixel squared of variance across an off-axis track. Truncation drops
+   the positions outside the window and renormalizes the rest, which can move the mean
+   of a track that reaches past it. A round Gaussian jitter would
+   only widen a Gaussian core, which the core-sigma sweep covers; the one-direction
+   and discrete forms are shapes the core cannot make.
 4. **Ghost reflections** (:mod:`~spindoctor.sim.render.optics.ghosts`) add displaced,
    defocused, low-amplitude copies of the formed focal-plane image (internal
    reflections). Each ghost copies the pre-ghost signal, so ghosts do not
@@ -1359,8 +1371,22 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
    read noise is added in electrons.
 6. **Banding, gain to DN, bias structure.** Banding is added in
    electrons; the image is divided by ``gain_e_per_dn`` and offset by the bias
-   pedestal into DN; low-order bias structure (per-image pedestal jitter, row and column
-   gradients), the fixed pattern's offsets, and the serial tail are added in DN.
+   pedestal into DN. A camera whose bias depends on the gain state, as the Cassini
+   cameras' does, states a bias for each state a real frame used, and a readout mode
+   can state its own table, as the summed modes of the Cassini cameras do. The frame's
+   gain state and binning pick one value, and a scene that picks a combination without
+   one is refused unless it states its own ``bias_dn``. A frame that selects the ``ls8b``
+   quantization reads the camera's separate ``bias_ls8b_dn`` table, measured on 8LSB
+   frames, because the low eight bits read a different level than the 12-bit frames
+   (the narrow-angle camera at gain state 2 reads 12 DN there, against 17 DN); a state
+   or summation that table leaves out is refused the same way. The other 8-bit
+   quantizations encode the 12-bit frame, so they read the 12-bit table. The bias is
+   added in 12-bit DN
+   before the 12-to-8-bit table encodes the frame, and decoding returns the nearest
+   table level, so a table frame's pedestal can differ slightly from the catalog's
+   (the narrow-angle camera's gain state 3 value of 51 DN decodes to 50 DN). Low-order bias
+   structure (per-image pedestal jitter, row and column gradients), the fixed
+   pattern's offsets, and the serial tail are added in DN.
 7. **Quantize and clip.** The DN image is quantized by the selected ADC sub-mode
    and clipped at ``saturation_dn``.
 
@@ -1771,7 +1797,7 @@ scene's ``detector.filter`` is read element by element, stripped of spaces and
 upper-cased, so the filter table's keys must be written in that form
 (``CL1+GRN``, ``P120+GRN``); the load fails on ``Red`` with a message
 that says to write ``RED``. **Contiguous gain states:** the gain states are
-integers that run without a gap from the lowest one. Both ``{2: 28.0}`` and
+integers that run without a gap from the lowest one. Both ``{2: 27.68}`` and
 ``{0: ..., 1: ..., 2: ..., 3: ...}`` are contiguous. This lets the scene
 editor's gain-state control run from the lowest state to the highest and offer
 only cataloged ones. A readout mode that restates the gain table keeps the same
@@ -1872,7 +1898,9 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - The detector chain. The ``noise`` and ``cosmic_rays`` groups turn its noise on;
        the rest applies to every frame. Every entry states
-       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``, ``bias_dn``,
+       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``,
+       ``bias_dn`` (one value, or a value for each gain state that a real frame used;
+       a camera with a table may add ``bias_ls8b_dn``, the table of the 8LSB frames),
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
        ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
        the vidicon chain),
@@ -1929,7 +1957,12 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``moffat`` with ``r0`` and ``n``, or ``power_law`` with ``index``,
        ``r_inner``, and ``r_outer``, the outer radius at most ``truncation_px``.
        Without a kernel the frame renders unblurred unless the scene states
-       ``optics.psf``.
+       ``optics.psf``. A camera whose kernel depends on the filter adds
+       ``filter_kernels``, a kernel for each measured filter combination, and
+       ``filter_law``, whose ``diffraction_fraction`` widens the kernel of every other
+       combination with its effective wavelength. A scene
+       that sets ``detector.filter`` gets that filter's kernel, and the clear
+       combination gets ``kernel``.
    * - ``distortion_residual``
      - no
      - ``k1``, ``k2``, and ``nonradial_rms_px``: the distortion left after the
@@ -2735,6 +2768,15 @@ sweeps and their floors:
 - ``psf_limb_mismatch`` -- rendered PSF sigma broadened above the navigator's
   Gaussian; the softened limb edge biases the distance-transform fit, which stays
   within 0.7 px through a 3 px sigma and fails on most draws at 4 px.
+- ``jitter_limb_mismatch`` -- a Gaussian pointing track along v, walked from 0 to 3 px
+  rms, on the navigator-matched PSF; the limb softens only where its normal has a
+  component along the track, and the limb error rises from 0.30 to 0.52 px with every
+  step still a success. The track amplitudes are a characterization range: no published
+  figure for Cassini ISS pointing stability during an exposure was used.
+- ``jitter_star_steps`` -- two equally dwelled pointing positions, the second displaced
+  along u by 0 to 4 px; the stars are drawn spread over the track and centered half the
+  separation away, so the recovered error is half the separation (0.25, 0.50, and 1.00 px
+  at 0.5, 1, and 2 px) and the 4 px step fails.
 - ``photometric_minnaert_mismatch`` -- Minnaert ``k`` walked below 1; the
   limb-brightened disc departs from the Lambert template.
 - ``spk_parallax_error`` -- a spacecraft-position error parallax-shifts the body
@@ -2756,11 +2798,9 @@ sweeps and their floors:
   bright the haze must be before the body navigates on its edge. Its base scene,
   ``haze_limb_black_base``, blackens the surface with a single
   ``albedo_texture`` spot of albedo factor 0 that covers the whole sphere. At
-  albedo 0 the frame is blank, and the two faintest steps, albedo 0 and 0.15, give
-  no answer within 1 px: most draws fail, and the rest lock 41 to 59 px off. At
-  albedo 0.3, the boundary step, the scene may or may not navigate, but it is never
-  confidently wrong: a success lands within 0.5 px. At albedo 0.6 every draw
-  lands 0.25 to 0.44 px off. This axis has no self-consistency floor, since its
+  albedo 0 the frame is blank and every draw fails. At albedo 0.15 and
+  0.3 every draw answers, within 0.26 px of the truth. At albedo 0.6 every draw
+  lands 0.34 to 0.40 px off. This axis has no self-consistency floor, since its
   first step leaves nothing to navigate on.
 
 The remaining Section 8 axes are covered by pre-existing sweeps
@@ -4232,6 +4272,68 @@ carries no hidden information. This is what makes a ring scene a false-lock
 stress: the strongest edge in the image is frequently one the model does not
 predict.
 
+.. _sim-ring-thickness:
+
+Vertical thickness and edge-on views
+------------------------------------
+
+Each feature has a vertical thickness, ``thickness_km``, which the system's own
+``thickness_km`` supplies when the feature sets none, and the renderer turns them into one
+number, the plane's thickness inclination: the sine of the least elevation above the ring
+plane that the plane is drawn at. It is ``thickness / (2 R)``, with ``thickness`` the
+largest thickness of any feature and ``R`` the largest ``a + ae`` of any feature's orbit
+or its band's outer orbit. At that elevation the system's outermost ellipse has a minor
+axis as wide as the thickness. The thickness is a scene setting, so a sweep can vary it. A
+scene that leaves it out at both levels has a thickness of 0, and so does a system with no
+feature. Their inclination is 0, a plane seen exactly edge-on then draws nothing, and a Sun
+exactly in the plane lights nothing. Only a positive thickness turns the line on.
+
+The inclination enters in two places.
+
+- The observer's opening angle. A plane whose :math:`|\sin B|` is below the inclination is
+  drawn at the inclination, on the same side of the plane, so a plane seen exactly
+  edge-on is the system's ellipses squeezed to the thickness: a line whose width at the
+  ring center is the thickness. The pixel-footprint integration of the renderer weighs each
+  pixel by the part of it the rings cover, so a line thinner than a pixel still lights the
+  pixels it crosses, in proportion to the area it covers. A plane at any larger opening
+  angle is drawn at its own opening angle.
+- The Sun's elevation. A Sun whose :math:`|\sin B_\odot|` is below the inclination lights
+  the plane as if it stood at the inclination, since sunlight reaches the rim of the
+  slab and little else. The plane stays drawn and is nearly invisible when the observer
+  sees it at a larger opening angle: its single-scattering brightness falls in proportion
+  to the Sun's elevation, so for Saturn's main rings the rim is about a millionth of the
+  brightness the same rings have under a Sun 20 degrees above the plane, and the rings
+  still dim the light behind them as their optical depth says. A plane seen or lit
+  exactly edge-on takes the lit form of the photometry. When the observer and the Sun
+  are both in the plane, both elevations are the inclination, and the line stays bright.
+
+The thickness is the thickest feature's because the plane is drawn at one opening angle.
+A thick F ring in a scene with the main rings therefore widens the whole line, including
+the stretch that lies over the main rings. The renderer does not draw the extra width that
+a feature's thickness adds to its own radial extent at an opening angle above the
+inclination, where it is far smaller than a pixel at any scale a frame has (a thickness
+of 100 m seen at one degree widens an edge by 6 km).
+
+What navigation sees: an edge-on line constrains one direction, across the line, and
+says nothing about the position along it. The navigator's simulated ring model reads
+only the idealized keys, and the geometric prediction at an exactly edge-on opening
+angle is empty, as it always was. The ring techniques then have nothing to fit, and the
+other techniques decide the offset. A frame at a small nonzero opening
+angle gives the navigator a prediction. The rendered ring is drawn at that opening angle
+only when it is above the thickness inclination. Below the inclination the ring is drawn
+at the inclination, so its geometry can differ from the navigator's prediction.
+
+Six calibrated Cassini frames taken within 0.006 degrees of the ring plane were rendered at
+their real geometry and compared with the real cross-line profiles. At the real opening
+angle the simulated line is as wide as the real one in the distant narrow-angle frames,
+because the pixel and the camera PSF set that width. The line is 10 to 60 times too faint.
+A thickness of about 50 km reproduces the width and peak of the lit B ring frame, but no
+single thickness fits all six, and the unlit face seen near forward scattering is far too
+faint. The thickness therefore has no default. The photometry that a real edge-on line
+needs is missing from the simulator.
+
+.. Issue 1570
+
 Azimuthal clutter, spokes, and moonlets
 ---------------------------------------
 
@@ -4293,9 +4395,10 @@ center, and the shadow falls on the surface that is drawn. The Sun's rays are pa
 both projections, so the planet's shadow on the rings differs between them only in where
 each pixel's line of sight meets the ring plane, and the Sun is placed relative to the
 line of sight to the ring center, so its phase angle holds at the ring center. Rings seen exactly
-edge-on are invisible, and they still shadow the planet. With the Sun exactly
-in the ring plane, the rings emit nothing and leave the whole planet in
-sunlight, and they still dim the light from behind them.
+edge-on draw a line (:ref:`sim-ring-thickness`), and they still shadow the planet. With the
+Sun exactly in the ring plane, the rings leave the whole planet in sunlight. They are
+nearly invisible to an observer above the thickness inclination, while they still dim the
+light from behind them, and the line stays bright when the observer is in the plane too.
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
@@ -5006,8 +5109,7 @@ mechanics and the measured navigation behavior.
 **Geometry and projection.** The required ``geometry`` block carries
 ``center_v`` / ``center_u`` (the projected ring center), ``opening_deg_obs``
 (the observer's ring opening angle B, in (-90, 90], positive north; required,
-and an exactly edge-on 0 is not drawn, though the rings still shadow their
-planet), ``node_deg`` (the image position angle of the line of nodes at the
+and an exactly edge-on 0 draws a line of the rings' thickness), ``node_deg`` (the image position angle of the line of nodes at the
 ring center, counterclockwise from +u toward -v), and ``projection``. The system
 is rendered in ring-plane coordinates and projected through B and the node, so an
 inclined view produces the foreshortened ellipse geometry, radial resolution
@@ -5213,7 +5315,14 @@ projection takes either unit; in perspective a ring-plane pixel is
 **Outer orbits.** A ringlet or a gap can give its outer edge an orbit of its own,
 ``outer_orbit``, in place of a width, as the catalog does for a feature whose two
 edges have separate orbit fits. An ``outer_orbit`` takes every key of ``orbit``,
-in the same unit, and its semimajor axis exceeds the inner edge's.
+in the same unit, and its semimajor axis exceeds the inner edge's, and the drawn outer
+orbit stays outside the drawn inner orbit at every longitude once ``orbit_error`` is
+applied, or the scene is refused at validation with a message that gives the band's name. A band
+that gives its outer edge an orbit can also give the outer edge's uncertainty in
+``declared_orbit_sigma.outer_orbit``, which takes the same keys as
+``declared_orbit_sigma``; a band without one has the inner edge's uncertainty on its
+outer edge. An ``edge``, a ``wave``, and a ``ramp`` that rises inward have no outer
+edge, and a scene that declares one for them is refused.
 
 **The catalog importer.**
 :func:`~spindoctor.sim.scene.ring_catalog.catalog_ring_features` writes one planet's
@@ -5223,7 +5332,10 @@ a feature with one edge becomes an ``edge`` on the side that holds ring material
 Each catalog mode up to 90 becomes an entry of ``modes``, mode 1, breathing modes,
 and negative modes included, and a mode above 90 becomes an inclination mode of
 wavenumber ``mode - 90``. The base orbit's fit residual becomes
-``declared_orbit_sigma.sigma_a_km``. A dated feature is written only when the scene
+``declared_orbit_sigma.sigma_a_km``, and an outer edge's becomes
+``declared_orbit_sigma.outer_orbit.sigma_a_km``. An edge whose catalog entry lacks a
+residual takes the navigator's configured default,
+``sky.rings.default_orbit_radial_sigma_km``. A dated feature is written only when the scene
 time falls within its dates, and the result carries the catalog epoch for the
 scene's ``ring_epoch``. The catalog gives orbits only, so the caller chooses the
 optical depths and the sheets a gap is cut from. The ``dense_rings`` scene
@@ -5240,6 +5352,11 @@ uncertainty the navigator is entitled to know; the drawn error values never
 cross the boundary. Per-feature ``albedo`` and ``phase_g`` (the
 Henyey-Greenstein asymmetry; negative backscatters, positive
 forward-scatters) are photometric truth.
+
+**Vertical thickness (truth).** ``ring_system.thickness_km`` is the thickness of every
+feature that sets none of its own ``thickness_km``. A scene that leaves both out has a
+thickness of 0, a thin plane. The navigator never reads either key. The thickness shows
+only where the plane is seen or lit nearly edge-on, as :ref:`sim-ring-thickness` describes.
 
 **Azimuthal clutter and moonlets (truth).** The ``azimuthal`` block scales
 the emitted intensity only, never tau: ``modulation``
@@ -5464,7 +5581,9 @@ is absent.
 The :doc:`dev_guide_simulator_scene_schema` page lists every sub-block's keys.
 ``optics.psf`` is either the explicit core-plus-wing kernel or the navigator-matched
 form ``{match_navigator: true}``, which resolves the PSF to the navigator's own Gaussian
-at the instrument's ``star_psf_sigma`` and allows no other PSF key. ``optics.smear`` is a
+at the instrument's ``star_psf_sigma`` and allows no other kernel key. Either form may
+carry ``jitter``, a pointing track during the exposure (a ``sigma_px`` Gaussian along
+``angle_deg``, or a list of ``steps`` with offsets and dwell weights). ``optics.smear`` is a
 list of motion-smear entries: one ``all`` entry smears the whole scene, and several give
 differential smear. ``optics.ghosts`` is a list of displaced, defocused copies of the
 scene.
@@ -5990,7 +6109,12 @@ object's panel through another.
        a required key that the scene does not use can be cleared. ``limit_row`` narrows
        a number row's range to a bound set by another key, keeping the value shown.
        ``BlockPanel`` edits one top-level block, and ``TopLevelPanel`` edits a few
-       scalar keys at the top level of the scene.
+       scalar keys at the top level of the scene. While validation refuses the scene,
+       the renderer cannot work out any value, so a panel calls ``show_refused`` on its
+       rows: an unset row shows its declared default, or a blank without one. Checking
+       a blank row then checks the box and enables the blank control, and the row
+       leaves the key out of the scene until the operator types a value, or a value
+       into every item of a list.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for
@@ -6164,7 +6288,9 @@ value the renderer draws with:
   it; the tooltip gives the renderer's number. Examples are the 0 that turns off the
   ``bloom`` mode's ``bloom_length`` and an unset ``noise_seed`` whose random seed is
   larger than the largest noise seed. Checking a blank row writes the declared default,
-  or else the control's first or smallest value.
+  or else the control's first or smallest value. While validation refuses the scene,
+  checking a blank row leaves the key out of the scene until the operator types a value,
+  or a value into every item of a list.
 * **Values outside a control's range.** A control shows the nearest end of its range.
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum. An
   integer too large for a Qt spin box, such as a ``random_seed`` of ``2**31``, shows a
@@ -6447,15 +6573,43 @@ instrument, on seven figures of merit:
    appear.  If the camera doesn't set a ceiling, all of the real frame's sky
    patches enter.  If only some of an instrument's matched frames have sky
    patches, a pair whose matched frame has none is dropped.  If the real frame has
-   no sky patches, neither frame of the pair adds any.
+   no sky patches, neither frame of the pair adds any.  A real frame whose label
+   says its compression was lossy is left out the same way (status
+   ``lossy_compression``), because its sky carries block artifacts that the
+   simulator does not draw.
+
+   A frame downlinked through a companding table has a code step of several DN at
+   the sky's level, which can exceed the noise.  Flat-fielding moves the calibrated
+   frame off the table's levels.  The estimator then reads a tile that straddles two
+   codes as the step's own spread, about half the step, instead of the noise before
+   rounding.  The same noise reads anywhere from a third of its value to four times it,
+   depending on where the sky falls against the code lattice.  So the comparison reads
+   sky noise on such a frame only on tiles whose step is small against the noise.  The
+   matched scene's detector maps each tile's I/F back to DN and adds the readout dark of
+   its lines, which the calibration removes after the rounding.  The table gives the
+   step there.  The detector's read noise and the shot noise of the level give the
+   noise before rounding.  The model takes a tile on a code boundary to read
+   ``sqrt(sigma**2 + step**2 / 4)``, so a tile counts when that stays within 25% of
+   ``sigma``, which is a step of at most 1.5 ``sigma``.  This is a modeling heuristic,
+   not a bound on the estimator, which reads a horizontal-difference median absolute
+   deviation, or a lattice fit on a quantized tile of low noise or clipping, so a
+   counted tile's read can still exceed 25%.  If either frame of the pair has
+   sky tiles and none of them counts, the pair is recorded as ``quantization_limited``
+   and neither frame adds samples to the noise ratio.  The pair's median steps and noise
+   stay in the summary.  A frame that isn't downlinked through a table is not tested.
 
    The JSON summary's ``sky_comparison`` block reports these outcomes for each
    instrument.  It groups the frames by downlink: ``sqrt_lut`` holds the frames
    downlinked through a companding table, and ``native`` holds the rest.  Each
    group counts its frames by outcome (``compared``, ``dropped``,
-   ``not_judged``, ``no_real_sky``, and ``no_sim_sky``).  It also gives the
-   quartiles, over the compared frames, of the ratio of simulated to real median
-   sky sigma.  The block's ``frames`` list has one entry per frame.  In each
+   ``not_judged``, ``lossy_compression``, ``no_real_sky``, ``no_sim_sky``, and
+   ``quantization_limited``).  It also gives the quartiles, over the compared
+   frames, of the ratio of simulated to real median sky sigma.  The block's
+   ``frames`` list has one entry per frame.  A table frame's entry also has
+   ``real_step_dn``, ``sim_step_dn``, and ``noise_dn``.  Each step is a median
+   over its own frame's sky patches, and ``noise_dn`` is a median at the levels of the
+   real frame's sky patches.  A median is null when its
+   patch list is empty, as when the real frame has none.  In each
    entry, ``real_level`` and ``sim_level`` are the median means of the patches
    each frame kept.  If a frame didn't keep any, its level is the median mean of
    all its sky patches.

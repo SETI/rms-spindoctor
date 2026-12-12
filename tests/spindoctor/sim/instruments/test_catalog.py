@@ -4,8 +4,9 @@ A camera added only as an entry in a copy of the packaged directory validates, r
 and renders.  The packaged catalog's entries point at navigator blocks that exist and set
 the same units as those blocks.  Resolving an entry's navigator block fails if their
 units differ or if the block doesn't set data_units.  The detector chain renders in the
-entry's units.  The loader's refusals are checked in ``test_catalog_loader.py``, and the
-navigator's star values against the catalog in ``test_navigator_star_values.py``.
+entry's units.  The loader's refusals are checked in ``test_catalog_loader.py`` and
+``test_catalog_refusals.py``, and the navigator's star values against the catalog in
+``test_navigator_star_values.py``.
 """
 
 from pathlib import Path
@@ -43,6 +44,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_integration_sec,
     resolve_psf_kernel,
     resolve_readout_mode,
+    resolve_sky_pixel_scale_arcsec,
     shutter_offset_profile,
 )
 from spindoctor.sim.instruments.schema import DownlinkTable, MoffatWing, parametric_decoded_dn
@@ -526,3 +528,31 @@ def test_the_galileo_kernel_is_its_fit_to_real_stars() -> None:
     assert kernel.sigma_u == pytest.approx(_GOSSI_FIT_SIGMA_PX, abs=_GOSSI_FIT_SIGMA_ERR_PX)
     assert kernel.w == pytest.approx(_GOSSI_FIT_W, abs=_GOSSI_FIT_W_ERR)
     assert kernel.wing == MoffatWing(form='moffat', r0=_GOSSI_FIT_R0_PX, n=_GOSSI_FIT_N)
+
+
+_ARCSEC_PER_RAD = 180.0 / np.pi * 3600.0
+
+
+# Each camera's plate scale from the published inputs, not from the catalog: the Cassini ISS
+# instrument kernel's IFOV (6 and 60 microradian per pixel), the Galileo SSI kernel's pixel
+# size over focal length, the LORRI kernel's IFOV, and the HORIZONTAL_PIXEL_FOV of the Voyager
+# GEOMED labels (the frame the simulator renders), in degrees per pixel.
+_PUBLISHED_PLATE_SCALE_ARCSEC = {
+    'coiss_nac': 6e-6 * _ARCSEC_PER_RAD,
+    'coiss_wac': 60e-6 * _ARCSEC_PER_RAD,
+    'coiss_calib_nac': 6e-6 * _ARCSEC_PER_RAD,
+    'coiss_calib_wac': 60e-6 * _ARCSEC_PER_RAD,
+    'gossi': 15.24e-3 / 1501.039 * _ARCSEC_PER_RAD,
+    'nhlorri': 4.963571e-6 * _ARCSEC_PER_RAD,
+    'vgiss_1_nac': 4.4960e-4 * 3600.0,
+    'vgiss_2_nac': 4.4930e-4 * 3600.0,
+    'vgiss_1_wac': 3.3700e-3 * 3600.0,
+    'vgiss_2_wac': 3.3640e-3 * 3600.0,
+}
+
+
+@pytest.mark.parametrize('name', sorted(_PUBLISHED_PLATE_SCALE_ARCSEC))
+def test_each_camera_plate_scale_is_its_published_value(name: str) -> None:
+    """A camera's plate scale matches the value its published instrument data gives."""
+    published = _PUBLISHED_PLATE_SCALE_ARCSEC[name]
+    assert resolve_sky_pixel_scale_arcsec(name) == pytest.approx(published, rel=1e-4)

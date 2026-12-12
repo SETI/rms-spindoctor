@@ -75,8 +75,9 @@ gossi:
   star_flux:
     e_per_s_vmag0: 2.3e+8
 
-  # Plate scale from the published value, ~10.2 urad/px.
-  sky_pixel_scale_arcsec: 2.095
+  # Plate scale from the Galileo SSI instrument kernel: pixel size 15.24 um over focal
+  # length 1501.039 mm, 10.153 urad/px, 2.0942 arcsec.
+  sky_pixel_scale_arcsec: 2.0942
 
   detector:
     detector_model: ccd

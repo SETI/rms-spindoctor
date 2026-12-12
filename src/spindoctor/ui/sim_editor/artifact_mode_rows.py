@@ -92,6 +92,10 @@ class ModePanel:
         """
         self.controls.show_unset(values)
 
+    def show_refused(self) -> None:
+        """Show each unset row as a refused scene leaves it."""
+        self.controls.show_refused()
+
     def show_availability(
         self,
         reason: str | None,

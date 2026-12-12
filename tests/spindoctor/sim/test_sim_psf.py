@@ -11,10 +11,19 @@ moment measurement sees the whole profile.
 from typing import Any
 
 import numpy as np
-from tests.spindoctor.sim.scenes import frame_scene, quiet_noise, star_entry, zero_bias
+from tests.spindoctor.sim.scenes import (
+    frame_scene,
+    quiet_noise,
+    settings_for,
+    star_entry,
+    zero_bias,
+)
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
+from spindoctor.sim.instruments.passbands import filter_psf_kernel
+from spindoctor.sim.instruments.resolvers import resolve_psf_kernel
+from spindoctor.sim.instruments.schema import MoffatWing, PsfKernel
 from spindoctor.sim.render.driver import render_scene
 
 
@@ -82,3 +91,45 @@ def test_render_uses_instrument_psf_sigma() -> None:
     coiss_img, _ = render_scene(_match_navigator_star_scene('coiss_nac'))
     gossi_img, _ = render_scene(_match_navigator_star_scene('gossi'))
     assert _rms_spread(coiss_img) < _rms_spread(gossi_img)
+
+
+def _optics_scene(detector: dict[str, Any] | None, **extra: Any) -> dict[str, Any]:
+    """A small coiss_nac scene with the camera's optics group on, through ``detector``."""
+    scene: dict[str, Any] = {
+        'random_seed': 1,
+        'size_v': 16,
+        'size_u': 16,
+        'instrument': 'coiss_nac',
+        'artifacts': {'instrument_defaults': ['optics']},
+        **extra,
+    }
+    if detector is not None:
+        scene['detector'] = detector
+    return scene
+
+
+def test_a_scene_without_a_filter_renders_the_cameras_kernel() -> None:
+    """With no filter the optics group applies the catalog kernel, unchanged."""
+    assert settings_for(_optics_scene(None)).psf == resolve_psf_kernel('coiss_nac')
+
+
+def test_a_scene_filter_renders_that_filters_kernel() -> None:
+    """The optics group applies the kernel of the scene's filter."""
+    psf = settings_for(_optics_scene({'filter': 'CL1+IR3'})).psf
+    assert psf == filter_psf_kernel('coiss_nac', 'CL1+IR3')
+
+
+def test_an_explicit_psf_wins_over_the_filter() -> None:
+    """A scene's own ``optics.psf`` is the kernel whatever the filter, as it is without one."""
+    explicit = {'sigma_v': 0.9, 'sigma_u': 0.9, 'w': 0.1, 'r0': 2.0, 'n': 3.0}
+    through_filter = settings_for(
+        _optics_scene({'filter': 'CL1+IR3'}, optics={'psf': explicit})
+    ).psf
+    expected = PsfKernel(
+        sigma_v=0.9,
+        sigma_u=0.9,
+        w=0.1,
+        wing=MoffatWing(form='moffat', r0=2.0, n=3.0),
+    )
+    assert through_filter == expected
+    assert settings_for(_optics_scene(None, optics={'psf': explicit})).psf == expected

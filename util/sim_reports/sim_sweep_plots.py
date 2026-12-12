@@ -89,7 +89,8 @@ def _star_regime_figure() -> None:
 
     The two sweeps share geometry and planted offset; only the stars' brightness
     differs.  Two to four of the dim field's stars reach the 4,095 DN converter limit,
-    depending on the planted offset, and every bright-field star clips there.  The star techniques locate a saturated core
+    depending on the planted offset, and every bright-field star clips there.
+    The star techniques locate a saturated core
     by a fit that leaves out its clipped pixels, so both fields recover the offset to
     about a thousandth of a pixel.
     """
@@ -248,6 +249,12 @@ _MISMATCH_AXES = [
     ),
     _MismatchAxis(
         'differential_smear', 'star trail length (px)', 'Differential smear (stars)', True
+    ),
+    _MismatchAxis(
+        'jitter_limb_mismatch', 'pointing jitter sigma along v (px)', 'Pointing jitter (limb)', True
+    ),
+    _MismatchAxis(
+        'jitter_star_steps', 'second pointing position offset (px)', 'Pointing steps (stars)', True
     ),
     _MismatchAxis(
         'ring_orbit_error', 'planted ring radial error (px)', 'Ring ephemeris (edge)', True

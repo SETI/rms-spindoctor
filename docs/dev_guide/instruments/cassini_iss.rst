@@ -613,8 +613,21 @@ where a pixel clips. A surface in a scene that does not set a filter collects th
 the lower of the well and the 4095 DN ADC clip. On ``coiss_nac`` the well comes first
 at gain state 1, 95 e-/DN, where a full frame clips at 1,599 DN, and at gain state 0,
 233 e-/DN, where a full frame clips at 664 DN and a 2x2 summed frame at 2,595 DN. The
-other gain states and readout modes of ``coiss_nac``, and the one gain state of
-``coiss_wac``, 28 e-/DN, clip at 4095 DN.
+other gain states and readout modes of ``coiss_nac`` clip at 4095 DN. On
+``coiss_wac`` the well comes first at gain state 1, 95.1 e-/DN, where a full frame
+clips near 1,377 DN over the bias, and gain states 2 and 3 clip at 4095 DN.
+
+The ``coiss_wac`` gain states are 1, 2, and 3, at 95.1, 27.68, and 11.73 e-/DN. The
+Cassini ISS Data User's Guide (Table A.4) gives 27.68 e-/DN at state 2 and the ratios
+of that gain to the gain at states 1 and 3, 0.291 and 2.360, and states 1 and 3 divide 27.68 by
+those ratios. The navigator's star photometry measures 11.99 e-/DN at state 3.
+The 4x4 summed state 0 is not cataloged for the wide angle camera.
+The wide angle camera's bias is a median of the 12-bit BIAS_STRIP_MEAN values in the
+labels of every frame at that gain state and summation, the same source as the
+narrow angle camera's. At gain state 1 it reads 51, 62, and 65 DN for full, 2x2, and 4x4
+frames, at state 2 it reads 72, 133, and 149 DN, and at state 3 it reads 61, 242, and 292 DN.
+It has no 8LSB table, so a wide angle scene that selects the ``ls8b`` quantization
+states its own bias.
 
 Both values come from real 12-bit raw frames. At 12 and 29 e-/DN, saturated stars read
 4095 DN in every readout mode on both cameras. Saturated stars, moons, and Saturn also
@@ -830,39 +843,49 @@ map positions, with a population of its own. CISSCAL's dark subtraction removes 
 raw camera's hot pixels: where the nearest dark series has a pixel hotter than
 20 e-/s, a calibrated frame holds less than the frame around it, by 0.2 to 1.3
 times the raw charge. What a calibrated frame keeps are spikes that recur at one
-position and do not grow with the exposure. Frames of 0.08 to 0.2 s show them at
+position and grow only weakly with the exposure. Frames of 0.08 to 0.2 s show them at
 2,000 to 9,000 e-, more than any raw hot pixel collects in that time.
 
-* The calibrated population is fitted to the stationary spikes of the 58-frame NAC
-  cohort: 957 spikes, a mean fraction of 1.57e-5 of each frame's pixels. A charge
-  of the same size whatever the exposure fits the frames' counts better than a
-  charge in proportion to the exposure.
-* ``pixel_fraction`` is 3.3e-5, the fraction of pixels holding 1,000 e- or more
-  (``readout_e``), and ``rate_e_per_sec`` is 0. The number above a charge falls as
-  one over that charge (the fitted index is 0.97) up to the full well. At the real
-  frames' spike thresholds the population predicts the cohort's fraction of
-  1.57e-5. The realism match measures 2.8e-5 on the matched frames: the NAC's map
-  holds 41 such pixels in a full frame where 35 are expected, and the matched
-  frames' own spike thresholds flag about 1.5 times more of the population.
-* Two frames 14 days apart, N1487595731 (0.18 s) and N1488823805 (1.2 s), share
-  192 positions at about the same charge, all in one square of rows and columns
-  512 to 767. Their 384 detections make up 40% of the 957 that the match counted.
-  In its own frame, each of their spikes has a nearest neighbor at 1.0, 2.0, 2.2,
-  or 4.0 px or closer (50th, 90th, 95th, and 99th percentile), which is how scene
-  texture looks, where a hot pixel stands alone. The realism match counts a spike
-  only where no other spike of its frame lies within 6 px. Chance puts an
-  unrelated spike that close to a hot pixel in 1.2% of cases in the median frame,
-  by its spike density, against 2.2% at 8 px. Between 4 and 12 px the cohort's
-  stationary fraction moves only from 3.4e-6 to 3.2e-6, so the choice does not
-  change the count there. On the cohort the count is 202 spikes at 70 positions,
-  a mean fraction of 3.3e-6 of each frame's pixels. The most that any two frames
-  share is 26 of the 70 positions, 26% of the spikes. The fit above used the count that included the
-  cluster, and a refit on the isolated count is pending.
-* The WAC cohort has four frames and one stationary pixel, seen in two of them:
-  2,314 e- at 1.8 s and 2,285 e- at 0.025 s. The NAC's law with a fraction of
-  7.9e-7 predicts its mean fraction of 4.8e-7, but one pixel leaves that fraction
-  uncertain by a factor of several. The WAC's map holds no pixel that rare in a
-  full frame, so the realism match measures none.
+* The calibrated population is fitted to the isolated stationary spikes of the
+  58-frame NAC cohort: 202 spikes at 70 positions, a mean fraction of 3.3e-6 of each
+  frame's pixels. The realism match counts a spike only where no other spike of its
+  frame lies within 6 px. Two frames 14 days apart, N1487595731 (0.18 s) and
+  N1488823805 (1.2 s), share 192 positions at about the same charge, all in one
+  square of rows and columns 512 to 767. Each of their spikes has a nearest neighbor
+  at 1.0, 2.0, 2.2, or 4.0 px or closer (50th, 90th, 95th, and 99th percentile),
+  which is how scene texture looks, where a hot pixel stands alone, so the isolation
+  test leaves them out. Between 4 and 12 px the count moves only from 3.4e-6 to
+  3.2e-6. The most that any two frames share is 26 of the 70 positions. The spread
+  is 1.4e-6: the frames' fraction recomputed on 300 random subsets that leave out 12
+  of the 58 frames, with the standard deviation of those results scaled by the
+  delete-d jackknife factor.
+* A spike's charge is the excess over the 3x3 median of its neighbors in the raw
+  frame, in electrons. At the 43 positions seen over a range of at least 3 in
+  exposure, the slope of log charge against log exposure has a median of 0.59 (16th
+  to 84th percentile 0.06 to 0.86), so the charge is neither fixed nor in
+  proportion to the exposure. A pooled charge of a * (exposure + t0) leaves a
+  scatter of a factor of 3.5 for any t0 of 12 s or more, and a larger one below that.
+* The law is that charge with ``rate_e_per_sec`` 20 and ``readout_sec`` 12: a
+  pixel of unit amplitude collects 240 e- in a frame of no exposure and 20 e-
+  more for each second. Each position's amplitude, its charge over the exposure
+  plus 12 s, has the 0, 10, 25, 50, 75, 90, and 100 percentiles 13.6, 17, 21, 36,
+  66, 138, and 371 e-/s. Above 20 e-/s the number above an amplitude falls as one
+  over it (a maximum-likelihood index of 1.02), so the amplitude index is 1.0 and
+  ``amplitude_max`` is 18.5, which is 371 e-/s over the 20 e-/s unit.
+* ``pixel_fraction`` is fitted on the realism match's isolated stationary
+  fraction. At 8.0e-6 the matched frames show 1.6e-6, and at 1.7e-5 they show
+  2.7e-6, inside the real spread around 3.3e-6, so the fraction is 1.7e-5. The
+  NAC's map holds 15 such pixels in a full frame, and the matched frames' spike
+  thresholds flag about one in six of them.
+* The WAC cohort has four frames and one isolated stationary pixel, seen in two of
+  them: 2,314 e- at 1.8 s and 2,285 e- at 0.025 s, a mean fraction of 4.8e-7. One pixel
+  is too few to fit a fraction on, so the WAC takes the NAC's law, whose amplitude puts
+  that pixel at about 9 to 10 times the 20 e-/s unit, and scales the NAC's fraction.
+  The NAC's map fraction of 1.7e-5 shows as 2.7e-6 on the matched frames, a detection
+  share of about 0.16, so the WAC's real 4.8e-7 gives a fraction of 3.0e-6. The
+  scaling does not look at the WAC's random map, which at this fraction may not
+  contain a stationary pixel of that amplitude. The real fraction is uncertain by a
+  factor of several.
 * The residual pixels' streaks are not measured, so the calibrated population has
   none.
 
@@ -941,8 +964,16 @@ fix gives, so the pointing error does not widen it. The fitted center is itself 
 estimate from noisy pixels. The wing is stronger than the cohort-fitted kernel's wing, which is
 too weak beyond 4 pixels.
 
-``coiss_wac`` is ``{sigma_v: 1.05, sigma_u: 1.05, w: 0.12, wing: {form: moffat, r0: 3.0,
-n: 4.0}}``, from the cohort's two wide angle star frames and nine usable cutouts.
+``coiss_wac`` is ``{sigma_v: 0.842, sigma_u: 0.842, w: 0.563, wing: {form: moffat, r0: 1.369,
+n: 4.196}}``, fitted by the same program (``fit --camera WAC --min-snr 60``) to the stacked
+profile of 120 stars on 39 full-resolution ``CL1+CL2`` sky frames. The bootstrap errors are
+0.032, 0.107, 0.209, and 0.127, and the fit's chi-square is 1.46 per point, where the
+kernel it replaced gives 48 on the same stars. Measured about their own centers, the
+stars give encircled-energy radii of 1.054 +- 0.007 and 1.88 pixels at 50% and 80%, and
+the kernel 1.012 and 1.78. The stars at the camera's own cut, a signal-to-noise ratio of
+200 or more (60 stars on 36 frames), fit to ``{sigma 0.853, w 0.557, r0 1.334, n 4.152}``.
+The kernel it replaced, ``{sigma 1.05, w 0.12, r0 3.0, n 4.0}``, was tuned on the cohort's
+two wide angle star frames and nine usable cutouts and was 10% too wide.
 
 The wide angle wing has been measured by the same program, run with
 ``--camera WAC``, on 270 stars on 188 of the 344 full-resolution ``CL1+CL2`` sky
@@ -979,7 +1010,7 @@ below it.
 
    * - Measure
      - Real stars
-     - ``coiss_wac`` kernel
+     - Earlier ``coiss_wac`` kernel
      - Best kernel of the same form
    * - Light within 8 px over light within 4 px
      - 1.0384 +- 0.0004
@@ -1006,7 +1037,7 @@ below it.
      - 380
      - 11.2
 
-The ``coiss_wac`` kernel's core is too broad: it holds less light within 1 pixel than the
+The earlier ``coiss_wac`` kernel's core was too broad: it held less light within 1 pixel than the
 stars (0.323 against 0.412), puts 42% more light than the stars do at 2 to 3 pixels, and 19% to 30% less at 4 to 6 pixels. From 6 to 16 pixels its rings
 lie within 4% to 18% of the stars', and beyond 16 pixels they fall below them. The best
 kernel of the simulator's form is ``{sigma 0.88, w 0.61, r0 1.21, n 4.01}``, with
@@ -1021,11 +1052,302 @@ same ones: those used, and those measured at a signal-to-noise ratio of 30 or mo
 meet the clean-star rule given for the NAC. Measured about their
 own centers, the stars give encircled-energy radii of 1.03 and 1.80 pixels at 50% and
 80% through the realism match's estimator, against 1.15 and 1.93 for the
-``coiss_wac`` kernel. The entry keeps its kernel.
+earlier kernel. The best kernel of the simulator's form on those stars lies close to the
+refit above, which fits the stars at a signal-to-noise ratio of 60 or more.
 
 Both raw entries state a kernel truncation window (``psf.truncation_px``) of 32
 detector pixels rather than the generic 16, because the documented wings run
 further out, and the calibrated entries inherit it.
+
+**PSF per filter.** A star is not the same width through every filter, and the two
+cameras differ in how. A scene that sets ``detector.filter`` and turns on the ``optics``
+group gets the kernel of that filter from ``filter_psf_kernel``
+(``spindoctor.sim.instruments.passbands``). A scene that leaves the filter out gets the
+camera's kernel, which is the kernel of ``CL1+CL2``, and a scene's own ``optics.psf``
+gives the kernel whatever the filter. The navigator's ``star_psf_sigma`` does not change
+with the filter.
+
+The camera's ``psf`` block holds a kernel for each filter combination measured
+(``filter_kernels``) and, for the narrow angle camera, a width law (``filter_law``) for
+every other combination. The measurements are made by
+``util/star_photometry/cassini_iss_star_psf.py`` with ``--filter``, on real stars through
+the filter: the same cuts, hit replacement, and kernel fit as the clear measurement. A star
+through a filter is fainter, so the cut on the flux signal-to-noise ratio is 30 on the
+narrow angle camera and 60 on the wide angle camera, and the clear combination is measured
+at the same cut as the filters it is compared with, because a lower cut raises EE50
+(0.723 px at a ratio of 100 or more on 300 stars, 0.773 px at 30 or more on 164 stars). Each
+value in ``coiss.yaml`` carries its stars, frames, errors, and method in the comment above it.
+
+*Narrow angle.* The stars' ring 6 to 8 pixels from the center holds 2.3e-4 of the light
+through ``CL1+CL2``, and 2.35e-4 +- 0.5e-4, 1.8e-4 +- 0.9e-4, and 2.4e-4 +- 0.6e-4
+through ``CL1+GRN``, ``CL1+IR1``, and ``CL1+IR3``. The light within 8 pixels over the
+light within 4 pixels is 1.046 to 1.058 through all of them. Only the core changes, so a
+filter's kernel is the clear kernel with its sigmas and the wing's inner radius multiplied
+by a scale ``s``. Five combinations were measured, and ``s`` is the factor that reproduces
+the combination's EE50 as the clear combination's ratio does, which cancels the bias of the
+cut. Every other combination takes the width law
+
+.. math::
+
+   s^2 = (1 - f) + f \left(\frac{\lambda}{\lambda_0}\right)^2
+
+where ``f`` is ``diffraction_fraction``, ``lambda`` is the effective wavelength of the
+combination's solar-weighted passband (``Passband.effective_wavelength_nm``), and
+``lambda_0`` is the same for ``CL1+CL2``, 651.06 nm. The fit to the five measured scales
+gives ``f = 0.73 +- 0.07`` at a chi-square of 12 for 4 degrees of freedom. A core that does
+not change with wavelength (``f = 0``) gives 119 for 5, and a core proportional to the
+wavelength (``f = 1``) gives 27 for 5. Leaving out each measured combination in turn,
+the law misses its ``s`` by 0.03 to 0.14, which is 3% to 10% of its EE50, or 0.02 to 0.07
+pixels. It under-predicts ``BL1+CL2`` and ``CL1+IR3``, the two ends.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Combination
+     - Effective wavelength (nm)
+     - Scale ``s``
+     - Basis
+   * - ``UV1+CL2``
+     - 266
+     - 0.626
+     - law, about 0.12 px of EE50 (no star on any sky frame)
+   * - ``UV2+CL2``
+     - 306
+     - 0.657
+     - law, about 0.12 px (no star)
+   * - ``UV2+UV3``
+     - 318
+     - 0.666
+     - law, about 0.12 px
+   * - ``CL1+UV3``
+     - 343
+     - 0.688
+     - law, about 0.12 px; 10 stars measure 0.859 +- 0.081
+   * - ``CL1+BL2``
+     - 441
+     - 0.778
+     - law, about 0.07 px (no star)
+   * - ``BL1+CL2``
+     - 455
+     - 0.901
+     - measured, 280 stars on 37 frames, 0.900 +- 0.043
+   * - ``BL1+GRN``
+     - 497
+     - 0.834
+     - law, about 0.07 px (a crossed pair with a 6 nm span)
+   * - ``CL1+GRN``
+     - 569
+     - 0.824
+     - measured, 39 stars on 20 frames, 0.824 +- 0.055
+   * - ``RED+GRN``
+     - 601
+     - 0.944
+     - law, about 0.07 px
+   * - ``CL1+MT1``, ``CL1+CB1``
+     - 619
+     - 0.964, 0.965
+     - law, about 0.07 px
+   * - ``RED+CL2``
+     - 649
+     - 1.078
+     - measured, 58 stars on 19 frames, 1.078 +- 0.043
+   * - ``CL1+CL2``
+     - 651
+     - 1
+     - the kernel itself
+   * - ``HAL+CL2``
+     - 656
+     - 1.005
+     - law, about 0.07 px
+   * - ``RED+IR1``
+     - 702
+     - 1.057
+     - law, about 0.07 px
+   * - ``CL1+MT2``
+     - 727
+     - 1.087
+     - law, about 0.07 px
+   * - ``CL1+IR1``
+     - 750
+     - 1.142
+     - measured, 16 stars on 11 frames, 1.142 +- 0.092
+   * - ``CL1+CB2``
+     - 750
+     - 1.114
+     - law, about 0.07 px
+   * - ``IR2+IR1``
+     - 827
+     - 1.204
+     - law, about 0.07 px
+   * - ``IR2+CL2``
+     - 861
+     - 1.244
+     - law, about 0.07 px; 7 stars measure 1.155 +- 0.071
+   * - ``CL1+MT3``
+     - 889
+     - 1.277
+     - law, about 0.07 px
+   * - ``IR2+IR3``
+     - 902
+     - 1.292
+     - law, about 0.07 px
+   * - ``CL1+IR3``
+     - 928
+     - 1.349
+     - measured, 241 stars on 81 frames, 1.349 +- 0.032
+   * - ``CL1+CB3``
+     - 938
+     - 1.336
+     - law, about 0.07 px
+   * - ``IR4+IR3``
+     - 996
+     - 1.407
+     - law, about 0.07 px
+   * - ``IR4+CL2``
+     - 1002
+     - 1.414
+     - law, about 0.07 px; 7 stars measure 1.334 +- 0.145
+
+The polarizer combinations take the law at the effective wavelength of their own
+passbands. Eleven of them pass only leakage: the polarizers P0, P60, and P120 with
+``CB3``, ``IR3``, and ``MT3``, and ``IRP0`` with ``BL2`` and ``UV3``. CISSCAL tabulates
+the visible polarizers only to 800 nm, so these pairs have no band, and the 646 nm
+that ``P60+CB3`` averages (``CL1+CB3`` averages 938 nm) is the middle of the tabulated
+range. A combination is a blocked pair when its peak transmission is under 3e-4 of the
+clear combination's peak. Every other narrow angle pair passes at least 0.08 of that peak, and
+the faintest wide angle pair passes 1.0e-3. A blocked pair takes the clear kernel, since
+no wavelength fits it, and its throughput and star limit already show the blocking.
+
+*Wide angle.* The camera's width does not follow the wavelength. The stars' EE50 is 0.52
+px through ``CL1+GRN`` (568 nm), 0.65 px through ``CL1+RED`` (647 nm), 0.56 px through
+``CL1+HAL`` (656 nm), 0.91 px through ``CL1+BL1`` (463 nm), and 1.85 px through
+``IR2+IR1``, and the 6 to 8 pixel ring moves by a factor of 3 between ``GRN`` and ``BL1``.
+Predicting each measured filter from the others, linearly in wavelength between its two
+neighbors or with a monotone cubic through all the others, missed by 2.5 to 150 times
+the measurement's spread for 9 of the 12 interior filters, and by 3 times or less for the
+other three.
+Each filter therefore takes its own measured kernel, and no kernel is interpolated.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Combination
+     - Effective wavelength (nm)
+     - Stars, frames
+     - EE50 (px)
+     - sigma, w, r0, n
+     - Basis
+   * - ``CL1+VIO``
+     - 420
+     - 64, 29
+     - 0.991 +- 0.015
+     - 0.473, 0.612, 2.563, 6.091
+     - fit, chi-square 11.3
+   * - ``CL1+BL1``
+     - 463
+     - 64, 30
+     - 0.910 +- 0.023
+     - 0.469, 0.521, 2.591, 5.108
+     - fit
+   * - ``CL1+GRN``
+     - 568
+     - 78, 29
+     - 0.515 +- 0.007
+     - 0.491, 0.670, 0.200, 2.994
+     - fit, r0 at its lower limit
+   * - ``CL1+CL2``
+     - 634
+     - 120, 39
+     - 1.054 +- 0.007
+     - 0.842, 0.563, 1.369, 4.196
+     - fit; the camera's kernel
+   * - ``CL1+RED``
+     - 647
+     - 78, 34
+     - 0.653 +- 0.005
+     - 0.709, 0.570, 0.316, 3.078
+     - fit
+   * - ``CL1+HAL``
+     - 656
+     - 153, 88
+     - 0.563 +- 0.003
+     - 0.664, 0.742, 0.200, 2.981
+     - fit, r0 at its lower limit
+   * - ``MT2+CL2``
+     - 729
+     - 78, 44
+     - 0.661 +- 0.010
+     - 0.777, 0.620, 0.200, 2.880
+     - fit, r0 at its lower limit
+   * - ``CL1+IR1``
+     - 740
+     - 63, 41
+     - 0.777 +- 0.008
+     - 0.917, 0.616, 0.394, 3.159
+     - fit
+   * - ``CB2+CL2``
+     - 752
+     - 150, 78
+     - 0.650 +- 0.007
+     - 0.722, 0.634, 0.246, 2.923
+     - fit
+   * - ``IR2+IR1``
+     - 826
+     - 160, 83
+     - 1.854 +- 0.015
+     - 1.500, 0.103, 3.934, 4.322
+     - poor fit, chi-square 60
+   * - ``IR2+CL2``
+     - 852
+     - 196, 125
+     - 0.780 +- 0.004
+     - 0.927, 0.626, 0.366, 3.099
+     - fit, chi-square 6.2
+   * - ``MT3+CL2``
+     - 890
+     - 72, 43
+     - 0.865 +- 0.022
+     - 0.958, 0.593, 0.404, 3.116
+     - fit
+   * - ``IR3+CL2``
+     - 917
+     - 71, 32
+     - 0.832 +- 0.011
+     - 1.195, 0.778, 0.569, 3.470
+     - fit
+   * - ``CB3+CL2``
+     - 938
+     - 50, 39
+     - 0.863 +- 0.035
+     - 0.611, 0.563, 1.369, 4.196
+     - measured width, clear wing
+   * - ``IR4+CL2``
+     - 1002
+     - 48, 38
+     - 0.835 +- 0.012
+     - 0.570, 0.563, 1.369, 4.196
+     - measured width, clear wing
+   * - ``IR5+CL2``
+     - 1034
+     - none
+     - not measured
+     - the clear kernel
+     - no star passes the cuts
+
+A fit that gives an EE50 within 8% of the stars' is used as it stands. The fit draws
+the kernel at the stars' own centers, so the clear fit reads 4% narrower than its stars
+and the others between 0.7% and 7%. Two fits miss by more, ``CB3+CL2`` (kernel 0.754 px
+against 0.863) and ``IR4+CL2`` (0.761 against 0.835), and they have the fewest stars. Each
+of those two takes the clear kernel's ``w``, ``r0``, and ``n`` and the ``sigma`` that gives
+the stars' EE50 through the program's own kernel measure. The third, ``IR2+IR1``, a
+crossed pair with a span of 28 nm, is the widest filter by a factor of 2.4 and no kernel
+of this form fits it (chi-square of 60 per point, its kernel 11% narrower than its stars,
+its wing parameters not constrained by the bootstrap). The kernel is kept as the best fit,
+and a scene through it renders narrower than the real stars. A combination that is not in
+the table, which is every wide angle combination with a polarizer and ``IR5+CL2``, takes
+the clear kernel. ``IR5+CL2`` has no measurement: no star through it passes the cuts on
+any sky frame, so it needs a measurement from bright stars with a longer exposure, or from
+a planet or a ring edge.
 
 **Distortion residuals.** ``coiss_nac`` is
 ``{k1: 3.17e-04, k2: -3.51e-04, nonradial_rms_px: 0.0}`` and ``coiss_wac`` is
@@ -1171,8 +1493,8 @@ states one exclusion reason, for ``shutter_shading`` (see the shutter offset abo
 On a raw camera ``instrument_defaults`` turns on
 ``hot_pixels``, ``banding``, ``readout_dark``, ``bias_structure``, and ``bloom``. The
 calibrated entries drop ``banding`` and ``bias_structure``, which CISSCAL removes, and
-set the hot-pixel fraction to the calibrated populations described above: 3.3e-5 on
-the narrow angle camera and 7.9e-7 on the wide angle camera.
+set the hot-pixel fraction to the calibrated populations described above: 1.7e-5 on
+the narrow angle camera and 3.0e-6 on the wide angle camera.
 
 **Lost lines.** The raw entries offer ``compression_truncated_lines`` and
 ``downlink_gaps``, and the calibrated entries inherit them. Neither is turned on
@@ -1441,8 +1763,7 @@ sequence here is a run of frames less than a day apart.
 
 **Realism-match status.** The narrow angle PSF is tuned against eleven frames, and
 its wing is measured on 71 sky frames (see **PSF kernels** above).
-The wide angle PSF is tuned against two frames, and its wing is measured on 188 sky
-frames.
+The wide angle PSF is fitted to the stars of 39 sky frames (see **PSF kernels** above).
 
 **Limb silhouettes in the realism match.** The realism match measures where each real
 limb's brightness gradient peaks against the body's silhouette. For Mimas, Enceladus,
@@ -1881,5 +2202,7 @@ Open items
 * ``star_min_usable_vmag`` has a wide angle branch that returns the same value
   as the narrow angle fall-through; it is a placeholder for a bright-end cutoff
   that has not been needed yet.
-* The wide angle PSF kernel and the wide angle limiting-magnitude anchor both
-  rest on very small cohorts.
+* The wide angle limiting-magnitude anchor rests on a very small cohort.
+* The PSF of ``IR5+CL2`` is unmeasured, and the narrow angle width law is a prediction
+  for every combination without a measurement, with the largest uncertainty in the
+  ultraviolet.

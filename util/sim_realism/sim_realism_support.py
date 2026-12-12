@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib
+import math
 import pkgutil
 import warnings
 from collections.abc import Callable, Mapping
@@ -137,6 +138,8 @@ class FrameSettings:
             ``detector.quantization`` spells it, or None for the instrument's own.
         clipped: Which of the frame's pixels read the camera's full scale in its raw
             product, in the frame's shape, or None when the reader cannot tell.
+        lossy_compression: Whether the frame was downlinked with lossy compression,
+            which adds block artifacts to its sky that the matched frame does not draw.
         silhouette_radii_km: Radii in km, longest first, keyed by body name, that the
             real silhouettes use in place of the radii the frame's kernels give.
     """
@@ -145,6 +148,7 @@ class FrameSettings:
     gain_state: int | None = None
     quantization: str | None = None
     clipped: NDArrayBoolType | None = None
+    lossy_compression: bool = False
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = field(default_factory=dict)
 
 
@@ -443,6 +447,29 @@ def largest_body(
     if best is None:
         return None, None, None
     return best
+
+
+def twin_body_model(model_metadata: dict[str, dict[str, Any]], body_name: str) -> str:
+    """The name of the model a simulated frame emitted for one body.
+
+    An ellipsoid body is built by the production model (``body:NAME``) and a mesh body by
+    the simulated mesh model (``body_sim:NAME``), so the name comes from the frame.
+
+    Parameters:
+        model_metadata: Per-model metadata of the frame, keyed by model name.
+        body_name: The scene body's name.
+
+    Returns:
+        The model's name.
+
+    Raises:
+        ValueError: If the frame holds no model for the body.
+    """
+    for prefix in ('body', 'body_sim'):
+        name = f'{prefix}:{body_name}'
+        if name in model_metadata:
+            return name
+    raise ValueError(f'frame has no body model for {body_name!r}: {sorted(model_metadata)}')
 
 
 def prepare_frame_features(
@@ -762,7 +789,22 @@ def extract_feature_samples(
 
 
 def diagnostic_rows(instrument: str, image_id: str, side: str, result: Any) -> list[dict[str, Any]]:
-    """Flatten one NavResult's per-technique diagnostics into rows."""
+    """Flatten one NavResult's per-technique diagnostics into rows.
+
+    Each row carries the instrument, image id, side, technique name, and confidence, plus
+    every int, float, bool, or None field of the technique's diagnostics dataclass. A
+    non-finite float (an infinity or NaN) becomes None, because JSON cannot hold it.
+    Fields of any other type are left out.
+
+    Parameters:
+        instrument: The instrument name, copied into every row.
+        image_id: The frame's image id, copied into every row.
+        side: Which frame of the pair the result is for, copied into every row.
+        result: The navigation result whose ``per_technique`` list is flattened.
+
+    Returns:
+        One row per technique, in the result's order.
+    """
     rows: list[dict[str, Any]] = []
     for tech in result.per_technique:
         row: dict[str, Any] = {
@@ -775,7 +817,11 @@ def diagnostic_rows(instrument: str, image_id: str, side: str, result: Any) -> l
         diag = tech.diagnostics
         if dataclasses.is_dataclass(diag) and not isinstance(diag, type):
             for key, value in dataclasses.asdict(diag).items():
-                if isinstance(value, (int, float, bool)) or value is None:
+                if isinstance(value, float) and not math.isfinite(value):
+                    # JSON can't hold an infinity, such as the brightness margin of a
+                    # frame with no other star in its window.
+                    row[key] = None
+                elif isinstance(value, (int, float, bool)) or value is None:
                     row[key] = value
         rows.append(row)
     return rows

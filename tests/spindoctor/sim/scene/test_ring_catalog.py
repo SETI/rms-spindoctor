@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.packaged_sections import config_with_rings, packaged_rings, ring_catalog
 from tests.spindoctor.sim.scenes import render_ring_mapping, typed_ring_system
 
 from spindoctor.sim.scene.io import load_sim_scene
@@ -257,3 +258,76 @@ def test_a_reversed_radius_range_is_refused() -> None:
             edge_tau=1.0,
             radii_km=(119050.0, 117000.0),
         )
+
+
+def _band_catalog(inner_rms: float | None, outer_rms: float | None) -> Any:
+    """A configuration whose one planet has one gap, its edges with the given fit residuals.
+
+    The configured default uncertainty of an edge without a residual is 3.5 km.
+    """
+
+    def edge(a: float, rms: float | None) -> list[dict[str, Any]]:
+        mode: dict[str, Any] = {
+            'mode': 1,
+            'a': a,
+            'ae': 1.0,
+            'long_peri': 10.0,
+            'rate_peri': 0.0,
+        }
+        if rms is not None:
+            mode['rms'] = rms
+        return [mode]
+
+    catalog = ring_catalog(
+        {
+            'epoch': '2008-01-01 12:00:00',
+            'fade_width_pix': 100,
+            'min_allowed_fade_width_pix': 3.0,
+            'min_feature_pixels': 2.0,
+            'features': {
+                'test_gap': {
+                    'feature_type': 'GAP',
+                    'name': 'Test',
+                    'inner_data': edge(100000.0, inner_rms),
+                    'outer_data': edge(100050.0, outer_rms),
+                }
+            },
+        }
+    )
+    return config_with_rings(
+        packaged_rings(ring_features={'SATURN': catalog}, default_orbit_radial_sigma_km=3.5)
+    )
+
+
+def _gap_sigma(inner_rms: float | None, outer_rms: float | None) -> dict[str, Any]:
+    """The declared orbit uncertainty the importer writes for the one-gap catalog."""
+    rings = catalog_ring_features(
+        'SATURN',
+        time=_TIME,
+        ringlet_tau=1.0,
+        gap_tau=1.0,
+        edge_tau=1.0,
+        config=_band_catalog(inner_rms, outer_rms),
+    )
+    sigma: dict[str, Any] = rings.features[0]['declared_orbit_sigma']
+    return sigma
+
+
+def test_a_band_carries_its_outer_edges_own_uncertainty() -> None:
+    """The outer edge's fit residual is the uncertainty of the band's outer orbit."""
+    assert _gap_sigma(0.2, 0.7)['outer_orbit'] == {'sigma_a_km': 0.7}
+
+
+def test_a_band_keeps_its_inner_edges_uncertainty() -> None:
+    """The inner edge's fit residual stays the band's own uncertainty."""
+    assert _gap_sigma(0.2, 0.7)['sigma_a_km'] == 0.2
+
+
+def test_an_edge_without_a_fit_residual_takes_the_configured_default() -> None:
+    """An inner edge whose catalog entry gives no residual takes the configured default."""
+    assert _gap_sigma(None, 0.7)['sigma_a_km'] == 3.5
+
+
+def test_an_outer_edge_without_a_fit_residual_takes_the_configured_default() -> None:
+    """An outer edge whose catalog entry gives no residual takes the configured default."""
+    assert _gap_sigma(0.2, None)['outer_orbit'] == {'sigma_a_km': 3.5}

@@ -121,9 +121,19 @@ _REAL_CLIPS: dict[tuple[str, int, int], _RealClip] = {
     ('coiss_nac', 3, 1): _RealClip('adc', 'Saturn on N1866681591, Enceladus on N1697691444'),
     ('coiss_nac', 3, 2): _RealClip('adc', 'Kari on N1667097344, Tarvos on N1673091846'),
     ('coiss_nac', 3, 4): _RealClip('adc', 'Titan on N1641077595, Iapetus on N1639672614'),
+    # The clipped cores of 8 frames of one 2010 star field, 1,402 to 1,436 DN raw, which
+    # is 1,351 to 1,385 DN above their 51 DN bias.
+    ('coiss_wac', 1, 1): _RealClip(
+        'well', 'stars on W1644135944 to W1644136455', well_dn=(1_351.0, 1_385.0)
+    ),
+    ('coiss_wac', 1, 2): _RealClip('adc', 'wide angle frames summed 2x2 at 95 e-/DN'),
+    ('coiss_wac', 1, 4): _RealClip('unobserved', 'no saturated source is on record at 4x4'),
     ('coiss_wac', 2, 1): _RealClip('adc', '423 stars at exactly 4095 DN'),
     ('coiss_wac', 2, 2): _RealClip('adc', 'Enceladus on W1727151588'),
     ('coiss_wac', 2, 4): _RealClip('adc', 'Titan on W1477516557'),
+    ('coiss_wac', 3, 1): _RealClip('adc', 'saturated stars at 12 e-/DN read 4095 DN'),
+    ('coiss_wac', 3, 2): _RealClip('adc', 'saturated stars at 12 e-/DN read 4095 DN'),
+    ('coiss_wac', 3, 4): _RealClip('adc', 'saturated stars at 12 e-/DN read 4095 DN'),
 }
 
 
