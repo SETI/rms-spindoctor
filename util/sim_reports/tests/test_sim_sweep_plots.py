@@ -7,7 +7,9 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+import matplotlib.pyplot as plt
 import pytest
+from matplotlib.colors import to_rgba
 from tests.integration.sim_sweep import SweepRow
 from util.sim_reports import sim_sweep_plots
 
@@ -115,3 +117,43 @@ def test_the_ring_opening_angle_figure_reads_a_result_without_technique_answers(
     (results / 'ring_opening_angle.json').write_text(json.dumps({'rows': rows}))
     sim_sweep_plots._ring_opening_angle_figure()
     assert (figures / 'ring_opening_angle.png').is_file()
+
+
+def test_the_ring_opening_angle_figure_plots_each_technique_answer(
+    plot_dirs: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Errors, confidences and marker fills follow the per-technique rows."""
+    results, figures = plot_dirs
+    figures.mkdir()
+    rows = [
+        {
+            'value': 1.0,
+            'status': 'success',
+            'per_technique': {
+                'RingEdgeNav': {'offset_error_px': 0.5, 'confidence': 0.8},
+                'RingAnnulusNav': {'offset_error_px': 0.2, 'confidence': 0.7},
+            },
+        },
+        {
+            'value': 2.0,
+            'status': 'failed',
+            'per_technique': {
+                'RingEdgeNav': {'offset_error_px': 3.0, 'confidence': 0.4},
+                'RingAnnulusNav': {'offset_error_px': None, 'confidence': 0.1},
+            },
+        },
+    ]
+    (results / 'ring_opening_angle.json').write_text(json.dumps({'rows': rows}))
+    drawn: list[Any] = []
+    monkeypatch.setattr(plt, 'close', drawn.append)
+    sim_sweep_plots._ring_opening_angle_figure()
+    ax_err, ax_conf = drawn[0].axes
+    # Collections per panel: edge success, edge failed, annulus success, annulus failed.
+    err = [c.get_offsets().tolist() for c in ax_err.collections]
+    conf = [c.get_offsets().tolist() for c in ax_conf.collections]
+    assert err == [[[1.0, 0.5]], [[2.0, 3.0]], [[1.0, 0.2]], []]
+    assert conf == [[[1.0, 0.8]], [[2.0, 0.4]], [[1.0, 0.7]], [[2.0, 0.1]]]
+    assert ax_err.collections[0].get_facecolor().tolist() == [list(to_rgba('tab:blue'))]
+    assert ax_err.collections[1].get_facecolor().shape[0] == 0
+    assert ax_conf.collections[3].get_facecolor().shape[0] == 0
+    assert ax_conf.collections[2].get_facecolor().tolist() == [list(to_rgba('tab:orange'))]
