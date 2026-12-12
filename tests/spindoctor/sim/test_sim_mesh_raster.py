@@ -312,7 +312,7 @@ def _mixed_pixels(state: NDArrayIntType) -> set[tuple[int, int]]:
 
 @pytest.fixture
 def cast_calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
-    """Record every ray batch the caster is given, with the faces it returns."""
+    """Record every ray batch the caster is given, with the faces that it returns."""
     calls: list[tuple[Any, ...]] = []
     original = shared_mesh._TriangleCaster.cast
 

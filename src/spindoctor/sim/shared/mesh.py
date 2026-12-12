@@ -766,8 +766,8 @@ class _TriangleCaster:
     """A mesh's triangles in camera axes, hashed on a pixel grid, for orthographic rays.
 
     The camera axes are ``x`` along u, ``y`` along v, and ``z`` toward the observer.
-    A ray runs along ``-z`` from above the body, and the nearest triangle it crosses
-    is the one it sees.  Every triangle is tested, whichever way it faces.
+    A ray runs along ``-z`` from above the body, and the nearest triangle that it crosses
+    is the one that it sees.  Every triangle is tested, whichever way it faces.
 
     Parameters:
         spec: The mesh shape and pose.
@@ -823,7 +823,7 @@ class _TriangleCaster:
         self._start = np.searchsorted(key[order], np.arange(self._cells[0] * self._cells[1] + 1))
 
     def _cast_batch(self, x: NDArrayFloatType, y: NDArrayFloatType) -> NDArrayIntType:
-        """Cast a batch of rays and return the face each one sees, or -1 for a miss."""
+        """Cast a batch of rays and return the face seen by each ray, or -1 for a miss."""
         count = len(x)
         cell_x = np.floor(x / _RAY_GRID_CELL_PX).astype(np.int64) - self._cell_min[0]
         cell_y = np.floor(y / _RAY_GRID_CELL_PX).astype(np.int64) - self._cell_min[1]
@@ -859,7 +859,7 @@ class _TriangleCaster:
         return seen
 
     def cast(self, x: NDArrayFloatType, y: NDArrayFloatType) -> NDArrayIntType:
-        """Cast rays through camera-plane points and return the face each one sees.
+        """Cast rays through camera-plane points and return the face seen by each ray.
 
         Parameters:
             x: Ray positions along u, in pixels from the body center.
