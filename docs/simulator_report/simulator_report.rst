@@ -2077,15 +2077,22 @@ characterization range, not a published pointing-stability figure.
 Ring thickness is swept on the base scene ``a_ring_low_opening``, the committed scene seen
 closest to the ring plane whose ring answer is good at zero thickness: the ring plane is
 2.5 degrees open, and at zero thickness the ring-edge fit lands 0.93 to 0.96 px from the
-planted offset on four noise draws, at medium tier. The sweep walks the system thickness
-(``ring_system.thickness_km``) over 13 values from 0 to 5000 km, four draws each. The grid
-values are test settings. They do not describe the real rings: the real thickness is
-unconfirmed, and the scene's ring-plane pixel is 1 km, so its
-outermost feature is at 14,038 km. The drawn line fills the ring's projected width at a
-thickness of 2 R sin B, which is 1224.7 km here. Below it the plane is drawn at the
-scene's own opening angle, so the frame is the zero-thickness frame at every value up to
-1200 km: the same error and confidence on every draw. Above it the plane is drawn more
-open than the navigator predicts, and the ring edges move.
+planted offset on four noise draws, at medium tier. The renderer uses the system thickness
+(``ring_system.thickness_km``) only as a lower limit on the angle at which it draws the
+plane: it draws the plane at the larger of the observer's opening angle B and the
+thickness inclination, whose sine is T / (2 R), with R the radius of the outermost
+feature. Saturn's rings are about 30 m thick, so with R of 140,000 km the thickness
+inclination is about 0.000006 degrees, and the thickness changes only a frame seen that
+close to the plane. A ring 30 m thick also spans less than a pixel vertically in any
+frame coarser than 30 m per pixel.
+
+The sweep therefore uses the thickness to draw the plane more open than the navigator
+predicts. It walks the thickness over 13 values from 0 to 5000 km, four draws each. The
+scene's ring-plane pixel is 1 km, so its outermost feature is at 14,038 km, and the
+thickness inclination reaches the scene's opening angle at a thickness of 2 R sin B,
+1224.7 km. Up to 1200 km the frame is the zero-thickness frame: the same error and
+confidence on every draw. Above 1224.7 km each thickness is an opening-angle error, the
+drawn angle less the 2.5 degrees the navigator predicts, which the table lists.
 
 .. figure:: _figures/ring_thickness.png
    :width: 100%
@@ -2093,62 +2100,70 @@ open than the navigator predicts, and the ring edges move.
 
    The ring-edge fit's error from the planted offset, and its confidence, against the
    system thickness, one point per noise draw. Open markers are draws on which the fused
-   answer failed. The dashed line is the thickness at which the line fills the ring's
-   projected width. The error axis is logarithmic.
+   answer failed. The dashed line is the thickness at which the thickness inclination
+   reaches the scene's opening angle. The error axis is logarithmic.
 
-.. list-table:: Ring-edge answer against ring thickness (four draws per value)
+.. list-table:: Ring-edge answer against ring thickness and opening-angle error (four draws per value)
    :header-rows: 1
-   :widths: 20 25 25 30
+   :widths: 15 20 20 15 30
 
    * - Thickness (km)
+     - Opening-angle error (degrees)
      - Error (px)
      - Confidence
      - Fused status and tier
    * - 0 to 1200 (six values)
+     - 0
      - 0.93 to 0.96
      - 0.682
      - success, medium
    * - 1250
+     - 0.05
      - 22.2 to 22.5
      - 0.725 to 0.726
      - success, medium
    * - 1300
+     - 0.15
      - 11.3 to 20.1
      - 0.653 to 0.669
      - success, medium
    * - 1400
+     - 0.36
      - 66.6 to 67.6
      - 0.575 to 0.577
      - success, medium
    * - 1600
+     - 0.77
      - 68.0 to 72.9
      - 0.576 to 0.585
      - success, medium
    * - 2000
+     - 1.59
      - 96.2 to 101.0
      - 0.557 to 0.565
      - failed
    * - 3000
+     - 3.63
      - 69.7 to 70.8
      - 0.645 to 0.647
      - failed
    * - 5000
+     - 7.76
      - 60.9 to 72.2
      - 0.666 to 0.672
      - failed
 
 The ring-edge fit is the only ring technique that answers on this scene, at every
-thickness; the annulus fit gives no result here. The answer does not degrade gradually.
-It is exact to the zero-thickness error up to the fill value, then jumps to 11 to 22 px
-within 6% above it, to 67 to 73 px by 1.15 times it, and from 2000 km, 1.6 times the fill
-value, the fused status is failed on every draw. The hazard is the band between 1250 and 1600 km: the frame is reported as a success at
-medium tier, with a confidence of 0.58 to 0.73 against 0.68 at zero thickness, and the
-answer is 11 to 73 px wrong. The confidence does not signal the loss. Below the fill value the
-ring answers do not depend on the thickness at all, so a frame is navigable by its ring
-edges at any thickness the plane's own opening angle covers. The fill value is
-``2 R sin B``. For a ring system of Saturn's size (R of 140,000 km) it is 12,200 km at
-2.5 degrees open, and a real thickness of 0.1 km fills the line only within about 0.00002
-degrees of the plane.
+thickness; the annulus fit does not answer here. Its answer does not degrade gradually
+with the opening-angle error. An error of 0.05 degrees moves it 22 px, an error of 0.36
+degrees 67 px, and from 1.59 degrees the fused status is failed on every draw. The grid
+has no point between zero error and 0.05 degrees, so the sweep does not show how small an
+error the fit tolerates. The hazard is the band from 0.05 to 0.77 degrees: the frame is
+reported as a success at medium tier, with a confidence of 0.58 to 0.73 against 0.68 at
+zero error, and the answer is 11 to 73 px wrong. The confidence does not signal the loss.
+The navigator takes the opening angle from the frame's geometry, so on a plane seen
+2.5 degrees open, an error in that geometry of a twentieth of a degree is enough to put
+the ring-edge answer tens of pixels off.
 
 Calibrated path
 ---------------

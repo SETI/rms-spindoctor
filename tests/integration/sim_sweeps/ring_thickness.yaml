@@ -1,10 +1,11 @@
 sweep_name: ring_thickness
 # Ring vertical-thickness axis (#1568): the system thickness, ring_system.thickness_km, is
 # walked from 0 up through the value where the drawn line fills the ring's projected width
-# and past it, on a nearly edge-on scene, over four noise seeds per value.  The simulator
-# has no confirmed value for the real thickness and carries no default, so the grid values
-# are test settings, not claims about the real rings.  What the sweep reads is how the
-# ring techniques' answers depend on a quantity the simulator cannot pin down.
+# and past it, on a nearly edge-on scene, over four noise seeds per value.  Saturn's rings
+# are about 30 m thick, which at R = 140,000 km raises the drawn angle only within about
+# 0.000006 deg of the plane, so the grid values are test settings.  Above the fill value
+# each one draws the plane more open than the navigator predicts, and the sweep reads the
+# ring techniques' answers against that opening-angle error.
 #
 # Base scene: dense_rings/a_ring_low_opening, the existing scene seen closest to edge-on
 # whose ring technique answers at zero thickness (2.5 deg opening, 0.95 px from the planted
