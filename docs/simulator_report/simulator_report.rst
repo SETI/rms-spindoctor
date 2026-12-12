@@ -380,17 +380,17 @@ real IQR):
      - n real
      - n sim
    * - sky noise sigma (FOM 1)
-     - 1.9e-4 I/F
+     - 2.0e-4 I/F
      - 10.0
-     - 0.73 [#table]_
-     - 4585
-     - 7344
+     - 1.18 [#table]_
+     - 4205
+     - 5692
    * - sky level above floor (FOM 1)
-     - 3.3e-4 I/F
+     - 3.5e-4 I/F
      - 13.9
-     - 1.60 [#tail]_
-     - 4585
-     - 7344
+     - 2.59 [#tail]_
+     - 4205
+     - 5692
    * - noise at signal (FOM 1)
      - 2.8e-4 I/F
      - 13.8
@@ -446,19 +446,33 @@ real IQR):
    both cameras.  The *dark-sky ceiling* is 2.5e-3 I/F above it, and a
    patch lies on dark sky when its mean is at or below the ceiling.  On a
    ring- or body-filled frame the darkest patches lie
-   on that content, and this test leaves them out.  It keeps 40 of the 58
-   NAC frame pairs.  The 12-bit frames keep 28 of 32: 3 are dropped
-   because one of the two frames has no patch on dark sky, and 1 has no
-   real sky patch.  Their per-frame ratio of simulated to real median sky
-   sigma has a median of 0.88 (quartiles 0.81-1.02).  The TABLE frames
-   keep 12 of 26: 5 are dropped, and 9 have no real sky patch.  Their
-   ratio has a median of 0.36 (quartiles 0.25-0.60), so on dark sky the
-   simulated TABLE frames are still far quieter than the real ones.  The
-   real TABLE skies also sit 4.5e-4 to 2.3e-3 I/F above the residual,
-   while the matched frames' skies sit within 5e-5 I/F of it.  Whether
-   the simulator's TABLE path is too quiet is an open question.
+   on that content, and this test leaves them out.  It keeps 28 of the 58
+   NAC frame pairs, all of them 12-bit frames.  The 12-bit frames keep 28
+   of 32: 3 are dropped because one of the two frames has no patch on dark
+   sky, and 1 has no real sky patch.  Their per-frame ratio of simulated to
+   real median sky sigma has a median of 0.87 (quartiles 0.82-1.05).  None
+   of the 26 TABLE frames is compared: 24 have no tile where the table's
+   code step is small against the noise, and 2 are lossy-compressed.  So
+   the pooled sky statistics hold only 12-bit frames.  The TABLE frames'
+   sky level is left out of the comparison in any case.  It comes only from
+   patches that survive the uniformity test, and on a TABLE frame those lie
+   where the sky spans a code boundary, which is a content-bright field
+   carrying scattered light that the matched frames do not draw.  The real
+   TABLE skies that have a patch sit 4.5e-4 to 2.3e-3 I/F above the
+   residual, while the matched frames' skies sit within 5e-5 I/F of it.
+   Six gain-29 TABLE frames have no bright content and no patch.  The mean
+   of the 10 darkest 32-pixel block medians of their calibrated frames is
+   1.1e-5 to 1.4e-4 I/F, the range of the 12-bit frames (median 1.7e-5) and
+   of the matched frames.  The same measure on the TABLE frames that do
+   have a patch is 2.7e-4 to 1.05e-3 I/F, and the one lossy frame reaches
+   2.1e-3.  A zero-signal sky decoded through the table gives +0.27 DN at
+   gain 29 and +0.08 DN at gain 12, which is 3e-5 to 1e-4 I/F, at least 5
+   times below the offsets above.  The offset is therefore scattered light
+   and a selection of structured fields, not a decode or calibration bias.
+   Whether the simulator's TABLE path is too quiet remains an open
+   question.
 
-.. [#tail] The medians differ by about 2% (3.32e-4 sim vs 3.26e-4 I/F real).
+.. [#tail] The pooled medians are 4.7e-4 simulated and 3.5e-4 I/F real.
    In the 2026-11-07 record the W1/IQR was 31.4, carried by a tail of
    simulated sky patches near bright content in body- and ring-bearing
    frames.  The dark-sky test leaves such patches out.

@@ -1,5 +1,5 @@
 {
-  "code_commit": "a6a3e45ab8166a2f5d39763841351e5a442ad1f5",
+  "code_commit": "372fd4ade319c32e5f6bf6e7153c83e10600bf9f",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -46,7 +46,7 @@
           "n_sim_frames": 14,
           "real_iqr": 0.5,
           "support": "supported",
-          "w1": 0.0694969,
+          "w1": 0.0694972,
           "w1_normalized": 0.138994
         }
       },
@@ -509,8 +509,8 @@
           "real_median": 0.865834,
           "sim_median": 0.821168,
           "support": "supported",
-          "w1": 0.401325,
-          "w1_normalized": 0.870132
+          "w1": 0.4013,
+          "w1_normalized": 0.870076
         },
         "star_ee80": {
           "n_real": 58,
@@ -521,8 +521,8 @@
           "real_median": 1.66843,
           "sim_median": 1.72471,
           "support": "supported",
-          "w1": 0.578968,
-          "w1_normalized": 0.224302
+          "w1": 0.578993,
+          "w1_normalized": 0.224311
         }
       },
       "fom7_rows": [
@@ -566,7 +566,7 @@
           "confidence": 0.6,
           "image_id": "N1459552012_1_CALIB",
           "instrument": "coiss_calib_nac",
-          "median_residual_px": 0.019947131429835858,
+          "median_residual_px": 0.019947131429720908,
           "n_catalog_predicted": 3,
           "n_detected_sources": 30,
           "n_inliers": 3,
@@ -584,17 +584,17 @@
           "image_id": "N1459552012_1_CALIB",
           "instrument": "coiss_calib_nac",
           "predicted_snr": 7132.102755534446,
-          "residual_px": 0.012519876606315365,
+          "residual_px": 0.01251987660048963,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9255132618021914,
+          "confidence": 0.9255132618036922,
           "image_id": "N1459552012_1_CALIB",
           "instrument": "coiss_calib_nac",
-          "median_pos_err_px": 0.01490449076950342,
+          "median_pos_err_px": 0.014904490742625943,
           "n_stars_used": 3,
-          "residual_scatter_px": 0.013720363629792239,
+          "residual_scatter_px": 0.013720363620468889,
           "side": "sim",
           "technique": "StarRefineNav"
         },
@@ -647,9 +647,9 @@
           "consistency_ratio": 0.02846675810312572,
           "image_id": "N1634226853_1_CALIB",
           "instrument": "coiss_calib_nac",
-          "ncc_peak": 43.20513517398777,
+          "ncc_peak": 43.20513517398873,
           "outside_light_shift_px": 0.017469281074217108,
-          "peak_to_runner_up_ratio": 2.0683183277666237,
+          "peak_to_runner_up_ratio": 2.0683183277664257,
           "side": "sim",
           "technique": "BodyDiscCorrelateNav",
           "used_gradient": true
@@ -675,20 +675,20 @@
           "detection_peak_ratio": 0.0,
           "image_id": "N1634226853_1_CALIB",
           "instrument": "coiss_calib_nac",
-          "predicted_snr": 18.31374877995804,
+          "predicted_snr": 11.554933087328253,
           "residual_px": 0.0,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
           "blob_count": 1,
-          "body_extent_px": 765.0914667840464,
+          "body_extent_px": 765.0914667840462,
           "body_snr_inside_predicted_bbox": 1252.4015747772276,
           "confidence": 0.4,
           "image_id": "N1634226853_1_CALIB",
           "instrument": "coiss_calib_nac",
-          "max_phase_angle_deg": 1.5300892885904047,
-          "max_phase_irregularity_factor": 0.0005231047563009084,
+          "max_phase_angle_deg": 1.5458184178797554,
+          "max_phase_irregularity_factor": 0.0005231086091714022,
           "residual_px": 0.0,
           "side": "sim",
           "technique": "BodyBlobNav"
@@ -697,7 +697,7 @@
           "confidence": 0.5,
           "image_id": "N1634226853_1_CALIB",
           "instrument": "coiss_calib_nac",
-          "median_pos_err_px": 0.6492693996519113,
+          "median_pos_err_px": 0.6492692003708689,
           "n_stars_used": 1,
           "residual_scatter_px": 0.0,
           "side": "sim",
@@ -764,22 +764,22 @@
         },
         {
           "brightness_margin_mag": 1.0000490876628962,
-          "confidence": 0.7465530563387538,
+          "confidence": 0.7465530563387505,
           "detection_peak_ratio": 0.0,
           "image_id": "N1863267861_1_CALIB",
           "instrument": "coiss_calib_nac",
           "predicted_snr": 93.34212112413084,
-          "residual_px": 0.04898074905199696,
+          "residual_px": 0.048980749052322185,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9424702837248063,
+          "confidence": 0.9424702946534417,
           "image_id": "N1863267861_1_CALIB",
           "instrument": "coiss_calib_nac",
-          "median_pos_err_px": 0.27999657959385255,
+          "median_pos_err_px": 0.27999633075335334,
           "n_stars_used": 5,
-          "residual_scatter_px": 0.2187594924175907,
+          "residual_scatter_px": 0.21875949241687637,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -1011,21 +1011,23 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1447064164_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 86,
             "n_sim_kept": 0,
             "n_sim_patches": 149,
             "noise_dn": 0.791316,
-            "real_level": 0.00219797,
+            "real_level": null,
             "real_step_dn": 3.0,
             "sigma_ratio": null,
-            "sim_level": -5.41293e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "lossy_compression"
           },
           {
             "downlink": "native",
             "image_id": "N1448889298_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 58,
             "n_real_patches": 58,
             "n_sim_kept": 53,
@@ -1041,6 +1043,7 @@
           {
             "downlink": "native",
             "image_id": "N1459509270_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 110,
             "n_real_patches": 110,
             "n_sim_kept": 241,
@@ -1056,6 +1059,7 @@
           {
             "downlink": "native",
             "image_id": "N1459552012_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 212,
             "n_real_patches": 212,
             "n_sim_kept": 236,
@@ -1071,6 +1075,7 @@
           {
             "downlink": "native",
             "image_id": "N1461997416_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 113,
             "n_real_patches": 113,
             "n_sim_kept": 244,
@@ -1086,6 +1091,7 @@
           {
             "downlink": "native",
             "image_id": "N1465178827_2_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 111,
             "n_real_patches": 111,
             "n_sim_kept": 245,
@@ -1101,6 +1107,7 @@
           {
             "downlink": "native",
             "image_id": "N1467344214_2_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 249,
             "n_real_patches": 249,
             "n_sim_kept": 168,
@@ -1116,6 +1123,7 @@
           {
             "downlink": "native",
             "image_id": "N1481737141_2_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 0,
             "n_real_patches": 24,
             "n_sim_kept": 103,
@@ -1131,6 +1139,7 @@
           {
             "downlink": "native",
             "image_id": "N1483174087_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 193,
             "n_real_patches": 193,
             "n_sim_kept": 239,
@@ -1146,6 +1155,7 @@
           {
             "downlink": "native",
             "image_id": "N1484593951_2_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 57,
             "n_real_patches": 57,
             "n_sim_kept": 83,
@@ -1161,36 +1171,39 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1484688342_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 175,
             "n_sim_kept": 0,
             "n_sim_patches": 133,
             "noise_dn": 1.60294,
-            "real_level": 0.000860429,
+            "real_level": null,
             "real_step_dn": 4.0,
             "sigma_ratio": null,
-            "sim_level": 2.40035e-05,
+            "sim_level": null,
             "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1486991973_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 25,
             "n_sim_kept": 0,
             "n_sim_patches": 140,
             "noise_dn": 1.64216,
-            "real_level": 0.00234033,
+            "real_level": null,
             "real_step_dn": 5.0,
             "sigma_ratio": null,
-            "sim_level": 2.24031e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1487595731_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1199,13 +1212,14 @@
             "real_level": null,
             "real_step_dn": null,
             "sigma_ratio": null,
-            "sim_level": -3.0616e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1488823805_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1214,13 +1228,14 @@
             "real_level": null,
             "real_step_dn": null,
             "sigma_ratio": null,
-            "sim_level": 3.25701e-06,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "native",
             "image_id": "N1489256001_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 212,
             "n_real_patches": 212,
             "n_sim_kept": 199,
@@ -1236,6 +1251,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1489603610_2_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1244,13 +1260,14 @@
             "real_level": null,
             "real_step_dn": null,
             "sigma_ratio": null,
-            "sim_level": -5.11187e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "native",
             "image_id": "N1490836866_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 113,
             "n_real_patches": 113,
             "n_sim_kept": 241,
@@ -1266,21 +1283,23 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1492091163_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 56,
             "n_sim_kept": 0,
             "n_sim_patches": 142,
             "noise_dn": 1.0292,
-            "real_level": 0.00049203,
+            "real_level": null,
             "real_step_dn": 4.0,
             "sigma_ratio": null,
-            "sim_level": 2.96649e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "lossy_compression"
           },
           {
             "downlink": "native",
             "image_id": "N1503576135_2_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 193,
             "n_real_patches": 193,
             "n_sim_kept": 154,
@@ -1296,6 +1315,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1506004925_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1304,13 +1324,14 @@
             "real_level": null,
             "real_step_dn": null,
             "sigma_ratio": null,
-            "sim_level": 2.17583e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "native",
             "image_id": "N1506381259_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 158,
             "n_real_patches": 158,
             "n_sim_kept": 242,
@@ -1326,6 +1347,7 @@
           {
             "downlink": "native",
             "image_id": "N1519300016_2_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 148,
             "n_real_patches": 148,
             "n_sim_kept": 238,
@@ -1341,6 +1363,7 @@
           {
             "downlink": "native",
             "image_id": "N1530185128_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 223,
             "n_real_patches": 223,
             "n_sim_kept": 237,
@@ -1356,6 +1379,7 @@
           {
             "downlink": "native",
             "image_id": "N1548432342_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 142,
             "n_real_patches": 142,
             "n_sim_kept": 244,
@@ -1371,6 +1395,7 @@
           {
             "downlink": "native",
             "image_id": "N1550270436_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 168,
             "n_real_patches": 168,
             "n_sim_kept": 238,
@@ -1386,6 +1411,7 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1555145539_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1394,13 +1420,14 @@
             "real_level": null,
             "real_step_dn": null,
             "sigma_ratio": null,
-            "sim_level": 2.13278e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "native",
             "image_id": "N1560303384_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 2,
             "n_real_patches": 2,
             "n_sim_kept": 236,
@@ -1416,6 +1443,7 @@
           {
             "downlink": "native",
             "image_id": "N1571691490_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 194,
             "n_real_patches": 194,
             "n_sim_kept": 238,
@@ -1431,6 +1459,7 @@
           {
             "downlink": "native",
             "image_id": "N1572105349_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 180,
             "n_real_patches": 180,
             "n_sim_kept": 244,
@@ -1446,6 +1475,7 @@
           {
             "downlink": "native",
             "image_id": "N1572472169_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 189,
             "n_real_patches": 189,
             "n_sim_kept": 156,
@@ -1461,6 +1491,7 @@
           {
             "downlink": "native",
             "image_id": "N1597846115_2_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 197,
             "n_real_patches": 197,
             "n_sim_kept": 230,
@@ -1476,36 +1507,39 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1598065103_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 5,
             "n_sim_kept": 0,
             "n_sim_patches": 142,
             "noise_dn": 0.710258,
-            "real_level": 0.00160363,
+            "real_level": null,
             "real_step_dn": 3.0,
             "sigma_ratio": null,
-            "sim_level": -6.25695e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1598093741_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 2,
             "n_sim_kept": 0,
             "n_sim_patches": 144,
             "noise_dn": 1.32887,
-            "real_level": 0.00197459,
+            "real_level": null,
             "real_step_dn": 4.0,
             "sigma_ratio": null,
-            "sim_level": -5.09177e-05,
+            "sim_level": null,
             "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "native",
             "image_id": "N1622628483_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1521,6 +1555,7 @@
           {
             "downlink": "native",
             "image_id": "N1633925572_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 203,
             "n_real_patches": 203,
             "n_sim_kept": 151,
@@ -1536,6 +1571,7 @@
           {
             "downlink": "native",
             "image_id": "N1634226853_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 0,
             "n_real_patches": 193,
             "n_sim_kept": 216,
@@ -1551,21 +1587,23 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1637475277_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 66,
             "n_sim_kept": 0,
             "n_sim_patches": 180,
             "noise_dn": 11.2277,
-            "real_level": 0.580866,
+            "real_level": null,
             "real_step_dn": 19.0,
             "sigma_ratio": null,
-            "sim_level": -9.02039e-05,
+            "sim_level": null,
             "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1644754596_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1574,13 +1612,14 @@
             "real_level": null,
             "real_step_dn": null,
             "sigma_ratio": null,
-            "sim_level": -4.83438e-05,
+            "sim_level": null,
             "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1644757096_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1589,13 +1628,14 @@
             "real_level": null,
             "real_step_dn": null,
             "sigma_ratio": null,
-            "sim_level": -0.000113468,
+            "sim_level": null,
             "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "native",
             "image_id": "N1669606966_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 172,
             "n_real_patches": 172,
             "n_sim_kept": 243,
@@ -1611,6 +1651,7 @@
           {
             "downlink": "native",
             "image_id": "N1686349893_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 201,
             "n_real_patches": 201,
             "n_sim_kept": 232,
@@ -1626,51 +1667,55 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1699263827_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 61,
             "n_sim_kept": 0,
             "n_sim_patches": 118,
             "noise_dn": 9.42543,
-            "real_level": 0.816308,
+            "real_level": null,
             "real_step_dn": 24.0,
             "sigma_ratio": null,
-            "sim_level": -0.000107244,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1716186428_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 53,
             "n_sim_kept": 0,
             "n_sim_patches": 238,
             "noise_dn": 9.78321,
-            "real_level": 0.881954,
+            "real_level": null,
             "real_step_dn": 25.0,
             "sigma_ratio": null,
-            "sim_level": -0.000147548,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1747232897_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 4,
             "n_sim_kept": 0,
             "n_sim_patches": 139,
             "noise_dn": 0.939865,
-            "real_level": 0.00222173,
+            "real_level": null,
             "real_step_dn": 4.0,
             "sigma_ratio": null,
-            "sim_level": -1.64766e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1777325846_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1679,13 +1724,14 @@
             "real_level": null,
             "real_step_dn": null,
             "sigma_ratio": null,
-            "sim_level": -4.42655e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "native",
             "image_id": "N1806609736_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 222,
             "n_real_patches": 222,
             "n_sim_kept": 238,
@@ -1701,6 +1747,7 @@
           {
             "downlink": "native",
             "image_id": "N1816644691_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 26,
             "n_real_patches": 26,
             "n_sim_kept": 23,
@@ -1716,6 +1763,7 @@
           {
             "downlink": "native",
             "image_id": "N1828122657_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 7,
             "n_real_patches": 7,
             "n_sim_kept": 240,
@@ -1731,6 +1779,7 @@
           {
             "downlink": "native",
             "image_id": "N1853392805_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 152,
             "n_real_patches": 152,
             "n_sim_kept": 159,
@@ -1746,36 +1795,39 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1855878123_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 6,
             "n_sim_kept": 0,
             "n_sim_patches": 115,
             "noise_dn": 0.558665,
-            "real_level": 0.00091547,
+            "real_level": null,
             "real_step_dn": 2.0,
             "sigma_ratio": null,
-            "sim_level": -7.41503e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1858933303_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 3,
             "n_sim_kept": 0,
             "n_sim_patches": 202,
             "noise_dn": 0.62215,
-            "real_level": 0.000934238,
+            "real_level": null,
             "real_step_dn": 4.0,
             "sigma_ratio": null,
-            "sim_level": -6.47036e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "native",
             "image_id": "N1863267861_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 0,
             "n_real_patches": 53,
             "n_sim_kept": 199,
@@ -1791,36 +1843,39 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "N1863268207_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 102,
             "n_sim_kept": 0,
             "n_sim_patches": 192,
             "noise_dn": 4.10401,
-            "real_level": 0.0136616,
+            "real_level": null,
             "real_step_dn": 7.0,
             "sigma_ratio": null,
-            "sim_level": 1.60871e-05,
+            "sim_level": null,
             "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1863269418_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 48,
             "n_sim_kept": 0,
             "n_sim_patches": 204,
             "noise_dn": 2.49435,
-            "real_level": 0.0195307,
+            "real_level": null,
             "real_step_dn": 7.0,
             "sigma_ratio": null,
-            "sim_level": -1.82031e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1863269466_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -1829,52 +1884,55 @@
             "real_level": null,
             "real_step_dn": null,
             "sigma_ratio": null,
-            "sim_level": 1.97975e-05,
+            "sim_level": null,
             "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1863269574_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 32,
             "n_sim_kept": 0,
             "n_sim_patches": 208,
             "noise_dn": 2.43285,
-            "real_level": 0.0201376,
+            "real_level": null,
             "real_step_dn": 7.0,
             "sigma_ratio": null,
-            "sim_level": -2.36064e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1867601758_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 43,
             "n_sim_kept": 0,
             "n_sim_patches": 143,
             "noise_dn": 3.82375,
-            "real_level": 0.0764249,
+            "real_level": null,
             "real_step_dn": 10.0,
             "sigma_ratio": null,
-            "sim_level": -6.18323e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "sqrt_lut",
             "image_id": "N1867602424_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 21,
             "n_sim_kept": 0,
             "n_sim_patches": 142,
             "noise_dn": 3.91807,
-            "real_level": 0.0803168,
+            "real_level": null,
             "real_step_dn": 10.0,
             "sigma_ratio": null,
-            "sim_level": -6.56181e-05,
+            "sim_level": null,
             "sim_step_dn": 3.0,
             "status": "quantization_limited"
           }
@@ -1903,8 +1961,8 @@
           "n_sim_frames": 1,
           "real_iqr": 4.0,
           "support": "unsupported",
-          "w1": 0.453749,
-          "w1_normalized": 0.113437
+          "w1": 0.454509,
+          "w1_normalized": 0.113627
         },
         "sky_psd": {
           "n_real_curves": 2,
@@ -1913,8 +1971,8 @@
           "n_sim_frames": 2,
           "real_iqr": 0.25,
           "support": "limited",
-          "w1": 0.00928567,
-          "w1_normalized": 0.0371427
+          "w1": 0.00913047,
+          "w1_normalized": 0.0365219
         },
         "star_profile": {
           "n_real_curves": 2,
@@ -1923,18 +1981,18 @@
           "n_sim_frames": 2,
           "real_iqr": 1.0,
           "support": "limited",
-          "w1": 0.215657,
-          "w1_normalized": 0.215657
+          "w1": 0.229374,
+          "w1_normalized": 0.229374
         }
       },
       "disc_profiles": {
         "p0": {
           "band_k": null,
           "delta_scatter_k": null,
-          "median_delta_k": 0.05648775535395323,
+          "median_delta_k": 0.05653138858386775,
           "n": 1,
           "real_median_k": 0.596966,
-          "sim_median_k": 0.653453,
+          "sim_median_k": 0.653497,
           "within_band": null
         }
       },
@@ -1958,7 +2016,7 @@
           "n_sim_frames": 4,
           "real_iqr": null,
           "real_median": 0.000112534,
-          "sim_median": 4.86374e-05,
+          "sim_median": 4.76837e-05,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -1970,7 +2028,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.748719,
-          "sim_median": 0.103243,
+          "sim_median": 0.103624,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -1982,7 +2040,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0493431,
-          "sim_median": 0.0945358,
+          "sim_median": 0.094451,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -1994,7 +2052,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.152317,
-          "sim_median": 0.0820279,
+          "sim_median": 0.0819535,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -2006,7 +2064,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": -0.121149,
-          "sim_median": 0.0848722,
+          "sim_median": 0.0829222,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -2018,10 +2076,10 @@
           "n_sim_frames": 1,
           "real_iqr": 0.498576,
           "real_median": 3.23975,
-          "sim_median": 3.1535,
+          "sim_median": 3.15531,
           "support": "unsupported",
-          "w1": 0.238636,
-          "w1_normalized": 0.478636
+          "w1": 0.231518,
+          "w1_normalized": 0.464358
         },
         "limb_width_p0_r2": {
           "n_real": 200,
@@ -2030,10 +2088,10 @@
           "n_sim_frames": 1,
           "real_iqr": 0.498576,
           "real_median": 3.23975,
-          "sim_median": 3.1535,
+          "sim_median": 3.15531,
           "support": "unsupported",
-          "w1": 0.238636,
-          "w1_normalized": 0.478636
+          "w1": 0.231518,
+          "w1_normalized": 0.464358
         },
         "signal_p95_minus_p50_0.5s_to_5s": {
           "n_real": 1,
@@ -2042,7 +2100,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.000229192,
-          "sim_median": 0.000585266,
+          "sim_median": 0.000580389,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -2054,7 +2112,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 3.57588e-07,
-          "sim_median": 2.36121e-07,
+          "sim_median": 2.36134e-07,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -2066,7 +2124,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.182615,
-          "sim_median": 0.1838,
+          "sim_median": 0.184057,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -2078,7 +2136,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.000272592,
-          "sim_median": 0.000780928,
+          "sim_median": 0.000774584,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -2090,7 +2148,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 2.35626e-06,
-          "sim_median": 8.86126e-07,
+          "sim_median": 8.87166e-07,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -2102,7 +2160,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.210632,
-          "sim_median": 0.199434,
+          "sim_median": 0.199701,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -2110,14 +2168,14 @@
         "signal_sigma": {
           "n_real": 1421,
           "n_real_frames": 4,
-          "n_sim": 2420,
+          "n_sim": 2423,
           "n_sim_frames": 4,
           "real_iqr": 0.000302176,
           "real_median": 0.000199005,
-          "sim_median": 0.000330518,
+          "sim_median": 0.000330309,
           "support": "limited",
-          "w1": 0.00287469,
-          "w1_normalized": 9.51329
+          "w1": 0.00287586,
+          "w1_normalized": 9.51715
         },
         "sky_mean_minus_floor": {
           "n_real": 288,
@@ -2126,10 +2184,10 @@
           "n_sim_frames": 2,
           "real_iqr": 0.000311397,
           "real_median": 0.000297719,
-          "sim_median": 0.000705979,
+          "sim_median": 0.000705422,
           "support": "limited",
-          "w1": 0.000284327,
-          "w1_normalized": 0.913066
+          "w1": 0.000284174,
+          "w1_normalized": 0.912577
         },
         "sky_sigma": {
           "n_real": 288,
@@ -2138,10 +2196,10 @@
           "n_sim_frames": 2,
           "real_iqr": 0.000186899,
           "real_median": 0.000182081,
-          "sim_median": 0.000314094,
+          "sim_median": 0.000314631,
           "support": "limited",
-          "w1": 0.000110148,
-          "w1_normalized": 0.589343
+          "w1": 0.000109961,
+          "w1_normalized": 0.588346
         },
         "star_ee50": {
           "n_real": 10,
@@ -2150,10 +2208,10 @@
           "n_sim_frames": 2,
           "real_iqr": 0.500019,
           "real_median": 1.31177,
-          "sim_median": 1.13161,
+          "sim_median": 1.06502,
           "support": "limited",
-          "w1": 0.268727,
-          "w1_normalized": 0.537433
+          "w1": 0.291824,
+          "w1_normalized": 0.583626
         },
         "star_ee80": {
           "n_real": 10,
@@ -2162,10 +2220,10 @@
           "n_sim_frames": 2,
           "real_iqr": 0.40061,
           "real_median": 2.08044,
-          "sim_median": 2.03274,
+          "sim_median": 1.95506,
           "support": "limited",
-          "w1": 0.206342,
-          "w1_normalized": 0.515069
+          "w1": 0.240748,
+          "w1_normalized": 0.600953
         }
       },
       "fom7_rows": [
@@ -2197,17 +2255,17 @@
           "image_id": "W1449079117_1_CALIB",
           "instrument": "coiss_calib_wac",
           "predicted_snr": 611.2759939271189,
-          "residual_px": 0.09624727826426785,
+          "residual_px": 0.1010411046778378,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9009870026905258,
+          "confidence": 0.9006400627916709,
           "image_id": "W1449079117_1_CALIB",
           "instrument": "coiss_calib_wac",
-          "median_pos_err_px": 0.09624727826426775,
+          "median_pos_err_px": 0.10104110467783803,
           "n_stars_used": 2,
-          "residual_scatter_px": 0.025727725758716215,
+          "residual_scatter_px": 0.027009156813468587,
           "side": "sim",
           "technique": "StarRefineNav"
         },
@@ -2260,21 +2318,21 @@
           "consistency_ratio": 0.06410945854019046,
           "image_id": "W1637520502_1_CALIB",
           "instrument": "coiss_calib_wac",
-          "ncc_peak": 74.89523720387835,
+          "ncc_peak": 75.07994474522857,
           "outside_light_shift_px": 0.0390625,
-          "peak_to_runner_up_ratio": 2.5886765117939152,
+          "peak_to_runner_up_ratio": 2.588182788937589,
           "side": "sim",
           "technique": "BodyDiscCorrelateNav",
           "used_gradient": true
         },
         {
-          "coarse_peak_fraction": 0.6897308712567841,
-          "confidence": 0.8073045820189594,
-          "dt_fit_rms_px": 0.41704510746633366,
+          "coarse_peak_fraction": 0.688964057349173,
+          "confidence": 0.8070636081018195,
+          "dt_fit_rms_px": 0.4182333640166266,
           "image_id": "W1637520502_1_CALIB",
           "instrument": "coiss_calib_wac",
-          "lm_converged": true,
-          "lm_iterations": 22,
+          "lm_converged": false,
+          "lm_iterations": 30,
           "polarity_rejection_fraction": 0.0,
           "side": "sim",
           "technique": "BodyLimbNav",
@@ -2285,12 +2343,12 @@
         {
           "blob_count": 1,
           "body_extent_px": 869.05958754788,
-          "body_snr_inside_predicted_bbox": 276.1070330148898,
+          "body_snr_inside_predicted_bbox": 275.88832539854786,
           "confidence": 0.4,
           "image_id": "W1637520502_1_CALIB",
           "instrument": "coiss_calib_wac",
-          "max_phase_angle_deg": 26.784319622197604,
-          "max_phase_irregularity_factor": 0.0005097570933098791,
+          "max_phase_angle_deg": 26.77041181278814,
+          "max_phase_irregularity_factor": 0.0005097067482954246,
           "residual_px": 0.0,
           "side": "sim",
           "technique": "BodyBlobNav"
@@ -2337,7 +2395,7 @@
           "n_sim": 1,
           "real_median_px": -0.121149,
           "real_scatter_px": null,
-          "sim_median_px": 0.0848722,
+          "sim_median_px": 0.0829222,
           "within_band": null
         }
       },
@@ -2358,9 +2416,9 @@
             "n_not_judged": 0,
             "n_quantization_limited": 0,
             "sigma_ratio_quartiles": [
-              1.56,
-              1.65,
-              1.74
+              1.55,
+              1.64,
+              1.73
             ]
           },
           "sqrt_lut": {
@@ -2379,21 +2437,23 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "W1444747627_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 90,
             "n_sim_kept": 0,
-            "n_sim_patches": 252,
-            "noise_dn": 0.448436,
-            "real_level": 9.4625e-05,
+            "n_sim_patches": 253,
+            "noise_dn": 0.45362,
+            "real_level": null,
             "real_step_dn": 4.0,
             "sigma_ratio": null,
-            "sim_level": -0.000117533,
+            "sim_level": null,
             "sim_step_dn": 4.0,
             "status": "quantization_limited"
           },
           {
             "downlink": "native",
             "image_id": "W1449079117_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 209,
             "n_real_patches": 209,
             "n_sim_kept": 248,
@@ -2401,14 +2461,15 @@
             "noise_dn": null,
             "real_level": -4.46842e-05,
             "real_step_dn": null,
-            "sigma_ratio": 1.83,
-            "sim_level": -5.94932e-06,
+            "sigma_ratio": 1.82,
+            "sim_level": -5.68309e-06,
             "sim_step_dn": null,
             "status": "compared"
           },
           {
             "downlink": "native",
             "image_id": "W1580760393_1_CALIB",
+            "level_excluded_reason": null,
             "n_real_kept": 79,
             "n_real_patches": 79,
             "n_sim_kept": 200,
@@ -2416,7 +2477,7 @@
             "noise_dn": null,
             "real_level": 7.48337e-07,
             "real_step_dn": null,
-            "sigma_ratio": 1.47,
+            "sigma_ratio": 1.46,
             "sim_level": 3.99842e-05,
             "sim_step_dn": null,
             "status": "compared"
@@ -2424,15 +2485,16 @@
           {
             "downlink": "sqrt_lut",
             "image_id": "W1637520502_1_CALIB",
+            "level_excluded_reason": "The level of a table frame comes only from patches that survive the uniformity test.  On a frame downlinked through the 12-to-8-bit table those patches lie where the sky spans a code boundary, which is a content-bright field carrying scattered light that the simulated twins do not draw.  The sky noise comparison is unchanged.",
             "n_real_kept": 0,
             "n_real_patches": 98,
             "n_sim_kept": 0,
             "n_sim_patches": 108,
-            "noise_dn": 0.722147,
-            "real_level": 0.00626308,
+            "noise_dn": 0.730496,
+            "real_level": null,
             "real_step_dn": 4.0,
             "sigma_ratio": null,
-            "sim_level": -0.000775008,
+            "sim_level": null,
             "sim_step_dn": 5.0,
             "status": "quantization_limited"
           }
@@ -2444,7 +2506,7 @@
       ],
       "spike_split_sim": [
         0.0,
-        0.00039053
+        0.000389099
       ]
     },
     "gossi": {
@@ -2683,6 +2745,7 @@
           {
             "downlink": "native",
             "image_id": "C0059893300R",
+            "level_excluded_reason": null,
             "n_real_kept": 129,
             "n_real_patches": 129,
             "n_sim_kept": 43,
@@ -2698,6 +2761,7 @@
           {
             "downlink": "native",
             "image_id": "C0059894800R",
+            "level_excluded_reason": null,
             "n_real_kept": 136,
             "n_real_patches": 136,
             "n_sim_kept": 45,
@@ -2713,6 +2777,7 @@
           {
             "downlink": "native",
             "image_id": "C0059895800R",
+            "level_excluded_reason": null,
             "n_real_kept": 132,
             "n_real_patches": 132,
             "n_sim_kept": 43,
@@ -2728,6 +2793,7 @@
           {
             "downlink": "native",
             "image_id": "C0059897400R",
+            "level_excluded_reason": null,
             "n_real_kept": 130,
             "n_real_patches": 130,
             "n_sim_kept": 43,
@@ -2743,6 +2809,7 @@
           {
             "downlink": "native",
             "image_id": "C0059899900R",
+            "level_excluded_reason": null,
             "n_real_kept": 136,
             "n_real_patches": 136,
             "n_sim_kept": 44,
@@ -2758,6 +2825,7 @@
           {
             "downlink": "native",
             "image_id": "C0164012600R",
+            "level_excluded_reason": null,
             "n_real_kept": 60,
             "n_real_patches": 60,
             "n_sim_kept": 45,
@@ -2773,6 +2841,7 @@
           {
             "downlink": "native",
             "image_id": "C0164392700R",
+            "level_excluded_reason": null,
             "n_real_kept": 84,
             "n_real_patches": 84,
             "n_sim_kept": 43,
@@ -2788,6 +2857,7 @@
           {
             "downlink": "native",
             "image_id": "C0164958500R",
+            "level_excluded_reason": null,
             "n_real_kept": 15,
             "n_real_patches": 15,
             "n_sim_kept": 48,
@@ -3005,7 +3075,7 @@
           "confidence": 0.95,
           "image_id": "lor_0030713591_0x633_sci",
           "instrument": "nhlorri",
-          "median_residual_px": 0.11219271170194137,
+          "median_residual_px": 0.11219271168945745,
           "n_catalog_predicted": 30,
           "n_detected_sources": 30,
           "n_inliers": 26,
@@ -3023,17 +3093,17 @@
           "image_id": "lor_0030713591_0x633_sci",
           "instrument": "nhlorri",
           "predicted_snr": 15450.944154140543,
-          "residual_px": 0.04953161262319973,
+          "residual_px": 0.049531612626729116,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9498755329069509,
+          "confidence": 0.9498755329064245,
           "image_id": "lor_0030713591_0x633_sci",
           "instrument": "nhlorri",
-          "median_pos_err_px": 0.10022011850840018,
+          "median_pos_err_px": 0.10022011852205075,
           "n_stars_used": 43,
-          "residual_scatter_px": 0.05801515458677543,
+          "residual_scatter_px": 0.05801515458430423,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -3092,6 +3162,7 @@
           {
             "downlink": "native",
             "image_id": "lor_0030713591_0x633_sci",
+            "level_excluded_reason": null,
             "n_real_kept": 1,
             "n_real_patches": 1,
             "n_sim_kept": 4,
@@ -3107,6 +3178,7 @@
           {
             "downlink": "native",
             "image_id": "lor_0030713597_0x633_sci",
+            "level_excluded_reason": null,
             "n_real_kept": 0,
             "n_real_patches": 0,
             "n_sim_kept": 0,
@@ -3300,6 +3372,7 @@
           {
             "downlink": "native",
             "image_id": "C3446143_GEOMED",
+            "level_excluded_reason": null,
             "n_real_kept": 205,
             "n_real_patches": 205,
             "n_sim_kept": 242,
@@ -3315,6 +3388,7 @@
           {
             "downlink": "native",
             "image_id": "C3448723_GEOMED",
+            "level_excluded_reason": null,
             "n_real_kept": 204,
             "n_real_patches": 204,
             "n_sim_kept": 243,
@@ -3530,7 +3604,7 @@
           "confidence": 0.9405017532214732,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_residual_px": 0.47360049526448367,
+          "median_residual_px": 0.47360049528655734,
           "n_catalog_predicted": 8,
           "n_detected_sources": 30,
           "n_inliers": 8,
@@ -3543,22 +3617,22 @@
         },
         {
           "brightness_margin_mag": -1.9000932665595034,
-          "confidence": 0.7683972170755023,
+          "confidence": 0.7683972170755403,
           "detection_peak_ratio": 0.0,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
           "predicted_snr": 131.24002680845524,
-          "residual_px": 0.1144585586760438,
+          "residual_px": 0.1144585586722436,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9361837275892695,
+          "confidence": 0.9361837275882402,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_pos_err_px": 0.41629193075949283,
+          "median_pos_err_px": 0.4162919307807651,
           "n_stars_used": 8,
-          "residual_scatter_px": 0.5728956312485817,
+          "residual_scatter_px": 0.5728956312644249,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -3616,6 +3690,7 @@
           {
             "downlink": "native",
             "image_id": "C1205021_GEOMED",
+            "level_excluded_reason": null,
             "n_real_kept": 203,
             "n_real_patches": 203,
             "n_sim_kept": 240,
@@ -3718,9 +3793,9 @@
           "n": 5
         },
         "Rhea": {
-          "median_abs_delta_k": 0.117872,
-          "median_delta_k": -0.117872,
-          "median_profile_residual": 0.0768425,
+          "median_abs_delta_k": 0.117843,
+          "median_delta_k": -0.117843,
+          "median_profile_residual": 0.0762291,
           "n": 4
         },
         "Tethys": {
@@ -3762,9 +3837,9 @@
           "n": 5
         },
         "Rhea": {
-          "median_abs_delta_k": 0.0795861,
-          "median_delta_k": 0.0795861,
-          "median_profile_residual": 0.0800055,
+          "median_abs_delta_k": 0.0796079,
+          "median_delta_k": 0.0796079,
+          "median_profile_residual": 0.0799368,
           "n": 4
         },
         "Tethys": {
@@ -3806,9 +3881,9 @@
           "n": 5
         },
         "Rhea": {
-          "median_abs_delta_k": 0.0759926,
-          "median_delta_k": 0.0759926,
-          "median_profile_residual": 0.0788461,
+          "median_abs_delta_k": 0.0760369,
+          "median_delta_k": 0.0760369,
+          "median_profile_residual": 0.0770544,
           "n": 4
         },
         "Tethys": {
@@ -4007,7 +4082,7 @@
             "clipped_px": 0,
             "delta_k": -0.122374,
             "k": 0.727363,
-            "limb_peak_px": 0.438046,
+            "limb_peak_px": 0.440811,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.0560696,
@@ -4029,7 +4104,7 @@
             "clipped_px": 0,
             "delta_k": 0.0302241,
             "k": 0.879961,
-            "limb_peak_px": 0.371786,
+            "limb_peak_px": 0.371782,
             "limb_peak_refusal": null,
             "minnaert_k": 0.929348,
             "normal_albedo": 0.115418,
@@ -5458,46 +5533,46 @@
         "twins": {
           "lambert": {
             "clipped_px": 0,
-            "delta_k": 0.403994,
+            "delta_k": 0.403991,
             "k": 1.00096,
-            "limb_peak_px": -0.24772,
+            "limb_peak_px": -0.24605,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.673938,
-            "profile_residual": 0.303253,
+            "profile_residual": 0.30615,
             "real_k": 0.596966
           },
           "lommel_seeliger": {
             "clipped_px": 0,
-            "delta_k": -0.0520574,
-            "k": 0.544908,
-            "limb_peak_px": 0.0869266,
+            "delta_k": -0.0520002,
+            "k": 0.544965,
+            "limb_peak_px": 0.083782,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.49937,
-            "profile_residual": 0.0670609,
+            "profile_residual": 0.0658341,
             "real_k": 0.596966
           },
           "lunar_lambert": {
             "clipped_px": 0,
-            "delta_k": 0.0564878,
-            "k": 0.653453,
-            "limb_peak_px": 0.0685413,
+            "delta_k": 0.0565314,
+            "k": 0.653497,
+            "limb_peak_px": 0.0732403,
             "limb_peak_refusal": null,
             "minnaert_k": null,
             "normal_albedo": 0.552673,
-            "profile_residual": 0.0492852,
+            "profile_residual": 0.0491478,
             "real_k": 0.596966
           },
           "minnaert": {
             "clipped_px": 0,
-            "delta_k": 0.0854756,
-            "k": 0.682441,
-            "limb_peak_px": 0.0195951,
+            "delta_k": 0.0855643,
+            "k": 0.68253,
+            "limb_peak_px": 0.020188,
             "limb_peak_refusal": null,
             "minnaert_k": 0.681755,
             "normal_albedo": 0.55615,
-            "profile_residual": 0.0510684,
+            "profile_residual": 0.0474851,
             "real_k": 0.596966
           }
         }
@@ -5999,7 +6074,7 @@
           "n_real": 4,
           "n_sim": 4,
           "real_median_px": 0.35268,
-          "sim_median_px": -0.252459,
+          "sim_median_px": -0.251624,
           "within_band": true
         },
         "p1_r0": {
@@ -6097,7 +6172,7 @@
           "n_real": 1,
           "n_sim": 1,
           "real_median_px": 0.329736,
-          "sim_median_px": 0.438046,
+          "sim_median_px": 0.440811,
           "within_band": null
         },
         "p2_r1": {
@@ -6197,7 +6272,7 @@
           "n_real": 4,
           "n_sim": 4,
           "real_median_px": 0.35268,
-          "sim_median_px": 0.00274907,
+          "sim_median_px": 0.00304552,
           "within_band": true
         },
         "p1_r0": {
@@ -6229,7 +6304,7 @@
           "n_real": 1,
           "n_sim": 1,
           "real_median_px": 0.329736,
-          "sim_median_px": 0.371786,
+          "sim_median_px": 0.371782,
           "within_band": null
         },
         "p2_r1": {
@@ -6291,7 +6366,7 @@
         "p0": {
           "median_abs_delta_k": 0.0215717,
           "median_delta_k": -0.00711412,
-          "median_profile_residual": 0.0548209,
+          "median_profile_residual": 0.0547522,
           "n": 12
         },
         "p1": {
@@ -6329,5 +6404,5 @@
       }
     }
   },
-  "runtime_sec": 2108.7
+  "runtime_sec": 2179.9
 }

@@ -716,10 +716,12 @@ drops out.
 
 Two TABLE skies below the ceiling are nearly flat, with sky sigmas of 2.3e-5 and
 4.4e-6 I/F. Their matched frames' sky sigmas come out about 5 and 3 times as
-large. The TABLE frames' sky noise and sky level are an open question, and these
-two frames are part of it.
+large. The TABLE frames' sky noise remains an open question, and these two frames
+are part of it. The comparison leaves the TABLE frames' sky level out: it comes only
+from patches that survive the uniformity test, and on a TABLE frame those are
+content-bright fields carrying scattered light that the matched frames do not draw.
 
-.. The TABLE sky noise and offset are tracked in issue 977.
+.. The TABLE sky noise is tracked in issue 977.
 
 **Shutter offset.** The shutter blades travel along the lines, so each pixel's exposure
 falls short of the commanded one by an offset that depends on its sample. CISSCAL's
