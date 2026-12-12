@@ -95,6 +95,7 @@ from util.sim_realism.sim_realism_support import (
     frame_settings_reader,
     mean_curve_density,
     prepare_frame_features,
+    twin_body_model,
 )
 from util.sim_realism.sim_realism_twin_stars import catalog_twin_stars
 
@@ -123,7 +124,8 @@ INSTRUMENT_FOR: dict[tuple[str, str | None, str], str] = realism_cohort_instrume
 
 
 # Scene classes -> NavModel globs for the feature FOMs (the sim-side models
-# are registered as body_sim:/rings_sim:, so both spellings appear).  Classes
+# are registered as body_sim:/rings_sim:, and the production body model of an ellipsoid body
+# as body:, so both spellings appear).  Classes
 # absent here contribute pixel statistics only.  body_irregular and
 # below_resolution_body are deliberately excluded from FOM 3: an ellipsoid
 # model's limb against an irregular body measures shape-model error, not
@@ -504,6 +506,7 @@ def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates
             # The real frame has no limb of this body, so neither does its twin.
             features = [f for f in features if not isinstance(f.geometry, LimbPolyline)]
         bodies = scene.get('bodies') or []
+        body_model = twin_body_model(model_metadata, bodies[0]['name']) if bodies else None
         # The twin's limb peak is measured over the directions the real fit kept, and its
         # widths near the directions of the real widths.
         used = record.limb_directions_deg if bodies else None
@@ -514,9 +517,9 @@ def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates
             offset_vu=(0.0, 0.0),  # matched scenes plant zero offset
             extfov_margin_vu=obs.extfov_margin_vu,
             saturation_level=saturation,
-            matched_model=f'body_sim:{bodies[0]["name"]}' if bodies else None,
+            matched_model=body_model,
             silhouette_offsets=None if used is None else matched_silhouette_offsets(scene, obs),
-            limb_peak_model=f'body_sim:{bodies[0]["name"]}' if bodies else None,
+            limb_peak_model=body_model,
             limb_selection=(
                 LimbSelection(
                     matched_orientation(scene),

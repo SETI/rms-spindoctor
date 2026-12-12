@@ -30,11 +30,11 @@ from spindoctor.sim.artifact_modes import TELEMETRY_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import mode_scene_map
 from spindoctor.sim.instruments.catalog import load_instrument_catalog
 from spindoctor.sim.instruments.navigator_link import navigator_matched_psf
+from spindoctor.sim.instruments.passbands import filter_psf_kernel
 from spindoctor.sim.instruments.resolvers import (
     mode_available,
     resolve_distortion_residual,
     resolve_mode_with_catalog,
-    resolve_psf_kernel,
     resolve_psf_truncation_px,
 )
 from spindoctor.sim.instruments.schema import MoffatWing, PsfKernel
@@ -265,8 +265,9 @@ def _resolve_psf(scene: Scene, *, optics_defaults: bool) -> PsfKernel | None:
     An explicit block wins, as a Gaussian core with a Moffat wing; the authored
     navigator-matched form (``{match_navigator: true}``) resolves to the navigator's own
     Gaussian at the emulated instrument's configured ``star_psf_sigma``.  Otherwise the
-    ``optics`` group supplies the instrument's empirical kernel from the catalog, with
-    the wing of the form stated by its entry, restated in a binned frame's pixels.
+    ``optics`` group supplies the instrument's empirical kernel from the catalog, for the
+    scene's filter when it sets one, with the wing of the form stated by its entry,
+    restated in a binned frame's pixels.
     Absent both, the frame is not blurred.
 
     Parameters:
@@ -282,7 +283,9 @@ def _resolve_psf(scene: Scene, *, optics_defaults: bool) -> PsfKernel | None:
             navigator_matched_psf(scene) if explicit.match_navigator else explicit
         )
     if optics_defaults:
-        kernel = resolve_psf_kernel(scene.instrument)
+        kernel = filter_psf_kernel(
+            scene.instrument, scene.detector.filter if scene.detector else None
+        )
         if kernel is not None:
             # The catalog kernel is native; a binned frame's pixels are larger.
             binning = value_or(scene.detector.binning if scene.detector else None, DEFAULT_BINNING)

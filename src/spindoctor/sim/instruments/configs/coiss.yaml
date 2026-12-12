@@ -81,6 +81,74 @@ coiss_nac:
       sigma_u: 0.754
       w: 0.705
       wing: {form: power_law, index: 2.67, r_inner: 0.43, r_outer: 18.5}
+    # PER FILTER (#883).  The kernel above is the clear combination's.  Through another
+    # filter the core is wider or narrower, and the wing's share and slope are the same
+    # within the errors: the stars' ring 6 to 8 px from the center holds 2.3e-4 of the light
+    # through CL1+CL2, 2.35e-4 +- 0.5e-4 through CL1+GRN, 1.8e-4 +- 0.9e-4 through CL1+IR1,
+    # and 2.4e-4 +- 0.6e-4 through CL1+IR3, and the light within 8 px over that within 4 px
+    # is 1.046 to 1.058 through all of them.  A filter's kernel is therefore the clear
+    # kernel with the sigmas and the wing's inner radius multiplied by a scale s.
+    #
+    # MEASURED, in filter_kernels: real unsaturated sky stars of the Saturn tour (PDS3
+    # holdings, 12-bit, full frames, the pointing fixed on each frame's own stars),
+    # measured by util/star_photometry/cassini_iss_star_psf.py with --filter at a flux SNR
+    # of 30 or more (the clear control, measured the same way at the same cut, holds 164
+    # stars on 33 frames: EE50 0.773 +- 0.019 px).  A filter's s is the factor by which the
+    # clear kernel's sigma and r_inner must be scaled to reproduce the filter's median EE50
+    # as the control's ratio does, which cancels the bias of the SNR cut; the error is a
+    # bootstrap of whole frames, and the systematic floor is 0.02 px of EE50.  Each kernel
+    # below is the clear kernel with sigma 0.754 and r_inner 0.43 multiplied by that s:
+    #   BL1+CL2 (456 nm)  280 stars, 37 frames  EE50 0.728 +- 0.009 px  s 0.900 +- 0.043
+    #   CL1+GRN (569 nm)   39 stars, 20 frames  EE50 0.688 +- 0.018 px  s 0.824 +- 0.055
+    #   RED+CL2 (649 nm)   58 stars, 19 frames  EE50 0.816 +- 0.021 px  s 1.078 +- 0.043
+    #   CL1+IR1 (750 nm)   16 stars, 11 frames  EE50 0.863 +- 0.061 px  s 1.142 +- 0.092
+    #   CL1+IR3 (928 nm)  241 stars, 81 frames  EE50 0.999 +- 0.012 px  s 1.349 +- 0.032
+    #
+    # LAW PREDICTION, in filter_law, for every other filter: s**2 = (1 - f) + f *
+    # (wavelength / 651.06 nm)**2, the wavelength the effective wavelength of the
+    # combination's solar-weighted passband, 651.06 nm that of CL1+CL2 (the clear anchor),
+    # and f the share of the core's variance that scales as the wavelength squared
+    # (diffraction).  f = 0.73 +- 0.07 was fitted to the five measured scales (chi-square
+    # 12 for 4 degrees of freedom; a constant core, f = 0, gives 119 for 5 and a core
+    # proportional to the wavelength, f = 1, gives 27 for 5).  Holding out each measured
+    # filter in turn, the law's s misses by 0.03 to 0.14 (3 to 10% of EE50, 0.02 to 0.07 px),
+    # and it under-predicts the widths at both ends, BL1 (456 nm) and IR3 (928 nm).  Where a
+    # few stars exist the law was checked against them: CL1+UV3 (343 nm, 10 stars) measures
+    # s 0.859 +- 0.081 against the law's 0.691, so the law is too narrow in the ultraviolet
+    # by about 0.12 px of EE50; IR2+CL2 (861 nm, 7 stars) s 1.155 +- 0.071 against 1.242
+    # and IR4+CL2 (1002 nm, 7 stars) 1.334 +- 0.145 against 1.410 agree within the errors.
+    # Error to read into each prediction, in EE50: UV1+CL2, UV2+CL2, UV2+UV3, CL1+UV3 about
+    # 0.12 px (extrapolation from the blue end); CL1+BL2 and BL1+GRN about 0.07 px (BL1+GRN
+    # is a crossed pair of 6 nm span, so its passband is not a real one); every other
+    # filter, including each polarizer combination at its own passband, about 0.07 px.  UV1,
+    # UV2 and BL2 gave no star on any sky frame, so none of these is measured.
+    filter_law: {diffraction_fraction: 0.73}
+    filter_kernels:
+      BL1+CL2:
+        sigma_v: 0.679
+        sigma_u: 0.679
+        w: 0.705
+        wing: {form: power_law, index: 2.67, r_inner: 0.387, r_outer: 18.5}
+      CL1+GRN:
+        sigma_v: 0.621
+        sigma_u: 0.621
+        w: 0.705
+        wing: {form: power_law, index: 2.67, r_inner: 0.354, r_outer: 18.5}
+      RED+CL2:
+        sigma_v: 0.813
+        sigma_u: 0.813
+        w: 0.705
+        wing: {form: power_law, index: 2.67, r_inner: 0.464, r_outer: 18.5}
+      CL1+IR1:
+        sigma_v: 0.861
+        sigma_u: 0.861
+        w: 0.705
+        wing: {form: power_law, index: 2.67, r_inner: 0.491, r_outer: 18.5}
+      CL1+IR3:
+        sigma_v: 1.017
+        sigma_u: 1.017
+        w: 0.705
+        wing: {form: power_law, index: 2.67, r_inner: 0.58, r_outer: 18.5}
     # Cassini's documented long wings get a wider window than the generic 16 px;
     # the far halo beyond the window is stray-light scope, not kernel scope.
     truncation_px: 32
@@ -573,28 +641,155 @@ coiss_wac:
   native_frame_size_px: 1024
 
   psf:
-    # TUNED 2026-07-17 from the cohort's two WAC star frames (9 usable star
-    # cutouts): cohort EE50/EE80 = 1.33/2.16 px through the final estimator;
-    # sigma follows the measured EE50 with the NAC wing shape.  Two-frame evidence:
-    # treat as cohort-limited, and revisit when more WAC star frames land.  Radii in
-    # native detector pixels.
-    #
-    # MEASURED 2026-12-03 (#1489) on 270 isolated, unsaturated, unsmeared stars on
-    # 188 full-resolution CL1+CL2 sky frames of the Saturn tour, with the WAC's own
-    # star cuts (util/star_photometry/cassini_iss_star_psf.py --camera WAC).  This
-    # kernel's core is too broad: it holds 0.323 of a star's light within 1 px against
-    # the stars' 0.412, at 2 to 3 px it puts 42% more light than the stars do, and at 4 to 6 px 19% to 30% less.  From 6 to 16 px its rings lie within 4%
-    # to 18% of the stars'.  Between 4 and 16 px the real wing falls as r^-3.59 +-
-    # 0.06 (this kernel r^-3.48).  The light within 8 px is 1.0384 +- 0.0004 times
-    # the light within 4 px (this kernel 1.031).  The best kernel of this form,
-    # {sigma 0.88, w 0.61, r0 1.21, n 4.01}, matches the core and falls faster than
-    # the stars beyond 7 px (chi-square 11.2 per point, this kernel 380); it is not
-    # adopted here.
+    # REFIT 2026-12-10 (#883): the clear combination's kernel, a Gaussian core with a
+    # Moffat wing, fitted by util/star_photometry/cassini_iss_star_psf.py (the fit command)
+    # to the stacked profile of 120 isolated, unsaturated, unsmeared stars with a flux SNR of
+    # 60 or more, on 39 full-resolution CL1+CL2 sky frames of the Saturn tour, each star cut
+    # out of the raw frame in DN with its center fitted anew and the hits and fainter
+    # neighbors in its wing replaced: sigma 0.842 +- 0.032, w 0.563 +- 0.107, r0 1.369 +-
+    # 0.209, n 4.196 +- 0.127 (bootstrap of whole frames), at a chi-square of 1.46 per point.
+    # The kernel's EE50 is 1.012 px against the stars' 1.054 +- 0.007 (the same measure of
+    # the kernel drawn at the stars' centers).  The stars at the camera's own cut, an SNR
+    # of 200 or more (60 stars, 36 frames), give sigma 0.853, w 0.557, r0 1.334, n 4.152.
+    # The kernel it replaces, tuned on the cohort's two WAC star frames, held EE50 1.14 px:
+    # 10% too wide.  An earlier measurement (270 stars on 188 frames) found that the real
+    # wing falls as r^-3.59 +- 0.06 between 4 and 16 px.  These stars hold 1.0384 +- 0.0013
+    # times as much light within 8 px as within 4 px, and this kernel 1.0387.  Radii in
+    # native detector pixels; w is an energy fraction, so the kernel conserves flux.
     kernel:
-      sigma_v: 1.05
-      sigma_u: 1.05
-      w: 0.12
-      wing: {form: moffat, r0: 3.0, n: 4.0}
+      sigma_v: 0.842
+      sigma_u: 0.842
+      w: 0.563
+      wing: {form: moffat, r0: 1.369, n: 4.196}
+    # PER FILTER (#883).  The wide angle camera's width does not follow the wavelength: the
+    # stars' EE50 is 0.52 px through CL1+GRN (568 nm), 0.65 through CL1+RED (647 nm), 0.56
+    # through CL1+HAL (656 nm), 0.91 through CL1+BL1 (463 nm), and 1.85 through IR2+IR1, and
+    # the 6 to 8 px ring level moves by a factor of 3 between GRN and BL1.  Leaving out each
+    # measured filter in turn and predicting it from its neighbors (linear in wavelength or
+    # a monotone cubic through the others) missed by 2.5 to 150 times the measurement's
+    # spread for 9 of 12 interior filters.  So a filter takes its own measured kernel, and
+    # nothing is interpolated.  A filter not listed, which is IR5+CL2 and every combination
+    # with a polarizer, takes the clear kernel above.  IR5+CL2 (1034 nm) is unmeasured: no
+    # star through it passes the cuts on any sky frame.
+    #
+    # MEASURED the same way as the clear kernel, with --filter and --min-snr 60, on 29 to
+    # 125 frames per filter: the kernel is fitted to the stacked profile of the filter's
+    # stars, and the fit's errors are a bootstrap of 200 resamples of whole frames.  Each entry gives the effective wavelength
+    # of the combination's solar-weighted passband, the stars and frames, the stars' median
+    # EE50 with its bootstrap error, the fitted kernel's EE50, the fit's errors, and its
+    # chi-square per point.  A kernel is drawn at the stars' centers, so it reads about 4%
+    # narrower than the stars' EE50 (CL1+CL2: 1.012 against 1.054).  An r0 of 0.2 is the
+    # fit's lower limit.  CL1+VIO has chi-square 11, with sigma known to 33%, r0 to 18%,
+    # and n to 10%,
+    # IR2+CL2 has chi-square 6.2, and IR2+IR1 (a crossed pair, 28 nm wide) has chi-square 60
+    # with its wing parameters unconstrained: its kernel is 11% narrower than its stars
+    # (EE50 1.647 against 1.854 +- 0.015) and it is the widest filter by a factor of 2.4.
+    # CB3+CL2 and IR4+CL2 have the fewest stars (50 and 48), and their fitted kernels are
+    # 13% and 9% narrower than the stars' EE50 (0.754 against 0.863 and 0.761 against 0.835),
+    # where every other fit lies within 7%.  Each takes its measured width with the clear
+    # kernel's wing: the clear kernel's w, r0, and n, and the sigma that gives the stars'
+    # EE50 through the kernel (found by bisection with the tool's own kernel measure).
+    filter_kernels:
+      # CB2+CL2: 752 nm  150 stars, 78 frames  EE50 0.650 +- 0.007 px, kernel 0.640  errors
+      #   sigma 0.021 w 0.034 r0 0.023 n 0.037  chi2 2.7
+      CB2+CL2:
+        sigma_v: 0.722
+        sigma_u: 0.722
+        w: 0.634
+        wing: {form: moffat, r0: 0.246, n: 2.923}
+      # CB3+CL2: 938 nm  50 stars, 39 frames  EE50 0.863 +- 0.035 px  MEASURED WIDTH, CLEAR
+      #   WING: the full fit does not reproduce the stars, so sigma is set to give the stars'
+      #   EE50 with the clear kernel's w, r0 and n
+      CB3+CL2:
+        sigma_v: 0.611
+        sigma_u: 0.611
+        w: 0.563
+        wing: {form: moffat, r0: 1.369, n: 4.196}
+      # CL1+BL1: 463 nm  64 stars, 30 frames  EE50 0.910 +- 0.023 px, kernel 0.958  errors
+      #   sigma 0.030 w 0.027 r0 0.221 n 0.249  chi2 1.2
+      CL1+BL1:
+        sigma_v: 0.469
+        sigma_u: 0.469
+        w: 0.521
+        wing: {form: moffat, r0: 2.591, n: 5.108}
+      # CL1+GRN: 568 nm  78 stars, 29 frames  EE50 0.515 +- 0.007 px, kernel 0.489  errors
+      #   sigma 0.084 w 0.127 r0 0.050 n 0.060  chi2 1.9
+      CL1+GRN:
+        sigma_v: 0.491
+        sigma_u: 0.491
+        w: 0.67
+        wing: {form: moffat, r0: 0.2, n: 2.994}
+      # CL1+HAL: 656 nm  153 stars, 88 frames  EE50 0.563 +- 0.003 px, kernel 0.541  errors
+      #   sigma 0.024 w 0.030 r0 0.018 n 0.043  chi2 2.2
+      CL1+HAL:
+        sigma_v: 0.664
+        sigma_u: 0.664
+        w: 0.742
+        wing: {form: moffat, r0: 0.2, n: 2.981}
+      # CL1+IR1: 740 nm  63 stars, 41 frames  EE50 0.777 +- 0.008 px, kernel 0.745  errors
+      #   sigma 0.018 w 0.022 r0 0.042 n 0.071  chi2 1.8
+      CL1+IR1:
+        sigma_v: 0.917
+        sigma_u: 0.917
+        w: 0.616
+        wing: {form: moffat, r0: 0.394, n: 3.159}
+      # CL1+RED: 647 nm  78 stars, 34 frames  EE50 0.653 +- 0.005 px, kernel 0.658  errors
+      #   sigma 0.015 w 0.027 r0 0.024 n 0.040  chi2 1.3
+      CL1+RED:
+        sigma_v: 0.709
+        sigma_u: 0.709
+        w: 0.57
+        wing: {form: moffat, r0: 0.316, n: 3.078}
+      # CL1+VIO: 420 nm  64 stars, 29 frames  EE50 0.991 +- 0.015 px, kernel 0.998  errors
+      #   sigma 0.158 w 0.090 r0 0.451 n 0.632  chi2 11.3
+      CL1+VIO:
+        sigma_v: 0.473
+        sigma_u: 0.473
+        w: 0.612
+        wing: {form: moffat, r0: 2.563, n: 6.091}
+      # IR2+CL2: 852 nm  196 stars, 125 frames  EE50 0.780 +- 0.004 px, kernel 0.742  errors
+      #   sigma 0.019 w 0.023 r0 0.040 n 0.068  chi2 6.2
+      IR2+CL2:
+        sigma_v: 0.927
+        sigma_u: 0.927
+        w: 0.626
+        wing: {form: moffat, r0: 0.366, n: 3.099}
+      # IR2+IR1: 826 nm  160 stars, 83 frames  EE50 1.854 +- 0.015 px, kernel 1.647  errors
+      #   sigma 0.051 w 0.159 r0 7.617 n 3.271  chi2 60.5
+      IR2+IR1:
+        sigma_v: 1.5
+        sigma_u: 1.5
+        w: 0.103
+        wing: {form: moffat, r0: 3.934, n: 4.322}
+      # IR3+CL2: 917 nm  71 stars, 32 frames  EE50 0.832 +- 0.011 px, kernel 0.847  errors
+      #   sigma 0.016 w 0.014 r0 0.034 n 0.061  chi2 1.1
+      IR3+CL2:
+        sigma_v: 1.195
+        sigma_u: 1.195
+        w: 0.778
+        wing: {form: moffat, r0: 0.569, n: 3.47}
+      # IR4+CL2: 1002 nm  48 stars, 38 frames  EE50 0.835 +- 0.012 px  MEASURED WIDTH, CLEAR
+      #   WING: the full fit does not reproduce the stars, so sigma is set to give the stars'
+      #   EE50 with the clear kernel's w, r0 and n
+      IR4+CL2:
+        sigma_v: 0.57
+        sigma_u: 0.57
+        w: 0.563
+        wing: {form: moffat, r0: 1.369, n: 4.196}
+      # MT2+CL2: 729 nm  78 stars, 44 frames  EE50 0.661 +- 0.010 px, kernel 0.646  errors
+      #   sigma 0.033 w 0.062 r0 0.037 n 0.069  chi2 3.7
+      MT2+CL2:
+        sigma_v: 0.777
+        sigma_u: 0.777
+        w: 0.62
+        wing: {form: moffat, r0: 0.2, n: 2.88}
+      # MT3+CL2: 890 nm  72 stars, 43 frames  EE50 0.865 +- 0.022 px, kernel 0.804  errors
+      #   sigma 0.042 w 0.058 r0 0.060 n 0.071  chi2 2.2
+      MT3+CL2:
+        sigma_v: 0.958
+        sigma_u: 0.958
+        w: 0.593
+        wing: {form: moffat, r0: 0.404, n: 3.116}
     # Cassini's documented long wings get a wider window than the generic 16 px;
     # the far halo beyond the window is stray-light scope, not kernel scope.
     truncation_px: 32

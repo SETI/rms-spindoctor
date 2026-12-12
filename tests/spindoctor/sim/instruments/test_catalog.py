@@ -4,8 +4,9 @@ A camera added only as an entry in a copy of the packaged directory validates, r
 and renders.  The packaged catalog's entries point at navigator blocks that exist and set
 the same units as those blocks.  Resolving an entry's navigator block fails if their
 units differ or if the block doesn't set data_units.  The detector chain renders in the
-entry's units.  The loader's refusals are checked in ``test_catalog_loader.py``, and the
-navigator's star values against the catalog in ``test_navigator_star_values.py``.
+entry's units.  The loader's refusals are checked in ``test_catalog_loader.py`` and
+``test_catalog_refusals.py``, and the navigator's star values against the catalog in
+``test_navigator_star_values.py``.
 """
 
 from pathlib import Path

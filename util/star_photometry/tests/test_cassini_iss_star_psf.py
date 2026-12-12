@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any
@@ -81,7 +82,7 @@ def test_star_reasons(fields: dict[str, Any], reason: str) -> None:
     """Each cut leaves a star out with its own reason."""
     star = _star(500.0, 500.0)
     star.update(fields)
-    assert _star_reason(star, [star], 1024, 'NAC') == reason
+    assert _star_reason(star, [star], 1024, 'NAC', NAC) == reason
 
 
 def test_a_bright_neighbor_leaves_a_star_out() -> None:
@@ -90,14 +91,14 @@ def test_a_bright_neighbor_leaves_a_star_out() -> None:
     other = _star(
         500.0, 500.0 + NAC.isolation_px - 1.0, index=1, vmag=9.0 + NAC.isolation_dmag - 0.1
     )
-    assert _star_reason(star, [star, other], 1024, 'NAC') == 'neighbor'
+    assert _star_reason(star, [star, other], 1024, 'NAC', NAC) == 'neighbor'
 
 
 def test_a_faint_neighbor_is_ignored() -> None:
     """A neighbor fainter than the magnitude margin leaves the star in."""
     star = _star(500.0, 500.0)
     other = _star(500.0, 500.0 + NAC.isolation_px - 1.0, index=1, vmag=9.0 + NAC.isolation_dmag)
-    assert _star_reason(star, [star, other], 1024, 'NAC') == ''
+    assert _star_reason(star, [star, other], 1024, 'NAC', NAC) == ''
 
 
 def test_a_bright_outer_neighbor_leaves_a_star_out() -> None:
@@ -105,7 +106,7 @@ def test_a_bright_outer_neighbor_leaves_a_star_out() -> None:
     star = _star(500.0, 500.0)
     distance = OUTER_ISOLATION_PX - 1.0
     other = _star(500.0, 500.0 + distance, index=1, vmag=9.0 + NAC.outer_isolation_dmag - 0.1)
-    assert _star_reason(star, [star, other], 1024, 'NAC') == 'outer_neighbor'
+    assert _star_reason(star, [star, other], 1024, 'NAC', NAC) == 'outer_neighbor'
 
 
 def test_a_faint_outer_neighbor_is_ignored() -> None:
@@ -113,7 +114,7 @@ def test_a_faint_outer_neighbor_is_ignored() -> None:
     star = _star(500.0, 500.0)
     distance = OUTER_ISOLATION_PX - 1.0
     other = _star(500.0, 500.0 + distance, index=1, vmag=9.0 + NAC.outer_isolation_dmag)
-    assert _star_reason(star, [star, other], 1024, 'NAC') == ''
+    assert _star_reason(star, [star, other], 1024, 'NAC', NAC) == ''
 
 
 @pytest.mark.parametrize(
@@ -129,7 +130,7 @@ def test_the_cuts_follow_the_camera(camera: str, fields: dict[str, Any], reason:
     """A signal-to-noise ratio or peak between the cameras' limits is judged per camera."""
     star = _star(500.0, 500.0)
     star.update(fields)
-    assert _star_reason(star, [star], 1024, camera) == reason
+    assert _star_reason(star, [star], 1024, camera, CUTS[camera]) == reason
 
 
 @pytest.mark.parametrize(
@@ -147,7 +148,7 @@ def test_the_isolation_margins_follow_the_camera(
     """A neighbor between the cameras' magnitude margins is judged per camera."""
     star = _star(500.0, 500.0)
     other = _star(500.0, 500.0 + distance, index=1, vmag=9.0 + dmag)
-    assert _star_reason(star, [star, other], 1024, camera) == reason
+    assert _star_reason(star, [star, other], 1024, camera, CUTS[camera]) == reason
 
 
 def test_a_frame_of_the_other_camera_is_left_out() -> None:
@@ -164,28 +165,44 @@ def test_a_frame_of_the_other_camera_is_left_out() -> None:
     }
     chosen, frame_rows, _ = select_stars([record], 'WAC')
     assert chosen == []
-    assert frame_rows[0]['reason'] == 'frame_not_camera_full_clear'
+    assert frame_rows[0]['reason'] == 'frame_not_camera_full_filter'
 
 
-def test_the_star_table_lists_used_and_clean_stars_only() -> None:
-    """A used star and a clean faint one get rows, and a bright blended star does not."""
-
-    def raw(index: int, u: float, flux_sigma: float, **fields: Any) -> dict[str, Any]:
-        """Return a measured star record far from the others."""
-        star = _star(500.0, u, index=index, flux_big=5000.0, flux_big_sigma=flux_sigma, psf=None)
-        for key in ('_snr2r', '_saturated', '_saturation_dn'):
-            del star[key]
-        star.update(fields)
-        return star
-
+def test_a_frame_through_another_filter_is_left_out() -> None:
+    """A clear-filter frame in a CL1+GRN measurement is left out, with its reason."""
     record = {
+        'frame': {
+            'image_id': 'N1',
+            'gain_state': '29',
+            'texp': 1.0,
+            'camera': 'WAC',
+            'mode': 'FULL',
+            'filter_name': 'CL1+CL2',
+        }
+    }
+    _, frame_rows, _ = select_stars([record], 'WAC', filter_name='CL1+GRN')
+    assert frame_rows[0]['reason'] == 'frame_not_camera_full_filter'
+
+
+def _raw_star(index: int, u: float, flux_sigma: float, **fields: Any) -> dict[str, Any]:
+    """Return a measured star record far from the others."""
+    star = _star(500.0, u, index=index, flux_big=5000.0, flux_big_sigma=flux_sigma, psf=None)
+    for key in ('_snr2r', '_saturated', '_saturation_dn'):
+        del star[key]
+    star.update(fields)
+    return star
+
+
+def _wac_record(filter_name: str, stars: list[dict[str, Any]]) -> dict[str, Any]:
+    """Return a full-frame wide angle record through ``filter_name`` with an accepted fix."""
+    return {
         'frame': {
             'image_id': 'W1',
             'gain_state': '29',
             'texp': 1.0,
             'camera': 'WAC',
             'mode': 'FULL',
-            'filter_name': 'CL1+CL2',
+            'filter_name': filter_name,
             'extra': {'conversion': '12BIT'},
         },
         'binning': 1,
@@ -194,12 +211,38 @@ def test_the_star_table_lists_used_and_clean_stars_only() -> None:
         'budget_reached': False,
         'galactic_latitude': 30.0,
         'fix': {'accepted': True, 'n_agree': 10, 'spread_px': 0.1},
-        'stars': [
-            raw(0, 300.0, 10.0),
-            raw(1, 500.0, 10.0, blended=True),
-            raw(2, 700.0, 100.0),
-        ],
+        'stars': stars,
     }
+
+
+def test_a_frame_through_the_requested_filter_is_measured() -> None:
+    """A CL1+GRN frame in a CL1+GRN measurement keeps its star, and the frame counts it."""
+    record = _wac_record('CL1+GRN', [_raw_star(0, 300.0, 10.0)])
+    chosen, frame_rows, star_rows = select_stars([record], 'WAC', filter_name='CL1+GRN')
+    assert [star['index'] for _, star in chosen] == [0]
+    assert frame_rows[0]['n_used'] == 1
+    assert [row['index'] for row in star_rows] == [0]
+
+
+def test_a_cuts_override_replaces_the_cameras_entry_for_one_call() -> None:
+    """A signal-to-noise floor passed to the selection leaves the camera's entry as it was."""
+    star = _star(500.0, 500.0, _snr2r=150.0)
+    lowered = dataclasses.replace(CUTS['WAC'], min_snr=100.0)
+    assert _star_reason(star, [star], 1024, 'WAC', lowered) == ''
+    assert _star_reason(star, [star], 1024, 'WAC', CUTS['WAC']) == 'low_snr'
+    assert CUTS['WAC'].min_snr == 200.0
+
+
+def test_the_star_table_lists_used_and_clean_stars_only() -> None:
+    """A used star and a clean faint one get rows, and a bright blended star does not."""
+    record = _wac_record(
+        'CL1+CL2',
+        [
+            _raw_star(0, 300.0, 10.0),
+            _raw_star(1, 500.0, 10.0, blended=True),
+            _raw_star(2, 700.0, 100.0),
+        ],
+    )
     _, _, star_rows = select_stars([record], 'WAC')
     assert [row['index'] for row in star_rows] == [0, 2]
 
@@ -221,7 +264,7 @@ def test_an_undefined_diagnostic_serializes_as_null() -> None:
 def test_a_star_within_the_unrecorded_border_of_the_isolation_circle_is_left_out() -> None:
     """A star closer to an edge than the border plus the outer isolation reads near_edge."""
     star = _star(500.0, float(NAC_EDGE_MARGIN_PX) - 0.5)
-    assert _star_reason(star, [star], 1024, 'NAC') == 'near_edge'
+    assert _star_reason(star, [star], 1024, 'NAC', NAC) == 'near_edge'
 
 
 def test_registration_error_widens_kernel_stars() -> None:
@@ -288,10 +331,16 @@ def test_a_failed_fit_removes_the_earlier_summary_and_plot(
     (out / 'wing.png').write_bytes(b'old')
     monkeypatch.setattr(
         'util.star_photometry.cassini_iss_star_psf.measure_profiles',
-        lambda records, camera, *, workers: ([], [], []),
+        lambda records, camera, *, workers, filter_name, cuts: ([], [], []),
     )
     args = argparse.Namespace(
-        records=records, out_dir=out, camera='NAC', workers=1, bootstrap=MIN_BOOTSTRAP
+        records=records,
+        out_dir=out,
+        camera='NAC',
+        filter='CL1+CL2',
+        min_snr=None,
+        workers=1,
+        bootstrap=MIN_BOOTSTRAP,
     )
     with pytest.raises(ValueError, match='no star qualifies for the wing measurement'):
         _main_fit(args)

@@ -5,10 +5,11 @@ Gaussian core plus a wing; this program measures one camera's wing on that camer
 stars and fits kernels with a Moffat wing and with a power-law wing to them.  ``--camera``
 chooses the camera, and the camera's star cuts are its entry in :data:`CUTS`.
 
-**Frames.**  ``measure`` draws the camera's full-resolution sky frames through ``CL1+CL2``
-with the sampler of :mod:`util.star_photometry.cassini_iss_star_zero_points` (seed 1294,
-so the zero-point frames of the default clear-filter sample are among them) and measures each
-with that program's frame measurement: the pointing fixed on the frame's own stars, and each
+**Frames.**  ``measure`` draws the camera's full-resolution sky frames through the filter
+combination of ``--filter`` (``CL1+CL2`` by default) with the sampler of
+:mod:`util.star_photometry.cassini_iss_star_zero_points` (seed 1294, so the zero-point
+frames of the default clear-filter sample are among them) and measures each with that
+program's frame measurement: the pointing fixed on the frame's own stars, and each
 catalog star's place, smear, blend, and aperture sums.
 
 **Stars.**  ``fit`` keeps the frames accepted by the zero-point fit's frame rules and, on
@@ -311,23 +312,30 @@ class Stack:
     n_frames: int
 
 
-def camera_frames(holdings: str | Path | FCPath, camera: str, *, per_group: int) -> list[Any]:
-    """Return a camera's sampled full-resolution clear-filter sky frames.
+def camera_frames(
+    holdings: str | Path | FCPath, camera: str, *, per_group: int, filter_name: str = CLEAR
+) -> list[Any]:
+    """Return a camera's sampled full-resolution sky frames through one filter combination.
 
     Parameters:
         holdings: The PDS3 holdings root.
         camera: ``'NAC'`` or ``'WAC'``.
         per_group: The most frames drawn from one sampling group.
+        filter_name: The filter combination sampled.
 
     Returns:
         The frames, as :class:`util.star_photometry.frame_measure.FrameInput`.
     """
-    frames = cassini_frames(holdings, filters=frozenset([CLEAR]), per_group=per_group)
+    frames = cassini_frames(holdings, filters=frozenset([filter_name]), per_group=per_group)
     return [f for f in frames if f.camera == camera and f.mode == MODE]
 
 
 def _star_reason(
-    star: dict[str, Any], neighbors: Sequence[dict[str, Any]], size: int, camera: str
+    star: dict[str, Any],
+    neighbors: Sequence[dict[str, Any]],
+    size: int,
+    camera: str,
+    cuts: WingCuts,
 ) -> str:
     """Return why a star is left out of the wing measurement, or ``''`` when it is used.
 
@@ -335,7 +343,8 @@ def _star_reason(
         star: The star's record, from ``_frame_stars``.
         neighbors: Every catalog star of its frame.
         size: The frame's side, in pixels.
-        camera: ``'NAC'`` or ``'WAC'``, whose :data:`CUTS` apply.
+        camera: ``'NAC'`` or ``'WAC'``.
+        cuts: The star cuts that apply.
 
     Returns:
         The first reason that applies, in the order of the checks.
@@ -346,7 +355,6 @@ def _star_reason(
                 return key.lstrip('_')
         off = star['conflict'] or star.get('no_data', True)
         return 'conflict_or_off_data' if off else 'unmeasured'
-    cuts = CUTS[camera]
     if star['_snr2r'] < cuts.min_snr:
         return 'low_snr'
     if float(star['smear_px']) >= cuts.max_smear_px:
@@ -370,13 +378,19 @@ def _star_reason(
 
 
 def select_stars(
-    records: Sequence[dict[str, Any]], camera: str
+    records: Sequence[dict[str, Any]],
+    camera: str,
+    *,
+    filter_name: str = CLEAR,
+    cuts: WingCuts | None = None,
 ) -> tuple[list[tuple[dict[str, Any], dict[str, Any]]], list[dict[str, Any]], list[dict[str, Any]]]:
     """Choose the frames and stars of the measurement, with a reason for each left out.
 
     Parameters:
         records: Frame records from ``measure``.
         camera: ``'NAC'`` or ``'WAC'``; a frame of the other camera is left out.
+        filter_name: The filter combination; a frame through another is left out.
+        cuts: The star cuts; the camera's entry in :data:`CUTS` when None.
 
     Returns:
         ``(chosen, frame_rows, star_rows)``: each chosen ``(record, star)`` pair, one row per
@@ -385,6 +399,7 @@ def select_stars(
         or more.  Stars that are blended, saturated, smeared, or off data, and the stars of a
         frame that is left out, are not listed.
     """
+    cuts = CUTS[camera] if cuts is None else cuts
     chosen: list[tuple[dict[str, Any], dict[str, Any]]] = []
     frame_rows: list[dict[str, Any]] = []
     star_rows: list[dict[str, Any]] = []
@@ -398,8 +413,12 @@ def select_stars(
         }
         if 'error' in record:
             row['reason'] = 'frame_error'
-        elif frame['camera'] != camera or frame['mode'] != MODE or frame['filter_name'] != CLEAR:
-            row['reason'] = 'frame_not_camera_full_clear'
+        elif (
+            frame['camera'] != camera
+            or frame['mode'] != MODE
+            or frame['filter_name'] != filter_name
+        ):
+            row['reason'] = 'frame_not_camera_full_filter'
         elif 'stars' not in record:
             row['reason'] = 'frame_fix_refused'
         else:
@@ -408,7 +427,7 @@ def select_stars(
             if not row['reason']:
                 size = int(record['shape'][0])
                 for star in stars:
-                    reason = _star_reason(star, stars, size, camera)
+                    reason = _star_reason(star, stars, size, camera, cuts)
                     if reason == '':
                         chosen.append((record, star))
                         row['n_used'] += 1
@@ -711,7 +730,12 @@ def sim_kernel(camera: str) -> tuple[dict[str, float], int]:
 
 
 def measure_profiles(
-    records: Sequence[dict[str, Any]], camera: str, *, workers: int
+    records: Sequence[dict[str, Any]],
+    camera: str,
+    *,
+    workers: int,
+    filter_name: str = CLEAR,
+    cuts: WingCuts | None = None,
 ) -> tuple[list[StarProfile], list[dict[str, Any]], list[dict[str, Any]]]:
     """Select the stars, cut them out of their raw frames, and measure their profiles.
 
@@ -719,6 +743,8 @@ def measure_profiles(
         records: Frame records from ``measure``.
         camera: ``'NAC'`` or ``'WAC'``.
         workers: Frames read at once; at most 4 on the holdings share.
+        filter_name: The filter combination measured.
+        cuts: The star cuts; the camera's entry in :data:`CUTS` when None.
 
     Returns:
         ``(profiles, frame_rows, star_rows)``, a star whose cutout holds a missing pixel marked
@@ -726,7 +752,9 @@ def measure_profiles(
         and each star of a frame whose product cannot be read marked ``frame_unreadable``,
         each left out of its frame's count.
     """
-    chosen, frame_rows, star_rows = select_stars(records, camera)
+    chosen, frame_rows, star_rows = select_stars(
+        records, camera, filter_name=filter_name, cuts=cuts
+    )
     _, truncation = sim_kernel(camera)
     by_frame: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] = defaultdict(list)
     for record, star in chosen:
@@ -883,6 +911,9 @@ def _main_fit(args: argparse.Namespace) -> None:
     Parameters:
         args: The parsed arguments.
     """
+    cuts = CUTS[args.camera]
+    if args.min_snr is not None:
+        cuts = dataclasses.replace(cuts, min_snr=args.min_snr)
     by_id: dict[str, dict[str, Any]] = {}
     for line in args.records.open():
         record = json.loads(line)
@@ -891,7 +922,9 @@ def _main_fit(args: argparse.Namespace) -> None:
     records = [by_id[image_id] for image_id in sorted(by_id)]
     out: Path = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
-    profiles, frame_rows, star_rows = measure_profiles(records, args.camera, workers=args.workers)
+    profiles, frame_rows, star_rows = measure_profiles(
+        records, args.camera, workers=args.workers, filter_name=args.filter, cuts=cuts
+    )
     used = {(p.image_id, p.index): p for p in profiles}
     for row in star_rows:
         p = used.get((row['image_id'], int(row['index'])))
@@ -967,17 +1000,22 @@ def main() -> None:
     m.add_argument('out', type=Path)
     m.add_argument('--camera', choices=CAMERAS, required=True)
     m.add_argument('--per-group', type=int, default=20)
+    m.add_argument('--filter', default=CLEAR, help='Filter combination, e.g. CL1+IR3')
     m.add_argument('--workers', type=int, default=4, help='At most 4 on the holdings share')
     f = sub.add_parser('fit', help='Measure the stars and fit the kernel')
     f.add_argument('records', type=Path)
     f.add_argument('out_dir', type=Path)
     f.add_argument('--camera', choices=CAMERAS, required=True)
+    f.add_argument('--filter', default=CLEAR, help='Filter combination of the records')
+    f.add_argument('--min-snr', type=float, help="Replaces the camera's least flux SNR")
     f.add_argument('--workers', type=int, default=4, help='At most 4 on the holdings share')
     f.add_argument('--bootstrap', type=int, default=400)
     args = parser.parse_args()
     if args.command == 'measure':
         holdings = FCPath(os.environ['PDS3_HOLDINGS_DIR'])
-        frames = camera_frames(holdings, args.camera, per_group=args.per_group)
+        frames = camera_frames(
+            holdings, args.camera, per_group=args.per_group, filter_name=args.filter
+        )
         run_frames(frames, measure, args.out, workers=args.workers)
     else:
         _main_fit(args)
