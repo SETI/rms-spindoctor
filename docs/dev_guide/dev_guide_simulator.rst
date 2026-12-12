@@ -2725,6 +2725,66 @@ point masses, never pre-spread-then-convolved), a floor scene's rendered star
 sigma equals the navigator's configured sigma exactly and the only residual is
 the one the scene plants elsewhere.
 
+Limb-bias harness
+=================
+
+The limb-bias harness (:mod:`tests.integration.limb_bias`, driven by
+``python -m util.sim_reports.limb_bias_runner``) plants a sphere at a known sub-pixel
+offset on a simulated frame, navigates it with the limb technique alone, and reports the
+signed per-axis difference between the recovered and the planted offset. The prediction
+comes from the production body model, which builds the outline from the body's published
+geometry through oops, so the prediction and the renderer use separate outline code, and a
+placement error in the renderer shows up as a bias.
+
+The harness refuses a scene whose body model is the simulated one. A polyhedral mesh body
+builds only the simulated body model, which uses the renderer's own rasterizer, so
+``require_production_body_models`` raises a ``ValueError`` for that scene in both the
+navigation measurement and the silhouette comparison. A bias reported by the harness
+therefore comes from the production prediction.
+
+The phase sweep covers 0 to 60 degrees and then 90, 120, and 135 degrees. The probe is a
+160 px sphere lit from 25 degrees and planted at (0.3, 0.3) px. Each phase was measured on
+24 draws (the scene seed, ``random_seed`` 101 to 1515 in steps of 101, and ``noise_seed``
+2101 to 2808 in steps of 101, with detector noise on). The mean signed error in
+``(dv, du)`` and the spread of each axis over the draws are:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Phase
+     - Mean ``dv`` error (px)
+     - ``dv`` spread (px)
+     - Mean ``du`` error (px)
+     - ``du`` spread (px)
+   * - 60 degrees
+     - -0.317
+     - 0.006
+     - -0.017
+     - 0.027
+   * - 90 degrees
+     - -0.323
+     - 0.007
+     - -0.004
+     - 0.037
+   * - 120 degrees
+     - -0.318
+     - 0.028
+     - 0.122
+     - 0.085
+   * - 135 degrees
+     - -0.320
+     - 0.010
+     - 0.179
+     - 0.034
+
+The ``dv`` error holds near -0.32 px at every phase. The ``du`` error is near zero up to
+90 degrees and grows to about +0.18 px at 135 degrees, where the lit crescent is thin and
+the reliability gate keeps two of the three emitted features, with one limb arc offered
+to the limb fit. The limb fit converges and is not flagged spurious at every phase. The
+test ``test_limb_bias_at_high_phase_stays_in_its_measured_band`` holds the signed error of
+the scene's own noise-free draw to a band around each range, with a margin of the larger
+of 0.05 px and a fifth of the spread.
+
 Model-mismatch sweeps
 =====================
 

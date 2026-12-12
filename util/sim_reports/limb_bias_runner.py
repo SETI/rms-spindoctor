@@ -235,7 +235,11 @@ def run_sim_sweeps(writer: Any) -> None:
     sweeps: list[tuple[str, str, list[float]]] = [
         ('offset_v', 'sub-pixel offset_v (offset_u=0.3)', [i / 10.0 for i in range(10)]),
         ('offset_u', 'sub-pixel offset_u (offset_v=0.3)', [i / 10.0 for i in range(10)]),
-        ('phase', 'phase angle (deg)', [0.0, 5.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0]),
+        (
+            'phase',
+            'phase angle (deg)',
+            [0.0, 5.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 90.0, 120.0, 135.0],
+        ),
         ('diameter', 'body diameter (px)', [110.0, 140.0, 170.0, 200.0, 230.0]),
         ('illumination', 'illumination direction (deg)', [float(a) for a in range(0, 360, 45)]),
     ]
