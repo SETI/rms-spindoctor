@@ -6731,7 +6731,13 @@ instrument, on seven figures of merit:
    patch list is empty, as when the real frame has none.  In each
    entry, ``real_level`` and ``sim_level`` are the median means of the patches
    each frame kept.  If a frame didn't keep any, its level is the median mean of
-   all its sky patches.
+   all its sky patches.  A table frame's levels are null, and its
+   ``level_excluded_reason`` states why: the level of a table frame comes only from
+   patches that pass the uniformity test, and on such a frame those patches lie where
+   the sky spans a code boundary.  They are content-bright fields that carry scattered
+   light, which the simulated twins do not draw.  The frame's patches add to the sky
+   noise pools, and their levels stay out of the pooled sky level above the floor.
+   Every other frame's ``level_excluded_reason`` is null.
 
    The support label of figure 1 counts, on each side, every frame that adds any
    of its statistics.  The noise-at-signal statistic uses the uniform patches brighter
