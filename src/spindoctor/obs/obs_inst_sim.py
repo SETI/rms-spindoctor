@@ -191,9 +191,11 @@ def _body_km_per_pixel(body: IdealizedBody, index: int, config: Config) -> float
     """The scale at a body in km per pixel, from the scene or from the body-shape table.
 
     A body that publishes ``km_per_pixel`` has it.  Otherwise a named body that the
-    body-shape table lists with radii has the table's first radius, in km, over its
-    first semi-axis, in pixels, so a body drawn at its table size sits at the scale that
-    size implies.  An unnamed body, or a named one the table lacks, has none.
+    body-shape table lists with radii has the table's polar radius (its third, ``c``), in
+    km, over the scene's ``semi_a_px``, in pixels.  The two are the same axis: oops
+    registers the body in a frame whose z axis is the pole and gives that axis
+    ``semi_a_px``, so a body drawn at its table size sits at the scale that size implies,
+    oblate or not.  An unnamed body, or a named one the table lacks, has none.
 
     Parameters:
         body: The body's entry in the navigator's view.
@@ -210,7 +212,7 @@ def _body_km_per_pixel(body: IdealizedBody, index: int, config: Config) -> float
     entry = config.sky.body_shape.get(body.name_at(index).upper())
     if entry is None or entry.radii_km is None or not body.semi_a_px:
         return None
-    return float(entry.radii_km[0]) / float(body.semi_a_px)
+    return float(entry.radii_km[2]) / float(body.semi_a_px)
 
 
 def build_oops_geometry(

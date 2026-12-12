@@ -5,17 +5,17 @@ size_v: 1024
 size_u: 1024
 random_seed: 7
 exposure_sec: 1.0
-# A planted roll on two moons far from the boresight, for the edge fits.  JANUS, at 50 deg
-# phase with its center 304 px from the boresight, has an outline that is an ellipse with
-# axes in the ratio 0.75.  Its lit limb has 366 vertices, but the catalog ellipsoid
-# residual of 3.5 km at 0.7 km/px is 5.0 px of limb uncertainty, above the 3 px that the
-# emission rule allows, so the simulated body model withholds its limb and its disc and
-# emits the blob and a terminator.  TETHYS, at 130 deg phase, runs off the left edge of
-# the frame: 37.6% of its outline lies outside, so the model withholds its blob, and only
-# 17.6% of its silhouette is lit and in view, so it withholds the disc.  Its lit limb has 552 vertices and an
-# uncertainty of 0.47 px (1.25 km at 2.65 km/px), so it emits that limb, a crescent on the
-# right side that reaches 243 px into the frame, and a terminator that reaches 168 px into
-# the frame, about 390 px from the boresight.
+# A planted roll on two moons far from the boresight, for the edge fits.  Both moons are
+# lit by the scene's one Sun, at illumination 90 and phase 90 degrees, so the light comes
+# from the right of the frame.  That Sun was chosen by navigating the scene under four
+# lightings: it keeps a limb or terminator edge feature on both moons at the highest
+# reliabilities.  JANUS, whose center is 304 px from the boresight, has an outline that is
+# an ellipse with axes in the ratio 0.75.  Its catalog ellipsoid residual of 3.5 km at
+# 0.7 km/px is 5.0 px of limb uncertainty, above the 3 px that the emission rule allows,
+# so the simulated body model withholds its limb and emits the blob and a terminator.
+# TETHYS runs off the left edge of the frame: 37.6% of its outline lies outside, so the
+# model withholds its blob.  Its lit limb has an uncertainty of 0.47 px (1.25 km at
+# 2.65 km/px), so it emits that limb as a crescent on the lit side and a terminator.
 artifacts:
   instrument_defaults: true
 fit_camera_rotation: true
@@ -46,30 +46,24 @@ offset_v: 2.37
 offset_u: -1.84
 offset_rotation_deg: 1.31
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  The scene sits on the conflict threshold: 23 draws, the committed one
-# among them, are conflicted_techniques, and one (random_seed 1414) is a low-confidence
-# success 4.56 px off, within the limit below.  The production body model shades each
-# body with the Lambert law, so the limb fit of the crescent is far from the planted
-# roll.  The bands moved when the light on each body was corrected (the camera frame
-# was tilted twice), which changes the shading BodyBlobNav and BodyLimbNav fit.  Each technique's known error is held to a band with the rule of sim_truth.py:
-# - BodyLimbNav fits the crescent of TETHYS and lands 38.2 to 43.4 px off on 23 draws,
-#   and 8.09 px off on random_seed 1414, which has a band of its own.  On a conflicted
-#   draw the fused answer is its answer.
-# - BodyBlobNav on JANUS lands 14.0 to 20.0 px off, and 5.13 px off on random_seed 1414.
-# - BodyTerminatorNav is not flagged spurious on any draw and lands 5.92 to 6.13 px off.
-# - The success lands 4.56 px off.
+# 2101 to 2808).  The frame is a low-confidence success on every draw, with a confidence
+# of 0.58, and the fused answer lands 11.56 to 11.70 px off, 3.3 to 3.5 times its reported
+# sigma.  The production body model shades each body with the Lambert law, so the limb
+# fit of the crescent is far from the planted roll.  Each technique's known error is held
+# to a band with the rule of sim_truth.py:
+# - BodyLimbNav fits the crescent of TETHYS and lands 11.56 to 11.70 px off.  Its answer
+#   is the fused answer.
+# - BodyBlobNav on JANUS lands 12.20 to 12.23 px off.
+# - BodyTerminatorNav is flagged spurious on every draw and lands 2.9 to 38.6 px off, a
+#   spread too wide to hold to a band, so the scene leaves it out.
 expected:
-  max_success_error_px: 5.48
+  status: success
+  confidence_tier: low
   techniques:
     BodyLimbNav:
-      known_error: {smallest: 38.176, largest: 43.427, margin: 1.0502, low: 37.125, high: 44.478}
-      outliers:
-        - random_seed: 1414
-          known_error: {smallest: 8.092, largest: 8.092, margin: 0.05, low: 8.042, high: 8.143}
+      known_error: {smallest: 11.562, largest: 11.7, margin: 0.05, low: 11.512, high: 11.75}
     BodyBlobNav:
-      known_error: {smallest: 13.977, largest: 20.02, margin: 1.2086, low: 12.768, high: 21.229}
-      outliers:
-        - random_seed: 1414
-          known_error: {smallest: 5.127, largest: 5.127, margin: 0.05, low: 5.077, high: 5.177}
-    BodyTerminatorNav:
-      known_error: {smallest: 5.915, largest: 6.128, margin: 0.05, low: 5.865, high: 6.178}
+      known_error: {smallest: 12.196, largest: 12.232, margin: 0.05, low: 12.146, high: 12.282}
+    fused:
+      known_error: {smallest: 11.562, largest: 11.7, margin: 0.05, low: 11.512, high: 11.75}
+      sigma_band: {smallest: 3.32, largest: 3.5, margin: 0.1, low: 3.22, high: 3.6}

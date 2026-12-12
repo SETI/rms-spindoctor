@@ -1343,6 +1343,335 @@ too little of the disc is lit for the navigator to emit a disc feature, and the 
 alone answers: 0.39 px off at 120 deg, and 0.69 to 0.97 px off at 150 deg over 9 noise
 draws. The confidence eases from 0.83 to 0.67 as the lit fraction shrinks.
 
+.. _simulator_report_limb_bias:
+
+Limb bias at high phase
+-----------------------
+
+These measurements navigate a 160 px sphere, lit from 25 degrees and planted at a known
+sub-pixel offset, with the limb technique alone. The harness (see :ref:`dev_guide_simulator_limb_bias_harness`) reports
+the recovered minus the planted offset on each axis. For a sphere planted at
+(0.3, 0.3) px, each phase was measured on 24 draws: the scene seed, ``random_seed`` 101 to
+1515 in steps of 101, and ``noise_seed`` 2101 to 2808 in steps of 101, with detector noise
+on. The table gives the mean signed error in ``(dv, du)`` and the spread of each axis over
+the draws.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Phase
+     - Mean ``dv`` error (px)
+     - ``dv`` spread (px)
+     - Mean ``du`` error (px)
+     - ``du`` spread (px)
+   * - 60 degrees
+     - -0.317
+     - 0.006
+     - -0.017
+     - 0.027
+   * - 90 degrees
+     - -0.323
+     - 0.007
+     - -0.004
+     - 0.037
+   * - 120 degrees
+     - -0.318
+     - 0.028
+     - 0.122
+     - 0.085
+   * - 135 degrees
+     - -0.320
+     - 0.010
+     - 0.179
+     - 0.034
+
+These values describe one planted offset, because the error depends on where the body sits
+within a pixel. The same 24 draws were repeated at 30, 90, and 135 degrees for six
+planted offsets. The planted offset, the mean signed error, and the spread over the draws
+are:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Phase
+     - Planted ``(dv, du)`` (px)
+     - Mean ``dv`` error (px)
+     - ``dv`` spread (px)
+     - Mean ``du`` error (px)
+     - ``du`` spread (px)
+   * - 30 degrees
+     - (0, 0)
+     - -0.241
+     - 0.002
+     - 0.221
+     - 0.010
+   * - 30 degrees
+     - (0.3, 0)
+     - -0.288
+     - 0.004
+     - 0.122
+     - 0.006
+   * - 30 degrees
+     - (-0.3, 0)
+     - -0.467
+     - 0.017
+     - 0.078
+     - 0.013
+   * - 30 degrees
+     - (0, 0.3)
+     - -0.211
+     - 0.026
+     - 0.331
+     - 0.019
+   * - 30 degrees
+     - (0, -0.3)
+     - -0.240
+     - 0.012
+     - 0.187
+     - 0.007
+   * - 30 degrees
+     - (0.3, 0.3)
+     - -0.300
+     - 0.018
+     - 0.091
+     - 0.021
+   * - 90 degrees
+     - (0, 0)
+     - -0.017
+     - 0.010
+     - 0.109
+     - 0.015
+   * - 90 degrees
+     - (0.3, 0)
+     - -0.305
+     - 0.003
+     - 0.090
+     - 0.003
+   * - 90 degrees
+     - (-0.3, 0)
+     - -0.588
+     - 0.007
+     - 0.035
+     - 0.004
+   * - 90 degrees
+     - (0, 0.3)
+     - -0.048
+     - 0.002
+     - 0.512
+     - 0.030
+   * - 90 degrees
+     - (0, -0.3)
+     - -0.017
+     - 0.003
+     - 0.291
+     - 0.002
+   * - 90 degrees
+     - (0.3, 0.3)
+     - -0.323
+     - 0.007
+     - -0.004
+     - 0.037
+   * - 135 degrees
+     - (0, 0)
+     - -0.496
+     - 0.084
+     - 0.160
+     - 0.049
+   * - 135 degrees
+     - (0.3, 0)
+     - -0.390
+     - 0.010
+     - 0.203
+     - 0.021
+   * - 135 degrees
+     - (-0.3, 0)
+     - -0.511
+     - 0.010
+     - 0.095
+     - 0.025
+   * - 135 degrees
+     - (0, 0.3)
+     - -0.450
+     - 0.155
+     - 0.191
+     - 0.269
+   * - 135 degrees
+     - (0, -0.3)
+     - -0.372
+     - 0.007
+     - 0.261
+     - 0.045
+   * - 135 degrees
+     - (0.3, 0.3)
+     - -0.320
+     - 0.010
+     - 0.179
+     - 0.034
+
+At 30 degrees the mean error ranges from -0.47 to -0.21 px in ``dv`` and from +0.08 to
++0.33 px in ``du``. At 90 degrees it ranges from -0.59 to -0.02 px in ``dv`` and from -0.004
+to +0.51 px in ``du``. At 135 degrees it ranges from -0.51 to -0.32 px in ``dv`` and from
++0.10 to +0.26 px in ``du``. The spread over the draws is at most 0.04 px at 30 and
+90 degrees. At 135 degrees it is at most 0.16 px in ``dv`` and 0.27 px in ``du``, both for
+the planted offset (0, 0.3). All 24 draws of each case return a result, and the noise-free
+draw of each case is not flagged spurious.
+
+The next two tables sweep the planted offset at 90 degrees phase in steps of 0.1 px, from
+-1.0 to +1.0 px along ``dv`` with ``du`` at 0, and then along ``du`` with ``dv`` at 0.
+Each planted offset was measured on the scene's own noise-free draw and on four noisy
+draws (``random_seed`` 101, 202, 303, and 404 with ``noise_seed`` 2101, 2202, 2303, and
+2404). The results repeat with a period of exactly 1.0 px, so each table lists the
+planted fraction of a pixel, 0.0 to 0.9. The noisy mean is over the four noisy draws, and
+the range is the largest minus the smallest of them. The last column is the error on the
+axis that was not planted.
+
+.. list-table:: Limb error at 90 degrees phase for a planted offset along v only
+   :header-rows: 1
+
+   * - Planted fraction in ``dv`` (px)
+     - Recovered ``dv`` (px)
+     - Error (px)
+     - Noisy mean error (px)
+     - Noisy range (px)
+     - Error in ``du`` (px)
+   * - 0.0
+     - -0.019
+     - -0.019
+     - -0.015
+     - 0.009
+     - 0.108
+   * - 0.1
+     - -0.013
+     - -0.113
+     - -0.113
+     - 0.001
+     - 0.115
+   * - 0.2
+     - -0.011
+     - -0.211
+     - -0.210
+     - 0.001
+     - 0.105
+   * - 0.3
+     - -0.005
+     - -0.305
+     - -0.305
+     - 0.000
+     - 0.090
+   * - 0.4
+     - 0.024
+     - -0.376
+     - -0.364
+     - 0.010
+     - 0.045
+   * - 0.5
+     - 0.055
+     - -0.445
+     - -0.445
+     - 0.000
+     - 0.041
+   * - 0.6
+     - 0.099
+     - -0.501
+     - -0.502
+     - 0.004
+     - 0.040
+   * - 0.7
+     - 0.112
+     - -0.588
+     - -0.588
+     - 0.000
+     - 0.035
+   * - 0.8
+     - 0.854
+     - 0.054
+     - 0.040
+     - 0.029
+     - 0.119
+   * - 0.9
+     - 0.968
+     - 0.068
+     - 0.068
+     - 0.002
+     - 0.085
+
+.. list-table:: Limb error at 90 degrees phase for a planted offset along u only
+   :header-rows: 1
+
+   * - Planted fraction in ``du`` (px)
+     - Recovered ``du`` (px)
+     - Error (px)
+     - Noisy mean error (px)
+     - Noisy range (px)
+     - Error in ``dv`` (px)
+   * - 0.0
+     - 0.108
+     - 0.108
+     - 0.110
+     - 0.014
+     - -0.019
+   * - 0.1
+     - 0.166
+     - 0.066
+     - 0.066
+     - 0.005
+     - -0.052
+   * - 0.2
+     - 0.247
+     - 0.047
+     - 0.066
+     - 0.034
+     - -0.087
+   * - 0.3
+     - 0.809
+     - 0.509
+     - 0.508
+     - 0.007
+     - -0.047
+   * - 0.4
+     - 0.906
+     - 0.506
+     - 0.504
+     - 0.012
+     - -0.042
+   * - 0.5
+     - 0.969
+     - 0.469
+     - 0.470
+     - 0.001
+     - -0.028
+   * - 0.6
+     - 0.979
+     - 0.379
+     - 0.380
+     - 0.003
+     - -0.023
+   * - 0.7
+     - 0.991
+     - 0.291
+     - 0.291
+     - 0.000
+     - -0.017
+   * - 0.8
+     - 0.999
+     - 0.199
+     - 0.199
+     - 0.000
+     - -0.019
+   * - 0.9
+     - 1.027
+     - 0.127
+     - 0.140
+     - 0.027
+     - -0.044
+
+The recovered offset stays near a whole pixel and jumps by about one pixel partway across
+each period, near a planted fraction of 0.75 in ``dv`` and near 0.25 in ``du``. The error
+is therefore a sawtooth with a period of one pixel. On the noise-free draw it reaches
+0.59 px in ``dv`` and 0.51 px in ``du``. A noisy draw differs from the noise-free draw by
+at most 0.04 px. The error on the axis that was not planted ranges from 0.03 to 0.12 px for
+planted offsets along ``dv``, and from -0.09 to -0.01 px for planted offsets along ``du``.
+
 Body-size (range) sweep
 -----------------------
 
