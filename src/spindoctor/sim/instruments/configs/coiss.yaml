@@ -629,11 +629,12 @@ coiss_wac:
   navigator:
     section: cassini_iss
     detector: wac
-    # Spelled as on the narrow-angle camera; this camera has only gain state 2 (29).
+    # Spelled as on the narrow-angle camera; this camera has gain states 1 (95),
+    # 2 (29), and 3 (12).
     star_photometry_states:
-      1: {mode: FULL, gain_states: {2: '29'}}
-      2: {mode: SUM2, gain_states: {2: '29'}}
-      4: {mode: SUM4, gain_states: {2: '29'}}
+      1: {mode: FULL, gain_states: &wac_gains {1: '95', 2: '29', 3: '12'}}
+      2: {mode: SUM2, gain_states: *wac_gains}
+      4: {mode: SUM4, gain_states: *wac_gains}
 
   # A full frame binned by b is this size over b, which is how the realism match
   # tells a cohort frame's readout mode from its shape.
@@ -818,21 +819,31 @@ coiss_wac:
     # 125,000 e-).  The published ~95k e- would clip a gain-state-2 star near
     # 3,400 DN, where real stars at 12 and 29 e-/DN pile up at the 4095 ADC clip
     # in every readout mode instead; that pile-up needs at least 111,000 e-, and
-    # 114,000 e- clips this entry's 28 e-/DN over its 73 DN bias at 4095.
+    # 113,000 e- clips this entry's 27.68 e-/DN over its 72 DN bias at 4095.
     full_well_e: 131.0e+3
     # The nominal surface scale, as for the NAC: 0.5 x the 95,000 e- it was derived
     # from before the well was measured (#1339 for how it relates to the stars).
     signal_full_scale_e: 47.5e+3
     exposure_ref_sec: 1.0
-    # Only gain state 2 is cataloged for the WAC, estimated from the NAC-to-WAC
-    # gain ratios of the calibration reports; selecting another WAC state is a
-    # validation error until the WAC's full table is sourced.
-    gain_e_per_dn_by_state: {2: 28.0}
+    # Gain states 1, 2, and 3.  State 0 (215 e-/DN, for 4x4 summed frames) is not
+    # cataloged.  Published: the Cassini ISS Data User's Guide (Knowles), Table A.4
+    # on page 151, updated from Porco et al. 2004 with West's in-flight gain ratios
+    # (West et al. 2010, Planet. Space Sci. 58, 1475), gives 27.68 e-/DN at state 2
+    # (a noise-squared fit, averaged over anti-blooming on and off) and the ratios
+    # g2/gi of 0.291 at state 1 and 2.360 at state 3.  State 2 is that value.  States
+    # 1 and 3 are derived from the ratios: 27.68 / 0.291 = 95.1 and
+    # 27.68 / 2.360 = 11.73, good to the table's three digits.  The navigator's star
+    # photometry measures 11.99 at state 3 (a DN ratio of 2.309).  The earlier 28.0
+    # was an estimate from the NAC-to-WAC ratios.  At 95.1 e-/DN the 131,000 e- well
+    # clips a frame at 1,377 DN over the bias, where the clipped stars of the 2010
+    # star field above read 1,351 to 1,385 DN over it; at 11.73 e-/DN the ADC clips
+    # first, at 47,800 e- over the bias.
+    gain_e_per_dn_by_state: {1: 95.1, 2: 27.68, 3: 11.73}
     default_gain_state: 2
     read_noise_e: 12.0  # published (~12 e-)
     # The bias pedestal in 12-bit DN, whole DN, from the COISS_2 label medians as in
     # the coiss_nac entry: the unbinned values are here and the summed modes' are
-    # under readout_modes.  At gain state 2 (29 e-/DN), the median in DN (frames,
+    # under readout_modes.  At gain state 2 (27.68 e-/DN), the median in DN (frames,
     # p10 to p90) is 72.4 unbinned (21079, 71.1 to 74.5), 133.3 SUM2 (5404, 131.7
     # to 142.3), and 149.3 SUM4 (3132, 147.9 to 151.4).  The drift with the epoch
     # is 0.22 DN/yr unbinned, 0.43 SUM4, and none beyond its error at SUM2 (trimmed
@@ -843,13 +854,13 @@ coiss_wac:
     # bias_ls8b_dn and a scene that selects ls8b states its own bias_dn.  The other
     # 8-bit conversions encode the 12-bit frame, and a TABLE frame follows the
     # 12-bit bias.
-    # The other states are not cataloged for this camera, but the frames measure
-    # them, for the entry that adds them.  Median DN (frames) for FULL, SUM2, and
-    # SUM4:
-    #   0 (215 e-/DN): FULL none; SUM2 none; SUM4 116.4 (46).
+    # Gain states 1 and 3 have medians from the same labels and the same rule as the
+    # NAC table (at least 20 frames), in DN (frames) for FULL, SUM2, and SUM4; state 2
+    # is above:
     #   1 (95 e-/DN): 51.0 (153); 62.4 (6585); 64.8 (424).
     #   3 (12 e-/DN): 61.0 (2074); 241.6 (6179); 291.5 (1423).
-    bias_dn: {2: 72.0}
+    # State 0 has only a SUM4 median (116.4 DN, 46 frames), and the table leaves it out.
+    bias_dn: {1: 51.0, 2: 72.0, 3: 61.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
     # selects it; the CCD chain reads signal_full_scale_e.
@@ -891,8 +902,8 @@ coiss_wac:
   # e-/DN holds a saturated source.
   readout_modes:
     1: {}
-    2: {bias_dn: {2: 133.0}}
-    4: {bias_dn: {2: 149.0}}
+    2: {bias_dn: {1: 62.0, 2: 133.0, 3: 242.0}}
+    4: {bias_dn: {1: 65.0, 2: 149.0, 3: 292.0}}
 
   # Electrons per second per native pixel at I/F 1.0, by filter combination,
   # measured 2026-11-06 from Cassini ISS raw/CALIB pairs as described in the

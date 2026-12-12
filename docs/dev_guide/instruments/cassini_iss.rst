@@ -613,8 +613,21 @@ where a pixel clips. A surface in a scene that does not set a filter collects th
 the lower of the well and the 4095 DN ADC clip. On ``coiss_nac`` the well comes first
 at gain state 1, 95 e-/DN, where a full frame clips at 1,599 DN, and at gain state 0,
 233 e-/DN, where a full frame clips at 664 DN and a 2x2 summed frame at 2,595 DN. The
-other gain states and readout modes of ``coiss_nac``, and the one gain state of
-``coiss_wac``, 28 e-/DN, clip at 4095 DN.
+other gain states and readout modes of ``coiss_nac`` clip at 4095 DN. On
+``coiss_wac`` the well comes first at gain state 1, 95.1 e-/DN, where a full frame
+clips near 1,377 DN over the bias, and gain states 2 and 3 clip at 4095 DN.
+
+The ``coiss_wac`` gain states are 1, 2, and 3, at 95.1, 27.68, and 11.73 e-/DN. The
+Cassini ISS Data User's Guide (Table A.4) gives 27.68 e-/DN at state 2 and the ratios
+of that gain to the gain at states 1 and 3, 0.291 and 2.360, and states 1 and 3 divide 27.68 by
+those ratios. The navigator's star photometry measures 11.99 e-/DN at state 3.
+The 4x4 summed state 0 is not cataloged for the wide angle camera.
+The wide angle camera's bias is a median of the 12-bit BIAS_STRIP_MEAN values in the
+labels of every frame at that gain state and summation, the same source as the
+narrow angle camera's. At gain state 1 it reads 51, 62, and 65 DN for full, 2x2, and 4x4
+frames, at state 2 it reads 72, 133, and 149 DN, and at state 3 it reads 61, 242, and 292 DN.
+It has no 8LSB table, so a wide angle scene that selects the ``ls8b`` quantization
+states its own bias.
 
 Both values come from real 12-bit raw frames. At 12 and 29 e-/DN, saturated stars read
 4095 DN in every readout mode on both cameras. Saturated stars, moons, and Saturn also

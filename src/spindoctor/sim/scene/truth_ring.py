@@ -16,6 +16,7 @@ The constants here are the defaults the renderer reads too, so each is written o
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -28,7 +29,7 @@ from spindoctor.schema import (
     RuleError,
     tagged,
 )
-from spindoctor.sim.scene.declare import Asymmetry, EditorHint, optional, required
+from spindoctor.sim.scene.declare import Asymmetry, EditorHint, declared_value, optional, required
 from spindoctor.sim.scene.fields import ring_key_sentence
 from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeature,
@@ -39,7 +40,8 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeatureWave,
     IdealizedRingSystem,
 )
-from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit
+from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit, RingFeatureOrbit
+from spindoctor.sim.shared.ring import compute_edge_radius_at_angle
 
 __all__ = [
     'DEFAULT_MODULATION_M',
@@ -62,6 +64,9 @@ __all__ = [
     'RingSystem',
 ]
 
+#: How far inside its inner orbit, as a fraction of the semimajor axis, a band's outer orbit
+#: may dip before the band counts as crossed: two orbits that touch are not crossed.
+_CROSSING_TOLERANCE = 1.0e-9
 #: The single-scattering albedo (times its normalization) of a feature that leaves
 #: ``albedo`` out; dusty features set higher values.
 DEFAULT_RING_ALBEDO = 0.5
@@ -160,6 +165,7 @@ class RingFeature(IdealizedRingFeature):
     Parameters:
         albedo: The feature's single-scattering albedo.
         phase_g: The feature's Henyey-Greenstein asymmetry.
+        thickness_km: The feature's vertical thickness, in km.
         orbit_error: The planted error in the feature's orbit.
     """
 
@@ -174,6 +180,14 @@ class RingFeature(IdealizedRingFeature):
         "The feature's Henyey-Greenstein asymmetry, strictly between -1 and 1: negative "
         'backscatters, as the main rings do, and positive forward-scatters, as dust does.',
         default=DEFAULT_RING_PHASE_G,
+    )
+    thickness_km: NonNeg | None = optional(
+        'truth',
+        "The feature's vertical thickness, in km, which shows when the ring plane is seen "
+        'edge-on. The navigator never reads it.',
+        when_absent="the ring system's ``thickness_km``, or zero when that is left out",
+        editor=EditorHint(minimum=0.0, maximum=1.0e4, decimals=3),
+        label='Thickness (km)',
     )
     orbit_error: RingFeatureOrbitError | None = optional(
         'truth',
@@ -191,11 +205,13 @@ class RingFeature(IdealizedRingFeature):
 
         Raises:
             RuleError: If the error is in the other unit, the drawn semimajor axis is not
-                positive, or the drawn eccentric amplitude reaches it.
+                positive, the drawn eccentric amplitude reaches it, or the drawn outer
+                orbit of a band crosses its inner orbit.
         """
         super().__post_init__()
         error = self.orbit_error
         if error is None:
+            self._check_outer_orbit_stays_outside(self.orbit.unit, 0.0, 0.0)
             return
         unit = self.orbit.unit
         other = 'px' if unit == 'km' else 'km'
@@ -233,6 +249,86 @@ class RingFeature(IdealizedRingFeature):
                     ('orbit_error', f'delta_ae_{unit}'),
                 ),
             )
+        self._check_outer_orbit_stays_outside(unit, delta_a, delta_ae)
+
+    def _check_outer_orbit_stays_outside(
+        self, unit: RadialUnit, delta_a: float, delta_ae: float
+    ) -> None:
+        """Refuse a band whose drawn outer orbit crosses its drawn inner orbit.
+
+        Each edge is drawn from its catalog orbit displaced by the same planted error, with
+        its eccentric amplitude clamped at zero, so the clamp, or an outer orbit that was
+        already closer than its eccentricities allow, can draw the outer edge inside the
+        inner one.  The check covers only the base ellipses at the ring epoch, one degree of
+        longitude at a time, with no precession and no modes.  A band whose edges precess at
+        different rates can still cross at the observation time, and the feature has no
+        access to that time to check it.
+
+        Parameters:
+            unit: The unit of the orbits and of the error.
+            delta_a: The planted error in the semimajor axis, in ``unit``.
+            delta_ae: The planted error in the eccentric amplitude, in ``unit``.
+
+        Raises:
+            RuleError: If the drawn outer edge is not outside the drawn inner edge at every
+                sampled longitude.
+        """
+        # Only the ringlet and gap members carry an outer orbit; the other kinds are
+        # one edge, with nothing to cross.
+        outer = getattr(self, 'outer_orbit', None)
+        if outer is None:
+            return
+        error = self.orbit_error
+        shift = 0.0 if error is None else float(declared_value(error, 'delta_long_peri_deg'))
+        gap = min(
+            self._drawn_radius(outer, longitude, delta_a, delta_ae, shift)
+            - self._drawn_radius(self.orbit, longitude, delta_a, delta_ae, shift)
+            for longitude in range(360)
+        )
+        if gap < -_CROSSING_TOLERANCE * self.orbit.a:
+            name = f'band {self.name!r}' if self.name is not None else 'band'
+            raise RuleError(
+                f'draws its outer orbit inside its inner orbit: the {name} is {gap:.3g} {unit} '
+                f'wide at its narrowest after the planted orbit_error is applied; give the '
+                f'outer orbit a larger semimajor axis or the error a smaller eccentric '
+                f'amplitude change',
+                at=('outer_orbit',),
+                reads=(
+                    ('orbit', f'a_{unit}'),
+                    ('outer_orbit', f'a_{unit}'),
+                    ('orbit_error', f'delta_ae_{unit}'),
+                ),
+            )
+
+    @staticmethod
+    def _drawn_radius(
+        orbit: RingFeatureOrbit,
+        longitude_deg: int,
+        delta_a: float,
+        delta_ae: float,
+        shift_deg: float,
+    ) -> float:
+        """The radius of an orbit, as drawn, at a longitude at the ring epoch.
+
+        Parameters:
+            orbit: The catalog orbit.
+            longitude_deg: The ring-plane longitude, in degrees.
+            delta_a: The planted error in the semimajor axis.
+            delta_ae: The planted error in the eccentric amplitude.
+            shift_deg: The planted error in the pericenter longitude, in degrees.
+
+        Returns:
+            The drawn radius, in the orbit's unit.
+        """
+        return compute_edge_radius_at_angle(
+            math.radians(longitude_deg),
+            a=orbit.a + delta_a,
+            ae=max(0.0, orbit.ae + delta_ae),
+            long_peri=float(declared_value(orbit, 'long_peri_deg')) + shift_deg,
+            rate_peri=0.0,
+            epoch=0.0,
+            time=0.0,
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -443,6 +539,7 @@ class RingSystem(IdealizedRingSystem):
 
     Parameters:
         features: The radial optical-depth features, with their truth keys.
+        thickness_km: The vertical thickness of a feature that sets none.
         azimuthal: The brightness structure in longitude.
         moonlets: The moonlets embedded in the ring plane.
     """
@@ -451,6 +548,15 @@ class RingSystem(IdealizedRingSystem):
         'idealized',
         'The radial optical-depth features, each a mapping picked by its ``kind``.',
         when_absent='no features',
+    )
+    thickness_km: NonNeg | None = optional(
+        'truth',
+        'The vertical thickness, in km, of every feature that sets none of its own. It '
+        'decides how wide a ring plane seen edge-on draws, and how bright the plane is when '
+        'the Sun is in it. The navigator never reads it.',
+        when_absent='a plane of zero thickness',
+        editor=EditorHint(minimum=0.0, maximum=1.0e4, decimals=3),
+        label='Thickness (km)',
     )
     azimuthal: RingAzimuthal | None = optional(
         'truth',

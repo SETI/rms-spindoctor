@@ -108,6 +108,26 @@ def test_the_cassini_bias_follows_the_summation_mode(
     assert settings_for(_scene(instrument, binning)).detector.bias_dn == expected
 
 
+@pytest.mark.parametrize(
+    ('gain_state', 'binning', 'expected'),
+    [
+        (1, 1, 51.0),
+        (1, 2, 62.0),
+        (1, 4, 65.0),
+        (3, 1, 61.0),
+        (3, 2, 242.0),
+        (3, 4, 292.0),
+    ],
+)
+def test_the_wac_bias_follows_the_gain_state_and_summation_mode(
+    gain_state: int, binning: int, expected: float
+) -> None:
+    """WAC states 1 and 3 read the medians of the real frames at that state and mode."""
+    scene = _scene('coiss_wac')
+    scene['detector'] = {'gain_state': gain_state, 'binning': binning}
+    assert settings_for(scene).detector.bias_dn == expected
+
+
 def test_a_gain_state_no_real_frame_used_unbinned_fails_validation() -> None:
     """NAC state 0 has no unbinned frame, so the refusal names the combination."""
     scene = _scene('coiss_nac')
@@ -305,3 +325,19 @@ def test_a_summed_pixel_saturates_at_its_blocks_well() -> None:
     native, _meta = render_scene(native_scene)
     summed, _meta = render_scene(summed_scene)
     assert float(summed[32, 32]) == pytest.approx(float(native[32, 32]), rel=1.0 / 236.0)
+
+
+@pytest.mark.parametrize(('state', 'gain'), [(1, 95.1), (3, 11.73)])
+def test_a_wac_frame_reads_dn_in_inverse_proportion_to_its_gain_state(
+    state: int, gain: float
+) -> None:
+    """The DN above bias of a lit disc scales as the state 2 gain over the state's gain."""
+    reference = _scene('coiss_wac', **_LIT_BODY)
+    selected = _scene('coiss_wac', **_LIT_BODY)
+    selected['detector'] = {'gain_state': state}
+    base, _meta = render_scene(reference)
+    image, _meta = render_scene(selected)
+    base_bias = float(settings_for(reference).detector.bias_dn)
+    bias = float(settings_for(selected).detector.bias_dn)
+    ratio = (float(image[32, 32]) - bias) / (float(base[32, 32]) - base_bias)
+    assert ratio == pytest.approx(27.68 / gain, rel=0.02)

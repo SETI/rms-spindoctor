@@ -363,9 +363,9 @@ def test_validate_sim_params_rejects_uncatalogued_wac_gain_state() -> None:
     """A WAC gain state outside the catalog fails at validation time."""
     params = _sim_params()
     params['instrument'] = 'coiss_wac'
-    params['detector'] = {'gain_state': 3}
+    params['detector'] = {'gain_state': 0}
     with pytest.raises(
-        SimSceneValidationError, match=r'gain_state 3 is not cataloged.*coiss_wac.*\[2\]'
+        SimSceneValidationError, match=r'gain_state 0 is not cataloged.*coiss_wac.*\[1, 2, 3\]'
     ):
         validate_sim_params(params)
 

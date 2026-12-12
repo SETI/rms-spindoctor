@@ -292,7 +292,7 @@ def test_a_blank_scene_has_no_detector_block(model: Any) -> None:
         ('coiss_nac', 'binning', ['1', '2', '4']),
         ('nhlorri', 'binning', ['1', '4']),
         ('coiss_nac', 'gain_state', ['0', '1', '2', '3']),
-        ('coiss_wac', 'gain_state', ['2']),
+        ('coiss_wac', 'gain_state', ['1', '2', '3']),
         ('vgiss_1_nac', 'gain_state', ['0']),
         ('coiss_nac', 'downlink_table', ['table_12_to_8']),
     ],
