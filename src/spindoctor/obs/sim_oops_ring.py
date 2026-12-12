@@ -54,6 +54,12 @@ Positions of that size carry a double-precision rounding of about 1e-5 of a pixe
 that needs a camera farther out than this cannot meet :data:`RING_EDGE_TOLERANCE_PX`, and
 :func:`supported_ring_system` gives it no ring plane in oops."""
 
+_ERROR_GRID = 9
+"""How many points per side of the frame's grid the pinhole error is measured at."""
+
+_BISECTIONS = 40
+"""How many times the camera distance search halves its bracket, in log distance."""
+
 _RING_LIGHT_DISTANCE_FACTOR = 1.0e3
 """How many ring-center ranges away the ring system's Sun sits."""
 
@@ -127,6 +133,55 @@ def _max_radius_px(ring: IdealizedRingSystem, size_v: int, size_u: int) -> float
     return float(finite.max()) if finite.size else 0.0
 
 
+def _pinhole_error_px(
+    ring: IdealizedRingSystem, size_v: int, size_u: int, distance: float
+) -> float:
+    """The largest distance the pinhole camera puts a ring-plane edge from the renderer's.
+
+    Both projections map a grid of frame points to ring-plane radii, the renderer's
+    orthographic and oops's pinhole at ``distance`` with the optical axis at the frame
+    center, so a ring center off the frame center is included.  The difference of the two
+    radii over the orthographic radial gradient is the error in pixels.
+
+    Parameters:
+        ring: The ring system, orthographic.
+        size_v: Frame height, in pixels.
+        size_u: Frame width, in pixels.
+        distance: The pinhole camera's distance from the ring center, in ring-plane pixels.
+
+    Returns:
+        The largest error over the grid, in pixels; infinite when a grid point's line of
+        sight never meets the plane.
+    """
+    geometry = ring.geometry
+    center_v, center_u = geometry.center_vu((size_v, size_u))
+    args = (geometry.opening_deg_obs, geometry.node_deg or 0.0)
+    ortho = RingProjection(*args)
+    pinhole = RingProjection(
+        *args, distance=distance, axis_dv=center_v - size_v / 2.0, axis_du=center_u - size_u / 2.0
+    )
+    grid_v, grid_u = np.meshgrid(
+        np.linspace(0.0, float(size_v), _ERROR_GRID) - center_v,
+        np.linspace(0.0, float(size_u), _ERROR_GRID) - center_u,
+        indexing='ij',
+    )
+    radius_ortho = ring_plane_from_sky(grid_v, grid_u, projection=ortho)[0]
+    radius_pinhole = ring_plane_from_sky(grid_v, grid_u, projection=pinhole)[0]
+    if not np.all(np.isfinite(radius_pinhole)):
+        return math.inf
+    half = 0.5
+    gradient = np.hypot(
+        ring_plane_from_sky(grid_v + half, grid_u, projection=ortho)[0]
+        - ring_plane_from_sky(grid_v - half, grid_u, projection=ortho)[0],
+        ring_plane_from_sky(grid_v, grid_u + half, projection=ortho)[0]
+        - ring_plane_from_sky(grid_v, grid_u - half, projection=ortho)[0],
+    )
+    valid = np.isfinite(radius_ortho) & (gradient > 0.0)
+    if not valid.any():
+        return 0.0
+    return float(np.max(np.abs(radius_pinhole - radius_ortho)[valid] / gradient[valid]))
+
+
 def ring_camera_distance_px(ring: IdealizedRingSystem, size_v: int, size_u: int) -> float:
     """The camera's distance from the ring center that the frame needs, in ring-plane pixels.
 
@@ -134,10 +189,15 @@ def ring_camera_distance_px(ring: IdealizedRingSystem, size_v: int, size_u: int)
     oops reproduces to rounding.  An orthographic system is drawn by a pinhole camera that
     is far enough away for its edges to land within :data:`RING_EDGE_TOLERANCE_PX` of the
     renderer's.  A plane open by B puts a ring-plane radius r about
-    ``r**2 * sin(B) * cos(B) / D`` pixels off at distance D, so the distance is
-    ``r_max**2 * sin(B) * cos(B) / tolerance`` for the frame's largest radius.  The value
-    is not capped: a frame that needs more than :data:`MAX_RING_CAMERA_DISTANCE_PX` is one
-    :func:`supported_ring_system` refuses.
+    ``r**2 * sin(B) * cos(B) / D`` pixels off at distance D when the ring center is on
+    the optical axis, so the search starts at
+    ``r_max**2 * sin(B) * cos(B) / tolerance`` for the frame's largest radius.  A ring
+    center off the optical axis adds a term of order ``r**2 * offset / D**2``, which
+    leaves a face-on plane off by more than the tolerance at that distance.  When the
+    pinhole error at the starting distance (:func:`_pinhole_error_px`) is over the
+    tolerance, the distance doubles until it is not, and then bisects to the smallest
+    distance that meets it.  The value is not capped: a frame that needs more than
+    :data:`MAX_RING_CAMERA_DISTANCE_PX` is one :func:`supported_ring_system` refuses.
 
     Parameters:
         ring: A system :func:`ring_system_of` returned.
@@ -154,8 +214,23 @@ def ring_camera_distance_px(ring: IdealizedRingSystem, size_v: int, size_u: int)
         return float(ring.range_km) / float(ring.km_per_pixel)
     opening = math.radians(ring.geometry.opening_deg_obs)
     radius = _max_radius_px(ring, size_v, size_u)
-    needed = radius * radius * abs(math.sin(opening) * math.cos(opening)) / RING_EDGE_TOLERANCE_PX
-    return needed
+    start = radius * radius * abs(math.sin(opening) * math.cos(opening)) / RING_EDGE_TOLERANCE_PX
+    near = max(start, 1.0)
+    if _pinhole_error_px(ring, size_v, size_u, near) <= RING_EDGE_TOLERANCE_PX:
+        return start
+    far = near
+    while _pinhole_error_px(ring, size_v, size_u, far) > RING_EDGE_TOLERANCE_PX:
+        near = far
+        far *= 2.0
+        if far > 2.0 * MAX_RING_CAMERA_DISTANCE_PX:
+            return far
+    for _ in range(_BISECTIONS):
+        middle = math.sqrt(near * far)
+        if _pinhole_error_px(ring, size_v, size_u, middle) > RING_EDGE_TOLERANCE_PX:
+            near = middle
+        else:
+            far = middle
+    return far
 
 
 def supported_ring_system(

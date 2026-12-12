@@ -12,6 +12,7 @@ which only :meth:`ObsSim.from_file_with_truth` returns.
 import dataclasses
 import itertools
 import math
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -240,7 +241,9 @@ def build_oops_geometry(
     scale is small enough that its bodies are far from the observer, which leaves the
     order unchanged.  Each body then spans its semi-axes in pixels times that angle.  A
     body with a scale of its own sits at the distance where one pixel spans that scale,
-    so each body keeps the scale the scene gives it.  A body without one sits at its
+    so each body keeps the scale the scene gives it, except that the planet carrying a ring
+    system takes the ring system's ``km_per_pixel``, so its center and the ring center
+    coincide.  A body without one sits at its
     range.  A scene with a ring system moves the camera out to the distance
     ``ring_camera_distance_px`` gives, which sets the frame's angular scale and with it
     every body's distance; a ring system with a perspective projection takes its own
@@ -268,17 +271,30 @@ def build_oops_geometry(
     number = next(_OBSERVATION_COUNTER)
     bodies = list(nav_params.bodies or ())
     ellipsoids = [(i, b) for i, b in enumerate(bodies) if _is_ellipsoid(b)]
+    ring = supported_ring_system(nav_params, size_v, size_u)
+
+    def scale_of(index: int, body: IdealizedBody) -> float | None:
+        # The planet that carries a ring system shares the ring system's scale, so the two
+        # centers sit at one distance; every other body keeps the scale it states or the
+        # body-shape table gives it.
+        if (
+            ring is not None
+            and ring.km_per_pixel is not None
+            and body.name_at(index).upper() == str(ring.planet).upper()
+        ):
+            return float(ring.km_per_pixel)
+        return _body_km_per_pixel(body, index, config)
+
     reference_range = _body_range_km(ellipsoids[0][1], ellipsoids[0][0]) if ellipsoids else 1.0
     reference_km_per_pixel = _DEFAULT_KM_PER_PIXEL
     has_reference = False
     for index, body in ellipsoids:
-        body_scale = _body_km_per_pixel(body, index, config)
+        body_scale = scale_of(index, body)
         if body_scale is not None:
             reference_range = _body_range_km(body, index)
             reference_km_per_pixel = body_scale
             has_reference = True
             break
-    ring = supported_ring_system(nav_params, size_v, size_u)
     max_scale = _MAX_ANGULAR_SCALE
     if ring is not None:
         assert ring.range_km is not None
@@ -299,7 +315,7 @@ def build_oops_geometry(
     # at their range, stretched like the reference body's.
     distances: dict[int, float] = {}
     for index, body in ellipsoids:
-        body_scale = _body_km_per_pixel(body, index, config)
+        body_scale = scale_of(index, body)
         distances[index] = (
             _body_range_km(body, index) * stretch if body_scale is None else body_scale / scale
         )
@@ -547,6 +563,24 @@ class ObsSim(ObsSnapshotInst):
         if ring is None or planet.upper() != ring.planet:
             return None
         return ring.key
+
+    def ring_occlusion_annuli(
+        self, planet: str, configured: Mapping[str, Sequence[tuple[float, float]]]
+    ) -> Sequence[tuple[float, float]]:
+        """The opaque ring annuli of a planet that can hide a star: none for a scene.
+
+        The configured table describes the real planet's rings, and a scene's rings are the
+        scene's own, so the table does not apply to a simulated frame until the conflict
+        check reads the scene's ring geometry.
+
+        Parameters:
+            planet: The planet's name.
+            configured: Each planet's opaque annuli, keyed by upper-cased SPICE name.
+
+        Returns:
+            An empty tuple.
+        """
+        return ()
 
     def oops_ring_event_key(self, planet: str) -> OopsBodyKey:
         """The backplane event key of the scene's ring plane: its light and its name.

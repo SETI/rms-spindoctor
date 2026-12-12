@@ -91,15 +91,29 @@ is not the string a real frame uses. The observation gives it through
 key through ``oops_key``: a real frame returns ``'<planet>:ring'``, a simulated frame returns
 its registered key, and a frame with no ring plane in oops returns None. Every place that
 reads a ring plane asks for the key, and a frame that answers None skips the ring branch as a
-frame without rings does.
+frame without rings does. The star conflict check is the exception: it asks the observation
+for the planet's opaque annuli through
+:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.ring_occlusion_annuli`, which a real
+frame answers from the configured table of the real planet's rings and a simulated frame
+answers with none, because that table does not describe the scene's rings. Scene-aware conflict
+geometry replaces the empty answer later. The planet that carries a ring system sits at the
+ring system's ``km_per_pixel``, not the body-shape table's, so its center and the ring center
+coincide; every other body keeps its own scale.
 
 oops is a pinhole camera and the ring renderer is orthographic, so the two agree only as the
 camera recedes. For a plane open by an angle B, a ring-plane radius of r pixels lands about
 ``r**2 * sin(B) * cos(B) / D`` pixels from the renderer's at a camera D pixels away, which is
-the reciprocal of the frame's angular scale. The observation sets D for each frame to
+the reciprocal of the frame's angular scale. The observation starts D at
 ``100 * r_max**2 * sin(B) * cos(B)``, with ``r_max`` the largest ring-plane radius any corner
-of the frame reaches, so the worst edge is within 0.01 px of the renderer's. D is never below the
-distance a frame without rings has, ``1e5`` pixels. Above ``1e10`` pixels, double-precision
+of the frame reaches, which holds the worst edge within 0.01 px of the renderer's when the
+ring center is on the frame's optical axis. A ring center off the axis adds an error of order
+``r**2 * offset / D**2``, which a face-on plane has when the opening term is zero. The
+observation therefore measures the pinhole camera's radius against the renderer's on a grid
+of the frame, divided by the renderer's radial gradient, and when the error at the starting D
+is over 0.01 px it doubles D until it is not and bisects to the smallest D that is within. A
+ring center at ``(-5000, 256)`` on a 512 by 512 frame, face on, needs ``8.7e5`` pixels and its
+edges are then 0.009 px off. D is never below the distance a frame without rings has,
+``1e5`` pixels. Above ``1e10`` pixels, double-precision
 positions are good to only about ``1e-5`` px, so a frame that needs more than ``1e10`` cannot
 meet the 0.01 px tolerance: the observation registers no ring plane for it, logs one line
 giving the distance the frame needs and the ``1e10`` limit, and answers None from
