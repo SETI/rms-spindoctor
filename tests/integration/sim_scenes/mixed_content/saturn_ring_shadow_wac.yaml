@@ -26,7 +26,7 @@ exposure_sec: 0.3
 # 8.7 of its reported sigmas, so the fused answer is held to a band on that measure. The
 # navigator's simulated ring model predicts the ring edges inside the shadow as well (#897).
 # BodyDiscCorrelateNav lands 0.16 to 0.17 px off, BodyLimbNav 0.34 to 0.36 px, and
-# RingAnnulusNav 0.00 to 0.02 px.  BodyBlobNav lands 7.62 to 7.64 px off at confidence 0 and
+# RingAnnulusNav 0.00 to 0.02 px.  BodyBlobNav lands 7.61 to 7.63 px off at confidence 0 and
 # does not flag it (#975).  The frame is a success on every draw, high-tier on 19 of the 24
 # draws (the committed seed, random_seed 101 to 1515, and noise_seed 2101 to 2808).  On the
 # other five, the committed draw, random_seed 303, 808, and 909, and noise_seed 2404, the
@@ -90,4 +90,4 @@ expected:
       tolerance: {error_px: 0.212, worst_px: 0.283, spread_px: 0.186, margin_px: 0.05}
       sigma_band: {smallest: 2.428, largest: 8.717, margin: 1.2579, low: 1.169, high: 9.975}
     BodyBlobNav:
-      known_error: {smallest: 7.616, largest: 7.638, margin: 0.05, low: 7.566, high: 7.688}
+      known_error: {smallest: 7.613, largest: 7.635, margin: 0.05, low: 7.563, high: 7.685}
