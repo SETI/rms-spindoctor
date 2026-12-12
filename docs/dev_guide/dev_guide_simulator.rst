@@ -2725,6 +2725,37 @@ point masses, never pre-spread-then-convolved), a floor scene's rendered star
 sigma equals the navigator's configured sigma exactly and the only residual is
 the one the scene plants elsewhere.
 
+.. _dev_guide_simulator_limb_bias_harness:
+
+Limb-bias harness
+=================
+
+The limb-bias harness (:mod:`tests.integration.limb_bias`, driven by
+``python -m util.sim_reports.limb_bias_runner``) plants a sphere at a known sub-pixel
+offset on a simulated frame, navigates it with the limb technique alone, and reports the
+signed per-axis difference between the recovered and the planted offset. The prediction
+comes from the production body model, which builds the outline from the body's published
+geometry through oops and does not use the renderer's outline code, so a placement error in
+the renderer shows up as a bias.
+
+The harness refuses a scene whose body model is the simulated one. A polyhedral mesh body
+builds only the simulated body model, which uses the renderer's own rasterizer, so
+``require_production_body_models`` raises a ``ValueError`` for that scene in both the
+navigation measurement and the silhouette comparison. Without the refusal, the prediction
+and the rendered frame would share one outline routine, and a placement error in it would
+cancel out of the measurement. A bias reported by the harness therefore comes from the
+production prediction.
+
+The phase sweep covers 0 to 60 degrees and then 90, 120, and 135 degrees. The probe is a
+160 px sphere lit from 25 degrees. The measured results are in
+:ref:`simulator_report_limb_bias`.
+
+The test ``test_limb_bias_at_high_phase_stays_in_its_measured_band`` holds the signed
+error of the scene's own noise-free draw to a band around each measured range, with a
+margin of the larger of 0.05 px and a fifth of the spread. The test
+``test_limb_bias_at_90_degrees_depends_on_the_planted_offset`` applies the same rule to
+three other planted offsets at 90 degrees.
+
 Model-mismatch sweeps
 =====================
 
