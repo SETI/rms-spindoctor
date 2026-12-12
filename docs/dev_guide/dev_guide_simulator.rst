@@ -4394,6 +4394,21 @@ single thickness fits all six, and the unlit face seen near forward scattering i
 faint. The thickness therefore has no default. The photometry that a real edge-on line
 needs is missing from the simulator.
 
+Saturn's rings are about 30 m thick. With ``R`` of 140,000 km, the thickness inclination
+is about 0.000006 degrees, so the thickness changes only a frame seen or lit within that
+angle of the ring plane. The renderer's floor on both elevations is
+:math:`\sin B_{\min} = T / (2 R)`. A thickness large enough to change a frame at a
+resolvable opening angle is a test setting, and the sweep ``ring_opening_angle`` walks the
+opening angle itself.
+
+The sweep measures the ring techniques' error and confidence at observer opening angles
+from 0.25 to 5 degrees on the base scene ``dense_rings/a_ring_low_opening``, with the
+thickness left out. The scene's Sun elevation follows the observer's opening angle, because
+the scene fixes the Sun by its illumination and phase angles. Because the sweep leaves the
+thickness unset, each frame is drawn at the opening angle predicted by the navigator. With a
+thickness set, a frame seen closer to edge-on than the thickness inclination is drawn at that
+inclination instead. The results and figure are in the simulator report.
+
 .. Issue 1570
 
 Azimuthal clutter, spokes, and moonlets
