@@ -830,8 +830,6 @@ def test_a_perspective_ring_system_uses_its_own_focal_length() -> None:
             'rotation_z': 171.0,
             'range_km': 333000.0,
             'km_per_pixel': 2.0,
-            'illumination_angle': 86.921925,
-            'phase_angle': 40.0,
         }
     ]
     obs = ObsSim.from_file('sim://perspective', sim_params=scene)
@@ -925,8 +923,6 @@ def test_an_off_axis_perspective_planet_and_ring_share_a_center_and_a_pole() -> 
             'rotation_z': 171.0,
             'range_km': 333000.0,
             'km_per_pixel': 2.0,
-            'illumination_angle': 86.921925,
-            'phase_angle': 40.0,
         }
     ]
     obs = ObsSim.from_file('sim://off_axis', sim_params=scene)
@@ -957,8 +953,6 @@ def test_a_body_that_is_not_the_ring_planet_sits_along_its_unnormalized_ray() ->
         'semi_c_px': 30000.0,
         'range_km': 333000.0,
         'km_per_pixel': 2.0,
-        'illumination_angle': 86.921925,
-        'phase_angle': 40.0,
     }
     moon = dict(planet, name='MIMAS', center_v=-20000.0, center_u=30000.0, semi_a_px=8.0)
     moon.update(semi_b_px=8.0, semi_c_px=8.0, range_km=200.0, km_per_pixel=1.0)
