@@ -28,6 +28,7 @@ from tests.spindoctor.sim.scenes import (
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import render as render_module
+from spindoctor.sim.render.rings.curved import CURVATURE_TOLERANCE, find_curved_pixels
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid, sun_for_ring_elevation
@@ -398,21 +399,31 @@ def test_edge_on_line_is_centered_on_the_ring_center() -> None:
     assert float(rows[0] + rows[-1] + 1) == 96.0
 
 
-def test_edge_on_line_thinner_than_a_pixel_still_covers_pixels_by_area() -> None:
-    """A plane 0.1 px thick lights the pixels it crosses, and covers most of its area.
+@pytest.mark.parametrize('thickness_px', [0.1, 1.0, 6.0])
+def test_edge_on_plane_covers_the_geometric_area(thickness_px: float) -> None:
+    """A plane seen exactly edge-on covers the area of its annulus at any thickness.
 
     The area is that of the annulus from 30 to 42 px, foreshortened to the elevation
-    where the outermost ellipse's minor axis equals the thickness, sin(i) = 0.1 / 84:
-    pi (R^2 - r^2) sin(i) = 3.2314 of opacity.  The transmission at tau 1 and that
-    elevation is zero wherever the rings cover, so the covered opacity is the covered
-    area.  The render covers 76 percent of it (measured: 2.4614).  The shortfall lies in
-    the columns toward the ends of the ellipse, where a boundary curves within one pixel,
-    and the footprint integration treats each footprint as a straight interval along the
-    radial direction.  The figure is the measured one, and a footprint integration that
-    follows the curve would raise it toward 3.2314.
+    where the outermost ellipse's minor axis equals the thickness, sin(i) = thickness / 84:
+    pi (R^2 - r^2) sin(i) of opacity, since the transmission at tau 1 and that elevation
+    is zero wherever the rings cover.  Near the ends of the ellipse a boundary curves
+    across the pixel, and a pixel whose radius departs from its tangent line integrates
+    over its square.  A pixel that stays straight has each boundary's coverage off by at
+    most CURVATURE_TOLERANCE of the band's coverage of it, so both boundaries together
+    cost at most twice that of the area; a pixel integrated over its square has each
+    boundary's coverage off by at most QUADRATURE_ERROR, the largest error measured over
+    3000 random pixels at AREA_SAMPLES columns.  Every pixel the band touches can carry
+    either, so the area is within the sum of the two bounds.  The straight footprint
+    alone covered 76 percent of the area at 0.1 px (measured: 2.4614 of 3.2314), 88
+    percent at 1 px, and 99.9 percent at 6 px.
     """
-    covered = float(np.sum(1.0 - _edge_on_maps(0.1).transmission))
-    assert covered == pytest.approx(2.4614, rel=1e-3)
+    quadrature_error = 1.1e-4
+    maps = _edge_on_maps(thickness_px)
+    covered = float(np.sum(1.0 - maps.transmission))
+    geometric = math.pi * (42.0**2 - 30.0**2) * thickness_px / 84.0
+    touched = int(np.count_nonzero(maps.transmission < 1.0))
+    tolerance = 2.0 * CURVATURE_TOLERANCE + 2.0 * quadrature_error * touched / geometric
+    assert covered == pytest.approx(geometric, rel=tolerance)
 
 
 def test_edge_on_line_thinner_than_a_pixel_ends_at_the_outer_edge() -> None:
@@ -990,13 +1001,19 @@ def test_a_perspective_edge_pixel_transmits_along_its_own_slant_path() -> None:
     """A pixel the ringlet's inner edge cuts mixes its own ``exp(-tau / mu)`` by coverage.
 
     The footprint runs one pixel radially, so the edge at radius 8 leaves the fraction
-    ``0.5 - (8 - r) / scale`` of it in the band.
+    ``0.5 - (8 - r) / scale`` of it in the band.  Near the ring center the radius curves
+    across some pixels, which are left out.
     """
     view = _slant_view()
     tau = 1.0
     maps = _render_slant(_ringlet(8.0, 36.0, tau))
     offset = (8.0 - view.r) / view.scale
     cut = np.abs(offset) < 0.45
+    # A pixel whose radius curves across it takes the distribution of radius over its
+    # square instead, so the straight footprint's coverage applies to the others.
+    flat = np.flatnonzero(cut)
+    curved = find_curved_pixels(view.r, view.scale, flat, np.full(flat.size, 36.0))
+    cut.flat[curved.pixels] = False
     coverage = 0.5 - offset[cut]
     expected = coverage * np.exp(-tau / view.mu[cut]) + (1.0 - coverage)
     np.testing.assert_allclose(maps.transmission[cut], expected, rtol=1e-12, atol=0.0)

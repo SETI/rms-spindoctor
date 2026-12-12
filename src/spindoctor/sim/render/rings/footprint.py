@@ -21,16 +21,24 @@ boundary inside it.
   line's departure from the curve under :data:`WAVE_SAG_TOLERANCE`, so a wave whose
   bend across a pixel is slight costs little more than a ramp alone.
 
+A pixel whose radius curves across its square (:mod:`spindoctor.sim.render.rings.curved`)
+has its footprint run from the smallest radius in the square to the largest, and each
+cell is weighed by the fraction of the square at the cell's radii instead of by its
+length.  Such a pixel that a ramp overlaps takes :data:`CURVED_CELLS` cells per segment,
+because its cells weigh unequally.
+
 The ``A/4 * P`` factor of a linear cell is the tau-weighted mean at the cell's midpoint,
 which is exact unless features of different albedo or phase asymmetry overlap there.
 """
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import cast
 
 import numpy as np
 
 from spindoctor.sim.render.rings.clutter import propeller_radial_reach, propeller_tau_factor
+from spindoctor.sim.render.rings.curved import CANDIDATE_REACH_PX, CurvedPixels
 from spindoctor.sim.render.rings.photometry import (
     ring_reflection_factor,
     ring_reflection_mean,
@@ -200,6 +208,22 @@ def accumulate_feature(
 
 
 @dataclass(frozen=True)
+class _PendingBand:
+    """Pixels a ramp's band can reach only if they are curved, with the band at each."""
+
+    pixels: NDArrayIntType
+    inner: NDArrayFloatType
+    outer: NDArrayFloatType
+    radius: NDArrayFloatType
+    scale: NDArrayFloatType
+
+    @property
+    def width(self) -> NDArrayFloatType:
+        """The band's width at each pixel."""
+        return self.outer - self.inner
+
+
+@dataclass(frozen=True)
 class SlopeMap:
     """Which pixels a ramp's band overlaps, and how fast tau changes across each.
 
@@ -211,6 +235,7 @@ class SlopeMap:
 
     mask: NDArrayBoolType
     slope: NDArrayFloatType
+    pending: list[_PendingBand] = field(default_factory=list)
 
     @classmethod
     def empty(cls, shape: tuple[int, int]) -> 'SlopeMap':
@@ -233,8 +258,13 @@ class SlopeMap:
         sel: NDArrayBoolType,
         sub_v: slice,
         sub_u: slice,
+        flat_of: Callable[[NDArrayBoolType], NDArrayIntType],
+        margin: float,
     ) -> None:
         """Add one ramp, evaluated at the selected pixels of a bounding box.
+
+        A pixel whose straight footprint reaches the band is marked at once.  A pixel the
+        band can reach only if the pixel is curved is kept until :meth:`resolve`.
 
         Parameters:
             band: The ramp's band at the selected pixels.
@@ -243,9 +273,24 @@ class SlopeMap:
             sel: The selected pixels within the box.
             sub_v: The box's row slice.
             sub_u: The box's column slice.
+            flat_of: Converts a mask over the selected pixels to their flat grid indices.
+            margin: The most the radius changes across a pixel's square, in the render
+                grid's radial units.
         """
         reach = FOOTPRINT_HALF_WIDTH_PX * radial_scale
         overlap = (r + reach > band.inner) & (r - reach < band.outer)
+        near = (r + margin > band.inner) & (r - CANDIDATE_REACH_PX * radial_scale < band.outer)
+        near &= ~overlap
+        if bool(np.any(near)):
+            self.pending.append(
+                _PendingBand(
+                    pixels=flat_of(near),
+                    inner=band.inner[near],
+                    outer=band.outer[near],
+                    radius=r[near],
+                    scale=radial_scale[near],
+                )
+            )
         inside = (r >= band.inner) & (r <= band.outer)
         hit = np.zeros(sel.shape, dtype=np.bool_)
         hit[sel] = overlap
@@ -253,6 +298,22 @@ class SlopeMap:
         mask_view |= hit
         slope_view = self.slope[sub_v, sub_u]
         slope_view[sel] += np.where(inside, band.rate * radial_scale, 0.0)
+
+    def resolve(self, curved: CurvedPixels) -> None:
+        """Mark the curved pixels whose square a kept band reaches.
+
+        Parameters:
+            curved: The pixels integrated over their squares.
+        """
+        for band in self.pending:
+            hit = curved.contains(band.pixels)
+            start, end = curved.span(band.pixels[hit])
+            radius, scale = band.radius[hit], band.scale[hit]
+            reached = (radius + end * scale > band.inner[hit]) & (
+                radius + start * scale < band.outer[hit]
+            )
+            self.mask.flat[band.pixels[hit][reached]] = True
+        self.pending.clear()
 
 
 @dataclass(frozen=True)
@@ -299,6 +360,7 @@ def split_sloped_pixels(
     grid: RingGrid,
     unclipped_tau: NDArrayFloatType,
     render_grid: RenderGrid,
+    curved: CurvedPixels,
     epoch: float = 0.0,
     time: float = 0.0,
 ) -> SlopedSplit:
@@ -317,6 +379,8 @@ def split_sloped_pixels(
         grid: The ring-plane coordinates of the pixel centers.
         unclipped_tau: The summed optical depth at every pixel center, before clipping.
         render_grid: The render grid, which converts the scene's pixel lengths.
+        curved: The pixels integrated over their squares.  A sloped one is integrated by
+            :data:`CURVED_CELLS` cells, because its cells weigh unequally.
         epoch: Ring epoch in TDB seconds.
         time: Scene time in TDB seconds.
 
@@ -334,7 +398,14 @@ def split_sloped_pixels(
     cut[crossing_pixels] = True
     is_cut = cut[sloped]
     cells = _curved_cells(
-        sloped, placed, moonlets, grid=grid, render_grid=render_grid, epoch=epoch, time=time
+        sloped,
+        placed,
+        moonlets,
+        grid=grid,
+        render_grid=render_grid,
+        curved=curved,
+        epoch=epoch,
+        time=time,
     )
     is_curved = cells > 0
     simple = sloped[~is_cut & ~is_curved]
@@ -389,6 +460,7 @@ def _curved_cells(
     *,
     grid: RingGrid,
     render_grid: RenderGrid,
+    curved: CurvedPixels,
     epoch: float,
     time: float,
 ) -> NDArrayIntType:
@@ -400,12 +472,15 @@ def _curved_cells(
     than a pixel can cross a footprint whose center lies beyond the reach.  A propeller
     takes :data:`CURVED_CELLS`.  A wave takes the fewest cells that keep the line's
     departure from its curve under :data:`WAVE_SAG_TOLERANCE`, and every cell where its
-    launch radius falls inside the footprint.
+    launch radius falls inside the footprint.  A pixel integrated over its square takes
+    every cell, and its footprint reaches as far as its square's radii.
     """
     radius = grid.r.ravel()[pixels]
     scale = grid.radial_scale.ravel()[pixels]
-    footprint_reach = FOOTPRINT_HALF_WIDTH_PX * scale
+    start, end = curved.span(pixels)
+    footprint_reach = np.maximum(-start, end) * scale
     cells = np.zeros(pixels.size, dtype=np.int64)
+    cells[curved.contains(pixels)] = CURVED_CELLS
     for item in placed:
         wave = item.layout.wave
         if wave is not None:
@@ -547,6 +622,7 @@ def integrate_footprints(
     grid: RingGrid,
     photometry: RingPhotometry,
     render_grid: RenderGrid,
+    squares: CurvedPixels,
     epoch: float,
     time: float,
 ) -> tuple[NDArrayIntType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
@@ -565,6 +641,7 @@ def integrate_footprints(
         grid: The ring-plane coordinates of the pixel centers.
         photometry: The viewing geometry.
         render_grid: The render grid, which converts the scene's pixel lengths.
+        squares: The pixels whose footprint is their square's distribution of radius.
         epoch: Ring epoch in TDB seconds.
         time: Scene time in TDB seconds.
 
@@ -606,6 +683,7 @@ def integrate_footprints(
             grid=grid,
             photometry=photometry,
             render_grid=render_grid,
+            squares=squares,
             epoch=epoch,
             time=time,
         )
@@ -649,6 +727,7 @@ def _integrate_batch(
     grid: RingGrid,
     photometry: RingPhotometry,
     render_grid: RenderGrid,
+    squares: CurvedPixels,
     epoch: float,
     time: float,
 ) -> tuple[NDArrayIntType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
@@ -661,6 +740,7 @@ def _integrate_batch(
         sloped_pixels=sloped[_between(sloped, first, last)],
         curved_pixels=curved[curved_part],
         curved_cells=curved_cells[curved_part],
+        span=squares.span,
     )
     emission, transmission, covered = _cell_integrals(
         cells,
@@ -669,6 +749,7 @@ def _integrate_batch(
         grid=grid,
         photometry=photometry,
         render_grid=render_grid,
+        squares=squares,
         epoch=epoch,
         time=time,
     )
@@ -689,14 +770,16 @@ def _cell_integrals(
     grid: RingGrid,
     photometry: RingPhotometry,
     render_grid: RenderGrid,
+    squares: CurvedPixels,
     epoch: float,
     time: float,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
-    """Each cell's emission, transmission, and covered length, weighted by its length.
+    """Each cell's emission, transmission, and covered fraction, weighted by its weight.
 
     A constant cell has one point, at its midpoint; a linear cell has two, at its
     quarter and three-quarter points, and the line through them gives the optical
-    depth at the cell's ends.
+    depth at the cell's ends.  A cell's weight is its length, or, in a pixel integrated
+    over its square, the fraction of the square at the radii the cell spans.
     """
     linear = cells.linear
     points = np.where(linear, 2, 1)
@@ -724,6 +807,15 @@ def _cell_integrals(
             signed *= factor
 
     length = cells.length
+    cell_pixels = cells.pixels[cells.slot]
+    if squares.pixels.size:
+        length = length.copy()
+        square = squares.contains(cell_pixels)
+        pixel_square = cell_pixels[square]
+        start = cells.lo[square]
+        length[square] = squares.area_below(
+            pixel_square, start + cells.length[square]
+        ) - squares.area_below(pixel_square, start)
     emission = np.zeros(length.shape, dtype=np.float64)
     transmission = np.zeros(length.shape, dtype=np.float64)
     covered = np.zeros(length.shape, dtype=np.float64)
@@ -734,7 +826,6 @@ def _cell_integrals(
     at = first[constant]
     tau_mid = tau[at]
     # Each cell reads the viewing cosine at its pixel's center.
-    cell_pixels = cells.pixels[cells.slot]
     mu_mid = photometry.mu_at(cell_pixels[constant])
     factor = ring_reflection_factor(tau_mid, mu_mid, photometry.mu0, lit=photometry.lit)
     emission[constant] = length[constant] * (_ap(ap_weighted[at], ap_weight[at]) * factor)

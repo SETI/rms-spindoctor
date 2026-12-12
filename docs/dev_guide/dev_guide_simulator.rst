@@ -4151,6 +4151,30 @@ found by straight-line interpolation between pixel centers, can't measure an
 unblurred edge that finely: on a correctly drawn edge it still reads 1/12 px
 (0.083 px) off when the edge sits a quarter of a pixel from a pixel boundary.
 
+A footprint that is one straight interval along the radial direction holds where the
+radius is nearly linear across the pixel. Near the end of a nearly edge-on ellipse it
+is not: the pixel square straddles the minor axis, where the radius falls and rises
+again across the square, and the interval puts the pixel's area at the wrong radii, so
+a thin band loses intensity there. A plane 0.1 px thick seen edge-on covered 76% of the
+area it should (2.4614 of 3.2314), 88% at 1 px thick, and 99.9% at 6 px thick. The
+renderer therefore tests every pixel that a boundary or a ramp's band can reach. It
+models the pixel's squared radius to second order from the neighboring pixels, which is
+exact for an orthographic view, and integrates the pixel over its square when the
+radius departs from its tangent line across the square by more than 2% of a
+footprint, or by more than 2% of the width of a feature narrower than a footprint,
+which covers only that fraction of the pixel. The footprint of such a pixel runs
+from the smallest radius in its square to the largest, it is cut at the boundaries
+inside it as before, and each piece is weighed by the fraction of the square at its
+radii instead of by its length. That fraction is found by cutting the square into 512
+columns and solving the model's quadratic along each. A ramp pixel integrated this way
+takes 32 pieces per segment, because its pieces weigh unequally. Against the geometric
+area, the same three planes now cover 100.000001%, 100.000001%, and 100.03%. The error is
+bounded by 2% of a feature's coverage of a pixel that stays straight, and by 1.1e-4
+of the pixel for each boundary of a pixel integrated over its square, which is the
+largest error of the column sum measured over 3000 random pixels. In CPU time for the
+twelve-feature budget scene's ring system, the 512 by 512 frame takes 1.25 s against
+1.19 s, and the 1024 by 1024 frame takes 4.26 s against 4.17 s.
+
 Across a ramp, the optical depth changes along the pixel, and brightness and
 transmission don't change in proportion to it. So every pixel that a ramp's band
 overlaps is integrated along its footprint. Between boundaries the optical depth
