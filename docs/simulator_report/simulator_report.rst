@@ -2582,10 +2582,11 @@ Summary
   detector artifacts, and five symmetry-breaking structure axes) puts the
   95th percentile of recovery error at
   0.17 px cross-track and 0.82 px along-track on clean scenes.
-* On the three mesh scenes whose predicted geometry matches the rendered one,
-  irregular (mesh) bodies navigate to half a pixel or better (mesh disc
-  0.00 px, limb 0.18 px, and crescent 0.49 px). Over 13 mesh shapes the crescent's error ranges from
-  0.33 to 0.56 px. When the navigator predicts the wrong shape, the error tends
+* On the two mesh scenes with a disc or a limb technique whose predicted geometry matches the
+  rendered one, irregular (mesh) bodies navigate to half a pixel or better (mesh disc
+  0.05 px and limb 0.43 px). The mesh crescent's blob lands 20.88 px off, and over 13 mesh
+  shapes its error ranges from 15.2 to 23.2 px, because the predicted template's night-side
+  pedestal pulls the blob centroid. When the navigator predicts the wrong shape, the error tends
   to grow with the rendered relief, though on 7 of 13 mesh shapes it falls at
   some step: over the 13 shapes it ends 2.7 to 12.7 px off at an 8.75% RMS
   non-ellipsoidal relief. The confidence follows the error only
