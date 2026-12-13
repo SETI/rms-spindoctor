@@ -647,6 +647,11 @@ def _draws_spokes(feature: RingFeatureEntry) -> bool:
     )
 
 
+def _drawn_reach(orbit: RingOrbit) -> float:
+    """The farthest an orbit's edge is drawn from the center: ``a + ae`` plus outward kinks."""
+    return orbit.a + orbit.ae + sum(max(kink.amp, 0.0) for kink in orbit.kinks)
+
+
 def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) -> float:
     """The sine of the least elevation, above the ring plane, that the plane is drawn at.
 
@@ -654,9 +659,9 @@ def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) 
     thickness, never a curve with no width.  The line is the system's outermost ellipse
     at the elevation where its minor axis equals the thickness, ``thickness / (2 * R)``
     with ``R`` the largest ``a + ae`` of any feature's drawn orbit (the catalog orbit with
-    its planted orbit error applied) or its band's outer orbit.  A
-    plane lit edge-on takes the same value as the Sun's elevation: sunlight reaches the
-    rim of the slab and little else.  The thickness is the thickest feature's, which the
+    its planted orbit error applied) or its band's outer orbit, plus the outward kinks of
+    that orbit.  A plane lit edge-on takes the same value as the Sun's elevation: sunlight
+    reaches the rim of the slab and little else.  The thickness is the thickest feature's, which the
     whole drawn line takes, since the plane is drawn at one opening angle.
 
     Parameters:
@@ -687,7 +692,7 @@ def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) 
         outer = band_outer_orbit(
             feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
         )
-        reach = max(reach, orbit.a + orbit.ae, 0.0 if outer is None else outer.a + outer.ae)
+        reach = max(reach, _drawn_reach(orbit), 0.0 if outer is None else _drawn_reach(outer))
     if reach <= 0.0:
         return 0.0
     return min(1.0, thickness / km_per_pixel / (2.0 * reach))

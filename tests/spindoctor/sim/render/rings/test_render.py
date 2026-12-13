@@ -23,6 +23,7 @@ from tests.spindoctor.sim.scenes import (
     ring_system_block,
     stage_frame,
     star_entry,
+    typed_ring_system,
 )
 
 from spindoctor.sim.render.driver import render_scene
@@ -493,6 +494,31 @@ def test_opening_angle_inside_the_thickness_limit_draws_the_edge_on_line() -> No
         grid=RenderGrid((96, 96)),
     )
     assert float(np.max(np.abs(tilted.intensity - edge_on.intensity))) < 1e-3
+
+
+def _thickness_limit(structure: dict[str, Any] | None) -> float:
+    """The edge-on thickness limit of a 20 to 24 px ringlet carrying ``structure``."""
+    feature = _ringlet(20.0, 4.0, 1.0)
+    if structure is not None:
+        feature['structure'] = structure
+    system = typed_ring_system(_system([feature], b_obs=0.0, thickness_km=6.0))
+    return render_module.ring_thickness_inclination(
+        system, km_per_pixel=float(system.km_per_pixel or 1.0)
+    )
+
+
+def test_an_outward_kink_raises_the_edge_on_radius_the_thickness_limit_reads() -> None:
+    """A 10 px outward kink reaches 34 px, so the limit is the plain one times 24 / 34."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 10.0}
+    plain = _thickness_limit(None)
+    kinked = _thickness_limit({'kinks': [kink]})
+    assert kinked == pytest.approx(plain * 24.0 / 34.0, rel=1e-12)
+
+
+def test_an_inward_kink_leaves_the_edge_on_thickness_limit_unchanged() -> None:
+    """A kink that moves the edges inward leaves the outermost reach at 24 px."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -3.0}
+    assert _thickness_limit({'kinks': [kink]}) == _thickness_limit(None)
 
 
 def _grazing_maps(opening_deg_sun: float = 0.0) -> render_module.RingSystemMaps:
