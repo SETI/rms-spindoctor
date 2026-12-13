@@ -685,8 +685,8 @@ def render_mesh_body_image(
 ) -> MeshBodyRender:
     """Render an irregular mesh body from a :class:`MeshBodySpec`.
 
-    A thin convenience over ``make_irregular_mesh`` + ``render_polyhedral_body``
-    so the render path and the navigator's prediction share one primitive.
+    The image side's convenience over ``make_irregular_mesh`` and ``render_polyhedral_body``.
+    The navigator's prediction does not call it; that is drawn by ``raycast_mesh_body_image``.
 
     Parameters:
         size: ``(size_v, size_u)`` output image size in pixels.
