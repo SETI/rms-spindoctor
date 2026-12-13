@@ -153,11 +153,27 @@ def _shifted_rasterizer(**kwargs: Any) -> Any:
     return _ORIGINAL_RASTERIZER(**kwargs)
 
 
+def _rasterized_prediction(**kwargs: Any) -> Any:
+    """Predict the mesh body with the rasterizer at its own 4 by 4 sampling."""
+    return shared_mesh.render_mesh_body_image(anti_aliasing=1.0, **kwargs)
+
+
 @pytest.fixture(scope='module')
 def unshifted_error_v() -> float:
     """The scene's fused error along v with an unflawed rasterizer."""
     clear_render_caches()
     return _fused_error_v()
+
+
+@pytest.fixture(scope='module')
+def unshifted_rasterizer_error_v() -> float:
+    """The scene's fused error along v, predicted by the rasterizer, without an outline shift."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(predicted_body, 'raycast_mesh_body_image', _rasterized_prediction)
+        clear_render_caches()
+        error = _fused_error_v()
+    clear_render_caches()
+    return error
 
 
 @pytest.fixture
@@ -178,16 +194,16 @@ def test_ray_cast_prediction_sees_an_image_outline_shift(
 
 
 def test_rasterizer_prediction_hides_an_image_outline_shift(
-    flawed_image_rasterizer: None, unshifted_error_v: float, monkeypatch: pytest.MonkeyPatch
+    flawed_image_rasterizer: None,
+    unshifted_rasterizer_error_v: float,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A prediction from the same flawed rasterizer moves with the image, under 0.05 px apart.
 
-    The shift is 0.3 px and the offset moved 0.002 to 0.012 px on the two mesh scenes measured.
+    The baseline is the same rasterizer prediction without the shift, so the comparison
+    isolates the outline shift.  The shift is 0.3 px; the offset moved 0.011 px on the
+    irregular scene and 0.012 px on the limb mesh scene.
     """
     monkeypatch.setattr(shared_mesh, 'render_polyhedral_body', _shifted_rasterizer)
-    monkeypatch.setattr(
-        predicted_body,
-        'raycast_mesh_body_image',
-        lambda **kwargs: shared_mesh.render_mesh_body_image(anti_aliasing=1.0, **kwargs),
-    )
-    assert abs(_fused_error_v() - unshifted_error_v) < 0.05
+    monkeypatch.setattr(predicted_body, 'raycast_mesh_body_image', _rasterized_prediction)
+    assert abs(_fused_error_v() - unshifted_rasterizer_error_v) < 0.05
