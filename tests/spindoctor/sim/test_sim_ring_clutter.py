@@ -525,6 +525,29 @@ def test_a_feature_without_spokes_renders_with_a_negative_spokes_seed() -> None:
     assert bool(maps.mask[_probe(0.0)])
 
 
+def test_a_zero_tau_neighbor_leaves_a_features_spoke_brightness_unchanged() -> None:
+    """A zero-tau ringlet whose edge cuts a pixel does not move the spokes' radial envelope."""
+    spoked = _feature(
+        width_px=6.0,
+        orbit={'a_px': 20.0},
+        structure={
+            'azimuthal': {
+                'spokes': {
+                    'count': 3,
+                    'r_inner_px': 22.0,
+                    'r_outer_px': 23.0,
+                    'contrast': -0.8,
+                    'width_deg': 120.0,
+                }
+            }
+        },
+    )
+    neighbor = _feature(tau=0.0, width_px=1.0, orbit={'a_px': 22.3})
+    alone = _render_features([spoked])
+    with_neighbor = _render_features([spoked, neighbor])
+    np.testing.assert_allclose(with_neighbor.intensity, alone.intensity, rtol=1e-12, atol=0.0)
+
+
 def test_appending_a_feature_keeps_the_spokes_of_the_features_before_it() -> None:
     """A spoked band draws the same pixels with a second band appended after it."""
     inner = _feature(width_px=6.0, orbit={'a_px': 12.0}, structure=_FEATURE_SPOKES)

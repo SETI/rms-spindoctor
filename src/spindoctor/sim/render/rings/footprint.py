@@ -572,7 +572,8 @@ def _evaluate(
             structure=item.structure,
         )
         # A smooth envelope is evaluated at the pixel center whether or not a boundary
-        # cuts the pixel, so a neighbor's edge cannot change the envelope's rendering.
+        # cuts the pixel, so a neighbor's edge cannot change the envelope's rendering.  A
+        # feature's brightness is always read at the pixel center, as an uncut pixel does.
         r_feature = r_center if item.layout.profile == 'envelope' else r_point
         accumulate_feature(
             item,
@@ -585,7 +586,7 @@ def _evaluate(
             brightness=(
                 None
                 if item.brightness is None
-                else item.brightness(r=r_feature[sel], lam=lam_point[sel])
+                else item.brightness(r=r_center[sel], lam=lam_point[sel])
             ),
         )
     return tau, ap_weighted, ap_weight
