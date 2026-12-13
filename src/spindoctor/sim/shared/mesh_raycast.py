@@ -227,7 +227,7 @@ def _differs_from_neighbor(state: NDArrayIntType) -> NDArrayBoolType:
     """Mark the pixels whose state differs from that of any of their eight neighbors.
 
     Parameters:
-        state: The per-pixel integer state; the frame edge repeats its edge pixels.
+        state: The per-pixel integer state; the edge of the array repeats its edge pixels.
 
     Returns:
         True where a neighbor's state is not the pixel's own.
@@ -254,9 +254,10 @@ def raycast_mesh_body_image(
 ) -> MeshBodyRender:
     """Render a mesh body by casting rays at its triangles, independently of the rasterizer.
 
-    One ray goes through each pixel center.  A pixel whose center ray disagrees with
-    any of its eight neighbors on hitting the body, or on the lit side against the
-    night side, lies on the limb or the terminator, and takes a regular
+    One ray goes through each pixel center, and through the centers of a one-pixel ring just
+    outside the image, so a pixel's value does not depend on the image size.  A pixel whose
+    center ray disagrees with any of its eight neighbors on hitting the body, or on the lit
+    side against the night side, lies on the limb or the terminator, and takes a regular
     :data:`RAYCAST_LATTICE` by :data:`RAYCAST_LATTICE` lattice of rays instead.  Every
     other pixel takes its center ray's face, flat shaded, with a coverage of 1 or 0.
     A pixel whose center ray misses, but which meets the projected bounding box of some
@@ -282,10 +283,13 @@ def raycast_mesh_body_image(
         each field as :func:`render_polyhedral_body` gives it.
     """
     rows, cols = size
-    bounds = (-center[1], cols - center[1], -center[0], rows - center[0])
+    # The center rays also cover a one-pixel ring outside the canvas, so that a pixel on the
+    # canvas border is refined by what lies beyond it and its value does not depend on the
+    # canvas size.
+    bounds = (-center[1] - 1, cols + 1 - center[1], -center[0] - 1, rows + 1 - center[0])
     caster = _TriangleCaster(spec, semi_axes_px, illumination_angle, phase_angle, bounds)
-    pix_u = np.tile(np.arange(cols), rows)
-    pix_v = np.repeat(np.arange(rows), cols)
+    pix_u = np.tile(np.arange(-1, cols + 1), rows + 2)
+    pix_v = np.repeat(np.arange(-1, rows + 1), cols + 2)
 
     def sample(at: NDArrayIntType, off_v: float, off_u: float) -> tuple[NDArrayFloatType, ...]:
         """Cast one ray per listed pixel; return its hit, clipped cosine, and angle."""
@@ -298,19 +302,25 @@ def raycast_mesh_body_image(
             np.where(hit, np.arccos(np.clip(cos, -1.0, 1.0)), 0.0),
         )
 
-    every = np.arange(rows * cols)
-    covered, intensity, angle = sample(every, 0.5, 0.5)
-    rays = np.ones(rows * cols)
+    padded_size = (rows + 2, cols + 2)
+    inner = (slice(1, -1), slice(1, -1))
+    every = np.arange((rows + 2) * (cols + 2))
+    covered_p, intensity_p, angle_p = sample(every, 0.5, 0.5)
     # 0 off the body, 1 on its night side, 2 on its lit side.
-    lit_state = np.where(covered > 0, np.where(intensity > 0, 2, 1), 0).reshape(size)
+    state_p = np.where(covered_p > 0, np.where(intensity_p > 0, 2, 1), 0).reshape(padded_size)
+    covered, intensity, angle = (
+        a.reshape(padded_size)[inner].ravel() for a in (covered_p, intensity_p, angle_p)
+    )
+    rays = np.ones(rows * cols)
     # A pixel whose center ray missed but which meets a triangle's box may hold a body that
     # is smaller than a pixel, so it takes the lattice too.
-    boundary = _differs_from_neighbor(lit_state) | (
-        (lit_state == 0) & caster.footprint(size, center)
+    boundary = _differs_from_neighbor(state_p)[inner] | (
+        (state_p[inner] == 0) & caster.footprint(size, center)
     )
     edge = np.nonzero(boundary.ravel())[0]
+    edge_padded = (edge // cols + 1) * (cols + 2) + edge % cols + 1
     offsets = (np.arange(RAYCAST_LATTICE) + 0.5) / RAYCAST_LATTICE
-    lattice = [sample(edge, off_v, off_u) for off_v in offsets for off_u in offsets]
+    lattice = [sample(edge_padded, off_v, off_u) for off_v in offsets for off_u in offsets]
     rays[edge] = len(lattice)
     covered[edge], intensity[edge], angle[edge] = (sum(t[k] for t in lattice) for k in range(3))
     lit = None

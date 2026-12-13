@@ -337,7 +337,10 @@ def test_raycast_refines_the_mixed_pixels_and_missed_box_pixels(
     raycast_mesh_body_image(**args)
     face_cos, _, _, seen = cast_calls[0]
     state = np.where(seen >= 0, np.where(face_cos[np.maximum(seen, 0)] > 0, 2, 1), 0)
-    expected = _mixed_pixels(state.reshape(args['size']))
+    rows, cols = args['size']
+    # The center rays cover a one-pixel ring outside the frame as well.
+    padded = state.reshape(rows + 2, cols + 2)
+    expected = {(v - 1, u - 1) for v, u in _mixed_pixels(padded) if 0 < v <= rows and 0 < u <= cols}
     refined: set[tuple[int, int]] = set()
     for _, x, y, _ in cast_calls[1:]:
         refined.update(
@@ -347,7 +350,7 @@ def test_raycast_refines_the_mixed_pixels_and_missed_box_pixels(
                 strict=True,
             )
         )
-    missed = {(row, col) for row, col in refined if state[row * args['size'][1] + col] == 0}
+    missed = {(row, col) for row, col in refined if padded[row + 1, col + 1] == 0}
     assert expected <= refined
     assert refined - expected <= missed
 
@@ -446,3 +449,15 @@ def test_raycast_coincident_faces_show_the_observer_facing_one() -> None:
         spec=MeshBodySpec(lumpiness=0.0, n_lat=2, n_lon=4, pose_euler_deg=(180.0, 0.0, 0.0)),
     )
     assert render.intensity[4, 4] > 0.0
+
+
+def test_raycast_border_pixel_does_not_depend_on_the_canvas_size() -> None:
+    """The same pixel of a smooth body has the same coverage on a 1 x 1 and a 3 x 3 canvas."""
+    args: dict[str, Any] = {
+        'semi_axes_px': (0.51, 0.51, 0.51),
+        'spec': MeshBodySpec(lumpiness=0.0, n_lat=64, n_lon=128),
+    }
+    small = raycast_mesh_body_image(size=(1, 1), center=(0.5, 0.5), **args)
+    large = raycast_mesh_body_image(size=(3, 3), center=(1.5, 1.5), **args)
+    assert small.coverage[0, 0] == pytest.approx(large.coverage[1, 1], abs=1e-12)
+    assert small.coverage[0, 0] < 1.0
