@@ -7891,6 +7891,79 @@ The JSON summary's ``law_study`` block holds every disc's fits and twins, the mo
 out with their reasons, and the statistics by phase bin, body, and limb bin.  The
 simulator report shows the figures.
 
+.. _sim-realism-filter-survey:
+
+The filter survey
+-----------------
+
+A scene may set a camera filter, and a real body looks different through each filter.
+The survey measures two things in every filter of the simulator's catalog: how the
+fitted Minnaert exponent of a moon's disc changes, and how strongly the latitude bands
+of Saturn and Jupiter show.  It measures them on calibrated frames and changes nothing
+in the simulator.  The arithmetic is in ``util/sim_realism/filter_photometry.py``, and
+the frames, the pointing, and the record are in
+``util/sim_realism/sim_realism_filter_survey.py``.  The survey is run apart from the
+realism match, because the library's cohort holds too few frames of most filters to split
+the exponents by filter, and no frame of either giant planet.
+
+**Which frames.**  The ``select`` step reads the summary tables and the index of each
+Cassini volume of the holdings and writes ``filter_photometry_frames.json``.  A moon
+frame shows one of Mimas, Enceladus, Tethys, Dione, Rhea, or Iapetus at least 100 px
+across, at a phase angle of 10 to 140 degrees.  A planet frame shows Saturn or Jupiter
+with a disc radius of 150 to 600 px, at a phase angle under 80 degrees.  Only full-frame
+products of a filter the camera's catalog lists are kept.  For each camera and filter,
+the moon frames are spread over the moons in turn and over phase, and at most 6 are kept.
+The planet frames are spread evenly over the mission, and at most 6 are kept for each
+planet.  The cohort's calibrated frames are added to the moon frames, and a frame of the
+cohort replaces the same frame chosen from the holdings.
+
+**Pointing.**  A frame outside the library has no verified pointing, and the kernels'
+pointing is off by tens of pixels.  The survey correlates the gradient magnitude of the
+frame with that of the predicted silhouette's lit limb, over shifts of up to 150 px, and
+measures the frame at the shift of the peak.  A frame whose peak correlation is under 0.5
+gives no measurement.  The cohort's frames have verified offsets, and the record gives
+how far the correlation lands from each.
+
+**Limb darkening.**  A moon frame goes through the law study's own disc selection and
+Minnaert fit (``collect_real_discs``), with the same clearance from the limb and the
+terminator, the same hidden-pixel rules, and the same clipping test.  The fitted
+exponents are then modeled as a body's level, plus one slope in phase shared by every
+body, plus an offset for each filter from the reference filter ``CL1+CL2``.  A body with
+no disc in the reference filter cannot be told from the offsets of the filters it is
+seen through, so it is left out of the model and listed in the record.  The narrow-angle
+and wide-angle cameras are fitted apart.
+
+**Band contrast.**  The simulator draws bands as ``1 + A cos(w * lat + phi)`` times the
+body's shading, with ``lat`` the squashed latitude.  The survey fits that form to the
+planet's lit pixels.  The shading is a quadratic polynomial in the cosines of incidence
+and emission, so limb darkening does not count as bands.  The fit alternates between the
+shading and the band factor, and it is repeated for each integer wavenumber ``w`` from 4
+to 24.  The record keeps the wavenumber with the smallest residual and the amplitude at
+that wavenumber, and also the amplitude with ``w`` held at 8, the value used when a scene
+leaves the wavenumber out.  The pixels counted are clear of the limb by 6 px, have both
+cosines at least 0.25, and lie outside the pixels covered or shadowed by the main rings
+of Saturn.  A frame whose counted pixels span under 40 degrees of latitude is left out.
+
+**Errors and thresholds.**  The unit of independence is the frame, because the discs of
+one frame share a filter, an exposure, and a pointing.  Every error is the standard
+deviation of 1000 resamples of the frames, drawn with replacement.  A filter needs at
+least 3 independent frames to be given an error, because 2 frames leave one degree of
+freedom for the frame-to-frame scatter, and an exponent offset also needs at least 2
+bodies, so that it is not one body's.  A filter below a threshold has its frames counted
+in the record and no value.
+
+**Running.**  Both steps need the holdings variables of a real navigation run:
+
+.. code-block:: bash
+
+   python -m util.sim_realism.sim_realism_filter_survey select
+   python -m util.sim_realism.sim_realism_filter_survey measure
+
+The ``measure`` step runs 4 worker processes, the most the holdings share serves, and
+rewrites ``util/sim_realism/realism_results/filter_photometry.json``, which records the
+commit it ran on.  The arithmetic's unit tests build discs with a known exponent and a
+known band amplitude and need no holdings.
+
 The FOM 7 firewall
 ------------------
 
