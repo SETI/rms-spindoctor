@@ -188,8 +188,8 @@ Each ring feature has a tab of its own, with four pages: Feature, Orbit, Errors,
 Structure. The Structure page limits the feature to an arc, adds clumps of optical depth,
 kinks its edges, varies its brightness around the ring, and draws spokes on it. An edge or
 a wave takes kinks, a brightness variation, and spokes, but not an arc or clumps: it is a
-single edge, or a train of waves launched from one, so it has no radial band for an arc or
-a clump to select. A gap takes an arc, clumps, and kinks, but not a brightness variation
+single edge, or a train of waves launched from one, without a radial band for an arc or a
+clump to select. A gap takes an arc, clumps, and kinks, but not a brightness variation
 or spokes, because the light inside a gap belongs to the features that it cuts. The
 navigator is not told about any of it.
 The first feature's tab has a fifth page, Ring system, for the settings shared by every
