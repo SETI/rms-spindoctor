@@ -1,4 +1,4 @@
-"""The orbit a ring feature is drawn along, and the checks that read its drawn radius.
+"""A ring feature's drawn orbit, and the checks on its drawn radius.
 
 A feature's catalog orbit is known to the navigator.  The frame draws that orbit with the
 feature's planted orbit error and kinks applied.  This module builds the drawn orbit,
