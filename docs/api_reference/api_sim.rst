@@ -213,6 +213,11 @@ spindoctor.sim.shared
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.shared.mesh_raycast
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.shared.ring
    :members:
    :undoc-members:

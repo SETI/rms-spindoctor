@@ -12,7 +12,7 @@ same body differently:
 - a body that states no ``semi_c_px`` takes the shorter of its two image-plane
   semi-axes;
 - a ``polyhedral_mesh`` body is drawn as its mesh by a ray cast through
-  :func:`~spindoctor.sim.shared.mesh.raycast_mesh_body_image`, which draws with code of
+  :func:`~spindoctor.sim.shared.mesh_raycast.raycast_mesh_body_image`, which draws with code of
   its own, not the image side's rasterizer, so an error in the rasterizer's outline or
   placement shows as an offset instead of canceling.
 
@@ -41,7 +41,8 @@ import numpy as np
 
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.shared.ellipsoid import ellipsoid_coverage, project_ellipsoid
-from spindoctor.sim.shared.mesh import mesh_projected_reach_px, raycast_mesh_body_image
+from spindoctor.sim.shared.mesh import mesh_projected_reach_px
+from spindoctor.sim.shared.mesh_raycast import raycast_mesh_body_image
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 BODY_PEDESTAL: float = 0.05

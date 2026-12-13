@@ -22,7 +22,7 @@ from spindoctor.nav_model.simulated.predicted_body import (
 )
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.shared.ellipsoid import ellipsoid_coverage, project_ellipsoid
-from spindoctor.sim.shared.mesh import raycast_mesh_body_image
+from spindoctor.sim.shared.mesh_raycast import raycast_mesh_body_image
 
 _SHAPE_VU = (200, 240)
 _MARGIN_VU = (30, 20)

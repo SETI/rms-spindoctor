@@ -300,7 +300,7 @@ Public methods (autodocumented at :doc:`/api_reference/api_nav_model`):
 
 - :meth:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated.create_model` —
   casts rays at the simulated mesh body with
-  :func:`~spindoctor.sim.shared.mesh.raycast_mesh_body_image`,
+  :func:`~spindoctor.sim.shared.mesh_raycast.raycast_mesh_body_image`,
   computes the limb mask via
   the shared :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase` helper, and
   records the predicted diameter, tight bounding box, and silhouette overflow fraction
@@ -330,7 +330,7 @@ Call path traced through
 3. Render the simulated body image from the semi-axes and geometry with
    :func:`~spindoctor.nav_model.simulated.predicted_body.render_predicted_body`, which
    draws the ``polyhedral_mesh`` body with
-   :func:`~spindoctor.sim.shared.mesh.raycast_mesh_body_image`. A body whose entry leaves out the
+   :func:`~spindoctor.sim.shared.mesh_raycast.raycast_mesh_body_image`. A body whose entry leaves out the
    center sits at the frame center. A nearer ellipsoid sibling is projected with
    :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, as the image-side renderer
    does, and only its coverage is taken.

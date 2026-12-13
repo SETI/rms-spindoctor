@@ -1,6 +1,7 @@
 """Rasterization rules of the shared mesh renderer.
 
-The ray cast that the navigator side uses, :func:`raycast_mesh_body_image`, is held
+The ray cast that the navigator side uses,
+:func:`~spindoctor.sim.shared.mesh_raycast.raycast_mesh_body_image`, is held
 here against the rasterizer on a committed mesh scene, and against analytic bodies.
 
 Most meshes here are built directly in pixel units (unit semi-axes, zero pose, no
@@ -18,15 +19,15 @@ import pytest
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.shared import mesh as shared_mesh
+from spindoctor.sim.shared import mesh_raycast
 from spindoctor.sim.shared.mesh import (
-    RAYCAST_LATTICE,
     Mesh,
     MeshBodyRender,
     MeshBodySpec,
-    raycast_mesh_body_image,
     render_mesh_body_image,
     render_polyhedral_body,
 )
+from spindoctor.sim.shared.mesh_raycast import RAYCAST_LATTICE, raycast_mesh_body_image
 from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
 
 # A fold: two faces sharing a vertical ridge through the pixel centers of column 10
@@ -314,14 +315,14 @@ def _mixed_pixels(state: NDArrayIntType) -> set[tuple[int, int]]:
 def cast_calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
     """Record every ray batch the caster is given, with the faces that it returns."""
     calls: list[tuple[Any, ...]] = []
-    original = shared_mesh._TriangleCaster.cast
+    original = mesh_raycast._TriangleCaster.cast
 
     def spy(self: Any, x: NDArrayFloatType, y: NDArrayFloatType) -> NDArrayIntType:
         seen = original(self, x, y)
         calls.append((self.face_cos, x, y, seen))
         return seen
 
-    monkeypatch.setattr(shared_mesh._TriangleCaster, 'cast', spy)
+    monkeypatch.setattr(mesh_raycast._TriangleCaster, 'cast', spy)
     return calls
 
 
@@ -400,7 +401,7 @@ def test_raycast_back_lit_body_has_no_lit_pixel() -> None:
 
 def test_raycast_hash_covers_only_the_canvas() -> None:
     """A body far larger than the canvas hashes only the canvas's cells, a few per face."""
-    caster = shared_mesh._TriangleCaster(
+    caster = mesh_raycast._TriangleCaster(
         MeshBodySpec(lumpiness=0.0, n_lat=64, n_lon=128),
         (10000.0, 10000.0, 10000.0),
         0.0,

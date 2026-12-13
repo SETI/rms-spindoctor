@@ -285,7 +285,7 @@ observation, so the simulated body model covers the mesh bodies alone.
 predicted rings. :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
 and :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated` emit those
 templates as features. A ``polyhedral_mesh`` body is drawn by
-:func:`~spindoctor.sim.shared.mesh.raycast_mesh_body_image`, and the body
+:func:`~spindoctor.sim.shared.mesh_raycast.raycast_mesh_body_image`, and the body
 model emits that image as its template. The shared
 :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` draws the outline of an
 ellipsoid that hides part of a mesh body. The body model draws its

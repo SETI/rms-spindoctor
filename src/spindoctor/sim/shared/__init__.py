@@ -10,6 +10,7 @@ the planted scene error is the only error in a recovery measurement:
 - :mod:`spindoctor.sim.shared.lighting`: the light direction and the Henyey-Greenstein
   phase function.
 - :mod:`spindoctor.sim.shared.mesh`: polyhedral-mesh geometry for irregular bodies.
+- :mod:`spindoctor.sim.shared.mesh_raycast`: the navigator-side ray cast of a mesh body.
 - :mod:`spindoctor.sim.shared.ring`: ring-edge geometry.
 - :mod:`spindoctor.sim.shared.ring_layout`: the radial layout of each ring feature
   kind.
