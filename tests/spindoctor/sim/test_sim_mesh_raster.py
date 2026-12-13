@@ -435,3 +435,14 @@ def test_raycast_subpixel_body_keeps_its_light() -> None:
         spec=MeshBodySpec(lumpiness=0.0, n_lat=64, n_lon=128),
     )
     assert render.coverage.sum() == pytest.approx(math.pi * 0.4**2, abs=0.04)
+
+
+def test_raycast_coincident_faces_show_the_observer_facing_one() -> None:
+    """A zero-depth body seen from behind has coincident caps; the lit cap decides the pixel."""
+    render = raycast_mesh_body_image(
+        size=(9, 9),
+        center=(4.5, 4.5),
+        semi_axes_px=(2.0, 2.0, 0.0),
+        spec=MeshBodySpec(lumpiness=0.0, n_lat=2, n_lon=4, pose_euler_deg=(180.0, 0.0, 0.0)),
+    )
+    assert render.intensity[4, 4] > 0.0

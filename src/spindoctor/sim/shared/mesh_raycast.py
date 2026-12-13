@@ -108,6 +108,7 @@ class _TriangleCaster:
             ]
         )
         self.face_cos = stable_matmul3(normal, sun)
+        self._faces_observer = normal[:, 2] > 0
         self._ray_z = float(camera[:, 2].max()) + 1.0
         # The hash grid, as sorted (cell, triangle) pairs with a start index per cell.
         # Cells and faces outside the ray bounds are left out, so a body far larger than the
@@ -195,7 +196,9 @@ class _TriangleCaster:
         dist = _dot_rows(edge2, q_vec) * inv_det
         hit = usable & (bary_u >= 0) & (bary_v >= 0) & (bary_u + bary_v <= 1) & (dist > 0)
         ray, face, dist = ray[hit], face[hit], dist[hit]
-        order = np.lexsort((dist, ray))
+        # Nearest first.  Faces at the same depth, to within rounding, are ordered with the
+        # one that faces the observer first, as for the coincident caps of a flat body.
+        order = np.lexsort((~self._faces_observer[face], np.round(dist, 9), ray))
         ray, face = ray[order], face[order]
         first = np.ones(len(ray), dtype=bool)
         first[1:] = ray[1:] != ray[:-1]
