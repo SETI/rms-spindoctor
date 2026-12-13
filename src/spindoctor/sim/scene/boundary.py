@@ -234,8 +234,9 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     frozen, and each top-level value is a deep copy, so navigator-side code cannot
     mutate the renderer's scene.
 
-    Three values from the truth-side ``detector`` block cross: the readout binning (1
-    when the scene sets none), the gain state, and the filter.  A real frame's label
+    Four values from the truth-side ``detector`` block cross: the readout binning (1
+    when the scene sets none), the plate scale (None when the scene sets none), the gain
+    state, and the filter.  A real frame's label
     states all three, so a real pipeline always knows them.  The filter crosses in the
     spelling of a label, its elements upper-cased and joined by ``+`` without spaces.
     The rest of the block stays behind.
@@ -258,6 +259,7 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     # block stays behind (#993, #899).
     binning = DEFAULT_BINNING if detector is None else value_or(detector.binning, DEFAULT_BINNING)
     gain_state = None if detector is None else detector.gain_state
+    plate_scale = None if detector is None else detector.sky_pixel_scale_arcsec
     # The scene accepts a filter combination in loose spellings; a real label states the
     # canonical form, so that is what the navigator receives.
     raw_filter = None if detector is None else detector.filter
@@ -274,6 +276,7 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
         if scene.ring_system is None
         else _navigator_ring_system(scene.ring_system),
         binning=binning,
+        sky_pixel_scale_arcsec=plate_scale,
         gain_state=gain_state,
         filter=filter_name,
     )

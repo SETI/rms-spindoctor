@@ -24,15 +24,14 @@ exposure_sec: 1.0
 # (sim_sweeps/irregularity_shape_mismatch.yaml) walks mesh_lumpiness up from this
 # base.
 #
-# The body is Janus, an irregular body in the navigator's shape table.  The drawn
-# semi-axes keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled
-# to a mean of 59.2 px, so the scale is 1.52 km/px along every axis.  Its catalog limb
-# uncertainty is then 2.30 px, under the navigator's 3 px limit, and the navigator emits
-# a limb and a disc for it,
-# so the shape-lock veto has a disc and a limb to weigh against the blob.  The
-# navigator withholds the limb and disc of a resolved highly irregular body such as
-# Hyperion, so on a Hyperion frame the veto never acts and the scene would measure the
-# blob alone.
+# The body is Janus, an irregular body in the navigator's shape table.  The drawn semi-axes
+# keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled to a
+# mean of 59.2 px, so the stated range of 253,500 km and the NAC plate scale of 6.0 urad
+# give 1.52 km/px along every axis.  Its catalog limb uncertainty is then 2.30 px, under
+# the navigator's 3 px limit, and the navigator emits a limb and a disc for it, so the
+# shape-lock veto has a disc and a limb to weigh against the blob.  The navigator
+# withholds the limb and disc of a resolved highly irregular body such as Hyperion, so on
+# a Hyperion frame the veto never acts and the scene would measure the blob alone.
 #
 # mesh_seed is chosen by a rule fixed before any navigation: among mesh seeds 0
 # to 12 (the population test_sim_irregularity_population navigates), the seed
@@ -53,6 +52,7 @@ bodies:
     mesh_n_lat: 64
     mesh_n_lon: 128
     pose_euler_deg: [10.0, 35.0, 0.0]
+    range_km: 253500.0
     center_v: 110.0
     center_u: 110.0
     semi_a_px: 66.7

@@ -284,7 +284,6 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'node_deg': 25.0,
             },
             'range_km': 300000.0,
-            'km_per_pixel': 500.0,
             'features': [
                 {
                     'name': 'F1',
@@ -480,7 +479,6 @@ def test_ring_system_geometry_crosses_with_the_navigable_feature() -> None:
     assert ring_system.geometry.opening_deg_obs == 30.0
     assert ring_system.geometry.node_deg == 25.0
     assert ring_system.range_km == 300000.0
-    assert ring_system.km_per_pixel == 500.0
     features = ring_system.features or ()
     assert len(features) == 1
     assert features[0].name == 'F1'
@@ -732,13 +730,18 @@ def test_the_readout_binning_crosses_the_boundary() -> None:
     assert _nav(scene).binning == 2
 
 
-def test_the_binning_gain_state_and_filter_are_the_only_detector_values_that_cross() -> None:
+def test_the_readout_plate_scale_gain_and_filter_are_the_only_detector_values_that_cross() -> None:
     """Every field of ``nav_params`` is an idealized key except the echoed binning, gain
     state, and filter."""
     scene = _truth_exercising_scene()
     scene['detector'] = {**scene['detector'], 'binning': 2}
     fields = {item.name for item in dataclasses.fields(_nav(scene))}
-    assert fields - TOP_LEVEL_IDEALIZED_KEYS == {'binning', 'gain_state', 'filter'}
+    assert fields - TOP_LEVEL_IDEALIZED_KEYS == {
+        'binning',
+        'sky_pixel_scale_arcsec',
+        'gain_state',
+        'filter',
+    }
 
 
 def test_the_stated_filter_crosses_the_boundary() -> None:

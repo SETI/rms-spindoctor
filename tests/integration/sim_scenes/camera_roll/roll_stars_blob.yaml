@@ -22,7 +22,6 @@ bodies:
     semi_c_px: 5.5
     normal_albedo: 0.6
     range_km: 400000.0
-    km_per_pixel: 2.4
 sun:
   illumination_angle: 300.0
   phase_angle: 40.0

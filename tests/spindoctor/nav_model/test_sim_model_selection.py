@@ -79,7 +79,7 @@ def _body(name: str, center: float) -> dict[str, Any]:
 
 def _titan_body(center: float = 48.0, **overrides: Any) -> dict[str, Any]:
     """A simulated Titan carrying every parameter the haze model needs."""
-    return {**_body('TITAN', center), 'km_per_pixel': 80.0, **overrides}
+    return {**_body('TITAN', center), 'range_km': 80.0 / 6.0001e-6, **overrides}
 
 
 def test_sim_ellipsoid_body_builds_the_production_body_model() -> None:
@@ -145,20 +145,6 @@ def test_sim_mixed_scene_routes_each_body_once() -> None:
     assert [m.name for m in haze_models] == ['titan_sim:TITAN']
 
 
-def test_sim_titan_without_pixel_scale_builds_no_model() -> None:
-    """An unconfigured simulated Titan yields no model instead of crashing.
-
-    The pixel scale is what turns the configured atmosphere height into an
-    envelope radius; without it the haze model has no envelope to bound the
-    fit with, so it declines and the frame resolves through the standard
-    generic reasons for a scene with nothing to navigate.
-    """
-    body = _titan_body()
-    del body['km_per_pixel']
-    models = build_models_for_obs(_sim_obs([body]))
-    assert models == []
-
-
 def test_sim_titan_without_axes_builds_no_model() -> None:
     """A simulated Titan with no stated size yields no model."""
     body = _titan_body()
@@ -208,22 +194,22 @@ def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
 
 
 def test_sim_ellipsoid_body_model_ranges_in_the_scene_unit() -> None:
-    """An ellipsoid's model range is the scene's, though oops holds it at a stretched distance."""
-    body = {**_body('RHEA', 48.0), 'range_km': 2.0, 'km_per_pixel': 10.0}
+    """An ellipsoid's model range is the scene's."""
+    body = {**_body('RHEA', 48.0), 'range_km': 2.0e6}
     obs = _sim_obs([body])
     model = next(m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody))
     model.create_model()
-    assert cast(Any, model)._subject_range_km == 2.0
+    assert cast(Any, model)._subject_range_km == 2.0e6
 
 
 def test_sim_sibling_ranges_are_in_the_scene_unit() -> None:
     """A sibling's range is read from the same source as the subject's, the scene's."""
-    near = {**_body('RHEA', 48.0), 'range_km': 1.0, 'km_per_pixel': 10.0}
-    far = {**_body('DIONE', 48.0), 'range_km': 3.0, 'km_per_pixel': 10.0}
+    near = {**_body('RHEA', 48.0), 'range_km': 1.0e6}
+    far = {**_body('DIONE', 48.0), 'range_km': 3.0e6}
     obs = _sim_obs([near, far])
     models = {m.name: m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody)}
     siblings = cast(Any, models['body:RHEA'])._siblings
-    assert siblings == [('DIONE', 3.0)]
+    assert siblings == [('DIONE', 3.0e6)]
 
 
 def _occluder_pixels(mesh_range_km: float) -> int:

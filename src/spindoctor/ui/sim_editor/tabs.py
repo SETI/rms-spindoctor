@@ -18,11 +18,10 @@ from PyQt6.QtWidgets import QLabel, QMessageBox, QTabWidget, QWidget
 
 from spindoctor.sim.scene.fields import (
     default_body_name,
-    default_body_range_km,
     default_ring_feature_name,
     default_star_name,
 )
-from spindoctor.ui.sim_editor.body import BodyPanel
+from spindoctor.ui.sim_editor.body import BodyPanel, body_ranges_km
 from spindoctor.ui.sim_editor.ring import (
     RingFeaturePanel,
     RingSystemPanel,
@@ -370,9 +369,10 @@ class ObjectTabs:
     def _body_order(self) -> list[int]:
         """The indices of the bodies, nearest first, then by name."""
         bodies = self._scene_list('bodies')
+        ranges = self._body_ranges_km()
         return sorted(
             range(len(bodies)),
-            key=lambda i: (self._body_range_km(i), _body_title(bodies, i).lower()),
+            key=lambda i: (ranges[i], _body_title(bodies, i).lower()),
         )
 
     def _star_order(self) -> list[int]:
@@ -426,18 +426,14 @@ class ObjectTabs:
         self.star_panels = [self._build_star_panel(i) for i in range(len(stars))]
         return [(self.star_panels[i].widget, _star_title(stars, i)) for i in self._star_order()]
 
-    def _body_range_km(self, idx: int) -> float:
-        """The range at which the renderer draws the body at ``idx``.
-
-        An unset range takes the renderer's default for the body's list position.
-        """
-        body = self._scene_list('bodies')[idx]
-        return float(body.get('range_km', default_body_range_km(idx)))
+    def _body_ranges_km(self) -> list[float]:
+        """The range at which the renderer draws each body (see :func:`body_ranges_km`)."""
+        return body_ranges_km(self._scene())
 
     def _find_unique_range(self) -> float:
         """The smallest whole range, from 1 km up, that differs from each body's and the
         ring system's."""
-        taken = {self._body_range_km(idx) for idx in range(len(self._scene_list('bodies')))}
+        taken = set(self._body_ranges_km())
         ring_system = self._scene().get('ring_system')
         if isinstance(ring_system, dict) and ring_system.get('range_km') is not None:
             taken.add(float(ring_system['range_km']))
@@ -448,7 +444,7 @@ class ObjectTabs:
 
     def _validate_ranges(self) -> None:
         """Show a warning above the tabs while two bodies share a range."""
-        ranges = [self._body_range_km(idx) for idx in range(len(self._scene_list('bodies')))]
+        ranges = self._body_ranges_km()
         duplicates = len(ranges) != len(set(ranges))
         self.warning_label.setText('Warning: duplicate body ranges' if duplicates else '')
 

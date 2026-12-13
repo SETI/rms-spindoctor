@@ -204,10 +204,10 @@ out.
                                      and the ring system
   ring_system      (mapping, opt)    the optical-depth ring system: a shared
                                      geometry block (center_v/u, opening_deg_obs,
-                                     node_deg, projection), optional range_km /
-                                     km_per_pixel (per-pixel depth ordering
-                                     against bodies, and the camera's distance
-                                     in a perspective view) and planet (the body
+                                     node_deg), optional range_km (per-pixel
+                                     depth ordering against bodies; a system
+                                     with a range is drawn in perspective from
+                                     that distance) and planet (the body
                                      the rings circle, which casts and receives
                                      shadows),
                                      a features list, and truth-side azimuthal
@@ -407,10 +407,11 @@ Every body key is optional.  The geometry keys are what the navigator knows:
                        sqrt((a cos lat)^2 + (c sin lat)^2), and latitude
                        bands curve across the disc.
   range_km             the distance from the observer, in km; a nearer body
-                       is drawn in front (default the body's list position
-                       plus 1)
-  km_per_pixel         the physical scale at the body, in km per image
-                       pixel, which only the navigator reads
+                       is drawn in front.  The range times the frame's
+                       angular pixel scale is the body's km per pixel.  A
+                       named body without one takes the range at which the
+                       mean of the body-shape table's radii spans the
+                       mean of the body's semi-axes in pixels.
   mesh_lumpiness       (polyhedral_mesh) the relief amplitude, a number: the
                        non-ellipsoidal relief's RMS is mesh_lumpiness / 8 of
                        the radius (0 to 1, default 0.3)
@@ -560,18 +561,17 @@ ring plane, measured in detector pixels.  It may run radially (a_px, width_px)
 or along the orbit (the edge wave's wavelength_px).  In an orthographic view it
 projects to that many image pixels along the line of nodes and is foreshortened by
 sin(B) across it, so on a face-on ring (opening angle 90) it is a plain image
-distance.  A perspective view scales it by the camera's distance to that point, so
-the lengths vary across the frame.  The one
+distance.  A perspective view (a ring system with a range) scales it by the camera's
+distance to that point, so the lengths vary across the frame.  The one
 exception is a moonlet's radius_px, the radius of its disc in image pixels: the
 disc is drawn on the sky, so it isn't foreshortened.  Every angle is in
 degrees and carries _deg in its name.  Every longitude is measured in the ring
 plane from the ascending node.
 
   sun                   illumination_angle, phase_angle
-  ring_system           planet, range_km, km_per_pixel
+  ring_system           planet, range_km
   geometry              center_v, center_u (pixel corners), opening_deg_obs,
-                        node_deg, projection (orthographic, the default, or
-                        perspective, which needs range_km and km_per_pixel)
+                        node_deg
   features[]            width_px, side, wavelength_px,
                         density_wave_damping_px, fwhm_px, fwhm_km, profile
                         (the shape keys; see the
@@ -641,9 +641,8 @@ over degrees downstream of its launch longitude.
 
 Each catalog length has a km twin of its _px key (a_km, ae_km, amp_km,
 width_km, delta_a_km, delta_ae_km, sigma_a_km, and sigma_ae_km), and a block
-sets at most one key of each pair.  The ring system's km_per_pixel turns km into
-ring-plane pixels, so a system with a length in km sets km_per_pixel and
-range_km.  An orbit's radial lengths take the unit of its semimajor axis, and
+sets at most one key of each pair.  The ring system's range times the frame's angular pixel scale turns km into
+ring-plane pixels, so a system with a length in km sets range_km.  An orbit's radial lengths take the unit of its semimajor axis, and
 so does its orbit_error; an edge wave's amp_px and wavelength_px stay in
 ring-plane pixels on either kind of orbit.  A band's outer_orbit takes every key of orbit, in the
 same unit, with a larger semimajor axis.

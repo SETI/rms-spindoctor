@@ -63,7 +63,7 @@ def test_body_with_too_short_a_limb_emits_no_limb_arc() -> None:
 
 def test_body_with_an_imprecise_limb_emits_no_limb_arc() -> None:
     """A Rhea at 0.3 km per pixel has a 3.3 px limb uncertainty and emits no limb."""
-    assert 'LIMB_ARC' not in body_feature_types(limb_obs(), large_body(km_per_pixel=0.3))
+    assert 'LIMB_ARC' not in body_feature_types(limb_obs(), large_body(), km_per_pixel=0.3)
 
 
 @pytest.mark.parametrize(
@@ -109,7 +109,7 @@ def test_limb_rule_matches_the_spice_backed_body_model(
 def test_resolved_highly_irregular_body_emits_no_limb_arc() -> None:
     """A Hyperion 130 px across emits no LIMB_ARC, whatever its limb precision."""
     assert 'LIMB_ARC' not in body_feature_types(
-        limb_obs(), large_body(name='HYPERION', km_per_pixel=1000.0)
+        limb_obs(), large_body(name='HYPERION'), km_per_pixel=1000.0
     )
 
 

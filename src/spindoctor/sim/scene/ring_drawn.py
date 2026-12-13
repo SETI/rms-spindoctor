@@ -180,20 +180,23 @@ def max_drawn_radius(orbit: RingOrbit, *, epoch: float, time: float) -> float:
     return float(np.max(drawn_orbit_radii(orbit, epoch=epoch, time=time)))
 
 
-def check_drawn_orbits(drawn: RingSystem, *, listed: RingSystem, epoch: float, time: float) -> None:
+def check_drawn_orbits(
+    drawn: RingSystem, *, listed: RingSystem, km_per_pixel: float, epoch: float, time: float
+) -> None:
     """Refuse kinks that move a feature's drawn orbit to a radius of zero or less.
 
     A feature with kinks is checked.  The check draws the feature's own orbit, the innermost
     edge of any kind, with its planted error, radial modes, edge wave, and kinks, at the
     scene's time.  It samples the radius around the whole ring, and in a window around each
     kink.  A band's explicit outer orbit is drawn and sampled the same way.  The check runs
-    in the scene, because the scene holds the time and the ring system's scale, and a feature
+    in the scene, because the scene holds the time and the frame's scale, and a feature
     alone holds only its own keys.
 
     Parameters:
         drawn: The ring system with its populations drawn into entries.
         listed: The scene's ring system before the draw, which tells whether a feature's kinks
             came from a population.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
         epoch: The ring epoch, in TDB seconds.
         time: The scene time, in TDB seconds.
 
@@ -201,7 +204,6 @@ def check_drawn_orbits(drawn: RingSystem, *, listed: RingSystem, epoch: float, t
         RuleError: If a drawn orbit reaches a radius of zero or less at a sampled
             longitude.  The key path is relative to the ring system.
     """
-    km_per_pixel = float(declared_value(drawn, 'km_per_pixel'))
     listed_features = listed.features or ()
     for index, feature in enumerate(drawn.features or ()):
         structure = feature.structure

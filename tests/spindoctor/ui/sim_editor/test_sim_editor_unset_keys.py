@@ -33,6 +33,7 @@ except (ImportError, OSError) as exc:
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
+from spindoctor.ui.sim_editor.body import body_ranges_km
 
 # Two bodies, an ellipsoid and a mesh, that set few keys and leave every sub-block
 # empty.  Each body sets its axes so that it is drawn.  The mesh body sets a center
@@ -129,21 +130,22 @@ _APART_BODY: dict[str, Any] = {
 }
 
 
-def test_an_added_body_skips_an_unset_bodys_default_range(qapp: QApplication) -> None:
-    """A body added beside one whose range is unset takes a range the other doesn't use."""
-    scene = {**_FRAME_300_BY_400, 'random_seed': 42, 'bodies': [_UNSET_RANGE_BODY]}
-    validate_sim_params(copy.deepcopy(scene), source='unset range scene')
+def test_an_added_body_skips_a_bodys_range(qapp: QApplication) -> None:
+    """A body added beside one whose range is 1 km takes the next whole range."""
+    scene = {**_FRAME_300_BY_400, 'random_seed': 42, 'bodies': [{**_APART_BODY, 'range_km': 1.0}]}
+    validate_sim_params(copy.deepcopy(scene), source='ranged scene')
     model = _loaded(scene)
     model.object_tabs.add_body()
     assert model.sim_params['bodies'][1]['range_km'] == 2.0
 
 
 def test_an_unset_range_counts_toward_the_duplicate_warning(qapp: QApplication) -> None:
-    """A body whose unset range defaults to another body's range raises the warning."""
+    """A body whose unset range resolves to another body's range raises the warning."""
+    unset_scene = {**_FRAME_300_BY_400, 'random_seed': 42, 'bodies': [_UNSET_RANGE_BODY]}
+    resolved = body_ranges_km(unset_scene)[0]
     scene = {
-        **_FRAME_300_BY_400,
-        'random_seed': 42,
-        'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY, 'range_km': 1.0}],
+        **unset_scene,
+        'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY, 'range_km': resolved}],
     }
     validate_sim_params(copy.deepcopy(scene), source='duplicate range scene')
     assert _loaded(scene).object_tabs.warning_label.text() == 'Warning: duplicate body ranges'

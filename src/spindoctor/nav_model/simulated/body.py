@@ -83,33 +83,6 @@ def _silhouette_diameter_px(body_mask: NDArrayBoolType) -> float:
     return max(v_extent, u_extent)
 
 
-def _km_per_pixel_at_limb(nav_body: IdealizedBody, body_name: str, config: Config) -> float:
-    """The simulated body's physical scale at the limb, in km per pixel.
-
-    The SPICE-backed body model reads the scale from the observation's geometry.  A
-    simulated body takes the scene's ``km_per_pixel`` when the scene states it.
-    Otherwise a body that is listed in the navigator's body-shape table with
-    ``radii_km`` stands for that body at its drawn size: the scale is the mean of its
-    radii over the mean of its semi-axes in pixels.  Any other body lacks a physical
-    size, and the scale is 0.
-
-    Parameters:
-        nav_body: The body's entry in the navigator view.
-        body_name: The upper-case body name that keys the body-shape table.
-        config: Configuration holding the body-shape table.
-
-    Returns:
-        The scale in km per pixel, or 0 when the body lacks a physical size.
-    """
-    if nav_body.km_per_pixel is not None:
-        return float(nav_body.km_per_pixel)
-    entry = config.sky.body_shape.get(body_name)
-    if entry is None or entry.radii_km is None:
-        return 0.0
-    semi_axes_px = nav_body.semi_axes_px()
-    return (sum(entry.radii_km) / len(entry.radii_km)) / (sum(semi_axes_px) / len(semi_axes_px))
-
-
 def _tight_bbox_extfov(
     body_mask: NDArrayBoolType,
     *,
@@ -168,6 +141,8 @@ class NavModelBodySimulated(NavModelBodyBase):
             Anti-aliasing is always maximal here.
         config: Optional ``Config`` override.
         sun: The scene's Sun, from ``nav_params.sun``, which lights the body.
+        rad_per_px: The angle one frame pixel spans, in radians, or 0 when unknown.
+        km_per_pixel: The km one pixel spans at the body, or 0 when unknown.
         sibling_bodies: The OTHER bodies of the same navigator view (from the same
             ``nav_params.bodies`` this body came from).  A sibling with an explicitly nearer
             ``range_km`` occludes this body's predicted limb / terminator
@@ -188,9 +163,13 @@ class NavModelBodySimulated(NavModelBodyBase):
         config: Config | None = None,
         sibling_bodies: list[IdealizedBody] | None = None,
         sun: SceneSun | None = None,
+        rad_per_px: float = 0.0,
+        km_per_pixel: float = 0.0,
     ) -> None:
         super().__init__(name, obs, config=config)
         self._sun = sun
+        self._rad_per_px = rad_per_px
+        self._km_per_pixel = km_per_pixel
         self._body_name = body_name.upper()
         self._nav_body = nav_body
         self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])
@@ -267,6 +246,8 @@ class NavModelBodySimulated(NavModelBodyBase):
                     config=config,
                     sibling_bodies=siblings,
                     sun=nav_params.sun,
+                    rad_per_px=nav_params.rad_per_px(),
+                    km_per_pixel=nav_params.body_km_per_pixel(index),
                 )
             )
         return out
@@ -323,7 +304,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         """
         p = self._nav_body if params is None else params
         data_shape_vu = (int(self.obs.data_shape_v), int(self.obs.data_shape_u))
-        illumination_deg, _ = p.light_angles(self._sun, data_shape_vu)
+        illumination_deg, _ = p.light_angles(self._sun, data_shape_vu, self._rad_per_px)
         return render_predicted_body(
             p,
             float(np.radians(illumination_deg)),
@@ -339,7 +320,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         data_size_u = int(self.obs.data_shape_u)
         ext_margin_v = int(self.obs.extfov_margin_v)
         ext_margin_u = int(self.obs.extfov_margin_u)
-        _, phase_angle_deg = p.light_angles(self._sun, (data_size_v, data_size_u))
+        _, phase_angle_deg = p.light_angles(self._sun, (data_size_v, data_size_u), self._rad_per_px)
         phase_angle_rad = float(np.radians(phase_angle_deg))
         center_v, center_u = p.center_vu((data_size_v, data_size_u))
         prediction = self._render_prediction(phase_angle_rad)
@@ -405,11 +386,10 @@ class NavModelBodySimulated(NavModelBodyBase):
             extfov_shape=(model_img_full.shape[0], model_img_full.shape[1]),
             diameter_px=self._predicted_diameter_px,
         )
-        # Physical scale at the limb.  The sim FOV is a dummy flat FOV without a
-        # real angular scale, so the scale comes from the scene or the body's
-        # catalog radii.  It drives the limb emission rule and the shared
-        # phase-irregularity factor; at 0 that factor is 0 (the regular-body case).
-        self._km_per_pixel_at_limb = _km_per_pixel_at_limb(p, self._body_name, self._config)
+        # Physical scale at the limb: the body's range times the frame's angular scale.
+        # It drives the limb emission rule and the shared phase-irregularity factor; at 0
+        # that factor is 0 (the regular-body case).
+        self._km_per_pixel_at_limb = self._km_per_pixel
         self._metadata['phase_angle_deg'] = phase_angle_deg
         self._metadata['predicted_diameter_px'] = float(self._predicted_diameter_px)
         self._arc_inputs = BodyArcInputs(

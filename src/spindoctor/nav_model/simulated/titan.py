@@ -63,15 +63,13 @@ REQUIRED_SIM_PARAMS: tuple[str, ...] = (
     'center_u',
     'semi_a_px',
     'semi_b_px',
-    'km_per_pixel',
 )
 """Body parameters a simulated Titan scene must supply for a model to build.
 
 The center and the two image-plane semi-axes give the predicted disc; the pixel
-scale is what turns the configured atmosphere height (kilometers) into an
-envelope radius (pixels), and without it the envelope -- the outer bound of
-everything the fit samples -- would have to be invented.  A scene missing any
-of them gets no haze model, which is a legible absence rather than a
+scale, which the navigator view derives from the body's range and the frame's angular
+scale, turns the configured atmosphere height (kilometers) into an envelope radius
+(pixels).  A scene missing any of them gets no haze model, which is a legible absence rather than a
 degenerate feature.
 """
 
@@ -130,6 +128,8 @@ class NavModelTitanSimulated(NavModelTitan):
             beside the limb sits in the symmetry annulus whether it hides anything
             or not.
         sun: The scene's Sun, from ``obs.nav_params.sun``, which lights the body.
+        rad_per_px: The angle one frame pixel spans, in radians.
+        km_per_pixel: The km one pixel spans at the body.
         stars: The stars of the same navigator view; those
             brighter than the configured mask limit contribute a masked
             disc, mirroring the real model's catalog queries.
@@ -146,11 +146,15 @@ class NavModelTitanSimulated(NavModelTitan):
         *,
         sibling_bodies: list[IdealizedBody] | None = None,
         stars: list[IdealizedStar] | None = None,
+        rad_per_px: float,
+        km_per_pixel: float,
         sun: SceneSun | None = None,
         config: Config | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
         self._body_params = body_params
+        self._rad_per_px = rad_per_px
+        self._km_per_pixel = km_per_pixel
         self._sun = sun
         self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])
         self._stars: list[IdealizedStar] = list(stars or [])
@@ -196,6 +200,8 @@ class NavModelTitanSimulated(NavModelTitan):
                     sibling_bodies=siblings,
                     stars=stars,
                     sun=nav_params.sun,
+                    rad_per_px=nav_params.rad_per_px(),
+                    km_per_pixel=nav_params.body_km_per_pixel(index),
                     config=config,
                 )
             )
@@ -232,11 +238,13 @@ class NavModelTitanSimulated(NavModelTitan):
             _required(params.center_v, 'center_v') - PIXEL_CENTER_TO_CORNER_PX + margin_v,
             _required(params.center_u, 'center_u') - PIXEL_CENTER_TO_CORNER_PX + margin_u,
         )
-        km_per_px = _required(params.km_per_pixel, 'km_per_pixel')
+        km_per_px = self._km_per_pixel
         r_solid_px = _mean_semi_axis_px(params)
         r_env_px = r_solid_px + titan_config.atmosphere_height / km_per_px
         illumination_deg, phase_deg = params.light_angles(
-            self._sun, (int(self.obs.data_shape_v), int(self.obs.data_shape_u))
+            self._sun,
+            (int(self.obs.data_shape_v), int(self.obs.data_shape_u)),
+            self._rad_per_px,
         )
         theta_rad, axis_degenerate = self._symmetry_axis(
             r_solid_px=r_solid_px,

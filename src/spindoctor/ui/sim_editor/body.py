@@ -30,6 +30,7 @@ transit needs a moon or a shadow.
 """
 
 import copy
+import math
 import re
 import typing
 from collections.abc import Callable, Mapping
@@ -44,15 +45,19 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import (
-    ELLIPSOID_UNSUPPORTED_KEYS,
-    MESH_UNSUPPORTED_KEYS,
-    default_body_range_km,
+from spindoctor.sim.scene.fields import ELLIPSOID_UNSUPPORTED_KEYS, MESH_UNSUPPORTED_KEYS
+from spindoctor.sim.scene.idealized import (
+    BODY_SHAPE_KEYS,
+    DEFAULT_SHAPE_MODEL,
+    IdealizedBody,
+    body_km_per_pixel,
+    body_range_km,
 )
-from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS, DEFAULT_SHAPE_MODEL, IdealizedBody
 from spindoctor.sim.scene.rules_body import check_body_names_unique
+from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_PHOTOMETRIC_LAW,
@@ -62,7 +67,14 @@ from spindoctor.sim.scene.truth_body import (
 from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldRow, scrolled
 
-__all__ = ['BODY_SUB_PANELS', 'BodyPanel', 'body_effective_values', 'body_unavailable']
+__all__ = [
+    'BODY_SUB_PANELS',
+    'BodyPanel',
+    'body_effective_values',
+    'body_range_info',
+    'body_ranges_km',
+    'body_unavailable',
+]
 
 #: Each sub-panel's title and the body keys whose controls it holds.
 BODY_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -79,7 +91,6 @@ BODY_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
             'rotation_z',
             'sub_observer_lat_deg',
             'range_km',
-            'km_per_pixel',
             'anti_aliasing',
         ),
     ),
@@ -171,7 +182,7 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'center_v': typed.size_v / 2.0,
         'center_u': typed.size_u / 2.0,
         'semi_c_px': body.semi_axes_px()[2],
-        'range_km': default_body_range_km(index),
+        'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
     }
     override: dict[str, Any] = {}
@@ -182,6 +193,61 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
             override[scene_key(item)] = list(value) if isinstance(value, tuple) else value
     values['nav_override'] = override
     return values
+
+
+def body_ranges_km(scene: Mapping[str, Any]) -> list[float]:
+    """The range at which the renderer draws each of a scene's bodies.
+
+    A body that leaves its range out is drawn at the range resolved from the frame's scale.
+    While validation refuses the scene, the entry of such a body is NaN, since the
+    frame's scale cannot be resolved.
+
+    Parameters:
+        scene: A scene mapping.
+
+    Returns:
+        The ranges in km, one per entry of the scene's ``bodies`` list.
+    """
+    listed = scene.get('bodies') or []
+    try:
+        typed = parse_scene(scene)
+    except SimSceneValidationError:
+        return [
+            float(body['range_km']) if body.get('range_km') is not None else math.nan
+            for body in listed
+        ]
+    readout = scene_readout(typed)
+    return [body_range_km(typed, index, readout) for index in range(len(listed))]
+
+
+def body_range_info(scene: Mapping[str, Any], index: int) -> str:
+    """The size that a body's range gives, in words, for the label beside its range.
+
+    The text gives the km that one pixel spans at the range.  A body named in the
+    body-shape table also gets its diameter in pixels, from the mean of the table's radii.
+
+    Parameters:
+        scene: A scene mapping.
+        index: The body's position in the scene's ``bodies`` list.
+
+    Returns:
+        The text; empty when validation refuses the scene.
+    """
+    try:
+        typed = parse_scene(scene)
+    except SimSceneValidationError:
+        return ''
+    bodies = typed.bodies or ()
+    if index >= len(bodies):
+        return ''
+    km_per_pixel = body_km_per_pixel(typed, index, scene_readout(typed))
+    text = f'{km_per_pixel:.4g} km per pixel'
+    name = bodies[index].name
+    entry = None if name is None else DEFAULT_CONFIG.sky.body_shape.get(name.upper())
+    if entry is not None and entry.radii_km is not None:
+        diameter_px = 2.0 * sum(entry.radii_km) / len(entry.radii_km) / km_per_pixel
+        text = f'diameter {diameter_px:.4g} px, {text}'
+    return text
 
 
 def _reasons(
@@ -275,6 +341,12 @@ class BodyPanel:
         self.delete_button = QPushButton('Delete body')
         self.delete_button.clicked.connect(lambda: on_delete(self))
         layout.addWidget(self.delete_button)
+        #: The size that the body's range gives, shown beside the range's row.
+        self.range_info = QLabel()
+        self.range_info.setToolTip('The size that the range gives at the plate scale of the frame.')
+        range_layout = self.rows()['range_km'].layout()
+        assert range_layout is not None
+        range_layout.addWidget(self.range_info)
         self._owned = {key for _, keys in BODY_SUB_PANELS for key in keys}
         # The loaded body's keys that no control edits, kept as loaded.
         self._unowned: dict[str, Any] = {}
@@ -317,6 +389,7 @@ class BodyPanel:
     def load(self, scene: Mapping[str, Any]) -> None:
         """Show the scene's body in the controls."""
         self._load_body(self._body(scene))
+        self.range_info.setText(body_range_info(scene, self.index))
 
     def block(self) -> dict[str, Any]:
         """The body the controls describe, with each loaded key that no control edits."""
@@ -330,8 +403,9 @@ class BodyPanel:
         scene['bodies'][self.index] = self.block()
 
     def show_effective(self, scene: Mapping[str, Any]) -> None:
-        """Show the renderer's value of each unset key."""
+        """Show the renderer's value of each unset key, and the size that the range gives."""
         self._show_values(body_effective_values(scene, self.index))
+        self.range_info.setText(body_range_info(scene, self.index))
 
     def _show_values(self, values: Mapping[str, Any]) -> None:
         """Show the renderer's values in the unset rows."""
@@ -356,7 +430,9 @@ class BodyPanel:
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""
-        values = body_effective_values(self._scene(), self.index)
+        scene = self._scene()
+        values = body_effective_values(scene, self.index)
+        self.range_info.setText(body_range_info(scene, self.index))
         if values:
             self._show_values(values)
         else:

@@ -474,7 +474,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
             ring_system={
                 'planet': 'SATURN',
                 'range_km': 5600000.0,
-                'km_per_pixel': 677.0,
                 'geometry': {
                     'projection': 'perspective',
                     'center_v': 270.0,
@@ -632,7 +631,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                 },
                 # The moon sits in front of the ring (physical depths).
                 'range_km': 1000000.0,
-                'km_per_pixel': 1000.0,
                 'features': [
                     {
                         'name': 'RINGLET',

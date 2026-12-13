@@ -25,7 +25,7 @@ optics:
 spk_error:
   dv_px: 0.0
   du_px: 0.0
-  reference_range_km: 500000.0
+  reference_range_km: 2824000.0
 bodies:
   - name: RHEA
     center_v: 110.0
@@ -36,7 +36,7 @@ bodies:
     # The navigator's template shades Lambert, so the body does too and the
     # self-consistency floor carries no photometric mismatch.
     photometric_law: lambert
-    range_km: 500000.0
+    range_km: 2824000.0
 sun:
   illumination_angle: 25.0
   phase_angle: 30.0
