@@ -344,8 +344,11 @@ def render_single_body(
 
     Parameters:
         img: Image array to composite over in place.
-        body: The body, parsed by :func:`~spindoctor.sim.scene.validate.parse_body`.
-            Its centers and axes must be on the render grid.  Its
+        body: The body, parsed by :func:`~spindoctor.sim.scene.validate.parse_body`
+            and given the scene's light by
+            :meth:`~spindoctor.sim.scene.truth_body.LitBody.lit`, with the illumination
+            and phase angles the scene's Sun gives it.  Its centers and axes must be on
+            the render grid.  Its
             atmosphere's pixel lengths are converted here, through ``grid``.  Its
             surface texture and transit lengths stay in detector pixels, the unit of
             the detector grid on which the ellipsoid renderer lays out relief and
