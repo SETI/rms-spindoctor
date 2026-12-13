@@ -996,6 +996,8 @@ tuning and never will be: they are built from the navigator's own outputs,
 and fitting the image model to them would make navigator errors invisible
 by construction.
 
+.. _sim-report-known-gaps:
+
 Known gaps
 ----------
 
@@ -1075,6 +1077,32 @@ cannot close, it is recorded here rather than force-fitted:
    transient, and the Voyager GEOMED resampling interpolates most
    transients away.  Each catalog entry records its measurement and, for
    a zero, the unblocking condition.
+
+4. **Brightness in a pixel cut by a ramp.**  The renderer reads the brightness
+   of overlapping features once at the pixel center and averages only the
+   optical depth across the pixel (see :ref:`sim-ring-structure`).  Measured
+   against a 20,001-point integration across the pixel, for a ramp of optical
+   depth 1.0 at the pixel over a wide ringlet of optical depth 0.1, at a
+   viewing cosine and a Sun cosine of 0.5, the relative error in the pixel's
+   light is:
+
+   .. list-table::
+      :header-rows: 1
+
+      * - Ramp slope across the pixel
+        - Brightness factor 1.4 against 1.0
+        - Brightness factor 2.0 against 1.0
+      * - 0.2 per pixel
+        - 7e-5
+        - 1.2e-4
+      * - 1 per pixel
+        - 2e-3
+        - 3.4e-3
+      * - 2 per pixel
+        - 1.1e-2
+        - 2.0e-2
+
+   At cosines of 0.9 and 0.3 the errors stay within 6% of these.
 
 Example scenes
 ==============
