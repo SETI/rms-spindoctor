@@ -541,7 +541,7 @@ def test_a_kink_and_a_brightness_modulation_are_accepted_on_an_edge_or_a_wave(ki
 
 
 def test_a_brightness_modulation_on_a_gap_is_refused() -> None:
-    """A gap only removes optical depth from the features it cuts, so it refuses brightness."""
+    """A gap, which only removes optical depth, refuses a brightness variation."""
     structure = {'azimuthal': {'modulation': {'amplitude': 0.2}}}
     with pytest.raises(SimSceneValidationError, match='sets azimuthal on a gap'):
         validate_sim_params(_structure_scene('gap', structure))

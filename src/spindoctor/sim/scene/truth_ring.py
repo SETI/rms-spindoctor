@@ -511,7 +511,8 @@ class RingFeature(IdealizedRingFeature):
         "The feature's structure around the ring: an arc, clumps, kinks, and brightness "
         'variation. The renderer draws it and the navigator never sees it. An edge or a wave '
         'takes the kinks and the brightness variation only, and a gap takes an arc, clumps, '
-        'and kinks only, because a gap only removes optical depth from the features it cuts.',
+        'and kinks only, because a gap only removes optical depth from the features that it '
+        'cuts.',
         when_absent='the feature is uniform around the ring',
     )
 
@@ -583,9 +584,9 @@ class RingFeature(IdealizedRingFeature):
             return
         if self.kind == 'gap' and structure.azimuthal is not None:
             raise RuleError(
-                'sets azimuthal on a gap, which only removes optical depth from the '
-                'features it cuts, so its brightness is not its own to scale; set it on a '
-                'ringlet, envelope, or ramp',
+                'sets azimuthal on a gap; a gap only removes optical depth from the '
+                'features that it cuts, and the light inside it belongs to those features; '
+                'set azimuthal on a ringlet, envelope, or ramp',
                 at=('structure', 'azimuthal'),
                 reads=('kind', ('structure', 'azimuthal')),
             )
