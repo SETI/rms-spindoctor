@@ -667,12 +667,11 @@ sheet as a gap.
 
 The scene's ``sun`` section sets where the sunlight comes from. The rings and every body
 take their lighting from it, so all the bodies in a scene share one Sun. A body away from
-the center of the frame can see that Sun from a slightly different direction (see below). A
-scene that gives a body its own ``illumination_angle`` or ``phase_angle`` is refused.
-``illumination_angle`` is the direction of the light on the image, in degrees: 0 is from
-the top of the frame and 90 from the right.
-``phase_angle`` is the angle between the Sun and the camera, seen from the scene. Both
-default to 0, the Sun behind the camera.
+the center of the frame can see that Sun from a slightly different direction (see below).
+The section's ``illumination_angle`` is the direction of the light on the image, in
+degrees: 0 is from the top of the frame and 90 from the right. Its ``phase_angle`` is the
+angle between the Sun and the camera, seen from the scene. Both default to 0, the Sun
+behind the camera.
 
 The ``sun`` angles are those of a body at the center of the frame. A body that sets both
 ``range_km`` and ``km_per_pixel`` is lit as seen from where it stands, because the angle

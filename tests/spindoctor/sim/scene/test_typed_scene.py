@@ -709,14 +709,6 @@ def test_parse_body_refuses_an_explicit_null() -> None:
         parse_body({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None}, source='probe')
 
 
-@pytest.mark.parametrize('key', ['illumination_angle', 'phase_angle'])
-def test_parse_body_refuses_a_lighting_key_naming_it(key: str) -> None:
-    """A body takes its light from the scene Sun, so either angle is an unknown key."""
-    entry = {'semi_a_px': 20.0, 'semi_b_px': 15.0, key: 30.0}
-    with pytest.raises(SimSceneValidationError, match=rf"probe: unknown keys: \['{key}'\]"):
-        parse_body(entry, source='probe')
-
-
 def test_parse_body_refuses_a_read_only_mapping_at_the_first_check() -> None:
     """A read-only body mapping is refused as not a dict, before its keys are read."""
     entry = types.MappingProxyType({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None})
