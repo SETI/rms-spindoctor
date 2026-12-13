@@ -54,6 +54,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
 __all__ = [
     'RingEdgeWave',
     'RingInclinationMode',
+    'RingKink',
     'RingOrbit',
     'RingOrbitMode',
     'compute_antialiasing_shade',
@@ -62,9 +63,25 @@ __all__ = [
     'compute_edge_wave_dr',
     'compute_orbit_heights',
     'compute_orbit_radii',
+    'longitude_sigma',
     'ring_length_px',
     'ring_orbit',
 ]
+
+# The full width at half maximum of a Gaussian, in standard deviations.
+_FWHM_PER_SIGMA = 2.0 * math.sqrt(2.0 * math.log(2.0))
+
+
+def longitude_sigma(fwhm_deg: float) -> float:
+    """The standard deviation, in radians, of a longitude Gaussian of a given FWHM.
+
+    Parameters:
+        fwhm_deg: The full width at half maximum, in degrees.
+
+    Returns:
+        The standard deviation in radians; 0 when the width is so small that it underflows.
+    """
+    return math.radians(float(fwhm_deg)) / _FWHM_PER_SIGMA
 
 
 def _edge_eccentricity(*, a: float, ae: float) -> float:
@@ -303,6 +320,25 @@ class RingEdgeWave:
 
 
 @dataclass(frozen=True)
+class RingKink:
+    """A Gaussian radial displacement of an orbit's edge at one longitude.
+
+    The edge moves by ``amp * exp(-0.5 * (dlam / sigma) ** 2)``, where ``dlam`` is the
+    longitude difference from ``lam``, wrapped into [-pi, pi).  Only the image side sets
+    kinks, as with the inclination modes; the navigator side never does.
+
+    Parameters:
+        lam: The longitude of the center, in radians (ring-plane frame).
+        sigma: The Gaussian's standard deviation in longitude, in radians.
+        amp: The radial displacement at the center, in the orbit's radial units.
+    """
+
+    lam: float
+    sigma: float
+    amp: float
+
+
+@dataclass(frozen=True)
 class RingOrbit:
     """A ring feature's full orbit model: mode-1 ellipse plus perturbations.
 
@@ -332,6 +368,8 @@ class RingOrbit:
             inclination modes out.
         height_per_radius: The further radial shift per unit of height and of the
             edge's radius, which a perspective view adds, in inverse radial units.
+        kinks: Localized radial displacements of the edge.  The image side sets them from
+            the feature's planted structure, and the navigator side leaves them empty.
     """
 
     a: float
@@ -343,6 +381,7 @@ class RingOrbit:
     inclination_modes: tuple[RingInclinationMode, ...] = ()
     height_to_radius: float = 0.0
     height_per_radius: float = field(default=0.0, kw_only=True)
+    kinks: tuple[RingKink, ...] = field(default=(), kw_only=True)
 
     def widened(self, dr: float) -> RingOrbit:
         """The same orbit shape displaced outward by ``dr`` radial units.
@@ -379,6 +418,7 @@ class RingOrbit:
             ae=self.ae * factor,
             modes=tuple(replace(m, amp=m.amp * factor) for m in self.modes),
             inclination_modes=tuple(replace(m, amp=m.amp * factor) for m in self.inclination_modes),
+            kinks=tuple(replace(k, amp=k.amp * factor) for k in self.kinks),
             height_per_radius=self.height_per_radius / factor,
             edge_wave=(
                 None
@@ -531,7 +571,8 @@ def compute_orbit_radii(
     The mode-1 precessing ellipse (exact conic form) minus each radial
     mode's ``amp * cos(m * (lam - peri(t)))`` (``amp * cos(peri(t))`` for a
     breathing mode), plus the edge wave's downstream perturbation when the
-    orbit carries one, plus ``z * (height_to_radius * sin(lam) +
+    orbit carries one, plus each kink's Gaussian displacement, plus
+    ``z * (height_to_radius * sin(lam) +
     height_per_radius * r)`` for the edge's height ``z`` and the radius ``r`` before
     that term, when either coefficient is not 0.  All longitudes
     -- ``lam``, the pericenters, the nodes, the wave's launch longitude --
@@ -573,6 +614,9 @@ def compute_orbit_radii(
         r -= term
     if orbit.edge_wave is not None:
         r += compute_edge_wave_dr(lam, orbit.edge_wave, a=orbit.a)
+    for kink in orbit.kinks:
+        dlam = np.mod(lam - kink.lam + math.pi, 2.0 * math.pi) - math.pi
+        r += kink.amp * np.exp(-0.5 * (dlam / kink.sigma) ** 2)
     shifted = orbit.height_to_radius != 0.0 or orbit.height_per_radius != 0.0
     if orbit.inclination_modes and shifted:
         heights = compute_orbit_heights(lam, orbit, epoch=epoch, time=time)

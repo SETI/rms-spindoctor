@@ -15,7 +15,7 @@ incomplete.  A UCAC4 star's Johnson V is the navigator's own
 Galaxies are left out, and doubles and stars without a proper motion are kept.  The
 patches are pooled in bins of galactic latitude, and the pooled cumulative densities
 from :data:`FIT_MIN_V` to :data:`FIT_MAX_V`, the range where UCAC4 is complete, are
-fitted with the latitude law of :func:`~spindoctor.sim.scene.truth.sky_counts_law`:
+fitted with the latitude law of :func:`~spindoctor.sim.scene.truth_sky.sky_counts_law`:
 ``a`` and ``b`` each grow linearly with ``log10(1 / sin |lat|)``, which stops growing at
 a cap latitude near the plane.  The fit is a least-squares fit of log10 of the density,
 so every fitted magnitude weighs the same, and each latitude bin's model is the
@@ -83,7 +83,7 @@ from util.star_photometry.frame_measure import (
 
 from spindoctor.nav_model.stars.catalog.catalog_helpers import ucac4_johnson_photometry
 from spindoctor.obs import ObsCassiniISS, ObsNewHorizonsLORRI, ObsSnapshotInst
-from spindoctor.sim.scene.truth import (
+from spindoctor.sim.scene.truth_sky import (
     SKY_COUNTS_LATITUDE_LAW,
     SkyCountsLatitudeLaw,
     sky_counts_law,

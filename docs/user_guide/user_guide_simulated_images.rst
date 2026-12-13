@@ -184,10 +184,21 @@ this body's hills have an RMS height of 0.2 percent of its radius:
 Only ellipsoid bodies use the key. A body whose shape model is a polyhedral mesh
 refuses it, because the mesh already carries its own relief.
 
-Each ring feature has a tab of its own, with three pages: Feature, Orbit, and Errors.
-The first feature's tab has a fourth page, Ring system, for the settings shared by every
+Each ring feature has a tab of its own, with four pages:
+
+- Feature: the feature's kind, name, optical depth, brightness, and thickness, and the
+  settings of its radial profile.
+- Orbit: its semimajor axis, eccentricity, and modes.
+- Errors: the error planted in its orbit and the orbit uncertainty given to the
+  navigator.
+- Structure: how it varies around the ring, with an arc, clumps, kinks, and its own
+  brightness variation and spokes. The navigator is not told about any of it.
+
+The first feature's tab has a fifth page, Ring system, for the settings shared by every
 feature: the ring plane's geometry, its range and scale, its planet, the azimuthal
-structure, and the moonlets. The planet row offers the scene's bodies. The Feature page lists the radial profile settings of
+structure, and the moonlets. The planet row offers the scene's bodies.
+
+The Feature page lists the radial profile settings of
 every kind of feature. The ones that the feature's kind does not take are grayed out,
 and the tooltip lists the kinds that take them. A setting stays set when you change the
 kind, and the tab shows why the scene is refused until you clear it. If the new kind needs a
@@ -230,6 +241,29 @@ file sets it with the ``star_smear`` key:
 
 The navigator is told the smear, as it would be told the spacecraft's pointing motion, and
 predicts each star as a streak too. The stars of the background sky are not smeared.
+
+The background sky
+==================
+
+A scene's ``sky_counts`` section adds background stars that the navigator is not told about.
+The number of stars depends on the galactic latitude of the field: a field near the plane of
+the Milky Way holds about 790 stars per square degree brighter than magnitude 14, a field
+at latitude 30 degrees holds about 190, and a field at the galactic pole holds about 80.
+The ``galactic_latitude_deg`` key gives the latitude of the field, from 0 to 90 degrees,
+and the simulator draws the stars at the count that the latitude gives. The count is the
+same north and south of the plane, so a field at latitude -30 degrees takes the value 30:
+
+.. code-block:: yaml
+
+   sky_counts:
+     galactic_latitude_deg: 15.0
+
+A scene that leaves the key out gets the count at latitude 30 degrees. Instead of the
+latitude, a scene may set the two constants of the count law, ``a`` and ``b``. A scene
+that sets the latitude together with ``a`` or ``b`` is refused. Keep the latitude to
+follow the fitted law, or remove it and set both constants. The ``density_factor`` key
+scales whichever count applies. The editor's background sky group has a row for the
+latitude.
 
 The camera's own defaults
 =========================
