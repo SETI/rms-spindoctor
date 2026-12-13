@@ -33,8 +33,9 @@ clearance from the limb and the terminator, the same hidden-pixel rules, and the
 clipping test.  A planet frame is fitted over its lit pixels at least 0.25 in both
 cosines, clear of the limb, with the pixels the main rings cover or shadow left out.
 
-``measure`` writes the record, ``filter_photometry.json``.  It runs four worker
-processes, the most the holdings share serves.
+``measure`` writes the record, ``filter_photometry.json``.  It runs three worker
+processes, and each worker measures one frame and exits, so that a worker's memory
+cannot grow from frame to frame.
 """
 
 from __future__ import annotations
@@ -581,7 +582,9 @@ def main() -> None:
     chosen = json.loads(frames_path.read_text())
     items = chosen['moons'] + chosen['planets']
     items = items if args.limit is None else items[: args.limit]
-    with ProcessPoolExecutor(max_workers=4, mp_context=get_context('spawn')) as pool:
+    with ProcessPoolExecutor(
+        max_workers=3, mp_context=get_context('spawn'), max_tasks_per_child=1
+    ) as pool:
         measured = list(pool.map(measure_frame, items, chunksize=1))
     record = build_record(measured)
     record['code_commit'] = provenance.commit
