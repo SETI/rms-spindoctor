@@ -89,11 +89,14 @@ class Issue:
         path: The dotted key path of the value, with ``[n]`` for a list item; empty
             for the file as a whole.
         message: What is wrong.
+        reads: The dotted key path of each other key that the problem depends on, when a
+            rule compares keys; empty otherwise.  Not part of the written line.
     """
 
     source: str
     path: str
     message: str
+    reads: tuple[str, ...] = ()
 
     def __str__(self) -> str:
         """The problem as one line: ``source: path: message``."""
@@ -548,7 +551,8 @@ class _Reporter:
         if not any(sources):
             sources = [self.origin(keys) for keys in found.named or [found.keys]]
         label = ', '.join(dict.fromkeys(sources))
-        return Issue(label, format_key_path(self._raw, found.keys), message)
+        reads = tuple(format_key_path(self._raw, keys) for keys in found.reads)
+        return Issue(label, format_key_path(self._raw, found.keys), message, reads)
 
     def _last_origin(self, paths: Sequence[KeyPath]) -> str:
         """The source that set or removed a value at one of ``paths`` last.

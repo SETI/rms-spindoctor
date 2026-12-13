@@ -145,7 +145,7 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
     try:
         scene = parse(Scene, raw, source=source)
     except SchemaError as exc:
-        raise SimSceneValidationError(str(exc)) from exc
+        raise SimSceneValidationError(str(exc), exc.issues) from exc
     check_scene_camera(scene, source=source)
     check_instrument_config(
         scene.instrument_config,
@@ -191,7 +191,7 @@ def parse_body(raw: dict[str, Any], *, source: str = 'body') -> Body:
     try:
         return parse(Body, raw, source=source)
     except SchemaError as exc:
-        raise SimSceneValidationError(str(exc)) from exc
+        raise SimSceneValidationError(str(exc), exc.issues) from exc
 
 
 def _refuse_non_file_values(raw: Mapping[str, Any], *, source: str) -> bool:
@@ -281,13 +281,19 @@ def _refuse_non_file_value(value: Any, path: str, *, source: str) -> bool:
         for index, item in enumerate(value):
             found |= _refuse_non_file_value(item, f'{path}[{index}]', source=source)
     elif isinstance(value, tuple | set | frozenset):
-        raise SimSceneValidationError(
-            f'{source}: {path}: expected a list, got {describe_value(value)}'
+        raise SimSceneValidationError.for_key(
+            source,
+            f'{path}: expected a list, got {describe_value(value)}',
+            at=path,
+            reads=[path],
         )
     elif value is not None and not isinstance(value, str | int | float | bool | datetime.date):
-        raise SimSceneValidationError(
-            f'{source}: {path}: expected a mapping, a list, a string, a number, or a '
-            f'boolean, got {describe_value(value)}'
+        raise SimSceneValidationError.for_key(
+            source,
+            f'{path}: expected a mapping, a list, a string, a number, or a '
+            f'boolean, got {describe_value(value)}',
+            at=path,
+            reads=[path],
         )
     return found
 

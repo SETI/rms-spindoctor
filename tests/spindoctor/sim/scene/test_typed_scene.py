@@ -8,6 +8,7 @@ and that the generated reference lists every typed key under its block.
 """
 
 import dataclasses
+import pickle
 import re
 import types
 from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
@@ -886,3 +887,31 @@ def test_body_shape_attributes_in_a_nav_override_need_a_name_too() -> None:
     del scene['bodies'][0]['name']
     with pytest.raises(SimSceneValidationError, match=r'bodies\[0\]\.albedo_variation.*a name'):
         parse_scene(scene, source='probe')
+
+
+def test_a_refusal_by_a_dataclass_rule_carries_the_key_and_the_keys_it_reads() -> None:
+    """A status that disagrees with the tier gives issues with the paths at fault and read."""
+    scene = frame_scene(expected={'status': 'failed', 'confidence_tier': 'high'})
+    with pytest.raises(SimSceneValidationError, match='disagree') as caught:
+        parse_scene(scene, source='probe')
+    issue = caught.value.issues[0]
+    assert issue.path == 'expected.confidence_tier'
+    assert set(issue.reads) == {'expected.status', 'expected.confidence_tier'}
+
+
+def test_a_refusal_by_a_scene_rule_carries_the_key_and_the_keys_it_reads() -> None:
+    """A binning the camera does not list gives the paths at fault and read."""
+    scene = frame_scene(detector={'binning': 8})
+    with pytest.raises(SimSceneValidationError, match='not a cataloged readout') as caught:
+        parse_scene(scene, source='probe')
+    issue = caught.value.issues[0]
+    assert issue.path == 'detector.binning'
+    assert set(issue.reads) == {'detector.binning', 'instrument'}
+
+
+def test_a_refusal_keeps_its_text_and_issues_through_pickle() -> None:
+    """A refusal sent between processes arrives with the same message and issues."""
+    error = SimSceneValidationError.for_key('probe', 'broken', at='a.b', reads=['c'])
+    copy = pickle.loads(pickle.dumps(error))
+    assert str(copy) == 'probe: broken'
+    assert copy.issues == error.issues
