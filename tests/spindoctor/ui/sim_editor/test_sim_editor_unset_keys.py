@@ -31,6 +31,7 @@ except (ImportError, OSError) as exc:
 
 
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
+from spindoctor.sim.scene.truth import sky_counts_law
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 
@@ -187,3 +188,14 @@ def test_a_galactic_latitude_loads_and_stays_in_the_scene(qapp: QApplication) ->
     rows = model._sky_counts_panel.controls.all_rows()
     assert rows['galactic_latitude_deg'].value() == 45.0
     assert model.sim_params == scene
+
+
+def test_a_galactic_latitude_shows_its_law_in_the_unset_a_and_b(qapp: QApplication) -> None:
+    """With a latitude set, the unset a and b controls show the law at that latitude."""
+    model = _loaded(
+        {**_FRAME_300_BY_400, 'random_seed': 42, 'sky_counts': {'galactic_latitude_deg': 45.0}}
+    )
+    rows = model._sky_counts_panel.controls.all_rows()
+    a, b = sky_counts_law(45.0)
+    assert rows['a']._shown_value() == pytest.approx(a, abs=0.01)
+    assert rows['b']._shown_value() == pytest.approx(b, abs=0.01)

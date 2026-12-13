@@ -251,7 +251,8 @@ out.
                                      square degree, density_factor multiplier,
                                      diffuse_e_per_px flat floor,
                                      galactic_latitude_deg (0-90) in place of
-                                     a and b (setting both is refused)
+                                     a and b (it cannot be combined with
+                                     either a or b)
   expected         (mapping, opt)    the scene's expected navigation outcome
                                      (status success|failed|conflicted,
                                      optional confidence_tier, left out to
