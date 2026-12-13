@@ -525,7 +525,9 @@ def test_an_arc_or_clump_on_an_edge_or_a_wave_is_refused(
     kind: str, structure: dict[str, Any]
 ) -> None:
     """An arc or a clump cannot select a part of an edge or a wave."""
-    with pytest.raises(SimSceneValidationError, match=f'on a {kind}, which is one edge'):
+    with pytest.raises(
+        SimSceneValidationError, match=f'on a {kind}, a single edge or a wave train'
+    ):
         validate_sim_params(_structure_scene(kind, structure))
 
 
