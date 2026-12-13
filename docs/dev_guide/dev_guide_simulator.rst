@@ -4475,11 +4475,13 @@ frame that the modes and moonlets use.
   another feature's spokes. The spoke radii are ring-plane pixels, as in the ring system
   block.
 
-Which kinds take which keys follows what the keys mean. A ringlet, gap, envelope, and
-ramp take all of them: a gap's arc cuts the sheet only inside the arc, an envelope's arc
-and clumps weight its Gaussian or tabulated profile, and a ramp's weight multiplies both
-the optical depth at each pixel and the slope that its sloped band integrates across the
-pixel. An edge and a wave are one edge, or a train launched from one, so they have no extent
+Which kinds take which keys follows what the keys mean. A ringlet, envelope, and ramp
+take all of them: an envelope's arc and clumps weight its Gaussian or tabulated profile,
+and a ramp's weight multiplies both the optical depth at each pixel and the slope that its
+sloped band integrates across the pixel. A gap takes an arc, clumps, and kinks, so its arc
+cuts the sheet only inside the arc, and it refuses ``azimuthal``, because a gap
+only removes optical depth from the features it cuts, so its brightness is not its own to scale.
+An edge and a wave are one edge, or a train launched from one, so they have no extent
 to select a part of. They take kinks and ``azimuthal`` and refuse an arc and clumps.
 
 The renderer applies the weight of the arc and the clumps in one place, the
@@ -5530,8 +5532,8 @@ arc (``lon_start_deg``, ``lon_end_deg``, ``lon_taper_deg``), adds Gaussian clump
 optical depth (``clumps``, each ``{lam_deg, fwhm_deg, tau_gain}``), displaces its edges
 with Gaussian kinks (``kinks``, each ``{lam_deg, fwhm_deg, amp_px | amp_km}``), and
 scales its light with its own ``azimuthal`` block, which takes the ``modulation`` and
-``spokes`` keys above. A ringlet, gap, envelope, or ramp takes all of it, and an edge or
-a wave takes the kinks and ``azimuthal`` only. :ref:`sim-ring-structure` describes the
+``spokes`` keys above. A ringlet, envelope, or ramp takes all of it, a gap takes everything
+but ``azimuthal``, and an edge or a wave takes the kinks and ``azimuthal`` only. :ref:`sim-ring-structure` describes the
 renderer's treatment.
 
 **The planet (idealized).** ``planet`` gives the name of the body the rings

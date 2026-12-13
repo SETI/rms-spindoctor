@@ -540,6 +540,25 @@ def test_a_kink_and_a_brightness_modulation_are_accepted_on_an_edge_or_a_wave(ki
     assert validate_sim_params(scene) is scene
 
 
+def test_a_brightness_modulation_on_a_gap_is_refused() -> None:
+    """A gap only removes optical depth from the features it cuts, so it refuses brightness."""
+    structure = {'azimuthal': {'modulation': {'amplitude': 0.2}}}
+    with pytest.raises(SimSceneValidationError, match='sets azimuthal on a gap'):
+        validate_sim_params(_structure_scene('gap', structure))
+
+
+def test_an_arc_clumps_and_kinks_are_accepted_on_a_gap() -> None:
+    """A gap takes an arc, clumps, and kinks, which change where it empties the sheet."""
+    structure = {
+        'lon_start_deg': 10.0,
+        'lon_end_deg': 90.0,
+        'clumps': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'tau_gain': 1.0}],
+        'kinks': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'amp_px': 1.0}],
+    }
+    scene = _structure_scene('gap', structure)
+    assert validate_sim_params(scene) is scene
+
+
 def test_one_end_of_an_arc_is_refused() -> None:
     """An arc needs both its start and its end."""
     scene = _structure_scene('ringlet', {'lon_start_deg': 10.0})

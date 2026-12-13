@@ -510,7 +510,8 @@ class RingFeature(IdealizedRingFeature):
         'truth',
         "The feature's structure around the ring: an arc, clumps, kinks, and brightness "
         'variation. The renderer draws it and the navigator never sees it. An edge or a wave '
-        'takes the kinks and the brightness variation only.',
+        'takes the kinks and the brightness variation only, and a gap takes an arc, clumps, '
+        'and kinks only, because a gap only removes optical depth from the features it cuts.',
         when_absent='the feature is uniform around the ring',
     )
 
@@ -571,15 +572,23 @@ class RingFeature(IdealizedRingFeature):
         self._check_outer_orbit_stays_outside(unit, delta_a, delta_ae)
 
     def _check_structure(self) -> None:
-        """Refuse an arc or a clump on an edge or a wave, and a kink in the other unit.
+        """Refuse structure a kind cannot show, and a kink in the other unit.
 
         Raises:
-            RuleError: If an edge or a wave sets an arc or clumps, or a kink gives its
-                amplitude in the unit the orbit does not use.
+            RuleError: If an edge or a wave sets an arc or clumps, a gap sets a brightness
+                variation, or a kink gives its amplitude in the unit the orbit does not use.
         """
         structure = self.structure
         if structure is None:
             return
+        if self.kind == 'gap' and structure.azimuthal is not None:
+            raise RuleError(
+                'sets azimuthal on a gap, which only removes optical depth from the '
+                'features it cuts, so its brightness is not its own to scale; set it on a '
+                'ringlet, envelope, or ramp',
+                at=('structure', 'azimuthal'),
+                reads=('kind', ('structure', 'azimuthal')),
+            )
         if self.kind in _KINDS_WITHOUT_ARCS:
             for key in ('lon_start_deg', 'clumps'):
                 if getattr(structure, key) is not None:

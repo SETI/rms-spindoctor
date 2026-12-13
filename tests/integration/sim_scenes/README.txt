@@ -603,9 +603,9 @@ plane from the ascending node.
   structure             lon_start_deg, lon_end_deg (an arc, prograde from the
                         start to the end, spanning more than 0 and fewer
                         than 360 degrees), lon_taper_deg (a raised-cosine ramp at each
-                        end), and the lists below; a ringlet, gap, envelope,
-                        or ramp takes all of it, and an edge or a wave takes
-                        only kinks and azimuthal
+                        end), and the lists below; a ringlet, envelope,
+                        or ramp takes all of it, a gap takes all but azimuthal,
+                        and an edge or a wave takes only kinks and azimuthal
   structure.clumps[]    lam_deg, fwhm_deg, tau_gain (at least -1; the feature's
                         optical depth is multiplied by one plus the gain times
                         the clump's Gaussian)
