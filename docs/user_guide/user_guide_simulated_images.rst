@@ -326,7 +326,7 @@ the scene plants an offset. Until then you cannot drag an object on the picture,
 because it shows the earlier scene; the object's tab still edits it. Once an edit
 makes the scene valid again, the preview redraws as usual.
 
-When an edit leaves a value that you set refused, such as a binning that a newly chosen
+When an edit makes a value that you set invalid, such as a binning that a newly chosen
 camera does not offer, the editor keeps the value and marks its row: the label turns red
 and the tooltip gives the reason. A refusal that compares two settings marks both rows. A
 list entry that is refused, such as a transit that lacks both a moon and a shadow, is marked
