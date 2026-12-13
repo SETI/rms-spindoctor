@@ -590,6 +590,15 @@ def test_a_ramp_feature_modulation_changes_only_the_ramps_brightness() -> None:
     np.testing.assert_array_equal(modulated.transmission, plain.transmission)
 
 
+def test_a_ramp_feature_modulation_scales_the_ramps_intensity() -> None:
+    """At the modulation's peak the ramp's light is the factor times the plain ramp's."""
+    plain = _render_features([_ramp()])
+    modulated = _render_features([_ramp(structure=_FEATURE_MODULATION)])
+    probe = _probe(0.0, 20.0)
+    assert plain.intensity[probe] > 0.0
+    assert modulated.intensity[probe] == pytest.approx(1.4 * plain.intensity[probe], rel=1e-12)
+
+
 def test_an_empty_structure_renders_the_feature_it_decorates() -> None:
     """An empty structure draws the same maps as an omitted one."""
     plain = _render_features([_feature()])
