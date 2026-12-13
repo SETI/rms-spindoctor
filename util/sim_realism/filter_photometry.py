@@ -69,8 +69,12 @@ BOOTSTRAP_SAMPLES = 1000
 DEFAULT_BAND_WAVENUMBER = 8.0
 """The simulator's band wavenumber when a scene leaves it out."""
 
-BAND_WAVENUMBER_GRID: tuple[float, ...] = tuple(float(w) for w in range(4, 25))
-"""The wavenumbers the fit tries, from broad bands to the narrow belts of Jupiter."""
+BAND_WAVENUMBER_GRID: tuple[float, ...] = tuple(float(w) for w in range(1, 25))
+"""The wavenumbers the fit tries, from a pole-to-pole trend to the narrow belts of Jupiter.
+
+Wavenumbers 1 and 2 are a north-south trend and a pole-to-equator trend, so a frame whose
+best fit is one of them has its strongest latitude structure on that scale.
+"""
 
 # A fit that kept fewer of the bootstrap samples than this share reports no error.
 _MIN_VALID_SHARE = 0.9

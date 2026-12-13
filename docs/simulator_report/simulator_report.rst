@@ -1028,7 +1028,7 @@ offset of ``CL1+VIO`` is given without an error, for the same reason as above.  
 positive, between 0.026 and 0.044, and each lies within 1.4 errors of zero.
 
 *Band contrast.*  The amplitude is the semi-amplitude of the factor
-``1 + A cos(w * lat + phi)`` fitted to a frame, with ``w`` searched over the integers 4 to 24.
+``1 + A cos(w * lat + phi)`` fitted to a frame, with ``w`` searched over the integers 1 to 24.
 The tables give the median over frames of the amplitude at each frame's best ``w``, the
 range of the best ``w``, and the median amplitude with ``w`` held at 8.  The errors are
 resamples of the frames.  The best ``w`` is chosen as the frame's smallest residual, so

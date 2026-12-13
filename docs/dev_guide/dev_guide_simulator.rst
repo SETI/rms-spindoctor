@@ -8040,8 +8040,8 @@ and wide-angle cameras are fitted apart.
 body's shading, with ``lat`` the squashed latitude.  The survey fits that form to the
 planet's lit pixels.  The shading is a quadratic polynomial in the cosines of incidence
 and emission, so limb darkening does not count as bands.  The fit alternates between the
-shading and the band factor, and it is repeated for each integer wavenumber ``w`` from 4
-to 24.  The record keeps the wavenumber with the smallest residual and the amplitude at
+shading and the band factor, and it is repeated for each integer wavenumber ``w`` from 1
+to 24; ``w`` of 1 and 2 are a north-south trend and a pole-to-equator trend.  The record keeps the wavenumber with the smallest residual and the amplitude at
 that wavenumber, and also the amplitude with ``w`` held at 8, the value used when a scene
 leaves the wavenumber out.  The pixels counted are clear of the limb by 6 px, have both
 cosines at least 0.25, and lie outside the pixels covered or shadowed by the main rings
