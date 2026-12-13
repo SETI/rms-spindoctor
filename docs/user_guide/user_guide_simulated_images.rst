@@ -186,11 +186,12 @@ refuses it, because the mesh already carries its own relief.
 
 Each ring feature has a tab of its own, with four pages: Feature, Orbit, Errors, and
 Structure. The Structure page limits the feature to an arc, adds clumps of optical depth,
-kinks its edges, and varies its brightness around the ring, with spokes if you want them.
-An edge or a wave takes the kinks and its own brightness variation and spokes, but not an
-arc or clumps, because each is one edge, or a train from one edge, and an arc or clumps
-need a stretch of ring to select. A gap takes everything but the brightness variation, because the light inside a
-gap belongs to the features that it cuts. The navigator is not told about any of it.
+kinks its edges, varies its brightness around the ring, and draws spokes on it. An edge or
+a wave takes kinks, a brightness variation, and spokes, but not an arc or clumps: it is a
+single edge, or a train of waves launched from one, so it has no radial band for an arc or
+a clump to select. A gap takes an arc, clumps, and kinks, but not a brightness variation
+or spokes, because the light inside a gap belongs to the features that it cuts. The
+navigator is not told about any of it.
 The first feature's tab has a fifth page, Ring system, for the settings shared by every
 feature: the ring plane's geometry, its range and scale, its planet, the azimuthal
 structure, and the moonlets. The planet row offers the scene's bodies. The Feature page lists the radial profile settings of
