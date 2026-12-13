@@ -4317,7 +4317,8 @@ Planted orbit error and the navigable subset
 --------------------------------------------
 
 A feature's truth-side ``orbit_error`` (``delta_a_px``, ``delta_ae_px``,
-``delta_long_peri_deg``) displaces the *rendered* feature off the catalog
+``delta_long_peri_deg``, and the hidden modes and edge wave described under
+:ref:`sim-ring-system`) displaces the *rendered* feature off the catalog
 orbit the navigator predicts from -- planted radial model error, the ring
 analog of the body ephemeris-error axis. Real ring features are misplaced
 relative to their published orbit solutions in exactly this way. The
@@ -5492,8 +5493,10 @@ holds and the prediction leaves out.
 
 **Lengths in km.** Each ring-plane length that a catalog supplies has a km twin of its
 ``_px`` key: ``a_km``, ``ae_km``, a radial or inclination mode's ``amp_km``,
-``width_km``, ``orbit_error``'s ``delta_a_km`` and ``delta_ae_km``, and
-``declared_orbit_sigma``'s ``sigma_a_km`` and ``sigma_ae_km``. A block sets at most
+``width_km``, ``orbit_error``'s ``delta_a_km``, ``delta_ae_km``, and extra-mode
+``amp_km``, ``shape_error``'s ``delta_width_km``, ``delta_fwhm_km``, and
+``delta_offset_km``, and ``declared_orbit_sigma``'s ``sigma_a_km`` and ``sigma_ae_km``.
+A block sets at most
 one key of each pair. The ring system's ``km_per_pixel`` turns km into ring-plane
 pixels, so a system that gives a length in km sets ``km_per_pixel``, and
 ``range_km`` with it. An orbit's radial lengths take the unit of its semimajor
@@ -5531,17 +5534,50 @@ scene's ``ring_epoch``. The catalog gives orbits only, so the caller chooses the
 optical depths and the sheets a gap is cut from. The ``dense_rings`` scene
 ``huygens_gap_catalog`` is written this way.
 
-**Planted orbit error.** A feature's truth-side ``orbit_error`` map
-(``delta_a_px``, ``delta_ae_px``, ``delta_long_peri_deg``) displaces the
-*rendered* feature while the navigator predicts from the catalog orbit, so
-features are misplaced relative to the model exactly as real ring features
-are relative to their published orbit solutions -- the ring analog of the
-body ephemeris-error axis. The idealized ``declared_orbit_sigma``
-(``sigma_a_px``, ``sigma_ae_px``, ``sigma_long_peri_deg``) is the
-uncertainty the navigator is entitled to know; the drawn error values never
-cross the boundary. Per-feature ``albedo`` and ``phase_g`` (the
-Henyey-Greenstein asymmetry; negative backscatters, positive
-forward-scatters) are photometric truth.
+**Planted orbit error and shape error.** A feature's truth-side ``orbit_error`` and
+``shape_error`` blocks draw the feature differently from the catalog the navigator
+predicts from, so a feature is misplaced and misshapen relative to the model as real ring
+features are relative to their published solutions: the ring analog of the body
+ephemeris-error axis. The renderer applies both, and the information boundary drops both
+with every other truth key, so the navigator's view of the scene and its predicted feature
+hold only the catalog.
+
+``orbit_error`` displaces and reshapes the orbit. ``delta_a_px``, ``delta_ae_px``, and
+``delta_long_peri_deg`` shift the mode-1 ellipse. ``extra_modes`` lists radial modes with
+the keys of a catalog mode (``m``, ``amp_px`` or ``amp_km``, ``peri_deg``,
+``pattern_speed_deg_per_day``); the renderer draws them after the catalog's modes, so a
+hidden ``m = 7`` mode rides on whatever the catalog holds. ``edge_wave`` takes the keys of
+the catalog edge wave and replaces it in the drawn orbit; a feature whose catalog lacks an
+edge wave draws this one. A band's outer edge, whether it is the orbit widened by
+the width or its own ``outer_orbit``, takes the same shift, extra modes, and wave. The
+drawn semimajor axis stays positive, the drawn eccentric amplitude stays below it, and
+the drawn orbit, at the scene's time, stays at a positive radius under every kink, extra
+mode, and wave. A scene that breaks one of these is refused at validation.
+
+``shape_error`` changes the radial shape that the layout draws:
+
+- ``delta_tau`` is added to the optical depth of a feature of any kind, and the drawn
+  optical depth stays at least zero.
+- ``delta_width_px`` or ``delta_width_km`` is added to the width of a ringlet, a gap, or
+  a ramp, and the drawn width stays above zero. A scene that sets it on a band that gives
+  its outer edge as an ``outer_orbit`` (the two orbits set that width), on an edge, or on a
+  wave (neither draws a band) is refused.
+- ``delta_fwhm_px`` or ``delta_fwhm_km`` is added to the full width at half maximum of a
+  Gaussian envelope, which stays above zero.
+- ``profile_errors`` lists one entry per sample of a tabulated envelope, each with
+  ``delta_offset_px`` or ``delta_offset_km`` and ``delta_level``. The drawn offsets still
+  increase, and the drawn levels stay at least zero with one above zero.
+
+Every error takes the unit in which the feature gives the length it changes: an orbit in
+km takes ``delta_a_km``, ``delta_ae_km``, and extra modes with ``amp_km``; a width in km
+takes ``delta_width_km``; a profile in km takes ``delta_offset_km``. An error in the other
+unit is refused. The catalog width and profile stay what the navigator reads.
+
+The idealized ``declared_orbit_sigma`` (``sigma_a_px``, ``sigma_ae_px``,
+``sigma_long_peri_deg``) is the uncertainty the navigator is entitled to know; the drawn
+error values never cross the boundary. Per-feature ``albedo`` and ``phase_g`` (the
+Henyey-Greenstein asymmetry; negative backscatters, positive forward-scatters) are
+photometric truth.
 
 **Vertical thickness (truth).** ``ring_system.thickness_km`` is the thickness of every
 feature that sets none of its own ``thickness_km``. A scene that leaves both out has a
