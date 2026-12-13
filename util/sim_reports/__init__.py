@@ -20,8 +20,8 @@ the accuracy-versus-SNR figures of the report.  ``limb_bias_runner`` writes the
 limb-bias tables under ``util/calibration/limb_bias/`` and needs
 ``PDS3_HOLDINGS_DIR`` for its real-frame block.
 
-The tests under ``tests/`` here check what these programs write.  CI does not run
-them; run them with ``pytest util/sim_reports/tests -m ""``.
+The tests under ``tests/`` here check what these programs write.  CI runs them with the
+unit tests; run the integration ones with ``pytest util/sim_reports/tests -m ""``.
 """
 
 # Importing ``tests`` first applies its NumPy SIMD pin (``NPY_DISABLE_CPU_FEATURES``)

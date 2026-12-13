@@ -81,17 +81,14 @@ from util.star_photometry.frame_measure import (
     run_frames,
 )
 
-from spindoctor.nav_model.stars.catalog.catalog_helpers import (
-    get_tycho2_catalog,
-    get_ybsc_catalog,
-    ucac4_johnson_photometry,
-)
+from spindoctor.nav_model.stars.catalog.catalog_helpers import ucac4_johnson_photometry
 from spindoctor.obs import ObsCassiniISS, ObsNewHorizonsLORRI, ObsSnapshotInst
 from spindoctor.sim.scene.truth import (
     SKY_COUNTS_LATITUDE_LAW,
     SkyCountsLatitudeLaw,
     sky_counts_law,
 )
+from spindoctor.support.star_catalogs import get_tycho2_catalog, get_ybsc_catalog
 
 __all__ = [
     'AGREEMENT_FRAME_FACTOR',

@@ -169,7 +169,8 @@ ignore_missing_imports = true
 pythonpath = [
   "src"
 ]
-testpaths = ["tests"]
+# The util/ test directories run with tests/; CI runs pytest without a path, so this list is what it collects.
+testpaths = ["tests", "util"]
 # A test that outlasts this fails and names itself, with every thread's stack; a hang
 # would otherwise hold a CI job to the six-hour limit.  The thread method ends the process
 # from a timer thread, so it catches a hang in native code that releases the GIL, which a

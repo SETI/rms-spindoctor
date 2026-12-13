@@ -1,7 +1,7 @@
 """Tests of the background-star count study.
 
 The tests build their patches and frame records in memory, so they run without the
-catalogs or the holdings.  CI does not run the file.
+catalogs or the holdings.  CI runs the file.
 """
 
 from __future__ import annotations
