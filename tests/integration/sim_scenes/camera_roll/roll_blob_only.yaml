@@ -14,12 +14,13 @@ detector:
 # A planted roll on an elongated moon at 30 deg phase, built so that only the blob fit
 # runs and none of the techniques measures the roll.  The navigator should report low
 # confidence and an uncertainty that covers the error of the unmeasured roll.  The moon's
-# center sits 304 px from the boresight, where the roll moves it by 7.6 px.  The simulated
-# body model emits a limb by the rule of the catalog-driven model: the lit limb needs at
-# least 30 vertices and a limb uncertainty of at most 3 px, the catalog ellipsoid residual
-# divided by the scale at the limb.  HYPERION's lit limb has 270 vertices, but its
-# residual of 10 km at the limb's 1.23 km/px is 8.16 px.  The limb is withheld, and the
-# disc, which is emitted only beside a limb, is withheld with it.  Only the blob remains.
+# center sits 304 px from the boresight, where the roll moves it by 7.6 px.  HYPERION is
+# placed in the frame's oops observation, so the production body model navigates it.  That
+# model withholds the limb, terminator, and disc of a resolved body of the
+# highly_irregular shape class, and HYPERION is of that class and 190 px across.  Its limb
+# would fail the uncertainty rule as well: the catalog ellipsoid residual of 10 km at the
+# 1.23 km/px that the model measures at the limb is 8.16 px, above the 3 px allowed.
+# Only the blob remains.
 # A small or very irregular moon that is the only content of a short exposure gives the
 # same frame on a real image.
 artifacts:

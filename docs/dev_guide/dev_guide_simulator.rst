@@ -2582,9 +2582,10 @@ other thirteen:
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``a_ring_low_opening``, the fit uses both edges of a narrow gap that the
   image resolves only near the ansa.
-- In ``roll_blob_only``, the moon's limb uncertainty is 8.16 px, above the 3 px that the
-  emission rule allows, so the simulated body model withholds its limb and its disc and
-  emits the blob alone. No technique fits the roll. The fused answer is the blob's, stated
+- In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
+  the production body model withholds its limb, terminator, and disc and emits the blob
+  alone. Its limb uncertainty of 8.16 px would also exceed the 3 px that the emission rule
+  allows. No technique fits the roll. The fused answer is the blob's, stated
   with the roll left at 0, and it lands 7.09 to 7.10 px off as a low-confidence success
   that is 1.49 times its reported sigma.
 - In ``roll_disc``, the limb fit reports a roll 0.47 to 0.50 degrees short of the planted
@@ -2699,12 +2700,12 @@ technique:
   fit constrains both axes and the roll.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
-  allows, so the simulated body model emits the limb and, beside it, the disc. The disc
+  allows, so the production body model emits the limb and, beside it, the disc. The disc
   correlation does not measure the roll, and the limb fit does.
-- ``roll_blob_only``: an elongated moon at 30 degrees phase whose limb is too uncertain to
-  emit. The disc is emitted only beside a limb, so ``BodyBlobNav`` is the only technique
-  that runs and none measures the roll. The navigator should report low confidence and an
-  uncertainty that covers the error of the unmeasured roll.
+- ``roll_blob_only``: an elongated moon at 30 degrees phase whose shape class withholds
+  its limb, terminator, and disc, so ``BodyBlobNav`` is the only technique that runs and
+  none measures the roll. The navigator should report low confidence and an uncertainty
+  that covers the error of the unmeasured roll.
 - ``roll_sparse_stars``: five stars in one corner of the frame, which drive the
   two-star path of ``StarUniqueMatchNav`` and then ``StarRefineNav``.
 - ``roll_stars_blob``: seven stars near the boresight, which measure the roll, and a

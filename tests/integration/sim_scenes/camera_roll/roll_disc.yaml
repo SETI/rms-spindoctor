@@ -11,11 +11,12 @@ detector:
 # moon's center sits 304 px from the boresight, where the roll moves it by 7.6 px.  The
 # moon is JANUS.  Its sky-plane axes are its longest and shortest radii in the
 # body-shape table, 101.5 and 76.3 km, in the ratio 0.75, so turning the outline about its
-# own center changes it, and its 92.5 km radius lies along the line of sight.  The
-# simulated body model emits a limb by the rule of the catalog-driven model: the lit limb
-# needs at least 30 vertices and a limb uncertainty of at most 3 px, the catalog ellipsoid
-# residual divided by the scale at the limb.  JANUS has a residual of 3.5 km, and the
-# scale at its limb is 1.26 km/px, so the limb uncertainty is 2.77 px.  The lit limb has
+# own center changes it, and its 92.5 km radius lies along the line of sight.  JANUS is
+# placed in the frame's oops observation, so the production body model navigates it.  That
+# model emits a limb when the lit limb has at least 30 vertices and a limb uncertainty of
+# at most 3 px, the catalog ellipsoid residual divided by the scale that the model
+# measures at the limb.  JANUS has a residual of 3.5 km, and the model measures
+# 1.26 km/px at its limb, so the limb uncertainty is 2.77 px.  The lit limb has
 # 145 vertices and 0.94 of the body is lit and visible.  The limb is emitted, and the
 # disc, which is emitted only beside a limb, comes with it.
 artifacts:
