@@ -465,16 +465,17 @@ def raycast_mesh_body_image(
         (state_p[inner] == 0) & caster.footprint(size, center)
     )
     edge = np.nonzero(boundary.ravel())[0]
-    edge_padded = (edge // cols + 1) * (cols + 2) + edge % cols + 1
-    per_side = lattice_size(caster.smallest_width_px)
-    offsets = (np.arange(per_side) + 0.5) / per_side
-    totals = [np.zeros(len(edge)) for _ in range(3)]
-    for off_v in offsets:
-        for off_u in offsets:
-            for total, part in zip(totals, sample(edge_padded, off_v, off_u), strict=True):
-                total += part
-    rays[edge] = per_side * per_side
-    covered[edge], intensity[edge], angle[edge] = totals
+    if len(edge):
+        edge_padded = (edge // cols + 1) * (cols + 2) + edge % cols + 1
+        per_side = lattice_size(caster.smallest_width_px)
+        offsets = (np.arange(per_side) + 0.5) / per_side
+        totals = [np.zeros(len(edge)) for _ in range(3)]
+        for off_v in offsets:
+            for off_u in offsets:
+                for total, part in zip(totals, sample(edge_padded, off_v, off_u), strict=True):
+                    total += part
+        rays[edge] = per_side * per_side
+        covered[edge], intensity[edge], angle[edge] = totals
     lit = None
     if with_lit:
         # Mean angle of incidence over the covered rays, as a sum so an empty pixel stays out.
