@@ -63,7 +63,8 @@ from spindoctor.sim.scene.truth_artifacts import (
 from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.ui.sim_editor.artifact_mode_rows import ModePanel
 from spindoctor.ui.sim_editor.field_control import field_control
-from spindoctor.ui.sim_editor.scene_panel import BlockPanel, FieldRow
+from spindoctor.ui.sim_editor.field_row import FieldRow
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel
 
 __all__ = [
     'ArtifactsPanel',

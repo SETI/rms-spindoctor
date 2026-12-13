@@ -6,7 +6,7 @@ panel marks its rows from those issues with :func:`refusal_reasons`, so a row is
 same way in every panel and no panel carries code of its own for it.  A row is marked when
 its key path is the path at fault or one of the paths read.  A row stays editable while it
 is marked, and the marked value stays as the operator set it (see
-:meth:`~spindoctor.ui.sim_editor.scene_panel.FieldRow.show_refusal_mark`).
+:meth:`~spindoctor.ui.sim_editor.field_row.FieldRow.show_refusal_mark`).
 """
 
 from collections.abc import Mapping

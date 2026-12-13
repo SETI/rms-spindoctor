@@ -19,8 +19,10 @@ from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_star_name
 from spindoctor.sim.scene.truth import Star
+from spindoctor.ui.sim_editor.block_controls import BlockControls
+from spindoctor.ui.sim_editor.field_row import FieldRow
 from spindoctor.ui.sim_editor.refusal_marks import refusal_reasons
-from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldRow, scrolled
+from spindoctor.ui.sim_editor.scene_panel import scrolled
 
 __all__ = ['StarPanel', 'star_effective_values', 'star_position']
 

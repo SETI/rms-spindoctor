@@ -2,7 +2,7 @@
 
 Each mode of the artifact-mode registry gets a :class:`ModePanel`: a group whose check
 box says whether the scene sets the mode, holding one generated row per parameter
-(:class:`~spindoctor.ui.sim_editor.scene_panel.BlockControls` over the mode's
+(:class:`~spindoctor.ui.sim_editor.block_controls.BlockControls` over the mode's
 parameter type, :attr:`~spindoctor.sim.artifact_modes.params.ArtifactMode.params_type`).
 A registered mode therefore gets a panel with each parameter's range, choices, meaning,
 and unset value read from the registry.  Checking the group writes an empty map for the
@@ -29,7 +29,7 @@ from typing import Any
 from PyQt6.QtWidgets import QGroupBox, QVBoxLayout
 
 from spindoctor.sim.artifact_modes.params import ArtifactMode
-from spindoctor.ui.sim_editor.scene_panel import BlockControls
+from spindoctor.ui.sim_editor.block_controls import BlockControls
 
 __all__ = ['ModePanel']
 

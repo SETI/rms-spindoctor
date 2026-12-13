@@ -40,7 +40,8 @@ from spindoctor.sim.scene.declare import scene_key, typed_blocks
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.scene_panel import EntryList, FieldRow
+from spindoctor.ui.sim_editor.block_controls import EntryList
+from spindoctor.ui.sim_editor.field_row import FieldRow
 
 # A v2 scene exercising the full current key inventory: every top-level key,
 # and every per-object idealized and truth key across two bodies (one per

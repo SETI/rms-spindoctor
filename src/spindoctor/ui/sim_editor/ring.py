@@ -46,14 +46,10 @@ from spindoctor.sim.scene.fields import (
 from spindoctor.sim.scene.idealized_ring import RING_KIND_SHAPE_KEYS, RING_SHAPE_KEYS
 from spindoctor.sim.scene.truth_ring import RingFeature, RingFeatureEntry, RingSystem
 from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.ui.sim_editor.block_controls import BlockControls
+from spindoctor.ui.sim_editor.field_row import FieldRow
 from spindoctor.ui.sim_editor.refusal_marks import refusal_reasons
-from spindoctor.ui.sim_editor.scene_panel import (
-    BlockControls,
-    BlockPanel,
-    FieldRow,
-    limit_row,
-    scrolled,
-)
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, limit_row, scrolled
 
 __all__ = [
     'RING_FEATURE_SUB_PANELS',

@@ -29,7 +29,8 @@ from spindoctor.sim.scene.truth_optics import (
     Optics,
 )
 from spindoctor.sim.scene.validate import parse_scene
-from spindoctor.ui.sim_editor.scene_panel import UNKNOWN, BlockPanel, TopLevelPanel
+from spindoctor.ui.sim_editor.field_row import UNKNOWN
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel
 
 __all__ = [
     'build_optics_panel',
@@ -59,7 +60,7 @@ def optics_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
 
     The PSF and the distortion are the ones applied by the render: the scene's own,
     the navigator-matched PSF, or the camera's.  The PSF keys are
-    :data:`~spindoctor.ui.sim_editor.scene_panel.UNKNOWN` while the render does not apply
+    :data:`~spindoctor.ui.sim_editor.field_row.UNKNOWN` while the render does not apply
     a PSF, and the wing's ``r0`` and ``n`` have a value only while that PSF's wing is a
     Moffat wing, the form of a scene's own kernel.  An unset center is the frame center,
     in pixel-corner coordinates.

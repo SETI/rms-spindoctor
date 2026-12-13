@@ -1,0 +1,440 @@
+"""The generated controls of one typed scene block, and the lists of typed entries in it.
+
+:class:`BlockControls` builds one :class:`~spindoctor.ui.sim_editor.field_row.FieldRow`
+per scalar field of a typed block.  :func:`~spindoctor.ui.sim_editor.field_control.field_control`
+reads a field's type, range, declared default, description, label, and editor hint.  A
+field that holds a typed block gets a nested group of rows, and the scene carries the
+nested block only while one of its keys is set.  A field that holds a list of typed blocks
+gets an :class:`EntryList`: one group of rows per entry, with buttons that add and remove
+entries, and the scene carries the list only while it has an entry.  A field whose type
+no generated control edits, such as a list of numbers of any length, is listed in
+:attr:`BlockControls.exceptions`, and the panel that owns the block hand-writes its
+control or documents it as set in YAML only.
+"""
+
+import dataclasses
+import types
+import typing
+from collections.abc import Collection, Mapping, Sequence
+from typing import Any
+
+from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import (
+    QFormLayout,
+    QGroupBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from spindoctor.sim.scene.declare import declaration_of, editor_label, scene_key
+from spindoctor.ui.sim_editor.field_control import FieldControl, field_control
+from spindoctor.ui.sim_editor.field_row import UNKNOWN, FieldRow, UnknownType
+from spindoctor.ui.sim_editor.refusal_marks import inner_reasons
+
+__all__ = ['BlockControls', 'EntryList']
+
+
+def _nested_block(annotation: Any) -> type | None:
+    """The typed block a field holds, required or optional, or None for any other field."""
+    if dataclasses.is_dataclass(annotation):
+        return typing.cast(type, annotation)
+    if typing.get_origin(annotation) not in (typing.Union, types.UnionType):
+        return None
+    members = [member for member in typing.get_args(annotation) if member is not type(None)]
+    if len(members) == 1 and dataclasses.is_dataclass(members[0]):
+        return typing.cast(type, members[0])
+    return None
+
+
+def _entry_block(annotation: Any) -> type | None:
+    """The typed block each entry of an optional list field holds, or None for any other
+    field."""
+    if typing.get_origin(annotation) not in (typing.Union, types.UnionType):
+        return None
+    members = [member for member in typing.get_args(annotation) if member is not type(None)]
+    if len(members) != 1 or typing.get_origin(members[0]) is not tuple:
+        return None
+    args = typing.get_args(members[0])
+    if len(args) == 2 and args[1] is Ellipsis and dataclasses.is_dataclass(args[0]):
+        return typing.cast(type, args[0])
+    return None
+
+
+def _inner_paths(paths: Collection[str], key: str) -> list[str]:
+    """The paths under ``key``, each with the ``key.`` prefix removed."""
+    prefix = f'{key}.'
+    return [path.removeprefix(prefix) for path in paths if path.startswith(prefix)]
+
+
+class BlockControls(QWidget):
+    """The generated controls of one typed scene block: one row per scalar key.
+
+    Parameters:
+        block: The typed block's dataclass.
+        choice_keys: The key paths whose values come from the scene's camera, each
+            edited by a list of choices that the owning panel fills.
+        flag_keys: The key paths that are written true or left out, each set by its
+            row's check box alone.
+        keys: The block's keys that get controls, in the order of their rows, or None for
+            every key in the order the block declares them.
+    """
+
+    #: Emitted when the operator edits any key of the block.
+    edited = pyqtSignal()
+
+    def __init__(
+        self,
+        block: type,
+        *,
+        choice_keys: Collection[str] = (),
+        flag_keys: Collection[str] = (),
+        keys: Collection[str] | None = None,
+    ) -> None:
+        """Build a row per scalar field, a nested group per typed-block field, and an
+        entry list per field that holds a list of typed blocks."""
+        super().__init__()
+        form = QFormLayout(self)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        # A row too wide for its label and control side by side puts the control below
+        # the label, so the panel fits a narrow tab.
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        self.rows: dict[str, FieldRow] = {}
+        self.nested: dict[str, BlockControls] = {}
+        #: The entry list of each key that holds a list of typed blocks.
+        self.lists: dict[str, EntryList] = {}
+        self._groups: dict[str, QGroupBox] = {}
+        # Each nested group's tooltip: its key and the key's meaning.
+        self._group_tips: dict[str, str] = {}
+        exceptions: list[str] = []
+        hints = typing.get_type_hints(block, include_extras=True)
+        items = [
+            item for item in dataclasses.fields(block) if keys is None or scene_key(item) in keys
+        ]
+        if keys is not None:
+            # The rows follow the order of the keys given.
+            order = list(keys)
+            items.sort(key=lambda item: order.index(scene_key(item)))
+        for item in items:
+            key = scene_key(item)
+            control = field_control(item, hints[item.name])
+            if control is None and key in choice_keys:
+                # A choice control offers only values that a checked string accepts.
+                control = FieldControl(key, 'choice', declaration_of(item), editor_label(item))
+            if control is not None:
+                if key in choice_keys:
+                    control = dataclasses.replace(control, kind='choice', choices=())
+                elif key in flag_keys:
+                    control = dataclasses.replace(control, kind='flag')
+                row = FieldRow(control)
+                row.edited.connect(self.edited)
+                self.rows[key] = row
+                form.addRow(row.label, row)
+                continue
+            entry = _entry_block(hints[item.name])
+            inner = _nested_block(hints[item.name])
+            if entry is None and inner is None:
+                exceptions.append(key)
+                continue
+            tip = f'{key}: {declaration_of(item).description}'
+            group = QGroupBox(editor_label(item))
+            group.setToolTip(tip)
+            if entry is not None:
+                entries = EntryList(entry)
+                entries.edited.connect(self.edited)
+                self.lists[key] = entries
+                QVBoxLayout(group).addWidget(entries)
+                form.addRow(group)
+                continue
+            controls = BlockControls(
+                typing.cast(type, inner),
+                choice_keys=_inner_paths(choice_keys, key),
+                flag_keys=_inner_paths(flag_keys, key),
+            )
+            controls.edited.connect(self.edited)
+            self.nested[key] = controls
+            self._group_tips[key] = tip
+            group_layout = QVBoxLayout(group)
+            group_layout.addWidget(controls)
+            if not dataclasses.is_dataclass(hints[item.name]):
+                # A required key of an optional block cannot be unchecked while set, so a
+                # button leaves the whole block out of the scene.
+                remove = QPushButton('Remove block')
+                remove.setToolTip(f'Leave {key} out of the scene, clearing every key in it.')
+                remove.clicked.connect(lambda _checked=False, c=controls: self._remove_block(c))
+                group_layout.addWidget(remove)
+            self._groups[key] = group
+            form.addRow(group)
+        #: The keys of the block that no generated control edits.
+        self.exceptions: tuple[str, ...] = tuple(exceptions)
+        # The loaded block's keys that no generated control edits, kept as loaded.
+        self._unowned: dict[str, Any] = {}
+        # Why the scene's camera does not use each key path, as last shown.
+        self._unavailable: dict[str, str] = {}
+        # Whether the scene carries the block while it has no key, as a loaded empty block
+        # does until the operator edits it.
+        self._kept_empty = False
+        self.edited.connect(self._forget_kept_empty)
+
+    def load(self, block: Mapping[str, Any] | None) -> None:
+        """Show a scene block's values, every key left out of it unset.
+
+        A key no generated control edits is kept as loaded, so a save carries it.
+
+        Parameters:
+            block: The scene's block, or None when it is left out of the scene.
+        """
+        values: Mapping[str, Any] = block or {}
+        self._kept_empty = block is not None and not block
+        for key, row in self.rows.items():
+            row.load(values.get(key))
+        for key, controls in self.nested.items():
+            inner = values.get(key)
+            controls.load(inner if isinstance(inner, Mapping) else None)
+        for key, entries in self.lists.items():
+            listed = values.get(key)
+            listed = None if isinstance(listed, str) else listed
+            entries.load(listed if isinstance(listed, Sequence) else None)
+        owned = self.rows.keys() | self.nested.keys() | self.lists.keys()
+        self._unowned = {key: value for key, value in values.items() if key not in owned}
+        self._enable_groups()
+
+    def block(self) -> dict[str, Any]:
+        """The block the controls describe: each set key, each nested block that is nonempty or
+        was loaded empty, each entry list, and each loaded key that no generated control edits."""
+        block = dict(self._unowned)
+        for key, row in self.rows.items():
+            value = row.value()
+            if value is not None:
+                block[key] = value
+        for key, controls in self.nested.items():
+            inner = controls.block()
+            if inner or controls._kept_empty:
+                block[key] = inner
+        for key, entries in self.lists.items():
+            listed = entries.entries()
+            if listed is not None:
+                block[key] = listed
+        return block
+
+    def _remove_block(self, controls: 'BlockControls') -> None:
+        """Leave a nested block out of the scene, clearing every key in it."""
+        controls.load(None)
+        self.edited.emit()
+
+    def _forget_kept_empty(self) -> None:
+        """Stop carrying a loaded empty block once the operator edits it."""
+        self._kept_empty = False
+
+    def show_unset(self, values: Mapping[str, Any] | UnknownType) -> None:
+        """Show the renderer's value in each unset row.
+
+        Parameters:
+            values: The renderer's value of each key that it can say, with a mapping or
+                :data:`UNKNOWN` for a nested block; a key missing here shows its declared
+                default, or a blank for a key without one.  :data:`UNKNOWN` in place of
+                the mapping blanks every row.
+        """
+        known: Mapping[str, Any] = {} if values is UNKNOWN else values
+        for key, row in self.rows.items():
+            row.show_unset(UNKNOWN if values is UNKNOWN else known.get(key))
+        for key, controls in self.nested.items():
+            inner = UNKNOWN if values is UNKNOWN else known.get(key)
+            controls.show_unset(inner if isinstance(inner, Mapping) or inner is UNKNOWN else {})
+
+    def show_refused(self) -> None:
+        """Show every unset row as a refused scene leaves it: the declared default, or a
+        blank for a key without one."""
+        for row in self.rows.values():
+            row.show_refused()
+        for controls in self.nested.values():
+            controls.show_refused()
+
+    def set_choices(
+        self,
+        choices: Mapping[str, Sequence[Any]],
+        unusable: Mapping[str, Mapping[Any, str]] | None = None,
+    ) -> None:
+        """Offer each choice key the camera's values.
+
+        Parameters:
+            choices: The values each choice key offers, keyed by its path in the block.
+            unusable: For a choice key, why the scene cannot use some of its choices,
+                keyed by the choice.
+        """
+        rows = self.all_rows()
+        for path, values in choices.items():
+            rows[path].set_choices(values, (unusable or {}).get(path))
+
+    def mark_refused(self, reasons: Mapping[str, str]) -> None:
+        """Mark each row and list entry that the validator refuses, and clear the rest.
+
+        Parameters:
+            reasons: The validator's message for each refused key path or list entry,
+                such as ``'binning'`` or ``'transits[0]'``, relative to the block.
+        """
+        for key, row in self.rows.items():
+            row.show_refusal_mark(reasons.get(key))
+        for key, controls in self.nested.items():
+            controls.mark_refused(inner_reasons(dict(reasons), key))
+        for key, entries in self.lists.items():
+            entries.mark_refused(key, reasons)
+
+    def show_unavailable(self, reasons: Mapping[str, str]) -> None:
+        """Gray out each key the scene's camera does not use, and enable the rest.
+
+        A nested group whose keys are all grayed out and unset is grayed out whole.
+
+        Parameters:
+            reasons: Why the camera does not use each such key, keyed by its path in
+                the block.
+        """
+        self._unavailable = dict(reasons)
+        for path, row in self.all_rows().items():
+            row.show_unavailable(reasons.get(path))
+        self._enable_groups()
+
+    def _has_lists(self) -> bool:
+        """Whether the block or any nested block has an entry list."""
+        return bool(self.lists) or any(nested._has_lists() for nested in self.nested.values())
+
+    def _enable_groups(self) -> None:
+        """Gray out each nested group whose keys are all unused by the camera and unset."""
+        for key, controls in self.nested.items():
+            rows = controls.all_rows().values()
+            unused = not controls._has_lists() and all(
+                row.unavailable is not None and not row.is_set() for row in rows
+            )
+            group = self._groups[key]
+            # A retained empty block keeps its group enabled so that its button can remove it.
+            group.setEnabled(not unused or controls._kept_empty)
+            reasons = sorted({row.unavailable for row in rows if row.unavailable is not None})
+            note = '\n\n'.join(reasons) + '\n\n' if unused else ''
+            group.setToolTip(note + self._group_tips[key])
+            controls._enable_groups()
+
+    def all_rows(self) -> dict[str, FieldRow]:
+        """Every row, nested ones included, keyed by its dotted path within the block."""
+        rows = dict(self.rows)
+        for key, controls in self.nested.items():
+            rows.update({f'{key}.{path}': row for path, row in controls.all_rows().items()})
+        return rows
+
+
+class EntryList(QWidget):
+    """The entries of a list of typed blocks: a group of generated rows per entry.
+
+    Each entry has a button that removes it, and the list a button that adds an entry
+    with every key unset, or with the values of :attr:`new_entry`.  The scene carries the
+    list while it has an entry, and an empty list loaded from a scene is kept until the
+    operator edits the list.
+
+    Parameters:
+        entry: The typed block of one entry.
+    """
+
+    #: Emitted when the operator adds, removes, or edits an entry.
+    edited = pyqtSignal()
+
+    def __init__(self, entry: type) -> None:
+        """Build the empty list and its add button."""
+        super().__init__()
+        self._entry = entry
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self._entries_layout = QVBoxLayout()
+        layout.addLayout(self._entries_layout)
+        self.add_button = QPushButton('Add entry')
+        self.add_button.clicked.connect(self._on_add)
+        layout.addWidget(self.add_button)
+        # Each entry's group and controls, in list order.
+        self._groups: list[QGroupBox] = []
+        #: Each entry's controls, in list order.
+        self.entry_controls: list[BlockControls] = []
+        #: Each entry's remove button, in list order.
+        self.remove_buttons: list[QPushButton] = []
+        # Whether the scene carries the list while it is empty.
+        self._kept_empty = False
+        #: The values of an entry that the add button appends, or None for an entry with
+        #: every key unset; a panel sets them for an entry that needs a key to be valid.
+        self.new_entry: Mapping[str, Any] | None = None
+
+    def load(self, entries: Sequence[Any] | None) -> None:
+        """Show a scene's entries, replacing the ones shown.
+
+        Parameters:
+            entries: The scene's list, or None when it is left out of the scene.
+        """
+        while self._groups:
+            self._remove_at(len(self._groups) - 1, renumber=False)
+        self._kept_empty = entries is not None
+        for entry in entries or ():
+            self._append(entry if isinstance(entry, Mapping) else None)
+
+    def entries(self) -> list[dict[str, Any]] | None:
+        """The list the entries describe, or None when the scene leaves it out."""
+        if not self.entry_controls and not self._kept_empty:
+            return None
+        return [controls.block() for controls in self.entry_controls]
+
+    def _append(self, values: Mapping[str, Any] | None) -> None:
+        """Add an entry showing ``values`` at the end of the list."""
+        controls = BlockControls(self._entry)
+        controls.load(values)
+        controls.edited.connect(self.edited)
+        group = QGroupBox()
+        layout = QVBoxLayout(group)
+        layout.addWidget(controls)
+        remove = QPushButton('Remove entry')
+        remove.clicked.connect(lambda _checked=False, box=group: self._on_remove(box))
+        layout.addWidget(remove)
+        self._entries_layout.addWidget(group)
+        self._groups.append(group)
+        self.entry_controls.append(controls)
+        self.remove_buttons.append(remove)
+        group.setTitle(f'Entry {len(self._groups)}')
+
+    def _remove_at(self, index: int, *, renumber: bool = True) -> None:
+        """Remove and delete the entry at ``index``.
+
+        Parameters:
+            index: The entry's position in the list.
+            renumber: Whether to number the remaining entries again.
+        """
+        group = self._groups.pop(index)
+        self.entry_controls.pop(index)
+        self.remove_buttons.pop(index)
+        self._entries_layout.removeWidget(group)
+        # Hidden at once: Qt deletes the group only when control returns to its event loop.
+        group.hide()
+        group.deleteLater()
+        if renumber:
+            for number, box in enumerate(self._groups, start=1):
+                box.setTitle(f'Entry {number}')
+
+    def mark_refused(self, key: str, reasons: Mapping[str, str]) -> None:
+        """Mark each entry and row of the list that the validator refuses.
+
+        Parameters:
+            key: The list's key in its block.
+            reasons: The validator's messages, by key path relative to the block.
+        """
+        for number, (group, controls) in enumerate(
+            zip(self._groups, self.entry_controls, strict=True)
+        ):
+            entry = f'{key}[{number}]'
+            reason = reasons.get(entry)
+            group.setStyleSheet('' if reason is None else 'QGroupBox { color: #c62828; }')
+            group.setToolTip('' if reason is None else f'Refused: {reason}')
+            controls.mark_refused(inner_reasons(dict(reasons), entry))
+
+    def _on_add(self) -> None:
+        """Add an entry showing :attr:`new_entry`."""
+        self._append(self.new_entry)
+        self.edited.emit()
+
+    def _on_remove(self, group: QGroupBox) -> None:
+        """Remove an entry; removing the last one leaves the list out of the scene."""
+        self._remove_at(self._groups.index(group))
+        self._kept_empty = False
+        self.edited.emit()

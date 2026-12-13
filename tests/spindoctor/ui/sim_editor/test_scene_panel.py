@@ -28,6 +28,7 @@ from spindoctor.sim.artifact_modes.params import int_list
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
+from spindoctor.ui.sim_editor.block_controls import BlockControls
 from spindoctor.ui.sim_editor.field_control import (
     FieldControl,
     ListBox,
@@ -35,13 +36,8 @@ from spindoctor.ui.sim_editor.field_control import (
     field_control,
     number_text,
 )
-from spindoctor.ui.sim_editor.scene_panel import (
-    UNKNOWN,
-    BlockControls,
-    BlockPanel,
-    TopLevelPanel,
-    limit_row,
-)
+from spindoctor.ui.sim_editor.field_row import UNKNOWN
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel, limit_row
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
 _Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996, low_open=True))]

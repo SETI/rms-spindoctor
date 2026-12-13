@@ -60,8 +60,10 @@ from spindoctor.sim.scene.truth_body import (
     Body,
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
+from spindoctor.ui.sim_editor.block_controls import BlockControls
+from spindoctor.ui.sim_editor.field_row import FieldRow
 from spindoctor.ui.sim_editor.refusal_marks import refusal_reasons
-from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldRow, scrolled
+from spindoctor.ui.sim_editor.scene_panel import scrolled
 
 __all__ = ['BODY_SUB_PANELS', 'BodyPanel', 'body_effective_values', 'body_unavailable']
 
