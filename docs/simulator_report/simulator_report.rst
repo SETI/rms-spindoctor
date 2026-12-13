@@ -382,15 +382,15 @@ real IQR):
    * - sky noise sigma (FOM 1)
      - 2.0e-4 I/F
      - 10.0
-     - 1.18 [#table]_
+     - 1.16 [#table]_
      - 4205
-     - 5692
+     - 5767
    * - sky level above floor (FOM 1)
      - 3.5e-4 I/F
      - 13.9
-     - 2.59 [#tail]_
+     - 2.57 [#tail]_
      - 4205
-     - 5692
+     - 5767
    * - noise at signal (FOM 1)
      - 2.8e-4 I/F
      - 13.8
@@ -848,9 +848,9 @@ The other instruments
 ---------------------
 
 **Cassini WAC** (4 frames, limited).  The cohort's two star frames give
-9 usable real star cutouts that pin the tuned WAC kernel: cohort
-EE50/EE80 = 1.30/2.00 px against simulated 1.24/2.09 px over 9 cutouts,
-normalized W1 0.22 and 0.43 (from 1.32 and 3.16 before tuning).  The
+10 usable real star cutouts that pin the tuned WAC kernel: cohort
+EE50/EE80 = 1.31/2.08 px against simulated 1.07/1.98 px over 10 cutouts,
+normalized W1 0.58 and 0.57 (from 1.32 and 3.16 before tuning).  The
 matched scenes render each frame's own filter, gain state, and downlink
 table and the calibration residual (see the calibrated-product known
 gap).  Three of the four frame pairs have sky patches on dark sky in both
