@@ -20,9 +20,11 @@ from tests.spindoctor.sim.scenes import (
     render_ring_mapping,
     ring_system_block,
     star_entry,
+    typed_ring_feature,
 )
 
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.rings.placement import feature_structure
 from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import drawn_ring_system
@@ -590,7 +592,7 @@ def test_a_kink_works_on_an_edge() -> None:
 
 
 def _ramp(**extra: Any) -> dict[str, Any]:
-    """An outward ramp from radius 15 to 25, holding full depth to 35."""
+    """An outward ramp whose optical depth rises from radius 15 to 25 and ends at 25."""
     ramp = _feature('ramp', side='out', width_px=10.0, **extra)
     return ramp
 
@@ -778,6 +780,30 @@ def test_adding_spokes_leaves_the_draws_as_they_are() -> None:
     assert spoked.kinks == plain.kinks
 
 
+def test_the_renderer_refuses_a_ring_system_with_an_unresolved_population() -> None:
+    """A direct render of a population that no draw resolved is refused, with the fix named."""
+    feature = _feature(structure={'kink_population': _KINK_POPULATION})
+    with pytest.raises(ValueError, match='call drawn_ring_system first'):
+        _render_features([feature])
+
+
+def test_a_longitude_range_start_beyond_360_draws_the_same_clumps_as_its_reduction() -> None:
+    """A range of [660, 780] degrees draws the clumps of [300, 60] degrees."""
+    population = {**_CLUMP_POPULATION, 'count': 6}
+    big = {**population, 'lon_range_deg': [660.0, 780.0]}
+    reduced = {**population, 'lon_range_deg': [300.0, 60.0]}
+    drawn_big = _drawn_features([_feature(structure={'clump_population': big})])[0]
+    drawn_reduced = _drawn_features([_feature(structure={'clump_population': reduced})])[0]
+    assert drawn_big.structure.clumps == drawn_reduced.structure.clumps
+
+
+def test_an_arc_start_beyond_360_degrees_is_the_reduced_start() -> None:
+    """An arc from 380 to 100 degrees begins at 20 degrees, in radians."""
+    feature = typed_ring_feature(_feature(structure={'lon_start_deg': 380.0, 'lon_end_deg': 100.0}))
+    assert feature.structure is not None
+    assert feature_structure(feature.structure).arc_start == math.radians(20.0)
+
+
 def test_the_frame_truth_lists_every_drawn_entry() -> None:
     """The recorded structure lists every drawn clump and kink and drops the population keys."""
     scene = validate_sim_params(
@@ -792,6 +818,7 @@ def test_the_frame_truth_lists_every_drawn_entry() -> None:
     assert len(recorded['clumps']) == 25
     assert len(recorded['kinks']) == 12
     assert 'clump_population' not in recorded
+    assert 'kink_population' not in recorded
 
 
 @pytest.mark.parametrize(

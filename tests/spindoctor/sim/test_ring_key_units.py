@@ -655,6 +655,66 @@ def test_a_kink_that_keeps_the_orbit_positive_is_accepted() -> None:
     assert validate_sim_params(scene) is scene
 
 
+def _breathing_orbit(peri_deg: float) -> dict[str, Any]:
+    """A 20 px orbit with a breathing mode of 15 px, which sets the radius to 20 - 15 cos(peri)."""
+    return {'a_px': 20.0, 'modes': [{'m': 0, 'amp_px': 15.0, 'peri_deg': peri_deg}]}
+
+
+def test_a_kink_that_goes_negative_on_a_breathing_mode_is_refused() -> None:
+    """A mode that draws the orbit at 5 px and a kink of -6 px leave it at -1 px."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -6.0}
+    scene = _structure_scene(
+        'ringlet', {'kinks': [kink]}, orbit=_breathing_orbit(0.0), width_px=4.0
+    )
+    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ px at'):
+        validate_sim_params(scene)
+
+
+def test_a_kink_on_a_breathing_mode_at_the_opposite_phase_is_accepted() -> None:
+    """The same mode at the opposite phase draws the orbit at 35 px, and the kink leaves 29 px."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -6.0}
+    scene = _structure_scene(
+        'ringlet', {'kinks': [kink]}, orbit=_breathing_orbit(180.0), width_px=4.0
+    )
+    assert validate_sim_params(scene) is scene
+
+
+def test_two_overlapping_narrow_kinks_between_whole_degrees_are_refused() -> None:
+    """Two kinks of -6.5 px at 10.4 and 10.6 degrees leave 0.25 px at each center, -0.9 between."""
+    kinks = [
+        {'lam_deg': 10.4, 'fwhm_deg': 0.4, 'amp_px': -6.5},
+        {'lam_deg': 10.6, 'fwhm_deg': 0.4, 'amp_px': -6.5},
+    ]
+    scene = _structure_scene('ringlet', {'kinks': kinks}, orbit={'a_px': 10.0}, width_px=4.0)
+    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ px at'):
+        validate_sim_params(scene)
+
+
+def _precessing_scene(time_sec: float) -> dict[str, Any]:
+    """An orbit whose pericenter turns 1 degree a day, with an inward kink at 90 degrees.
+
+    The kink is -13 px.  At the ring epoch the orbit is 16.8 px at 90 degrees, and after 90
+    days its pericenter is there and it is 12 px.
+    """
+    orbit = {'a_px': 20.0, 'ae_px': 8.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 1.0}
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -13.0}
+    scene = _structure_scene('ringlet', {'kinks': [kink]}, orbit=orbit, width_px=4.0)
+    scene['time'] = time_sec
+    return scene
+
+
+def test_a_kink_that_goes_negative_only_at_the_scene_time_is_refused() -> None:
+    """After 90 days the precessing orbit's pericenter reaches the kink, and the radius is -1 px."""
+    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ px at'):
+        validate_sim_params(_precessing_scene(90.0 * 86400.0))
+
+
+def test_a_kink_on_a_precessing_orbit_is_accepted_at_the_ring_epoch() -> None:
+    """At the ring epoch the same orbit is 16.8 px at the kink, which leaves 3.8 px."""
+    scene = _precessing_scene(0.0)
+    assert validate_sim_params(scene) is scene
+
+
 def test_a_kink_in_the_other_unit_is_refused() -> None:
     """A kink in pixels on an orbit in km is refused."""
     structure = {'kinks': [{'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_px': 1.0}]}

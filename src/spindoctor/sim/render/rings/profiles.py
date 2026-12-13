@@ -110,8 +110,9 @@ class FeatureStructure:
 
     The weight at a longitude multiplies the feature's optical depth.  Inside the arc the
     weight is 1, less a raised-cosine taper of ``taper`` radians at each end; outside the
-    arc it is 0.  The clumps then multiply it by one plus each clump's gain times its
-    Gaussian.  The weight never goes below 0.
+    arc it is 0.  The clumps then multiply it by one plus the sum of each clump's gain times its
+    Gaussian.  The gains add before they scale the optical depth, so two coincident clumps of
+    gain 1 give a factor of 3.  The weight never goes below 0.
 
     Parameters:
         arc_start: The longitude where the arc begins, in radians, or None for the whole

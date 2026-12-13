@@ -126,11 +126,7 @@ from spindoctor.sim.render.rings.footprint import (
     split_sloped_pixels,
 )
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
-from spindoctor.sim.render.rings.placement import (
-    drawn_orbit,
-    feature_spokes_seed,
-    place_feature,
-)
+from spindoctor.sim.render.rings.placement import feature_spokes_seed, place_feature
 from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
     feature_boundaries,
@@ -151,6 +147,7 @@ from spindoctor.sim.render.rings.shadows import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.ring_drawn import drawn_orbit, max_drawn_radius
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
     RingSystem,
@@ -251,7 +248,22 @@ def render_ring_system(
 
     Returns:
         The rendered :class:`RingSystemMaps`.
+
+    Raises:
+        ValueError: If a feature holds a clump or kink population.  The caller
+            passes the system returned by
+            :func:`~spindoctor.sim.scene.truth_ring.drawn_ring_system`, whose populations
+            are drawn into entries.
     """
+    for index, feature in enumerate(ring_system.features or ()):
+        structure = feature.structure
+        if structure is not None and (
+            structure.clump_population is not None or structure.kink_population is not None
+        ):
+            raise ValueError(
+                f'features[{index}] holds a clump or kink population, which the renderer cannot '
+                'draw; call drawn_ring_system first and render the ring system it returns'
+            )
     size_u = shape[1]
     geometry = ring_system.geometry
     b_obs = float(geometry.opening_deg_obs)
@@ -288,7 +300,9 @@ def render_ring_system(
     # inclination is the least elevation, of the observer and of the Sun, the plane is
     # drawn at (see ring_thickness_inclination).
     km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
-    inclination = ring_thickness_inclination(ring_system, km_per_pixel=km_per_pixel)
+    inclination = ring_thickness_inclination(
+        ring_system, km_per_pixel=km_per_pixel, epoch=epoch, time=time
+    )
     edge_on = b_obs == 0.0
     if abs(math.sin(math.radians(b_obs))) < inclination:
         b_obs = math.copysign(math.degrees(math.asin(inclination)), b_obs)
@@ -647,26 +661,25 @@ def _draws_spokes(feature: RingFeatureEntry) -> bool:
     )
 
 
-def _drawn_reach(orbit: RingOrbit) -> float:
-    """The farthest an orbit's edge is drawn from the center: ``a + ae`` plus outward kinks."""
-    return orbit.a + orbit.ae + sum(max(kink.amp, 0.0) for kink in orbit.kinks)
-
-
-def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) -> float:
+def ring_thickness_inclination(
+    ring_system: RingSystem, *, km_per_pixel: float, epoch: float = 0.0, time: float = 0.0
+) -> float:
     """The sine of the least elevation, above the ring plane, that the plane is drawn at.
 
     The rings have a vertical thickness, so a plane seen edge-on is a line of that
     thickness, never a curve with no width.  The line is the system's outermost ellipse
     at the elevation where its minor axis equals the thickness, ``thickness / (2 * R)``
-    with ``R`` the largest ``a + ae`` of any feature's drawn orbit (the catalog orbit with
-    its planted orbit error applied) or its band's outer orbit, plus the outward kinks of
-    that orbit.  A plane lit edge-on takes the same value as the Sun's elevation: sunlight
-    reaches the rim of the slab and little else.  The plane is drawn at one opening angle,
-    so the whole drawn line has the thickness of the thickest feature.
+    with ``R`` the largest radius, over longitude, of any feature's drawn orbit (the catalog
+    orbit with its planted orbit error, modes, edge wave, and kinks applied) or its band's
+    outer orbit, at the scene's time.  A plane lit edge-on takes the same value as the Sun's
+    elevation: sunlight reaches the rim of the slab and little else.  The plane is drawn at
+    one opening angle, so the whole drawn line has the thickness of the thickest feature.
 
     Parameters:
         ring_system: The scene's typed ``ring_system`` block.
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+        epoch: The ring epoch, in TDB seconds.
+        time: The scene time, in TDB seconds.
 
     Returns:
         The sine of the elevation, at most 1; 0 when the system has no feature or no
@@ -692,7 +705,9 @@ def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) 
         outer = band_outer_orbit(
             feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
         )
-        reach = max(reach, _drawn_reach(orbit), 0.0 if outer is None else _drawn_reach(outer))
+        reach = max(reach, max_drawn_radius(orbit, epoch=epoch, time=time))
+        if outer is not None:
+            reach = max(reach, max_drawn_radius(outer, epoch=epoch, time=time))
     if reach <= 0.0:
         return 0.0
     return min(1.0, thickness / km_per_pixel / (2.0 * reach))

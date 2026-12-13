@@ -154,7 +154,8 @@ def _lon_range_span(lon_range_deg: tuple[float, float] | None) -> tuple[float, f
         lon_range_deg: The range's two ends, in degrees, or None for the whole ring.
 
     Returns:
-        The first longitude in degrees and the length in degrees, from above 0 to 360.
+        The first longitude in degrees, reduced modulo 360, and the length in degrees, from
+        above 0 to 360.
 
     Raises:
         RuleError: If the ends coincide modulo 360 without differing by 360, so the range
@@ -164,7 +165,7 @@ def _lon_range_span(lon_range_deg: tuple[float, float] | None) -> tuple[float, f
         return 0.0, 360.0
     start, end = float(lon_range_deg[0]), float(lon_range_deg[1])
     if end - start == 360.0:
-        return start, 360.0
+        return start % 360.0, 360.0
     span = end % 360.0 - start % 360.0
     span = span + 360.0 if span < 0.0 else span
     if span == 0.0:
@@ -174,7 +175,7 @@ def _lon_range_span(lon_range_deg: tuple[float, float] | None) -> tuple[float, f
             at=('lon_range_deg',),
             reads=('lon_range_deg',),
         )
-    return start, span
+    return start % 360.0, span
 
 
 @dataclass(frozen=True, kw_only=True)

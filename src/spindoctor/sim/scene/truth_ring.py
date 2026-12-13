@@ -89,10 +89,6 @@ __all__ = [
 #: may dip before the band counts as crossed: two orbits that touch are not crossed.
 _CROSSING_TOLERANCE = 1.0e-9
 
-# Beyond this many standard deviations a Gaussian kink displaces by under 1e-300 of its
-# amplitude, and the check skips it.
-_KINK_REACH_SIGMAS = 40.0
-
 #: The single-scattering albedo (times its normalization) of a feature that leaves
 #: ``albedo`` out; dusty features set higher values.
 DEFAULT_RING_ALBEDO = 0.5
@@ -506,7 +502,6 @@ class RingFeature(IdealizedRingFeature):
         error = self.orbit_error
         if error is None:
             self._check_outer_orbit_stays_outside(self.orbit.unit, 0.0, 0.0)
-            self._check_kinks_keep_the_orbit_positive(self.orbit.unit, 0.0, 0.0)
             return
         unit = self.orbit.unit
         other = 'px' if unit == 'km' else 'km'
@@ -545,49 +540,6 @@ class RingFeature(IdealizedRingFeature):
                 ),
             )
         self._check_outer_orbit_stays_outside(unit, delta_a, delta_ae)
-        self._check_kinks_keep_the_orbit_positive(unit, delta_a, delta_ae)
-
-    def _check_kinks_keep_the_orbit_positive(
-        self, unit: RadialUnit, delta_a: float, delta_ae: float
-    ) -> None:
-        """Refuse kinks that move the feature's orbit to a radius at or below zero.
-
-        The check evaluates the feature's own orbit, the innermost drawn edge of any kind,
-        with its planted error applied.  It does so at the ring epoch, at each whole degree
-        of longitude, and at each kink's center.  A band's outer edge lies outside that
-        orbit, so it stays positive when the orbit does.  The kinks add their Gaussian
-        displacements.
-
-        Parameters:
-            unit: The unit of the orbit and of the kink amplitudes.
-            delta_a: The planted error in the semimajor axis, in ``unit``.
-            delta_ae: The planted error in the eccentric amplitude, in ``unit``.
-
-        Raises:
-            RuleError: If the kinked orbit reaches a radius of zero or less at a longitude.
-        """
-        kinks = () if self.structure is None else self.structure.kinks or ()
-        if not kinks:
-            return
-        error = self.orbit_error
-        shift = 0.0 if error is None else float(declared_value(error, 'delta_long_peri_deg'))
-        longitudes = [float(lon) for lon in range(360)] + [float(k.lam_deg) for k in kinks]
-        for longitude in longitudes:
-            radius = self._drawn_radius(self.orbit, longitude, delta_a, delta_ae, shift)
-            for kink in kinks:
-                amp = getattr(kink, f'amp_{unit}')
-                dlam = (longitude - float(kink.lam_deg) + 180.0) % 360.0 - 180.0
-                reach = abs(dlam) / math.degrees(longitude_sigma(kink.fwhm_deg))
-                if reach < _KINK_REACH_SIGMAS:
-                    radius += float(0.0 if amp is None else amp) * math.exp(-0.5 * reach**2)
-            if radius <= 0.0:
-                raise RuleError(
-                    f'moves the orbit to a radius of {radius:.3g} {unit} at longitude '
-                    f'{longitude:g} degrees; the kinks must leave the drawn orbit, and the '
-                    'band outside it, at a positive radius',
-                    at=('structure', 'kinks'),
-                    reads=(('orbit', f'a_{unit}'), ('structure', 'kinks')),
-                )
 
     def _check_structure(self) -> None:
         """Refuse structure a kind cannot show, and a kink in the other unit.
@@ -893,9 +845,9 @@ def drawn_ring_system(ring_system: RingSystem, *, random_seed: int) -> RingSyste
     and the feature's position in the list, and its kinks from a second stream.  Both
     streams differ from the spoke field's, so adding spokes leaves the drawn entries as
     they are.  The drawn entries follow the listed ones, and the population keys are
-    dropped.  The feature is built again, so every check of the structure and of the kinks
-    covers the drawn entries as well.  The renderer and the frame's truth record read this
-    system.
+    dropped.  The feature is built again, so every check of the structure covers the drawn
+    entries as well.  The scene checks the drawn orbits at its own time.  The renderer and
+    the frame's truth record read this system.
 
     Parameters:
         ring_system: The scene's ring system.
@@ -906,8 +858,8 @@ def drawn_ring_system(ring_system: RingSystem, *, random_seed: int) -> RingSyste
         each population replaced by the entries it drew.
 
     Raises:
-        RuleError: If drawn kinks push a feature's orbit to a radius of zero or less. The
-            key path is relative to the ring system.
+        RuleError: If a drawn entry breaks a rule of its feature.  The key path is relative
+            to the ring system.
     """
     features = ring_system.features or ()
     drawn: list[RingFeatureEntry] = []
@@ -940,14 +892,8 @@ def drawn_ring_system(ring_system: RingSystem, *, random_seed: int) -> RingSyste
         try:
             drawn.append(replace(feature, structure=resolved))
         except RuleError as error:
-            hint = (
-                f'; the {len(kinks)} kinks include those drawn from kink_population, so narrow '
-                'its amplitude range or lower its count'
-                if structure.kink_population is not None
-                else ''
-            )
             raise RuleError(
-                f'{error}{hint}',
+                str(error),
                 at=('features', index, *error.at),
                 reads=tuple(('features', index, *keys) for keys in error.reads),
             ) from error

@@ -521,6 +521,17 @@ def test_an_inward_kink_leaves_the_edge_on_thickness_limit_unchanged() -> None:
     assert _thickness_limit({'kinks': [kink]}) == _thickness_limit(None)
 
 
+def test_two_narrow_kinks_at_opposite_longitudes_read_the_largest_radius_not_the_sum() -> None:
+    """Kinks of 10 px at 0 and 180 degrees reach 34 px, not the sum of 44 px."""
+    kinks = [
+        {'lam_deg': 0.0, 'fwhm_deg': 5.0, 'amp_px': 10.0},
+        {'lam_deg': 180.0, 'fwhm_deg': 5.0, 'amp_px': 10.0},
+    ]
+    plain = _thickness_limit(None)
+    kinked = _thickness_limit({'kinks': kinks})
+    assert kinked == pytest.approx(plain * 24.0 / 34.0, rel=1e-12)
+
+
 def _grazing_maps(opening_deg_sun: float = 0.0) -> render_module.RingSystemMaps:
     """A ringlet of optical depth 2 and thickness 0.1 at B = 45, the Sun in the plane by default."""
     return render_ring_mapping(

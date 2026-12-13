@@ -34,9 +34,10 @@ from spindoctor.schema import (
     RuleError,
     Str,
 )
-from spindoctor.sim.scene.declare import EditorHint, IntWithin, optional, required
+from spindoctor.sim.scene.declare import EditorHint, IntWithin, declared_value, optional, required
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized import IdealizedScene, IdealizedStar
+from spindoctor.sim.scene.ring_drawn import check_drawn_orbits
 from spindoctor.sim.scene.truth_artifacts import Artifacts
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
@@ -811,12 +812,19 @@ class Scene(IdealizedScene):
         The draw needs the scene's ``random_seed``, so the scene checks it.
 
         Raises:
-            RuleError: If drawn kinks push a feature's orbit to a radius of zero or less.
+            RuleError: If drawn kinks, with the orbit's modes and edge wave, push a feature's
+                orbit to a radius of zero or less at the scene's time.
         """
         if self.ring_system is None:
             return
         try:
-            drawn_ring_system(self.ring_system, random_seed=self.random_seed)
+            drawn = drawn_ring_system(self.ring_system, random_seed=self.random_seed)
+            check_drawn_orbits(
+                drawn,
+                listed=self.ring_system,
+                epoch=float(declared_value(self, 'ring_epoch')),
+                time=float(declared_value(self, 'time')),
+            )
         except RuleError as error:
             raise RuleError(
                 str(error),

@@ -21,20 +21,12 @@ from spindoctor.sim.render.rings.footprint import PlacedFeature
 from spindoctor.sim.render.rings.profiles import FeatureClump, FeatureStructure
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.fields import value_or
-from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit
+from spindoctor.sim.scene.ring_drawn import drawn_orbit
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
-    RingFeatureOrbitError,
     RingFeatureStructure,
 )
-from spindoctor.sim.shared.ring import (
-    RingKink,
-    RingOrbit,
-    longitude_sigma,
-    ring_length_px,
-    ring_orbit,
-)
+from spindoctor.sim.shared.ring import RingOrbit, longitude_sigma, ring_orbit
 from spindoctor.sim.shared.ring_layout import (
     RingFeatureLayout,
     band_outer_orbit,
@@ -42,80 +34,9 @@ from spindoctor.sim.shared.ring_layout import (
 )
 
 __all__ = [
-    'drawn_orbit',
     'feature_spokes_seed',
     'place_feature',
 ]
-
-
-def _orbit_with_error(
-    orbit: RingOrbit, error: RingFeatureOrbitError | None, *, unit: RadialUnit, km_per_pixel: float
-) -> RingOrbit:
-    """The catalog orbit with the planted per-feature ephemeris error applied.
-
-    ``orbit_error`` is a truth key.  The render side displaces the drawn feature by these
-    deltas, and the navigator predicts from the unmodified catalog orbit.  Features are
-    therefore misplaced relative to the model (and to each other), as real ring features
-    are relative to their published orbit solutions.  A negative ``delta_ae`` larger than the
-    catalog ``ae`` clamps at a circular edge (a negative radial amplitude is
-    not physical).  The error is in the catalog orbit's unit, and an error in
-    km is turned into ring-plane pixels by the ring system's scale.
-
-    Parameters:
-        orbit: The parsed catalog orbit, in ring-plane pixels.
-        error: The feature's planted orbit error, or None.
-        unit: The unit of the catalog orbit; the error is in the same unit.
-        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
-
-    Returns:
-        The orbit actually rendered.
-    """
-    if error is None:
-        return orbit
-    delta_a, delta_ae = error.deltas(unit)
-    if unit == 'km':
-        delta_a /= km_per_pixel
-        delta_ae /= km_per_pixel
-    return replace(
-        orbit,
-        a=orbit.a + delta_a,
-        ae=max(0.0, orbit.ae + delta_ae),
-        long_peri=orbit.long_peri + float(declared_value(error, 'delta_long_peri_deg')),
-    )
-
-
-def drawn_orbit(catalog: RingOrbit, feature: RingFeatureEntry, *, km_per_pixel: float) -> RingOrbit:
-    """The catalog orbit with the feature's planted orbit error and kinks applied.
-
-    Both are truth keys, drawn here and left out of the navigator's prediction.  A band's
-    outer orbit is drawn through this same function, so the kinks displace the band's
-    other edge by the same amounts.
-
-    Parameters:
-        catalog: The parsed catalog orbit, in ring-plane pixels.
-        feature: The scene's feature.
-        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
-
-    Returns:
-        The orbit actually rendered, in ring-plane pixels.
-    """
-    orbit = _orbit_with_error(
-        catalog, feature.orbit_error, unit=feature.orbit.unit, km_per_pixel=km_per_pixel
-    )
-    structure = feature.structure
-    if structure is None or not structure.kinks:
-        return orbit
-    kinks = tuple(
-        RingKink(
-            lam=math.radians(float(kink.lam_deg)),
-            sigma=longitude_sigma(kink.fwhm_deg),
-            amp=float(
-                value_or(ring_length_px(kink.amp_px, kink.amp_km, km_per_pixel=km_per_pixel), 0.0)
-            ),
-        )
-        for kink in structure.kinks
-    )
-    return replace(orbit, kinks=kinks)
 
 
 def feature_structure(structure: RingFeatureStructure) -> FeatureStructure:
@@ -139,7 +60,7 @@ def feature_structure(structure: RingFeatureStructure) -> FeatureStructure:
     if not structure.has_arc:
         return FeatureStructure(clumps=clumps, taper=taper)
     return FeatureStructure(
-        arc_start=math.radians(float(declared_value(structure, 'lon_start_deg'))),
+        arc_start=math.radians(float(declared_value(structure, 'lon_start_deg')) % 360.0),
         arc_span=math.radians(structure.arc_span_deg),
         taper=taper,
         clumps=clumps,
