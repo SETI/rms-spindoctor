@@ -450,8 +450,11 @@ a regression test, and each also shows where the veto's coverage ends:
   ends a success 11.3 to 11.7 px off at 0.63 to 0.91 confidence on every one of
   25 noise draws, and two others end successes 5.3 to 5.4 px off at 0.68 to 0.92
   confidence on every draw and 6.4 to 6.5 px off at 0.69 confidence on 5 of them,
-  each carried by the disc correlation. Those wrong results are a known
-  gap, held by a strict expected-failure test until the veto catches them. The
+  each carried by the disc correlation. Those wrong results are a known gap
+  that the veto does not catch. A strict expected-failure test holds one such
+  case, mesh seed 10 at ``mesh_lumpiness`` 0.6, which ends a success 10.7 to
+  11.0 px off at 0.67 to 0.97 confidence; the three shapes above are
+  measurements only. The
   sweep's own walk uses a typical shape (``mesh_seed`` 4, chosen by its
   silhouette mismatch). On every one of 25 noise draws its extreme step is a
   0.40-confidence success 4.65 px off, carried by the blob. Its clean
