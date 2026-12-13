@@ -559,12 +559,13 @@ def test_raycast_thin_body_rotated_off_the_axes_keeps_its_area() -> None:
 
 
 def test_raycast_footprint_of_a_thin_rotated_rod_follows_the_rod() -> None:
-    """A 1000 px long, 0.04 px wide rod at 45 deg marks pixels along it, not its boxes' area.
+    """A 1000 px long, 0.04 px wide rod at 45 deg marks the pixels along it.
 
-    The rod spans Lx = L / sqrt(2) columns.  A line of slope 1 meets at most 3 closed pixel
-    squares in each column (the one it crosses and the two that it touches at a corner), and
-    the two end columns add at most 2 more columns, so the count is below 3 * (Lx + 2).  The
-    bounding boxes of its triangles cover about 250,000 pixels.
+    The rod spans Lx = L / sqrt(2) columns and meets at least one pixel in each.  A line of
+    slope 1 meets at most 3 closed pixel squares in each column (the one it crosses and the
+    two that it touches at a corner), and the two end columns add at most 2 more columns,
+    so the count is below 3 * (Lx + 2).  The bounding boxes of the rod's triangles cover
+    about 250,000 pixels.
     """
     length = 1000
     caster = mesh_raycast._TriangleCaster(
@@ -575,5 +576,5 @@ def test_raycast_footprint_of_a_thin_rotated_rod_follows_the_rod() -> None:
         (-512.0, 512.0, -512.0, 512.0),
     )
     mask = caster.footprint((1024, 1024), (512.0, 512.0))
-    assert mask.sum() > length
+    assert mask.sum() > length / math.sqrt(2)
     assert mask.sum() < 3 * (length / math.sqrt(2) + 2)

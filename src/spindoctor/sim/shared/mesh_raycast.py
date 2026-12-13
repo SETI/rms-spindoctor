@@ -82,7 +82,7 @@ def _dot_rows(left: NDArrayFloatType, right: NDArrayFloatType) -> NDArrayFloatTy
 def _square_meets_triangle(
     tri: NDArrayFloatType, pix_u: NDArrayIntType, pix_v: NDArrayIntType
 ) -> NDArrayBoolType:
-    """Test whether each pixel's unit square meets its triangle, given that their boxes overlap.
+    """Test whether each pixel's unit square meets its triangle, whose box overlaps it.
 
     Parameters:
         tri: The ``(N, 3, 2)`` triangle vertices as ``(u, v)`` pixel-corner coordinates.
@@ -90,9 +90,9 @@ def _square_meets_triangle(
         pix_v: The ``(N,)`` row of each pixel.
 
     Returns:
-        True where the closed square meets the closed triangle.  A triangle of zero area is
-        tested against the line of each edge on both sides, which is exact for its segment
-        or its point.
+        True where the closed square meets the closed triangle.  A triangle of zero
+        area is tested against the line of each edge on both sides, which is exact for
+        its segment or its point.
     """
     area = (tri[:, 1, 0] - tri[:, 0, 0]) * (tri[:, 2, 1] - tri[:, 0, 1]) - (
         tri[:, 1, 1] - tri[:, 0, 1]
@@ -207,11 +207,12 @@ class _TriangleCaster:
     def footprint(self, size: tuple[int, int], center: tuple[float, float]) -> NDArrayBoolType:
         """Mark the pixels whose unit square meets the projection of any triangle.
 
-        The test is exact for a closed triangle and a closed pixel square: the boxes of the two
-        overlap, and every edge of the triangle has some corner of the square on or inside its line.
-        A triangle of zero area is tested as its segment or its point, so an
-        edge-on or sub-pixel body keeps its pixels.  A thin body marks about as many pixels as
-        its outline touches, not the area of its triangles' boxes.
+        The test is exact for a closed triangle and a closed pixel square: their boxes
+        overlap, and for every edge of the triangle some corner of the square lies on or
+        inside the edge's line.  A triangle of zero area is tested as its segment or its
+        point, so an edge-on or sub-pixel body keeps its pixels.  A thin body marks about
+        as many pixels as its outline touches, rather than the area of its triangles'
+        boxes.
 
         Parameters:
             size: ``(rows, cols)`` of the pixel grid.
