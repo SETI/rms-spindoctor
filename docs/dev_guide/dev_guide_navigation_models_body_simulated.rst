@@ -48,7 +48,7 @@ catches a body smaller than a pixel. Such a pixel's coverage is the share of its
 rays that hit, and its brightness is their mean. Every other pixel takes its center ray's
 face, flat shaded, with a coverage of 1 or 0.
 
-The lattice is regular and depends only on the body's geometry, never on the canvas size.
+The lattice is regular and depends only on the body's geometry.
 A body whose smallest projected width, measured over all directions, is at least 1 px takes a
 5 by 5 lattice. A smaller body takes a finer lattice, sized so that about 5 rays cross it: 5
 divided by that width in pixels, rounded up to an odd count, and at most 101. A body of 0.1 px

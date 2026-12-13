@@ -389,10 +389,10 @@ def lattice_size(smallest_width_px: float) -> int:
     A body at least :data:`RAYCAST_FINE_BELOW_PX` across takes :data:`RAYCAST_LATTICE`.  A
     smaller one takes
     ``ceil(RAYCAST_RAYS_ACROSS / d)`` rays per side, where ``d`` is that width, so that about
-    :data:`RAYCAST_RAYS_ACROSS` rays cross it, never fewer than :data:`RAYCAST_LATTICE` and
-    never more than :data:`RAYCAST_LATTICE_MAX`.  An even count is raised by one so that the
+    :data:`RAYCAST_RAYS_ACROSS` rays cross it, with at least :data:`RAYCAST_LATTICE` and at
+    most :data:`RAYCAST_LATTICE_MAX` per side.  An even count is raised by one so that the
     lattice stays odd.  A width of zero takes the largest lattice.  The size depends only on
-    the body's geometry, never on the canvas.
+    the body's geometry.
 
     Parameters:
         smallest_width_px: The body's smallest projected width over all directions, in pixels.
@@ -433,8 +433,8 @@ def raycast_mesh_body_image(
     :data:`RAYCAST_RAYS_ACROSS` rays across the body's smallest projected width over all
     directions, so that a body far smaller than a pixel still catches rays (see
     :func:`lattice_size`).  It is regular and fixed, and it depends only on the body's
-    geometry, never on the canvas size.  A body whose projected area is zero covers zero area,
-    so every ray misses it and its coverage is 0.
+    geometry.  A body whose projected area is zero covers zero area, so every ray misses it
+    and its coverage is 0.
     The hash of triangles covers only the extent of the rays, so a body much larger than
     the image costs what the image costs.
     The outline never meets the rasterizer's code or sampling: the triangles are placed

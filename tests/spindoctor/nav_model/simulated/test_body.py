@@ -161,7 +161,7 @@ def test_mesh_prediction_matches_rendered_data() -> None:
     rendered = meta['body_mask_map']['HYPERION']
     differing = predicted != rendered
     assert int(differing.sum()) <= _LIMB_SLIVER_BOUND
-    # Every differing pixel lies within one pixel of the rendered boundary, never inside.
+    # Every differing pixel lies within one pixel of the rendered boundary.
     ring = binary_dilation(rendered, np.ones((3, 3))) & ~binary_erosion(rendered, np.ones((3, 3)))
     assert not (differing & ~ring).any()
 
