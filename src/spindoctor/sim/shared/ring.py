@@ -63,9 +63,25 @@ __all__ = [
     'compute_edge_wave_dr',
     'compute_orbit_heights',
     'compute_orbit_radii',
+    'longitude_sigma',
     'ring_length_px',
     'ring_orbit',
 ]
+
+# The full width at half maximum of a Gaussian, in standard deviations.
+_FWHM_PER_SIGMA = 2.0 * math.sqrt(2.0 * math.log(2.0))
+
+
+def longitude_sigma(fwhm_deg: float) -> float:
+    """The standard deviation, in radians, of a longitude Gaussian given its FWHM.
+
+    Parameters:
+        fwhm_deg: The full width at half maximum, in degrees.
+
+    Returns:
+        The standard deviation in radians; 0 for a width so small that it underflows.
+    """
+    return math.radians(float(fwhm_deg)) / _FWHM_PER_SIGMA
 
 
 def _edge_eccentricity(*, a: float, ae: float) -> float:

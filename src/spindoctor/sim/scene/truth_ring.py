@@ -51,7 +51,7 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingSystem,
 )
 from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit, RingFeatureOrbit
-from spindoctor.sim.shared.ring import compute_edge_radius_at_angle
+from spindoctor.sim.shared.ring import compute_edge_radius_at_angle, longitude_sigma
 
 __all__ = [
     'DEFAULT_MODULATION_M',
@@ -420,8 +420,9 @@ class RingFeatureStructure:
         """Refuse half an arc, an empty or full-circle arc, and a taper that does not fit.
 
         Raises:
-            RuleError: If only one end of the arc is set, the arc is 0 or 360 degrees long,
-                a taper is set without an arc, or two tapers exceed the arc.
+            RuleError: If a clump or kink width underflows to a zero standard deviation,
+                only one end of the arc is set, the arc is 0 or 360 degrees long, a taper
+                is set without an arc, or two tapers exceed the arc.
         """
         if (self.lon_start_deg is None) != (self.lon_end_deg is None):
             missing = 'lon_end_deg' if self.lon_end_deg is None else 'lon_start_deg'
@@ -430,6 +431,16 @@ class RingFeatureStructure:
                 at=(missing,),
                 reads=('lon_start_deg', 'lon_end_deg'),
             )
+        for name, items in (('clumps', self.clumps), ('kinks', self.kinks)):
+            for index, item in enumerate(items or ()):
+                if longitude_sigma(item.fwhm_deg) <= 0.0:
+                    raise RuleError(
+                        f'sets a width of {item.fwhm_deg!r} degrees, so small that its Gaussian '
+                        'standard deviation in radians underflows to zero; a width is a '
+                        'representable positive length',
+                        at=(name, index, 'fwhm_deg'),
+                        reads=((name, index, 'fwhm_deg'),),
+                    )
         taper = float(declared_value(self, 'lon_taper_deg'))
         if not self.has_arc:
             if taper > 0.0:

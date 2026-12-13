@@ -594,6 +594,20 @@ def test_a_clump_gain_below_minus_one_is_refused() -> None:
         validate_sim_params(_structure_scene('ringlet', structure))
 
 
+@pytest.mark.parametrize(
+    ('key', 'item'),
+    [
+        ('clumps', {'lam_deg': 0.0, 'fwhm_deg': 1e-323, 'tau_gain': 1.0}),
+        ('kinks', {'lam_deg': 0.0, 'fwhm_deg': 1e-323, 'amp_px': 1.0}),
+    ],
+)
+def test_a_width_that_underflows_to_zero_sigma_is_refused(key: str, item: dict[str, Any]) -> None:
+    """A clump or kink width whose Gaussian sigma underflows to zero is refused."""
+    scene = _structure_scene('ringlet', {key: [item]})
+    with pytest.raises(SimSceneValidationError, match='underflows to zero'):
+        validate_sim_params(scene)
+
+
 def test_a_kink_in_the_other_unit_is_refused() -> None:
     """A kink in pixels on an orbit in km is refused."""
     structure = {'kinks': [{'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_px': 1.0}]}

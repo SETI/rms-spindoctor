@@ -27,7 +27,13 @@ from spindoctor.sim.scene.truth_ring import (
     RingFeatureOrbitError,
     RingFeatureStructure,
 )
-from spindoctor.sim.shared.ring import RingKink, RingOrbit, ring_length_px, ring_orbit
+from spindoctor.sim.shared.ring import (
+    RingKink,
+    RingOrbit,
+    longitude_sigma,
+    ring_length_px,
+    ring_orbit,
+)
 from spindoctor.sim.shared.ring_layout import (
     RingFeatureLayout,
     band_outer_orbit,
@@ -39,10 +45,6 @@ __all__ = [
     'feature_spokes_seed',
     'place_feature',
 ]
-
-# The full width at half maximum of a Gaussian, in standard deviations.
-_FWHM_PER_SIGMA = 2.0 * math.sqrt(2.0 * math.log(2.0))
-
 
 def _orbit_with_error(
     orbit: RingOrbit, error: RingFeatureOrbitError | None, *, unit: RadialUnit, km_per_pixel: float
@@ -105,7 +107,7 @@ def drawn_orbit(catalog: RingOrbit, feature: RingFeatureEntry, *, km_per_pixel: 
     kinks = tuple(
         RingKink(
             lam=math.radians(float(kink.lam_deg)),
-            sigma=math.radians(float(kink.fwhm_deg)) / _FWHM_PER_SIGMA,
+            sigma=longitude_sigma(kink.fwhm_deg),
             amp=float(
                 value_or(ring_length_px(kink.amp_px, kink.amp_km, km_per_pixel=km_per_pixel), 0.0)
             ),
@@ -127,7 +129,7 @@ def feature_structure(structure: RingFeatureStructure) -> FeatureStructure:
     clumps = tuple(
         FeatureClump(
             lam=math.radians(float(clump.lam_deg)),
-            sigma=math.radians(float(clump.fwhm_deg)) / _FWHM_PER_SIGMA,
+            sigma=longitude_sigma(clump.fwhm_deg),
             gain=float(clump.tau_gain),
         )
         for clump in structure.clumps or ()
