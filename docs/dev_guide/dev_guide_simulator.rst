@@ -6302,7 +6302,7 @@ object's panel through another.
        with a reason: such a row is grayed out, with the reason in its tooltip, but
        keeps its check box while the scene sets the key. A panel may also name the
        choices of a menu that the scene cannot use, such as the binnings of a detector
-       model with no binned readout, which the menu grays with the reason in the item's
+       model that reads out only unbinned frames, which the menu grays with the reason in the item's
        tooltip. A panel shows each refusal line about its block, and a panel that asks for
        it also shows a line about another key whose reason refers to its block, such as a
        body's range required by ``spk_error``. ``limit_row`` narrows a number row's range
@@ -6337,7 +6337,7 @@ object's panel through another.
        path at fault and the dotted key paths that its rule reads, and a row is marked
        when its key path is one of them. A rule that raises ``RuleError`` inside a typed
        block, or ``SimSceneValidationError.for_key`` for a rule of the whole scene, gives
-       its keys, and the panels need no code of their own for it.
+       its keys, and every panel marks the rows from them.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for

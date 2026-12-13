@@ -629,7 +629,7 @@ def test_a_reason_that_names_a_row_in_words_does_not_mark_it() -> None:
 
 
 def test_a_refusal_without_issues_marks_no_row() -> None:
-    """A refusal that gives only text, such as a plain status-bar message, marks nothing."""
+    """A refusal that gives only text, such as a plain status-bar message, leaves rows unmarked."""
     error = SimSceneValidationError('probe: detector.binning: refused')
     assert refusal_reasons(error, prefix='detector') == {}
 

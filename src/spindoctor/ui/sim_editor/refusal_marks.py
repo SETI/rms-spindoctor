@@ -3,7 +3,7 @@
 A refusal carries issues, each with the dotted key path at fault and the dotted key paths
 that its rule reads (:class:`~spindoctor.sim.scene.errors.SimSceneValidationError`).  Every
 panel marks its rows from those issues with :func:`refusal_reasons`, so a row is marked the
-same way in every panel and no panel carries code of its own for it.  A row is marked when
+same way in every panel, by this code alone.  A row is marked when
 its key path is the path at fault or one of the paths read.  A row stays editable while it
 is marked, and the marked value stays as the operator set it (see
 :meth:`~spindoctor.ui.sim_editor.field_row.FieldRow.show_refusal_mark`).
