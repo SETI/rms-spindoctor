@@ -36,27 +36,31 @@ while the terminator cuts *across* the disc where the lit hemisphere meets the u
 The prediction follows the SPICE-backed model's brightness: it adds 0.05 to the Lambert
 brightness over the whole body, so the night side is a 0.05 pedestal under a lit maximum of
 1.05, and a body with no lit pixel is a flat 0.01. The brightness does not mark the lit
-region, so the body mask comes from the geometry. The coverage is the share of each pixel
-that lies inside the body's outline, lit or not: 1 inside the disc, a fraction on the limb,
-and 0 off the body. A ray cast through the mesh's triangles finds it, one ray through each
-pixel center. A pixel is on the limb or the terminator when its center ray disagrees with
-any of its eight neighbors about hitting the body, or about the lit side against the night
-side, or when its center ray misses but the pixel meets the projected bounding box of a
-triangle, which catches a body smaller than a pixel. It takes a regular lattice of rays instead: its coverage is the share of those rays that hit,
-and its brightness is their mean. A body whose smallest projected extent is at least 1 px
-takes a fixed 5 by 5 lattice. A smaller body takes a finer fixed lattice, sized from that
-extent so that about 5 rays cross it (5 divided by the extent in pixels, rounded up to an odd
-count, and never above 101), so that a body far smaller than a pixel still catches rays. A
-body of 0.1 px takes 51 by 51 rays on each pixel that it touches. The lattice is regular and fixed
-and depends only on the body's geometry, never on the canvas size. A body whose projected
-extent is zero covers zero area, so every ray misses it and its coverage is 0. Every other pixel takes its center ray's face, flat shaded,
-with a coverage of 1 or 0. The ray cast uses code and sampling of its own. The image side's rasterizer
-supersamples each pixel on a regular 4 by 4 lattice, so an error in the rasterizer's outline or
-placement shows up as an offset instead of canceling. On the six committed mesh scenes the two
-silhouettes differ on 6 to 14 pixels of 4200 to 12300, and their coverage centroids lie within
-0.004 px. The body mask is the set of pixels whose coverage
-is above 0, the pixels touched by the outline. The simulated image itself keeps its night side
-black. The limb keeps the silhouette
+region, so the body mask comes from the geometry.
+
+The coverage is the share of each pixel that lies inside the body's outline, lit or not: 1
+inside the disc, a fraction on the limb, and 0 off the body. A ray cast through the mesh's
+triangles finds it, with one ray through each pixel center. A pixel takes a regular lattice
+of rays instead of its center ray when its center ray disagrees with any of its eight
+neighbors about hitting the body, or about the lit side against the night side, or when its
+center ray misses but the pixel meets the projected bounding box of a triangle, which
+catches a body smaller than a pixel. Such a pixel's coverage is the share of its lattice
+rays that hit, and its brightness is their mean. Every other pixel takes its center ray's
+face, flat shaded, with a coverage of 1 or 0.
+
+The lattice is regular and depends only on the body's geometry, never on the canvas size.
+A body whose smallest projected extent is at least 1 px takes a 5 by 5 lattice. A smaller
+body takes a finer lattice, sized so that about 5 rays cross it: 5 divided by the extent in
+pixels, rounded up to an odd count, and at most 101. A body of 0.1 px takes 51 by 51 rays on
+each pixel that it touches. A body whose projected extent is zero covers zero area, so every
+ray misses it and its coverage is 0.
+
+The ray cast uses code and sampling of its own. The image side's rasterizer supersamples
+each pixel on a regular 4 by 4 lattice, so an error in the rasterizer's outline or placement
+shows up as an offset instead of canceling. The simulator report gives how far the two
+silhouettes differ on the committed mesh scenes. The body mask is the set of pixels whose
+coverage is above 0, the pixels touched by the outline. The simulated image itself keeps
+its night side black. The limb keeps the silhouette
 boundary pixels whose mean angle of incidence is below 90 deg, the rule the SPICE-backed
 model uses for its lit region. The terminator
 polyline is the lit pixels adjacent to the interior unlit disc, with the
