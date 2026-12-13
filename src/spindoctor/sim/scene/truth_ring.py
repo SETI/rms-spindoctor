@@ -661,9 +661,9 @@ class RingFeature(IdealizedRingFeature):
             for key in ('lon_start_deg', 'clumps'):
                 if getattr(structure, key) is not None:
                     raise RuleError(
-                        f'sets {key} on a {self.kind}, which is one edge or a train from an '
-                        'edge, so there is no part of it to select; set it on a ringlet, '
-                        'gap, ramp, or envelope',
+                        f'sets {key} on a {self.kind}, a single edge or a wave train '
+                        'launched from one, which lacks a radial band to select; set it on '
+                        'a ringlet, gap, ramp, or envelope',
                         at=('structure', key),
                         reads=('kind', ('structure', key)),
                     )
