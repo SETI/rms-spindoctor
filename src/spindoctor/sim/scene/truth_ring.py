@@ -442,8 +442,8 @@ class RingFeatureStructure:
             if longitude_sigma(fwhm) <= 0.0:
                 raise RuleError(
                     f'sets a width of {fwhm!r} degrees, so small that its Gaussian '
-                    'standard deviation in radians underflows to zero; a width is a '
-                    'representable positive length',
+                    'standard deviation in radians underflows to zero; the width must be large '
+                    'enough to give a positive standard deviation',
                     at=(name, index, 'fwhm_deg'),
                     reads=((name, index, 'fwhm_deg'),),
                 )
