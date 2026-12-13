@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+import pytest
 from scipy.special import erfc
 from util.sim_realism.sim_realism_limb_peak import (
     LimbOrientation,
@@ -17,7 +18,7 @@ from util.sim_realism.sim_realism_limb_peak import (
 )
 from util.sim_realism.sim_realism_support import extract_feature_samples
 
-from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.feature.geometry import LimbPolyline, StarGeometry
 
 _SIZE = 120
 _CENTER = 60.0
@@ -110,3 +111,62 @@ def test_a_limb_at_zero_phase_gives_its_widths() -> None:
         limb_selection=LimbSelection(_ORIENTATION),
     )
     assert len(samples.samples.get(_BIN, [])) == 90
+
+
+_STAR_TRUTH = (30.3, 25.7)
+
+
+def _star_image() -> np.ndarray:
+    """A 64 x 64 sky of 10 with a Gaussian star (sigma 1 px, peak 1000) at ``_STAR_TRUTH``."""
+    vv, uu = np.mgrid[0:64, 0:64].astype(np.float64)
+    r2 = (vv - _STAR_TRUTH[0]) ** 2 + (uu - _STAR_TRUTH[1]) ** 2
+    return np.asarray(10.0 + 1000.0 * np.exp(-0.5 * r2))
+
+
+def _star_feature(error_vu: tuple[float, float]) -> Any:
+    """A star feature predicted at the true place moved by ``error_vu``."""
+    predicted = (_STAR_TRUTH[0] + error_vu[0], _STAR_TRUTH[1] + error_vu[1])
+    geometry = StarGeometry(
+        predicted_vu=predicted, catalog_vu=predicted, bbox_extfov_vu=(0, 0, 1, 1)
+    )
+    return SimpleNamespace(source_model='stars', geometry=geometry)
+
+
+def _star_samples(error_vu: tuple[float, float]) -> dict[str, list[float]]:
+    """The star samples a frame gives when the star's predicted place carries ``error_vu``."""
+    samples = extract_feature_samples(
+        _star_image(),
+        [_star_feature(error_vu)],
+        {},
+        offset_vu=(0.0, 0.0),
+        extfov_margin_vu=(0, 0),
+        saturation_level=np.nan,
+    )
+    return {kind: list(samples.samples.get(kind, [])) for kind in ('star_ee50', 'star_ee80')}
+
+
+def test_star_radii_do_not_depend_on_an_error_in_the_starting_center() -> None:
+    """A star at a known sub-pixel place gives the same EE radii from a planted-error start."""
+    exact = _star_samples((0.0, 0.0))
+    planted = _star_samples((0.8, -0.7))
+    assert len(exact['star_ee50']) == 1
+    assert planted['star_ee50'] == pytest.approx(exact['star_ee50'], abs=0.03)
+    assert planted['star_ee80'] == pytest.approx(exact['star_ee80'], abs=0.03)
+
+
+def test_a_star_whose_center_would_move_past_the_limit_is_dropped() -> None:
+    """A start 3 px from the star, whose box holds only a tail, gives no star sample."""
+    assert _star_samples((3.0, 0.0))['star_ee50'] == []
+
+
+def test_a_star_without_light_above_its_sky_is_dropped() -> None:
+    """A flat cutout has nothing to center on, so it gives no star sample."""
+    samples = extract_feature_samples(
+        np.full((64, 64), 10.0),
+        [_star_feature((0.0, 0.0))],
+        {},
+        offset_vu=(0.0, 0.0),
+        extfov_margin_vu=(0, 0),
+        saturation_level=np.nan,
+    )
+    assert 'star_ee50' not in samples.samples
