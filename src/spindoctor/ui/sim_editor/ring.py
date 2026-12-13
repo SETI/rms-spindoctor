@@ -8,7 +8,8 @@ split over sub-panels:
 - Feature: the kind, the name, the optical depth, the navigability, the photometry, and
   the radial shape keys of every kind.
 - Orbit: the catalog orbit, with its normal modes and its edge wave.
-- Errors: the error planted in the orbit, and the uncertainty declared for it.
+- Errors: the errors planted in the orbit and in the radial shape, and the uncertainty
+  declared for the orbit.
 
 A radial shape key that the feature's kind does not take is grayed out, with the kinds
 that take it in its tooltip.  A key set by the feature stays set when its kind changes,
@@ -72,7 +73,7 @@ RING_FEATURE_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
         ('kind', 'name', 'tau', 'navigable', 'albedo', 'phase_g', 'thickness_km', *RING_SHAPE_KEYS),
     ),
     ('Orbit', ('orbit',)),
-    ('Errors', ('orbit_error', 'declared_orbit_sigma')),
+    ('Errors', ('orbit_error', 'shape_error', 'declared_orbit_sigma')),
     ('Structure', ('structure',)),
 )
 

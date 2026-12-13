@@ -43,8 +43,15 @@ from spindoctor.sim.scene.idealized_ring_orbit import (
 from spindoctor.sim.scene.truth_ring import (
     RingAzimuthalModulation,
     RingAzimuthalSpokes,
+    RingFeatureOrbitError,
     RingFeatureStructure,
     RingMoonlet,
+)
+from spindoctor.sim.scene.truth_ring_error import (
+    RingFeatureOrbitErrorEdgeWave,
+    RingFeatureOrbitErrorMode,
+    RingFeatureProfileError,
+    RingFeatureShapeError,
 )
 from spindoctor.sim.scene.truth_ring_structure import (
     RingFeatureClump,
@@ -71,6 +78,15 @@ _UNIT_KEYS: dict[str, frozenset[str]] = {
     'ring_system.features.orbit.edge_wave': frozenset(
         {'amp_px', 'wavelength_px', 'edge_wave_damping_deg', 'lam0_deg'}
     ),
+    'ring_system.features.orbit_error': frozenset(
+        {'delta_a_px', 'delta_ae_px', 'delta_long_peri_deg'}
+    ),
+    'ring_system.features.orbit_error.extra_modes': frozenset({'amp_px', 'peri_deg'}),
+    'ring_system.features.orbit_error.edge_wave': frozenset(
+        {'amp_px', 'wavelength_px', 'edge_wave_damping_deg', 'lam0_deg'}
+    ),
+    'ring_system.features.shape_error': frozenset({'delta_width_px', 'delta_fwhm_px'}),
+    'ring_system.features.shape_error.profile_errors': frozenset({'delta_offset_px'}),
     'ring_system.azimuthal.modulation': frozenset({'brightness_peak_longitude_deg'}),
     'ring_system.azimuthal.spokes': frozenset({'r_inner_px', 'r_outer_px', 'width_deg'}),
     'ring_system.moonlets': frozenset({'a_px', 'lam_deg', 'radius_px'}),
@@ -97,6 +113,11 @@ _INVENTORIES: dict[str, frozenset[str]] = {
     'ring_system.features.orbit.modes': _keys(RingFeatureOrbitMode),
     'ring_system.features.orbit.inclination_modes': _keys(RingFeatureInclinationMode),
     'ring_system.features.orbit.edge_wave': _keys(RingFeatureEdgeWave),
+    'ring_system.features.orbit_error': _keys(RingFeatureOrbitError),
+    'ring_system.features.orbit_error.extra_modes': _keys(RingFeatureOrbitErrorMode),
+    'ring_system.features.orbit_error.edge_wave': _keys(RingFeatureOrbitErrorEdgeWave),
+    'ring_system.features.shape_error': _keys(RingFeatureShapeError),
+    'ring_system.features.shape_error.profile_errors': _keys(RingFeatureProfileError),
     'ring_system.azimuthal.modulation': _keys(RingAzimuthalModulation),
     'ring_system.azimuthal.spokes': _keys(RingAzimuthalSpokes),
     'ring_system.moonlets': _keys(RingMoonlet),
@@ -113,6 +134,23 @@ _BLOCK_PATHS: dict[str, tuple[str | int, ...]] = {
     'ring_system.features.orbit': ('features', 0, 'orbit'),
     'ring_system.features.orbit.modes': ('features', 0, 'orbit', 'modes', 0),
     'ring_system.features.orbit.edge_wave': ('features', 0, 'orbit', 'edge_wave'),
+    'ring_system.features.orbit_error': ('features', 0, 'orbit_error'),
+    'ring_system.features.orbit_error.extra_modes': (
+        'features',
+        0,
+        'orbit_error',
+        'extra_modes',
+        0,
+    ),
+    'ring_system.features.orbit_error.edge_wave': ('features', 0, 'orbit_error', 'edge_wave'),
+    'ring_system.features.shape_error': ('features', 0, 'shape_error'),
+    'ring_system.features.shape_error.profile_errors': (
+        'features',
+        1,
+        'shape_error',
+        'profile_errors',
+        0,
+    ),
     'ring_system.azimuthal.modulation': ('azimuthal', 'modulation'),
     'ring_system.azimuthal.spokes': ('azimuthal', 'spokes'),
     'ring_system.moonlets': ('moonlets', 0),
@@ -234,10 +272,24 @@ def _full_scene() -> dict[str, Any]:
             'lam0_deg': 90.0,
         },
     }
+    feature['orbit_error'] = {
+        'delta_a_px': 0.5,
+        'extra_modes': [{'m': 7, 'amp_px': 0.5, 'peri_deg': 20.0}],
+        'edge_wave': {'amp_px': 0.5, 'wavelength_px': 9.0, 'edge_wave_damping_deg': 40.0},
+    }
+    feature['shape_error'] = {'delta_width_px': 1.0}
+    envelope: dict[str, Any] = {
+        'name': 'E1',
+        'kind': 'envelope',
+        'tau': 1.0,
+        'orbit': {'a_px': 20.0},
+        'profile': [{'offset_px': -5.0, 'level': 0.0}, {'offset_px': 5.0, 'level': 1.0}],
+        'shape_error': {'profile_errors': [{'delta_offset_px': -1.0}, {'delta_level': 0.1}]},
+    }
     return _scene(
         {
             'geometry': {'opening_deg_obs': 30.0},
-            'features': [feature],
+            'features': [feature, envelope],
             'azimuthal': {
                 'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
                 'spokes': {
@@ -770,6 +822,15 @@ _BLOCK_LABELS: dict[str, str] = {
     'ring_system.features.orbit': 'ring_system.features[0].orbit',
     'ring_system.features.orbit.modes': 'ring_system.features[0].orbit.modes[0]',
     'ring_system.features.orbit.edge_wave': 'ring_system.features[0].orbit.edge_wave',
+    'ring_system.features.orbit_error': 'ring_system.features[0].orbit_error',
+    'ring_system.features.orbit_error.extra_modes': (
+        'ring_system.features[0].orbit_error.extra_modes[0]'
+    ),
+    'ring_system.features.orbit_error.edge_wave': 'ring_system.features[0].orbit_error.edge_wave',
+    'ring_system.features.shape_error': 'ring_system.features[0].shape_error',
+    'ring_system.features.shape_error.profile_errors': (
+        'ring_system.features[1].shape_error.profile_errors[0]'
+    ),
     'ring_system.azimuthal.modulation': 'ring_system.azimuthal.modulation',
     'ring_system.azimuthal.spokes': 'ring_system.azimuthal.spokes',
     'ring_system.moonlets': 'ring_system.moonlets[0]',

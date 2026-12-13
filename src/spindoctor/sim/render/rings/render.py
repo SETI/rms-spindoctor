@@ -147,7 +147,7 @@ from spindoctor.sim.render.rings.shadows import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.ring_drawn import drawn_orbit, max_drawn_radius
+from spindoctor.sim.scene.ring_drawn import drawn_feature, drawn_orbit, max_drawn_radius
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
     RingSystem,
@@ -701,7 +701,7 @@ def ring_thickness_inclination(
             return drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel)
 
         orbit = displaced(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel))
-        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+        layout = ring_feature_layout(drawn_feature(feature), scale=1.0, km_per_pixel=km_per_pixel)
         outer = band_outer_orbit(
             feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
         )

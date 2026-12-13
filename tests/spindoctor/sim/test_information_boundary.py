@@ -139,7 +139,10 @@ _TRUTH_SAMPLES: dict[str, Any] = {
         'delta_a_px': 1.5,
         'delta_ae_px': 0.4,
         'delta_long_peri_deg': 10.0,
+        'extra_modes': [{'m': 7, 'amp_px': 0.2, 'peri_deg': 10.0}],
+        'edge_wave': {'amp_px': 0.1, 'wavelength_px': 2.0, 'edge_wave_damping_deg': 30.0},
     },
+    'ring_system.features.shape_error': {'delta_tau': 0.3, 'delta_width_px': 0.5},
     'ring_system.features.structure': {
         'lon_start_deg': 20.0,
         'lon_end_deg': 200.0,
@@ -307,6 +310,7 @@ def _truth_exercising_scene() -> dict[str, Any]:
                     'phase_g': _TRUTH_SAMPLES['ring_system.features.phase_g'],
                     'thickness_km': _TRUTH_SAMPLES['ring_system.features.thickness_km'],
                     'orbit_error': dict(_TRUTH_SAMPLES['ring_system.features.orbit_error']),
+                    'shape_error': dict(_TRUTH_SAMPLES['ring_system.features.shape_error']),
                     'structure': dict(_TRUTH_SAMPLES['ring_system.features.structure']),
                 }
             ],

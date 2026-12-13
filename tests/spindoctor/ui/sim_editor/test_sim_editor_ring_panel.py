@@ -306,6 +306,66 @@ def test_an_optional_nested_ring_block_can_be_removed(model: Any) -> None:
     assert 'modulation' not in model.sim_params['ring_system']['azimuthal']
 
 
+def _hidden_shape_ring_system() -> dict[str, Any]:
+    """A ringlet with a hidden mode, edge wave, and width, and an envelope with profile errors."""
+    return {
+        'geometry': {'opening_deg_obs': 30.0},
+        'features': [
+            {
+                'name': 'Band',
+                'kind': 'ringlet',
+                'tau': 1.0,
+                'width_px': 6.0,
+                'orbit': {'a_px': 30.0},
+                'orbit_error': {
+                    'extra_modes': [{'m': 7, 'amp_px': 1.5, 'peri_deg': 20.0}],
+                    'edge_wave': {
+                        'amp_px': 0.5,
+                        'wavelength_px': 9.0,
+                        'edge_wave_damping_deg': 40.0,
+                    },
+                },
+                'shape_error': {'delta_tau': 0.2, 'delta_width_px': 1.0},
+            },
+            {
+                'name': 'Haze',
+                'kind': 'envelope',
+                'tau': 0.5,
+                'orbit': {'a_px': 60.0},
+                'profile': [
+                    {'offset_px': -4.0, 'level': 0.0},
+                    {'offset_px': 0.0, 'level': 1.0},
+                ],
+                'shape_error': {
+                    'profile_errors': [{'delta_offset_px': -0.5}, {'delta_level': 0.1}]
+                },
+            },
+        ],
+    }
+
+
+def test_a_loaded_hidden_shape_saves_as_loaded(model: Any) -> None:
+    """Loading a hidden mode, edge wave, width, and profile error and saving writes them back."""
+    ring_system = _hidden_shape_ring_system()
+    _loaded(model, ring_system)
+    for panel in model.object_tabs.ring_panels:
+        panel.save(model.sim_params)
+    assert model.sim_params['ring_system'] == ring_system
+
+
+def test_the_hidden_shape_keys_have_generated_controls(model: Any) -> None:
+    """The Errors page generates a control for every hidden-shape key, and none is an exception."""
+    panel = _loaded(model, _hidden_shape_ring_system())
+    controls = [group for _, group in panel.groups]
+    assert [key for group in controls for key in group.exceptions] == []
+
+
+def test_the_width_error_row_is_on_the_errors_page(model: Any) -> None:
+    """The width error has a row among the feature's rows."""
+    panel = _loaded(model, _hidden_shape_ring_system())
+    assert 'shape_error.delta_width_px' in panel.rows()
+
+
 def _populated_ring_system() -> dict[str, Any]:
     """The full ring system with both populations on its first feature."""
     ring_system = copy.deepcopy(_FULL_RING_SYSTEM)

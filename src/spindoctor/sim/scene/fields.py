@@ -308,6 +308,39 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         ),
         'lam0_deg': 'the launch longitude, in degrees from the ascending node',
     },
+    'ring_system.features.orbit_error.extra_modes': {
+        'amp_px': 'the planted radial amplitude, in ring-plane pixels',
+        'amp_km': 'the planted radial amplitude, in km',
+        'peri_deg': (
+            "the longitude of one of the mode's abs(m) pericenters at the ring epoch, in degrees "
+            'from the ascending node'
+        ),
+        'pattern_speed_deg_per_day': (
+            "the rate at which the mode's pericenter longitude turns, in degrees per day"
+        ),
+    },
+    'ring_system.features.orbit_error.edge_wave': {
+        'amp_px': 'the planted radial amplitude at the launch longitude, in ring-plane pixels',
+        'wavelength_px': (
+            'the azimuthal wavelength as an arc length along the orbit, in ring-plane pixels'
+        ),
+        'edge_wave_damping_deg': (
+            'the azimuthal e-folding length, in degrees of downstream longitude'
+        ),
+        'lam0_deg': 'the launch longitude, in degrees from the ascending node',
+    },
+    'ring_system.features.shape_error': {
+        'delta_width_px': "the error in the band's radial width, in ring-plane pixels",
+        'delta_width_km': "the error in the band's radial width, in km",
+        'delta_fwhm_px': (
+            "the error in the Gaussian envelope's full width at half maximum, in ring-plane pixels"
+        ),
+        'delta_fwhm_km': "the error in the Gaussian envelope's full width at half maximum, in km",
+    },
+    'ring_system.features.shape_error.profile_errors': {
+        'delta_offset_px': "the error in the sample's radius, in ring-plane pixels",
+        'delta_offset_km': "the error in the sample's radius, in km",
+    },
     'ring_system.azimuthal.modulation': {
         'brightness_peak_longitude_deg': (
             'the longitude of a brightness peak, in degrees from the ascending node'

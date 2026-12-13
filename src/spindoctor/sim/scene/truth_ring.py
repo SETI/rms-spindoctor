@@ -50,6 +50,12 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingSystem,
 )
 from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit, RingFeatureOrbit
+from spindoctor.sim.scene.truth_ring_error import (
+    RingFeatureOrbitErrorEdgeWave,
+    RingFeatureOrbitErrorMode,
+    RingFeatureShapeError,
+    check_shape_error,
+)
 from spindoctor.sim.scene.truth_ring_structure import (
     RingFeatureClump,
     RingFeatureClumpPopulation,
@@ -77,6 +83,7 @@ __all__ = [
     'RingFeatureOrbitError',
     'RingFeatureRamp',
     'RingFeatureRinglet',
+    'RingFeatureShapeError',
     'RingFeatureStructure',
     'RingFeatureWave',
     'RingMoonlet',
@@ -212,7 +219,8 @@ class RingFeatureOrbitError:
     """The planted error in a feature's orbit, which the renderer applies alone.
 
     The navigator predicts from the catalog orbit and sees the misplacement only in the
-    frame.
+    frame.  The extra modes add to the catalog's, and the edge wave replaces the catalog's,
+    on every edge of a band.
 
     Parameters:
         delta_a_px: The error in the semimajor axis, in ring-plane pixels.
@@ -220,6 +228,8 @@ class RingFeatureOrbitError:
         delta_ae_px: The error in ``ae_px``, in ring-plane pixels.
         delta_ae_km: The error in ``ae_km``, in km.
         delta_long_peri_deg: The error in the pericenter longitude, in degrees.
+        extra_modes: Radial modes drawn in addition to the catalog's.
+        edge_wave: The edge wave drawn in place of the catalog's.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -277,6 +287,18 @@ class RingFeatureOrbitError:
         'The error added to the pericenter longitude as drawn, in degrees.',
         default=0.0,
         label='Delta pericenter longitude (deg)',
+    )
+    extra_modes: tuple[RingFeatureOrbitErrorMode, ...] | None = optional(
+        'truth',
+        "Radial modes drawn in addition to the orbit's own modes, each an m-lobed radial "
+        "distortion of the edge, in the orbit's unit. A band's outer edge takes them as well.",
+        when_absent='no extra modes',
+    )
+    edge_wave: RingFeatureOrbitErrorEdgeWave | None = optional(
+        'truth',
+        "An edge wave drawn in place of the orbit's own, in ring-plane pixels. A band's outer "
+        'edge takes it as well.',
+        when_absent="the drawn edge wave is the orbit's own",
     )
 
 
@@ -446,6 +468,7 @@ class RingFeature(IdealizedRingFeature):
         phase_g: The feature's Henyey-Greenstein asymmetry.
         thickness_km: The feature's vertical thickness, in km.
         orbit_error: The planted error in the feature's orbit.
+        shape_error: The planted error in the feature's width, optical depth, and profile.
         structure: The feature's arc, clumps, kinks, and brightness variation around the ring.
     """
 
@@ -475,6 +498,13 @@ class RingFeature(IdealizedRingFeature):
         'navigator never sees.',
         when_absent='no error',
     )
+    shape_error: RingFeatureShapeError | None = optional(
+        'truth',
+        "The planted error in the feature's radial shape: its optical depth, its band's "
+        "width, its Gaussian envelope's width, and its tabulated envelope's samples. The "
+        'renderer applies it and the navigator never sees it.',
+        when_absent='no error',
+    )
     structure: RingFeatureStructure | None = optional(
         'truth',
         "The feature's structure around the ring: an arc, clumps, kinks, and brightness "
@@ -499,6 +529,7 @@ class RingFeature(IdealizedRingFeature):
         """
         super().__post_init__()
         self._check_structure()
+        check_shape_error(self)
         error = self.orbit_error
         if error is None:
             self._check_outer_orbit_stays_outside(self.orbit.unit, 0.0, 0.0)
@@ -512,6 +543,17 @@ class RingFeature(IdealizedRingFeature):
                     f'{stem}_{unit} instead',
                     at=('orbit_error', f'{stem}_{other}'),
                     reads=(('orbit', f'a_{unit}'), ('orbit_error', f'{stem}_{other}')),
+                )
+        for index, mode in enumerate(error.extra_modes or ()):
+            if getattr(mode, f'amp_{other}') is not None:
+                raise RuleError(
+                    f'is in {other}, and the orbit gives its semimajor axis in {unit}; set '
+                    f'amp_{unit} instead',
+                    at=('orbit_error', 'extra_modes', index, f'amp_{other}'),
+                    reads=(
+                        ('orbit', f'a_{unit}'),
+                        ('orbit_error', 'extra_modes', index, f'amp_{other}'),
+                    ),
                 )
         a = self.orbit.a
         delta_a, delta_ae = error.deltas(unit)
