@@ -988,9 +988,10 @@ these stars better than the Moffat wing. The slope of the stacked rings alone fr
 
 The same two wing forms were fitted to the stars of each wide angle filter that has its own
 fit. The power law gives the lower chi-square per point at 9 of the 13 filters and the
-higher at 4: ``CL1+BL1``, ``CL1+CL2``, ``IR3+CL2``, and ``CL1+VIO``. One of the 9,
-``IR2+IR1``, is a filter that both forms fit poorly. At the other 8 the two forms are close,
-within 0.5 per point, except at ``IR2+CL2``, where they are 1.3 apart. Every wide angle filter
+higher at 4: ``CL1+BL1``, ``CL1+CL2``, ``IR3+CL2``, and ``CL1+VIO``. Of the 9, ``IR2+IR1``
+shows the largest difference, 60.46 per point for the Moffat wing against 12.51. At the
+other 8 the two forms are within 0.5 per point of each other, except at ``IR2+CL2``, where
+they are 1.3 apart. Every wide angle filter
 uses the Moffat wing, because the wing form is chosen from the camera's clear-filter
 stars, where the power law has no interior best fit (``w`` and ``r_outer`` sit on their
 bounds) and the Moffat wing scores 10.06 per point against 11.24 on 418 stars. The
