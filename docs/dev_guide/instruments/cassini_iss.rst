@@ -966,16 +966,25 @@ fix gives, so the pointing error does not widen it. The fitted center is itself 
 estimate from noisy pixels. The wing is stronger than the cohort-fitted kernel's wing, which is
 too weak beyond 4 pixels.
 
-``coiss_wac`` is ``{sigma_v: 0.842, sigma_u: 0.842, w: 0.563, wing: {form: moffat, r0: 1.369,
-n: 4.196}}``, fitted by the same program (``fit --camera WAC --min-snr 60``) to the stacked
-profile of 120 stars on 39 full-resolution ``CL1+CL2`` sky frames. The bootstrap errors are
-0.032, 0.107, 0.209, and 0.127, and the fit's chi-square is 1.46 per point, where the
-kernel it replaced gives 48 on the same stars. Measured about their own centers, the
-stars give encircled-energy radii of 1.054 +- 0.007 and 1.88 pixels at 50% and 80%, and
-the kernel 1.012 and 1.78. The stars at the camera's own cut, a signal-to-noise ratio of
-200 or more (60 stars on 36 frames), fit to ``{sigma 0.853, w 0.557, r0 1.334, n 4.152}``.
-The kernel it replaced, ``{sigma 1.05, w 0.12, r0 3.0, n 4.0}``, was tuned on the cohort's
-two wide angle star frames and nine usable cutouts and was 10% too wide.
+``coiss_wac`` is ``{sigma_v: 0.882, sigma_u: 0.882, w: 0.602, wing: {form: moffat, r0: 1.211,
+n: 3.998}}``, fitted by the same program (``fit --camera WAC --min-snr 60``) to the stacked
+profile of 418 stars on 206 full-resolution ``CL1+CL2`` sky frames. The formal errors are
+0.038, 0.076, 0.136, and 0.095, and the fit's chi-square is 10.1 per point. The kernel fitted
+to the first 120 of these stars, ``{sigma 0.842, w 0.563, r0 1.369, n 4.196}``, gives 16.6 on
+the 418. Measured about their own centers, the stars give encircled-energy radii of
+1.042 +- 0.005 and 1.835 pixels at 50% and 80%, and the kernel 1.014 and 1.806. The stars
+at the camera's own cut, a signal-to-noise ratio of 200 or more (270 stars on 188 frames),
+fit to ``{sigma 0.883, w 0.606, r0 1.206, n 4.009}``. The stars hold 1.0389 +- 0.0004
+times as much light within 8 pixels as within 4 pixels, and the kernel 1.0400.
+
+The wing form is the one that follows the stars. A power-law wing, flat inside
+``r_inner`` and falling as r^-index out to ``r_outer``, was fitted to the same stack from
+eight starting kernels. Each start ends on the bounds of the fit, at ``w`` 0.9 and an
+``r_outer`` of 32 pixels, with ``sigma`` 1.11, index 3.71, and ``r_inner`` 1.09. Its
+chi-square is 11.4 per point, against 10.1 for the Moffat wing, and the stars do not constrain its ``r_outer`` (the
+fit's error is 50 pixels). The power law therefore does not describe
+these stars better than the Moffat wing. The slope of the stacked rings alone from 4 to
+16 pixels is 3.59 +- 0.06, where the Moffat wing falls as r^-3.90 over the whole profile.
 
 The wide angle wing has been measured by the same program, run with
 ``--camera WAC``, on 270 stars on 188 of the 344 full-resolution ``CL1+CL2`` sky
@@ -1012,7 +1021,7 @@ below it.
 
    * - Measure
      - Real stars
-     - Earlier ``coiss_wac`` kernel
+     - Cohort-tuned ``coiss_wac`` kernel
      - Best kernel of the same form
    * - Light within 8 px over light within 4 px
      - 1.0384 +- 0.0004
@@ -1039,7 +1048,7 @@ below it.
      - 380
      - 11.2
 
-The earlier ``coiss_wac`` kernel's core was too broad: it held less light within 1 pixel than the
+The cohort-tuned ``coiss_wac`` kernel's core was too broad: it held less light within 1 pixel than the
 stars (0.323 against 0.412), puts 42% more light than the stars do at 2 to 3 pixels, and 19% to 30% less at 4 to 6 pixels. From 6 to 16 pixels its rings
 lie within 4% to 18% of the stars', and beyond 16 pixels they fall below them. The best
 kernel of the simulator's form is ``{sigma 0.88, w 0.61, r0 1.21, n 4.01}``, with
@@ -1054,8 +1063,8 @@ same ones: those used, and those measured at a signal-to-noise ratio of 30 or mo
 meet the clean-star rule given for the NAC. Measured about their
 own centers, the stars give encircled-energy radii of 1.03 and 1.80 pixels at 50% and
 80% through the realism match's estimator, against 1.15 and 1.93 for the
-earlier kernel. The best kernel of the simulator's form on those stars lies close to the
-refit above, which fits the stars at a signal-to-noise ratio of 60 or more.
+cohort-tuned kernel. The best kernel of the simulator's form on those stars lies close to the
+kernel above, which fits the stars at a signal-to-noise ratio of 60 or more.
 
 Both raw entries state a kernel truncation window (``psf.truncation_px``) of 32
 detector pixels rather than the generic 16, because the documented wings run
@@ -1259,9 +1268,9 @@ Each filter therefore takes its own measured kernel, and no kernel is interpolat
      - fit, r0 at its lower limit
    * - ``CL1+CL2``
      - 634
-     - 120, 39
-     - 1.054 +- 0.007
-     - 0.842, 0.563, 1.369, 4.196
+     - 418, 206
+     - 1.042 +- 0.005
+     - 0.882, 0.602, 1.211, 3.998
      - fit; the camera's kernel
    * - ``CL1+RED``
      - 647
@@ -1321,13 +1330,13 @@ Each filter therefore takes its own measured kernel, and no kernel is interpolat
      - 938
      - 50, 39
      - 0.863 +- 0.035
-     - 0.611, 0.563, 1.369, 4.196
+     - 0.624, 0.602, 1.211, 3.998
      - measured width, clear wing
    * - ``IR4+CL2``
      - 1002
      - 48, 38
      - 0.835 +- 0.012
-     - 0.570, 0.563, 1.369, 4.196
+     - 0.580, 0.602, 1.211, 3.998
      - measured width, clear wing
    * - ``IR5+CL2``
      - 1034
