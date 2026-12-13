@@ -425,6 +425,7 @@ def test_composite_keeps_the_far_share_of_a_half_hidden_pixel() -> None:
         ]
     )
     near_share = _template_value(near_disc, 'template_coverage', _HALF_HIDDEN_VU)
+    assert near_share == pytest.approx(0.4, abs=1e-12)
     expected = _template_value(near_disc, 'template_img', _HALF_HIDDEN_VU) + (1.0 - near_share) * (
         _template_value(far_disc, 'template_img', _HALF_HIDDEN_VU)
     )
