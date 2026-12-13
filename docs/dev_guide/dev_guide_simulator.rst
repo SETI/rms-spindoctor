@@ -4467,6 +4467,21 @@ frame as the modes and moonlets.
   is in the unit of the orbit's semimajor axis. A band's two edges bend together, so its
   width stays the same. The drawn orbit includes the kinks, and the navigator's orbit
   leaves them out, as it leaves out the inclination modes.
+- **Populations.** ``clump_population`` and ``kink_population`` draw many clumps or kinks
+  from ranges, and add them after the listed entries. A clump population is
+  ``{count, fwhm_deg, tau_gain, lon_range_deg}``. A kink population is
+  ``{count, fwhm_deg, amp_px | amp_km, lon_range_deg}``, in the unit of the orbit's
+  semimajor axis. Each of ``fwhm_deg``, ``tau_gain``, and the amplitude is a pair, smaller
+  value first, and each drawn value is uniform between the two. A width is above 0 and a
+  gain is at least -1. ``lon_range_deg`` is optional and runs prograde like an arc, so it
+  may pass 360, and ``[0, 360]`` is the whole ring, which is the default. Each entry draws
+  its longitude, then its width, then its gain or amplitude. A feature draws its clumps
+  and its kinks from two random streams of its own, seeded by the scene's ``random_seed``
+  and the feature's position in the ``features`` list, so one scene always draws the same
+  entries and adding spokes does not move them. The scene resolves the populations once,
+  into listed entries, before the renderer, the kink radius check, and the frame's truth
+  record read them. The truth record lists every drawn entry. Drawn kinks that push the
+  drawn orbit to a radius of 0 or less are refused when the scene loads.
 - **Brightness and spokes.** ``azimuthal`` takes the ring system's ``modulation`` and
   ``spokes`` blocks and applies them to this feature alone. They scale the feature's
   scattered light only. Its optical depth stays the same, and so does the light of any
@@ -4483,7 +4498,8 @@ slope. A gap takes an arc, clumps, and kinks, and with an arc it cuts the featur
 it only along the arc. A gap refuses ``azimuthal``: it removes optical depth from the
 features under it, so the light inside it comes from them. An edge is a single boundary,
 and a wave is a train of waves launched from one. Both lack a radial band for an arc or
-a clump to select, so they refuse those two keys and take kinks and ``azimuthal``.
+a clump to select, so they refuse the arc, ``clumps``, and ``clump_population``, and take
+kinks, ``kink_population``, and ``azimuthal``.
 
 The renderer applies the arc and the clumps in one place, a factor in longitude used by
 every calculation of a feature's optical depth: the composed map, the footprint
@@ -5543,11 +5559,13 @@ around the ring:
 - ``clumps`` adds patches of higher or lower optical depth, each
   ``{lam_deg, fwhm_deg, tau_gain}``.
 - ``kinks`` bends its edges in or out, each ``{lam_deg, fwhm_deg, amp_px | amp_km}``.
+- ``clump_population`` and ``kink_population`` draw many of each from ranges of
+  width, gain or amplitude, and longitude, seeded by the scene's ``random_seed``.
 - ``azimuthal`` gives it its own brightness variation and spokes, with the
   ``modulation`` and ``spokes`` keys above.
 
 A ringlet, an envelope, or a ramp takes every key, a gap takes all but ``azimuthal``, and
-an edge or a wave takes only ``kinks`` and ``azimuthal``. :ref:`sim-ring-structure`
+an edge or a wave takes only the kink keys and ``azimuthal``. :ref:`sim-ring-structure`
 describes how the renderer draws them.
 
 **The planet (idealized).** ``planet`` gives the name of the body the rings

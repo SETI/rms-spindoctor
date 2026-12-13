@@ -605,12 +605,24 @@ plane from the ascending node.
                         than 360 degrees), lon_taper_deg (a raised-cosine ramp at each
                         end), and the lists below; a ringlet, envelope,
                         or ramp takes all of it, a gap takes all but azimuthal,
-                        and an edge or a wave takes only kinks and azimuthal
+                        and an edge or a wave takes only kinks, kink_population, and azimuthal
   structure.clumps[]    lam_deg, fwhm_deg, tau_gain (at least -1; the feature's
                         optical depth is multiplied by one plus the gain times
                         the clump's Gaussian)
   structure.kinks[]     lam_deg, fwhm_deg, amp_px (amp_km on a km orbit); a
                         Gaussian radial displacement of the feature's edges
+  structure.clump_population
+                        count, fwhm_deg [low, high], tau_gain [low, high] (each
+                        at least -1), lon_range_deg [start, end] (optional,
+                        default the whole ring; [0, 360] is the whole ring);
+                        count clumps drawn uniformly from the ranges, seeded
+                        by random_seed and the feature's position, and added
+                        after the listed clumps; the same feature kinds as
+                        clumps
+  structure.kink_population
+                        count, fwhm_deg [low, high], amp_px [low, high]
+                        (amp_km on a km orbit), lon_range_deg (optional); drawn
+                        like clump_population and added after the listed kinks
   structure.azimuthal   the azimuthal.modulation and azimuthal.spokes blocks
                         above, applied to this feature's light alone
   moonlets[]            a_px, lam_deg, radius_px (in image pixels), amplitude,
