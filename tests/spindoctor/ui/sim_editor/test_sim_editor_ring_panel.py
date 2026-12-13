@@ -306,6 +306,41 @@ def test_an_optional_nested_ring_block_can_be_removed(model: Any) -> None:
     assert 'modulation' not in model.sim_params['ring_system']['azimuthal']
 
 
+def _populated_ring_system() -> dict[str, Any]:
+    """The full ring system with both populations on its first feature."""
+    ring_system = copy.deepcopy(_FULL_RING_SYSTEM)
+    ring_system['features'][0]['structure'] = {
+        'clump_population': {
+            'count': 20,
+            'fwhm_deg': [2.0, 8.0],
+            'tau_gain': [-0.5, 2.0],
+            'lon_range_deg': [10.0, 200.0],
+        },
+        'kink_population': {'count': 5, 'fwhm_deg': [3.0, 9.0], 'amp_px': [-1.0, 1.0]},
+    }
+    return ring_system
+
+
+def test_a_loaded_population_saves_as_loaded(model: Any) -> None:
+    """Loading a feature with both populations and saving its panel writes them back."""
+    ring_system = _populated_ring_system()
+    _loaded(model, ring_system)
+    for panel in [*model.object_tabs.ring_panels, model.object_tabs.ring_system_panel]:
+        panel.save(model.sim_params)
+    assert model.sim_params['ring_system'] == ring_system
+
+
+def test_a_population_can_be_removed(model: Any) -> None:
+    """The population's Remove block button leaves it out and keeps the other population."""
+    _loaded(model, _populated_ring_system())
+    controls = {key: c for keys, c in model.object_tabs.ring_panels[0].groups for key in keys}
+    population = controls['structure'].nested['structure'].nested['clump_population']
+    population.parentWidget().findChild(QPushButton).click()
+    saved = model.sim_params['ring_system']['features'][0]['structure']
+    assert 'clump_population' not in saved
+    assert 'kink_population' in saved
+
+
 def _rename(panel: Any, text: str) -> None:
     """Type a feature name and finish the edit."""
     row = panel.rows()['name']

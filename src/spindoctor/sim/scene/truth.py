@@ -41,7 +41,7 @@ from spindoctor.sim.scene.truth_artifacts import Artifacts
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
 from spindoctor.sim.scene.truth_optics import Optics
-from spindoctor.sim.scene.truth_ring import RingSystem
+from spindoctor.sim.scene.truth_ring import RingSystem, drawn_ring_system
 from spindoctor.support.status_reason import NavStatusReason
 
 __all__ = [
@@ -788,6 +788,7 @@ class Scene(IdealizedScene):
         super().__post_init__()
         self._refuse_own_draw_as_outlier()
         _check_ring_planet(self)
+        self._check_drawn_populations()
         if self.spk_error is None:
             return
         for index, body in enumerate(self.bodies or ()):
@@ -803,6 +804,25 @@ class Scene(IdealizedScene):
                 at=('ring_system', 'range_km'),
                 reads=('spk_error', ('ring_system', 'range_km')),
             )
+
+    def _check_drawn_populations(self) -> None:
+        """Refuse a population whose drawn clumps or kinks break a rule of the feature.
+
+        The draw needs the scene's ``random_seed``, so the scene checks it.
+
+        Raises:
+            RuleError: If drawn kinks push a feature's orbit to a radius of zero or less.
+        """
+        if self.ring_system is None:
+            return
+        try:
+            drawn_ring_system(self.ring_system, random_seed=self.random_seed)
+        except RuleError as error:
+            raise RuleError(
+                str(error),
+                at=('ring_system', *error.at),
+                reads=tuple(('ring_system', *keys) for keys in error.reads),
+            ) from error
 
     def _refuse_own_draw_as_outlier(self) -> None:
         """Refuse an outlier draw that renders the same frame as the scene's own draw.

@@ -24,7 +24,9 @@ from tests.spindoctor.sim.scenes import (
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.render import RingSystemMaps
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.truth_ring import drawn_ring_system
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.sim.shared.ring import RingKink, RingOrbit, compute_orbit_radii
 
 _SIZE = 96
@@ -670,3 +672,177 @@ def test_the_frame_truth_records_a_features_planted_structure() -> None:
     )
     _img, truth = render_scene(scene)
     assert truth['ring_features'][0]['structure'] == structure
+
+
+# ---------------------------------------------------------------------------
+# Drawn populations of clumps and kinks
+# ---------------------------------------------------------------------------
+
+_CLUMP_POPULATION: dict[str, Any] = {
+    'count': 25,
+    'fwhm_deg': [2.0, 6.0],
+    'tau_gain': [-0.5, 2.0],
+    'lon_range_deg': [300.0, 60.0],
+}
+_KINK_POPULATION: dict[str, Any] = {
+    'count': 12,
+    'fwhm_deg': [3.0, 9.0],
+    'amp_px': [-2.0, 2.0],
+}
+
+
+def _drawn_features(features: list[dict[str, Any]], *, seed: int = 3) -> tuple[Any, ...]:
+    """The features of the scene's ring system after its populations are drawn."""
+    scene = parse_scene(
+        frame_scene(
+            size=_SIZE, seed=seed, ring_system=ring_system_block(_CENTER, _CENTER, features)
+        )
+    )
+    assert scene.ring_system is not None
+    return drawn_ring_system(scene.ring_system, random_seed=seed).features or ()
+
+
+def _populated(**extra: Any) -> dict[str, Any]:
+    """A feature with both populations and whatever else ``extra`` sets in its structure."""
+    structure = {
+        'clump_population': _CLUMP_POPULATION,
+        'kink_population': _KINK_POPULATION,
+        **extra,
+    }
+    return _feature(structure=structure)
+
+
+def test_a_scene_draws_the_same_population_each_time() -> None:
+    """The same scene draws identical clumps and kinks on every call."""
+    first = _drawn_features([_populated()])[0].structure
+    second = _drawn_features([_populated()])[0].structure
+    assert first.clumps == second.clumps
+    assert first.kinks == second.kinks
+
+
+def test_drawn_clumps_fall_in_their_ranges() -> None:
+    """Each drawn clump has its longitude, width, and gain inside the population's ranges."""
+    clumps = _drawn_features([_populated()])[0].structure.clumps
+    assert len(clumps) == 25
+    assert all((c.lam_deg - 300.0) % 360.0 <= 120.0 for c in clumps)
+    assert all(2.0 <= c.fwhm_deg <= 6.0 for c in clumps)
+    assert all(-0.5 <= c.tau_gain <= 2.0 for c in clumps)
+
+
+def test_drawn_kinks_fall_in_their_ranges() -> None:
+    """Each drawn kink has its width and amplitude inside the population's ranges."""
+    kinks = _drawn_features([_populated()])[0].structure.kinks
+    assert len(kinks) == 12
+    assert all(3.0 <= k.fwhm_deg <= 9.0 for k in kinks)
+    assert all(-2.0 <= k.amp_px <= 2.0 for k in kinks)
+
+
+def test_drawn_entries_follow_the_listed_ones() -> None:
+    """A feature with a listed clump and a population holds the listed clump first."""
+    listed = {'lam_deg': 10.0, 'fwhm_deg': 5.0, 'tau_gain': 1.0}
+    clumps = _drawn_features([_populated(clumps=[listed])])[0].structure.clumps
+    assert len(clumps) == 26
+    assert clumps[0].lam_deg == 10.0
+
+
+def test_a_features_position_changes_its_draws() -> None:
+    """The same feature one place later in the list draws other clumps."""
+    first = _drawn_features([_populated()])[0].structure.clumps
+    later = _drawn_features([_feature(), _populated()])[1].structure.clumps
+    assert first != later
+
+
+def test_the_scene_seed_changes_the_draws() -> None:
+    """Another random_seed draws other clumps."""
+    first = _drawn_features([_populated()], seed=3)[0].structure.clumps
+    other = _drawn_features([_populated()], seed=4)[0].structure.clumps
+    assert first != other
+
+
+def test_adding_spokes_leaves_the_draws_as_they_are() -> None:
+    """Spokes draw from their own stream, so the clumps and kinks do not move."""
+    spokes = {
+        'azimuthal': {
+            'spokes': {
+                'count': 2,
+                'r_inner_px': 15.0,
+                'r_outer_px': 25.0,
+                'contrast': 0.4,
+                'width_deg': 10.0,
+            }
+        }
+    }
+    plain = _drawn_features([_populated()])[0].structure
+    spoked = _drawn_features([_populated(**spokes)])[0].structure
+    assert spoked.clumps == plain.clumps
+    assert spoked.kinks == plain.kinks
+
+
+def test_the_frame_truth_lists_every_drawn_entry() -> None:
+    """The recorded structure holds all the drawn clumps and kinks, and drops the population keys."""
+    scene = validate_sim_params(
+        frame_scene(
+            size=_SIZE,
+            seed=3,
+            ring_system=ring_system_block(_CENTER, _CENTER, [_populated()]),
+        )
+    )
+    _img, truth = render_scene(scene)
+    recorded = truth['ring_features'][0]['structure']
+    assert len(recorded['clumps']) == 25
+    assert len(recorded['kinks']) == 12
+    assert 'clump_population' not in recorded
+
+
+@pytest.mark.parametrize(
+    ('key', 'bad', 'message'),
+    [
+        ('clump_population', {**_CLUMP_POPULATION, 'count': 0}, 'a positive integer'),
+        ('clump_population', {**_CLUMP_POPULATION, 'fwhm_deg': [6.0, 2.0]}, 'smaller value first'),
+        ('clump_population', {**_CLUMP_POPULATION, 'fwhm_deg': [0.0, 2.0]}, 'a positive number'),
+        ('clump_population', {**_CLUMP_POPULATION, 'tau_gain': [-1.5, 2.0]}, 'tau_gain'),
+        ('kink_population', {**_KINK_POPULATION, 'amp_px': [2.0, -2.0]}, 'smaller value first'),
+        (
+            'kink_population',
+            {**_KINK_POPULATION, 'amp_km': [1.0, 2.0]},
+            'exactly one of amp_px and amp_km',
+        ),
+    ],
+)
+def test_a_bad_population_is_refused(key: str, bad: dict[str, Any], message: str) -> None:
+    """A count, range, or amplitude key that breaks its rule is refused with what to set."""
+    scene = frame_scene(
+        size=_SIZE,
+        seed=3,
+        ring_system=ring_system_block(_CENTER, _CENTER, [_feature(structure={key: bad})]),
+    )
+    with pytest.raises(SimSceneValidationError, match=message):
+        validate_sim_params(scene)
+
+
+def test_a_kink_population_in_the_other_unit_is_refused() -> None:
+    """A kink population in km on an orbit in pixels is refused."""
+    population = {'count': 3, 'fwhm_deg': [3.0, 9.0], 'amp_km': [-1.0, 1.0]}
+    scene = frame_scene(
+        size=_SIZE,
+        seed=3,
+        ring_system=ring_system_block(
+            _CENTER, _CENTER, [_feature(structure={'kink_population': population})]
+        ),
+    )
+    with pytest.raises(SimSceneValidationError, match='set amp_px instead'):
+        validate_sim_params(scene)
+
+
+def test_drawn_kinks_that_reach_a_zero_radius_are_refused() -> None:
+    """Forty kinks of -30 to -29 px across the ring put the orbit at a radius below 0."""
+    population = {'count': 40, 'fwhm_deg': [30.0, 40.0], 'amp_px': [-30.0, -29.0]}
+    scene = frame_scene(
+        size=_SIZE,
+        seed=3,
+        ring_system=ring_system_block(
+            _CENTER, _CENTER, [_feature(structure={'kink_population': population})]
+        ),
+    )
+    with pytest.raises(SimSceneValidationError, match='narrow its amplitude range'):
+        validate_sim_params(scene)

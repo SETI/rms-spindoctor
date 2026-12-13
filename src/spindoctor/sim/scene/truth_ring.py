@@ -17,10 +17,10 @@ The constants here are the defaults the renderer reads too, so each is written o
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated
 
-from pydantic import AfterValidator
+import numpy as np
 
 from spindoctor.schema import (
     SCHEMA_CONFIG,
@@ -34,7 +34,6 @@ from spindoctor.schema import (
 from spindoctor.sim.scene.declare import (
     Asymmetry,
     EditorHint,
-    FloatWithin,
     declared_value,
     optional,
     required,
@@ -51,6 +50,15 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingSystem,
 )
 from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit, RingFeatureOrbit
+from spindoctor.sim.scene.truth_ring_structure import (
+    RingFeatureClump,
+    RingFeatureClumpPopulation,
+    RingFeatureKink,
+    RingFeatureKinkPopulation,
+    draw_clumps,
+    draw_kinks,
+)
+from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.sim.shared.ring import compute_edge_radius_at_angle, longitude_sigma
 
 __all__ = [
@@ -62,12 +70,10 @@ __all__ = [
     'RingAzimuthalModulation',
     'RingAzimuthalSpokes',
     'RingFeature',
-    'RingFeatureClump',
     'RingFeatureEdge',
     'RingFeatureEntry',
     'RingFeatureEnvelope',
     'RingFeatureGap',
-    'RingFeatureKink',
     'RingFeatureOrbitError',
     'RingFeatureRamp',
     'RingFeatureRinglet',
@@ -76,6 +82,7 @@ __all__ = [
     'RingMoonlet',
     'RingMoonletPropeller',
     'RingSystem',
+    'drawn_ring_system',
 ]
 
 #: How far inside its inner orbit, as a fraction of the semimajor axis, a band's outer orbit
@@ -277,82 +284,9 @@ class RingFeatureOrbitError:
     )
 
 
-#: A clump's gain in optical depth: at least -1, so a lone clump never makes the depth negative.
-ClumpGain = Annotated[Float, AfterValidator(FloatWithin(-1.0, 1.0e4))]
-
-_STRUCTURE = 'ring_system.features.structure'
-_CLUMPS = 'ring_system.features.structure.clumps'
-_KINKS = 'ring_system.features.structure.kinks'
 # The kinds that draw a single edge or a wave train launched from one.  They lack a radial
 # band, so they refuse an arc and clumps.
 _KINDS_WITHOUT_ARCS = ('edge', 'wave')
-
-
-@dataclass(frozen=True, kw_only=True)
-class RingFeatureClump:
-    """A clump: a Gaussian bump in a feature's optical depth at one longitude.
-
-    Parameters:
-        lam_deg: The longitude of the clump's center, in degrees.
-        fwhm_deg: The clump's full width at half maximum in longitude, in degrees.
-        tau_gain: The fractional gain in optical depth at the clump's center.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    lam_deg: Float = required(
-        'truth',
-        "The longitude of the clump's center, in degrees from the ascending node.",
-    )
-    fwhm_deg: Positive = required(
-        'truth',
-        "The clump's full width at half maximum in longitude, in degrees.",
-    )
-    tau_gain: ClumpGain = required(
-        'truth',
-        "The fractional gain in the feature's optical depth at the clump's center: the "
-        "depth is multiplied by one plus the gain times the clump's Gaussian. A gain of -1 "
-        'empties the center, and the clumps of a feature add before the multiplication.',
-        editor=EditorHint(minimum=-1.0, maximum=1.0e4, decimals=3),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class RingFeatureKink:
-    """A kink: a Gaussian radial displacement of a feature's edges at one longitude.
-
-    Parameters:
-        lam_deg: The longitude of the kink's center, in degrees.
-        fwhm_deg: The kink's full width at half maximum in longitude, in degrees.
-        amp_px: The radial displacement at the center, in ring-plane pixels.
-        amp_km: The radial displacement at the center, in km.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    lam_deg: Float = required(
-        'truth',
-        "The longitude of the kink's center, in degrees from the ascending node.",
-    )
-    fwhm_deg: Positive = required(
-        'truth',
-        "The kink's full width at half maximum in longitude, in degrees.",
-    )
-    amp_px: Float | None = optional(
-        'truth',
-        "The radial displacement at the kink's center, in ring-plane pixels; positive moves "
-        'the edge outward. A band moves both edges together. Leave it out when ``amp_km`` '
-        'is set.',
-        default=0.0,
-        editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=2),
-    )
-    amp_km: Float | None = optional(
-        'truth',
-        "The radial displacement at the kink's center, in km, used in place of ``amp_px`` when "
-        "the orbit's semimajor axis is in km.",
-        when_absent='``amp_px`` gives the displacement',
-        editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=2),
-    )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -369,8 +303,10 @@ class RingFeatureStructure:
         lon_start_deg: The longitude where the arc begins, in degrees.
         lon_end_deg: The longitude where the arc ends, in degrees.
         lon_taper_deg: The length of the raised-cosine ramp at each end of the arc, in degrees.
-        clumps: The feature's clumps.
-        kinks: The feature's kinks.
+        clumps: The feature's listed clumps.
+        kinks: The feature's listed kinks.
+        clump_population: Clumps drawn from ranges.
+        kink_population: Kinks drawn from ranges.
         azimuthal: Brightness modulation and spokes that scale this feature alone.
     """
 
@@ -407,6 +343,20 @@ class RingFeatureStructure:
         'truth',
         "Gaussian radial displacements of the feature's edges, each at its own longitude.",
         when_absent='no kinks',
+    )
+    clump_population: RingFeatureClumpPopulation | None = optional(
+        'truth',
+        "Clumps drawn from ranges, added after the feature's listed clumps. The draw is "
+        "seeded by the scene's ``random_seed`` and the feature's position in the list, so "
+        'one scene always draws the same clumps.',
+        when_absent='the feature has only its listed clumps',
+    )
+    kink_population: RingFeatureKinkPopulation | None = optional(
+        'truth',
+        "Kinks drawn from ranges, added after the feature's listed kinks. The draw is "
+        "seeded by the scene's ``random_seed`` and the feature's position in the list, so "
+        'one scene always draws the same kinks.',
+        when_absent='the feature has only its listed kinks',
     )
     azimuthal: RingAzimuthal | None = optional(
         'truth',
@@ -658,7 +608,7 @@ class RingFeature(IdealizedRingFeature):
                 reads=('kind', ('structure', 'azimuthal')),
             )
         if self.kind in _KINDS_WITHOUT_ARCS:
-            for key in ('lon_start_deg', 'clumps'):
+            for key in ('lon_start_deg', 'clumps', 'clump_population'):
                 if getattr(structure, key) is not None:
                     raise RuleError(
                         f'sets {key} on a {self.kind}, a single edge or a wave train '
@@ -677,6 +627,14 @@ class RingFeature(IdealizedRingFeature):
                     at=('structure', 'kinks', index, f'amp_{other}'),
                     reads=(('orbit', f'a_{unit}'), ('structure', 'kinks', index, f'amp_{other}')),
                 )
+        population = structure.kink_population
+        if population is not None and getattr(population, f'amp_{unit}') is None:
+            raise RuleError(
+                f'is in {other}, and the orbit gives its semimajor axis in {unit}; set '
+                f'amp_{unit} instead',
+                at=('structure', 'kink_population', f'amp_{other}'),
+                reads=(('orbit', f'a_{unit}'), ('structure', 'kink_population', f'amp_{other}')),
+            )
 
     def _check_outer_orbit_stays_outside(
         self, unit: RadialUnit, delta_a: float, delta_ae: float
@@ -926,3 +884,72 @@ class RingSystem(IdealizedRingSystem):
                     at=('features', index),
                 )
             seen[name] = index
+
+
+def drawn_ring_system(ring_system: RingSystem, *, random_seed: int) -> RingSystem:
+    """The ring system with each feature's clump and kink populations drawn into entries.
+
+    Each feature draws its clumps from a random stream of its own, set by the scene's seed
+    and the feature's position in the list, and its kinks from a second stream.  Both
+    streams differ from the spoke field's, so adding spokes leaves the drawn entries as they are.
+    The drawn entries follow the listed ones, and the population keys are dropped.  The
+    feature is built again, so every check of the structure and of the kinks covers the
+    drawn entries as well.  The renderer and the frame's truth record read this system.
+
+    Parameters:
+        ring_system: The scene's ring system.
+        random_seed: The scene's ``random_seed``.
+
+    Returns:
+        The ring system itself when no feature has a population, and otherwise a copy with
+        each population replaced by the entries it drew.
+
+    Raises:
+        RuleError: If drawn kinks push a feature's orbit to a radius of zero or less. The
+            key path is relative to the ring system.
+    """
+    features = ring_system.features or ()
+    drawn: list[RingFeatureEntry] = []
+    for index, feature in enumerate(features):
+        structure = feature.structure
+        if structure is None or (
+            structure.clump_population is None and structure.kink_population is None
+        ):
+            drawn.append(feature)
+            continue
+        clumps = tuple(structure.clumps or ())
+        kinks = tuple(structure.kinks or ())
+        if structure.clump_population is not None:
+            rng = np.random.default_rng(
+                derive_effect_seed(random_seed, f'scene_radiance/ring_system/clumps/{index}')
+            )
+            clumps += draw_clumps(structure.clump_population, rng)
+        if structure.kink_population is not None:
+            rng = np.random.default_rng(
+                derive_effect_seed(random_seed, f'scene_radiance/ring_system/kinks/{index}')
+            )
+            kinks += draw_kinks(structure.kink_population, rng, unit=feature.orbit.unit)
+        resolved = replace(
+            structure,
+            clumps=clumps or None,
+            kinks=kinks or None,
+            clump_population=None,
+            kink_population=None,
+        )
+        try:
+            drawn.append(replace(feature, structure=resolved))
+        except RuleError as error:
+            hint = (
+                f'; the {len(kinks)} kinks include those drawn from kink_population, so narrow '
+                'its amplitude range or lower its count'
+                if structure.kink_population is not None
+                else ''
+            )
+            raise RuleError(
+                f'{error}{hint}',
+                at=('features', index, *error.at),
+                reads=tuple(('features', index, *keys) for keys in error.reads),
+            ) from error
+    if all(new is old for new, old in zip(drawn, features, strict=True)):
+        return ring_system
+    return replace(ring_system, features=tuple(drawn))

@@ -242,12 +242,14 @@ def _structure_keys() -> dict[str, Any]:
         'lon_taper_deg': 10.0,
         'clumps': [{'lam_deg': 100.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
         'kinks': [{'lam_deg': 150.0, 'fwhm_deg': 30.0, 'amp_px': 2.0}],
+        'clump_population': {'count': 20, 'fwhm_deg': [2.0, 8.0], 'tau_gain': [-0.5, 2.0]},
+        'kink_population': {'count': 8, 'fwhm_deg': [3.0, 10.0], 'amp_px': [-1.5, 1.5]},
         'azimuthal': {'modulation': {'amplitude': 0.3}},
     }
 
 
 def test_structure_never_reaches_the_prediction() -> None:
-    """A feature's arc, clumps, kinks, and brightness change the render, not the prediction.
+    """A feature's arc, clumps, kinks, populations, and brightness change the render only.
 
     The same scene with and without the structure predicts byte-identical edges, while
     the rendered images differ.

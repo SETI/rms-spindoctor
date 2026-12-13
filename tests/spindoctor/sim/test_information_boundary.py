@@ -146,6 +146,8 @@ _TRUTH_SAMPLES: dict[str, Any] = {
         'lon_taper_deg': 15.0,
         'clumps': [{'lam_deg': 90.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
         'kinks': [{'lam_deg': 120.0, 'fwhm_deg': 30.0, 'amp_px': 0.4}],
+        'clump_population': {'count': 4, 'fwhm_deg': [5.0, 9.0], 'tau_gain': [0.1, 0.6]},
+        'kink_population': {'count': 3, 'fwhm_deg': [6.0, 12.0], 'amp_px': [-0.3, 0.3]},
         'azimuthal': {
             'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 10.0},
             'spokes': {

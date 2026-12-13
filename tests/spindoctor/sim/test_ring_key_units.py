@@ -43,10 +43,14 @@ from spindoctor.sim.scene.idealized_ring_orbit import (
 from spindoctor.sim.scene.truth_ring import (
     RingAzimuthalModulation,
     RingAzimuthalSpokes,
-    RingFeatureClump,
-    RingFeatureKink,
     RingFeatureStructure,
     RingMoonlet,
+)
+from spindoctor.sim.scene.truth_ring_structure import (
+    RingFeatureClump,
+    RingFeatureClumpPopulation,
+    RingFeatureKink,
+    RingFeatureKinkPopulation,
 )
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -73,6 +77,10 @@ _UNIT_KEYS: dict[str, frozenset[str]] = {
     'ring_system.features.structure': frozenset({'lon_start_deg', 'lon_end_deg', 'lon_taper_deg'}),
     'ring_system.features.structure.clumps': frozenset({'lam_deg', 'fwhm_deg'}),
     'ring_system.features.structure.kinks': frozenset({'lam_deg', 'fwhm_deg', 'amp_px'}),
+    'ring_system.features.structure.clump_population': frozenset({'fwhm_deg', 'lon_range_deg'}),
+    'ring_system.features.structure.kink_population': frozenset(
+        {'fwhm_deg', 'amp_px', 'lon_range_deg'}
+    ),
 }
 
 
@@ -95,6 +103,8 @@ _INVENTORIES: dict[str, frozenset[str]] = {
     'ring_system.features.structure': _keys(RingFeatureStructure),
     'ring_system.features.structure.clumps': _keys(RingFeatureClump),
     'ring_system.features.structure.kinks': _keys(RingFeatureKink),
+    'ring_system.features.structure.clump_population': _keys(RingFeatureClumpPopulation),
+    'ring_system.features.structure.kink_population': _keys(RingFeatureKinkPopulation),
 }
 
 # Where each block sits in _full_scene().
@@ -518,8 +528,9 @@ def _structure_scene(kind: str, structure: dict[str, Any], **feature_keys: Any) 
     [
         {'lon_start_deg': 10.0, 'lon_end_deg': 90.0},
         {'clumps': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'tau_gain': 1.0}]},
+        {'clump_population': {'count': 5, 'fwhm_deg': [2.0, 6.0], 'tau_gain': [0.0, 1.0]}},
     ],
-    ids=['arc', 'clump'],
+    ids=['arc', 'clump', 'clump_population'],
 )
 def test_an_arc_or_clump_on_an_edge_or_a_wave_is_refused(
     kind: str, structure: dict[str, Any]
@@ -536,6 +547,7 @@ def test_a_kink_and_a_brightness_modulation_are_accepted_on_an_edge_or_a_wave(ki
     """Kinks and brightness variation apply to one edge, so they validate."""
     structure = {
         'kinks': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'amp_px': 1.0}],
+        'kink_population': {'count': 5, 'fwhm_deg': [2.0, 6.0], 'amp_px': [-1.0, 1.0]},
         'azimuthal': {'modulation': {'amplitude': 0.2}},
     }
     scene = _structure_scene(kind, structure)
