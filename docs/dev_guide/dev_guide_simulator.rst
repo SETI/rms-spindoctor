@@ -4490,6 +4490,14 @@ every calculation of a feature's optical depth: the composed map, the footprint
 integration, and the rings' shadow on the planet. A feature without ``structure`` skips
 the factor and takes the same code path otherwise.
 
+A pixel cut by a ramp is an approximation. The footprint integration averages the ramp's
+optical depth across the pixel, but it reads the brightness of the features that overlap
+there once, at the pixel center, as their mix weighted by optical depth. Where the ramp
+overlaps a feature of a different brightness factor, the pixel's light is slightly off,
+and the error grows with the ramp's slope across the pixel. The simulator report gives
+the measured size under :ref:`sim-report-known-gaps`. Averaging the brightness mix across
+the footprint as well would remove the error.
+
 
 **Shadows between the rings and the planet.** The scene's ``sun`` block lights
 the rings, and when the ring system gives its ``planet``, the Sun also casts

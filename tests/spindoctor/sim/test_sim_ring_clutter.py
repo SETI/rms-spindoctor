@@ -363,7 +363,7 @@ def test_a_clump_leaves_the_transmission_far_from_it_unchanged() -> None:
 
 
 def test_a_clump_changes_nothing_beyond_its_reach() -> None:
-    """A clump 20 degrees wide leaves every pixel over 90 degrees from its center as it was."""
+    """A clump 20 degrees wide matches the plain feature over 90 degrees from its center."""
     plain, clumped = _clump_pair()
     far = np.array([_probe(lam) for lam in range(190, 350, 10)])
     assert np.array_equal(
@@ -495,7 +495,7 @@ def test_feature_spokes_change_the_brightness_of_their_feature() -> None:
 
 
 def test_feature_spokes_leave_the_other_feature_unchanged() -> None:
-    """Spokes on the inner band leave every pixel of the outer band as it was."""
+    """Spokes on the inner band leave the outer band identical to the plain render."""
     plain, spoked = _two_bands(_FEATURE_SPOKES)
     outside = np.array([[v, u] for v in range(_SIZE) for u in range(_SIZE)])
     radius = np.hypot(outside[:, 0] - 48.0, outside[:, 1] - 48.0)

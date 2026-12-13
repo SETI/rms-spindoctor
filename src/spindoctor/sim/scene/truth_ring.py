@@ -283,8 +283,8 @@ ClumpGain = Annotated[Float, AfterValidator(FloatWithin(-1.0, 1.0e4))]
 _STRUCTURE = 'ring_system.features.structure'
 _CLUMPS = 'ring_system.features.structure.clumps'
 _KINKS = 'ring_system.features.structure.kinks'
-# The kinds that draw one edge or a train from an edge, so an arc or
-# a clump cannot select a part of them.
+# The kinds that draw a single edge or a wave train launched from one.  They lack a radial
+# band, so they refuse an arc and clumps.
 _KINDS_WITHOUT_ARCS = ('edge', 'wave')
 
 
