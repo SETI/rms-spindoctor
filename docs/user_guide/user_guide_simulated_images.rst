@@ -239,7 +239,8 @@ The number of stars depends on the galactic latitude of the field: a field near 
 the Milky Way holds about 790 stars per square degree brighter than magnitude 14, a field
 at latitude 30 degrees holds about 190, and a field at the galactic pole holds about 80.
 The ``galactic_latitude_deg`` key gives the latitude of the field, from 0 to 90 degrees,
-and the simulator draws the stars at the count that the latitude gives:
+and the simulator draws the stars at the count that the latitude gives. The count is the
+same north and south of the plane, so a field at latitude -30 degrees takes the value 30:
 
 .. code-block:: yaml
 
