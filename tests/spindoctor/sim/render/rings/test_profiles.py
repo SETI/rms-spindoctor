@@ -8,6 +8,8 @@ from tests.spindoctor.sim.scenes import typed_ring_feature
 
 from spindoctor.sim.render.rings.profiles import (
     FeatureBoundaries,
+    FeatureClump,
+    FeatureStructure,
     FootprintCells,
     feature_boundaries,
     feature_breakpoint_radii,
@@ -170,3 +172,78 @@ def test_constant_kinds_have_no_sloped_band() -> None:
     """A ringlet's optical depth is constant between its edges."""
     feature = _feature('ringlet', width_px=4.0)
     assert feature_sloped_band(_layout(feature), _bounds(feature, 1)) is None
+
+
+def _structured_bounds(structure: FeatureStructure, lam: list[float]) -> FeatureBoundaries:
+    """A ramp's radii at the longitudes ``lam``, with ``structure``'s weight."""
+    feature = _feature('ramp', width_px=4.0, side='out')
+    orbit = ring_orbit(feature.orbit, km_per_pixel=1.0)
+    outer = band_outer_orbit(
+        feature, orbit, _layout(feature), km_per_pixel=1.0, prepare=lambda o: o
+    )
+    return feature_boundaries(
+        orbit, outer, np.asarray(lam), epoch=0.0, time=0.0, structure=structure
+    )
+
+
+def test_an_arc_weighs_zero_outside_and_one_inside() -> None:
+    """A hard arc from 10 to 50 degrees weighs 0, 1, 0 at 0, 30, and 60 degrees."""
+    arc = FeatureStructure(arc_start=math.radians(10.0), arc_span=math.radians(40.0))
+    weight = arc.weight(np.radians([0.0, 30.0, 60.0]))
+    np.testing.assert_array_equal(weight, [0.0, 1.0, 0.0])
+
+
+def test_a_taper_rises_by_a_raised_cosine() -> None:
+    """A 20 degree taper weighs 0 at the start, one half at its middle, and 1 at its end."""
+    arc = FeatureStructure(arc_start=0.0, arc_span=math.radians(100.0), taper=math.radians(20.0))
+    weight = arc.weight(np.radians([0.0, 10.0, 20.0, 50.0, 100.0]))
+    np.testing.assert_allclose(weight, [0.0, 0.5, 1.0, 1.0, 0.0], atol=1e-12)
+
+
+def test_an_arc_through_360_degrees_holds_both_sides_of_the_seam() -> None:
+    """An arc from 350 to 10 degrees weighs 1 at 355 and 5 degrees and 0 at 180."""
+    arc = FeatureStructure(arc_start=math.radians(350.0), arc_span=math.radians(20.0))
+    weight = arc.weight(np.radians([355.0, 5.0, 180.0]))
+    np.testing.assert_array_equal(weight, [1.0, 1.0, 0.0])
+
+
+def test_a_clump_weighs_one_plus_its_gain_at_its_center_and_half_at_its_fwhm() -> None:
+    """A clump of gain 2 weighs 3 at its center and 2 half a FWHM away."""
+    fwhm = math.radians(20.0)
+    clump = FeatureClump(lam=0.0, sigma=fwhm / (2.0 * math.sqrt(2.0 * math.log(2.0))), gain=2.0)
+    weight = FeatureStructure(clumps=(clump,)).weight(np.array([0.0, fwhm / 2.0]))
+    np.testing.assert_allclose(weight, [3.0, 2.0], rtol=1e-12)
+
+
+def test_a_structure_with_no_arc_or_clump_adds_no_weight() -> None:
+    """Brightness-only structure leaves the boundaries' weight unset."""
+    assert _structured_bounds(FeatureStructure(), [0.0]).weight is None
+
+
+def test_a_weighted_ramp_scales_its_slope_by_the_weight() -> None:
+    """A clump of gain 1 doubles a ramp's rate at the clump's center."""
+    clump = FeatureClump(lam=0.0, sigma=0.1, gain=1.0)
+    bounds = _structured_bounds(FeatureStructure(clumps=(clump,)), [0.0, math.pi])
+    feature = _feature('ramp', width_px=4.0, side='out')
+    band = feature_sloped_band(_layout(feature), bounds)
+    assert band is not None
+    np.testing.assert_allclose(band.rate, [2.0 * 2.0 / 4.0, 2.0 / 4.0], rtol=1e-12)
+
+
+def test_a_weighted_feature_scales_its_tau_by_the_weight() -> None:
+    """A clump of gain 1 doubles a ringlet's tau at its center."""
+    clump = FeatureClump(lam=0.0, sigma=0.1, gain=1.0)
+    feature = _feature('ringlet', width_px=4.0)
+    orbit = ring_orbit(feature.orbit, km_per_pixel=1.0)
+    outer = band_outer_orbit(
+        feature, orbit, _layout(feature), km_per_pixel=1.0, prepare=lambda o: o
+    )
+    bounds = feature_boundaries(
+        orbit,
+        outer,
+        np.array([0.0]),
+        epoch=0.0,
+        time=0.0,
+        structure=FeatureStructure(clumps=(clump,)),
+    )
+    assert feature_tau(_layout(feature), np.array([11.0]), bounds)[0] == 4.0
