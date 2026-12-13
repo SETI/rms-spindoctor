@@ -423,19 +423,23 @@ def test_a_kink_leaves_the_band_unchanged_far_from_it() -> None:
 
 
 def test_a_kink_in_km_is_scaled_by_the_ring_system() -> None:
-    """A kink of 3000 km at 1000 km per pixel moves the band as a kink of 3 px does."""
+    """A kink of 3000 km at 1000 km per pixel draws the same frame as a kink of 3 px."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0}
     band = _feature(width_px=4.0, orbit={'a_km': 20000.0})
     system = ring_system_block(
         _CENTER,
         _CENTER,
-        [{**band, 'structure': {'kinks': [{'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': 3000.0}]}}],
+        [{**band, 'structure': {'kinks': [{**kink, 'amp_km': 3000.0}]}}],
         km_per_pixel=1000.0,
         range_km=1.0e6,
     )
     maps = render_ring_mapping(
         (_SIZE, _SIZE), system, center_v=_CENTER, center_u=_CENTER, node_deg=0.0
     )
+    _, in_pixels = _narrow_pair({**kink, 'amp_px': 3.0})
     assert not bool(maps.mask[_probe(90.0, 21.0)])
+    assert bool(maps.mask[_probe(90.0, 26.0)])
+    np.testing.assert_allclose(maps.intensity, in_pixels.intensity, rtol=1e-12, atol=0.0)
 
 
 def _two_bands(structure: dict[str, Any]) -> tuple[RingSystemMaps, RingSystemMaps]:
@@ -456,7 +460,7 @@ _FEATURE_SPOKES = {
         'spokes': {
             'count': 6,
             'r_inner_px': 10.0,
-            'r_outer_px': 20.0,
+            'r_outer_px': 32.0,
             'contrast': -0.8,
             'width_deg': 40.0,
         }
@@ -508,12 +512,16 @@ def test_feature_spokes_leave_the_transmission_unchanged() -> None:
 
 
 def test_two_features_draw_their_spokes_at_different_longitudes() -> None:
-    """Each feature's spokes come from its own stream, so two features differ."""
+    """Each feature's spokes come from its own stream, so swapping the two changes both bands."""
     inner = _feature(width_px=6.0, orbit={'a_px': 12.0}, structure=_FEATURE_SPOKES)
     outer = _feature(width_px=6.0, orbit={'a_px': 24.0}, structure=_FEATURE_SPOKES)
     first = _render_features([inner, outer])
     swapped = _render_features([outer, inner])
-    assert bool((first.intensity != swapped.intensity).any())
+    row, col = np.indices(first.intensity.shape)
+    radius = np.hypot(row - 48.0, col - 48.0)
+    for low, high in ((12.0, 18.0), (24.0, 30.0)):
+        band = (radius > low + 1.0) & (radius < high - 1.0)
+        assert not np.array_equal(first.intensity[band], swapped.intensity[band])
 
 
 def test_a_feature_without_spokes_renders_with_a_negative_spokes_seed() -> None:
