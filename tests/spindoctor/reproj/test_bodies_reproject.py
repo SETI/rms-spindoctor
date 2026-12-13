@@ -155,7 +155,7 @@ class FakeBackplane:
         """
         return SimpleNamespace(vals=self._center_res)
 
-    def sub_solar_longitude(self, name: str, direction: str = 'west') -> SimpleNamespace:
+    def sub_solar_longitude(self, name: str, *, direction: str = 'west') -> SimpleNamespace:
         """Return the sub-solar longitude wrapper, west by default like oops.
 
         Parameters:
@@ -165,7 +165,7 @@ class FakeBackplane:
         lon = self._sub_solar[0]
         return SimpleNamespace(vals=2.0 * math.pi - lon if direction == 'east' else lon)
 
-    def sub_solar_latitude(self, name: str, lat_type: str = 'centric') -> SimpleNamespace:
+    def sub_solar_latitude(self, name: str, *, lat_type: str = 'centric') -> SimpleNamespace:
         """Return the stored planetocentric sub-solar latitude wrapper.
 
         Parameters:
@@ -179,7 +179,7 @@ class FakeBackplane:
             raise ValueError(f'the fake gives only centric latitudes, not {lat_type!r}')
         return SimpleNamespace(vals=self._sub_solar[1])
 
-    def sub_observer_longitude(self, name: str, direction: str = 'west') -> SimpleNamespace:
+    def sub_observer_longitude(self, name: str, *, direction: str = 'west') -> SimpleNamespace:
         """Return the sub-observer longitude wrapper, west by default like oops.
 
         Parameters:
@@ -189,7 +189,7 @@ class FakeBackplane:
         lon = self._sub_observer[0]
         return SimpleNamespace(vals=2.0 * math.pi - lon if direction == 'east' else lon)
 
-    def sub_observer_latitude(self, name: str, lat_type: str = 'centric') -> SimpleNamespace:
+    def sub_observer_latitude(self, name: str, *, lat_type: str = 'centric') -> SimpleNamespace:
         """Return the stored planetocentric sub-observer latitude wrapper.
 
         Parameters:
