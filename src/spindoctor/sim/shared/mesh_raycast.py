@@ -25,6 +25,8 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayI
 
 _RAY_GRID_CELL_PX = 2.0  # hash grid cell of the ray cast, pixels
 _RAY_BATCH = 20000  # rays tested per batch
+_FOOTPRINT_CHUNK = 2_000_000  # (triangle, pixel) pairs tested per chunk of the footprint
+_EDGE_TOLERANCE = 1e-9  # pixel^2; keeps a pixel that a rounding error would drop
 RAYCAST_LATTICE = 5  # rays per side on a limb pixel: odd, so never aligned with the rasterizer's
 # A body whose smallest projected width is at least this many pixels keeps the fixed lattice.
 RAYCAST_FINE_BELOW_PX = 1.0
@@ -75,6 +77,44 @@ def _dot_rows(left: NDArrayFloatType, right: NDArrayFloatType) -> NDArrayFloatTy
         left[:, 0] * right[:, 0] + left[:, 1] * right[:, 1] + left[:, 2] * right[:, 2],
         dtype=np.float64,
     )
+
+
+def _square_meets_triangle(
+    tri: NDArrayFloatType, pix_u: NDArrayIntType, pix_v: NDArrayIntType
+) -> NDArrayBoolType:
+    """Test whether each pixel's unit square meets its triangle, given that their boxes overlap.
+
+    Parameters:
+        tri: The ``(N, 3, 2)`` triangle vertices as ``(u, v)`` pixel-corner coordinates.
+        pix_u: The ``(N,)`` column of each pixel.
+        pix_v: The ``(N,)`` row of each pixel.
+
+    Returns:
+        True where the closed square meets the closed triangle.  A triangle of zero area is
+        tested against the line of each edge on both sides, which is exact for its segment
+        or its point.
+    """
+    area = (tri[:, 1, 0] - tri[:, 0, 0]) * (tri[:, 2, 1] - tri[:, 0, 1]) - (
+        tri[:, 1, 1] - tri[:, 0, 1]
+    ) * (tri[:, 2, 0] - tri[:, 0, 0])
+    flat = np.abs(area) <= _EDGE_TOLERANCE
+    sign = np.where(area < 0, -1.0, 1.0)
+    meets = np.ones(len(tri), dtype=bool)
+    for a in range(3):
+        start, end = tri[:, a], tri[:, (a + 1) % 3]
+        inner = np.ones(len(tri), dtype=bool)
+        above = np.ones(len(tri), dtype=bool)
+        below = np.ones(len(tri), dtype=bool)
+        for du in (0, 1):
+            for dv in (0, 1):
+                edge = (end[:, 0] - start[:, 0]) * (pix_v + dv - start[:, 1]) - (
+                    end[:, 1] - start[:, 1]
+                ) * (pix_u + du - start[:, 0])
+                inner &= edge * sign < -_EDGE_TOLERANCE
+                above &= edge > _EDGE_TOLERANCE
+                below &= edge < -_EDGE_TOLERANCE
+        meets &= ~np.where(flat, above | below, inner)
+    return meets
 
 
 class _TriangleCaster:
@@ -132,6 +172,7 @@ class _TriangleCaster:
         self._cell_min = np.floor(np.array([x_low, y_low]) / _RAY_GRID_CELL_PX).astype(np.int64)
         cell_max = np.floor(np.array([x_high, y_high]) / _RAY_GRID_CELL_PX).astype(np.int64)
         self._cells = cell_max - self._cell_min + 1
+        self._tri_xy = tri[:, :, :2]
         self._face_min = tri[:, :, :2].min(axis=1)
         self._face_max = tri[:, :, :2].max(axis=1)
         self._min_width = _minimum_width(camera[:, :2])
@@ -164,30 +205,49 @@ class _TriangleCaster:
         return len(self._pair_face)
 
     def footprint(self, size: tuple[int, int], center: tuple[float, float]) -> NDArrayBoolType:
-        """Mark the pixels that overlap the projected bounding box of any triangle.
+        """Mark the pixels whose unit square meets the projection of any triangle.
+
+        The test is exact for a closed triangle and a closed pixel square: the boxes of the two
+        overlap, and every edge of the triangle has some corner of the square on or inside its line.
+        A triangle of zero area is tested as its segment or its point, so an
+        edge-on or sub-pixel body keeps its pixels.  A thin body marks about as many pixels as
+        its outline touches, not the area of its triangles' boxes.
 
         Parameters:
             size: ``(rows, cols)`` of the pixel grid.
             center: ``(v, u)`` body center in pixel-corner coordinates.
 
         Returns:
-            A ``(rows, cols)`` mask, True where a pixel square meets some triangle's box.
+            A ``(rows, cols)`` mask, True where a pixel square meets some triangle.
         """
         rows, cols = size
-        u_low = np.floor(self._face_min[:, 0] + center[1]).astype(np.int64)
-        u_high = np.floor(self._face_max[:, 0] + center[1]).astype(np.int64)
-        v_low = np.floor(self._face_min[:, 1] + center[0]).astype(np.int64)
-        v_high = np.floor(self._face_max[:, 1] + center[0]).astype(np.int64)
-        meets = (u_high >= 0) & (v_high >= 0) & (u_low < cols) & (v_low < rows)
-        u_low, u_high = np.clip(u_low[meets], 0, cols), np.clip(u_high[meets] + 1, 0, cols)
-        v_low, v_high = np.clip(v_low[meets], 0, rows), np.clip(v_high[meets] + 1, 0, rows)
-        # Paint the boxes with a 2-D difference array, then sum it up.
-        diff = np.zeros((rows + 1, cols + 1), dtype=np.int64)
-        np.add.at(diff, (v_low, u_low), 1)
-        np.add.at(diff, (v_low, u_high), -1)
-        np.add.at(diff, (v_high, u_low), -1)
-        np.add.at(diff, (v_high, u_high), 1)
-        return np.asarray(diff.cumsum(axis=0).cumsum(axis=1)[:rows, :cols] > 0)
+        mask = np.zeros((rows, cols), dtype=bool)
+        corners = self._tri_xy + np.array([center[1], center[0]])
+        low = np.floor(corners.min(axis=1)).astype(np.int64)
+        high = np.floor(corners.max(axis=1)).astype(np.int64)
+        meets = (high[:, 0] >= 0) & (high[:, 1] >= 0) & (low[:, 0] < cols) & (low[:, 1] < rows)
+        corners, low, high = corners[meets], low[meets], high[meets]
+        low = np.maximum(low, 0)
+        high = np.minimum(high, [cols - 1, rows - 1])
+        span_u = high[:, 0] - low[:, 0] + 1
+        count = span_u * (high[:, 1] - low[:, 1] + 1)
+        # Work through the triangles in chunks of about _FOOTPRINT_CHUNK pixel pairs.
+        ends = np.cumsum(count)
+        first = 0
+        while first < len(count):
+            base = ends[first] - count[first]
+            last = max(int(np.searchsorted(ends, base + _FOOTPRINT_CHUNK, side='right')), first + 1)
+            sl = slice(first, last)
+            tri = np.repeat(np.arange(first, last), count[sl])
+            within = np.arange(int(count[sl].sum())) - np.repeat(
+                np.cumsum(count[sl]) - count[sl], count[sl]
+            )
+            pix_u = low[tri, 0] + within % span_u[tri]
+            pix_v = low[tri, 1] + within // span_u[tri]
+            keep = _square_meets_triangle(corners[tri], pix_u, pix_v)
+            mask[pix_v[keep], pix_u[keep]] = True
+            first = last
+        return mask
 
     def _cast_batch(self, x: NDArrayFloatType, y: NDArrayFloatType) -> NDArrayIntType:
         """Cast a batch of rays and return the face seen by each ray, or -1 for a miss."""
@@ -398,7 +458,7 @@ def raycast_mesh_body_image(
         a.reshape(padded_size)[inner].ravel() for a in (covered_p, intensity_p, angle_p)
     )
     rays = np.ones(rows * cols)
-    # A pixel whose center ray missed but which meets a triangle's box may hold a body that
+    # A pixel whose center ray missed but whose square meets a triangle may hold a body that
     # is smaller than a pixel, so it takes the lattice too.
     boundary = _differs_from_neighbor(state_p)[inner] | (
         (state_p[inner] == 0) & caster.footprint(size, center)

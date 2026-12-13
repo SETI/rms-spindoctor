@@ -43,7 +43,7 @@ inside the disc, a fraction on the limb, and 0 off the body. A ray cast through 
 triangles finds it, with one ray through each pixel center. A pixel takes a regular lattice
 of rays instead of its center ray when its center ray disagrees with any of its eight
 neighbors about hitting the body, or about the lit side against the night side, or when its
-center ray misses but the pixel meets the projected bounding box of a triangle, which
+center ray misses but the pixel's square meets the projection of a triangle, which
 catches a body smaller than a pixel. Such a pixel's coverage is the share of its lattice
 rays that hit, and its brightness is their mean. Every other pixel takes its center ray's
 face, flat shaded, with a coverage of 1 or 0.
