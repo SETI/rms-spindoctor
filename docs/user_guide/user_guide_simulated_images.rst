@@ -234,8 +234,8 @@ predicts each star as a streak too. The stars of the background sky are not smea
 The background sky
 ==================
 
-A scene adds faint stars that are absent from every catalog with its ``sky_counts`` section. The
-number of stars depends on the galactic latitude of the field: a field near the plane of
+A scene's ``sky_counts`` section adds background stars that the navigator is not told about.
+The number of stars depends on the galactic latitude of the field: a field near the plane of
 the Milky Way holds about 790 stars per square degree brighter than magnitude 14, a field
 at latitude 30 degrees holds about 190, and a field at the galactic pole holds about 80.
 The ``galactic_latitude_deg`` key gives the latitude of the field, from 0 to 90 degrees,
