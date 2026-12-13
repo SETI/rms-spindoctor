@@ -174,3 +174,16 @@ def test_size_controls_stop_at_the_minimum_frame_size(qapp: QApplication) -> Non
     rows = model._general_panel.controls.all_rows()
     assert rows['size_v'].editor.minimum() == MIN_FRAME_SIZE_PX
     assert rows['size_u'].editor.minimum() == MIN_FRAME_SIZE_PX
+
+
+def test_a_galactic_latitude_loads_and_stays_in_the_scene(qapp: QApplication) -> None:
+    """A scene that sets galactic_latitude_deg loads, shows it, and leaves a and b unset."""
+    scene = {
+        **_FRAME_300_BY_400,
+        'random_seed': 42,
+        'sky_counts': {'galactic_latitude_deg': 45.0},
+    }
+    model = _loaded(scene)
+    rows = model._sky_counts_panel.controls.all_rows()
+    assert rows['galactic_latitude_deg'].value() == 45.0
+    assert model.sim_params == scene

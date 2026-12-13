@@ -34,7 +34,14 @@ from spindoctor.schema import (
     RuleError,
     Str,
 )
-from spindoctor.sim.scene.declare import EditorHint, IntWithin, optional, required
+from spindoctor.sim.scene.declare import (
+    EditorHint,
+    FloatWithin,
+    IntWithin,
+    declared_value,
+    optional,
+    required,
+)
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized import IdealizedScene, IdealizedStar
 from spindoctor.sim.scene.truth_artifacts import Artifacts
@@ -280,11 +287,14 @@ class SkyCounts:
     """The background sky: faint stars drawn from a count law, and a diffuse floor.
 
     The cumulative count of stars brighter than magnitude m, per square degree, is
-    ``10 ** (a + b * m)``, scaled by ``density_factor``.
+    ``10 ** (a + b * m)``, scaled by ``density_factor``.  A scene sets ``a`` and ``b``
+    itself, or sets ``galactic_latitude_deg`` and gets the pair of
+    :func:`sky_counts_law` at that latitude.
 
     Parameters:
         a: The count law's intercept.
         b: The count law's slope per magnitude.
+        galactic_latitude_deg: The absolute galactic latitude of the field, in degrees.
         density_factor: The factor that scales the counts for the local star density.
         diffuse_e_per_px: The flat diffuse-sky floor per detector pixel.
     """
@@ -316,6 +326,46 @@ class SkyCounts:
         default=SKY_COUNTS_DEFAULTS['diffuse_e_per_px'],
         label='Diffuse sky per pixel',
     )
+    galactic_latitude_deg: Annotated[Float, AfterValidator(FloatWithin(0.0, 90.0))] | None = (
+        optional(
+            'truth',
+            'The absolute galactic latitude of the field, in degrees. The count law '
+            'comes from it, so a scene that sets it leaves out ``a`` and ``b``.',
+            when_absent='the count law of ``a`` and ``b``, which is the law at 30 degrees '
+            'when they are left out too',
+            editor=EditorHint(minimum=0.0, maximum=90.0, decimals=1),
+            label='Galactic latitude (deg)',
+        )
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse a scene that sets both a galactic latitude and a count law.
+
+        Raises:
+            RuleError: If ``galactic_latitude_deg`` is set together with ``a`` or ``b``.
+        """
+        if self.galactic_latitude_deg is None:
+            return
+        for key in ('a', 'b'):
+            if getattr(self, key) is not None:
+                raise RuleError(
+                    f'galactic_latitude_deg gives the count law, so a scene sets it or {key}, '
+                    'not both: keep galactic_latitude_deg to follow the law, or remove it '
+                    'and set both a and b',
+                    at=('galactic_latitude_deg',),
+                    reads=('galactic_latitude_deg', key),
+                )
+
+    def count_law(self) -> tuple[float, float]:
+        """Return the count law's ``a`` and ``b`` that the render draws from.
+
+        Returns:
+            The law at ``galactic_latitude_deg`` when it is set, else ``a`` and ``b``
+            with the declared defaults filling the keys left out.
+        """
+        if self.galactic_latitude_deg is not None:
+            return sky_counts_law(self.galactic_latitude_deg)
+        return float(declared_value(self, 'a')), float(declared_value(self, 'b'))
 
 
 @dataclass(frozen=True, kw_only=True)
