@@ -779,7 +779,7 @@ def test_adding_spokes_leaves_the_draws_as_they_are() -> None:
 
 
 def test_the_frame_truth_lists_every_drawn_entry() -> None:
-    """The recorded structure holds all the drawn clumps and kinks, and drops the population keys."""
+    """The recorded structure lists every drawn clump and kink and drops the population keys."""
     scene = validate_sim_params(
         frame_scene(
             size=_SIZE,

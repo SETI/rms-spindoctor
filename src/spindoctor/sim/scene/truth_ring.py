@@ -891,10 +891,11 @@ def drawn_ring_system(ring_system: RingSystem, *, random_seed: int) -> RingSyste
 
     Each feature draws its clumps from a random stream of its own, set by the scene's seed
     and the feature's position in the list, and its kinks from a second stream.  Both
-    streams differ from the spoke field's, so adding spokes leaves the drawn entries as they are.
-    The drawn entries follow the listed ones, and the population keys are dropped.  The
-    feature is built again, so every check of the structure and of the kinks covers the
-    drawn entries as well.  The renderer and the frame's truth record read this system.
+    streams differ from the spoke field's, so adding spokes leaves the drawn entries as
+    they are.  The drawn entries follow the listed ones, and the population keys are
+    dropped.  The feature is built again, so every check of the structure and of the kinks
+    covers the drawn entries as well.  The renderer and the frame's truth record read this
+    system.
 
     Parameters:
         ring_system: The scene's ring system.
