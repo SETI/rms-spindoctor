@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from scipy.ndimage import binary_dilation, binary_erosion
 from tests.shims import bare_nav_context
 from tests.spindoctor.nav_model.simulated.body_fixtures import (
     SIZE,
@@ -158,7 +159,11 @@ def test_mesh_prediction_matches_rendered_data() -> None:
     # The night side renders black, so the rendered shape is the body's mask in the
     # render truth, which covers every pixel the outline touches.
     rendered = meta['body_mask_map']['HYPERION']
-    assert int((predicted != rendered).sum()) <= _LIMB_SLIVER_BOUND
+    differing = predicted != rendered
+    assert int(differing.sum()) <= _LIMB_SLIVER_BOUND
+    # Every differing pixel lies within one pixel of the rendered boundary, never inside.
+    ring = binary_dilation(rendered, np.ones((3, 3))) & ~binary_erosion(rendered, np.ones((3, 3)))
+    assert not (differing & ~ring).any()
 
 
 def test_prediction_centers_on_the_center_the_scene_states() -> None:
