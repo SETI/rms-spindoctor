@@ -7841,7 +7841,7 @@ cost.  A run rewrites the record (:ref:`sim-realism-record`), and a run that
 is not meant to replace it is not committed.
 The unit tests of the match's helpers (``util/sim_realism/tests/``) check that the
 matched scenes are valid for every instrument and that the sim side is
-deterministic.  CI does not run them.
+deterministic.  CI runs them with the rest of the unit tests.
 
 The per-instrument match quality, the figures, and the known-gaps list
 live in the simulator report's realism section
