@@ -650,8 +650,8 @@ the Dione limb in front of Rhea, of which 38 points on a 41 degree arc remain.
 In p1 r1, the three real limbs, of Dione and Tethys between 75 and 111 degrees phase,
 lie from 0.06 px inside the silhouette to 0.10 px outside it, with a median 0.09 px
 outside, and their matched limbs give 0.09 px: the two medians differ by 0.003 px.  The
-11 real limbs of bodies under 400 px across have a median of +0.09 px, and their
-matched limbs +0.08 px.  p0 r2 lies outside its band: two of its three real limbs are
+10 real limbs of bodies under 400 px across are the r0 and r1 rows of the table, which
+gives each row's medians.  p0 r2 lies outside its band: two of its three real limbs are
 Enceladus limbs, 869 and 789 px across, that peak 0.83 and 1.17 px outside their
 shape model's silhouette, while the matched spheres peak within 0.05 px of theirs.  At
 those scales a pixel is 0.58 to 0.64 km, so the difference between Enceladus's shape model
