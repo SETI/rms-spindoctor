@@ -14,7 +14,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 from scipy import ndimage
-from tests.spindoctor.sim.scenes import frame_scene
+from tests.spindoctor.sim.scenes import frame_scene, lit_body
 
 from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.bodies.mesh import render_single_mesh_body
@@ -196,12 +196,15 @@ def _pose_scatter_scene(
         'semi_a_px': 75.0,
         'semi_b_px': 55.0,
         'semi_c_px': 47.5,
-        'illumination_angle': 25.0,
-        'phase_angle': 30.0,
     }
     if sigma_deg > 0.0:
         body['pose_scatter'] = {'sigma_deg': sigma_deg}
-    return frame_scene(size=_SIZE, seed=42, bodies=[body])
+    return frame_scene(
+        size=_SIZE,
+        seed=42,
+        bodies=[body],
+        sun={'illumination_angle': 25.0, 'phase_angle': 30.0},
+    )
 
 
 def test_pose_scatter_moves_the_render_by_the_recorded_drawn_amount() -> None:
@@ -291,7 +294,7 @@ def test_mesh_anti_aliasing_suppressed_on_oversampled_grid(
     img = np.zeros((64, 64), dtype=np.float64)
     body_render.render_single_body(
         img,
-        parse_body(body_params),
+        lit_body(body_params),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
@@ -303,7 +306,7 @@ def test_mesh_anti_aliasing_suppressed_on_oversampled_grid(
         scaled[axis_key] = float(cast(float, scaled[axis_key])) * 2
     body_render.render_single_body(
         img_os,
-        parse_body(scaled),
+        lit_body(scaled),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,

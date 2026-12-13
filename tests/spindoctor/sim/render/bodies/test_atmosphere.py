@@ -21,7 +21,13 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, stage_frame, star_entry
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    lit_body,
+    stage_frame,
+    star_entry,
+)
 
 from spindoctor.sim.render.bodies.atmosphere import (
     AtmosphereSpec,
@@ -35,7 +41,7 @@ from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
-from spindoctor.sim.scene.validate import parse_body, validate_sim_params
+from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
@@ -70,15 +76,13 @@ def _render_haze_body(
         _CENTER,
         _RADIUS,
         name='HAZE',
-        illumination_angle=illumination_deg,
-        phase_angle=phase_deg,
         anti_aliasing=1.0,
     )
     if atmosphere is not None:
         body_params['atmosphere'] = atmosphere
     render_single_body(
         img,
-        parse_body(body_params),
+        lit_body(body_params, illumination_angle=illumination_deg, phase_angle=phase_deg),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
@@ -611,9 +615,7 @@ _C_SPEC = AtmosphereSpec(scale_height_px=5.0, tau_ref=2.0, g=0.6)
 
 def _compose_body(*, atmosphere: bool = True, **extra: Any) -> dict[str, Any]:
     """The compositing scenes' centered atmospheric body entry."""
-    body = disc_body(
-        _C_CENTER, _C_CENTER, _C_RADIUS, name='TITAN', illumination_angle=0.0, phase_angle=0.0
-    )
+    body = disc_body(_C_CENTER, _C_CENTER, _C_RADIUS, name='TITAN')
     if atmosphere:
         body['atmosphere'] = {
             'scale_height_px': _C_SPEC.scale_height_px,
@@ -652,7 +654,7 @@ def test_body_mask_covers_only_the_solid_silhouette() -> None:
     img = np.zeros((_C_SIZE, _C_SIZE), dtype=np.float64)
     mask, body_info = render_single_body(
         img,
-        parse_body(_compose_body()),
+        lit_body(_compose_body()),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,

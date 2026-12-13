@@ -84,42 +84,24 @@ def _moon(**keys: float) -> IdealizedBody:
     return IdealizedBody(**entry)
 
 
-def test_lit_by_gives_the_sun_to_a_body_without_a_scale() -> None:
+def test_light_angles_give_the_sun_to_a_body_without_a_scale() -> None:
     """A body that leaves its physical scale unset is lit by the Sun's angles as they are."""
-    lit = _moon().lit_by(SceneSun(illumination_angle=70.0, phase_angle=50.0), (200, 200))
-    assert lit.phase_angle == 50.0
+    sun = SceneSun(illumination_angle=70.0, phase_angle=50.0)
+    assert _moon().light_angles(sun, (200, 200)) == (70.0, 50.0)
 
 
-def test_lit_by_follows_the_bodys_position() -> None:
+def test_light_angles_follow_the_bodys_position() -> None:
     """A body with a range and a scale stands at its angular offset from the center."""
     sun = SceneSun(illumination_angle=180.0, phase_angle=90.0)
-    near_center = _moon(range_km=1.0e5, km_per_pixel=100.0, center_v=100.0).lit_by(sun, (200, 200))
-    off_center = _moon(range_km=1.0e5, km_per_pixel=100.0).lit_by(sun, (200, 200))
-    assert off_center.phase_angle == pytest.approx(90.0 + math.degrees(math.atan(0.1)))
-    assert near_center.phase_angle == 90.0
+    near = _moon(range_km=1.0e5, km_per_pixel=100.0, center_v=100.0).light_angles(sun, (200, 200))
+    off = _moon(range_km=1.0e5, km_per_pixel=100.0).light_angles(sun, (200, 200))
+    assert off[1] == pytest.approx(90.0 + math.degrees(math.atan(0.1)))
+    assert near[1] == 90.0
 
 
-def test_lit_by_without_a_sun_is_front_lit() -> None:
+def test_light_angles_without_a_sun_is_front_lit() -> None:
     """A scene with no Sun block lights a body from behind the observer."""
-    assert _moon().lit_by(None, (200, 200)).phase_angle == 0.0
-
-
-@pytest.mark.parametrize(
-    ('keys', 'expected'),
-    [
-        ({'illumination_angle': 30.0}, (30.0, 0.0)),
-        ({'phase_angle': 40.0}, (0.0, 40.0)),
-        ({'illumination_angle': 30.0, 'phase_angle': 40.0}, (30.0, 40.0)),
-        ({'illumination_angle': 0.0, 'phase_angle': 0.0}, (0.0, 0.0)),
-    ],
-)
-def test_lit_by_keeps_the_stated_angles(
-    keys: dict[str, float], expected: tuple[float, float]
-) -> None:
-    """A body that states either angle keeps it and takes 0 for the other, not the Sun's."""
-    sun = SceneSun(illumination_angle=70.0, phase_angle=50.0)
-    lit = _moon(**keys).lit_by(sun, (200, 200))
-    assert (lit.illumination_angle, lit.phase_angle) == expected
+    assert _moon().light_angles(None, (200, 200)) == (0.0, 0.0)
 
 
 def test_camera_frame_light_undoes_the_body_light_turn() -> None:

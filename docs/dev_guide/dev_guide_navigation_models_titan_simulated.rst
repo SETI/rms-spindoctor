@@ -108,7 +108,8 @@ Scene-side, the body parameters it requires are
 image-plane semi-axes give the predicted disc; the pixel scale is what turns the configured
 atmosphere height in kilometers into an envelope radius in pixels, and without it the envelope
 -- the outer bound of everything the fit samples -- would have to be invented.
-``phase_angle``, ``illumination_angle``, ``rotation_z``, and ``range_km`` are read when present.
+``rotation_z`` and ``range_km`` are read when present. The body's light is the scene Sun's, as
+:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light_angles` gives it.
 
 The haze the scene actually renders is configured by the body's ``atmosphere`` block, documented
 at :ref:`sim-atmosphere`; those keys are truth and are invisible to this model.

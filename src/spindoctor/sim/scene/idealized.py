@@ -52,8 +52,8 @@ have, so mypy checks the information boundary.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
-from typing import Annotated, Literal, Self
+from dataclasses import dataclass
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator
 
@@ -273,8 +273,6 @@ class IdealizedBody:
         semi_c_px: Semi-axis c, in pixels.
         rotation_z: An ellipsoid body's in-plane rotation, in degrees.
         sub_observer_lat_deg: The sub-observer latitude, in degrees.
-        illumination_angle: The image-plane direction of the light, in degrees.
-        phase_angle: The phase angle, in degrees.
         range_km: The body's distance from the observer, in km.
         km_per_pixel: The physical scale at the limb, in km per pixel.
         mesh_lumpiness: A mesh body's relief amplitude.
@@ -357,21 +355,6 @@ class IdealizedBody:
         default=0.0,
         editor=EditorHint(minimum=-90.0, maximum=90.0, decimals=1),
         label='Sub-observer latitude (deg)',
-    )
-    illumination_angle: Float | None = optional(
-        'idealized',
-        'The direction the light comes from in the image plane, in degrees; 0 is from the '
-        'top of the frame.',
-        default=0.0,
-        editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
-        label='Illumination angle (deg)',
-    )
-    phase_angle: Float | None = optional(
-        'idealized',
-        'The phase angle, in degrees: 0 is fully lit, and 180 is lit from behind.',
-        default=0.0,
-        editor=EditorHint(minimum=0.0, maximum=180.0, decimals=1),
-        label='Phase angle (deg)',
     )
     range_km: Positive | None = optional(
         'idealized',
@@ -499,48 +482,38 @@ class IdealizedBody:
             float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
         )
 
-    def lit_by(self, sun: SceneSun | None, frame_shape_vu: tuple[int, int]) -> Self:
-        """A copy of this body with the light on it set in its two angle keys.
-
-        A body that sets ``illumination_angle``, ``phase_angle``, or both is lit at the
-        angles it sets, and an angle it leaves unset is 0.  A body that leaves both
-        unset is lit by the scene's Sun.
+    def light_angles(
+        self, sun: SceneSun | None, frame_shape_vu: tuple[int, int]
+    ) -> tuple[float, float]:
+        """The illumination and phase angles of the scene's Sun on this body.
 
         The Sun's angles are those of a body at the center of the frame.  When the body
         sets both ``range_km`` and ``km_per_pixel``, ``km_per_pixel / range_km`` is the
         angle one pixel spans, and the body's distance from the frame center in pixels
         then shifts its phase angle and the in-plane direction of its light away from
         the Sun's values, by at most the half field of view.  If either key is unset, the
-        body is treated as at the center and takes the Sun's angles as they are.  This
-        shift applies only to a body lit by the Sun.
+        body is treated as at the center and takes the Sun's angles as they are.
 
         Parameters:
             sun: The scene's Sun, or None for the Sun behind the observer.
             frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
 
         Returns:
-            The body, with ``illumination_angle`` and ``phase_angle`` both set.
+            The in-plane direction of the light and the phase angle, both in degrees.
         """
-        if self.illumination_angle is not None or self.phase_angle is not None:
-            return replace(
-                self,
-                illumination_angle=float(value_or(self.illumination_angle, 0.0)),
-                phase_angle=float(value_or(self.phase_angle, 0.0)),
-            )
         illumination = 0.0 if sun is None else float(value_or(sun.illumination_angle, 0.0))
         phase = 0.0 if sun is None else float(value_or(sun.phase_angle, 0.0))
         rad_per_px = 0.0
         if self.range_km is not None and self.km_per_pixel is not None:
             rad_per_px = float(self.km_per_pixel) / float(self.range_km)
         center_v, center_u = self.center_vu(frame_shape_vu)
-        illumination, phase = body_light(
+        return body_light(
             illumination,
             phase,
             offset_v_px=center_v - frame_shape_vu[0] / 2.0,
             offset_u_px=center_u - frame_shape_vu[1] / 2.0,
             rad_per_px=rad_per_px,
         )
-        return replace(self, illumination_angle=illumination, phase_angle=phase)
 
     def semi_axes_px(self) -> tuple[float, float, float]:
         """The body's three semi-axes, in pixels, with semi-axis c at its default.
@@ -579,11 +552,10 @@ class IdealizedBody:
 class SceneSun:
     """The direction of the scene's Sun.
 
-    The Sun lights the ring system and each body that leaves both of its angles unset.
+    The Sun lights the ring system and every body.
 
-    The angles are those of a body at the center of the frame.  A body that sets neither
-    ``illumination_angle`` nor ``phase_angle`` is lit by the Sun, and its distance from
-    the center shifts its light a little (see :meth:`IdealizedBody.lit_by`).
+    The angles are those of a body at the center of the frame.  A body's distance from
+    the center shifts its light a little (see :meth:`IdealizedBody.light_angles`).
 
     The ring system's elevation of the Sun above its plane, and the Sun's longitude in
     that plane, follow from this direction and the ring plane's orientation, so the
@@ -752,8 +724,7 @@ class IdealizedScene:
     )
     sun: SceneSun | None = optional(
         'idealized',
-        'The direction of the Sun. It lights the ring system and each body that leaves both '
-        'illumination_angle and phase_angle unset.',
+        'The direction of the Sun. It lights the ring system and every body.',
         when_absent='the Sun behind the observer, at phase angle 0',
     )
 

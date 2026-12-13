@@ -25,8 +25,6 @@ def _scene() -> dict[str, Any]:
         'semi_a_px': 13.0,
         'semi_b_px': 12.0,
         'semi_c_px': 12.0,
-        'illumination_angle': 30.0,
-        'phase_angle': 40.0,
     }
     return frame_scene(
         size=(64, 48),
@@ -36,6 +34,7 @@ def _scene() -> dict[str, Any]:
             'distortion': {'k1': 0.02, 'k2': 0.0},
         },
         bodies=[body],
+        sun={'illumination_angle': 30.0, 'phase_angle': 40.0},
         stars=[star_entry(8.5, 40.5, 5.0)],
     )
 

@@ -26,8 +26,9 @@ from spindoctor.sim.render.stages import RenderGrid, SimFrame, new_sim_frame
 from spindoctor.sim.render.telemetry.loss import TelemetryContext
 from spindoctor.sim.scene.idealized import CURRENT_SCHEMA_VERSION
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet, RingSystem
-from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.sim.shared.ring_projection import RingProjection
 
 __all__ = [
@@ -293,7 +294,7 @@ def disc_body(
         center_u: The body center's ``center_u``.
         radius: The ``semi_a_px``, ``semi_b_px``, and ``semi_c_px`` of the body.
         name: The body's ``name``.
-        **keys: Further body keys (``illumination_angle``, ``range_km``, and so on),
+        **keys: Further body keys (``range_km``, ``texture``, and so on),
             deep-copied into the entry.
 
     Returns:
@@ -345,8 +346,7 @@ def body_scene(
 ) -> dict[str, Any]:
     """A frame holding one fully lit spherical body, named RHEA, at the frame center.
 
-    The body is lit from the observer's direction: its ``illumination_angle`` and
-    ``phase_angle`` are both 0.
+    The scene gives no ``sun``, so the body is lit from the observer's direction.
 
     Parameters:
         radius: The body's semi-axes, in pixels.
@@ -362,8 +362,6 @@ def body_scene(
         scene['size_u'] / 2.0,
         radius,
         name='RHEA',
-        illumination_angle=0.0,
-        phase_angle=0.0,
     )
     if body is not None:
         entry.update(copy.deepcopy(body))
@@ -421,3 +419,21 @@ def ring_system_block(
         'features': copy.deepcopy(features),
         **copy.deepcopy(keys),
     }
+
+
+def lit_body(
+    raw: dict[str, Any], *, illumination_angle: float = 0.0, phase_angle: float = 0.0
+) -> LitBody:
+    """The parsed body entry with the light of a Sun on it, as the renderer takes it.
+
+    Parameters:
+        raw: A body entry (see :func:`disc_body`).
+        illumination_angle: The image-plane direction of the light, in degrees.
+        phase_angle: The phase angle, in degrees.
+
+    Returns:
+        The parsed body, with the two angles.
+    """
+    return LitBody.lit(
+        parse_body(raw), illumination_angle=illumination_angle, phase_angle=phase_angle
+    )

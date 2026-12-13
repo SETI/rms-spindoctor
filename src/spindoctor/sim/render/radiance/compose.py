@@ -45,7 +45,7 @@ behind every stacking decision, lives in the sibling
 """
 
 import dataclasses
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -75,6 +75,7 @@ from spindoctor.sim.render.stages import RadianceLayers, RenderGrid, SimFrame
 from spindoctor.sim.scene.declare import declared_value, set_mapping
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, default_body_range_km, value_or
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.sim.shared.ring_projection import RingProjection
@@ -371,11 +372,11 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
         # about the frame center, then moved by the planted offset turned by the roll.
         truth_params['center_v'] = render_cv + pointing.shift_v
         truth_params['center_u'] = render_cu + pointing.shift_u
-        # The body's light comes from the scene's Sun unless the body states its own; the
-        # roll turns its in-plane direction with the frame.
-        unrolled = scene_body.lit_by(scene.sun, (scene.size_v, scene.size_u))
-        lit_illumination = float(value_or(unrolled.illumination_angle, 0.0)) - pointing.roll_deg
-        lit_phase = float(value_or(unrolled.phase_angle, 0.0))
+        # The Sun lights the body; the roll turns its in-plane direction with the frame.
+        sun_illumination, lit_phase = scene_body.light_angles(
+            scene.sun, (scene.size_v, scene.size_u)
+        )
+        lit_illumination = sun_illumination - pointing.roll_deg
         truth_params['illumination_angle'] = lit_illumination
         truth_params['phase_angle'] = lit_phase
         for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
@@ -390,7 +391,7 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
             grid=grid,
             preview=frame.settings.preview,
         )
-        render_body = replace(
+        render_body = LitBody.lit(
             render_body, illumination_angle=lit_illumination, phase_angle=lit_phase
         )
         placed.append(

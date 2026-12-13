@@ -89,7 +89,7 @@ def _body_scene(*, oversample: int | None) -> dict[str, Any]:
         seed=3,
         noise=quiet_noise(),
         detector=zero_bias(),
-        bodies=[disc_body(30.0, 30.0, 12.0, phase_angle=0.0)],
+        bodies=[disc_body(30.0, 30.0, 12.0)],
     )
     if oversample is not None:
         scene['oversample'] = oversample
@@ -285,11 +285,10 @@ def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_gri
                 center[0],
                 center[1],
                 12.0,
-                illumination_angle=40.0,
-                phase_angle=51.6,
                 photometric_law='lambert',
             )
         ],
+        'sun': {'illumination_angle': 40.0, 'phase_angle': 51.6},
     }
     frame = stage_frame(scene, oversample=4)
     for stage in STAGES:

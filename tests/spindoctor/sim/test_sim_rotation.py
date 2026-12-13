@@ -224,8 +224,6 @@ def _sphere_at(center_v: float, center_u: float) -> dict[str, object]:
         'semi_a_px': 10.0,
         'semi_b_px': 10.0,
         'semi_c_px': 10.0,
-        'phase_angle': 0.0,
-        'illumination_angle': 0.0,
     }
 
 

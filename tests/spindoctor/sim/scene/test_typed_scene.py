@@ -555,8 +555,6 @@ def _ring_planet_scene() -> dict[str, Any]:
             'range_km': 1.0e6,
             'sub_observer_lat_deg': 30.0,
             'rotation_z': 160.0,
-            'illumination_angle': 70.0,
-            'phase_angle': 40.0,
         }
     )
     scene['sun'] = {'illumination_angle': 70.0, 'phase_angle': 40.0}
@@ -634,24 +632,6 @@ def test_a_ring_planet_that_meets_every_rule_is_accepted() -> None:
             0.02,
             'bodies[0].limb_relief_rms: the ring planet is drawn without limb relief, so '
             "limb_relief_rms is 0: the rings shadow the planet's smooth surface",
-        ),
-        (
-            ('bodies', 0, 'illumination_angle'),
-            80.0,
-            "bodies[0].illumination_angle: the ring planet is lit by the scene's sun, from "
-            'illumination_angle 70.0; got 80.0',
-        ),
-        (
-            ('bodies', 0, 'phase_angle'),
-            50.0,
-            "bodies[0].phase_angle: the ring planet is lit by the scene's sun, at "
-            'phase_angle 40.0; got 50.0',
-        ),
-        (
-            ('bodies', 0, 'illumination_angle'),
-            None,
-            "bodies[0].illumination_angle: the ring planet is lit by the scene's sun, from "
-            'illumination_angle 70.0; got 0.0',
         ),
     ],
 )

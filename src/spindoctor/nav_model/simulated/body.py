@@ -323,24 +323,14 @@ class NavModelBodySimulated(NavModelBodyBase):
         """
         p = self._nav_body if params is None else params
         data_shape_vu = (int(self.obs.data_shape_v), int(self.obs.data_shape_u))
+        illumination_deg, _ = p.light_angles(self._sun, data_shape_vu)
         return render_predicted_body(
-            self._lit(p, data_shape_vu),
+            p,
+            float(np.radians(illumination_deg)),
             phase_angle_rad,
             shape_vu=data_shape_vu if size is None else size,
             center_vu=p.center_vu(data_shape_vu) if center is None else center,
         )
-
-    def _lit(self, params: IdealizedBody, data_shape_vu: tuple[int, int]) -> IdealizedBody:
-        """A body lit by the scene Sun the navigator view publishes, or at its own angles.
-
-        Parameters:
-            params: The body.
-            data_shape_vu: ``(rows, columns)`` of the frame.
-
-        Returns:
-            The body, with its illumination and phase angles set.
-        """
-        return params.lit_by(self._sun, data_shape_vu)
 
     def _render(self) -> None:
         """Generate the simulated image and the matching masks."""
@@ -349,7 +339,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         data_size_u = int(self.obs.data_shape_u)
         ext_margin_v = int(self.obs.extfov_margin_v)
         ext_margin_u = int(self.obs.extfov_margin_u)
-        phase_angle_deg = float(self._lit(p, (data_size_v, data_size_u)).phase_angle or 0.0)
+        _, phase_angle_deg = p.light_angles(self._sun, (data_size_v, data_size_u))
         phase_angle_rad = float(np.radians(phase_angle_deg))
         center_v, center_u = p.center_vu((data_size_v, data_size_u))
         prediction = self._render_prediction(phase_angle_rad)

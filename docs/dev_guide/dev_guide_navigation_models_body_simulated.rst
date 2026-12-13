@@ -227,8 +227,6 @@ Its fields:
 - ``sub_observer_lat_deg`` — latitude of the point on the body directly below the
   observer (degrees). Positive tips the north pole, the end of semi-axis a on +v
   before ``rotation_z`` turns it, toward the observer.
-- ``illumination_angle`` — degrees.
-- ``phase_angle`` — degrees.
 - ``shape_model`` — ``ellipsoid`` (default) or ``polyhedral_mesh`` for an irregular body;
   a mesh reads ``mesh_lumpiness``, ``mesh_seed``, and ``pose_euler_deg`` (see
   :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`).
