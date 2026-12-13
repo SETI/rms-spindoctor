@@ -749,11 +749,12 @@ def _render_sky(
     zero_point, _ = _star_zero_point(scene)
     integration_sec = resolve_integration_sec(scene)
     cutoff = sky_star_faint_cutoff_mag(scene, psf_sigma=psf_sigma)
+    law_a, law_b = sky.count_law()
     render_sky_counts(
         plane,
         seed=seed,
-        a=float(declared_value(sky, 'a')),
-        b=float(declared_value(sky, 'b')),
+        a=law_a,
+        b=law_b,
         density_factor=float(declared_value(sky, 'density_factor')),
         # A binned frame pixel spans binning native pixels on a side.
         pixel_scale_arcsec=resolve_sky_pixel_scale_arcsec(instrument) * _scene_binning(scene),

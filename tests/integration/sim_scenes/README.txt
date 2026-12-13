@@ -249,7 +249,10 @@ out.
   sky_counts       (mapping, opt)    background-sky star field: a (intercept),
                                      b (slope) of log10 N(<m) = a + b*m per
                                      square degree, density_factor multiplier,
-                                     diffuse_e_per_px flat floor
+                                     diffuse_e_per_px flat floor,
+                                     galactic_latitude_deg (0-90) in place of
+                                     a and b (it cannot be combined with
+                                     either a or b)
   expected         (mapping, opt)    the scene's expected navigation outcome
                                      (status success|failed|conflicted,
                                      optional confidence_tier, left out to

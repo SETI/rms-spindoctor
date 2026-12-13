@@ -5128,6 +5128,7 @@ block is in :ref:`sim-instrument-config`.
 ``sky_counts`` (truth) sets the background-sky star field: ``a`` and ``b`` set the
 cumulative count law ``log10 N(<m) = a + b*m`` per square degree (by default the law
 at galactic latitude 30 degrees, see :ref:`the count law <sim-sky-count-law>`),
+``galactic_latitude_deg`` sets the pair from the law at that latitude instead,
 ``density_factor`` scales the count (1 leaves it unscaled), and ``diffuse_e_per_px`` adds an
 optional flat diffuse-sky floor in the detector's native point-source unit (electrons
 per pixel on a CCD, DN per pixel on the Voyager vidicon). The sky stars are
@@ -5665,15 +5666,23 @@ stars carry no catalog, so to the navigator they are pure confounders.
 
 **The count law.** Star counts depend on galactic latitude: near the plane of the
 Milky Way there are more stars, and the count also rises faster toward faint
-magnitudes. The law of :func:`~spindoctor.sim.scene.truth.sky_counts_law` gives
+magnitudes. The law of :func:`~spindoctor.sim.scene.truth_sky.sky_counts_law` gives
 ``a`` and ``b`` at any latitude. Each grows linearly with ``log10(1 / sin |lat|)``,
 which stops growing within 9.5 degrees of the plane. Its constants,
-:data:`~spindoctor.sim.scene.truth.SKY_COUNTS_LATITUDE_LAW`, are fitted to UCAC4 counts
+:data:`~spindoctor.sim.scene.truth_sky.SKY_COUNTS_LATITUDE_LAW`, are fitted to UCAC4 counts
 of Johnson V from 10 to 16, the range where UCAC4 is complete, on 1500 random
 one-degree patches of sky (``util/sim_realism/sim_realism_sky_counts.py``). A scene
 that leaves ``a`` and ``b`` out gets the law at galactic latitude 30 degrees, the
 median latitude of the sky. A scene that stands for a field at another latitude sets
-both keys from the table:
+``galactic_latitude_deg``, from 0 to 90 degrees, and
+:meth:`~spindoctor.sim.scene.truth_sky.SkyCounts.count_law` gives ``a`` and ``b`` from
+:func:`~spindoctor.sim.scene.truth_sky.sky_counts_law` at that latitude. The render draws the
+same stars from the latitude as from the law's own ``a`` and ``b``. A scene that sets the
+latitude together with ``a`` or ``b`` is refused, because two sources would give the law
+and one would be ignored. A scene that wants other constants, such as a raised ``a`` for
+a dense confounder field, sets ``a`` and ``b`` and leaves the latitude out. A refit of
+the law moves every scene that sets the latitude. The table lists the law at seven
+latitudes for reference:
 
 .. list-table:: The count law by galactic latitude
    :header-rows: 1

@@ -42,7 +42,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'offset_v': 2.5,
     'offset_u': -1.5,
     'offset_rotation_deg': 0.4,
-    'sky_counts': {'a': -3.1, 'b': 0.34, 'density_factor': 5.0, 'diffuse_e_per_px': 1.0},
+    'sky_counts': {'galactic_latitude_deg': 45.0, 'density_factor': 5.0, 'diffuse_e_per_px': 1.0},
     'noise': {'poisson': True, 'read_noise_dn': 4.0},
     'oversample': 4,
     'optics': {

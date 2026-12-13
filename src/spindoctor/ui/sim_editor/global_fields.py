@@ -22,8 +22,9 @@ from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT, sim_instrumen
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized import SceneSun
-from spindoctor.sim.scene.truth import Expected, SkyCounts, SpkError
+from spindoctor.sim.scene.truth import Expected, SpkError
 from spindoctor.sim.scene.truth_echo import stale_truth_declarations
+from spindoctor.sim.scene.truth_sky import SkyCounts, sky_counts_law
 from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.support.status_reason import NavStatusReason
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel
@@ -142,6 +143,28 @@ def build_sun_panel(
     )
 
 
+def sky_counts_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
+    """The count-law coefficients used by the renderer for a scene's ``sky_counts`` block.
+
+    Parameters:
+        scene: A scene mapping.
+
+    Returns:
+        The ``a`` and ``b`` of the law at the scene's ``galactic_latitude_deg``; empty when
+        the scene sets no latitude or sets one outside 0 to 90 degrees.
+    """
+    block = scene.get('sky_counts')
+    if not isinstance(block, Mapping):
+        return {}
+    latitude = block.get('galactic_latitude_deg')
+    if isinstance(latitude, bool) or not isinstance(latitude, int | float):
+        return {}
+    if not 0.0 <= latitude <= 90.0:
+        return {}
+    a, b = sky_counts_law(float(latitude))
+    return {'a': a, 'b': b}
+
+
 def build_sky_counts_panel(
     scene: Callable[[], dict[str, Any]], on_edit: Callable[[BlockPanel], None]
 ) -> BlockPanel:
@@ -157,7 +180,7 @@ def build_sky_counts_panel(
     return BlockPanel(
         'sky_counts',
         SkyCounts,
-        effective=lambda _scene: {},
+        effective=sky_counts_effective_values,
         scene=scene,
         on_edit=on_edit,
         title='Background sky',
