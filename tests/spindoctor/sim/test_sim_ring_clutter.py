@@ -23,9 +23,8 @@ from tests.spindoctor.sim.scenes import (
 )
 
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.radiance.compose import _ring_feature_truth
 from spindoctor.sim.render.rings.render import RingSystemMaps
-from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
+from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.ring import RingKink, RingOrbit, compute_orbit_radii
 
 _SIZE = 96
@@ -629,5 +628,5 @@ def test_the_frame_truth_records_a_features_planted_structure() -> None:
             ring_system=ring_system_block(_CENTER, _CENTER, [_feature(structure=structure)]),
         )
     )
-    truth = _ring_feature_truth(parse_scene(scene))
-    assert truth[0]['structure'] == structure
+    _img, truth = render_scene(scene)
+    assert truth['ring_features'][0]['structure'] == structure
