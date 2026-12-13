@@ -117,6 +117,28 @@ def _square_meets_triangle(
     return meets
 
 
+def _mark_large_triangle(
+    mask: NDArrayBoolType, corner: NDArrayFloatType, low: NDArrayIntType, high: NDArrayIntType
+) -> None:
+    """Mark the pixels of one triangle whose box holds more than a chunk, by bands of rows.
+
+    Parameters:
+        mask: The ``(rows, cols)`` footprint mask, updated in place.
+        corner: The triangle's ``(3, 2)`` vertices as ``(u, v)`` pixel-corner coordinates.
+        low: The ``(u, v)`` of the first pixel of the triangle's clipped box.
+        high: The ``(u, v)`` of the last pixel of the triangle's clipped box.
+    """
+    span_u = int(high[0] - low[0] + 1)
+    rows_per_band = max(1, _FOOTPRINT_CHUNK // span_u)
+    for v_start in range(int(low[1]), int(high[1]) + 1, rows_per_band):
+        v_stop = min(v_start + rows_per_band, int(high[1]) + 1)
+        pix_v = np.repeat(np.arange(v_start, v_stop), span_u)
+        pix_u = np.tile(np.arange(int(low[0]), int(high[0]) + 1), v_stop - v_start)
+        tri = np.broadcast_to(corner, (len(pix_u), 3, 2))
+        keep = _square_meets_triangle(tri, pix_u, pix_v)
+        mask[pix_v[keep], pix_u[keep]] = True
+
+
 class _TriangleCaster:
     """A mesh's triangles in camera axes, hashed on a pixel grid, for orthographic rays.
 
@@ -236,6 +258,10 @@ class _TriangleCaster:
         ends = np.cumsum(count)
         first = 0
         while first < len(count):
+            if count[first] > _FOOTPRINT_CHUNK:
+                _mark_large_triangle(mask, corners[first], low[first], high[first])
+                first += 1
+                continue
             base = ends[first] - count[first]
             last = max(int(np.searchsorted(ends, base + _FOOTPRINT_CHUNK, side='right')), first + 1)
             sl = slice(first, last)

@@ -578,3 +578,20 @@ def test_raycast_footprint_of_a_thin_rotated_rod_follows_the_rod() -> None:
     mask = caster.footprint((1024, 1024), (512.0, 512.0))
     assert mask.sum() > length / math.sqrt(2)
     assert mask.sum() < 3 * (length / math.sqrt(2) + 2)
+
+
+def test_raycast_footprint_is_the_same_when_a_triangle_spans_many_chunks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A chunk smaller than one triangle's box gives the same footprint, by bands of rows."""
+    caster = mesh_raycast._TriangleCaster(
+        MeshBodySpec(lumpiness=0.0, n_lat=2, n_lon=4, pose_euler_deg=(0.0, 0.0, 45.0)),
+        (20.0, 30.0, 20.0),
+        0.0,
+        0.0,
+        (-64.0, 64.0, -64.0, 64.0),
+    )
+    whole = caster.footprint((128, 128), (64.0, 64.0))
+    monkeypatch.setattr(mesh_raycast, '_FOOTPRINT_CHUNK', 7)
+    banded = caster.footprint((128, 128), (64.0, 64.0))
+    np.testing.assert_array_equal(banded, whole)
