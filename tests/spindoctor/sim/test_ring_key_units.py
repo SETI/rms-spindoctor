@@ -566,11 +566,30 @@ def test_one_end_of_an_arc_is_refused() -> None:
         validate_sim_params(scene)
 
 
-def test_an_arc_of_the_whole_ring_is_refused() -> None:
-    """An arc from 0 to 360 degrees is not an arc."""
-    scene = _structure_scene('ringlet', {'lon_start_deg': 0.0, 'lon_end_deg': 360.0})
+@pytest.mark.parametrize(
+    ('start', 'end'),
+    [(0.0, 360.0), (0.0, -1e-15)],
+    ids=['whole', 'rounds-onto-360'],
+)
+def test_an_arc_of_the_whole_ring_is_refused(start: float, end: float) -> None:
+    """An arc whose ends reduce to a span of 0 or 360 degrees is not an arc."""
+    scene = _structure_scene('ringlet', {'lon_start_deg': start, 'lon_end_deg': end})
     with pytest.raises(SimSceneValidationError, match='an arc of 0 or 360 degrees'):
         validate_sim_params(scene)
+
+
+def test_an_arc_with_huge_ends_has_the_span_of_the_reduced_ends() -> None:
+    """Ends of -1e308 and 1e308 reduce to 64 and 296 degrees, an arc of 232 degrees."""
+    structure = {'lon_start_deg': -1e308, 'lon_end_deg': 1e308}
+    scene = _structure_scene('ringlet', structure)
+    assert validate_sim_params(scene) is scene
+    assert RingFeatureStructure(**structure).arc_span_deg == 232.0
+
+
+def test_an_arc_that_wraps_through_360_degrees_is_accepted() -> None:
+    """An arc from 300 to 60 degrees spans 120 degrees and validates."""
+    scene = _structure_scene('ringlet', {'lon_start_deg': 300.0, 'lon_end_deg': 60.0})
+    assert validate_sim_params(scene) is scene
 
 
 def test_a_taper_without_an_arc_is_refused() -> None:

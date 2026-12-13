@@ -451,9 +451,10 @@ class RingFeatureStructure:
                 )
             return
         span = self.arc_span_deg
-        if span <= 0.0:
+        if not 0.0 < span < 360.0:
             raise RuleError(
-                'sets an arc of 0 or 360 degrees; an arc spans more than 0 and fewer than 360',
+                'sets an arc of 0 or 360 degrees, after reducing each end modulo 360; an arc '
+                'spans more than 0 and fewer than 360',
                 at=('lon_end_deg',),
                 reads=('lon_start_deg', 'lon_end_deg'),
             )
@@ -468,12 +469,17 @@ class RingFeatureStructure:
     def arc_span_deg(self) -> float:
         """The arc's length in degrees, 0 when the ends coincide modulo 360.
 
+        Each end is reduced modulo 360 first, which is exact in floating point and cannot
+        overflow, and then the difference is taken.  An end so close below a multiple of 360
+        that it rounds onto it reduces to 360, and an arc of that length is refused.
+
         Returns:
-            The prograde length from start to end, in degrees.
+            The prograde length from start to end, in degrees, from 0 to 360.
         """
         if self.lon_start_deg is None or self.lon_end_deg is None:
             return 360.0
-        return (float(self.lon_end_deg) - float(self.lon_start_deg)) % 360.0
+        span = float(self.lon_end_deg) % 360.0 - float(self.lon_start_deg) % 360.0
+        return span + 360.0 if span < 0.0 else span
 
 
 @dataclass(frozen=True, kw_only=True)
