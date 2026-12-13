@@ -495,11 +495,15 @@ def test_raycast_tiny_body_coverage_does_not_depend_on_the_canvas_size() -> None
 def test_raycast_body_a_pixel_across_uses_the_fixed_lattice(
     cast_calls: list[tuple[Any, ...]],
 ) -> None:
-    """A body 1 px across casts exactly RAYCAST_LATTICE squared rays on each refined pixel."""
+    """A body just over 1 px across casts RAYCAST_LATTICE squared rays on each refined pixel.
+
+    The mesh is inscribed in its sphere, so its smallest width is slightly under the diameter;
+    the half-size 0.51 keeps that width above 1 px.
+    """
     raycast_mesh_body_image(
         size=(5, 5),
         center=(2.5, 2.5),
-        semi_axes_px=(0.5, 0.5, 0.5),
+        semi_axes_px=(0.51, 0.51, 0.51),
         spec=MeshBodySpec(lumpiness=0.0, n_lat=64, n_lon=128),
     )
     refined = {
@@ -536,3 +540,19 @@ def test_raycast_zero_extent_body_has_no_coverage_and_a_bounded_lattice() -> Non
     )
     assert render.coverage.sum() == 0.0
     assert lattice_size(0.0) == RAYCAST_LATTICE_MAX
+
+
+def test_raycast_thin_body_rotated_off_the_axes_keeps_its_area() -> None:
+    """A 0.04 px wide, 10 px long body rotated 45 deg is sized by its width, not its extents.
+
+    Both axis-aligned extents are about 7 px, so a size taken from them would pick the 5 x 5
+    lattice and every ray would miss.  The coverage sums to 0.3147 against the outline area
+    pi * 0.02 * 5 = 0.3142.
+    """
+    render = raycast_mesh_body_image(
+        size=(20, 20),
+        center=(10.0, 10.25),
+        semi_axes_px=(0.02, 5.0, 0.02),
+        spec=MeshBodySpec(lumpiness=0.0, n_lat=16, n_lon=32, pose_euler_deg=(0.0, 0.0, 45.0)),
+    )
+    assert render.coverage.sum() == pytest.approx(math.pi * 0.02 * 5.0, rel=0.05)

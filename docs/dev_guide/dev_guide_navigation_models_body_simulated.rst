@@ -49,11 +49,12 @@ rays that hit, and its brightness is their mean. Every other pixel takes its cen
 face, flat shaded, with a coverage of 1 or 0.
 
 The lattice is regular and depends only on the body's geometry, never on the canvas size.
-A body whose smallest projected extent is at least 1 px takes a 5 by 5 lattice. A smaller
-body takes a finer lattice, sized so that about 5 rays cross it: 5 divided by the extent in
-pixels, rounded up to an odd count, and at most 101. A body of 0.1 px takes 51 by 51 rays on
-each pixel that it touches. A body whose projected extent is zero covers zero area, so every
-ray misses it and its coverage is 0.
+A body whose smallest projected width, measured over all directions, is at least 1 px takes a
+5 by 5 lattice. A smaller body takes a finer lattice, sized so that about 5 rays cross it: 5
+divided by that width in pixels, rounded up to an odd count, and at most 101. A body of 0.1 px
+takes 51 by 51 rays on each pixel that it touches. A thin body rotated off the pixel axes is
+sized by its width across the thin direction, not by its axis-aligned extents. A body whose
+projected area is zero covers zero area, so every ray misses it and its coverage is 0.
 
 The ray cast uses code and sampling of its own. The image side's rasterizer supersamples
 each pixel on a regular 4 by 4 lattice, so an error in the rasterizer's outline or placement

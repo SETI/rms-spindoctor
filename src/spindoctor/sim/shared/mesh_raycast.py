@@ -9,13 +9,15 @@ drawing paths share no code, and to keep each module within the module size limi
 
 A pixel on the limb or the terminator is refined with a regular lattice of rays.  A body at
 least one pixel across keeps a fixed five by five lattice.  A smaller body takes a finer
-fixed lattice, sized from its projected extent so that about five rays cross it, because a
-body far smaller than a pixel would otherwise fall between every ray of the coarse lattice.
+fixed lattice, sized from its smallest projected width over all directions so that about five
+rays cross it, because a body far smaller than a pixel across, or a thin body of any length
+rotated off the pixel axes, would otherwise fall between every ray of the coarse lattice.
 """
 
 import math
 
 import numpy as np
+from scipy.spatial import ConvexHull, QhullError
 
 from spindoctor.sim.shared.mesh import MeshBodyRender, MeshBodySpec, mesh_from_spec
 from spindoctor.support.stable_math import stable_matmul3
@@ -24,11 +26,11 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayI
 _RAY_GRID_CELL_PX = 2.0  # hash grid cell of the ray cast, pixels
 _RAY_BATCH = 20000  # rays tested per batch
 RAYCAST_LATTICE = 5  # rays per side on a limb pixel: odd, so never aligned with the rasterizer's
-# A body whose smallest projected extent is at least this many pixels keeps the fixed lattice.
+# A body whose smallest projected width is at least this many pixels keeps the fixed lattice.
 RAYCAST_FINE_BELOW_PX = 1.0
-# A smaller body gets a lattice sized so that about this many rays cross its smallest extent.
+# A smaller body gets a lattice sized so that about this many rays cross its smallest width.
 RAYCAST_RAYS_ACROSS = 5
-# The most rays per side on a refined pixel.  A body whose smallest extent is below
+# The most rays per side on a refined pixel.  A body whose smallest width is below
 # RAYCAST_RAYS_ACROSS / RAYCAST_LATTICE_MAX pixels, down to zero, takes this lattice, so the
 # work on a degenerate body stays bounded.
 RAYCAST_LATTICE_MAX = 101
@@ -132,6 +134,7 @@ class _TriangleCaster:
         self._cells = cell_max - self._cell_min + 1
         self._face_min = tri[:, :, :2].min(axis=1)
         self._face_max = tri[:, :, :2].max(axis=1)
+        self._min_width = _minimum_width(camera[:, :2])
         low = np.floor(self._face_min / _RAY_GRID_CELL_PX).astype(np.int64)
         high = np.floor(self._face_max / _RAY_GRID_CELL_PX).astype(np.int64)
         low = np.maximum(low, self._cell_min)
@@ -151,10 +154,9 @@ class _TriangleCaster:
         self._start = np.searchsorted(key[order], np.arange(self._cells[0] * self._cells[1] + 1))
 
     @property
-    def smallest_extent_px(self) -> float:
-        """The smaller of the body's projected extents along u and v, in pixels."""
-        extent = self._face_max.max(axis=0) - self._face_min.min(axis=0)
-        return float(extent.min())
+    def smallest_width_px(self) -> float:
+        """The body's smallest projected width over all directions, in pixels."""
+        return self._min_width
 
     @property
     def pair_count(self) -> int:
@@ -261,28 +263,61 @@ def _differs_from_neighbor(state: NDArrayIntType) -> NDArrayBoolType:
     return mixed
 
 
-def lattice_size(smallest_extent_px: float) -> int:
-    """Return the rays per side on a refined pixel of a body with the given smallest extent.
+def _minimum_width(points: NDArrayFloatType) -> float:
+    """Return the smallest width of the convex hull of the points over all directions.
+
+    The width in a direction is the spread of the points projected on it.  The smallest is
+    found on a hull edge, as the largest distance of any hull vertex from that edge's line,
+    minimized over the edges (the rotating-calipers result).  Points that do not span an area
+    have width 0.
+
+    Parameters:
+        points: An ``(n, 2)`` array of projected points, in pixels.
+
+    Returns:
+        The minimum width in pixels.
+    """
+    try:
+        hull = ConvexHull(points)
+    except QhullError:
+        return 0.0
+    # Each hull facet is an edge, with a unit outward normal and an offset: a point's distance
+    # inside the edge's line is offset + normal . point, so the width across that edge is the
+    # largest such distance.
+    normals = hull.equations[:, :2]
+    offsets = hull.equations[:, 2]
+    hull_points = points[hull.vertices]
+    distance = (
+        hull_points[:, 0, np.newaxis] * normals[:, 0]
+        + hull_points[:, 1, np.newaxis] * normals[:, 1]
+        + offsets
+    )
+    widths = -distance.min(axis=0)
+    return float(widths.min())
+
+
+def lattice_size(smallest_width_px: float) -> int:
+    """Return the rays per side on a refined pixel of a body with the given smallest width.
 
     A body at least :data:`RAYCAST_FINE_BELOW_PX` across takes :data:`RAYCAST_LATTICE`.  A
     smaller one takes
-    ``ceil(RAYCAST_RAYS_ACROSS / d)`` rays per side, where ``d`` is that extent, so that about
+    ``ceil(RAYCAST_RAYS_ACROSS / d)`` rays per side, where ``d`` is that width, so that about
     :data:`RAYCAST_RAYS_ACROSS` rays cross it, never fewer than :data:`RAYCAST_LATTICE` and
     never more than :data:`RAYCAST_LATTICE_MAX`.  An even count is raised by one so that the
-    lattice stays odd.  An extent of zero takes the largest lattice.  The size depends only on
+    lattice stays odd.  A width of zero takes the largest lattice.  The size depends only on
     the body's geometry, never on the canvas.
 
     Parameters:
-        smallest_extent_px: The body's smaller projected extent, in pixels.
+        smallest_width_px: The body's smallest projected width over all directions, in pixels.
 
     Returns:
         The number of rays per side of the lattice.
     """
-    if smallest_extent_px >= RAYCAST_FINE_BELOW_PX:
+    if smallest_width_px >= RAYCAST_FINE_BELOW_PX:
         return RAYCAST_LATTICE
-    if smallest_extent_px <= RAYCAST_RAYS_ACROSS / RAYCAST_LATTICE_MAX:
+    if smallest_width_px <= RAYCAST_RAYS_ACROSS / RAYCAST_LATTICE_MAX:
         return RAYCAST_LATTICE_MAX
-    count = max(RAYCAST_LATTICE, math.ceil(RAYCAST_RAYS_ACROSS / smallest_extent_px))
+    count = max(RAYCAST_LATTICE, math.ceil(RAYCAST_RAYS_ACROSS / smallest_width_px))
     return min(count + 1 - count % 2, RAYCAST_LATTICE_MAX)
 
 
@@ -308,11 +343,11 @@ def raycast_mesh_body_image(
     triangle, takes the lattice as well, so a body smaller than a pixel is not lost.
     The lattice is :data:`RAYCAST_LATTICE` rays per side for a body at least
     :data:`RAYCAST_FINE_BELOW_PX` across.  For a smaller body it is finer, with about
-    :data:`RAYCAST_RAYS_ACROSS` rays across the body's smallest projected extent, so that
-    a body far smaller than a pixel still catches rays (see :func:`lattice_size`).  It is
-    regular and fixed, and it depends only on the body's geometry, never on the
-    canvas size.  A body whose projected extent is zero covers zero area, so every ray misses it and
-    its coverage is 0.
+    :data:`RAYCAST_RAYS_ACROSS` rays across the body's smallest projected width over all
+    directions, so that a body far smaller than a pixel still catches rays (see
+    :func:`lattice_size`).  It is regular and fixed, and it depends only on the body's
+    geometry, never on the canvas size.  A body whose projected area is zero covers zero area,
+    so every ray misses it and its coverage is 0.
     The hash of triangles covers only the extent of the rays, so a body much larger than
     the image costs what the image costs.
     The outline never meets the rasterizer's code or sampling: the triangles are placed
@@ -370,7 +405,7 @@ def raycast_mesh_body_image(
     )
     edge = np.nonzero(boundary.ravel())[0]
     edge_padded = (edge // cols + 1) * (cols + 2) + edge % cols + 1
-    per_side = lattice_size(caster.smallest_extent_px)
+    per_side = lattice_size(caster.smallest_width_px)
     offsets = (np.arange(per_side) + 0.5) / per_side
     totals = [np.zeros(len(edge)) for _ in range(3)]
     for off_v in offsets:
