@@ -853,6 +853,38 @@ class BodyMosaic:
 
         return obs.uv_from_coords(moon_surface, (longitude, latitude))
 
+    def _sub_point_in_grid(self, lon_east: Any, lat_centric: Any) -> tuple[float, float]:
+        """Express a sub-solar or sub-observer point in the grid's own coordinates.
+
+        oops gives a sub-point as the planetocentric longitude and latitude of the
+        direction to the Sun or the observer. On a triaxial body the planetographic and
+        squashed coordinates of that point differ from those in longitude as well as
+        latitude, so they are converted with the surface conversions the grid uses.
+
+        Parameters:
+            lon_east: Planetocentric longitude in radians, measured eastward.
+            lat_centric: Planetocentric latitude in radians.
+
+        Returns:
+            The longitude and latitude in radians, in the grid's ``latlon_type``, with the
+            longitude in its ``lon_direction`` and between 0 and 2*pi.
+        """
+        longitude = polymath.Scalar.as_scalar(lon_east)
+        latitude = polymath.Scalar.as_scalar(lat_centric)
+
+        if self._latlon_type != 'centric':
+            moon_surface = cast(oops.surface.Ellipsoid, oops.Body.lookup(self.body_name).surface)
+            longitude = moon_surface.lon_from_centric(longitude)
+            latitude = moon_surface.lat_from_centric(latitude, longitude)
+            if self._latlon_type == 'graphic':
+                latitude = moon_surface.lat_to_graphic(latitude, longitude)
+                longitude = moon_surface.lon_to_graphic(longitude)
+
+        lon = float(longitude.vals) % oops.TWOPI
+        if self._lon_direction == 'west':
+            lon = (-lon) % oops.TWOPI
+        return lon, float(latitude.vals)
+
     def _body_reproj_result_outside_fov(
         self,
         obs: Any,
@@ -1023,20 +1055,13 @@ class BodyMosaic:
 
         bp = override_backplane if override_backplane is not None else oops.backplane.Backplane(obs)
 
-        # oops gives the sub-points no squashed latitude, so a squashed grid records
-        # planetocentric ones
-        sub_point_lat_type = 'graphic' if self._latlon_type == 'graphic' else 'centric'
-        sub_solar_lon = float(
-            bp.sub_solar_longitude(self.body_name, direction=self._lon_direction).vals
+        sub_solar_lon, sub_solar_lat = self._sub_point_in_grid(
+            bp.sub_solar_longitude(self.body_name, direction='east').vals,
+            bp.sub_solar_latitude(self.body_name, lat_type='centric').vals,
         )
-        sub_solar_lat = float(
-            bp.sub_solar_latitude(self.body_name, lat_type=sub_point_lat_type).vals
-        )
-        sub_observer_lon = float(
-            bp.sub_observer_longitude(self.body_name, direction=self._lon_direction).vals
-        )
-        sub_observer_lat = float(
-            bp.sub_observer_latitude(self.body_name, lat_type=sub_point_lat_type).vals
+        sub_observer_lon, sub_observer_lat = self._sub_point_in_grid(
+            bp.sub_observer_longitude(self.body_name, direction='east').vals,
+            bp.sub_observer_latitude(self.body_name, lat_type='centric').vals,
         )
 
         if self._max_incidence is not None or not mask_only:

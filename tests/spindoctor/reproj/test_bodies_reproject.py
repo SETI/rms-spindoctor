@@ -22,6 +22,7 @@ from unittest.mock import patch
 import numpy as np
 import numpy.ma as ma
 import numpy.typing as npt
+import oops
 import polymath
 import pytest
 from tests.spindoctor.reproj.test_bodies import _make_repro
@@ -165,21 +166,18 @@ class FakeBackplane:
         return SimpleNamespace(vals=2.0 * math.pi - lon if direction == 'east' else lon)
 
     def sub_solar_latitude(self, name: str, lat_type: str = 'centric') -> SimpleNamespace:
-        """Return the sub-solar latitude wrapper, planetocentric by default like oops.
+        """Return the stored planetocentric sub-solar latitude wrapper.
 
         Parameters:
             name: Body name (ignored).
-            lat_type: ``'graphic'`` returns the stored value plus 0.05, so a test can
-                tell which type was asked for; a type oops does not offer raises, as
-                oops does.
+            lat_type: Must be ``'centric'``; the reprojection converts the point itself.
 
         Raises:
-            ValueError: If ``lat_type`` is neither ``'centric'`` nor ``'graphic'``.
+            ValueError: If ``lat_type`` is not ``'centric'``.
         """
-        if lat_type not in ('centric', 'graphic'):
-            raise ValueError(f'invalid latitude type: {lat_type!r}')
-        lat = self._sub_solar[1]
-        return SimpleNamespace(vals=lat + 0.05 if lat_type == 'graphic' else lat)
+        if lat_type != 'centric':
+            raise ValueError(f'the fake gives only centric latitudes, not {lat_type!r}')
+        return SimpleNamespace(vals=self._sub_solar[1])
 
     def sub_observer_longitude(self, name: str, direction: str = 'west') -> SimpleNamespace:
         """Return the sub-observer longitude wrapper, west by default like oops.
@@ -192,21 +190,18 @@ class FakeBackplane:
         return SimpleNamespace(vals=2.0 * math.pi - lon if direction == 'east' else lon)
 
     def sub_observer_latitude(self, name: str, lat_type: str = 'centric') -> SimpleNamespace:
-        """Return the sub-observer latitude wrapper, planetocentric by default like oops.
+        """Return the stored planetocentric sub-observer latitude wrapper.
 
         Parameters:
             name: Body name (ignored).
-            lat_type: ``'graphic'`` returns the stored value plus 0.05, so a test can
-                tell which type was asked for; a type oops does not offer raises, as
-                oops does.
+            lat_type: Must be ``'centric'``; the reprojection converts the point itself.
 
         Raises:
-            ValueError: If ``lat_type`` is neither ``'centric'`` nor ``'graphic'``.
+            ValueError: If ``lat_type`` is not ``'centric'``.
         """
-        if lat_type not in ('centric', 'graphic'):
-            raise ValueError(f'invalid latitude type: {lat_type!r}')
-        lat = self._sub_observer[1]
-        return SimpleNamespace(vals=lat + 0.05 if lat_type == 'graphic' else lat)
+        if lat_type != 'centric':
+            raise ValueError(f'the fake gives only centric latitudes, not {lat_type!r}')
+        return SimpleNamespace(vals=self._sub_observer[1])
 
 
 class FakeObs:
@@ -287,16 +282,35 @@ def _make_mosaic(**overrides: Any) -> BodyMosaic:
     return BodyMosaic(**kwargs)
 
 
-def _reproject(mosaic: BodyMosaic, obs: FakeObs, bp: FakeBackplane, **kwargs: Any) -> Any:
-    """Run mosaic.reproject with oops.Body.lookup stubbed out.
+def _ellipsoid(radii: tuple[float, float, float]) -> oops.surface.Ellipsoid:
+    """Return an oops ellipsoid surface with the given radii, centered on the origin.
+
+    Parameters:
+        radii: The a, b, and c radii in km.
+    """
+    return oops.surface.Ellipsoid(oops.Path.as_path('SSB'), oops.Frame.as_frame('J2000'), radii)
+
+
+def _reproject(
+    mosaic: BodyMosaic,
+    obs: FakeObs,
+    bp: FakeBackplane,
+    *,
+    radii: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    **kwargs: Any,
+) -> Any:
+    """Run mosaic.reproject with oops.Body.lookup giving an ellipsoid surface.
 
     Parameters:
         mosaic: The BodyMosaic under test.
         obs: Fake observation.
         bp: Fake backplane passed as ``override_backplane``.
+        radii: The body's radii; a sphere by default, on which every latitude and
+            longitude type agrees.
         kwargs: Extra keyword arguments forwarded to ``reproject``.
     """
-    with patch('oops.Body.lookup', return_value=SimpleNamespace(surface=object())):
+    surface = _ellipsoid(radii)
+    with patch('oops.Body.lookup', return_value=SimpleNamespace(surface=surface)):
         return mosaic.reproject(obs, override_backplane=bp, **kwargs)
 
 
@@ -537,35 +551,32 @@ class TestReprojectGrid:
         assert result.sub_observer_lon == pytest.approx(2.0 * math.pi - 0.3)
         assert result.sub_observer_lat == pytest.approx(0.4)
 
-    def test_sub_point_latitudes_follow_graphic_grid(self) -> None:
-        """A planetographic grid records the sub-point latitudes planetographic."""
+    @pytest.mark.parametrize('latlon_type', ['centric', 'graphic', 'squashed'])
+    def test_sub_points_are_in_the_grid_coordinates(self, latlon_type: str) -> None:
+        """On a triaxial body, each sub-point is recorded in the grid's latlon_type.
 
-        class _Surface:
-            """Surface stub whose graphic coordinates are the squashed ones."""
-
-            def lon_from_graphic(self, lon: Any) -> Any:
-                """Return the longitude unchanged.
-
-                Parameters:
-                    lon: Planetographic longitude Scalar.
-                """
-                return lon
-
-            def lat_from_graphic(self, lat: Any, lon: Any) -> Any:
-                """Return the latitude unchanged.
-
-                Parameters:
-                    lat: Planetographic latitude Scalar.
-                    lon: Longitude Scalar (ignored).
-                """
-                return lat
-
+        The fake gives the sub-points planetocentric. The expected values are worked
+        out from the direction vector: the planetographic coordinates are those of the
+        surface normal where that direction meets the surface, and the squashed ones
+        are those of the direction stretched onto a sphere.
+        """
+        a, b, c = 207.8, 196.7, 190.6
         _data, obs, bp = _scene()
-        mosaic = _make_mosaic(latlon_type='graphic')
-        with patch('oops.Body.lookup', return_value=SimpleNamespace(surface=_Surface())):
-            result = mosaic.reproject(obs, override_backplane=bp)
-        assert result.sub_solar_lat == pytest.approx(0.25)
-        assert result.sub_observer_lat == pytest.approx(0.45)
+        result = _reproject(_make_mosaic(latlon_type=latlon_type), obs, bp, radii=(a, b, c))
+        for (lon_west, lat), got_lon, got_lat in (
+            ((0.1, 0.2), result.sub_solar_lon, result.sub_solar_lat),
+            ((0.3, 0.4), result.sub_observer_lon, result.sub_observer_lat),
+        ):
+            lon = -lon_west
+            x, y, z = math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon), math.sin(lat)
+            if latlon_type == 'graphic':
+                x, y, z = x / a**2, y / b**2, z / c**2
+            elif latlon_type == 'squashed':
+                x, y, z = x / a, y / b, z / c
+            want_lon = math.atan2(y, x) % (2.0 * math.pi)
+            want_lat = math.atan2(z, math.hypot(x, y))
+            assert got_lon == pytest.approx(want_lon, abs=1e-12)
+            assert got_lat == pytest.approx(want_lat, abs=1e-12)
 
     def test_sub_point_longitudes_follow_west_grid(self) -> None:
         """A west grid records the sub-point longitudes west, as the grid is."""
