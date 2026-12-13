@@ -1794,6 +1794,28 @@ come from the cohort's calibrated Cassini frames of Saturn's moons, 26 narrow an
 one wide angle, of Rhea (see :ref:`sim-realism-law-study`). The choice of the default
 body law rests on these frames (see :ref:`sim-photometric-laws`).
 
+**Filters in the filter survey.** The filter survey (see :ref:`sim-realism-filter-survey`,
+with its results in :ref:`sim-realism-filter-results`) measured calibrated frames of both
+cameras outside the cohort, with the pointing taken from each frame. Its reference filter
+is ``CL1+CL2``.
+
+*Narrow angle.* Of 230 moon frames, 156 gave a measurement (160 discs on 146 frames,
+counting the cohort's). The fitted exponents scatter by 0.040 from frame to frame, and
+rise by 0.0031 per degree of phase. Of 30 filters, 27 had 3 or more frames and 2 or more
+bodies, and so an exponent offset from ``CL1+CL2``; 26 of them have an error. The offsets run from
+-0.052 (``UV1+CL2``) to +0.087 (``IR4+IR3``); only ``IR4+IR3`` lies beyond 3 errors of
+zero. Of 220 Saturn and Jupiter frames, 97 gave a measurement. Saturn's bands have a best
+wavenumber of 4 to 8 and an amplitude of 0.041 to 0.183 at that wavenumber, over 14 filters
+measured on 3 or more frames. Jupiter's have a best wavenumber of 11 to 15 and an amplitude of 0.057 to
+0.098, over 4 filters. The record gives each filter's values.
+
+*Wide angle.* Of 54 moon frames, 44 gave a measurement (43 discs on 41 frames). The
+exponents scatter by 0.034 from frame to frame and rise by 0.0028 per degree of phase.
+Of 9 filters, 5 had 3 or more frames and 2 or more bodies, and their offsets from
+``CL1+CL2`` are all positive, from +0.026 to +0.044, with errors of 0.029 to 0.033 for four of the five.
+Of 96 Saturn frames, 19 gave a measurement. Four filters were measured on 3 or more frames; their
+best wavenumber is 4 to 10 and their amplitude at it 0.039 to 0.066.
+
 **Iapetus in the photometric-law study.** The study measures Iapetus over a cap inside
 each of its two terrains (see :ref:`sim-realism-law-study`). Of the cohort's three
 Iapetus frames, one shows the dark terrain's cap lit (N1806609736, at 58 degrees phase),
