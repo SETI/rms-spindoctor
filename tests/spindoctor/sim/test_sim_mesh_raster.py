@@ -325,8 +325,13 @@ def cast_calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
     return calls
 
 
-def test_raycast_refines_exactly_the_mixed_pixels(cast_calls: list[tuple[Any, ...]]) -> None:
-    """The lattice rays fall on the pixels whose center-ray state differs from a neighbor."""
+def test_raycast_refines_the_mixed_pixels_and_missed_box_pixels(
+    cast_calls: list[tuple[Any, ...]],
+) -> None:
+    """The lattice rays fall on every pixel whose center-ray state differs from a neighbor.
+
+    Any other refined pixel is one that the center ray missed.
+    """
     args = _committed_mesh_args()
     raycast_mesh_body_image(**args)
     face_cos, _, _, seen = cast_calls[0]
@@ -341,7 +346,9 @@ def test_raycast_refines_exactly_the_mixed_pixels(cast_calls: list[tuple[Any, ..
                 strict=True,
             )
         )
-    assert refined == expected
+    missed = {(row, col) for row, col in refined if state[row * args['size'][1] + col] == 0}
+    assert expected <= refined
+    assert refined - expected <= missed
 
 
 def test_raycast_casts_a_lattice_only_on_the_refined_pixels(
@@ -389,3 +396,41 @@ def test_raycast_back_lit_body_has_no_lit_pixel() -> None:
     )
     assert render.lit is not None
     assert not render.lit.any()
+
+
+def test_raycast_hash_covers_only_the_canvas() -> None:
+    """A body far larger than the canvas hashes only the canvas's cells, a few per face."""
+    caster = shared_mesh._TriangleCaster(
+        MeshBodySpec(lumpiness=0.0, n_lat=64, n_lon=128),
+        (10000.0, 10000.0, 10000.0),
+        0.0,
+        0.0,
+        (-100.0, 100.0, -100.0, 100.0),
+    )
+    assert caster.pair_count < 2_000_000
+
+
+def test_raycast_huge_body_matches_the_wider_canvas() -> None:
+    """A body of half-size 10000 px renders over a 200 x 200 canvas as over a wider one."""
+    args: dict[str, Any] = {
+        'semi_axes_px': (10000.0, 10000.0, 10000.0),
+        'spec': MeshBodySpec(lumpiness=0.0, n_lat=64, n_lon=128),
+    }
+    small = raycast_mesh_body_image(size=(200, 200), center=(100.0, 100.0), **args)
+    wide = raycast_mesh_body_image(size=(400, 400), center=(200.0, 200.0), **args)
+    assert small.intensity == pytest.approx(wide.intensity[100:300, 100:300])
+
+
+def test_raycast_subpixel_body_keeps_its_light() -> None:
+    """A body of half-size 0.4 px on a pixel corner, which every center ray misses, still shows.
+
+    The lattice sums to 0.48 against the area 0.503 of the outline: the 5 x 5 lattice
+    steps coverage by 0.04, and the inscribed mesh is slightly smaller than its sphere.
+    """
+    render = raycast_mesh_body_image(
+        size=(5, 5),
+        center=(2.0, 2.0),
+        semi_axes_px=(0.4, 0.4, 0.4),
+        spec=MeshBodySpec(lumpiness=0.0, n_lat=64, n_lon=128),
+    )
+    assert render.coverage.sum() == pytest.approx(math.pi * 0.4**2, abs=0.04)

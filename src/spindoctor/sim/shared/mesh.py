@@ -775,6 +775,8 @@ class _TriangleCaster:
         illumination_angle: Image-plane light azimuth in radians (0 = top of the
             image, pi / 2 = right).
         phase_angle: Phase angle in radians.
+        ray_bounds: ``(x_low, x_high, y_low, y_high)`` extent of the rays that will be
+            cast, in pixels from the body center; the hash covers only this extent.
     """
 
     def __init__(
@@ -783,6 +785,7 @@ class _TriangleCaster:
         semi_axes_px: tuple[float, float, float],
         illumination_angle: float,
         phase_angle: float,
+        ray_bounds: tuple[float, float, float, float],
     ) -> None:
         mesh = _mesh_from_spec(spec)
         semi_a, semi_b, semi_c = semi_axes_px
@@ -807,20 +810,62 @@ class _TriangleCaster:
         self.face_cos = stable_matmul3(normal, sun)
         self._ray_z = float(camera[:, 2].max()) + 1.0
         # The hash grid, as sorted (cell, triangle) pairs with a start index per cell.
-        low = np.floor(tri[:, :, :2].min(axis=1) / _RAY_GRID_CELL_PX).astype(np.int64)
-        high = np.floor(tri[:, :, :2].max(axis=1) / _RAY_GRID_CELL_PX).astype(np.int64)
-        self._cell_min = low.min(axis=0)
-        self._cells = high.max(axis=0) - self._cell_min + 1
+        # Cells and faces outside the ray bounds are left out, so a body far larger than the
+        # canvas costs only what the canvas needs.
+        x_low, x_high, y_low, y_high = ray_bounds
+        self._cell_min = np.floor(np.array([x_low, y_low]) / _RAY_GRID_CELL_PX).astype(np.int64)
+        cell_max = np.floor(np.array([x_high, y_high]) / _RAY_GRID_CELL_PX).astype(np.int64)
+        self._cells = cell_max - self._cell_min + 1
+        self._face_min = tri[:, :, :2].min(axis=1)
+        self._face_max = tri[:, :, :2].max(axis=1)
+        low = np.floor(self._face_min / _RAY_GRID_CELL_PX).astype(np.int64)
+        high = np.floor(self._face_max / _RAY_GRID_CELL_PX).astype(np.int64)
+        low = np.maximum(low, self._cell_min)
+        high = np.minimum(high, cell_max)
+        kept = np.nonzero((low <= high).all(axis=1))[0]
+        low, high = low[kept], high[kept]
         span_x = high[:, 0] - low[:, 0] + 1
         count = span_x * (high[:, 1] - low[:, 1] + 1)
-        face = np.repeat(np.arange(len(tri)), count)
+        face = np.repeat(np.arange(len(kept)), count)
         within = np.arange(int(count.sum())) - np.repeat(np.cumsum(count) - count, count)
         cell_x = low[face, 0] + within % span_x[face] - self._cell_min[0]
         cell_y = low[face, 1] + within // span_x[face] - self._cell_min[1]
         key = cell_x * self._cells[1] + cell_y
+        face = kept[face]
         order = np.argsort(key, kind='stable')
         self._pair_face = face[order]
         self._start = np.searchsorted(key[order], np.arange(self._cells[0] * self._cells[1] + 1))
+
+    @property
+    def pair_count(self) -> int:
+        """The number of (cell, triangle) pairs held by the hash grid."""
+        return len(self._pair_face)
+
+    def footprint(self, size: tuple[int, int], center: tuple[float, float]) -> NDArrayBoolType:
+        """Mark the pixels that overlap the projected bounding box of any triangle.
+
+        Parameters:
+            size: ``(rows, cols)`` of the pixel grid.
+            center: ``(v, u)`` body center in pixel-corner coordinates.
+
+        Returns:
+            A ``(rows, cols)`` mask, True where a pixel square meets some triangle's box.
+        """
+        rows, cols = size
+        u_low = np.floor(self._face_min[:, 0] + center[1]).astype(np.int64)
+        u_high = np.floor(self._face_max[:, 0] + center[1]).astype(np.int64)
+        v_low = np.floor(self._face_min[:, 1] + center[0]).astype(np.int64)
+        v_high = np.floor(self._face_max[:, 1] + center[0]).astype(np.int64)
+        meets = (u_high >= 0) & (v_high >= 0) & (u_low < cols) & (v_low < rows)
+        u_low, u_high = np.clip(u_low[meets], 0, cols), np.clip(u_high[meets] + 1, 0, cols)
+        v_low, v_high = np.clip(v_low[meets], 0, rows), np.clip(v_high[meets] + 1, 0, rows)
+        # Paint the boxes with a 2-D difference array, then sum it up.
+        diff = np.zeros((rows + 1, cols + 1), dtype=np.int64)
+        np.add.at(diff, (v_low, u_low), 1)
+        np.add.at(diff, (v_low, u_high), -1)
+        np.add.at(diff, (v_high, u_low), -1)
+        np.add.at(diff, (v_high, u_high), 1)
+        return np.asarray(diff.cumsum(axis=0).cumsum(axis=1)[:rows, :cols] > 0)
 
     def _cast_batch(self, x: NDArrayFloatType, y: NDArrayFloatType) -> NDArrayIntType:
         """Cast a batch of rays and return the face seen by each ray, or -1 for a miss."""
@@ -911,6 +956,10 @@ def raycast_mesh_body_image(
     night side, lies on the limb or the terminator, and takes a regular
     :data:`RAYCAST_LATTICE` by :data:`RAYCAST_LATTICE` lattice of rays instead.  Every
     other pixel takes its center ray's face, flat shaded, with a coverage of 1 or 0.
+    A pixel whose center ray misses, but which meets the projected bounding box of some
+    triangle, takes the lattice as well, so a body smaller than a pixel is not lost.
+    The hash of triangles covers only the extent of the rays, so a body much larger than
+    the image costs what the image costs.
     The outline never meets the rasterizer's code or sampling: the triangles are placed
     in continuous camera coordinates from the true center and tested for each ray by plane
     intersection, with every face kept.  Only the mesh generator is shared, and the light and
@@ -929,8 +978,9 @@ def raycast_mesh_body_image(
         The :class:`MeshBodyRender` on the ``size`` grid, with the same meaning for
         each field as :func:`render_polyhedral_body` gives it.
     """
-    caster = _TriangleCaster(spec, semi_axes_px, illumination_angle, phase_angle)
     rows, cols = size
+    bounds = (-center[1], cols - center[1], -center[0], rows - center[0])
+    caster = _TriangleCaster(spec, semi_axes_px, illumination_angle, phase_angle, bounds)
     pix_u = np.tile(np.arange(cols), rows)
     pix_v = np.repeat(np.arange(rows), cols)
 
@@ -950,7 +1000,12 @@ def raycast_mesh_body_image(
     rays = np.ones(rows * cols)
     # 0 off the body, 1 on its night side, 2 on its lit side.
     lit_state = np.where(covered > 0, np.where(intensity > 0, 2, 1), 0).reshape(size)
-    edge = np.nonzero(_differs_from_neighbor(lit_state).ravel())[0]
+    # A pixel whose center ray missed but which meets a triangle's box may hold a body that
+    # is smaller than a pixel, so it takes the lattice too.
+    boundary = _differs_from_neighbor(lit_state) | (
+        (lit_state == 0) & caster.footprint(size, center)
+    )
+    edge = np.nonzero(boundary.ravel())[0]
     offsets = (np.arange(RAYCAST_LATTICE) + 0.5) / RAYCAST_LATTICE
     lattice = [sample(edge, off_v, off_u) for off_v in offsets for off_u in offsets]
     rays[edge] = len(lattice)
