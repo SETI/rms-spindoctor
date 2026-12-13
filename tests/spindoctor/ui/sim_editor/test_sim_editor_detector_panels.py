@@ -632,3 +632,12 @@ def test_a_refusal_without_issues_marks_no_row() -> None:
     """A refusal that gives only text, such as a plain status-bar message, marks nothing."""
     error = SimSceneValidationError('probe: detector.binning: refused')
     assert refusal_reasons(error, prefix='detector') == {}
+
+
+def test_a_refused_scene_still_grays_the_keys_the_quantization_does_not_read(model: Any) -> None:
+    """A scene that another rule refuses shows which detector keys the quantization ignores."""
+    model.apply_scene({**_COISS_NAC, 'detector': {'binning': 8}})
+    _show_refusal(model)
+    row = model._detector_panel.controls.rows['contour_step']
+    assert not row.label.isEnabled()
+    assert 'quantizes with' in row.label.toolTip()

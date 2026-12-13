@@ -235,12 +235,15 @@ class BlockPanel:
 
         A validation line reads ``<source>: <block>.<key>: <reason>``; the panel shows
         the part after the source.  Choice keys follow the scene's camera even while the
-        scene is refused, so a camera change lists the new camera's values.
+        scene is refused, so a camera change lists the new camera's values, and so do the
+        keys that the camera does not use.
         """
         lines: list[str] = []
         if error is not None:
             self._offer_choices(self._scene())
             self.show_refused()
+            if self._unavailable is not None:
+                self.controls.show_unavailable(self._unavailable(self._scene()))
             for line in str(error).splitlines():
                 _, _, rest = line.partition(': ')
                 path, _, reason = rest.partition(': ')

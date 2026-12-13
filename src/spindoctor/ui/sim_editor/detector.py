@@ -187,34 +187,44 @@ def detector_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
 def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
     """The ``detector`` keys that the scene's camera or quantization does not use.
 
+    The reasons follow from the camera, the readout mode, and the detector block alone,
+    so they are given while another rule of the scene refuses it.
+
     Parameters:
         scene: A scene mapping.
 
     Returns:
-        The reason for each key; empty when validation refuses the scene.
+        The reason for each key; empty while the scene's camera is not in the catalog or
+        its readout mode is unreadable.
     """
-    resolved = _resolved(scene)
-    if resolved is None:
+    instrument = scene.get('instrument')
+    block = scene.get('detector')
+    detector = block if isinstance(block, Mapping) else {}
+    binning = detector.get('binning')
+    try:
+        defaults = resolve_detector_defaults(instrument, 1 if binning is None else binning)
+        chain = resolve_detector_model(instrument, detector)
+        has_tables = bool(downlink_table_names(instrument))
+        has_filters = bool(cataloged_filters(instrument))
+    except ValueError:
         return {}
-    typed, detector = resolved
+    quantization = detector.get('quantization') or defaults.quantization
     reasons: dict[str, str] = {}
     for key, reader in QUANTIZATION_READERS.items():
-        if detector.quantization != reader:
+        if quantization != reader:
             reasons[key] = (
                 f'Only the {reader} quantization reads this key, and this scene quantizes '
-                f'with {detector.quantization}.'
+                f'with {quantization}.'
             )
-    if not downlink_table_names(typed.instrument):
+    if not has_tables:
         reasons['downlink_table'] = 'The camera lists no downlink tables.'
-    if not cataloged_filters(typed.instrument):
+    if not has_filters:
         reasons['filter'] = 'The camera catalogs no filters.'
-    chain = detector.detector_model
     if chain not in EXPOSURE_REF_READERS:
         reasons['exposure_ref_sec'] = (
             f'This scene renders through the {chain} detector chain, which ignores this key.'
         )
-    scene_detector = typed.detector
-    if scene_detector is not None and scene_detector.filter is not None:
+    if detector.get('filter') is not None:
         reasons['exposure_ref_sec'] = (
             'The scene sets a filter, which derives the reference exposure; clear the filter '
             'to set the exposure.'

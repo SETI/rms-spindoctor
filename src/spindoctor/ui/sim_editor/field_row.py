@@ -363,14 +363,16 @@ class FieldRow(QWidget):
         grayed out, but its check box stays enabled while the scene sets it, so the
         operator can remove it.  A required key's check box is disabled while the key is
         set and the scene uses it, so the operator cannot remove it.  An unset row whose
-        renderer's value is unknown says so first.
+        renderer's value is unknown says so first.  A key whose value the validator refuses
+        stays enabled while the scene sets it, even when the scene does not use it, so
+        that the operator can edit or clear the value.
         """
-        available = self._unavailable is None
+        available = self._unavailable is None or (self._refusal is not None and self.is_set())
         required = self.control.declaration.required and self.is_set() and available
         self.set_check.setEnabled((available or self.is_set()) and not required)
         self.editor.setEnabled(available and self.is_set() and self.control.kind != 'flag')
         self.label.setEnabled(available)
-        note = '' if available else f'{self._unavailable}\n\n'
+        note = '' if self._unavailable is None else f'{self._unavailable}\n\n'
         if self._refusal is not None:
             note = f'Refused: {self._refusal}\n\n{note}'
         if self._awaiting:
