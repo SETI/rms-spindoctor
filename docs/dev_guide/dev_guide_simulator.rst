@@ -2744,8 +2744,9 @@ builds only the simulated body model, so ``require_production_body_models`` rais
 ``ValueError`` for that scene in both the navigation measurement and the silhouette
 comparison. The simulated body model casts rays at the mesh with an outline routine of its
 own, so a placement error in the renderer shows as an offset in a navigation
-of the scene; the harness measures the production prediction alone, though, and a bias it
-reports therefore comes from the production prediction.
+of the scene. The requirement fixes which prediction the harness uses, the production one;
+it does not isolate the source of a bias, which can also include a placement error in the
+renderer.
 
 The phase sweep covers 0 to 60 degrees and then 90, 120, and 135 degrees. The probe is a
 160 px sphere lit from 25 degrees. The measured results are in

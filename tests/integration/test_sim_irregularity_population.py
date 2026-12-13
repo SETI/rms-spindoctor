@@ -32,11 +32,11 @@ _SWEEP_PATH = Path(__file__).parent / 'sim_sweeps' / 'irregularity_shape_mismatc
 _NOISE_DRAWS: tuple[int | None, ...] = (None, 101, 202, 303, 404)
 _POPULATION_MESH_SEEDS = range(13)
 _EXTREME_LUMPINESS = 0.7
-# Measured on 25 noise draws (2026-12-12, body drawn as Janus, ray-cast prediction): at
+# Measured on 25 noise draws (body drawn as Janus, ray-cast prediction): at
 # lumpiness 0.7 the shape-lock veto fires on 1 to 4 of the 13 mesh seeds per draw, 69 of
 # the 325 frames in all, on mesh seeds 1, 5, 6, 8, 11, and 12 (seed 11 on 24 draws).
-# Over any 5 of the 25 draws it fires 9 to 19 times (median 14); over the 5 draws the
-# test reads, 11 times.  Seed 2 also ends conflicted on 20 of the draws, but because its
+# Over any 5 of the 25 draws it fires 9 to 19 times (median 14); over the 5 draws read by
+# the test, 11 times.  Seed 2 also ends conflicted on 20 of the draws, but because its
 # disc and limb disagree with each other; the veto does not flag it.  A veto that stopped firing
 # on these shapes would count 0.  The floor is the smallest count over any 5 of the 25
 # draws.
@@ -160,7 +160,7 @@ def test_irregular_mesh_seed_10_never_confidently_wrong() -> None:
 
     The disc correlation and the limb fit lock onto the mismatched shape and agree, so
     the veto does not decline the frame.  The frame ends a success 10.7 to 11.0 px off at
-    0.67 to 0.97 confidence on each of the 5 noise draws the population reads.
+    0.67 to 0.97 confidence on each of the 5 noise draws read by the population.
     """
     wrong = [
         row

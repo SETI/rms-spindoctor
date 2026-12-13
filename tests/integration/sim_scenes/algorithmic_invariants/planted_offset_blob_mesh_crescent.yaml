@@ -23,7 +23,7 @@ exposure_sec: 1.0
 # production template's 0.05 pedestal on the silhouette, the navigator's lit-weighted
 # blob centroid weights it, and the predicted centroid is pulled toward the disc
 # center while the image's night side is black.  BodyBlobNav alone lands 20.87 to
-# 20.88 px off on every one of the 24 draws sim_truth describes.  That includes
+# 20.88 px off on every one of the 24 draws described by sim_truth.  That includes
 # noise_seed 2202 (#1365).  Hyperion is a highly_irregular body, so the body model
 # emits no limb, disc, or terminator for it, as the SPICE-backed model does on a real
 # frame.  The blob is the frame's only feature, and the frame succeeds at low tier

@@ -361,7 +361,7 @@ def test_star_rotation_sweep_recovers_roll() -> None:
 _CONFIDENT = 0.9
 # This walk dips 0.59 below the clean step's confidence on each of 9 noise draws; the
 # bound is about half that.  Over mesh seeds 0 to 12, 11 dip 0.47 or more, seed 7 dips
-# 0.31, and seed 10 0.32.  Measured 2026-12-12 with the ray-cast prediction.
+# 0.31, and seed 10 0.32.  Measured with the ray-cast prediction.
 _IRREGULARITY_MIN_CONFIDENCE_DROP = 0.3
 
 

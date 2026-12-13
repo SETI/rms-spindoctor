@@ -41,7 +41,8 @@ that lies inside the body's outline, lit or not: 1 inside the disc, a fraction o
 and 0 off the body. A ray cast through the mesh's triangles finds it, one ray through each
 pixel center. A pixel is on the limb or the terminator when its center ray disagrees with
 any of its eight neighbors about hitting the body, or about the lit side against the night
-side. It takes a 5 by 5 lattice of rays instead: its coverage is the share of those rays that hit,
+side, or when its center ray misses but the pixel meets the projected bounding box of a
+triangle, which catches a body smaller than a pixel. It takes a 5 by 5 lattice of rays instead: its coverage is the share of those rays that hit,
 and its brightness is their mean. Every other pixel takes its center ray's face, flat shaded,
 with a coverage of 1 or 0. The ray cast uses code and sampling of its own. The image side's rasterizer
 supersamples each pixel on a regular 4 by 4 lattice, so an error in the rasterizer's outline or
@@ -262,8 +263,8 @@ exercise:
   pose. The only residual is shape; the disc correlation still aligns the two
   filled silhouettes and the recovered centroid bias grows with the rendered
   relief. Realizing the ellipsoidal prediction as the smooth limit of the mesh
-  keeps both silhouettes on one mesh generator, so the residual is purely the shape
-  mismatch under test.
+  keeps both silhouettes on one mesh generator, so the residual is the shape
+  mismatch under test plus the sampling difference between the rasterizer and the ray cast.
 - **Pose disagreement** -- render the mesh at the true pose, predict the same
   mesh at a different ``pose_euler_deg``. The wrong-pose silhouette boundary
   drives the limb distance-transform fit to a confidently-wrong offset, while the

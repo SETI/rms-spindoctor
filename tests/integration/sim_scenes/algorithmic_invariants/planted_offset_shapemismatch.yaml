@@ -17,7 +17,7 @@ exposure_sec: 1.0
 # ellipsoidal prediction as the smooth limit of the mesh keeps both silhouettes
 # on one mesh generator with a consistent axis/pose convention, so the residual is pure
 # shape mismatch rather than a convention skew.  The image is drawn by the rasterizer
-# and the prediction is cast by rays, so the two share no drawing code.
+# and the prediction is cast by rays, so the two do not share drawing code.
 #
 # The point is that the body still navigates despite the shape mismatch: the disc
 # correlation aligns the two filled silhouettes and the full ensemble recovers
