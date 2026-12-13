@@ -160,7 +160,7 @@ def test_a_star_whose_center_would_move_past_the_limit_is_dropped() -> None:
 
 
 def test_a_star_without_light_above_its_sky_is_dropped() -> None:
-    """A flat cutout has nothing to center on, so it gives no star sample."""
+    """A flat cutout has no peak to center on, so it gives no star sample."""
     samples = extract_feature_samples(
         np.full((64, 64), 10.0),
         [_star_feature((0.0, 0.0))],

@@ -6860,9 +6860,8 @@ instrument, on seven figures of merit:
    whose centroid lies more than 2 px from that starting place is left out, as the
    fit of a star's center in the star photometry tools may move it no farther.  The
    peak test, the contaminant guard, the saturation test, and the flat-top test run
-   at the re-centered position.  Where a cohort has no
-   star frames, the limb profile of figure 3 is the only PSF evidence and
-   the summary says so.
+   at the re-centered position.  Where a cohort has no star frames, the limb
+   profile of figure 3 is the only PSF evidence and the summary says so.
 3. **Limb profiles** -- intensity profiles sampled along the outward normals
    of the navigator's predicted limb polylines (shifted onto the actual limb
    by each frame's operator-verified offset), reduced to 10-90% rise widths
