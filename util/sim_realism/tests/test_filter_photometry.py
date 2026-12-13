@@ -1,0 +1,188 @@
+"""Unit tests for the per-filter photometry measurement, on synthetic discs."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+from util.sim_realism.filter_photometry import (
+    BandRow,
+    DiscRow,
+    edge_image,
+    fit_band_contrast,
+    fit_filter_offsets,
+    locate_offset,
+    summarize_by_filter,
+)
+
+
+def _sphere(
+    radius: int, phase_deg: float
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Pixels of a lit sphere: the disc mask, the two cosines, and the latitude.
+
+    The observer lies along +z and the pole along +y.
+    """
+    axis = np.arange(-radius, radius + 1, dtype=np.float64) / radius
+    x, y = np.meshgrid(axis, axis)
+    inside = x**2 + y**2 < 1.0
+    z = np.sqrt(np.clip(1.0 - x**2 - y**2, 0.0, None))
+    phase = math.radians(phase_deg)
+    mu0 = x * math.sin(phase) + z * math.cos(phase)
+    return inside, mu0, z, np.arcsin(np.clip(y, -1.0, 1.0)), x
+
+
+def _disc(
+    k: float, amplitude: float, wavenumber: float, phase_deg: float = 40.0
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """A sphere's counted pixels, shaded by Minnaert's law times a band factor."""
+    inside, mu0, mu, lat, _x = _sphere(220, phase_deg)
+    keep = inside & (mu0 > 0.25) & (mu > 0.25)
+    mu0, mu, lat = mu0[keep], mu[keep], lat[keep]
+    band = 1.0 + amplitude * np.cos(wavenumber * lat + math.radians(30.0))
+    return 0.5 * mu0**k * mu ** (k - 1.0) * band, mu0, mu, lat
+
+
+def test_locate_offset_recovers_a_fractional_shift() -> None:
+    """A model disc moved by a fractional shift is found at that shift."""
+    inside, mu0, mu, _lat, _x = _sphere(60, 30.0)
+    model = np.zeros((300, 300))
+    model[100 : 100 + inside.shape[0], 100 : 100 + inside.shape[1]] = np.where(
+        inside & (mu0 > 0), mu0 * mu, 0.0
+    )
+    moved = np.zeros_like(model)
+    moved[107 : 107 + inside.shape[0], 94 : 94 + inside.shape[1]] = np.where(
+        inside & (mu0 > 0), mu0 * mu, 0.0
+    )
+    dv, du, peak = locate_offset(moved, model, max_shift_px=20.0)
+    assert dv == pytest.approx(7.0, abs=0.3)
+    assert du == pytest.approx(-6.0, abs=0.3)
+    assert peak > 0.9
+
+
+def test_a_sphere_with_known_bands_gives_its_amplitude() -> None:
+    """A Minnaert sphere with a 0.2 band factor at wavenumber 8 fits 0.2 at 8."""
+    intensity, mu0, mu, lat = _disc(0.8, 0.2, 8.0)
+    fit = fit_band_contrast(intensity, mu0, mu, lat)
+    assert fit is not None
+    assert fit.amplitude == pytest.approx(0.2, abs=0.01)
+    assert fit.wavenumber == pytest.approx(8.0, abs=0.5)
+
+
+def test_a_sphere_with_no_bands_gives_a_small_amplitude() -> None:
+    """A smooth Minnaert sphere fits an amplitude near zero."""
+    intensity, mu0, mu, lat = _disc(0.8, 0.0, 8.0)
+    fit = fit_band_contrast(intensity, mu0, mu, lat)
+    assert fit is not None
+    assert fit.amplitude < 0.01
+
+
+def test_the_default_wavenumber_amplitude_is_reported() -> None:
+    """The amplitude held at wavenumber 8 matches a band pattern drawn at 8."""
+    intensity, mu0, mu, lat = _disc(0.6, 0.15, 8.0)
+    fit = fit_band_contrast(intensity, mu0, mu, lat)
+    assert fit is not None
+    assert fit.amplitude_at_default == pytest.approx(0.15, abs=0.01)
+
+
+def test_a_disc_with_too_few_pixels_gives_no_fit() -> None:
+    """Fewer than 1000 pixels are not fitted."""
+    intensity, mu0, mu, lat = _disc(0.8, 0.2, 8.0)
+    assert fit_band_contrast(intensity[:500], mu0[:500], mu[:500], lat[:500]) is None
+
+
+def _rows(
+    filter_name: str,
+    offset: float,
+    n_frames: int,
+    bodies: tuple[str, ...] = ('DIONE', 'RHEA'),
+    *,
+    seed: int = 0,
+) -> list[DiscRow]:
+    """Discs of ``n_frames`` frames in one filter, from a known exponent model."""
+    rng = np.random.default_rng(seed)
+    levels = {'DIONE': 0.60, 'RHEA': 0.50, 'TETHYS': 0.55}
+    rows = []
+    for frame in range(n_frames):
+        phase = 20.0 + 25.0 * frame
+        for body in bodies:
+            noise = rng.normal(0.0, 0.004)
+            k = levels[body] + 0.0025 * phase + offset + noise
+            rows.append(DiscRow(f'{filter_name}-{frame}', body, filter_name, phase, k))
+    return rows
+
+
+def test_a_filter_offset_is_recovered_with_its_error() -> None:
+    """A filter whose exponents sit 0.08 above the reference fits 0.08."""
+    rows = _rows('CL1+CL2', 0.0, 6, seed=1) + _rows('BL1+CL2', 0.08, 4, seed=2)
+    fit = fit_filter_offsets(rows, reference='CL1+CL2', n_boot=200)
+    assert fit is not None
+    entry = next(item for item in fit.offsets if item.filter_name == 'BL1+CL2')
+    assert entry.offset == pytest.approx(0.08, abs=0.01)
+    assert entry.error is not None
+    assert 0.0 < entry.error < 0.02
+
+
+def test_the_shared_slope_is_recovered() -> None:
+    """The slope in phase of the synthetic model is recovered."""
+    rows = _rows('CL1+CL2', 0.0, 6, seed=1) + _rows('BL1+CL2', 0.08, 4, seed=2)
+    fit = fit_filter_offsets(rows, reference='CL1+CL2', n_boot=200)
+    assert fit is not None
+    assert fit.slope_per_deg == pytest.approx(0.0025, abs=0.0005)
+
+
+def test_a_filter_with_two_frames_gives_no_offset() -> None:
+    """Two frames are below the threshold, so the filter has no offset."""
+    rows = _rows('CL1+CL2', 0.0, 6, seed=1) + _rows('CL1+IR3', 0.1, 2, seed=3)
+    fit = fit_filter_offsets(rows, reference='CL1+CL2', n_boot=50)
+    assert fit is not None
+    entry = next(item for item in fit.offsets if item.filter_name == 'CL1+IR3')
+    assert entry.offset is None
+
+
+def test_a_filter_seen_on_one_body_gives_no_offset() -> None:
+    """Three frames of one body are below the body threshold."""
+    rows = _rows('CL1+CL2', 0.0, 6, seed=1) + _rows('CL1+GRN', 0.1, 3, ('DIONE',), seed=3)
+    fit = fit_filter_offsets(rows, reference='CL1+CL2', n_boot=50)
+    assert fit is not None
+    entry = next(item for item in fit.offsets if item.filter_name == 'CL1+GRN')
+    assert entry.offset is None
+
+
+def test_a_body_without_a_reference_disc_is_listed_as_unused() -> None:
+    """A body seen only through another filter is left out of the fit."""
+    rows = _rows('CL1+CL2', 0.0, 6, seed=1) + _rows('BL1+CL2', 0.08, 4, ('TETHYS',), seed=2)
+    fit = fit_filter_offsets(rows, reference='CL1+CL2', n_boot=50)
+    assert fit is not None
+    assert fit.unused == ['TETHYS']
+
+
+def test_no_reference_discs_give_no_fit() -> None:
+    """Without a disc in the reference filter the model is not determined."""
+    rows = _rows('BL1+CL2', 0.08, 4, seed=2)
+    assert fit_filter_offsets(rows, reference='CL1+CL2', n_boot=50) is None
+
+
+def test_band_summary_reports_a_filter_with_enough_frames() -> None:
+    """Three frames give a median amplitude and an error."""
+    rows = [BandRow(f'f{i}', 'CL1+MT2', 0.1 + 0.01 * i, 0.09) for i in range(3)]
+    summary = summarize_by_filter(rows, n_boot=100)
+    assert summary[0].amplitude == pytest.approx(0.11)
+    assert summary[0].error is not None
+
+
+def test_band_summary_gives_only_the_count_below_the_threshold() -> None:
+    """Two frames give the frame count and no amplitude."""
+    rows = [BandRow(f'f{i}', 'CL1+MT2', 0.1, 0.1) for i in range(2)]
+    summary = summarize_by_filter(rows, n_boot=100)
+    assert summary[0].n_frames == 2
+    assert summary[0].amplitude is None
+
+
+def test_edge_image_peaks_at_a_step() -> None:
+    """The edge image of a step is largest at the step."""
+    image = np.zeros((40, 40))
+    image[:, 20:] = 1.0
+    edges = edge_image(image)
+    assert int(np.argmax(edges[20])) in (19, 20)
