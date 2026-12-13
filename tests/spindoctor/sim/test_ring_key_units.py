@@ -580,10 +580,9 @@ def test_an_arc_of_the_whole_ring_is_refused(start: float, end: float) -> None:
 
 def test_an_arc_with_huge_ends_has_the_span_of_the_reduced_ends() -> None:
     """Ends of -1e308 and 1e308 reduce to 64 and 296 degrees, an arc of 232 degrees."""
-    structure = {'lon_start_deg': -1e308, 'lon_end_deg': 1e308}
-    scene = _structure_scene('ringlet', structure)
+    scene = _structure_scene('ringlet', {'lon_start_deg': -1e308, 'lon_end_deg': 1e308})
     assert validate_sim_params(scene) is scene
-    assert RingFeatureStructure(**structure).arc_span_deg == 232.0
+    assert RingFeatureStructure(lon_start_deg=-1e308, lon_end_deg=1e308).arc_span_deg == 232.0
 
 
 def test_an_arc_that_wraps_through_360_degrees_is_accepted() -> None:

@@ -436,16 +436,17 @@ class RingFeatureStructure:
                 at=(missing,),
                 reads=('lon_start_deg', 'lon_end_deg'),
             )
-        for name, items in (('clumps', self.clumps), ('kinks', self.kinks)):
-            for index, item in enumerate(items or ()):
-                if longitude_sigma(item.fwhm_deg) <= 0.0:
-                    raise RuleError(
-                        f'sets a width of {item.fwhm_deg!r} degrees, so small that its Gaussian '
-                        'standard deviation in radians underflows to zero; a width is a '
-                        'representable positive length',
-                        at=(name, index, 'fwhm_deg'),
-                        reads=((name, index, 'fwhm_deg'),),
-                    )
+        widths = [('clumps', i, c.fwhm_deg) for i, c in enumerate(self.clumps or ())]
+        widths += [('kinks', i, k.fwhm_deg) for i, k in enumerate(self.kinks or ())]
+        for name, index, fwhm in widths:
+            if longitude_sigma(fwhm) <= 0.0:
+                raise RuleError(
+                    f'sets a width of {fwhm!r} degrees, so small that its Gaussian '
+                    'standard deviation in radians underflows to zero; a width is a '
+                    'representable positive length',
+                    at=(name, index, 'fwhm_deg'),
+                    reads=((name, index, 'fwhm_deg'),),
+                )
         taper = float(declared_value(self, 'lon_taper_deg'))
         if not self.has_arc:
             if taper > 0.0:

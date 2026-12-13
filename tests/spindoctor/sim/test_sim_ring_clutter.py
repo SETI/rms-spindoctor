@@ -525,7 +525,7 @@ def test_two_features_draw_their_spokes_at_different_longitudes() -> None:
 
 
 def test_a_feature_without_spokes_renders_with_a_negative_spokes_seed() -> None:
-    """A ringlet that draws no spokes never derives a seed, so a seed of -1 renders it."""
+    """A ringlet without spokes never derives a seed, so a spokes seed of -1 renders it."""
     system = ring_system_block(_CENTER, _CENTER, [_feature()])
     maps = render_ring_mapping(
         (_SIZE, _SIZE), system, center_v=_CENTER, center_u=_CENTER, node_deg=0.0, spokes_seed=-1
