@@ -370,7 +370,7 @@ def render_ring_system(
             height_to_radius=height_to_radius,
             height_per_radius=height_per_radius,
             margin=footprint_margin,
-            spokes_seed=feature_spokes_seed(spokes_seed, index),
+            spokes_seed=feature_spokes_seed(spokes_seed, index) if _draws_spokes(feature) else 0,
         )
         layout, orbit, outer_orbit, lo, hi = (
             item.layout,
@@ -634,6 +634,16 @@ def render_ring_system(
         mask=mask,
         depth_km=depth_km,
         shadow_caster=shadow_caster,
+    )
+
+
+def _draws_spokes(feature: RingFeatureEntry) -> bool:
+    """Whether a feature's structure carries a spoke field, which needs a seed."""
+    structure = feature.structure
+    return (
+        structure is not None
+        and structure.azimuthal is not None
+        and (structure.azimuthal.spokes is not None)
     )
 
 

@@ -516,6 +516,15 @@ def test_two_features_draw_their_spokes_at_different_longitudes() -> None:
     assert bool((first.intensity != swapped.intensity).any())
 
 
+def test_a_feature_without_spokes_renders_with_a_negative_spokes_seed() -> None:
+    """A ringlet that draws no spokes never derives a seed, so a seed of -1 renders it."""
+    system = ring_system_block(_CENTER, _CENTER, [_feature()])
+    maps = render_ring_mapping(
+        (_SIZE, _SIZE), system, center_v=_CENTER, center_u=_CENTER, node_deg=0.0, spokes_seed=-1
+    )
+    assert bool(maps.mask[_probe(0.0)])
+
+
 def test_appending_a_feature_keeps_the_spokes_of_the_features_before_it() -> None:
     """A spoked band draws the same pixels with a second band appended after it."""
     inner = _feature(width_px=6.0, orbit={'a_px': 12.0}, structure=_FEATURE_SPOKES)

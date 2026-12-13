@@ -46,6 +46,7 @@ __all__ = [
     'place_feature',
 ]
 
+
 def _orbit_with_error(
     orbit: RingOrbit, error: RingFeatureOrbitError | None, *, unit: RadialUnit, km_per_pixel: float
 ) -> RingOrbit:

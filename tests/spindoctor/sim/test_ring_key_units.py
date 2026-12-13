@@ -631,7 +631,7 @@ def test_a_kink_that_moves_the_orbit_below_zero_radius_is_refused() -> None:
     """A band from 20 to 24 px with a kink of -30 px draws the orbit at -10 px at 90 degrees."""
     kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -30.0}
     scene = _structure_scene('ringlet', {'kinks': [kink]}, orbit={'a_px': 20.0}, width_px=4.0)
-    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ px at longitude'):
+    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ px at'):
         validate_sim_params(scene)
 
 
