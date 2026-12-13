@@ -258,7 +258,7 @@ class RingFeatureShapeError:
 
 
 def _unit_of(feature: Any, stem: str) -> str | None:
-    """The unit of a feature's length, ``'px'`` or ``'km'``; None when it sets neither."""
+    """The unit of a feature's length, ``'px'`` or ``'km'``; None when both keys are left out."""
     for unit in ('px', 'km'):
         if getattr(feature, f'{stem}_{unit}', None) is not None:
             return unit

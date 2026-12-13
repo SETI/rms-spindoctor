@@ -189,7 +189,7 @@ _CASES: list[tuple[tuple[str | int, ...], bool]] = [
         (('features', _RL, 'orbit', 'edge_wave', key), True)
         for key in ('amp_px', 'wavelength_px', 'edge_wave_damping_deg', 'lam0_deg')
     ],
-    # The planted truth: drawn in the frame, never read by the prediction.
+    # The planted truth: drawn in the frame, not read by the prediction.
     *[
         (('features', _RL, 'orbit_error', key), False)
         for key in ('delta_a_px', 'delta_ae_px', 'delta_long_peri_deg')

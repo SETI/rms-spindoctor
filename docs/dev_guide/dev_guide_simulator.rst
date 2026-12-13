@@ -5561,7 +5561,7 @@ mode, and wave. A scene that breaks one of these is refused at validation.
 - ``delta_width_px`` or ``delta_width_km`` is added to the width of a ringlet, a gap, or
   a ramp, and the drawn width stays above zero. A scene that sets it on a band that gives
   its outer edge as an ``outer_orbit`` (the two orbits set that width), on an edge, or on a
-  wave (neither draws a band) is refused.
+  wave (an edge and a wave are not bands) is refused.
 - ``delta_fwhm_px`` or ``delta_fwhm_km`` is added to the full width at half maximum of a
   Gaussian envelope, which stays above zero.
 - ``profile_errors`` lists one entry per sample of a tabulated envelope, each with
