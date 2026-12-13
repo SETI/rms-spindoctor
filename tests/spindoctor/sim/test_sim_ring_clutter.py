@@ -517,6 +517,17 @@ def test_two_features_draw_their_spokes_at_different_longitudes() -> None:
     assert bool((first.intensity != swapped.intensity).any())
 
 
+def test_appending_a_feature_keeps_the_spokes_of_the_features_before_it() -> None:
+    """A spoked band draws the same pixels with a second band appended after it."""
+    inner = _feature(width_px=6.0, orbit={'a_px': 12.0}, structure=_FEATURE_SPOKES)
+    outer = _feature(width_px=6.0, orbit={'a_px': 24.0})
+    alone = _render_features([inner])
+    appended = _render_features([inner, outer])
+    row, col = np.indices(alone.intensity.shape)
+    near = np.hypot(row - 48.0, col - 48.0) < 21.0
+    assert np.array_equal(alone.intensity[near], appended.intensity[near])
+
+
 def test_a_feature_modulation_works_on_an_edge() -> None:
     """An edge takes a brightness modulation, which scales its light."""
     edge = _feature('edge', side='in', orbit={'a_px': 30.0})

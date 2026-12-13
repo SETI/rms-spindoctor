@@ -4471,8 +4471,10 @@ frame that the modes and moonlets use.
 - ``azimuthal`` takes the ring system's ``modulation`` and ``spokes`` blocks and applies
   them to this feature alone. They scale the feature's light and never its optical
   depth, and where features overlap, the light of the others is unchanged. Each
-  feature's spokes are drawn from a stream of their own, so adding a feature never moves
-  another feature's spokes. The spoke radii are ring-plane pixels, as in the ring system
+  feature's spokes are drawn from a stream of its own, seeded from the scene's spoke seed
+  and the feature's position in the ``features`` list. Appending a feature keeps the
+  spokes of the others, and inserting one ahead of a feature changes that feature's
+  spokes. The spoke radii are ring-plane pixels, as in the ring system
   block.
 
 Which kinds take which keys follows what the keys mean. A ringlet, envelope, and ramp

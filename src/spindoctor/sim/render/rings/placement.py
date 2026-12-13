@@ -147,7 +147,8 @@ def feature_spokes_seed(spokes_seed: int, index: int) -> int:
     """The seed of one feature's spoke field.
 
     Each feature draws its own spokes, from a stream that depends on the scene's spoke
-    seed and the feature's position, so adding a feature never moves another's spokes.
+    seed and the feature's position, so appending a feature keeps the others' spokes and
+    inserting one ahead of a feature changes that feature's spokes.
 
     Parameters:
         spokes_seed: The ring system's spoke realization seed.
