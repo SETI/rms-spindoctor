@@ -186,7 +186,7 @@ class RingAzimuthalSpokes:
 
 @dataclass(frozen=True, kw_only=True)
 class RingAzimuthal:
-    """Brightness structure in longitude: it scales the light and never the depth.
+    """Brightness structure in longitude: it scales the light, not the optical depth.
 
     Parameters:
         modulation: A low-frequency brightness modulation.
@@ -356,7 +356,7 @@ class RingFeatureStructure:
     )
     azimuthal: RingAzimuthal | None = optional(
         'truth',
-        "Brightness modulation and spokes that scale this feature's light alone, never its "
+        "Brightness modulation and spokes that scale this feature's light alone, not its "
         'optical depth. The spoke radii are ring-plane pixels, as in the ring system block, '
         "and each feature's spokes fall at their own seeded longitudes.",
         when_absent="no variation of this feature's brightness",

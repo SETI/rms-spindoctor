@@ -487,7 +487,7 @@ def test_a_feature_modulation_leaves_the_other_feature_unchanged() -> None:
 
 
 def test_a_feature_modulation_leaves_the_transmission_unchanged() -> None:
-    """A modulation scales the light and never the optical depth."""
+    """A modulation scales the light, not the optical depth."""
     plain, modulated = _two_bands(_FEATURE_MODULATION)
     np.testing.assert_array_equal(modulated.transmission, plain.transmission)
 
@@ -510,7 +510,7 @@ def test_feature_spokes_leave_the_other_feature_unchanged() -> None:
 
 
 def test_feature_spokes_leave_the_transmission_unchanged() -> None:
-    """Spokes scale the light and never the optical depth."""
+    """Spokes scale the light, not the optical depth."""
     plain, spoked = _two_bands(_FEATURE_SPOKES)
     np.testing.assert_array_equal(spoked.transmission, plain.transmission)
 

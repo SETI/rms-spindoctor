@@ -7,7 +7,7 @@ placed feature holds the catalog orbit with the planted ephemeris error and the 
 kinks applied (the navigator predicts from the catalog orbit alone), the radial layout,
 and the radial band outside which the optical depth is exactly 0.0.  It also holds the arc
 and clump weight on the optical depth around the ring, and the per-feature brightness
-factor, which scales the light and never the optical depth.
+factor, which scales the light, not the optical depth.
 """
 
 import functools
@@ -161,11 +161,10 @@ def place_feature(
 def orbit_radial_bounds(orbit: RingOrbit) -> tuple[float, float]:
     """Global bounds of :func:`compute_orbit_radii` over all longitudes.
 
-    The mode-1 conic ranges over ``[a - ae, a + ae]`` exactly (pericenter to
-    apocenter), and every m >= 2 mode and the edge wave perturb the radius
-    by at most their amplitude in each direction, as does a kink.  The bounds hold at every
-    epoch: precession moves the pericenter longitude, never the radial range.  An edge's
-    height ``z`` is at most the sum of the inclination amplitudes.  It shifts the radius by
+    The mode-1 conic ranges over ``[a - ae, a + ae]`` exactly (pericenter to apocenter),
+    and every m >= 2 mode and the edge wave perturb the radius by at most their amplitude
+    in each direction, as does a kink.  The bounds hold at every epoch.  An edge's height
+    ``z`` is at most the sum of the inclination amplitudes.  It shifts the radius by
     ``z * height_to_radius * sin(lam)`` and by ``z * height_per_radius`` times the radius
     before that shift, which is at most ``a`` plus the reach of the other terms.
 
