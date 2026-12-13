@@ -187,7 +187,7 @@ def flawed_image_rasterizer(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 def test_ray_cast_prediction_sees_an_image_outline_shift(
-    flawed_image_rasterizer: None, unshifted_error_v: float
+    flawed_image_rasterizer: None, unshifted_error_v: float, strict_log_scope: None
 ) -> None:
     """The fused offset moves 0.3 px with the image's outline, to 0.04 px (0.284-0.290 measured)."""
     assert _fused_error_v() - unshifted_error_v == pytest.approx(_OUTLINE_SHIFT_PX, abs=0.04)
@@ -197,6 +197,7 @@ def test_rasterizer_prediction_hides_an_image_outline_shift(
     flawed_image_rasterizer: None,
     unshifted_rasterizer_error_v: float,
     monkeypatch: pytest.MonkeyPatch,
+    strict_log_scope: None,
 ) -> None:
     """A prediction from the same flawed rasterizer moves with the image, under 0.05 px apart.
 
