@@ -666,18 +666,20 @@ as the stretch where the optical depth doubles. Draw a band as a ringlet, or cut
 sheet as a gap.
 
 The scene's ``sun`` section sets where the sunlight comes from. The rings and every body
-take their lighting from it, so all the bodies in a scene share one Sun, though the
-projected light direction of a body away from the center can differ (see below), and a body that gives its own ``illumination_angle`` or ``phase_angle`` is
-refused. ``illumination_angle`` is the direction of
-the light on the image, in degrees: 0 is from the top of the frame and 90 from the right.
+take their lighting from it, so all the bodies in a scene share one Sun. A body away from
+the center of the frame can see that Sun from a slightly different direction (see below). A
+scene that gives a body its own ``illumination_angle`` or ``phase_angle`` is refused.
+``illumination_angle`` is the direction of the light on the image, in degrees: 0 is from
+the top of the frame and 90 from the right.
 ``phase_angle`` is the angle between the Sun and the camera, seen from the scene. Both
 default to 0, the Sun behind the camera.
 
 The ``sun`` angles are those of a body at the center of the frame. A body that sets both
 ``range_km`` and ``km_per_pixel`` is lit as seen from where it stands, because the angle
-one pixel spans is ``km_per_pixel`` divided by ``range_km``. A body away from the center then has a different phase angle and a rotated light
-direction. For example, with ``phase_angle`` 0 in the ``sun`` section, a body near the edge
-of the frame has a small nonzero phase angle, at most the half field of view. If either
+one pixel spans is ``km_per_pixel`` divided by ``range_km``. A body away from the center
+then has a different phase angle and a rotated light direction. For example, with
+``phase_angle`` 0 in the ``sun`` section, a body near the edge of the frame has a small
+nonzero phase angle, at most the half field of view. If either
 key is missing, the body is treated as being at the center and takes the Sun's angles
 as they are.
 
