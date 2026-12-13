@@ -54,7 +54,7 @@ A body whose smallest projected width, measured over all directions, is at least
 divided by that width in pixels, rounded up to an odd count, and at most 101. A body of 0.1 px
 takes 51 by 51 rays on each pixel that it touches. A thin body rotated off the pixel axes is
 sized by its width across the thin direction, not by its axis-aligned extents. A body whose
-projected area is zero covers zero area, so every ray misses it and its coverage is 0.
+projected outline has zero area has a coverage of 0.
 
 The ray cast uses code and sampling of its own. The image side's rasterizer supersamples
 each pixel on a regular 4 by 4 lattice, so an error in the rasterizer's outline or placement
