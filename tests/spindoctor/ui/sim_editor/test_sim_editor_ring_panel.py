@@ -337,8 +337,7 @@ def test_a_population_can_be_removed(model: Any) -> None:
     population = controls['structure'].nested['structure'].nested['clump_population']
     population.parentWidget().findChild(QPushButton).click()
     saved = model.sim_params['ring_system']['features'][0]['structure']
-    assert 'clump_population' not in saved
-    assert 'kink_population' in saved
+    assert saved == {'kink_population': {'count': 5, 'fwhm_deg': [3.0, 9.0], 'amp_px': [-1.0, 1.0]}}
 
 
 def _rename(panel: Any, text: str) -> None:

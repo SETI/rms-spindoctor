@@ -108,7 +108,7 @@ def drawn_orbit(catalog: RingOrbit, feature: RingFeatureEntry, *, km_per_pixel: 
         return orbit
     kinks = tuple(
         RingKink(
-            lam=math.radians(float(kink.lam_deg)),
+            lam=math.radians(float(kink.lam_deg) % 360.0),
             sigma=longitude_sigma(kink.fwhm_deg),
             amp=float(
                 value_or(ring_length_px(kink.amp_px, kink.amp_km, km_per_pixel=km_per_pixel), 0.0)
@@ -137,11 +137,13 @@ def _sample_longitudes(orbit: RingOrbit) -> NDArrayFloatType:
     wave = orbit.edge_wave
     if wave is not None and wave.wavelength > 0.0 and orbit.a > 0.0:
         period = wave.wavelength / orbit.a
-        count = max(count, min(_MAX_RING_SAMPLES, math.ceil(8.0 * math.pi / period)))
+        wanted = _MAX_RING_SAMPLES
+        if period * _MAX_RING_SAMPLES >= 8.0 * math.pi:
+            wanted = math.ceil(8.0 * math.pi / period)
+        count = max(count, wanted)
     parts: list[NDArrayFloatType] = [np.linspace(0.0, 2.0 * math.pi, count, endpoint=False)]
     for kink in orbit.kinks:
-        half = _WINDOW_SIGMAS * kink.sigma
-        steps = math.ceil(half / (_SPACING_SIGMAS * kink.sigma))
+        steps = math.ceil(_WINDOW_SIGMAS / _SPACING_SIGMAS)
         parts.append(kink.lam + kink.sigma * _SPACING_SIGMAS * np.arange(-steps, steps + 1))
     return np.concatenate(parts)
 
@@ -184,9 +186,9 @@ def check_drawn_orbits(drawn: RingSystem, *, listed: RingSystem, epoch: float, t
     A feature with kinks is checked.  The check draws the feature's own orbit, the innermost
     edge of any kind, with its planted error, radial modes, edge wave, and kinks, at the
     scene's time.  It samples the radius around the whole ring, and in a window around each
-    kink.  A band's outer edge lies outside that orbit and takes the same kinks, so it stays
-    positive when the orbit does.  The check runs in the scene, because the scene holds the
-    time and the ring system's scale, and a feature alone holds only its own keys.
+    kink.  A band's explicit outer orbit is drawn and sampled the same way.  The check runs
+    in the scene, because the scene holds the time and the ring system's scale, and a feature
+    alone holds only its own keys.
 
     Parameters:
         drawn: The ring system with its populations drawn into entries.
@@ -205,35 +207,53 @@ def check_drawn_orbits(drawn: RingSystem, *, listed: RingSystem, epoch: float, t
         structure = feature.structure
         if structure is None or not structure.kinks:
             continue
+        catalogs = [feature.orbit]
+        outer = getattr(feature, 'outer_orbit', None)
+        if outer is not None:
+            catalogs.append(outer)
+        worst_radius = math.inf
+        worst_lam = 0.0
         unit = feature.orbit.unit
-        orbit = drawn_orbit(
-            ring_orbit(feature.orbit, km_per_pixel=km_per_pixel), feature, km_per_pixel=km_per_pixel
-        )
-        lam = _sample_longitudes(orbit)
-        radii = np.asarray(compute_orbit_radii(lam, orbit, epoch=epoch, time=time))
-        worst = int(np.argmin(radii))
-        if float(radii[worst]) > 0.0:
+        for catalog in catalogs:
+            orbit = drawn_orbit(
+                ring_orbit(catalog, km_per_pixel=km_per_pixel), feature, km_per_pixel=km_per_pixel
+            )
+            lam = _sample_longitudes(orbit)
+            with np.errstate(all='ignore'):
+                radii = np.asarray(compute_orbit_radii(lam, orbit, epoch=epoch, time=time))
+            worst = int(np.argmin(radii))
+            if float(radii[worst]) < worst_radius:
+                worst_radius = float(radii[worst])
+                worst_lam = float(lam[worst])
+                unit = catalog.unit
+        if worst_radius > 0.0:
             continue
         scale = km_per_pixel if unit == 'km' else 1.0
         listed_structure = listed_features[index].structure
         from_population = listed_structure is not None and (
             listed_structure.kink_population is not None
         )
+        from_list = listed_structure is not None and bool(listed_structure.kinks)
+        sources = [
+            key
+            for key, used in (('kinks', from_list), ('kink_population', from_population))
+            if used
+        ] or ['kinks']
         hint = (
             '; the kinks include those drawn from kink_population, so narrow its amplitude '
             'range or lower its count'
             if from_population
             else ''
         )
-        longitude = math.degrees(float(lam[worst])) % 360.0
+        longitude = math.degrees(worst_lam) % 360.0
         raise RuleError(
-            f'moves the orbit to a radius of {float(radii[worst]) * scale:.3g} {unit} at '
+            f'moves the orbit to a radius of {worst_radius * scale:.3g} {unit} at '
             f'longitude {longitude:.4g} degrees at the scene time; the kinks, the modes, and '
             f'the edge wave must leave the drawn orbit, and the band outside it, at a '
             f'positive radius{hint}',
-            at=('features', index, 'structure', 'kinks'),
+            at=('features', index, 'structure', sources[0]),
             reads=(
                 ('features', index, 'orbit', f'a_{unit}'),
-                ('features', index, 'structure', 'kinks'),
+                *(('features', index, 'structure', key) for key in sources),
             ),
         )

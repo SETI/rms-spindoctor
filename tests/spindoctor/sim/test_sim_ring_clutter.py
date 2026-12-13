@@ -26,10 +26,12 @@ from tests.spindoctor.sim.scenes import (
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.placement import feature_structure
 from spindoctor.sim.render.rings.render import RingSystemMaps
+from spindoctor.sim.scene.declare import set_mapping
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.ring_drawn import drawn_orbit
 from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
-from spindoctor.sim.shared.ring import RingKink, RingOrbit, compute_orbit_radii
+from spindoctor.sim.shared.ring import RingKink, RingOrbit, compute_orbit_radii, ring_orbit
 
 _SIZE = 96
 _CENTER = 48.5
@@ -815,6 +817,9 @@ def test_the_frame_truth_lists_every_drawn_entry() -> None:
     )
     _img, truth = render_scene(scene)
     recorded = truth['ring_features'][0]['structure']
+    drawn = _drawn_features([_populated()])[0].structure
+    assert recorded['clumps'] == [set_mapping(clump) for clump in drawn.clumps]
+    assert recorded['kinks'] == [set_mapping(kink) for kink in drawn.kinks]
     assert len(recorded['clumps']) == 25
     assert len(recorded['kinks']) == 12
     assert 'clump_population' not in recorded
@@ -833,6 +838,21 @@ def test_the_frame_truth_lists_every_drawn_entry() -> None:
             'kink_population',
             {**_KINK_POPULATION, 'amp_km': [1.0, 2.0]},
             'exactly one of amp_px and amp_km',
+        ),
+        (
+            'kink_population',
+            {**_KINK_POPULATION, 'amp_px': [-1.0e308, 1.0e308]},
+            'amp_px: gives the range .* too large to draw from',
+        ),
+        (
+            'kink_population',
+            {**_KINK_POPULATION, 'lon_range_deg': [0.0, -1.0e-15]},
+            'lon_range_deg: gives a range of 360 degrees',
+        ),
+        (
+            'clump_population',
+            {**_CLUMP_POPULATION, 'lon_range_deg': [0.0, -1.0e-15]},
+            'lon_range_deg: gives a range of 360 degrees',
         ),
     ],
 )
@@ -873,3 +893,67 @@ def test_drawn_kinks_that_reach_a_zero_radius_are_refused() -> None:
     )
     with pytest.raises(SimSceneValidationError, match='narrow its amplitude range'):
         validate_sim_params(scene)
+
+
+def _validate_features(features: list[dict[str, Any]]) -> dict[str, Any]:
+    """Validate a scene whose ring system holds ``features``, and return it."""
+    return validate_sim_params(
+        frame_scene(size=_SIZE, seed=3, ring_system=ring_system_block(_CENTER, _CENTER, features))
+    )
+
+
+def test_a_clump_longitude_is_reduced_before_it_becomes_radians() -> None:
+    """A clump at 3.6e20 degrees is centered at the reduced longitude of 0 radians."""
+    clump = {'lam_deg': 3.6e20, 'fwhm_deg': 20.0, 'tau_gain': 1.0}
+    feature = typed_ring_feature(_feature(structure={'clumps': [clump]}))
+    assert feature.structure is not None
+    assert feature_structure(feature.structure).clumps[0].lam == 0.0
+
+
+def test_a_kink_longitude_is_reduced_before_it_becomes_radians() -> None:
+    """A kink at -1e308 degrees is centered at 64 degrees, in radians."""
+    kink = {'lam_deg': -1.0e308, 'fwhm_deg': 1.0, 'amp_px': 1.0}
+    feature = typed_ring_feature(_feature(structure={'kinks': [kink]}))
+    orbit = drawn_orbit(ring_orbit(feature.orbit, km_per_pixel=1.0), feature, km_per_pixel=1.0)
+    assert orbit.kinks[0].lam == math.radians(64.0)
+
+
+def test_an_edge_wave_wavelength_that_underflows_the_period_is_accepted() -> None:
+    """A wavelength of 1e-308 px with a kink validates; the sample count is capped."""
+    wave = {'amp_px': 1.0, 'wavelength_px': 1.0e-308, 'edge_wave_damping_deg': 30.0}
+    kink = {'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_px': 1.0}
+    feature = _feature(orbit={'a_px': 20.0, 'edge_wave': wave}, structure={'kinks': [kink]})
+    assert _validate_features([feature])['random_seed'] == 3
+
+
+def test_a_kink_width_whose_spacing_underflows_is_accepted() -> None:
+    """A kink of 1e-321 degrees validates, because its sample count comes from dimensionless spacing."""
+    kink = {'lam_deg': 0.0, 'fwhm_deg': 1.0e-321, 'amp_px': 1.0}
+    assert _validate_features([_feature(structure={'kinks': [kink]})])['random_seed'] == 3
+
+
+def test_a_band_outer_orbit_that_reaches_a_zero_radius_is_refused() -> None:
+    """A mode of 30 px on a 24 px outer orbit reaches -6 px, though the inner orbit stays at 20."""
+    feature = {
+        'kind': 'ringlet',
+        'tau': 1.0,
+        'orbit': {'a_px': 20.0},
+        'outer_orbit': {'a_px': 24.0, 'modes': [{'m': 1, 'amp_px': 30.0, 'peri_deg': 0.0}]},
+        'structure': {'kinks': [{'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_px': 0.0}]},
+    }
+    with pytest.raises(SimSceneValidationError, match='radius of -6 px'):
+        _validate_features([feature])
+
+
+def test_a_zero_radius_from_a_population_alone_is_placed_on_the_population() -> None:
+    """A radius error from only a kink population points at kink_population."""
+    population = {'count': 40, 'fwhm_deg': [30.0, 40.0], 'amp_px': [-30.0, -29.0]}
+    with pytest.raises(SimSceneValidationError, match=r'structure\.kink_population: moves'):
+        _validate_features([_feature(structure={'kink_population': population})])
+
+
+def test_a_zero_radius_from_a_listed_kink_alone_is_placed_on_the_kinks() -> None:
+    """A radius error from only a listed kink points at kinks."""
+    kink = {'lam_deg': 0.0, 'fwhm_deg': 30.0, 'amp_px': -30.0}
+    with pytest.raises(SimSceneValidationError, match=r'structure\.kinks: moves'):
+        _validate_features([_feature(structure={'kinks': [kink]})])

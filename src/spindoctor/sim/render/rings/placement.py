@@ -50,7 +50,7 @@ def feature_structure(structure: RingFeatureStructure) -> FeatureStructure:
     """
     clumps = tuple(
         FeatureClump(
-            lam=math.radians(float(clump.lam_deg)),
+            lam=math.radians(float(clump.lam_deg) % 360.0),
             sigma=longitude_sigma(clump.fwhm_deg),
             gain=float(clump.tau_gain),
         )

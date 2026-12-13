@@ -10,6 +10,7 @@ turn it into listed entries from a random stream.  The navigator never sees eith
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -159,7 +160,7 @@ def _lon_range_span(lon_range_deg: tuple[float, float] | None) -> tuple[float, f
 
     Raises:
         RuleError: If the ends coincide modulo 360 without differing by 360, so the range
-            is empty.
+            is empty, or if the reduced ends are a full turn apart without differing by 360.
     """
     if lon_range_deg is None:
         return 0.0, 360.0
@@ -168,9 +169,9 @@ def _lon_range_span(lon_range_deg: tuple[float, float] | None) -> tuple[float, f
         return start % 360.0, 360.0
     span = end % 360.0 - start % 360.0
     span = span + 360.0 if span < 0.0 else span
-    if span == 0.0:
+    if not 0.0 < span < 360.0:
         raise RuleError(
-            'gives a range of 0 degrees, after reducing each end modulo 360; give two '
+            f'gives a range of {span:g} degrees, after reducing each end modulo 360; give two '
             'different ends, or [0, 360] for the whole ring',
             at=('lon_range_deg',),
             reads=('lon_range_deg',),
@@ -275,8 +276,9 @@ class RingFeatureKinkPopulation:
 
         Raises:
             RuleError: If a range has its low bound above its high bound, the low width
-                underflows to a zero standard deviation, the longitude range is empty, or
-                not exactly one of ``amp_px`` and ``amp_km`` is set.
+                underflows to a zero standard deviation, the longitude range is empty, the
+                amplitude range is too wide to draw from, or not exactly one of ``amp_px``
+                and ``amp_km`` is set.
         """
         _check_widths(self.fwhm_deg)
         if (self.amp_px is None) == (self.amp_km is None):
@@ -288,7 +290,15 @@ class RingFeatureKinkPopulation:
             )
         amp = self.amp_px if self.amp_km is None else self.amp_km
         assert amp is not None
-        _check_range(amp[0], amp[1], 'amp_px' if self.amp_km is None else 'amp_km')
+        amp_key = 'amp_px' if self.amp_km is None else 'amp_km'
+        _check_range(amp[0], amp[1], amp_key)
+        if not math.isfinite(amp[1] - amp[0]):
+            raise RuleError(
+                f'gives the range [{amp[0]!r}, {amp[1]!r}], whose width is too large to draw '
+                'from; give a narrower range',
+                at=(amp_key,),
+                reads=(amp_key,),
+            )
         _lon_range_span(self.lon_range_deg)
 
 
