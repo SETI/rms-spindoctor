@@ -354,8 +354,7 @@ class BodyPanel:
         if error is not None:
             for controls in self.groups.values():
                 controls.show_refused()
-        rows = {path for controls in self.groups.values() for path in controls.all_rows()}
-        reasons = refusal_reasons(error, prefix=f'bodies[{self.index}]', rows=rows)
+        reasons = refusal_reasons(error, prefix=f'bodies[{self.index}]')
         for controls in self.groups.values():
             controls.mark_refused(reasons)
 

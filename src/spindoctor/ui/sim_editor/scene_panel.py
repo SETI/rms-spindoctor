@@ -1237,8 +1237,7 @@ class BlockPanel:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
-        rows = self.controls.all_rows()
-        self.controls.mark_refused(refusal_reasons(error, prefix=self.key, rows=rows.keys()))
+        self.controls.mark_refused(refusal_reasons(error, prefix=self.key))
 
 
 class TopLevelPanel(BlockPanel):

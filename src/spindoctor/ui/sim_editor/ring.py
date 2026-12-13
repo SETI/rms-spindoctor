@@ -365,9 +365,8 @@ class RingFeaturePanel:
         if error is not None:
             for _, controls in self.groups:
                 controls.show_refused()
-        rows = {path for _, controls in self.groups for path in controls.all_rows()}
         prefix = f'ring_system.features[{self.index}]'
-        reasons = refusal_reasons(error, prefix=prefix, rows=rows)
+        reasons = refusal_reasons(error, prefix=prefix)
         for _, controls in self.groups:
             controls.mark_refused(reasons)
 

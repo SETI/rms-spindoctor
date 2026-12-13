@@ -135,9 +135,8 @@ class StarPanel:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
-        rows = self.controls.all_rows()
         prefix = f'stars[{self.index}]'
-        self.controls.mark_refused(refusal_reasons(error, prefix=prefix, rows=rows.keys()))
+        self.controls.mark_refused(refusal_reasons(error, prefix=prefix))
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands."""

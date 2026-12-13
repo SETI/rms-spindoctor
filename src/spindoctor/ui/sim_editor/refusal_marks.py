@@ -1,15 +1,15 @@
-"""Which rows of a scene panel hold a value that a validation refusal names.
+"""Which rows of a scene panel hold a value that a validation refusal is about.
 
-A refusal has one line per problem, ``source: key.path: reason`` or ``source: key.path
-reason`` for a rule of the whole scene.  Every panel marks its rows from the same lines
-with :func:`refusal_reasons`, so a row is marked the same way in every panel and no
-panel carries code of its own for it.  A row stays editable while it is marked, and the
-marked value stays as the operator set it (see
+A refusal carries issues, each with the dotted key path at fault and the dotted key paths
+that its rule reads (:class:`~spindoctor.sim.scene.errors.SimSceneValidationError`).  Every
+panel marks its rows from those issues with :func:`refusal_reasons`, so a row is marked the
+same way in every panel and no panel carries code of its own for it.  A row is marked when
+its key path is the path at fault or one of the paths read.  A row stays editable while it
+is marked, and the marked value stays as the operator set it (see
 :meth:`~spindoctor.ui.sim_editor.scene_panel.FieldRow.show_refusal_mark`).
 """
 
-import re
-from collections.abc import Collection
+from collections.abc import Mapping
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
 
@@ -18,24 +18,38 @@ __all__ = ['REFUSED_STYLE', 'inner_reasons', 'refusal_reasons']
 #: The style of a label or group title that belongs to a refused value.
 REFUSED_STYLE = 'color: #c62828; font-weight: bold;'
 
-# The key path that opens a refusal line, after its source.
-_PATH = re.compile(r'[A-Za-z_]\w*(?:\[\d+\])?(?:\.[A-Za-z_]\w*(?:\[\d+\])?)*')
+
+def _relative(path: str, prefix: str) -> str | None:
+    """A key path relative to a block, or None when the path is not inside the block.
+
+    Parameters:
+        path: A dotted key path in the scene, such as ``'bodies[0].transits[1]'``.
+        prefix: The block's path in the scene, such as ``'bodies[0]'``; empty for the
+            scene's own top-level keys.
+
+    Returns:
+        The path inside the block, such as ``'transits[1]'``; None for a path outside the
+        block, or for the block itself.
+    """
+    if not prefix:
+        return path or None
+    if path.startswith(f'{prefix}.'):
+        return path[len(prefix) + 1 :]
+    if path.startswith(f'{prefix}['):
+        return path[len(prefix) :]
+    return None
 
 
-def refusal_reasons(
-    error: SimSceneValidationError | None, *, prefix: str, rows: Collection[str]
-) -> dict[str, str]:
-    """The reason for each key path inside a block that a refusal names.
+def refusal_reasons(error: SimSceneValidationError | None, *, prefix: str) -> dict[str, str]:
+    """The reason for each key path inside a block that a refusal is about.
 
-    A refusal line names the key it is about by its path.  When the reason also names
-    other rows of the block, as a comparison of two keys does, those rows get the reason
-    too, since the operator can change any of them to clear the refusal.
+    A key path is about a refusal when it is the key at fault or a key that the rule
+    reads, since the operator can change any of them to clear the refusal.
 
     Parameters:
         error: Why validation refuses the scene, or None when it accepts it.
         prefix: The block's path in the scene, such as ``'detector'`` or ``'bodies[0]'``;
             empty for the scene's own top-level keys.
-        rows: The key paths of the block's rows, relative to the block.
 
     Returns:
         The reason of each refused key path or list entry, relative to the block, such as
@@ -44,32 +58,15 @@ def refusal_reasons(
     reasons: dict[str, str] = {}
     if error is None:
         return reasons
-    for line in str(error).splitlines():
-        _, _, rest = line.partition(': ')
-        found = _PATH.match(rest)
-        if found is None:
-            continue
-        path = found.group()
-        if not prefix:
-            relative = path
-            concerned = path in rows
-        elif path == prefix:
-            relative, concerned = '', True
-        elif path.startswith((f'{prefix}.', f'{prefix}[')):
-            relative, concerned = path[len(prefix) :].lstrip('.'), True
-        else:
-            continue
-        if not concerned:
-            continue
-        reason = rest[len(path) + 2 :] if rest.startswith(f'{path}: ') else rest
-        named = [relative] if relative else []
-        named += [row for row in rows if re.search(rf'\b{re.escape(row)}\b', reason)]
-        for key in named:
-            reasons.setdefault(key, reason)
+    for issue in error.issues:
+        for path in (issue.path, *issue.reads):
+            relative = _relative(path, prefix)
+            if relative is not None:
+                reasons.setdefault(relative, issue.message)
     return reasons
 
 
-def inner_reasons(reasons: dict[str, str], key: str) -> dict[str, str]:
+def inner_reasons(reasons: Mapping[str, str], key: str) -> dict[str, str]:
     """The reasons of the paths inside one nested key, relative to it.
 
     Parameters:

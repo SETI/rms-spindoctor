@@ -20,10 +20,12 @@ except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import Noise
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.detector import noise_effective_values
+from spindoctor.ui.sim_editor.refusal_marks import refusal_reasons
 
 
 def _table_paths(block: type, prefix: str = '') -> list[str]:
@@ -607,3 +609,26 @@ def test_the_binning_menu_grays_a_set_binning_the_camera_does_not_list(model: An
     item = combo.model().item(combo.findText('4'))
     assert not item.isEnabled()
     assert row.value() == 4
+
+
+def test_a_refusal_marks_the_path_at_fault_and_every_path_the_rule_reads() -> None:
+    """The reasons cover the key at fault and the keys read, relative to the block."""
+    error = SimSceneValidationError.for_key(
+        'probe', 'a broken pair', at='detector.binning', reads=['detector.filter', 'instrument']
+    )
+    reasons = refusal_reasons(error, prefix='detector')
+    assert reasons == {'binning': 'a broken pair', 'filter': 'a broken pair'}
+
+
+def test_a_reason_that_names_a_row_in_words_does_not_mark_it() -> None:
+    """Only the structured paths mark a row, not a row name that the message mentions."""
+    error = SimSceneValidationError.for_key(
+        'probe', 'binning and filter disagree', at='detector.binning', reads=['detector.binning']
+    )
+    assert 'filter' not in refusal_reasons(error, prefix='detector')
+
+
+def test_a_refusal_without_issues_marks_no_row() -> None:
+    """A refusal that gives only text, such as a plain status-bar message, marks nothing."""
+    error = SimSceneValidationError('probe: detector.binning: refused')
+    assert refusal_reasons(error, prefix='detector') == {}
