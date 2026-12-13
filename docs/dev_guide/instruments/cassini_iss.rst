@@ -986,6 +986,77 @@ fit's error is 50 pixels). The power law therefore does not describe
 these stars better than the Moffat wing. The slope of the stacked rings alone from 4 to
 16 pixels is 3.59 +- 0.06, where the Moffat wing falls as r^-3.90 over the whole profile.
 
+The same two wing forms were fitted to the stars of each wide angle filter that has its own
+fit. The power law gives the lower chi-square per point at 9 of the 13 filters and the
+higher at 4: ``CL1+BL1``, ``CL1+CL2``, ``IR3+CL2``, and ``CL1+VIO``. One of the 9,
+``IR2+IR1``, is a filter that both forms fit poorly. At the other 8 the two forms are close,
+within 0.5 per point, except at ``IR2+CL2``, where they are 1.3 apart. Every wide angle filter
+uses the Moffat wing, because the wing form is chosen from the camera's clear-filter
+stars, where the power law has no interior best fit (``w`` and ``r_outer`` sit on their
+bounds) and the Moffat wing scores 10.06 per point against 11.24 on 418 stars. The
+``CL1+CL2`` row is the 418 star fit; the other rows are the fits of the filter table
+below.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Filter
+     - Stars
+     - Chi-square per point, Moffat wing
+     - Chi-square per point, power-law wing
+   * - ``CL1+BL1``
+     - 64
+     - 1.25
+     - 10.51
+   * - ``CL1+GRN``
+     - 78
+     - 1.92
+     - 1.83
+   * - ``CL1+CL2``
+     - 418
+     - 10.06
+     - 11.24
+   * - ``CL1+RED``
+     - 78
+     - 1.31
+     - 1.19
+   * - ``CL1+HAL``
+     - 153
+     - 2.21
+     - 1.97
+   * - ``MT2+CL2``
+     - 78
+     - 3.65
+     - 3.43
+   * - ``CL1+IR1``
+     - 63
+     - 1.85
+     - 1.39
+   * - ``CB2+CL2``
+     - 150
+     - 2.66
+     - 2.57
+   * - ``IR2+IR1``
+     - 160
+     - 60.46
+     - 12.51
+   * - ``IR2+CL2``
+     - 196
+     - 6.21
+     - 4.94
+   * - ``MT3+CL2``
+     - 72
+     - 2.18
+     - 1.89
+   * - ``IR3+CL2``
+     - 71
+     - 1.08
+     - 1.67
+   * - ``CL1+VIO``
+     - 64
+     - 11.32
+     - 25.13
+
 The wide angle wing has been measured by the same program, run with
 ``--camera WAC``, on 270 stars on 188 of the 344 full-resolution ``CL1+CL2`` sky
 frames of the Saturn tour. The wide angle camera's star cuts were chosen on its own
