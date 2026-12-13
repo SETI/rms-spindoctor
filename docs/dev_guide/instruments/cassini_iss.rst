@@ -1795,8 +1795,8 @@ one wide angle, of Rhea (see :ref:`sim-realism-law-study`). The choice of the de
 body law rests on these frames (see :ref:`sim-photometric-laws`).
 
 **Filters in the filter survey.** The filter survey (see :ref:`sim-realism-filter-survey`,
-with its results in :ref:`sim-realism-filter-results`) measured calibrated frames of both
-cameras outside the cohort, with the pointing taken from each frame. Its reference filter
+with its results in the :ref:`simulator report <sim-realism-filter-results>`) measured
+calibrated frames of both cameras outside the cohort, with the pointing taken from each frame. Its reference filter
 is ``CL1+CL2``.
 
 *Narrow angle.* Of 230 moon frames, 156 gave a measurement (160 discs on 146 frames,
