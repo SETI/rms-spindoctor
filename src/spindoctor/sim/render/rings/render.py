@@ -638,7 +638,7 @@ def render_ring_system(
 
 
 def _draws_spokes(feature: RingFeatureEntry) -> bool:
-    """Whether a feature's structure carries a spoke field, which needs a seed."""
+    """Whether a feature's structure has a spoke field, drawn from a seed."""
     structure = feature.structure
     return (
         structure is not None
@@ -661,8 +661,8 @@ def ring_thickness_inclination(ring_system: RingSystem, *, km_per_pixel: float) 
     with ``R`` the largest ``a + ae`` of any feature's drawn orbit (the catalog orbit with
     its planted orbit error applied) or its band's outer orbit, plus the outward kinks of
     that orbit.  A plane lit edge-on takes the same value as the Sun's elevation: sunlight
-    reaches the rim of the slab and little else.  The thickness is the thickest feature's, which the
-    whole drawn line takes, since the plane is drawn at one opening angle.
+    reaches the rim of the slab and little else.  The plane is drawn at one opening angle,
+    so the whole drawn line has the thickness of the thickest feature.
 
     Parameters:
         ring_system: The scene's typed ``ring_system`` block.

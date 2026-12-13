@@ -1,12 +1,13 @@
 """Where each ring feature is drawn: its orbits, radial band, structure, and brightness.
 
-A scene's feature is the catalog that the navigator knows plus the truth that the frame adds.  This
-module turns one feature into a :class:`~spindoctor.sim.render.rings.footprint.PlacedFeature`
-on the render grid: the catalog orbit with the planted ephemeris error and the kinks of the
-feature's structure applied (the navigator predicts from the catalog orbit alone), the
-radial layout, the radial band outside which the optical depth is exactly 0.0, the arc and
-clumps that weight the optical depth around the ring, and the per-feature brightness factor
-that scales the light and never the optical depth.
+A scene's feature is its catalog entry, known to the navigator, plus truth drawn only in
+the frame.  This module turns one feature into a
+:class:`~spindoctor.sim.render.rings.footprint.PlacedFeature` on the render grid.  The
+placed feature holds the catalog orbit with the planted ephemeris error and the feature's
+kinks applied (the navigator predicts from the catalog orbit alone), the radial layout,
+and the radial band outside which the optical depth is exactly 0.0.  It also holds the arc
+and clump weight on the optical depth around the ring, and the per-feature brightness
+factor, which scales the light and never the optical depth.
 """
 
 import functools
@@ -52,11 +53,10 @@ def _orbit_with_error(
 ) -> RingOrbit:
     """The catalog orbit with the planted per-feature ephemeris error applied.
 
-    ``orbit_error`` is a truth key: the render side displaces the drawn
-    feature by these deltas while the navigator predicts from the unmodified
-    catalog orbit, so features are misplaced relative to the model (and to
-    each other) exactly as real ring features are relative to their
-    published orbit solutions.  A negative ``delta_ae`` larger than the
+    ``orbit_error`` is a truth key.  The render side displaces the drawn feature by these
+    deltas, and the navigator predicts from the unmodified catalog orbit.  Features are
+    therefore misplaced relative to the model (and to each other), as real ring features
+    are relative to their published orbit solutions.  A negative ``delta_ae`` larger than the
     catalog ``ae`` clamps at a circular edge (a negative radial amplitude is
     not physical).  The error is in the catalog orbit's unit, and an error in
     km is turned into ring-plane pixels by the ring system's scale.
@@ -64,7 +64,7 @@ def _orbit_with_error(
     Parameters:
         orbit: The parsed catalog orbit, in ring-plane pixels.
         error: The feature's planted orbit error, or None.
-        unit: The unit of the catalog orbit, which the error shares.
+        unit: The unit of the catalog orbit; the error is in the same unit.
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
@@ -87,9 +87,9 @@ def _orbit_with_error(
 def drawn_orbit(catalog: RingOrbit, feature: RingFeatureEntry, *, km_per_pixel: float) -> RingOrbit:
     """The catalog orbit with the feature's planted orbit error and kinks applied.
 
-    Both are truth keys, drawn here and left out of the navigator's prediction.  The
-    kinks displace this orbit and, because a band's outer orbit is drawn through the
-    same function, the band's other edge by the same amounts.
+    Both are truth keys, drawn here and left out of the navigator's prediction.  A band's
+    outer orbit is drawn through this same function, so the kinks displace the band's
+    other edge by the same amounts.
 
     Parameters:
         catalog: The parsed catalog orbit, in ring-plane pixels.
@@ -125,7 +125,7 @@ def feature_structure(structure: RingFeatureStructure) -> FeatureStructure:
         structure: The feature's typed ``structure`` block.
 
     Returns:
-        The weight model the renderer multiplies the feature's optical depth by.
+        The weight on the feature's optical depth.
     """
     clumps = tuple(
         FeatureClump(
@@ -149,9 +149,9 @@ def feature_structure(structure: RingFeatureStructure) -> FeatureStructure:
 def feature_spokes_seed(spokes_seed: int, index: int) -> int:
     """The seed of one feature's spoke field.
 
-    Each feature draws its own spokes, from a stream that depends on the scene's spoke
-    seed and the feature's position, so appending a feature keeps the others' spokes and
-    inserting one ahead of a feature changes that feature's spokes.
+    Each feature draws its own spokes from a stream set by the scene's spoke seed and the
+    feature's position.  Appending a feature keeps the other features' spokes; inserting
+    one ahead of a feature changes that feature's spokes.
 
     Parameters:
         spokes_seed: The ring system's spoke realization seed.
@@ -176,18 +176,18 @@ def place_feature(
     """Place one feature on the render grid: its drawn orbits, layout, and radial band.
 
     The orbit is the catalog orbit with the planted (truth-side) ephemeris error applied
-    on this side only -- the navigator predicts from the catalog values -- then scaled to
-    the render grid.  Every orbital angle lives in the ring-plane frame: the node angle
+    on this side only, then scaled to the render grid; the navigator predicts from the
+    catalog values.  Every orbital angle is in the ring-plane frame, and the node angle
     enters only the sky projection.
 
     Parameters:
         feature: The scene's feature.
         grid: The render grid.
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
-        height_to_radius: The radial shift that one unit of an inclination mode's height
-            shows as across the line of nodes, or 0 to keep the feature in the ring plane.
-        height_per_radius: The shift per unit of height and of radius, which a perspective
-            view adds, or 0.
+        height_to_radius: The radial shift per unit of an inclination mode's height across
+            the line of nodes, or 0 to keep the feature in the ring plane.
+        height_per_radius: The shift per unit of height and of radius added by a
+            perspective view, or 0.
         margin: The widening of the feature's radial band on each side.
         spokes_seed: The seed of the feature's own spoke field
             (:func:`feature_spokes_seed`).
@@ -243,11 +243,10 @@ def orbit_radial_bounds(orbit: RingOrbit) -> tuple[float, float]:
     The mode-1 conic ranges over ``[a - ae, a + ae]`` exactly (pericenter to
     apocenter), and every m >= 2 mode and the edge wave perturb the radius
     by at most their amplitude in each direction, as does a kink.  The bounds hold at every
-    epoch: precession moves the pericenter longitude, never the radial
-    range.  An edge's height ``z``, at most the sum of the inclination amplitudes,
-    shifts the radius by ``z * height_to_radius * sin(lam)`` and by
-    ``z * height_per_radius`` times the radius before that shift, which is at most
-    ``a`` plus the reach of the other terms.
+    epoch: precession moves the pericenter longitude, never the radial range.  An edge's
+    height ``z`` is at most the sum of the inclination amplitudes.  It shifts the radius by
+    ``z * height_to_radius * sin(lam)`` and by ``z * height_per_radius`` times the radius
+    before that shift, which is at most ``a`` plus the reach of the other terms.
 
     Parameters:
         orbit: The parsed orbit model (any consistent radial units).
@@ -285,7 +284,7 @@ def feature_radial_bounds(
     reach of a pixel footprint in ring-plane units.  Outside the returned
     band every profile form evaluates to exactly 0.0 (the sharp profiles, the
     ramp's clipped fraction, the wave's clipped upstream argument and
-    underflowed envelope), so restricting evaluation to the band is exact.
+    underflowed envelope).  Restricting evaluation to the band is therefore exact.
 
     Parameters:
         layout: The feature's radial layout, in render-grid units.

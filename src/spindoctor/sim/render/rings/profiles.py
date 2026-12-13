@@ -21,9 +21,9 @@ the box downsample then averages the render-grid pixels into each detector pixel
 boundary is integrated over exactly one detector pixel.
 
 A feature's arc and clumps (:class:`FeatureStructure`) weight its optical depth by
-longitude.  The weight is computed with the orbit radii, in
-:func:`feature_boundaries`, and :func:`feature_tau` and :func:`feature_sloped_band`
-multiply by it, so a ramp's slope across a pixel scales with its tau.
+longitude.  :func:`feature_boundaries` computes the weight alongside the orbit radii, and
+:func:`feature_tau` and :func:`feature_sloped_band` multiply by it.  A ramp's slope
+across a pixel therefore scales with its tau.
 
 Each function here reads a feature's radial layout
 (:func:`spindoctor.sim.shared.ring_layout.ring_feature_layout`), built at the
@@ -108,10 +108,10 @@ class FeatureClump:
 class FeatureStructure:
     """How a feature's optical depth varies around the ring: an arc and clumps.
 
-    The weight at a longitude multiplies the feature's optical depth.  Inside the arc it
-    is 1, less a raised-cosine taper of ``taper`` radians at each end, and outside the arc
-    it is 0; the clumps then multiply it by one plus each clump's gain times its Gaussian.
-    The weight never goes below 0.
+    The weight at a longitude multiplies the feature's optical depth.  Inside the arc the
+    weight is 1, less a raised-cosine taper of ``taper`` radians at each end; outside the
+    arc it is 0.  The clumps then multiply it by one plus each clump's gain times its
+    Gaussian.  The weight never goes below 0.
 
     Parameters:
         arc_start: The longitude where the arc begins, in radians, or None for the whole
@@ -165,8 +165,8 @@ class FeatureBoundaries:
         inner: The orbit radius ``r_e`` at each longitude.
         outer: The radius of a band's outer edge at each longitude, or None for the
             kinds without a band (``edge`` and ``wave``).
-        weight: The factor that the feature's arc and clumps give its optical depth at
-            each longitude, or None for a feature that is uniform around the ring.
+        weight: The arc and clump factor on the feature's optical depth at each longitude,
+            or None for a feature that is uniform around the ring.
     """
 
     inner: NDArrayFloatType
@@ -354,7 +354,8 @@ def feature_tau(
     Parameters:
         layout: The feature's radial layout, in render-grid units.
         r: Ring-plane radii in render-grid units, one for each entry of ``bounds``.
-        bounds: The feature's orbit radii and optical-depth weight at the longitudes of ``r``.
+        bounds: The feature's orbit radii and optical-depth weight at the longitudes of
+            ``r``.
 
     Returns:
         The optical depth at each radius, times the weight.

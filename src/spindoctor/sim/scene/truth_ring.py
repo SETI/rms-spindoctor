@@ -183,7 +183,7 @@ class RingAzimuthalSpokes:
 
 @dataclass(frozen=True, kw_only=True)
 class RingAzimuthal:
-    """Brightness structure in longitude, which scales the light and never the depth.
+    """Brightness structure in longitude: it scales the light and never the depth.
 
     Parameters:
         modulation: A low-frequency brightness modulation.
@@ -283,8 +283,8 @@ ClumpGain = Annotated[Float, AfterValidator(FloatWithin(-1.0, 1.0e4))]
 _STRUCTURE = 'ring_system.features.structure'
 _CLUMPS = 'ring_system.features.structure.clumps'
 _KINKS = 'ring_system.features.structure.kinks'
-# The kinds that draw one edge or a train from an edge, which have no extent for an arc or
-# a clump to select a part of.
+# The kinds that draw one edge or a train from an edge, so an arc or
+# a clump cannot select a part of them.
 _KINDS_WITHOUT_ARCS = ('edge', 'wave')
 
 
@@ -341,14 +341,14 @@ class RingFeatureKink:
     amp_px: Float | None = optional(
         'truth',
         "The radial displacement at the kink's center, in ring-plane pixels; positive moves "
-        'the edge outward. A band moves both edges together. It is left out when ``amp_km`` '
+        'the edge outward. A band moves both edges together. Leave it out when ``amp_km`` '
         'is set.',
         default=0.0,
         editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=2),
     )
     amp_km: Float | None = optional(
         'truth',
-        "The radial displacement at the kink's center, in km, set in place of ``amp_px`` when "
+        "The radial displacement at the kink's center, in km, used in place of ``amp_px`` when "
         "the orbit's semimajor axis is in km.",
         when_absent='``amp_px`` gives the displacement',
         editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=2),
@@ -357,11 +357,11 @@ class RingFeatureKink:
 
 @dataclass(frozen=True, kw_only=True)
 class RingFeatureStructure:
-    """The structure of a feature around the ring, which the frame has and the catalog lacks.
+    """How a feature varies around the ring: drawn in the frame, absent from the catalog.
 
-    An arc is the part of the ring a feature fills, and a clump is a Gaussian gain in its
-    optical depth at one longitude; both scale the optical depth, so they show in the
-    transmission as well as the brightness.  A kink displaces the feature's edges, and the
+    An arc is the part of the ring a feature fills.  A clump is a Gaussian gain in its
+    optical depth at one longitude.  Both scale the optical depth, so they show in the
+    transmission as well as the brightness.  A kink displaces the feature's edges.  The
     azimuthal block scales the feature's brightness alone, as the ring system's own
     azimuthal block does for every feature.  The navigator never sees any of it.
 
@@ -379,7 +379,7 @@ class RingFeatureStructure:
     lon_start_deg: Float | None = optional(
         'truth',
         'The longitude where the arc begins, in degrees from the ascending node. The arc '
-        'runs prograde from here to ``lon_end_deg`` and may pass 360. It is set with '
+        'runs prograde from here to ``lon_end_deg`` and may pass 360. Set it together with '
         '``lon_end_deg``.',
         when_absent='the feature fills the whole ring',
         editor=EditorHint(minimum=-360.0, maximum=720.0, decimals=2),
@@ -387,14 +387,14 @@ class RingFeatureStructure:
     lon_end_deg: Float | None = optional(
         'truth',
         'The longitude where the arc ends, in degrees. The arc spans more than 0 and fewer '
-        'than 360 degrees. It is set with ``lon_start_deg``.',
+        'than 360 degrees. Set it together with ``lon_start_deg``.',
         when_absent='the feature fills the whole ring',
         editor=EditorHint(minimum=-360.0, maximum=720.0, decimals=2),
     )
     lon_taper_deg: NonNeg | None = optional(
         'truth',
-        'The length of the raised-cosine ramp at each end of the arc, in degrees, from no '
-        'optical depth at the end to the full depth. Two tapers fit within the arc.',
+        'The length of the raised-cosine ramp at each end of the arc, in degrees, rising from '
+        'zero optical depth at the end to the full depth. Two tapers fit within the arc.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=180.0, decimals=2),
     )
@@ -533,9 +533,9 @@ class RingFeature(IdealizedRingFeature):
         'truth',
         "The feature's structure around the ring: an arc, clumps, kinks, and brightness "
         'variation. The renderer draws it and the navigator never sees it. An edge or a wave '
-        'takes the kinks and the brightness variation only, and a gap takes an arc, clumps, '
-        'and kinks only, because a gap only removes optical depth from the features that it '
-        'cuts.',
+        'takes the kinks and the brightness variation only. A gap takes an arc, clumps, '
+        'and kinks only, because a gap only removes optical depth from the features under '
+        'it.',
         when_absent='the feature is uniform around the ring',
     )
 
@@ -602,10 +602,11 @@ class RingFeature(IdealizedRingFeature):
     ) -> None:
         """Refuse kinks that move the feature's orbit to a radius at or below zero.
 
-        The check reads the feature's own orbit, the innermost drawn edge of any kind, with
-        its planted error applied, at the ring epoch and one degree of longitude at a time
-        and at each kink's center.  A band's outer edge lies outside that orbit, so it
-        stays positive when the orbit does.  The kinks add their Gaussian displacements.
+        The check evaluates the feature's own orbit, the innermost drawn edge of any kind,
+        with its planted error applied.  It does so at the ring epoch, at each whole degree
+        of longitude, and at each kink's center.  A band's outer edge lies outside that
+        orbit, so it stays positive when the orbit does.  The kinks add their Gaussian
+        displacements.
 
         Parameters:
             unit: The unit of the orbit and of the kink amplitudes.
@@ -632,7 +633,7 @@ class RingFeature(IdealizedRingFeature):
             if radius <= 0.0:
                 raise RuleError(
                     f'moves the orbit to a radius of {radius:.3g} {unit} at longitude '
-                    f'{longitude:g} degrees; the kinks must leave the drawn orbit, and so the '
+                    f'{longitude:g} degrees; the kinks must leave the drawn orbit, and the '
                     'band outside it, at a positive radius',
                     at=('structure', 'kinks'),
                     reads=(('orbit', f'a_{unit}'), ('structure', 'kinks')),
@@ -651,7 +652,7 @@ class RingFeature(IdealizedRingFeature):
         if self.kind == 'gap' and structure.azimuthal is not None:
             raise RuleError(
                 'sets azimuthal on a gap; a gap only removes optical depth from the '
-                'features that it cuts, and the light inside it belongs to those features; '
+                'features under it, and the light inside it belongs to those features; '
                 'set azimuthal on a ringlet, envelope, or ramp',
                 at=('structure', 'azimuthal'),
                 reads=('kind', ('structure', 'azimuthal')),
@@ -661,7 +662,7 @@ class RingFeature(IdealizedRingFeature):
                 if getattr(structure, key) is not None:
                     raise RuleError(
                         f'sets {key} on a {self.kind}, which is one edge or a train from an '
-                        'edge and has no extent to select a part of; set it on a ringlet, '
+                        'edge, so there is no part of it to select; set it on a ringlet, '
                         'gap, ramp, or envelope',
                         at=('structure', key),
                         reads=('kind', ('structure', key)),

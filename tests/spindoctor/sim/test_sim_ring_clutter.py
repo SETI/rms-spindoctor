@@ -270,12 +270,12 @@ _ARC = {'lon_start_deg': 20.0, 'lon_end_deg': 100.0}
 
 
 def test_an_arc_draws_no_material_before_its_start() -> None:
-    """A pixel just before the arc's start has no optical depth."""
+    """A pixel just before the arc's start has zero optical depth."""
     assert not bool(_with_structure(_ARC).mask[_probe(5.0)])
 
 
 def test_an_arc_draws_no_material_after_its_end() -> None:
-    """A pixel just after the arc's end has no optical depth."""
+    """A pixel just after the arc's end has zero optical depth."""
     assert not bool(_with_structure(_ARC).mask[_probe(115.0)])
 
 
@@ -285,7 +285,7 @@ def test_an_arc_draws_no_material_on_the_far_side_of_the_ring() -> None:
 
 
 def test_an_arc_draws_the_feature_inside_its_range() -> None:
-    """Inside the arc the feature is the same as one that leaves its structure out."""
+    """Inside the arc the feature is the same as one without a structure."""
     plain = _render_features([_feature()])
     arc = _with_structure(_ARC)
     assert arc.intensity[_probe(60.0)] == plain.intensity[_probe(60.0)]
@@ -332,7 +332,7 @@ def test_a_gap_with_an_arc_empties_the_sheet_inside_the_arc() -> None:
 
 
 def test_an_envelope_with_an_arc_draws_nothing_outside_the_arc() -> None:
-    """A smooth envelope with an arc has no optical depth outside it."""
+    """A smooth envelope with an arc has zero optical depth outside it."""
     envelope = _feature('envelope', fwhm_px=8.0, orbit={'a_px': 20.0}, structure=_ARC)
     del envelope['width_px']
     assert not bool(_render_features([envelope]).mask[_probe(250.0)])
@@ -363,7 +363,7 @@ def test_a_clump_leaves_the_transmission_far_from_it_unchanged() -> None:
 
 
 def test_a_clump_changes_nothing_beyond_its_reach() -> None:
-    """A clump 20 degrees wide leaves every pixel over 90 degrees from its center unchanged."""
+    """A clump 20 degrees wide leaves every pixel over 90 degrees from its center as it was."""
     plain, clumped = _clump_pair()
     far = np.array([_probe(lam) for lam in range(190, 350, 10)])
     assert np.array_equal(
@@ -512,7 +512,7 @@ def test_feature_spokes_leave_the_transmission_unchanged() -> None:
 
 
 def test_two_features_draw_their_spokes_at_different_longitudes() -> None:
-    """Each feature's spokes come from its own stream, so swapping the two changes both bands."""
+    """Each feature's spokes come from its own stream; swapping the two bands changes both."""
     inner = _feature(width_px=6.0, orbit={'a_px': 12.0}, structure=_FEATURE_SPOKES)
     outer = _feature(width_px=6.0, orbit={'a_px': 24.0}, structure=_FEATURE_SPOKES)
     first = _render_features([inner, outer])
@@ -534,7 +534,7 @@ def test_a_feature_without_spokes_renders_with_a_negative_spokes_seed() -> None:
 
 
 def test_a_zero_tau_neighbor_leaves_a_features_spoke_brightness_unchanged() -> None:
-    """A zero-tau ringlet whose edge cuts a pixel does not move the spokes' radial envelope."""
+    """A zero-tau ringlet whose edge cuts a pixel leaves the spokes' radial envelope in place."""
     spoked = _feature(
         width_px=6.0,
         orbit={'a_px': 20.0},
@@ -557,7 +557,7 @@ def test_a_zero_tau_neighbor_leaves_a_features_spoke_brightness_unchanged() -> N
 
 
 def test_appending_a_feature_keeps_the_spokes_of_the_features_before_it() -> None:
-    """A spoked band draws the same pixels with a second band appended after it."""
+    """A spoked band draws the same pixels when a second band is appended after it."""
     inner = _feature(width_px=6.0, orbit={'a_px': 12.0}, structure=_FEATURE_SPOKES)
     outer = _feature(width_px=6.0, orbit={'a_px': 24.0})
     alone = _render_features([inner])
@@ -588,13 +588,13 @@ def test_a_kink_works_on_an_edge() -> None:
 
 
 def _ramp(**extra: Any) -> dict[str, Any]:
-    """An outward ramp from radius 15 to 25 that then holds full depth to 35."""
+    """An outward ramp from radius 15 to 25, holding full depth to 35."""
     ramp = _feature('ramp', side='out', width_px=10.0, **extra)
     return ramp
 
 
 def test_a_ramp_arc_draws_no_material_outside_its_range() -> None:
-    """A ramp with an arc has no optical depth opposite the arc."""
+    """A ramp with an arc has zero optical depth opposite the arc."""
     maps = _render_features([_ramp(structure=_ARC)])
     assert not bool(maps.mask[_probe(250.0, 24.0)])
 
@@ -655,7 +655,7 @@ def test_an_empty_structure_renders_the_feature_it_decorates() -> None:
 
 
 def test_the_frame_truth_records_a_features_planted_structure() -> None:
-    """The truth that the renderer records for a feature holds the keys that its structure sets."""
+    """A feature's recorded truth holds every key set in its structure."""
     structure = {
         'lon_start_deg': 20.0,
         'lon_end_deg': 100.0,

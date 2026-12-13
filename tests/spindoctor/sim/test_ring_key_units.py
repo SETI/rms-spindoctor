@@ -524,14 +524,14 @@ def _structure_scene(kind: str, structure: dict[str, Any], **feature_keys: Any) 
 def test_an_arc_or_clump_on_an_edge_or_a_wave_is_refused(
     kind: str, structure: dict[str, Any]
 ) -> None:
-    """An edge and a wave have no extent for an arc or a clump to select."""
+    """An arc or a clump cannot select a part of an edge or a wave."""
     with pytest.raises(SimSceneValidationError, match=f'on a {kind}, which is one edge'):
         validate_sim_params(_structure_scene(kind, structure))
 
 
 @pytest.mark.parametrize('kind', ['edge', 'wave'])
 def test_a_kink_and_a_brightness_modulation_are_accepted_on_an_edge_or_a_wave(kind: str) -> None:
-    """Kinks and brightness variation make sense for one edge, so they validate."""
+    """Kinks and brightness variation apply to one edge, so they validate."""
     structure = {
         'kinks': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'amp_px': 1.0}],
         'azimuthal': {'modulation': {'amplitude': 0.2}},
@@ -541,14 +541,14 @@ def test_a_kink_and_a_brightness_modulation_are_accepted_on_an_edge_or_a_wave(ki
 
 
 def test_a_brightness_modulation_on_a_gap_is_refused() -> None:
-    """A gap, which only removes optical depth, refuses a brightness variation."""
+    """A gap only removes optical depth, so it refuses a brightness variation."""
     structure = {'azimuthal': {'modulation': {'amplitude': 0.2}}}
     with pytest.raises(SimSceneValidationError, match='sets azimuthal on a gap'):
         validate_sim_params(_structure_scene('gap', structure))
 
 
 def test_an_arc_clumps_and_kinks_are_accepted_on_a_gap() -> None:
-    """A gap takes an arc, clumps, and kinks, which change where it empties the sheet."""
+    """A gap takes an arc, clumps, and kinks; each changes where the gap empties the sheet."""
     structure = {
         'lon_start_deg': 10.0,
         'lon_end_deg': 90.0,

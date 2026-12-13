@@ -114,7 +114,7 @@ class PlacedFeature:
             around the ring.
         brightness: The feature's brightness factor at ring-plane radii and longitudes
             (``r`` and ``lam``, in render-grid units and radians), or None for a feature
-            whose brightness does not vary.
+            of uniform brightness.
     """
 
     feature: RingFeatureEntry
@@ -201,8 +201,8 @@ def accumulate_feature(
         sel: The points ``contribution`` belongs to, as a mask or as indices.
         phase_angle: The phase angle in radians.
         brightness: The feature's brightness factor at the selected points, or None for a
-            feature whose brightness does not vary.  It scales ``A/4 * P`` and leaves the
-            optical depth alone.
+            feature of uniform brightness.  It scales ``A/4 * P`` and leaves the optical
+            depth alone.
     """
     if item.layout.subtracts:
         tau[sel] -= contribution

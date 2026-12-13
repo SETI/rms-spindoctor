@@ -73,13 +73,13 @@ _FWHM_PER_SIGMA = 2.0 * math.sqrt(2.0 * math.log(2.0))
 
 
 def longitude_sigma(fwhm_deg: float) -> float:
-    """The standard deviation, in radians, of a longitude Gaussian given its FWHM.
+    """The standard deviation, in radians, of a longitude Gaussian of a given FWHM.
 
     Parameters:
         fwhm_deg: The full width at half maximum, in degrees.
 
     Returns:
-        The standard deviation in radians; 0 for a width so small that it underflows.
+        The standard deviation in radians; 0 when the width is so small that it underflows.
     """
     return math.radians(float(fwhm_deg)) / _FWHM_PER_SIGMA
 
@@ -323,9 +323,9 @@ class RingEdgeWave:
 class RingKink:
     """A Gaussian radial displacement of an orbit's edge at one longitude.
 
-    The edge moves by ``amp * exp(-0.5 * (dlam / sigma) ** 2)``, with ``dlam`` the
-    longitude difference from ``lam`` wrapped into [-pi, pi).  The image side draws it,
-    and the navigator side never sets one, as with the inclination modes.
+    The edge moves by ``amp * exp(-0.5 * (dlam / sigma) ** 2)``, where ``dlam`` is the
+    longitude difference from ``lam``, wrapped into [-pi, pi).  Only the image side sets
+    kinks, as with the inclination modes; the navigator side never does.
 
     Parameters:
         lam: The longitude of the center, in radians (ring-plane frame).
@@ -369,7 +369,7 @@ class RingOrbit:
         height_per_radius: The further radial shift per unit of height and of the
             edge's radius, which a perspective view adds, in inverse radial units.
         kinks: Localized radial displacements of the edge.  The image side sets them from
-            the feature's planted structure; the navigator side leaves them empty.
+            the feature's planted structure, and the navigator side leaves them empty.
     """
 
     a: float

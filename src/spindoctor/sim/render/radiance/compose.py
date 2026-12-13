@@ -623,7 +623,7 @@ def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
 
 
 def _set_keys(block: Any) -> dict[str, Any]:
-    """The keys a typed scene block sets, nested blocks and lists included.
+    """The keys set in a typed scene block, including nested blocks and lists.
 
     Parameters:
         block: A typed scene block (a dataclass).
