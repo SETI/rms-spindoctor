@@ -48,7 +48,8 @@ from spindoctor.sim.render.radiance.stars import (
     total_flux_for_vmag,
 )
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.truth import Star, StarCompanion, sky_counts_law
+from spindoctor.sim.scene.truth import Star, StarCompanion
+from spindoctor.sim.scene.truth_sky import sky_counts_law
 
 # Explicit zeroing of every stochastic detector knob, so the star-profile
 # measurements below see only the deterministic signal chain.

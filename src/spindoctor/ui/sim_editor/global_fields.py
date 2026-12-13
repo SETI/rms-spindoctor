@@ -22,8 +22,9 @@ from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT, sim_instrumen
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized import SceneSun
-from spindoctor.sim.scene.truth import Expected, SkyCounts, SpkError, sky_counts_law
+from spindoctor.sim.scene.truth import Expected, SpkError
 from spindoctor.sim.scene.truth_echo import stale_truth_declarations
+from spindoctor.sim.scene.truth_sky import SkyCounts, sky_counts_law
 from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.support.status_reason import NavStatusReason
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel

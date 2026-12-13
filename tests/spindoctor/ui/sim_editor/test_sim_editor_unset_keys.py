@@ -31,7 +31,7 @@ except (ImportError, OSError) as exc:
 
 
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
-from spindoctor.sim.scene.truth import sky_counts_law
+from spindoctor.sim.scene.truth_sky import sky_counts_law
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 

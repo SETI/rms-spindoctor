@@ -9,7 +9,7 @@ from tests.spindoctor.sim.scenes import frame_scene
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.io import load_sim_scene
-from spindoctor.sim.scene.truth import SkyCounts, sky_counts_law
+from spindoctor.sim.scene.truth_sky import SkyCounts, sky_counts_law
 
 
 def _latitude_scene_head(name: str) -> str:
