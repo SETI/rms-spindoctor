@@ -619,34 +619,10 @@ def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
                         if getattr(error, item.name) is not None
                     }
                 ),
-                'structure': {} if feature.structure is None else _set_keys(feature.structure),
+                'structure': {} if feature.structure is None else set_mapping(feature.structure),
             }
         )
     return truth
-
-
-def _set_keys(block: Any) -> dict[str, Any]:
-    """The keys set in a typed scene block, including nested blocks and lists.
-
-    Parameters:
-        block: A typed scene block (a dataclass).
-
-    Returns:
-        The block's keys that are not None, as plain mappings and lists.
-    """
-
-    def plain(value: Any) -> Any:
-        if dataclasses.is_dataclass(value) and not isinstance(value, type):
-            return _set_keys(value)
-        if isinstance(value, tuple):
-            return [plain(item) for item in value]
-        return value
-
-    return {
-        item.name: plain(getattr(block, item.name))
-        for item in dataclasses.fields(block)
-        if getattr(block, item.name) is not None
-    }
 
 
 def _body_occlusion_truth(
