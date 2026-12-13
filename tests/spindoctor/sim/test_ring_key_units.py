@@ -627,6 +627,21 @@ def test_a_width_that_underflows_to_zero_sigma_is_refused(key: str, item: dict[s
         validate_sim_params(scene)
 
 
+def test_a_kink_that_moves_the_orbit_below_zero_radius_is_refused() -> None:
+    """A band from 20 to 24 px with a kink of -30 px draws the orbit at -10 px at 90 degrees."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -30.0}
+    scene = _structure_scene('ringlet', {'kinks': [kink]}, orbit={'a_px': 20.0}, width_px=4.0)
+    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ px at longitude'):
+        validate_sim_params(scene)
+
+
+def test_a_kink_that_keeps_the_orbit_positive_is_accepted() -> None:
+    """An inward kink of 3 px on the same band leaves it at 17 px."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -3.0}
+    scene = _structure_scene('ringlet', {'kinks': [kink]}, orbit={'a_px': 20.0}, width_px=4.0)
+    assert validate_sim_params(scene) is scene
+
+
 def test_a_kink_in_the_other_unit_is_refused() -> None:
     """A kink in pixels on an orbit in km is refused."""
     structure = {'kinks': [{'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_px': 1.0}]}
