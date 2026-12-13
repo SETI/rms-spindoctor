@@ -918,16 +918,17 @@ def test_a_kink_longitude_is_reduced_before_it_becomes_radians() -> None:
     assert orbit.kinks[0].lam == math.radians(64.0)
 
 
-def test_an_edge_wave_wavelength_that_underflows_the_period_is_accepted() -> None:
-    """A wavelength of 1e-308 px with a kink validates; the sample count is capped."""
+def test_an_edge_wave_whose_radius_is_not_finite_is_refused() -> None:
+    """A wavelength of 1e-308 px with a kink gives a radius that is not finite: refused."""
     wave = {'amp_px': 1.0, 'wavelength_px': 1.0e-308, 'edge_wave_damping_deg': 30.0}
     kink = {'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_px': 1.0}
     feature = _feature(orbit={'a_px': 20.0, 'edge_wave': wave}, structure={'kinks': [kink]})
-    assert _validate_features([feature])['random_seed'] == 3
+    with pytest.raises(SimSceneValidationError, match='not a finite number'):
+        _validate_features([feature])
 
 
 def test_a_kink_width_whose_spacing_underflows_is_accepted() -> None:
-    """A kink of 1e-321 degrees validates, because its sample count comes from dimensionless spacing."""
+    """A kink of 1e-321 degrees validates: its sample count uses dimensionless spacing."""
     kink = {'lam_deg': 0.0, 'fwhm_deg': 1.0e-321, 'amp_px': 1.0}
     assert _validate_features([_feature(structure={'kinks': [kink]})])['random_seed'] == 3
 

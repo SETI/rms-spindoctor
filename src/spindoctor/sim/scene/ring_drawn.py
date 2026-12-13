@@ -221,6 +221,19 @@ def check_drawn_orbits(drawn: RingSystem, *, listed: RingSystem, epoch: float, t
             lam = _sample_longitudes(orbit)
             with np.errstate(all='ignore'):
                 radii = np.asarray(compute_orbit_radii(lam, orbit, epoch=epoch, time=time))
+            bad = np.flatnonzero(~np.isfinite(radii))
+            if bad.size:
+                raise RuleError(
+                    f'gives a drawn orbit whose radius is not a finite number at longitude '
+                    f'{math.degrees(float(lam[bad[0]])) % 360.0:.4g} degrees at the scene time; '
+                    'widen the narrowest kink or lengthen the edge wave so the radius can be '
+                    'evaluated',
+                    at=('features', index, 'structure', 'kinks'),
+                    reads=(
+                        ('features', index, 'orbit'),
+                        ('features', index, 'structure'),
+                    ),
+                )
             worst = int(np.argmin(radii))
             if float(radii[worst]) < worst_radius:
                 worst_radius = float(radii[worst])
