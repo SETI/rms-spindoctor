@@ -60,6 +60,7 @@ from spindoctor.sim.scene.truth_body import (
     Body,
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
+from spindoctor.ui.sim_editor.refusal_marks import refusal_reasons
 from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldRow, scrolled
 
 __all__ = ['BODY_SUB_PANELS', 'BodyPanel', 'body_effective_values', 'body_unavailable']
@@ -353,6 +354,10 @@ class BodyPanel:
         if error is not None:
             for controls in self.groups.values():
                 controls.show_refused()
+        rows = {path for controls in self.groups.values() for path in controls.all_rows()}
+        reasons = refusal_reasons(error, prefix=f'bodies[{self.index}]', rows=rows)
+        for controls in self.groups.values():
+            controls.mark_refused(reasons)
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""

@@ -326,6 +326,13 @@ the scene plants an offset. Until then you cannot drag an object on the picture,
 because it shows the earlier scene; the object's tab still edits it. Once an edit
 makes the scene valid again, the preview redraws as usual.
 
+When an edit leaves a value that you set refused, such as a binning that a newly chosen
+camera does not offer, the editor keeps the value and marks its row: the label turns red
+and the tooltip gives the reason. A refusal that compares two settings marks both rows. A
+list entry that is refused, such as a transit that lacks both a moon and a shadow, is marked
+the same way. The row stays editable, so you can change or clear the value, and the mark
+goes away when the scene is accepted again.
+
 The Artifacts tab's detector group and detector noise group have a row for each
 detector and noise setting. Each row's label gives the setting in words with its unit,
 and its tooltip gives the name the scene file uses. A row's check box says whether the
@@ -345,8 +352,12 @@ as shot noise on a vidicon camera, and so is the reference exposure on a vidicon
 whose signal does not scale with the exposure. The same holds for a filter or downlink table on a
 camera that has none, and for a downlink table or contour step that the scene's
 quantization does not read.
+The binning menu grays each binning that the chosen detector model cannot read out, such
+as every binning above 1 on a vidicon camera, and gives the reason in the entry's tooltip.
+A binning that the scene sets and the camera does not list stays in the menu, grayed.
 If an edit breaks a rule that ties two settings together, such as a filter and a
-reference exposure set at once, the group shows the reason below its rows.
+reference exposure set at once, the group shows the reason below its rows, and the rows
+that hold the refused values are marked.
 
 The Optics tab works the same way. Its optics group has a row for each setting of the
 point-spread function, the residual distortion, and the stray light, and a list each

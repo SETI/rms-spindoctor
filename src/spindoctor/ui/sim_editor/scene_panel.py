@@ -40,7 +40,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, Protocol
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QValidator
+from PyQt6.QtGui import QStandardItemModel, QValidator
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -62,6 +62,7 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.ui.sim_editor.field_control import FieldControl, ListBox, NumberBox, field_control
+from spindoctor.ui.sim_editor.refusal_marks import REFUSED_STYLE, inner_reasons, refusal_reasons
 
 __all__ = [
     'UNKNOWN',
@@ -206,6 +207,10 @@ class FieldRow(QWidget):
         self._unavailable: str | None = None
         # Whether the scene is refused, so the renderer cannot say the unset key's value.
         self._refused = False
+        # Why the validator refuses the value of the key, or None when it does not.
+        self._refusal: str | None = None
+        # Why a choice is not offered by the row, keyed by the choice.
+        self._choice_reasons: Mapping[Any, str] = {}
         # Whether the box is checked and the row waits for the operator to type a value.
         self._awaiting = False
         #: Called as the operator checks the box, before the row takes the renderer's
@@ -330,6 +335,7 @@ class FieldRow(QWidget):
                 if self.is_set():
                     self._choices.append(value)
                     editor.addItem(str(value))
+                    self._gray_choices()
                 else:
                     value = None
             editor.setCurrentIndex(-1 if value is None else self._choices.index(value))
@@ -446,6 +452,8 @@ class FieldRow(QWidget):
         self.editor.setEnabled(available and self.is_set() and self.control.kind != 'flag')
         self.label.setEnabled(available)
         note = '' if available else f'{self._unavailable}\n\n'
+        if self._refusal is not None:
+            note = f'Refused: {self._refusal}\n\n{note}'
         if self._awaiting:
             note = f'{_AWAITING_NOTE.format(key=self.control.key)}\n\n{note}'
         elif not self.is_set() and self._unset_value is None:
@@ -508,7 +516,44 @@ class FieldRow(QWidget):
         self._refused = True
         self._refresh_state()
 
-    def set_choices(self, choices: Sequence[Any]) -> None:
+    def show_refusal_mark(self, reason: str | None) -> None:
+        """Mark the row as holding a value that the validator refuses, or clear the mark.
+
+        The row stays enabled and keeps its value, so the operator can change or clear it.
+
+        Parameters:
+            reason: The validator's message, for the tooltips, or None when it does not
+                refuse the key.
+        """
+        if reason == self._refusal:
+            return
+        self._refusal = reason
+        self.label.setStyleSheet('' if reason is None else REFUSED_STYLE)
+        self._refresh_state()
+
+    def _gray_choices(self) -> None:
+        """Gray each choice that the row cannot use, with the reason in its tooltip.
+
+        A choice is grayed when it is in :attr:`_choice_reasons`, and a listed value that
+        the camera does not offer is grayed too.  A grayed choice that the scene sets
+        stays shown, so the operator sees the value that the validator refuses.
+        """
+        editor = self.editor
+        if not isinstance(editor, QComboBox):
+            return
+        model = typing.cast(QStandardItemModel, editor.model())
+        for position, choice in enumerate(self._choices):
+            reason = self._choice_reasons.get(choice)
+            if reason is None and choice not in self._offered:
+                reason = 'The scene sets this value, and the camera does not list it.'
+            item = model.item(position)
+            if item is not None:
+                item.setEnabled(reason is None)
+                item.setToolTip(reason or '')
+
+    def set_choices(
+        self, choices: Sequence[Any], unusable: Mapping[Any, str] | None = None
+    ) -> None:
         """Offer ``choices`` in a choice control, keeping the value that it shows.
 
         A value set by the scene outside the choices stays listed.  An unset row whose
@@ -517,10 +562,13 @@ class FieldRow(QWidget):
 
         Parameters:
             choices: The values to offer, in order.
+            unusable: Why the scene cannot use some of the choices, keyed by the choice;
+                the menu grays each one and gives the reason in its tooltip.
         """
         editor = self.editor
         if not isinstance(editor, QComboBox):
             return
+        self._choice_reasons = dict(unusable or {})
         shown = self.value()
         self._choices = list(choices)
         self._offered = list(choices)
@@ -532,6 +580,7 @@ class FieldRow(QWidget):
             self._show(shown)
         else:
             self._show_unset()
+        self._gray_choices()
 
     def show_unavailable(self, reason: str | None) -> None:
         """Gray the row out when the scene's camera does not use the key.
@@ -810,15 +859,35 @@ class BlockControls(QWidget):
         for controls in self.nested.values():
             controls.show_refused()
 
-    def set_choices(self, choices: Mapping[str, Sequence[Any]]) -> None:
+    def set_choices(
+        self,
+        choices: Mapping[str, Sequence[Any]],
+        unusable: Mapping[str, Mapping[Any, str]] | None = None,
+    ) -> None:
         """Offer each choice key the camera's values.
 
         Parameters:
             choices: The values each choice key offers, keyed by its path in the block.
+            unusable: For a choice key, why the scene cannot use some of its choices,
+                keyed by the choice.
         """
         rows = self.all_rows()
         for path, values in choices.items():
-            rows[path].set_choices(values)
+            rows[path].set_choices(values, (unusable or {}).get(path))
+
+    def mark_refused(self, reasons: Mapping[str, str]) -> None:
+        """Mark each row and list entry that the validator refuses, and clear the rest.
+
+        Parameters:
+            reasons: The validator's message for each refused key path or list entry,
+                such as ``'binning'`` or ``'transits[0]'``, relative to the block.
+        """
+        for key, row in self.rows.items():
+            row.show_refusal_mark(reasons.get(key))
+        for key, controls in self.nested.items():
+            controls.mark_refused(inner_reasons(dict(reasons), key))
+        for key, entries in self.lists.items():
+            entries.mark_refused(key, reasons)
 
     def show_unavailable(self, reasons: Mapping[str, str]) -> None:
         """Gray out each key the scene's camera does not use, and enable the rest.
@@ -952,6 +1021,22 @@ class EntryList(QWidget):
             for number, box in enumerate(self._groups, start=1):
                 box.setTitle(f'Entry {number}')
 
+    def mark_refused(self, key: str, reasons: Mapping[str, str]) -> None:
+        """Mark each entry and row of the list that the validator refuses.
+
+        Parameters:
+            key: The list's key in its block.
+            reasons: The validator's messages, by key path relative to the block.
+        """
+        for number, (group, controls) in enumerate(
+            zip(self._groups, self.entry_controls, strict=True)
+        ):
+            entry = f'{key}[{number}]'
+            reason = reasons.get(entry)
+            group.setStyleSheet('' if reason is None else 'QGroupBox { color: #c62828; }')
+            group.setToolTip('' if reason is None else f'Refused: {reason}')
+            controls.mark_refused(inner_reasons(dict(reasons), entry))
+
     def _on_add(self) -> None:
         """Add an entry showing :attr:`new_entry`."""
         self._append(self.new_entry)
@@ -1025,6 +1110,9 @@ class BlockPanel:
         related_refusals: Whether the panel also shows a refusal line about a key
             outside the block whose reason refers to the block's key, such as a rule that
             makes another block's key required while this block is set.
+        unusable_choices: Returns, for a scene, why it cannot use some of the choices of
+            a choice key, keyed by the key's path and then by the choice; the key's menu
+            grays those choices.
     """
 
     def __init__(
@@ -1040,9 +1128,12 @@ class BlockPanel:
         unavailable: Callable[[Mapping[str, Any]], Mapping[str, str]] | None = None,
         flags: Collection[str] = (),
         related_refusals: bool = False,
+        unusable_choices: Callable[[Mapping[str, Any]], Mapping[str, Mapping[Any, str]]]
+        | None = None,
     ) -> None:
         """Build the panel's group, its generated controls, and its refusal line."""
         self.key = key
+        self._unusable_choices = unusable_choices
         self._effective = effective
         self._scene = scene
         self._choices = dict(choices or {})
@@ -1095,7 +1186,10 @@ class BlockPanel:
 
     def _offer_choices(self, scene: Mapping[str, Any]) -> None:
         """List, in each choice key's row, the values the scene's camera offers."""
-        self.controls.set_choices({path: source(scene) for path, source in self._choices.items()})
+        self.controls.set_choices(
+            {path: source(scene) for path, source in self._choices.items()},
+            self._unusable_choices(scene) if self._unusable_choices else None,
+        )
 
     @property
     def widget(self) -> QWidget:
@@ -1143,6 +1237,8 @@ class BlockPanel:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
+        rows = self.controls.all_rows()
+        self.controls.mark_refused(refusal_reasons(error, prefix=self.key, rows=rows.keys()))
 
 
 class TopLevelPanel(BlockPanel):

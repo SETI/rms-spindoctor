@@ -46,6 +46,7 @@ from spindoctor.sim.scene.fields import (
 from spindoctor.sim.scene.idealized_ring import RING_KIND_SHAPE_KEYS, RING_SHAPE_KEYS
 from spindoctor.sim.scene.truth_ring import RingFeature, RingFeatureEntry, RingSystem
 from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.ui.sim_editor.refusal_marks import refusal_reasons
 from spindoctor.ui.sim_editor.scene_panel import (
     BlockControls,
     BlockPanel,
@@ -364,6 +365,11 @@ class RingFeaturePanel:
         if error is not None:
             for _, controls in self.groups:
                 controls.show_refused()
+        rows = {path for _, controls in self.groups for path in controls.all_rows()}
+        prefix = f'ring_system.features[{self.index}]'
+        reasons = refusal_reasons(error, prefix=prefix, rows=rows)
+        for _, controls in self.groups:
+            controls.mark_refused(reasons)
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""

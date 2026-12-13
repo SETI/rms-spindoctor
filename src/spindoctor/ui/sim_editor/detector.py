@@ -31,6 +31,7 @@ from spindoctor.sim.instruments.resolvers import (
     default_downlink_table_name,
     downlink_table_names,
     resolve_detector_defaults,
+    resolve_detector_model,
 )
 from spindoctor.sim.render.detector.chain import EXPOSURE_REF_READERS, NOISE_KEYS_READ
 from spindoctor.sim.render.detector.params import DetectorParams
@@ -47,6 +48,7 @@ __all__ = [
     'build_detector_panel',
     'build_noise_panel',
     'detector_effective_values',
+    'detector_unusable_choices',
     'detector_unused_keys',
     'noise_effective_values',
     'noise_unused_keys',
@@ -251,6 +253,31 @@ def _gain_states(scene: Mapping[str, Any]) -> Sequence[Any]:
     return ()
 
 
+def detector_unusable_choices(scene: Mapping[str, Any]) -> dict[str, dict[Any, str]]:
+    """The choices of the ``detector`` menus that the scene's detector model cannot use.
+
+    Parameters:
+        scene: A scene mapping.
+
+    Returns:
+        The reason for each unusable choice, by the key's path: every binning above 1
+        while the scene renders through the vidicon chain, which has no binned readout.
+        Empty while the scene's camera is not in the catalog.
+    """
+    detector = scene.get('detector')
+    try:
+        chain = resolve_detector_model(
+            scene.get('instrument'), detector if isinstance(detector, Mapping) else None
+        )
+        binnings = cataloged_binnings(scene.get('instrument'))
+    except ValueError:
+        return {}
+    if chain != 'vidicon':
+        return {}
+    reason = 'The vidicon DN path has no binned readout.'
+    return {'binning': {binning: reason for binning in binnings if binning != 1}}
+
+
 def build_detector_panel(
     scene: Callable[[], dict[str, Any]], on_edit: Callable[[BlockPanel], None]
 ) -> BlockPanel:
@@ -277,6 +304,7 @@ def build_detector_panel(
             'filter': _camera_choices(cataloged_filters),
         },
         unavailable=detector_unused_keys,
+        unusable_choices=detector_unusable_choices,
     )
 
 

@@ -249,3 +249,13 @@ def test_an_unset_star_smear_shows_the_zero_vector(model: Any) -> None:
     model.apply_scene(dict(_SCENE))
     model._general_panel.show_effective(model.sim_params)
     assert _row(model._general_panel, 'star_smear').editor.value() == [0.0, 0.0]
+
+
+def test_a_status_and_tier_conflict_marks_both_rows(model: Any) -> None:
+    """The refusal marks the status row and the tier row it compares, and both stay enabled."""
+    model.apply_scene(dict(_SCENE, expected={'status': 'failed', 'confidence_tier': 'high'}))
+    for key in ('status', 'confidence_tier'):
+        row = _row(model._expected_panel, key)
+        assert row.label.styleSheet() != ''
+        assert row.editor.isEnabled()
+        assert 'disagree' in row.editor.toolTip()

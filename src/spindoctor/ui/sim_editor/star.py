@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_star_name
 from spindoctor.sim.scene.truth import Star
+from spindoctor.ui.sim_editor.refusal_marks import refusal_reasons
 from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldRow, scrolled
 
 __all__ = ['StarPanel', 'star_effective_values', 'star_position']
@@ -134,6 +135,9 @@ class StarPanel:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
+        rows = self.controls.all_rows()
+        prefix = f'stars[{self.index}]'
+        self.controls.mark_refused(refusal_reasons(error, prefix=prefix, rows=rows.keys()))
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands."""

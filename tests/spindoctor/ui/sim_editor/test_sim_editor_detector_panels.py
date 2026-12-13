@@ -494,3 +494,116 @@ def test_an_accepted_scene_clears_the_refusal(model: Any) -> None:
     row.set_check.setChecked(False)
     model.display.update_image()
     assert model._detector_panel.refusal.isHidden()
+
+
+def _show_refusal(model: Any) -> None:
+    """Redraw the editor, so every panel shows the refusal of the scene as it stands."""
+    model.display.update_image()
+
+
+def _edit(model: Any, panel: str, key: str, text: str) -> None:
+    """Pick ``text`` in the choice row of ``key``, as the operator does."""
+    controls = {
+        'general': model._general_panel.controls,
+        'detector': model._detector_panel.controls,
+    }[panel]
+    row = controls.rows[key]
+    row.set_check.setChecked(True)
+    row.editor.setCurrentText(text)
+    _show_refusal(model)
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'detector', 'edit', 'marked', 'message'),
+    [
+        pytest.param(
+            'coiss_nac',
+            {'quantization': 'sqrt_lut', 'downlink_table': 'table_12_to_8'},
+            ('detector', 'quantization', 'exact'),
+            'downlink_table',
+            'has no effect',
+            id='table-under-exact-quantization',
+        ),
+        pytest.param(
+            'coiss_nac',
+            {'gain_state': 3},
+            ('general', 'instrument', 'nhlorri'),
+            'gain_state',
+            'not cataloged',
+            id='gain-after-camera-switch',
+        ),
+        pytest.param(
+            'coiss_nac',
+            {'binning': 4},
+            ('general', 'instrument', 'gossi'),
+            'binning',
+            'not a cataloged readout mode',
+            id='binning-after-camera-switch',
+        ),
+        pytest.param(
+            'coiss_nac',
+            {'binning': 2},
+            ('detector', 'detector_model', 'vidicon'),
+            'binning',
+            'no binned readout',
+            id='binning-under-vidicon',
+        ),
+        pytest.param(
+            'coiss_nac',
+            {'quantization': 'sqrt_lut', 'downlink_table': 'table_12_to_8'},
+            ('general', 'instrument', 'nhlorri'),
+            'downlink_table',
+            'is not listed for instrument',
+            id='table-after-camera-switch',
+        ),
+    ],
+)
+def test_a_refusal_marks_the_row_that_holds_the_refused_value(
+    model: Any,
+    instrument: str,
+    detector: dict[str, Any],
+    edit: tuple[str, str, str],
+    marked: str,
+    message: str,
+) -> None:
+    """The refused value's row is marked with the message, stays enabled, and keeps its value."""
+    model.apply_scene({**_COISS_NAC, 'instrument': instrument, 'detector': detector})
+    _edit(model, *edit)
+    row = model._detector_panel.controls.rows[marked]
+    assert row.label.styleSheet() != ''
+    assert row.editor.isEnabled()
+    assert row.editor.toolTip().startswith('Refused: ')
+    assert message in row.editor.toolTip()
+    assert model.sim_params['detector'][marked] == detector[marked]
+
+
+def test_a_camera_switch_marks_a_refused_row_and_switching_back_clears_it(model: Any) -> None:
+    """A binning that the new camera lacks is marked, and the mark goes with the refusal."""
+    model.apply_scene({**_COISS_NAC, 'detector': {'binning': 4}})
+    row = model._detector_panel.controls.rows['binning']
+    _edit(model, 'general', 'instrument', 'gossi')
+    assert row.label.styleSheet() != ''
+    _edit(model, 'general', 'instrument', 'coiss_nac')
+    assert row.label.styleSheet() == ''
+    assert 'Refused' not in row.editor.toolTip()
+
+
+def test_the_binning_menu_grays_the_binnings_the_vidicon_model_cannot_read(model: Any) -> None:
+    """Under the vidicon model binnings 2 and 4 are grayed, with the reason in the tooltip."""
+    model.apply_scene({**_COISS_NAC, 'detector': {'detector_model': 'vidicon'}})
+    combo = model._detector_panel.controls.rows['binning'].editor
+    items = {combo.itemText(i): combo.model().item(i) for i in range(combo.count())}
+    assert items['1'].isEnabled()
+    assert not items['2'].isEnabled()
+    assert not items['4'].isEnabled()
+    assert 'no binned readout' in items['4'].toolTip()
+
+
+def test_the_binning_menu_grays_a_set_binning_the_camera_does_not_list(model: Any) -> None:
+    """A binning set outside the camera's catalog stays listed, grayed, and keeps its value."""
+    model.apply_scene({**_COISS_NAC, 'instrument': 'gossi', 'detector': {'binning': 4}})
+    row = model._detector_panel.controls.rows['binning']
+    combo = row.editor
+    item = combo.model().item(combo.findText('4'))
+    assert not item.isEnabled()
+    assert row.value() == 4

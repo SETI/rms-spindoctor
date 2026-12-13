@@ -372,3 +372,15 @@ def test_a_refusal_blanks_an_unset_row(model: Any) -> None:
     assert panel.rows()['center_v']._shown_value() == 50.0
     panel.show_refusal(SimSceneValidationError('scene: bodies[0].semi_a_px: refused'))
     assert panel.rows()['center_v'].editor.text() == ''
+
+
+def test_a_transit_that_lacks_a_moon_and_a_shadow_is_marked(model: Any) -> None:
+    """Turning off the shadow of a transit marks its entry, with the reason in the tooltip."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
+    transits = panel.groups['Textures'].lists['transits']
+    transits.add_button.click()
+    transits.entry_controls[0].all_rows()['shadow.radius_px'].set_check.setChecked(False)
+    model.display.update_image()
+    group = transits._groups[0]
+    assert group.styleSheet() != ''
+    assert 'a transit needs a moon, a shadow, or both' in group.toolTip()
