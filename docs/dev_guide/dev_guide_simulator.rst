@@ -4443,54 +4443,52 @@ present and unmodeled.
 Structure around a single feature
 ---------------------------------
 
-A feature's truth-side ``structure`` block draws variation around the ring that the
-catalog does not hold, for one feature at a time. The renderer draws every key of it and
-the navigator never sees it: the boundary filter drops the block with the rest of a
-feature's truth keys, and the navigator's simulated and production ring models read only
-the catalog orbit. Longitudes are degrees from the ascending node, in the ring-plane
-frame that the modes and moonlets use.
+A feature's ``structure`` block varies that one feature around the ring. The block is
+truth. The renderer draws it, the boundary filter drops it along with the feature's other
+truth keys, and the navigator's ring models, simulated and production, see only the
+catalog orbit. Longitudes are in degrees from the ascending node, in the same ring-plane
+frame as the modes and moonlets.
 
-- ``lon_start_deg`` and ``lon_end_deg`` limit the feature to an arc. The arc runs
-  prograde from start to end, may pass 360, and spans more than 0 and fewer than 360
-  degrees. The optical depth is zero outside the arc, so the feature is absent from both
-  the brightness and the transmission there. ``lon_taper_deg`` (default 0) ramps the optical
-  depth from zero to its full value over that many degrees at each end, by a raised
-  cosine; two tapers fit within the arc. A hard end is sampled at pixel centers and
-  antialiased by the render grid's box downsample, and a taper gives an end that is
-  smooth on the scale of a pixel.
-- ``clumps`` lists Gaussian gains in optical depth, each ``{lam_deg, fwhm_deg,
-  tau_gain}``. The feature's optical depth is multiplied by one plus the sum of each
-  clump's gain times its Gaussian, so a clump changes the transmission as well as the
-  brightness, and only near its longitude. A gain is at least -1, which empties the
-  center of the clump.
-- ``kinks`` lists Gaussian radial displacements of the feature's edges, each
-  ``{lam_deg, fwhm_deg, amp_px | amp_km}``. A band's two edges move together, so the
-  band keeps its width. A kink is a term of the orbit that the image side draws and the
-  navigator side leaves out, as it leaves out the inclination modes. A kink's amplitude
-  takes the unit of the orbit's semimajor axis.
-- ``azimuthal`` takes the ring system's ``modulation`` and ``spokes`` blocks and applies
-  them to this feature alone. They scale the feature's light and never its optical
-  depth, and where features overlap, the light of the others is unchanged. Each
-  feature's spokes are drawn from a stream of its own, seeded from the scene's spoke seed
-  and the feature's position in the ``features`` list. Appending a feature keeps the
-  spokes of the others, and inserting one ahead of a feature changes that feature's
-  spokes. The spoke radii are ring-plane pixels, as in the ring system
-  block.
+- **Arc.** ``lon_start_deg`` and ``lon_end_deg`` limit the feature to an arc. The arc
+  runs prograde from start to end, may pass 360, and is longer than 0 and shorter than
+  360 degrees. Outside the arc the feature's optical depth is zero, so it is missing from
+  the brightness and the transmission alike. ``lon_taper_deg`` (default 0) raises the
+  optical depth from zero to full over that many degrees at each end, along a raised
+  cosine, and the two tapers must fit inside the arc. Without a taper, an end is sampled
+  at pixel centers and smoothed only by the render grid's box downsample. With one, the
+  end fades over several pixels.
+- **Clumps.** Each entry in ``clumps`` is ``{lam_deg, fwhm_deg, tau_gain}``: a gain in
+  optical depth with a Gaussian profile in longitude. The feature's optical depth is
+  multiplied by one plus the sum of the clumps' profiles. A clump changes the
+  transmission as well as the brightness, and only near its own longitude. The gain is
+  at least -1, and a gain of -1 empties the center of the clump.
+- **Kinks.** Each entry in ``kinks`` is ``{lam_deg, fwhm_deg, amp_px | amp_km}``: a
+  radial bend of the feature's edges with a Gaussian profile in longitude. The amplitude
+  is in the unit of the orbit's semimajor axis. A band's two edges bend together, so its
+  width stays the same. The drawn orbit includes the kinks, and the navigator's orbit
+  leaves them out, as it leaves out the inclination modes.
+- **Brightness and spokes.** ``azimuthal`` takes the ring system's ``modulation`` and
+  ``spokes`` blocks and applies them to this feature alone. They scale the feature's
+  scattered light only. Its optical depth stays the same, and so does the light of any
+  feature it overlaps. Each feature draws its spokes from a random stream of its own,
+  seeded by the scene's spoke seed and the feature's position in the ``features`` list.
+  Adding a feature at the end of the list keeps every other feature's spokes, and
+  inserting one earlier changes the spokes of each feature after it. Spoke radii are in
+  ring-plane pixels, as in the ring system's block.
 
-Which kinds take which keys follows what the keys mean. A ringlet, envelope, and ramp
-take all of them: an envelope's arc and clumps weight its Gaussian or tabulated profile,
-and a ramp's weight multiplies both the optical depth at each pixel and the slope that its
-sloped band integrates across the pixel. A gap takes an arc, clumps, and kinks; its arc
-cuts the sheet only inside the arc. A gap refuses ``azimuthal``, because it only removes
-optical depth from the features that it cuts, and the light inside it belongs to them.
-An edge and a wave are one edge, or a train launched from one, so they have no extent
-to select a part of. They take kinks and ``azimuthal`` and refuse an arc and clumps.
+A ringlet, an envelope, and a ramp take every key. On an envelope, the arc and the
+clumps weight its Gaussian or tabulated profile. On a ramp, they weight both the optical
+depth and the slope, and the footprint integration across each pixel uses the weighted
+slope. A gap takes an arc, clumps, and kinks, and with an arc it cuts the features under
+it only along the arc. A gap refuses ``azimuthal``: it removes optical depth from the
+features under it, so the light inside it comes from them. An edge is a single boundary,
+and a wave is a train of waves launched from one. Both lack a radial band for an arc or
+a clump to select, so they refuse those two keys and take kinks and ``azimuthal``.
 
-The renderer applies the weight of the arc and the clumps in one place, the
-per-longitude factor that every evaluation of a feature's optical depth shares: the
-composed map, the footprint integration, and the shadow that the rings cast on the
-planet. A feature with no ``structure`` takes the same code path unweighted, so its
-render is unchanged to the last bit.
+The renderer applies the arc and the clumps in one place, a factor in longitude used by
+every calculation of a feature's optical depth: the composed map, the footprint
+integration, and the rings' shadow on the planet. A feature without ``structure`` skips
+the factor and takes the same code path otherwise.
 
 
 **Shadows between the rings and the planet.** The scene's ``sun`` block lights
@@ -5529,14 +5527,20 @@ carrying a stylized ``propeller`` tau disturbance
 (``{length_deg, width_px, contrast}``): blob/star confounders sitting
 exactly on the navigable features.
 
-**Structure around a feature (truth).** A feature's ``structure`` block limits it to an
-arc (``lon_start_deg``, ``lon_end_deg``, ``lon_taper_deg``), adds Gaussian clumps of
-optical depth (``clumps``, each ``{lam_deg, fwhm_deg, tau_gain}``), displaces its edges
-with Gaussian kinks (``kinks``, each ``{lam_deg, fwhm_deg, amp_px | amp_km}``), and
-scales its light with its own ``azimuthal`` block, which takes the ``modulation`` and
-``spokes`` keys above. A ringlet, envelope, or ramp takes all of it, a gap takes everything
-but ``azimuthal``, and an edge or a wave takes the kinks and ``azimuthal`` only.
-:ref:`sim-ring-structure` describes the renderer's treatment.
+**Structure around a feature (truth).** A feature's ``structure`` block varies it
+around the ring:
+
+- ``lon_start_deg``, ``lon_end_deg``, and ``lon_taper_deg`` limit it to an arc whose ends
+  fade over the taper.
+- ``clumps`` adds patches of higher or lower optical depth, each
+  ``{lam_deg, fwhm_deg, tau_gain}``.
+- ``kinks`` bends its edges in or out, each ``{lam_deg, fwhm_deg, amp_px | amp_km}``.
+- ``azimuthal`` gives it its own brightness variation and spokes, with the
+  ``modulation`` and ``spokes`` keys above.
+
+A ringlet, an envelope, or a ramp takes every key, a gap takes all but ``azimuthal``, and
+an edge or a wave takes only ``kinks`` and ``azimuthal``. :ref:`sim-ring-structure`
+describes how the renderer draws them.
 
 **The planet (idealized).** ``planet`` gives the name of the body the rings
 circle. The planet casts its shadow on the rings and the rings cast theirs on
