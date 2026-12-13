@@ -196,7 +196,7 @@ def test_a_hidden_width_moves_the_drawn_outer_edge() -> None:
 
 
 def test_a_hidden_width_leaves_the_catalog_width_as_it_is() -> None:
-    """The feature the navigator reads still has its catalog width."""
+    """The feature as the navigator reads it still has its catalog width."""
     feature = typed_ring_feature(_band(shape_error={'delta_width_px': 3.0}))
     assert feature.width_px == 4.0  # type: ignore[union-attr]
 
@@ -260,7 +260,7 @@ def test_a_hidden_profile_offset_moves_the_drawn_envelope() -> None:
 
 
 def test_a_hidden_profile_leaves_the_catalog_profile_as_it_is() -> None:
-    """The feature the navigator reads keeps the catalog's samples."""
+    """The feature as the navigator reads it keeps the catalog's samples."""
     errors = [{}, {}, {'delta_level': 1.0}]
     feature = typed_ring_feature(_envelope(shape_error={'profile_errors': errors}))
     assert [point.level for point in feature.profile] == [0.0, 1.0, 0.0]  # type: ignore[union-attr]
@@ -315,12 +315,12 @@ def test_a_drawn_optical_depth_of_zero_is_accepted() -> None:
 
 
 def test_a_width_error_in_km_on_a_width_in_pixels_is_refused() -> None:
-    """The error takes the unit the feature gives its width in."""
+    """The error is in the unit in which the feature gives its width."""
     _refused(_band(shape_error={'delta_width_km': 1.0}), 'set delta_width_px instead')
 
 
 def test_a_width_error_in_pixels_on_a_width_in_km_is_refused() -> None:
-    """The error takes the unit the feature gives its width in."""
+    """The error is in the unit in which the feature gives its width."""
     band = {'kind': 'ringlet', 'tau': 1.0, 'width_km': 4.0, 'orbit': {'a_km': 20.0}}
     _refused(
         {**band, 'shape_error': {'delta_width_px': 1.0}},

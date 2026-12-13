@@ -179,7 +179,7 @@ class RingFeatureShapeError:
     """The planted error in a feature's radial shape, which the renderer applies alone.
 
     The navigator predicts from the catalog's optical depth, width, and profile.  Each
-    length is in the unit the feature gives that length in.
+    length is in the unit in which the feature gives that length.
 
     Parameters:
         delta_tau: The error added to the optical depth.
@@ -258,7 +258,7 @@ class RingFeatureShapeError:
 
 
 def _unit_of(feature: Any, stem: str) -> str | None:
-    """The unit a feature gives a length in, ``'px'`` or ``'km'``; None when it gives neither."""
+    """The unit of a feature's length, ``'px'`` or ``'km'``; None when it sets neither."""
     for unit in ('px', 'km'):
         if getattr(feature, f'{stem}_{unit}', None) is not None:
             return unit
