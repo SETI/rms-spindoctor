@@ -27,7 +27,12 @@ from spindoctor.sim.shared.mesh import (
     render_mesh_body_image,
     render_polyhedral_body,
 )
-from spindoctor.sim.shared.mesh_raycast import RAYCAST_LATTICE, raycast_mesh_body_image
+from spindoctor.sim.shared.mesh_raycast import (
+    RAYCAST_LATTICE,
+    RAYCAST_LATTICE_MAX,
+    lattice_size,
+    raycast_mesh_body_image,
+)
 from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
 
 # A fold: two faces sharing a vertical ridge through the pixel centers of column 10
@@ -461,3 +466,73 @@ def test_raycast_border_pixel_does_not_depend_on_the_canvas_size() -> None:
     large = raycast_mesh_body_image(size=(3, 3), center=(1.5, 1.5), **args)
     assert small.coverage[0, 0] == pytest.approx(large.coverage[1, 1], abs=1e-12)
     assert small.coverage[0, 0] < 1.0
+
+
+_SMALL_BODY: dict[str, Any] = {
+    'semi_axes_px': (0.05, 0.05, 0.05),
+    'spec': MeshBodySpec(lumpiness=0.0, n_lat=64, n_lon=128),
+}
+
+
+def test_raycast_tiny_body_between_the_coarse_rays_keeps_its_light() -> None:
+    """A body of half-size 0.05 px that falls between every 5 x 5 ray still adds up.
+
+    The measured sum is 0.00769 against the outline area of 0.00785, 2% below it; the mesh is
+    inscribed and the fine lattice steps coverage by a few thousandths of a pixel, so 5% is
+    the tolerance.
+    """
+    render = raycast_mesh_body_image(size=(5, 5), center=(2.375, 2.375), **_SMALL_BODY)
+    assert render.coverage.sum() == pytest.approx(math.pi * 0.05**2, rel=0.05)
+
+
+def test_raycast_tiny_body_coverage_does_not_depend_on_the_canvas_size() -> None:
+    """The same tiny body has the same total coverage on a 5 x 5 and a 9 x 11 canvas."""
+    small = raycast_mesh_body_image(size=(5, 5), center=(2.375, 2.375), **_SMALL_BODY)
+    large = raycast_mesh_body_image(size=(9, 11), center=(4.375, 6.375), **_SMALL_BODY)
+    assert small.coverage.sum() == pytest.approx(large.coverage.sum(), abs=1e-12)
+
+
+def test_raycast_body_a_pixel_across_uses_the_fixed_lattice(
+    cast_calls: list[tuple[Any, ...]],
+) -> None:
+    """A body 1 px across casts exactly RAYCAST_LATTICE squared rays on each refined pixel."""
+    raycast_mesh_body_image(
+        size=(5, 5),
+        center=(2.5, 2.5),
+        semi_axes_px=(0.5, 0.5, 0.5),
+        spec=MeshBodySpec(lumpiness=0.0, n_lat=64, n_lon=128),
+    )
+    refined = {
+        (int(np.floor(v)), int(np.floor(u)))
+        for _, x, y, _ in cast_calls[1:]
+        for v, u in zip(y + 2.5, x + 2.5, strict=True)
+    }
+    lattice_rays = sum(len(call[1]) for call in cast_calls[1:])
+    assert lattice_rays == len(refined) * RAYCAST_LATTICE**2
+
+
+def test_raycast_tiny_body_uses_a_finer_lattice(cast_calls: list[tuple[Any, ...]]) -> None:
+    """A body 0.1 px across casts about 5 rays across itself: 51 per side on each pixel."""
+    raycast_mesh_body_image(size=(5, 5), center=(2.375, 2.375), **_SMALL_BODY)
+    refined = len(
+        {
+            (int(np.floor(v)), int(np.floor(u)))
+            for _, x, y, _ in cast_calls[1:]
+            for v, u in zip(y + 2.375, x + 2.375, strict=True)
+        }
+    )
+    lattice_rays = sum(len(call[1]) for call in cast_calls[1:])
+    assert lattice_rays == refined * lattice_size(0.1) ** 2
+    assert lattice_size(0.1) == 51
+
+
+def test_raycast_zero_extent_body_has_no_coverage_and_a_bounded_lattice() -> None:
+    """A body whose projected extent is 0 covers zero area, and its lattice is capped."""
+    render = raycast_mesh_body_image(
+        size=(5, 5),
+        center=(2.375, 2.375),
+        semi_axes_px=(0.0, 0.0, 0.0),
+        spec=MeshBodySpec(lumpiness=0.0, n_lat=8, n_lon=16),
+    )
+    assert render.coverage.sum() == 0.0
+    assert lattice_size(0.0) == RAYCAST_LATTICE_MAX

@@ -6,6 +6,11 @@ and light conventions and draws with code of its own, and it shares only the mes
 with the rasterizer, so an error in the rasterizer's outline or placement shows as an offset
 between the frame and its prediction.  It lives apart from the mesh module so that the two
 drawing paths share no code, and to keep each module within the module size limit.
+
+A pixel on the limb or the terminator is refined with a regular lattice of rays.  A body at
+least one pixel across keeps a fixed five by five lattice.  A smaller body takes a finer
+fixed lattice, sized from its projected extent so that about five rays cross it, because a
+body far smaller than a pixel would otherwise fall between every ray of the coarse lattice.
 """
 
 import math
@@ -19,6 +24,14 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayI
 _RAY_GRID_CELL_PX = 2.0  # hash grid cell of the ray cast, pixels
 _RAY_BATCH = 20000  # rays tested per batch
 RAYCAST_LATTICE = 5  # rays per side on a limb pixel: odd, so never aligned with the rasterizer's
+# A body whose smallest projected extent is at least this many pixels keeps the fixed lattice.
+RAYCAST_FINE_BELOW_PX = 1.0
+# A smaller body gets a lattice sized so that about this many rays cross its smallest extent.
+RAYCAST_RAYS_ACROSS = 5
+# The most rays per side on a refined pixel.  A body whose smallest extent is below
+# RAYCAST_RAYS_ACROSS / RAYCAST_LATTICE_MAX pixels, down to zero, takes this lattice, so the
+# work on a degenerate body stays bounded.
+RAYCAST_LATTICE_MAX = 101
 
 
 def _camera_rotation(euler_deg: tuple[float, float, float]) -> NDArrayFloatType:
@@ -138,6 +151,12 @@ class _TriangleCaster:
         self._start = np.searchsorted(key[order], np.arange(self._cells[0] * self._cells[1] + 1))
 
     @property
+    def smallest_extent_px(self) -> float:
+        """The smaller of the body's projected extents along u and v, in pixels."""
+        extent = self._face_max.max(axis=0) - self._face_min.min(axis=0)
+        return float(extent.min())
+
+    @property
     def pair_count(self) -> int:
         """The number of (cell, triangle) pairs held by the hash grid."""
         return len(self._pair_face)
@@ -242,6 +261,31 @@ def _differs_from_neighbor(state: NDArrayIntType) -> NDArrayBoolType:
     return mixed
 
 
+def lattice_size(smallest_extent_px: float) -> int:
+    """Return the rays per side on a refined pixel of a body with the given smallest extent.
+
+    A body at least :data:`RAYCAST_FINE_BELOW_PX` across takes :data:`RAYCAST_LATTICE`.  A
+    smaller one takes
+    ``ceil(RAYCAST_RAYS_ACROSS / d)`` rays per side, where ``d`` is that extent, so that about
+    :data:`RAYCAST_RAYS_ACROSS` rays cross it, never fewer than :data:`RAYCAST_LATTICE` and
+    never more than :data:`RAYCAST_LATTICE_MAX`.  An even count is raised by one so that the
+    lattice stays odd.  An extent of zero takes the largest lattice.  The size depends only on
+    the body's geometry, never on the canvas.
+
+    Parameters:
+        smallest_extent_px: The body's smaller projected extent, in pixels.
+
+    Returns:
+        The number of rays per side of the lattice.
+    """
+    if smallest_extent_px >= RAYCAST_FINE_BELOW_PX:
+        return RAYCAST_LATTICE
+    if smallest_extent_px <= RAYCAST_RAYS_ACROSS / RAYCAST_LATTICE_MAX:
+        return RAYCAST_LATTICE_MAX
+    count = max(RAYCAST_LATTICE, math.ceil(RAYCAST_RAYS_ACROSS / smallest_extent_px))
+    return min(count + 1 - count % 2, RAYCAST_LATTICE_MAX)
+
+
 def raycast_mesh_body_image(
     *,
     size: tuple[int, int],
@@ -258,10 +302,17 @@ def raycast_mesh_body_image(
     outside the image, so a pixel's value does not depend on the image size.  A pixel whose
     center ray disagrees with any of its eight neighbors on hitting the body, or on the lit
     side against the night side, lies on the limb or the terminator, and takes a regular
-    :data:`RAYCAST_LATTICE` by :data:`RAYCAST_LATTICE` lattice of rays instead.  Every
-    other pixel takes its center ray's face, flat shaded, with a coverage of 1 or 0.
+    lattice of rays instead.  Every other pixel takes its center ray's face, flat shaded,
+    with a coverage of 1 or 0.
     A pixel whose center ray misses, but which meets the projected bounding box of some
     triangle, takes the lattice as well, so a body smaller than a pixel is not lost.
+    The lattice is :data:`RAYCAST_LATTICE` rays per side for a body at least
+    :data:`RAYCAST_FINE_BELOW_PX` across.  For a smaller body it is finer, with about
+    :data:`RAYCAST_RAYS_ACROSS` rays across the body's smallest projected extent, so that
+    a body far smaller than a pixel still catches rays (see :func:`lattice_size`).  It is
+    regular and fixed, and it depends only on the body's geometry, never on the
+    canvas size.  A body whose projected extent is zero covers zero area, so every ray misses it and
+    its coverage is 0.
     The hash of triangles covers only the extent of the rays, so a body much larger than
     the image costs what the image costs.
     The outline never meets the rasterizer's code or sampling: the triangles are placed
@@ -319,10 +370,15 @@ def raycast_mesh_body_image(
     )
     edge = np.nonzero(boundary.ravel())[0]
     edge_padded = (edge // cols + 1) * (cols + 2) + edge % cols + 1
-    offsets = (np.arange(RAYCAST_LATTICE) + 0.5) / RAYCAST_LATTICE
-    lattice = [sample(edge_padded, off_v, off_u) for off_v in offsets for off_u in offsets]
-    rays[edge] = len(lattice)
-    covered[edge], intensity[edge], angle[edge] = (sum(t[k] for t in lattice) for k in range(3))
+    per_side = lattice_size(caster.smallest_extent_px)
+    offsets = (np.arange(per_side) + 0.5) / per_side
+    totals = [np.zeros(len(edge)) for _ in range(3)]
+    for off_v in offsets:
+        for off_u in offsets:
+            for total, part in zip(totals, sample(edge_padded, off_v, off_u), strict=True):
+                total += part
+    rays[edge] = per_side * per_side
+    covered[edge], intensity[edge], angle[edge] = totals
     lit = None
     if with_lit:
         # Mean angle of incidence over the covered rays, as a sum so an empty pixel stays out.

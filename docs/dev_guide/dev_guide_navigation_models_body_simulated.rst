@@ -42,8 +42,14 @@ and 0 off the body. A ray cast through the mesh's triangles finds it, one ray th
 pixel center. A pixel is on the limb or the terminator when its center ray disagrees with
 any of its eight neighbors about hitting the body, or about the lit side against the night
 side, or when its center ray misses but the pixel meets the projected bounding box of a
-triangle, which catches a body smaller than a pixel. It takes a 5 by 5 lattice of rays instead: its coverage is the share of those rays that hit,
-and its brightness is their mean. Every other pixel takes its center ray's face, flat shaded,
+triangle, which catches a body smaller than a pixel. It takes a regular lattice of rays instead: its coverage is the share of those rays that hit,
+and its brightness is their mean. A body whose smallest projected extent is at least 1 px
+takes a fixed 5 by 5 lattice. A smaller body takes a finer fixed lattice, sized from that
+extent so that about 5 rays cross it (5 divided by the extent in pixels, rounded up to an odd
+count, and never above 101), so that a body far smaller than a pixel still catches rays. A
+body of 0.1 px takes 51 by 51 rays on each pixel that it touches. The lattice is regular and fixed
+and depends only on the body's geometry, never on the canvas size. A body whose projected
+extent is zero covers zero area, so every ray misses it and its coverage is 0. Every other pixel takes its center ray's face, flat shaded,
 with a coverage of 1 or 0. The ray cast uses code and sampling of its own. The image side's rasterizer
 supersamples each pixel on a regular 4 by 4 lattice, so an error in the rasterizer's outline or
 placement shows up as an offset instead of canceling. On the six committed mesh scenes the two
