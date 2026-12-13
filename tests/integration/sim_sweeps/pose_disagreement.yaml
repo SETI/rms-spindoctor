@@ -11,7 +11,7 @@ sweep_name: pose_disagreement
 # reads 1.51, 2.58, and 6.71 px off at 60, 70, and 75 deg and flags itself spurious
 # at 65, 80, 85, 95, and 100 deg.  On this noise draw it also flags the 90 and 110 deg
 # steps; over 25 noise draws it flags the 90 deg step on 19 and the 110 deg step on
-# 17, and never the 35, 45, or 55 deg step.  The walk keeps every step.  Measured
+# 17, and the 35, 45, and 55 deg steps on none.  The walk keeps every step.  Measured
 # 2026-12-12 with the ray-cast prediction.
 base_scene: phase_sweep_irregular_body/janus_pose_disagree.yaml
 parameters: [bodies.0.nav_override.pose_euler_deg.1]

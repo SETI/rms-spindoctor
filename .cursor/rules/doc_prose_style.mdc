@@ -80,7 +80,7 @@ technique in one plain sentence and cross-reference the developer guide with
 | Do not write | Write instead | Why |
 |---|---|---|
 | "marginal frames are refused, not guessed" | "marginal frames are refused" | See the X-not-Y test below. |
-| "a refused frame is skipped, never guessed" | "a refused frame is skipped" | "X, never Y" is the same contrast. See the X-not-Y test below. |
+| "a refused frame is skipped, never guessed", "the lattice depends on the geometry, never the canvas" | "a refused frame is skipped", "the lattice depends only on the geometry" | "Never" suggests that Y happens some of the time. See the X-not-Y test below. |
 | "one kind of refusal is recorded nowhere" | "this kind of refusal is not recorded" | You cannot record something nowhere. |
 | "an image with no usable pointing" | "an image that has no usable pointing" | You cannot be *with* an absent thing. |
 | "an image the results index has no row for" | "an image that has no row in the results index" | No inverted relative clause with a stranded preposition. |
@@ -99,18 +99,20 @@ technique in one plain sentence and cross-reference the developer guide with
 
 ### The X-not-Y test
 
-Keep "X, not Y" or "X, never Y" only when **Y is something a reasonable reader
-might genuinely expect to happen**, so that ruling it out does real work. If no
-reasonable person would ever assume Y, the contrast is noise: state X alone.
+Keep "X, not Y" only when **Y is something a reasonable reader might genuinely
+expect to happen**, so that ruling it out does real work. If no reasonable person
+would ever assume Y, the contrast is noise: state X alone. Do not write "X, never
+Y" at all: "never" suggests that Y happens some of the time. Write "X, not Y" when
+Y is a real expectation, and X alone otherwise.
 
 - Keep: "the offset is measured against the furnished kernels, not against a
   fixed reference" -- a reader might well have assumed a fixed reference.
-- Keep: "the prediction is cast by rays, never drawn by the image's rasterizer"
-  -- a reader might well assume that one rasterizer draws both.
+- Keep, with "not": "the prediction is cast by rays, not drawn by the image's
+  rasterizer" -- a reader might well assume that one rasterizer draws both.
 - Delete the contrast: "marginal frames are refused, not guessed" -- nobody
   expects a guess.
 - Delete the contrast: "a refused frame is skipped, never guessed" -- nobody
-  expects a guess either.
+  expects a guess, and "never" would suggest an occasional one.
 
 ### The gate rule
 
@@ -324,7 +326,8 @@ The script cannot judge these. Read for them:
    - A sentence you have to read twice to follow.
 2. Would a user who has never seen our source understand every sentence?
 3. Is every term defined before it is used, or linked to where it is defined?
-4. For each "X, not Y" and "X, never Y": would a reasonable reader have expected Y?
+4. For each "X, not Y": would a reasonable reader have expected Y? Is there an
+   "X, never Y" (always rewrite it)?
 5. Does each command-line option say what it does, what it looks at, and how
    expensive it is?
 6. Is any passage explaining how the code works rather than what the program does?

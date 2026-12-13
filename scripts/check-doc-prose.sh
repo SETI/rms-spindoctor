@@ -612,7 +612,7 @@ if [[ $SHOW_WARNINGS -eq 1 ]]; then
     report WARNING 'possible missing Oxford comma -- check whether this is a list of three' \
         "$(hits ',\s+[^,]{3,60}\s+(and|or)\s+\w' "$PROSE_ALL" | grep -vP ',\s+(and|or)\s')"
 
-    report WARNING 'X-not-Y or X-never-Y: keep only if a reader would genuinely expect Y' \
+    report WARNING 'X-not-Y: keep only if a reader would genuinely expect Y; rewrite X-never-Y' \
         "$(hits ',\s+(not|never)\s+\w' "$PROSE_ALL")"
 
     report WARNING 'a clause after "so" that restates the obvious should be deleted' \
