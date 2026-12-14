@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -297,6 +298,36 @@ def test_a_bound_on_a_multiple_keeps_the_multiple() -> None:
     bound = sweep_accuracy.bound_from_values([0.1, 0.1], margin_floor_px=0.0, two_sided=True)
     assert bound.high == pytest.approx(0.1)
     assert bound.low == pytest.approx(0.1)
+
+
+def test_a_bound_with_no_margin_encloses_a_value_one_float_above_a_multiple() -> None:
+    """A value one float above a multiple lies inside the bound."""
+    value = 0.009000000000000001
+    bound = sweep_accuracy.bound_from_values([value] * 24, margin_floor_px=0.0, two_sided=True)
+    assert bound.high >= value
+
+
+def test_a_bound_with_no_margin_encloses_a_value_one_float_below_a_multiple() -> None:
+    """A value one float below a multiple lies inside the bound."""
+    value = math.nextafter(0.011, 0.0)
+    bound = sweep_accuracy.bound_from_values([value] * 24, margin_floor_px=0.0, two_sided=True)
+    assert bound.low is not None
+    assert bound.low <= value
+
+
+def test_an_untracked_scene_with_a_non_ascii_name_is_listed_by_its_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An untracked file with a non-ASCII name is listed as its real path."""
+    scenes = tmp_path / 'tests' / 'integration' / 'sim_scenes'
+    scenes.mkdir(parents=True)
+    (scenes / 'kept.yaml').write_text('a: 1\n')
+    git = ['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com']
+    for command in (['init', '-q'], ['add', '.'], ['commit', '-q', '-m', 'x']):
+        subprocess.run([*git, *command], cwd=tmp_path, check=True)
+    (scenes / 'café.yaml').write_text('b: 2\n')
+    monkeypatch.setattr(sim_sweep_runner, '_REPO', tmp_path)
+    assert sim_sweep_runner._untracked_inputs() == ['tests/integration/sim_scenes/café.yaml']
 
 
 def test_measure_inputs_that_are_untracked_make_the_checkout_dirty(
