@@ -9,7 +9,8 @@ This program lists the candidates from the ring geometry tables of the PDS3 volu
 ``COISS_2001`` to ``COISS_2116``.  Each table has a row for every image whose field of
 view reaches the rings, with the smallest and largest elevation of the observer above the
 ring plane at the ring points in view.  A frame is a candidate when both elevations lie
-within :data:`MAX_ELEVATION_DEG` of the plane and the frame is not one of the six.
+within :data:`MAX_ELEVATION_DEG` of the plane, the edge-on ring radii in its field of view
+overlap the main rings (:data:`MAIN_RING_KM`), and the frame is not one of the six.
 
 Candidates are grouped into observation sequences, runs of frames whose spacecraft clock
 counts are less than :data:`SEQUENCE_GAP_S` apart.  A sequence that holds one of the six
@@ -58,6 +59,10 @@ __all__ = [
 # A frame is a candidate when the observer is within this many degrees of the ring plane
 # at every ring point in view.
 MAX_ELEVATION_DEG = 0.1
+# The radii, in km, that the edge-on ring radii of a frame must overlap: the inner edge of the
+# C ring and the F ring's core, from RING_CATALOG of the edge-on tool.  A frame that looks at
+# the ring plane far from the main rings has no line to measure.
+MAIN_RING_KM = (74500.0, 140240.0)
 # Frames whose clock counts differ by less than this many seconds belong to one sequence.
 SEQUENCE_GAP_S = 3600
 # The phase bins, in degrees, and the number of sequences that each bin and face gives.
@@ -78,6 +83,8 @@ _COLUMNS = (
     'MAXIMUM_SOLAR_RING_ELEVATION',
     'MINIMUM_OBSERVER_RING_ELEVATION',
     'MAXIMUM_OBSERVER_RING_ELEVATION',
+    'MINIMUM_EDGE_ON_RING_RADIUS',
+    'MAXIMUM_EDGE_ON_RING_RADIUS',
 )
 
 
@@ -93,6 +100,7 @@ class Candidate:
         sun_elev_deg: The mean of the smallest and largest solar ring elevation.
         obs_elev_deg: The mean of the smallest and largest observer ring elevation.
         max_abs_obs_elev_deg: The larger magnitude of the two observer elevations.
+        edge_on_radius_km: The smallest and largest edge-on ring radius in the field of view.
     """
 
     frame_id: str
@@ -102,6 +110,7 @@ class Candidate:
     sun_elev_deg: float
     obs_elev_deg: float
     max_abs_obs_elev_deg: float
+    edge_on_radius_km: tuple[float, float]
 
     @property
     def lit(self) -> bool:
@@ -134,7 +143,8 @@ def parse_table(volume: str, label: str, table: str, excluded: Sequence[str]) ->
         excluded: The image IDs to leave out.
 
     Returns:
-        The frames whose observer elevations are both within :data:`MAX_ELEVATION_DEG`.
+        The frames whose observer elevations are both within :data:`MAX_ELEVATION_DEG`
+        and whose edge-on ring radii reach the main rings.
     """
     layout = _column_layout(label)
     found: list[Candidate] = []
@@ -150,6 +160,12 @@ def parse_table(volume: str, label: str, table: str, excluded: Sequence[str]) ->
         )
         worst = max(abs(low), abs(high))
         if worst > MAX_ELEVATION_DEG:
+            continue
+        radii = (
+            float(field('MINIMUM_EDGE_ON_RING_RADIUS')),
+            float(field('MAXIMUM_EDGE_ON_RING_RADIUS')),
+        )
+        if radii[1] < MAIN_RING_KM[0] or radii[0] > MAIN_RING_KM[1]:
             continue
         name = field('FILE_SPECIFICATION_NAME').strip().strip('"')
         frame_id = Path(name).stem
@@ -172,6 +188,7 @@ def parse_table(volume: str, label: str, table: str, excluded: Sequence[str]) ->
                 sun_elev_deg=0.5 * (sun_low + sun_high),
                 obs_elev_deg=0.5 * (low + high),
                 max_abs_obs_elev_deg=worst,
+                edge_on_radius_km=radii,
             )
         )
     return found

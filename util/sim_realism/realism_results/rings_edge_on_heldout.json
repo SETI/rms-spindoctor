@@ -1,134 +1,102 @@
 {
-  "candidates": 1003,
+  "candidates": 91,
   "candidates_by_phase_bin": {
-    "0-60": 305,
-    "120-150": 31,
-    "150-180": 184,
-    "60-120": 483
+    "0-60": 20,
+    "120-150": 0,
+    "150-180": 22,
+    "60-120": 49
   },
   "held_out": [
     {
-      "clock": 1516011395,
-      "frame_id": "W1516011395_1",
+      "clock": 1673422991,
+      "edge_on_radius_km": [
+        132509.455,
+        136167.367
+      ],
+      "frame_id": "N1673422991_1",
       "lit": true,
-      "max_abs_obs_elev_deg": 0.087,
-      "obs_elev_deg": -0.087,
-      "phase_deg": 36.842,
-      "sun_elev_deg": -22.31,
-      "volume": "COISS_2019"
+      "max_abs_obs_elev_deg": 0.012,
+      "obs_elev_deg": 0.012,
+      "phase_deg": 14.2725,
+      "sun_elev_deg": 9.2545,
+      "volume": "COISS_2067"
     },
     {
-      "clock": 1562041232,
-      "frame_id": "N1562041232_1",
-      "lit": true,
-      "max_abs_obs_elev_deg": 0.004,
-      "obs_elev_deg": -0.002,
-      "phase_deg": 39.1325,
-      "sun_elev_deg": -9.252,
-      "volume": "COISS_2034"
-    },
-    {
-      "clock": 1488063756,
-      "frame_id": "N1488063756_2",
-      "lit": false,
-      "max_abs_obs_elev_deg": 0.054,
-      "obs_elev_deg": 0.027,
-      "phase_deg": 43.855000000000004,
-      "sun_elev_deg": -16.5415,
-      "volume": "COISS_2009"
-    },
-    {
-      "clock": 1489427805,
-      "frame_id": "N1489427805_2",
-      "lit": false,
-      "max_abs_obs_elev_deg": 0.016,
-      "obs_elev_deg": 0.0135,
-      "phase_deg": 48.8705,
-      "sun_elev_deg": -16.820500000000003,
-      "volume": "COISS_2010"
-    },
-    {
-      "clock": 1488102547,
-      "frame_id": "N1488102547_1",
-      "lit": true,
-      "max_abs_obs_elev_deg": 0.062,
-      "obs_elev_deg": -0.034,
-      "phase_deg": 67.35400000000001,
-      "sun_elev_deg": -23.3005,
-      "volume": "COISS_2009"
-    },
-    {
-      "clock": 1488109623,
-      "frame_id": "N1488109623_1",
-      "lit": true,
-      "max_abs_obs_elev_deg": 0.064,
-      "obs_elev_deg": -0.035,
-      "phase_deg": 66.52449999999999,
-      "sun_elev_deg": -23.622,
-      "volume": "COISS_2009"
-    },
-    {
-      "clock": 1487506533,
-      "frame_id": "N1487506533_1",
-      "lit": false,
-      "max_abs_obs_elev_deg": 0.084,
-      "obs_elev_deg": 0.068,
-      "phase_deg": 84.1,
-      "sun_elev_deg": -22.607,
-      "volume": "COISS_2009"
-    },
-    {
-      "clock": 1487849018,
-      "frame_id": "N1487849018_1",
-      "lit": false,
-      "max_abs_obs_elev_deg": 0.061,
-      "obs_elev_deg": 0.0405,
-      "phase_deg": 71.3675,
-      "sun_elev_deg": -23.2655,
-      "volume": "COISS_2009"
-    },
-    {
-      "clock": 1484573247,
-      "frame_id": "N1484573247_1",
+      "clock": 1689173154,
+      "edge_on_radius_km": [
+        391.112,
+        75606.23
+      ],
+      "frame_id": "W1689173154_1",
       "lit": true,
       "max_abs_obs_elev_deg": 0.088,
-      "obs_elev_deg": -0.077,
-      "phase_deg": 132.58249999999998,
-      "sun_elev_deg": -21.0185,
-      "volume": "COISS_2008"
+      "obs_elev_deg": 0.049999999999999996,
+      "phase_deg": 10.797,
+      "sun_elev_deg": 7.808,
+      "volume": "COISS_2069"
     },
     {
-      "clock": 1526959685,
-      "frame_id": "N1526959685_1",
+      "clock": 1517620295,
+      "edge_on_radius_km": [
+        94752.454,
+        128277.807
+      ],
+      "frame_id": "N1517620295_1",
       "lit": true,
-      "max_abs_obs_elev_deg": 0.044,
-      "obs_elev_deg": -0.044,
-      "phase_deg": 137.9915,
-      "sun_elev_deg": -15.2045,
-      "volume": "COISS_2023"
+      "max_abs_obs_elev_deg": 0.018,
+      "obs_elev_deg": -0.009,
+      "phase_deg": 112.6935,
+      "sun_elev_deg": -8.3145,
+      "volume": "COISS_2020"
     },
     {
-      "clock": 1511904269,
-      "frame_id": "N1511904269_1",
-      "lit": false,
-      "max_abs_obs_elev_deg": 0.085,
-      "obs_elev_deg": 0.064,
-      "phase_deg": 123.2625,
-      "sun_elev_deg": -18.5955,
-      "volume": "COISS_2017"
+      "clock": 1517662330,
+      "edge_on_radius_km": [
+        0.18,
+        174319.189
+      ],
+      "frame_id": "W1517662330_1",
+      "lit": true,
+      "max_abs_obs_elev_deg": 0.024,
+      "obs_elev_deg": -0.0235,
+      "phase_deg": 109.9625,
+      "sun_elev_deg": -19.892,
+      "volume": "COISS_2020"
     },
     {
-      "clock": 1702369043,
-      "frame_id": "N1702369043_1",
+      "clock": 1517402228,
+      "edge_on_radius_km": [
+        1.361,
+        167000.132
+      ],
+      "frame_id": "W1517402228_1",
       "lit": false,
-      "max_abs_obs_elev_deg": 0.072,
-      "obs_elev_deg": -0.036,
-      "phase_deg": 137.6975,
-      "sun_elev_deg": 6.359999999999999,
-      "volume": "COISS_2071"
+      "max_abs_obs_elev_deg": 0.062,
+      "obs_elev_deg": 0.031,
+      "phase_deg": 114.068,
+      "sun_elev_deg": -9.036999999999999,
+      "volume": "COISS_2020"
+    },
+    {
+      "clock": 1517409908,
+      "edge_on_radius_km": [
+        23.542,
+        167442.677
+      ],
+      "frame_id": "W1517409908_1",
+      "lit": false,
+      "max_abs_obs_elev_deg": 0.07,
+      "obs_elev_deg": 0.05,
+      "phase_deg": 113.949,
+      "sun_elev_deg": -18.109,
+      "volume": "COISS_2020"
     },
     {
       "clock": 1635792613,
+      "edge_on_radius_km": [
+        94848.323,
+        97796.292
+      ],
       "frame_id": "N1635792613_1",
       "lit": false,
       "max_abs_obs_elev_deg": 0.05,
@@ -138,14 +106,18 @@
       "volume": "COISS_2058"
     },
     {
-      "clock": 1637431804,
-      "frame_id": "N1637431804_1",
+      "clock": 1652854202,
+      "edge_on_radius_km": [
+        112757.292,
+        114205.506
+      ],
+      "frame_id": "N1652854202_1",
       "lit": false,
-      "max_abs_obs_elev_deg": 0.006,
-      "obs_elev_deg": -0.0035,
-      "phase_deg": 154.856,
-      "sun_elev_deg": 0.5175,
-      "volume": "COISS_2058"
+      "max_abs_obs_elev_deg": 0.01,
+      "obs_elev_deg": -0.005,
+      "phase_deg": 156.144,
+      "sun_elev_deg": 1.643,
+      "volume": "COISS_2062"
     }
   ],
   "max_elevation_deg": 0.1,
@@ -170,16 +142,16 @@
   ],
   "rows_scanned": 405121,
   "sequence_gap_s": 3600,
-  "sequences": 112,
+  "sequences": 25,
   "sequences_by_phase_bin_and_face": {
-    "0-60 lit": 26,
-    "0-60 unlit": 11,
-    "120-150 lit": 3,
-    "120-150 unlit": 2,
+    "0-60 lit": 2,
+    "0-60 unlit": 0,
+    "120-150 lit": 0,
+    "120-150 unlit": 0,
     "150-180 lit": 1,
-    "150-180 unlit": 8,
-    "60-120 lit": 36,
-    "60-120 unlit": 25
+    "150-180 unlit": 3,
+    "60-120 lit": 13,
+    "60-120 unlit": 6
   },
   "tool": "util.sim_realism.sim_realism_rings_edge_on_heldout"
 }

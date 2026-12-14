@@ -27,6 +27,8 @@ _NAMES = (
     'MAXIMUM_SOLAR_RING_ELEVATION',
     'MINIMUM_OBSERVER_RING_ELEVATION',
     'MAXIMUM_OBSERVER_RING_ELEVATION',
+    'MINIMUM_EDGE_ON_RING_RADIUS',
+    'MAXIMUM_EDGE_ON_RING_RADIUS',
 )
 _WIDTH = 24
 _BASE = 1_500_000_000
@@ -42,9 +44,16 @@ def _label() -> str:
     return ''.join(blocks)
 
 
-def _row(name: str, phase: float, sun: float, obs_low: float, obs_high: float) -> str:
+def _row(
+    name: str,
+    phase: float,
+    sun: float,
+    obs_low: float,
+    obs_high: float,
+    radii: tuple[float, float] = (80000.0, 120000.0),
+) -> str:
     """Return a table row of a frame."""
-    values = [f'"{name}"', phase, phase, sun, sun, obs_low, obs_high]
+    values = [f'"{name}"', phase, phase, sun, sun, obs_low, obs_high, *radii]
     return ''.join(f'{v:>{_WIDTH}}' for v in values)
 
 
@@ -59,6 +68,7 @@ def _candidate(
         sun_elev_deg=sun,
         obs_elev_deg=obs,
         max_abs_obs_elev_deg=abs(obs),
+        edge_on_radius_km=(80000.0, 120000.0),
     )
 
 
@@ -72,6 +82,18 @@ def test_parse_table_keeps_a_frame_close_to_the_plane() -> None:
 def test_parse_table_drops_a_frame_far_from_the_plane() -> None:
     """A frame with one observer elevation beyond 0.1 degrees is not a candidate."""
     table = _row('N1500000000_1.LBL', 90.0, -20.0, -0.05, 0.4)
+    assert parse_table('COISS_2001', _label(), table, []) == []
+
+
+def test_parse_table_drops_a_frame_that_views_only_the_far_ring_plane() -> None:
+    """A frame whose edge-on radii lie beyond the main rings has no line to measure."""
+    table = _row('N1500000000_1.LBL', 90.0, -20.0, -0.05, 0.04, (200000.0, 300000.0))
+    assert parse_table('COISS_2001', _label(), table, []) == []
+
+
+def test_parse_table_drops_a_frame_without_edge_on_radii() -> None:
+    """A frame with the table's null radius has no line to measure."""
+    table = _row('N1500000000_1.LBL', 90.0, -20.0, -0.05, 0.04, (-999.0, -999.0))
     assert parse_table('COISS_2001', _label(), table, []) == []
 
 
