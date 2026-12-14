@@ -1,68 +1,6 @@
 {
   "candidates": 91,
-  "candidates_by_phase_bin": {
-    "0-60": 20,
-    "120-150": 0,
-    "150-180": 22,
-    "60-120": 49
-  },
   "held_out": [
-    {
-      "clock": 1673422991,
-      "edge_on_radius_km": [
-        132509.455,
-        136167.367
-      ],
-      "frame_id": "N1673422991_1",
-      "lit": true,
-      "max_abs_obs_elev_deg": 0.012,
-      "obs_elev_deg": 0.012,
-      "phase_deg": 14.2725,
-      "sun_elev_deg": 9.2545,
-      "volume": "COISS_2067"
-    },
-    {
-      "clock": 1689173154,
-      "edge_on_radius_km": [
-        391.112,
-        75606.23
-      ],
-      "frame_id": "W1689173154_1",
-      "lit": true,
-      "max_abs_obs_elev_deg": 0.088,
-      "obs_elev_deg": 0.049999999999999996,
-      "phase_deg": 10.797,
-      "sun_elev_deg": 7.808,
-      "volume": "COISS_2069"
-    },
-    {
-      "clock": 1517620295,
-      "edge_on_radius_km": [
-        94752.454,
-        128277.807
-      ],
-      "frame_id": "N1517620295_1",
-      "lit": true,
-      "max_abs_obs_elev_deg": 0.018,
-      "obs_elev_deg": -0.009,
-      "phase_deg": 112.6935,
-      "sun_elev_deg": -8.3145,
-      "volume": "COISS_2020"
-    },
-    {
-      "clock": 1517662330,
-      "edge_on_radius_km": [
-        0.18,
-        174319.189
-      ],
-      "frame_id": "W1517662330_1",
-      "lit": true,
-      "max_abs_obs_elev_deg": 0.024,
-      "obs_elev_deg": -0.0235,
-      "phase_deg": 109.9625,
-      "sun_elev_deg": -19.892,
-      "volume": "COISS_2020"
-    },
     {
       "clock": 1517402228,
       "edge_on_radius_km": [
@@ -78,80 +16,526 @@
       "volume": "COISS_2020"
     },
     {
-      "clock": 1517409908,
+      "clock": 1517462085,
       "edge_on_radius_km": [
-        23.542,
-        167442.677
+        31548.906,
+        343835.137
       ],
-      "frame_id": "W1517409908_1",
+      "frame_id": "W1517462085_1",
       "lit": false,
-      "max_abs_obs_elev_deg": 0.07,
-      "obs_elev_deg": 0.05,
-      "phase_deg": 113.949,
-      "sun_elev_deg": -18.109,
+      "max_abs_obs_elev_deg": 0.043,
+      "obs_elev_deg": 0.0215,
+      "phase_deg": 116.3435,
+      "sun_elev_deg": -8.788499999999999,
       "volume": "COISS_2020"
     },
     {
-      "clock": 1635792613,
+      "clock": 1517670010,
       "edge_on_radius_km": [
-        94848.323,
-        97796.292
+        0.153,
+        174401.15
       ],
-      "frame_id": "N1635792613_1",
-      "lit": false,
-      "max_abs_obs_elev_deg": 0.05,
-      "obs_elev_deg": -0.0305,
-      "phase_deg": 172.156,
-      "sun_elev_deg": 1.1885,
-      "volume": "COISS_2058"
+      "frame_id": "W1517670010_1",
+      "lit": true,
+      "max_abs_obs_elev_deg": 0.047,
+      "obs_elev_deg": -0.0375,
+      "phase_deg": 109.8615,
+      "sun_elev_deg": -19.505000000000003,
+      "volume": "COISS_2020"
     },
     {
-      "clock": 1652854202,
+      "clock": 1517750531,
       "edge_on_radius_km": [
-        112757.292,
-        114205.506
+        10.302,
+        175409.058
       ],
-      "frame_id": "N1652854202_1",
+      "frame_id": "W1517750531_1",
+      "lit": true,
+      "max_abs_obs_elev_deg": 0.053,
+      "obs_elev_deg": -0.038,
+      "phase_deg": 108.6155,
+      "sun_elev_deg": -18.2545,
+      "volume": "COISS_2020"
+    },
+    {
+      "clock": 1517781251,
+      "edge_on_radius_km": [
+        172.342,
+        175892.818
+      ],
+      "frame_id": "W1517781251_1",
+      "lit": true,
+      "max_abs_obs_elev_deg": 0.08,
+      "obs_elev_deg": -0.05,
+      "phase_deg": 108.14500000000001,
+      "sun_elev_deg": -17.1505,
+      "volume": "COISS_2020"
+    },
+    {
+      "clock": 1517833331,
+      "edge_on_radius_km": [
+        0.129,
+        175958.323
+      ],
+      "frame_id": "W1517833331_1",
+      "lit": true,
+      "max_abs_obs_elev_deg": 0.096,
+      "obs_elev_deg": -0.07150000000000001,
+      "phase_deg": 107.358,
+      "sun_elev_deg": -19.3365,
+      "volume": "COISS_2020"
+    },
+    {
+      "clock": 1520963744,
+      "edge_on_radius_km": [
+        63444.118,
+        80252.711
+      ],
+      "frame_id": "N1520963744_1",
+      "lit": true,
+      "max_abs_obs_elev_deg": 0.087,
+      "obs_elev_deg": -0.0435,
+      "phase_deg": 112.38499999999999,
+      "sun_elev_deg": -9.461,
+      "volume": "COISS_2021"
+    },
+    {
+      "clock": 1652854416,
+      "edge_on_radius_km": [
+        116017.084,
+        117444.791
+      ],
+      "frame_id": "N1652854416_1",
       "lit": false,
-      "max_abs_obs_elev_deg": 0.01,
-      "obs_elev_deg": -0.005,
-      "phase_deg": 156.144,
-      "sun_elev_deg": 1.643,
+      "max_abs_obs_elev_deg": 0.058,
+      "obs_elev_deg": -0.029500000000000002,
+      "phase_deg": 156.398,
+      "sun_elev_deg": 2.5969999999999995,
       "volume": "COISS_2062"
     }
   ],
-  "max_elevation_deg": 0.1,
-  "per_bin": 2,
-  "phase_bins_deg": [
-    [
-      0.0,
-      60.0
-    ],
-    [
-      60.0,
-      120.0
-    ],
-    [
-      120.0,
-      150.0
-    ],
-    [
-      150.0,
-      180.0
-    ]
+  "held_out_size": 8,
+  "high_phase_deg": 160.0,
+  "left_out": [
+    {
+      "frame_id": "W1517409908_1",
+      "phase_deg": 113.949,
+      "reason": "the 8 chosen frames spread the phase angles more widely"
+    },
+    {
+      "frame_id": "W1517417588_1",
+      "phase_deg": 113.80799999999999,
+      "reason": "the 8 chosen frames spread the phase angles more widely"
+    },
+    {
+      "frame_id": "N1517460199_1",
+      "phase_deg": 114.7505,
+      "reason": "W1517462085_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "N1517460232_1",
+      "phase_deg": 114.7485,
+      "reason": "W1517462085_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "N1517460802_1",
+      "phase_deg": 112.082,
+      "reason": "W1517462085_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "N1517461639_1",
+      "phase_deg": 115.645,
+      "reason": "W1517462085_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517462029_1",
+      "phase_deg": 116.3475,
+      "reason": "W1517462085_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517462959_1",
+      "phase_deg": 111.14150000000001,
+      "reason": "W1517462085_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517463015_1",
+      "phase_deg": 111.13550000000001,
+      "reason": "W1517462085_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517463889_1",
+      "phase_deg": 116.31299999999999,
+      "reason": "W1517462085_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517463945_1",
+      "phase_deg": 116.31299999999999,
+      "reason": "W1517462085_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517464819_1",
+      "phase_deg": 111.1195,
+      "reason": "W1517462085_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "N1517518237_1",
+      "phase_deg": 114.25450000000001,
+      "reason": "its sequence holds or lies within an hour of the six frames"
+    },
+    {
+      "frame_id": "N1517519209_1",
+      "phase_deg": 111.3655,
+      "reason": "its sequence holds or lies within an hour of the six frames"
+    },
+    {
+      "frame_id": "N1517519482_1",
+      "phase_deg": 110.951,
+      "reason": "its sequence holds or lies within an hour of the six frames"
+    },
+    {
+      "frame_id": "N1517573524_1",
+      "phase_deg": 110.37950000000001,
+      "reason": "its sequence holds or lies within an hour of the six frames"
+    },
+    {
+      "frame_id": "N1517574832_1",
+      "phase_deg": 113.16499999999999,
+      "reason": "its sequence holds or lies within an hour of the six frames"
+    },
+    {
+      "frame_id": "N1517620295_1",
+      "phase_deg": 112.6935,
+      "reason": "the 8 chosen frames spread the phase angles more widely"
+    },
+    {
+      "frame_id": "N1517620328_1",
+      "phase_deg": 112.6935,
+      "reason": "N1517620295_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "N1517621240_1",
+      "phase_deg": 109.8675,
+      "reason": "N1517620295_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "N1517621273_1",
+      "phase_deg": 109.859,
+      "reason": "N1517620295_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "N1517659340_1",
+      "phase_deg": 108.5995,
+      "reason": "W1517662330_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "N1517659373_1",
+      "phase_deg": 108.5995,
+      "reason": "W1517662330_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517662330_1",
+      "phase_deg": 109.9625,
+      "reason": "the 8 chosen frames spread the phase angles more widely"
+    },
+    {
+      "frame_id": "W1517677690_1",
+      "phase_deg": 109.745,
+      "reason": "the 8 chosen frames spread the phase angles more widely"
+    },
+    {
+      "frame_id": "W1517685370_1",
+      "phase_deg": 109.6285,
+      "reason": "the 8 chosen frames spread the phase angles more widely"
+    },
+    {
+      "frame_id": "W1517693050_1",
+      "phase_deg": 109.506,
+      "reason": "the 8 chosen frames spread the phase angles more widely"
+    },
+    {
+      "frame_id": "N1517745834_1",
+      "phase_deg": 110.207,
+      "reason": "W1517750531_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "N1517745981_1",
+      "phase_deg": 110.455,
+      "reason": "W1517750531_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "N1517746014_1",
+      "phase_deg": 110.443,
+      "reason": "W1517750531_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "N1517746194_1",
+      "phase_deg": 110.7155,
+      "reason": "W1517750531_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517746971_1",
+      "phase_deg": 106.7175,
+      "reason": "W1517750531_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517747027_1",
+      "phase_deg": 106.7175,
+      "reason": "W1517750531_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517747477_1",
+      "phase_deg": 111.79050000000001,
+      "reason": "W1517750531_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517747871_1",
+      "phase_deg": 106.701,
+      "reason": "W1517750531_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517747927_1",
+      "phase_deg": 106.701,
+      "reason": "W1517750531_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517748321_1",
+      "phase_deg": 111.777,
+      "reason": "W1517750531_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517748377_1",
+      "phase_deg": 111.777,
+      "reason": "W1517750531_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1517758211_1",
+      "phase_deg": 108.496,
+      "reason": "the 8 chosen frames spread the phase angles more widely"
+    },
+    {
+      "frame_id": "W1517765891_1",
+      "phase_deg": 108.38,
+      "reason": "the 8 chosen frames spread the phase angles more widely"
+    },
+    {
+      "frame_id": "W1517773571_1",
+      "phase_deg": 108.27,
+      "reason": "the 8 chosen frames spread the phase angles more widely"
+    },
+    {
+      "frame_id": "N1520963711_1",
+      "phase_deg": 112.3785,
+      "reason": "N1520963744_1 lies nearer the plane in its sequence"
+    },
+    {
+      "frame_id": "W1635781254_1",
+      "phase_deg": 173.8315,
+      "reason": "its sequence holds or lies within an hour of the six frames"
+    },
+    {
+      "frame_id": "N1635781315_1",
+      "phase_deg": 175.35,
+      "reason": "its sequence holds or lies within an hour of the six frames"
+    },
+    {
+      "frame_id": "N1635781348_1",
+      "phase_deg": 175.36950000000002,
+      "reason": "its sequence holds or lies within an hour of the six frames"
+    },
+    {
+      "frame_id": "N1635781381_1",
+      "phase_deg": 175.39249999999998,
+      "reason": "its sequence holds or lies within an hour of the six frames"
+    },
+    {
+      "frame_id": "N1635792443_1",
+      "phase_deg": 172.37099999999998,
+      "reason": "N1635792443_1: the predicted ring line passes 108 px outside the frame"
+    },
+    {
+      "frame_id": "N1635792541_1",
+      "phase_deg": 172.24,
+      "reason": "N1635792541_1: the predicted ring line passes 95 px outside the frame"
+    },
+    {
+      "frame_id": "N1635792613_1",
+      "phase_deg": 172.156,
+      "reason": "N1635792613_1: the predicted ring line passes 97 px outside the frame"
+    },
+    {
+      "frame_id": "N1635792851_1",
+      "phase_deg": 171.9045,
+      "reason": "N1635792851_1: the predicted ring line passes 91 px outside the frame"
+    },
+    {
+      "frame_id": "N1635792993_1",
+      "phase_deg": 171.6815,
+      "reason": "N1635792993_1: the predicted ring line passes 87 px outside the frame"
+    },
+    {
+      "frame_id": "N1635793087_1",
+      "phase_deg": 171.536,
+      "reason": "N1635793087_1: the predicted ring line passes 86 px outside the frame"
+    },
+    {
+      "frame_id": "N1635793165_1",
+      "phase_deg": 171.42000000000002,
+      "reason": "N1635793165_1: the predicted ring line passes 83 px outside the frame"
+    },
+    {
+      "frame_id": "N1635793259_1",
+      "phase_deg": 171.3075,
+      "reason": "N1635793259_1: the predicted ring line passes 85 px outside the frame"
+    },
+    {
+      "frame_id": "N1635793337_1",
+      "phase_deg": 171.19549999999998,
+      "reason": "N1635793337_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1635793575_1",
+      "phase_deg": 170.989,
+      "reason": "N1635793575_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1635793717_1",
+      "phase_deg": 170.7305,
+      "reason": "N1635793717_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1652854202_1",
+      "phase_deg": 156.144,
+      "reason": "N1652854202_1: the predicted ring line passes 94 px outside the frame"
+    },
+    {
+      "frame_id": "N1652854309_1",
+      "phase_deg": 156.268,
+      "reason": "N1652854309_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1673422528_1",
+      "phase_deg": 14.8025,
+      "reason": "N1673422528_1: the predicted ring line passes 145 px outside the frame"
+    },
+    {
+      "frame_id": "N1673422583_1",
+      "phase_deg": 14.806999999999999,
+      "reason": "N1673422583_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1673422600_1",
+      "phase_deg": 14.806999999999999,
+      "reason": "N1673422600_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1673422617_1",
+      "phase_deg": 14.805,
+      "reason": "N1673422617_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1673422729_1",
+      "phase_deg": 14.534500000000001,
+      "reason": "N1673422729_1: the predicted ring line passes 159 px outside the frame"
+    },
+    {
+      "frame_id": "N1673422784_1",
+      "phase_deg": 14.5395,
+      "reason": "N1673422784_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1673422801_1",
+      "phase_deg": 14.535499999999999,
+      "reason": "N1673422801_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1673422818_1",
+      "phase_deg": 14.5365,
+      "reason": "N1673422818_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1673422974_1",
+      "phase_deg": 14.2725,
+      "reason": "N1673422974_1: the predicted ring line passes 81 px outside the frame"
+    },
+    {
+      "frame_id": "N1673422991_1",
+      "phase_deg": 14.2725,
+      "reason": "N1673422991_1: the predicted ring line passes 81 px outside the frame"
+    },
+    {
+      "frame_id": "N1673423008_1",
+      "phase_deg": 14.2735,
+      "reason": "N1673423008_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "W1689173154_1",
+      "phase_deg": 10.797,
+      "reason": "W1689173154_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "W1689173171_1",
+      "phase_deg": 10.798,
+      "reason": "W1689173171_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "W1689173188_1",
+      "phase_deg": 10.798,
+      "reason": "W1689173188_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "W1689173205_1",
+      "phase_deg": 10.79,
+      "reason": "W1689173205_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "W1689173222_1",
+      "phase_deg": 10.8,
+      "reason": "W1689173222_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "W1689173239_1",
+      "phase_deg": 10.8005,
+      "reason": "W1689173239_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "W1689173256_1",
+      "phase_deg": 10.7915,
+      "reason": "W1689173256_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "W1689173274_1",
+      "phase_deg": 10.8025,
+      "reason": "W1689173274_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "W1689173292_1",
+      "phase_deg": 10.793500000000002,
+      "reason": "W1689173292_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1807695327_1",
+      "phase_deg": 155.481,
+      "reason": "N1807695327_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1807695787_1",
+      "phase_deg": 155.49599999999998,
+      "reason": "N1807695787_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1807695984_1",
+      "phase_deg": 155.49599999999998,
+      "reason": "N1807695984_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1807696017_1",
+      "phase_deg": 155.4965,
+      "reason": "N1807696017_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    }
   ],
+  "max_elevation_deg": 0.1,
   "rows_scanned": 405121,
   "sequence_gap_s": 3600,
   "sequences": 25,
-  "sequences_by_phase_bin_and_face": {
-    "0-60 lit": 2,
-    "0-60 unlit": 0,
-    "120-150 lit": 0,
-    "120-150 unlit": 0,
-    "150-180 lit": 1,
-    "150-180 unlit": 3,
-    "60-120 lit": 13,
-    "60-120 unlit": 6
-  },
   "tool": "util.sim_realism.sim_realism_rings_edge_on_heldout"
 }
