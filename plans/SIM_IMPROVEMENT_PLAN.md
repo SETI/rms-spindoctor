@@ -465,7 +465,7 @@ gap affects, from the critique's population counts.
 | #909 | **Done (PRs #1494 and #1517): simulated rings are placed in kilometers from the ring catalog, and pixel scenes render the same; PR #1517 holds perspective, thickness, and the part 1 follow-ups.** Rings in pixels, orthographic, no thickness; add kilometer radii, perspective, and the catalog, keeping the pixel-unit mode |
 | #910 | **Done (PR #1560).** Ring envelopes, arcs, per-feature azimuthal structure, and withheld shapes past mode 1 |
 | #1581 | **Closed (PR #1601; operator 2026-12-13).** Ring arcs, clumps, kinks, and per-feature brightness; #1613 holds the rest |
-| #1613 | **Open, ready as PR #1621 (Priority 3 Important).** Withhold ring shapes past mode 1 |
+| #1613 | **Done (PR #1621).** Withhold ring shapes past mode 1 |
 | #1631 | **Open, queued (Priority 3 Important); split from #1613.** Draw the F-ring distractor beside the A ring edge |
 | #1018 | **Open (Priority 3 Important); after #1606 and #1521.** Split the ring renderer into named steps (the radiance stage split is done, PR #1496) |
 
