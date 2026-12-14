@@ -5301,7 +5301,8 @@ R / (2 * focal))`` between the two views reaches half of a fine pixel of its dra
 ``R`` is the object's largest reach, ``theta`` is the angle of its center off the optical
 axis, and the fine pixel is the anti-aliasing supersample. A body in perspective is seen by
 a pinhole camera one focal length from its center. A ring system without ``range_km`` is
-always drawn orthographically.
+always drawn orthographically. A scene that asks for ``orthographic`` draws a ring system
+with ``range_km`` orthographically as well.
 
 The navigator's predicted outline of a simulated body is drawn through the same view. The
 observation supplies the focal length from the frame's plate scale, as a real frame does,

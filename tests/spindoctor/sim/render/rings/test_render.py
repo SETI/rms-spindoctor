@@ -702,9 +702,8 @@ def test_the_planet_shadow_darkens_a_moonlet_in_it() -> None:
 
 def _scene(**extra: Any) -> dict[str, Any]:
     """A minimal noiseless 96x96 scene."""
-    return validate_sim_params(
-        frame_scene(size=96, seed=3, exposure_sec=1.0, camera_projection='perspective', **extra)
-    )
+    keys: dict[str, Any] = {'camera_projection': 'perspective', **extra}
+    return validate_sim_params(frame_scene(size=96, seed=3, exposure_sec=1.0, **keys))
 
 
 def _body_at_center(range_km: float) -> dict[str, Any]:
@@ -832,6 +831,25 @@ def test_planted_offset_translates_the_ring_system() -> None:
     base, _m0 = render_scene(_scene(ring_system=ring_system))
     shifted, _m1 = render_scene(_scene(ring_system=ring_system, offset_v=5.0, offset_u=-3.0))
     np.testing.assert_allclose(shifted[5:, :-3], base[: 96 - 5, 3:], atol=1e-12)
+
+
+def test_a_ranged_ring_system_forced_orthographic_is_drawn_as_one_without_a_range() -> None:
+    """An orthographic scene draws a ranged ring system as a system with no range is drawn.
+
+    A ranged system is drawn in perspective whenever the scene does not ask for the
+    orthographic view, so forcing that view moves it.  The camera is near enough that the
+    two views differ.
+    """
+    near = {'sky_pixel_scale_arcsec': 2000.0}
+    ranged = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=35.0, node=10.0, range_km=1.0e6)
+    plain = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=35.0, node=10.0)
+    orthographic, _ = render_scene(
+        _scene(ring_system=ranged, detector=near, camera_projection='orthographic')
+    )
+    perspective, _ = render_scene(_scene(ring_system=ranged, detector=near))
+    without_range, _ = render_scene(_scene(ring_system=plain, detector=near))
+    np.testing.assert_array_equal(orthographic, without_range)
+    assert not np.array_equal(orthographic, perspective)
 
 
 def test_oversampled_interior_matches_detector_grid_render() -> None:
