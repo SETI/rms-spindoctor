@@ -1796,26 +1796,29 @@ body law rests on these frames (see :ref:`sim-photometric-laws`).
 
 **Filters in the filter survey.** The filter survey (see :ref:`sim-realism-filter-survey`,
 with its results in the :ref:`simulator report <sim-realism-filter-results>`) measured
-calibrated frames of both cameras outside the cohort, with the pointing taken from each frame. Its reference filter
-is ``CL1+CL2``.
+calibrated frames of both cameras outside the cohort, with the pointing taken from each frame.
+Its reference filter is ``CL1+CL2``.
 
-*Narrow angle.* Of 230 moon frames, 156 gave a measurement (160 discs on 146 frames,
-counting the cohort's). The fitted exponents scatter by 0.040 from frame to frame, and
-rise by 0.0031 per degree of phase. Of 30 filters, 27 had 3 or more frames and 2 or more
-bodies, and so an exponent offset from ``CL1+CL2``; 26 of them have an error. The offsets run from
--0.052 (``UV1+CL2``) to +0.087 (``IR4+IR3``); only ``IR4+IR3`` lies beyond 3 errors of
-zero. Of 220 Saturn and Jupiter frames, 97 gave a measurement. Saturn's bands have a best
-wavenumber of 4 to 8 and an amplitude of 0.041 to 0.183 at that wavenumber, over 14 filters
+*Narrow angle.* Of 271 moon frames, 181 gave a measurement (164 discs on 159 frames,
+counting the cohort's). The fitted exponents scatter by 0.036 from frame to frame, and
+rise by 0.0031 per degree of phase. Of 38 filters, 33 had 3 or more frames and 2 or more
+bodies, and so an exponent offset from ``CL1+CL2``. All of them have an error. The offsets run from
+-0.051 (``UV1+CL2``) to +0.086 (``IR4+IR3``). Only ``IR4+IR3`` lies beyond 3 errors of
+zero.
+Of 254 Saturn and Jupiter frames, 103 gave a measurement. Saturn's bands have a best
+wavenumber of 3 to 8 and an amplitude of 0.041 to 0.384 at that wavenumber, over 15 filters
 measured on 3 or more frames. Jupiter's have a best wavenumber of 11 to 15 and an amplitude of 0.057 to
 0.098, over 4 filters. The record gives each filter's values.
 
-*Wide angle.* Of 54 moon frames, 44 gave a measurement (43 discs on 41 frames). The
-exponents scatter by 0.034 from frame to frame and rise by 0.0028 per degree of phase.
-Of 9 filters, 5 had 3 or more frames and 2 or more bodies, and their offsets from
-``CL1+CL2`` are all positive, from +0.026 to +0.044, with errors of 0.029 to 0.033 for four of the five.
-Of 96 Saturn frames, 19 gave a measurement. Four filters were measured on 3 or more frames; their
-best wavenumber is 1 to 10 and their amplitude at it 0.041 to 0.068. Five of the 19 frames fit best at a
-wavenumber of 1 (a north-south trend) or 2 (a pole-to-equator trend).
+*Wide angle.* Of 63 moon frames, 50 gave a measurement (35 discs on 33 frames). The
+exponents scatter by 0.036 from frame to frame and rise by 0.0031 per degree of phase.
+Of 13 filters, 6 had 3 or more frames and 2 or more bodies. Their offsets from
+``CL1+CL2`` run from -0.005 to +0.043, with errors of 0.035 to 0.098 for 4 of the 6.
+Of 168 Saturn frames, 35 gave a measurement. Of those, 6 filters were measured on 3 or more frames. Their
+best wavenumber is 1 to 10 and their amplitude at it 0.041 to 0.079.
+Of the 35 frames, 10 fit best at a wavenumber of 1 (a north-south trend) or 2 (a pole-to-equator trend).
+In all, 11 fit best at 1 to 4. For frames whose best wavenumber is 1 to 4, read the amplitude with the falloff
+error of the band fit in the :ref:`simulator report <sim-realism-filter-band-limit>`.
 
 **Iapetus in the photometric-law study.** The study measures Iapetus over a cap inside
 each of its two terrains (see :ref:`sim-realism-law-study`). Of the cohort's three

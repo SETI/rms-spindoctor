@@ -757,8 +757,8 @@ study by filter, and none of Saturn or Jupiter.  The filter survey
 (:ref:`sim-realism-filter-survey`) measures two filter effects on calibrated Cassini
 frames from the holdings instead: how a moon disc's fitted Minnaert exponent changes with
 the filter, and how strongly the latitude bands of Saturn and Jupiter show in each filter.
-It selected 600 frames, 284 of Saturn's moons and 316 of the two planets, and measured
-316 of them.  The other 284 could not be measured.  By camera and kind:
+It selected 756 frames, 334 of Saturn's moons and 422 of the two planets, and measured
+369 of them.  The other 387 could not be measured.  By camera and kind:
 
 .. list-table:: Frames selected and measured
    :header-rows: 1
@@ -769,25 +769,25 @@ It selected 600 frames, 284 of Saturn's moons and 316 of the two planets, and me
      - Measured
      - Not measured
    * - Narrow angle, moons
-     - 230
-     - 156
-     - 74
+     - 271
+     - 181
+     - 90
    * - Wide angle, moons
-     - 54
-     - 44
-     - 10
+     - 63
+     - 50
+     - 13
    * - Narrow angle, Saturn and Jupiter
-     - 220
-     - 97
-     - 123
+     - 254
+     - 103
+     - 151
    * - Wide angle, Saturn
-     - 96
-     - 19
-     - 77
+     - 168
+     - 35
+     - 133
 
 The reasons, from the record's status of each frame:
 
-.. list-table:: Why 284 frames could not be measured
+.. list-table:: Why 387 frames could not be measured
    :header-rows: 1
    :widths: 46 18 18 18
 
@@ -795,41 +795,47 @@ The reasons, from the record's status of each frame:
      - Narrow angle
      - Wide angle
      - Total
-   * - Moons: the frame's best correlation with the predicted limb was under 0.5, so
-       the pointing is unknown
-     - 57
+   * - Moons: the frame's best correlation with the predicted limb was under 0.5, so the pointing is unknown
+     - 63
      - 8
-     - 65
+     - 71
    * - Moons: none in view at the nominal pointing
      - 17
      - 2
      - 19
+   * - Moons: no disc passed the law study's disc selection
+     - 10
+     - 3
+     - 13
    * - Planets: best correlation under 0.5
-     - 121
-     - 75
-     - 196
+     - 149
+     - 129
+     - 278
    * - Planets: too few usable pixels
      - 2
-     - 2
      - 4
+     - 6
 
-Of the 261 frames refused for their correlation, the best correlation ranged from 0.00
-to 0.50.  A frame that cannot be measured is left out, so a filter whose frames
-failed more often is measured on fewer frames, and the tables below give the frames that
+Of the 13 moon frames whose discs all failed the selection, 8 had a disc clipped at the camera's full scale, 1 had too little of the lit area in the frame, 2 showed a disc too small to fit, 1 had too few lit pixels clear of the limb and the terminator, and 1 showed a body too irregular for a spherical twin.
+
+Of the 349 frames refused for their correlation, the best correlation ranged from 0.00
+to 0.50.  A frame that cannot be measured is left out.  A filter whose frames
+failed more often is measured on fewer frames.  The tables below give the frames that
 were measured.  The survey took pointing from the frame itself, because a frame outside
 the library lacks a verified pointing.  The planet frames fail this step most often.  The Saturn
-frames that pass peak at a median correlation of 0.59, and the Jupiter frames at 0.63.  The tables give
-only filters measurable at 3 or more frames, and an offset also needs 2 or more bodies; a
-filter below a threshold is named under its table without a value.
+frames that pass peak at a median correlation of 0.60.  The Jupiter frames peak at 0.63.
+The tables give only filters measured on 3 or more frames.  An offset also needs 2 or more
+bodies.  A filter below a threshold is listed under its table without a value.
 
 *Limb darkening.*  Each fitted exponent is modeled as the level of its body, plus one
 slope in phase shared by the bodies, plus an offset of its filter from ``CL1+CL2``.  A
 positive offset is a larger exponent, which is a disc whose brightness falls more steeply
-toward the limb.  The narrow-angle fit holds 160 discs on 146 frames.  The frame-to-frame scatter of
-an exponent is 0.040, and the shared slope is 0.0031 per degree of phase with an error of
-0.0003.  The body levels are 0.59 (Dione), 0.62 (Enceladus), 0.56 (the dark terrain of
-Iapetus), 0.60 (Mimas), 0.57 (Rhea), and 0.60 (Tethys); the bright terrain of Iapetus is left out, because
-the reference filter shows none of its discs.
+toward the limb.
+
+The narrow-angle fit holds 164 discs on 159 frames.  The frame-to-frame scatter of
+an exponent is 0.036.  The shared slope is 0.0031 per degree of phase with an error of
+0.0003.  The body levels are 0.59 (Dione), 0.62 (Enceladus), 0.56 (the dark terrain of Iapetus), 0.60 (Mimas), 0.57 (Rhea), and 0.60 (Tethys).
+The bright terrain of iapetus is left out because the reference filter shows none of its discs.
 
 .. list-table:: Narrow angle camera: Minnaert exponent offset from ``CL1+CL2``
    :header-rows: 1
@@ -844,31 +850,31 @@ the reference filter shows none of its discs.
      - 6
      - 6
      - -0.027
-     - 0.025
+     - 0.026
    * - ``BL1+GRN``
      - 4
      - 4
      - -0.011
      - 0.016
    * - ``CL1+BL2``
-     - 6
+     - 5
      - 5
      - 0.001
-     - 0.022
+     - 0.025
    * - ``CL1+CB2``
-     - 5
+     - 4
      - 3
      - 0.016
      - 0.038
    * - ``CL1+CB3``
-     - 7
+     - 6
      - 4
      - 0.004
-     - 0.022
+     - 0.021
    * - ``CL1+GRN``
      - 4
      - 3
-     - -0.018
+     - -0.016
      - 0.015
    * - ``CL1+IR1``
      - 5
@@ -878,114 +884,142 @@ the reference filter shows none of its discs.
    * - ``CL1+IR3``
      - 6
      - 4
-     - 0.000
-     - 0.017
+     - 0.002
+     - 0.016
    * - ``CL1+MT1``
-     - 5
+     - 4
      - 4
      - -0.004
-     - 0.039
+     - 0.038
    * - ``CL1+MT2``
-     - 4
+     - 3
      - 3
      - 0.046
-     - 0.023
+     - 0.020
    * - ``CL1+MT3``
-     - 5
+     - 4
      - 2
-     - 0.008
+     - 0.009
      - 0.029
    * - ``CL1+UV3``
-     - 6
      - 5
-     - -0.024
+     - 5
+     - -0.022
      - 0.015
    * - ``HAL+CL2``
-     - 4
+     - 3
      - 3
      - 0.030
-     - 0.030
+     - 0.031
    * - ``IR2+CL2``
      - 3
      - 3
      - 0.017
      - 0.015
    * - ``IR2+IR1``
-     - 5
      - 4
-     - 0.004
-     - 0.021
+     - 4
+     - 0.003
+     - 0.022
    * - ``IR2+IR3``
-     - 5
+     - 4
      - 4
      - 0.067
-     - 0.038
+     - 0.037
    * - ``IR4+CL2``
      - 3
      - 3
-     - 0.029
+     - 0.028
      - 0.015
    * - ``IR4+IR3``
-     - 5
      - 4
-     - 0.087
+     - 4
+     - 0.086
      - 0.022
+   * - ``P0+GRN``
+     - 5
+     - 5
+     - -0.006
+     - 0.015
+   * - ``P0+MT2``
+     - 5
+     - 5
+     - 0.010
+     - 0.016
+   * - ``P0+UV3``
+     - 5
+     - 5
+     - -0.013
+     - 0.015
+   * - ``P120+GRN``
+     - 5
+     - 5
+     - -0.006
+     - 0.015
+   * - ``P120+MT2``
+     - 6
+     - 6
+     - 0.011
+     - 0.015
+   * - ``P120+UV3``
+     - 5
+     - 5
+     - -0.014
+     - 0.015
    * - ``P60+GRN``
      - 6
      - 6
-     - -0.005
+     - -0.004
      - 0.014
    * - ``P60+MT2``
      - 5
      - 5
-     - 0.007
-     - 0.017
+     - 0.009
+     - 0.016
    * - ``P60+UV3``
      - 5
      - 5
-     - -0.015
+     - -0.014
      - 0.015
    * - ``RED+CL2``
      - 3
      - 3
      - 0.023
-     - --
+     - 0.023
    * - ``RED+GRN``
-     - 5
+     - 4
      - 4
      - -0.004
-     - 0.016
+     - 0.015
    * - ``RED+IR1``
-     - 4
+     - 3
      - 3
      - 0.016
      - 0.032
    * - ``UV1+CL2``
      - 5
      - 5
-     - -0.052
-     - 0.027
+     - -0.051
+     - 0.026
    * - ``UV2+CL2``
      - 5
      - 5
-     - -0.033
-     - 0.025
+     - -0.032
+     - 0.024
    * - ``UV2+UV3``
      - 5
      - 5
      - -0.017
      - 0.018
 
-A blank error marks an offset whose resamples were too few to give one (``RED+CL2``).  The
-narrow-angle filters without a value are ``CL1+CB1`` (2 frames, 2 bodies); ``P120+MT2`` (1
-frame, 1 body); ``P60+CL2`` (2 frames, 1 body).  Of the 26 offsets with an error, one lies
-beyond 3 errors of zero: ``IR4+IR3`` at 0.087 with an error of 0.022.  Four more
-(``CL1+MT2``, ``UV1+CL2``, ``IR4+CL2``, and ``IR2+IR3``) lie between 1.8 and 2.0 errors of
-zero, and the rest are within 1.6 errors.
+The narrow-angle filters without a value are ``CL1+CB1`` (2 frames, 2 bodies), ``P0+CL2`` (2 frames, 1 body), ``P0+IR3`` (1 frame, 1 body), ``P120+CL2`` (2 frames, 1 body), and ``P60+CL2`` (2 frames, 1 body).
+Of the 33 offsets with an error, one lies beyond 3 errors of zero: ``IR4+IR3`` at 0.086 with an error of 0.022.
+Five more (``CL1+MT2``, ``UV1+CL2``, ``IR4+CL2``, ``IR2+IR3``, and ``CL1+UV3``) lie between 1.5 and 2.3 errors of
+zero.  The rest are within 1.3 errors.
 
-The wide-angle fit holds 43 discs on 41 frames, with a scatter of 0.034 and a slope of
-0.0028 per degree with an error of 0.0009.  Its body levels are 0.55 (Dione), 0.63
-(Enceladus), 0.57 (Mimas), 0.54 (Rhea), and 0.61 (Tethys).
+
+The wide-angle fit holds 35 discs on 33 frames, with a scatter of 0.036 and a slope of
+0.0031 per degree with an error of 0.0022.  Its body levels are 0.53 (Dione), 0.62 (Enceladus), 0.57 (Mimas), 0.54 (Rhea), and 0.59 (Tethys).
 
 .. list-table:: Wide angle camera: Minnaert exponent offset from ``CL1+CL2``
    :header-rows: 1
@@ -999,33 +1033,38 @@ The wide-angle fit holds 43 discs on 41 frames, with a scatter of 0.034 and a sl
    * - ``CL1+BL1``
      - 6
      - 5
-     - 0.031
-     - 0.032
+     - 0.029
+     - 0.067
    * - ``CL1+GRN``
      - 5
      - 5
-     - 0.026
-     - 0.032
+     - 0.023
+     - 0.058
    * - ``CL1+IR1``
      - 5
      - 4
-     - 0.044
-     - 0.033
+     - 0.043
+     - 0.098
    * - ``CL1+RED``
      - 5
      - 5
-     - 0.038
-     - 0.029
+     - 0.035
+     - 0.035
    * - ``CL1+VIO``
      - 3
      - 3
-     - 0.037
+     - 0.029
+     - --
+   * - ``IR3+CL2``
+     - 3
+     - 2
+     - -0.005
      - --
 
-The wide-angle filters without a value are ``CB3+CL2`` (2 frames, 1 body); ``IR2+CL2`` (5
-frames, 1 body); ``IR3+CL2`` (2 frames, 2 bodies); ``IR4+CL2`` (2 frames, 1 body).  The
-offset of ``CL1+VIO`` is given without an error, for the same reason as above.  The five offsets are all
-positive, between 0.026 and 0.044.  The four with errors each lie within 1.4 errors of zero.
+The wide-angle filters without a value are ``CB2+IRP0`` (2 frames, 2 bodies), ``CB2+IRP90`` (2 frames, 2 bodies), ``CB3+CL2`` (2 frames, 1 body), ``IR2+CL2`` (5 frames, 1 body), ``IR4+CL2`` (2 frames, 1 body), ``IR4+IRP0`` (2 frames, 2 bodies), and ``IR4+IRP90`` (2 frames, 2 bodies).
+The offsets of ``CL1+VIO`` and ``IR3+CL2`` are given without an error, for the same reason as above.
+The 6 offsets run from -0.005 to +0.043.
+The 4 with errors each lie within 1.0 errors of zero.
 
 *Band contrast.*  The amplitude is the semi-amplitude of the factor
 ``1 + A cos(w * lat + phi)`` fitted to a frame, with ``w`` searched over the integers 1 to 24.
@@ -1033,128 +1072,63 @@ The tables give the median over frames of the amplitude at each frame's best ``w
 range of the best ``w``, and the median amplitude with ``w`` held at 8.  The errors are
 resamples of the frames.  The best ``w`` is chosen as the frame's smallest residual.  The
 amplitude at ``w = 8`` is the one a scene gets when it leaves the wavenumber out.
-The best ``w`` is 4 on every narrow-angle Saturn frame of ``CL1+UV3`` and ``UV1+CL2`` and on
-5 of 6 of ``UV2+CL2``.  The search reaches down to 1, so each of these 4s is an interior
-minimum of the residual.  On the wide angle camera, 5 of the 19 Saturn frames fit best at
-``w`` of 1 or 2: 3 frames of ``CB2+CL2`` (2, 2, and 1) and 2 of ``CL1+BL1`` (2 and 1).  A
-``w`` of 1 is a trend between the north and south ends of the frame's latitude span, and a
-``w`` of 2 is a trend between the poles and the equator, so these frames show a broad
+On the narrow angle camera, 12 of the 72 Saturn frames fit best at a ``w`` of 4 or less: 3 of ``CL1+UV3`` (4, 4, 4), 4 of ``UV1+CL2`` (3, 3, 3, 4), and 5 of ``UV2+CL2`` (4, 4, 4, 4, 4).
+On the wide angle camera, 11 of the 35 Saturn frames fit best at a ``w`` of 4 or less: 3 of ``CB2+CL2`` (1, 2, 2), 1 of ``CB2+IRP0`` (1), 1 of ``CB2+IRP90`` (2), 1 of ``CB3+IRP0`` (1), 2 of ``CB3+IRP90`` (1, 1), 2 of ``CL1+BL1`` (1, 2), and 1 of ``CL1+VIO`` (4).
+A ``w`` of 1 is a trend between the north and south ends of the frame's latitude span.  A
+``w`` of 2 is a trend between the poles and the equator.  A frame at these wavenumbers shows a broad
 brightness gradient in latitude rather than a pattern of bands.
 
-.. list-table:: Narrow angle camera, Saturn: band amplitude
+.. _sim-realism-filter-band-limit:
+
+The band fit solves a quadratic shading and the band factor together.  A Minnaert disc's
+shading is not exactly a quadratic in the two cosines.  At a low wavenumber the band factor
+is smooth enough that the leftover shading error is absorbed into it.  The next table
+measures this on a synthetic disc.  The disc is lit at a phase angle of 40 degrees, is shaded by
+Minnaert's law with an exponent of 0.8, and carries bands of amplitude 0.1 at one wavenumber.  The fit is
+given only that wavenumber.  A disc whose shading lies inside the quadratic basis recovers 0.1
+to within 6e-17 at every wavenumber and phase listed.
+
+.. list-table:: Band amplitude recovered from a synthetic Minnaert disc with a true amplitude of 0.1
    :header-rows: 1
-   :widths: 22 12 14 16 12 16 12
+   :widths: 22 26 26 26
 
-   * - Filter
-     - Frames
-     - Best w
-     - A at best w
-     - Error
-     - A at w = 8
-     - Error
-   * - ``BL1+CL2``
-     - 4
-     - 7
-     - 0.067
-     - 0.001
-     - 0.058
-     - 0.001
-   * - ``BL1+GRN``
-     - 3
-     - 6
-     - 0.058
-     - 0.002
-     - 0.042
-     - 0.001
-   * - ``CL1+BL2``
-     - 3
-     - 8
-     - 0.063
-     - 0.001
-     - 0.063
-     - 0.001
-   * - ``CL1+CB1``
-     - 6
-     - 5
-     - 0.072
-     - 0.000
-     - 0.048
-     - 0.000
-   * - ``CL1+CB2``
-     - 6
-     - 5 to 6
-     - 0.041
-     - 0.001
-     - 0.030
-     - 0.001
-   * - ``CL1+CB3``
-     - 4
-     - 6
-     - 0.049
-     - 0.003
-     - 0.039
-     - 0.002
-   * - ``CL1+GRN``
-     - 4
-     - 5
-     - 0.097
-     - 0.001
-     - 0.062
-     - 0.001
-   * - ``CL1+UV3``
-     - 3
-     - 4
-     - 0.162
-     - 0.001
-     - 0.079
-     - 0.002
-   * - ``HAL+CL2``
-     - 4
-     - 5 to 6
-     - 0.060
-     - 0.002
-     - 0.040
-     - 0.001
-   * - ``P60+BL2``
-     - 6
-     - 8
-     - 0.067
-     - 0.001
-     - 0.067
-     - 0.001
-   * - ``RED+CL2``
-     - 3
-     - 5
-     - 0.074
-     - 0.002
-     - 0.047
-     - 0.002
-   * - ``RED+GRN``
-     - 3
-     - 5
+   * - Wavenumber
+     - Recovered at a band phase of 0 degrees
+     - Recovered at a band phase of 60 degrees
+     - Recovered at a band phase of 120 degrees
+   * - 1
+     - 0.149
+     - 0.125
      - 0.092
-     - 0.000
-     - 0.058
-     - 0.000
-   * - ``UV1+CL2``
-     - 4
-     - 4
-     - 0.150
-     - 0.004
-     - 0.054
-     - 0.018
-   * - ``UV2+CL2``
-     - 6
-     - 4 to 6
-     - 0.183
-     - 0.002
-     - 0.077
-     - 0.013
+   * - 2
+     - 0.102
+     - 0.100
+     - 0.102
+   * - 3
+     - 0.093
+     - 0.097
+     - 0.103
+   * - 4
+     - 0.095
+     - 0.098
+     - 0.102
+   * - 8
+     - 0.100
+     - 0.100
+     - 0.100
+   * - 16
+     - 0.100
+     - 0.100
+     - 0.100
+   * - 24
+     - 0.100
+     - 0.100
+     - 0.100
 
-Narrow-angle Saturn filters without a value: ``CL1+IR1`` (2 frames); ``CL1+MT1`` (1
-frame); ``IR2+IR1`` (2 frames); ``RED+IR1`` (2 frames).  The best ``w`` of every Saturn
-frame lies between 4 and 8 on the narrow angle, and the amplitudes at the best ``w`` run
-from 0.041 (``CL1+CB2``) to 0.183 (``UV2+CL2``).
+At a wavenumber of 1 the recovered amplitude is 0.092 to 0.149, an error of -8 to +49 percent.  At 2 to 4 it lies within
+7 percent of the true value.  At 8 and above it lies within 0.4 percent.  A measured amplitude whose best wavenumber is 1 to 4
+therefore carries this falloff error.  At a wavenumber of 1 it is more likely to overstate than to understate the
+band contrast, and it reads as an upper limit of the band contrast at that wavenumber.
 
 .. list-table:: Narrow angle camera, Jupiter: band amplitude
    :header-rows: 1
@@ -1196,10 +1170,130 @@ from 0.041 (``CL1+CB2``) to 0.183 (``UV2+CL2``).
      - 0.025
      - 0.003
 
-Narrow-angle Jupiter filters without a value: ``BL1+CL2`` (2 frames); ``CL1+CB2`` (2
-frames); ``CL1+MT2`` (2 frames); ``CL1+MT3`` (1 frame).  The best ``w`` of every Jupiter
-frame lies between 11 and 15, above 10, and the amplitudes at the best ``w`` run from
-0.057 to 0.098.
+Narrow-angle Jupiter filters without a value: ``BL1+CL2`` (2 frames), ``CL1+CB2`` (2 frames), ``CL1+MT2`` (2 frames), and ``CL1+MT3`` (1 frame).  The best ``w`` of every Jupiter frame
+on the narrow angle camera lies between 11 and 15.  The amplitudes at the best ``w`` run from 0.057
+(``CL1+CB3``) to 0.098 (``CL1+GRN``).
+
+.. list-table:: Narrow angle camera, Saturn: band amplitude
+   :header-rows: 1
+   :widths: 22 12 14 16 12 16 12
+
+   * - Filter
+     - Frames
+     - Best w
+     - A at best w
+     - Error
+     - A at w = 8
+     - Error
+   * - ``BL1+CL2``
+     - 4
+     - 7
+     - 0.067
+     - 0.001
+     - 0.058
+     - 0.001
+   * - ``BL1+GRN``
+     - 3
+     - 6
+     - 0.058
+     - 0.002
+     - 0.042
+     - 0.001
+   * - ``CL1+BL2``
+     - 3
+     - 8
+     - 0.063
+     - 0.001
+     - 0.063
+     - 0.001
+   * - ``CL1+CB1``
+     - 6
+     - 5
+     - 0.077
+     - 0.001
+     - 0.048
+     - 0.000
+   * - ``CL1+CB2``
+     - 6
+     - 5 to 6
+     - 0.041
+     - 0.002
+     - 0.030
+     - 0.001
+   * - ``CL1+CB3``
+     - 4
+     - 6
+     - 0.049
+     - 0.003
+     - 0.039
+     - 0.002
+   * - ``CL1+GRN``
+     - 4
+     - 5
+     - 0.103
+     - 0.001
+     - 0.062
+     - 0.001
+   * - ``CL1+UV3``
+     - 3
+     - 4
+     - 0.178
+     - 0.001
+     - 0.079
+     - 0.002
+   * - ``HAL+CL2``
+     - 4
+     - 5
+     - 0.065
+     - 0.001
+     - 0.040
+     - 0.001
+   * - ``P120+BL2``
+     - 5
+     - 8
+     - 0.044
+     - 0.001
+     - 0.044
+     - 0.001
+   * - ``P60+BL2``
+     - 6
+     - 8
+     - 0.067
+     - 0.001
+     - 0.067
+     - 0.001
+   * - ``RED+CL2``
+     - 3
+     - 5
+     - 0.079
+     - 0.002
+     - 0.047
+     - 0.002
+   * - ``RED+GRN``
+     - 3
+     - 5
+     - 0.098
+     - 0.000
+     - 0.058
+     - 0.000
+   * - ``UV1+CL2``
+     - 4
+     - 3 to 4
+     - 0.384
+     - 0.068
+     - 0.054
+     - 0.017
+   * - ``UV2+CL2``
+     - 6
+     - 4 to 6
+     - 0.203
+     - 0.002
+     - 0.077
+     - 0.014
+
+Narrow-angle Saturn filters without a value: ``CL1+IR1`` (2 frames), ``CL1+MT1`` (1 frame), ``IR2+IR1`` (2 frames), ``P0+BL2`` (1 frame), and ``RED+IR1`` (2 frames).  The best ``w`` of every Saturn frame
+on the narrow angle camera lies between 3 and 8.  The amplitudes at the best ``w`` run from 0.041
+(``CL1+CB2``) to 0.384 (``UV1+CL2``).
 
 .. list-table:: Wide angle camera, Saturn: band amplitude
    :header-rows: 1
@@ -1215,15 +1309,29 @@ frame lies between 11 and 15, above 10, and the amplitudes at the best ``w`` run
    * - ``CB2+CL2``
      - 5
      - 1 to 10
-     - 0.052
-     - 0.013
+     - 0.064
+     - 0.083
      - 0.023
      - 0.003
+   * - ``CB3+IRP0``
+     - 6
+     - 1 to 7
+     - 0.044
+     - 8.981
+     - 0.042
+     - 0.003
+   * - ``CB3+IRP90``
+     - 6
+     - 1 to 7
+     - 0.054
+     - 0.335
+     - 0.041
+     - 0.007
    * - ``CL1+BL1``
      - 4
      - 1 to 7
-     - 0.068
-     - 0.013
+     - 0.079
+     - 0.017
      - 0.032
      - 0.011
    * - ``CL1+RED``
@@ -1236,20 +1344,20 @@ frame lies between 11 and 15, above 10, and the amplitudes at the best ``w`` run
    * - ``CL1+VIO``
      - 3
      - 4 to 7
-     - 0.066
-     - 0.008
+     - 0.068
+     - 0.015
      - 0.035
      - 0.013
 
-Wide-angle Saturn filters without a value: ``CB3+CL2`` (2 frames); ``CL1+GRN`` (1 frame);
-``IR2+IR1`` (1 frame).  The best ``w`` of the wide-angle Saturn frames lies between 1 and
-10, and the amplitudes at the best ``w`` run from 0.041 to 0.068.
+Wide-angle Saturn filters without a value: ``CB2+IRP0`` (2 frames), ``CB2+IRP90`` (2 frames), ``CB3+CL2`` (2 frames), ``CL1+GRN`` (1 frame), and ``IR2+IR1`` (1 frame).  The best ``w`` of every Saturn frame
+on the wide angle camera lies between 1 and 10.  The amplitudes at the best ``w`` run from 0.041
+(``CL1+RED``) to 0.079 (``CL1+BL1``).
 
 The survey measures these values and leaves every simulator default alone.  The simulator's band
-amplitude defaults to 0 and its wavenumber to 8, and a scene sets either one.  Saturn's best
-``w`` values below 6 and Jupiter's, which are 11 to 15, fall outside the range of 6 to 10 that
-the scene key's documentation gives as Saturn-like.  A filter with no value in a table has
-too few frames or bodies for a fit, though its frames may be measured; that is different from
+amplitude defaults to 0 and its wavenumber to 8.  A scene sets either one.
+Of the 107 Saturn frames, 54 have a best ``w`` below 6.  Jupiter's best ``w`` values, which are 11 to 15, fall
+outside the range of 6 to 10 that the scene key's documentation gives as Saturn-like.  A filter listed without a value has
+too few frames or bodies for a fit, though its frames may be measured.  That is different from
 a measured amplitude of 0.
 
 The headline reading: each matched star frame now holds the catalog stars
