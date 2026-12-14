@@ -49,8 +49,9 @@ __all__ = [
 # of those samples in sigmas.  A quarter of a sigma resolves the Gaussian's peak.
 _WINDOW_SIGMAS = 8.0
 _SPACING_SIGMAS = 0.25
-# The whole-ring grid: whole degrees, or a quarter of the edge wave's period when that is
-# finer, but never more than this many samples.
+# The whole-ring grid: whole degrees, or finer so that the highest radial mode and the edge
+# wave each get this many samples per period, but never more than _MAX_RING_SAMPLES samples.
+_SAMPLES_PER_PERIOD = 16
 _MAX_RING_SAMPLES = 200_000
 
 
@@ -129,7 +130,9 @@ def drawn_feature(feature: RingFeatureEntry) -> RingFeatureEntry:
 
     Returns:
         The feature itself when its shape error is unset, and otherwise a copy whose optical
-        depth, band width, Gaussian width, and tabulated profile carry the error.
+        depth, band width, outer orbit, Gaussian width, and tabulated profile carry the error.
+        A band given by an outer orbit takes its width error as a shift of that orbit's
+        semimajor axis.
     """
     error = feature.shape_error
     if error is None:
@@ -138,10 +141,16 @@ def drawn_feature(feature: RingFeatureEntry) -> RingFeatureEntry:
         'tau': feature.tau + float(declared_value(error, 'delta_tau')),
         'shape_error': None,
     }
+    outer = getattr(feature, 'outer_orbit', None)
     for stem in ('width', 'fwhm'):
         for unit in ('px', 'km'):
             delta = getattr(error, f'delta_{stem}_{unit}')
-            if delta is not None:
+            if delta is None:
+                continue
+            if getattr(feature, f'{stem}_{unit}') is None and outer is not None:
+                # A band given by an outer orbit moves its outer edge by the width error.
+                changes['outer_orbit'] = replace(outer, **{f'a_{unit}': outer.a + delta})
+            else:
                 changes[f'{stem}_{unit}'] = getattr(feature, f'{stem}_{unit}') + delta
     profile = getattr(feature, 'profile', None)
     if error.profile_errors is not None and profile is not None:
@@ -203,7 +212,8 @@ def _sample_longitudes(orbit: RingOrbit) -> NDArrayFloatType:
     The samples are a whole-ring grid, each kink's center, and a window around each kink
     whose spacing is a quarter of that kink's sigma, so two narrow kinks that overlap
     between whole degrees are both resolved.  The whole-ring grid is finer than whole
-    degrees when the edge wave's period is shorter than four of them.
+    degrees when the period of the highest radial mode, or of the edge wave, is shorter than
+    sixteen of them, so that a lobe of a high mode number cannot fall between samples.
 
     Parameters:
         orbit: The drawn orbit.
@@ -212,12 +222,14 @@ def _sample_longitudes(orbit: RingOrbit) -> NDArrayFloatType:
         The longitudes, in radians.
     """
     count = 360
+    highest = max((abs(mode.m) for mode in orbit.modes), default=0)
+    count = max(count, min(_MAX_RING_SAMPLES, _SAMPLES_PER_PERIOD * highest))
     wave = orbit.edge_wave
     if wave is not None and wave.wavelength > 0.0 and orbit.a > 0.0:
         period = wave.wavelength / orbit.a
         wanted = _MAX_RING_SAMPLES
-        if period * _MAX_RING_SAMPLES >= 8.0 * math.pi:
-            wanted = math.ceil(8.0 * math.pi / period)
+        if period * _MAX_RING_SAMPLES >= 2.0 * math.pi * _SAMPLES_PER_PERIOD:
+            wanted = math.ceil(2.0 * math.pi * _SAMPLES_PER_PERIOD / period)
         count = max(count, wanted)
     parts: list[NDArrayFloatType] = [np.linspace(0.0, 2.0 * math.pi, count, endpoint=False)]
     for kink in orbit.kinks:
@@ -288,7 +300,7 @@ def check_drawn_orbits(drawn: RingSystem, *, listed: RingSystem, epoch: float, t
         if not planted and (structure is None or not structure.kinks):
             continue
         catalogs = [feature.orbit]
-        outer = getattr(feature, 'outer_orbit', None)
+        outer = getattr(drawn_feature(feature), 'outer_orbit', None)
         if outer is not None:
             catalogs.append(outer)
         worst_radius = math.inf
@@ -303,15 +315,24 @@ def check_drawn_orbits(drawn: RingSystem, *, listed: RingSystem, epoch: float, t
                 radii = np.asarray(compute_orbit_radii(lam, orbit, epoch=epoch, time=time))
             bad = np.flatnonzero(~np.isfinite(radii))
             if bad.size:
+                where = f'{math.degrees(float(lam[bad[0]])) % 360.0:.4g} degrees at the scene time'
+                if structure is not None and structure.kinks:
+                    advice = 'widen the narrowest kink or lengthen the edge wave'
+                    at: tuple[Any, ...] = ('features', index, 'structure', 'kinks')
+                else:
+                    advice = (
+                        'lower the amplitude or lengthen the wavelength of the planted '
+                        'extra_modes and edge_wave in orbit_error'
+                    )
+                    at = ('features', index, 'orbit_error')
                 raise RuleError(
                     f'gives a drawn orbit whose radius is not a finite number at longitude '
-                    f'{math.degrees(float(lam[bad[0]])) % 360.0:.4g} degrees at the scene time; '
-                    'widen the narrowest kink or lengthen the edge wave so the radius can be '
-                    'evaluated',
-                    at=('features', index, 'structure', 'kinks'),
+                    f'{where}; {advice} so the radius can be evaluated',
+                    at=at,
                     reads=(
                         ('features', index, 'orbit'),
                         ('features', index, 'structure'),
+                        ('features', index, 'orbit_error'),
                     ),
                 )
             worst = int(np.argmin(radii))

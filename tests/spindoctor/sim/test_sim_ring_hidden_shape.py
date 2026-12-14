@@ -8,6 +8,7 @@ which drawn shapes are refused, and that a feature without the keys renders as b
 """
 
 import copy
+import json
 import math
 from pathlib import Path
 from typing import Any
@@ -19,13 +20,15 @@ from tests.spindoctor.sim.scenes import (
     render_ring_mapping,
     ring_system_block,
     typed_ring_feature,
+    typed_ring_system,
 )
 
+from spindoctor.schema import RuleError
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.io import load_sim_scene
-from spindoctor.sim.scene.ring_drawn import drawn_feature, drawn_orbit
+from spindoctor.sim.scene.ring_drawn import check_drawn_orbits, drawn_feature, drawn_orbit
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
 
@@ -290,17 +293,59 @@ def test_a_drawn_fwhm_at_or_below_zero_is_refused() -> None:
     _refused({**envelope, 'shape_error': {'delta_fwhm_px': -4.0}}, 'the drawn width stays above')
 
 
-def test_a_width_error_on_a_band_with_an_outer_orbit_is_refused() -> None:
-    """A band whose edges are orbits takes its width from them, so it has none to change."""
-    band = _band(outer_orbit={'a_px': 24.0}, shape_error={'delta_width_px': 1.0})
+def _outer_band(**extra: Any) -> dict[str, Any]:
+    """A ringlet from radius 20 to an explicit outer orbit at 24."""
+    band = _band(outer_orbit={'a_px': 24.0}, **extra)
     del band['width_px']
-    _refused(band, 'does not set either')
+    return band
+
+
+def test_a_hidden_width_moves_the_drawn_explicit_outer_orbit() -> None:
+    """A planted 3 px of width fills radius 26, which the band to the outer orbit leaves empty."""
+    plain = _render(_outer_band())
+    hidden = _render(_outer_band(shape_error={'delta_width_px': 3.0}))
+    assert not bool(plain.mask[_probe(0.0, 26.0)])
+    assert bool(hidden.mask[_probe(0.0, 26.0)])
+
+
+def test_a_hidden_width_shifts_the_drawn_outer_orbit_by_the_error() -> None:
+    """The drawn feature's outer orbit is the catalog's plus the planted error."""
+    drawn = drawn_feature(typed_ring_feature(_outer_band(shape_error={'delta_width_px': 3.0})))
+    assert drawn.outer_orbit.a_px == 27.0  # type: ignore[union-attr]
+
+
+def test_a_hidden_width_leaves_the_catalog_outer_orbit_as_it_is() -> None:
+    """The feature as the navigator reads it keeps its catalog outer orbit."""
+    feature = typed_ring_feature(_outer_band(shape_error={'delta_width_px': 3.0}))
+    assert feature.outer_orbit.a_px == 24.0  # type: ignore[union-attr]
+
+
+def test_a_width_error_that_cancels_an_outer_orbit_band_is_refused() -> None:
+    """A band from 20 to an outer orbit at 24 is 4 px wide, and an error of -4 px empties it."""
+    _refused(_outer_band(shape_error={'delta_width_px': -4.0}), r'pushes the drawn width to 0\.0')
+
+
+def test_a_width_error_in_km_on_an_outer_orbit_in_pixels_is_refused() -> None:
+    """The error takes the unit of the outer orbit."""
+    _refused(_outer_band(shape_error={'delta_width_km': 1.0}), 'set delta_width_px instead')
 
 
 def test_a_width_error_on_an_edge_is_refused() -> None:
-    """A width error on an edge is refused."""
+    """An edge has no width key, and the message says so."""
     edge = {'kind': 'edge', 'tau': 1.0, 'orbit': {'a_px': 20.0}}
-    _refused({**edge, 'shape_error': {'delta_width_px': 1.0}}, 'does not set either')
+    _refused({**edge, 'shape_error': {'delta_width_px': 1.0}}, 'the edge kind has no width key')
+
+
+def test_a_width_error_on_a_wave_is_refused() -> None:
+    """A wave has no width key, and the message says so."""
+    wave = {
+        'kind': 'wave',
+        'tau': 1.0,
+        'orbit': {'a_px': 20.0},
+        'wavelength_px': 4.0,
+        'density_wave_damping_px': 10.0,
+    }
+    _refused({**wave, 'shape_error': {'delta_width_px': 1.0}}, 'the wave kind has no width key')
 
 
 def test_a_drawn_optical_depth_below_zero_is_refused() -> None:
@@ -410,3 +455,49 @@ def test_the_orbit_of_a_drawn_feature_is_the_catalog_orbit_without_errors() -> N
     assert drawn_orbit(catalog, feature, km_per_pixel=1.0) == RingOrbit(
         a=20.0, ae=0.0, long_peri=0.0, rate_peri=0.0
     )
+
+
+def test_a_high_mode_that_reaches_zero_radius_between_whole_degrees_is_refused() -> None:
+    """An m = 90 lobe 0.5 degrees from a whole degree still draws a radius below zero."""
+    band = _band(
+        orbit={'a_px': 10.0},
+        orbit_error={'extra_modes': [{'m': 90, 'amp_px': 11.0, 'peri_deg': 0.5}]},
+    )
+    _refused(band, 'moves the orbit to a radius')
+
+
+def test_a_nonfinite_radius_from_planted_modes_points_at_the_orbit_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no kinks, the refusal names orbit_error and what to change there."""
+    system = typed_ring_system(
+        {
+            'geometry': {'opening_deg_obs': 45.0},
+            'features': [_band(orbit_error=_hidden_mode())],
+        }
+    )
+    monkeypatch.setattr(
+        'spindoctor.sim.scene.ring_drawn.compute_orbit_radii',
+        lambda lam, orbit, *, epoch, time: np.full_like(lam, np.nan),
+    )
+    with pytest.raises(RuleError, match='lower the amplitude') as caught:
+        check_drawn_orbits(system, listed=system, epoch=0.0, time=0.0)
+    assert caught.value.at == ('features', 0, 'orbit_error')
+
+
+def test_the_truth_of_a_scene_with_every_hidden_key_serializes_to_json() -> None:
+    """The ring-feature truth carries the shape error, extra modes, and edge wave as plain data."""
+    scene = load_sim_scene(_SCENES / 'ring_system' / 'orbit_error_ringlet.yaml')
+    feature = scene['ring_system']['features'][0]
+    feature['orbit_error']['extra_modes'] = [{'m': 3, 'amp_px': 1.0}]
+    feature['orbit_error']['edge_wave'] = {
+        'amp_px': 0.5,
+        'wavelength_px': 30.0,
+        'edge_wave_damping_deg': 30.0,
+    }
+    feature['shape_error'] = {'delta_tau': 0.1}
+    _, truth = render_scene(validate_sim_params(scene))
+    decoded = json.loads(json.dumps(truth['ring_features']))[0]
+    assert decoded['shape_error'] == {'delta_tau': 0.1}
+    assert decoded['orbit_error']['extra_modes'][0]['m'] == 3
+    assert decoded['orbit_error']['edge_wave']['wavelength_px'] == 30.0

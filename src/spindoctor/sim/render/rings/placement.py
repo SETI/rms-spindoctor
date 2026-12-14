@@ -132,7 +132,7 @@ def place_feature(
         drawn_feature(feature), scale=grid.to_render(1.0), km_per_pixel=km_per_pixel
     )
     outer_orbit = band_outer_orbit(
-        feature,
+        drawn_feature(feature),
         orbit,
         layout,
         km_per_pixel=km_per_pixel,

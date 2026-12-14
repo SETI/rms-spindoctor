@@ -605,7 +605,8 @@ plane from the ascending node.
                         orbit's own, on every edge of a band
   shape_error           delta_tau, delta_width_px (delta_width_km), delta_fwhm_px
                         (delta_fwhm_km), profile_errors; a ringlet, gap, or ramp
-                        that sets a width takes delta_width, a Gaussian envelope
+                        that sets a width takes delta_width (a band with an
+                        outer_orbit moves that orbit), a Gaussian envelope
                         takes delta_fwhm, and a tabulated envelope takes
                         profile_errors; delta_tau is for every kind
   shape_error.profile_errors[]

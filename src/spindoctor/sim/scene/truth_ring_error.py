@@ -207,8 +207,9 @@ class RingFeatureShapeError:
             _SHAPE_ERROR,
             'delta_width_px',
             more='A ringlet, a gap, or a ramp that sets ``width_px`` takes it, and the drawn '
-            'width stays above zero. A band that sets ``outer_orbit`` takes its width from '
-            'the edges and refuses it.',
+            'width stays above zero. A band that sets ``outer_orbit`` takes it as a shift of '
+            "the drawn outer orbit's semimajor axis, and the navigator predicts from the "
+            'catalog outer orbit. An edge or a wave has no width and refuses it.',
         ),
         when_absent="the drawn width is the catalog's",
         editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=2),
@@ -219,7 +220,8 @@ class RingFeatureShapeError:
         ring_key_sentence(
             _SHAPE_ERROR,
             'delta_width_km',
-            more='It is set in place of ``delta_width_px`` on a band whose width is in km.',
+            more='It is set in place of ``delta_width_px`` on a band whose width, or whose '
+            'orbit, is in km.',
         ),
         when_absent="the drawn width is the catalog's",
         editor=EditorHint(minimum=-1.0e5, maximum=1.0e5, decimals=3),
@@ -265,17 +267,18 @@ def _unit_of(feature: Any, stem: str) -> str | None:
     return None
 
 
-def _refuse_length(feature: Any, error: RingFeatureShapeError, stem: str, what: str) -> float:
-    """Check one length error against the feature's length, and return the drawn length.
+def _refuse_length(feature: Any, error: RingFeatureShapeError, stem: str, what: str) -> None:
+    """Check one length error against the feature's length.
+
+    A band given by an outer orbit has its width from the two edges, and the error moves
+    the outer edge, so the catalog width is the outer orbit's semimajor axis less the
+    orbit's.
 
     Parameters:
         feature: The feature, which sets ``<stem>_px`` or ``<stem>_km``, or leaves both out.
         error: The feature's shape error.
         stem: ``'width'`` or ``'fwhm'``.
         what: The words for the length in a message, such as ``'width'``.
-
-    Returns:
-        The drawn length in the feature's unit, or 0 when the error leaves it out.
 
     Raises:
         RuleError: If the feature has no such length, the error is in the other unit, or the
@@ -284,15 +287,24 @@ def _refuse_length(feature: Any, error: RingFeatureShapeError, stem: str, what: 
     values = {unit: getattr(error, f'delta_{stem}_{unit}') for unit in ('px', 'km')}
     given = [unit for unit, value in values.items() if value is not None]
     if not given:
-        return 0.0
+        return
     unit = _unit_of(feature, stem)
-    if unit is None:
+    outer = getattr(feature, 'outer_orbit', None) if stem == 'width' else None
+    if unit is None and outer is not None:
+        unit = outer.unit
+        catalog = outer.a - feature.orbit.a
+    elif unit is None:
+        if stem == 'width' and feature.kind in ('edge', 'wave'):
+            reason = f'the {feature.kind} kind has no width key'
+        else:
+            reason = f'this {feature.kind} does not set {stem}_px or {stem}_km'
         raise RuleError(
-            f'sets delta_{stem}_{given[0]}, which changes the {what} that {stem}_px or '
-            f'{stem}_km gives; this {feature.kind} does not set either',
+            f'sets delta_{stem}_{given[0]}, which changes a {what}; {reason}',
             at=('shape_error', f'delta_{stem}_{given[0]}'),
             reads=('kind', ('shape_error', f'delta_{stem}_{given[0]}')),
         )
+    else:
+        catalog = float(getattr(feature, f'{stem}_{unit}'))
     other = 'px' if unit == 'km' else 'km'
     if values[other] is not None:
         raise RuleError(
@@ -301,15 +313,14 @@ def _refuse_length(feature: Any, error: RingFeatureShapeError, stem: str, what: 
             at=('shape_error', f'delta_{stem}_{other}'),
             reads=(f'{stem}_{unit}', ('shape_error', f'delta_{stem}_{other}')),
         )
-    drawn = float(getattr(feature, f'{stem}_{unit}')) + float(values[unit])
+    drawn = catalog + float(values[unit])
     if drawn <= 0.0:
         raise RuleError(
-            f'pushes the drawn {what} to {drawn!r} {unit} (catalog {stem}_{unit} = '
-            f'{getattr(feature, f"{stem}_{unit}")!r}); the drawn {what} stays above zero',
+            f'pushes the drawn {what} to {drawn!r} {unit} (catalog {what} = '
+            f'{catalog!r}); the drawn {what} stays above zero',
             at=('shape_error', f'delta_{stem}_{unit}'),
             reads=(f'{stem}_{unit}', ('shape_error', f'delta_{stem}_{unit}')),
         )
-    return drawn
 
 
 def check_shape_error(feature: Any) -> None:

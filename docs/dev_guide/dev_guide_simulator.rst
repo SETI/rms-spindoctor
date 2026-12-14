@@ -5549,7 +5549,10 @@ the keys of a catalog mode (``m``, ``amp_px`` or ``amp_km``, ``peri_deg``,
 hidden ``m = 7`` mode rides on whatever the catalog holds. ``edge_wave`` takes the keys of
 the catalog edge wave and replaces it in the drawn orbit; a feature whose catalog lacks an
 edge wave draws this one. A band's outer edge, whether it is the orbit widened by
-the width or its own ``outer_orbit``, takes the same shift, extra modes, and wave. The
+the width or its own ``outer_orbit``, takes the same shift, extra modes, and wave. A
+planted mode's amplitude is the innermost edge's, and the outer edge of a band built from
+a width takes that amplitude with its edge wave's wavelength measured along the longer
+outer circumference, so the wave has more cycles around that edge. The
 drawn semimajor axis stays positive, the drawn eccentric amplitude stays below it, and
 the drawn orbit, at the scene's time, stays at a positive radius under every kink, extra
 mode, and wave. A scene that breaks one of these is refused at validation.
@@ -5559,9 +5562,10 @@ mode, and wave. A scene that breaks one of these is refused at validation.
 - ``delta_tau`` is added to the optical depth of a feature of any kind, and the drawn
   optical depth stays at least zero.
 - ``delta_width_px`` or ``delta_width_km`` is added to the width of a ringlet, a gap, or
-  a ramp, and the drawn width stays above zero. A scene that sets it on a band that gives
-  its outer edge as an ``outer_orbit`` (the two orbits set that width), on an edge, or on a
-  wave (an edge and a wave are not bands) is refused.
+  a ramp, and the drawn width stays above zero. A band that gives its outer edge as an
+  ``outer_orbit`` takes it as a shift of the drawn outer orbit's semimajor axis, in the
+  orbit's unit, and the navigator predicts from the catalog outer orbit. A scene that sets
+  it on an edge or a wave, which have no width key, is refused.
 - ``delta_fwhm_px`` or ``delta_fwhm_km`` is added to the full width at half maximum of a
   Gaussian envelope, which stays above zero.
 - ``profile_errors`` lists one entry per sample of a tabulated envelope, each with

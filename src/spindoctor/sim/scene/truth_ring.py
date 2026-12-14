@@ -291,13 +291,17 @@ class RingFeatureOrbitError:
     extra_modes: tuple[RingFeatureOrbitErrorMode, ...] | None = optional(
         'truth',
         "Radial modes drawn in addition to the orbit's own modes, each an m-lobed radial "
-        "distortion of the edge, in the orbit's unit. A band's outer edge takes them as well.",
+        "distortion of the edge, in the orbit's unit. A band's outer edge takes them as well. "
+        "The amplitude is the innermost edge's, and the outer edge of a band built from a "
+        'width takes the same amplitude.',
         when_absent='no extra modes',
     )
     edge_wave: RingFeatureOrbitErrorEdgeWave | None = optional(
         'truth',
         "An edge wave drawn in place of the orbit's own, in ring-plane pixels. A band's outer "
-        'edge takes it as well.',
+        "edge takes it as well. The amplitude is the innermost edge's, and the outer edge of "
+        'a band built from a width takes the same amplitude, with the wavelength measured '
+        'along its longer circumference.',
         when_absent="the drawn edge wave is the orbit's own",
     )
 
@@ -659,8 +663,13 @@ class RingFeature(IdealizedRingFeature):
             return
         error = self.orbit_error
         shift = 0.0 if error is None else float(declared_value(error, 'delta_long_peri_deg'))
+        width_error = self.shape_error
+        outer_delta = 0.0
+        if width_error is not None:
+            given = getattr(width_error, f'delta_width_{unit}')
+            outer_delta = 0.0 if given is None else float(given)
         gap = min(
-            self._drawn_radius(outer, longitude, delta_a, delta_ae, shift)
+            self._drawn_radius(outer, longitude, delta_a + outer_delta, delta_ae, shift)
             - self._drawn_radius(self.orbit, longitude, delta_a, delta_ae, shift)
             for longitude in range(360)
         )
@@ -668,14 +677,15 @@ class RingFeature(IdealizedRingFeature):
             name = f'band {self.name!r}' if self.name is not None else 'band'
             raise RuleError(
                 f'draws its outer orbit inside its inner orbit: the {name} is {gap:.3g} {unit} '
-                f'wide at its narrowest after the planted orbit_error is applied; give the '
-                f'outer orbit a larger semimajor axis or the error a smaller eccentric '
-                f'amplitude change',
+                f'wide at its narrowest after the planted orbit_error and shape_error are '
+                f'applied; give the outer orbit a larger semimajor axis or the errors a smaller '
+                f'eccentric amplitude or width change',
                 at=('outer_orbit',),
                 reads=(
                     ('orbit', f'a_{unit}'),
                     ('outer_orbit', f'a_{unit}'),
                     ('orbit_error', f'delta_ae_{unit}'),
+                    ('shape_error', f'delta_width_{unit}'),
                 ),
             )
 

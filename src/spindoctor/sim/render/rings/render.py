@@ -703,7 +703,7 @@ def ring_thickness_inclination(
         orbit = displaced(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel))
         layout = ring_feature_layout(drawn_feature(feature), scale=1.0, km_per_pixel=km_per_pixel)
         outer = band_outer_orbit(
-            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
+            drawn_feature(feature), orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
         )
         reach = max(reach, max_drawn_radius(orbit, epoch=epoch, time=time))
         if outer is not None:
