@@ -536,7 +536,7 @@ def scene(monkeypatch: pytest.MonkeyPatch) -> type[_SceneBackplane]:
 
     monkeypatch.setattr(geometry_module, 'Meshgrid', _BoxMeshgrid)
     monkeypatch.setattr(geometry_module, 'Backplane', _Scene)
-    monkeypatch.setattr(geometry_module, '_body_radius_km', lambda name: _TITAN_RADIUS_KM)
+    monkeypatch.setattr(FakeObs, 'oops_radius_km', lambda self, name: _TITAN_RADIUS_KM)
     monkeypatch.setattr(geometry_module, 'stars_in_extfov', lambda *a, **k: [])
     return _Scene
 
@@ -1364,7 +1364,7 @@ def _degenerate_geometry_feature(
     scene.occluder_center_vu = None
     scene.ring_radius_at_u = None
     if radius_km is not None:
-        monkeypatch.setattr(geometry_module, '_body_radius_km', lambda name: radius_km)
+        monkeypatch.setattr(FakeObs, 'oops_radius_km', lambda self, name: radius_km)
     entry = _inventory_entry((60.5, 60.5), 26.0, 1.2e6 if range_km is None else range_km)
     if bbox_fill is not None:
         for key in (
@@ -1475,7 +1475,7 @@ def test_sub_stride_body_with_no_surface_intercept_keeps_its_radii(
     for such a body: the axis is degenerate and the radii stay as measured.
     """
     _all_masked_scene(scene)
-    monkeypatch.setattr(geometry_module, '_body_radius_km', lambda name: _SUB_STRIDE_RADIUS_KM)
+    monkeypatch.setattr(FakeObs, 'oops_radius_km', lambda self, name: _SUB_STRIDE_RADIUS_KM)
     obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
     geometry = _geometry(obs, _titan_only_config(nav_config_with))
     assert geometry.axis_degenerate is True

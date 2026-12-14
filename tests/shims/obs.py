@@ -143,6 +143,19 @@ class OopsSeam:
         """The body's name, as for a real frame."""
         return body_name
 
+    def oops_radius_km(self, body_name: str) -> float:
+        """The registered radius of the body in oops, as for a real frame."""
+        return ObsSnapshotInst.oops_radius_km(cast(Any, self), body_name)
+
+    @property
+    def has_oops_rings(self) -> bool:
+        """True, as for a real frame."""
+        return True
+
+    def ring_catalog(self, planet: str, configured: Mapping[str, Any]) -> Any:
+        """The configured catalog of the planet, as for a real frame."""
+        return configured.get(planet)
+
     def oops_ring_key(self, planet: str) -> str | None:
         """The planet's ring plane name, as for a real frame."""
         return f'{planet.lower()}:ring'
