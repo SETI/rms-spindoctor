@@ -24,6 +24,12 @@ detector:
 # only, over about 40 degrees of ring longitude at the ring's middle radius.  The near side
 # stays lit.  The production ring model hides the edge points that lie in shadow.  The
 # ring-edge fit runs on the rest.  Saturn's limb is also in the frame.
+# The planted offset (1.73, 2.21) px and roll (-1.24 deg) move the A ring's edge points by 5 to 15
+# px.  The roll turns the frame about its center.  A point 548 px from it moves 11.9 px.  The
+# translation adds up to 2.8 px.  The oops radius at a drawn edge point differs from the
+# catalog radius by up to 12,000 km.  That is 11 px of shift, not 22 px.  The ring is
+# foreshortened at 28 deg.  One pixel of shift near the minor axis changes the radius by about
+# 1,050 km.  The nominal 550 km/px gives about half that.
 bodies:
 - name: SATURN
   center_v: 290.0
