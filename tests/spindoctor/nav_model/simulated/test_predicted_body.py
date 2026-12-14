@@ -10,17 +10,24 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, stage_frame
 
 from spindoctor.nav_model.simulated.predicted_body import (
     BODY_PEDESTAL,
     UNLIT_BODY_BRIGHTNESS,
+    predicted_canvas_px,
     predicted_coverage,
     predicted_reach_px,
     predicted_silhouette,
     predicted_silhouette_bbox,
     render_predicted_body,
 )
-from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.render.bodies import render as body_render
+from spindoctor.sim.render.radiance import compose
+from spindoctor.sim.render.roll import scene_pointing
+from spindoctor.sim.scene.boundary import build_nav_params
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import ellipsoid_coverage, project_ellipsoid
 from spindoctor.sim.shared.mesh import render_mesh_body_image
 
@@ -180,3 +187,105 @@ def test_body_with_no_lit_pixel_is_flat() -> None:
     )
     assert not dark.lit.any()
     assert np.all(dark.image[dark.silhouette] == UNLIT_BODY_BRIGHTNESS)
+
+
+# A camera whose focal length is 412 px.  A body 100 px off the axis is seen at 13 degrees,
+# and its limb stands pixels from the orthographic outline.
+_NEAR_CAMERA = {'sky_pixel_scale_arcsec': 500.0}
+
+
+def _perspective_scene(shape_model: str, **keys: Any) -> tuple[Any, NavigatorScene]:
+    """A near-camera frame with one off-axis body, staged, and the navigator's view of it."""
+    body = disc_body(250.0, 150.0, 50.0, range_km=1.0e6)
+    if shape_model == 'polyhedral_mesh':
+        body.update({'shape_model': shape_model, 'mesh_lumpiness': 0.3, 'mesh_seed': 3})
+    scene = frame_scene(
+        instrument='coiss_wac', size=300, detector=_NEAR_CAMERA, bodies=[body], **keys
+    )
+    frame = stage_frame(scene)
+    return frame, build_nav_params(frame.scene)
+
+
+def _drawn_body_and_mask(frame: Any) -> tuple[Any, Any]:
+    """The renderer's body, with its view, and the mask it draws."""
+    placed = compose._place_bodies(frame, scene_pointing(frame.scene, frame.grid))
+    body = placed[0].body
+    mask, _ = body_render.render_single_body(
+        np.zeros((300, 300)), body, 0.0, shift_u=0.0, body_streams_seed=7, grid=frame.grid
+    )
+    return body, mask
+
+
+@pytest.mark.parametrize('shape_model', ['ellipsoid', 'polyhedral_mesh'])
+def test_the_predicted_view_is_the_view_the_renderer_draws_through(shape_model: str) -> None:
+    """The navigator's view of a body has the focal length and offset the renderer uses."""
+    frame, nav = _perspective_scene(shape_model, camera_projection='perspective')
+    body, _ = _drawn_body_and_mask(frame)
+    assert nav.bodies is not None
+    view = nav.bodies[0].perspective_view(nav.camera_projection, (300, 300), nav.rad_per_px())
+    assert view == body.view
+
+
+@pytest.mark.parametrize('shape_model', ['ellipsoid', 'polyhedral_mesh'])
+def test_a_perspective_body_is_predicted_where_the_renderer_draws_its_limb(
+    shape_model: str,
+) -> None:
+    """The predicted silhouette of a body drawn in perspective is the drawn silhouette."""
+    frame, nav = _perspective_scene(shape_model, camera_projection='perspective')
+    _, drawn = _drawn_body_and_mask(frame)
+    assert nav.bodies is not None
+    body = nav.bodies[0]
+    view = body.perspective_view(nav.camera_projection, (300, 300), nav.rad_per_px())
+    assert np.array_equal(predicted_silhouette(body, (300, 300), view=view), drawn)
+
+
+@pytest.mark.parametrize('shape_model', ['ellipsoid', 'polyhedral_mesh'])
+def test_the_orthographic_prediction_misses_the_perspective_limb(shape_model: str) -> None:
+    """Leaving the view out moves the predicted limb off the drawn one by many pixels."""
+    frame, nav = _perspective_scene(shape_model, camera_projection='perspective')
+    _, drawn = _drawn_body_and_mask(frame)
+    assert nav.bodies is not None
+    ortho = predicted_silhouette(nav.bodies[0], (300, 300))
+    assert int(np.count_nonzero(ortho != drawn)) > 100
+
+
+def test_a_body_occluded_in_perspective_hides_the_pixels_it_covers() -> None:
+    """The coverage that hides a farther body is the perspective one, not the orthographic one."""
+    frame, nav = _perspective_scene('polyhedral_mesh', camera_projection='perspective')
+    _, drawn = _drawn_body_and_mask(frame)
+    assert nav.bodies is not None
+    body = nav.bodies[0]
+    view = body.perspective_view(nav.camera_projection, (300, 300), nav.rad_per_px())
+    coverage = predicted_coverage(body, (300, 300), view=view)
+    assert np.array_equal(coverage > 0.0, drawn)
+
+
+def test_an_orthographic_scene_gives_no_view() -> None:
+    """A scene that asks for the orthographic drawing predicts the orthographic outline."""
+    _, nav = _perspective_scene('ellipsoid', camera_projection='orthographic')
+    assert nav.bodies is not None
+    assert (
+        nav.bodies[0].perspective_view(nav.camera_projection, (300, 300), nav.rad_per_px()) is None
+    )
+
+
+def test_auto_gives_a_view_to_a_body_the_renderer_draws_in_perspective() -> None:
+    """The scene's default ``auto`` applies the renderer's rule to the navigator's body."""
+    frame, nav = _perspective_scene('ellipsoid')
+    body, _ = _drawn_body_and_mask(frame)
+    assert nav.bodies is not None
+    view = nav.bodies[0].perspective_view(nav.camera_projection, (300, 300), nav.rad_per_px())
+    assert view == body.view
+    assert view is not None
+
+
+def test_an_unknown_pixel_scale_gives_no_view() -> None:
+    """A body without a pixel scale is predicted orthographically, whatever the scene asks."""
+    body = _mesh_body()
+    assert body.perspective_view('perspective', _SHAPE_VU, 0.0) is None
+
+
+def test_the_canvas_of_a_perspective_body_is_larger() -> None:
+    """A body seen from a near camera needs a larger canvas to hold its whole silhouette."""
+    body = _mesh_body()
+    assert predicted_canvas_px(body, BodyView(100.0, 40.0, 0.0)) > predicted_canvas_px(body)

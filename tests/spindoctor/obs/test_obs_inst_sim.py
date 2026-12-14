@@ -1141,3 +1141,27 @@ def test_the_navigator_view_carries_the_plate_scale_and_the_ranges() -> None:
     assert obs.nav_params.bodies[0].range_km == 2.0e6
     truth_km = body_km_per_pixel(typed, 0, scene_readout(typed))
     assert obs.nav_params.body_km_per_pixel(0) == pytest.approx(truth_km, rel=1e-12)
+
+
+def test_the_navigator_body_view_follows_the_scene_projection() -> None:
+    """A body of the scene is seen through the focal length of the plate scale, off the axis."""
+    scene = _body_scene()
+    scene['detector'] = {'sky_pixel_scale_arcsec': 500.0}
+    scene['bodies'][0]['center_v'] = _SIZE / 2.0 + 20.0
+    scene['camera_projection'] = 'perspective'
+    obs = ObsSim.from_file('sim://body_view', sim_params=scene)
+    assert obs.nav_params.bodies is not None
+    view = obs.body_view(obs.nav_params.bodies[0])
+    assert view is not None
+    assert view.focal == pytest.approx(1.0 / obs.nav_params.rad_per_px())
+    assert view.axis_dv == 20.0
+    assert view.axis_du == 0.0
+
+
+def test_the_navigator_body_view_is_orthographic_when_the_scene_asks() -> None:
+    """A scene that asks for the orthographic drawing gives its bodies no view."""
+    scene = _body_scene()
+    scene['camera_projection'] = 'orthographic'
+    obs = ObsSim.from_file('sim://body_view_ortho', sim_params=scene)
+    assert obs.nav_params.bodies is not None
+    assert obs.body_view(obs.nav_params.bodies[0]) is None
