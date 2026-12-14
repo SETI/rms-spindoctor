@@ -249,7 +249,10 @@ out.
   sky_counts       (mapping, opt)    background-sky star field: a (intercept),
                                      b (slope) of log10 N(<m) = a + b*m per
                                      square degree, density_factor multiplier,
-                                     diffuse_e_per_px flat floor
+                                     diffuse_e_per_px flat floor,
+                                     galactic_latitude_deg (0-90) in place of
+                                     a and b (it cannot be combined with
+                                     either a or b)
   expected         (mapping, opt)    the scene's expected navigation outcome
                                      (status success|failed|conflicted,
                                      optional confidence_tier, left out to
@@ -411,7 +414,10 @@ Every body key is optional.  The geometry keys are what the navigator knows:
                        angular pixel scale is the body's km per pixel.  A
                        named body without one takes the range at which the
                        mean of the body-shape table's radii spans the
-                       mean of the body's semi-axes in pixels.
+                       mean of the body's semi-axes in pixels.  Any
+                       other body takes the range at which one pixel spans
+                       10 km times 1 + 0.001 n, where n counts from 0
+                       along the full list of bodies.
   mesh_lumpiness       (polyhedral_mesh) the relief amplitude, a number: the
                        non-ellipsoidal relief's RMS is mesh_lumpiness / 8 of
                        the radius (0 to 1, default 0.3)

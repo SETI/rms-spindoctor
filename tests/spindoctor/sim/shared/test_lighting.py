@@ -84,14 +84,14 @@ def _moon(**keys: float) -> IdealizedBody:
     return IdealizedBody(**entry)
 
 
-def test_light_angles_give_the_sun_to_a_body_without_a_scale() -> None:
-    """A body that leaves its physical scale unset is lit by the Sun's angles as they are."""
+def test_light_angles_give_the_sun_at_zero_angular_scale() -> None:
+    """A frame angular scale of zero lights the body by the Sun's angles as they are."""
     sun = SceneSun(illumination_angle=70.0, phase_angle=50.0)
     assert _moon().light_angles(sun, (200, 200), 0.0) == (70.0, 50.0)
 
 
 def test_light_angles_follow_the_bodys_position() -> None:
-    """A body with a range and a scale stands at its angular offset from the center."""
+    """A nonzero frame angular scale puts the body at its angular offset from the center."""
     sun = SceneSun(illumination_angle=180.0, phase_angle=90.0)
     near = _moon(center_v=100.0).light_angles(sun, (200, 200), 1.0e-3)
     off = _moon().light_angles(sun, (200, 200), 1.0e-3)

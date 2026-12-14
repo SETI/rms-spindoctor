@@ -48,6 +48,8 @@ import random
 from collections.abc import Iterator
 from typing import Any
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+
 FAMILIES: tuple[str, ...] = (
     'clean',
     'clouds',
@@ -74,7 +76,7 @@ CENTER_PX: float = FRAME_PX / 2.0
 # only how far away it is, so the apparent size axis is a real range axis
 # rather than an invented one.
 TITAN_RADIUS_KM: float = 2575.0
-_NAC_RAD_PER_PX = math.radians(1.2376 / 3600.0)
+_NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
 """The angle one pixel of the Cassini narrow-angle camera spans, in radians."""
 
 # Apparent solid radius range, in pixels.  The configured 700 km atmosphere

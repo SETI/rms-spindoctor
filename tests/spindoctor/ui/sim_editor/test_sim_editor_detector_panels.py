@@ -515,6 +515,21 @@ def test_the_field_of_view_label_gives_both_axes(model: Any) -> None:
     assert model._general_panel.fov_info.text() == 'Field of view: 0.08801 x 0.044 deg'
 
 
+def test_a_refused_scene_clears_the_field_of_view_readouts(model: Any) -> None:
+    """A refused scene leaves the label empty and the unset row without the camera's value."""
+    model.apply_scene(copy.deepcopy(_BINNED_NAC))
+    model._general_panel.show_refused()
+    assert model._general_panel.fov_info.text() == ''
+    assert model._general_panel.fov_row.editor.lineEdit().text() == ''
+
+
+def test_a_refused_scene_keeps_a_field_of_view_set_by_the_scene(model: Any) -> None:
+    """A field of view that the scene sets stays in its row when the scene is refused."""
+    model.apply_scene({**copy.deepcopy(_BINNED_NAC), 'detector': {'sky_pixel_scale_arcsec': 7.0}})
+    model._general_panel.show_refused()
+    assert model._general_panel.fov_row.editor.value() == pytest.approx(128 * 7.0 / 3600)
+
+
 def test_the_unset_field_of_view_row_shows_the_cameras_value(model: Any) -> None:
     """An unset row shows the field of view across the width: plate scale x binning x width."""
     model.apply_scene(copy.deepcopy(_BINNED_NAC))
