@@ -80,6 +80,9 @@ best fit is one of them has its strongest latitude structure on that scale.
 # A fit that kept fewer of the bootstrap samples than this share reports no error.
 _MIN_VALID_SHARE = 0.9
 
+# A scatter needs at least this many estimates.
+_MIN_ESTIMATES = 2
+
 # The relative tolerance of the band fit's iteration, on its parameters and its residual.
 _BAND_TOLERANCE = 1e-10
 
@@ -108,9 +111,11 @@ def locate_offset(
 
     A body predicted at ``(v, u)`` lies in the frame at ``(v + dv, u + du)``.  The shift
     is the peak of the cross-correlation of the two images, the frame with its sky level
-    taken out, over the shifts up to ``max_shift_px`` along each axis.  The model is
-    blurred first, and the peak is refined to a fraction of a pixel by a parabola
-    through the peak and its neighbors on each axis.
+    taken out, over the whole-pixel shifts up to ``max_shift_px`` rounded up along each
+    axis.  The model is blurred first.  The peak is refined to a fraction of a pixel by a
+    parabola through the peak and its neighbors on each axis.  These may lie just outside the
+    search.  The refined shift is then held to ``max_shift_px``.  A limit of zero gives a shift of
+    zero.
 
     Parameters:
         data: The frame.  A pixel that is not finite is read as the frame's mean.  The
@@ -133,14 +138,18 @@ def locate_offset(
     spectrum = np.fft.rfft2(image) * np.conj(np.fft.rfft2(smooth))
     corr = np.fft.irfft2(spectrum, s=image.shape)
     norm = float(np.sqrt(np.sum(image**2) * np.sum(smooth**2)))
-    reach = math.floor(max_shift_px)
-    shifts = np.arange(-reach, reach + 1)
+    reach = math.ceil(max_shift_px)
+    # One more sample on each side gives the peak at the search's edge its neighbors.
+    shifts = np.arange(-reach - 1, reach + 2)
     window = corr[np.ix_(shifts % corr.shape[0], shifts % corr.shape[1])]
-    row, col = np.unravel_index(int(np.argmax(window)), window.shape)
+    inner = window[1:-1, 1:-1]
+    top, left = np.unravel_index(int(np.argmax(inner)), inner.shape)
+    row, col = int(top) + 1, int(left) + 1
     peak = float(window[row, col]) / norm if norm > 0.0 else 0.0
-    dv = float(shifts[row]) + _parabola_peak(window, int(row), int(col), axis=0)
-    du = float(shifts[col]) + _parabola_peak(window, int(row), int(col), axis=1)
-    return dv, du, peak
+    dv = float(shifts[row]) + _parabola_peak(window, row, col, axis=0)
+    du = float(shifts[col]) + _parabola_peak(window, row, col, axis=1)
+    limit = float(max_shift_px)
+    return min(max(dv, -limit), limit), min(max(du, -limit), limit), peak
 
 
 def _parabola_peak(window: NDArrayFloatType, row: int, col: int, *, axis: int) -> float:
@@ -308,7 +317,10 @@ def fit_filter_offsets(
     body times its phase, plus its filter's offset from ``reference``.  A filter is fitted
     when at least :data:`MIN_FRAMES_PER_FILTER` independent frames and
     :data:`MIN_BODIES_PER_FILTER` bodies carry it.  A body with no disc in the reference
-    filter is left out of the fit.  The errors resample whole frames with replacement.
+    filter is left out of the fit.  The errors resample whole frames with replacement.  A
+    resample that cannot determine the fit, or that leaves out the filter, does not give an
+    estimate for it.  A filter's error is the scatter of the estimates that resamples gave.  It is
+    absent when fewer than 90 percent of the resamples gave one or fewer than two did.
 
     Parameters:
         rows: The fitted discs.
@@ -359,7 +371,7 @@ def fit_filter_offsets(
         boot_slopes.append(again[0])
         for name, value in again[2].items():
             boot_offsets[name].append(value)
-    need = _MIN_VALID_SHARE * n_boot
+    need = max(_MIN_VALID_SHARE * n_boot, float(_MIN_ESTIMATES))
     table = []
     for name in sorted(seen):
         if name == reference:
@@ -405,7 +417,8 @@ class BandFit:
         wavenumber: That wavenumber, in radians of cosine phase per radian of latitude.
         phase_deg: The best fit's phase, in degrees.
         amplitude_at_default: The amplitude when the wavenumber is held at
-            :data:`DEFAULT_BAND_WAVENUMBER`.
+            :data:`DEFAULT_BAND_WAVENUMBER`, or None when that fit did not converge or left
+            the range the simulator draws.
         rms_residual: The fit's residual as a share of the disc's mean brightness.
         n_pixels: The pixels the fit counted.
     """
@@ -413,7 +426,7 @@ class BandFit:
     amplitude: float
     wavenumber: float
     phase_deg: float
-    amplitude_at_default: float
+    amplitude_at_default: float | None
     rms_residual: float
     n_pixels: int
 
@@ -428,7 +441,7 @@ def _fit_one_wavenumber(
     basis: NDArrayFloatType,
     lat_rad: NDArrayFloatType,
     wavenumber: float,
-) -> tuple[float, float, float]:
+) -> tuple[float, float, float] | None:
     """Fit shading times ``1 + a cos + b sin`` at one wavenumber.
 
     The shading coefficients and ``(a, b)`` are solved together by Levenberg-Marquardt on
@@ -439,6 +452,9 @@ def _fit_one_wavenumber(
 
     Returns:
         ``(amplitude, phase_rad, rms residual)`` with the residual in the intensity's units.
+        None when the iteration did not converge, or when the band factor is not positive
+        at every pixel.  The renderer clamps a negative band factor to zero.  A solution that
+        crosses zero therefore does not describe a texture the simulator draws.
     """
     cos_term = np.cos(wavenumber * lat_rad)
     sin_term = np.sin(wavenumber * lat_rad)
@@ -471,7 +487,11 @@ def _fit_one_wavenumber(
         ftol=_BAND_TOLERANCE,
         gtol=_BAND_TOLERANCE,
     )
+    if not result.success or result.status <= 0:
+        return None
     a, b = float(result.x[n_coef]), float(result.x[n_coef + 1])
+    if float(np.min(1.0 + a * cos_term + b * sin_term)) <= 0.0:
+        return None
     rms = float(np.sqrt(np.mean(result.fun**2))) * scale
     return math.hypot(a, b), math.atan2(-b, a), rms
 
@@ -490,7 +510,8 @@ def fit_band_contrast(
     shading is a quadratic polynomial in the cosines of incidence and emission, so the
     disc's limb darkening does not count as bands.  At each wavenumber of the grid the
     shading and the band factor are solved together to convergence, and the wavenumber
-    with the smallest residual is kept.
+    with the smallest residual is kept.  A wavenumber whose solution did not converge, or
+    whose band factor is not positive on the disc, is skipped.
 
     Parameters:
         intensity: The counted pixels' brightness.
@@ -500,7 +521,8 @@ def fit_band_contrast(
         wavenumbers: The wavenumbers to try.
 
     Returns:
-        The fit, or None when fewer than 1000 pixels are given.
+        The fit, or None when fewer than 1000 pixels are given or no wavenumber gave a
+        valid solution.
     """
     if intensity.size < 1000:
         return None
@@ -508,14 +530,21 @@ def fit_band_contrast(
     data = np.asarray(intensity[::step], dtype=np.float64)
     basis = _shading_basis(mu0[::step], mu[::step])
     lat = np.asarray(lat_rad[::step], dtype=np.float64)
-    fits = {w: _fit_one_wavenumber(data, basis, lat, w) for w in {*wavenumbers, 8.0}}
-    best = min(wavenumbers, key=lambda w: fits[w][2])
+    trials = {
+        w: _fit_one_wavenumber(data, basis, lat, w) for w in {*wavenumbers, DEFAULT_BAND_WAVENUMBER}
+    }
+    fits = {w: trial for w, trial in trials.items() if trial is not None}
+    candidates = [w for w in wavenumbers if w in fits]
+    if not candidates:
+        return None
+    best = min(candidates, key=lambda w: fits[w][2])
     amplitude, phase, resid = fits[best]
+    at_default = fits.get(DEFAULT_BAND_WAVENUMBER)
     return BandFit(
         amplitude=amplitude,
         wavenumber=float(best),
         phase_deg=math.degrees(phase),
-        amplitude_at_default=fits[DEFAULT_BAND_WAVENUMBER][0],
+        amplitude_at_default=None if at_default is None else at_default[0],
         rms_residual=resid / float(np.mean(data)),
         n_pixels=int(data.size),
     )
@@ -529,13 +558,13 @@ class BandRow:
         frame: The frame's image ID.
         filter_name: The frame's filter combination.
         amplitude: The fitted amplitude at the best wavenumber.
-        amplitude_at_default: The amplitude at the default wavenumber.
+        amplitude_at_default: The amplitude at the default wavenumber, or None.
     """
 
     frame: str
     filter_name: str
     amplitude: float
-    amplitude_at_default: float
+    amplitude_at_default: float | None
 
 
 @dataclass(frozen=True)
@@ -592,15 +621,18 @@ def summarize_by_filter(
             out.append(BandSummary(name, len(group), None, None, None, None, None))
             continue
         best = np.array([row.amplitude for row in group])
-        default = np.array([row.amplitude_at_default for row in group])
+        default = np.array(
+            [row.amplitude_at_default for row in group if row.amplitude_at_default is not None]
+        )
+        have_default = default.size >= MIN_FRAMES_PER_FILTER
         out.append(
             BandSummary(
                 filter_name=name,
                 n_frames=len(group),
                 amplitude=float(np.median(best)),
                 error=_median_error(best, rng, n_boot),
-                amplitude_at_default=float(np.median(default)),
-                error_at_default=_median_error(default, rng, n_boot),
+                amplitude_at_default=float(np.median(default)) if have_default else None,
+                error_at_default=_median_error(default, rng, n_boot) if have_default else None,
                 spread=float(np.std(best, ddof=1)),
             )
         )
