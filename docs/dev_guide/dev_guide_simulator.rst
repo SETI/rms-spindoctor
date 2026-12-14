@@ -6332,12 +6332,9 @@ object's panel through another.
        leaves the key out of the scene until the operator types a value, or a value
        into every item of a list. A row that holds a refused value has a red label and
        the validator's message in its tooltip, and stays enabled with its value kept.
-   * - ``refusal_marks.py``
-     - Which rows a refusal is about. A refusal carries issues, each with the dotted key
-       path at fault and the dotted key paths that its rule reads, and a row is marked
-       when its key path is one of them. A rule that raises ``RuleError`` inside a typed
-       block, or ``SimSceneValidationError.for_key`` for a rule of the whole scene, gives
-       its keys, and every panel marks the rows from them.
+       The module also holds ``refusal_reasons``, which finds the rows a refusal is about:
+       a row is marked when its key path is the path at fault or a path the rule reads,
+       and every panel marks its rows through it.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for

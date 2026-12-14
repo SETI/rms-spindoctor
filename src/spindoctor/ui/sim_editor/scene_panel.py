@@ -40,8 +40,7 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.ui.sim_editor.block_controls import BlockControls
-from spindoctor.ui.sim_editor.field_row import FieldRow
-from spindoctor.ui.sim_editor.refusal_marks import refusal_reasons
+from spindoctor.ui.sim_editor.field_row import FieldRow, refusal_reasons
 
 __all__ = [
     'BlockPanel',

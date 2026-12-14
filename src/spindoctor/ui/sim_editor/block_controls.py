@@ -31,8 +31,12 @@ from PyQt6.QtWidgets import (
 
 from spindoctor.sim.scene.declare import declaration_of, editor_label, scene_key
 from spindoctor.ui.sim_editor.field_control import FieldControl, field_control
-from spindoctor.ui.sim_editor.field_row import UNKNOWN, FieldRow, UnknownType
-from spindoctor.ui.sim_editor.refusal_marks import inner_reasons
+from spindoctor.ui.sim_editor.field_row import (
+    UNKNOWN,
+    FieldRow,
+    UnknownType,
+    inner_reasons,
+)
 
 __all__ = ['BlockControls', 'EntryList']
 

@@ -25,7 +25,7 @@ from spindoctor.sim.scene.truth_detector import Noise
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.detector import noise_effective_values
-from spindoctor.ui.sim_editor.refusal_marks import refusal_reasons
+from spindoctor.ui.sim_editor.field_row import refusal_reasons
 
 
 def _table_paths(block: type, prefix: str = '') -> list[str]:
