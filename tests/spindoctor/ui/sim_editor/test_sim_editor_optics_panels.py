@@ -299,3 +299,10 @@ def test_a_refused_scene_classifies_the_stray_light_keys_by_its_model(model: Any
     assert reasons is not None
     assert 'stray_light.center_v' not in reasons
     assert 'stray_light.direction_deg' in reasons
+
+
+@pytest.mark.parametrize('key', ['optics', 'psf', 'stray_light'])
+def test_an_unreadable_optics_block_has_no_unused_keys(key: str) -> None:
+    """A block that is present but not a mapping leaves the unused keys unknown."""
+    scene: dict[str, Any] = {'optics': [] if key == 'optics' else {key: []}}
+    assert optics_unused_keys(scene) is None

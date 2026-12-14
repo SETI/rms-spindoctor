@@ -108,11 +108,17 @@ def optics_unused_keys(scene: Mapping[str, Any]) -> dict[str, str] | None:
         The reason for each key path, or None when the ``optics`` block cannot be read.
         Another rule's refusal of the scene does not matter.
     """
-    optics = scene.get('optics') or {}
+    optics = scene.get('optics')
+    if optics is None:
+        optics = {}
     if not isinstance(optics, Mapping):
         return None
-    psf = optics.get('psf') or {}
-    stray = optics.get('stray_light') or {}
+    psf = optics.get('psf')
+    if psf is None:
+        psf = {}
+    stray = optics.get('stray_light')
+    if stray is None:
+        stray = {}
     if not isinstance(psf, Mapping) or not isinstance(stray, Mapping):
         return None
     model = stray.get('model', DEFAULT_STRAY_LIGHT_MODEL)
