@@ -11,44 +11,59 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# The B ring's outer edge with its cataloged m = 2 to 6 modes, at 60 km/px (range 10,000,000
-# km), viewed inclined at B = 65 with the node at 15 deg.  The edge is the Huygens gap's inner
-# edge, 117,569 km, with the modes of its catalog orbit (the largest m = 2 terms are 38 and
-# 32 km) at the scene's time, 30 days after the catalog epoch.  The frame is centered at ring
-# longitude 343 deg, where the modes displace the edge most, by about 63 km (1.0 px).  The
-# mode terms are catalog knowledge in the navigable edge's orbit, so both sides place the same
-# edge and the planted offset is recoverable through the projection.  The edge is a circle
-# 1,959 px in radius, a sagitta of about 4 px over the frame.  Saturn is the planet at the
-# ring center, 1,004 px in equatorial radius, and lies outside the frame.
-# At this scale the modes move the edge by at most about 1 px, so they are small shifts of one
-# curved edge.  The scene tests that the navigator evaluates the modes at the right
-# longitude, and the lobes of the m = 2 shape are not visible in the frame.
+# The Huygens gap at the B ring's outer edge, at 3 km/px (range 500,000 km), viewed inclined at
+# B = 65 deg with the node at 15 deg.  The frame is centered on ring longitude 343 deg, 117,750
+# km from Saturn, where the modes of the gap's inner edge displace it most.  The inner edge is
+# the B ring's outer edge, 117,569 km with the m = 2 to 6 modes of its catalog orbit (the
+# largest m = 2 terms are 38 and 32 km) at the scene's time, 30 days after the catalog epoch.
+# At this longitude and time the modes move the inner edge 62.9 km outward.  That is 21 px from
+# its circular orbit.  The eccentric term moves it 12.7 km further outward.  The outer edge,
+# 117,931 km, moves 3.8 km inward in all.  The gap is therefore 79 km (26 px) narrower than
+# its circular width.  The Huygens ringlet, 117,806 to 117,824 km with a 27.8 km eccentricity,
+# lies inside the gap.  It is a second navigable feature with two edges.  The mode terms are
+# catalog knowledge in the navigable orbits.  Both sides place the same edges, so the planted
+# offset is recoverable through the projection.  Saturn is the planet at the ring center.  It
+# lies 40,000 px away, outside the frame.
+# The lobes of the m = 2 shape are not visible in any frame.  The largest mode amplitude is
+# 1e-4 of the mode's wavelength.  A 1,000 px frame at 1 km/px bends an edge by under 1 px
+# across its width.  The mode shows as a displacement of the whole edge from its circle.  That
+# displacement grows as the pixel shrinks.  The scene tests that the navigator evaluates every
+# mode at the right longitude and time, since a mode-free edge lies 21 px from the drawn one.
 bodies:
 - name: SATURN
-  center_v: 93.472
-  center_u: -1837.233
-  semi_a_px: 906.067
-  semi_b_px: 1004.467
-  semi_c_px: 1004.467
+  center_v: 56.009
+  center_u: -40006.529
+  semi_a_px: 18121.333
+  semi_b_px: 20089.333
+  semi_c_px: 20089.333
   sub_observer_lat_deg: 65.0
   rotation_z: 165.0
-  range_km: 10000000.0
+  range_km: 500000.0
 time: 255052865.184
-ring_epoch: 252460865.18392503
+ring_epoch: 252460865.184
 ring_system:
   planet: SATURN
-  range_km: 10000000.0
+  range_km: 500000.0
   geometry:
-    center_v: 93.472
-    center_u: -1837.233
+    center_v: 56.009
+    center_u: -40006.529
     opening_deg_obs: 65.0
     node_deg: 15.0
   features:
-  - name: BRINGEDGE
+  - name: CASSINI_DIVISION
+    kind: ringlet
+    tau: 0.1
+    albedo: 0.9
+    navigable: false
+    width_km: 4480.667
+    orbit:
+      a_km: 117569.41
+  - name: B_RING
     kind: edge
     side: in
-    tau: 2.0
-    navigable: true
+    tau: 1.5
+    albedo: 0.9
+    navigable: false
     orbit:
       a_km: 117569.41
       ae_km: 22.89
@@ -79,6 +94,141 @@ ring_system:
         amp_km: 2.93
         peri_deg: 99.17
         pattern_speed_deg_per_day: 633.3236
+  - name: HUYGENS_GAP
+    navigable: true
+    kind: gap
+    tau: 0.1
+    orbit:
+      a_km: 117569.41
+      ae_km: 22.89
+      long_peri_deg: 66.89
+      rate_peri_deg_per_day: 5.083
+      modes:
+      - m: 2
+        amp_km: 37.94
+        peri_deg: 117.29
+        pattern_speed_deg_per_day: 382.07925
+      - m: 2
+        amp_km: 31.77
+        peri_deg: 164.83
+        pattern_speed_deg_per_day: 381.98729
+      - m: 3
+        amp_km: 10.92
+        peri_deg: 22.06
+        pattern_speed_deg_per_day: 507.70626
+      - m: 4
+        amp_km: 7.24
+        peri_deg: 7.52
+        pattern_speed_deg_per_day: 570.52601
+      - m: 5
+        amp_km: 5.84
+        peri_deg: 66.45
+        pattern_speed_deg_per_day: 608.2082
+      - m: 6
+        amp_km: 2.93
+        peri_deg: 99.17
+        pattern_speed_deg_per_day: 633.3236
+    outer_orbit:
+      a_km: 117930.9
+      ae_km: 2.2
+      long_peri_deg: 248.98
+      rate_peri_deg_per_day: 5.03372
+      modes:
+      - m: 0
+        amp_km: 1.82
+        peri_deg: 143.78
+        pattern_speed_deg_per_day: 750.25165
+      - m: 2
+        amp_km: 1.34
+        peri_deg: 76.25
+        pattern_speed_deg_per_day: 381.98386
+      - m: -4
+        amp_km: 0.35
+        peri_deg: 45.39
+        pattern_speed_deg_per_day: 942.82221
+      - m: -3
+        amp_km: 0.4
+        peri_deg: 84.88
+        pattern_speed_deg_per_day: 1005.34987
+      - m: -1
+        amp_km: 0.82
+        peri_deg: 67.16
+        pattern_speed_deg_per_day: 1505.51205
+      inclination_modes:
+      - m: 1
+        amp_km: 0.44
+        node_deg: 245.7
+        pattern_speed_deg_per_day: -4.98425
+    declared_orbit_sigma:
+      sigma_a_km: 7.56
+      outer_orbit:
+        sigma_a_km: 0.45
+  - name: HUYGENS_RINGLET
+    navigable: true
+    kind: ringlet
+    tau: 1.0
+    orbit:
+      a_km: 117805.55
+      ae_km: 27.81
+      long_peri_deg: 137.53
+      rate_peri_deg_per_day: 5.02872
+      modes:
+      - m: 2
+        amp_km: 2.09
+        peri_deg: 81.56
+        pattern_speed_deg_per_day: 381.98744
+      - m: -10
+        amp_km: 0.74
+        peri_deg: 14.73
+        pattern_speed_deg_per_day: 831.59967
+      - m: -5
+        amp_km: 0.85
+        peri_deg: 43.95
+        pattern_speed_deg_per_day: 906.74404
+      - m: -4
+        amp_km: 1.85
+        peri_deg: 32.2
+        pattern_speed_deg_per_day: 944.31186
+      - m: -3
+        amp_km: 1.2
+        peri_deg: 84.52
+        pattern_speed_deg_per_day: 1006.92419
+      - m: -2
+        amp_km: 1.12
+        peri_deg: 168.38
+        pattern_speed_deg_per_day: 1132.158
+      inclination_modes:
+      - m: 1
+        amp_km: 0.59
+        node_deg: 115.57
+        pattern_speed_deg_per_day: -4.98852
+    outer_orbit:
+      a_km: 117823.65
+      ae_km: 28.03
+      long_peri_deg: 141.77
+      rate_peri_deg_per_day: 5.02587
+      modes:
+      - m: 2
+        amp_km: 1.54
+        peri_deg: 105.43
+        pattern_speed_deg_per_day: 380.6887
+      - m: 2
+        amp_km: 1.84
+        peri_deg: 71.33
+        pattern_speed_deg_per_day: 381.98878
+      - m: 5
+        amp_km: 0.71
+        peri_deg: 26.4
+        pattern_speed_deg_per_day: 606.07903
+      inclination_modes:
+      - m: 1
+        amp_km: 0.58
+        node_deg: 96.86
+        pattern_speed_deg_per_day: -4.97462
+    declared_orbit_sigma:
+      sigma_a_km: 1.3
+      outer_orbit:
+        sigma_a_km: 1.5
 artifacts:
   instrument_defaults: [noise]
 offset_v: -1.7

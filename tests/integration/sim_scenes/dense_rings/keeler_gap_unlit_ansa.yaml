@@ -5,7 +5,7 @@ size_v: 1024
 size_u: 1024
 random_seed: 23
 exposure_sec: 3.8
-# The Keeler gap at real scale on the unlit face, near the ansa, with the
+# The Keeler gap on the unlit face, 28 deg from the ansa, with the
 # measured radial profile of the A ring beside it and only the gap's two
 # cataloged edges known to the navigator.
 #
@@ -16,7 +16,7 @@ exposure_sec: 3.8
 # of every pixel.  That verification is along the edge normal, which is the
 # direction a radial profile depends on.  The profile is the median CALIB
 # I/F in 1 km bins of ring radius, 136,283 to 136,736 km: 453 bins, each a
-# non-navigable ringlet 2.959 px wide.  Each bin's tau sits on the low-tau
+# non-navigable ringlet 1 km wide.  Each bin's tau sits on the low-tau
 # side of the unlit single-scattering law for this geometry, scaled so the
 # brightest bin is at 98% of that law's peak, so the drawn brightness
 # follows the measured I/F.  These tau values are therefore not the ring's
@@ -27,23 +27,27 @@ exposure_sec: 3.8
 # edge is keeler_gap, 136,484.91 km and circular, and the gap carries that
 # orbit.  Its outer edge is the inner edge of Keeler-A Ring OE, 136,522.087
 # km with ae = 0.99 km and its pericenter frozen at 322.44 deg.  The gap's
-# width, 36.39 km, puts the outer edge on that catalog orbit in the middle
-# of its arc in the frame (longitude -0.10 deg), at 136,521.30 km; along
-# the arc it then sits within 0.004 km (0.01 px) of its catalog radius.
+# width, 36.20 km, puts the outer edge on that catalog orbit at the center
+# of the frame (longitude -28.00 deg), at 136,521.11 km.  Along the 1 deg
+# arc in the frame it sits within 0.002 km of its catalog radius.
 # The navigable gap clears the profile between its edges, and the
 # navigator is given the same orbit and width the scene draws.
 #
-# The geometry is the frame's own: 0.338 km/px radially, B = -12.83 deg to
-# the observer and +26.67 deg to the Sun (the unlit face), phase 82.1 deg.
-# The camera is 147,669 km from Saturn's center.  At that distance a line of
-# sight tangent to the ring at 136,501 km from the center is 56,333 km long,
-# which is 0.338 km/px at 6 microradians per pixel.  The frame therefore
-# looks at ring longitude 288.5 deg, 18.5 deg from the sub-observer
-# meridian, with the node at -6.14 deg.  The ring center lies 399,000 px
-# off-frame, so the edges are nearly straight and the edge fit is close to
-# rank-1.  The ansa is out of reach: from 147,669 km it is 200,000 km away
-# and its radial scale is about 5 km/px.  The planted twist, +0.0115 deg, is
-# the NAC's measured twist, with roll fitting off as the camera ships.
+# The geometry keeps the frame's opening, phase, and unlit face and moves the view to where the
+# edges curve.  The real frame looked from 147,669 km at ring longitude 288.5 deg, near the
+# sub-observer meridian, where the edges are straight: 0.338 km/px radially, B = -12.83 deg to
+# the observer and +26.67 deg to the Sun (the unlit face), phase 82.1 deg.  The ansa cannot be
+# reached at that scale.  It is at least 136,500 km from any camera outside Saturn.  A pixel
+# there spans 1 km or more.  This scene looks from 250,000 km at 6 microradians per pixel, at
+# ring longitude -28 deg from the ascending node and 28 deg from the ansa, with the node at
+# -6.14 deg.  The radial scale at the frame center is 1.46 km/px.  The gap is 25 px wide.  The
+# opening at the ring center is -11.4 deg, chosen so that the line of sight at the gap has the
+# real frame's cosine of 0.222 from the ring normal.  The ring center lies 107,000 px off the
+# frame.  The foreshortening toward the ansa bends the edges to a radius of curvature of about
+# 7,000 px.  Each edge bends 24 px across the frame.  The edge normals turn through about 2
+# deg, enough for a two-dimensional fit.  The scene tests that RingEdgeNav fits both axes from
+# the gap's two curved edges on a measured profile.  The planted twist, +0.0115 deg, is the
+# NAC's measured twist, with roll fitting off as the camera ships.
 #
 # Saturn is the ring system's planet, at the ring center and 60,268 km in
 # equatorial radius.  Its limb lies far outside the frame.  Its shadow, cast
@@ -53,8 +57,8 @@ exposure_sec: 3.8
 # The brightness.  The scene renders through the frame's own CL1+IR3, at
 # the frame's exposure and gain state.  An albedo of 0.90 puts the brightest
 # bin at the frame's measured I/F, 0.0995, and the median bin at 0.0729
-# against 0.0733 measured.  The ring then reads 466 to 819 DN (5th to 99th
-# percentile, median 625 DN) against the raw frame's 410 to 818 DN (median
+# against 0.0733 measured.  The ring then reads 479 to 901 DN (5th to 99th
+# percentile, median 649 DN) against the raw frame's 410 to 818 DN (median
 # 630 DN).  The photometry is single scattering, which leaves out the light
 # the ring scatters more than once, so the albedo that matches an unlit ring
 # is high.
@@ -63,8 +67,8 @@ exposure_sec: 3.8
 expected:
   max_success_error_px: 3.707
   techniques:
-    # dense_rings.  RingEdgeNav lands about 3.4 px off along nearly straight edges at a
-    # sigma of 0.036 to 0.127 px (#755).
+    # dense_rings.  RingEdgeNav lands about 1.6 px off along the curved edges at a
+    # sigma of 0.04 px in v and 1.7 px in u (#755).
     fused:
       sigma_band: {smallest: 27.186, largest: 38.989, margin: 2.3606, low: 24.825, high: 41.350}
 artifacts:
@@ -73,30 +77,30 @@ detector:
   filter: CL1+IR3
 bodies:
 - name: SATURN
-  center_v: 56897.586
-  center_u: -399379.064
-  semi_a_px: 61357.947
-  semi_b_px: 68021.499
-  semi_c_px: 68021.499
-  sub_observer_lat_deg: -12.83
+  center_v: -1558.837
+  center_u: -107376.16
+  semi_a_px: 36242.667
+  semi_b_px: 40178.667
+  semi_c_px: 40178.667
+  sub_observer_lat_deg: -11.4
   rotation_z: 186.1412
-  range_km: 147669.0
+  range_km: 250000.0
 sun:
   illumination_angle: 52.240694
   phase_angle: 82.1
 ring_system:
   planet: SATURN
-  range_km: 147669.0
+  range_km: 250000.0
   geometry:
-    center_v: 56897.586
-    center_u: -399379.064
-    opening_deg_obs: -12.83
+    center_v: -1558.837
+    center_u: -107376.16
+    opening_deg_obs: -11.4
     node_deg: -6.1412
   features:
   - name: KEELER
     kind: gap
     tau: 0.3
-    width_km: 36.3925
+    width_km: 36.2022
     navigable: true
     orbit:
       a_km: 136484.91

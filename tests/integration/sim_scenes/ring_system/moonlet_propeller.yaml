@@ -11,37 +11,39 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# The Encke gap and the A ring's outer ringlet at 30 km/px (range 5,000,000 km).  The cataloged
-# Encke gap, 133,423 to 133,745 km (10.7 px), is cut from the A ring and is not navigable:
-# its two edges are strong distractors the navigator is never told about.  The Keeler gap's
-# edge, at 136,485 km, is drawn and not navigable.  The A ring's outer ringlet, 136,522 to
-# 136,770 km (8.3 px), is the navigable feature.  A bright embedded moonlet at the Encke gap's
-# center, on the gap's middle radius, carries a propeller tau disturbance of two partial-gap
-# lobes straddling it.  It is drawn 1.5 px in radius so that it resolves as the blob
-# confounder the scene needs.  The planted offset must be recovered from the ringlet's two
-# catalog edges alone.  The ring center lies 4,400 px off-frame, so those edges are nearly
-# straight, 1.4 px of sagitta over the frame, and their normals are close to parallel.  The
-# offset is observable mainly across them.  Saturn is the planet at the ring center, 2,009 px
-# in equatorial radius, and lies outside the frame.
+# The Encke gap and the A ring's outer ringlet at 20 km/px (range 3,333,333 km), viewed at
+# B = 15 deg from the ansa.  The cataloged Encke gap, 133,423 to 133,745 km (16 px), is cut from
+# the A ring and is not navigable: its two edges are strong distractors the navigator is not
+# told about.  The Keeler gap's edge, at 136,485 km, is drawn and not navigable.  The A ring's
+# outer ringlet, 136,522 to 136,770 km (12 px), is the navigable feature.  A bright embedded
+# moonlet at the Encke gap's center, on the gap's middle radius, carries a propeller tau
+# disturbance of two partial-gap lobes straddling it.  It is drawn 1.5 px in radius so that it
+# resolves as the blob confounder the scene needs.  The planted offset must be recovered from
+# the ringlet's two catalog edges alone.  At the ansa the foreshortening bends the edges.  The
+# ring center lies 6,600 px off-frame.  The edges bend 13 px across the frame.  Their normals
+# turn through about 30 deg.  The two edges therefore constrain both axes.  The scale stays
+# below the 25 km/px at which the navigator routes the whole Saturn system to its annulus
+# composite.  The edges reach the edge fit as edges.  Saturn is the planet at the ring center.
+# It is 3,000 px in equatorial radius and lies outside the frame.
 bodies:
 - name: SATURN
   center_v: 110.0
-  center_u: -4391.769
-  semi_a_px: 1812.133
-  semi_b_px: 2008.933
-  semi_c_px: 2008.933
-  sub_observer_lat_deg: 90.0
+  center_u: -6642.7
+  semi_a_px: 2718.2
+  semi_b_px: 3013.4
+  semi_c_px: 3013.4
+  sub_observer_lat_deg: 15.0
   rotation_z: 180.0
-  range_km: 5000000.0
+  range_km: 3333333.0
 time: 255052865.184
 ring_epoch: 252460865.18392503
 ring_system:
   planet: SATURN
-  range_km: 5000000.0
+  range_km: 3333333.0
   geometry:
     center_v: 110.0
-    center_u: -4391.769
-    opening_deg_obs: 90.0
+    center_u: -6642.7
+    opening_deg_obs: 15.0
     node_deg: 0.0
   features:
   - name: KEELER_A_RING_OE_2006_01_01_2009_07_01
@@ -130,12 +132,12 @@ ring_system:
       outer_orbit:
         sigma_a_km: 0.808255
   moonlets:
-  - a_px: 4452.801
-    lam_deg: 0.3217
+  - a_px: 6679.2
+    lam_deg: 0.2144
     radius_px: 1.5
     amplitude: 0.5
     propeller:
-      length_deg: 0.3474
+      length_deg: 0.2316
       width_px: 3.0
       contrast: -0.7
 artifacts:

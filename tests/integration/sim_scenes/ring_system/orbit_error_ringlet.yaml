@@ -13,27 +13,30 @@ detector:
   filter: CL1+CL2
 # The planted-ephemeris-error axis on a whole-system face-on frame at 1,300 km/px (range
 # 216,666,667 km), centered, with Saturn 46.4 px in equatorial radius at the center.  The B
-# ring, from 91,980 to 117,569 km (70.7 to 90.4 px, 19.7 px wide), is the navigable ringlet.
-# Its rendered orbit is displaced 3,250 km (2.5 px) outward of the catalog orbit the
-# navigator predicts from (delta_a_km, a truth key), and the declared sigma_a_km is the same
-# 3,250 km.  The C and A rings are drawn at their real radii and are not navigable.  The
-# planted error is far larger than any catalog uncertainty, which stays under about 10 km.
-# The scene holds it at 2.5 px because the hazard it documents is visible on a closed ringlet
-# only at that size.
-# A uniform radial misplacement has no exact translational equivalent, but the robust edge
-# fit down-weights the far arc and locks onto one side of the annulus, absorbing the ephemeris
-# error into the recovered offset instead of the residuals.  Both ring techniques consume the
-# declared sigma_a error bar.  The declared radial uncertainty is added to each technique's
-# reported covariance through the translation such a displacement is absorbed into:
-# RingEdgeNav from its fit vertices, RingAnnulusNav from the same edge normals painted into
-# its composite template.  On this CLOSED ringlet the linearized absorption is near zero for
-# both (a uniform radial error dilates a full ring rather than translating it), yet the
-# nonlinear acquisition can lock onto a translation, so the term is reported isotropically.
-# Because the two ring techniques read one catalog model, the ensemble collapses them to a
-# single witness before the fuse, so the declared error bar is not shrunk by a second,
-# correlated view of the same misplaced annulus.
-# Saturn's limb is also in the frame and carries no planted error, so the body techniques
-# join the fused answer.  The hazard is read on the ring-edge techniques' own results.
+# ring, from 91,980 to 117,569 km (70.7 to 90.4 px), and the A ring, from 122,050 to 136,770 km
+# (93.9 to 105.2 px), are the navigable ringlets.  Each rendered orbit is displaced 3,250 km
+# (2.5 px) outward of the catalog orbit the navigator predicts from (delta_a_km, a truth key).
+# The declared sigma_a_km is the same 3,250 km.  The C ring is drawn at its real radii and is
+# not navigable.  The planted error is far larger than any catalog uncertainty.  Those stay
+# under about 10 km.
+# A uniform radial misplacement has no exact translational equivalent.  The correlation of a
+# closed annulus locks onto a translation and absorbs the ephemeris error into the recovered
+# offset instead of the residuals.  RingAnnulusNav answers 2.8 px from the planted offset on
+# this frame, at a reported sigma of 3.5 px.  Both ring techniques consume the declared
+# sigma_a error bar.  The declared radial uncertainty is added to each technique's reported
+# covariance through the translation such a displacement is absorbed into: RingEdgeNav from
+# its fit vertices, RingAnnulusNav from the same edge normals painted into its composite
+# template.  On a CLOSED ringlet the linearized absorption is near zero for both.  A uniform
+# radial error dilates a full ring rather than translating it.  The nonlinear acquisition can
+# lock onto a translation anyway.  The term is therefore reported isotropically.
+# The hazard is read on the ring technique's own result.  The fused answer cannot show it in
+# any physical frame.  A single closed ringlet has two edges.  The annulus reliability of two
+# edges (0.28) is below the reliability gate (0.30).  A lone ringlet does not reach a
+# technique.  Two ringlets pass the gate.  Saturn's limb is in every frame that holds a closed
+# ring, since the planet sits at the ring center.  The limb carries no planted error.  The body
+# techniques join the fused answer and anchor it.  The scene tests that the annulus answer is
+# flagged spurious with its error bar.  The absorbed error is then not fused as a confident
+# translation.
 bodies:
 - name: SATURN
   center_v: 110.0
@@ -74,10 +77,14 @@ ring_system:
   - name: A_RING
     kind: ringlet
     tau: 1.0
-    navigable: false
+    navigable: true
     width_km: 14720.013
     orbit:
       a_km: 122050.077
+    orbit_error:
+      delta_a_km: 3250.0
+    declared_orbit_sigma:
+      sigma_a_km: 3250.0
 expected:
   status: success
   confidence_tier: low
