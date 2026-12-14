@@ -607,10 +607,8 @@ same artifact defaults as its raw counterpart.
 
 **Full well.** ``full_well_e`` is 150,000 e- for ``coiss_nac`` and 131,000 e- for
 ``coiss_wac``, and a summed pixel holds the wells of its block. The well sets only
-where a pixel clips. A surface in a scene that does not set a filter collects the entry's
-``signal_full_scale_e`` per second at I/F 1.0, unless the entry states a reference Sun
-distance (see the Sun distance paragraph below): 55,000 e- for ``coiss_nac`` and
-47,500 e- for ``coiss_wac``. A clipped star reads
+where a pixel clips. The entries do not state a surface scale of their own. The filter
+table and the Sun distance set it (see the Sun distance paragraph below). A clipped star reads
 the lower of the well and the 4095 DN ADC clip. On ``coiss_nac`` the well comes first
 at gain state 1, 95 e-/DN, where a full frame clips at 1,599 DN, and at gain state 0,
 233 e-/DN, where a full frame clips at 664 DN and a 2x2 summed frame at 2,595 DN. The
@@ -1570,7 +1568,8 @@ A raw frame's electrons follow the polarizer combination's own entry, and a
 calibrated frame through a combination without a polarizer divides by its own.
 
 **Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
-throughput table at that Sun distance. A surface at another distance collects the
+throughput table at that Sun distance. The reference distance is 9.04 AU for
+``coiss_nac`` and 9.13 AU for ``coiss_wac``. A surface at another distance collects the
 table rate times the square of the ratio of the reference distance to the surface's
 distance. A scene's Sun distance therefore sets its surface scale for every filter, and a
 scene that sets none takes the clear combination CL1+CL2. A scene states its
@@ -1605,7 +1604,14 @@ off, a zero point 0.3 magnitude fainter or 0.35 magnitude brighter, and a refere
 distance 15 percent off each leave the band. The reference distance is fitted by
 ``fit`` in ``util/star_photometry/cassini_iss_star_zero_points.py`` from each star's
 raw rate and calibrated rate. The two differ by the square of the ratio of the frame's
-Sun distance to the reference distance.
+Sun distance to the reference distance. The fit uses 519 stars on 53 frames for the narrow
+angle camera and 303 stars on 25 frames for the wide angle camera. The median distances are
+9.043 AU with a standard error of 0.011 AU for the narrow angle camera and 9.126 AU with
+a standard error of 0.017 AU for the wide angle camera. The entries state them to the
+hundredth of an AU.
+
+At the mean Saturn distance of 9.578 AU, a surface collects 0.891 of the table's rate on the
+narrow angle camera and 0.909 on the wide angle camera.
 
 **Artifact-mode availability.** Each raw entry's ``artifact_modes.offered``
 lists its modes, and the calibrated entries inherit the list. The simulator
