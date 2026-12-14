@@ -39,7 +39,7 @@ The ring model applies to any observation that holds a ring plane in oops
 (``obs.has_oops_rings``), which a real frame does and a simulated frame does when its ring
 system states its planet and its range and the configuration has a ring catalog for the
 planet. A simulated frame that lacks a ring plane in oops is navigated by the simulated
-ring model.
+ring model. A feature with an ``edge_wave`` is predicted as its sharp edge.
 
 Every concrete subclass sets ``inputs`` in its own class body; if it doesn't, defining
 the class raises ``TypeError``. Without this rule, a subclass that left ``inputs`` out

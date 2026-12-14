@@ -1189,8 +1189,8 @@ def test_a_scene_without_a_ring_plane_leaves_the_rings_to_the_simulated_model() 
     assert not obs.has_oops_rings
 
 
-def test_a_navigable_edge_wave_leaves_the_rings_to_the_simulated_model() -> None:
-    """A catalog cannot hold an edge wave. A feature that carries one stays with the stand-in."""
+def _wave_scene() -> dict[str, Any]:
+    """The ring shadow scene with an edge wave on its first navigable feature."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene['ring_system'] = {
         **scene['ring_system'],
@@ -1201,7 +1201,28 @@ def test_a_navigable_edge_wave_leaves_the_rings_to_the_simulated_model() -> None
         **feature['orbit'],
         'edge_wave': {'amp_px': 1.0, 'wavelength_px': 6.0, 'edge_wave_damping_deg': 30.0},
     }
-    assert not ObsSim.from_file('sim://wave', sim_params=scene).has_oops_rings
+    return scene
+
+
+def test_a_navigable_edge_wave_still_gets_the_production_ring_model() -> None:
+    """A scene whose navigable feature carries an edge wave is navigated by the ring model."""
+    assert ObsSim.from_file('sim://wave', sim_params=_wave_scene()).has_oops_rings
+
+
+def test_an_edge_wave_feature_is_published_as_its_sharp_edge() -> None:
+    """The catalog of a scene with an edge wave equals the catalog of the same scene without."""
+    waved = ObsSim.from_file('sim://wave_catalog', sim_params=_wave_scene())
+    plain = ObsSim.from_file(
+        'sim://plain_catalog', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    configured = waved.config.sky.rings.ring_features
+    assert waved.ring_catalog('SATURN', configured) == plain.ring_catalog('SATURN', configured)
+
+
+def test_the_committed_edge_wave_gap_scene_gets_the_production_ring_model() -> None:
+    """The edge_wave_gap scene is navigated by the production ring model."""
+    scene = load_sim_scene(_SCENES / 'ring_system/edge_wave_gap.yaml')
+    assert ObsSim.from_file('sim://edge_wave_gap', sim_params=scene).has_oops_rings
 
 
 def test_the_scene_catalog_holds_the_navigable_features_only() -> None:

@@ -6746,12 +6746,14 @@ Which model navigates a simulated frame follows from what the scene states:
   ``NavModelRings`` navigates them: it hides the ring edges behind the planet and in its
   shadow, scores each feature by its visible arc, and runs the four-pass filter. A ring
   system that lacks a ring plane, because it leaves out its planet or its range or has an edge-on
-  opening angle, or because a navigable feature carries an ``edge_wave`` that no catalog
-  can hold, is navigated by ``NavModelRingsSimulated``. Both models never claim one ring
+  opening angle, is navigated by ``NavModelRingsSimulated``. Both models never claim one ring
   system.
 
-A ramp and a wave are published as the one sharp edge they have. The linear end of a ramp
-and the damped train of a wave are in the image alone, as they are on a real frame. The
+A ramp, a wave, and a feature whose orbit carries an ``edge_wave`` are published as the one
+sharp edge they have. The production ring model predicts that edge without the wave, and the
+renderer draws the wave. The scene therefore tests the offset recovered from edges that carry
+content the navigator does not model. The linear end of a ramp and the damped train of a
+wave are in the image alone, as they are on a real frame. The
 declared uncertainty of an edge is its ``sigma_a``, published as the edge's fit residual.
 The other declared uncertainties do not belong in a ring catalog and are not published.
 A feature that declares none takes the configured default uncertainty of the production
