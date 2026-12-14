@@ -325,6 +325,24 @@ def test_a_width_error_that_cancels_an_outer_orbit_band_is_refused() -> None:
     _refused(_outer_band(shape_error={'delta_width_px': -4.0}), r'pushes the drawn width to 0\.0')
 
 
+def test_a_width_and_orbit_error_that_are_valid_together_draw_a_band() -> None:
+    """The outer orbit's catalog ellipse is never validated half-corrected.
+
+    Shifting the outer orbit's semimajor axis from 30 to 14 alone would leave an amplitude of 15
+    above it, but the orbit error removes the amplitude, so the drawn edges are circles at
+    radii 10 and 14.
+    """
+    feature = {
+        'kind': 'ringlet',
+        'tau': 1.0,
+        'orbit': {'a_px': 10.0},
+        'outer_orbit': {'a_px': 30.0, 'ae_px': 15.0},
+        'orbit_error': {'delta_ae_px': -15.0},
+        'shape_error': {'delta_width_px': -16.0},
+    }
+    assert bool(_render(feature).mask[_probe(0.0, 12.0)])
+
+
 def test_a_width_error_in_km_on_an_outer_orbit_in_pixels_is_refused() -> None:
     """The error takes the unit of the outer orbit."""
     _refused(_outer_band(shape_error={'delta_width_km': 1.0}), 'set delta_width_px instead')

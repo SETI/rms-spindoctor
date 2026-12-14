@@ -355,8 +355,8 @@ def test_a_loaded_hidden_shape_saves_as_loaded(model: Any) -> None:
 
 def test_the_hidden_shape_keys_have_generated_controls(model: Any) -> None:
     """The Errors page generates a control for every hidden-shape key, and none is an exception."""
-    panel = _loaded(model, _hidden_shape_ring_system())
-    controls = [group for _, group in panel.groups]
+    _loaded(model, _hidden_shape_ring_system())
+    controls = [group for panel in model.object_tabs.ring_panels for _, group in panel.groups]
     assert [key for group in controls for key in group.exceptions] == []
 
 

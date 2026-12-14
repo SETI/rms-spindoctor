@@ -9,6 +9,7 @@ time and the ring system's scale belong to the scene, and a feature alone holds 
 
 from __future__ import annotations
 
+import copy
 import math
 from dataclasses import replace
 from typing import Any
@@ -149,7 +150,7 @@ def drawn_feature(feature: RingFeatureEntry) -> RingFeatureEntry:
                 continue
             if getattr(feature, f'{stem}_{unit}') is None and outer is not None:
                 # A band given by an outer orbit moves its outer edge by the width error.
-                changes['outer_orbit'] = replace(outer, **{f'a_{unit}': outer.a + delta})
+                changes['outer_orbit'] = _outer_shifted(outer, unit, delta)
             else:
                 changes[f'{stem}_{unit}'] = getattr(feature, f'{stem}_{unit}') + delta
     profile = getattr(feature, 'profile', None)
@@ -163,6 +164,26 @@ def drawn_feature(feature: RingFeatureEntry) -> RingFeatureEntry:
             for point, delta in zip(profile, error.profile_errors, strict=True)
         )
     return replace(feature, **changes)
+
+
+def _outer_shifted(outer: Any, unit: str, delta: float) -> Any:
+    """An outer orbit with its semimajor axis moved, left unvalidated until the orbit error.
+
+    The shifted ellipse may exceed its eccentric amplitude until the feature's orbit error
+    reduces that amplitude, and the scene validation checks the final drawn orbits.  The
+    original is not changed.
+
+    Parameters:
+        outer: The feature's outer orbit.
+        unit: The orbit's unit, ``'px'`` or ``'km'``.
+        delta: The shift of the semimajor axis, in the orbit's unit.
+
+    Returns:
+        A copy of the outer orbit whose semimajor axis is shifted by ``delta``.
+    """
+    shifted = copy.copy(outer)
+    object.__setattr__(shifted, f'a_{unit}', outer.a + delta)
+    return shifted
 
 
 def _shifted(offset: float | None, delta: float | None) -> float | None:
