@@ -456,6 +456,23 @@ navigate in-process and need no holdings.
      - Per-sweep response-curve JSON under ``sim_sweeps/results/`` (gitignored)
        and the offset / star / roll / mesh figures in the report. Add
        ``--dump-images DIR`` to also write every sweep frame as a PNG.
+   * - ``python -m util.sim_reports.sim_sweep_runner --draws RECORD``
+     - A JSON record of the error at every step of each raw offset sweep on the 24
+       draws of the sweep harness. Add ``--workers N`` to spread the navigations over N
+       processes and ``--only NAME`` to restrict to one sweep.
+   * - ``python -m util.sim_reports.sweep_accuracy RECORD``
+     - Tables of the committed draw's error, of each statistic's range over the draws, and
+       of the limits the statistics would be held to. It requires ``--margin-floor-px``
+       and ``--two-sided``. Every run therefore states the margin floor and which sweeps
+       take a band instead of one limit.
+   * - ``python -m util.sim_reports.validation_accuracy record RECORD``
+     - A JSON record of the fused error of every validation scene on the 24 draws of the
+       sweep harness. Add ``--workers N`` to spread the navigations over N processes,
+       ``--only NAME`` to restrict to scenes, and ``--first-draws N`` to use the first N
+       draws.
+   * - ``python -m util.sim_reports.validation_accuracy table RECORD``
+     - One table per camera of the scene count, the median and worst fused error, and the
+       median error in reported sigmas for each kind of content.
    * - ``python -m util.sim_reports.technique_snr_characterization``
      - The per-technique accuracy-vs-SNR and accuracy-vs-offset report figures.
    * - ``python -m util.sim_reports.star_snr_characterization``
