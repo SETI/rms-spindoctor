@@ -49,6 +49,7 @@ from spindoctor.nav_model.simulated.predicted_body import (
 )
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene, SceneSun
+from spindoctor.sim.shared.body_view import BodyView, CameraProjection
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX, containing_pixel
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.time import now_dt
@@ -143,6 +144,9 @@ class NavModelBodySimulated(NavModelBodyBase):
         sun: The scene's Sun, from ``nav_params.sun``, which lights the body.
         rad_per_px: The angle one frame pixel spans, in radians, or 0 when unknown.
         km_per_pixel: The km one pixel spans at the body, or 0 when unknown.
+        camera_projection: The scene's ``camera_projection``; None is ``auto``.  Together
+            with the plate scale it gives the view in which the body is predicted, and the
+            view of each sibling that hides it.
         sibling_bodies: The OTHER bodies of the same navigator view (from the same
             ``nav_params.bodies`` this body came from).  A sibling with an explicitly nearer
             ``range_km`` occludes this body's predicted limb / terminator
@@ -165,10 +169,12 @@ class NavModelBodySimulated(NavModelBodyBase):
         sun: SceneSun | None = None,
         rad_per_px: float = 0.0,
         km_per_pixel: float = 0.0,
+        camera_projection: CameraProjection | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
         self._sun = sun
         self._rad_per_px = rad_per_px
+        self._camera_projection = camera_projection
         self._km_per_pixel = km_per_pixel
         self._body_name = body_name.upper()
         self._nav_body = nav_body
@@ -248,9 +254,26 @@ class NavModelBodySimulated(NavModelBodyBase):
                     sun=nav_params.sun,
                     rad_per_px=nav_params.rad_per_px(),
                     km_per_pixel=nav_params.body_km_per_pixel(index, config),
+                    camera_projection=nav_params.camera_projection,
                 )
             )
         return out
+
+    def _view_of(self, body: IdealizedBody) -> BodyView | None:
+        """The camera that sees a body of the scene, or None for the orthographic view.
+
+        Parameters:
+            body: This model's body or one of its siblings.
+
+        Returns:
+            The view that :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.perspective_view`
+            gives the body on this frame.
+        """
+        return body.perspective_view(
+            self._camera_projection,
+            (int(self.obs.data_shape_v), int(self.obs.data_shape_u)),
+            self._rad_per_px,
+        )
 
     def create_model(self) -> None:
         """Render the simulated body and populate masks, annotations, metadata."""
@@ -275,6 +298,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         size: tuple[int, int] | None = None,
         center: tuple[float, float] | None = None,
         params: IdealizedBody | None = None,
+        view_scale: float = 1.0,
     ) -> PredictedBody:
         """Render a body's data-coordinate image and silhouette at the given phase angle.
 
@@ -298,11 +322,15 @@ class NavModelBodySimulated(NavModelBodyBase):
             params: Optional body to render instead of this model's own
                 ``nav_body``.  The overflow fraction renders a
                 downscaled copy of the body through this.
+            view_scale: How many of the canvas's pixels make one frame pixel.  The
+                downscaled render passes its factor.  The factor carries the camera's
+                focal length and the body's offset onto the coarser grid.
 
         Returns:
             The predicted image and silhouette on the requested canvas.
         """
         p = self._nav_body if params is None else params
+        view = self._view_of(self._nav_body)
         data_shape_vu = (int(self.obs.data_shape_v), int(self.obs.data_shape_u))
         illumination_deg, _ = p.light_angles(self._sun, data_shape_vu, self._rad_per_px)
         return render_predicted_body(
@@ -311,6 +339,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             phase_angle_rad,
             shape_vu=data_shape_vu if size is None else size,
             center_vu=p.center_vu(data_shape_vu) if center is None else center,
+            view=None if view is None else view.scaled(view_scale),
         )
 
     def _render(self) -> None:
@@ -410,6 +439,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             phase_angle_deg=phase_angle_deg,
             render=self._render_prediction,
             silhouette_boundary=self._compute_limb_mask_from_body_mask,
+            view=self._view_of(self._nav_body),
         )
 
     def _silhouette_overflow_fraction(
@@ -439,7 +469,8 @@ class NavModelBodySimulated(NavModelBodyBase):
             cover a pixel.
         """
         p = self._nav_body
-        reach = predicted_reach_px(p)
+        view = self._view_of(p)
+        reach = predicted_reach_px(p, view)
         if (
             center_v - reach >= 0.0
             and center_u - reach >= 0.0
@@ -447,7 +478,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             and center_u + reach <= float(self.obs.data_shape_u)
         ):
             return 0.0
-        canvas = predicted_canvas_px(p)
+        canvas = predicted_canvas_px(p, view)
         factor = max(1, math.ceil(canvas / _OVERFLOW_CANVAS_MAX_PX))
         if factor == 1:
             half = canvas // 2
@@ -473,6 +504,7 @@ class NavModelBodySimulated(NavModelBodyBase):
                 size=(small, small),
                 center=(small / 2.0, small / 2.0),
                 params=scaled,
+                view_scale=1.0 / factor,
             )
             total = float(np.count_nonzero(small_render.silhouette)) * factor * factor
         return max(0.0, 1.0 - in_sensor_pixels / max(total, 1.0))
@@ -637,6 +669,7 @@ class NavModelBodySimulated(NavModelBodyBase):
                 sibling,
                 (data_size_v, data_size_u),
                 margin_vu=(ext_margin_v, ext_margin_u),
+                view=self._view_of(sibling),
             )
             touched_full |= coverage > 0.0
             covered_full |= coverage >= 1.0

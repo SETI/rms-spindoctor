@@ -58,6 +58,7 @@ from spindoctor.sim.scene.idealized import (
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.lighting import camera_frame_light
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
@@ -549,6 +550,26 @@ class ObsSim(ObsSnapshotInst):
             and body.range_km is not None
             and body.range_km < subject_range_km
         ]
+
+    def body_view(self, body: IdealizedBody) -> BodyView | None:
+        """The pinhole camera that sees a body of the scene.
+
+        The view is the one that the renderer draws the body through.  The focal length is
+        the reciprocal of the frame's plate scale.  The scene's ``camera_projection``
+        applies the renderer's rule
+        (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.perspective_view`).
+
+        Parameters:
+            body: One body of the navigator's view.
+
+        Returns:
+            The view, or None for the orthographic view.
+        """
+        return body.perspective_view(
+            self.nav_params.camera_projection,
+            (int(self.data_shape_v), int(self.data_shape_u)),
+            self.nav_params.rad_per_px(),
+        )
 
     def body_range_km(self, body_name: str, oops_range_km: float) -> float:
         """The range of the body that oops holds, the unit a mesh body's range is in.

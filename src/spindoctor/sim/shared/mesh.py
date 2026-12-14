@@ -505,8 +505,8 @@ def render_polyhedral_body(
             incidence, which rasterizes the faces a second time.
         view: The pinhole camera that sees the body, in the ``size`` grid's pixels, or
             None for the orthographic view.  Each vertex lands where its line to the
-            camera crosses the image plane (:func:`~spindoctor.sim.shared.body_view.view_project`),
-            while the shading, the front faces, and the z-buffer keep the body-frame
+            camera crosses the image plane (:func:`~spindoctor.sim.shared.body_view.view_project`).
+            The shading, the front faces, and the z-buffer keep the body-frame
             geometry.
 
     Returns:
@@ -689,6 +689,7 @@ def render_mesh_body_image(
     phase_angle: float = 0.0,
     anti_aliasing: float = 1.0,
     with_lit: bool = False,
+    view: BodyView | None = None,
 ) -> MeshBodyRender:
     """Render an irregular mesh body from a :class:`MeshBodySpec`.
 
@@ -705,6 +706,8 @@ def render_mesh_body_image(
         anti_aliasing: Limb supersampling control.
         with_lit: Whether to also find the lit pixels (see
             :func:`render_polyhedral_body`).
+        view: The pinhole camera that sees the body, in the ``size`` grid's pixels, or
+            None for the orthographic view.
 
     Returns:
         The :class:`MeshBodyRender` on the ``size`` grid.
@@ -726,6 +729,7 @@ def render_mesh_body_image(
         phase_angle=phase_angle,
         anti_aliasing=anti_aliasing,
         with_lit=with_lit,
+        view=view,
     )
 
 

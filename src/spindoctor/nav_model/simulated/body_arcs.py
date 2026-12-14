@@ -42,6 +42,7 @@ from spindoctor.nav_model.nav_model_body import (
 from spindoctor.nav_model.simulated.predicted_body import PredictedBody, predicted_canvas_px
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.image import shift_array
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -129,6 +130,7 @@ class BodyArcInputs:
         silhouette_boundary: Takes a boolean silhouette and returns its boundary mask:
             the silhouette pixels that have at least one 4-neighbor outside the
             silhouette.  It reads nothing but its argument.
+        view: The camera that sees the body, or None for the orthographic view.
     """
 
     obs: ObsSnapshotInst
@@ -148,6 +150,7 @@ class BodyArcInputs:
     phase_angle_deg: float
     render: BodyRenderer
     silhouette_boundary: Callable[[NDArrayBoolType], NDArrayBoolType]
+    view: BodyView | None = None
 
 
 @dataclass(frozen=True)
@@ -323,7 +326,7 @@ def _visible_arc_fraction(
     """
     # A canvas that holds the whole silhouette: twice the body's reach plus a
     # fixed margin.
-    canvas = predicted_canvas_px(inputs.nav_body)
+    canvas = predicted_canvas_px(inputs.nav_body, inputs.view)
     full = inputs.render(
         float(np.radians(inputs.phase_angle_deg)),
         size=(canvas, canvas),

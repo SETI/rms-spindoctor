@@ -4563,7 +4563,7 @@ keeps 70% of its light. The optical depth includes the propeller lobes, and
 the rings lie in the ring plane: the height of an inclination mode is left out
 of the ray's crossing. The surface point under each pixel is found along
 the line that the planet's own view draws: from the camera when the planet is drawn in
-perspective, and parallel to the viewing axis when it is drawn orthographically about its
+perspective, or parallel to the viewing axis when it is drawn orthographically about its
 center. The shadow then falls on the surface that is drawn. The Sun's rays are parallel in
 both projections, so the planet's shadow on the rings differs between them only in where
 each pixel's line of sight meets the ring plane, and the Sun is placed relative to the
@@ -5294,14 +5294,20 @@ sides project through the same view
 (:class:`~spindoctor.sim.shared.ring_projection.RingProjection`), so predicted
 edges land in projected positions by construction.
 
-The scene's ``camera_projection`` is ``auto``, ``perspective``, or ``orthographic``, and it
+The scene's ``camera_projection`` is ``auto``, ``perspective``, or ``orthographic``. It
 decides the drawing of every body, haze layer, mesh, and ring system alike. Under ``auto``
 each object is drawn in perspective when 1.6 times the closed-form gap ``R * (tan(theta)**2 +
-R / (2 * focal))`` between the two views reaches half of a fine pixel of its drawing, where
-``R`` is the object's largest reach, ``theta`` the angle of its center off the optical axis,
-and the fine pixel the anti-aliasing supersample. A body in perspective is seen by a pinhole
-camera one focal length from its center, and a ring system without ``range_km`` is always
-drawn orthographically.
+R / (2 * focal))`` between the two views reaches half of a fine pixel of its drawing. Here
+``R`` is the object's largest reach, ``theta`` is the angle of its center off the optical
+axis, and the fine pixel is the anti-aliasing supersample. A body in perspective is seen by
+a pinhole camera one focal length from its center. A ring system without ``range_km`` is
+always drawn orthographically.
+
+The navigator's predicted outline of a simulated body is drawn through the same view. The
+observation supplies the focal length from the frame's plate scale, as a real frame does,
+and the body's entry in the navigator's view applies the same rule. The mesh body model, the
+occluders of other bodies, and the haze model's contaminant boxes all take that view. The
+navigator's view omits a body's atmosphere, so the rule there counts the body alone.
 
 A ring system with ``range_km`` that is drawn in perspective is seen by a pinhole camera at that range, with
 its optical axis through the frame center and a focal length of ``1 / rad_per_px`` pixels,

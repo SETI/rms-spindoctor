@@ -1149,6 +1149,7 @@ class NavModelBody(NavModelBodyBase):
                 mesh,
                 (int(obs.data_shape_v), int(obs.data_shape_u)),
                 margin_vu=(int(obs.extfov_margin_v), int(obs.extfov_margin_u)),
+                view=obs.body_view(mesh),
             )[v_slice, u_slice]
             hidden_local = (
                 mesh_local
