@@ -426,7 +426,7 @@ def spheroid_sky_points(
     Parameters:
         dv: Pixel offsets from the planet's center along ``v``.
         du: The same pixels' offsets along ``u``.
-        projection: The view the planet is drawn in, with the planet's center at the ring
+        projection: The view in which the planet is drawn, with the planet's center at the ring
             center.
         planet: The planet, in the unit of the offsets.
 
@@ -623,7 +623,7 @@ class RingShadowCaster:
         planet_name: The upper-cased name of the planet the rings circle.
         frame: The ring frame, as the rings are drawn (with any camera roll).
         projection: The view the rings are drawn in.
-        planet_projection: The view the planet is drawn in: the camera that sees the
+        planet_projection: The view in which the planet is drawn: the camera that sees the
             planet in perspective, or the orthographic view.
         sun: The Sun's direction in the ring frame.
         planet: The planet, in render-grid units.

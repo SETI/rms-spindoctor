@@ -576,7 +576,7 @@ def project_ellipsoid(
             supersampled by ``int(1 + 3 * anti_aliasing)`` along each axis, up to 4;
             at 0 it is the ``size`` grid itself.
         view: The pinhole camera that sees the body, in the ``size`` grid's pixels, or
-            None for the orthographic view, which is the camera at an infinite
+            None for the orthographic view, the camera at an infinite
             distance.  A view replaces ``v_rot``, ``u_rot``, and ``ellipse_dist_sq``
             with the coordinates that :func:`view_sight` gives.  Every reader of the
             projection then sees the surface that the camera sees.

@@ -4,14 +4,14 @@ A real camera is a pinhole.  A body away from the optical axis has the outline a
 surface that its own line of sight gives.  The ellipsoid, haze, and mesh renderers draw an
 off-axis body through one :class:`BodyView`.  The view holds the camera's focal length in
 pixels and the body's offset from the optical axis.  A body's semi-axes are stated in
-pixels at the body's own range.  The range cancels, so the camera stands ``focal`` pixels
+pixels at the body's own range.  The range cancels.  The camera stands ``focal`` pixels
 from the body's center.
 
 A scene's ``camera_projection`` chooses the view of every body and of the ring system.
 ``auto`` draws an object in perspective when the closed-form bound on how far the
 perspective view moves it, times a safety factor, reaches half of a fine pixel of its
 drawing (:func:`uses_perspective`).  Whether to draw in perspective is then a function of
-the scene's values alone.  A baseline needs no state of the machine that draws it.
+the scene's values alone.  A baseline does not depend on the state of the machine that draws it.
 """
 
 from __future__ import annotations
@@ -252,7 +252,7 @@ def view_sight(
 
     Returns:
         ``(v_rot, u_rot, ellipse_dist_sq)`` on the grid the axes span, in the form
-        :func:`project_ellipsoid` returns them.
+        that :func:`project_ellipsoid` returns them.
     """
     e1, e2, toward = _view_axes(view, cos_rz, sin_rz)
     semi = (geometry.semi_a, geometry.semi_b, geometry.semi_c)

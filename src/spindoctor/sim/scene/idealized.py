@@ -511,10 +511,10 @@ class IdealizedBody:
         ``orthographic``.  For ``auto`` the body's reach is its longest semi-axis, or for a
         mesh its farthest projected vertex.  The rule is the one that the renderer applies
         (:func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The navigator's view
-        omits the atmosphere, so a hazy body's reach here leaves out its haze.
+        omits the atmosphere.  A hazy body's reach here leaves out its haze.
 
         Parameters:
-            camera_projection: The scene's ``camera_projection``; None is ``auto``.
+            camera_projection: The scene's ``camera_projection``, or None for ``auto``.
             frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
             rad_per_px: The angle one frame pixel spans, in radians, or 0 when unknown.
 

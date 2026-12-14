@@ -207,7 +207,7 @@ def _perspective_scene(shape_model: str, **keys: Any) -> tuple[Any, NavigatorSce
 
 
 def _drawn_body_and_mask(frame: Any) -> tuple[Any, Any]:
-    """The renderer's body, with its view, and the mask it draws."""
+    """The renderer's body, with its view, and the mask that it draws."""
     placed = compose._place_bodies(frame, scene_pointing(frame.scene, frame.grid))
     body = placed[0].body
     mask, _ = body_render.render_single_body(

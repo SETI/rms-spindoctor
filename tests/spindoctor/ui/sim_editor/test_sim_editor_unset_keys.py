@@ -235,7 +235,7 @@ def test_a_galactic_latitude_shows_its_law_in_the_unset_a_and_b(qapp: QApplicati
 
 
 def test_a_scene_that_leaves_out_the_camera_projection_keeps_it_out(qapp: QApplication) -> None:
-    """The camera projection row of a scene that leaves it out is unset and adds no key."""
+    """A scene without a camera projection shows its row unset and stays without the key."""
     model = _loaded({**_FRAME_300_BY_400, 'random_seed': 42})
     row = model._general_panel.controls.all_rows()['camera_projection']
     assert row.is_set() is False

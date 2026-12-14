@@ -144,7 +144,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         sun: The scene's Sun, from ``nav_params.sun``, which lights the body.
         rad_per_px: The angle one frame pixel spans, in radians, or 0 when unknown.
         km_per_pixel: The km one pixel spans at the body, or 0 when unknown.
-        camera_projection: The scene's ``camera_projection``; None is ``auto``.  Together
+        camera_projection: The scene's ``camera_projection``, or None for ``auto``.  Together
             with the plate scale it gives the view in which the body is predicted, and the
             view of each sibling that hides it.
         sibling_bodies: The OTHER bodies of the same navigator view (from the same

@@ -174,7 +174,7 @@ def test_the_recorded_haze_has_the_column_keys_and_no_model_name() -> None:
 
 
 def _haze_scene(*, titan: bool, **keys: Any) -> dict[str, Any]:
-    """A frame with a body of radius 85 px, which takes Titan's haze when ``titan`` is set."""
+    """A frame with a body of radius 85 px.  The body takes Titan's haze when ``titan`` is set."""
     body = disc_body(200.0, 200.0, 85.0, range_km=1.0e6)
     if titan:
         body['atmosphere'] = {'haze_model': 'titan'}
@@ -188,7 +188,7 @@ def _haze_scene(*, titan: bool, **keys: Any) -> dict[str, Any]:
 
 
 def _placed_view(scene: dict[str, Any]) -> Any:
-    """The view the renderer draws the scene's one body through."""
+    """The view that the renderer draws the scene's one body through."""
     frame = stage_frame(scene)
     return compose._place_bodies(frame, scene_pointing(frame.scene, frame.grid))[0].body.view
 

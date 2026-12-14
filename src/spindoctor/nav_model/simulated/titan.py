@@ -131,7 +131,7 @@ class NavModelTitanSimulated(NavModelTitan):
         sun: The scene's Sun, from ``obs.nav_params.sun``, which lights the body.
         rad_per_px: The angle one frame pixel spans, in radians.
         km_per_pixel: The km one pixel spans at the body.
-        camera_projection: The scene's ``camera_projection``; None is ``auto``.  Together
+        camera_projection: The scene's ``camera_projection``, or None for ``auto``.  Together
             with the plate scale it gives the view in which each sibling is predicted.
         stars: The stars of the same navigator view; those
             brighter than the configured mask limit contribute a masked

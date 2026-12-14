@@ -5307,7 +5307,7 @@ The navigator's predicted outline of a simulated body is drawn through the same 
 observation supplies the focal length from the frame's plate scale, as a real frame does,
 and the body's entry in the navigator's view applies the same rule. The mesh body model, the
 occluders of other bodies, and the haze model's contaminant boxes all take that view. The
-navigator's view omits a body's atmosphere, so the rule there counts the body alone.
+navigator's view omits a body's atmosphere.  The rule there counts the body alone.
 
 A ring system with ``range_km`` that is drawn in perspective is seen by a pinhole camera at that range, with
 its optical axis through the frame center and a focal length of ``1 / rad_per_px`` pixels,
