@@ -73,6 +73,10 @@ the ring plane the rings take the inclination as the Sun's elevation, which draw
 nearly invisible, and they still dim the light behind them.  A feature with no thickness
 has an inclination of 0: seen exactly edge-on it draws nothing, and with the Sun in its
 plane it emits nothing.
+A ringlet that has a thickness is a ribbon of that height while the far arm of the largest
+ring lies within one height of the ring plane.  It is drawn as a filled band of that height
+instead of as a plane (:mod:`spindoctor.sim.render.rings.ribbon`), with the brightness of its
+own photometry.
 The unlit branch produces the real inversion: moderate-tau features bright from the
 dark side, high-tau features nearly black.
 
@@ -152,6 +156,7 @@ from spindoctor.sim.render.rings.profiles import (
     feature_sloped_band,
     feature_tau,
 )
+from spindoctor.sim.render.rings.ribbon import feature_ribbon, ribbon_heights
 from spindoctor.sim.render.rings.shadows import (
     RingPlanet,
     RingShadowCaster,
@@ -299,10 +304,12 @@ def render_ring_system(
     )
     all_features = ring_system.features or ()
     all_moonlets = list(ring_system.moonlets or ())
+    ribbons = ribbon_heights(ring_system, inclinations.features, perspective=projection.perspective)
     merged: RingSystemMaps | None = None
     for inclination, indices, with_moonlets in plane_groups(
         inclinations, has_moonlets=bool(all_moonlets)
     ):
+        indices = tuple(i for i in indices if i not in ribbons)
         maps = _render_plane(
             shape,
             ring_system,
@@ -323,6 +330,33 @@ def render_ring_system(
         )
         merged = maps if merged is None else _merge_planes(merged, maps)
     assert merged is not None
+    for index, height_km in ribbons.items():
+        ribbon = feature_ribbon(
+            all_features[index],
+            height_km=height_km,
+            inclination=inclinations.features[index],
+            shape=shape,
+            ring_system=ring_system,
+            center_v=center_v,
+            center_u=center_u,
+            projection=projection,
+            mu0=sun.mu0,
+            phase_angle=math.radians(phase_angle_deg),
+            grid=grid,
+            km_per_pixel=km_per_pixel,
+            epoch=epoch,
+            time=time,
+        )
+        if ribbon is not None:
+            merged = _merge_planes(
+                merged,
+                RingSystemMaps(
+                    intensity=ribbon.intensity,
+                    transmission=ribbon.transmission,
+                    mask=ribbon.mask,
+                    depth_km=None,
+                ),
+            )
     return replace(merged, shadow_caster=shadow_caster)
 
 

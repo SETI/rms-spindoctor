@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import body_scene, frame_scene
 
-from spindoctor.sim.render.rings import footprint, render
+from spindoctor.sim.render.rings import footprint, render, ribbon
 from spindoctor.support.types import NDArrayFloatType
 
 
@@ -43,3 +43,4 @@ def single_scattering(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(render, 'ring_multiple_scattering', none)
     monkeypatch.setattr(footprint, 'ring_multiple_scattering', none)
+    monkeypatch.setattr(ribbon, 'ring_multiple_scattering', none)

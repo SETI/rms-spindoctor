@@ -30,7 +30,7 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import placement as placement_module
 from spindoctor.sim.render.rings import render as render_module
-from spindoctor.sim.render.rings.curved import CURVATURE_TOLERANCE, find_curved_pixels
+from spindoctor.sim.render.rings.curved import find_curved_pixels
 from spindoctor.sim.render.rings.photometry import (
     ring_multiple_scattering,
     ring_reflection_factor,
@@ -397,17 +397,25 @@ def _edge_on_maps(thickness_km: float | None) -> render_module.RingSystemMaps:
     )
 
 
-def test_edge_on_system_draws_a_line_of_its_thickness() -> None:
-    """A plane seen exactly edge-on, 6 px thick, covers 6 rows of pixels."""
-    rows = np.flatnonzero(_edge_on_maps(6.0).mask.any(axis=1))
-    assert rows.size == 6
+def _band_height(maps: render_module.RingSystemMaps, column: int) -> float:
+    """The opacity of a column summed over its rows: the height of the band it crosses."""
+    return float(np.sum(1.0 - maps.transmission[:, column]))
 
 
-def test_edge_on_line_width_follows_the_planted_orbit_error() -> None:
-    """A 6 px thick plane is 6 px wide at its center, measured on the displaced outer orbit.
+def test_edge_on_ringlet_draws_a_band_of_its_height() -> None:
+    """A ringlet seen exactly edge-on, 6 px tall, is an opaque band 6 px high where it is crossed.
 
-    The orbit error moves the 30 to 42 px ringlet in by 20 px, so the outermost ellipse is
-    22 px and the inclination that squeezes its minor axis to the thickness follows it.
+    Column 84 is 36 px from the ring center, inside the ringlet's 30 to 42 px band, where the
+    line of sight runs 43 px through it and the optical depth along it is 7.
+    """
+    assert _band_height(_edge_on_maps(6.0), 84) == pytest.approx(6.0, rel=2e-2)
+
+
+def test_edge_on_band_follows_the_planted_orbit_error() -> None:
+    """The band of a 6 px tall ringlet ends at its displaced outer edge.
+
+    The orbit error moves the 30 to 42 px ringlet in by 20 px. The band reaches 22 px from the
+    ring center. Column 60 is inside it and column 80 is outside it.
     """
     maps = render_ring_mapping(
         (96, 96),
@@ -422,7 +430,8 @@ def test_edge_on_line_width_follows_the_planted_orbit_error() -> None:
         node_deg=0.0,
         grid=RenderGrid((96, 96)),
     )
-    assert np.flatnonzero(maps.mask.any(axis=1)).size == 6
+    assert _band_height(maps, 60) == pytest.approx(6.0, rel=2e-2)
+    assert _band_height(maps, 80) == 0.0
 
 
 def test_edge_on_plane_is_lit_whichever_side_the_sun_is_on() -> None:
@@ -441,42 +450,66 @@ def test_edge_on_plane_is_lit_whichever_side_the_sun_is_on() -> None:
 
 
 def test_edge_on_line_is_centered_on_the_ring_center() -> None:
-    """The edge-on line is symmetric about the ring center's row."""
+    """The edge-on band is symmetric about the ring center's row."""
     rows = np.flatnonzero(_edge_on_maps(6.0).mask.any(axis=1))
     assert float(rows[0] + rows[-1] + 1) == 96.0
 
 
-@pytest.mark.parametrize('thickness_px', [0.1, 1.0, 6.0])
-def test_edge_on_plane_covers_the_geometric_area(thickness_px: float) -> None:
-    """A plane seen exactly edge-on covers the area of its annulus at any thickness.
+@pytest.mark.parametrize('height_px', [0.1, 1.0, 6.0])
+def test_edge_on_band_height_is_the_height_at_any_size(height_px: float) -> None:
+    """A band's opacity, summed across it, is its height whether it is thinner than a pixel or not.
 
-    The area is that of the annulus from 30 to 42 px, foreshortened to the elevation
-    where the outermost ellipse's minor axis equals the thickness, sin(i) = thickness / 84:
-    pi (R^2 - r^2) sin(i) of opacity, since the transmission at tau 1 and that elevation
-    is zero wherever the rings cover.  Near the ends of the ellipse a boundary curves
-    across the pixel, and a pixel whose radius departs from its tangent line integrates
-    over its square.  A pixel that stays straight has each boundary's coverage off by
-    about CURVATURE_TOLERANCE of the band's coverage of it from the radius's curvature, so
-    both boundaries together cost about twice that of the area; a pixel integrated over its
-    square has each boundary's coverage off by about the quadrature error, which is 1.1e-4
-    at most over 3000 random pixels at AREA_SAMPLES columns.  Both are empirical: the
-    curvature tolerance limits only the radius's curvature, and the quadrature error is
-    the largest observed.  Every pixel the band touches can carry either, so the test
-    takes the sum of the two as an empirical regression tolerance.  The straight footprint
-    alone covered 76 percent of the area at 0.1 px (measured: 2.4614 of 3.2314), 88
-    percent at 1 px, and 99.9 percent at 6 px.
+    The ringlet's optical depth along the line of sight at column 84 is 7. The band is opaque
+    there, and its summed opacity is its height.
     """
-    quadrature_error = 1.1e-4
-    maps = _edge_on_maps(thickness_px)
-    covered = float(np.sum(1.0 - maps.transmission))
-    geometric = math.pi * (42.0**2 - 30.0**2) * thickness_px / 84.0
-    touched = int(np.count_nonzero(maps.transmission < 1.0))
-    tolerance = 2.0 * CURVATURE_TOLERANCE + 2.0 * quadrature_error * touched / geometric
-    assert covered == pytest.approx(geometric, rel=tolerance)
+    assert _band_height(_edge_on_maps(height_px), 84) == pytest.approx(height_px, rel=2e-2)
+
+
+@pytest.mark.usefixtures('single_scattering')
+def test_edge_on_band_brightness_is_the_ringlets_own_photometry() -> None:
+    """The band's summed brightness is its height times the single-scattering form.
+
+    At column 84 the line of sight runs 2 * sqrt(42^2 - 36^2) px through the ringlet. The slab
+    of height 6 px is seen at the viewing cosine height / length. The Sun is 30 degrees above
+    the plane. The ringlet takes the main rings' power-law phase function.
+    """
+    illumination, phase = sun_for_ring_elevation(
+        opening_deg_obs=0.0, opening_deg_sun=30.0, node_deg=0.0
+    )
+    length = 2.0 * math.sqrt(42.0**2 - 36.0**2)
+    factor = ring_reflection_factor(
+        np.array([1.0]), 6.0 / length, math.sin(math.radians(30.0)), lit=True
+    )
+    ap = 0.5 / 4.0 * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, math.radians(phase))
+    summed = float(np.sum(_edge_on_maps(6.0).intensity[:, 84]))
+    assert illumination is not None
+    assert summed == pytest.approx(6.0 * float(factor[0]) * ap, rel=2e-2)
+
+
+def test_a_ringlet_with_zero_thickness_renders_as_one_without() -> None:
+    """A thickness of 0 is the thin plane: it is not drawn as a band."""
+    zero = _edge_on_maps(0.0)
+    absent = _edge_on_maps(None)
+    assert bool(np.array_equal(zero.intensity, absent.intensity))
+    assert bool(np.array_equal(zero.transmission, absent.transmission))
+
+
+def test_a_tilted_view_far_above_the_band_draws_the_plane() -> None:
+    """At 30 degrees a 6 px tall ringlet is the plane and not a band: the plane's ellipse shows."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=30.0, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert int(np.flatnonzero(maps.mask.any(axis=1)).size) > 30
 
 
 def test_edge_on_line_thinner_than_a_pixel_ends_at_the_outer_edge() -> None:
-    """A plane 0.1 px thick covers its columns inside the outer edge and none beyond it.
+    """A band 0.1 px high covers its columns inside the outer edge and none beyond it.
 
     The ringlet ends 42 px from the center, which lies between columns 47 and 48, so columns
     91 and above lie outside it, and so do columns 4 and below.
@@ -595,20 +628,15 @@ def _two_thickness_maps(inner_km: float, outer_km: float) -> RingSystemMaps:
     )
 
 
-def _rows_in(maps: RingSystemMaps, columns: slice) -> int:
-    """The number of pixel rows that the rings cover in ``columns``."""
-    return int(np.flatnonzero(maps.mask[:, columns].any(axis=1)).size)
-
-
 def test_a_thick_feature_does_not_widen_a_thin_one() -> None:
-    """A 2 km outer ringlet draws 2 rows beyond the reach of an 8 km inner one."""
-    assert _rows_in(_two_thickness_maps(8.0, 2.0), slice(82, 91)) == 2
+    """Beyond the reach of an 8 km inner ringlet, a 2 km outer one is a band 2 px high."""
+    assert _band_height(_two_thickness_maps(8.0, 2.0), 86) == pytest.approx(2.0, rel=5e-2)
 
 
 def test_a_thick_feature_draws_its_own_thickness() -> None:
-    """An inner ringlet of 8 km covers more rows over its columns than one of 2 km."""
-    thick = _rows_in(_two_thickness_maps(8.0, 2.0), slice(66, 75))
-    thin = _rows_in(_two_thickness_maps(2.0, 2.0), slice(66, 75))
+    """Over an 8 km inner ringlet the bands are taller than over a 2 km one."""
+    thick = _band_height(_two_thickness_maps(8.0, 2.0), 70)
+    thin = _band_height(_two_thickness_maps(2.0, 2.0), 70)
     assert thick > thin
 
 
