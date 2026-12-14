@@ -141,7 +141,11 @@ def _check_artifacts(
                     f'renders with detector_model {model}; drop the group or the '
                     f'detector_model override',
                     at='artifacts.instrument_defaults',
-                    reads=['artifacts.instrument_defaults', 'detector.detector_model'],
+                    reads=[
+                        'artifacts.instrument_defaults',
+                        'detector.detector_model',
+                        'instrument',
+                    ],
                 )
     quantization = detector.quantization or defaults.quantization
     if 'compression_truncated_lines' in modes and quantization in EIGHT_BIT_QUANTIZATIONS:

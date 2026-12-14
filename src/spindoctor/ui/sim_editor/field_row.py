@@ -373,8 +373,6 @@ class FieldRow(QWidget):
         self.editor.setEnabled(available and self.is_set() and self.control.kind != 'flag')
         self.label.setEnabled(available)
         note = '' if self._unavailable is None else f'{self._unavailable}\n\n'
-        if self._refusal is not None:
-            note = f'Refused: {self._refusal}\n\n{note}'
         if self._awaiting:
             note = f'{_AWAITING_NOTE.format(key=self.control.key)}\n\n{note}'
         elif not self.is_set() and self._unset_value is None:
@@ -386,6 +384,8 @@ class FieldRow(QWidget):
                 reader = 'test' if self.control.declaration.boundary == 'test' else 'render'
                 blank = _UNKNOWN_NOTES[reader]
             note = f'{blank}\n\n{note}'
+        if self._refusal is not None:
+            note = f'Refused: {self._refusal}\n\n{note}'
         self.label.setToolTip(note + self.control.tooltip)
         self.editor.setToolTip(note + self.control.tooltip)
         self.set_check.setToolTip(note + self._set_tooltip)
@@ -520,10 +520,11 @@ class FieldRow(QWidget):
         to date, then writes that value exactly, however finely the control rounds it,
         until the operator edits the row.  A key whose renderer's value is unknown takes
         the control's fallback, its declared default or its smallest value.  A choice key
-        whose renderer's value is not among its choices, such as an unset filter, takes
-        its first choice, and a flag is written true.  While the scene is refused, a key
-        whose value only the renderer knows is checked with a blank control, and the key
-        is written once the operator types a value.
+        whose renderer's value is not among its usable choices, such as an unset filter,
+        takes its first usable choice, or stays unchecked when none is usable, and a flag
+        is written true.  While the scene is refused, a key whose value only the renderer
+        knows is checked with a blank control, and the key is written once the operator
+        types a value.
         """
         if checked:
             if self.before_set is not None:
@@ -544,8 +545,11 @@ class FieldRow(QWidget):
                 value = self.control.fallback
             if self.control.kind == 'flag':
                 value = True
-            elif isinstance(self.editor, QComboBox) and value not in self._offered:
-                value = self._offered[0] if self._offered else None
+            elif isinstance(self.editor, QComboBox) and (
+                value not in self._offered or value in self._choice_reasons
+            ):
+                usable = [choice for choice in self._offered if choice not in self._choice_reasons]
+                value = usable[0] if usable else None
             if value is None:
                 self.set_check.blockSignals(True)
                 self.set_check.setChecked(False)

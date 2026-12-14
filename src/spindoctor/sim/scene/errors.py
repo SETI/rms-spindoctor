@@ -26,13 +26,15 @@ class SimSceneValidationError(ValueError):
             no key.
     """
 
-    def __init__(self, message: str, issues: Sequence[Issue] = ()) -> None:
+    def __init__(self, message: str, *, issues: Sequence[Issue] = ()) -> None:
+        """Build the error from its text and the problems that the text describes.
+
+        Parameters:
+            message: The refusal as text, one line per problem.
+            issues: The problems, stored as a tuple in :attr:`issues`.
+        """
         self.issues: tuple[Issue, ...] = tuple(issues)
         super().__init__(message)
-
-    def __reduce__(self) -> tuple[type[SimSceneValidationError], tuple[str, tuple[Issue, ...]]]:
-        """Rebuild the error from its text and issues, so it survives a process boundary."""
-        return (SimSceneValidationError, (str(self), self.issues))
 
     @classmethod
     def for_key(
@@ -52,4 +54,4 @@ class SimSceneValidationError(ValueError):
             The error, whose message is ``source: reason``.
         """
         issue = Issue(source, at, reason, tuple(reads))
-        return cls(f'{source}: {reason}', (issue,))
+        return cls(f'{source}: {reason}', issues=(issue,))

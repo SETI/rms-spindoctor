@@ -129,18 +129,19 @@ def noise_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     return values
 
 
-def noise_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
+def noise_unused_keys(scene: Mapping[str, Any]) -> dict[str, str] | None:
     """The ``noise`` keys that the scene's detector chain ignores, each with the reason.
 
     Parameters:
         scene: A scene mapping.
 
     Returns:
-        The reason for each key path; empty when validation refuses the scene.
+        The reason for each key path, or None when validation refuses the scene, since the
+        detector chain is then unknown.
     """
     resolved = _resolved(scene)
     if resolved is None:
-        return {}
+        return None
     chain = resolved[1].detector_model
     read = NOISE_KEYS_READ[chain]
     reason = f'This scene renders through the {chain} detector chain, which ignores this key.'

@@ -641,3 +641,17 @@ def test_a_refused_scene_still_grays_the_keys_the_quantization_does_not_read(mod
     row = model._detector_panel.controls.rows['contour_step']
     assert not row.label.isEnabled()
     assert 'quantizes with' in row.label.toolTip()
+
+
+def test_an_unrelated_refusal_keeps_the_noise_keys_the_chain_ignores_grayed(model: Any) -> None:
+    """A scene refused for another rule keeps the camera's grayed noise rows as they are."""
+    model.apply_scene({**_COISS_NAC})
+    row = model._noise_panel.controls.all_rows()['vidicon.read_noise_line_dn']
+    model.apply_scene(
+        {
+            **_COISS_NAC,
+            'spk_error': {'dv_px': 1.0},
+            'bodies': [{'semi_a_px': 20.0, 'semi_b_px': 15.0}],
+        }
+    )
+    assert not row.label.isEnabled()

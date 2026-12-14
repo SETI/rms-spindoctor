@@ -145,7 +145,7 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
     try:
         scene = parse(Scene, raw, source=source)
     except SchemaError as exc:
-        raise SimSceneValidationError(str(exc), exc.issues) from exc
+        raise SimSceneValidationError(str(exc), issues=exc.issues) from exc
     check_scene_camera(scene, source=source)
     check_instrument_config(
         scene.instrument_config,
@@ -191,7 +191,7 @@ def parse_body(raw: dict[str, Any], *, source: str = 'body') -> Body:
     try:
         return parse(Body, raw, source=source)
     except SchemaError as exc:
-        raise SimSceneValidationError(str(exc), exc.issues) from exc
+        raise SimSceneValidationError(str(exc), issues=exc.issues) from exc
 
 
 def _refuse_non_file_values(raw: Mapping[str, Any], *, source: str) -> bool:

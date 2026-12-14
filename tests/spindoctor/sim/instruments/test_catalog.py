@@ -375,6 +375,19 @@ def test_instrument_defaults_turning_on_a_mode_the_chain_ignores_fails() -> None
         validate_sim_params(scene)
 
 
+def test_the_default_artifact_refusal_reads_the_camera() -> None:
+    """The refusal of a default mode follows the camera, so the camera row is marked."""
+    scene = frame_scene(
+        instrument='nhlorri',
+        size=32,
+        detector={'detector_model': 'vidicon'},
+        artifacts={'instrument_defaults': True},
+    )
+    with pytest.raises(SimSceneValidationError, match='turns on artifact mode') as caught:
+        validate_sim_params(scene)
+    assert 'instrument' in caught.value.issues[0].reads
+
+
 def test_instrument_defaults_without_detector_artifacts_skip_the_chain_check() -> None:
     """A group list without detector_artifacts turns on no mode, so no chain refuses one."""
     scene = frame_scene(

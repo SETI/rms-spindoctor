@@ -658,7 +658,7 @@ def test_a_block_panel_shows_the_lines_of_the_refusals_issues(qapp: QApplication
         on_edit=lambda _panel: None,
     )
     issue = Issue('scene', 'detector.binning', 'bad: reason, with a colon')
-    panel.show_refusal(SimSceneValidationError('scene: unrelated text', (issue,)))
+    panel.show_refusal(SimSceneValidationError('scene: unrelated text', issues=(issue,)))
     assert panel.refusal.text() == 'detector.binning: bad: reason, with a colon'
 
 
@@ -678,3 +678,47 @@ def test_an_integer_list_item_follows_the_declared_step(qapp: QApplication) -> N
     box.items[0].setValue(10)
     box.items[0].stepUp()
     assert box.items[0].value() == 15
+
+
+def test_a_refused_nested_block_is_marked_with_its_set_rows(controls: BlockControls) -> None:
+    """A refusal of the nested key marks the block's group and each set row in it."""
+    controls.load({'inner': {'depth': 2.0}})
+    controls.mark_refused({'inner': 'not for this body'})
+    group = controls._groups['inner']
+    assert group.toolTip() == 'Refused: not for this body'
+    assert controls.nested['inner'].rows['depth'].label.toolTip().startswith('Refused: not for')
+    assert controls.block() == {'inner': {'depth': 2.0}}
+
+
+def test_clearing_the_refusal_restores_a_nested_group(controls: BlockControls) -> None:
+    """A group marked as refused returns to its own tooltip when the refusal clears."""
+    controls.load({'inner': {'depth': 2.0}})
+    tip = controls._groups['inner'].toolTip()
+    controls.mark_refused({'inner': 'not for this body'})
+    controls.mark_refused({})
+    assert controls._groups['inner'].toolTip() == tip
+
+
+def test_the_refusal_reason_leads_the_tooltip_of_a_blank_row(controls: BlockControls) -> None:
+    """A marked row that is also blank puts the validator's reason before the blank note."""
+    controls.show_refused()
+    row = controls.rows['scale']
+    row.show_refusal_mark('required here')
+    assert row.label.toolTip().startswith('Refused: required here')
+
+
+def test_checking_a_choice_row_skips_an_unusable_default(qapp: QApplication) -> None:
+    """A displayed value that the menu disables is not written when the row is checked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)}, {'count': {2: 'refused'}})
+    controls.show_unset({'count': 2})
+    controls.rows['count'].set_check.setChecked(True)
+    assert controls.block() == {'count': 4}
+
+
+def test_a_choice_row_with_no_usable_choice_stays_unchecked(qapp: QApplication) -> None:
+    """Checking a choice row whose every choice is disabled leaves it unchecked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)}, {'count': {2: 'refused', 4: 'refused'}})
+    controls.rows['count'].set_check.setChecked(True)
+    assert controls.block() == {}

@@ -115,9 +115,10 @@ class BlockPanel:
         title: The panel's group title; the key when None.
         choices: For each key whose values come from the scene's camera, returns the
             values it offers; the key's row lists them.
-        unavailable: Returns, for a scene validation accepts, why the scene does not
+        unavailable: Returns, for a scene, why the scene does not
             use each such key, given its camera or its other keys, keyed by its path in
-            the block.
+            the block; None when it cannot say, as for a scene that validation refuses,
+            which leaves the rows as they are.
         flags: The key paths that are written true or left out.
         related_refusals: Whether the panel also shows a refusal line about a key
             outside the block whose reason refers to the block's key, such as a rule that
@@ -137,7 +138,7 @@ class BlockPanel:
         on_edit: Callable[['BlockPanel'], None],
         title: str | None = None,
         choices: Mapping[str, ChoiceSource] | None = None,
-        unavailable: Callable[[Mapping[str, Any]], Mapping[str, str]] | None = None,
+        unavailable: Callable[[Mapping[str, Any]], Mapping[str, str] | None] | None = None,
         flags: Collection[str] = (),
         related_refusals: bool = False,
         unusable_choices: Callable[[Mapping[str, Any]], Mapping[str, Mapping[Any, str]]]
@@ -227,8 +228,18 @@ class BlockPanel:
         keys the camera does not use."""
         self._offer_choices(scene)
         self.controls.show_unset(self._effective(scene))
+        self._show_unavailable(scene)
+
+    def _show_unavailable(self, scene: Mapping[str, Any]) -> None:
+        """Gray out the keys that the scene's camera does not use, when the panel can say.
+
+        The callback returns None when it cannot assess the scene, which leaves each row as
+        it is, and an empty mapping when every key is usable.
+        """
         if self._unavailable is not None:
-            self.controls.show_unavailable(self._unavailable(scene))
+            reasons = self._unavailable(scene)
+            if reasons is not None:
+                self.controls.show_unavailable(reasons)
 
     @staticmethod
     def _refusal_parts(error: SimSceneValidationError) -> list[tuple[str, str]]:
@@ -259,8 +270,7 @@ class BlockPanel:
         if error is not None:
             self._offer_choices(self._scene())
             self.show_refused()
-            if self._unavailable is not None:
-                self.controls.show_unavailable(self._unavailable(self._scene()))
+            self._show_unavailable(self._scene())
             for path, reason in self._refusal_parts(error):
                 named = self._related_refusals and re.search(rf'\b{self.key}\b', reason)
                 if self._concerns(path) or named:

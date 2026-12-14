@@ -9,7 +9,9 @@ gets an :class:`EntryList`: one group of rows per entry, with buttons that add a
 entries, and the scene carries the list only while it has an entry.  A field whose type
 no generated control edits, such as a list of numbers of any length, is listed in
 :attr:`BlockControls.exceptions`, and the panel that owns the block hand-writes its
-control or documents it as set in YAML only.
+control or documents it as set in YAML only.  A nested block or list that the scene
+loaded empty (``{}`` or ``[]``) stays in the scene until the operator edits it, so an
+explicitly empty container is told apart from a key that is left out.
 """
 
 import dataclasses
@@ -281,7 +283,17 @@ class BlockControls(QWidget):
         for key, row in self.rows.items():
             row.show_refusal_mark(reasons.get(key))
         for key, controls in self.nested.items():
-            controls.mark_refused(inner_reasons(dict(reasons), key))
+            reason = reasons.get(key)
+            inner = inner_reasons(dict(reasons), key)
+            if reason is not None:
+                # The block itself is refused: its set rows carry the reason too.
+                for path, row in controls.all_rows().items():
+                    if row.is_set():
+                        inner.setdefault(path, reason)
+            controls.mark_refused(inner)
+            group = self._groups[key]
+            group.setStyleSheet('' if reason is None else 'QGroupBox { color: #c62828; }')
+            group.setToolTip(self._group_tips[key] if reason is None else f'Refused: {reason}')
         for key, entries in self.lists.items():
             entries.mark_refused(key, reasons)
 

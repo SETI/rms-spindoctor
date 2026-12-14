@@ -421,4 +421,4 @@ def test_an_issue_without_a_rule_reads_nothing_and_prints_unchanged() -> None:
     """A problem found by the schema types alone has empty reads, and prints as a line."""
     issue = parse_error(Aliases, {'int_': 'a'}).issues[0]
     assert issue.reads == ()
-    assert str(issue).startswith('test.yaml: int_: ')
+    assert str(issue) == "test.yaml: int_: expected an integer, got str 'a'"

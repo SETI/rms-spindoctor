@@ -98,19 +98,19 @@ def optics_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     return values
 
 
-def optics_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
+def optics_unused_keys(scene: Mapping[str, Any]) -> dict[str, str] | None:
     """The ``optics`` keys that the scene's other keys leave unread, each with the reason.
 
     Parameters:
         scene: A scene mapping.
 
     Returns:
-        The reason for each key path; empty when validation refuses the scene.
+        The reason for each key path, or None when validation refuses the scene.
     """
     try:
         optics = parse_scene(scene).optics
     except SimSceneValidationError:
-        return {}
+        return None
     reasons: dict[str, str] = {}
     psf = optics.psf if optics is not None else None
     if psf is not None and psf.match_navigator:
