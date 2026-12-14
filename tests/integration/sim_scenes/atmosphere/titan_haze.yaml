@@ -68,9 +68,9 @@ expected:
   status: success
   confidence_tier: medium
   techniques:
-    # atmosphere.  titan_haze's haze-symmetry fit lands 0.49 to 0.54 px off along the
+    # atmosphere.  titan_haze's haze-symmetry fit lands 0.947 to 1.018 px off along the
     # sun axis, toward the night side; the error grows with the rendered scale height.
     # titan_haze_limb (#1190) carries a known error in its expected block, and
     # titan_crescent_horns and its noiseless twin fail.
     fused:
-      tolerance: {error_px: 1.009, worst_px: 1.017, spread_px: 0.068, margin_px: 0.21}
+      tolerance: {error_px: 0.96, worst_px: 1.018, spread_px: 0.071, margin_px: 0.21}

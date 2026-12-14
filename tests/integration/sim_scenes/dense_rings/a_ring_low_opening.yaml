@@ -31,25 +31,18 @@ exposure_sec: 1.0
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 10
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.699), 0.917 to 0.949 px from the planted offset at 19.8 to 20.6 times the reported
-# sigma, with RingEdgeNav the only technique in the consensus.  The Keeler gap is resolved
-# only near the ansa: at the ansa it is 3.7 px wide, but its arms are foreshortened on the
-# sky, so the fit uses two edges that the image does not resolve over most of their length
-# (#1152).  The measurement covers the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 2101 to 2808: 24 distinct draws (the random seed draws only the detector
-# noise here, so the noise seeds do not repeat it).  The band puts each end
-# max(0.05 px, a fifth of the spread) outside the measured range.
+# 0.915), 0.078 to 0.082 px from the planted offset at 0.15 to 0.16 times the reported
+# sigma, with RingAnnulusNav the only technique in the consensus.  The measurement covers
+# the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
+# distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws
+# only the detector noise).  The tolerance is the largest error plus max(0.05 px, a fifth of that
+# error): 0.132 px.
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.941
-  known_offset_error_tol_px: 0.094
   techniques:
-    # At a ring opening of 2.5 degrees the Keeler gap is resolved only near the ansa,
-    # and fitting its two edges puts the answer 0.92 to 0.95 px off at 19.8 to 20.6
-    # times the reported sigma (#1152).
     fused:
-      sigma_band: {smallest: 19.755, largest: 20.615, margin: 0.172, low: 19.583, high: 20.788}
+      tolerance: {error_px: 0.08, worst_px: 0.082, spread_px: 0.004, margin_px: 0.05}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 6,027 px in equatorial radius.
