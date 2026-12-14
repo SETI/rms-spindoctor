@@ -13,12 +13,13 @@ simulated frames, mostly Cassini NAC frames with a few Voyager ISS ones, and non
 real-frame accuracy. A recovery on a clean frame is a self-consistency floor, except where
 a body shades differently from the navigator's template (see below); a sweep that plants a
 deliberate mismatch (a shape, a ring orbit, a PSF, a haze altitude) measures sensitivity
-to that one mismatch. On a simulated frame the navigator's ring and mesh-body models are
-simulated counterparts that share the renderer's geometry, point-spread function, and ring
-projection; the production models that navigate real frames never run for them. An
-ellipsoid body is the exception: the production body model navigates it. The star model
-is the production one, which reads the scene's stars from a simulated star catalog
-and smears them by the scene's star smear. The navigator's body and ring models do not
+to that one mismatch. On a simulated frame the production body, ring, haze, and star models
+navigate through the observation, which supplies the geometry that a real frame takes from
+SPICE. A polyhedral-mesh body is the exception: a simulated counterpart that shares the
+renderer's geometry and point-spread function navigates it. The star model reads the
+scene's stars from a simulated star catalog and smears them by the scene's star smear.
+Every ring system of a scene states its planet and its range, which the production ring
+model reads. The navigator's body and ring models do not
 share the renderer's body shading. A body renders with the lunar-Lambert law unless its
 scene states another, and the navigator's body template shades with the Lambert law. Below
 about 104 degrees phase the two laws differ, so there a clean recovery measures the
@@ -175,7 +176,7 @@ Realism match against real cohorts
 ==================================
 
 The recovery-error and model-mismatch curves in the sections that follow are
-taken on frames the simulator rendered and navigated with the simulated models,
+taken on frames the simulator rendered and navigated through the observation seams,
 so they are reproducibility results on synthetic input.  Whether a simulated
 frame looks like a real one is a precondition for reading any of them as a
 statement about real frames, and this section measures it, per instrument,
@@ -2323,8 +2324,8 @@ section).  On a real frame the navigator always works against a model that diffe
 from the scene.  The sweeps here drive one render-vs-navigate mismatch at a
 time -- the axes cataloged below -- and report the recovery error as a function
 of that mismatch; the error-vs-mismatch curve is the product.  It measures
-sensitivity to that one mismatch, still on simulated frames navigated with the
-simulated models, so it isn't a real-frame accuracy either.
+sensitivity to that one mismatch, on simulated frames navigated through the
+observation seams, so it isn't a real-frame accuracy either.
 
 .. figure:: _figures/mismatch_axes.png
    :width: 100%

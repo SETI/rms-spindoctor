@@ -51,8 +51,7 @@ the scene came from a file, a Python dict, or the editor. The editor's fast prev
 and its full render are both such renders. The navigator side -- how a simulated
 frame is turned into ``NavFeature`` objects and navigated -- is documented in the
 simulated-model chapters
-(:doc:`dev_guide_navigation_models_body_simulated`,
-:doc:`dev_guide_navigation_models_ring_simulated`) and, for stars, in
+(:doc:`dev_guide_navigation_models_body_simulated`) and, for stars, in
 :ref:`star-simulated-frames`; this chapter documents the
 architecture, the rendering side, and the scene formats.
 
@@ -266,9 +265,12 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
        models and quantization modes; ``telemetry.py`` and ``detector.py`` hold
        the entries of each stage.
 
-**The navigator side** predicts what the scene *should* look like, standing in
-for the SPICE-backed models that predict a real frame; those production models
-never run on a simulated frame. Its predictions share the renderer's geometry,
+**The navigator side** predicts what the scene *should* look like. The production
+models navigate a simulated frame through the observation seams: the body model for the
+ellipsoid bodies, the ring model for a ring system that the observation holds in oops, and
+the haze model for Titan. Every ring system of a scene states its planet and its range, so
+the scene is refused otherwise. The simulated body model stands in for the SPICE-backed body
+model only for the polyhedral-mesh bodies. Its predictions share the renderer's geometry,
 point-spread function, ring projection, and star flux. Its body template shades with
 the Lambert law, and a body's shading matches it only when the scene states
 ``photometric_law: lambert``, since the default law is lunar-Lambert (see
@@ -277,14 +279,10 @@ deliberate mismatch is the navigator's own template plus a shift and noise. For 
 that holds only when the scene's PSF is the navigator's own,
 ``optics: {psf: {match_navigator: true}}`` (see :ref:`sim-floor`); without an
 ``optics`` block a star renders as a point, which the navigator's Gaussian
-doesn't match. Its models and the ring renderer live under
-``nav_model/simulated/`` so the package layout states who owns them. The production
-body model navigates every ellipsoid body of a simulated frame, over a synthetic oops
-observation, so the simulated body model covers the mesh bodies alone.
-:mod:`spindoctor.nav_model.simulated.predicted_ring` draws the
-predicted rings. :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
-and :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated` emit those
-templates as features. A ``polyhedral_mesh`` body is drawn by
+doesn't match. The simulated body model lives under
+``nav_model/simulated/`` so the package layout states who owns it.
+:class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
+emits its templates as features. A ``polyhedral_mesh`` body is drawn by
 :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`, and the body
 model emits that image as its template. The shared
 :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` draws the outline of an
@@ -536,9 +534,10 @@ not depend on the renderer being realistic: the information boundary
 (:ref:`sim-information-boundary`) guarantees the navigator cannot read the
 planted offset. A planted-truth recovery, an algorithmic-invariant test, or a
 regression pin is therefore an exact statement about the techniques navigating
-against the simulated models: if a change breaks a baseline, the techniques,
-those models, or the rendered scene changed behavior. It says nothing about the production body,
-ring, and star models, which never run on a simulated frame. Within that
+against the models of a simulated frame: if a change breaks a baseline, the techniques,
+those models, or the rendered scene changed behavior. The production body, ring, haze, and
+star models are among those models. A simulated frame does not test the real
+catalogs or the SPICE geometry that they read on a real frame. Within that
 scope, this is the axis on which the simulator's word is final.
 
 **Precision is unconditional too, and is labeled as such.** The sweep curves
@@ -4391,10 +4390,9 @@ inclination, where it is far smaller than a pixel at any scale a frame has (a th
 of 100 m seen at one degree widens an edge by 6 km).
 
 What navigation sees: an edge-on line constrains one direction, across the line, and
-says nothing about the position along it. The navigator's simulated ring model reads
-only the idealized keys, and the geometric prediction at an exactly edge-on opening
-angle is empty, as it always was. The ring techniques then have nothing to fit, and the
-other techniques decide the offset. A frame at a small nonzero opening
+leaves the position along it open. An exactly edge-on ring system lacks a ring
+plane in oops. The production ring model does not run, the ring techniques lack a
+feature to fit, and the other techniques decide the offset. A frame at a small nonzero opening
 angle gives the navigator a prediction. The rendered ring is drawn at that opening angle
 only when it is above the thickness inclination. Below the inclination the ring is drawn
 at the inclination, so its geometry can differ from the navigator's prediction.
@@ -6677,11 +6675,10 @@ that loads the scene via :func:`spindoctor.sim.scene.io.load_sim_scene`, renders
 frame with the simulator's renderer, and exposes the navigator view
 ``obs.nav_params`` to the navigator (see
 :ref:`sim-information-boundary`). Because ``ObsSim``'s ``model_source`` is
-``scene_view``, the navigator builds the simulated models
-(``NavModelBodySimulated`` and ``NavModelRingsSimulated``), which read that navigator view,
-the production star model, which reads the scene's stars as the ``sim`` catalog, and the
-production body, ring, and haze models wherever the observation registers what they read in
-oops. From there the same techniques run and produce the same ``NavResult``.
+``scene_view``, the navigator builds the simulated body model (``NavModelBodySimulated``),
+which reads that navigator view, the production star model, which reads the scene's stars
+as the ``sim`` catalog, and the production body, ring, and haze models wherever the
+observation registers what they read in oops. From there the same techniques run and produce the same ``NavResult``.
 
 Which model navigates a simulated frame follows from what the scene states:
 
@@ -6691,15 +6688,15 @@ Which model navigates a simulated frame follows from what the scene states:
 - A body named ``TITAN`` is navigated by ``NavModelTitan``, which reads its radius, its
   center, and its sunward axis from oops, and masks the stars of the scene's catalog. A
   ``TITAN`` that is a polyhedral mesh is refused when the scene loads.
-- A ring system whose ``planet`` is one of the scene's ellipsoid bodies, which states its
-  ``range_km``, and whose opening angle is not zero, holds a ring plane in oops. Its
-  navigable features are published as the ring catalog of the planet, in km, and
-  ``NavModelRings`` navigates them: it hides the ring edges behind the planet and in its
-  shadow, scores each feature by its visible arc, and runs the four-pass filter. A ring
-  system that lacks a ring plane, because it leaves out its planet or its range or has an edge-on
-  opening angle, or because a navigable feature carries an ``edge_wave`` that no catalog
-  can hold, is navigated by ``NavModelRingsSimulated``. Both models never claim one ring
-  system.
+- Every ring system states its ``planet``, which is one of the scene's ellipsoid bodies,
+  and its ``range_km``. The scene is refused otherwise. A ring system whose opening angle is
+  not zero holds a ring plane in oops. Its navigable features are published as the ring
+  catalog of the planet, in km, and ``NavModelRings`` navigates them: it hides the ring
+  edges behind the planet and in its shadow, scores each feature by its visible arc, and
+  runs the four-pass filter. An edge-on ring system lacks a ring plane. A ring system with a
+  navigable feature that carries an ``edge_wave``, which no catalog can hold, is not
+  published as a catalog. The ring model does not run on either one, and the other
+  techniques decide the offset.
 
 A ramp and a wave are published as the one sharp edge they have. The linear end of a ramp
 and the damped train of a wave are in the image alone, as they are on a real frame. The
@@ -8086,8 +8083,7 @@ measured when, replacing what.
 See also
 ========
 
-- :doc:`dev_guide_navigation_models_body_simulated`,
-  :doc:`dev_guide_navigation_models_ring_simulated`,
+- :doc:`dev_guide_navigation_models_body_simulated`
   and :ref:`star-simulated-frames` -- the navigator side.
 - :doc:`dev_guide_testing` -- the test kinds the simulator drives, including
   the information-boundary test.
