@@ -465,7 +465,7 @@ def test_ring_lit_share_keeps_all_the_ring_light_when_the_ring_lies_in_the_lit_h
     """A pixel whose ring material all lies outside the shadow is not dimmed again.
 
     The Sun is in the ring plane along the node, so the shadow behind the planet ends at
-    y = 6, and the ring begins at that same line.  The pixel the line crosses is half in
+    y = 6.  The ring begins at that same line.  The pixel the line crosses is half in
     shadow, but its ring material is all lit.  The product of the two coverages (one half
     again) would dim it wrongly.
     """

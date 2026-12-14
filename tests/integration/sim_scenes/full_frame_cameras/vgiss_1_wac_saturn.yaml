@@ -58,7 +58,7 @@ exposure_sec: 7.68
 #
 # As on the real frame, the disc correlation passes its quality threshold and
 # the limb fit runs beside it.  Over 24 distinct draws the disc correlation
-# lands 0.18 to 0.64 px off and the limb fit 0.03 to 0.62 px, and the fused
+# lands 0.18 to 0.64 px off and the limb fit 0.03 to 0.62 px.  The fused
 # answer lands 0.17 to 0.64 px off at medium tier (confidence 0.81 to 0.82),
 # within 0.98 of its reported sigmas.  The blob lands 0.68 to 1.32 px off.  The
 # navigator's predicted disc is a Lambert disc, since the photometric law is a

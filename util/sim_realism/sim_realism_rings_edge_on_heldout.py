@@ -297,7 +297,7 @@ def select_held_out(
 
     Each sequence that lies clear of the six frames is reduced to the frame nearest the ring
     plane for which ``unusable`` returns ``None``.  The frames of a sequence are tried in
-    that order, and the frames after the first usable one are not tried.  The held-out
+    that order.  The frames after the first usable one are not tried.  The held-out
     set is then chosen from those frames by :func:`_spread`.
 
     Parameters:

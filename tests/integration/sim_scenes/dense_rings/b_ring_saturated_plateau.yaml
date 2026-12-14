@@ -58,7 +58,7 @@ exposure_sec: 12.0
 # random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws (the random
 # seed draws only the detector noise here, so the noise seeds do not repeat it).  The band
 # puts each end max(0.05 px, a fifth of the spread) outside the measured range: [1.404,
-# 1.508] px.  The confidence is 0.691, below the high tier's 0.85 floor, and the tier is not
+# 1.508] px.  The confidence is 0.691, below the high tier's 0.85 floor.  The tier is not
 # pinned.
 expected:
   max_success_error_px: 1.508

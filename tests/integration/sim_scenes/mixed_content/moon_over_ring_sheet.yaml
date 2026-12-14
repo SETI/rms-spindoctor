@@ -19,7 +19,7 @@ exposure_sec: 1.0
 # 0.75, the along-edge failure of #755.  The moon carries the frame: BodyLimbNav
 # lands 0.52 to 0.55 px from the truth and BodyDiscCorrelateNav 0.30 px, toward the
 # Sun, from the Lambert template's bias on the lunar-Lambert body (#1110).  The
-# ensemble leaves RingEdgeNav out of the consensus, and the fused answer lands 0.35 to
+# ensemble leaves RingEdgeNav out of the consensus.  The fused answer lands 0.35 to
 # 0.36 px off at medium tier on all 24 draws.  BodyBlobNav lands 1.37 to 1.38 px off and
 # does not flag it (#975).  RingAnnulusNav flags its answer spurious on every draw.
 #

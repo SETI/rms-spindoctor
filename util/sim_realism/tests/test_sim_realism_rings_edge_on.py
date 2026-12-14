@@ -393,7 +393,7 @@ def test_build_scene_keeps_the_rings_the_line_crosses() -> None:
 
 
 def test_build_scene_keeps_the_f_ring_when_the_radius_range_stops_short() -> None:
-    """The F ring lies along the whole line, so a range that ends inside it still has it."""
+    """The F ring lies along the whole line.  A range that ends inside it still has it."""
     scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
     assert 'F_RING' in _features(scene)
 
@@ -426,7 +426,7 @@ def test_build_scene_leaves_the_filter_out_when_it_is_unknown() -> None:
 
 
 def test_build_scene_always_draws_saturn_at_the_ring_center() -> None:
-    """Saturn lights the rings, so the scene has it at the ring center, in view or not."""
+    """Saturn lights the rings.  The scene has it at the ring center, in view or not."""
     near = build_scene(_frame(saturn_uv=(-500.0, -2200.0), radius_in_frame_km=(60000.0, 88000.0)))
     far = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
     for scene in (near, far):

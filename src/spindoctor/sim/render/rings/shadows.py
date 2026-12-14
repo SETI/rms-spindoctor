@@ -739,8 +739,8 @@ def ring_lit_share(
     """Return the share of each pixel's ring light that the planet's shadow leaves.
 
     The pixel's shadow coverage and its ring coverage are not independent where the
-    shadow's edge and a ring edge cross the same pixel, so the product of the two shares
-    dims a pixel whose ring material all lies in the lit part.  A pixel that the shadow's
+    shadow's edge and a ring edge cross the same pixel.  The product of the two shares
+    therefore dims a pixel whose ring material all lies in the lit part.  A pixel that the shadow's
     edge cuts is sampled on a grid of :data:`_SHARE_SAMPLES` points on a side.  Each sample
     weighs by the light that the ring's optical depth there emits (the single-scattering
     factor), and counts as lit outside the shadow.  The share is the weighted lit sum over

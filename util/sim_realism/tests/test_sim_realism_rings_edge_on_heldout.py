@@ -150,7 +150,7 @@ def _clocks(frames: list[Candidate]) -> list[int]:
 
 
 def test_held_out_skips_a_sequence_near_an_excluded_frame() -> None:
-    """A sequence within a gap of an excluded frame is left out, and a far one is kept."""
+    """A sequence within a gap of an excluded frame is left out.  A far one is kept."""
     frames = [_candidate(_BASE), _candidate(_BASE + 10 * SEQUENCE_GAP_S)]
     chosen = select_held_out(frames, [_id(_BASE + SEQUENCE_GAP_S // 2)], _usable)
     assert _clocks(chosen.held_out) == [_BASE + 10 * SEQUENCE_GAP_S]
@@ -259,7 +259,7 @@ def _record() -> dict[str, Any]:
 
 
 def test_tables_mark_a_ratio_outside_the_band() -> None:
-    """A ratio outside the band carries an asterisk, and one inside does not."""
+    """A ratio outside the band carries an asterisk.  One inside does not."""
     text = ratio_tables(_record())
     assert '0.5*' in text
     assert '0.4*' not in text

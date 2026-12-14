@@ -182,7 +182,7 @@ class RingPhotometry:
         """The one viewing cosine that the multiple-scattering table is read at.
 
         Orthographically it is the cosine itself.  In perspective it is ``reference_mu``
-        when that is given, and otherwise the median of the map's positive finite values.
+        when that is given.  Otherwise it is the median of the map's positive finite values.
         """
         if self.reference_mu is not None:
             return float(self.reference_mu)

@@ -10,8 +10,8 @@ normal, ``mu0 = |sin B_sun|``, the observer on the lit face iff
 
 With the Sun in the ring plane, ``mu0 = 0``, both forms take their limit, 0: the rings
 emit nothing.  The renderer gives a system with a vertical thickness a positive ``mu0``
-(:func:`~spindoctor.sim.render.rings.planes.ring_thickness_inclinations`), which both
-forms turn into a nearly invisible plane.
+(:func:`~spindoctor.sim.render.rings.planes.ring_thickness_inclinations`).  Both
+forms turn it into a nearly invisible plane.
 
 The transmission is ``exp(-tau/mu)``.  Every form is a sum of exponentials in tau, or
 tau times an exponential, so its mean over a stretch where tau changes linearly has a
@@ -306,7 +306,7 @@ def _multiple_scattering_row(
     """Return the multiple-scattering I/F of a layer of one optical depth, at each albedo.
 
     The source function is solved on cells of constant value with the kernel ``E1`` integrated
-    over each cell, and the observer's integral of the multiple-scattering part of the source
+    over each cell.  The observer's integral of the multiple-scattering part of the source
     is done with the exponential integrated over each cell.
     """
     edges = _cell_edges(tau, mu0)

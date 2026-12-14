@@ -307,7 +307,7 @@ def power_law_phase(n: float, phase_angle: float) -> float:
     147-165, Eq. 9), who took it from Ockert et al. (1987).  ``c_n`` normalizes the integral
     of ``P`` over 4 pi steradians to 4 pi.  ``P`` then has the mean 1 over the sphere, as
     :func:`henyey_greenstein_phase` does.  The phase angle is 0 at opposition, where ``P``
-    is largest, and a larger ``n`` is a steeper backscatter.  Poulet et al. fit ``n = 1.8``
+    is largest.  A larger ``n`` is a steeper backscatter.  Poulet et al. fit ``n = 1.8``
     to the B ring.  With the single-scattering albedo 0.55 it gives the B ring's geometric
     albedo of about 0.42.
 

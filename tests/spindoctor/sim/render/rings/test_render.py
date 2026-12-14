@@ -439,8 +439,8 @@ def test_edge_on_band_follows_the_planted_width_error() -> None:
     """The band of a 6 px tall ringlet ends at its drawn outer edge, not its catalog one.
 
     The width error narrows the 30 to 42 px ringlet to 30 to 34 px. Column 84 is 36 px from
-    the ring center, so the band does not reach it. Column 78 is 30 px from the ring center, so
-    the band reaches it.
+    the ring center. The band does not reach it. Column 78 is 30 px from the ring center. The
+    band reaches it.
     """
     maps = render_ring_mapping(
         (96, 96),
@@ -507,7 +507,7 @@ def test_edge_on_band_height_is_the_height_at_any_size(height_px: float) -> None
     """A band's opacity, summed across it, is its height whether it is thinner than a pixel or not.
 
     The ringlet's optical depth along the line of sight at column 84 is 7. The band is opaque
-    there, and its summed opacity is its height.
+    there. Its summed opacity is its height.
     """
     assert _band_height(_edge_on_maps(height_px), 84) == pytest.approx(height_px, rel=2e-2)
 
@@ -801,7 +801,7 @@ def test_features_of_one_thickness_draw_as_one_plane() -> None:
 
 
 def test_plane_groups_give_the_moonlets_to_the_thickest_plane() -> None:
-    """Features group by inclination, thickest first, and the first group draws the moonlets."""
+    """Features group by inclination, thickest first.  The first group draws the moonlets."""
     groups = plane_groups(
         PlaneInclinations(features=(0.1, 0.3, 0.1), system=0.0), has_moonlets=True
     )

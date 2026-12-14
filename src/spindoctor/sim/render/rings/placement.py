@@ -317,8 +317,8 @@ def pixel_floor_radius(
     """The distance from the ring center to the nearest point of each pixel.
 
     An orthographic view never draws the ring plane larger than it is, so no point of a
-    pixel has a ring-plane radius below its image distance from the ring center: along the
-    major axis one pixel is one unit of radius, and the minor axis only lengthens it.
+    pixel has a ring-plane radius below its image distance from the ring center.  Along the
+    major axis one pixel is one unit of radius.  The minor axis only lengthens it.
 
     Parameters:
         rows: The grid rows to cover.
@@ -345,7 +345,7 @@ class RadialReach:
     """The smallest ring-plane radius in each row and column of the grid.
 
     The pixels whose radius is at most some bound lie in the rows and columns whose
-    smallest radius is at most that bound, so these minima give the exact bounding box
+    smallest radius is at most that bound.  These minima give the exact bounding box
     of a disc of ring-plane radii for any projection.
 
     Parameters:
@@ -372,12 +372,12 @@ class RadialReach:
         """Grid slices bounding every pixel whose radius is at most ``r_outer``.
 
         Parameters:
-            r_outer: The outer ring-plane radius bound, in render-grid units; ``inf``
-                selects the whole grid.
+            r_outer: The outer ring-plane radius bound, in render-grid units.  A value of
+                ``inf`` selects the whole grid.
 
         Returns:
             ``(v_slice, u_slice)`` into the grid, or None when every pixel's radius
-            is larger, so the feature lies off the grid.
+            is larger than the bound (the feature lies off the grid).
         """
         rows = np.flatnonzero(self.rows <= r_outer)
         columns = np.flatnonzero(self.columns <= r_outer)

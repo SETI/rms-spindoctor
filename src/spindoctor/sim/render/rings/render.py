@@ -58,17 +58,17 @@ the one-term Henyey-Greenstein ``P(g, alpha)`` of
 :func:`~spindoctor.sim.shared.lighting.henyey_greenstein_phase`.  A feature that leaves it
 out is lit by the three-term Henyey-Greenstein fit of Hedman and Stark (2015, ApJ 811, 67,
 Table 7) when it is ``dusty``
-(:func:`~spindoctor.sim.shared.lighting.multi_term_phase`), and otherwise by the power law of
+(:func:`~spindoctor.sim.shared.lighting.multi_term_phase`).  Otherwise it is lit by the power law of
 Poulet et al. (2000, Icarus 145, 147-165, Eq. 9),
 :func:`~spindoctor.sim.shared.lighting.power_law_phase`.
 
-A ring feature has a vertical thickness (``thickness_km``), which sets its inclination:
+A ring feature has a vertical thickness (``thickness_km``).  It sets the feature's inclination:
 the sine of the least elevation the feature is drawn at, ``thickness / (2 * outermost
 radius)`` (:func:`~spindoctor.sim.render.rings.planes.ring_thickness_inclinations`).  An
 opening angle below it is drawn at it.  A ring plane seen exactly edge-on is therefore a line of
 the thickness, whose pixels the footprint integration weighs by the area they cover.  The
 features of each distinct inclination are drawn as one plane at that inclination.  The
-planes composite, and a thick feature does not widen a thin one.  With the Sun exactly in
+planes composite.  A thick feature does not widen a thin one.  With the Sun exactly in
 the ring plane the rings take the inclination as the Sun's elevation.  This draws them
 nearly invisible.  They dim the light behind them.  A feature of thickness 0
 has an inclination of 0.  Seen exactly edge-on it is invisible.  With the Sun in its
@@ -369,7 +369,7 @@ def _merge_planes(first: RingSystemMaps, second: RingSystemMaps) -> RingSystemMa
     The planes cover the same pixels where their lines of different width overlap.  The
     transmissions multiply.  The intensity is the opacity-weighted mean emission of the two
     planes times the opacity of the pair, ``(I1 + I2) / (o1 + o2) * (1 - T1 * T2)`` with
-    ``o = 1 - T``, which is the sum where only one plane covers a pixel and never exceeds
+    ``o = 1 - T``.  It is the sum where only one plane covers a pixel and never exceeds
     the sum where both do.  The depth is that of the more opaque plane.
 
     Parameters:
@@ -427,8 +427,8 @@ def _render_plane(
         ring_system: The scene's typed ``ring_system`` block, for its geometry, range,
             scale, and azimuthal structure.
         features: The plane's features.
-        feature_indices: The position of each feature in the system's list, which seeds
-            its spoke field.
+        feature_indices: The position of each feature in the system's list.  It seeds the
+            feature's spoke field.
         moonlets: The moonlets drawn with the plane.
         inclination: The sine of the least elevation the plane is drawn at.
         center_v: Ring-system center v on the render grid.
@@ -760,8 +760,8 @@ def _render_plane(
         transmission.flat[pixels] = pixel_transmission
         mask.flat[pixels] = pixel_mask
 
-    # The light that the planet reflects onto the rings, which the planet's shadow does not
-    # take away.
+    # The light that the planet reflects onto the rings.  The planet's shadow does not
+    # take it away.
     planetshine: NDArrayFloatType | None = None
     if planet is not None and planet.albedo > 0.0:
         planetshine = planetshine_intensity(

@@ -68,7 +68,7 @@ exposure_sec: 3.8
 # just under the high tier's 0.85 floor.  The band puts each end max(0.05 px, a fifth of the
 # spread) outside the measured range: [3.150, 3.694] px.  The confidence of 0.84 to
 # 0.90 straddles the high tier's 0.85 floor on the 3 of 24 draws that reach it.  The
-# scene is therefore marked as sitting on that threshold: no tier is pinned, and a success must
+# scene is therefore marked as sitting on that threshold.  The tier is not pinned.  A success must
 # stay within the top of the band (#1418).
 expected:
   max_success_error_px: 3.694

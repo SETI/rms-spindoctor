@@ -140,10 +140,10 @@ _MIN_BIN_WIDTH_PX = 8
 # The ring-plane radii, in km, at which a frame's predicted line is sampled.
 _RADIUS_SCAN_KM = (60000.0, 141000.0, 200)
 # The exposure multipliers that a twin is rendered at, the smallest first.  A calibrated
-# frame is quantized to whole detector counts, and one count is a large step of I/F at
+# frame is quantized to whole detector counts.  One count is a large step of I/F at
 # a short exposure.  A line fainter than half a count renders as the sky floor, so the
 # twin is rendered at the longest exposure that does not clip the line.  I/F does not
-# depend on the exposure, so a render whose brightest value falls below this fraction of
+# depend on the exposure.  A render whose brightest value falls below this fraction of
 # the brightest value of a shorter exposure is clipped by the detector's full well.
 _EXPOSURE_SCALES = (1.0, 8.0, 64.0, 512.0, 4096.0)
 _CLIPPED_FRACTION = 0.8
@@ -487,7 +487,7 @@ class RealFrame:
             range, and plate scale.  The camera's optical axis passes through the frame's
             center.  The twin's ring center lies here.
         ansa_side: ``+1`` when the line lies on the ansa at positive along-line coordinates
-            of a twin's line, and ``-1`` for the other ansa.  The twin's line runs along the
+            of a twin's line.  It is ``-1`` for the other ansa.  The twin's line runs along the
             line of nodes.
         radius_in_frame_km: The smallest and largest ring radius that the predicted
             line reaches in the frame.
@@ -789,7 +789,7 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
 
     The scene has the frame's camera and exposure, range and plate scale, signed
     opening angle, the Sun's direction and phase angle, and the catalog rings that the
-    predicted line crosses.  The line crosses the F ring, which has a vertical extent, along the
+    predicted line crosses.  The F ring has a vertical extent.  The line crosses it along the
     whole line out to its outer edge.  A frame whose radius range stops short of the F ring
     has it as well.  An orbit's ``a_px`` is the ring's inner edge.  Its
     ``width_px`` runs outward from there.  The detector's filter is the frame's own.  The
@@ -884,7 +884,7 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
         'ring_system': rings,
     }
     # The scene's plate scale is the real frame's.  The renderer takes the km per pixel of
-    # the rings and of Saturn from the range and this scale, so they are the real frame's.
+    # the rings and of Saturn from the range and this scale.  Those values are the real frame's.
     detector: dict[str, Any] = {
         'sky_pixel_scale_arcsec': math.degrees(kpp / frame.range_km) * 3600.0
     }
@@ -984,8 +984,8 @@ def render_resolved(scene: dict[str, Any]) -> tuple[NDArrayFloatType, float]:
     """Render a scene at the longest exposure that does not clip its line.
 
     The detector quantizes to whole counts.  At the exposure of a bright frame one count
-    can exceed the I/F of a faint ring line, which then renders as the sky floor.  The
-    calibrated I/F does not depend on the exposure, so a longer exposure resolves the
+    can exceed the I/F of a faint ring line.  Such a line renders as the sky floor.  The
+    calibrated I/F does not depend on the exposure.  A longer exposure resolves the
     line without changing it.
 
     Parameters:
@@ -1020,7 +1020,7 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
         The record entry: a status, the frame's geometry, the real and simulated summaries,
         and the simulated-to-real ratios of the peak, the FWHM, and ``Z``.  The status is
         ``measured`` when both lines gave a profile.  Otherwise it says which line gave
-        none, the summary of that line and the ratios are None. Every other number of
+        none.  The summary of that line and the ratios are None.  Every other number of
         the frame is kept.
     """
     frame = read_real_frame(frame_id)

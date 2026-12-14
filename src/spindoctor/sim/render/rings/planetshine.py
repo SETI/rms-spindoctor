@@ -7,13 +7,13 @@ the planet's shadow it is the only light that the rings have.
 
 **The source.**  The planet is a sphere of its equatorial radius ``R``, centered on the
 ring plane's origin.  A ring point at radius ``r`` sees the planet as a disc of angular
-radius ``asin(R / r)``, centered on the direction to the planet's center, which lies in
-the ring plane.  The disc is half above the plane and half below it.  The planet lights
-the north face from its northern half and the south face from its southern half.  The
+radius ``asin(R / r)``, centered on the direction to the planet's center.  That
+direction lies in the ring plane.  The disc is half above the plane and half below it.  The
+planet lights the north face from its northern half and the south face from its southern half.  The
 disc is divided into :data:`N_ELEMENTS` elements of equal solid angle.  The ray from the
 ring point through an element meets the sphere at a surface point whose normal ``n``
 gives the Sun's incidence there, ``mu0_p = n . sun`` where positive.  The surface is a
-Lambert surface of the planet's normal albedo ``A``, so the element has the I/F
+Lambert surface of the planet's normal albedo ``A``.  The element has the I/F
 ``A * mu0_p``.  A planet's night side is dark.  A point in the planet's shadow is
 a point from which no sunlit part of a sphere is in view.  The shadow stays dark in this
 light.  The rings beside the shadow and the rings on the face that the Sun does not light
@@ -25,7 +25,7 @@ responds to it by the single-scattering forms of the Sun's light
 (:func:`~spindoctor.sim.render.rings.photometry.ring_scattering_factor`), reflected
 where the observer sees the face that the element lights and diffusely transmitted where
 the observer sees the other.  The phase angle of each element is the angle between its
-direction and the direction to the observer, and the phase function is the first
+direction and the direction to the observer.  The phase function is the first
 feature's of the plane, tabulated over phase.
 
 The planet's shape is a sphere here and its own shadow on the ring is not involved, since
@@ -53,7 +53,7 @@ __all__ = [
 
 #: The number of equal-solid-angle elements that the planet's disc is divided into.
 N_ELEMENTS = 48
-# Ring points evaluated at once, which bounds the temporaries.
+# The number of ring points evaluated at once.  It bounds the temporaries.
 _CHUNK = 32768
 # The phase angles, in radians, that the phase function is tabulated at.
 _PHASE_GRID = np.linspace(0.0, math.pi, 1441)
@@ -90,7 +90,7 @@ def planetshine_intensity(
         mu: The viewing cosine, one value or one per pixel.
         inclination: The sine of the least elevation the plane is drawn at.
         sun: The Sun's direction in the ring frame.
-        frame: The ring frame, which gives the direction to the observer.
+        frame: The ring frame that gives the direction to the observer.
         planet: The planet, in the unit of ``r``.
         features: The plane's features, whose first sets the albedo and the phase function.
         observer_elevation_sign: 1 where the observer is north of the ring plane and -1
@@ -119,7 +119,7 @@ def planetshine_intensity(
         chosen = pixels[start : start + _CHUNK]
         radii = r.flat[chosen]
         cos_lam, sin_lam = np.cos(lam.flat[chosen]), np.sin(lam.flat[chosen])
-        # The disc's angular radius has cosine ``cos_edge``, and the elements share its
+        # The disc's angular radius has cosine ``cos_edge``.  The elements share its
         # solid angle equally.
         cos_edge = np.sqrt(1.0 - (radius / radii) ** 2)
         cos_rho = 1.0 - (1.0 - cos_edge)[:, np.newaxis] * fraction

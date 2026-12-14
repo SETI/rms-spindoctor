@@ -4401,8 +4401,8 @@ rings draws a thick line. The main rings keep the thin line of their own thickne
 including where the two lines cross.
 
 A ringlet that has a thickness is drawn as a ribbon while the observer is close to the
-ring plane. The test is :math:`|\sin B| \le 2 \, \text{inclination}`, which is
-:math:`R |\sin B| \le H`: the far arm of the largest ring lies within one height of the
+ring plane. The test is :math:`|\sin B| \le 2 \, \text{inclination}`. It is
+equivalent to :math:`R |\sin B| \le H`: the far arm of the largest ring lies within one height of the
 ring plane. The ringlet is then a band of its height :math:`H` and not a plane. The band is
 what the line of sight sees through a ribbon of that height. At each position along the line
 the line of sight crosses the annulus over a chord of length :math:`L`. The slab has the
@@ -4426,7 +4426,7 @@ angle is empty, as it always was. The ring techniques then have nothing to fit, 
 other techniques decide the offset. A frame at a small nonzero opening
 angle gives the navigator a prediction. The rendered ring is drawn at that opening angle
 only when it is above the thickness inclination. Below the inclination a plane is drawn
-at the inclination, and a ribbon is drawn as a band. The geometry can differ from the
+at the inclination. A ribbon is drawn as a band. The geometry can differ from the
 navigator's prediction.
 
 Six calibrated Cassini frames taken within 0.006 degrees of the ring plane are rendered at
@@ -4585,7 +4585,7 @@ shadow's own lit fraction.
 
 The planet also lights the rings, whatever its position. The planet is a Lambert sphere of
 the normal albedo of its body, with the I/F that a body drawn with that albedo has head-on at
-zero phase. A ring point sees its disc, which is half above the ring plane and half below it.
+zero phase. A ring point sees its disc. Half of the disc is above the ring plane and half is below it.
 The renderer divides the disc into 48 elements of equal solid angle. The ray from the ring
 point through an element meets the sphere at a point whose incidence from the Sun gives the
 element's I/F. The element lights the ring like a Sun of strength ``I/F * dOmega / pi`` in
@@ -4597,7 +4597,7 @@ planet's light adds to the shadowed sunlight. The face that the Sun does not lig
 rings beside the planet's shadow gain it. A point in the planet's shadow does not, because no
 sunlit part of a sphere is in view from it. The rings' shadow on the planet and the light that
 the rings scatter back to the planet are left out. A body's own photometric law does not
-enter, and the surface is Lambert.
+enter. The surface is Lambert.
 
 The rings' shadow on the planet follows the ray from each visible surface point
 toward the Sun. A point on the far side of the ring plane from the Sun keeps
@@ -5369,9 +5369,9 @@ forms. The renderer draws it for isotropic scattering, as Poulet et al. (2000, I
 observer in the ring plane, the multiple scattering that leaves the lit face is
 :math:`(\omega_0 / 4)\,[X(\mu_0) - 1]`. The multiple scattering that leaves the other face is
 :math:`(\omega_0 / 4)\,[Y(\mu_0) - e^{-\tau/\mu_0}]`. Here :math:`\omega_0` is the
-single-scattering albedo, the feature's ``albedo``, and :math:`\mu_0` is the sine of the Sun's
+single-scattering albedo, the feature's ``albedo``. The symbol :math:`\mu_0` is the sine of the Sun's
 elevation. The renderer solves the same problem through the layer's source function
-:math:`J(t)`, which satisfies
+:math:`J(t)` that satisfies
 
 .. math::
 
@@ -5386,7 +5386,7 @@ At :math:`\mu \to 0` the integral is :math:`J_m` at the face. That is the pair o
 above. The source function holds at any viewing cosine. The solution uses cells of constant
 :math:`J` that are thinnest at the faces, with :math:`E_1` integrated over each cell. A table
 over optical depth from :math:`10^{-4}` to 100 and over albedo from 0 to 1 is solved once
-for each Sun elevation, viewing cosine, and face, and the renderer interpolates it. The
+for each Sun elevation, viewing cosine, and face. The renderer interpolates it. The
 tests check the reflected term against the :math:`H` function of a semi-infinite layer,
 :math:`X(\mu_0) \to H(\mu_0)`, and against the second-order series for a dark layer,
 :math:`(\omega_0^2 / 8) \, \mu_0 \ln(1 + 1/\mu_0)`.
@@ -5412,7 +5412,7 @@ feature that leaves it out scatters as the main rings do, with the power law of 
 
    P(\alpha) = c_n \, (\pi - \alpha)^n
 
-Here :math:`\alpha` is the phase angle, 0 at opposition, and :math:`n` is a positive index.
+Here :math:`\alpha` is the phase angle, 0 at opposition. The symbol :math:`n` is a positive index.
 The constant :math:`c_n` normalizes the integral of :math:`P` over :math:`4\pi`
 steradians to :math:`4\pi`. :math:`P` then has the mean 1 that the Henyey-Greenstein
 function has. The simulator uses :math:`n = 1.8`, the value Poulet et al. fit to the
@@ -5732,7 +5732,7 @@ unit is refused. The catalog width and profile stay what the navigator reads.
 The idealized ``declared_orbit_sigma`` (``sigma_a_px``, ``sigma_ae_px``,
 ``sigma_long_peri_deg``) is the uncertainty the navigator is entitled to know; the drawn
 error values never cross the boundary. Per-feature ``albedo``, ``phase_g`` (the
-Henyey-Greenstein asymmetry; negative backscatters, positive forward-scatters), and
+Henyey-Greenstein asymmetry: a negative value backscatters and a positive value forward-scatters), and
 ``dusty`` are photometric truth. A feature that leaves ``phase_g`` out takes the dusty
 three-term function when ``dusty`` is true and the main rings' power-law phase function
 otherwise (:ref:`the ring phase function <sim-ring-phase>`).
@@ -8223,7 +8223,7 @@ A ring seen from within a fraction of a degree of its plane is a thin bright lin
 ``util/sim_realism/sim_realism_rings_edge_on.py`` measures that line in six calibrated
 Cassini frames and in a rendered twin of each. A twin has the frame's camera, range,
 plate scale, signed opening angle, phase angle, and rings. Its Sun has the direction of the
-real Sun, which the tool reads from the frame's own geometry as the Sun's components along
+real Sun. The tool reads it from the frame's own geometry as the Sun's components along
 the ring frame's axes. A line that the real Sun puts partly in Saturn's shadow is partly in
 shadow in the twin. The twin is rendered through the camera's optics without noise. For each
 frame the tool straightens the line and measures the peak I/F across it, its full width at
@@ -8242,18 +8242,18 @@ to the six frames.
 - Single scattering by the closed forms of the lit and unlit faces, as Poulet et al. (2000,
   Icarus 145, 147-165, Eqs. 3 and 4) give them from Chandrasekhar (1960).
 - A vertical extent for the F ring, drawn as a filled band of that height where the line of sight
-  crosses it (:ref:`sim-ring-thickness`). The height is :math:`H = 21 \pm 4` km, which Poulet et
-  al. fit to the F ring as a physically thick ribbon, from the 1995 ring-plane crossing
+  crosses it (:ref:`sim-ring-thickness`). The height is :math:`H = 21 \pm 4` km. Poulet et
+  al. fit it to the F ring as a physically thick ribbon, from the 1995 ring-plane crossing
   observations. The band's brightness is the ringlet's own photometry: its phase function, its
-  albedo, and its optical depth. A twin has the F ring whenever its line crosses the ring,
-  which is along the whole line out to the ring's outer edge. The other rings take the
+  albedo, and its optical depth. A twin has the F ring whenever its line crosses the ring.
+  The F ring lies along the whole line out to the ring's outer edge. The other rings take the
   renderer's defaults. No published value of the F ring dust's single-scattering albedo was
   found. The F ring keeps the renderer's default albedo, 0.5. Poulet et al. derive the dust albedo
   from Mie theory and do not give a number.
 - The main rings' phase function, the power law of Poulet et al. (Eq. 9) with
   :math:`n = 1.8`. The twin's F ring is dusty and scatters by the three-term fit of Hedman
   and Stark (2015, ApJ 811, 67) to the G ring (:ref:`the ring phase function <sim-ring-phase>`).
-- Light from the planet, which Poulet et al. (section III.2.1) identify as the dominant light of
+- Light from the planet. Poulet et al. (section III.2.1) identify it as the dominant light of
   the unlit face. The planet is a Lambert sphere. The twin gives Saturn the geometric albedo
   0.499 of the NASA Planetary Fact Sheet.
 - Multiple scattering, isotropic, from Poulet et al. (Eqs. 5 and 6) (:ref:`the multiple scattering <sim-ring-multiple>`).
@@ -8276,7 +8276,7 @@ of the peak over the held-out frames that gave a ratio. A ratio of the six frame
 band carries an asterisk.
 
 **Measured ratios.** The tables are the output of
-``python -m util.sim_realism.sim_realism_rings_edge_on --table``, which reads the record.
+``python -m util.sim_realism.sim_realism_rings_edge_on --table``. That command reads the record.
 Each ratio is the simulated value over the real value of ``Z`` or of the peak. A frame marked
 "not measured" lacks a ratio. The record of the held-out search gives the reason for each
 candidate that is left out. The held-out frame ``N1652854416_1`` is the only one at a high ring

@@ -74,7 +74,7 @@ def test_a_distant_planet_lights_a_thick_ring_by_its_solid_angle() -> None:
 
     A Lambert sphere seen at zero phase averages 2/3 of its normal albedo over its disc.
 
-    The ring is thick, so only the lit face emits, and the plane is drawn at the elevation
+    The ring is thick.  Only the lit face emits.  The plane is drawn at the elevation
     0.3, above every element's elevation.  The factor is therefore ``0.3 / (0.3 + 1)``.  The
     intensity is the ring's ``A / 4`` times the disc's solid angle over pi, times the disc's
     mean I/F, times that factor.
@@ -153,7 +153,7 @@ def test_a_planet_lights_the_face_that_the_sun_leaves_dark() -> None:
 
 
 def test_the_planets_shadow_stays_dark_in_its_own_light() -> None:
-    """A point in the shadow sees only the planet's night side, which is dark.
+    """A point in the shadow sees only the planet's night side.  That side is dark.
 
     The shadow is the set of points from which no sunlit part of the planet is in view, so
     the planet's light cannot reach a point in it.

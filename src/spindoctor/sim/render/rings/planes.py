@@ -60,8 +60,8 @@ def ring_thickness_inclinations(
         time: The scene time, in TDB seconds.
 
     Returns:
-        The sines, each at most 1.  A feature of thickness 0 is 0, and so is every value of
-        a system without features.
+        The sines, each at most 1.  A feature of thickness 0 is 0.  Every value of
+        a system without features is also 0.
     """
     features = ring_system.features or ()
     system_thickness = float(ring_system.thickness_km or 0.0)
