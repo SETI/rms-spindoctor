@@ -181,7 +181,7 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
         placement_module, 'feature_radial_bounds', lambda *_a, **_k: (0.0, math.inf)
     )
     monkeypatch.setattr(
-        render_module._RadialReach,
+        placement_module.RadialReach,
         'box',
         lambda _reach, _r_outer: (slice(0, shape[0]), slice(0, shape[1])),
     )

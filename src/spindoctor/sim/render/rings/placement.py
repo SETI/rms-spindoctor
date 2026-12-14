@@ -12,13 +12,17 @@ factor, which scales the light, not the optical depth.
 
 import functools
 import math
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from spindoctor.sim.render.rings.clutter import azimuthal_intensity_factor
 from spindoctor.sim.render.rings.footprint import PlacedFeature
-from spindoctor.sim.render.rings.profiles import FeatureClump, FeatureStructure
+from spindoctor.sim.render.rings.profiles import (
+    FOOTPRINT_HALF_WIDTH_PX,
+    FeatureClump,
+    FeatureStructure,
+)
 from spindoctor.sim.render.rings.shadows import (
     RingFrame,
     RingPlanet,
@@ -41,9 +45,14 @@ from spindoctor.sim.shared.ring_layout import (
     ring_feature_layout,
 )
 from spindoctor.sim.shared.ring_projection import RingProjection
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
+from spindoctor.support.stable_math import stable_hypot
+from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
+    'RadialReach',
     'feature_spokes_seed',
+    'pixel_floor_radius',
     'place_feature',
     'ring_shadow_caster',
 ]
@@ -294,3 +303,78 @@ def ring_shadow_caster(
             time=time,
         ),
     )
+
+
+def pixel_floor_radius(
+    rows: slice, columns: slice, center_v: float, center_u: float
+) -> NDArrayFloatType:
+    """The distance from the ring center to the nearest point of each pixel.
+
+    An orthographic view never draws the ring plane larger than it is, so no point of a
+    pixel has a ring-plane radius below its image distance from the ring center: along the
+    major axis one pixel is one unit of radius, and the minor axis only lengthens it.
+
+    Parameters:
+        rows: The grid rows to cover.
+        columns: The grid columns to cover.
+        center_v: Ring-system center v on the render grid.
+        center_u: Ring-system center u on the render grid.
+
+    Returns:
+        The distance, in render-grid pixels, per pixel of the rows and columns.
+    """
+    dv = np.arange(rows.start, rows.stop, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v
+    du = (
+        np.arange(columns.start, columns.stop, dtype=np.float64)
+        + PIXEL_CENTER_TO_CORNER_PX
+        - center_u
+    )
+    near_v = np.maximum(np.abs(dv) - FOOTPRINT_HALF_WIDTH_PX, 0.0)
+    near_u = np.maximum(np.abs(du) - FOOTPRINT_HALF_WIDTH_PX, 0.0)
+    return stable_hypot(near_v[:, np.newaxis], near_u[np.newaxis, :])
+
+
+@dataclass(frozen=True)
+class RadialReach:
+    """The smallest ring-plane radius in each row and column of the grid.
+
+    The pixels whose radius is at most some bound lie in the rows and columns whose
+    smallest radius is at most that bound, so these minima give the exact bounding box
+    of a disc of ring-plane radii for any projection.
+
+    Parameters:
+        rows: The smallest radius in each grid row.
+        columns: The smallest radius in each grid column.
+    """
+
+    rows: NDArrayFloatType
+    columns: NDArrayFloatType
+
+    @classmethod
+    def of(cls, r: NDArrayFloatType) -> 'RadialReach':
+        """The minima of a radius grid.
+
+        Parameters:
+            r: The ring-plane radius at each pixel.
+
+        Returns:
+            The row and column minima.
+        """
+        return cls(rows=np.min(r, axis=1), columns=np.min(r, axis=0))
+
+    def box(self, r_outer: float) -> tuple[slice, slice] | None:
+        """Grid slices bounding every pixel whose radius is at most ``r_outer``.
+
+        Parameters:
+            r_outer: The outer ring-plane radius bound, in render-grid units; ``inf``
+                selects the whole grid.
+
+        Returns:
+            ``(v_slice, u_slice)`` into the grid, or None when every pixel's radius
+            is larger, so the feature lies off the grid.
+        """
+        rows = np.flatnonzero(self.rows <= r_outer)
+        columns = np.flatnonzero(self.columns <= r_outer)
+        if rows.size == 0 or columns.size == 0:
+            return None
+        return slice(int(rows[0]), int(rows[-1]) + 1), slice(int(columns[0]), int(columns[-1]) + 1)
