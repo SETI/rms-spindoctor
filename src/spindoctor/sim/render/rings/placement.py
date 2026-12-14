@@ -118,9 +118,11 @@ def place_feature(
         The placed feature.
     """
 
-    def prepare(catalog: RingOrbit, feature: RingFeatureEntry) -> RingOrbit:
+    def prepare(catalog: RingOrbit, feature: RingFeatureEntry, outer: bool = False) -> RingOrbit:
         """Take a catalog orbit in ring-plane pixels to the orbit drawn on the grid."""
-        drawn = grid.to_render_orbit(drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel))
+        drawn = grid.to_render_orbit(
+            drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel, outer=outer)
+        )
         if drawn.inclination_modes:
             drawn = replace(
                 drawn, height_to_radius=height_to_radius, height_per_radius=height_per_radius
@@ -136,7 +138,7 @@ def place_feature(
         orbit,
         layout,
         km_per_pixel=km_per_pixel,
-        prepare=functools.partial(prepare, feature=feature),
+        prepare=functools.partial(prepare, feature=feature, outer=True),
     )
     lo, hi = feature_radial_bounds(layout, orbit, outer_orbit, margin=margin)
     structure = feature.structure

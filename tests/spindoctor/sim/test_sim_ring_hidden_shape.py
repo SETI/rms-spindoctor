@@ -309,9 +309,10 @@ def test_a_hidden_width_moves_the_drawn_explicit_outer_orbit() -> None:
 
 
 def test_a_hidden_width_shifts_the_drawn_outer_orbit_by_the_error() -> None:
-    """The drawn feature's outer orbit is the catalog's plus the planted error."""
-    drawn = drawn_feature(typed_ring_feature(_outer_band(shape_error={'delta_width_px': 3.0})))
-    assert drawn.outer_orbit.a_px == 27.0  # type: ignore[union-attr]
+    """The drawn outer orbit is the catalog's plus the planted error."""
+    feature = typed_ring_feature(_outer_band(shape_error={'delta_width_px': 3.0}))
+    catalog = ring_orbit(feature.outer_orbit, km_per_pixel=1.0)  # type: ignore[union-attr,arg-type]
+    assert drawn_orbit(catalog, feature, km_per_pixel=1.0, outer=True).a == 27.0
 
 
 def test_a_hidden_width_leaves_the_catalog_outer_orbit_as_it_is() -> None:

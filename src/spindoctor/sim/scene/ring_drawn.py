@@ -9,7 +9,6 @@ time and the ring system's scale belong to the scene, and a feature alone holds 
 
 from __future__ import annotations
 
-import copy
 import math
 from dataclasses import replace
 from typing import Any
@@ -131,9 +130,9 @@ def drawn_feature(feature: RingFeatureEntry) -> RingFeatureEntry:
 
     Returns:
         The feature itself when its shape error is unset, and otherwise a copy whose optical
-        depth, band width, outer orbit, Gaussian width, and tabulated profile carry the error.
-        A band given by an outer orbit takes its width error as a shift of that orbit's
-        semimajor axis.
+        depth, band width, Gaussian width, and tabulated profile carry the error.  A band
+        given by an outer orbit keeps that orbit; :func:`drawn_orbit` applies the band's width
+        error to the drawn outer orbit.
     """
     error = feature.shape_error
     if error is None:
@@ -142,17 +141,12 @@ def drawn_feature(feature: RingFeatureEntry) -> RingFeatureEntry:
         'tau': feature.tau + float(declared_value(error, 'delta_tau')),
         'shape_error': None,
     }
-    outer = getattr(feature, 'outer_orbit', None)
     for stem in ('width', 'fwhm'):
         for unit in ('px', 'km'):
             delta = getattr(error, f'delta_{stem}_{unit}')
-            if delta is None:
+            if delta is None or _band_outer_gives_width(feature, stem, unit):
                 continue
-            if getattr(feature, f'{stem}_{unit}') is None and outer is not None:
-                # A band given by an outer orbit moves its outer edge by the width error.
-                changes['outer_orbit'] = _outer_shifted(outer, unit, delta)
-            else:
-                changes[f'{stem}_{unit}'] = getattr(feature, f'{stem}_{unit}') + delta
+            changes[f'{stem}_{unit}'] = getattr(feature, f'{stem}_{unit}') + delta
     profile = getattr(feature, 'profile', None)
     if error.profile_errors is not None and profile is not None:
         changes['profile'] = tuple(
@@ -166,24 +160,26 @@ def drawn_feature(feature: RingFeatureEntry) -> RingFeatureEntry:
     return replace(feature, **changes)
 
 
-def _outer_shifted(outer: Any, unit: str, delta: float) -> Any:
-    """An outer orbit with its semimajor axis moved, left unvalidated until the orbit error.
+def _band_outer_gives_width(feature: RingFeatureEntry, stem: str, unit: str) -> bool:
+    """Whether the feature's outer orbit, not its own ``stem_unit`` key, sets its width."""
+    return (
+        getattr(feature, f'{stem}_{unit}') is None
+        and getattr(feature, 'outer_orbit', None) is not None
+    )
 
-    The shifted ellipse may exceed its eccentric amplitude until the feature's orbit error
-    reduces that amplitude, and the scene validation checks the final drawn orbits.  The
-    original is not changed.
 
-    Parameters:
-        outer: The feature's outer orbit.
-        unit: The orbit's unit, ``'px'`` or ``'km'``.
-        delta: The shift of the semimajor axis, in the orbit's unit.
-
-    Returns:
-        A copy of the outer orbit whose semimajor axis is shifted by ``delta``.
-    """
-    shifted = copy.copy(outer)
-    object.__setattr__(shifted, f'a_{unit}', outer.a + delta)
-    return shifted
+def _outer_edge_shift(feature: RingFeatureEntry, *, km_per_pixel: float) -> float:
+    """The shift of a band's outer edge by its width error, in ring-plane pixels."""
+    error = feature.shape_error
+    if error is None:
+        return 0.0
+    shift = 0.0
+    for stem in ('width', 'fwhm'):
+        for unit in ('px', 'km'):
+            delta = getattr(error, f'delta_{stem}_{unit}')
+            if delta is not None and _band_outer_gives_width(feature, stem, unit):
+                shift += delta / km_per_pixel if unit == 'km' else delta
+    return shift
 
 
 def _shifted(offset: float | None, delta: float | None) -> float | None:
@@ -193,17 +189,25 @@ def _shifted(offset: float | None, delta: float | None) -> float | None:
     return offset + (0.0 if delta is None else delta)
 
 
-def drawn_orbit(catalog: RingOrbit, feature: RingFeatureEntry, *, km_per_pixel: float) -> RingOrbit:
+def drawn_orbit(
+    catalog: RingOrbit,
+    feature: RingFeatureEntry,
+    *,
+    km_per_pixel: float,
+    outer: bool = False,
+) -> RingOrbit:
     """The catalog orbit with the feature's planted orbit error and kinks applied.
 
     Both are truth keys, drawn here and left out of the navigator's prediction.  A band's
     outer orbit is drawn through this same function, so the kinks displace the band's
-    other edge by the same amounts.
+    other edge by the same amounts.  For a band's outer orbit, the band's width error also
+    shifts the semimajor axis, after the orbit error.
 
     Parameters:
         catalog: The parsed catalog orbit, in ring-plane pixels.
         feature: The scene's feature.
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+        outer: True when ``catalog`` is the band's outer orbit.
 
     Returns:
         The orbit actually rendered, in ring-plane pixels.
@@ -211,6 +215,8 @@ def drawn_orbit(catalog: RingOrbit, feature: RingFeatureEntry, *, km_per_pixel: 
     orbit = _orbit_with_error(
         catalog, feature.orbit_error, unit=feature.orbit.unit, km_per_pixel=km_per_pixel
     )
+    if outer:
+        orbit = replace(orbit, a=orbit.a + _outer_edge_shift(feature, km_per_pixel=km_per_pixel))
     structure = feature.structure
     if structure is None or not structure.kinks:
         return orbit
@@ -320,16 +326,19 @@ def check_drawn_orbits(drawn: RingSystem, *, listed: RingSystem, epoch: float, t
         planted = error is not None and bool(error.extra_modes or error.edge_wave)
         if not planted and (structure is None or not structure.kinks):
             continue
-        catalogs = [feature.orbit]
-        outer = getattr(drawn_feature(feature), 'outer_orbit', None)
+        catalogs = [(feature.orbit, False)]
+        outer = getattr(feature, 'outer_orbit', None)
         if outer is not None:
-            catalogs.append(outer)
+            catalogs.append((outer, True))
         worst_radius = math.inf
         worst_lam = 0.0
         unit = feature.orbit.unit
-        for catalog in catalogs:
+        for catalog, is_outer in catalogs:
             orbit = drawn_orbit(
-                ring_orbit(catalog, km_per_pixel=km_per_pixel), feature, km_per_pixel=km_per_pixel
+                ring_orbit(catalog, km_per_pixel=km_per_pixel),
+                feature,
+                km_per_pixel=km_per_pixel,
+                outer=is_outer,
             )
             lam = _sample_longitudes(orbit)
             with np.errstate(all='ignore'):
