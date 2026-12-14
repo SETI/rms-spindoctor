@@ -509,6 +509,99 @@ def test_a_tilted_view_far_above_the_band_draws_the_plane() -> None:
     assert int(np.flatnonzero(maps.mask.any(axis=1)).size) > 30
 
 
+def _edge_on_maps_in_view(
+    thickness_km: float | None, *, b_obs: float, distance: float | None
+) -> render_module.RingSystemMaps:
+    """The edge-on ringlet of :func:`_edge_on_maps` at an opening angle, in a chosen view.
+
+    A distance of None is the orthographic view.
+    """
+    extra = {} if thickness_km is None else {'thickness_km': thickness_km}
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=b_obs, **extra),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+        projection=RingProjection(b_obs, 0.0, distance=distance),
+    )
+
+
+# The perspective view of 1e5 px puts the lines of sight within 5e-4 degrees of parallel across
+# the 96 px frame. The band's summed brightness and opacity then equal the orthographic band's
+# to 1e-2 in a column, where the measured difference is about 1e-3.
+_LONG_RANGE = 1.0e5
+
+
+@pytest.mark.usefixtures('single_scattering')
+def test_perspective_ribbon_at_long_range_equals_the_orthographic_band() -> None:
+    """From 1e5 px the perspective band matches the orthographic band to 1e-2 in a column."""
+    ortho = _edge_on_maps_in_view(6.0, b_obs=0.0, distance=None)
+    persp = _edge_on_maps_in_view(6.0, b_obs=0.0, distance=_LONG_RANGE)
+    assert _band_height(persp, 84) == pytest.approx(_band_height(ortho, 84), rel=1e-2)
+    assert float(np.sum(persp.intensity[:, 84])) == pytest.approx(
+        float(np.sum(ortho.intensity[:, 84])), rel=1e-2
+    )
+
+
+def test_orthographic_ribbon_is_the_band_of_the_orthographic_renderer() -> None:
+    """An eccentric ringlet 6 px tall, seen edge-on at 25 degrees of node, sums to fixed totals.
+
+    The totals were taken from the orthographic band as drawn before the perspective ribbon
+    shared its photometry. The band reproduces them to rounding.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [
+                _ringlet(
+                    30.0,
+                    12.0,
+                    1.0,
+                    orbit={
+                        'a_px': 30.0,
+                        'ae_px': 1.0,
+                        'long_peri_deg': 20.0,
+                        'rate_peri_deg_per_day': 0.0,
+                    },
+                )
+            ],
+            b_obs=0.0,
+            thickness_km=6.0,
+        ),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=25.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(np.sum(maps.intensity)) == pytest.approx(112.96205977139476, rel=1e-12)
+    assert float(np.sum(maps.transmission)) == pytest.approx(8717.992041340322, rel=1e-12)
+    assert int(np.sum(maps.mask)) == 586
+
+
+def test_perspective_edge_on_ringlet_draws_a_band_of_its_height() -> None:
+    """In perspective the 6 px tall ringlet is an opaque band 6 px high where it is crossed."""
+    persp = _edge_on_maps_in_view(6.0, b_obs=0.0, distance=_LONG_RANGE)
+    assert _band_height(persp, 84) == pytest.approx(6.0, rel=2e-2)
+
+
+def test_perspective_ringlet_with_zero_thickness_renders_as_one_without() -> None:
+    """A thickness of 0 is the thin plane in perspective as well: no band is drawn."""
+    zero = _edge_on_maps_in_view(0.0, b_obs=0.0, distance=300.0)
+    absent = _edge_on_maps_in_view(None, b_obs=0.0, distance=300.0)
+    assert bool(np.array_equal(zero.intensity, absent.intensity))
+    assert bool(np.array_equal(zero.transmission, absent.transmission))
+
+
+def test_perspective_view_far_above_the_band_draws_the_plane() -> None:
+    """At 30 degrees in perspective a 6 px tall ringlet is the plane and not a band."""
+    maps = _edge_on_maps_in_view(6.0, b_obs=30.0, distance=300.0)
+    assert int(np.flatnonzero(maps.mask.any(axis=1)).size) > 30
+
+
 def test_edge_on_line_thinner_than_a_pixel_ends_at_the_outer_edge() -> None:
     """A band 0.1 px high covers its columns inside the outer edge and none beyond it.
 

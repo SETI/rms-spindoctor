@@ -21,15 +21,17 @@ whatever the sign of the Sun's elevation.
 
 The band is drawn from the feature's drawn orbit, taken at the longitude of each arm, and from
 its constant optical depth. Arcs, clumps, azimuthal structure, the planet's shadow, and the
-light of the planet are not drawn on it. A perspective view draws a plane in place of a ribbon.
+light of the planet are not drawn on it.
 """
 
 import math
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import cast
 
 import numpy as np
 
-from spindoctor.sim.render.rings.footprint import RingPhotometry, feature_phase
+from spindoctor.sim.render.rings.footprint import PlacedFeature, RingPhotometry, feature_phase
 from spindoctor.sim.render.rings.photometry import (
     ring_multiple_scattering,
     ring_reflection_factor,
@@ -39,7 +41,7 @@ from spindoctor.sim.render.rings.profiles import feature_boundaries
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingSystem
-from spindoctor.sim.shared.ring_projection import RingProjection
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_sight_rays
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -57,6 +59,14 @@ _MIN_SIN_B = 1.0e-9
 # the longitude on its radius.  The orbit's radius varies by far less than itself. Two
 # passes settle it.
 _LONGITUDE_PASSES = 2
+# A direction component this small is zero: the ray runs parallel to the slab or is vertical.
+_PARALLEL_EPS = 1.0e-12
+# A perspective ribbon's rays per pixel along each image axis.
+_SUBSAMPLES = 4
+# The offsets, in pixels, of the rays that decide which pixels a perspective ribbon reaches.
+_PROBE_OFFSETS = (-1.0, 0.0, 1.0)
+# The grid rows that the coarse test of a perspective ribbon takes at a time.
+_STRIP_ROWS = 128
 
 
 @dataclass(frozen=True)
@@ -94,25 +104,20 @@ def ribbon_height_km(feature: RingFeatureEntry, ring_system: RingSystem) -> floa
     return float(feature.thickness_km)
 
 
-def ribbon_heights(
-    ring_system: RingSystem, inclinations: tuple[float, ...], *, perspective: bool
-) -> dict[int, float]:
+def ribbon_heights(ring_system: RingSystem, inclinations: tuple[float, ...]) -> dict[int, float]:
     """The features that are ribbons, with their heights in km.
 
     A ringlet that has a height is a ribbon while the far arm of the largest ring lies within
     one height of the ring plane, ``sin(B) * R <= H``.  That is twice the inclination that
-    the height gives the plane.  A perspective view draws a plane in place of a ribbon.
+    the height gives the plane.  The opening angle is the one at the ring center.
 
     Parameters:
         ring_system: The scene's ring system.
         inclinations: The inclination of each feature's plane.
-        perspective: Whether the view is a perspective one.
 
     Returns:
         The height of each ribbon, by the feature's position in the system's list.
     """
-    if perspective:
-        return {}
     sin_obs = abs(math.sin(math.radians(float(ring_system.geometry.opening_deg_obs))))
     heights = {
         index: ribbon_height_km(feature, ring_system)
@@ -167,6 +172,314 @@ def _span_in_pixel(
     return span
 
 
+def _slab_span(
+    origin: Sequence[NDArrayFloatType],
+    direction: Sequence[NDArrayFloatType],
+    half_height: float,
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The span of each ray's parameter ``t >= 0`` inside the slab ``|z| <= half_height``.
+
+    Parameters:
+        origin: The rays' origins in the ring frame.
+        direction: The rays' directions.
+        half_height: Half the slab's height.
+
+    Returns:
+        ``(start, end)``, with ``start > end`` for a ray that misses the slab.
+    """
+    oz, dz = origin[2], direction[2]
+    moving = np.abs(dz) > _PARALLEL_EPS
+    safe = np.where(moving, dz, 1.0)
+    t_a = (-half_height - oz) / safe
+    t_b = (half_height - oz) / safe
+    inside = np.abs(oz) <= half_height
+    start = np.where(moving, np.minimum(t_a, t_b), np.where(inside, 0.0, np.inf))
+    end = np.where(moving, np.maximum(t_a, t_b), np.where(inside, np.inf, -np.inf))
+    return np.maximum(start, 0.0), end
+
+
+def _circle_crossings(
+    origin: Sequence[NDArrayFloatType],
+    direction: Sequence[NDArrayFloatType],
+    radius: NDArrayFloatType,
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
+    """Where each ray's horizontal track crosses a circle about the ring center.
+
+    Parameters:
+        origin: The rays' origins in the ring frame.
+        direction: The rays' directions.
+        radius: The circle's radius for each ray.
+
+    Returns:
+        ``(near, far, hit)``: the ray parameters of the two crossings and whether the
+        track meets the circle. A vertical ray is inside the circle for every ``t`` or for
+        none.
+    """
+    dx, dy = direction[0], direction[1]
+    quad = dx * dx + dy * dy
+    half_middle = origin[0] * dx + origin[1] * dy
+    constant = origin[0] ** 2 + origin[1] ** 2 - radius**2
+    vertical = quad < _PARALLEL_EPS
+    safe = np.where(vertical, 1.0, quad)
+    discriminant = half_middle**2 - quad * constant
+    root = np.sqrt(np.maximum(discriminant, 0.0))
+    near = np.where(vertical, -np.inf, (-half_middle - root) / safe)
+    far = np.where(vertical, np.inf, (-half_middle + root) / safe)
+    hit = np.where(vertical, constant <= 0.0, discriminant >= 0.0)
+    return near, far, cast(NDArrayBoolType, hit)
+
+
+def _circle_span(
+    origin: Sequence[NDArrayFloatType],
+    direction: Sequence[NDArrayFloatType],
+    *,
+    radius_at: Callable[[NDArrayFloatType], NDArrayFloatType],
+    radius0: float,
+    passes: int,
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The span of each ray's parameter inside the circle drawn by a feature's boundary.
+
+    The boundary's radius depends on the longitude. The longitude of a crossing depends on
+    its radius. Each crossing is placed with its own radius. Each pass takes that radius at
+    the longitude of the crossing from the pass before.
+
+    Parameters:
+        origin: The rays' origins in the ring frame.
+        direction: The rays' directions.
+        radius_at: The boundary's radius at each longitude.
+        radius0: The radius that the first pass places the crossings with.
+        passes: The refinements of the radius after the first placement.
+
+    Returns:
+        ``(start, end)``, with ``start > end`` for a ray that misses the circle.
+    """
+    near_radius = np.full(np.shape(origin[0]), radius0)
+    far_radius = near_radius
+    for index in range(passes + 1):
+        near, _, near_hit = _circle_crossings(origin, direction, near_radius)
+        _, far, far_hit = _circle_crossings(origin, direction, far_radius)
+        if index < passes:
+            near_radius = radius_at(_longitude(origin, direction, near))
+            far_radius = radius_at(_longitude(origin, direction, far))
+    hit = near_hit & far_hit
+    return np.where(hit, near, np.inf), np.where(hit, far, -np.inf)
+
+
+def _longitude(
+    origin: Sequence[NDArrayFloatType],
+    direction: Sequence[NDArrayFloatType],
+    t: NDArrayFloatType,
+) -> NDArrayFloatType:
+    """The ring-plane longitude of each ray's point at the parameter ``t``."""
+    finite = np.where(np.isfinite(t), t, 0.0)
+    lam: NDArrayFloatType = np.arctan2(
+        origin[1] + finite * direction[1], origin[0] + finite * direction[0]
+    )
+    return np.mod(lam, 2.0 * math.pi)
+
+
+def _span_overlap(
+    first: tuple[NDArrayFloatType, NDArrayFloatType],
+    second: tuple[NDArrayFloatType, NDArrayFloatType],
+) -> NDArrayFloatType:
+    """The length of the overlap of two spans, 0 for spans that do not meet."""
+    with np.errstate(invalid='ignore'):
+        length: NDArrayFloatType = np.minimum(first[1], second[1]) - np.maximum(first[0], second[0])
+    return np.where(np.isnan(length), 0.0, np.maximum(length, 0.0))
+
+
+def _annulus_path(
+    origin: Sequence[NDArrayFloatType],
+    direction: Sequence[NDArrayFloatType],
+    *,
+    half_height: float,
+    inner_at: Callable[[NDArrayFloatType], NDArrayFloatType],
+    outer_at: Callable[[NDArrayFloatType], NDArrayFloatType],
+    radii0: tuple[float, float],
+    passes: int,
+) -> NDArrayFloatType:
+    """The length of each ray inside the slab ``|z| <= half_height`` and the annulus.
+
+    The annulus is between the inner and the outer boundary. The length is the ray's
+    length inside the slab and the outer circle, less its length inside the slab and
+    the inner circle, in the units of the ring frame.
+
+    Parameters:
+        origin: The rays' origins in the ring frame.
+        direction: The rays' directions, whose length scales the parameter.
+        half_height: Half the slab's height.
+        inner_at: The inner boundary's radius at each longitude.
+        outer_at: The outer boundary's radius at each longitude.
+        radii0: The inner and outer radii that the first pass places the crossings with.
+        passes: The refinements of the radii after the first placement.
+
+    Returns:
+        The path length of each ray.
+    """
+    slab = _slab_span(origin, direction, half_height)
+    outer = _circle_span(origin, direction, radius_at=outer_at, radius0=radii0[1], passes=passes)
+    inner = _circle_span(origin, direction, radius_at=inner_at, radius0=radii0[0], passes=passes)
+    through = _span_overlap(slab, outer) - _span_overlap(slab, inner)
+    length = np.sqrt(sum(component**2 for component in direction))
+    path: NDArrayFloatType = np.maximum(through, 0.0) * length
+    return path
+
+
+def _perspective_ribbon(
+    feature: RingFeatureEntry,
+    item: PlacedFeature,
+    *,
+    height_px: float,
+    inclination: float,
+    shape: tuple[int, int],
+    center_v: float,
+    center_u: float,
+    projection: RingProjection,
+    mu0: float,
+    phase_angle: float,
+    epoch: float,
+    time: float,
+) -> RibbonMaps | None:
+    """Draw a ribbon from each pixel's own line of sight, as a perspective view has them.
+
+    A pixel's rays are those through a grid of points over the pixel. Each ray's path
+    through the slab and the annulus gives its optical depth ``tau * L / H`` and its slab
+    viewing cosine ``H / L``. The pixel's emission and transmission are the means over its
+    rays. A coarse test over the whole grid keeps the work on the pixels that a ray near
+    the pixel's center, or one pixel beside it, passes through the ribbon.
+
+    Parameters:
+        feature: The ringlet.
+        item: The ringlet as placed on the render grid.
+        height_px: The ribbon's height in render-grid pixels.
+        inclination: The sine of the least elevation of the feature's plane.
+        shape: The render grid's shape.
+        center_v: The ring system's center v on the render grid.
+        center_u: The ring system's center u on the render grid.
+        projection: The perspective view on the render grid.
+        mu0: ``|sin B_sun|``.
+        phase_angle: The phase angle in radians.
+        epoch: The ring epoch in TDB seconds.
+        time: The scene time in TDB seconds.
+
+    Returns:
+        The ribbon's maps, or None when it covers no pixel.
+    """
+    half_height = 0.5 * height_px
+    tau = float(feature.tau)
+    size_v, size_u = shape
+    v_centers = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v
+    u_centers = np.arange(size_u, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_u
+
+    def bounds_at(lam: NDArrayFloatType) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The ringlet's inner and outer radii at each longitude."""
+        bounds = feature_boundaries(
+            item.orbit, item.outer_orbit, lam, epoch=epoch, time=time, structure=item.structure
+        )
+        assert bounds.outer is not None
+        return bounds.inner, bounds.outer
+
+    def widest(lam: NDArrayFloatType, *, outer: bool) -> NDArrayFloatType:
+        """The widest boundary the ringlet's orbit reaches, for the coarse test."""
+        return np.full_like(lam, item.hi if outer else item.lo)
+
+    probes = [(dv, du) for dv in _PROBE_OFFSETS for du in _PROBE_OFFSETS]
+    candidates = np.zeros(shape, dtype=np.bool_)
+    for start in range(0, size_v, _STRIP_ROWS):
+        rows = slice(start, min(start + _STRIP_ROWS, size_v))
+        for probe_v, probe_u in probes:
+            origin, direction = ring_sight_rays(
+                (v_centers[rows] + probe_v)[:, np.newaxis],
+                (u_centers + probe_u)[np.newaxis, :],
+                projection=projection,
+            )
+            path = _annulus_path(
+                origin,
+                direction,
+                half_height=half_height,
+                inner_at=lambda lam: widest(lam, outer=False),
+                outer_at=lambda lam: widest(lam, outer=True),
+                radii0=(item.lo, item.hi),
+                passes=0,
+            )
+            candidates[rows] |= path > 0.0
+    rows_hit, cols_hit = np.nonzero(candidates)
+    if rows_hit.size == 0:
+        return None
+    steps = (np.arange(_SUBSAMPLES) + 0.5) / _SUBSAMPLES - 0.5
+    sub_v = np.repeat(steps, _SUBSAMPLES)
+    sub_u = np.tile(steps, _SUBSAMPLES)
+    dv = v_centers[rows_hit][:, np.newaxis] + sub_v[np.newaxis, :]
+    du = u_centers[cols_hit][:, np.newaxis] + sub_u[np.newaxis, :]
+    origin, direction = ring_sight_rays(dv, du, projection=projection)
+    path = _annulus_path(
+        origin,
+        direction,
+        half_height=half_height,
+        inner_at=lambda lam: bounds_at(lam)[0],
+        outer_at=lambda lam: bounds_at(lam)[1],
+        radii0=(0.5 * (item.lo + item.hi), 0.5 * (item.lo + item.hi)),
+        passes=_LONGITUDE_PASSES,
+    )
+    inside = path > 0.0
+    covered = inside.mean(axis=1)
+    painted = covered > 0.0
+    if not bool(np.any(painted)):
+        return None
+    # A ray's path L through a slab of height H is the slab seen at the viewing cosine H / L
+    # with the normal depth tau. A path shorter than H is a slab seen face-on with the
+    # depth tau * L / H.
+    slant = path[inside]
+    mu_eff = np.minimum(height_px / slant, 1.0)
+    tau_map = tau * np.minimum(slant / height_px, 1.0)
+    ray_emission = np.zeros_like(path)
+    ray_emission[inside] = _band_emission(
+        feature, tau_map, mu_eff, mu0=mu0, inclination=inclination, phase_angle=phase_angle
+    )
+    ray_transmission = np.ones_like(path)
+    ray_transmission[inside] = np.exp(-tau_map / mu_eff)
+    intensity = np.zeros(shape, dtype=np.float64)
+    transmission = np.ones(shape, dtype=np.float64)
+    mask = np.zeros(shape, dtype=np.bool_)
+    intensity[rows_hit[painted], cols_hit[painted]] = ray_emission.mean(axis=1)[painted]
+    transmission[rows_hit[painted], cols_hit[painted]] = ray_transmission.mean(axis=1)[painted]
+    mask[rows_hit[painted], cols_hit[painted]] = True
+    return RibbonMaps(intensity=intensity, transmission=transmission, mask=mask)
+
+
+def _band_emission(
+    feature: RingFeatureEntry,
+    tau_map: NDArrayFloatType,
+    mu_eff: NDArrayFloatType,
+    *,
+    mu0: float,
+    inclination: float,
+    phase_angle: float,
+) -> NDArrayFloatType:
+    """The emission of the ribbon's lit face, from its depth and viewing cosine.
+
+    Parameters:
+        feature: The ringlet.
+        tau_map: The normal optical depth of the slab that each line of sight crosses.
+        mu_eff: The viewing cosine of that slab.
+        mu0: ``|sin B_sun|``.
+        inclination: The sine of the least elevation of the feature's plane.
+        phase_angle: The phase angle in radians.
+
+    Returns:
+        The emission of each line of sight.
+    """
+    albedo = float(declared_value(feature, 'albedo'))
+    ap = albedo / 4.0 * feature_phase(feature, phase_angle)
+    mu0_eff = max(mu0, inclination)
+    emission: NDArrayFloatType = ring_reflection_factor(tau_map, mu_eff, mu0_eff, lit=True) * ap
+    photometry = RingPhotometry(mu=mu_eff, mu0=mu0_eff, lit=True, phase_angle=phase_angle)
+    emission += ring_multiple_scattering(
+        tau_map, np.full_like(mu_eff, albedo), photometry.multiple_mu, mu0_eff, lit=True
+    )
+    return emission
+
+
 def feature_ribbon(
     feature: RingFeatureEntry,
     *,
@@ -195,7 +508,7 @@ def feature_ribbon(
         ring_system: The scene's ring system.
         center_v: The ring system's center v on the render grid.
         center_u: The ring system's center u on the render grid.
-        projection: The orthographic view on the render grid, with the true opening angle.
+        projection: The view on the render grid, with the true opening angle.
         mu0: ``|sin B_sun|``.
         phase_angle: The phase angle in radians.
         grid: The render grid.
@@ -218,6 +531,21 @@ def feature_ribbon(
     )
     tau = float(feature.tau)
     height_px = grid.to_render(height_km / km_per_pixel)
+    if projection.perspective:
+        return _perspective_ribbon(
+            feature,
+            item,
+            height_px=height_px,
+            inclination=inclination,
+            shape=shape,
+            center_v=center_v,
+            center_u=center_u,
+            projection=projection,
+            mu0=mu0,
+            phase_angle=phase_angle,
+            epoch=epoch,
+            time=time,
+        )
     outer_edge = item.hi
     # The rows the ribbon reaches: the arms' farthest rows and the window about them.
     row_reach = sin_b * outer_edge + 0.5 * height_px + 1.0
@@ -278,13 +606,8 @@ def feature_ribbon(
     # That is the slab of normal depth tau seen at the viewing cosine sin B * height / overlap.
     mu_eff = np.minimum(sin_b * height_px / mean_overlap, 1.0)
     tau_map = np.full_like(mu_eff, tau)
-    albedo = float(declared_value(feature, 'albedo'))
-    ap = albedo / 4.0 * feature_phase(feature, phase_angle)
-    mu0_eff = max(mu0, inclination)
-    emission = ring_reflection_factor(tau_map, mu_eff, mu0_eff, lit=True) * ap
-    photometry = RingPhotometry(mu=mu_eff, mu0=mu0_eff, lit=True, phase_angle=phase_angle)
-    emission += ring_multiple_scattering(
-        tau_map, np.full_like(mu_eff, albedo), photometry.multiple_mu, mu0_eff, lit=True
+    emission = _band_emission(
+        feature, tau_map, mu_eff, mu0=mu0, inclination=inclination, phase_angle=phase_angle
     )
     band_transmission = np.exp(-tau / mu_eff)
     intensity = np.zeros(shape, dtype=np.float64)

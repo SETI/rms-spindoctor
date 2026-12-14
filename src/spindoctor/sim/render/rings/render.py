@@ -306,7 +306,7 @@ def render_ring_system(
     )
     all_features = ring_system.features or ()
     all_moonlets = list(ring_system.moonlets or ())
-    ribbons = ribbon_heights(ring_system, inclinations.features, perspective=projection.perspective)
+    ribbons = ribbon_heights(ring_system, inclinations.features)
     merged: RingSystemMaps | None = None
     for inclination, indices, with_moonlets in plane_groups(
         inclinations, has_moonlets=bool(all_moonlets)
