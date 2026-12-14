@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 256
 size_u: 256
 random_seed: 23
-exposure_sec: 1.0
+exposure_sec: 0.18
+# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 10.9 km per pixel and phase 35 degrees: the
+# most common broadband combination and its median exposure among 908 real frames (Cassini
+# ISS PDS3 index tables, gain state 2).
+detector:
+  filter: CL1+CL2
 # An icy moon with a multiplicative albedo texture: band-limited noise
 # (rms 0.25, correlation 12 px on the disc) plus a dark and a bright
 # circular albedo spot.  The texture is truth-side, so the disc correlation
@@ -13,8 +19,8 @@ exposure_sec: 1.0
 # in N1481737141, at 34 deg phase: normal_albedo, 0.497, is that disc's median I/F
 # over the lunar-Lambert law's value, counting the pixels where the Sun and the
 # camera are both within about 73 deg of overhead, as the realism match measures
-# it.  The brightest pixel fills 45% of the full well, and no pixel of the real
-# disc reads full scale in its raw product.  Measured behavior: still
+# it.  No pixel of the real disc reads full scale in its raw
+# product.  Measured behavior: still
 # an accurate success, 0.08 px from the planted value.  The texture pulls
 # the correlation peak, which is the realistic-contrast degradation this scene
 # measures, and the Lambert template's pull toward the Sun on the default

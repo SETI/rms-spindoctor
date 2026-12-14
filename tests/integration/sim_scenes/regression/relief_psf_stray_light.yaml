@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 256
 size_u: 256
 random_seed: 31
-exposure_sec: 1.0
+exposure_sec: 0.18
+# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 10.9 km per pixel and phase 35 degrees: the
+# most common broadband combination and its median exposure among 908 real frames (Cassini
+# ISS PDS3 index tables, gain state 2).
+detector:
+  filter: CL1+CL2
 # A lit body with limb relief under a whole-scene PSF and an off-center
 # radial stray-light bump.  The explicit PSF activates oversample 4, so
 # this is the catalog's pin on the ellipsoid renderer's oversampled

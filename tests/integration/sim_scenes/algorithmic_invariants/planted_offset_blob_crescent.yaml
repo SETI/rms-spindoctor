@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 11
-exposure_sec: 1.0
+exposure_sec: 0.53
+# The scene is shot through CL1 + CL2 for 0.53 s, the filter and exposure of a typical
+# full-resolution NAC frame of Hyperion at about 4.5 km per pixel and phase 120 degrees:
+# the most common broadband combination and its median exposure among 36 real frames
+# (Cassini ISS PDS3 index tables, gain state 2).
+detector:
+  filter: CL1+CL2
 # A high-phase (120 deg) crescent of Hyperion, navigated by BodyBlobNav alone.  The lit-weighted centroid is
 # orientation-independent, which is why it is the right tool for a high-phase
 # or chaotic-rotator body.  Recovering the planted offset here exercises the

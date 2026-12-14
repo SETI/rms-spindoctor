@@ -4,12 +4,15 @@ instrument: coiss_nac
 size_v: 360
 size_u: 360
 random_seed: 7
-exposure_sec: 5.68
-# The exposure puts the haze's peak 2117 DN above the sky, 52% of the 12-bit
-# range, where the cohort frames at this phase put it: W1552216540 (CL1+RED),
-# W1552216646 (CL1+VIO), and W1822132529 (CL1+BL1), at 60.6 to 63.1 deg, peak
-# 2150, 1933, and 2696 DN above their sky, a median of 2150 DN.  The read noise is
-# the camera's own, 12 e- at the 30 e-/DN of gain state 2, which is 0.4 DN.
+exposure_sec: 5.6
+# The scene is shot through BL1 + CL2 for 5.6 s, the filter and exposure of a typical
+# full-resolution NAC frame of Titan at about 42.9 km per pixel and phase 60 degrees: the
+# most common broadband combination and its median exposure among 74 real frames (Cassini
+# ISS PDS3 index tables, gain state 2).
+detector:
+  filter: BL1+CL2
+# The read noise is the camera's own, 12 e- at the 30 e-/DN of gain state 2, which is
+# 0.4 DN.
 # The Titan base scene: the reference geometry the haze-symmetry technique's
 # standing offset sweeps and its response curves are measured from.  Unlike the
 # HAZEMOON scenes beside it -- body-navigation fidelity records for a haze-blind

@@ -4,8 +4,14 @@ instrument: coiss_nac
 size_v: 260
 size_u: 260
 random_seed: 7
-exposure_sec: 1.67
-# The exposure is titan_crescent_horns', set from the real frame cited there.
+exposure_sec: 5.6
+# The scene is shot through BL1 + CL2 for 5.6 s, the filter and exposure of a typical
+# full-resolution NAC frame of Titan at about 30.3 km per pixel and phase 155 degrees: the
+# most common broadband combination and its median exposure among 256 real frames (Cassini
+# ISS PDS3 index tables, gain state 2).
+detector:
+  filter: BL1+CL2
+# The exposure and filter are titan_crescent_horns'.
 # The body is named HAZEMOON, not TITAN, deliberately: this scene is a
 # body-navigation fidelity record for a haze-BLIND navigator.  A body named
 # TITAN routes to the haze model and its symmetry technique instead, which

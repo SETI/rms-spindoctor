@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 42
-exposure_sec: 1.0
+exposure_sec: 0.56
+# The scene is shot through CL1 + CL2 for 0.56 s, the filter and exposure of a typical
+# full-resolution NAC frame of Dione at about 28.1 km per pixel and phase 30 degrees: the
+# most common broadband combination and its median exposure among 250 real frames (Cassini
+# ISS PDS3 index tables, gain state 2).
+detector:
+  filter: CL1+CL2
 # A predicted moon with a bright moon beside it that the navigator does not know
 # about: UNKNOWN, 14 px across and set navigable: false, sits 13 px past
 # DIONE's limb.  Over the 24 draws that sim_truth.py describes the unknown moon

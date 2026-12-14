@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 7
-exposure_sec: 1.0
+exposure_sec: 0.18
+# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 17.0 km per pixel and phase 30 degrees: the
+# most common broadband combination and its median exposure among 798 real frames (Cassini
+# ISS PDS3 index tables, gain state 2).
+detector:
+  filter: CL1+CL2
 # Regression scene for the gradient-magnitude NCC sub-pixel bias surfaced by the
 # disc offset sweep.  Both axes are planted at a whole-pixel offset, where the
 # bias is largest (it recurs at every integer offset and vanishes at the
