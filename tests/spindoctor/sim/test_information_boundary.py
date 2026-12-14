@@ -14,7 +14,7 @@ import math
 from typing import Any
 
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, star_entry
+from tests.spindoctor.sim.scenes import frame_scene, star_entry, with_ring_planet
 
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
@@ -317,7 +317,7 @@ def _truth_exercising_scene() -> dict[str, Any]:
     }
     for key in TOP_LEVEL_TRUTH_KEYS:
         scene[key] = _TRUTH_SAMPLES[key]
-    return validate_sim_params(scene, source='boundary_probe')
+    return validate_sim_params(with_ring_planet(scene), source='boundary_probe')
 
 
 def _nav(scene: dict[str, Any]) -> NavigatorScene:
@@ -860,7 +860,7 @@ def test_non_navigable_star_is_dropped_but_still_a_catalog_star_for_others() -> 
 def test_a_withheld_body_is_left_out_of_the_navigator_view() -> None:
     """A body set ``navigable: false`` is absent from the navigator view's bodies."""
     names = {body.name for body in _nav(_truth_exercising_scene()).bodies or ()}
-    assert names == {'LUMPY', 'ROUND'}
+    assert names == {'LUMPY', 'ROUND', 'SATURN'}
 
 
 def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:

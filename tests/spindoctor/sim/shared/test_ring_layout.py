@@ -5,6 +5,7 @@ from tests.spindoctor.sim.scenes import (
     typed_ring_feature,
     typed_ring_system,
     typed_scene,
+    with_ring_planet,
 )
 
 from spindoctor.sim.scene.boundary import build_nav_params
@@ -50,7 +51,17 @@ def test_both_sides_read_the_same_layout() -> None:
         'orbit': {'a_px': 20.0},
         'navigable': True,
     }
-    scene = typed_scene({'random_seed': 0, 'ring_system': ring_system_block(32.0, 32.0, [feature])})
+    scene = typed_scene(
+        with_ring_planet(
+            {
+                'instrument': 'coiss_nac',
+                'size_v': 64,
+                'size_u': 64,
+                'random_seed': 0,
+                'ring_system': ring_system_block(32.0, 32.0, [feature]),
+            }
+        )
+    )
     assert scene.ring_system is not None
     assert scene.ring_system.features is not None
     navigator_view = build_nav_params(scene).ring_system

@@ -28,6 +28,7 @@ from tests.spindoctor.sim.scenes import (
     ring_view_mu,
     stage_frame,
     star_entry,
+    with_ring_planet,
 )
 
 from spindoctor.sim.render.bodies.atmosphere import (
@@ -631,7 +632,7 @@ def _compose_scene(**extra: Any) -> Any:
     """Run the radiance stage on a minimal noiseless scene; return the frame."""
     params = frame_scene(size=_C_SIZE, seed=3, exposure_sec=1.0)
     params.update(extra)
-    scene = validate_sim_params(params)
+    scene = validate_sim_params(with_ring_planet(params))
     frame = stage_frame(scene)
     compose_scene_radiance(frame)
     return frame
@@ -765,10 +766,11 @@ def test_overlapping_halos_without_ranges_are_ambiguous() -> None:
         _compose_scene(bodies=[left, right])
 
 
-def _compose_ring_system(range_km: float | None) -> dict[str, Any]:
+def _compose_ring_system(range_km: float) -> dict[str, Any]:
     """A tau = 1 ringlet (radii 22-26) around the centered test body."""
     system: dict[str, Any] = {
         'geometry': {'opening_deg_obs': 30.0},
+        'range_km': range_km,
         'features': [
             {
                 'name': 'BAND',
@@ -779,8 +781,6 @@ def _compose_ring_system(range_km: float | None) -> dict[str, Any]:
             }
         ],
     }
-    if range_km is not None:
-        system['range_km'] = range_km
     return system
 
 
@@ -821,20 +821,6 @@ def test_ring_in_front_screens_the_halo() -> None:
     transmission = math.exp(-1.0 / mu)
     expected = ring_only[_RING_PIXEL] + transmission * body_only[_RING_PIXEL]
     assert float(both[_RING_PIXEL]) == pytest.approx(float(expected), rel=1e-9)
-
-
-def test_ring_over_only_the_halo_still_needs_ranges() -> None:
-    """A depth-less ring overlapping only the halo fails validation.
-
-    A face-on ring annulus clears the solid disc entirely, so only the halo
-    glow overlaps it -- and without ranges the ring would silently screen
-    the halo (a depth-less ring applies last).  The scene fails loudly,
-    naming the halo.
-    """
-    ring: dict[str, Any] = _compose_ring_system(None)
-    ring['geometry'] = {'opening_deg_obs': 90.0}
-    with pytest.raises(SimSceneValidationError, match="ring_system and the halo of body 'TITAN'"):
-        _compose_scene(bodies=[_compose_body()], ring_system=ring)
 
 
 def _forward_scattering_layers(

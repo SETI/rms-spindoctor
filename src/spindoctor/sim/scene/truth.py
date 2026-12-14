@@ -655,14 +655,15 @@ class Scene(IdealizedScene):
         """Refuse another format version, a missing range, an outlier draw, a stray planet.
 
         The parallax a planted ``spk_error`` gives an object scales as
-        ``reference_range_km / range_km``, so every body and the ring system need a
-        ``range_km`` when the scene sets ``spk_error``.  The scene's own draw is checked
-        against the band that leaves its outliers out, so it cannot be one of them.
+        ``reference_range_km / range_km``.  Every body therefore needs a ``range_km`` when the
+        scene sets ``spk_error``.  A ring system always states its range.  The scene's own
+        draw is checked against the band that leaves its outliers out, so it cannot be one
+        of them.
 
         Raises:
             RuleError: If the scene is in another format version, an outlier draw uses
                 the scene's own ``random_seed`` or the seed used by its detector noise, or
-                ``spk_error`` is set and a body or the ring system has no ``range_km``, or
+                ``spk_error`` is set and a body has no ``range_km``, or
                 the ring planet breaks a rule of :func:`_check_ring_planet`, or a body named
                 TITAN is a polyhedral mesh.
         """
@@ -680,12 +681,6 @@ class Scene(IdealizedScene):
                     at=('bodies', index, 'range_km'),
                     reads=('spk_error', ('bodies', index, 'range_km')),
                 )
-        if self.ring_system is not None and self.ring_system.range_km is None:
-            raise RuleError(
-                'required when spk_error is set',
-                at=('ring_system', 'range_km'),
-                reads=('spk_error', ('ring_system', 'range_km')),
-            )
 
     def _check_drawn_populations(self) -> None:
         """Refuse a population whose drawn clumps or kinks break a rule of the feature.

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.spindoctor.sim.scenes import with_ring_planet
 
 from spindoctor.sim.scene.boundary import (
     _OBJECT_BLOCKS,
@@ -752,13 +753,29 @@ def _ring_system_params() -> dict[str, Any]:
             }
         ],
     }
-    return params
+    return with_ring_planet(params)
 
 
 def test_validate_sim_params_accepts_ring_system() -> None:
     """The minimal ring_system block validates."""
     params = _ring_system_params()
     assert validate_sim_params(params) is params
+
+
+def test_a_ring_system_without_a_planet_is_refused() -> None:
+    """A scene whose ring system leaves out ``planet`` fails."""
+    params = _ring_system_params()
+    del params['ring_system']['planet']
+    with pytest.raises(SimSceneValidationError, match=r'ring_system\.planet: is required'):
+        validate_sim_params(params)
+
+
+def test_a_ring_system_with_a_planet_but_no_range_is_refused() -> None:
+    """A scene whose ring system states a planet but no range fails."""
+    params = _ring_system_params()
+    del params['ring_system']['range_km']
+    with pytest.raises(SimSceneValidationError, match=r'ring_system\.range_km: is required'):
+        validate_sim_params(params)
 
 
 def test_ring_system_round_trips_through_yaml(tmp_path: Path) -> None:
@@ -949,16 +966,6 @@ def test_validate_sim_params_rejects_out_of_range_phase_g() -> None:
     params = _ring_system_params()
     params['ring_system']['features'][0]['phase_g'] = 1.0
     with pytest.raises(SimSceneValidationError, match=r'phase_g: expected a number in \(-1, 1\)'):
-        validate_sim_params(params)
-
-
-def test_spk_error_requires_ring_system_range_km() -> None:
-    """A scene planting spacecraft-ephemeris error must range its ring system."""
-    params = _ring_system_params()
-    params['spk_error'] = {'dv_px': 1.0, 'du_px': 0.0, 'reference_range_km': 1.0e5}
-    with pytest.raises(
-        SimSceneValidationError, match=r'ring_system\.range_km: required when spk_error is set'
-    ):
         validate_sim_params(params)
 
 

@@ -18,6 +18,7 @@ import pytest
 from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
+    ring_frame_scene,
     ring_system_block,
     settings_for,
     stage_frame,
@@ -179,7 +180,7 @@ def test_ghost_of_a_body_beyond_the_frame_appears_in_it() -> None:
 
 def test_margin_leaves_the_frame_interior_unchanged() -> None:
     """Farther than the optics reach from the edge, the margin changes no pixel."""
-    scene = frame_scene(
+    scene = ring_frame_scene(
         size=100,
         optics={'psf': _NAC_PSF},
         oversample=1,
@@ -234,7 +235,7 @@ def test_distortion_margin_covers_the_psf_reach() -> None:
 def test_ring_crossing_the_edge_matches_a_larger_frame() -> None:
     """A ringlet crossing the frame edge has the edge pixels a larger frame shows there."""
     ringlet = _ringlet(9.0)
-    scene = frame_scene(
+    scene = ring_frame_scene(
         size=16, optics={'psf': _NAC_PSF}, ring_system=ring_system_block(8.0, 8.0, [ringlet])
     )
     frame = _focal_plane(scene)
@@ -250,7 +251,7 @@ def test_planet_over_a_ring_at_the_edge_matches_a_larger_frame() -> None:
     """
     planet = disc_body(-1.0, 8.0, 8.0, name='PLANET', range_km=1.0e6)
     ring_system = ring_system_block(2.0, 8.0, [_ringlet(9.0)], range_km=2.0e6)
-    scene = frame_scene(
+    scene = ring_frame_scene(
         size=16,
         optics={'psf': _NAC_PSF},
         bodies=[planet],
@@ -337,7 +338,7 @@ def test_stray_light_is_added_to_the_frame_alone() -> None:
 def test_truth_arrays_cover_the_frame_alone(key: str) -> None:
     """Each per-pixel truth array has the frame's shape, not the margin's."""
     ringlet = _ringlet(9.0)
-    scene = frame_scene(
+    scene = ring_frame_scene(
         size=16,
         optics={'psf': _NAC_PSF},
         bodies=[disc_body(8.0, 8.0, 3.0, name='MOON', range_km=1.0e6)],

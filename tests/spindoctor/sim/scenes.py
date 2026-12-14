@@ -43,6 +43,7 @@ __all__ = [
     'quiet_instrument_defaults',
     'quiet_noise',
     'render_ring_mapping',
+    'ring_frame_scene',
     'ring_system_block',
     'star_entry',
     'typed_moonlet',
@@ -87,11 +88,6 @@ def quiet_instrument_defaults(instrument: str) -> dict[str, Any]:
     return {'instrument_defaults': True, **off}
 
 
-#: Whether :func:`with_ring_planet` adds a planet.  The tests of the rule that a ring system
-#: states its planet turn it off.
-AUTO_RING_PLANET = True
-
-
 def typed_scene(scene: dict[str, Any]) -> Scene:
     """The typed form of a scene a test names only the keys it reads of.
 
@@ -102,9 +98,7 @@ def typed_scene(scene: dict[str, Any]) -> Scene:
     Returns:
         The typed scene.
     """
-    return parse_scene(
-        with_ring_planet({'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, **scene})
-    )
+    return parse_scene({'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, **scene})
 
 
 def with_ring_planet(scene: dict[str, Any]) -> dict[str, Any]:
@@ -124,7 +118,7 @@ def with_ring_planet(scene: dict[str, Any]) -> dict[str, Any]:
         no ring system or its ring system has a planet.
     """
     ring = scene.get('ring_system')
-    if ring is None or 'planet' in ring or not AUTO_RING_PLANET:
+    if ring is None or 'planet' in ring:
         return scene
     if not {'instrument', 'size_v', 'size_u'} <= scene.keys() or 'geometry' not in ring:
         return scene
@@ -163,7 +157,17 @@ def typed_ring_system(ring_system: dict[str, Any]) -> RingSystem:
     Returns:
         The typed block.
     """
-    system = typed_scene({'random_seed': 0, 'ring_system': ring_system}).ring_system
+    system = typed_scene(
+        with_ring_planet(
+            {
+                'instrument': 'coiss_nac',
+                'size_v': 64,
+                'size_u': 64,
+                'random_seed': 0,
+                'ring_system': ring_system,
+            }
+        )
+    ).ring_system
     assert system is not None
     return system
 
@@ -344,7 +348,20 @@ def frame_scene(
         {'instrument': instrument, 'size_v': size_v, 'size_u': size_u, 'random_seed': seed}
     )
     scene.update(copy.deepcopy(blocks))
-    return with_ring_planet(scene)
+    return scene
+
+
+def ring_frame_scene(**blocks: Any) -> dict[str, Any]:
+    """A frame with a ring system and the small planet that the ring system needs.
+
+    Parameters:
+        **blocks: The keywords of :func:`frame_scene`, with a ``ring_system`` that has a
+            ``geometry``.
+
+    Returns:
+        A fresh scene mapping from :func:`with_ring_planet`.
+    """
+    return with_ring_planet(frame_scene(**blocks))
 
 
 def disc_body(
