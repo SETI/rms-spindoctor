@@ -1814,7 +1814,8 @@ exponents scatter by 0.034 from frame to frame and rise by 0.0028 per degree of 
 Of 9 filters, 5 had 3 or more frames and 2 or more bodies, and their offsets from
 ``CL1+CL2`` are all positive, from +0.026 to +0.044, with errors of 0.029 to 0.033 for four of the five.
 Of 96 Saturn frames, 19 gave a measurement. Four filters were measured on 3 or more frames; their
-best wavenumber is 4 to 10 and their amplitude at it 0.039 to 0.066.
+best wavenumber is 1 to 10 and their amplitude at it 0.041 to 0.068. Five of the 19 frames fit best at a
+wavenumber of 1 (a north-south trend) or 2 (a pole-to-equator trend).
 
 **Iapetus in the photometric-law study.** The study measures Iapetus over a cap inside
 each of its two terrains (see :ref:`sim-realism-law-study`). Of the cohort's three

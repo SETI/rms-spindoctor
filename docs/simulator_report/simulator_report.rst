@@ -1034,9 +1034,13 @@ range of the best ``w``, and the median amplitude with ``w`` held at 8.  The err
 resamples of the frames.  The best ``w`` is chosen as the frame's smallest residual, so
 the amplitude at the best ``w`` is at least what a fixed ``w`` finds on the same frame;
 the amplitude at ``w = 8`` is the one a scene gets when it leaves the wavenumber out.
-The best ``w`` is 4, the smallest value searched, on every narrow-angle Saturn frame of
-``CL1+UV3`` and ``UV1+CL2``, on 5 of 6 of ``UV2+CL2``, and on some wide-angle frames, so those
-amplitudes may belong to a pattern with fewer bands than the search reaches.
+The best ``w`` is 4 on every narrow-angle Saturn frame of ``CL1+UV3`` and ``UV1+CL2`` and on
+5 of 6 of ``UV2+CL2``.  The search reaches down to 1, so each of these 4s is an interior
+minimum of the residual.  On the wide angle camera, 5 of the 19 Saturn frames fit best at
+``w`` of 1 or 2: 3 frames of ``CB2+CL2`` (2, 2, and 1) and 2 of ``CL1+BL1`` (2 and 1).  A
+``w`` of 1 is a trend between the north and south ends of the frame's latitude span, and a
+``w`` of 2 is a trend between the poles and the equator, so these frames show a broad
+brightness gradient in latitude rather than a pattern of bands.
 
 .. list-table:: Narrow angle camera, Saturn: band amplitude
    :header-rows: 1
@@ -1211,16 +1215,16 @@ frame lies between 11 and 15, above 10, and the amplitudes at the best ``w`` run
      - Error
    * - ``CB2+CL2``
      - 5
-     - 4 to 10
-     - 0.039
-     - 0.010
+     - 1 to 10
+     - 0.052
+     - 0.013
      - 0.023
      - 0.003
    * - ``CL1+BL1``
      - 4
-     - 4 to 7
-     - 0.054
-     - 0.007
+     - 1 to 7
+     - 0.068
+     - 0.013
      - 0.032
      - 0.011
    * - ``CL1+RED``
@@ -1239,8 +1243,8 @@ frame lies between 11 and 15, above 10, and the amplitudes at the best ``w`` run
      - 0.013
 
 Wide-angle Saturn filters without a value: ``CB3+CL2`` (2 frames); ``CL1+GRN`` (1 frame);
-``IR2+IR1`` (1 frame).  The best ``w`` of the wide-angle Saturn frames lies between 4 and
-10, and the amplitudes at the best ``w`` run from 0.039 to 0.066.
+``IR2+IR1`` (1 frame).  The best ``w`` of the wide-angle Saturn frames lies between 1 and
+10, and the amplitudes at the best ``w`` run from 0.041 to 0.068.
 
 The survey measures these values and leaves every simulator default alone.  The simulator's band
 amplitude defaults to 0 and its wavenumber to 8, and a scene sets either one.  Saturn's best
