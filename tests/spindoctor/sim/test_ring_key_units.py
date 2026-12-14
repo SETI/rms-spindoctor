@@ -382,7 +382,7 @@ def test_the_validator_enforces_the_kind_shape_table(kind: str, key: str) -> Non
     elif rule == 'one-of':
         feature.pop('width_px', None)
         feature.pop('fwhm_px', None)
-        scene['ring_system'].update(km_per_pixel=2.0, range_km=1.0e6)
+        scene['ring_system'].update(range_km=1.0e6)
         feature[key] = _shape_value(key)
         assert validate_sim_params(scene) is scene
     else:
@@ -451,7 +451,6 @@ def test_an_orbit_in_km_refuses_an_eccentric_amplitude_in_pixels() -> None:
     scene = _scene(
         {
             'geometry': {'opening_deg_obs': 30.0},
-            'km_per_pixel': 2.0,
             'range_km': 1.0e6,
         }
     )
@@ -462,59 +461,19 @@ def test_an_orbit_in_km_refuses_an_eccentric_amplitude_in_pixels() -> None:
         validate_sim_params(scene)
 
 
-def test_a_length_in_km_needs_the_system_scale() -> None:
-    """A feature with a length in km is refused when the system leaves km_per_pixel out."""
-    scene = _scene({'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6})
+def test_a_length_in_km_needs_the_system_range() -> None:
+    """A feature with a length in km is refused when the system leaves range_km out."""
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
     feature = _feature('ringlet')
     feature['orbit'] = {'a_km': 80.0}
     scene['ring_system']['features'] = [feature]
-    with pytest.raises(SimSceneValidationError, match='sets km_per_pixel, because feature 0'):
-        validate_sim_params(scene)
-
-
-def test_a_perspective_view_needs_the_system_range() -> None:
-    """A perspective system is refused when it leaves range_km out."""
-    scene = _scene(
-        {
-            'geometry': {
-                'opening_deg_obs': 30.0,
-                'projection': 'perspective',
-            },
-            'km_per_pixel': 2.0,
-        }
-    )
-    with pytest.raises(SimSceneValidationError, match='sets range_km, because its geometry'):
-        validate_sim_params(scene)
-
-
-@pytest.mark.parametrize(
-    ('km_per_pixel', 'range_km'),
-    [(1.0e-300, 1.0e12), (1.0e100, 1.0e-300)],
-    ids=['overflow', 'underflow'],
-)
-def test_a_perspective_view_needs_a_finite_positive_focal_length(
-    km_per_pixel: float, range_km: float
-) -> None:
-    """A perspective system is refused when range_km / km_per_pixel overflows or underflows."""
-    scene = _scene(
-        {
-            'geometry': {
-                'opening_deg_obs': 30.0,
-                'projection': 'perspective',
-            },
-            'km_per_pixel': km_per_pixel,
-            'range_km': range_km,
-        }
-    )
-    with pytest.raises(
-        SimSceneValidationError, match='focal length in pixels, to a finite, positive value'
-    ):
+    with pytest.raises(SimSceneValidationError, match='sets range_km, because feature 0'):
         validate_sim_params(scene)
 
 
 def _structure_scene(kind: str, structure: dict[str, Any], **feature_keys: Any) -> dict[str, Any]:
     """A scene whose one feature of ``kind`` carries ``structure``."""
-    scene = _scene({'geometry': {'opening_deg_obs': 30.0}, 'km_per_pixel': 2.0, 'range_km': 1.0e6})
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6})
     feature = _feature(kind)
     feature.update(feature_keys)
     feature['structure'] = structure
@@ -728,7 +687,6 @@ def test_an_orbit_error_in_the_other_unit_is_refused() -> None:
     scene = _scene(
         {
             'geometry': {'opening_deg_obs': 30.0},
-            'km_per_pixel': 2.0,
             'range_km': 1.0e6,
         }
     )

@@ -23,6 +23,7 @@ bodies:
     shape_model: ellipsoid
     center_v: 130.0
     center_u: 130.0
+    range_km: 4768500.0
     semi_a_px: 90.0
     semi_b_px: 90.0
     semi_c_px: 90.0

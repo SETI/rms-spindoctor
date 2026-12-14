@@ -32,6 +32,7 @@ star color, and the PSF render the same for every filter.
 """
 
 import copy
+import math
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -81,6 +82,7 @@ __all__ = [
     'resolve_distortion_residual',
     'resolve_downlink_table',
     'resolve_filter_throughput',
+    'resolve_frame_rad_per_px',
     'resolve_integration_sec',
     'resolve_mode_with_catalog',
     'resolve_native_frame_size_px',
@@ -160,6 +162,36 @@ def resolve_sky_pixel_scale_arcsec(instrument: str | None) -> float:
         ValueError: If the instrument is not in the catalog.
     """
     return instrument_entry(instrument).sky_pixel_scale_arcsec
+
+
+def resolve_frame_rad_per_px(
+    instrument: str | None, binning: int, plate_scale_arcsec: float | None = None
+) -> float:
+    """Return the angle one pixel of the frame spans, in radians.
+
+    This is the one place the frame's angular scale is computed: the plate scale times
+    the readout binning.  The plate scale is the scene's ``detector`` override of the
+    instrument entry's ``sky_pixel_scale_arcsec`` when the scene sets one, else the entry's
+    value.  Either is per native pixel.
+
+    Parameters:
+        instrument: The sim instrument name, an alias, or ``None``.
+        binning: The readout binning.
+        plate_scale_arcsec: The scene's plate scale in arcsec per native pixel, or None
+            for the instrument's.
+
+    Returns:
+        The angle one frame pixel spans, in radians.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    arcsec = (
+        resolve_sky_pixel_scale_arcsec(instrument)
+        if plate_scale_arcsec is None
+        else float(plate_scale_arcsec)
+    )
+    return math.radians(arcsec * float(binning) / 3600.0)
 
 
 def resolve_psf_kernel(instrument: str | None) -> PsfKernel | None:

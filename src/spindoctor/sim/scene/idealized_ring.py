@@ -18,7 +18,6 @@ the scene editor's kind switch follows the types.
 from __future__ import annotations
 
 import dataclasses
-import math
 from dataclasses import dataclass
 from itertools import pairwise
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast, get_args, get_type_hints
@@ -70,7 +69,6 @@ __all__ = [
     'PhaseAngle',
     'RingEnvelopePoint',
     'RingFeatureKind',
-    'RingProjectionKind',
     'RingSide',
     'RingSystemGeometry',
 ]
@@ -81,10 +79,7 @@ RingFeatureKind = Literal['ringlet', 'gap', 'edge', 'ramp', 'wave', 'envelope']
 RING_FEATURE_KINDS: tuple[str, ...] = get_args(RingFeatureKind)
 #: The side of its orbit a one-sided feature fills.
 RingSide = Literal['in', 'out']
-#: How the ring plane projects onto the frame.
-RingProjectionKind = Literal['orthographic', 'perspective']
-
-#: The km per ring-plane pixel of a ring system that leaves ``km_per_pixel`` out.
+#: The km per ring-plane pixel of a ring system that leaves ``range_km`` out.
 DEFAULT_RING_KM_PER_PIXEL = 1.0
 
 #: A ring-plane opening angle, in degrees: 0 is edge-on, and 90 is face-on.
@@ -104,7 +99,6 @@ class RingSystemGeometry:
         center_u: The ring system center's u, in pixels.
         opening_deg_obs: The ring plane's opening angle toward the observer, in degrees.
         node_deg: The sky position angle of the ascending node, in degrees.
-        projection: How the ring plane projects onto the frame.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -138,16 +132,6 @@ class RingSystemGeometry:
         default=0.0,
         editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
         label='Ascending node (deg)',
-    )
-    projection: RingProjectionKind | None = optional(
-        'idealized',
-        'How the ring plane projects onto the frame: ``orthographic`` draws every line '
-        'of sight parallel, as from a camera infinitely far away, and ``perspective`` '
-        "draws the view of a pinhole camera at the system's ``range_km``, its optical "
-        'axis through the frame center. A perspective system sets ``range_km`` and '
-        '``km_per_pixel``.',
-        default='orthographic',
-        label='Projection',
     )
 
     def center_vu(self, frame_shape_vu: tuple[int, int]) -> tuple[float, float]:
@@ -677,7 +661,7 @@ RING_SHAPE_KEYS: tuple[str, ...] = tuple(
 class IdealizedRingSystem:
     """The keys of the ``ring_system`` block that a real pipeline could know.
 
-    These are the shared projection geometry, the system's range and pixel scale, which
+    These are the shared projection geometry, the system's range, which
     SPICE gives, the planet the rings circle, and the catalog features.  The scene's
     ``sun`` lights the rings.
 
@@ -685,7 +669,6 @@ class IdealizedRingSystem:
         geometry: The ring plane's projection onto the frame.
         features: The radial optical-depth features.
         range_km: The ring system's distance from the observer, in km.
-        km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         planet: The name of the body the rings circle.
     """
 
@@ -703,19 +686,15 @@ class IdealizedRingSystem:
     )
     range_km: Positive | None = optional(
         'idealized',
-        "The ring system's distance from the observer, in km, which orders it against the "
-        "bodies. A scene's ``spk_error`` moves the system in inverse proportion to it.",
-        when_absent='no depth: the system may not overlap a body',
+        "The ring system's distance from the observer, in km. A system with a range is "
+        'drawn in perspective, as a pinhole camera at that range sees it, and the range '
+        "times the frame's angular pixel scale is the ring plane's km per ring-plane pixel. "
+        "A scene's ``spk_error`` moves the system in inverse proportion to the range.",
+        when_absent=(
+            'the system is drawn orthographically in ring-plane pixels, at 1 km per pixel, '
+            'and may not overlap a body'
+        ),
         editor=EditorHint(minimum=0.01, maximum=1.0e12, decimals=1),
-    )
-    km_per_pixel: Positive | None = optional(
-        'idealized',
-        "The ring plane's scale, in km per ring-plane pixel, which turns the plane's "
-        'line-of-sight depth into km and places every ring-plane length given in km. A '
-        'system with a length in km sets it.',
-        default=DEFAULT_RING_KM_PER_PIXEL,
-        editor=EditorHint(minimum=0.001, maximum=1.0e9, decimals=3),
-        label='Scale (km/px)',
     )
     planet: Str | None = optional(
         'idealized',
@@ -728,47 +707,25 @@ class IdealizedRingSystem:
     )
 
     def __post_init__(self) -> None:
-        """Refuse a length in km or a perspective view in a system without a scale or range.
+        """Refuse a length in km in a system without a range.
 
-        A length in km is placed through ``km_per_pixel``, so a system that gives one sets
-        the scale rather than taking its default, and sets ``range_km``, which places a
-        system seen from a stated distance.  A perspective view is seen from
-        ``range_km``, and its focal length in pixels is ``range_km / km_per_pixel``, so
-        it sets both too, with a finite quotient.
+        A length in km is placed through the ring plane's km per pixel, which is the
+        system's range times the frame's angular pixel scale, so a system that gives one
+        sets ``range_km``.
 
         Raises:
-            RuleError: If a feature sets a ``_km`` key, or the geometry sets a perspective
-                projection, and the system leaves ``km_per_pixel`` or ``range_km`` out,
-                or if a perspective system's focal length in pixels is infinite or zero.
+            RuleError: If a feature sets a ``_km`` key and the system leaves ``range_km`` out.
         """
-        missing = [key for key in ('km_per_pixel', 'range_km') if getattr(self, key) is None]
-        if not missing:
-            if self.geometry.projection == 'perspective':
-                assert self.range_km is not None
-                assert self.km_per_pixel is not None
-                focal = float(self.range_km) / float(self.km_per_pixel)
-                if not (math.isfinite(focal) and focal > 0.0):
-                    raise RuleError(
-                        'sets range_km / km_per_pixel, the perspective focal length in '
-                        f'pixels, to a finite, positive value, not {focal}',
-                        at=('km_per_pixel',),
-                        reads=('range_km', 'km_per_pixel'),
-                    )
+        if self.range_km is not None:
             return
-        if self.geometry.projection == 'perspective':
-            raise RuleError(
-                f'sets {" and ".join(missing)}, because its geometry sets a perspective projection',
-                at=(missing[0],),
-                reads=(missing[0], ('geometry', 'projection')),
-            )
         for index, feature in enumerate(self.features or ()):
             at = _first_km_key(feature)
             if at is not None:
                 raise RuleError(
-                    f'sets {" and ".join(missing)}, because feature {index} gives a length in '
+                    f'sets range_km, because feature {index} gives a length in '
                     f'km ({".".join(map(str, at))})',
-                    at=(missing[0],),
-                    reads=(missing[0], ('features', index, *at)),
+                    at=('range_km',),
+                    reads=('range_km', ('features', index, *at)),
                 )
 
 

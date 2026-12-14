@@ -122,8 +122,7 @@ Surface, Textures, Atmosphere, and Navigator. Each setting has a checkbox that s
 whether the scene sets it. While the box is clear, the setting is left out of the scene,
 and its control shows, grayed out, the value used by the simulator. Checking the box
 writes that value, and clearing it removes the setting again. When the editor cannot
-tell which value the simulator will use, such as a body's kilometers per pixel or a
-haze's second asymmetry term, the control is blank while the box is clear, and its
+tell which value the simulator will use, such as a haze's second asymmetry term, the control is blank while the box is clear, and its
 tooltip says that the simulator works the value out. A control is blank as well when
 the simulator's value lies outside the values that the control can write, such as the
 zero length that turns a bloom off, and its tooltip gives the simulator's value. This
@@ -133,11 +132,23 @@ any value, so every clear box whose setting has no default of its own is blank. 
 such a box enables the blank control, and the setting joins the scene once you type a value. A body's two semi-axes are always set. A new body sets its name, its range, and its semi-axes, and leaves every
 other setting out.
 
+The Frame panel has a field of view row below the frame size. It shows the camera's field
+of view across the frame's width, in degrees, until you type one. A typed value sets the
+angle that one pixel spans for the whole scene. A line below the row gives the field of
+view across the width and across the height. A body's range and the ring system's range
+each have a line beside them. It gives the kilometers per pixel at that range. For a body
+that the navigator's table of body radii lists, it also gives the body's diameter in
+pixels. For a ring system, it also gives the radius of the outermost feature, in pixels
+and in kilometers. These lines change as you edit the range, the size, the binning, or the
+field of view.
+
 Each control shows the value used by the simulator to draw the frame. If the scene does not
 set a body's name, the editor shows the name given to it by the simulator, such as
 ``SIM-BODY-1`` for the first body in the list. If the scene does not set a body's
 center, the editor shows the center of the frame. Semi-axis c shows the smaller of the
-other two, and the range shows the body's place in the list, counting from 1. If the
+other two. The range shows the distance at which the mean of a named body's table radii spans the
+mean of its semi-axes, or else the distance at which one pixel spans about 10 km. The
+span grows by 0.1 percent for each body ahead of it in the scene's list. If the
 scene does not set a body's limb roughness, the editor shows the roughness given by that
 body's name. On the Navigator page, each setting left out of the
 navigator's override shows the body's own value, which the navigator uses in its place.
@@ -241,6 +252,29 @@ file sets it with the ``star_smear`` key:
 
 The navigator is told the smear, as it would be told the spacecraft's pointing motion, and
 predicts each star as a streak too. The stars of the background sky are not smeared.
+
+The background sky
+==================
+
+A scene's ``sky_counts`` section adds background stars that the navigator is not told about.
+The number of stars depends on the galactic latitude of the field: a field near the plane of
+the Milky Way holds about 790 stars per square degree brighter than magnitude 14, a field
+at latitude 30 degrees holds about 190, and a field at the galactic pole holds about 80.
+The ``galactic_latitude_deg`` key gives the latitude of the field, from 0 to 90 degrees,
+and the simulator draws the stars at the count that the latitude gives. The count is the
+same north and south of the plane, so a field at latitude -30 degrees takes the value 30:
+
+.. code-block:: yaml
+
+   sky_counts:
+     galactic_latitude_deg: 15.0
+
+A scene that leaves the key out gets the count at latitude 30 degrees. Instead of the
+latitude, a scene may set the two constants of the count law, ``a`` and ``b``. A scene
+that sets the latitude together with ``a`` or ``b`` is refused. Keep the latitude to
+follow the fitted law, or remove it and set both constants. The ``density_factor`` key
+scales whichever count applies. The editor's background sky group has a row for the
+latitude.
 
 The camera's own defaults
 =========================
@@ -599,17 +633,17 @@ pixels.
 
 The ``geometry`` part of the section places the ring plane on the image: the ring
 center, the opening angle toward the camera (``opening_deg_obs``), the direction of the
-line of nodes (``node_deg``), and the ``projection``. With ``orthographic``, the default, every line of sight is parallel, as
-from a camera very far away, and every circular orbit is drawn as an ellipse around the
-same center. With ``perspective``, the rings are drawn as a camera at the section's
-``range_km`` sees them: the near side of the rings looks larger than the far side, and
+line of nodes (``node_deg``). A ring system that sets ``range_km`` is drawn as a camera at
+that range sees it: the near side of the rings looks larger than the far side, and
 circular orbits of different radii are drawn as ellipses with different centers when
 the view is inclined and the whole orbit lies in front of the camera. Points of an
 orbit at or behind the camera's plane are not drawn, and a face-on view centered on the
-rings still draws concentric circles. A
-perspective ring system also needs ``km_per_pixel``, the size of one pixel in kilometers
-at the distance of the ring center. Perspective matters most in a close view of a whole
-ring system, where the two projections can place an edge tens of pixels apart.
+rings draws concentric circles. One pixel of the ring plane spans the range times
+the angle that one pixel of the frame spans, so the range also sets the size of the rings
+in kilometers per pixel. A ring system that leaves out ``range_km`` is drawn with every
+line of sight parallel, as from a camera very far away, and every circular orbit is drawn
+as an ellipse around the same center. Perspective matters most in a close view of a whole
+ring system, where the two views can place an edge tens of pixels apart.
 
 The vertical thickness of the rings is a scene setting, ``thickness_km`` in the
 ``ring_system`` section. A single feature can set its own. A scene that leaves it out has
@@ -660,8 +694,7 @@ envelope with none of the three keys, or with more than one, is refused, as is a
 that doesn't take it, because it would draw a different feature than the one intended.
 
 A Gaussian width in ``fwhm_km`` or a profile in ``offset_km`` also needs the ring system's
-``range_km`` and ``km_per_pixel``, even with an orthographic view or an orbit given in pixels,
-and a scene that leaves either out is refused. This example draws a dusty halo
+``range_km``, even for an orbit given in pixels, and a scene that leaves it out is refused. This example draws a dusty halo
 of peak optical depth 0.03 whose profile rises linearly from zero 400 km inside the orbit
 to a peak at the orbit and falls linearly back to zero 400 km outside it. The offsets
 increase from one sample to the next, and the largest level is scaled to ``tau``. The
@@ -671,8 +704,8 @@ halo leaves the navigator without an edge to fit, whether or not it is marked
 .. code-block:: yaml
 
    ring_system:
-     range_km: 600000.0
-     km_per_pixel: 10.0
+     # On a Cassini narrow-angle frame this range gives 10 km per pixel.
+     range_km: 1666650.0
      geometry: {opening_deg_obs: 18.0, node_deg: -6.0}
      features:
        - name: HALO
@@ -697,14 +730,11 @@ degrees: 0 is from the top of the frame and 90 from the right. Its ``phase_angle
 angle between the Sun and the camera, seen from the scene. Both default to 0, the Sun
 behind the camera.
 
-The ``sun`` angles are those of a body at the center of the frame. A body that sets both
-``range_km`` and ``km_per_pixel`` is lit as seen from where it stands, because the angle
-one pixel spans is ``km_per_pixel`` divided by ``range_km``. A body away from the center
-then has a different phase angle and a rotated light direction. For example, with
+The ``sun`` angles are those of a body at the center of the frame. A body that sets
+``range_km`` is lit as seen from where it stands, because the angle one pixel spans is
+the frame's angle per pixel. A body away from the center then has a different phase angle and a rotated light direction. For example, with
 ``phase_angle`` 0 in the ``sun`` section, a body near the edge of the frame has a small
-nonzero phase angle, at most the half field of view. If either
-key is missing, the body is treated as being at the center and takes the Sun's angles
-as they are.
+nonzero phase angle, at most the half field of view.
 
 To draw the shadows between the rings and their planet, set the ring system's ``planet``
 to the planet's body name. The planet then casts its shadow across the rings, and the
@@ -721,6 +751,8 @@ that breaks one of these rules is refused with a message that states the rule:
 .. code-block:: yaml
 
    sun: {illumination_angle: 80.0, phase_angle: 50.0}
+   # A frame pixel spans 24.9 arcsec, which gives 677 km per pixel at 5.6 million km.
+   detector: {sky_pixel_scale_arcsec: 24.9}
    bodies:
      - name: SATURN
        semi_a_px: 80.3
@@ -732,7 +764,6 @@ that breaks one of these rules is refused with a message that states the rule:
    ring_system:
      planet: SATURN
      range_km: 5600000.0
-     km_per_pixel: 677.0
      geometry: {opening_deg_obs: 20.0, node_deg: 0.0}
      # The features follow here, as in the example above.
 

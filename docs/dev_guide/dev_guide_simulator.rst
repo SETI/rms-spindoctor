@@ -1946,8 +1946,10 @@ The keys of an entry, all directly under the instrument's top-level key:
        vidicon, which has no electron domain.
    * - ``sky_pixel_scale_arcsec``
      - yes
-     - The plate scale, in arcseconds per native pixel, that turns a scene's
-       pixel area into the background sky's star count.
+     - The plate scale, in arcseconds per native pixel. It sets the frame's angular
+       scale, which is the plate scale times the binning, for the stars, the bodies,
+       and the rings, and it turns a scene's pixel area into the background sky's star
+       count. A scene's ``detector.sky_pixel_scale_arcsec`` replaces it.
    * - ``psf``
      - yes
      - ``truncation_px``, the kernel window, and optionally ``kernel``
@@ -3855,9 +3857,13 @@ clear combination when the scene sets none, read through the camera's
 passband table. Each quantity is averaged over the passband weighted by the solar
 flux times the transmission, the optical depth in its logarithm, since the limb's
 height goes as the scale height times that logarithm, and the rest directly. Below
-430 nm and above 1078 nm the table holds its end values. The body's
-``km_per_pixel`` sets the scale; a body without one stands for Titan at its own
-size, its mean semi-axis being Titan's 2575 km radius. The haze is not modeled in
+430 nm and above 1078 nm the table holds its end values.
+The body's range times the frame's angular scale sets the scale in km per pixel. A body
+that leaves out its range and whose name the body-shape table lists with radii, such as
+``TITAN`` or ``RHEA``, takes the range at which the mean of the table's radii spans the mean
+of its semi-axes in pixels. A body without a table entry takes the default range, at which
+one pixel spans about 10 km. The haze
+is not modeled in
 methane-band or methane-window filters, where methane absorbs the light or lets the
 surface show through, so validation refuses a Titan haze in such a filter, in a
 filter that puts more than a tenth of its light in the cores of the methane bands
@@ -5128,6 +5134,7 @@ block is in :ref:`sim-instrument-config`.
 ``sky_counts`` (truth) sets the background-sky star field: ``a`` and ``b`` set the
 cumulative count law ``log10 N(<m) = a + b*m`` per square degree (by default the law
 at galactic latitude 30 degrees, see :ref:`the count law <sim-sky-count-law>`),
+``galactic_latitude_deg`` sets the pair from the law at that latitude instead,
 ``density_factor`` scales the count (1 leaves it unscaled), and ``diffuse_e_per_px`` adds an
 optional flat diffuse-sky floor in the detector's native point-source unit (electrons
 per pixel on a CCD, DN per pixel on the Voyager vidicon). The sky stars are
@@ -5277,7 +5284,7 @@ mechanics and the measured navigation behavior.
 ``center_v`` / ``center_u`` (the projected ring center), ``opening_deg_obs``
 (the observer's ring opening angle B, in (-90, 90], positive north; required,
 and an exactly edge-on 0 draws a line of the rings' thickness), ``node_deg`` (the image position angle of the line of nodes at the
-ring center, counterclockwise from +u toward -v), and ``projection``. The system
+ring center, counterclockwise from +u toward -v). The system
 is rendered in ring-plane coordinates and projected through B and the node, so an
 inclined view produces the foreshortened ellipse geometry, radial resolution
 gradient, and near/far-arm asymmetry real ring images have. Ring-plane longitude
@@ -5287,16 +5294,17 @@ sides project through the same view
 (:class:`~spindoctor.sim.shared.ring_projection.RingProjection`), so predicted
 edges land in projected positions by construction.
 
-``projection`` picks one of two projections. ``orthographic``, the default, draws
-every line of sight parallel, as from a camera infinitely far away: one center, one
-opening angle, and one scale for the whole frame, with ``|B| = 90`` drawing
-sky-plane circles. ``perspective`` draws what a pinhole camera at ``range_km`` sees,
-with its optical axis through the frame center and a focal length of
-``range_km / km_per_pixel`` pixels, so a perspective system sets both keys. B is the
+A ring system with ``range_km`` is drawn in perspective: a pinhole camera at that range, with
+its optical axis through the frame center and a focal length of ``1 / rad_per_px`` pixels,
+where ``rad_per_px`` is the frame's angular pixel scale, equal to ``km_per_pixel / range_km``
+for the system's km per pixel. A ring system without ``range_km`` is drawn orthographically:
+every line of sight is parallel, as from a camera infinitely far away, with one center, one
+opening angle, and one scale for the whole frame, and ``|B| = 90`` draws sky-plane circles.
+B is the
 opening angle at the ring center, and the line of sight to the ring center passes
 through ``center_v`` and ``center_u``. Each pixel maps to the ring plane where its
-line of sight crosses the plane. Concentric circles then project as ellipses that
-are not concentric, the near side of the ring larger than the far side, and the
+line of sight crosses the plane. In a perspective view, concentric circles project as
+ellipses that are not concentric, the near side of the ring larger than the far side, and the
 radial scale changes across the frame; a pixel whose line of sight passes above the
 plane's horizon shows only the background, and the predicted edges stay below it.
 A moonlet behind the camera is not drawn. A camera roll turns the line of sight to
@@ -5307,9 +5315,10 @@ orbits are free of inclination modes, which the navigator leaves out, and of a
 planted orbit error. The camera's
 lens distortion is drawn by the optics stage, apart from the projection.
 
-The perspective projection is written in the simulator and tested against the ring
+The perspective view is written in the simulator and tested against the ring
 geometry that oops computes for a real frame; the measured agreement is in the
-instrument chapters.
+instrument chapters. The simulated frame's oops geometry uses the same camera, so the two
+agree to rounding.
 
 **The Sun.** The scene-level ``sun`` block lights the rings: its
 ``illumination_angle`` and ``phase_angle`` give the Sun's direction (both default
@@ -5325,8 +5334,8 @@ the ring plane) produces the
 real inversion, moderate-tau features bright from the dark side and high-tau
 features nearly black. The system composites over the body stack as a
 per-pixel transmission screen (``img = I_ring + exp(-tau/mu) * img_behind``)
-ordered by observer distance: with the block-level ``range_km`` and
-``km_per_pixel`` set, the near arm crosses in front of a body at the ring
+ordered by observer distance: with the block-level ``range_km``
+set, the near arm crosses in front of a body at the ring
 center's range and the far arm passes behind it, showing through a limb pixel
 in the fraction the limb leaves open, gaps reveal the background
 instead of erasing it, and stars behind the ring attenuate by
@@ -5494,13 +5503,13 @@ holds and the prediction leaves out.
 ``_px`` key: ``a_km``, ``ae_km``, a radial or inclination mode's ``amp_km``,
 ``width_km``, ``orbit_error``'s ``delta_a_km`` and ``delta_ae_km``, and
 ``declared_orbit_sigma``'s ``sigma_a_km`` and ``sigma_ae_km``. A block sets at most
-one key of each pair. The ring system's ``km_per_pixel`` turns km into ring-plane
-pixels, so a system that gives a length in km sets ``km_per_pixel``, and
-``range_km`` with it. An orbit's radial lengths take the unit of its semimajor
+one key of each pair. The ring system's km per pixel, its ``range_km`` times
+the frame's angular scale, turns km into ring-plane pixels, so a system that gives a length
+in km sets ``range_km``. An orbit's radial lengths take the unit of its semimajor
 axis, and its ``orbit_error`` takes the same unit. An edge wave's ``amp_px`` and
-``wavelength_px`` stay in ring-plane pixels on either kind of orbit. Either
-projection takes either unit; in perspective a ring-plane pixel is
-``km_per_pixel`` km, the size of one pixel at the ring center's range.
+``wavelength_px`` stay in ring-plane pixels on either kind of orbit. A ring-plane
+pixel is the range times the frame's angular scale in km, the size of one pixel at the ring
+center's range.
 
 **Outer orbits.** A ringlet or a gap can give its outer edge an orbit of its own,
 ``outer_orbit``, in place of a width, as the catalog does for a feature whose two
@@ -5665,15 +5674,23 @@ stars carry no catalog, so to the navigator they are pure confounders.
 
 **The count law.** Star counts depend on galactic latitude: near the plane of the
 Milky Way there are more stars, and the count also rises faster toward faint
-magnitudes. The law of :func:`~spindoctor.sim.scene.truth.sky_counts_law` gives
+magnitudes. The law of :func:`~spindoctor.sim.scene.truth_sky.sky_counts_law` gives
 ``a`` and ``b`` at any latitude. Each grows linearly with ``log10(1 / sin |lat|)``,
 which stops growing within 9.5 degrees of the plane. Its constants,
-:data:`~spindoctor.sim.scene.truth.SKY_COUNTS_LATITUDE_LAW`, are fitted to UCAC4 counts
+:data:`~spindoctor.sim.scene.truth_sky.SKY_COUNTS_LATITUDE_LAW`, are fitted to UCAC4 counts
 of Johnson V from 10 to 16, the range where UCAC4 is complete, on 1500 random
 one-degree patches of sky (``util/sim_realism/sim_realism_sky_counts.py``). A scene
 that leaves ``a`` and ``b`` out gets the law at galactic latitude 30 degrees, the
 median latitude of the sky. A scene that stands for a field at another latitude sets
-both keys from the table:
+``galactic_latitude_deg``, from 0 to 90 degrees, and
+:meth:`~spindoctor.sim.scene.truth_sky.SkyCounts.count_law` gives ``a`` and ``b`` from
+:func:`~spindoctor.sim.scene.truth_sky.sky_counts_law` at that latitude. The render draws the
+same stars from the latitude as from the law's own ``a`` and ``b``. A scene that sets the
+latitude together with ``a`` or ``b`` is refused, because two sources would give the law
+and one would be ignored. A scene that wants other constants, such as a raised ``a`` for
+a dense confounder field, sets ``a`` and ``b`` and leaves the latitude out. A refit of
+the law moves every scene that sets the latitude. The table lists the law at seven
+latitudes for reference:
 
 .. list-table:: The count law by galactic latitude
    :header-rows: 1
@@ -6502,7 +6519,7 @@ value the renderer draws with:
   when the panel marks the key ``UNKNOWN`` (``field_row.py``), as the optics panel
   does for the PSF keys while the render does not apply a PSF. The row's tooltip says that the
   renderer works the value out; for an ``expected`` key, it says that the test of the
-  navigated frame does. Examples are a body's ``km_per_pixel``, a haze's ``g2`` and
+  navigated frame does. Examples are a haze's ``g2`` and
   ``detached_px``, and the ``spk_error`` reference range. A row is blank as well when the
   renderer's number lies outside the control's range, so checking the row cannot write
   it; the tooltip gives the renderer's number. Examples are the 0 that turns off the
@@ -6519,14 +6536,24 @@ value the renderer draws with:
   the name given by :func:`~spindoctor.sim.scene.fields.default_body_name`
   (``SIM-BODY-1`` for the first body), an unset center the frame center, an unset
   ``semi_c_px`` the smaller of ``semi_a_px`` and ``semi_b_px``, and an unset range the
-  range given by :func:`~spindoctor.sim.scene.fields.default_body_range_km` (1 km for
-  the first body). Each follows the keys it derives from at the next redraw. The
-  renderer refuses to draw two overlapping bodies unless both set a range, so checking
-  the range's box writes the range shown, and the author can make the default explicit
-  without changing it. The editor counts an unset range at its default when it picks a
-  range for an added body and when it warns that two bodies share a range. An added
-  body sets its name, a range apart from the other objects, and the two required
-  semi-axes, and leaves every other key out.
+  range given by :func:`~spindoctor.sim.scene.idealized.body_range_km`. Each follows the
+  keys it derives from at the next redraw. Checking the range's box writes the range
+  shown, so the author can make it explicit without changing it. The editor counts an
+  unset range at that resolved range when it picks a range for an added body and when
+  it warns that two bodies share a range. An added body sets its name, a range apart
+  from the other objects, and the two required semi-axes, and leaves every other key
+  out.
+* **The frame's scale and the sizes that ranges give.** The Frame panel has a field of
+  view row below the frame size, in degrees across the width. It shows the camera's
+  value while the scene leaves ``detector.sky_pixel_scale_arcsec`` out. A typed value is
+  written as that plate scale, the field of view in arcsec over the width in native
+  pixels, and clearing the row removes the key. The Detector panel leaves the plate
+  scale to that row, and carries the scene's value through a save. A label below the row
+  gives the full field of view across both axes. Beside each body's range and the ring
+  system's range, a label gives the km per pixel at that range, with a named body's
+  diameter in pixels from its body-shape table radii and the radius of the ring
+  system's outermost feature in pixels and in km. These labels show derived values and
+  leave the scene as it is.
 * **The navigation override.** The renderer ignores a body's ``nav_override``, and for
   an override key left out of the scene, the navigator uses the body's own value. Each
   unset override row on the Navigator page shows that value, and the scene carries the

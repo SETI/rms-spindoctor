@@ -22,7 +22,7 @@ keys that they read in :data:`~spindoctor.sim.render.detector.chain.NOISE_KEYS_R
 
 import dataclasses
 import typing
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any
 
 from spindoctor.sim.instruments.resolvers import (
@@ -37,15 +37,18 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.render.detector.chain import EXPOSURE_REF_READERS, NOISE_KEYS_READ
 from spindoctor.sim.render.detector.params import DetectorParams
 from spindoctor.sim.render.settings import resolve_render_settings
-from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.declare import declared_value, scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import DEFAULT_BINNING
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_detector import QUANTIZATION_READERS, DetectorOverride, Noise
 from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.ui.sim_editor.block_controls import BlockControls
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ChoiceSource
 
 __all__ = [
+    'PLATE_SCALE_KEY',
+    'DetectorPanel',
     'build_detector_panel',
     'build_noise_panel',
     'detector_effective_values',
@@ -78,6 +81,11 @@ _SAME_NAME_DETECTOR_KEYS = (
     'quantization',
     'missing_data_rate',
 )
+
+
+#: The detector key that the field of view row of the Frame panel edits, in place of a
+#: control of the Detector panel.
+PLATE_SCALE_KEY = 'sky_pixel_scale_arcsec'
 
 
 def _block_paths(block: type, prefix: str = '') -> list[str]:
@@ -296,6 +304,32 @@ def detector_unusable_choices(scene: Mapping[str, Any]) -> dict[str, dict[Any, s
     return {'binning': {binning: reason for binning in binnings if binning != 1}}
 
 
+class DetectorPanel(BlockPanel):
+    """The ``detector`` block's panel: every key but the plate scale.
+
+    The Frame panel's field of view row edits ``sky_pixel_scale_arcsec``, so this panel
+    carries the scene's value through a save and leaves it to that row.
+    """
+
+    def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
+        """A row for every key of the block but the plate scale."""
+        keys = [scene_key(item) for item in dataclasses.fields(block)]
+        keys.remove(PLATE_SCALE_KEY)
+        return BlockControls(block, keys=keys, choice_keys=self._choices.keys())
+
+    def save(self, scene: dict[str, Any]) -> None:
+        """Write the block into the scene with the plate scale that the scene holds."""
+        block = self.controls.block()
+        block.pop(PLATE_SCALE_KEY, None)
+        current = scene.get(self.key)
+        if isinstance(current, Mapping) and current.get(PLATE_SCALE_KEY) is not None:
+            block[PLATE_SCALE_KEY] = current[PLATE_SCALE_KEY]
+        if block:
+            scene[self.key] = block
+        else:
+            scene.pop(self.key, None)
+
+
 def build_detector_panel(
     scene: Callable[[], dict[str, Any]], on_edit: Callable[[BlockPanel], None]
 ) -> BlockPanel:
@@ -308,7 +342,7 @@ def build_detector_panel(
     Returns:
         The panel.
     """
-    return BlockPanel(
+    return DetectorPanel(
         'detector',
         DetectorOverride,
         effective=detector_effective_values,

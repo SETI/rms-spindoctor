@@ -73,10 +73,17 @@ def limb_obs(*, illumination_angle: float = 25.0, phase_angle: float = 30.0) -> 
     )
 
 
-def body_feature_types(obs: ObsSim, body_params: IdealizedBody) -> list[str]:
+def body_feature_types(
+    obs: ObsSim, body_params: IdealizedBody, *, km_per_pixel: float = 0.0
+) -> list[str]:
     """Build the model and return the feature-type names it emits."""
     model = NavModelBodySimulated(
-        'body', obs, body_params.name_at(0), body_params, sun=obs.nav_params.sun
+        'body',
+        obs,
+        body_params.name_at(0),
+        body_params,
+        sun=obs.nav_params.sun,
+        km_per_pixel=km_per_pixel,
     )
     model.create_model()
     features = model.to_features(bare_nav_context(obs))

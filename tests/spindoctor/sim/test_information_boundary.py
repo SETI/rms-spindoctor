@@ -28,8 +28,9 @@ from spindoctor.sim.scene.boundary import (
     TRUTH_KEYS,
     build_nav_params,
 )
-from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene, body_range_km
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit, RingFeatureOrbitSigma
+from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_atmosphere import ATMOSPHERE_KEYS
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
@@ -42,7 +43,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'offset_v': 2.5,
     'offset_u': -1.5,
     'offset_rotation_deg': 0.4,
-    'sky_counts': {'a': -3.1, 'b': 0.34, 'density_factor': 5.0, 'diffuse_e_per_px': 1.0},
+    'sky_counts': {'galactic_latitude_deg': 45.0, 'density_factor': 5.0, 'diffuse_e_per_px': 1.0},
     'noise': {'poisson': True, 'read_noise_dn': 4.0},
     'oversample': 4,
     'optics': {
@@ -284,7 +285,6 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'node_deg': 25.0,
             },
             'range_km': 300000.0,
-            'km_per_pixel': 500.0,
             'features': [
                 {
                     'name': 'F1',
@@ -480,7 +480,6 @@ def test_ring_system_geometry_crosses_with_the_navigable_feature() -> None:
     assert ring_system.geometry.opening_deg_obs == 30.0
     assert ring_system.geometry.node_deg == 25.0
     assert ring_system.range_km == 300000.0
-    assert ring_system.km_per_pixel == 500.0
     features = ring_system.features or ()
     assert len(features) == 1
     assert features[0].name == 'F1'
@@ -732,13 +731,18 @@ def test_the_readout_binning_crosses_the_boundary() -> None:
     assert _nav(scene).binning == 2
 
 
-def test_the_binning_gain_state_and_filter_are_the_only_detector_values_that_cross() -> None:
+def test_the_readout_plate_scale_gain_and_filter_are_the_only_detector_values_that_cross() -> None:
     """Every field of ``nav_params`` is an idealized key except the echoed binning, gain
     state, and filter."""
     scene = _truth_exercising_scene()
     scene['detector'] = {**scene['detector'], 'binning': 2}
     fields = {item.name for item in dataclasses.fields(_nav(scene))}
-    assert fields - TOP_LEVEL_IDEALIZED_KEYS == {'binning', 'gain_state', 'filter'}
+    assert fields - TOP_LEVEL_IDEALIZED_KEYS == {
+        'binning',
+        'sky_pixel_scale_arcsec',
+        'gain_state',
+        'filter',
+    }
 
 
 def test_the_stated_filter_crosses_the_boundary() -> None:
@@ -875,6 +879,16 @@ def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
     )
     view = _nav(scene)
     assert [body.name for body in view.bodies or ()] == ['SIM-BODY-2']
+
+
+def test_a_default_range_ignores_a_withheld_body_before_it() -> None:
+    """A body without a range keeps the default range of its scene position."""
+    body = {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0}
+    withheld = {**body, 'navigable': False, 'center_v': 20.0, 'center_u': 20.0}
+    scene = frame_scene(bodies=[withheld, body])
+    typed = parse_scene(scene, source='boundary_probe')
+    expected = body_range_km(typed, 1, scene_readout(typed))
+    assert _nav(scene).body_range_km(0) == pytest.approx(expected)
 
 
 def test_a_withheld_body_is_drawn() -> None:
