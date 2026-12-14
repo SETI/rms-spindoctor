@@ -106,13 +106,13 @@ _UNTRACKED_INPUT_DIRS = ('tests/integration/sim_scenes', 'tests/integration/sim_
 def _untracked_inputs() -> list[str]:
     """Return the untracked files under the scene and sweep directories, sorted."""
     listing = subprocess.run(
-        ['git', 'ls-files', '--others', '--exclude-standard', '--', *_UNTRACKED_INPUT_DIRS],
+        ['git', 'ls-files', '-z', '--others', '--exclude-standard', '--', *_UNTRACKED_INPUT_DIRS],
         cwd=_REPO,
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    return sorted(listing.splitlines())
+    return sorted(name for name in listing.split('\0') if name)
 
 
 def git_state() -> tuple[str, bool]:
