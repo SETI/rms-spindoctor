@@ -1,0 +1,313 @@
+"""Tests of the edge-on ring line measurement on synthetic lines of known brightness.
+
+The profiles and frames are built in memory.  CI runs the file.
+"""
+
+from __future__ import annotations
+
+import math
+from types import SimpleNamespace
+from typing import Any
+
+import numpy as np
+import pytest
+from util.sim_realism.sim_realism_rings_edge_on import (
+    BinStats,
+    LineGeometry,
+    LineStats,
+    RealFrame,
+    build_scene,
+    measure_line,
+    profile_stats,
+    ring_feature_at,
+    scene_line,
+    summarize_bins,
+)
+
+from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.support.types import NDArrayFloatType
+
+_PEAK = 0.5
+_SIGMA = 2.0
+_BACKGROUND = 0.01
+_OFFSET = 3
+_KM_PER_PX = 10.0
+_FWHM_PX = 2 * math.sqrt(2 * math.log(2)) * _SIGMA
+_Z_KM = _PEAK * _SIGMA * math.sqrt(2 * math.pi) * _KM_PER_PX
+_OFFSETS = np.arange(-60, 61, dtype=float)
+
+
+def _gaussian(x: NDArrayFloatType, center: float = 0.0) -> NDArrayFloatType:
+    """Return the net profile of the synthetic line."""
+    return _PEAK * np.exp(-0.5 * ((x - center) / _SIGMA) ** 2)
+
+
+@pytest.fixture
+def stats() -> LineStats:
+    """The measurement of a Gaussian line with a known peak, width, and integral."""
+    profile = _BACKGROUND + _gaussian(_OFFSETS, _OFFSET)
+    measured = profile_stats(profile, _OFFSETS, _KM_PER_PX)
+    assert measured is not None
+    return measured
+
+
+def test_profile_stats_peak(stats: LineStats) -> None:
+    """The peak is the Gaussian's amplitude."""
+    assert stats.peak == pytest.approx(_PEAK, rel=1e-6)
+
+
+def test_profile_stats_offset(stats: LineStats) -> None:
+    """The peak's offset is where the Gaussian was centered."""
+    assert stats.offset_px == _OFFSET
+
+
+def test_profile_stats_background(stats: LineStats) -> None:
+    """The background is the level that the Gaussian sits on."""
+    assert stats.background == pytest.approx(_BACKGROUND, abs=1e-6)
+
+
+def test_profile_stats_fwhm_px(stats: LineStats) -> None:
+    """The width in pixels is the Gaussian's, to the error of linear interpolation."""
+    assert stats.fwhm_px == pytest.approx(_FWHM_PX, rel=0.03)
+
+
+def test_profile_stats_fwhm_km(stats: LineStats) -> None:
+    """The width in km is the width in pixels times the scale."""
+    assert stats.fwhm_km == pytest.approx(stats.fwhm_px * _KM_PER_PX)
+
+
+def test_profile_stats_integral(stats: LineStats) -> None:
+    """Z is the Gaussian's integral in km."""
+    assert stats.z_km == pytest.approx(_Z_KM, rel=1e-3)
+
+
+def test_profile_stats_integral_follows_scale() -> None:
+    """Doubling the scale doubles Z and the width in km but not the width in pixels."""
+    profile = _BACKGROUND + _gaussian(_OFFSETS)
+    one = profile_stats(profile, _OFFSETS, 1.0)
+    two = profile_stats(profile, _OFFSETS, 2.0)
+    assert one is not None
+    assert two is not None
+    assert two.z_km == pytest.approx(2 * one.z_km)
+    assert two.fwhm_px == pytest.approx(one.fwhm_px)
+
+
+def test_profile_stats_refuses_a_line_below_its_wings() -> None:
+    """A profile whose highest sample is the wings' median is refused."""
+    assert profile_stats(np.full(_OFFSETS.shape, 0.2), _OFFSETS, _KM_PER_PX) is None
+
+
+def test_profile_stats_refuses_missing_wings() -> None:
+    """A profile with too few finite wing samples is refused."""
+    profile = _gaussian(_OFFSETS)
+    profile[np.abs(_OFFSETS) > 31] = np.nan
+    assert profile_stats(profile, _OFFSETS, _KM_PER_PX) is None
+
+
+def test_ring_feature_inside_a_ring() -> None:
+    """A radius inside the A ring is on the A ring, at distance 0."""
+    assert ring_feature_at(130000.0) == ('A_RING', 0.0)
+
+
+def test_ring_feature_between_rings() -> None:
+    """A radius between the A ring and the F ring is nearest the F ring."""
+    name, gap = ring_feature_at(139000.0)
+    assert name == 'F_RING'
+    assert gap == pytest.approx(1200.0)
+
+
+def _ridge_image(angle_deg: float) -> tuple[NDArrayFloatType, LineGeometry]:
+    """Return an image of a Gaussian ridge at an angle to the rows, and its geometry."""
+    size = 400
+    center = (50.0, 200.0)
+    angle = math.radians(angle_deg)
+    direction = (math.cos(angle), -math.sin(angle))
+    v, u = np.mgrid[0:size, 0:size].astype(float)
+    cross = (u - center[0]) * -direction[1] + (v - center[1]) * direction[0]
+    image = _BACKGROUND + _gaussian(cross)
+    geometry = LineGeometry(
+        center_uv=center,
+        direction_uv=direction,
+        s_range=(0.0, 300.0),
+        radius_of_s=lambda s: 70000.0 + s * _KM_PER_PX,
+        km_per_px=_KM_PER_PX,
+    )
+    return image, geometry
+
+
+def test_measure_line_on_a_straight_ridge_recovers_z() -> None:
+    """Straightening a ridge along the rows gives its Z in every bin."""
+    image, geometry = _ridge_image(0.0)
+    bins = measure_line(image, geometry)
+    assert [b.stats.z_km for b in bins] == pytest.approx([_Z_KM] * len(bins), rel=2e-3)
+
+
+def test_measure_line_on_a_tilted_ridge_recovers_z() -> None:
+    """Straightening a ridge at 20 degrees gives the same Z as one along the rows."""
+    image, geometry = _ridge_image(20.0)
+    bins = measure_line(image, geometry)
+    assert bins[len(bins) // 2].stats.z_km == pytest.approx(_Z_KM, rel=0.03)
+
+
+def test_measure_line_radius_grows_along_the_line() -> None:
+    """The bins are in order along the line.  Their radii follow the geometry."""
+    image, geometry = _ridge_image(0.0)
+    radii = [b.radius_km for b in measure_line(image, geometry)]
+    assert radii == sorted(radii)
+    assert radii[0] > 70000.0
+
+
+def _bin(radius_km: float, peak: float, noise: float = 0.001) -> BinStats:
+    """Return a bin with the given radius and peak."""
+    return BinStats(
+        radius_km=radius_km,
+        stats=LineStats(
+            peak=peak,
+            offset_px=0.0,
+            fwhm_px=2.0,
+            fwhm_km=20.0,
+            z_km=peak * 20.0,
+            background=0.0,
+            noise=noise,
+        ),
+    )
+
+
+def test_summarize_bins_takes_medians() -> None:
+    """The summary's peak is the median of the bins' peaks."""
+    summary = summarize_bins([_bin(100000.0, 0.1), _bin(101000.0, 0.2), _bin(102000.0, 0.9)])
+    assert summary.peak == pytest.approx(0.2)
+
+
+def test_summarize_bins_drops_faint_bins() -> None:
+    """A bin whose peak is under the minimum multiple of its noise is left out."""
+    bins = [_bin(100000.0, 0.1), _bin(101000.0, 0.2, noise=0.1), _bin(102000.0, 0.3)]
+    assert summarize_bins(bins, min_snr=5.0).n_used == 2
+
+
+def test_summarize_bins_keeps_a_radius_range() -> None:
+    """Only the bins inside the radius range are in the medians."""
+    bins = [_bin(100000.0, 0.1), _bin(125000.0, 0.2), _bin(140000.0, 0.9)]
+    summary = summarize_bins(bins, radius_range_km=(120000.0, 130000.0))
+    assert summary.peak == pytest.approx(0.2)
+
+
+def test_summarize_bins_falls_back_when_the_range_holds_no_bin() -> None:
+    """A radius range that excludes every bin leaves every bin in the medians."""
+    summary = summarize_bins([_bin(100000.0, 0.1)], radius_range_km=(1.0, 2.0))
+    assert summary.n_used == 1
+
+
+def test_summarize_bins_names_the_ring_of_the_brightest_bin() -> None:
+    """The peak feature is the ring that the brightest bin falls on."""
+    bins = [_bin(100000.0, 0.1), _bin(140200.0, 0.9)]
+    assert summarize_bins(bins).peak_feature == 'F_RING'
+
+
+def test_summarize_bins_counts_bins_by_ring() -> None:
+    """Each used bin is counted for its nearest ring."""
+    bins = [_bin(100000.0, 0.1), _bin(101000.0, 0.1), _bin(130000.0, 0.1)]
+    assert summarize_bins(bins).bins_by_feature == {'B_RING': 2, 'A_RING': 1}
+
+
+def test_summarize_bins_refuses_an_empty_line() -> None:
+    """A line without a usable bin raises."""
+    with pytest.raises(ValueError, match='no bin of the line'):
+        summarize_bins([])
+
+
+def _frame(
+    *,
+    saturn_uv: tuple[float, float],
+    radius_in_frame_km: tuple[float, float],
+    filter_name: str | None = 'CL1+CL2',
+    frame_id: str = 'N1517574799_1',
+) -> RealFrame:
+    """Return a real frame with the geometry of a distant NAC frame."""
+    line = LineGeometry(
+        center_uv=(500.0, 500.0),
+        direction_uv=(1.0, 0.0),
+        s_range=(0.0, 1023.0),
+        radius_of_s=lambda s: math.nan,
+        km_per_px=24.0,
+    )
+    return RealFrame(
+        frame_id=frame_id,
+        obs=SimpleNamespace(texp=0.68),
+        image=np.zeros((1024, 1024)),
+        line=line,
+        range_km=4.0e6,
+        km_per_px=24.0,
+        obs_elev_deg=0.0054,
+        sun_elev_deg=-18.75,
+        phase_deg=112.8,
+        node_deg=290.0,
+        saturn_uv=saturn_uv,
+        radius_in_frame_km=radius_in_frame_km,
+        anchor=(300.0, 400.0, 91500.0, 1.0),
+        filter_name=filter_name,
+    )
+
+
+def _features(scene: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Return a scene's ring features by name."""
+    return {f['name']: f for f in scene['ring_system']['features']}
+
+
+def test_build_scene_validates() -> None:
+    """The scene is one that the renderer accepts."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
+    assert validate_sim_params(scene)['instrument'] == 'coiss_calib_nac'
+
+
+def test_build_scene_orbit_is_the_inner_edge() -> None:
+    """A feature's a_px is its inner edge and not its center."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(120000.0, 141000.0)))
+    assert _features(scene)['A_RING']['orbit']['a_px'] == pytest.approx(122200.0 / 24.0)
+
+
+def test_build_scene_keeps_the_rings_the_line_crosses() -> None:
+    """The scene has only the rings whose radii overlap the line."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(120000.0, 141000.0)))
+    assert sorted(_features(scene)) == ['A_RING', 'CASSINI_DIVISION', 'F_RING']
+
+
+def test_build_scene_sets_the_detector_filter() -> None:
+    """The detector filter is the frame's own."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
+    assert scene['detector'] == {'filter': 'CL1+CL2'}
+
+
+def test_build_scene_leaves_the_filter_out_when_it_is_unknown() -> None:
+    """A frame whose filter is missing from the catalog gets a scene without a detector block."""
+    frame = _frame(
+        saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0), filter_name=None
+    )
+    assert 'detector' not in build_scene(frame)
+
+
+def test_build_scene_draws_saturn_only_when_it_is_in_view() -> None:
+    """Saturn's disc is drawn for a center near the frame and not for a far one."""
+    near = build_scene(_frame(saturn_uv=(-500.0, -2200.0), radius_in_frame_km=(60000.0, 88000.0)))
+    far = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
+    assert [len(near['bodies']), len(far['bodies'])] == [1, 0]
+
+
+def test_build_scene_keeps_a_near_ring_center() -> None:
+    """A Saturn center within reach of the frame is the ring center."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
+    assert scene['ring_system']['geometry']['center_u'] == 2500.0
+
+
+def test_build_scene_anchors_a_far_ring_center_on_the_line() -> None:
+    """A far Saturn center is replaced by one that puts the anchor at its radius."""
+    scene = build_scene(_frame(saturn_uv=(-53000.0, 1300.0), radius_in_frame_km=(90900.0, 93800.0)))
+    line = scene_line(scene)
+    s = (300.0 - line.center_uv[0]) / line.direction_uv[0]
+    assert line.radius_of_s(s) == pytest.approx(91500.0, rel=1e-3)
+
+
+def test_scene_line_radius_counts_from_the_ring_center() -> None:
+    """The radius at an along-line coordinate is its magnitude times the plate scale."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
+    assert scene_line(scene).radius_of_s(-100.0) == pytest.approx(2400.0)

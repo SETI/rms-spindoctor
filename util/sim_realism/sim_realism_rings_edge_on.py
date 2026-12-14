@@ -1,0 +1,808 @@
+"""Measure the line an edge-on ring makes in six real Cassini frames and in their twins.
+
+A ring seen almost edge-on is a thin bright line across the frame.  Three numbers
+describe its brightness: the peak I/F across the line, the full width at half maximum
+(FWHM), and ``Z``, the cross-line integral of the I/F in km, the equivalent photometric
+thickness of the rings.  ``Z`` does not depend on the camera's point-spread function,
+because the PSF moves light along the cross-line axis without changing its sum.
+
+The program reads each of the six frames of :data:`FRAME_IDS`, straightens the ring line
+and takes the median of its cross-line profile over bins along the line.  In each bin
+it fits the background from the profile's wings, then measures the peak, the FWHM, and
+``Z`` of the net profile.  The tool then builds a scene with the frame's camera, range,
+plate scale, signed opening angle, Sun elevation, phase angle, and rings, renders it
+through the camera's optics without noise, and runs the same measurement on the
+rendered image.  The record holds both sets of numbers and the simulated-to-real ratios.
+
+The record also gives the ring-plane radius range that the line covers in each frame and
+the ring feature that its brightest bin falls on, to tell a reader which ring a frame
+measures.  A feature is named by the nearest of the five catalog rings of
+:data:`RING_CATALOG`, with the distance from the ring's edges in km.
+
+The measurement uses fixed windows in pixels.  The peak is the largest value within
+:data:`PEAK_WINDOW_PX` of the line's predicted position.  The background is the median of
+the samples from :data:`PEAK_WINDOW_PX` to :data:`WING_PX` away from the peak.  ``Z`` sums
+the net profile within :data:`PEAK_WINDOW_PX` of the peak.  These windows follow the
+earlier one-off measurement of the same six frames.
+
+Usage::
+
+    python -m util.sim_realism.sim_realism_rings_edge_on [--out RECORD.json]
+
+The program writes ``util/sim_realism/realism_results/rings_edge_on.json`` unless
+``--out`` gives another path.  It reads the calibrated frames from ``PDS3_HOLDINGS_DIR``
+and the SPICE kernels that the navigator uses.  It renders six scenes.  Run it from the
+root of a checkout.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import warnings
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import oops
+from filecache import FCPath
+from oops.backplane import Backplane
+from scipy.ndimage import map_coordinates
+from util.sim_realism.sim_realism_report import require_code_provenance
+
+from spindoctor.obs.obs_inst_cassini_iss import ObsCassiniISS
+from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
+from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
+from spindoctor.support.types import NDArrayFloatType
+
+__all__ = [
+    'FRAME_IDS',
+    'RING_CATALOG',
+    'LineGeometry',
+    'LineStats',
+    'LineSummary',
+    'measure_line',
+    'profile_stats',
+    'ring_feature_at',
+    'summarize_bins',
+]
+
+# The six frames of the issue, the observer within 0.006 degrees of the ring plane.
+# Four are distant NAC frames at phase 112 to 113, one is a close NAC frame at phase
+# 175, and one is a WAC frame at phase 175.
+FRAME_IDS = (
+    'N1517573902_1',
+    'N1517519449_1',
+    'N1517518204_1',
+    'N1517574799_1',
+    'N1635781254_1',
+    'W1635782096_1',
+)
+
+# The ring features a scene draws, as (center km, width km, optical depth).  A feature's
+# inner edge is its center less half its width.  The F ring's width is its core.
+RING_CATALOG: dict[str, tuple[float, float, float]] = {
+    'C_RING': (83300.0, 17600.0, 0.1),
+    'B_RING': (104800.0, 25300.0, 1.5),
+    'CASSINI_DIVISION': (119900.0, 4700.0, 0.12),
+    'A_RING': (129500.0, 14600.0, 0.6),
+    'F_RING': (140220.0, 40.0, 0.8),
+}
+
+# Cross-line sampling: the profile runs from -WING_PX to +WING_PX about the predicted
+# line.  The peak is searched within PEAK_WINDOW_PX of the line.  Z is summed within
+# PEAK_WINDOW_PX of the peak.
+PEAK_WINDOW_PX = 30
+WING_PX = 60
+_MIN_WING_SAMPLES = 8
+_MIN_SNR = 5.0
+_BINS_ALONG_LINE = 40
+_MIN_BIN_WIDTH_PX = 8
+
+# The ring-plane radii, in km, at which a frame's predicted line is sampled.
+_RADIUS_SCAN_KM = (60000.0, 141000.0, 200)
+# Saturn's equatorial and polar radii, in km, for a frame that has the planet in view.
+_SATURN_EQUATORIAL_KM = 60268.0
+_SATURN_POLAR_KM = 54364.0
+# Past this many pixels from the frame, the scene's linear km-per-pixel scale cannot
+# hold the real perspective.  The ring center is then placed from the line itself.
+_LINEAR_CENTER_LIMIT_PX = 10000.0
+
+# The calibrated release that the frames are read from.  The holdings carry three
+# calibrations of each frame.  They differ by several percent in I/F.
+_CALIBRATED_RELEASE = 'COISS_2xxx_v2'
+
+_RESULTS_ROOT = Path(__file__).parent / 'realism_results'
+DEFAULT_RECORD = _RESULTS_ROOT / 'rings_edge_on.json'
+
+
+@dataclass(frozen=True)
+class LineStats:
+    """The brightness of one cross-line profile.
+
+    Parameters:
+        peak: The peak of the net profile, in I/F.
+        offset_px: The peak's position across the line, in pixels from the prediction.
+        fwhm_px: The full width at half maximum, in pixels, or NaN when a half-maximum
+            crossing falls outside the profile.
+        fwhm_km: The same width, in km.
+        z_km: The integral of the net profile, in km.
+        background: The median of the wings, in I/F.
+        noise: The standard deviation of the wings, in I/F.
+    """
+
+    peak: float
+    offset_px: float
+    fwhm_px: float
+    fwhm_km: float
+    z_km: float
+    background: float
+    noise: float
+
+
+@dataclass(frozen=True)
+class LineGeometry:
+    """Where a ring line lies in a frame.
+
+    Parameters:
+        center_uv: The pixel ``(u, v)`` that the along-line coordinate is counted from.
+        direction_uv: The unit vector ``(u, v)`` along the line.
+        s_range: The first and last along-line coordinate in the frame, in pixels.
+        radius_of_s: The ring-plane radius in km at an along-line coordinate, or NaN.
+        km_per_px: The frame's plate scale at the rings, in km per pixel.
+    """
+
+    center_uv: tuple[float, float]
+    direction_uv: tuple[float, float]
+    s_range: tuple[float, float]
+    radius_of_s: Callable[[float], float]
+    km_per_px: float
+
+
+@dataclass(frozen=True)
+class BinStats:
+    """The profile statistics of one bin along the line.
+
+    Parameters:
+        radius_km: The ring-plane radius of the bin's center, or NaN.
+        stats: The bin's cross-line statistics.
+    """
+
+    radius_km: float
+    stats: LineStats
+
+
+@dataclass(frozen=True)
+class LineSummary:
+    """The median brightness of a ring line over the bins that count.
+
+    Parameters:
+        n_bins: How many bins along the line gave a measurement.
+        n_used: How many of them are in the medians.
+        radius_range_km: The smallest and largest ring-plane radius of the used bins.
+        peak: The median peak, in I/F.
+        fwhm_px: The median FWHM, in pixels.
+        fwhm_km: The median FWHM, in km.
+        z_km: The median ``Z``, in km.
+        offset_px: The median position of the peak across the line, in pixels.
+        peak_radius_km: The radius of the used bin with the largest peak.
+        peak_feature: The catalog ring nearest that radius.
+        peak_feature_offset_km: The distance from that ring's edges, 0 inside the ring.
+        bins_by_feature: How many used bins fall nearest each catalog ring.
+    """
+
+    n_bins: int
+    n_used: int
+    radius_range_km: tuple[float, float]
+    peak: float
+    fwhm_px: float
+    fwhm_km: float
+    z_km: float
+    offset_px: float
+    peak_radius_km: float
+    peak_feature: str
+    peak_feature_offset_km: float
+    bins_by_feature: dict[str, int]
+
+
+def ring_feature_at(radius_km: float) -> tuple[str, float]:
+    """Name the catalog ring nearest a ring-plane radius.
+
+    Parameters:
+        radius_km: The radius in km.
+
+    Returns:
+        The ring's name and the distance in km from the radius to the ring's nearest
+        edge.  The distance is 0 inside the ring.
+    """
+    best = ('', math.inf)
+    for name, (center, width, _tau) in RING_CATALOG.items():
+        gap = max(center - width / 2 - radius_km, radius_km - (center + width / 2), 0.0)
+        if gap < best[1]:
+            best = (name, gap)
+    return best
+
+
+def _crossing(net: NDArrayFloatType, start: int, step: int, half: float) -> float:
+    """Return the fractional index at which ``net`` falls to ``half``, or NaN."""
+    j = start
+    while 0 <= j + step < len(net) and np.isfinite(net[j + step]) and net[j + step] > half:
+        j += step
+    if not 0 <= j + step < len(net) or not np.isfinite(net[j + step]):
+        return math.nan
+    return float(j + step * (net[j] - half) / (net[j] - net[j + step]))
+
+
+def profile_stats(
+    profile: NDArrayFloatType, offsets_px: NDArrayFloatType, km_per_px: float
+) -> LineStats | None:
+    """Measure the peak, width, and integral of one cross-line profile.
+
+    The peak is the largest sample within :data:`PEAK_WINDOW_PX` of
+    zero offset.  The background is the median of the samples between
+    :data:`PEAK_WINDOW_PX` and :data:`WING_PX` away from that peak.  The FWHM is the
+    distance between the two half-maximum crossings of the net profile, each found by
+    linear interpolation.  ``Z`` is the sum of the net profile within
+    :data:`PEAK_WINDOW_PX` of the peak, times the pixel scale.
+
+    Parameters:
+        profile: The profile in I/F, with NaN where the frame does not reach.
+        offsets_px: The integer pixel offset of each sample from the predicted line.
+        km_per_px: The plate scale in km per pixel.
+
+    Returns:
+        The statistics, or None when the window holds only NaN, the wings have too few
+        finite samples, or the net peak is not positive.
+    """
+    window = np.abs(offsets_px) <= PEAK_WINDOW_PX
+    if not np.isfinite(profile[window]).any():
+        return None
+    peak_index = int(np.argmax(np.where(window & np.isfinite(profile), profile, -np.inf)))
+    distance = np.abs(offsets_px - offsets_px[peak_index])
+    wings = (distance >= PEAK_WINDOW_PX) & (distance <= WING_PX) & np.isfinite(profile)
+    if wings.sum() < _MIN_WING_SAMPLES:
+        return None
+    background = float(np.median(profile[wings]))
+    net = profile - background
+    peak = float(net[peak_index])
+    if peak <= 0:
+        return None
+    half = peak / 2
+    low = _crossing(net, peak_index, -1, half)
+    high = _crossing(net, peak_index, 1, half)
+    fwhm_px = high - low
+    inside = (distance <= PEAK_WINDOW_PX) & np.isfinite(net)
+    return LineStats(
+        peak=peak,
+        offset_px=float(offsets_px[peak_index]),
+        fwhm_px=fwhm_px,
+        fwhm_km=fwhm_px * km_per_px,
+        z_km=float(net[inside].sum() * km_per_px),
+        background=background,
+        noise=float(np.std(profile[wings])),
+    )
+
+
+def _chord(
+    center: tuple[float, float], direction: tuple[float, float], shape: tuple[int, int]
+) -> tuple[float, float]:
+    """Return the first and last whole along-line coordinate that is inside the frame."""
+    lo, hi = -math.inf, math.inf
+    for c, d, size in ((center[0], direction[0], shape[1]), (center[1], direction[1], shape[0])):
+        if abs(d) < 1e-12:
+            if not 0 <= c < size:
+                return (1.0, 0.0)
+            continue
+        a, b = (0 - c) / d, (size - 1e-9 - c) / d
+        lo, hi = max(lo, min(a, b)), min(hi, max(a, b))
+    return (float(math.ceil(lo)), float(math.floor(hi)))
+
+
+def _column(
+    image: NDArrayFloatType, geometry: LineGeometry, s: float, offsets_px: NDArrayFloatType
+) -> NDArrayFloatType:
+    """Sample the image across the line at along-line coordinate ``s``."""
+    (cu, cv), (tu, tv) = geometry.center_uv, geometry.direction_uv
+    pu = cu + s * tu + offsets_px * -tv
+    pv = cv + s * tv + offsets_px * tu
+    ok = (pu >= 0) & (pu <= image.shape[1] - 1) & (pv >= 0) & (pv <= image.shape[0] - 1)
+    out = np.full(offsets_px.shape, np.nan)
+    out[ok] = map_coordinates(image, [pv[ok], pu[ok]], order=1)
+    return out
+
+
+def measure_line(image: NDArrayFloatType, geometry: LineGeometry) -> list[BinStats]:
+    """Measure the cross-line profile in bins along a ring line.
+
+    The line is cut into about :data:`_BINS_ALONG_LINE` bins, at least
+    :data:`_MIN_BIN_WIDTH_PX` pixels wide.  A bin's profile is the median, across its
+    columns, of the image sampled perpendicular to the line.
+
+    Parameters:
+        image: The frame in I/F.
+        geometry: Where the line lies in the frame.
+
+    Returns:
+        One entry per bin that gave a measurement, in order along the line.
+    """
+    first, last = geometry.s_range
+    offsets = np.arange(-WING_PX, WING_PX + 1, dtype=float)
+    width = max(_MIN_BIN_WIDTH_PX, int((last - first) // _BINS_ALONG_LINE))
+    bins = []
+    for start in np.arange(first, last - width + 1, width):
+        columns = [
+            _column(image, geometry, float(s), offsets)
+            for s in range(int(start), int(start) + width)
+        ]
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)
+            profile = np.nanmedian(columns, axis=0)
+        stats = profile_stats(profile, offsets, geometry.km_per_px)
+        if stats is not None:
+            radius = geometry.radius_of_s(float(start) + width / 2)
+            bins.append(BinStats(radius_km=radius, stats=stats))
+    return bins
+
+
+def summarize_bins(
+    bins: list[BinStats],
+    *,
+    min_snr: float | None = None,
+    radius_range_km: tuple[float, float] | None = None,
+) -> LineSummary:
+    """Take the medians of the bins that count.
+
+    Parameters:
+        bins: The bins of :func:`measure_line`.
+        min_snr: When given, keep only the bins whose peak is this many times the
+            wings' standard deviation, and whose radius is known.
+        radius_range_km: When given, keep only the bins inside this radius range, or
+            every bin when none is inside it.
+
+    Returns:
+        The summary.  Its medians are NaN-aware.
+
+    Raises:
+        ValueError: When no bin is left.
+    """
+    used = bins
+    if min_snr is not None:
+        used = [
+            b
+            for b in used
+            if b.stats.noise > 0
+            and b.stats.peak / b.stats.noise > min_snr
+            and math.isfinite(b.radius_km)
+        ]
+    if radius_range_km is not None:
+        inside = [b for b in used if radius_range_km[0] <= b.radius_km <= radius_range_km[1]]
+        used = inside or used
+    if not used:
+        raise ValueError('no bin of the line gave a usable profile')
+
+    def median(values: list[float]) -> float:
+        return float(np.nanmedian(values))
+
+    radii = [b.radius_km for b in used if math.isfinite(b.radius_km)]
+    brightest = max(used, key=lambda b: b.stats.peak)
+    feature, gap = ring_feature_at(brightest.radius_km)
+    tally: dict[str, int] = {}
+    for radius in radii:
+        name = ring_feature_at(radius)[0]
+        tally[name] = tally.get(name, 0) + 1
+    return LineSummary(
+        n_bins=len(bins),
+        n_used=len(used),
+        radius_range_km=(min(radii), max(radii)),
+        peak=median([b.stats.peak for b in used]),
+        fwhm_px=median([b.stats.fwhm_px for b in used]),
+        fwhm_km=median([b.stats.fwhm_km for b in used]),
+        z_km=median([b.stats.z_km for b in used]),
+        offset_px=median([b.stats.offset_px for b in used]),
+        peak_radius_km=brightest.radius_km,
+        peak_feature=feature,
+        peak_feature_offset_km=gap,
+        bins_by_feature=tally,
+    )
+
+
+@dataclass(frozen=True)
+class RealFrame:
+    """A real frame, with the geometry of its ring line and of its camera.
+
+    Parameters:
+        frame_id: The image ID, such as ``N1517573902_1``.
+        obs: The observation of the calibrated frame.
+        image: The frame in I/F.
+        line: Where the ring line lies in the frame.
+        range_km: The distance to Saturn.
+        km_per_px: The plate scale at that distance.
+        obs_elev_deg: The observer's signed elevation above the ring plane.
+        sun_elev_deg: The Sun's signed elevation above the ring plane.
+        phase_deg: The phase angle at Saturn.
+        node_deg: The sky position angle of the line of nodes.
+        saturn_uv: The pixel of Saturn's center, which can lie far outside the frame.
+        radius_in_frame_km: The smallest and largest ring radius that the predicted
+            line reaches in the frame.
+        anchor: A pixel ``(u, v)`` on the line, the ring radius there in km, and
+            whether radius grows along the line's direction, for a scene whose
+            ring center cannot be Saturn's.
+        filter_name: The filter pair that the camera's catalog knows, or None.
+    """
+
+    frame_id: str
+    obs: Any
+    image: NDArrayFloatType
+    line: LineGeometry
+    range_km: float
+    km_per_px: float
+    obs_elev_deg: float
+    sun_elev_deg: float
+    phase_deg: float
+    node_deg: float
+    saturn_uv: tuple[float, float]
+    radius_in_frame_km: tuple[float, float]
+    anchor: tuple[float, float, float, float]
+    filter_name: str | None
+
+
+def _find_calibrated(frame_id: str) -> str:
+    """Return the path of a frame's calibrated product in the PDS3 holdings.
+
+    The holdings hold each volume's frames in directories named for the first and last
+    spacecraft clock count that they cover.  The search lists only the directories whose
+    range holds the frame's clock count.
+
+    Parameters:
+        frame_id: The image ID, whose digits after the instrument letter are the clock
+            count.
+
+    Returns:
+        The product's path.
+
+    Raises:
+        FileNotFoundError: When no directory holds the product.
+    """
+    count = int(frame_id[1:11])
+    holdings = FCPath(os.environ['PDS3_HOLDINGS_DIR'])
+    for directory in holdings.glob(f'calibrated/{_CALIBRATED_RELEASE}/COISS_2*/data/*'):
+        first, _, last = directory.name.partition('_')
+        if first.isdigit() and last.isdigit() and int(first) <= count <= int(last):
+            product = directory / f'{frame_id}_CALIB.IMG'
+            if product.exists():
+                return product.as_posix()
+    raise FileNotFoundError(f'no calibrated product of {frame_id} under PDS3_HOLDINGS_DIR')
+
+
+def _line_of_nodes_deg(obs: Any, observer_unit: NDArrayFloatType, pole: NDArrayFloatType) -> float:
+    """Return the sky position angle of the ring plane's line of nodes in a frame."""
+    away = -(observer_unit - (observer_unit @ pole) * pole)
+    node_axis = np.cross(away / np.linalg.norm(away), pole)
+
+    def pixel(d: NDArrayFloatType) -> NDArrayFloatType:
+        ra = math.atan2(d[1], d[0])
+        dec = math.asin(d[2] / np.linalg.norm(d))
+        return np.asarray(obs.uv_from_ra_and_dec(ra, dec).vals, float).ravel()
+
+    step = 1e-3
+    du, dv = pixel(-observer_unit + step * node_axis) - pixel(-observer_unit - step * node_axis)
+    return math.degrees(math.atan2(-dv, du)) % 360
+
+
+def read_real_frame(frame_id: str) -> RealFrame:
+    """Read a calibrated frame and find its ring line from the frame's own geometry.
+
+    The ring line is the projection of the ring plane's two ansae: the points of the
+    plane that the line of sight grazes, at the radii of :data:`_RADIUS_SCAN_KM`.  The
+    line's direction is the principal axis of those points that fall in the frame.
+
+    Parameters:
+        frame_id: The image ID.
+
+    Returns:
+        The frame and its geometry.
+
+    Raises:
+        RuntimeError: When fewer than two points of the predicted line fall in the frame.
+    """
+    path = _find_calibrated(frame_id)
+    obs: Any = ObsCassiniISS.from_file(path)
+    image = np.asarray(obs.data, float)
+    nv, nu = image.shape
+    time = obs.midtime
+    saturn = oops.Path.as_path('SATURN')
+    observer = np.asarray(
+        oops.Path.as_path(obs.path).wrt(saturn, 'J2000').event_at_time(time).pos.vals, float
+    ).ravel()
+    pole = np.asarray(
+        oops.Frame.as_frame('IAU_SATURN').wrt('J2000').transform_at_time(time).matrix.vals, float
+    ).reshape(3, 3)[2]
+    focal = 1.0 / float(np.asarray(obs.fov.uv_scale.vals)[0])
+    range_km = float(np.linalg.norm(observer))
+    km_per_px = range_km / focal
+    unit = observer / range_km
+    node = _line_of_nodes_deg(obs, unit, pole)
+
+    in_plane = observer - (observer @ pole) * pole
+    distance = float(np.linalg.norm(in_plane))
+    toward = -in_plane / distance
+    across = np.cross(pole, toward)
+    points = []
+    for sign in (1, -1):
+        for radius in np.linspace(*_RADIUS_SCAN_KM):
+            alpha = math.asin(radius / distance)
+            direction = math.cos(alpha) * toward + sign * math.sin(alpha) * across
+            target = in_plane + distance * math.cos(alpha) * direction
+            d = target - observer
+            ra, dec = math.atan2(d[1], d[0]), math.asin(d[2] / np.linalg.norm(d))
+            u, v = np.asarray(obs.uv_from_ra_and_dec(ra, dec).vals, float).ravel()
+            points.append((u, v, radius))
+    pts = np.array(points)
+    reach = (pts[:, 0] >= 0) & (pts[:, 0] < nu) & (pts[:, 1] > -200) & (pts[:, 1] < nv + 200)
+    near = (pts[:, 0] >= -80) & (pts[:, 0] < nu + 80) & (pts[:, 1] >= -80) & (pts[:, 1] < nv + 80)
+    if reach.sum() < 2 or near.sum() < 2:
+        raise RuntimeError(f'{frame_id}: the predicted ring line does not cross the frame')
+    cen = pts[near, :2].mean(axis=0)
+    direction_uv = np.linalg.svd(pts[near, :2] - cen)[2][0]
+    along = (pts[near, :2] - cen) @ direction_uv
+    order = np.argsort(along)
+    along, radii = along[order], pts[near, 2][order]
+    center = (float(cen[0]), float(cen[1]))
+    unit_dir = (float(direction_uv[0]), float(direction_uv[1]))
+    s_range = _chord(center, unit_dir, (nv, nu))
+
+    def radius_of_s(s: float) -> float:
+        if not along[0] <= s <= along[-1]:
+            return math.nan
+        return float(np.interp(s, along, radii))
+
+    middle = int(np.argmin(np.abs(radii - np.median(radii))))
+    anchor_point = pts[near][order][middle]
+    growing = 1.0 if radii[-1] > radii[0] else -1.0
+    anchor = (float(anchor_point[0]), float(anchor_point[1]), float(radii[middle]), growing)
+
+    bp = Backplane(obs)
+    emission = bp.ring_center_emission_angle('saturn:ring', pole='north')
+    incidence = bp.ring_center_incidence_angle('saturn:ring', pole='north')
+    phase = bp.center_phase_angle('saturn')
+    instrument = 'coiss_calib_wac' if frame_id.startswith('W') else 'coiss_calib_nac'
+    filters = f'{obs.filter1}+{obs.filter2}'
+    cataloged = canonical_filter(instrument, filters) in cataloged_filters(instrument)
+    sat_uv = np.asarray(obs.uv_from_path('SATURN').vals, float).ravel()
+    return RealFrame(
+        frame_id=frame_id,
+        obs=obs,
+        image=image,
+        line=LineGeometry(center, unit_dir, s_range, radius_of_s, km_per_px),
+        range_km=range_km,
+        km_per_px=km_per_px,
+        obs_elev_deg=90 - math.degrees(float(np.asarray(emission.vals).ravel()[0])),
+        sun_elev_deg=90 - math.degrees(float(np.asarray(incidence.vals).ravel()[0])),
+        phase_deg=math.degrees(float(np.asarray(phase.vals).ravel()[0])),
+        node_deg=node,
+        saturn_uv=(float(sat_uv[0]), float(sat_uv[1])),
+        radius_in_frame_km=(float(pts[reach, 2].min()), float(pts[reach, 2].max())),
+        anchor=anchor,
+        filter_name=filters if cataloged else None,
+    )
+
+
+def build_scene(frame: RealFrame) -> dict[str, Any]:
+    """Build the scene that matches a real frame's camera, geometry, and rings.
+
+    The scene has the frame's camera and exposure, range and plate scale, signed
+    opening angle, Sun elevation and phase angle, and the catalog rings that the
+    predicted line crosses.  An orbit's ``a_px`` is the ring's inner edge.  Its
+    ``width_px`` runs outward from there.  The detector's filter is the frame's own.  The
+    camera's catalog gives the scene's signal scale for that filter.  Saturn is drawn
+    when its disc reaches into the frame.  The scene's pointing is the prediction.  Its
+    thickness is left unset, and its ring photometry is the renderer's default.
+
+    Parameters:
+        frame: The real frame.
+
+    Returns:
+        The scene, as the mapping that :func:`render_scene` takes.
+    """
+    nv, nu = frame.image.shape
+    kpp = frame.km_per_px
+    illumination, phase = sun_for_ring_elevation(
+        opening_deg_obs=frame.obs_elev_deg,
+        opening_deg_sun=frame.sun_elev_deg,
+        node_deg=frame.node_deg,
+        phase_angle_deg=frame.phase_deg,
+    )
+    center_u, center_v = frame.saturn_uv
+    from_frame = math.hypot(center_u - nu / 2, center_v - nv / 2)
+    if from_frame > _LINEAR_CENTER_LIMIT_PX:
+        # Saturn is too far for the linear scale to hold.  Put the ring center where
+        # the middle of the real line has the right radius.
+        anchor_u, anchor_v, anchor_km, growing = frame.anchor
+        node = math.radians(frame.node_deg)
+        t = (math.cos(node), -math.sin(node))
+        toward_larger = growing * (
+            t[0] * frame.line.direction_uv[0] + t[1] * frame.line.direction_uv[1]
+        )
+        sign = 1.0 if toward_larger > 0 else -1.0
+        center_u = anchor_u - sign * anchor_km / kpp * t[0]
+        center_v = anchor_v - sign * anchor_km / kpp * t[1]
+    saturn_in_view = from_frame < _SATURN_EQUATORIAL_KM / kpp + math.hypot(nu, nv) / 2
+    low, high = frame.radius_in_frame_km
+    features = []
+    for name, (center_km, width_km, tau) in RING_CATALOG.items():
+        inner = center_km - width_km / 2
+        if inner + width_km < low or inner > high:
+            continue
+        features.append(
+            {
+                'name': name,
+                'kind': 'ringlet',
+                'tau': tau,
+                'width_px': width_km / kpp,
+                'orbit': {
+                    'a_px': inner / kpp,
+                    'ae_px': 0.0,
+                    'long_peri_deg': 0.0,
+                    'rate_peri_deg_per_day': 0.0,
+                },
+            }
+        )
+    rings: dict[str, Any] = {
+        'range_km': frame.range_km,
+        'km_per_pixel': kpp,
+        'geometry': {
+            'center_v': center_v,
+            'center_u': center_u,
+            'opening_deg_obs': frame.obs_elev_deg,
+            'node_deg': frame.node_deg,
+        },
+        'features': features,
+    }
+    bodies: list[dict[str, Any]] = []
+    if saturn_in_view:
+        rings['planet'] = 'SATURN'
+        bodies.append(
+            {
+                'name': 'SATURN',
+                'center_v': center_v,
+                'center_u': center_u,
+                'semi_a_px': _SATURN_POLAR_KM / kpp,
+                'semi_b_px': _SATURN_EQUATORIAL_KM / kpp,
+                'semi_c_px': _SATURN_EQUATORIAL_KM / kpp,
+                'sub_observer_lat_deg': frame.obs_elev_deg,
+                'rotation_z': (180 - frame.node_deg) % 360,
+                'range_km': frame.range_km,
+            }
+        )
+    scene: dict[str, Any] = {
+        'schema_version': 2,
+        'scene_name': f'rings_edge_on_{frame.frame_id.lower()}',
+        'instrument': 'coiss_calib_wac' if frame.frame_id.startswith('W') else 'coiss_calib_nac',
+        'size_v': nv,
+        'size_u': nu,
+        'random_seed': 11,
+        'exposure_sec': float(frame.obs.texp),
+        'artifacts': {'instrument_defaults': ['optics']},
+        'sun': {'illumination_angle': illumination, 'phase_angle': phase},
+        'bodies': bodies,
+        'ring_system': rings,
+    }
+    if frame.filter_name is not None:
+        scene['detector'] = {'filter': frame.filter_name}
+    return scene
+
+
+def scene_line(scene: dict[str, Any]) -> LineGeometry:
+    """Return where a scene's ring line lies in its rendered frame.
+
+    Parameters:
+        scene: A scene of :func:`build_scene`.
+
+    Returns:
+        The line, with the radius counted from the scene's ring center.
+    """
+    rings = scene['ring_system']
+    geometry = rings['geometry']
+    kpp = float(rings['km_per_pixel'])
+    node = math.radians(geometry['node_deg'])
+    direction = (math.cos(node), -math.sin(node))
+    center = (float(geometry['center_u']), float(geometry['center_v']))
+    shape = (int(scene['size_v']), int(scene['size_u']))
+    return LineGeometry(
+        center_uv=center,
+        direction_uv=direction,
+        s_range=_chord(center, direction, shape),
+        radius_of_s=lambda s: abs(s) * kpp,
+        km_per_px=kpp,
+    )
+
+
+def _finite(value: Any) -> Any:
+    """Round a measured number to four significant figures, and a NaN to None."""
+    if isinstance(value, float):
+        return float(f'{value:.4g}') if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, tuple | list):
+        return [_finite(v) for v in value]
+    return value
+
+
+def measure_frame(frame_id: str) -> dict[str, Any]:
+    """Measure one frame and its rendered twin.
+
+    Parameters:
+        frame_id: The image ID.
+
+    Returns:
+        The record entry: the frame's geometry, the real and simulated summaries, and
+        the simulated-to-real ratios of the peak, the FWHM, and ``Z``.
+    """
+    frame = read_real_frame(frame_id)
+    real = summarize_bins(measure_line(frame.image, frame.line), min_snr=_MIN_SNR)
+    scene = build_scene(frame)
+    image, _meta = render_scene(scene)
+    sim = summarize_bins(
+        measure_line(np.asarray(image, float), scene_line(scene)),
+        radius_range_km=real.radius_range_km,
+    )
+    ratio = {
+        'peak': sim.peak / real.peak,
+        'fwhm_km': sim.fwhm_km / real.fwhm_km,
+        'z_km': sim.z_km / real.z_km,
+    }
+    record: dict[str, Any] = _finite(
+        {
+            'geometry': {
+                'camera': scene['instrument'],
+                'range_km': frame.range_km,
+                'km_per_px': frame.km_per_px,
+                'obs_elev_deg': frame.obs_elev_deg,
+                'sun_elev_deg': frame.sun_elev_deg,
+                'phase_deg': frame.phase_deg,
+                'node_deg': frame.node_deg,
+                'exposure_sec': float(frame.obs.texp),
+                'filter': frame.filter_name,
+                'rings': [f['name'] for f in scene['ring_system']['features']],
+            },
+            'real': asdict(real),
+            'sim': asdict(sim),
+            'sim_over_real': ratio,
+        }
+    )
+    return record
+
+
+def main() -> None:
+    """Measure the six frames and write the record."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        '--out', type=Path, default=DEFAULT_RECORD, help='where to write the record'
+    )
+    args = parser.parse_args()
+    provenance = require_code_provenance()
+    frames = {}
+    for frame_id in FRAME_IDS:
+        frames[frame_id] = measure_frame(frame_id)
+        print(frame_id, json.dumps(frames[frame_id]['sim_over_real']), flush=True)
+    record = {
+        'tool': 'util.sim_realism.sim_realism_rings_edge_on',
+        'code_commit': provenance.commit,
+        'code_dirty': provenance.dirty,
+        'windows_px': {
+            'peak': PEAK_WINDOW_PX,
+            'wing': WING_PX,
+        },
+        'frames': frames,
+    }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + '\n')
+
+
+if __name__ == '__main__':
+    main()

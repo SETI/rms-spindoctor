@@ -7994,6 +7994,24 @@ The JSON summary's ``law_study`` block holds every disc's fits and twins, the mo
 out with their reasons, and the statistics by phase bin, body, and limb bin.  The
 simulator report shows the figures.
 
+.. _sim-realism-rings-edge-on:
+
+The edge-on ring line
+---------------------
+
+A ring seen from within a fraction of a degree of its plane is a thin bright line.
+``util/sim_realism/sim_realism_rings_edge_on.py`` measures that line in six calibrated
+Cassini frames and in a rendered twin of each.  A twin has the frame's camera, range,
+plate scale, signed opening angle, Sun elevation, phase angle, and rings.  It is
+rendered through the camera's optics without noise.  For each frame the tool straightens
+the line and measures the peak I/F across it, its full width at half maximum, and ``Z``,
+the cross-line integral of the I/F in km.  It also records the range of ring-plane radii
+that the line covers and the ring that its brightest bin falls on.  The record is
+``util/sim_realism/realism_results/rings_edge_on.json``.  It holds the real and
+simulated numbers for each frame and their ratios, with the commit that made it.  Run
+the tool from the root of a checkout with
+``python -m util.sim_realism.sim_realism_rings_edge_on``.
+
 The FOM 7 firewall
 ------------------
 
