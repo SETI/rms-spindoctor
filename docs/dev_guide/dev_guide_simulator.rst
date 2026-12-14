@@ -5369,7 +5369,7 @@ tests check the reflected term against the :math:`H` function of a semi-infinite
 The term is isotropic. It does not follow a feature's phase function. Poulet et al. note
 that isotropy slightly overestimates the multiple scattering of backscattering rings. A pixel
 reads the mean albedo of the features that cover it, weighted by their optical depth, and the
-photometry of a perspective view reads one viewing cosine, the median over the frame. A pixel
+photometry of a perspective view reads one viewing cosine, the median over the frame. A feature's brightness modulation scales the single-scattering terms and leaves the multiple scattering as it is. A pixel
 that a boundary cuts takes the term at the optical depth of each piece of its footprint, like
 the single-scattering forms. The planet's light on the rings has single scattering only.
 

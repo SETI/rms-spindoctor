@@ -329,7 +329,7 @@ def _multiple_scattering_row(
         if albedo == 0.0:
             continue
         source = np.linalg.solve(np.eye(mid.size) - 0.5 * albedo * kernel, albedo * direct)
-        row[index] = float(weight @ (source - albedo * direct))
+        row[index] = float(np.sum(weight * (source - albedo * direct)))
     return row
 
 

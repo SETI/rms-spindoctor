@@ -474,6 +474,7 @@ _FEATURE_SPOKES = {
 }
 
 
+@pytest.mark.usefixtures('single_scattering')
 def test_a_feature_modulation_changes_the_brightness_of_its_feature() -> None:
     """A modulation on the inner band scales the inner band's light by its cosine."""
     plain, modulated = _two_bands(_FEATURE_MODULATION)
@@ -573,6 +574,7 @@ def test_appending_a_feature_keeps_the_spokes_of_the_features_before_it() -> Non
     assert np.array_equal(alone.intensity[near], appended.intensity[near])
 
 
+@pytest.mark.usefixtures('single_scattering')
 def test_a_feature_modulation_works_on_an_edge() -> None:
     """An edge takes a brightness modulation, which scales its light."""
     edge = _feature('edge', side='in', orbit={'a_px': 30.0})
@@ -635,6 +637,7 @@ def test_a_ramp_feature_modulation_changes_only_the_ramps_brightness() -> None:
     np.testing.assert_array_equal(modulated.transmission, plain.transmission)
 
 
+@pytest.mark.usefixtures('single_scattering')
 def test_a_ramp_feature_modulation_scales_the_ramps_intensity() -> None:
     """At the modulation's peak the ramp's light is the factor times the plain ramp's."""
     plain = _render_features([_ramp()])
@@ -644,6 +647,7 @@ def test_a_ramp_feature_modulation_scales_the_ramps_intensity() -> None:
     assert modulated.intensity[probe] == pytest.approx(1.4 * plain.intensity[probe], rel=1e-12)
 
 
+@pytest.mark.usefixtures('single_scattering')
 def test_a_ramp_feature_modulation_scales_the_ramps_cut_pixel() -> None:
     """At the ramp's inner boundary, a pixel integrated by cells takes the factor too."""
     plain = _render_features([_ramp()])
