@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 import pytest
+from scipy import ndimage
 from util.sim_realism.filter_photometry import (
     BandRow,
     DiscRow,
@@ -52,13 +53,10 @@ def test_locate_offset_recovers_a_fractional_shift() -> None:
     model[100 : 100 + inside.shape[0], 100 : 100 + inside.shape[1]] = np.where(
         inside & (mu0 > 0), mu0 * mu, 0.0
     )
-    moved = np.zeros_like(model)
-    moved[107 : 107 + inside.shape[0], 94 : 94 + inside.shape[1]] = np.where(
-        inside & (mu0 > 0), mu0 * mu, 0.0
-    )
+    moved = ndimage.shift(model, (6.4, -5.6), order=3)
     dv, du, peak = locate_offset(moved, model, max_shift_px=20.0)
-    assert dv == pytest.approx(7.0, abs=0.3)
-    assert du == pytest.approx(-6.0, abs=0.3)
+    assert dv == pytest.approx(6.4, abs=0.15)
+    assert du == pytest.approx(-5.6, abs=0.15)
     assert peak > 0.9
 
 
