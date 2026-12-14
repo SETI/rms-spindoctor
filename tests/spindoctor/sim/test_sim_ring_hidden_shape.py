@@ -438,6 +438,22 @@ def test_an_extra_mode_in_km_on_an_orbit_in_km_is_accepted() -> None:
     assert validate_sim_params(scene) is scene
 
 
+def test_profile_errors_on_an_empty_profile_leave_the_refusal_to_the_envelope() -> None:
+    """An empty profile with an empty error list is refused for its length."""
+    _refused(
+        _envelope(profile=[], shape_error={'profile_errors': []}), r'needs at least 2 samples'
+    )
+
+
+def test_profile_errors_on_mixed_offset_units_leave_the_refusal_to_the_envelope() -> None:
+    """A profile with one offset in pixels and one in km is refused for its units."""
+    profile = [{'offset_px': 0.0, 'level': 1.0}, {'offset_km': 1.0, 'level': 0.0}]
+    _refused(
+        _envelope(profile=profile, shape_error={'profile_errors': [{}, {}]}),
+        'give its offset the same way',
+    )
+
+
 def test_profile_errors_that_do_not_match_the_profile_are_refused() -> None:
     """One error is needed for each sample."""
     _refused(_envelope(shape_error={'profile_errors': [{}, {}]}), 'give one error per sample')

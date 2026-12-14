@@ -366,6 +366,10 @@ def check_shape_error(feature: Any) -> None:
             at=('shape_error', 'profile_errors'),
             reads=('profile', ('shape_error', 'profile_errors')),
         )
+    if len(profile) < 2 or len({point.offset_px is None for point in profile}) != 1:
+        # The envelope refuses a short table or mixed offset units, with its own message, once
+        # its parent's checks have returned.
+        return
     unit = 'px' if profile[0].offset_px is not None else 'km'
     other = 'px' if unit == 'km' else 'km'
     offsets: list[float] = []
