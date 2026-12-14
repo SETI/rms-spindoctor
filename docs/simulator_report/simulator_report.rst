@@ -837,10 +837,11 @@ also needs 2 or more bodies.  A filter below a threshold is listed under its tab
 shared by the bodies, plus an offset of its filter from ``CL1+CL2``.  A positive offset is a larger
 exponent.  The brightness of the disc then falls more steeply toward the limb.
 
-The narrow-angle fit holds 140 discs on 135 frames.  The frame-to-frame scatter of an exponent is
-0.064.  The shared slope is 0.0032 per degree of phase with an error of 0.0003.  The body levels are
-0.57 (Dione), 0.61 (Enceladus), 0.57 (Mimas), 0.55 (Rhea), and 0.59 (Tethys). The bright terrain and
-the dark terrain of Iapetus are left out because the reference filter shows none of their discs.
+The narrow-angle fit holds 140 discs on 135 frames.  The scatter of the discs' residuals from the
+fitted model is 0.064.  The shared slope is 0.0032 per degree of phase with an error of 0.0003.  The
+body levels are 0.57 (Dione), 0.61 (Enceladus), 0.57 (Mimas), 0.55 (Rhea), and 0.59 (Tethys). The
+bright terrain and the dark terrain of Iapetus are left out because the reference filter shows none
+of their discs.
 
 .. list-table:: Narrow angle camera: Minnaert exponent offset from ``CL1+CL2``
    :header-rows: 1
@@ -1022,9 +1023,9 @@ errors of zero. Eight more (``IR4+IR3``, ``HAL+CL2``, ``P120+GRN``, ``IR2+IR3``,
 within 1.4 errors.
 
 
-The wide-angle fit holds 32 discs on 32 frames, with a scatter of 0.056 and a slope of 0.0024 per
-degree with an error of 0.0014.  Its body levels are 0.61 (Dione), 0.62 (Enceladus), 0.62 (Mimas),
-0.63 (Rhea), and 0.62 (Tethys).
+The wide-angle fit holds 32 discs on 32 frames.  The scatter of the discs' residuals from the fitted
+model is 0.056.  The shared slope is 0.0024 per degree with an error of 0.0014.  Its body levels are
+0.61 (Dione), 0.62 (Enceladus), 0.62 (Mimas), 0.63 (Rhea), and 0.62 (Tethys).
 
 .. list-table:: Wide angle camera: Minnaert exponent offset from ``CL1+CL2``
    :header-rows: 1

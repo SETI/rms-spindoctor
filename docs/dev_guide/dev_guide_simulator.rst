@@ -8008,7 +8008,7 @@ the pointing, and the record are in ``util/sim_realism/sim_realism_filter_survey
 The survey is run apart from the realism match. The library's cohort holds too few frames
 of most filters to split the exponents by filter. It does not hold a frame of either giant planet.
 
-**Which frames.**  The ``select`` step reads the summary tables and the index of each
+**Which frames.**  The ``select`` step reads the summary tables and the PDS3 index of each
 volume of the holdings and writes ``filter_photometry_frames.json``. It keeps at most 6
 moon frames for each camera and filter. It keeps at most 6 planet frames for each camera,
 filter, and planet. The moon frames are spread over the moons in turn and over phase. A moon
@@ -8042,8 +8042,10 @@ narrow-angle and wide-angle cameras are fitted apart.
 
 **Band contrast.**  The simulator draws bands as ``1 + A cos(w * lat + phi)`` times the body's
 shading, with ``lat`` the squashed latitude. The survey fits that form to the planet's lit pixels.
-The shading is a quadratic polynomial in the cosines of incidence and emission, so limb darkening
-does not count as bands. The fit solves the shading and the band factor together. It is repeated
+The shading is a quadratic polynomial in the cosines of incidence and emission. This approximates the
+separation of limb darkening from the bands. At a low wavenumber, limb darkening that the quadratic
+does not follow can enter the band amplitude (see :ref:`the band-fit limit in the simulator report <sim-realism-filter-band-limit>`). The fit
+solves the shading and the band factor together. It is repeated
 for each integer wavenumber ``w`` from 1 to 24. The wavenumbers 1 and 2 are a north-south trend and
 a pole-to-equator trend. A trial is skipped when its solver did not converge or when its band
 factor is not positive at every counted pixel. The renderer clamps a negative factor to zero, so
