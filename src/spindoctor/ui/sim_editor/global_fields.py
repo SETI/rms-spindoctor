@@ -67,6 +67,7 @@ GENERAL_KEYS = (
     'closest_planet',
     'time',
     'ring_epoch',
+    'camera_projection',
 )
 
 # The planets offered for closest_planet.
