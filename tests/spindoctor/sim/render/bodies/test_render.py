@@ -5,15 +5,22 @@ rough body's limb is the average of its drawings over the roughness's outline he
 """
 
 import math
+from dataclasses import replace
+from typing import Any
 
 import numpy as np
 import pytest
 from scipy.special import erfc
-from tests.spindoctor.sim.scenes import lit_body
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
+from spindoctor.sim.render.bodies import haze_geometry
 from spindoctor.sim.render.bodies import render as body_render
+from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
+from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.ellipsoid import EllipsoidGeometry
+from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayFloatType
 
 # A flat-lit sphere of radius 100 px whose limb crosses the middle row at u = 228.
@@ -167,3 +174,176 @@ def test_clear_ellipsoid_shape_caches_empties_the_shape_cache() -> None:
     assert body_render._render_ellipsoid_shape_cached.cache_info().currsize > 0
     body_render.clear_ellipsoid_shape_caches()
     assert body_render._render_ellipsoid_shape_cached.cache_info().currsize == 0
+
+
+def _view_of(
+    radius_px: float,
+    *,
+    mode: str,
+    focal_px: float,
+    axis_dv: float = 0.0,
+    axis_du: float = 0.0,
+    **keys: object,
+) -> BodyView | None:
+    """The view :func:`perspective_view` gives a sphere of ``radius_px``."""
+    body = lit_body(
+        {
+            'name': 'b',
+            'semi_a_px': radius_px,
+            'semi_b_px': radius_px,
+            'semi_c_px': radius_px,
+            **keys,
+        }
+    )
+    return body_render.perspective_view(
+        body,
+        mode=mode,  # type: ignore[arg-type]
+        focal_px=focal_px,
+        axis_dv=axis_dv,
+        axis_du=axis_du,
+        grid=RenderGrid((128, 128)),
+    )
+
+
+def test_auto_draws_a_small_narrow_angle_body_on_the_axis_orthographically() -> None:
+    """A 20 px body on the axis of a narrow-angle camera keeps the orthographic drawing."""
+    assert _view_of(20.0, mode='auto', focal_px=166746.0) is None
+
+
+def test_auto_draws_a_large_wide_angle_body_off_the_axis_in_perspective() -> None:
+    """An 89 px body 100 px off the axis of a wide-angle camera is drawn in perspective."""
+    view = _view_of(89.0, mode='auto', focal_px=8337.0, axis_dv=100.0)
+    assert view == BodyView(8337.0, 100.0, 0.0)
+
+
+def test_an_explicit_perspective_draws_a_narrow_angle_body_in_perspective() -> None:
+    """A scene that asks for perspective gets it for a body auto leaves orthographic."""
+    assert _view_of(20.0, mode='perspective', focal_px=166746.0) is not None
+
+
+def test_an_explicit_orthographic_overrides_a_body_auto_draws_in_perspective() -> None:
+    """A scene that asks for the orthographic drawing gets it for any body."""
+    assert _view_of(89.0, mode='orthographic', focal_px=8337.0, axis_dv=100.0) is None
+
+
+def test_the_cutoff_follows_the_bodys_anti_aliasing() -> None:
+    """A body drawn without supersampling needs a larger gap to switch to perspective."""
+    kwargs = {'mode': 'auto', 'focal_px': 16674.0}
+    assert _view_of(89.0, **kwargs) is not None  # type: ignore[arg-type]
+    assert _view_of(89.0, anti_aliasing=0.0, **kwargs) is None  # type: ignore[arg-type]
+
+
+def test_a_mesh_body_takes_the_scene_projection() -> None:
+    """A mesh body is drawn in perspective when the scene asks for it."""
+    view = _view_of(30.0, mode='perspective', focal_px=2000.0, shape_model='polyhedral_mesh')
+    assert view is not None
+
+
+def test_a_haze_body_reaches_the_cutoff_through_its_outer_edge() -> None:
+    """A thin haze shell enlarges the body's reach, so the bound counts its outer edge."""
+    plain = _view_of(60.0, mode='auto', focal_px=40000.0, axis_dv=50.0)
+    hazy = _view_of(
+        60.0,
+        mode='auto',
+        focal_px=40000.0,
+        axis_dv=50.0,
+        atmosphere={'scale_height_px': 40.0, 'tau_ref': 0.5, 'g': 0.3},
+    )
+    assert (plain is None) != (hazy is None)
+
+
+def _drawn_area(view: BodyView | None) -> int:
+    """The pixels a lit sphere covers when it is drawn through ``view``."""
+    img = np.zeros((128, 128))
+    body = replace(
+        lit_body(
+            {
+                'name': 'b',
+                'center_v': 64.0,
+                'center_u': 64.0,
+                'semi_a_px': 30.0,
+                'semi_b_px': 30.0,
+                'semi_c_px': 30.0,
+                'photometric_law': 'lommel_seeliger',
+            }
+        ),
+        view=view,
+    )
+    mask, _ = body_render.render_single_body(
+        img, body, 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
+    )
+    return int(np.sum(mask))
+
+
+def test_the_render_draws_a_near_camera_body_larger_than_a_far_one() -> None:
+    """A body seen from three radii away spans a larger angle than one seen from far away."""
+    assert _drawn_area(BodyView(90.0)) > _drawn_area(None)
+
+
+def test_a_far_camera_renders_the_orthographic_body() -> None:
+    """A camera at a very large distance draws the same pixels as the orthographic view."""
+    assert _drawn_area(BodyView(1.0e9, 20.0, 10.0)) == _drawn_area(None)
+
+
+def test_the_haze_radius_is_the_exact_closest_approach_of_each_line_of_sight() -> None:
+    """The haze's squared radius at a pixel is its line's closest approach, in body radii.
+
+    The line from the camera through a pixel passes the center of a sphere of radius R at
+    a distance of ``focal * sin(angle)`` from it, where the angle is the one between the
+    line and the line to the center, so the halo's center and its limb are the exact ones.
+    """
+    radius, size = 20.0, 96  # pixels
+    view = BodyView(150.0, 70.0, -30.0)
+    geometry = EllipsoidGeometry(radius, radius, radius, 1.0, 0.0)
+    box = haze_geometry.HazeBox.around(
+        (size, size),
+        center_v=size / 2.0,
+        center_u=size / 2.0,
+        geometry=geometry,
+        rotation_z=0.0,
+        semi_a_outline=radius,
+        e_outer=1.3,
+        illumination=illumination_vector(illumination_angle=0.0, phase_angle=0.5),
+        view=view,
+    )
+    assert box is not None
+    toward_center = np.array([view.axis_du, view.axis_dv, view.focal])
+    toward_center /= np.linalg.norm(toward_center)
+    ray = np.stack(
+        [
+            (view.axis_du + np.broadcast_to(box.u_ctr, box.e2.shape)) / view.focal,
+            (view.axis_dv + np.broadcast_to(box.v_ctr, box.e2.shape)) / view.focal,
+            np.ones(box.e2.shape),
+        ],
+        axis=-1,
+    )
+    ray /= np.linalg.norm(ray, axis=-1, keepdims=True)
+    exact = (view.focal * np.sqrt(1.0 - (ray @ toward_center) ** 2) / radius) ** 2
+    outside = exact > 1.0
+    np.testing.assert_allclose(box.e2[outside], exact[outside], rtol=1e-9)
+    np.testing.assert_array_equal(box.e2 < 1.0, ~outside)
+
+
+def _wac_scene(projection: str | None) -> dict[str, Any]:
+    """A wide-angle frame with a large sphere 100 px below its center."""
+    keys: dict[str, Any] = {} if projection is None else {'camera_projection': projection}
+    return frame_scene(
+        instrument='coiss_wac',
+        size=400,
+        bodies=[disc_body(300.0, 200.0, 80.0, range_km=1.0e6)],
+        **keys,
+    )
+
+
+def test_the_scene_projection_draws_the_wide_angle_body_in_perspective() -> None:
+    """A scene's ``perspective`` and its ``auto`` draw the large off-axis body the same way."""
+    auto, _ = render_scene(_wac_scene(None), source='test')
+    perspective, _ = render_scene(_wac_scene('perspective'), source='test')
+    np.testing.assert_array_equal(auto, perspective)
+
+
+def test_the_scene_projection_orthographic_moves_the_wide_angle_body() -> None:
+    """The orthographic drawing of the same body differs from the perspective drawing."""
+    orthographic, _ = render_scene(_wac_scene('orthographic'), source='test')
+    perspective, _ = render_scene(_wac_scene('perspective'), source='test')
+    assert not np.array_equal(orthographic, perspective)

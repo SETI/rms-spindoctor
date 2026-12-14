@@ -806,9 +806,16 @@ def test_ring_behind_the_halo_shows_through_attenuated() -> None:
 def test_ring_in_front_screens_the_halo() -> None:
     """A ring nearer than the body screens the halo glow behind it."""
     body = _compose_body(range_km=1.0e6)
-    both = _compose_scene(bodies=[body], ring_system=_compose_ring_system(5.0e5)).signal
-    ring_only = _compose_scene(ring_system=_compose_ring_system(5.0e5)).signal
-    body_only = _compose_scene(bodies=[body]).signal
+    # The ring's per-pixel depth, where it passes in front of the halo, is a perspective one.
+    both = _compose_scene(
+        bodies=[body],
+        ring_system=_compose_ring_system(5.0e5),
+        camera_projection='perspective',
+    ).signal
+    ring_only = _compose_scene(
+        ring_system=_compose_ring_system(5.0e5), camera_projection='perspective'
+    ).signal
+    body_only = _compose_scene(bodies=[body], camera_projection='perspective').signal
     # Full-coverage mid-band pixel: the ring transmits exp(-tau/mu). The ring is drawn in
     # perspective, so mu is that of the pixel's ray, within 1e-5 of sin 30 degrees.
     mu = ring_view_mu(

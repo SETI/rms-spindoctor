@@ -56,6 +56,7 @@ _BASE = frame_scene(
     star_catalog_scatter_px=0.4,
     star_smear=[1.5, -0.8],
     oversample=1,
+    camera_projection='perspective',
     bodies=[disc_body(30.0, 18.0, 6.0, range_km=1.0e6)],
     stars=[
         star_entry(

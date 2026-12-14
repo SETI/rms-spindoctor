@@ -702,7 +702,9 @@ def test_the_planet_shadow_darkens_a_moonlet_in_it() -> None:
 
 def _scene(**extra: Any) -> dict[str, Any]:
     """A minimal noiseless 96x96 scene."""
-    return validate_sim_params(frame_scene(size=96, seed=3, exposure_sec=1.0, **extra))
+    return validate_sim_params(
+        frame_scene(size=96, seed=3, exposure_sec=1.0, camera_projection='perspective', **extra)
+    )
 
 
 def _body_at_center(range_km: float) -> dict[str, Any]:

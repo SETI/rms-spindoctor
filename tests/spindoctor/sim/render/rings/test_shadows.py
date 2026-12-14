@@ -23,6 +23,8 @@ from spindoctor.sim.render.rings.shadows import (
     sun_direction,
     sun_for_ring_elevation,
 )
+from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.ellipsoid import project_ellipsoid
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_sight_rays,
@@ -149,24 +151,46 @@ def test_surface_point_lies_on_the_spheroid() -> None:
     assert float(radius[0]) == pytest.approx(1.0, abs=1e-12)
 
 
-def test_perspective_view_leaves_the_planet_drawn_orthographically() -> None:
-    """The planet's surface point under a pixel ignores the view's perspective.
+def test_an_orthographic_planet_view_finds_the_surface_along_parallel_lines() -> None:
+    """A planet drawn orthographically meets a pixel exactly where the drawn disc covers it."""
+    planet = Spheroid(equatorial_radius=40.0, polar_radius=40.0)
+    dv, du = np.meshgrid(np.arange(-50.0, 51.0), np.arange(-50.0, 51.0), indexing='ij')
+    _, _, _, hit = spheroid_sky_points(dv, du, projection=RingProjection(25.0, 30.0), planet=planet)
+    np.testing.assert_array_equal(hit, dv * dv + du * du <= 40.0 * 40.0)
 
-    The body renderer draws a sphere as a disc of its own radius about its center, whatever
-    the view the rings are drawn in, so a camera 90 px away and well off axis still finds
-    the surface exactly where the orthographic view does, and a pixel meets the planet
-    exactly when it lies inside the drawn disc.
+
+def test_a_perspective_planet_view_meets_the_surface_where_the_drawn_body_is() -> None:
+    """The planet's surface under a pixel is on the silhouette the body renderer draws.
+
+    The camera is 90 px from the planet and its center is well off the optical axis, so
+    the lines of sight over the planet differ plainly from parallel ones.  The body
+    renderer draws the same sphere through the same camera.
     """
     planet = Spheroid(equatorial_radius=40.0, polar_radius=40.0)
     view = RingProjection(25.0, 30.0, distance=90.0, axis_dv=40.0, axis_du=-10.0)
-    flat = RingProjection(25.0, 30.0)
     dv, du = np.meshgrid(np.arange(-50.0, 51.0), np.arange(-50.0, 51.0), indexing='ij')
-    seen = spheroid_sky_points(dv, du, projection=view, planet=planet)
-    drawn = spheroid_sky_points(dv, du, projection=flat, planet=planet)
-    for near, plain in zip(seen, drawn, strict=True):
-        np.testing.assert_array_equal(near, plain)
-    inside = dv * dv + du * du <= 40.0 * 40.0
-    np.testing.assert_array_equal(seen[3], inside)
+    _, _, _, hit = spheroid_sky_points(dv, du, projection=view, planet=planet)
+    drawn = project_ellipsoid(
+        (101, 101),
+        (50.5, 50.5),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(90.0, 40.0, -10.0),
+    )
+    np.testing.assert_array_equal(hit, drawn.ellipse_dist_sq < 1.0)
+
+
+def test_the_caster_looks_at_the_planet_through_the_planets_own_view() -> None:
+    """The caster's planet view is perspective when the planet is drawn in perspective."""
+    caster, _, _ = _perspective_band()
+    assert caster.planet_projection.perspective
+
+
+def test_the_caster_looks_at_an_orthographic_planet_along_parallel_lines() -> None:
+    """A planet drawn orthographically is seen along parallel lines, whatever the rings' view."""
+    caster, _ = _band_caster(opening_deg_obs=30.0, illumination=0.0, phase=40.0)
+    assert not caster.planet_projection.perspective
 
 
 def test_sun_behind_the_observer_stands_at_the_opening_angle_off_the_optical_axis() -> None:
@@ -227,6 +251,7 @@ def _perspective_band(**keys: Any) -> tuple[RingShadowCaster, RingProjection, di
     ones.
     """
     planet, _ = _band_planet()
+    planet = replace(planet, view=BodyView(90.0, 6.0, -12.0))
     band = {'inner': 28.0, 'outer': 46.0, 'tau': 0.5}
     view = RingProjection(35.0, 20.0, distance=90.0, axis_dv=6.0, axis_du=-12.0)
     feature = {

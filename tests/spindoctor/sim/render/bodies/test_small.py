@@ -48,7 +48,6 @@ from spindoctor.sim.render.optics.stage import apply_optics
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import RenderGrid, SimFrame, new_sim_frame
-from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.ellipsoid import supersampling_scale
 
 _SIZE = 32
@@ -171,7 +170,7 @@ def test_a_body_too_small_for_the_capped_fine_grid_is_a_point_mass_at_its_center
         return PlacedBody(light=light, coverage=BodyCoverage(box[0], box[1], np.zeros(image_shape)))
 
     placed = place_supersampled(
-        parse_body(disc_body(_CENTER_V, _CENTER_U, 0.05)),
+        lit_body(disc_body(_CENTER_V, _CENTER_U, 0.05)),
         center_v=_CENTER_V,
         center_u=_CENTER_U,
         reach_px=11_500.0,
@@ -378,6 +377,8 @@ def test_an_ellipsoid_long_along_the_line_of_sight_is_drawn_by_its_outline() -> 
                 'semi_c_px': 8.0 * scale,
             },
         )
+        # The large body is 3,200 px deep, which a perspective camera would foreshorten.
+        scene['camera_projection'] = 'orthographic'
         return float(np.sum(_frame(scene).signal))
 
     assert light(1.0, _SIZE) == pytest.approx(light(400.0, 2 * _SIZE) / 400.0**2, rel=0.02)

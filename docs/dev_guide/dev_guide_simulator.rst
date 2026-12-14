@@ -4562,9 +4562,9 @@ radial footprint, split at each edge, so a pixel 30% behind an opaque ringlet
 keeps 70% of its light. The optical depth includes the propeller lobes, and
 the rings lie in the ring plane: the height of an inclination mode is left out
 of the ray's crossing. The surface point under each pixel is found along
-the line parallel to the viewing axis, in perspective as in the orthographic
-projection, because the body renderer draws every body orthographically about its
-center, and the shadow falls on the surface that is drawn. The Sun's rays are parallel in
+the line that the planet's own view draws: from the camera when the planet is drawn in
+perspective, and parallel to the viewing axis when it is drawn orthographically about its
+center. The shadow then falls on the surface that is drawn. The Sun's rays are parallel in
 both projections, so the planet's shadow on the rings differs between them only in where
 each pixel's line of sight meets the ring plane, and the Sun is placed relative to the
 line of sight to the ring center, so its phase angle holds at the ring center. Rings seen exactly
@@ -5294,7 +5294,16 @@ sides project through the same view
 (:class:`~spindoctor.sim.shared.ring_projection.RingProjection`), so predicted
 edges land in projected positions by construction.
 
-A ring system with ``range_km`` is drawn in perspective: a pinhole camera at that range, with
+The scene's ``camera_projection`` is ``auto``, ``perspective``, or ``orthographic``, and it
+decides the drawing of every body, haze layer, mesh, and ring system alike. Under ``auto``
+each object is drawn in perspective when 1.6 times the closed-form gap ``R * (tan(theta)**2 +
+R / (2 * focal))`` between the two views reaches half of a fine pixel of its drawing, where
+``R`` is the object's largest reach, ``theta`` the angle of its center off the optical axis,
+and the fine pixel the anti-aliasing supersample. A body in perspective is seen by a pinhole
+camera one focal length from its center, and a ring system without ``range_km`` is always
+drawn orthographically.
+
+A ring system with ``range_km`` that is drawn in perspective is seen by a pinhole camera at that range, with
 its optical axis through the frame center and a focal length of ``1 / rad_per_px`` pixels,
 where ``rad_per_px`` is the frame's angular pixel scale, equal to ``km_per_pixel / range_km``
 for the system's km per pixel. A ring system without ``range_km`` is drawn orthographically:
