@@ -421,7 +421,7 @@ def test_a_gain_state_the_selected_mode_lacks_is_refused(
     _binned_mode_with_own_gain_states(monkeypatch)
     scene = frame_scene(detector={'binning': 2, 'gain_state': 0})
     clear_validation_cache()
-    with pytest.raises(SimSceneValidationError, match=r'available states: \[4, 5\]'):
+    with pytest.raises(SimSceneValidationError, match=r'Available states: \[4, 5\]\.'):
         validate_sim_params(scene)
 
 
@@ -705,7 +705,8 @@ def test_parse_body_refuses_an_unknown_key() -> None:
 def test_parse_body_refuses_an_explicit_null() -> None:
     """A body entry with a key set to null is refused, as it is inside a scene."""
     with pytest.raises(
-        SimSceneValidationError, match=r'probe: atmosphere is null; leave the key out'
+        SimSceneValidationError,
+        match=r'probe: atmosphere is null\. Leave the key out to take its default\.',
     ):
         parse_body({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None}, source='probe')
 
@@ -839,7 +840,8 @@ def test_instrument_defaults_refuses_null() -> None:
     scene = frame_scene(instrument='generic', artifacts={'instrument_defaults': None})
     with pytest.raises(
         SimSceneValidationError,
-        match=r'probe: artifacts\.instrument_defaults is null; leave the key out',
+        match=r'probe: artifacts\.instrument_defaults is null\. '
+        r'Leave the key out to take its default\.',
     ):
         parse_scene(scene, source='probe')
 
@@ -902,7 +904,9 @@ def test_a_refusal_by_a_dataclass_rule_carries_the_key_and_the_keys_it_reads() -
 def test_a_refusal_by_a_scene_rule_carries_the_key_and_the_keys_it_reads() -> None:
     """A binning the camera does not list gives the paths at fault and read."""
     scene = frame_scene(detector={'binning': 8})
-    with pytest.raises(SimSceneValidationError, match='not a cataloged readout') as caught:
+    with pytest.raises(
+        SimSceneValidationError, match='is not a readout mode listed for instrument'
+    ) as caught:
         parse_scene(scene, source='probe')
     issue = caught.value.issues[0]
     assert issue.path == 'detector.binning'

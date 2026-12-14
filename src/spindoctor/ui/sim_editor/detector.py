@@ -144,10 +144,10 @@ def noise_unused_keys(scene: Mapping[str, Any]) -> dict[str, str] | None:
         return None
     chain = resolved[1].detector_model
     read = NOISE_KEYS_READ[chain]
-    reason = f'This scene renders through the {chain} detector chain, which ignores this key.'
+    reason = f'This scene uses the {chain} detector model. That model ignores this key.'
     reasons = {path: reason for path in _NOISE_PATHS if path not in read}
     if resolved[1].data_units == 'raw_dn':
-        raw_reason = 'The renderer applies this residual only to a calibrated frame.'
+        raw_reason = 'The simulator applies this residual only to a calibrated frame.'
         for path in _CALIBRATION_RESIDUALS:
             reasons.setdefault(path, raw_reason)
     return reasons
@@ -214,21 +214,21 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
     for key, reader in QUANTIZATION_READERS.items():
         if quantization != reader:
             reasons[key] = (
-                f'Only the {reader} quantization reads this key, and this scene quantizes '
-                f'with {quantization}.'
+                f'Only the {reader} quantization reads this key. '
+                f'This scene quantizes with {quantization}.'
             )
     if not has_tables:
-        reasons['downlink_table'] = 'The camera lists no downlink tables.'
+        reasons['downlink_table'] = 'The camera does not list any downlink tables.'
     if not has_filters:
-        reasons['filter'] = 'The camera catalogs no filters.'
+        reasons['filter'] = 'The camera does not list any filters.'
     if chain not in EXPOSURE_REF_READERS:
         reasons['exposure_ref_sec'] = (
-            f'This scene renders through the {chain} detector chain, which ignores this key.'
+            f'This scene uses the {chain} detector model. That model ignores this key.'
         )
     if detector.get('filter') is not None:
         reasons['exposure_ref_sec'] = (
-            'The scene sets a filter, which derives the reference exposure; clear the filter '
-            'to set the exposure.'
+            'The scene sets a filter. The filter gives the reference exposure. '
+            'Clear the filter to set the exposure here.'
         )
     return reasons
 
@@ -285,7 +285,7 @@ def detector_unusable_choices(scene: Mapping[str, Any]) -> dict[str, dict[Any, s
         return {}
     if chain != 'vidicon':
         return {}
-    reason = 'The vidicon DN path has no binned readout.'
+    reason = 'Binned readout is not available with the vidicon detector model.'
     return {'binning': {binning: reason for binning in binnings if binning != 1}}
 
 

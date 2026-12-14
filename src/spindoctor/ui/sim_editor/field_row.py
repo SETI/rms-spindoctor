@@ -35,6 +35,7 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.ui.sim_editor.field_control import FieldControl, ListBox, NumberBox
 
 __all__ = [
+    'REFUSAL_PREFIX',
     'REFUSED_STYLE',
     'UNKNOWN',
     'FieldRow',
@@ -44,6 +45,9 @@ __all__ = [
     'refusal_reasons',
 ]
 
+
+#: The start of a tooltip that gives the validator's reason for refusing a value.
+REFUSAL_PREFIX = 'The scene is refused. '
 
 #: The style of a label or group title that belongs to a refused value.
 REFUSED_STYLE = 'color: #c62828; font-weight: bold;'
@@ -132,31 +136,31 @@ UNKNOWN: typing.Final = UnknownType.UNKNOWN
 # other key by the renderer.
 _UNKNOWN_NOTES = {
     'test': (
-        'The test of the navigated frame works this value out from the rest of the scene, '
-        'so the row is blank while the key is unset.'
+        'The navigation test works out this value from the rest of the scene. '
+        'The value is blank while the key is unset.'
     ),
     'render': (
-        'The renderer works this value out from the rest of the scene, so the row is blank '
-        'while the key is unset.'
+        'The simulator works out this value from the rest of the scene. '
+        'The value is blank while the key is unset.'
     ),
 }
 
 # The tooltip line of an unset row, while the scene is refused, whose value only the
 # renderer knows.
 _REFUSED_NOTE = (
-    'The scene is refused, so the renderer cannot say what it uses for this key and the row '
-    'is blank while the key is unset.  Checking the row lets you type a value; the key is '
-    'written once you do.'
+    'The scene is refused. The simulator cannot say which value it uses for this key. '
+    'The value is blank while the key is unset. Check the box to type a value. '
+    'The scene gets the key when you type one.'
 )
 
 # The tooltip line of a set row that waits for the operator to type its value.
-_AWAITING_NOTE = 'Type a value for {key}; the scene does not set the key until you do.'
+_AWAITING_NOTE = 'Type a value for {key}. The scene does not set the key until you do.'
 
 # The tooltip line of an unset row whose renderer's value lies outside the values the row
 # can write.
 _UNWRITABLE_NOTE = (
-    'The renderer uses {value} while the key is unset, which is outside the values this '
-    'row can write, so the row is blank while the key is unset.'
+    'The simulator uses {value} for {key} while the key is unset. '
+    'The value box cannot hold {value}. The value is blank.'
 )
 
 # The range of a value that a spin box can hold: a C int.
@@ -184,8 +188,8 @@ class FieldRow(QWidget):
         self.label = QLabel(f'{control.label}:')
         self.set_check = QCheckBox()
         self._set_tooltip = (
-            f'Set {control.key} in the scene. Unchecked, the key is left out of the scene, '
-            f'which gets {control.absent_text}.'
+            f'Check this box to set {control.key} in the scene. Unchecked, the scene leaves '
+            f'the key out. The scene then gets {control.absent_text}.'
         )
         if control.declaration.required:
             self._set_tooltip = f'The scene must set {control.key}.'
@@ -460,13 +464,13 @@ class FieldRow(QWidget):
             if self._refused:
                 blank = _REFUSED_NOTE
             elif self._unwritable is not None:
-                blank = _UNWRITABLE_NOTE.format(value=self._unwritable)
+                blank = _UNWRITABLE_NOTE.format(value=self._unwritable, key=self.control.key)
             else:
                 reader = 'test' if self.control.declaration.boundary == 'test' else 'render'
                 blank = _UNKNOWN_NOTES[reader]
             note = f'{blank}\n\n{note}'
         if self._refusal is not None:
-            note = f'Refused: {self._refusal}\n\n{note}'
+            note = f'{REFUSAL_PREFIX}{self._refusal}\n\n{note}'
         self.label.setToolTip(note + self.control.tooltip)
         self.editor.setToolTip(note + self.control.tooltip)
         self.set_check.setToolTip(note + self._set_tooltip)
@@ -547,7 +551,7 @@ class FieldRow(QWidget):
         for position, choice in enumerate(self._choices):
             reason = self._choice_reasons.get(choice)
             if reason is None and choice not in self._offered:
-                reason = 'The scene sets this value, and the camera does not list it.'
+                reason = 'The scene sets this value. It is not listed for the camera.'
             item = model.item(position)
             if item is not None:
                 item.setEnabled(reason is None)

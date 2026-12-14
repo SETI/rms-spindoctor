@@ -360,7 +360,7 @@ def test_the_reference_exposure_is_grayed_out_on_the_vidicon_chain(model: Any) -
     model._detector_panel.show_effective(model.sim_params)
     row = model._detector_panel.controls.rows['exposure_ref_sec']
     assert row.unavailable == (
-        'This scene renders through the vidicon detector chain, which ignores this key.'
+        'This scene uses the vidicon detector model. That model ignores this key.'
     )
 
 
@@ -483,7 +483,8 @@ def test_a_cross_field_refusal_shows_the_validators_message(model: Any) -> None:
     model._detector_panel.controls.rows['exposure_ref_sec'].set_check.setChecked(True)
     model.display.update_image()
     assert model._detector_panel.refusal.text() == (
-        'detector.filter: filter and exposure_ref_sec both set the signal scale; set one of them'
+        'detector.filter: filter and exposure_ref_sec both set the signal scale. '
+        'Set only one of them.'
     )
 
 
@@ -523,7 +524,7 @@ def _edit(model: Any, panel: str, key: str, text: str) -> None:
             {'quantization': 'sqrt_lut', 'downlink_table': 'table_12_to_8'},
             ('detector', 'quantization', 'exact'),
             'downlink_table',
-            'has no effect',
+            'is ignored. Only the sqrt_lut quantization reads it.',
             id='table-under-exact-quantization',
         ),
         pytest.param(
@@ -531,7 +532,7 @@ def _edit(model: Any, panel: str, key: str, text: str) -> None:
             {'gain_state': 3},
             ('general', 'instrument', 'nhlorri'),
             'gain_state',
-            'not cataloged',
+            'is not listed for instrument',
             id='gain-after-camera-switch',
         ),
         pytest.param(
@@ -539,7 +540,7 @@ def _edit(model: Any, panel: str, key: str, text: str) -> None:
             {'binning': 4},
             ('general', 'instrument', 'gossi'),
             'binning',
-            'not a cataloged readout mode',
+            'is not a readout mode listed for instrument',
             id='binning-after-camera-switch',
         ),
         pytest.param(
@@ -547,7 +548,7 @@ def _edit(model: Any, panel: str, key: str, text: str) -> None:
             {'binning': 2},
             ('detector', 'detector_model', 'vidicon'),
             'binning',
-            'no binned readout',
+            'The vidicon detector model does not read out binned frames.',
             id='binning-under-vidicon',
         ),
         pytest.param(
@@ -574,7 +575,7 @@ def test_a_refusal_marks_the_row_that_holds_the_refused_value(
     row = model._detector_panel.controls.rows[marked]
     assert row.label.styleSheet() != ''
     assert row.editor.isEnabled()
-    assert row.editor.toolTip().startswith('Refused: ')
+    assert row.editor.toolTip().startswith('The scene is refused. ')
     assert message in row.editor.toolTip()
     assert model.sim_params['detector'][marked] == detector[marked]
 
@@ -587,7 +588,7 @@ def test_a_camera_switch_marks_a_refused_row_and_switching_back_clears_it(model:
     assert row.label.styleSheet() != ''
     _edit(model, 'general', 'instrument', 'coiss_nac')
     assert row.label.styleSheet() == ''
-    assert 'Refused' not in row.editor.toolTip()
+    assert 'The scene is refused.' not in row.editor.toolTip()
 
 
 def test_the_binning_menu_grays_the_binnings_the_vidicon_model_cannot_read(model: Any) -> None:
@@ -598,7 +599,9 @@ def test_the_binning_menu_grays_the_binnings_the_vidicon_model_cannot_read(model
     assert items['1'].isEnabled()
     assert not items['2'].isEnabled()
     assert not items['4'].isEnabled()
-    assert 'no binned readout' in items['4'].toolTip()
+    assert items['4'].toolTip() == (
+        'Binned readout is not available with the vidicon detector model.'
+    )
 
 
 def test_the_binning_menu_grays_a_set_binning_the_camera_does_not_list(model: Any) -> None:

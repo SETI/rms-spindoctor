@@ -92,10 +92,10 @@ def check_body_names_unique(bodies: tuple[Body, ...], *, source: str) -> None:
                 raise SimSceneValidationError.for_key(
                     source,
                     f'bodies[{seen[effective]}] and bodies[{index}] share the '
-                    f'{side}effective name {effective!r} (names are case-insensitive and an '
-                    f'unnamed body defaults to its positional SIM-BODY-<n> name); '
-                    f'name-keyed truth records would collide, so give each body a '
-                    f'unique name',
+                    f'{side}effective name {effective!r}. Names are case-insensitive. '
+                    f'An unnamed body takes the name SIM-BODY-<n>, where <n> is its position. '
+                    f'Truth records are keyed by name, and a shared name would collide. '
+                    f'Give each body a unique name.',
                     at=f'bodies[{index}].name',
                     reads=[
                         f'bodies[{seen[effective]}].name',
@@ -131,8 +131,8 @@ def check_shape_attributes_named(bodies: tuple[Body, ...], *, source: str) -> No
             if (own is not None or overridden is not None) and not named:
                 raise SimSceneValidationError.for_key(
                     source,
-                    f'bodies[{index}].{key}: the navigator keys body-shape '
-                    f'attributes by the body name, so give the body a name',
+                    f'bodies[{index}].{key}: the navigator looks up body-shape '
+                    f'attributes by the body name. Give the body a name.',
                     at=f'bodies[{index}].{key}',
                     reads=[
                         f'bodies[{index}].{key}',
@@ -200,8 +200,8 @@ def check_model_atmosphere_filters(scene: Scene, *, source: str) -> None:
     if not has_passbands(instrument):
         raise SimSceneValidationError.for_key(
             source,
-            f"Titan's haze depends on wavelength, and sim instrument "
-            f'{instrument!r} has no passband table',
+            f"Titan's haze depends on wavelength. "
+            f'The camera {instrument!r} does not list a passband table.',
             at=hazy[0],
             reads=[*hazy, 'instrument'],
         )
@@ -215,8 +215,9 @@ def check_model_atmosphere_filters(scene: Scene, *, source: str) -> None:
         raise SimSceneValidationError.for_key(
             source,
             f"Titan's haze is not modeled in methane-band or methane-window "
-            f'filters, whose light methane absorbs or lets through to the surface; '
-            f'the scene uses {passband.filter_name!r}',
+            f'filters. Methane absorbs the light of a methane-band filter. '
+            f'The light of a methane-window filter reaches the surface. '
+            f'The scene uses {passband.filter_name!r}.',
             at='detector.filter',
             reads=['detector.filter', 'instrument', *hazy],
         )
@@ -224,9 +225,9 @@ def check_model_atmosphere_filters(scene: Scene, *, source: str) -> None:
     if in_bands > MAX_METHANE_BAND_FRACTION:
         raise SimSceneValidationError.for_key(
             source,
-            f"Titan's haze is not modeled where methane absorbs, and "
+            f"Titan's haze is not modeled where methane absorbs. "
             f'{in_bands:.0%} of the light of {passband.filter_name!r} falls in the cores of '
-            f'the methane bands',
+            f'the methane bands.',
             at='detector.filter',
             reads=['detector.filter', 'instrument', *hazy],
         )
@@ -235,8 +236,8 @@ def check_model_atmosphere_filters(scene: Scene, *, source: str) -> None:
         low, high = TITAN_HAZE_SPAN_NM
         raise SimSceneValidationError.for_key(
             source,
-            f"Titan's haze is modeled from {low:g} to {high:g} nm, and "
-            f'{outside:.0%} of the light of {passband.filter_name!r} lies outside that span',
+            f"Titan's haze is modeled from {low:g} to {high:g} nm. "
+            f'{outside:.0%} of the light of {passband.filter_name!r} lies outside that span.',
             at='detector.filter',
             reads=['detector.filter', 'instrument', *hazy],
         )

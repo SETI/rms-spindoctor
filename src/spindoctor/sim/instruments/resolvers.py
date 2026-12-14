@@ -385,8 +385,8 @@ def mode_unavailable_message(mode_name: str, instrument: str | None) -> str:
         if catalog.entry(name).artifact_modes.offers(mode_name)
     ]
     return (
-        f'artifact mode {mode_name!r} is not available for instrument {instrument!r}; '
-        f'available on: {available}'
+        f'artifact mode {mode_name!r} is not available for instrument {instrument!r}. '
+        f'It is available on: {available}.'
     )
 
 

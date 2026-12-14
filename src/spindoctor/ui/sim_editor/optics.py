@@ -115,17 +115,19 @@ def optics_unused_keys(scene: Mapping[str, Any]) -> dict[str, str] | None:
     psf = optics.psf if optics is not None else None
     if psf is not None and psf.match_navigator:
         for key in PSF_KERNEL_KEYS:
-            reasons[f'psf.{key}'] = "The navigator's PSF replaces the explicit kernel."
+            reasons[f'psf.{key}'] = (
+                "The scene uses the navigator's PSF. That PSF replaces this kernel key."
+            )
     stray = optics.stray_light if optics is not None else None
     model = DEFAULT_STRAY_LIGHT_MODEL if stray is None else declared_value(stray, 'model')
     if model == 'linear':
         for key in _CENTER_KEYS:
             reasons[f'stray_light.{key}'] = (
-                'Only the radial model reads this key, and this stray light is linear.'
+                'Only the radial model reads this key. This stray light is linear.'
             )
     else:
         reasons['stray_light.direction_deg'] = (
-            'Only the linear model reads this key, and this stray light is radial.'
+            'Only the linear model reads this key. This stray light is radial.'
         )
     return reasons
 

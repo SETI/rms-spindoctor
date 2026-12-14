@@ -124,8 +124,8 @@ def check_truth_echo(sim_params: Mapping[str, Any], *, source: str) -> None:
     if stale:
         raise SimSceneValidationError.for_key(
             source,
-            f"published_equals_truth lists {stale}, but instrument_config doesn't "
-            f'repeat those truth values; remove them from the list',
+            f'published_equals_truth lists {stale}. The instrument_config block does not '
+            f'repeat those truth values. Remove them from the list.',
             at='published_equals_truth',
             reads=['published_equals_truth', 'instrument_config', *stale],
         )

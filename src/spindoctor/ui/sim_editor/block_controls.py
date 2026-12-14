@@ -30,8 +30,9 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.sim.scene.declare import declaration_of, editor_label, scene_key
-from spindoctor.ui.sim_editor.field_control import FieldControl, field_control
+from spindoctor.ui.sim_editor.field_control import FieldControl, describe_key, field_control
 from spindoctor.ui.sim_editor.field_row import (
+    REFUSAL_PREFIX,
     UNKNOWN,
     FieldRow,
     UnknownType,
@@ -142,7 +143,7 @@ class BlockControls(QWidget):
             if entry is None and inner is None:
                 exceptions.append(key)
                 continue
-            tip = f'{key}: {declaration_of(item).description}'
+            tip = describe_key(editor_label(item), key, declaration_of(item).description)
             group = QGroupBox(editor_label(item))
             group.setToolTip(tip)
             if entry is not None:
@@ -166,7 +167,7 @@ class BlockControls(QWidget):
                 # A required key of an optional block cannot be unchecked while set, so a
                 # button leaves the whole block out of the scene.
                 remove = QPushButton('Remove block')
-                remove.setToolTip(f'Leave {key} out of the scene, clearing every key in it.')
+                remove.setToolTip(f'Remove {key} from the scene. This clears every key in it.')
                 remove.clicked.connect(lambda _checked=False, c=controls: self._remove_block(c))
                 group_layout.addWidget(remove)
             self._groups[key] = group
@@ -297,7 +298,9 @@ class BlockControls(QWidget):
             controls.mark_refused(inner)
             group = self._groups[key]
             group.setStyleSheet('' if reason is None else 'QGroupBox { color: #c62828; }')
-            group.setToolTip(self._group_tips[key] if reason is None else f'Refused: {reason}')
+            group.setToolTip(
+                self._group_tips[key] if reason is None else f'{REFUSAL_PREFIX}{reason}'
+            )
         for key, entries in self.lists.items():
             entries.mark_refused(key, reasons)
 
@@ -446,7 +449,7 @@ class EntryList(QWidget):
             entry = f'{key}[{number}]'
             reason = reasons.get(entry)
             group.setStyleSheet('' if reason is None else 'QGroupBox { color: #c62828; }')
-            group.setToolTip('' if reason is None else f'Refused: {reason}')
+            group.setToolTip('' if reason is None else f'{REFUSAL_PREFIX}{reason}')
             controls.mark_refused(inner_reasons(dict(reasons), entry))
 
     def _on_add(self) -> None:

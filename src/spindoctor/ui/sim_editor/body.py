@@ -224,7 +224,7 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
         named = (*HAZE_MODEL_KEYS, 'detached_px')
         _reasons(reasons, named, 'The named haze_model sets this key.', prefix='atmosphere.')
     if body.get('name') is None and override.get('name') is None:
-        unnamed = "The navigator reads this key by the body's name, so set the name first."
+        unnamed = "The navigator reads this key by the body's name. Set the name first."
         for prefix in ('', 'nav_override.'):
             _reasons(reasons, BODY_SHAPE_KEYS, unnamed, prefix=prefix)
     return reasons

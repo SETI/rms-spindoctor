@@ -143,7 +143,10 @@ def test_the_tooltip_says_what_an_unset_key_gets() -> None:
     """A control's tooltip gives the key's meaning and its value when unset."""
     control = _control('scale')
     assert control is not None
-    assert control.tooltip == "scale: A scale.\n\nWhen unset: the camera's value."
+    assert control.tooltip == (
+        'Scale\nKey: scale\n\nA scale.\n\n'
+        "When the scene leaves this key out, it gets the camera's value."
+    )
 
 
 @pytest.fixture
@@ -197,15 +200,15 @@ def test_an_unset_row_without_a_renderers_value_or_default_is_blank(
     assert _spin(controls, 'scale').text() == ''
 
 
-def test_a_blank_rows_tooltip_says_the_renderer_works_the_value_out(
+def test_a_blank_rows_tooltip_says_the_simulator_works_the_value_out(
     controls: BlockControls,
 ) -> None:
-    """The tooltip of a blank row says that the renderer works the value out."""
+    """The tooltip of a blank row says that the simulator works the value out."""
     controls.show_unset({})
     assert (
         _spin(controls, 'scale')
         .toolTip()
-        .startswith('The renderer works this value out from the rest of the scene')
+        .startswith('The simulator works out this value from the rest of the scene.')
     )
 
 
@@ -339,7 +342,10 @@ def test_a_label_reads_the_key_in_words_with_its_unit(block: type, name: str, la
 def test_a_row_label_keeps_the_key_in_its_tooltip(controls: BlockControls) -> None:
     """A row's label reads in words, and its tooltip starts with the scene key."""
     label = controls.rows['fraction'].label
-    assert (label.text(), label.toolTip().startswith('fraction: ')) == ('Fraction:', True)
+    assert (label.text(), label.toolTip().startswith('Fraction\nKey: fraction\n')) == (
+        'Fraction:',
+        True,
+    )
 
 
 def test_a_step_sets_a_numbers_decimals() -> None:
@@ -685,8 +691,13 @@ def test_a_refused_nested_block_is_marked_with_its_set_rows(controls: BlockContr
     controls.load({'inner': {'depth': 2.0}})
     controls.mark_refused({'inner': 'not for this body'})
     group = controls._groups['inner']
-    assert group.toolTip() == 'Refused: not for this body'
-    assert controls.nested['inner'].rows['depth'].label.toolTip().startswith('Refused: not for')
+    assert group.toolTip() == 'The scene is refused. not for this body'
+    assert (
+        controls.nested['inner']
+        .rows['depth']
+        .label.toolTip()
+        .startswith('The scene is refused. not for')
+    )
     assert controls.block() == {'inner': {'depth': 2.0}}
 
 
@@ -704,7 +715,7 @@ def test_the_refusal_reason_leads_the_tooltip_of_a_blank_row(controls: BlockCont
     controls.show_refused()
     row = controls.rows['scale']
     row.show_refusal_mark('required here')
-    assert row.label.toolTip().startswith('Refused: required here')
+    assert row.label.toolTip().startswith('The scene is refused. required here')
 
 
 def test_checking_a_choice_row_skips_an_unusable_default(qapp: QApplication) -> None:

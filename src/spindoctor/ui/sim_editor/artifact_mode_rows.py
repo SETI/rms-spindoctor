@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import QGroupBox, QVBoxLayout
 
 from spindoctor.sim.artifact_modes.params import ArtifactMode
 from spindoctor.ui.sim_editor.block_controls import BlockControls
+from spindoctor.ui.sim_editor.field_control import describe_key
 
 __all__ = ['ModePanel']
 
@@ -127,13 +128,13 @@ class ModePanel:
         if self._camera_default:
             title += ' (camera default)'
         self.group.setTitle(title)
-        tip = f'{self.mode.name}: {self.mode.summary}'
-        tip += f'\n\n{self.mode.activation}: {self.mode.activation_semantics}.'
+        tip = describe_key(self.mode.label, f'artifacts.{self.mode.name}', self.mode.summary)
+        tip += f'\n\nActivation key {self.mode.activation}: {self.mode.activation_semantics}.'
         if self._camera_default:
             tip += (
-                '\n\nThe camera detector artifacts turn this mode on. Each key set here '
-                f"replaces the camera's value for that key, and {self.mode.activation} 0 "
-                'turns the mode off.'
+                "\n\nThe camera's detector artifacts group turns this mode on. Each key you "
+                "set here replaces the camera's value for that key. Setting "
+                f'{self.mode.activation} to 0 turns the mode off.'
             )
         if self._reason is not None:
             tip = f'{self._reason}\n\n{tip}'

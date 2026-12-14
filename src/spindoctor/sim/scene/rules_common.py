@@ -37,7 +37,7 @@ def _refuse_nulls(value: Any, path: str, *, source: str) -> None:
             if item is None:
                 raise SimSceneValidationError.for_key(
                     source,
-                    f'{item_path} is null; leave the key out to take its default',
+                    f'{item_path} is null. Leave the key out to take its default.',
                     at=item_path,
                     reads=[item_path],
                 )
@@ -48,7 +48,7 @@ def _refuse_nulls(value: Any, path: str, *, source: str) -> None:
             if item is None:
                 raise SimSceneValidationError.for_key(
                     source,
-                    f'{item_path} is null; give the list entry a value or remove it',
+                    f'{item_path} is null. Give the list entry a value or remove it.',
                     at=item_path,
                     reads=[item_path],
                 )
