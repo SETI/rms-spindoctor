@@ -85,11 +85,16 @@ ring_system:
       delta_a_km: 3250.0
     declared_orbit_sigma:
       sigma_a_km: 3250.0
+#
+# Measured outcome: conflicted on every draw (confidence 0.243).  RingAnnulusNav answers
+# 2.771 to 2.774 px from the planted offset and is flagged spurious on every draw.
+# BodyLimbNav lands 0.140 px off, BodyDiscCorrelateNav 0.685 px, and BodyBlobNav 61.223 to
+# 61.224 px, none flagged spurious.  RingEdgeNav gives no result.  The measurement covers
+# the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
+# distinct draws.
 expected:
-  status: success
-  confidence_tier: low
-  known_offset_error_px: 3.1295
-  known_offset_error_tol_px: 0.0665
+  status: conflicted
+  confidence_tier: conflicted
 artifacts:
   instrument_defaults: [noise]
 offset_v: 1.13

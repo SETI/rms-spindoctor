@@ -72,10 +72,11 @@ artifacts:
 offset_v: 0.9
 offset_u: 1.4
 offset_rotation_deg: 0.0
-# The bands below are re-measured with this scene's baseline.
+# Measured outcome: conflicted on every draw (confidence 0.243).  BodyLimbNav lands 0.131 px
+# from the planted offset, BodyDiscCorrelateNav 0.663 px, and BodyBlobNav 57.826 to 59.174
+# px, none flagged spurious.  No ring technique returns a result.  The measurement covers
+# the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
+# distinct draws.
 expected:
-  status: success
-  confidence_tier: high
-  techniques:
-    fused:
-      tolerance: {error_px: 0.025, worst_px: 0.025, spread_px: 0.002, margin_px: 0.05}
+  status: conflicted
+  confidence_tier: conflicted

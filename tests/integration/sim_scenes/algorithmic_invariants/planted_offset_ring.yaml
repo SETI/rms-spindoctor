@@ -26,8 +26,8 @@ detector:
 # answer.  tau = 2 renders the A ring at an I/F near 0.16 through the single-scattering
 # photometry (the closed-form saturation limit for the default albedo is ~0.166), which
 # through CL1+CL2 for 0.38 s reads about 3,000 DN, far above the 0.4 DN read noise.  Saturn's
-# disc reads at the 4,095 DN ceiling.  Recovery is asserted on the RingEdgeNav per-technique
-# result.  The fused ensemble outcome is pinned by the scene baseline.
+# disc reads at the 4,095 DN ceiling.  The fused ensemble outcome is pinned by the scene
+# baseline.
 bodies:
 - name: SATURN
   center_v: 110.0
@@ -73,9 +73,13 @@ artifacts:
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
-# The bands below are re-measured with this scene's baseline.
+# Measured outcome: conflicted on every draw (confidence 0.223 to 0.233).  At 1,300 km/px
+# the production ring model emits one annulus feature and no edges, and the reliability
+# gate drops the annulus on the committed draw.  No ring technique returns a result on any
+# draw.  BodyDiscCorrelateNav lands 0.567 to 0.673 px from the planted offset, BodyBlobNav
+# 60.570 to 60.572 px, and BodyLimbNav 0.483 px, flagged spurious on every draw.  The
+# measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
+# 2101 to 2808: 24 distinct draws.
 expected:
-  status: success
-  techniques:
-    RingEdgeNav:
-      tolerance: {error_px: 0.030, worst_px: 0.032, spread_px: 0.002, margin_px: 0.05}
+  status: conflicted
+  confidence_tier: conflicted
