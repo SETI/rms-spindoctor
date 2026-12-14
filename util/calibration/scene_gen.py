@@ -60,6 +60,8 @@ import random
 from collections.abc import Callable
 from typing import Any
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+
 # The body families draw every body truth axis the renderer carries for
 # the body's shape model: a regular-moon ellipsoid draws the photometric
 # law, opposition surge, limb-relief field, and albedo texture (and, in
@@ -93,7 +95,7 @@ FAMILIES = (
 # body also carries the range at which the mean radius in km spans mean_radius_px (the mean
 # of its three drawn semi-axes), without which the sim blob feature reports
 # a zero irregularity factor.
-_NAC_RAD_PER_PX = math.radians(1.2376 / 3600.0)
+_NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
 """The angle one pixel of the Cassini narrow-angle camera spans, in radians."""
 _REGULAR_BODIES = ('MIMAS', 'ENCELADUS', 'TETHYS', 'DIONE', 'RHEA')
 _IRREGULAR_BODIES = ('HYPERION', 'PHOEBE', 'JANUS', 'EPIMETHEUS')
