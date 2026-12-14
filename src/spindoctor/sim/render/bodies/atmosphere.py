@@ -140,7 +140,7 @@ from spindoctor.sim.render.bodies.haze_scattering import (
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
-from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.body_view import BodyView, perspective_outline_px
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
     outline_semi_a,
@@ -458,6 +458,7 @@ def halo_reach(
     rotation_z: float,
     sub_observer_lat: float,
     phase_angle: float,
+    view: BodyView | None = None,
 ) -> tuple[float, float]:
     """How far a body's haze layer reaches from the body center along each image axis.
 
@@ -473,6 +474,9 @@ def halo_reach(
         rotation_z: In-plane rotation about the viewing axis, radians.
         sub_observer_lat: The sub-observer latitude, radians.
         phase_angle: Phase angle in radians.
+        view: The pinhole camera that sees the body, or None.  The reach is then the
+            radius of the circle that holds the outer ellipsoid's outline, its depth
+            included (:func:`~spindoctor.sim.shared.body_view.perspective_outline_px`).
 
     Returns:
         The reach along v and along u, in grid pixels.
@@ -482,6 +486,11 @@ def halo_reach(
     hg = _phase_factor(spec, phase_angle)
     multiple = _multiple_table(spec, phase_angle)
     e_outer = _outer_scale(spec, hg=hg, multiple=multiple, r_mean=0.5 * (semi_a + semi_b))
+    if view is not None:
+        radius = perspective_outline_px(
+            (e_outer * semi_a, e_outer * semi_b, e_outer * semi_c), view
+        )
+        return radius, radius
     reach_a = e_outer * outline_semi_a(semi_a, semi_c, sub_observer_lat)
     reach_b = e_outer * semi_b
     cos_rz = abs(math.cos(rotation_z))

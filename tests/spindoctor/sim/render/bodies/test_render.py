@@ -334,6 +334,83 @@ def test_the_haze_radius_is_the_exact_closest_approach_of_each_line_of_sight() -
     np.testing.assert_array_equal(box.e2 < 1.0, ~outside)
 
 
+def test_the_scaled_body_cosines_come_from_the_exact_line_of_sight_surface() -> None:
+    """The emission cosine on a scaled body is the ray cast's, at a camera off the axis.
+
+    A line from the camera through a pixel meets the sphere scaled by 1.25 where the ray
+    cast puts it, and the normal there has the component toward the camera that the box
+    returns.  Dividing the sphere's own coordinates by the scale does not give it.
+    """
+    radius, size, scale = 20.0, 96, 1.25  # pixels
+    view = BodyView(150.0, 70.0, -30.0)
+    geometry = EllipsoidGeometry(radius, radius, radius, 1.0, 0.0)
+    box = haze_geometry.HazeBox.around(
+        (size, size),
+        center_v=size / 2.0,
+        center_u=size / 2.0,
+        geometry=geometry,
+        rotation_z=0.0,
+        semi_a_outline=radius,
+        e_outer=1.3,
+        illumination=illumination_vector(illumination_angle=0.0, phase_angle=0.5),
+        view=view,
+    )
+    assert box is not None
+    sight = np.array([view.axis_du, view.axis_dv, view.focal])
+    sight /= np.linalg.norm(sight)
+    center = view.focal * sight
+    pixels = np.ones(box.e2.shape, dtype=bool)
+    v_px, u_px = box.centered(pixels)
+    rays = np.stack(
+        [
+            (view.axis_du + u_px) / view.focal,
+            (view.axis_dv + v_px) / view.focal,
+            np.ones_like(u_px),
+        ],
+        axis=-1,
+    )
+    rays /= np.linalg.norm(rays, axis=-1, keepdims=True)
+    along = rays @ center
+    miss_sq = center @ center - along**2
+    scaled_radius = radius * scale
+    hits = miss_sq < scaled_radius**2
+    nearer = along - np.sqrt(np.maximum(scaled_radius**2 - miss_sq, 0.0))
+    normal = (rays * nearer[:, None] - center) / scaled_radius
+    exact = -(normal @ sight)
+    emission, _incidence = box.incidence(pixels, scale)
+    assert bool(np.any(hits))
+    np.testing.assert_allclose(emission[hits], exact[hits], atol=1e-9)
+
+
+def test_the_haze_box_holds_every_pixel_of_a_long_body_seen_from_a_near_camera() -> None:
+    """The box bounds the outer ellipsoid, its depth axis included, not each width alone.
+
+    The body is 100 px deep and 20 px wide, and the camera stands 150 px away.  A line of
+    sight 40 px from the center passes inside the outer shell, whose radius is 1.3 body
+    radii.  The shell's width is only 26 px.
+    """
+    size, e_outer = 400, 1.3
+    view = BodyView(150.0)
+    geometry = EllipsoidGeometry(20.0, 20.0, 100.0, 1.0, 0.0)
+    keywords: dict[str, Any] = {
+        'center_v': size / 2.0,
+        'center_u': size / 2.0,
+        'geometry': geometry,
+        'rotation_z': 0.0,
+        'semi_a_outline': 20.0,
+        'e_outer': e_outer,
+        'illumination': illumination_vector(illumination_angle=0.0, phase_angle=0.5),
+        'view': view,
+    }
+    box = haze_geometry.HazeBox.around((size, size), **keywords)
+    whole = haze_geometry.HazeBox(slice(0, size), slice(0, size), **keywords)
+    assert box is not None
+    inside = whole.e2 <= e_outer**2
+    in_box = np.zeros(inside.shape, dtype=bool)
+    in_box[box.rows, box.cols] = True
+    assert bool(np.all(in_box[inside]))
+
+
 def _wac_scene(projection: str | None) -> dict[str, Any]:
     """A wide-angle frame with a large sphere 100 px below its center."""
     keys: dict[str, Any] = {} if projection is None else {'camera_projection': projection}

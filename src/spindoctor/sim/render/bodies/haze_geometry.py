@@ -11,7 +11,13 @@ from typing import cast
 import numpy as np
 
 from spindoctor.sim.render.bodies.haze import latitude_sine
-from spindoctor.sim.shared.body_view import BodyView, perspective_reach_px, view_sight
+from spindoctor.sim.shared.body_view import (
+    BodyView,
+    perspective_outline_px,
+    perspective_reach_px,
+    view_sight,
+    view_sight_points,
+)
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
     surface_normals,
@@ -219,6 +225,7 @@ def scaled_body_cosines(
     illum_v: float,
     illum_u: float,
     illum_z: float,
+    scaled_sight: tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType] | None = None,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """The emission and incidence cosines on the body scaled by ``scale``.
 
@@ -241,23 +248,31 @@ def scaled_body_cosines(
         illum_v: V component of the unit illumination direction.
         illum_u: U component of the unit illumination direction.
         illum_z: Z component of the unit illumination direction.
+        scaled_sight: The coordinates and squared outline distance of the line of sight
+            through each pixel on the scaled body, from
+            :func:`~spindoctor.sim.shared.body_view.view_sight_points`, or None in the
+            orthographic view, where they are the body's own divided by the scale.
 
     Returns:
         ``(cos(emission), cos(incidence))`` per pixel, as new arrays.
     """
     scale_px = np.asarray(scale, dtype=np.float64)
-    e2_scaled = e2 / (scale_px * scale_px)
+    v_scaled: NDArrayFloatType
+    u_scaled: NDArrayFloatType
+    e2_scaled: NDArrayFloatType
+    if scaled_sight is None:
+        e2_scaled = e2 / (scale_px * scale_px)
+        v_scaled = v_rot / scale_px
+        u_scaled = u_rot / scale_px
+    else:
+        v_scaled, u_scaled, e2_scaled = scaled_sight
     on_disc = e2_scaled < 1.0
     if not on_disc.any():
         return np.zeros_like(e2_scaled), limb_incidence.copy()
     everywhere = bool(on_disc.all())
-    if scale_px.ndim and not everywhere:
-        scale_on = scale_px[on_disc]
-    else:
-        scale_on = scale_px
     disc_mu, disc_mu0 = disc_cosines(
-        (v_rot if everywhere else v_rot[on_disc]) / scale_on,
-        (u_rot if everywhere else u_rot[on_disc]) / scale_on,
+        v_scaled if everywhere else v_scaled[on_disc],
+        u_scaled if everywhere else u_scaled[on_disc],
         e2_scaled if everywhere else e2_scaled[on_disc],
         geometry=geometry,
         cos_rz=cos_rz,
@@ -340,6 +355,7 @@ class HazeBox:
         self.sin_rz = math.sin(rotation_z)
         self.e_outer = e_outer
         self.illumination = illumination
+        self.view = view
         self.v_rot: NDArrayFloatType
         self.u_rot: NDArrayFloatType
         self.e2: NDArrayFloatType
@@ -392,17 +408,27 @@ class HazeBox:
         """
         reach_a = e_outer * semi_a_outline
         reach_b = e_outer * geometry.semi_b
+        cos_rz = math.cos(rotation_z)
+        sin_rz = math.sin(rotation_z)
         if view is not None:
-            reach_a = perspective_reach_px(reach_a, view)
-            reach_b = perspective_reach_px(reach_b, view)
+            # The camera sees the whole outer ellipsoid, its depth included.  The box is the
+            # circle that holds it, whatever the body's rotation.
+            outer = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
+            reach_a = reach_b = perspective_reach_px(
+                perspective_outline_px(
+                    (e_outer * outer[0], e_outer * outer[1], e_outer * outer[2]), view
+                ),
+                view,
+            )
+            cos_rz, sin_rz = 1.0, 0.0
         box = band_bbox(
             shape,
             center_v=center_v,
             center_u=center_u,
             reach_a=reach_a,
             reach_b=reach_b,
-            cos_rz=math.cos(rotation_z),
-            sin_rz=math.sin(rotation_z),
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
         )
         if box is None:
             return None
@@ -476,6 +502,20 @@ class HazeBox:
             The emission and incidence cosines, in the pixels' array order.
         """
         v_rot_px, u_rot_px, e2_px, limb_mu0 = self.gather(pixels)
+        scaled_sight = None
+        if self.view is not None and not (np.ndim(scale) == 0 and scale == 1.0):
+            # In perspective the scaled body's point under a pixel is not the body's point
+            # divided by the scale.  The line of sight meets the scaled body itself.
+            v_px, u_px = self.centered(pixels)
+            scaled_sight = view_sight_points(
+                v_px,
+                u_px,
+                view=self.view,
+                geometry=self.geometry,
+                cos_rz=self.cos_rz,
+                sin_rz=self.sin_rz,
+                scale=scale,
+            )
         return scaled_body_cosines(
             v_rot_px,
             u_rot_px,
@@ -488,4 +528,5 @@ class HazeBox:
             illum_v=self.illumination[0],
             illum_u=self.illumination[1],
             illum_z=self.illumination[2],
+            scaled_sight=scaled_sight,
         )

@@ -967,6 +967,7 @@ def _ellipsoid_reach(
             rotation_z=rotation_z,
             sub_observer_lat=sub_observer_lat,
             phase_angle=math.radians(body.phase_angle),
+            view=body.view,
         )
         reach_v = max(reach_v, halo_v)
         reach_u = max(reach_u, halo_u)

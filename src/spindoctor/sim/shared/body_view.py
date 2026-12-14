@@ -30,15 +30,21 @@ if TYPE_CHECKING:
 
 __all__ = [
     'PERSPECTIVE_SAFETY_FACTOR',
+    'WHOLE_GRID_PX',
     'BodyView',
     'CameraProjection',
     'perspective_cutoff_px',
     'perspective_gap_bound_px',
+    'perspective_outline_px',
     'perspective_reach_px',
     'uses_perspective',
     'view_project',
     'view_sight',
+    'view_sight_points',
 ]
+
+#: A reach that no grid is larger than, for a body whose outline the camera does not bound.
+WHOLE_GRID_PX = 1.0e9
 
 # Grid rows worked at a time.  A strip's temporaries stay small on a large grid.
 _STRIP_ROWS = 128
@@ -133,6 +139,30 @@ def perspective_reach_px(reach_px: float, view: BodyView) -> float:
     return reach_px * stretch + 2.0 * perspective_gap_bound_px(
         reach_px, offset_px=offset, focal_px=view.focal
     )
+
+
+def perspective_outline_px(semi_axes_px: tuple[float, float, float], view: BodyView) -> float:
+    """The radius of a circle about a body's center that holds its outline in the view.
+
+    The view's camera stands ``focal`` pixels from the body's center.  Every line of sight
+    that touches the body's bounding sphere, of the largest semi-axis ``R``, meets the
+    plane through the center at most ``R / sqrt(1 - (R / focal)**2)`` from it.  The
+    bounding sphere holds the body whatever its orientation.  The circle therefore holds
+    the outline of an ellipsoid whose depth semi-axis is the longest.
+
+    Parameters:
+        semi_axes_px: The body's three semi-axes, in pixels.
+        view: The camera.
+
+    Returns:
+        The radius, in pixels.  A camera that stands inside the bounding sphere sees no
+        bounded outline, and the radius is then :data:`WHOLE_GRID_PX`.
+    """
+    longest = max(semi_axes_px)
+    ratio = longest / view.focal
+    if ratio >= 1.0:
+        return WHOLE_GRID_PX
+    return min(longest / math.sqrt(1.0 - ratio * ratio), WHOLE_GRID_PX)
 
 
 def perspective_cutoff_px(supersampling: int) -> float:
@@ -254,6 +284,90 @@ def view_sight(
         ``(v_rot, u_rot, ellipse_dist_sq)`` on the grid the axes span, in the form
         that :func:`project_ellipsoid` returns them.
     """
+    shape = (v_axis.shape[0], u_axis.shape[0])
+    v_eff = np.empty(shape)
+    u_eff = np.empty(shape)
+    dist_sq = np.empty(shape)
+    du_row = (view.axis_du + u_axis)[np.newaxis, :]
+    for start in range(0, shape[0], _STRIP_ROWS):
+        rows = slice(start, start + _STRIP_ROWS)
+        dv_col = (view.axis_dv + v_axis[rows])[:, np.newaxis]
+        v_eff[rows], u_eff[rows], dist_sq[rows] = _sight_block(
+            dv_col, du_row, view=view, geometry=geometry, cos_rz=cos_rz, sin_rz=sin_rz
+        )
+    return v_eff, u_eff, dist_sq
+
+
+def view_sight_points(
+    v_px: NDArrayFloatType,
+    u_px: NDArrayFloatType,
+    *,
+    view: BodyView,
+    geometry: EllipsoidGeometry,
+    cos_rz: float,
+    sin_rz: float,
+    scale: float | NDArrayFloatType = 1.0,
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+    """Where the lines of sight of some pixels meet a scaled copy of the ellipsoid.
+
+    A scaled copy of the ellipsoid, seen from the camera, is the ellipsoid itself seen
+    from a camera whose distance from the center is divided by the scale and whose lines
+    of sight are the same.  The coordinates returned are the ellipsoid's own, so
+    dividing a pixel's offset by the scale does not give them in perspective, where it
+    does in the orthographic view.  Each is the orthographic coordinate of the point on
+    the unscaled ellipsoid with the surface normal of the scaled one at the pixel, in the
+    form :func:`view_sight` returns.
+
+    Parameters:
+        v_px: Each pixel's v relative to the body center, before rotation, in pixels.
+        u_px: Each pixel's u relative to the body center, the same shape as ``v_px``.
+        view: The camera.
+        geometry: The ellipsoid's shape and orientation, in the pixels' units.
+        cos_rz: Cosine of the in-plane rotation.
+        sin_rz: Sine of the in-plane rotation.
+        scale: The size of the scaled ellipsoid relative to the ellipsoid, one value or
+            one per pixel.
+
+    Returns:
+        ``(v_rot, u_rot, ellipse_dist_sq)``, each of the shape of ``v_px``, in the form
+        that :func:`view_sight` returns them.
+    """
+    return _sight_block(
+        view.axis_dv + v_px,
+        view.axis_du + u_px,
+        view=view,
+        geometry=geometry,
+        cos_rz=cos_rz,
+        sin_rz=sin_rz,
+        camera_scale=1.0 / np.asarray(scale, dtype=np.float64),
+    )
+
+
+def _sight_block(
+    dv: NDArrayFloatType,
+    du: NDArrayFloatType,
+    *,
+    view: BodyView,
+    geometry: EllipsoidGeometry,
+    cos_rz: float,
+    sin_rz: float,
+    camera_scale: float | NDArrayFloatType = 1.0,
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+    """The sight of a block of pixels, whose offsets from the optical axis broadcast.
+
+    Parameters:
+        dv: Each pixel's v minus the optical axis's v, in pixels.
+        du: Each pixel's u minus the optical axis's u, in pixels.
+        view: The camera.
+        geometry: The ellipsoid's shape and orientation.
+        cos_rz: Cosine of the in-plane rotation.
+        sin_rz: Sine of the in-plane rotation.
+        camera_scale: A factor on the camera's distance from the ellipsoid's center,
+            which leaves the lines of sight alone.
+
+    Returns:
+        ``(v_rot, u_rot, ellipse_dist_sq)`` of the block, as :func:`view_sight` returns.
+    """
     e1, e2, toward = _view_axes(view, cos_rz, sin_rz)
     semi = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
     semi_a_outline = (
@@ -265,47 +379,36 @@ def view_sight(
     )
     # The camera's position, in the body frame and divided by the semi-axes.
     cam_x, _cam_y, cam_z = geometry.to_body(0.0, 0.0, view.focal)
-    on_x = cam_x / semi[0]
-    on_z = cam_z / semi[2]
-    shape = (v_axis.shape[0], u_axis.shape[0])
-    v_eff = np.empty(shape)
-    u_eff = np.empty(shape)
-    dist_sq = np.empty(shape)
-    du_row = ((view.axis_du + u_axis) / view.focal)[np.newaxis, :]
-    for start in range(0, shape[0], _STRIP_ROWS):
-        rows = slice(start, start + _STRIP_ROWS)
-        dv_col = ((view.axis_dv + v_axis[rows]) / view.focal)[:, np.newaxis]
-        d_first = e1[0] * du_row + e1[1] * dv_col + e1[2]
-        d_second = e2[0] * du_row + e2[1] * dv_col + e2[2]
-        d_toward = toward[0] * du_row + toward[1] * dv_col + toward[2]
-        bx, by, bz = geometry.to_body(d_first, d_second, d_toward)
-        dx = bx / semi[0]
-        dy = by / semi[1]
-        dz = bz / semi[2]
-        along_sq = dx * dx + dy * dy + dz * dz
-        cross_x = -on_z * dy
-        cross_y = on_z * dx - on_x * dz
-        cross_z = on_x * dy
-        miss_sq = (cross_x**2 + cross_y**2 + cross_z**2) / along_sq
-        closest_x = (dy * cross_z - dz * cross_y) / along_sq
-        closest_y = (dz * cross_x - dx * cross_z) / along_sq
-        closest_z = (dx * cross_y - dy * cross_x) / along_sq
-        back = np.sqrt(np.maximum(0.0, 1.0 - miss_sq) / along_sq)
-        norm = np.sqrt(np.maximum(1.0, miss_sq))
-        point_x = (closest_x - back * dx) / norm * semi[0]
-        point_y = (closest_y - back * dy) / norm * semi[1]
-        point_z = (closest_z - back * dz) / norm * semi[2]
-        first, second, _toward = geometry.to_view(point_x, point_y, point_z)
-        outline_sq = (first / semi_a_outline) ** 2 + (second / geometry.semi_b) ** 2
-        hit = miss_sq <= 1.0
-        # A miss moves out along the outline to its closest approach's normalized distance.
-        out = np.where(
-            hit, 1.0, np.sqrt(miss_sq / np.maximum(outline_sq, np.finfo(np.float64).tiny))
-        )
-        v_eff[rows] = first * out
-        u_eff[rows] = second * out
-        dist_sq[rows] = np.where(hit, outline_sq, miss_sq)
-    return v_eff, u_eff, dist_sq
+    on_x = cam_x / semi[0] * camera_scale
+    on_z = cam_z / semi[2] * camera_scale
+    du_f = du / view.focal
+    dv_f = dv / view.focal
+    d_first = e1[0] * du_f + e1[1] * dv_f + e1[2]
+    d_second = e2[0] * du_f + e2[1] * dv_f + e2[2]
+    d_toward = toward[0] * du_f + toward[1] * dv_f + toward[2]
+    bx, by, bz = geometry.to_body(d_first, d_second, d_toward)
+    dx = bx / semi[0]
+    dy = by / semi[1]
+    dz = bz / semi[2]
+    along_sq = dx * dx + dy * dy + dz * dz
+    cross_x = -on_z * dy
+    cross_y = on_z * dx - on_x * dz
+    cross_z = on_x * dy
+    miss_sq = (cross_x**2 + cross_y**2 + cross_z**2) / along_sq
+    closest_x = (dy * cross_z - dz * cross_y) / along_sq
+    closest_y = (dz * cross_x - dx * cross_z) / along_sq
+    closest_z = (dx * cross_y - dy * cross_x) / along_sq
+    back = np.sqrt(np.maximum(0.0, 1.0 - miss_sq) / along_sq)
+    norm = np.sqrt(np.maximum(1.0, miss_sq))
+    point_x = (closest_x - back * dx) / norm * semi[0]
+    point_y = (closest_y - back * dy) / norm * semi[1]
+    point_z = (closest_z - back * dz) / norm * semi[2]
+    first, second, _toward = geometry.to_view(point_x, point_y, point_z)
+    outline_sq = (first / semi_a_outline) ** 2 + (second / geometry.semi_b) ** 2
+    hit = miss_sq <= 1.0
+    # A miss moves out along the outline to its closest approach's normalized distance.
+    out = np.where(hit, 1.0, np.sqrt(miss_sq / np.maximum(outline_sq, np.finfo(np.float64).tiny)))
+    return first * out, second * out, np.where(hit, outline_sq, miss_sq)
 
 
 def view_project(
