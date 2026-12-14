@@ -129,6 +129,14 @@ def test_apply_draw_sets_the_random_seed() -> None:
     assert drawn[0][1]['random_seed'] == 202
 
 
+def test_apply_draw_leaves_out_the_scene_expected_block() -> None:
+    """A seeded copy drops ``expected``, which describes the scene's own draw."""
+    steps: list[tuple[float, dict[str, object]]] = [(0.5, {'expected': {'status': 'success'}})]
+    drawn = apply_draw(steps, SweepDraw('noise_seed', 2101))
+    assert 'expected' not in drawn[0][1]
+    assert 'expected' in steps[0][1]
+
+
 def test_apply_draw_of_the_committed_draw_changes_nothing() -> None:
     """The committed draw leaves each step's seeds as authored."""
     steps: list[tuple[float, dict[str, object]]] = [(0.5, {'random_seed': 7})]

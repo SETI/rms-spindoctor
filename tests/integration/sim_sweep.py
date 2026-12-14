@@ -438,11 +438,15 @@ def apply_draw(
 
     Returns:
         New steps, with ``random_seed`` or ``noise_seed`` set on a copy of each step's
-        params.
+        params. The copy leaves out the ``expected`` block, which describes the scene's own
+        draw.
     """
     if draw.seed is None:
         return list(steps)
-    return [(value, {**params, draw.key: draw.seed}) for value, params in steps]
+    return [
+        (value, {**{k: v for k, v in params.items() if k != 'expected'}, draw.key: draw.seed})
+        for value, params in steps
+    ]
 
 
 def run_sweep(spec: SweepSpec, *, draw: SweepDraw | None = None) -> list[SweepRow]:
