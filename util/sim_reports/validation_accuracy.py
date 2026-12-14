@@ -58,7 +58,7 @@ RECORD_FORMAT = 1
 """The version of the record layout."""
 
 KINDS = ('star field', 'resolved disc', 'ring', 'other')
-"""The kinds of content, in the order the tables list them."""
+"""The kinds of content, in the order that the tables list them."""
 
 Navigator = Callable[[dict[str, Any]], NavResult]
 """A function that navigates a validated scene mapping and returns the fused result."""
@@ -99,7 +99,7 @@ class ValidationRecord:
     Parameters:
         commit: The git commit the record was made at.
         dirty: Whether the working tree differed from that commit.
-        draws: The draws the record covers, a leading part of ``SWEEP_DRAWS``.
+        draws: The draws that the record covers, a leading part of ``SWEEP_DRAWS``.
         scenes: The measurements of each scene, by scene name.
     """
 

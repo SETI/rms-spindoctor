@@ -223,7 +223,7 @@ def test_load_record_refuses_a_scene_with_a_missing_draw(tmp_path: Path) -> None
 
 
 def test_kind_summary_takes_the_median_the_worst_and_the_missing_count() -> None:
-    """The worst error names its scene, and a pair without an offset is counted."""
+    """The worst error carries its scene. A pair without an offset is counted."""
     scenes = {
         'near': _scene(errors=(0.1, 0.2, 0.3)),
         'far': _scene(errors=(0.4, None, 0.6)),
@@ -307,7 +307,7 @@ def test_the_table_command_prints_the_tables_of_a_record(
 def test_the_record_command_refuses_a_scene_name_that_matches_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An ``--only`` list without a validation scene writes nothing and fails."""
+    """An ``--only`` list without a validation scene fails before writing a record."""
     out = tmp_path / 'record.json'
     assert va.main(['record', str(out), '--only', 'no_such_scene']) == 1
     assert 'No validation scene matches the request' in capsys.readouterr().err
