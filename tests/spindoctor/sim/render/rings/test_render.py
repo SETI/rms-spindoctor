@@ -852,6 +852,26 @@ def test_a_ranged_ring_system_forced_orthographic_is_drawn_as_one_without_a_rang
     assert not np.array_equal(orthographic, perspective)
 
 
+def test_the_auto_cutoff_of_a_ring_system_follows_the_render_grid() -> None:
+    """A finer render grid places an edge more finely and switches the same ring system.
+
+    The system's edge lies about 32 px out and the camera stands 10000 px away.  The gap
+    between the two views is under the cutoff of a grid 4 times finer than the detector
+    and over the cutoff of one 8 times finer.
+    """
+    near = {'sky_pixel_scale_arcsec': 20.6265}
+    system = _system([_ringlet(30.0, 4.0, 1.0)], b_obs=35.0, node=10.0, range_km=1.0e6)
+
+    def drawn(mode: str, oversample: int) -> NDArrayFloatType:
+        scene = _scene(
+            ring_system=system, detector=near, camera_projection=mode, oversample=oversample
+        )
+        return render_scene(scene)[0]
+
+    np.testing.assert_array_equal(drawn('auto', 4), drawn('orthographic', 4))
+    np.testing.assert_array_equal(drawn('auto', 8), drawn('perspective', 8))
+
+
 def test_oversampled_interior_matches_detector_grid_render() -> None:
     """The band interior is grid-independent; only the AA edges differ."""
     ring_system = _system([_ringlet(16.0, 10.0, 1.0)], b_obs=35.0, node=10.0)

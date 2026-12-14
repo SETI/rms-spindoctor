@@ -483,7 +483,7 @@ def _place_ring_system(
         ),
         offset_px=grid.to_detector(math.hypot(axis_dv, axis_du)),
         focal_px=focal_det,
-        supersampling=supersampling_scale(DEFAULT_ANTI_ALIASING),
+        supersampling=max(supersampling_scale(DEFAULT_ANTI_ALIASING), grid.factor),
     )
     if in_perspective:
         projection = RingProjection(
