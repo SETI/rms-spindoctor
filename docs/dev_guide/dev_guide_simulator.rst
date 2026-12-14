@@ -4391,10 +4391,26 @@ The inclination enters in two places.
 
 Each feature is drawn at its own inclination. A thick F ring in a scene with the main
 rings draws a thick line. The main rings keep the thin line of their own thickness,
-including where the two lines cross. The renderer does not draw the extra width that
-a feature's thickness adds to its own radial extent at an opening angle above the
-inclination, where it is far smaller than a pixel at any scale a frame has (a thickness
-of 100 m seen at one degree widens an edge by 6 km).
+including where the two lines cross.
+
+A ringlet that has a thickness is drawn as a ribbon while the observer is close to the
+ring plane. The test is :math:`|\sin B| \le 2 \, \text{inclination}`, which is
+:math:`R |\sin B| \le H`: the far arm of the largest ring lies within one height of the
+ring plane. The ringlet is then a band of its height :math:`H` and not a plane. The band is
+what the line of sight sees through a ribbon of that height. At each position along the line
+the line of sight crosses the annulus over a chord of length :math:`L`. The slab has the
+ringlet's normal optical depth over :math:`H`. The optical depth along the line of sight
+is :math:`\tau L / H`. The photometry is the lit single-scattering form at the viewing
+cosine :math:`H / L`, times the ringlet's own :math:`A / 4 \cdot P` and plus the
+multiple-scattering term. A volume of dust shows one face to light that enters it from either
+side. The ribbon takes the lit form whatever the sign of the Sun's elevation. Where the
+band is optically thick, the cross-line integral of the brightness is
+:math:`Z = H \, A / 4 \cdot P`, the relation of Poulet et al. (2000, Icarus 145, 147-165,
+Eqs. 10 to 13). The ring's own ellipse gives only :math:`Z = \sin B \, w \, A / 4 \cdot P`,
+about a thousand times less for the 21 km F ring. A ribbon replaces the plane of its
+feature. The planet's shadow, the light of the planet, arcs, clumps, and azimuthal structure are not
+drawn on the band. A perspective view draws a plane in place of a ribbon. A feature without a
+thickness, and any feature at a larger opening angle, is drawn as a plane.
 
 What navigation sees: an edge-on line constrains one direction, across the line, and
 says nothing about the position along it. The navigator's simulated ring model reads
@@ -4402,8 +4418,9 @@ only the idealized keys, and the geometric prediction at an exactly edge-on open
 angle is empty, as it always was. The ring techniques then have nothing to fit, and the
 other techniques decide the offset. A frame at a small nonzero opening
 angle gives the navigator a prediction. The rendered ring is drawn at that opening angle
-only when it is above the thickness inclination. Below the inclination the ring is drawn
-at the inclination, so its geometry can differ from the navigator's prediction.
+only when it is above the thickness inclination. Below the inclination a plane is drawn
+at the inclination, and a ribbon is drawn as a band. The geometry can differ from the
+navigator's prediction.
 
 Six calibrated Cassini frames taken within 0.006 degrees of the ring plane are rendered at
 their real geometry and compared with the real cross-line profiles in
@@ -8147,10 +8164,15 @@ to the six frames.
 
 - Single scattering by the closed forms of the lit and unlit faces, as Poulet et al. (2000,
   Icarus 145, 147-165, Eqs. 3 and 4) give them from Chandrasekhar (1960).
-- A vertical thickness for each feature, which sets the line's width (:ref:`sim-ring-thickness`).
-  The twin's F ring has a thickness of 21 km, the height :math:`H = 21 \pm 4` km that Poulet et
+- A vertical extent for the F ring, drawn as a filled band of that height where the line of sight
+  crosses it (:ref:`sim-ring-thickness`). The height is :math:`H = 21 \pm 4` km, which Poulet et
   al. fit to the F ring as a physically thick ribbon, from the 1995 ring-plane crossing
-  observations. The other rings take the renderer's defaults.
+  observations. The band's brightness is the ringlet's own photometry: its phase function, its
+  albedo, and its optical depth. A twin has the F ring whenever its line crosses the ring,
+  which is along the whole line out to the ring's outer edge. The other rings take the
+  renderer's defaults. No published value of the F ring dust's single-scattering albedo was
+  found. The F ring keeps the renderer's default albedo, 0.5. Poulet et al. derive the dust albedo
+  from Mie theory and do not give a number.
 - The main rings' phase function, the power law of Poulet et al. (Eq. 9) with
   :math:`n = 1.8`. The twin's F ring is dusty and scatters by the three-term fit of Hedman
   and Stark (2015, ApJ 811, 67) to the G ring (:ref:`the ring phase function <sim-ring-phase>`).
