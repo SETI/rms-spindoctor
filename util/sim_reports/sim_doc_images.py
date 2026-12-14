@@ -59,13 +59,14 @@ _SATURN_FACE_ON: dict[str, Any] = {
 
 
 def _catalog_scene(rel_path: str) -> dict[str, Any]:
-    """Return a catalog scene's sim_params with the planted offsets zeroed and the expected block dropped.
+    """Return a catalog scene's sim_params for the gallery.
 
     Parameters:
         rel_path: The scene file's path below the integration scene root.
 
     Returns:
-        The scene as loaded, with its planted offset set to zero and its ``expected`` block dropped.
+        The scene as loaded, with its planted offset set to zero and its ``expected``
+        block dropped.
     """
     params = dict(load_sim_scene(_SCENES_ROOT / rel_path))
     params.pop('expected', None)
