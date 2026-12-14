@@ -94,7 +94,7 @@ def check_body_names_unique(bodies: tuple[Body, ...], *, source: str) -> None:
                     f'bodies[{seen[effective]}] and bodies[{index}] share the '
                     f'{side}effective name {effective!r}. Names are case-insensitive. '
                     f'An unnamed body takes the name SIM-BODY-<n>, where <n> is its position. '
-                    f'Truth records are keyed by name, and a shared name would collide. '
+                    f'Truth records are keyed by name. A shared name makes two records collide. '
                     f'Give each body a unique name.',
                     at=f'bodies[{index}].name',
                     reads=[

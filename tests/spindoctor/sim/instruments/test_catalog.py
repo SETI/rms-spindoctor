@@ -111,8 +111,8 @@ def test_a_frame_wider_than_the_detector_fails_with_a_shutter_offset() -> None:
     with pytest.raises(
         SimSceneValidationError,
         match=r'size_u 1032 at binning 1 spans 1032 native pixels\. That is wider than the '
-        r"1024 native pixels of instrument 'coiss_nac'\. The shutter offset of this "
-        r'instrument is given only across the detector\.',
+        r"1024 native pixels of instrument 'coiss_nac'\. The instrument's shutter offset is "
+        r'known only across its detector\.',
     ):
         validate_sim_params(scene)
 
@@ -354,7 +354,7 @@ def test_a_scene_naming_a_mode_its_detector_chain_ignores_fails(
         scene['detector'] = detector
     with pytest.raises(
         SimSceneValidationError,
-        match=rf"artifact mode '{mode}' renders only in the .* detector model\. "
+        match=rf"artifact mode '{mode}' renders only with the .* detector model\. "
         rf'This scene uses detector_model {model}\.',
     ):
         validate_sim_params(scene)
@@ -371,7 +371,7 @@ def test_instrument_defaults_turning_on_a_mode_the_chain_ignores_fails() -> None
     with pytest.raises(
         SimSceneValidationError,
         match=r"instrument_defaults turns on artifact mode 'frame_transfer_smear'\. That "
-        r'mode renders only in the ccd detector model\. This scene uses detector_model '
+        r'mode renders only with the ccd detector model\. This scene uses detector_model '
         r'vidicon\. Drop the group or the detector_model override\.',
     ):
         validate_sim_params(scene)

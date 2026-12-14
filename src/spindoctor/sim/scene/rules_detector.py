@@ -122,7 +122,7 @@ def _check_artifacts(
         if model not in mode.detector_models:
             raise SimSceneValidationError.for_key(
                 source,
-                f'artifact mode {name!r} renders only in the {_chain_names(mode)} '
+                f'artifact mode {name!r} renders only with the {_chain_names(mode)} '
                 f'detector model. This scene uses detector_model {model}.',
                 at=f'artifacts.{name}',
                 reads=[f'artifacts.{name}', 'detector.detector_model', 'instrument'],
@@ -137,7 +137,7 @@ def _check_artifacts(
                     source,
                     f'the detector_artifacts group of '
                     f'artifacts.instrument_defaults turns on artifact mode {name!r}. '
-                    f'That mode renders only in the {_chain_names(mode)} detector model. '
+                    f'That mode renders only with the {_chain_names(mode)} detector model. '
                     f'This scene uses detector_model {model}. Drop the group or the '
                     f'detector_model override.',
                     at='artifacts.instrument_defaults',
@@ -344,7 +344,7 @@ def _check_exposure_outlasts_shutter_offset(
             f'size_u {scene.size_u} at binning {binning} spans '
             f'{scene.size_u * binning} native pixels. That is wider than the '
             f'{native_size_px} native pixels of instrument {scene.instrument!r}. '
-            f'The shutter offset of this instrument is given only across the detector.',
+            f"The instrument's shutter offset is known only across its detector.",
             at='size_u',
             reads=['size_u', 'detector.binning', 'detector.detector_model', 'instrument'],
         )

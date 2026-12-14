@@ -137,20 +137,19 @@ UNKNOWN: typing.Final = UnknownType.UNKNOWN
 _UNKNOWN_NOTES = {
     'test': (
         'The navigation test works out this value from the rest of the scene. '
-        'The value is blank while the key is unset.'
+        'The value box stays blank while the key is unset.'
     ),
     'render': (
         'The simulator works out this value from the rest of the scene. '
-        'The value is blank while the key is unset.'
+        'The value box stays blank while the key is unset.'
     ),
 }
 
 # The tooltip line of an unset row, while the scene is refused, whose value only the
 # renderer knows.
 _REFUSED_NOTE = (
-    'The scene is refused. The simulator cannot say which value it uses for this key. '
-    'The value is blank while the key is unset. Check the box to type a value. '
-    'The scene gets the key when you type one.'
+    'The scene is refused. The simulator cannot report its value for this key. '
+    'Check the box to type a value. The scene gets the key when you type one.'
 )
 
 # The tooltip line of a set row that waits for the operator to type its value.
@@ -160,7 +159,7 @@ _AWAITING_NOTE = 'Type a value for {key}. The scene does not set the key until y
 # can write.
 _UNWRITABLE_NOTE = (
     'The simulator uses {value} for {key} while the key is unset. '
-    'The value box cannot hold {value}. The value is blank.'
+    'The value box cannot hold that value and stays blank.'
 )
 
 # The range of a value that a spin box can hold: a C int.
@@ -188,8 +187,8 @@ class FieldRow(QWidget):
         self.label = QLabel(f'{control.label}:')
         self.set_check = QCheckBox()
         self._set_tooltip = (
-            f'Check this box to set {control.key} in the scene. Unchecked, the scene leaves '
-            f'the key out. The scene then gets {control.absent_text}.'
+            f'Check this box to set {control.key} in the scene. When the scene leaves the '
+            f'key out, it gets {control.absent_text}.'
         )
         if control.declaration.required:
             self._set_tooltip = f'The scene must set {control.key}.'
@@ -551,7 +550,7 @@ class FieldRow(QWidget):
         for position, choice in enumerate(self._choices):
             reason = self._choice_reasons.get(choice)
             if reason is None and choice not in self._offered:
-                reason = 'The scene sets this value. It is not listed for the camera.'
+                reason = 'The scene sets this value. The camera does not list it.'
             item = model.item(position)
             if item is not None:
                 item.setEnabled(reason is None)
