@@ -608,7 +608,8 @@ same artifact defaults as its raw counterpart.
 **Full well.** ``full_well_e`` is 150,000 e- for ``coiss_nac`` and 131,000 e- for
 ``coiss_wac``, and a summed pixel holds the wells of its block. The well sets only
 where a pixel clips. A surface in a scene that does not set a filter collects the entry's
-``signal_full_scale_e`` per second at I/F 1.0: 55,000 e- for ``coiss_nac`` and
+``signal_full_scale_e`` per second at I/F 1.0, unless the entry states a reference Sun
+distance (see the Sun distance paragraph below): 55,000 e- for ``coiss_nac`` and
 47,500 e- for ``coiss_wac``. A clipped star reads
 the lower of the well and the 4095 DN ADC clip. On ``coiss_nac`` the well comes first
 at gain state 1, 95 e-/DN, where a full frame clips at 1,599 DN, and at gain state 0,
@@ -1567,6 +1568,44 @@ times the polarizer combination's entry over the clear combination's. The entry'
 ``polarizer_clear`` lists each polarizer and the clear element that replaces it.
 A raw frame's electrons follow the polarizer combination's own entry, and a
 calibrated frame through a combination without a polarizer divides by its own.
+
+**Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
+throughput table at that Sun distance. A surface at another distance collects the
+table rate times the square of the ratio of the reference distance to the surface's
+distance. A scene's Sun distance therefore sets its surface scale for every filter, and a
+scene that sets none takes the clear combination CL1+CL2. A scene states its
+distance with ``sun.distance_au``, or selects a body with ``sun.distance_body`` and takes
+that body's heliocentric distance. A scene that states neither takes Saturn's, the
+entry's ``filters.default_sun_distance_body``. The distance of a body comes from SPICE
+at the scene's ``time`` when the scene states one and oops has the body's ephemeris
+loaded. Otherwise it is the mean in ``sun_distances.json`` beside the instrument
+entries. ``util/sun_distance/build_sun_distance_table.py`` builds it from SPICE
+with the epoch window and the kernels of each row. The mean for Saturn is 9.578 AU
+over the Cassini orbital tour, 2004-07-01 to 2017-09-15. A scene that states a time
+and takes the mean receives a warning, because the table's mean can differ from the
+frame's distance. A calibrated frame divides by the same rate. Its I/F does not
+depend on the Sun distance, as with CISSCAL. The star zero point does not depend on it
+either.
+
+A scene states its observation time in ``time``, as TDB seconds or as a UTC ISO
+date-time string such as ``2008-01-01T12:00:00``. The scene converts the string to TDB
+seconds when it reads the scene. Every consumer sees one number. ``ring_epoch`` takes the same two forms.
+
+**Table against zero point.** The throughput table and the star zero point are separate
+measurements of one surface. A native pixel of angular area omega that sees a surface
+of I/F 1.0 collects the Sun's light, the zero point times
+``10 ** (0.4 * 26.76)`` for the Sun's V magnitude of -26.76 (Willmer 2018, ApJS 236,
+47), times omega over pi, at the Sun distance. Both zero points are for a star of
+B - V 0.65. No color term enters. The test in ``tests/spindoctor/sim/instruments``
+requires the ratio of the table's clear-combination rate to that rate to lie within
+0.25 of 1 for each camera whose entry states a reference distance. The band holds the table's fit scatter of about 15 percent,
+the zero point's 0.029 magnitude for the narrow angle camera and 0.012 magnitude for
+the wide angle camera, and the Sun's 0.02 magnitude. A table value that is 40 percent
+off, a zero point 0.3 magnitude fainter or 0.35 magnitude brighter, and a reference
+distance 15 percent off each leave the band. The reference distance is fitted by
+``fit`` in ``util/star_photometry/cassini_iss_star_zero_points.py`` from each star's
+raw rate and calibrated rate. The two differ by the square of the ratio of the frame's
+Sun distance to the reference distance.
 
 **Artifact-mode availability.** Each raw entry's ``artifact_modes.offered``
 lists its modes, and the calibrated entries inherit the list. The simulator

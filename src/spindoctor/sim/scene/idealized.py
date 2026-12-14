@@ -69,6 +69,7 @@ from spindoctor.schema import (
     Str,
     Unit,
 )
+from spindoctor.schema.errors import RangeError
 from spindoctor.sim.scene.declare import (
     EditorHint,
     FloatWithin,
@@ -88,6 +89,7 @@ from spindoctor.sim.shared.mesh import (
     MeshBodySpec,
 )
 from spindoctor.sim.shared.stars import DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
+from spindoctor.support.time import utc_to_et
 
 __all__ = [
     'BODY_SHAPE_KEYS',
@@ -101,6 +103,7 @@ __all__ = [
     'IdealizedScene',
     'IdealizedStar',
     'NavigatorScene',
+    'ObservationTime',
     'SceneSun',
     'ShapeClass',
     'ShapeModel',
@@ -548,6 +551,33 @@ class IdealizedBody:
         )
 
 
+def _to_tdb_seconds(value: float | str) -> float:
+    """Return an observation time as TDB seconds, parsing an ISO date-time string.
+
+    Parameters:
+        value: TDB seconds, or a UTC date-time such as ``2008-01-01T12:00:00``.
+
+    Returns:
+        The time in TDB seconds.
+
+    Raises:
+        RangeError: If a string is not an ISO date-time.
+    """
+    if isinstance(value, str):
+        try:
+            return utc_to_et(value)
+        except ValueError as error:
+            raise RangeError(
+                'TDB seconds or an ISO date-time such as 2008-01-01T12:00:00'
+            ) from error
+    return value
+
+
+#: An observation time, written as TDB seconds or as a UTC ISO date-time string, and
+#: read as TDB seconds.
+ObservationTime = Annotated[Float | Str, AfterValidator(_to_tdb_seconds)]
+
+
 @dataclass(frozen=True, kw_only=True)
 class SceneSun:
     """The direction of the scene's Sun.
@@ -562,9 +592,18 @@ class SceneSun:
     planet's shadow on the rings and the rings' shadow on the planet fall where this one
     Sun puts them.
 
+    The Sun's distance scales the radiance of a camera whose filter table states a
+    reference Sun distance, as the inverse square of the distance.  A scene states the
+    distance with ``distance_au``, or selects the body whose heliocentric distance it takes
+    with ``distance_body`` (SPICE at the scene's ``time`` when that is stated and oops
+    has the body, else a table of means).
+
     Parameters:
         illumination_angle: The image-plane direction of the sunlight, in degrees.
         phase_angle: The phase angle, in degrees.
+        distance_au: The Sun's distance from the scene, in AU.
+        distance_body: The SPICE name of the body whose distance from the Sun the scene
+            takes.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -585,6 +624,33 @@ class SceneSun:
         editor=EditorHint(minimum=0.0, maximum=180.0, decimals=2),
         label='Phase angle (deg)',
     )
+    distance_au: Positive | None = optional(
+        'idealized',
+        "The Sun's distance from the scene, in AU. It scales the radiance of a camera "
+        'whose filter table states a reference Sun distance, and a camera without one '
+        'refuses it. Set it or ``distance_body``, not both.',
+        when_absent="the distance of the camera's primary target",
+        editor=EditorHint(minimum=0.001, maximum=100.0, decimals=3),
+        label='Sun distance (AU)',
+    )
+    distance_body: Str | None = optional(
+        'idealized',
+        'The SPICE name of the body whose distance from the Sun the scene takes: its '
+        "distance from SPICE at the scene's ``time`` when the scene states one and oops has "
+        'the body, else the mean of the committed table. A camera without a reference Sun '
+        'distance refuses it. Set it or ``distance_au``, not both.',
+        when_absent="the camera's primary target",
+        label='Sun distance body',
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse a scene that states its Sun distance twice."""
+        if self.distance_au is not None and self.distance_body is not None:
+            raise RuleError(
+                'distance_au and distance_body both state the Sun distance. Set one of them.',
+                at='distance_body',
+                reads=('distance_au', 'distance_body'),
+            )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -598,10 +664,9 @@ class IdealizedScene:
         size_v: The frame's height, in pixels.
         size_u: The frame's width, in pixels.
         exposure_sec: The commanded exposure time, in seconds.
-        midtime_utc: The observation midtime the frame reports.
         closest_planet: The planet the frame reports as closest.
-        time: The observation time, in TDB seconds.
-        ring_epoch: The epoch of the ring orbits, in TDB seconds.
+        time: The observation time, as TDB seconds or an ISO date-time string.
+        ring_epoch: The epoch of the ring orbits, in the same forms.
         fit_camera_rotation: Whether the navigator fits the camera's rotation.
         instrument_config: The keys the scene changes in its camera's navigator block.
         bodies: The bodies in the frame.
@@ -657,31 +722,27 @@ class IdealizedScene:
         default=DEFAULT_EXPOSURE_SEC,
         editor=EditorHint(minimum=0.001, maximum=100000.0, decimals=3),
     )
-    midtime_utc: Str | None = optional(
-        'idealized',
-        'The observation midtime the frame reports, as its label would.',
-        when_absent='no midtime',
-        label='Midtime (UTC)',
-    )
     closest_planet: Str | None = optional(
         'idealized',
         'The planet the frame reports as closest.',
         when_absent='no planet',
     )
-    time: Float | None = optional(
+    time: ObservationTime | None = optional(
         'idealized',
-        'The observation time, in TDB seconds. A ring edge precesses over the time since '
-        '``ring_epoch``.',
-        default=0.0,
+        'The observation time, as TDB seconds or a UTC ISO date-time string such as '
+        '``2008-01-01T12:00:00``. A ring edge precesses over the time since ``ring_epoch``, '
+        'and SPICE gives the Sun distance at it.',
+        when_absent='no time, and a ring edge reads 0 TDB seconds',
         editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
-        label='Time (TDB s)',
+        label='Time',
     )
-    ring_epoch: Float | None = optional(
+    ring_epoch: ObservationTime | None = optional(
         'idealized',
-        'The epoch of the ring orbits, in TDB seconds: catalog knowledge both sides read.',
+        'The epoch of the ring orbits, as TDB seconds or a UTC ISO date-time string: catalog '
+        'knowledge both sides read.',
         default=0.0,
         editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
-        label='Ring epoch (TDB s)',
+        label='Ring epoch',
     )
     fit_camera_rotation: Bool | None = optional(
         'idealized',
@@ -727,6 +788,13 @@ class IdealizedScene:
         'The direction of the Sun. It lights the ring system and every body.',
         when_absent='the Sun behind the observer, at phase angle 0',
     )
+
+    @property
+    def time_tdb(self) -> float | None:
+        """The observation time in TDB seconds, or None when the scene states none."""
+        if isinstance(self.time, str):
+            raise TypeError('a validated scene holds its time as TDB seconds')
+        return self.time
 
     def __post_init__(self) -> None:
         """Refuse a scene written in another format version."""

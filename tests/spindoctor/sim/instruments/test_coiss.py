@@ -1,9 +1,24 @@
 """The Cassini ISS instrument entries: each camera's PSF wing form and its values."""
 
+import math
+from typing import Any
+
 import pytest
 
-from spindoctor.sim.instruments.resolvers import resolve_psf_kernel
+from spindoctor.sim.instruments.catalog import sim_instrument_names
+from spindoctor.sim.instruments.resolvers import (
+    has_surface_scale,
+    resolve_filter_throughput,
+    resolve_psf_kernel,
+    resolve_sky_pixel_scale_arcsec,
+    resolve_star_flux_zero_point,
+)
 from spindoctor.sim.instruments.schema import MoffatWing, PowerLawWing
+from spindoctor.sim.instruments.sun_distance import (
+    RATIO_BAND,
+    camera_surface_star_ratio,
+    surface_star_ratio,
+)
 
 # The narrow angle kernel fitted to the stacked profile of 300 real stars, with the formal
 # errors of each value (util/star_photometry/cassini_nac_psf/summary.json, #1306).
@@ -66,3 +81,49 @@ def test_the_wide_angle_kernel_is_its_fit_to_real_stars(name: str) -> None:
     assert kernel.w == pytest.approx(_WAC_FIT['w'][0], abs=_WAC_FIT['w'][1])
     assert wing.r0 == pytest.approx(_WAC_FIT['r0'][0], abs=_WAC_FIT['r0'][1])
     assert wing.n == pytest.approx(_WAC_FIT['n'][0], abs=_WAC_FIT['n'][1])
+
+
+@pytest.mark.parametrize('name', [n for n in sim_instrument_names() if has_surface_scale(n)])
+def test_a_sun_scaled_camera_holds_its_table_and_zero_point_within_the_band(name: str) -> None:
+    """The table's surface rate and the star zero point give the same surface to the band."""
+    assert abs(camera_surface_star_ratio(name) - 1.0) <= RATIO_BAND
+
+
+def _agreeing_ratio_inputs() -> dict[str, Any]:
+    """The narrow angle camera's table, zero point, and plate scale, with the reference
+    distance that makes the two agree exactly."""
+    zero_point, _ = resolve_star_flux_zero_point('coiss_nac')
+    inputs: dict[str, Any] = {
+        'throughput_e_per_s_per_if': resolve_filter_throughput('coiss_nac', 'CL1+CL2'),
+        'reference_sun_distance_au': 1.0,
+        'zero_point_e_per_s': zero_point,
+        'pixel_scale_arcsec': resolve_sky_pixel_scale_arcsec('coiss_nac'),
+    }
+    inputs['reference_sun_distance_au'] = 1.0 / math.sqrt(surface_star_ratio(**inputs))
+    return inputs
+
+
+def test_a_table_that_agrees_with_its_zero_point_is_inside_the_band() -> None:
+    """The agreeing inputs give a ratio of 1."""
+    assert surface_star_ratio(**_agreeing_ratio_inputs()) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize(
+    ('key', 'factor'),
+    [
+        ('throughput_e_per_s_per_if', 1.4),
+        ('zero_point_e_per_s', 10.0 ** (0.4 * 0.35)),
+        ('zero_point_e_per_s', 10.0 ** (-0.4 * 0.3)),
+        ('reference_sun_distance_au', 1.15),
+    ],
+    ids=['table-40-percent', 'zero-point-plus-0.35-mag', 'zero-point-minus-0.3-mag', 'distance-15'],
+)
+def test_a_changed_table_zero_point_or_distance_leaves_the_band(key: str, factor: float) -> None:
+    """The band catches a 40 percent table error, a zero point 0.3 mag fainter, one 0.35 mag
+    brighter, and a 15 percent reference distance error.
+
+    A zero point 0.3 mag brighter moves the ratio to 0.76, inside the band's 0.75 edge.
+    """
+    inputs = _agreeing_ratio_inputs()
+    inputs[key] *= factor
+    assert abs(surface_star_ratio(**inputs) - 1.0) > RATIO_BAND

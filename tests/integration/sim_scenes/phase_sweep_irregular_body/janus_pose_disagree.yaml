@@ -4,7 +4,7 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 42
-midtime_utc: '2010-01-01T00:00:00Z'
+time: '2010-01-01T00:00:00'
 exposure_sec: 1.0
 # The pose-disagreement fixture's base: mesh rendered at the true pose, predicted
 # at a pose the navigator can be made to disagree with.  At the base the predicted pose equals

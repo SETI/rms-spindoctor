@@ -442,6 +442,8 @@ coiss_nac:
       UV2+UV3: 6700.0
     # The combination the star zero point refers to: it is measured through it.
     clear: CL1+CL2
+    # A scene that states no Sun distance takes Saturn's, the camera's primary target.
+    default_sun_distance_body: SATURN
     # CISSCAL divides a polarizer frame by its clear combination's efficiency, so a
     # calibrated simulated frame does too: each polarizer element, and the clear
     # element that takes its place in that combination.
@@ -960,6 +962,8 @@ coiss_wac:
       MT3+IRP90: 19400.0
     # The combination the star zero point refers to.
     clear: CL1+CL2
+    # A scene that states no Sun distance takes Saturn's, the camera's primary target.
+    default_sun_distance_body: SATURN
     # As for the narrow angle camera, with the polarizers in wheel 2.
     polarizer_clear:
       IRP0: CL2

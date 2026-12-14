@@ -501,7 +501,7 @@ def test_full_parameter_round_trip(
             'offset_rotation_deg': 1.5,
             'exposure_sec': 2.5,
             'noise_seed': 9,
-            'midtime_utc': '2010-01-01T00:00:00Z',
+            'time': 315576066.184,
             'fit_camera_rotation': True,
             'noise': {'poisson': True, 'read_noise_dn': 4.0},
             'detector': {'bias_dn': 18.0},
@@ -563,7 +563,7 @@ def test_full_parameter_round_trip(
     assert p['offset_rotation_deg'] == 1.5
     assert p['exposure_sec'] == 2.5
     assert p['noise_seed'] == 9
-    assert p['midtime_utc'] == '2010-01-01T00:00:00Z'
+    assert p['time'] == 315576066.184
     assert p['fit_camera_rotation'] is True
     assert p['detector']['bias_dn'] == 18.0
     assert p['optics']['stray_light']['center_v'] == 40.0

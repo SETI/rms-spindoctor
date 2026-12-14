@@ -55,7 +55,6 @@ _FULL_SCENE: dict[str, Any] = {
     'offset_v': 1.25,
     'offset_u': -0.75,
     'offset_rotation_deg': 3.5,
-    'midtime_utc': '2010-01-01T00:00:00Z',
     'closest_planet': 'SATURN',
     'time': 100.0,
     'ring_epoch': 50.0,

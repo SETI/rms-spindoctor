@@ -8,19 +8,28 @@ through any filter.  A scene without a filter keeps its catalog scale, and a
 filter the camera does not catalog is refused at validation and at render.
 """
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.fictional_camera import (
+    FICTIONAL_CAMERA,
+    FICTIONAL_CAMERA_NAME,
+    catalog_dir_with,
+)
 from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
     quiet_noise,
     settings_for,
     star_entry,
+    typed_scene,
     zero_bias,
 )
 
+from spindoctor.sim.instruments import catalog as instrument_catalog
+from spindoctor.sim.instruments import sun_distance
 from spindoctor.sim.instruments.passbands import PASSBAND_DIR
 from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
@@ -30,11 +39,14 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_calibration_polarizer_factor,
     resolve_filter_throughput,
     resolve_shutter_offset_sec,
+    resolve_surface_rate,
 )
+from spindoctor.sim.instruments.sun_distance import SunDistanceTableWarning, table_distance_au
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.support.time import utc_to_et
 
 _NAC_CLEAR = resolve_filter_throughput('coiss_nac', 'CL1+CL2')
 _NAC_GREEN = resolve_filter_throughput('coiss_nac', 'CL1+GRN')
@@ -343,3 +355,173 @@ def test_a_clear_filter_star_matches_an_unnamed_filter_star() -> None:
         _scene('coiss_nac', detector={'filter': 'CL1+CL2'}, stars=stars, exposure_sec=0.1)
     )
     assert np.array_equal(unnamed, clear)
+
+
+# ---- The Sun distance ----
+
+# The fictional camera's table is at 9 AU: its clear combination collects 2.0e4 e-/s per
+# unit I/F there, and its primary target is Saturn.
+_REFERENCE_AU = 9.0
+_SUN_CAMERA = FICTIONAL_CAMERA.replace(
+    '    clear: CLEAR\n',
+    f'    clear: CLEAR\n    reference_sun_distance_au: {_REFERENCE_AU}\n'
+    '    default_sun_distance_body: SATURN\n',
+)
+
+
+@pytest.fixture
+def sun_camera(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A catalog whose fictional camera states a reference Sun distance."""
+    directory = catalog_dir_with(tmp_path, {'fictional_cam.yaml': _SUN_CAMERA})
+    monkeypatch.setattr(instrument_catalog, 'INSTRUMENT_CONFIG_DIR', directory)
+
+
+def _sun_scene(sun: dict[str, Any] | None = None, **extra: Any) -> dict[str, Any]:
+    """A noise-free scene on the fictional camera that states ``sun``."""
+    scene = _scene(FICTIONAL_CAMERA_NAME, exposure_sec=0.1, **extra)
+    if sun is not None:
+        scene['sun'] = sun
+    return scene
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_the_surface_rate_follows_the_inverse_square_of_the_sun_distance() -> None:
+    """A surface at twice the reference distance collects a quarter of the table rate."""
+    rate = resolve_surface_rate(FICTIONAL_CAMERA_NAME, 'RED', sun_distance_au=2 * _REFERENCE_AU)
+    assert rate == pytest.approx(5.0e3 / 4.0)
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_an_unnamed_filter_takes_the_clear_combination_surface_rate() -> None:
+    """The camera's clear combination is the surface scale when a scene sets no filter."""
+    rate = resolve_surface_rate(FICTIONAL_CAMERA_NAME, None, sun_distance_au=_REFERENCE_AU)
+    assert rate == pytest.approx(2.0e4)
+
+
+def test_a_camera_without_a_reference_distance_refuses_a_surface_rate() -> None:
+    """The Cassini narrow angle camera lacks a reference Sun distance."""
+    with pytest.raises(ValueError, match="'coiss_nac' does not state a Sun distance"):
+        resolve_surface_rate('coiss_nac', None, sun_distance_au=9.0)
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_doubling_the_sun_distance_quarters_the_surface_and_keeps_the_stars() -> None:
+    """The Sun distance scales a body's electrons by its inverse square and leaves a star alone."""
+    body = [_body()]
+    stars = [star_entry(32.0, 32.0, 4.0)]
+    near, _ = render_scene(_sun_scene({'distance_au': 9.0}, bodies=body))
+    far, _ = render_scene(_sun_scene({'distance_au': 18.0}, bodies=body))
+    star_near, _ = render_scene(_sun_scene({'distance_au': 9.0}, stars=stars))
+    star_far, _ = render_scene(_sun_scene({'distance_au': 18.0}, stars=stars))
+    assert float(near.sum()) / float(far.sum()) == pytest.approx(4.0, rel=0.01)
+    assert np.array_equal(star_near, star_far)
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_a_scene_without_a_filter_renders_the_clear_combination() -> None:
+    """The unnamed filter and the clear combination give the same surface frame."""
+    unnamed, _ = render_scene(_sun_scene({'distance_au': 9.0}, bodies=[_body()]))
+    clear, _ = render_scene(
+        _sun_scene({'distance_au': 9.0}, bodies=[_body()], detector={'filter': 'CLEAR'})
+    )
+    assert np.array_equal(unnamed, clear)
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_a_scene_without_a_distance_takes_the_default_body_mean(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no time stated, the surface scale takes the table's mean for the default body."""
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: 1.0e6)
+    mean = table_distance_au('SATURN').distance_au
+    scene = _sun_scene()
+    expected = 5000.0 / resolve_surface_rate(FICTIONAL_CAMERA_NAME, None, sun_distance_au=mean)
+    assert settings_for(scene).detector.exposure_ref_sec == pytest.approx(expected)
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_a_moon_takes_its_planets_distance() -> None:
+    """Titan lacks a row of its own and takes Saturn's."""
+    assert table_distance_au('titan') == table_distance_au('SATURN')
+
+
+def test_a_body_without_a_row_is_refused_with_the_bodies_of_the_table() -> None:
+    """A body the table lacks is refused with the bodies the table has."""
+    with pytest.raises(ValueError, match=r"lacks a row for 'VULCAN'.*SATURN"):
+        table_distance_au('VULCAN')
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_a_stated_time_without_spice_warns_and_takes_the_table_mean(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The table's mean stands in for SPICE, and the warning says so."""
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: None)
+    scene = _sun_scene(time='2008-01-01T00:00:00')
+    with pytest.warns(SunDistanceTableWarning, match='table mean of 9.5'):
+        settings_for(scene)
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_a_stated_time_uses_the_spice_distance_without_a_warning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A distance from SPICE at the scene's time replaces the table's mean."""
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: 18.0)
+    scene = _sun_scene(time='2008-01-01T00:00:00')
+    expected = 5000.0 / resolve_surface_rate(FICTIONAL_CAMERA_NAME, None, sun_distance_au=18.0)
+    assert settings_for(scene).detector.exposure_ref_sec == pytest.approx(expected)
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_both_sun_distance_keys_are_refused_together() -> None:
+    """A scene states its Sun distance once."""
+    scene = _sun_scene({'distance_au': 9.0, 'distance_body': 'SATURN'})
+    with pytest.raises(SimSceneValidationError, match='both state the Sun distance'):
+        validate_sim_params(scene)
+
+
+@pytest.mark.usefixtures('sun_camera')
+@pytest.mark.parametrize('distance', [0.0, -1.0])
+def test_a_non_positive_sun_distance_is_refused(distance: float) -> None:
+    """A distance must be a positive number of AU."""
+    with pytest.raises(SimSceneValidationError, match='distance_au'):
+        validate_sim_params(_sun_scene({'distance_au': distance}))
+
+
+@pytest.mark.parametrize('instrument', ['coiss_nac', 'generic'])
+@pytest.mark.parametrize('key', ['distance_au', 'distance_body'])
+def test_a_camera_without_a_reference_distance_refuses_a_sun_distance(
+    instrument: str, key: str
+) -> None:
+    """A camera whose surface scale is its detector pair has no Sun to scale it."""
+    scene = _scene(instrument)
+    scene['sun'] = {key: 9.0 if key == 'distance_au' else 'SATURN'}
+    with pytest.raises(SimSceneValidationError, match=f'sun.{key} is refused'):
+        validate_sim_params(scene)
+
+
+@pytest.mark.usefixtures('sun_camera')
+@pytest.mark.parametrize('key', ['exposure_ref_sec', 'signal_full_scale_frac'])
+def test_a_sun_scaled_camera_refuses_a_scene_signal_scale(key: str) -> None:
+    """The table, the filter, and the distance set the scale, and the scene cannot."""
+    scene = _sun_scene(detector={key: 1.0})
+    with pytest.raises(SimSceneValidationError, match=f'detector.{key} is refused'):
+        validate_sim_params(scene)
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_an_iso_time_reads_as_the_same_tdb_seconds(key: str) -> None:
+    """A date-time string and its TDB seconds are one time."""
+    iso = typed_scene({'random_seed': 1, key: '2008-01-01T12:00:00'})
+    seconds = typed_scene({'random_seed': 1, key: utc_to_et('2008-01-01T12:00:00')})
+    assert getattr(iso, key) == getattr(seconds, key)
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_a_time_that_is_not_a_date_time_is_refused(key: str) -> None:
+    """A string that no ISO form reads fails with the forms a time takes."""
+    with pytest.raises(
+        SimSceneValidationError, match='an ISO date-time such as 2008-01-01T12:00:00'
+    ):
+        typed_scene({'random_seed': 1, key: 'tomorrow'})

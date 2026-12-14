@@ -25,8 +25,12 @@ a signal of 1.0 at that rate and the calibrated products divide by the same scal
 A camera whose calibration divides a polarizer frame by its clear counterpart's
 efficiency pairs each polarizer with the clear element, and its calibrated frames
 carry the throughput ratio (:func:`resolve_calibration_polarizer_factor`).
-If a scene does not set a filter, it keeps the nominal scale its detector entry declares
-(``signal_full_scale_e / exposure_ref_sec``).  The throughput is
+A camera whose table states a reference Sun distance
+(``filters.reference_sun_distance_au``) collects the catalog value at that distance
+and the value times the inverse square of the ratio at another (:func:`resolve_surface_rate`).
+A scene that sets no filter takes the camera's clear combination there.  A camera without
+a reference distance keeps the nominal scale its detector entry declares
+(``signal_full_scale_e / exposure_ref_sec``) when a scene sets no filter.  The throughput is
 the only filter-dependent quantity the simulator models: haze, body photometry,
 star color, and the PSF render the same for every filter.
 """
@@ -65,8 +69,10 @@ __all__ = [
     'cataloged_binnings',
     'cataloged_filters',
     'default_downlink_table_name',
+    'default_sun_distance_body',
     'downlink_table_names',
     'filter_star_flux_scale',
+    'has_surface_scale',
     'instrument_default_modes',
     'mode_available',
     'mode_unavailable_message',
@@ -90,6 +96,7 @@ __all__ = [
     'resolve_shutter_offset_sec',
     'resolve_sky_pixel_scale_arcsec',
     'resolve_star_flux_zero_point',
+    'resolve_surface_rate',
     'shutter_offset_profile',
 ]
 
@@ -779,6 +786,76 @@ def resolve_filter_throughput(instrument: str | None, filter_name: str) -> float
             f'available filters: {sorted(table)}'
         )
     return table[canonical]
+
+
+def has_surface_scale(instrument: str | None) -> bool:
+    """Whether a camera's surface scale follows its filter table and the Sun distance.
+
+    Parameters:
+        instrument: The sim instrument name.
+
+    Returns:
+        True when the camera's filter table states a reference Sun distance.  False for a
+        camera whose surface scale is its detector's unitless pair.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    filters = instrument_entry(instrument).filters
+    return filters is not None and filters.reference_sun_distance_au is not None
+
+
+def default_sun_distance_body(instrument: str | None) -> str:
+    """Return the body whose Sun distance a scene takes when it states none.
+
+    Parameters:
+        instrument: The sim instrument name.
+
+    Returns:
+        The body's SPICE name.
+
+    Raises:
+        FilterCatalogError: If the camera's entry has no filter table.
+        ValueError: If the instrument is not in the catalog, or its filter table lacks a
+            default body.
+    """
+    body = _require_filters(instrument).default_sun_distance_body
+    if body is None:
+        raise ValueError(
+            f'sim instrument {instrument!r} does not state a default Sun-distance body'
+        )
+    return body
+
+
+def resolve_surface_rate(
+    instrument: str | None, filter_name: str | None, *, sun_distance_au: float
+) -> float:
+    """Return the electrons per second a native pixel collects from an I/F 1.0 surface.
+
+    The filter table holds each combination's rate at the table's reference Sun
+    distance, and the sunlight on a surface falls with the square of its distance.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The filter combination, or None for the camera's clear combination.
+        sun_distance_au: The surface's distance from the Sun, in AU.
+
+    Returns:
+        The rate, in electrons per second.
+
+    Raises:
+        FilterCatalogError: As :func:`resolve_filter_throughput`.
+        ValueError: If the camera's filter table lacks a reference Sun distance, or the
+            instrument is not in the catalog.
+    """
+    filters = _require_filters(instrument)
+    reference = filters.reference_sun_distance_au
+    if reference is None:
+        raise ValueError(
+            f'the filter table of sim instrument {instrument!r} does not state a Sun distance'
+        )
+    name = filters.clear if filter_name is None else filter_name
+    return resolve_filter_throughput(instrument, name) * (reference / sun_distance_au) ** 2
 
 
 def resolve_calibration_polarizer_factor(instrument: str | None, filter_name: str | None) -> float:

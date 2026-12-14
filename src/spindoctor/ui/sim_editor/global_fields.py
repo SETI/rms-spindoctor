@@ -46,7 +46,6 @@ GENERAL_KEYS = (
     'star_catalog_scatter_px',
     'star_smear',
     'fit_camera_rotation',
-    'midtime_utc',
     'closest_planet',
     'time',
     'ring_epoch',

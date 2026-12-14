@@ -4,7 +4,7 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 42
-midtime_utc: '2010-01-01T00:00:00Z'
+time: '2010-01-01T00:00:00'
 exposure_sec: 0.15
 # The scene is shot through CL1 + CL2 for 0.15 s, the filter and exposure of a typical
 # full-resolution NAC frame of Mimas at about 5 km/px and phase 90 to 150 degrees: the
