@@ -113,9 +113,12 @@ def test_a_stale_declaration_is_refused() -> None:
     )
     with pytest.raises(
         SimSceneValidationError,
-        match=r"lists \['noise\.read_noise_dn'\], but instrument_config doesn't repeat",
-    ):
+        match=r"lists \['noise\.read_noise_dn'\]\. The instrument_config block does not repeat",
+    ) as caught:
         validate_sim_params(scene)
+    stale = caught.value.issues[0]
+    assert 'noise.read_noise_dn' in stale.reads
+    assert 'instrument_config' in stale.reads
 
 
 def test_a_malformed_declaration_is_refused() -> None:

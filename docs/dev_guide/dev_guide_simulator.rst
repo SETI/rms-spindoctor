@@ -6312,37 +6312,46 @@ object's panel through another.
        (``scene_key`` in ``spindoctor.sim.scene.declare``). A long row puts its
        control below its label, so a panel fits a narrow tab.
    * - ``scene_panel.py``
-     - The ``ScenePanel`` protocol and the controls generated from the typed scene's
-       field table. Each scalar field gets a row: a check box that says whether the
-       scene sets the key, and the control described by ``field_control.py``. A key
-       that is written true or left out, which a panel marks as a flag, has the check
-       box alone. A field that holds a typed block gets a nested group whose block the
-       scene carries only while one of its keys is set, or while an empty block loaded from a
-       scene is unedited, since an empty block can override a camera default. A field that
-       holds a list of
-       typed blocks gets an entry list: a group of rows per entry, a button that adds
-       an entry with every key unset, and a button on each entry that removes it. The
-       scene carries the list while it has an entry, and an empty list loaded from a
-       scene stays in the saved scene until the list is edited; removing the last entry
-       leaves the key out. A field that no generated control edits, such as a list of
-       numbers of any length, is listed as an exception for its panel to handle. A panel may give
-       some keys a list of choices read from the scene's camera, and may list keys that
-       the scene does not use, given its camera or its other keys, each with a reason:
-       such a row is grayed out, with the reason in its tooltip, but keeps its check
-       box while the scene sets the key. A panel shows each refusal line about its
-       block, and a panel that asks for it also shows a line about another key whose
-       reason refers to its block, such as a body's range required by ``spk_error``.
-       A required typed block, such as a ring feature's ``orbit``, also gets a nested
-       group. A required key's check box stays checked while the scene uses the key, and
-       a required key that the scene does not use can be cleared. ``limit_row`` narrows
-       a number row's range to a bound set by another key, keeping the value shown.
-       ``BlockPanel`` edits one top-level block, and ``TopLevelPanel`` edits a few
-       scalar keys at the top level of the scene. While validation refuses the scene,
+     - The ``ScenePanel`` protocol, ``BlockPanel``, which edits one top-level block, and
+       ``TopLevelPanel``, which edits a few scalar keys at the top level of the scene. A
+       panel may give some keys a list of choices read from the scene's camera, and may
+       list keys that the scene does not use, given its camera or its other keys, each
+       with a reason: such a row is grayed out, with the reason in its tooltip, but
+       keeps its check box while the scene sets the key. A panel may also list the
+       choices of a menu that the scene cannot use, such as the binnings of a detector
+       model that reads out only unbinned frames, which the menu grays with the reason in the item's
+       tooltip. A panel shows each refusal line about its block, and a panel that asks for
+       it also shows a line about another key whose reason refers to its block, such as a
+       body's range required by ``spk_error``. ``limit_row`` narrows a number row's range
+       to a bound set by another key, keeping the value shown.
+   * - ``block_controls.py``
+     - The controls generated from the typed scene's field table. ``BlockControls``
+       gives each scalar field a row, a field that holds a typed block a nested group
+       whose block the scene carries only while one of its keys is set, or while an empty
+       block loaded from a scene is unedited, since an empty block can override a camera
+       default, and a field that holds a list of typed blocks an ``EntryList``: a group of
+       rows per entry, a button that adds an entry with every key unset, and a button on
+       each entry that removes it. The scene carries the list while it has an entry, and
+       an empty list loaded from a scene stays in the saved scene until the list is
+       edited; removing the last entry leaves the key out. A field that no generated
+       control edits, such as a list of numbers of any length, is listed as an exception
+       for its panel to handle. A required typed block, such as a ring feature's
+       ``orbit``, also gets a nested group.
+   * - ``field_row.py``
+     - ``FieldRow``, one scalar key: a check box that says whether the scene sets the
+       key, and the control described by ``field_control.py``. A key that is written true
+       or left out, which a panel marks as a flag, has the check box alone. A required
+       key's check box stays checked while the scene uses the key, and a required key
+       that the scene does not use can be cleared. While validation refuses the scene,
        the renderer cannot work out any value, so a panel calls ``show_refused`` on its
        rows: an unset row shows its declared default, or a blank without one. Checking
        a blank row then checks the box and enables the blank control, and the row
        leaves the key out of the scene until the operator types a value, or a value
-       into every item of a list.
+       into every item of a list. A row that holds a refused value has a red label and
+       the validator's message in its tooltip, and stays enabled with its value kept.
+       The module also holds ``refusal_reasons``, which finds the rows a refusal is about:
+       a row is marked when its key path is the path at fault or a path the rule reads,
+       and every panel marks its rows through it.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for
@@ -6507,7 +6516,7 @@ value the renderer draws with:
   renderer derives, and otherwise shows the default declared by the scene types.
 * **Values the editor cannot know.** A row is blank while its key is unset when the
   panel cannot say the renderer's value and the scene types declare no default, or
-  when the panel marks the key ``UNKNOWN`` (``scene_panel.py``), as the optics panel
+  when the panel marks the key ``UNKNOWN`` (``field_row.py``), as the optics panel
   does for the PSF keys while the render does not apply a PSF. The row's tooltip says that the
   renderer works the value out; for an ``expected`` key, it says that the test of the
   navigated frame does. Examples are a haze's ``g2`` and

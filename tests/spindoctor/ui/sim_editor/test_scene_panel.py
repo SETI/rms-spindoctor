@@ -17,17 +17,19 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 try:
     from PyQt6.QtCore import QEvent, Qt
     from PyQt6.QtGui import QFocusEvent, QKeyEvent, QValidator
-    from PyQt6.QtWidgets import QApplication, QComboBox, QDoubleSpinBox, QSpinBox
+    from PyQt6.QtWidgets import QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import type_number
 
 from spindoctor.schema import Bool, Float, NonNegInt, Positive, Unit
+from spindoctor.schema.errors import Issue
 from spindoctor.sim.artifact_modes.params import int_list
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
+from spindoctor.ui.sim_editor.block_controls import BlockControls
 from spindoctor.ui.sim_editor.field_control import (
     FieldControl,
     ListBox,
@@ -35,13 +37,8 @@ from spindoctor.ui.sim_editor.field_control import (
     field_control,
     number_text,
 )
-from spindoctor.ui.sim_editor.scene_panel import (
-    UNKNOWN,
-    BlockControls,
-    BlockPanel,
-    TopLevelPanel,
-    limit_row,
-)
+from spindoctor.ui.sim_editor.field_row import UNKNOWN
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel, limit_row
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
 _Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996, low_open=True))]
@@ -146,7 +143,10 @@ def test_the_tooltip_says_what_an_unset_key_gets() -> None:
     """A control's tooltip gives the key's meaning and its value when unset."""
     control = _control('scale')
     assert control is not None
-    assert control.tooltip == "scale: A scale.\n\nWhen unset: the camera's value."
+    assert control.tooltip == (
+        'Scale\nKey: scale\n\nA scale.\n\n'
+        "When the scene leaves this key out, it gets the camera's value."
+    )
 
 
 @pytest.fixture
@@ -200,15 +200,15 @@ def test_an_unset_row_without_a_renderers_value_or_default_is_blank(
     assert _spin(controls, 'scale').text() == ''
 
 
-def test_a_blank_rows_tooltip_says_the_renderer_works_the_value_out(
+def test_a_blank_rows_tooltip_says_the_simulator_works_the_value_out(
     controls: BlockControls,
 ) -> None:
-    """The tooltip of a blank row says that the renderer works the value out."""
+    """The tooltip of a blank row says that the simulator works the value out."""
     controls.show_unset({})
     assert (
         _spin(controls, 'scale')
         .toolTip()
-        .startswith('The renderer works this value out from the rest of the scene')
+        .startswith('The simulator works out this value from the rest of the scene.')
     )
 
 
@@ -342,7 +342,10 @@ def test_a_label_reads_the_key_in_words_with_its_unit(block: type, name: str, la
 def test_a_row_label_keeps_the_key_in_its_tooltip(controls: BlockControls) -> None:
     """A row's label reads in words, and its tooltip starts with the scene key."""
     label = controls.rows['fraction'].label
-    assert (label.text(), label.toolTip().startswith('fraction: ')) == ('Fraction:', True)
+    assert (label.text(), label.toolTip().startswith('Fraction\nKey: fraction\n')) == (
+        'Fraction:',
+        True,
+    )
 
 
 def test_a_step_sets_a_numbers_decimals() -> None:
@@ -651,6 +654,20 @@ def test_a_block_panel_shows_a_refusal_naming_the_block_itself(qapp: QApplicatio
     assert panel.refusal.text() == 'detector: invalid detector block'
 
 
+def test_a_block_panel_shows_the_lines_of_the_refusals_issues(qapp: QApplication) -> None:
+    """The lines come from the issues, so a reason holding a colon stays whole."""
+    panel = BlockPanel(
+        'detector',
+        DetectorOverride,
+        effective=lambda _scene: {},
+        scene=lambda: {},
+        on_edit=lambda _panel: None,
+    )
+    issue = Issue('scene', 'detector.binning', 'bad: reason, with a colon')
+    panel.show_refusal(SimSceneValidationError('scene: unrelated text', issues=(issue,)))
+    assert panel.refusal.text() == 'detector.binning: bad: reason, with a colon'
+
+
 def test_an_integer_list_item_follows_the_declared_step(qapp: QApplication) -> None:
     """An integer list whose hint gives a step moves by that step."""
 
@@ -667,3 +684,135 @@ def test_an_integer_list_item_follows_the_declared_step(qapp: QApplication) -> N
     box.items[0].setValue(10)
     box.items[0].stepUp()
     assert box.items[0].value() == 15
+
+
+def test_a_refused_nested_block_is_marked_with_its_set_rows(controls: BlockControls) -> None:
+    """A refusal of the nested key marks the block's group and each set row in it."""
+    controls.load({'inner': {'depth': 2.0}})
+    controls.mark_refused({'inner': 'not for this body'})
+    group = controls._groups['inner']
+    assert group.toolTip() == 'The scene is refused. not for this body'
+    assert (
+        controls.nested['inner']
+        .rows['depth']
+        .label.toolTip()
+        .startswith('The scene is refused. not for')
+    )
+    assert controls.block() == {'inner': {'depth': 2.0}}
+
+
+def test_an_unknown_key_in_a_group_leaves_its_set_rows_unmarked(controls: BlockControls) -> None:
+    """A refusal about a key inside a group marks the group but not the group's other rows."""
+    controls.load({'inner': {'depth': 2.0}})
+    controls.mark_refused({'inner': 'unknown key', 'inner.sweep': 'unknown key'})
+    assert controls._groups['inner'].toolTip().startswith('The scene is refused. unknown key')
+    assert not controls.nested['inner'].rows['depth'].label.toolTip().startswith('The scene')
+
+
+def test_a_refused_unavailable_group_keeps_the_availability_note(controls: BlockControls) -> None:
+    """A refusal adds to the unused-group note, and clearing the refusal restores the note."""
+    controls.show_unavailable({'inner.depth': 'The camera does not use this.'})
+    controls.mark_refused({'unrelated': 'other'})
+    assert 'The camera does not use this.' in controls._groups['inner'].toolTip()
+    controls.mark_refused({'inner': 'not for this body'})
+    tip = controls._groups['inner'].toolTip()
+    assert tip.startswith('The scene is refused. not for this body')
+    assert 'The camera does not use this.' in tip
+    controls.mark_refused({})
+    assert 'The camera does not use this.' in controls._groups['inner'].toolTip()
+
+
+def test_clearing_the_refusal_restores_a_nested_group(controls: BlockControls) -> None:
+    """A group marked as refused returns to its own tooltip when the refusal clears."""
+    controls.load({'inner': {'depth': 2.0}})
+    tip = controls._groups['inner'].toolTip()
+    controls.mark_refused({'inner': 'not for this body'})
+    controls.mark_refused({})
+    assert controls._groups['inner'].toolTip() == tip
+
+
+def test_the_refusal_reason_leads_the_tooltip_of_a_blank_row(controls: BlockControls) -> None:
+    """A marked row that is also blank puts the validator's reason before the blank note."""
+    controls.show_refused()
+    row = controls.rows['scale']
+    row.show_refusal_mark('required here')
+    assert row.label.toolTip().startswith('The scene is refused. required here')
+
+
+def test_checking_a_choice_row_skips_an_unusable_default(qapp: QApplication) -> None:
+    """A displayed value that the menu disables is not written when the row is checked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)}, unusable={'count': {2: 'refused'}})
+    controls.show_unset({'count': 2})
+    controls.rows['count'].set_check.setChecked(True)
+    assert controls.block() == {'count': 4}
+
+
+def test_a_choice_row_with_no_usable_choice_stays_unchecked(qapp: QApplication) -> None:
+    """Checking a choice row whose every choice is disabled leaves it unchecked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)}, unusable={'count': {2: 'refused', 4: 'refused'}})
+    controls.rows['count'].set_check.setChecked(True)
+    assert controls.block() == {}
+
+
+def test_a_row_tooltip_gives_the_full_key_path(qapp: QApplication) -> None:
+    """A row built with the path of its block shows the full key path in its tooltip."""
+    controls = BlockControls(_Inner, prefix='optics.psf.')
+    assert 'Key: optics.psf.depth\n' in controls.rows['depth'].label.toolTip()
+
+
+def test_a_list_marked_refused_by_its_own_path(controls: BlockControls) -> None:
+    """A refusal that names the list itself marks the list's group."""
+    controls.load({'items': [{}]})
+    controls.mark_refused({'items': 'not for this body'})
+    assert controls._groups['items'].toolTip() == 'The scene is refused. not for this body'
+
+
+def test_an_empty_loaded_list_can_be_removed(controls: BlockControls) -> None:
+    """The list's removal button leaves a loaded empty list out of the block."""
+    controls.load({'items': []})
+    button = controls.lists['items'].remove_list_button
+    assert button.isEnabled()
+    button.click()
+    assert controls.block() == {}
+
+
+def test_a_list_the_scene_leaves_out_has_nothing_to_remove(controls: BlockControls) -> None:
+    """The list's removal button is disabled while the scene leaves the list out."""
+    controls.load({})
+    assert not controls.lists['items'].remove_list_button.isEnabled()
+
+
+def test_a_refused_entry_of_a_blank_row_waits_for_a_valid_number(controls: BlockControls) -> None:
+    """Return on a lone minus sign leaves a checked blank row unwritten."""
+    controls.show_unset({'scale': 3.0})
+    row = controls.rows['scale']
+    row.before_set = row.show_refused
+    row.set_check.setChecked(True)
+    box = _spin(controls, 'scale')
+    type_number(box, '-')
+    box.valueChanged.emit(3.0)
+    assert controls.block() == {}
+
+
+def test_a_value_the_box_rounds_differently_is_an_edit(qapp: QApplication) -> None:
+    """Typing the number that Python rounds a loaded value to, not the box, is an edit."""
+    controls = BlockControls(_Block)
+    # The box shows 0.625 as 0.63, while Python rounds it to 0.62.
+    controls.load({'rate': 0.625})
+    type_number(_spin(controls, 'rate'), '0.62')
+    assert controls.block() == {'rate': 0.62}
+
+
+def test_the_first_click_on_a_blank_check_box_writes_the_key(qapp: QApplication) -> None:
+    """A blank Boolean row writes true as soon as its partly checked box is clicked."""
+    controls = BlockControls(_Block)
+    controls.show_unset({})
+    row = controls.rows['flag']
+    row.show_refused()
+    row.set_check.setChecked(True)
+    row.before_set = None
+    editor = typing.cast(QCheckBox, row.editor)
+    editor.setCheckState(Qt.CheckState.Checked)
+    assert controls.block() == {'flag': True}

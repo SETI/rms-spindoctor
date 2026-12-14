@@ -360,6 +360,14 @@ the scene plants an offset. Until then you cannot drag an object on the picture,
 because it shows the earlier scene; the object's tab still edits it. Once an edit
 makes the scene valid again, the preview redraws as usual.
 
+An edit can make one of your values invalid. For example, a newly chosen camera may not
+offer the scene's binning. The editor then keeps your value and marks the setting. Its
+label turns red. Its tooltip begins with "The scene is refused." and the reason. A refusal
+comparing two settings marks both of them. A refused list entry or group, such as a
+transit lacking both a moon and a shadow, has its title marked the same way. A marked
+setting stays editable. Change or clear its value to fix the scene. The mark goes away
+when the scene is accepted again.
+
 The Artifacts tab's detector group and detector noise group have a row for each
 detector and noise setting. Each row's label gives the setting in words with its unit,
 and its tooltip gives the name the scene file uses. A row's check box says whether the
@@ -379,8 +387,13 @@ as shot noise on a vidicon camera, and so is the reference exposure on a vidicon
 whose signal does not scale with the exposure. The same holds for a filter or downlink table on a
 camera that has none, and for a downlink table or contour step that the scene's
 quantization does not read.
+The binning menu grays each binning unavailable with the camera's detector model. A
+vidicon camera, for example, reads out only unbinned frames. The tooltip of a grayed
+binning gives the reason. If the scene sets a binning missing from the camera's list, the
+menu shows it, grayed.
 If an edit breaks a rule that ties two settings together, such as a filter and a
-reference exposure set at once, the group shows the reason below its rows.
+reference exposure set at once, the group shows the reason below its rows. The rows
+holding the refused values are marked too.
 
 The Optics tab works the same way. Its optics group has a row for each setting of the
 point-spread function, the residual distortion, and the stray light, and a list each
