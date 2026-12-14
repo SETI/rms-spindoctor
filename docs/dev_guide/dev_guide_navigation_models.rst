@@ -37,8 +37,8 @@ Titan is navigated by the production haze model.
 
 The ring model applies to any observation that holds a ring plane in oops
 (``obs.has_oops_rings``). A real frame does. A simulated frame does when its ring system is
-not edge-on, when the configuration has a ring catalog for the ring planet, and when no
-navigable feature carries an ``edge_wave``. Every ring system of a scene states its planet
+not edge-on and when the configuration has a ring catalog for the ring planet. A feature
+with an ``edge_wave`` is predicted as its sharp edge. Every ring system of a scene states its planet
 and its range, because the scene is refused otherwise. The production ring model navigates
 every ring system that a simulated frame holds in oops.
 

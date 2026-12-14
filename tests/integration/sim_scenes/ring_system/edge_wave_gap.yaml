@@ -20,7 +20,7 @@ detector:
 # The ring center lies about 49,500 px off-frame.  The edges are therefore close to straight,
 # and RingEdgeNav constrains the offset mainly across them.  Saturn is the planet at the ring
 # center, 30,134 px in equatorial radius.  It lies far outside the frame.
-# A ring catalog cannot hold an edge wave.  The renderer draws the scalloped edges.  The
+# The ring catalog holds the sharp edges.  The renderer draws the scalloped edges.  The
 # production ring model predicts the smooth ones.  The scene therefore tests the offset
 # recovered from edges that carry content the navigator is not told about.
 bodies:

@@ -494,17 +494,13 @@ class ObsSim(ObsSnapshotInst):
         """True when the production ring model navigates this scene's ring system.
 
         That is when the scene registered a ring plane in oops, the configuration has a ring
-        catalog for the ring planet, and every navigable feature is one that a catalog can
-        hold.  A feature with an ``edge_wave`` is not, because a catalog cannot hold an edge wave.
+        catalog for the ring planet.  A feature with an ``edge_wave`` or a ramp is published as
+        its sharp edge, and the renderer draws the wave or the ramp.
         """
         ring = self._oops_ring
         if ring is None or self.closest_planet is None:
             return False
-        if self.ring_catalog(ring.planet, self.config.sky.rings.ring_features) is None:
-            return False
-        scene_ring = self.nav_params.ring_system
-        features = () if scene_ring is None else scene_ring.features or ()
-        return all(feature.orbit.edge_wave is None for feature in features)
+        return self.ring_catalog(ring.planet, self.config.sky.rings.ring_features) is not None
 
     def ring_catalog(
         self, planet: str, configured: 'Mapping[str, RingCatalog]'
