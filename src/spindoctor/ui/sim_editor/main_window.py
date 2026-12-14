@@ -284,6 +284,8 @@ class CreateSimulatedImageModel(QMainWindow):
             panel: The panel whose controls the operator edited.
         """
         panel.save(self.sim_params)
+        # The frame's plate scale sets the bodies' ranges, and so their tab order.
+        self.object_tabs.refresh_ranges()
         # The camera, the detector model, and the binning decide which artifact modes the
         # scene can use, and the camera decides the PSF shown by the preview.
         self._artifacts_panel.show_availability(self.sim_params)

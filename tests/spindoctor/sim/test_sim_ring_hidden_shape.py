@@ -220,11 +220,18 @@ def test_a_hidden_width_in_km_is_scaled_by_the_ring_system() -> None:
         'shape_error': {'delta_width_km': 3000.0},
     }
     blocks = [
-        ring_system_block(_CENTER, _CENTER, [feature], km_per_pixel=1000.0, range_km=1.0e9)
+        ring_system_block(_CENTER, _CENTER, [feature], range_km=1.0e9)
         for feature in (_band(shape_error={'delta_width_px': 3.0}), in_km)
     ]
     maps = [
-        render_ring_mapping((_SIZE, _SIZE), block, center_v=_CENTER, center_u=_CENTER, node_deg=0.0)
+        render_ring_mapping(
+            (_SIZE, _SIZE),
+            block,
+            center_v=_CENTER,
+            center_u=_CENTER,
+            node_deg=0.0,
+            km_per_pixel=1000.0,
+        )
         for block in blocks
     ]
     np.testing.assert_array_equal(maps[0].intensity, maps[1].intensity)
@@ -448,7 +455,7 @@ def test_an_extra_mode_in_km_on_an_orbit_in_km_is_accepted() -> None:
     """An orbit in km takes extra modes in km."""
     band = {'kind': 'ringlet', 'tau': 1.0, 'width_km': 4.0, 'orbit': {'a_km': 20.0}}
     feature = {**band, 'orbit_error': {'extra_modes': [{'m': 7, 'amp_km': 1.0}]}}
-    system = ring_system_block(_CENTER, _CENTER, [feature], km_per_pixel=1.0, range_km=1.0e6)
+    system = ring_system_block(_CENTER, _CENTER, [feature], range_km=1.0e6)
     scene = frame_scene(size=_SIZE, seed=1, ring_system=system)
     assert validate_sim_params(scene) is scene
 
@@ -547,7 +554,7 @@ def test_a_nonfinite_radius_from_planted_modes_points_at_the_orbit_error(
         lambda lam, orbit, *, epoch, time: np.full_like(lam, np.nan),
     )
     with pytest.raises(RuleError, match='lower the amplitude') as caught:
-        check_drawn_orbits(system, listed=system, epoch=0.0, time=0.0)
+        check_drawn_orbits(system, listed=system, km_per_pixel=1.0, epoch=0.0, time=0.0)
     assert caught.value.at == ('features', 0, 'orbit_error')
 
 

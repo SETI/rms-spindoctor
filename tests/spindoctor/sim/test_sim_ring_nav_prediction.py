@@ -9,6 +9,7 @@ prediction (the navigator predicts catalog positions), and that
 non-navigable features produce no model at all.
 """
 
+import math
 from typing import Any, cast
 
 import numpy as np
@@ -51,7 +52,8 @@ def _scene(feature: dict[str, Any], *, perspective: bool = False, **extra: Any) 
 
     A perspective scene moves the system's center 25 px off the optical axis and sees it
     from 400 ring-plane pixels away, where a 45 px band's near side is drawn about a
-    quarter wider than its far side.
+    quarter wider than its far side. The plate scale is set to 1/400 radian per pixel and
+    the range is 400 km, which gives 1 km per ring-plane pixel.
     """
     ring_system = ring_system_block(
         _CENTER - 15.0 if perspective else _CENTER,
@@ -59,10 +61,13 @@ def _scene(feature: dict[str, Any], *, perspective: bool = False, **extra: Any) 
         [feature],
         opening_deg_obs=35.0,
         node_deg=25.0,
-        **({'range_km': 400.0, 'km_per_pixel': 1.0} if perspective else {}),
+        **({'range_km': 400.0} if perspective else {}),
     )
     if perspective:
-        ring_system['geometry']['projection'] = 'perspective'
+        extra['detector'] = {
+            **extra.get('detector', {}),
+            'sky_pixel_scale_arcsec': math.degrees(1.0 / 400.0) * 3600.0,
+        }
     scene = frame_scene(
         instrument='coiss_calib_nac',
         size=_SIZE,

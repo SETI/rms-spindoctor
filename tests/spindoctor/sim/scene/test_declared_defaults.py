@@ -270,7 +270,6 @@ _RING_BASE = frame_scene(
         opening_deg_obs=40.0,
         node_deg=20.0,
         range_km=1.0e6,
-        km_per_pixel=1000.0,
         azimuthal={
             'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 40.0},
         },
@@ -342,10 +341,6 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
     ('ring_system', 'thickness_km'): {
         ('ring_system', 'geometry', 'opening_deg_obs'): 0.0,
         ('ring_system', 'thickness_km'): 6.0,
-    },
-    # The base system draws in perspective, so writing the default projection changes it.
-    ('ring_system', 'geometry', 'projection'): {
-        ('ring_system', 'geometry', 'projection'): 'perspective'
     },
 }
 

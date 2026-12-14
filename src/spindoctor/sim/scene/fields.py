@@ -5,10 +5,9 @@ scene types all read scene keys through these helpers, so they agree on what a k
 means.  :func:`value_or` reads a field of a typed block, or its default when the scene
 leaves the key out.  :func:`default_body_name`, :func:`default_star_name`, and
 :func:`default_ring_feature_name` give the name that an unnamed body, star, or ring
-feature takes from its position in its list.  :func:`default_body_range_km` and
-:func:`default_limb_roughness_rms` give the range and limb roughness a body takes when
-its entry leaves them out.  The roughness comes from the navigator's body-shape table,
-for a body with a published limb fit.
+feature takes from its position in its list.  :func:`default_limb_roughness_rms` gives the
+limb roughness a body takes when its entry leaves it out.  The roughness comes from the
+navigator's body-shape table, for a body with a published limb fit.
 The tables here say which side an edge or ramp fills by default
 (:data:`RING_SIDE_DEFAULTS`), which body keys only one shape model consumes
 (:data:`MESH_UNSUPPORTED_KEYS`, :data:`ELLIPSOID_UNSUPPORTED_KEYS`) with the sentences
@@ -190,22 +189,6 @@ def default_ring_feature_name(index: int) -> str:
     return f'RING-FEATURE-{index + 1}'
 
 
-def default_body_range_km(index: int) -> float:
-    """The range a scene body takes when its entry leaves ``range_km`` out.
-
-    The renderer orders bodies by this range and records it in the render truth.  The
-    scene editor shows it, and counts it when it picks a range for an added body and
-    when it looks for two bodies at one range.
-
-    Parameters:
-        index: The entry's zero-based position in the scene's ``bodies`` list.
-
-    Returns:
-        ``index + 1``, such as 1.0 for the first entry.
-    """
-    return float(index + 1)
-
-
 def default_limb_roughness_rms(name: str | None, config: Config | None = None) -> float:
     """The limb roughness an ellipsoid body takes when its entry leaves the key out.
 
@@ -247,7 +230,7 @@ def default_limb_roughness_rms(name: str | None, config: Config | None = None) -
 # a distance in the ring plane in detector pixels: it projects to that many
 # image pixels along the line of nodes, and is foreshortened by sin(B) across
 # it.  A length given in km is that many ring-plane pixels times the ring
-# system's km_per_pixel.  Block paths drop list indices ('ring_system.features'
+# system's km per ring-plane pixel.  Block paths drop list indices ('ring_system.features'
 # covers every feature entry).
 RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
     'ring_system.features': {

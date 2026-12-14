@@ -10,6 +10,7 @@ is deleted.
 object.  It reads the edited scene through a callable, since loading a scene replaces it.
 """
 
+import math
 import re
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -18,11 +19,10 @@ from PyQt6.QtWidgets import QLabel, QMessageBox, QTabWidget, QWidget
 
 from spindoctor.sim.scene.fields import (
     default_body_name,
-    default_body_range_km,
     default_ring_feature_name,
     default_star_name,
 )
-from spindoctor.ui.sim_editor.body import BodyPanel
+from spindoctor.ui.sim_editor.body import BodyPanel, body_ranges_km
 from spindoctor.ui.sim_editor.ring import (
     RingFeaturePanel,
     RingSystemPanel,
@@ -370,9 +370,10 @@ class ObjectTabs:
     def _body_order(self) -> list[int]:
         """The indices of the bodies, nearest first, then by name."""
         bodies = self._scene_list('bodies')
+        ranges = self._body_ranges_km()
         return sorted(
             range(len(bodies)),
-            key=lambda i: (self._body_range_km(i), _body_title(bodies, i).lower()),
+            key=lambda i: (ranges[i], _body_title(bodies, i).lower()),
         )
 
     def _star_order(self) -> list[int]:
@@ -426,18 +427,14 @@ class ObjectTabs:
         self.star_panels = [self._build_star_panel(i) for i in range(len(stars))]
         return [(self.star_panels[i].widget, _star_title(stars, i)) for i in self._star_order()]
 
-    def _body_range_km(self, idx: int) -> float:
-        """The range at which the renderer draws the body at ``idx``.
-
-        An unset range takes the renderer's default for the body's list position.
-        """
-        body = self._scene_list('bodies')[idx]
-        return float(body.get('range_km', default_body_range_km(idx)))
+    def _body_ranges_km(self) -> list[float]:
+        """The range at which the renderer draws each body (see :func:`body_ranges_km`)."""
+        return body_ranges_km(self._scene())
 
     def _find_unique_range(self) -> float:
         """The smallest whole range, from 1 km up, that differs from each body's and the
         ring system's."""
-        taken = {self._body_range_km(idx) for idx in range(len(self._scene_list('bodies')))}
+        taken = set(self._body_ranges_km())
         ring_system = self._scene().get('ring_system')
         if isinstance(ring_system, dict) and ring_system.get('range_km') is not None:
             taken.add(float(ring_system['range_km']))
@@ -446,9 +443,30 @@ class ObjectTabs:
             candidate += 1.0
         return candidate
 
+    def refresh_ranges(self) -> None:
+        """Put the body tabs in the order of the bodies' ranges and recheck the warning.
+
+        The ranges follow the frame's plate scale, so an edit of any panel can change them.
+        The tabs move without being rebuilt, so the control being edited keeps its focus.
+        """
+        self._reorder_kind_tabs('body', self._body_order())
+        self._validate_ranges()
+
+    def _finish_object_edit(self) -> None:
+        """Refresh the body ranges, then redraw, after any object panel wrote the scene.
+
+        Whether the scene validates decides the body ranges, so every object edit refreshes
+        the tab order and the duplicate-range warning, not only an edit of a body.
+        """
+        self.refresh_ranges()
+        self._request_update()
+
     def _validate_ranges(self) -> None:
-        """Show a warning above the tabs while two bodies share a range."""
-        ranges = [self._body_range_km(idx) for idx in range(len(self._scene_list('bodies')))]
+        """Show a warning above the tabs while two bodies share a range.
+
+        A body whose range is unresolved, because validation refuses the scene, is left out.
+        """
+        ranges = [value for value in self._body_ranges_km() if not math.isnan(value)]
         duplicates = len(ranges) != len(set(ranges))
         self.warning_label.setText('Warning: duplicate body ranges' if duplicates else '')
 
@@ -481,9 +499,7 @@ class ObjectTabs:
             self.tab_widget.setTabText(
                 tab_idx, _body_title(self._scene_list('bodies'), panel.index)
             )
-        self._reorder_kind_tabs('body', self._body_order())
-        self._validate_ranges()
-        self._request_update()
+        self._finish_object_edit()
 
     def _build_ring_panel(self, idx: int) -> RingFeaturePanel:
         """Build and load the panel of the ring feature at ``idx``, tagged for the tab
@@ -511,7 +527,7 @@ class ObjectTabs:
         if tab_idx is not None:
             features = scene_ring_features(self._scene())
             self.tab_widget.setTabText(tab_idx, _ring_title(features, panel.index))
-        self._request_update()
+        self._finish_object_edit()
 
     def _on_ring_system_panel_edited(self, panel: BlockPanel) -> None:
         """Write the edited ring system's keys into the scene and redraw.
@@ -520,7 +536,7 @@ class ObjectTabs:
             panel: The ring system's panel.
         """
         panel.save(self._scene())
-        self._request_update()
+        self._finish_object_edit()
 
     def _build_star_panel(self, idx: int) -> StarPanel:
         """Build and load the panel of the star at ``idx``, tagged for the tab lookups."""
@@ -546,4 +562,4 @@ class ObjectTabs:
         if tab_idx is not None:
             self.tab_widget.setTabText(tab_idx, _star_title(self._scene_list('stars'), panel.index))
         self._reorder_kind_tabs('star', self._star_order())
-        self._request_update()
+        self._finish_object_edit()

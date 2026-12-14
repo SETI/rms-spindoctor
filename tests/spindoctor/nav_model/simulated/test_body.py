@@ -23,9 +23,8 @@ from tests.spindoctor.nav_model.simulated.body_fixtures import (
 )
 
 from spindoctor.annotation import Annotations
-from spindoctor.config import Config
 from spindoctor.nav_model.body_shape import load_body_shape
-from spindoctor.nav_model.simulated.body import NavModelBodySimulated, _km_per_pixel_at_limb
+from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.schema import parse
@@ -191,7 +190,7 @@ def test_disc_rule_matches_the_spice_backed_body_model(body_name: str) -> None:
     none in either model, and Rhea emits one in both.
     """
     simulated = 'BODY_DISC' in body_feature_types(
-        limb_obs(), large_body(name=body_name, km_per_pixel=1000.0)
+        limb_obs(), large_body(name=body_name), km_per_pixel=1000.0
     )
     spice = 'BODY_DISC' in spice_model_feature_types(
         body_name,
@@ -209,7 +208,7 @@ def test_disc_follows_the_limb_as_in_the_spice_backed_body_model() -> None:
     At 0.1 km per pixel Rhea's 1 km shape residual is a 10 px limb uncertainty, so both
     models withhold the limb, and the disc only accompanies a limb.
     """
-    simulated = 'BODY_DISC' in body_feature_types(limb_obs(), large_body(km_per_pixel=0.1))
+    simulated = 'BODY_DISC' in body_feature_types(limb_obs(), large_body(), km_per_pixel=0.1)
     spice = 'BODY_DISC' in spice_model_feature_types(
         'RHEA',
         km_per_pixel=0.1,
@@ -229,7 +228,12 @@ def test_disc_lit_fraction_floor_matches_the_spice_backed_body_model(phase_angle
     """
     obs = limb_obs(phase_angle=phase_angle)
     model = NavModelBodySimulated(
-        'body', obs, 'RHEA', large_body(km_per_pixel=1000.0), sun=obs.nav_params.sun
+        'body',
+        obs,
+        'RHEA',
+        large_body(),
+        sun=obs.nav_params.sun,
+        km_per_pixel=1000.0,
     )
     model.create_model()
     features = model.to_features(bare_nav_context(obs))
@@ -251,7 +255,12 @@ def test_disc_is_present_at_a_high_lit_fraction_and_absent_at_a_low_one(
     """BODY_DISC is emitted at 30 deg phase and withheld at 140 deg."""
     obs = limb_obs(phase_angle=phase_angle)
     model = NavModelBodySimulated(
-        'body', obs, 'RHEA', large_body(km_per_pixel=1000.0), sun=obs.nav_params.sun
+        'body',
+        obs,
+        'RHEA',
+        large_body(),
+        sun=obs.nav_params.sun,
+        km_per_pixel=1000.0,
     )
     model.create_model()
     features = model.to_features(bare_nav_context(obs))
@@ -289,27 +298,6 @@ def test_metadata_records_predicted_diameter() -> None:
     model = NavModelBodySimulated('body', obs, 'RHEA', large_body(), sun=obs.nav_params.sun)
     model.create_model()
     assert model.metadata['predicted_diameter_px'] == pytest.approx(130.0, abs=3.0)
-
-
-def test_scale_is_the_scenes_km_per_pixel() -> None:
-    """A body with ``km_per_pixel`` set takes that scale."""
-    body = large_body(km_per_pixel=12.5)
-    assert _km_per_pixel_at_limb(body, 'RHEA', Config()) == pytest.approx(12.5)
-
-
-def test_scale_is_the_catalog_radius_over_the_drawn_semi_axis() -> None:
-    """A cataloged body takes its mean radius over its mean semi-axis in pixels."""
-    config = Config()
-    radii_km = config.sky.body_shape['RHEA'].radii_km
-    assert radii_km is not None
-    expected = (sum(radii_km) / 3.0) / 65.0
-    assert _km_per_pixel_at_limb(large_body(), 'RHEA', config) == pytest.approx(expected)
-
-
-def test_scale_is_zero_for_a_body_outside_the_catalog() -> None:
-    """A body missing from the body-shape table lacks a physical size."""
-    body = large_body(name='SIMMOON')
-    assert _km_per_pixel_at_limb(body, 'SIMMOON', Config()) == 0.0
 
 
 # ---------------------------------------------------------------------------
