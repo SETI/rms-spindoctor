@@ -775,9 +775,9 @@ The rows and their sources are as follows. Every value is a geometric albedo.
   Table 7, with the wavelength from their Table 1.
 - **Mimas** 0.96, **Enceladus** 1.38, **Tethys** 1.23, **Dione** 1.00, and **Rhea** 0.95:
   Verbiscer, French, Showalter, and Helfenstein (2007, Science 315, 815), measured with
-  the Hubble Space Telescope at true opposition. The values were read from Filacchione
-  et al. (2022, Icarus, section 4), which quotes them to two decimals. The text read
-  does not give the band.
+  the Hubble Space Telescope at true opposition. That paper is the primary source and was
+  not read. The values were read from Filacchione et al. (2022, Icarus, section 4), which
+  quotes them to two decimals. The text read does not give the band.
 - **Pallene**, 0.47 at 611 nm: Thomas et al. (2013, Icarus 226, 999), Table 5, from the
   phase curves of Hedman et al. (2010).
 - **Phoebe**, 0.0856 in V: Miller et al. (2011, Icarus 212, 819), read from the abstract.

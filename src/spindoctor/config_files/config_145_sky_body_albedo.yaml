@@ -39,27 +39,27 @@ sky:
       quantity: geometric_albedo
       value: 0.96
       band: visible (band not stated in the text read)
-      source: 'Verbiscer et al. 2007, Science 315, 815, as quoted by Filacchione et al. 2022 (arXiv:2111.15541, section 4)'
+      source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
     ENCELADUS:
       quantity: geometric_albedo
       value: 1.38
       band: visible (band not stated in the text read)
-      source: 'Verbiscer et al. 2007, Science 315, 815, as quoted by Filacchione et al. 2022 (arXiv:2111.15541, section 4)'
+      source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
     TETHYS:
       quantity: geometric_albedo
       value: 1.23
       band: visible (band not stated in the text read)
-      source: 'Verbiscer et al. 2007, Science 315, 815, as quoted by Filacchione et al. 2022 (arXiv:2111.15541, section 4)'
+      source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
     DIONE:
       quantity: geometric_albedo
       value: 1.00
       band: visible (band not stated in the text read)
-      source: 'Verbiscer et al. 2007, Science 315, 815, as quoted by Filacchione et al. 2022 (arXiv:2111.15541, section 4)'
+      source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
     RHEA:
       quantity: geometric_albedo
       value: 0.95
       band: visible (band not stated in the text read)
-      source: 'Verbiscer et al. 2007, Science 315, 815, as quoted by Filacchione et al. 2022 (arXiv:2111.15541, section 4)'
+      source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
     PALLENE:
       quantity: geometric_albedo
       value: 0.47
