@@ -244,7 +244,7 @@ class CreateSimulatedImageModel(QMainWindow):
         self._saturation_overlay_check = QCheckBox('Saturation overlay')
         self._saturation_overlay_check.setChecked(self.display.show_saturation_overlay)
         self._saturation_overlay_check.setToolTip(
-            'Highlight pixels at or above the instrument saturation DN in red.'
+            'Check this box to show pixels at or above the camera saturation level in red.'
         )
         self._saturation_overlay_check.toggled.connect(self.display.set_saturation_overlay)
         vis_row.addWidget(self._saturation_overlay_check)
@@ -284,6 +284,8 @@ class CreateSimulatedImageModel(QMainWindow):
             panel: The panel whose controls the operator edited.
         """
         panel.save(self.sim_params)
+        # The frame's plate scale sets the bodies' ranges, and so their tab order.
+        self.object_tabs.refresh_ranges()
         # The camera, the detector model, and the binning decide which artifact modes the
         # scene can use, and the camera decides the PSF shown by the preview.
         self._artifacts_panel.show_availability(self.sim_params)

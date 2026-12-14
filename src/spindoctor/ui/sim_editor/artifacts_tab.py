@@ -63,7 +63,8 @@ from spindoctor.sim.scene.truth_artifacts import (
 from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.ui.sim_editor.artifact_mode_rows import ModePanel
 from spindoctor.ui.sim_editor.field_control import field_control
-from spindoctor.ui.sim_editor.scene_panel import BlockPanel, FieldRow
+from spindoctor.ui.sim_editor.field_row import FieldRow
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel
 
 __all__ = [
     'ArtifactsPanel',
@@ -76,21 +77,22 @@ __all__ = [
 _DEFAULT_GROUP_WIDGETS: dict[str, tuple[str, str]] = {
     'optics': (
         'Camera optics:',
-        "Render with the camera's cataloged PSF kernel and distortion residual.",
+        "Check this box to render with the camera's own PSF kernel and distortion residual.",
     ),
     'noise': (
         'Camera noise:',
-        "Render with the camera's shot noise, read noise, dark current, calibration "
-        'residuals, and vidicon read noise.',
+        "Check this box to render with the camera's own shot noise, read noise, dark "
+        'current, calibration residuals, and vidicon read noise.',
     ),
     'cosmic_rays': (
         'Camera cosmic rays:',
-        "Render with the camera's cosmic-ray rate, readout dwell, deposit, and spread.",
+        "Check this box to render with the camera's own cosmic-ray rate, readout dwell, "
+        'deposit, and spread.',
     ),
     'detector_artifacts': (
         'Camera detector artifacts:',
-        'Turn on the detector artifact modes listed by the camera entry, such as hot '
-        "pixels, banding, and bloom, at the camera's values.",
+        'Check this box to turn on the detector artifact modes that the camera lists, such '
+        "as hot pixels, banding, and bloom. Each mode uses the camera's values.",
     ),
 }
 
@@ -197,8 +199,8 @@ def artifact_mode_reasons(scene: Mapping[str, Any]) -> dict[str, str]:
         elif model not in mode.detector_models:
             chains = ' and '.join(sorted(mode.detector_models))
             reasons[name] = (
-                f'Only the {chains} detector chain renders this mode, and this scene '
-                f'renders with the {model} chain.'
+                f'Only the {chains} detector model renders this mode. '
+                f'This scene uses the {model} detector model.'
             )
         elif (
             name == 'compression_truncated_lines'
@@ -206,8 +208,9 @@ def artifact_mode_reasons(scene: Mapping[str, Any]) -> dict[str, str]:
             and quantization in EIGHT_BIT_QUANTIZATIONS
         ):
             reasons[name] = (
-                'This mode models a compressor measured on 12-bit frames, and this scene '
-                f'quantizes with {quantization}, which downlinks 8-bit words.'
+                'This mode models a compressor measured on 12-bit frames. '
+                f'This scene quantizes with {quantization}. That quantization downlinks 8-bit '
+                'words.'
             )
     return reasons
 
@@ -442,7 +445,7 @@ class ArtifactsPanel:
         tip = _DEFAULT_GROUP_WIDGETS['detector_artifacts'][1]
         if blocked:
             tip = (
-                'The camera entry lists modes that this scene cannot use: '
+                'The camera lists detector artifact modes that this scene cannot use: '
                 f'{", ".join(blocked)}.\n\n{tip}'
             )
         check.setToolTip(tip)

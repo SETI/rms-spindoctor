@@ -31,15 +31,14 @@ from spindoctor.schema import (
     RuleError,
     Str,
 )
-from spindoctor.sim.scene.declare import (
-    EditorHint,
-    IntWithin,
-    declared_value,
-    optional,
-    required,
+from spindoctor.sim.scene.declare import EditorHint, IntWithin, declared_value, optional, required
+from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
+from spindoctor.sim.scene.idealized import (
+    FrameReadout,
+    IdealizedScene,
+    IdealizedStar,
+    ring_km_per_pixel,
 )
-from spindoctor.sim.scene.fields import value_or
-from spindoctor.sim.scene.idealized import IdealizedScene, IdealizedStar
 from spindoctor.sim.scene.ring_drawn import check_drawn_orbits
 from spindoctor.sim.scene.truth_artifacts import Artifacts
 from spindoctor.sim.scene.truth_body import Body
@@ -64,6 +63,8 @@ __all__ = [
     'SpkError',
     'Star',
     'StarCompanion',
+    'scene_binning',
+    'scene_readout',
 ]
 
 #: The largest ``noise_seed``: the scene editor's control stops at the 32-bit limit.
@@ -700,6 +701,7 @@ class Scene(IdealizedScene):
             check_drawn_orbits(
                 drawn,
                 listed=self.ring_system,
+                km_per_pixel=ring_km_per_pixel(self, scene_readout(self)),
                 epoch=float(declared_value(self, 'ring_epoch')),
                 time=value_or(self.time_tdb, 0.0),
             )
@@ -842,3 +844,33 @@ def _check_ring_planet(scene: Scene) -> None:
             f'{wanted!r} (modulo 360); got {rotation!r}',
             ('ring_system', 'geometry', 'node_deg'),
         )
+
+
+def scene_binning(scene: Scene) -> int:
+    """The scene's readout binning.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The stated ``detector.binning``, else the unbinned readout.
+    """
+    if scene.detector is None or scene.detector.binning is None:
+        return DEFAULT_BINNING
+    return int(scene.detector.binning)
+
+
+def scene_readout(scene: Scene) -> FrameReadout:
+    """The scene's readout binning and plate scale override.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The stated ``detector.binning`` and ``detector.sky_pixel_scale_arcsec``, each
+        left at its default when the scene leaves it out.
+    """
+    detector = scene.detector
+    return FrameReadout(
+        scene_binning(scene), None if detector is None else detector.sky_pixel_scale_arcsec
+    )

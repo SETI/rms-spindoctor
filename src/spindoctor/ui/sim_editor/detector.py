@@ -22,7 +22,7 @@ keys that they read in :data:`~spindoctor.sim.render.detector.chain.NOISE_KEYS_R
 
 import dataclasses
 import typing
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any
 
 from spindoctor.sim.instruments.resolvers import (
@@ -31,23 +31,29 @@ from spindoctor.sim.instruments.resolvers import (
     default_downlink_table_name,
     downlink_table_names,
     has_surface_scale,
+    resolve_data_units,
     resolve_detector_defaults,
+    resolve_detector_model,
 )
 from spindoctor.sim.render.detector.chain import EXPOSURE_REF_READERS, NOISE_KEYS_READ
 from spindoctor.sim.render.detector.params import DetectorParams
 from spindoctor.sim.render.settings import resolve_render_settings
-from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.declare import declared_value, scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import DEFAULT_BINNING
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_detector import QUANTIZATION_READERS, DetectorOverride, Noise
 from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.ui.sim_editor.block_controls import BlockControls
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ChoiceSource
 
 __all__ = [
+    'PLATE_SCALE_KEY',
+    'DetectorPanel',
     'build_detector_panel',
     'build_noise_panel',
     'detector_effective_values',
+    'detector_unusable_choices',
     'detector_unused_keys',
     'noise_effective_values',
     'noise_unused_keys',
@@ -76,6 +82,11 @@ _SAME_NAME_DETECTOR_KEYS = (
     'quantization',
     'missing_data_rate',
 )
+
+
+#: The detector key that the field of view row of the Frame panel edits, in place of a
+#: control of the Detector panel.
+PLATE_SCALE_KEY = 'sky_pixel_scale_arcsec'
 
 
 def _block_paths(block: type, prefix: str = '') -> list[str]:
@@ -128,24 +139,31 @@ def noise_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     return values
 
 
-def noise_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
+def noise_unused_keys(scene: Mapping[str, Any]) -> dict[str, str] | None:
     """The ``noise`` keys that the scene's detector chain ignores, each with the reason.
 
     Parameters:
         scene: A scene mapping.
 
     Returns:
-        The reason for each key path; empty when validation refuses the scene.
+        The reason for each key path, or None when the scene's camera or detector model
+        cannot be resolved, since the detector chain is then unknown.  Another rule's
+        refusal of the scene does not matter.
     """
-    resolved = _resolved(scene)
-    if resolved is None:
-        return {}
-    chain = resolved[1].detector_model
-    read = NOISE_KEYS_READ[chain]
-    reason = f'This scene renders through the {chain} detector chain, which ignores this key.'
+    block = scene.get('detector')
+    instrument = scene.get('instrument')
+    try:
+        chain = resolve_detector_model(instrument, block if isinstance(block, Mapping) else None)
+        data_units = resolve_data_units(instrument)
+    except ValueError:
+        return None
+    read = NOISE_KEYS_READ.get(chain)
+    if read is None:
+        return None
+    reason = f'This scene uses the {chain} detector model. That model ignores this key.'
     reasons = {path: reason for path in _NOISE_PATHS if path not in read}
-    if resolved[1].data_units == 'raw_dn':
-        raw_reason = 'The renderer applies this residual only to a calibrated frame.'
+    if data_units == 'raw_dn':
+        raw_reason = 'The simulator applies this residual only to a calibrated frame.'
         for path in _CALIBRATION_RESIDUALS:
             reasons.setdefault(path, raw_reason)
     return reasons
@@ -187,44 +205,55 @@ def detector_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
 def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
     """The ``detector`` keys that the scene's camera or quantization does not use.
 
+    The reasons follow from the camera, the readout mode, and the detector block alone,
+    so they are given while another rule of the scene refuses it.
+
     Parameters:
         scene: A scene mapping.
 
     Returns:
-        The reason for each key; empty when validation refuses the scene.
+        The reason for each key; empty while the scene's camera is not in the catalog or
+        its readout mode is unreadable.
     """
-    resolved = _resolved(scene)
-    if resolved is None:
+    instrument = scene.get('instrument')
+    block = scene.get('detector')
+    detector = block if isinstance(block, Mapping) else {}
+    binning = detector.get('binning')
+    try:
+        defaults = resolve_detector_defaults(instrument, 1 if binning is None else binning)
+        chain = resolve_detector_model(instrument, detector)
+        has_tables = bool(downlink_table_names(instrument))
+        has_filters = bool(cataloged_filters(instrument))
+        has_scale = has_surface_scale(instrument)
+    except ValueError:
         return {}
-    typed, detector = resolved
+    quantization = detector.get('quantization') or defaults.quantization
     reasons: dict[str, str] = {}
     for key, reader in QUANTIZATION_READERS.items():
-        if detector.quantization != reader:
+        if quantization != reader:
             reasons[key] = (
-                f'Only the {reader} quantization reads this key, and this scene quantizes '
-                f'with {detector.quantization}.'
+                f'Only the {reader} quantization reads this key. '
+                f'This scene quantizes with {quantization}.'
             )
-    if not downlink_table_names(typed.instrument):
-        reasons['downlink_table'] = 'The camera lists no downlink tables.'
-    if not cataloged_filters(typed.instrument):
-        reasons['filter'] = 'The camera catalogs no filters.'
-    chain = detector.detector_model
+    if not has_tables:
+        reasons['downlink_table'] = 'The camera does not list any downlink tables.'
+    if not has_filters:
+        reasons['filter'] = 'The camera does not list any filters.'
     if chain not in EXPOSURE_REF_READERS:
         reasons['exposure_ref_sec'] = (
-            f'This scene renders through the {chain} detector chain, which ignores this key.'
+            f'This scene uses the {chain} detector model. That model ignores this key.'
         )
-    if has_surface_scale(typed.instrument):
+    if has_scale:
         scale_reason = (
             "The camera's filter table and the scene's Sun distance set the surface scale. "
             'Set the filter or the Sun distance instead.'
         )
         reasons['exposure_ref_sec'] = scale_reason
         reasons['signal_full_scale_frac'] = scale_reason
-    scene_detector = typed.detector
-    if scene_detector is not None and scene_detector.filter is not None:
+    if detector.get('filter') is not None:
         reasons['exposure_ref_sec'] = (
-            'The scene sets a filter, which derives the reference exposure; clear the filter '
-            'to set the exposure.'
+            'The scene sets a filter. The filter gives the reference exposure. '
+            'Clear the filter to set the exposure here.'
         )
     return reasons
 
@@ -260,6 +289,57 @@ def _gain_states(scene: Mapping[str, Any]) -> Sequence[Any]:
     return ()
 
 
+def detector_unusable_choices(scene: Mapping[str, Any]) -> dict[str, dict[Any, str]]:
+    """The choices of the ``detector`` menus that the scene's detector model cannot use.
+
+    Parameters:
+        scene: A scene mapping.
+
+    Returns:
+        The reason for each unusable choice, by the key's path: every binning above 1
+        while the scene renders through the vidicon chain, which has no binned readout.
+        Empty while the scene's camera is not in the catalog.
+    """
+    detector = scene.get('detector')
+    try:
+        chain = resolve_detector_model(
+            scene.get('instrument'), detector if isinstance(detector, Mapping) else None
+        )
+        binnings = cataloged_binnings(scene.get('instrument'))
+    except ValueError:
+        return {}
+    if chain != 'vidicon':
+        return {}
+    reason = 'Binned readout is not available with the vidicon detector model.'
+    return {'binning': {binning: reason for binning in binnings if binning != 1}}
+
+
+class DetectorPanel(BlockPanel):
+    """The ``detector`` block's panel: every key but the plate scale.
+
+    The Frame panel's field of view row edits ``sky_pixel_scale_arcsec``, so this panel
+    carries the scene's value through a save and leaves it to that row.
+    """
+
+    def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
+        """A row for every key of the block but the plate scale."""
+        keys = [scene_key(item) for item in dataclasses.fields(block)]
+        keys.remove(PLATE_SCALE_KEY)
+        return BlockControls(block, keys=keys, choice_keys=self._choices.keys())
+
+    def save(self, scene: dict[str, Any]) -> None:
+        """Write the block into the scene with the plate scale that the scene holds."""
+        block = self.controls.block()
+        block.pop(PLATE_SCALE_KEY, None)
+        current = scene.get(self.key)
+        if isinstance(current, Mapping) and current.get(PLATE_SCALE_KEY) is not None:
+            block[PLATE_SCALE_KEY] = current[PLATE_SCALE_KEY]
+        if block:
+            scene[self.key] = block
+        else:
+            scene.pop(self.key, None)
+
+
 def build_detector_panel(
     scene: Callable[[], dict[str, Any]], on_edit: Callable[[BlockPanel], None]
 ) -> BlockPanel:
@@ -272,7 +352,7 @@ def build_detector_panel(
     Returns:
         The panel.
     """
-    return BlockPanel(
+    return DetectorPanel(
         'detector',
         DetectorOverride,
         effective=detector_effective_values,
@@ -286,6 +366,7 @@ def build_detector_panel(
             'filter': _camera_choices(cataloged_filters),
         },
         unavailable=detector_unused_keys,
+        unusable_choices=detector_unusable_choices,
     )
 
 

@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.fields import MESH_UNSUPPORTED_KEYS
 
 _SCENE_GEN_PATH = Path(__file__).resolve().parents[2] / 'util' / 'calibration' / 'scene_gen.py'
@@ -110,11 +111,15 @@ def test_semi_axes_scale_from_the_radius(
 def test_drawn_mean_radius_in_km_is_the_catalog_mean_radius(
     irregular_fraction: float,
 ) -> None:
-    """``km_per_pixel`` times the mean of the drawn semi-axes is the catalog mean radius."""
+    """The range times the scale times the mean semi-axis is the catalog mean radius."""
+    instrument = scene_gen._base(random.Random(_SEED), size=100)['instrument']
+    rad_per_px = resolve_frame_rad_per_px(instrument, 1)
     for body in _bodies(irregular_fraction=irregular_fraction):
         mean_radius_px = (body['semi_a_px'] + body['semi_b_px'] + body['semi_c_px']) / 3.0
         catalog_mean_radius_km = scene_gen._catalog()[body['name']][0]
-        assert body['km_per_pixel'] * mean_radius_px == pytest.approx(catalog_mean_radius_km)
+        assert body['range_km'] * rad_per_px * mean_radius_px == pytest.approx(
+            catalog_mean_radius_km
+        )
 
 
 def test_regular_moons_are_ellipsoids_with_photometric_keys() -> None:

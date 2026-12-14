@@ -60,6 +60,8 @@ import random
 from collections.abc import Callable
 from typing import Any
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+
 # The body families draw every body truth axis the renderer carries for
 # the body's shape model: a regular-moon ellipsoid draws the photometric
 # law, opposition surge, limb-relief field, and albedo texture (and, in
@@ -90,9 +92,11 @@ FAMILIES = (
 # the smooth (zero-relief) limit -- so the rendered shape error, and hence
 # the recovered-offset error, physically tracks the
 # max_phase_irregularity_factor the confidence formula consumes.  Every
-# body also carries km_per_pixel = mean_radius_km / mean_radius_px (the mean
+# body also carries the range at which the mean radius in km spans mean_radius_px (the mean
 # of its three drawn semi-axes), without which the sim blob feature reports
 # a zero irregularity factor.
+_NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
+"""The angle one pixel of the Cassini narrow-angle camera spans, in radians."""
 _REGULAR_BODIES = ('MIMAS', 'ENCELADUS', 'TETHYS', 'DIONE', 'RHEA')
 _IRREGULAR_BODIES = ('HYPERION', 'PHOEBE', 'JANUS', 'EPIMETHEUS')
 
@@ -254,9 +258,9 @@ def _catalog_body(
 
     Draws the identity from the config_140-backed catalog (regular vs irregular per
     ``irregular_fraction``).  Semi-axis a is ``radius``, so the body is ``2 * radius``
-    across.  ``km_per_pixel`` is the catalog mean radius over the drawn body's mean
-    radius in pixels, the arithmetic mean of its three semi-axes (the same mean the
-    catalog takes of its radii), so the drawn body's mean radius in km equals the
+    across.  The range is the one whose km per pixel is the catalog mean radius over the
+    drawn body's mean radius in pixels, the arithmetic mean of its three semi-axes (the same
+    mean the catalog takes of its radii), so the drawn body's mean radius in km equals the
     catalog value.  That gives the sim blob feature the physical scale the
     ``max_phase_irregularity_factor`` term needs (it reports 0.0 without it).
 
@@ -311,7 +315,7 @@ def _catalog_body(
         'semi_a_px': radius,
         'semi_b_px': radius * b_fraction,
         'semi_c_px': radius * c_fraction,
-        'km_per_pixel': mean_radius_km / mean_radius_px,
+        'range_km': mean_radius_km / mean_radius_px / _NAC_RAD_PER_PX,
     }
     if irregular:
         pose = [rng.uniform(0.0, 60.0), rng.uniform(0.0, 60.0), 0.0]
@@ -903,8 +907,7 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
             # renderer's 10 degree equatorial blend band, since a continuous
             # blend must match the two halves on the split line itself.
             'rotation_z': illumination_deg - 90.0,
-            'km_per_pixel': _TITAN_RADIUS_KM / r_solid_px,
-            'range_km': 1.2e6,
+            'range_km': _TITAN_RADIUS_KM / r_solid_px / _NAC_RAD_PER_PX,
             'atmosphere': atmosphere,
         }
     ]

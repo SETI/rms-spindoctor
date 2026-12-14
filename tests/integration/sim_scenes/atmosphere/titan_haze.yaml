@@ -16,7 +16,8 @@ exposure_sec: 5.68
 # navigator -- this body IS named TITAN, so the haze model claims it and
 # TitanHazeNav is the only technique that runs.
 #
-# The scale is real Titan: a 60 px solid radius at 42.917 km/px is the
+# The scale is real Titan: a 60 px solid radius at 42.917 km/px (7.15 million km times
+# the camera's 6 urad per pixel) is the
 # published 2575 km mean radius, so the configured 700 km atmosphere height
 # lands the predicted envelope 16.3 px above the surface and the whole envelope
 # (dilated by the 50 px extfov search window) sits inside the extended frame at
@@ -51,8 +52,7 @@ bodies:
     semi_a_px: 60.0
     semi_b_px: 60.0
     semi_c_px: 60.0
-    km_per_pixel: 42.917
-    range_km: 1200000.0
+    range_km: 7152770.0
     atmosphere:
       haze_model: titan
 sun:

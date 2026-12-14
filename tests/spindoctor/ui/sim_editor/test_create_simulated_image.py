@@ -225,7 +225,7 @@ def test_units_label_names_the_rendered_units(model: Any, instrument: str, units
 def _set_body_scene(
     model: Any, *, instrument: str, semi_px: float, center_u: float, offset_u: float
 ) -> None:
-    """Set the editor's scene to a 128 x 128 frame holding one full-phase Rhea."""
+    """Set the editor's scene to a 128 x 128 frame holding one full-phase white Rhea."""
     model.sim_params.pop('noise', None)
     model.sim_params.update(
         {
@@ -238,6 +238,7 @@ def _set_body_scene(
             'bodies': [
                 {
                     'name': 'RHEA',
+                    'normal_albedo': 1.0,
                     'center_v': 64.0,
                     'center_u': center_u,
                     'semi_a_px': semi_px,
@@ -528,7 +529,7 @@ def test_full_parameter_round_trip(
                     'mesh_n_lat': 20,
                     'mesh_n_lon': 40,
                     'pose_euler_deg': [10.0, 35.0, 0.0],
-                    'km_per_pixel': 5.0,
+                    'range_km': 833319.4,
                     'nav_override': {
                         'shape_model': 'ellipsoid',
                         'mesh_lumpiness': 0.0,
@@ -570,7 +571,7 @@ def test_full_parameter_round_trip(
     body = p['bodies'][0]
     assert body['mesh_n_lat'] == 20
     assert body['mesh_n_lon'] == 40
-    assert body['km_per_pixel'] == 5.0
+    assert body['range_km'] == 833319.4
     assert body['nav_override']['shape_model'] == 'ellipsoid'
     star = p['stars'][0]
     assert p['star_smear'] == [1.0, -2.0]

@@ -272,6 +272,11 @@ def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_gri
     thousandth of a pixel in either stage changes the image by about 2e-4.  The body's
     center sits a whole number of detector pixels from the frame center, so the
     renderer's translation from its reference center moves no light between pixels.
+
+    The renderer turns the Sun's angles by the body's offset from the frame center times the
+    frame's angle per pixel. The navigator's model here takes the stated angles, so the
+    plate scale is set to 1e-9 arcsec: the offset of at most 3 px then turns them by under
+    1e-13 radian, inside the 1e-12 tolerance.
     """
     size = 40
     center = (23.0, 17.0)
@@ -279,6 +284,7 @@ def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_gri
         'size_v': size,
         'size_u': size,
         'random_seed': 3,
+        'detector': {'sky_pixel_scale_arcsec': 1e-9},
         'oversample': 4,
         'bodies': [
             disc_body(

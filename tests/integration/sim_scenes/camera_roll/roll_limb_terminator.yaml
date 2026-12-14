@@ -29,7 +29,6 @@ bodies:
     rotation_z: 25.0
     normal_albedo: 0.71
     range_km: 117000.0
-    km_per_pixel: 0.7
   - name: TETHYS
     center_v: 700.0
     center_u: 40.0
@@ -38,7 +37,6 @@ bodies:
     semi_c_px: 199.4
     normal_albedo: 1.23
     range_km: 440000.0
-    km_per_pixel: 2.65
 sun:
   illumination_angle: 90.0
   phase_angle: 90.0

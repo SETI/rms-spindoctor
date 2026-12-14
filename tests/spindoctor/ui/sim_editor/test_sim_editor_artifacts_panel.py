@@ -476,7 +476,9 @@ def test_an_unset_bloom_length_says_why_its_row_is_blank(model: Any) -> None:
     _load(model, _GENERIC)
     _effective(model)
     row = _row(model, 'bloom', 'bloom_length')
-    assert row.editor.toolTip().startswith('The renderer uses 0 while the key is unset')
+    assert row.editor.toolTip().startswith(
+        'The simulator uses 0 for bloom_length while the key is unset.'
+    )
 
 
 def test_checking_an_unset_bloom_length_writes_a_positive_length(model: Any) -> None:
@@ -627,10 +629,10 @@ def test_a_mode_the_chain_does_not_render_is_grayed(model: Any) -> None:
 
 
 def test_a_grayed_mode_says_why(model: Any) -> None:
-    """A grayed mode's tooltip gives the detector chains that render it."""
+    """A grayed mode's tooltip gives the detector models that render it."""
     _load(model, _GENERIC)
     tip = model._artifacts_panel.modes['beam_bend'].group.toolTip()
-    assert tip.startswith('Only the vidicon detector chain renders this mode')
+    assert tip.startswith('Only the vidicon detector model renders this mode.')
 
 
 def test_a_set_mode_stays_enabled_when_the_camera_changes(model: Any) -> None:

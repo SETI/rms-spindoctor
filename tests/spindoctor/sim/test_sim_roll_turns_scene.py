@@ -350,7 +350,6 @@ def _ringed_planet_in_the_sun() -> dict[str, Any]:
         node_deg=20.0,
         planet='P',
         range_km=5.6e6,
-        km_per_pixel=677.0,
     )
     return {'bodies': [planet], 'ring_system': ring_system, 'sun': sun}
 

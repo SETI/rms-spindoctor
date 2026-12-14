@@ -40,6 +40,7 @@ __all__ = [
     'FieldControl',
     'ListBox',
     'NumberBox',
+    'describe_key',
     'field_control',
     'number_text',
 ]
@@ -135,6 +136,21 @@ def _bounds_of(extras: tuple[Any, ...]) -> _Bounds:
     return bounds
 
 
+def describe_key(label: str, key: str, description: str) -> str:
+    """The tooltip layout of every setting and group generated from a field declaration.
+
+    Parameters:
+        label: The setting's label, with its unit.
+        key: The setting's key path in the scene.
+        description: What the key means.
+
+    Returns:
+        Three lines: the label, the key path after ``Key:``, and the description after a
+        blank line.
+    """
+    return f'{label}\nKey: {key}\n\n{description}'
+
+
 @dataclass(frozen=True)
 class FieldControl:
     """How the editor edits one scene key, read from the key's field.
@@ -154,6 +170,7 @@ class FieldControl:
             kind, range, decimals, and step are given by item_kind and the fields
             above; 0 for any other control.
         item_kind: The kind of each item of a list control, float or int.
+        path: The key's full path in the scene, shown in the tooltip.  The key when empty.
     """
 
     key: str
@@ -167,6 +184,7 @@ class FieldControl:
     step: float | None = None
     length: int = 0
     item_kind: ControlKind = 'float'
+    path: str = ''
 
     @property
     def absent_text(self) -> str:
@@ -178,8 +196,18 @@ class FieldControl:
 
     @property
     def tooltip(self) -> str:
-        """The control's tooltip: the key, its meaning, and what leaving it out gives."""
-        return f'{self.key}: {self.declaration.description}\n\nWhen unset: {self.absent_text}.'
+        """The control's tooltip: its label, key, and meaning, then what leaving it out gives.
+
+        The layout is the one of :func:`describe_key`, followed by a last paragraph that
+        says either what the scene gets while the key is left out or that the scene must
+        set the key.
+        """
+        if self.declaration.required:
+            ending = 'The scene must set this key.'
+        else:
+            ending = f'When the scene leaves this key out, it gets {self.absent_text}.'
+        head = describe_key(self.label, self.path or self.key, self.declaration.description)
+        return f'{head}\n\n{ending}'
 
     @property
     def fallback(self) -> Any:

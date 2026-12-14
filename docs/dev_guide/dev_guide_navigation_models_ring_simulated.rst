@@ -175,16 +175,17 @@ observation's navigator view, ``obs.nav_params``:
 
 - ``ring_system.geometry``: the shared projection block. The model reads ``center_v`` and
   ``center_u`` (the projected ring center, in pixel-corner coordinates),
-  ``opening_deg_obs`` (the observer's ring opening angle), ``node_deg`` (the image
-  position angle of the line of nodes), and ``projection``. A perspective view takes the frame
-  center as its optical axis. The scene's ``sun`` block lights the rendered ring and
+  ``opening_deg_obs`` (the observer's ring opening angle), and ``node_deg`` (the image
+  position angle of the line of nodes). A ring system with a range is viewed in perspective
+  with the frame center as its optical axis. The scene's ``sun`` block lights the rendered ring and
   doesn't affect the prediction.
 - ``ring_system.planet``: the model doesn't read it, so its predicted edges include the
   arcs inside the planet's shadow, which the rendered ring leaves dark.
 - ``ring_system.range_km``: the ring system's distance, which becomes each emitted
-  feature's subject range. When it is absent the range is infinite. A perspective view
-  also divides it by ``ring_system.km_per_pixel`` to get the camera's distance in
-  ring-plane pixels.
+  feature's subject range. When it is absent the range is infinite and the view is
+  orthographic. A perspective view multiplies the range by the frame's angular scale to get
+  the ring's km per pixel, and the camera's distance in ring-plane pixels is the range over
+  that scale.
 - ``ring_system.features``: the navigable features only. Each carries ``name``, ``kind``
   (``ringlet``, ``gap``, ``edge``, ``ramp``, ``wave``, or ``envelope``), the kind's shape keys
   (``width_px``, ``side``, ``wavelength_px``, ``density_wave_damping_px``, ``fwhm_px``,
@@ -195,8 +196,8 @@ observation's navigator view, ``obs.nav_params``:
   pericenter has precessed. Both default to 0, the same default the renderer uses.
 
 Every length is in ring-plane pixels and every angle in degrees (see
-:ref:`sim-ring-system`). The ring system's ``km_per_pixel`` turns lengths given in km into pixels, as
-above. Ring lighting comes from the scene's ``sun.phase_angle``.
+:ref:`sim-ring-system`). The ring system's km per pixel, its range times the frame's angular scale, turns
+lengths given in km into pixels, as above. Ring lighting comes from the scene's ``sun.phase_angle``.
 
 Implementation
 ==============

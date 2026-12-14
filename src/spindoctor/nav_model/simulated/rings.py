@@ -94,7 +94,7 @@ class NavModelRingsSimulated(NavModelRingsBase):
         feature_params: The feature, from ``nav_params.ring_system.features`` (kind,
             shape keys, catalog ``orbit``, ``tau``, ``declared_orbit_sigma``).
         ring_system: The navigator view's ``ring_system`` block (shared
-            ``geometry``, ``range_km``, ``km_per_pixel``, ``planet``).
+            ``geometry``, ``range_km``, ``planet``).
         config: Optional ``Config`` override.
     """
 
@@ -136,9 +136,10 @@ class NavModelRingsSimulated(NavModelRingsBase):
         self._prediction: RingFeaturePredicted | None = None
         self._predicted_center_vu: tuple[float, float] = (0.0, 0.0)
         self._subject_range_km: float = float(ring_system.range_km or float('inf'))
-        km_per_pixel = ring_system.km_per_pixel
-        self._km_per_pixel: float = float(
-            DEFAULT_RING_KM_PER_PIXEL if km_per_pixel is None else km_per_pixel
+        self._km_per_pixel: float = (
+            nav_params.ring_km_per_pixel()
+            if isinstance(nav_params, NavigatorScene)
+            else float(DEFAULT_RING_KM_PER_PIXEL)
         )
         self._bbox_extfov_vu: tuple[int, int, int, int] = (0, 0, 0, 0)
 
@@ -202,8 +203,9 @@ class NavModelRingsSimulated(NavModelRingsBase):
         opening_deg_obs = float(geometry.opening_deg_obs)
         node_deg = float(0.0 if geometry.node_deg is None else geometry.node_deg)
         projection = RingProjection(opening_deg_obs, node_deg)
-        if geometry.projection == 'perspective':
-            # The camera's optical axis passes through the frame center.
+        if self._ring_system.range_km is not None:
+            # A system with a range is seen by a pinhole camera at that range, its optical
+            # axis through the frame center.
             projection = RingProjection(
                 opening_deg_obs,
                 node_deg,

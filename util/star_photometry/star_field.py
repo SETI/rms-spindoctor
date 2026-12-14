@@ -299,7 +299,7 @@ def detect_peaks(
     cv = np.empty(pv.size)
     cu = np.empty(pu.size)
     for k, (iv, iu) in enumerate(zip(pv, pu, strict=True)):
-        cv[k], cu[k] = _centroid(hp, float(iv), float(iu), radius)
+        cv[k], cu[k] = centroid(hp, float(iv), float(iu), radius)
     return PeakList(v=cv, u=cu, snr=smooth[pv, pu] / noise)
 
 
@@ -348,7 +348,7 @@ def _is_point_like(
     return float(small.max()) <= max_center_fraction * float(small.sum())
 
 
-def _centroid(image: FloatArray, v: float, u: float, radius: int) -> tuple[float, float]:
+def centroid(image: FloatArray, v: float, u: float, radius: int) -> tuple[float, float]:
     """Return the positive-weighted centroid of ``image`` in a box about ``(v, u)``.
 
     Parameters:

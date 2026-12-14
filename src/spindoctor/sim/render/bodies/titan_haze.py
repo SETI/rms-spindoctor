@@ -30,9 +30,9 @@ solar-weighted passband (:mod:`spindoctor.sim.instruments.passbands`).
   haze phase function between 80 and 200 km, both from Tomasko et al. (2008).  Between
   those wavelengths each quantity is interpolated linearly; beyond them it takes the
   end value.
-- *Size.*  Titan's mean radius is 2575 km.  A body that sets ``km_per_pixel`` uses it;
-  any other stands for Titan at its own size, its mean semi-axis in pixels being
-  2575 km.
+- *Size.*  Titan's mean radius is 2575 km.  The haze's altitudes are in km, and the
+  caller gives the km that one pixel spans at the body: its range times the frame's
+  angular pixel scale.
 
 **Over a passband.**  Each quantity is averaged over the passband's solar-weighted
 transmission.  The optical depth is averaged in its logarithm, since the limb's height
@@ -157,20 +157,8 @@ def effective_titan_haze(passband: Passband) -> TitanHaze:
     )
 
 
-def _km_per_pixel(body: Body) -> float:
-    """The body's kilometers per pixel: its own, or Titan's radius over its mean semi-axis.
-
-    Semi-axis c takes its default, so a body that leaves it out and one that states the
-    default value get the same scale.
-    """
-    if body.km_per_pixel is not None:
-        return body.km_per_pixel
-    axes = body.semi_axes_px()
-    return TITAN_MEAN_RADIUS_KM / (sum(axes) / len(axes))
-
-
 def resolve_model_atmosphere(
-    body: Body, *, instrument: str | None, filter_name: str | None
+    body: Body, *, instrument: str | None, filter_name: str | None, km_per_pixel: float
 ) -> Body:
     """Replace a ``haze_model: titan`` atmosphere block with Titan's haze in explicit keys.
 
@@ -180,6 +168,7 @@ def resolve_model_atmosphere(
         body: One body of the scene.
         instrument: The scene's instrument.
         filter_name: The scene's ``detector.filter``, or None for the clear filter.
+        km_per_pixel: The km one pixel spans at the body: its range times the frame's scale.
 
     Returns:
         The body, with its atmosphere block resolved.
@@ -188,7 +177,7 @@ def resolve_model_atmosphere(
     if atmosphere is None or atmosphere.haze_model != TITAN_HAZE_MODEL:
         return body
     haze = effective_titan_haze(solar_weighted_passband(instrument, filter_name))
-    km_per_px = _km_per_pixel(body)
+    km_per_px = km_per_pixel
     resolved = replace(
         atmosphere,
         haze_model=None,

@@ -192,8 +192,8 @@ def test_an_unbinned_noise_value_on_a_camera_with_star_photometry_is_refused(key
     scene = _scene({'noise': {key: 5.0}}, binning=1)
     with pytest.raises(
         SimSceneValidationError,
-        match=rf"instrument_config\.noise\.{key} is never read: instrument 'coiss_nac' has a "
-        r'star limit that reads the star_photometry of its navigator block\. Leave the key '
+        match=rf"instrument_config\.noise\.{key} is never read\. Instrument 'coiss_nac' takes "
+        r'its star limit from the star_photometry of its navigator block\. Leave the key '
         r'out\.$',
     ):
         validate_sim_params(scene, source='by_binning_probe')
