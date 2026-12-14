@@ -1127,8 +1127,8 @@ to within 6e-17 at every wavenumber and phase listed.
 
 At a wavenumber of 1 the recovered amplitude is 0.092 to 0.149, an error of -8 to +49 percent.  At 2 to 4 it lies within
 7 percent of the true value.  At 8 and above it lies within 0.4 percent.  A measured amplitude whose best wavenumber is 1 to 4
-therefore carries this falloff error.  At a wavenumber of 1 it is more likely to overstate than to understate the
-band contrast, and it reads as an upper limit of the band contrast at that wavenumber.
+carries this falloff error.  At a wavenumber of 1 it overstates the band contrast at two of the three
+band phases, by up to 49 percent.
 
 .. list-table:: Narrow angle camera, Jupiter: band amplitude
    :header-rows: 1
