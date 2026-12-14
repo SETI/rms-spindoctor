@@ -25,6 +25,7 @@ from util.sim_realism.sim_realism_rings_edge_on import (
     build_scene,
     measure_frame,
     measure_line,
+    pinhole_uv,
     profile_stats,
     render_resolved,
     ring_feature_at,
@@ -40,7 +41,7 @@ from spindoctor.sim.render.rings.shadows import (
     sun_for_ring_elevation,
 )
 from spindoctor.sim.scene.validate import validate_sim_params
-from spindoctor.sim.shared.ring_projection import RingProjection
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_sky_from_plane
 from spindoctor.support.types import NDArrayFloatType
 
 _PEAK = 0.5
@@ -312,6 +313,7 @@ def _frame(
     *,
     saturn_uv: tuple[float, float],
     radius_in_frame_km: tuple[float, float],
+    pinhole_uv: tuple[float, float] = (-1800.0, -2600.0),
     filter_name: str | None = 'CL1+CL2',
     frame_id: str = 'N1517574799_1',
     sun_ring: tuple[float, float, float] = _SUN_RING,
@@ -337,8 +339,9 @@ def _frame(
         phase_deg=112.8,
         node_deg=290.0,
         saturn_uv=saturn_uv,
+        pinhole_uv=pinhole_uv,
+        ansa_side=1.0,
         radius_in_frame_km=radius_in_frame_km,
-        anchor=(300.0, 400.0, 91500.0, 1.0),
         filter_name=filter_name,
     )
 
@@ -440,29 +443,134 @@ def test_build_scene_gives_saturn_its_published_geometric_albedo() -> None:
     assert scene['bodies'][0]['normal_albedo'] == 0.499
 
 
-def test_build_scene_keeps_a_near_ring_center() -> None:
-    """The center of a Saturn that is in view is the ring center."""
-    scene = build_scene(_frame(saturn_uv=(-500.0, -2200.0), radius_in_frame_km=(60000.0, 88000.0)))
+def test_build_scene_puts_the_ring_center_at_the_pinhole_center() -> None:
+    """The ring center is the pinhole projection of Saturn, not the distorted prediction."""
+    scene = build_scene(
+        _frame(
+            saturn_uv=(-500.0, -2200.0),
+            pinhole_uv=(-480.0, -2210.0),
+            radius_in_frame_km=(60000.0, 88000.0),
+        )
+    )
     geometry = scene['ring_system']['geometry']
-    assert geometry['center_u'] == -500.0
-    assert geometry['center_v'] == -2200.0
+    assert geometry['center_u'] == -480.0
+    assert geometry['center_v'] == -2210.0
 
 
-def test_build_scene_anchors_a_far_ring_center_on_the_line() -> None:
-    """The center of a Saturn out of view is replaced by one that puts the anchor at its radius."""
-    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(90900.0, 93800.0)))
+def test_build_scene_does_not_shift_a_far_ring_center_to_an_anchor() -> None:
+    """A Saturn far out of view keeps the pinhole center whatever radius the line has."""
+    scene = build_scene(
+        _frame(
+            saturn_uv=(2500.0, 6100.0),
+            pinhole_uv=(1900.0, 5200.0),
+            radius_in_frame_km=(90900.0, 93800.0),
+        )
+    )
+    geometry = scene['ring_system']['geometry']
+    assert (geometry['center_u'], geometry['center_v']) == (1900.0, 5200.0)
+
+
+def _view_of(scene: dict[str, Any]) -> RingProjection:
+    """Return the perspective view that the renderer draws a scene's rings with."""
+    rings = scene['ring_system']
+    geometry = rings['geometry']
+    rad_per_px = math.radians(float(scene['detector']['sky_pixel_scale_arcsec']) / 3600.0)
+    return RingProjection(
+        float(geometry['opening_deg_obs']),
+        float(geometry['node_deg']),
+        distance=1.0 / rad_per_px,
+        axis_dv=float(geometry['center_v']) - scene['size_v'] / 2.0,
+        axis_du=float(geometry['center_u']) - scene['size_u'] / 2.0,
+    )
+
+
+def test_scene_line_radius_is_the_perspective_radius_of_the_ansa() -> None:
+    """A ring-plane point on the line of nodes is recovered at its radius, off axis."""
+    scene = build_scene(
+        _frame(
+            saturn_uv=(2500.0, 6100.0),
+            pinhole_uv=(-30000.0, -20000.0),
+            radius_in_frame_km=(74000.0, 110000.0),
+        )
+    )
     line = scene_line(scene)
-    to_anchor = (300.0 - line.center_uv[0], 400.0 - line.center_uv[1])
-    along = to_anchor[0] * line.direction_uv[0] + to_anchor[1] * line.direction_uv[1]
-    across = to_anchor[0] * line.direction_uv[1] - to_anchor[1] * line.direction_uv[0]
-    assert across == pytest.approx(0.0, abs=1e-6)
-    assert line.radius_of_s(along) == pytest.approx(91500.0, rel=1e-3)
+    kpp = line.km_per_px
+    dv, du = ring_sky_from_plane(
+        np.asarray(91500.0 / kpp), np.asarray(0.0), projection=_view_of(scene)
+    )
+    along = float(du) * line.direction_uv[0] + float(dv) * line.direction_uv[1]
+    assert line.radius_of_s(along) == pytest.approx(91500.0, rel=1e-6)
 
 
-def test_scene_line_radius_counts_from_the_ring_center() -> None:
-    """The radius at an along-line coordinate is its magnitude times the plate scale."""
-    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
-    assert scene_line(scene).radius_of_s(-100.0) == pytest.approx(2400.0)
+def test_scene_line_radius_differs_from_the_orthographic_one() -> None:
+    """Off axis, the radius at a pixel is not its distance from the ring center times the scale."""
+    scene = build_scene(
+        _frame(
+            saturn_uv=(2500.0, 6100.0),
+            pinhole_uv=(-30000.0, -20000.0),
+            radius_in_frame_km=(74000.0, 110000.0),
+        )
+    )
+    line = scene_line(scene)
+    along = 3500.0
+    assert line.radius_of_s(along) != pytest.approx(along * line.km_per_px, rel=1e-3)
+
+
+def test_scene_line_keeps_one_ansa() -> None:
+    """The side of the line that is asked for is the half at its sign of the coordinate."""
+    scene = build_scene(
+        _frame(
+            saturn_uv=(2500.0, 6100.0),
+            pinhole_uv=(500.0, 500.0),
+            radius_in_frame_km=(74000.0, 110000.0),
+        )
+    )
+    whole = scene_line(scene).s_range
+    positive = scene_line(scene, ansa_side=1.0).s_range
+    negative = scene_line(scene, ansa_side=-1.0).s_range
+    assert whole[0] < 0.0 < whole[1]
+    assert positive == (0.0, whole[1])
+    assert negative == (whole[0], 0.0)
+
+
+def _fake_oops(monkeypatch: pytest.MonkeyPatch, rotation: NDArrayFloatType) -> None:
+    """Replace the camera frame's rotation to J2000 with a given matrix."""
+    transform = SimpleNamespace(matrix=SimpleNamespace(vals=rotation))
+    frame = SimpleNamespace(
+        wrt=lambda _name: SimpleNamespace(transform_at_time=lambda _time: transform)
+    )
+    monkeypatch.setattr(
+        edge_on, 'oops', SimpleNamespace(Frame=SimpleNamespace(as_frame=lambda _name: frame))
+    )
+
+
+def _fake_obs() -> Any:
+    """Return an observation with a 1000-pixel frame whose pixels are 1e-5 radian."""
+    return SimpleNamespace(
+        data=np.zeros((1000, 1000)),
+        frame='CASSINI_ISS_NAC',
+        midtime=0.0,
+        fov=SimpleNamespace(
+            uv_scale=SimpleNamespace(vals=np.array([1e-5, 2e-5])),
+            xy_from_uv=lambda _uv: SimpleNamespace(vals=np.array([0.001, -0.002])),
+        ),
+    )
+
+
+def test_pinhole_uv_is_the_tangent_projection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A direction 0.3 off the axis lies 30000 pixels from it, as a tangent and not an angle."""
+    _fake_oops(monkeypatch, np.eye(3))
+    u, v = pinhole_uv(_fake_obs(), np.array([0.3, -0.2, 1.0]))
+    assert u == pytest.approx(500.0 + (0.3 - 0.001) / 1e-5)
+    assert v == pytest.approx(500.0 + (-0.2 + 0.002) / 2e-5)
+
+
+def test_pinhole_uv_follows_the_camera_rotation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The J2000 direction is rotated into the camera frame before it is projected."""
+    turn = np.array([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+    _fake_oops(monkeypatch, turn)
+    u, _v = pinhole_uv(_fake_obs(), np.array([0.0, 0.1, 1.0]))
+    assert u == pytest.approx(500.0 + (0.1 - 0.001) / 1e-5)
 
 
 def test_build_scene_draws_the_f_ring_dusty() -> None:

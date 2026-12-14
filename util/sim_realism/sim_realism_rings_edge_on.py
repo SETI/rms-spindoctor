@@ -15,6 +15,15 @@ through the camera's optics without noise at the longest exposure that does not 
 (:func:`render_resolved`), and runs the same measurement on the
 rendered image.  The record holds both sets of numbers and the simulated-to-real ratios.
 
+The twin's ring center is Saturn's pixel for a pinhole camera of the frame's pointing,
+range, and plate scale (:func:`pinhole_uv`).  The twin is then drawn in the perspective view
+that the renderer uses.  Each pixel of the twin's line maps to a ring-plane radius through
+the intersection of its line of sight with the ring plane (:func:`scene_line`).  The real
+line maps through the frame's own geometry.  The two lines are compared over the radii that
+the real line covers, on the real line's ansa, and not at the same pixel positions.  The
+record gives the distance of the pinhole center from the frame's own distorted prediction
+as ``pinhole_offset_px``.
+
 The record also gives the ring-plane radius range that the line covers in each frame and
 the ring feature that its brightest bin falls on, to tell a reader which ring a frame
 measures.  A feature is named by the nearest of the five catalog rings of
@@ -73,7 +82,7 @@ from spindoctor.obs.obs_inst_cassini_iss import ObsCassiniISS
 from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.shadows import RingSun, ring_frame, ring_sun, sun_direction
-from spindoctor.sim.shared.ring_projection import RingProjection
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -83,6 +92,7 @@ __all__ = [
     'LineStats',
     'LineSummary',
     'measure_line',
+    'pinhole_uv',
     'profile_stats',
     'render_resolved',
     'ring_feature_at',
@@ -471,12 +481,16 @@ class RealFrame:
             degrees, and along the ring pole.
         phase_deg: The phase angle at Saturn.
         node_deg: The sky position angle of the line of nodes.
-        saturn_uv: The pixel of Saturn's center, which can lie far outside the frame.
+        saturn_uv: The pixel of Saturn's center from the frame's distorted prediction.  It can
+            lie far outside the frame, where the distortion model is not valid.
+        pinhole_uv: The pixel of Saturn's center for a pinhole camera of the frame's pointing,
+            range, and plate scale.  The camera's optical axis passes through the frame's
+            center.  The twin's ring center lies here.
+        ansa_side: ``+1`` when the line lies on the ansa at positive along-line coordinates
+            of a twin's line, and ``-1`` for the other ansa.  The twin's line runs along the
+            line of nodes.
         radius_in_frame_km: The smallest and largest ring radius that the predicted
             line reaches in the frame.
-        anchor: A pixel ``(u, v)`` on the line, the ring radius there in km, and
-            whether radius grows along the line's direction, for a scene whose
-            ring center cannot be Saturn's.
         filter_name: The filter pair that the camera's catalog knows, or None.
     """
 
@@ -492,8 +506,9 @@ class RealFrame:
     phase_deg: float
     node_deg: float
     saturn_uv: tuple[float, float]
+    pinhole_uv: tuple[float, float]
+    ansa_side: float
     radius_in_frame_km: tuple[float, float]
-    anchor: tuple[float, float, float, float]
     filter_name: str | None
 
 
@@ -576,6 +591,35 @@ def _pixel_of_direction(obs: Any, direction: NDArrayFloatType) -> NDArrayFloatTy
     return np.asarray(obs.uv_from_ra_and_dec(ra, dec).vals, float).ravel()
 
 
+def pinhole_uv(obs: Any, direction: NDArrayFloatType) -> tuple[float, float]:
+    """Return the pixel where a pinhole camera of the frame's pointing sees a direction.
+
+    The camera has the frame's pointing, its plate scale, and no distortion.  Its optical
+    axis passes through the frame's center.  The camera's tangent coordinates of the
+    direction, measured from those of the frame's center pixel, divide by the plate scale
+    of each axis to give the pixel offset from the frame's center.
+
+    Parameters:
+        obs: The observation of the frame.
+        direction: A J2000 direction from the camera.  It need not be a unit vector.
+
+    Returns:
+        The pixel ``(u, v)``.  It can lie far outside the frame.
+    """
+    nv, nu = obs.data.shape
+    rotation = np.asarray(
+        oops.Frame.as_frame(obs.frame).wrt('J2000').transform_at_time(obs.midtime).matrix.vals,
+        float,
+    ).reshape(3, 3)
+    camera = rotation @ np.asarray(direction, float)
+    scale_u, scale_v = np.asarray(obs.fov.uv_scale.vals, float).ravel()
+    tan_u0, tan_v0 = np.asarray(obs.fov.xy_from_uv((nu / 2, nv / 2)).vals, float).ravel()
+    return (
+        float(nu / 2 + (camera[0] / camera[2] - tan_u0) / scale_u),
+        float(nv / 2 + (camera[1] / camera[2] - tan_v0) / scale_v),
+    )
+
+
 def _line_of_nodes_deg(obs: Any, observer_unit: NDArrayFloatType, pole: NDArrayFloatType) -> float:
     """Return the sky position angle of the ring plane's line of nodes in a frame."""
     away = -(observer_unit - (observer_unit @ pole) * pole)
@@ -624,6 +668,7 @@ def read_real_frame(frame_id: str) -> RealFrame:
     node = _line_of_nodes_deg(obs, unit, pole)
     in_plane = observer - (observer @ pole) * pole
     distance = float(np.linalg.norm(in_plane))
+    saturn_direction = -observer
     sun = np.asarray(
         oops.Path.as_path('SUN').wrt(saturn, 'J2000').event_at_time(time).pos.vals, float
     ).ravel()
@@ -680,10 +725,13 @@ def read_real_frame(frame_id: str) -> RealFrame:
             f'{frame_id}: the ring line crosses {on_rings} px of the main rings '
             f'(radii {ring_low:.0f} to {ring_high:.0f} km) in the frame'
         )
-    middle = int(np.argmin(np.abs(radii - np.median(radii))))
-    anchor_point = pts[near][order][middle]
+    # The twin's line runs along the line of nodes.  Radius grows away from the ring center
+    # on both of its sides.  The real line's ansa is the side toward which the radius of
+    # the real line grows along the twin's direction.
     growing = 1.0 if radii[-1] > radii[0] else -1.0
-    anchor = (float(anchor_point[0]), float(anchor_point[1]), float(radii[middle]), growing)
+    node_rad = math.radians(node)
+    toward_larger = growing * (math.cos(node_rad) * unit_dir[0] - math.sin(node_rad) * unit_dir[1])
+    ansa_side = 1.0 if toward_larger > 0 else -1.0
 
     bp = Backplane(obs)
     emission = bp.ring_center_emission_angle('saturn:ring', pole='north')
@@ -706,8 +754,9 @@ def read_real_frame(frame_id: str) -> RealFrame:
         phase_deg=math.degrees(float(np.asarray(phase.vals).ravel()[0])),
         node_deg=node,
         saturn_uv=(float(sat_uv[0]), float(sat_uv[1])),
+        pinhole_uv=pinhole_uv(obs, saturn_direction),
+        ansa_side=ansa_side,
         radius_in_frame_km=(float(pts[reach, 2].min()), float(pts[reach, 2].max())),
-        anchor=anchor,
         filter_name=filters if cataloged else None,
     )
 
@@ -746,11 +795,12 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
     ``width_px`` runs outward from there.  The detector's filter is the frame's own.  The
     camera's catalog gives the scene's signal scale for that filter.  Saturn is
     always drawn, with its published geometric albedo, because it lights the rings and its
-    shadow falls on them.  The ring center is Saturn's when its disc reaches into the frame.
-    Otherwise the ring center is placed so that the middle of the real line has the right radius,
-    because Saturn's pixel is not reliable far outside the frame.  The Sun's direction is
-    the real one, read from the frame.  A line that the real Sun puts partly in Saturn's
-    shadow is partly in shadow in the twin.  The scene's pointing is the prediction.  The
+    shadow falls on them.  The ring center is Saturn's pixel for a pinhole camera of the
+    frame's pointing, range, and plate scale (:func:`pinhole_uv`).  The renderer draws the rings
+    through such a camera.  The frame's own prediction of that pixel includes a distortion
+    model that is not valid far outside the frame.  The Sun's direction is the real one, read
+    from the frame.  A line that the real Sun puts partly in Saturn's shadow is partly in
+    shadow in the twin.  The scene's pointing is the prediction.  The
     F ring is dusty and has the thickness :data:`F_RING_THICKNESS_KM`.  Every other ring
     leaves its thickness unset and takes the renderer's default photometry.
 
@@ -763,23 +813,7 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
     nv, nu = frame.image.shape
     kpp = frame.km_per_px
     illumination, phase = _scene_sun(frame)
-    center_u, center_v = frame.saturn_uv
-    from_frame = math.hypot(center_u - nu / 2, center_v - nv / 2)
-    saturn_in_view = from_frame < _SATURN_EQUATORIAL_KM / kpp + math.hypot(nu, nv) / 2
-    if not saturn_in_view:
-        # The camera's distortion model is not valid so far outside the frame, and
-        # the scene's scale is linear.  Put the ring center where the middle of the
-        # real line has the right radius, so that each ring falls where it does in the
-        # real frame.
-        anchor_u, anchor_v, anchor_km, growing = frame.anchor
-        node = math.radians(frame.node_deg)
-        t = (math.cos(node), -math.sin(node))
-        toward_larger = growing * (
-            t[0] * frame.line.direction_uv[0] + t[1] * frame.line.direction_uv[1]
-        )
-        sign = 1.0 if toward_larger > 0 else -1.0
-        center_u = anchor_u - sign * anchor_km / kpp * t[0]
-        center_v = anchor_v - sign * anchor_km / kpp * t[1]
+    center_u, center_v = frame.pinhole_uv
     low, high = frame.radius_in_frame_km
     features = []
     for name, (center_km, width_km, tau) in RING_CATALOG.items():
@@ -879,29 +913,58 @@ def scene_sun(scene: dict[str, Any]) -> RingSun:
     return ring_sun(direction, ring_frame(view))
 
 
-def scene_line(scene: dict[str, Any]) -> LineGeometry:
+def scene_line(scene: dict[str, Any], *, ansa_side: float = 0.0) -> LineGeometry:
     """Return where a scene's ring line lies in its rendered frame.
+
+    The line runs through the ring center along the line of nodes.  A pixel of the line maps
+    to the ring-plane radius where the pixel's line of sight meets the ring plane in the
+    perspective view that the renderer draws the rings with.  That radius differs from the
+    distance to the ring center times the plate scale, because the plate scale changes along
+    the line.
 
     Parameters:
         scene: A scene of :func:`build_scene`.
+        ansa_side: ``+1`` or ``-1`` to keep only the half of the line at positive or at
+            negative along-line coordinates.  Each half is one ansa.  The default 0 keeps the
+            whole line.
 
     Returns:
-        The line, with the radius counted from the scene's ring center.
+        The line.  Its along-line coordinates are counted from the scene's ring center.
     """
     rings = scene['ring_system']
     geometry = rings['geometry']
-    kpp = float(rings['range_km']) * math.radians(
-        float(scene['detector']['sky_pixel_scale_arcsec']) / 3600.0
-    )
+    rad_per_px = math.radians(float(scene['detector']['sky_pixel_scale_arcsec']) / 3600.0)
+    kpp = float(rings['range_km']) * rad_per_px
+    shape = (int(scene['size_v']), int(scene['size_u']))
     node = math.radians(geometry['node_deg'])
     direction = (math.cos(node), -math.sin(node))
     center = (float(geometry['center_u']), float(geometry['center_v']))
-    shape = (int(scene['size_v']), int(scene['size_u']))
+    # The renderer's view: a camera at the focal length in pixels from the ring center.  Its
+    # optical axis passes through the frame's center.
+    view = RingProjection(
+        float(geometry['opening_deg_obs']),
+        float(geometry['node_deg']),
+        distance=1.0 / rad_per_px,
+        axis_dv=center[1] - shape[0] / 2.0,
+        axis_du=center[0] - shape[1] / 2.0,
+    )
+
+    def radius_of_s(s: float) -> float:
+        radius, _lam, _x, _y = ring_plane_from_sky(
+            np.asarray(s * direction[1]), np.asarray(s * direction[0]), projection=view
+        )
+        return float(radius) * kpp
+
+    first, last = _chord(center, direction, shape)
+    if ansa_side > 0:
+        first = max(first, 0.0)
+    elif ansa_side < 0:
+        last = min(last, 0.0)
     return LineGeometry(
         center_uv=center,
         direction_uv=direction,
-        s_range=_chord(center, direction, shape),
-        radius_of_s=lambda s: abs(s) * kpp,
+        s_range=(first, last),
+        radius_of_s=radius_of_s,
         km_per_px=kpp,
     )
 
@@ -971,7 +1034,7 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
     image, exposure_scale = render_resolved(scene)
     try:
         sim = summarize_bins(
-            measure_line(np.asarray(image, float), scene_line(scene)),
+            measure_line(np.asarray(image, float), scene_line(scene, ansa_side=frame.ansa_side)),
             radius_range_km=None if real is None else real.radius_range_km,
         )
     except ValueError:
@@ -1004,6 +1067,10 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
                 'sun_phase_scene_deg': scene['sun']['phase_angle'],
                 'phase_deg': frame.phase_deg,
                 'node_deg': frame.node_deg,
+                'pinhole_offset_px': math.hypot(
+                    frame.pinhole_uv[0] - frame.saturn_uv[0],
+                    frame.pinhole_uv[1] - frame.saturn_uv[1],
+                ),
                 'exposure_sec': float(frame.obs.texp),
                 'filter': frame.filter_name,
                 'rings': [f['name'] for f in scene['ring_system']['features']],
