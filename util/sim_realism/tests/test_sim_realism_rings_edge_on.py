@@ -22,6 +22,7 @@ from util.sim_realism.sim_realism_rings_edge_on import (
     build_scene,
     measure_frame,
     measure_line,
+    render_resolved,
     profile_stats,
     ring_feature_at,
     scene_line,
@@ -362,3 +363,34 @@ def test_measure_frame_keeps_the_real_numbers_when_the_sim_line_is_empty(
     assert record['sim'] is None
     assert record['sim_over_real'] is None
     assert record['geometry']['phase_deg'] == pytest.approx(112.8)
+
+
+def _quantizing_render(true_line: float, count_step_at_unit_exposure: float, clip_if: float) -> Any:
+    """Return a stand-in for the renderer that quantizes and clips like the detector."""
+
+    def render(scene: dict[str, Any]) -> tuple[NDArrayFloatType, dict[str, Any]]:
+        step = count_step_at_unit_exposure / float(scene['exposure_sec'])
+        image = true_line * np.linspace(0.5, 1.0, 256).reshape(16, 16)
+        image = np.rint(image / step) * step
+        image = np.minimum(image, clip_if / float(scene['exposure_sec']))
+        return image, {}
+
+    return render
+
+
+def test_render_resolved_recovers_a_line_below_one_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A line of half a count at the frame's exposure is measured at a longer exposure."""
+    monkeypatch.setattr(edge_on, 'render_scene', _quantizing_render(0.004, 0.0085, 1e9))
+    true_peak = 0.004
+    image, scale = render_resolved({'exposure_sec': 1.0})
+    assert scale == 4096.0
+    assert float(image.max()) == pytest.approx(true_peak, rel=1e-3)
+
+
+def test_render_resolved_steps_down_from_a_clipped_exposure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A line that clips at a long exposure is rendered at the longest one that does not."""
+    monkeypatch.setattr(edge_on, 'render_scene', _quantizing_render(0.5, 1e-6, 100.0))
+    _image, scale = render_resolved({'exposure_sec': 1.0})
+    assert scale == 64.0

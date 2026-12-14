@@ -11,7 +11,8 @@ and takes the median of its cross-line profile over bins along the line.  In eac
 it fits the background from the profile's wings, then measures the peak, the FWHM, and
 ``Z`` of the net profile.  The tool then builds a scene with the frame's camera, range,
 plate scale, signed opening angle, Sun elevation, phase angle, and rings, renders it
-through the camera's optics without noise, and runs the same measurement on the
+through the camera's optics without noise at the longest exposure that does not clip it
+(:func:`render_resolved`), and runs the same measurement on the
 rendered image.  The record holds both sets of numbers and the simulated-to-real ratios.
 
 The record also gives the ring-plane radius range that the line covers in each frame and
@@ -67,6 +68,7 @@ __all__ = [
     'LineStats',
     'LineSummary',
     'measure_line',
+    'render_resolved',
     'profile_stats',
     'ring_feature_at',
     'summarize_bins',
@@ -111,6 +113,14 @@ _MIN_BIN_WIDTH_PX = 8
 
 # The ring-plane radii, in km, at which a frame's predicted line is sampled.
 _RADIUS_SCAN_KM = (60000.0, 141000.0, 200)
+# The exposure multipliers that a twin is rendered at, the largest first.  A calibrated
+# frame is quantized to whole detector counts, and one count is a large step of I/F at
+# a short exposure.  A line fainter than half a count renders as the sky floor, so the
+# twin is rendered at the longest exposure that does not clip the line.  I/F does not
+# depend on the exposure.  A render whose brightest value is shared by this many pixels
+# is clipped.
+_EXPOSURE_SCALES = (4096.0, 512.0, 64.0, 8.0, 1.0)
+_CLIP_TIES = 8
 # Saturn's equatorial and polar radii, in km, for a frame that has the planet in view.
 _SATURN_EQUATORIAL_KM = 60268.0
 _SATURN_POLAR_KM = 54364.0
@@ -743,6 +753,32 @@ def _finite(value: Any) -> Any:
     return value
 
 
+def render_resolved(scene: dict[str, Any]) -> tuple[NDArrayFloatType, float]:
+    """Render a scene at the longest exposure that does not clip its brightest pixels.
+
+    The detector quantizes to whole counts.  At the exposure of a bright frame one count
+    can exceed the I/F of a faint ring line, which then renders as the sky floor.  The
+    calibrated I/F does not depend on the exposure, so a longer exposure resolves the
+    line without changing it.
+
+    Parameters:
+        scene: A scene of :func:`build_scene`.
+
+    Returns:
+        The rendered I/F image and the factor that the exposure was multiplied by.
+    """
+    image = np.empty((0, 0))
+    scale = 1.0
+    for scale in _EXPOSURE_SCALES:
+        longer = dict(scene)
+        longer['exposure_sec'] = float(scene['exposure_sec']) * scale
+        rendered, _meta = render_scene(longer)
+        image = np.asarray(rendered, float)
+        if int(np.count_nonzero(image >= image.max())) < _CLIP_TIES:
+            break
+    return image, scale
+
+
 def measure_frame(frame_id: str) -> dict[str, Any]:
     """Measure one frame and its rendered twin.
 
@@ -764,7 +800,7 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
     except ValueError:
         pass
     scene = build_scene(frame)
-    image, _meta = render_scene(scene)
+    image, exposure_scale = render_resolved(scene)
     try:
         sim = summarize_bins(
             measure_line(np.asarray(image, float), scene_line(scene)),
@@ -803,6 +839,7 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
             },
             'real': None if real is None else asdict(real),
             'sim': None if sim is None else asdict(sim),
+            'sim_exposure_scale': exposure_scale,
             'sim_over_real': ratio,
         }
     )
