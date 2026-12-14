@@ -78,6 +78,11 @@ spindoctor.sim.scene
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.scene.truth_sky
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.scene.truth_detector
    :members:
    :undoc-members:
@@ -94,6 +99,16 @@ spindoctor.sim.scene
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.scene.truth_ring
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.scene.truth_ring_structure
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.scene.ring_drawn
    :members:
    :undoc-members:
    :show-inheritance:

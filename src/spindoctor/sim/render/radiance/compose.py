@@ -77,6 +77,7 @@ from spindoctor.sim.scene.fields import DEFAULT_BINNING, default_body_range_km, 
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.sim.scene.truth_detector import DetectorOverride
+from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.stable_math import stable_hypot
@@ -430,9 +431,9 @@ def _place_ring_system(
         The rendered maps, or None for a scene without a ring system.
     """
     scene = frame.scene
-    ring_system = scene.ring_system
-    if ring_system is None:
+    if scene.ring_system is None:
         return None
+    ring_system = drawn_ring_system(scene.ring_system, random_seed=int(scene.random_seed))
     geometry = ring_system.geometry
     node_deg = float(declared_value(geometry, 'node_deg'))
     if pointing.roll_deg != 0.0:
@@ -589,7 +590,9 @@ def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
     """The ring-system feature truth: each feature's identity, navigability, and error.
 
     The per-feature applied orbit error is the planted ephemeris misplacement the
-    navigator must absorb, recorded for the recovery harnesses.
+    navigator must absorb, recorded for the recovery harnesses.  The structure is the
+    feature's planted arc, clumps, kinks, and brightness variation.  The clumps and kinks
+    include every one drawn from a population.
 
     Parameters:
         scene: The typed scene.
@@ -600,7 +603,8 @@ def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
     if scene.ring_system is None:
         return []
     truth: list[dict[str, Any]] = []
-    for feature in scene.ring_system.features or ():
+    ring_system = drawn_ring_system(scene.ring_system, random_seed=int(scene.random_seed))
+    for feature in ring_system.features or ():
         error = feature.orbit_error
         truth.append(
             {
@@ -616,6 +620,7 @@ def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
                         if getattr(error, item.name) is not None
                     }
                 ),
+                'structure': {} if feature.structure is None else set_mapping(feature.structure),
             }
         )
     return truth
@@ -744,11 +749,12 @@ def _render_sky(
     zero_point, _ = _star_zero_point(scene)
     integration_sec = resolve_integration_sec(scene)
     cutoff = sky_star_faint_cutoff_mag(scene, psf_sigma=psf_sigma)
+    law_a, law_b = sky.count_law()
     render_sky_counts(
         plane,
         seed=seed,
-        a=float(declared_value(sky, 'a')),
-        b=float(declared_value(sky, 'b')),
+        a=law_a,
+        b=law_b,
         density_factor=float(declared_value(sky, 'density_factor')),
         # A binned frame pixel spans binning native pixels on a side.
         pixel_scale_arcsec=resolve_sky_pixel_scale_arcsec(instrument) * _scene_binning(scene),
