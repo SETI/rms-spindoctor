@@ -19,7 +19,7 @@ detector:
 # The declared sigma_a_km is the same 3,250 km.  The C ring is drawn at its real radii and is
 # not navigable.  The planted error is far larger than any catalog uncertainty.  Those stay
 # under about 10 km.
-# A uniform radial misplacement has no exact translational equivalent.  The correlation of a
+# A uniform radial misplacement is not exactly a translation.  The correlation of a
 # closed annulus locks onto a translation and absorbs the ephemeris error into the recovered
 # offset instead of the residuals.  RingAnnulusNav answers 2.8 px from the planted offset on
 # this frame, at a reported sigma of 3.5 px.  Both ring techniques consume the declared
@@ -31,10 +31,10 @@ detector:
 # lock onto a translation anyway.  The term is therefore reported isotropically.
 # The hazard is read on the ring technique's own result.  The fused answer cannot show it in
 # any physical frame.  A single closed ringlet has two edges.  The annulus reliability of two
-# edges (0.28) is below the reliability gate (0.30).  A lone ringlet does not reach a
-# technique.  Two ringlets pass the gate.  Saturn's limb is in every frame that holds a closed
-# ring, since the planet sits at the ring center.  The limb carries no planted error.  The body
-# techniques join the fused answer and anchor it.  The scene tests that the annulus answer is
+# edges (0.28) is below the reliability threshold (0.30).  A lone ringlet does not reach a
+# technique.  Two ringlets reach the threshold.  Saturn's limb is in every frame that holds a closed
+# ring, since the planet sits at the ring center.  The orbit error does not move the limb.
+# The body techniques join the fused answer and anchor it.  The scene tests that the annulus answer is
 # flagged spurious with its error bar.  The absorbed error is then not fused as a confident
 # translation.
 bodies:

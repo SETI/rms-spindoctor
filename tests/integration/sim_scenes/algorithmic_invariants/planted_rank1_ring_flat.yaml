@@ -12,13 +12,13 @@ exposure_sec: 0.38
 detector:
   filter: CL1+CL2
 # A flat (rank-1) face-on view of the Encke gap in the A ring at 4 km/px (range 666,667 km).
-# The gap's cataloged edges, 133,423 and 133,745 km, are 80.4 px apart, and the sheet it is cut
-# from is the A ring, which fills inward from its outer edge at 136,770 km.  The ring center
-# lies 33,286 px off-frame to the left, so the two edges crossing the frame are straight to
-# well under the 1 px FLAT_CURVATURE_THRESHOLD_PX (a sagitta of 0.2 px over the frame) and
-# the production ring model emits both as RING_EDGE polylines with is_straight_line=True.
-# Saturn is the planet at the ring center, 15,067 px in equatorial radius, so its limb lies
-# 18,000 px beyond the frame's left edge.  Both edge normals are ~+u, so only the u component
+# The gap's cataloged edges, 133,423 and 133,745 km, are 80.4 px apart.  The gap is cut from
+# the A ring sheet, which fills inward from its outer edge at 136,770 km.  The ring center
+# lies 33,286 px off-frame to the left.  The two edges crossing the frame are therefore
+# straight to well under the 1 px FLAT_CURVATURE_THRESHOLD_PX (a sagitta of 0.2 px over the
+# frame), and the production ring model emits both as RING_EDGE polylines with
+# is_straight_line=True.  Saturn is the planet at the ring center, 15,067 px in equatorial
+# radius.  Its limb lies 18,000 px beyond the frame's left edge.  Both edge normals are ~+u, so only the u component
 # of the planted offset is observable.  RingEdgeNav returns an exactly rank-1 covariance and the
 # ensemble surfaces status_reason=rank_1_only with the minimum-norm offset (the v component
 # projected away).  This is the end-to-end sim anchor for the ring_only_flat scene class.

@@ -763,7 +763,7 @@ def _worst_edge_error_px(obs: ObsSim, scene: dict[str, Any], projection: RingPro
 
 
 def test_a_scene_without_a_ring_planet_is_refused() -> None:
-    """A ring system without a planet has no ring plane.  The observation is not built."""
+    """A ring system without a planet lacks a ring plane.  The observation is not built."""
     scene = _ring_scene('mixed_content/saturn_rings_wac.yaml')
     del scene['ring_system']['planet']
     with pytest.raises(SimSceneValidationError, match=r'ring_system\.planet: is required'):

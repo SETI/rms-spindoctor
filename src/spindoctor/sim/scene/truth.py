@@ -657,13 +657,13 @@ class Scene(IdealizedScene):
         The parallax a planted ``spk_error`` gives an object scales as
         ``reference_range_km / range_km``.  Every body therefore needs a ``range_km`` when the
         scene sets ``spk_error``.  A ring system always states its range.  The scene's own
-        draw is checked against the band that leaves its outliers out, so it cannot be one
+        draw is checked against the band that leaves its outliers out.  It cannot be one
         of them.
 
         Raises:
             RuleError: If the scene is in another format version, an outlier draw uses
                 the scene's own ``random_seed`` or the seed used by its detector noise, or
-                ``spk_error`` is set and a body has no ``range_km``, or
+                ``spk_error`` is set and a body lacks a ``range_km``, or
                 the ring planet breaks a rule of :func:`_check_ring_planet`, or a body named
                 TITAN is a polyhedral mesh.
         """

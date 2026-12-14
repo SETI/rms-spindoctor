@@ -18,7 +18,7 @@ detector:
 # albedo clutter the navigator was never told about: strong non-radial brightness edges next
 # to the two navigable band edges, the moving-confounder regime of real B-ring frames.  The
 # C and A rings are drawn at their real radii and are not navigable.  Saturn is the planet at
-# the center, 46.4 px in equatorial radius, and its limb is also in the frame.  The planted
+# the center, 46.4 px in equatorial radius.  Its limb is also in the frame.  The planted
 # offset must still be recovered from the band edges.
 bodies:
 - name: SATURN

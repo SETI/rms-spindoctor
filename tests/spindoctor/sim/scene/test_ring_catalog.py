@@ -403,7 +403,7 @@ def test_a_feature_kind_is_published_as_the_boundaries_the_navigator_fits(
 
 
 def test_an_envelope_is_left_out_of_the_catalog() -> None:
-    """An envelope has no boundary, and a catalog leaves it out."""
+    """An envelope lacks a boundary, and a catalog leaves it out."""
     envelope = {
         'name': 'E',
         'kind': 'envelope',

@@ -16,10 +16,10 @@ exposure_sec: 1.0
 # of both its edges.  The ring edges fix the offset across the arcs, and only their slight
 # curvature fixes it along them.  The moon fixes it in both directions.
 # Saturn is the ring system's planet, 6,661 px in equatorial radius, centered 4,565 px above
-# and 6,432 px to the left of the frame, so only the rings and the moon are in the frame.
+# and 6,432 px to the left of the frame.  Only the rings and the moon are in the frame.
 # The moon is lit by the scene's one Sun, at illumination 88.202262 and phase 40 degrees, the
 # Sun the rings were built from.  The pointing error is the size real NAC frames carry,
-# pointing down and to the left, and the twist is the NAC's measured 0.0115 degrees, unfit, as
+# pointing down and to the left.  The twist is the NAC's measured 0.0115 degrees, unfit, as
 # the camera ships.
 bodies:
 - name: MIMAS

@@ -75,9 +75,9 @@ exposure_sec: 0.22
 #
 # Saturn is the ring system's planet, at the ring center and 21,407 px in equatorial radius.
 # The camera is 469,233 km from its center, the distance at which the radial scale at the
-# frame center is 2.6 km/px.  The ring center is 47,211 px above the frame, so Saturn's limb
+# frame center is 2.6 km/px.  The ring center is 47,211 px above the frame.  Saturn's limb
 # lies far outside it.  Saturn's shadow, cast at the Sun's 26.7 deg elevation, ends about
-# 120,000 km from its center, short of the core at 139,515 km, so the frame holds no shadow.
+# 120,000 km from its center, short of the core at 139,515 km.  No shadow falls in the frame.
 #
 # The bands below are re-measured with this scene's baseline.
 expected:

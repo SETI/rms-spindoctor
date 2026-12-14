@@ -4,8 +4,8 @@ sweep_name: ring_orbit_error
 # navigator predicts from.  The base scene draws 1,300 km per pixel, so the steps are 0 to
 # 4 px.  At delta_a_km 0 the render matches the catalog -- the
 # self-consistency floor -- and the sweep walks the radial error up; a uniform
-# radial misplacement has no exact translational equivalent, so the robust edge
-# fit absorbs the error into the recovered offset and the recovered-offset error
+# radial misplacement is not exactly a translation.  The robust edge
+# fit absorbs the error into the recovered offset, and the recovered-offset error
 # grows with the planted displacement.  Pinned to RingEdgeNav.  The base scene's
 # own committed delta_a_km is overridden per step; its declared_orbit_sigma is
 # the error bar the navigator is entitled to (see the scene's own note).

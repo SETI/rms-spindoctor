@@ -31,8 +31,7 @@ from .nav_model import NavModel
 class NavModelRingsBase(NavModel):
     """Base class for ring navigation models.
 
-    Provides the ``_create_edge_annotations`` helper for creating annotations
-    consistent between the real and simulated ring model implementations.
+    Provides the ``_create_edge_annotations`` helper for creating per-edge annotations.
     Anti-aliasing math is in ``spindoctor.nav_model.rings.ring_math``.
     """
 

@@ -721,10 +721,7 @@ def _ring_occlusion_local(
 def paint_disc(mask: NDArrayBoolType, center_vu: tuple[float, float], radius_px: float) -> None:
     """Set every pixel within ``radius_px`` of ``center_vu`` in place.
 
-    Public because the simulated haze model paints the same star discs into
-    the same kind of mask from operator parameters, and the two masks must
-    be built by one piece of code if a sim frame is to exercise what a real
-    one does.
+    This is the one piece of code that builds a star-disc mask.
 
     Parameters:
         mask: Extfov-shaped boolean mask, modified in place.
@@ -834,10 +831,6 @@ def occluded_disc_fraction(
     Only true occlusion counts -- nearer bodies and the rings.  The sibling
     footprints and star discs of the contaminant mask are search-robustness
     devices, not evidence that Titan is hidden, so they are excluded here.
-
-    Public for the same reason as :func:`paint_disc`: the simulated haze
-    model reports the same quantity from operator parameters, and the
-    reliability formula both feed must not be able to disagree with itself.
 
     Parameters:
         occluder_ext: Extfov-shaped boolean mask of occluding pixels.

@@ -14,13 +14,13 @@ detector:
 # Saturn and its rings face-on (B = 90) in one NAC frame at 1,300 km/px (range 216,666,667 km).
 # The planet is centered and 46.4 px in equatorial radius (60,268 km, from the body-shape
 # table).  The rings stand at their real radii.  The C ring runs from 74,490 to 91,980 km and
-# the B ring from 91,980 to 117,569 km, both drawn and neither navigable.  The A ring runs from
+# the B ring from 91,980 to 117,569 km, both drawn and not navigable.  The A ring runs from
 # the cataloged inner edge, 122,050 km, to the outer edge of the cataloged outer ringlet,
 # 136,770 km.  The Cassini Division between the B and A rings is empty.  The C and B ring
-# bounds are the annuli of the star model's ring_occlusion_radii_km, and the others are read
-# from the ring catalog, so no radius is typed.
+# bounds are the annuli of the star model's ring_occlusion_radii_km.  The others are read
+# from the ring catalog.  No radius is typed.
 # The A ring is the navigable ringlet.  It is the broadest ringlet with both edges in the
-# catalog, so its two edges are whole circles 93.9 and 105.2 px in radius, 11.3 px apart.  The
+# catalog.  Its two edges are whole circles 93.9 and 105.2 px in radius, 11.3 px apart.  The
 # planted offset is recovered from these two curved arcs in both axes through the production
 # ring model.  Saturn's limb is also in the frame, so the body techniques join the fused
 # answer.  tau = 2 renders the A ring at an I/F near 0.16 through the single-scattering

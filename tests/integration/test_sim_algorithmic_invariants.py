@@ -86,7 +86,7 @@ _ROTATION_STEM_PREFIX = 'planted_rotation'
 # still recovers via the disc correlation (so they double as disc scenes) and the
 # limb path is asserted per-technique.
 _LIMB_STEM_PREFIX = 'planted_offset_limb'
-# Ring scenes route through a RING_EDGE the simulated ring emits.  Recovery is
+# Ring scenes route through a RING_EDGE the production ring model emits.  Recovery is
 # asserted on the RingEdgeNav per-technique result, so the ring path is checked in
 # isolation.  The fused answer is a high-tier success.
 _RING_STEM_PREFIX = 'planted_offset_ring'
@@ -381,7 +381,7 @@ def _ring_edge_result(scene: dict[str, Any]) -> Any:
 def test_ring_scene_recovers_planted_offset(path: Path) -> None:
     """Each ring scene recovers its planted offset within its truth tolerance.
 
-    Guards the RING_EDGE emission from the simulated ring: each rendered edge is
+    Guards the RING_EDGE emission of the production ring model: each catalog edge is
     sampled into a radial-normal polyline that RingEdgeNav fits against the
     image-edge distance transform.  Two curved arcs constrain both axes.
     """

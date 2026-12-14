@@ -15,14 +15,14 @@ detector:
 # inclined (B = 50, node 30).  The navigable gap runs from its cataloged inner edge, 136,485
 # km, to the cataloged inner edge of the A ring's outer ringlet, 136,522 km: 18.6 px wide.
 # The A ring fills inward from its outer edge, 136,770 km.  The gap's orbit carries a satellite
-# edge wave (amp_px 2, wavelength_px 10 of arc, edge_wave_damping_deg about 34.38, which is
-# 0.6 rad, downstream of lam0_deg = 45), and the frame is centered at ring longitude 50 deg.
-# The ring center lies about 49,500 px off-frame, so the edges are close to straight and
-# RingEdgeNav constrains the offset mainly across them.  Saturn is the planet at the ring
-# center, 30,134 px in equatorial radius, and lies far outside the frame.
-# A ring catalog cannot hold an edge wave.  The renderer draws the scalloped edges and the
-# production ring model predicts the smooth ones, so the scene tests the offset recovered
-# from edges carrying content the navigator is never told about.
+# edge wave (amp_px 2, wavelength_px 10 of arc, edge_wave_damping_deg about 34.38, equal to
+# 0.6 rad, downstream of lam0_deg = 45).  The frame is centered at ring longitude 50 deg.
+# The ring center lies about 49,500 px off-frame.  The edges are therefore close to straight,
+# and RingEdgeNav constrains the offset mainly across them.  Saturn is the planet at the ring
+# center, 30,134 px in equatorial radius.  It lies far outside the frame.
+# A ring catalog cannot hold an edge wave.  The renderer draws the scalloped edges.  The
+# production ring model predicts the smooth ones.  The scene therefore tests the offset
+# recovered from edges that carry content the navigator is not told about.
 bodies:
 - name: SATURN
   center_v: 46906.547
