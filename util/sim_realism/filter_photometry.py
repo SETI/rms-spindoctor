@@ -507,10 +507,10 @@ def fit_band_contrast(
     """Fit a planet disc with a smooth shading times the simulator's band factor.
 
     The band factor is ``1 + A cos(w * lat + phi)``, as the simulator draws it.  The
-    shading is a quadratic polynomial in the cosines of incidence and emission, so the
-    disc's limb darkening does not count as bands.  At each wavenumber of the grid the
-    shading and the band factor are solved together to convergence, and the wavenumber
-    with the smallest residual is kept.  A wavenumber whose solution did not converge, or
+    shading is a quadratic polynomial in the cosines of incidence and emission.  This
+    approximates the separation of limb darkening from the bands.  At each wavenumber of
+    the grid the shading and the band factor are solved together to convergence, and the
+    wavenumber with the smallest residual is kept.  A wavenumber whose solution did not converge, or
     whose band factor is not positive on the disc, is skipped.
 
     Parameters:
