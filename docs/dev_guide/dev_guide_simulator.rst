@@ -8025,7 +8025,9 @@ is off by tens of pixels. The survey correlates the gradient magnitude of the fr
 that of the predicted silhouette's lit limb, over shifts of up to 150 px. It measures the
 frame at the shift of the peak. The model covers the sky for 150 px around the frame, so
 that a limb just outside the frame is shifted into it. A moon whose predicted box reaches
-the frame within that distance counts as in view. A frame whose peak correlation is under
+the frame within that distance counts as in view. The silhouette is that of the moon
+the selection chose, or of the planet. A cohort frame's silhouette is that of its largest
+moon inside the frame. A frame whose peak correlation is under
 0.5 is not measured. The cohort's frames have verified offsets. The record gives how
 far the correlation lands from each. A frame whose pointing is found but whose discs fail
 the selection keeps its offset and peak in the record. It does not enter the exponent fit.

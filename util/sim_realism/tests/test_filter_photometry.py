@@ -21,6 +21,7 @@ from util.sim_realism.filter_photometry import (
 from util.sim_realism.sim_realism_filter_survey import (
     _FILTER_PATTERN,
     _pick_moons,
+    _pointing_moon,
     _spread_in_time,
     merge_cohort,
 )
@@ -402,3 +403,22 @@ def test_merge_cohort_does_not_repeat_a_planet_frame_as_a_moon() -> None:
     merged = merge_cohort(chosen, cohort)
     assert merged['moons'] == []
     assert merged['planets'][0]['verified_offset_vu'] == [1.0, 2.0]
+
+
+def test_pointing_moon_is_the_selected_moon_over_a_larger_one_outside() -> None:
+    """The selected moon leads when a larger moon lies outside the frame."""
+    reach = [
+        ('TITAN', {'u_pixel_size': 900, 'v_pixel_size': 900}),
+        ('DIONE', {'u_pixel_size': 200, 'v_pixel_size': 200}),
+    ]
+    assert _pointing_moon('DIONE', reach, {'DIONE'}) == 'DIONE'
+
+
+def test_pointing_moon_of_a_cohort_frame_is_its_largest_moon_in_the_frame() -> None:
+    """A cohort frame takes its largest moon inside the frame."""
+    reach = [
+        ('TITAN', {'u_pixel_size': 900, 'v_pixel_size': 900}),
+        ('DIONE', {'u_pixel_size': 200, 'v_pixel_size': 200}),
+        ('RHEA', {'u_pixel_size': 300, 'v_pixel_size': 300}),
+    ]
+    assert _pointing_moon('cohort', reach, {'DIONE', 'RHEA'}) == 'RHEA'

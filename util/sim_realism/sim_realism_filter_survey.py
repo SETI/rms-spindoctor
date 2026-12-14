@@ -26,8 +26,9 @@ Its verified pointing goes onto the planet entry.  The list is written to
 
 **Pointing.**  A frame outside the library has no verified pointing, and the kernels' is
 off by tens of pixels.  :func:`~util.sim_realism.filter_photometry.locate_offset`
-correlates the frame with a shaded model of its largest moon, or of the planet, and the
-frame is measured at that offset.  The model covers the sky around the frame as far as the
+correlates the frame with a model of the moon the selection chose, or of the planet, and the
+frame is measured at that offset.  A cohort frame's model is of its largest moon in the
+frame.  The model covers the sky around the frame as far as the
 search reaches.  The cohort frames carry verified offsets.  The record gives how far the
 correlation lands from each.
 
@@ -79,7 +80,7 @@ from util.sim_realism.filter_photometry import (
 from util.sim_realism.sim_realism_body import offset_backplane
 from util.sim_realism.sim_realism_frames_cassini import cassini_frame_settings
 from util.sim_realism.sim_realism_laws import LawStudyInputs, StudyFrame
-from util.sim_realism.sim_realism_laws_discs import collect_real_discs
+from util.sim_realism.sim_realism_laws_discs import bodies_in_view, collect_real_discs
 from util.sim_realism.sim_realism_report import code_provenance
 
 from spindoctor.config import DEFAULT_CONFIG
@@ -395,13 +396,41 @@ def _moons_within_reach(obs: Any) -> list[tuple[str, Mapping[str, Any]]]:
     return [(name, found[name]) for name in names if found.get(name) is not None]
 
 
+def _pointing_moon(
+    selected: str,
+    within_reach: Sequence[tuple[str, Mapping[str, Any]]],
+    in_frame: set[str],
+) -> str:
+    """The moon whose model finds a moon frame's pointing.
+
+    The moon the selection chose leads.  A cohort frame comes without a chosen moon.  Its
+    largest moon inside the frame then leads, and a moon outside the frame leads only when
+    the frame holds none.  A moon outside the frame can be larger than every moon in it.
+    Its model then meets only the padding around the frame.
+
+    Parameters:
+        selected: The moon the selection chose, or ``'cohort'`` for a cohort frame.
+        within_reach: The moons within reach of the pointing search, with their inventory
+            entries.
+        in_frame: The bodies whose predicted boxes overlap the frame.
+
+    Returns:
+        The moon's name.
+    """
+    if any(name == selected for name, _ in within_reach):
+        return selected
+    pool = [pair for pair in within_reach if pair[0] in in_frame] or list(within_reach)
+    return max(pool, key=lambda pair: max(pair[1]['u_pixel_size'], pair[1]['v_pixel_size']))[0]
+
+
 def _moon_discs(obs: Any, item: Mapping[str, Any], settings: Any) -> dict[str, Any]:
     """Measure every moon of a frame at the pointing the correlation finds."""
     instrument = _INSTRUMENT[item['camera']]
     in_view = _moons_within_reach(obs)
     if not in_view:
         return {'status': 'no moon in view'}
-    target = max(in_view, key=lambda pair: max(pair[1]['u_pixel_size'], pair[1]['v_pixel_size']))[0]
+    in_frame = {name for name, _ in bodies_in_view(obs, (0.0, 0.0))}
+    target = _pointing_moon(str(item['target']), in_view, in_frame)
     dv, du, peak = _align(obs, target)
     if peak < _MIN_PEAK:
         return {'status': f'no pointing: correlation {peak:.2f}', 'target': target}
