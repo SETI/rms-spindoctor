@@ -12,7 +12,16 @@ with the unit suite; the sweeps' navigation invariants live in
 from pathlib import Path
 
 import pytest
-from tests.integration.sim_sweep import build_sweep_params, iter_sweep_paths, load_sweep
+from tests.integration.sim_sweep import (
+    SWEEP_DRAWS,
+    SimSweepValidationError,
+    SweepDraw,
+    apply_draw,
+    build_sweep_params,
+    is_raw_offset_sweep,
+    iter_sweep_paths,
+    load_sweep,
+)
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
 
@@ -91,3 +100,122 @@ def test_sweep_stepping_a_mesh_refused_key_on_a_mesh_body_is_refused(tmp_path: P
         match=r"\(value 0\.5\).*\['minnaert_k'\] are not supported on polyhedral_mesh bodies",
     ):
         build_sweep_params(load_sweep(path))
+
+
+def test_sweep_draws_are_the_committed_draw_and_15_random_and_8_noise_seeds() -> None:
+    """The draw set is the committed draw, 15 random seeds, and 8 noise seeds."""
+    keys = [draw.key for draw in SWEEP_DRAWS]
+    assert keys == ['committed'] + ['random_seed'] * 15 + ['noise_seed'] * 8
+
+
+def test_sweep_draw_seeds_follow_the_truth_check_ranges() -> None:
+    """The random seeds run 101 to 1515 and the noise seeds 2101 to 2808, each in steps of 101."""
+    assert SWEEP_DRAWS[0] == SweepDraw('committed', None)
+    assert [d.seed for d in SWEEP_DRAWS if d.key == 'random_seed'] == list(range(101, 1516, 101))
+    assert [d.seed for d in SWEEP_DRAWS if d.key == 'noise_seed'] == list(range(2101, 2809, 101))
+
+
+def test_apply_draw_sets_the_noise_seed_on_a_copy_of_each_step() -> None:
+    """A noise draw sets noise_seed on every step and leaves the input steps alone."""
+    steps: list[tuple[float, dict[str, object]]] = [(0.5, {'random_seed': 7}), (1.0, {})]
+    drawn = apply_draw(steps, SweepDraw('noise_seed', 2101))
+    assert [params['noise_seed'] for _value, params in drawn] == [2101, 2101]
+    assert 'noise_seed' not in steps[0][1]
+
+
+def test_apply_draw_sets_the_random_seed() -> None:
+    """A random-seed draw replaces the step's random_seed."""
+    drawn = apply_draw([(0.5, {'random_seed': 7})], SweepDraw('random_seed', 202))
+    assert drawn[0][1]['random_seed'] == 202
+
+
+def test_apply_draw_of_the_committed_draw_changes_nothing() -> None:
+    """The committed draw leaves each step's seeds as authored."""
+    steps: list[tuple[float, dict[str, object]]] = [(0.5, {'random_seed': 7})]
+    assert apply_draw(steps, SWEEP_DRAWS[0]) == steps
+
+
+def test_raw_offset_sweeps_are_the_13_fine_and_wide_specs() -> None:
+    """The raw offset sweeps are the 7 fine and 6 wide specs, and not the calibrated one."""
+    names = [p.stem for p in iter_sweep_paths(_SWEEPS_ROOT) if is_raw_offset_sweep(p.stem)]
+    assert len(names) == 13
+    assert 'disc_offset_fine_calib' not in names
+    assert 'star_offset_fine_bright' in names
+
+
+_EXPECTED_BOUND = (
+    '  {committed: 0.1, smallest: 0.05, largest: 0.2, spread: 0.15, margin: 0.03, high: 0.23}'
+)
+
+
+def _spec_with_expected(tmp_path: Path, expected: str) -> Path:
+    """Write the fine disc sweep with ``expected`` appended as its ``expected:`` block."""
+    text = (_SWEEPS_ROOT / 'disc_offset_fine.yaml').read_text()
+    path = tmp_path / 'disc_offset_fine.yaml'
+    path.write_text(text + expected)
+    return path
+
+
+def test_spec_without_an_expected_block_has_none() -> None:
+    """A spec without an expected block parses with expected set to None."""
+    assert load_sweep(_SWEEPS_ROOT / 'disc_offset_fine.yaml').expected is None
+
+
+def test_expected_block_parses_one_sided_bounds(tmp_path: Path) -> None:
+    """An expected block with an upper limit alone parses to bounds with low None."""
+    block = f'expected:\n median:\n{_EXPECTED_BOUND}\n worst:\n{_EXPECTED_BOUND}\n'
+    block += ' missing_offsets: 0\n'
+    expected = load_sweep(_spec_with_expected(tmp_path, block)).expected
+    assert expected is not None
+    assert expected.median.high == 0.23
+    assert expected.median.low is None
+    assert expected.missing_offsets == 0
+
+
+def test_expected_block_parses_a_two_sided_band(tmp_path: Path) -> None:
+    """A bound with a low key parses to a band."""
+    band = _EXPECTED_BOUND[:-1] + ', low: 0.02}'
+    block = f'expected:\n median:\n{band}\n worst:\n{_EXPECTED_BOUND}\n missing_offsets: 1\n'
+    expected = load_sweep(_spec_with_expected(tmp_path, block)).expected
+    assert expected is not None
+    assert expected.median.low == 0.02
+    assert expected.worst.low is None
+
+
+def test_expected_block_with_an_unknown_key_is_refused(tmp_path: Path) -> None:
+    """A misspelled key in the expected block is refused."""
+    block = f'expected:\n median:\n{_EXPECTED_BOUND}\n worst:\n{_EXPECTED_BOUND}\n'
+    block += ' missing_offsets: 0\n medan: 1\n'
+    with pytest.raises(SimSweepValidationError, match=r"expected has unknown keys: \['medan'\]"):
+        load_sweep(_spec_with_expected(tmp_path, block))
+
+
+def test_expected_block_missing_a_statistic_is_refused(tmp_path: Path) -> None:
+    """An expected block without its worst statistic is refused."""
+    block = f'expected:\n median:\n{_EXPECTED_BOUND}\n missing_offsets: 0\n'
+    with pytest.raises(SimSweepValidationError, match=r"expected is missing keys: \['worst'\]"):
+        load_sweep(_spec_with_expected(tmp_path, block))
+
+
+def test_bound_missing_a_column_is_refused(tmp_path: Path) -> None:
+    """A bound without its margin is refused."""
+    short = _EXPECTED_BOUND.replace(' margin: 0.03,', '')
+    block = f'expected:\n median:\n{short}\n worst:\n{_EXPECTED_BOUND}\n missing_offsets: 0\n'
+    with pytest.raises(SimSweepValidationError, match=r"median is missing keys: \['margin'\]"):
+        load_sweep(_spec_with_expected(tmp_path, block))
+
+
+def test_bound_with_a_high_below_the_largest_is_refused(tmp_path: Path) -> None:
+    """A limit below the measured largest value is refused."""
+    low_high = _EXPECTED_BOUND.replace('high: 0.23', 'high: 0.1')
+    block = f'expected:\n median:\n{low_high}\n worst:\n{_EXPECTED_BOUND}\n missing_offsets: 0\n'
+    with pytest.raises(SimSweepValidationError, match=r'median\.high lies below largest'):
+        load_sweep(_spec_with_expected(tmp_path, block))
+
+
+def test_bound_with_a_negative_number_is_refused(tmp_path: Path) -> None:
+    """A negative value in a bound is refused."""
+    negative = _EXPECTED_BOUND.replace('margin: 0.03', 'margin: -0.03')
+    block = f'expected:\n median:\n{negative}\n worst:\n{_EXPECTED_BOUND}\n missing_offsets: 0\n'
+    with pytest.raises(SimSweepValidationError, match=r'median\.margin must be finite'):
+        load_sweep(_spec_with_expected(tmp_path, block))
