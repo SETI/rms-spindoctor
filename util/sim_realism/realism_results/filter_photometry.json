@@ -85,13 +85,13 @@
     "spread": 0.00132
    },
    {
-    "amplitude": 0.05771,
-    "amplitude_at_default": 0.04189,
-    "error": 0.00158,
+    "amplitude": 0.05798,
+    "amplitude_at_default": 0.04181,
+    "error": 0.00159,
     "error_at_default": 0.00079,
     "filter_name": "BL1+GRN",
     "n_frames": 3,
-    "spread": 0.0021
+    "spread": 0.00213
    },
    {
     "amplitude": 0.06349,
@@ -103,40 +103,40 @@
     "spread": 0.00118
    },
    {
-    "amplitude": 0.07239,
-    "amplitude_at_default": 0.04842,
-    "error": 0.00049,
-    "error_at_default": 0.00026,
+    "amplitude": 0.07664,
+    "amplitude_at_default": 0.04845,
+    "error": 0.00054,
+    "error_at_default": 0.00027,
     "filter_name": "CL1+CB1",
     "n_frames": 6,
-    "spread": 0.00116
+    "spread": 0.00134
    },
    {
-    "amplitude": 0.0405,
+    "amplitude": 0.04091,
     "amplitude_at_default": 0.03004,
-    "error": 0.00136,
+    "error": 0.00176,
     "error_at_default": 0.0006,
     "filter_name": "CL1+CB2",
     "n_frames": 6,
-    "spread": 0.0025
+    "spread": 0.00327
    },
    {
-    "amplitude": 0.04929,
+    "amplitude": 0.04945,
     "amplitude_at_default": 0.03861,
-    "error": 0.00266,
-    "error_at_default": 0.00173,
+    "error": 0.00254,
+    "error_at_default": 0.00171,
     "filter_name": "CL1+CB3",
     "n_frames": 4,
-    "spread": 0.00476
+    "spread": 0.00453
    },
    {
-    "amplitude": 0.09737,
+    "amplitude": 0.10315,
     "amplitude_at_default": 0.06216,
-    "error": 0.00107,
+    "error": 0.00108,
     "error_at_default": 0.00113,
     "filter_name": "CL1+GRN",
     "n_frames": 4,
-    "spread": 0.00198
+    "spread": 0.00194
    },
    {
     "amplitude": null,
@@ -157,22 +157,22 @@
     "spread": null
    },
    {
-    "amplitude": 0.16239,
+    "amplitude": 0.1781,
     "amplitude_at_default": 0.0786,
-    "error": 0.00116,
+    "error": 0.00064,
     "error_at_default": 0.00157,
     "filter_name": "CL1+UV3",
     "n_frames": 3,
-    "spread": 0.00159
+    "spread": 0.00086
    },
    {
-    "amplitude": 0.05999,
+    "amplitude": 0.06499,
     "amplitude_at_default": 0.03952,
-    "error": 0.00153,
+    "error": 0.00062,
     "error_at_default": 0.00111,
     "filter_name": "HAL+CL2",
     "n_frames": 4,
-    "spread": 0.00268
+    "spread": 0.00103
    },
    {
     "amplitude": null,
@@ -184,31 +184,49 @@
     "spread": null
    },
    {
+    "amplitude": null,
+    "amplitude_at_default": null,
+    "error": null,
+    "error_at_default": null,
+    "filter_name": "P0+BL2",
+    "n_frames": 1,
+    "spread": null
+   },
+   {
+    "amplitude": 0.04404,
+    "amplitude_at_default": 0.04404,
+    "error": 0.00092,
+    "error_at_default": 0.00094,
+    "filter_name": "P120+BL2",
+    "n_frames": 5,
+    "spread": 0.00134
+   },
+   {
     "amplitude": 0.06703,
     "amplitude_at_default": 0.06703,
-    "error": 0.00132,
-    "error_at_default": 0.00122,
+    "error": 0.00124,
+    "error_at_default": 0.00125,
     "filter_name": "P60+BL2",
     "n_frames": 6,
     "spread": 0.00331
    },
    {
-    "amplitude": 0.07407,
-    "amplitude_at_default": 0.04681,
-    "error": 0.00191,
-    "error_at_default": 0.00182,
+    "amplitude": 0.07881,
+    "amplitude_at_default": 0.04683,
+    "error": 0.00205,
+    "error_at_default": 0.00188,
     "filter_name": "RED+CL2",
     "n_frames": 3,
-    "spread": 0.00271
+    "spread": 0.00275
    },
    {
-    "amplitude": 0.09174,
-    "amplitude_at_default": 0.05777,
-    "error": 0.00046,
+    "amplitude": 0.09771,
+    "amplitude_at_default": 0.05776,
+    "error": 0.00047,
     "error_at_default": 0.00025,
     "filter_name": "RED+GRN",
     "n_frames": 3,
-    "spread": 0.00061
+    "spread": 0.00066
    },
    {
     "amplitude": null,
@@ -220,33 +238,51 @@
     "spread": null
    },
    {
-    "amplitude": 0.14989,
+    "amplitude": 0.38399,
     "amplitude_at_default": 0.05408,
-    "error": 0.00428,
-    "error_at_default": 0.01751,
+    "error": 0.06826,
+    "error_at_default": 0.01691,
     "filter_name": "UV1+CL2",
     "n_frames": 4,
-    "spread": 0.00773
+    "spread": 0.11809
    },
    {
-    "amplitude": 0.18251,
-    "amplitude_at_default": 0.0771,
-    "error": 0.00199,
-    "error_at_default": 0.01279,
+    "amplitude": 0.20312,
+    "amplitude_at_default": 0.07711,
+    "error": 0.00208,
+    "error_at_default": 0.01429,
     "filter_name": "UV2+CL2",
     "n_frames": 6,
-    "spread": 0.00392
+    "spread": 0.00579
    }
   ],
   "ISSWA/SATURN": [
    {
-    "amplitude": 0.05172,
+    "amplitude": 0.06408,
     "amplitude_at_default": 0.02347,
-    "error": 0.01297,
+    "error": 0.08255,
     "error_at_default": 0.00343,
     "filter_name": "CB2+CL2",
     "n_frames": 5,
-    "spread": 0.02588
+    "spread": 0.15563
+   },
+   {
+    "amplitude": null,
+    "amplitude_at_default": null,
+    "error": null,
+    "error_at_default": null,
+    "filter_name": "CB2+IRP0",
+    "n_frames": 2,
+    "spread": null
+   },
+   {
+    "amplitude": null,
+    "amplitude_at_default": null,
+    "error": null,
+    "error_at_default": null,
+    "filter_name": "CB2+IRP90",
+    "n_frames": 2,
+    "spread": null
    },
    {
     "amplitude": null,
@@ -258,13 +294,31 @@
     "spread": null
    },
    {
-    "amplitude": 0.06781,
+    "amplitude": 0.04434,
+    "amplitude_at_default": 0.04194,
+    "error": 8.98071,
+    "error_at_default": 0.00276,
+    "filter_name": "CB3+IRP0",
+    "n_frames": 6,
+    "spread": 26.01323
+   },
+   {
+    "amplitude": 0.05368,
+    "amplitude_at_default": 0.04061,
+    "error": 0.33457,
+    "error_at_default": 0.00667,
+    "filter_name": "CB3+IRP90",
+    "n_frames": 6,
+    "spread": 0.52554
+   },
+   {
+    "amplitude": 0.0791,
     "amplitude_at_default": 0.0323,
-    "error": 0.0132,
-    "error_at_default": 0.01062,
+    "error": 0.01727,
+    "error_at_default": 0.01055,
     "filter_name": "CL1+BL1",
     "n_frames": 4,
-    "spread": 0.02374
+    "spread": 0.02701
    },
    {
     "amplitude": null,
@@ -278,20 +332,20 @@
    {
     "amplitude": 0.04087,
     "amplitude_at_default": 0.03669,
-    "error": 0.00129,
-    "error_at_default": 0.00167,
+    "error": 0.00126,
+    "error_at_default": 0.00168,
     "filter_name": "CL1+RED",
     "n_frames": 3,
     "spread": 0.00177
    },
    {
-    "amplitude": 0.06553,
-    "amplitude_at_default": 0.03462,
-    "error": 0.00825,
-    "error_at_default": 0.01302,
+    "amplitude": 0.06789,
+    "amplitude_at_default": 0.03461,
+    "error": 0.01509,
+    "error_at_default": 0.0134,
     "filter_name": "CL1+VIO",
     "n_frames": 3,
-    "spread": 0.0115
+    "spread": 0.02017
    },
    {
     "amplitude": null,
@@ -304,7 +358,7 @@
    }
   ]
  },
- "code_commit": "1cffa1015a1726e6497b6ed70e55448a848dd854",
+ "code_commit": "f6813f520653c2db5ff4cc6358615d5bdf764b32",
  "code_dirty": false,
  "frames": [
   {
@@ -742,6 +796,29 @@
    "camera": "ISSNA",
    "discs": [
     {
+     "body": "Dione",
+     "diameter_px": 231.6,
+     "k": 0.70009,
+     "k_sigma": 0.00186,
+     "n_pixels": 29200,
+     "phase_deg": 59.63
+    }
+   ],
+   "filter": "CL1+CB2",
+   "image_id": "N1593403571_1",
+   "kind": "moon",
+   "offset_vu": [
+    -2.57,
+    -3.63
+   ],
+   "peak": 0.852,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
      "body": "Enceladus",
      "diameter_px": 175.7,
      "k": 0.71198,
@@ -786,16 +863,10 @@
   },
   {
    "camera": "ISSNA",
-   "discs": [],
    "filter": "CL1+CB2",
    "image_id": "N1711687417_1",
    "kind": "moon",
-   "offset_vu": [
-    1.91,
-    9.87
-   ],
-   "peak": 0.875,
-   "status": "ok",
+   "status": "no moon disc measured: RHEA: its disc is clipped at the camera's full scale",
    "target": "RHEA"
   },
   {
@@ -826,29 +897,6 @@
    "discs": [
     {
      "body": "Dione",
-     "diameter_px": 231.6,
-     "k": 0.70009,
-     "k_sigma": 0.00186,
-     "n_pixels": 29200,
-     "phase_deg": 59.63
-    }
-   ],
-   "filter": "CL1+CB2",
-   "image_id": "N1593403571_1",
-   "kind": "moon",
-   "offset_vu": [
-    -2.57,
-    -3.63
-   ],
-   "peak": 0.852,
-   "status": "ok",
-   "target": "DIONE"
-  },
-  {
-   "camera": "ISSNA",
-   "discs": [
-    {
-     "body": "Dione",
      "diameter_px": 335.0,
      "k": 0.70111,
      "k_sigma": 0.00078,
@@ -864,6 +912,29 @@
     10.55
    ],
    "peak": 0.9,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Dione",
+     "diameter_px": 801.4,
+     "k": 0.65404,
+     "k_sigma": 0.00144,
+     "n_pixels": 53322,
+     "phase_deg": 39.158
+    }
+   ],
+   "filter": "CL1+CB3",
+   "image_id": "N1496877049_1",
+   "kind": "moon",
+   "offset_vu": [
+    3.82,
+    -3.97
+   ],
+   "peak": 0.739,
    "status": "ok",
    "target": "DIONE"
   },
@@ -887,6 +958,29 @@
     6.68
    ],
    "peak": 0.908,
+   "status": "ok",
+   "target": "ENCELADUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Enceladus",
+     "diameter_px": 556.9,
+     "k": 0.71587,
+     "k_sigma": 0.00025,
+     "n_pixels": 45391,
+     "phase_deg": 30.042
+    }
+   ],
+   "filter": "CL1+CB3",
+   "image_id": "N1516169834_1",
+   "kind": "moon",
+   "offset_vu": [
+    -12.3,
+    -32.8
+   ],
+   "peak": 0.873,
    "status": "ok",
    "target": "ENCELADUS"
   },
@@ -935,52 +1029,6 @@
    "peak": 0.575,
    "status": "ok",
    "target": "RHEA"
-  },
-  {
-   "camera": "ISSNA",
-   "discs": [
-    {
-     "body": "Dione",
-     "diameter_px": 801.4,
-     "k": 0.65404,
-     "k_sigma": 0.00144,
-     "n_pixels": 53322,
-     "phase_deg": 39.158
-    }
-   ],
-   "filter": "CL1+CB3",
-   "image_id": "N1496877049_1",
-   "kind": "moon",
-   "offset_vu": [
-    3.82,
-    -3.97
-   ],
-   "peak": 0.739,
-   "status": "ok",
-   "target": "DIONE"
-  },
-  {
-   "camera": "ISSNA",
-   "discs": [
-    {
-     "body": "Enceladus",
-     "diameter_px": 556.9,
-     "k": 0.71587,
-     "k_sigma": 0.00025,
-     "n_pixels": 45391,
-     "phase_deg": 30.042
-    }
-   ],
-   "filter": "CL1+CB3",
-   "image_id": "N1516169834_1",
-   "kind": "moon",
-   "offset_vu": [
-    -12.3,
-    -32.8
-   ],
-   "peak": 0.873,
-   "status": "ok",
-   "target": "ENCELADUS"
   },
   {
    "camera": "ISSNA",
@@ -1435,6 +1483,29 @@
    "camera": "ISSNA",
    "discs": [
     {
+     "body": "Dione",
+     "diameter_px": 231.6,
+     "k": 0.69006,
+     "k_sigma": 0.0019,
+     "n_pixels": 29185,
+     "phase_deg": 59.635
+    }
+   ],
+   "filter": "CL1+MT1",
+   "image_id": "N1593403531_1",
+   "kind": "moon",
+   "offset_vu": [
+    3.27,
+    -2.39
+   ],
+   "peak": 0.851,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
      "body": "Enceladus",
      "diameter_px": 175.8,
      "k": 0.70815,
@@ -1528,29 +1599,6 @@
    "discs": [
     {
      "body": "Dione",
-     "diameter_px": 231.6,
-     "k": 0.69006,
-     "k_sigma": 0.0019,
-     "n_pixels": 29185,
-     "phase_deg": 59.635
-    }
-   ],
-   "filter": "CL1+MT1",
-   "image_id": "N1593403531_1",
-   "kind": "moon",
-   "offset_vu": [
-    3.27,
-    -2.39
-   ],
-   "peak": 0.851,
-   "status": "ok",
-   "target": "DIONE"
-  },
-  {
-   "camera": "ISSNA",
-   "discs": [
-    {
-     "body": "Dione",
      "diameter_px": 334.8,
      "k": 0.69494,
      "k_sigma": 0.00075,
@@ -1625,16 +1673,10 @@
   },
   {
    "camera": "ISSNA",
-   "discs": [],
    "filter": "CL1+MT2",
    "image_id": "N1711687528_1",
    "kind": "moon",
-   "offset_vu": [
-    8.1,
-    16.47
-   ],
-   "peak": 0.876,
-   "status": "ok",
+   "status": "no moon disc measured: RHEA: its disc is clipped at the camera's full scale",
    "target": "RHEA"
   },
   {
@@ -1687,6 +1729,29 @@
    "camera": "ISSNA",
    "discs": [
     {
+     "body": "Dione",
+     "diameter_px": 802.8,
+     "k": 0.65833,
+     "k_sigma": 0.00146,
+     "n_pixels": 53320,
+     "phase_deg": 39.234
+    }
+   ],
+   "filter": "CL1+MT3",
+   "image_id": "N1496877151_1",
+   "kind": "moon",
+   "offset_vu": [
+    3.28,
+    -8.46
+   ],
+   "peak": 0.732,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
      "body": "Enceladus",
      "diameter_px": 175.7,
      "k": 0.7143,
@@ -1703,6 +1768,29 @@
     5.9
    ],
    "peak": 0.912,
+   "status": "ok",
+   "target": "ENCELADUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Enceladus",
+     "diameter_px": 556.6,
+     "k": 0.72036,
+     "k_sigma": 0.00025,
+     "n_pixels": 45305,
+     "phase_deg": 30.116
+    }
+   ],
+   "filter": "CL1+MT3",
+   "image_id": "N1516169889_1",
+   "kind": "moon",
+   "offset_vu": [
+    -5.3,
+    -35.69
+   ],
+   "peak": 0.876,
    "status": "ok",
    "target": "ENCELADUS"
   },
@@ -1731,63 +1819,11 @@
   },
   {
    "camera": "ISSNA",
-   "discs": [],
    "filter": "CL1+MT3",
    "image_id": "N1711687639_1",
    "kind": "moon",
-   "offset_vu": [
-    3.02,
-    17.09
-   ],
-   "peak": 0.877,
-   "status": "ok",
+   "status": "no moon disc measured: RHEA: its disc is clipped at the camera's full scale",
    "target": "RHEA"
-  },
-  {
-   "camera": "ISSNA",
-   "discs": [
-    {
-     "body": "Dione",
-     "diameter_px": 802.8,
-     "k": 0.65833,
-     "k_sigma": 0.00146,
-     "n_pixels": 53320,
-     "phase_deg": 39.234
-    }
-   ],
-   "filter": "CL1+MT3",
-   "image_id": "N1496877151_1",
-   "kind": "moon",
-   "offset_vu": [
-    3.28,
-    -8.46
-   ],
-   "peak": 0.732,
-   "status": "ok",
-   "target": "DIONE"
-  },
-  {
-   "camera": "ISSNA",
-   "discs": [
-    {
-     "body": "Enceladus",
-     "diameter_px": 556.6,
-     "k": 0.72036,
-     "k_sigma": 0.00025,
-     "n_pixels": 45305,
-     "phase_deg": 30.116
-    }
-   ],
-   "filter": "CL1+MT3",
-   "image_id": "N1516169889_1",
-   "kind": "moon",
-   "offset_vu": [
-    -5.3,
-    -35.69
-   ],
-   "peak": 0.876,
-   "status": "ok",
-   "target": "ENCELADUS"
   },
   {
    "camera": "ISSNA",
@@ -1932,6 +1968,29 @@
    "camera": "ISSNA",
    "discs": [
     {
+     "body": "Dione",
+     "diameter_px": 753.9,
+     "k": 0.8705,
+     "k_sigma": 0.00099,
+     "n_pixels": 47642,
+     "phase_deg": 63.14
+    }
+   ],
+   "filter": "HAL+CL2",
+   "image_id": "N1734939489_1",
+   "kind": "moon",
+   "offset_vu": [
+    15.71,
+    14.23
+   ],
+   "peak": 0.703,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
      "body": "Enceladus",
      "diameter_px": 175.8,
      "k": 0.70874,
@@ -1976,16 +2035,10 @@
   },
   {
    "camera": "ISSNA",
-   "discs": [],
    "filter": "HAL+CL2",
    "image_id": "N1711687219_1",
    "kind": "moon",
-   "offset_vu": [
-    4.38,
-    18.0
-   ],
-   "peak": 0.875,
-   "status": "ok",
+   "status": "no moon disc measured: RHEA: its disc is clipped at the camera's full scale",
    "target": "RHEA"
   },
   {
@@ -2010,29 +2063,6 @@
    "peak": 0.843,
    "status": "ok",
    "target": "TETHYS"
-  },
-  {
-   "camera": "ISSNA",
-   "discs": [
-    {
-     "body": "Dione",
-     "diameter_px": 753.9,
-     "k": 0.8705,
-     "k_sigma": 0.00099,
-     "n_pixels": 47642,
-     "phase_deg": 63.14
-    }
-   ],
-   "filter": "HAL+CL2",
-   "image_id": "N1734939489_1",
-   "kind": "moon",
-   "offset_vu": [
-    15.71,
-    14.23
-   ],
-   "peak": 0.703,
-   "status": "ok",
-   "target": "DIONE"
   },
   {
    "camera": "ISSNA",
@@ -2586,6 +2616,907 @@
     -3.16
    ],
    "peak": 0.875,
+   "status": "ok",
+   "target": "TETHYS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Tethys",
+     "diameter_px": 264.5,
+     "k": 0.64098,
+     "k_sigma": 0.00022,
+     "n_pixels": 48440,
+     "phase_deg": 11.534
+    }
+   ],
+   "filter": "P0+CL2",
+   "image_id": "N1855835412_1",
+   "kind": "moon",
+   "offset_vu": [
+    1.36,
+    -8.2
+   ],
+   "peak": 0.891,
+   "status": "ok",
+   "target": "TETHYS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Tethys",
+     "diameter_px": 411.8,
+     "k": 0.7697,
+     "k_sigma": 0.00073,
+     "n_pixels": 42111,
+     "phase_deg": 57.223
+    }
+   ],
+   "filter": "P0+CL2",
+   "image_id": "N1855868658_1",
+   "kind": "moon",
+   "offset_vu": [
+    2.86,
+    -7.21
+   ],
+   "peak": 0.823,
+   "status": "ok",
+   "target": "TETHYS"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+GRN",
+   "image_id": "N1563783975_1",
+   "kind": "moon",
+   "status": "no pointing: correlation 0.46",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Enceladus",
+     "diameter_px": 181.2,
+     "k": 0.64674,
+     "k_sigma": 0.00025,
+     "n_pixels": 22211,
+     "phase_deg": 11.267
+    }
+   ],
+   "filter": "P0+GRN",
+   "image_id": "N1640514461_1",
+   "kind": "moon",
+   "offset_vu": [
+    4.36,
+    -16.84
+   ],
+   "peak": 0.927,
+   "status": "ok",
+   "target": "ENCELADUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Iapetus (dark terrain)",
+     "diameter_px": 110.9,
+     "k": 0.58924,
+     "k_sigma": 0.00258,
+     "n_pixels": 564,
+     "phase_deg": 10.802
+    },
+    {
+     "body": "Iapetus (bright terrain)",
+     "diameter_px": 110.9,
+     "k": 0.55511,
+     "k_sigma": 0.00882,
+     "n_pixels": 282,
+     "phase_deg": 10.808
+    }
+   ],
+   "filter": "P0+GRN",
+   "image_id": "N1550155788_1",
+   "kind": "moon",
+   "offset_vu": [
+    2.92,
+    2.0
+   ],
+   "peak": 0.727,
+   "status": "ok",
+   "target": "IAPETUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Mimas",
+     "diameter_px": 1011.1,
+     "k": 0.6005,
+     "k_sigma": 0.0004,
+     "n_pixels": 53565,
+     "phase_deg": 10.787
+    }
+   ],
+   "filter": "P0+GRN",
+   "image_id": "N1644787228_1",
+   "kind": "moon",
+   "offset_vu": [
+    3.01,
+    -19.12
+   ],
+   "peak": 0.565,
+   "status": "ok",
+   "target": "MIMAS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 450.3,
+     "k": 0.6048,
+     "k_sigma": 0.00036,
+     "n_pixels": 39200,
+     "phase_deg": 10.208
+    }
+   ],
+   "filter": "P0+GRN",
+   "image_id": "N1579273694_1",
+   "kind": "moon",
+   "offset_vu": [
+    4.22,
+    -18.03
+   ],
+   "peak": 0.922,
+   "status": "ok",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Tethys",
+     "diameter_px": 170.1,
+     "k": 0.62773,
+     "k_sigma": 0.00034,
+     "n_pixels": 20290,
+     "phase_deg": 10.315
+    }
+   ],
+   "filter": "P0+GRN",
+   "image_id": "N1597460782_1",
+   "kind": "moon",
+   "offset_vu": [
+    6.24,
+    -11.68
+   ],
+   "peak": 0.917,
+   "status": "ok",
+   "target": "TETHYS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Iapetus (dark terrain)",
+     "diameter_px": 234.9,
+     "k": 0.74958,
+     "k_sigma": 0.00176,
+     "n_pixels": 10643,
+     "phase_deg": 80.54
+    }
+   ],
+   "filter": "P0+IR3",
+   "image_id": "N1523048195_1",
+   "kind": "moon",
+   "offset_vu": [
+    10.44,
+    -13.76
+   ],
+   "peak": 0.562,
+   "status": "ok",
+   "target": "IAPETUS"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+MT2",
+   "image_id": "N1563784174_1",
+   "kind": "moon",
+   "status": "no pointing: correlation 0.42",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Enceladus",
+     "diameter_px": 290.3,
+     "k": 0.65156,
+     "k_sigma": 0.0002,
+     "n_pixels": 57821,
+     "phase_deg": 14.868
+    }
+   ],
+   "filter": "P0+MT2",
+   "image_id": "N1561728765_2",
+   "kind": "moon",
+   "offset_vu": [
+    2.85,
+    21.55
+   ],
+   "peak": 0.912,
+   "status": "ok",
+   "target": "ENCELADUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Iapetus (dark terrain)",
+     "diameter_px": 110.9,
+     "k": 0.59034,
+     "k_sigma": 0.00259,
+     "n_pixels": 569,
+     "phase_deg": 10.784
+    },
+    {
+     "body": "Iapetus (bright terrain)",
+     "diameter_px": 110.9,
+     "k": 0.55954,
+     "k_sigma": 0.00848,
+     "n_pixels": 287,
+     "phase_deg": 10.791
+    }
+   ],
+   "filter": "P0+MT2",
+   "image_id": "N1550155995_1",
+   "kind": "moon",
+   "offset_vu": [
+    3.04,
+    4.07
+   ],
+   "peak": 0.73,
+   "status": "ok",
+   "target": "IAPETUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Mimas",
+     "diameter_px": 111.3,
+     "k": 0.66639,
+     "k_sigma": 0.00072,
+     "n_pixels": 7644,
+     "phase_deg": 15.15
+    }
+   ],
+   "filter": "P0+MT2",
+   "image_id": "N1560360214_1",
+   "kind": "moon",
+   "offset_vu": [
+    7.66,
+    3.82
+   ],
+   "peak": 0.939,
+   "status": "ok",
+   "target": "MIMAS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 449.8,
+     "k": 0.62604,
+     "k_sigma": 0.0005,
+     "n_pixels": 49773,
+     "phase_deg": 10.327
+    }
+   ],
+   "filter": "P0+MT2",
+   "image_id": "N1579273869_1",
+   "kind": "moon",
+   "offset_vu": [
+    7.2,
+    -12.03
+   ],
+   "peak": 0.922,
+   "status": "ok",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Tethys",
+     "diameter_px": 264.2,
+     "k": 0.64406,
+     "k_sigma": 0.00023,
+     "n_pixels": 48643,
+     "phase_deg": 11.449
+    }
+   ],
+   "filter": "P0+MT2",
+   "image_id": "N1855835283_1",
+   "kind": "moon",
+   "offset_vu": [
+    1.12,
+    -12.4
+   ],
+   "peak": 0.89,
+   "status": "ok",
+   "target": "TETHYS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Dione",
+     "diameter_px": 271.3,
+     "k": 0.61273,
+     "k_sigma": 0.00021,
+     "n_pixels": 41027,
+     "phase_deg": 12.549
+    }
+   ],
+   "filter": "P0+UV3",
+   "image_id": "N1563784047_1",
+   "kind": "moon",
+   "offset_vu": [
+    8.45,
+    19.22
+   ],
+   "peak": 0.67,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+UV3",
+   "image_id": "N1669821522_1",
+   "kind": "moon",
+   "status": "no pointing: correlation 0.26",
+   "target": "ENCELADUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Iapetus (dark terrain)",
+     "diameter_px": 110.9,
+     "k": 0.57228,
+     "k_sigma": 0.00354,
+     "n_pixels": 579,
+     "phase_deg": 10.796
+    },
+    {
+     "body": "Iapetus (bright terrain)",
+     "diameter_px": 110.9,
+     "k": 0.53209,
+     "k_sigma": 0.01046,
+     "n_pixels": 285,
+     "phase_deg": 10.802
+    }
+   ],
+   "filter": "P0+UV3",
+   "image_id": "N1550155860_1",
+   "kind": "moon",
+   "offset_vu": [
+    3.99,
+    5.24
+   ],
+   "peak": 0.709,
+   "status": "ok",
+   "target": "IAPETUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Mimas",
+     "diameter_px": 111.8,
+     "k": 0.62965,
+     "k_sigma": 0.00063,
+     "n_pixels": 7528,
+     "phase_deg": 15.24
+    }
+   ],
+   "filter": "P0+UV3",
+   "image_id": "N1560360070_1",
+   "kind": "moon",
+   "offset_vu": [
+    11.01,
+    -0.82
+   ],
+   "peak": 0.948,
+   "status": "ok",
+   "target": "MIMAS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 450.1,
+     "k": 0.58339,
+     "k_sigma": 0.00025,
+     "n_pixels": 33368,
+     "phase_deg": 10.261
+    }
+   ],
+   "filter": "P0+UV3",
+   "image_id": "N1579273758_3",
+   "kind": "moon",
+   "offset_vu": [
+    4.18,
+    -12.48
+   ],
+   "peak": 0.782,
+   "status": "ok",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Tethys",
+     "diameter_px": 263.4,
+     "k": 0.63019,
+     "k_sigma": 0.00031,
+     "n_pixels": 48401,
+     "phase_deg": 11.259
+    }
+   ],
+   "filter": "P0+UV3",
+   "image_id": "N1855834974_1",
+   "kind": "moon",
+   "offset_vu": [
+    1.09,
+    -4.05
+   ],
+   "peak": 0.895,
+   "status": "ok",
+   "target": "TETHYS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Tethys",
+     "diameter_px": 264.7,
+     "k": 0.64121,
+     "k_sigma": 0.00022,
+     "n_pixels": 48470,
+     "phase_deg": 11.577
+    }
+   ],
+   "filter": "P120+CL2",
+   "image_id": "N1855835478_1",
+   "kind": "moon",
+   "offset_vu": [
+    4.52,
+    -14.3
+   ],
+   "peak": 0.889,
+   "status": "ok",
+   "target": "TETHYS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Tethys",
+     "diameter_px": 412.3,
+     "k": 0.7712,
+     "k_sigma": 0.00075,
+     "n_pixels": 42296,
+     "phase_deg": 57.346
+    }
+   ],
+   "filter": "P120+CL2",
+   "image_id": "N1855868724_1",
+   "kind": "moon",
+   "offset_vu": [
+    3.41,
+    -6.0
+   ],
+   "peak": 0.82,
+   "status": "ok",
+   "target": "TETHYS"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P120+GRN",
+   "image_id": "N1563784013_1",
+   "kind": "moon",
+   "status": "no pointing: correlation 0.46",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Enceladus",
+     "diameter_px": 180.9,
+     "k": 0.64599,
+     "k_sigma": 0.00025,
+     "n_pixels": 22122,
+     "phase_deg": 11.049
+    }
+   ],
+   "filter": "P120+GRN",
+   "image_id": "N1640514527_1",
+   "kind": "moon",
+   "offset_vu": [
+    9.82,
+    -18.12
+   ],
+   "peak": 0.931,
+   "status": "ok",
+   "target": "ENCELADUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Iapetus (dark terrain)",
+     "diameter_px": 110.9,
+     "k": 0.58942,
+     "k_sigma": 0.00277,
+     "n_pixels": 562,
+     "phase_deg": 10.799
+    },
+    {
+     "body": "Iapetus (bright terrain)",
+     "diameter_px": 110.9,
+     "k": 0.54719,
+     "k_sigma": 0.00955,
+     "n_pixels": 287,
+     "phase_deg": 10.805
+    }
+   ],
+   "filter": "P120+GRN",
+   "image_id": "N1550155826_1",
+   "kind": "moon",
+   "offset_vu": [
+    2.78,
+    2.54
+   ],
+   "peak": 0.722,
+   "status": "ok",
+   "target": "IAPETUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Mimas",
+     "diameter_px": 999.8,
+     "k": 0.59898,
+     "k_sigma": 0.0004,
+     "n_pixels": 52587,
+     "phase_deg": 10.592
+    }
+   ],
+   "filter": "P120+GRN",
+   "image_id": "N1644787338_1",
+   "kind": "moon",
+   "offset_vu": [
+    8.19,
+    -20.38
+   ],
+   "peak": 0.569,
+   "status": "ok",
+   "target": "MIMAS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 450.2,
+     "k": 0.60605,
+     "k_sigma": 0.00037,
+     "n_pixels": 39290,
+     "phase_deg": 10.234
+    }
+   ],
+   "filter": "P120+GRN",
+   "image_id": "N1579273732_1",
+   "kind": "moon",
+   "offset_vu": [
+    6.25,
+    -9.01
+   ],
+   "peak": 0.922,
+   "status": "ok",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Tethys",
+     "diameter_px": 170.2,
+     "k": 0.62853,
+     "k_sigma": 0.00034,
+     "n_pixels": 20328,
+     "phase_deg": 10.334
+    }
+   ],
+   "filter": "P120+GRN",
+   "image_id": "N1597460848_1",
+   "kind": "moon",
+   "offset_vu": [
+    7.37,
+    -10.7
+   ],
+   "peak": 0.916,
+   "status": "ok",
+   "target": "TETHYS"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P120+MT2",
+   "image_id": "N1572065822_1",
+   "kind": "moon",
+   "status": "no pointing: correlation 0.44",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Enceladus",
+     "diameter_px": 289.7,
+     "k": 0.65284,
+     "k_sigma": 0.0002,
+     "n_pixels": 57624,
+     "phase_deg": 14.913
+    }
+   ],
+   "filter": "P120+MT2",
+   "image_id": "N1561728823_2",
+   "kind": "moon",
+   "offset_vu": [
+    5.83,
+    17.05
+   ],
+   "peak": 0.917,
+   "status": "ok",
+   "target": "ENCELADUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Iapetus (dark terrain)",
+     "diameter_px": 110.9,
+     "k": 0.57999,
+     "k_sigma": 0.00288,
+     "n_pixels": 577,
+     "phase_deg": 10.779
+    },
+    {
+     "body": "Iapetus (bright terrain)",
+     "diameter_px": 110.9,
+     "k": 0.55386,
+     "k_sigma": 0.00904,
+     "n_pixels": 291,
+     "phase_deg": 10.785
+    }
+   ],
+   "filter": "P120+MT2",
+   "image_id": "N1550156063_1",
+   "kind": "moon",
+   "offset_vu": [
+    4.3,
+    -0.15
+   ],
+   "peak": 0.727,
+   "status": "ok",
+   "target": "IAPETUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Mimas",
+     "diameter_px": 111.0,
+     "k": 0.6673,
+     "k_sigma": 0.0007,
+     "n_pixels": 7615,
+     "phase_deg": 15.089
+    }
+   ],
+   "filter": "P120+MT2",
+   "image_id": "N1560360310_1",
+   "kind": "moon",
+   "offset_vu": [
+    8.87,
+    7.46
+   ],
+   "peak": 0.938,
+   "status": "ok",
+   "target": "MIMAS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 449.6,
+     "k": 0.62584,
+     "k_sigma": 0.00051,
+     "n_pixels": 49540,
+     "phase_deg": 10.378
+    }
+   ],
+   "filter": "P120+MT2",
+   "image_id": "N1579273943_1",
+   "kind": "moon",
+   "offset_vu": [
+    10.85,
+    -11.72
+   ],
+   "peak": 0.92,
+   "status": "ok",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Tethys",
+     "diameter_px": 264.4,
+     "k": 0.64493,
+     "k_sigma": 0.00023,
+     "n_pixels": 48636,
+     "phase_deg": 11.51
+    }
+   ],
+   "filter": "P120+MT2",
+   "image_id": "N1855835379_1",
+   "kind": "moon",
+   "offset_vu": [
+    4.18,
+    -11.08
+   ],
+   "peak": 0.891,
+   "status": "ok",
+   "target": "TETHYS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Dione",
+     "diameter_px": 271.1,
+     "k": 0.61291,
+     "k_sigma": 0.00021,
+     "n_pixels": 41082,
+     "phase_deg": 12.567
+    }
+   ],
+   "filter": "P120+UV3",
+   "image_id": "N1563784137_1",
+   "kind": "moon",
+   "offset_vu": [
+    6.64,
+    17.56
+   ],
+   "peak": 0.667,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P120+UV3",
+   "image_id": "N1669821662_1",
+   "kind": "moon",
+   "status": "no pointing: correlation 0.28",
+   "target": "ENCELADUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Iapetus (dark terrain)",
+     "diameter_px": 110.9,
+     "k": 0.56841,
+     "k_sigma": 0.00375,
+     "n_pixels": 579,
+     "phase_deg": 10.788
+    },
+    {
+     "body": "Iapetus (bright terrain)",
+     "diameter_px": 110.9,
+     "k": 0.53674,
+     "k_sigma": 0.00999,
+     "n_pixels": 283,
+     "phase_deg": 10.795
+    }
+   ],
+   "filter": "P120+UV3",
+   "image_id": "N1550155950_1",
+   "kind": "moon",
+   "offset_vu": [
+    1.32,
+    4.29
+   ],
+   "peak": 0.685,
+   "status": "ok",
+   "target": "IAPETUS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Mimas",
+     "diameter_px": 111.5,
+     "k": 0.62894,
+     "k_sigma": 0.00062,
+     "n_pixels": 7467,
+     "phase_deg": 15.18
+    }
+   ],
+   "filter": "P120+UV3",
+   "image_id": "N1560360166_1",
+   "kind": "moon",
+   "offset_vu": [
+    14.43,
+    0.79
+   ],
+   "peak": 0.945,
+   "status": "ok",
+   "target": "MIMAS"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 449.9,
+     "k": 0.58511,
+     "k_sigma": 0.00025,
+     "n_pixels": 33660,
+     "phase_deg": 10.302
+    }
+   ],
+   "filter": "P120+UV3",
+   "image_id": "N1579273832_1",
+   "kind": "moon",
+   "offset_vu": [
+    6.31,
+    -13.78
+   ],
+   "peak": 0.92,
+   "status": "ok",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSNA",
+   "discs": [
+    {
+     "body": "Tethys",
+     "diameter_px": 263.7,
+     "k": 0.6297,
+     "k_sigma": 0.00031,
+     "n_pixels": 48580,
+     "phase_deg": 11.343
+    }
+   ],
+   "filter": "P120+UV3",
+   "image_id": "N1855835114_1",
+   "kind": "moon",
+   "offset_vu": [
+    5.21,
+    -7.9
+   ],
+   "peak": 0.895,
    "status": "ok",
    "target": "TETHYS"
   },
@@ -3727,6 +4658,98 @@
    "discs": [
     {
      "body": "Dione",
+     "diameter_px": 120.1,
+     "k": 0.64922,
+     "k_sigma": 0.00327,
+     "n_pixels": 9320,
+     "phase_deg": 34.236
+    }
+   ],
+   "filter": "CB2+IRP0",
+   "image_id": "W1481738085_2",
+   "kind": "moon",
+   "offset_vu": [
+    0.09,
+    2.19
+   ],
+   "peak": 0.875,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 112.7,
+     "k": 0.65421,
+     "k_sigma": 0.00119,
+     "n_pixels": 7937,
+     "phase_deg": 34.385
+    }
+   ],
+   "filter": "CB2+IRP0",
+   "image_id": "W1516202512_1",
+   "kind": "moon",
+   "offset_vu": [
+    -0.85,
+    2.77
+   ],
+   "peak": 0.904,
+   "status": "ok",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Dione",
+     "diameter_px": 120.1,
+     "k": 0.6526,
+     "k_sigma": 0.00323,
+     "n_pixels": 9332,
+     "phase_deg": 34.244
+    }
+   ],
+   "filter": "CB2+IRP90",
+   "image_id": "W1481738104_2",
+   "kind": "moon",
+   "offset_vu": [
+    1.19,
+    1.74
+   ],
+   "peak": 0.879,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 112.7,
+     "k": 0.65187,
+     "k_sigma": 0.00119,
+     "n_pixels": 7935,
+     "phase_deg": 34.441
+    }
+   ],
+   "filter": "CB2+IRP90",
+   "image_id": "W1516202545_1",
+   "kind": "moon",
+   "offset_vu": [
+    0.23,
+    2.91
+   ],
+   "peak": 0.904,
+   "status": "ok",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Dione",
      "diameter_px": 138.9,
      "k": 0.78425,
      "k_sigma": 0.0012,
@@ -3788,6 +4811,29 @@
     1.68
    ],
    "peak": 0.529,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Dione",
+     "diameter_px": 139.0,
+     "k": 0.77339,
+     "k_sigma": 0.00109,
+     "n_pixels": 10509,
+     "phase_deg": 53.336
+    }
+   ],
+   "filter": "CL1+BL1",
+   "image_id": "W1699282142_1",
+   "kind": "moon",
+   "offset_vu": [
+    0.47,
+    -2.69
+   ],
+   "peak": 0.899,
    "status": "ok",
    "target": "DIONE"
   },
@@ -3885,33 +4931,33 @@
   },
   {
    "camera": "ISSWA",
-   "discs": [
-    {
-     "body": "Dione",
-     "diameter_px": 139.0,
-     "k": 0.77339,
-     "k_sigma": 0.00109,
-     "n_pixels": 10509,
-     "phase_deg": 53.336
-    }
-   ],
-   "filter": "CL1+BL1",
-   "image_id": "W1699282142_1",
-   "kind": "moon",
-   "offset_vu": [
-    0.47,
-    -2.69
-   ],
-   "peak": 0.899,
-   "status": "ok",
-   "target": "DIONE"
-  },
-  {
-   "camera": "ISSWA",
    "filter": "CL1+CL2",
    "image_id": "W1507745557_2",
    "kind": "moon",
    "status": "no pointing: correlation 0.33",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Dione",
+     "diameter_px": 403.9,
+     "k": 0.93817,
+     "k_sigma": 0.00327,
+     "n_pixels": 10405,
+     "phase_deg": 140.475
+    }
+   ],
+   "filter": "CL1+CL2",
+   "image_id": "W1714678509_1",
+   "kind": "moon",
+   "offset_vu": [
+    0.96,
+    -0.94
+   ],
+   "peak": 0.772,
+   "status": "ok",
    "target": "DIONE"
   },
   {
@@ -4024,33 +5070,33 @@
   },
   {
    "camera": "ISSWA",
-   "discs": [
-    {
-     "body": "Dione",
-     "diameter_px": 403.9,
-     "k": 0.93817,
-     "k_sigma": 0.00327,
-     "n_pixels": 10405,
-     "phase_deg": 140.475
-    }
-   ],
-   "filter": "CL1+CL2",
-   "image_id": "W1714678509_1",
-   "kind": "moon",
-   "offset_vu": [
-    0.96,
-    -0.94
-   ],
-   "peak": 0.772,
-   "status": "ok",
-   "target": "DIONE"
-  },
-  {
-   "camera": "ISSWA",
    "filter": "CL1+GRN",
    "image_id": "W1507745119_2",
    "kind": "moon",
    "status": "no pointing: correlation 0.36",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Dione",
+     "diameter_px": 476.2,
+     "k": 0.8013,
+     "k_sigma": 0.00246,
+     "n_pixels": 46568,
+     "phase_deg": 79.717
+    }
+   ],
+   "filter": "CL1+GRN",
+   "image_id": "W1662199539_1",
+   "kind": "moon",
+   "offset_vu": [
+    0.86,
+    -1.45
+   ],
+   "peak": 0.765,
+   "status": "ok",
    "target": "DIONE"
   },
   {
@@ -4147,33 +5193,56 @@
   },
   {
    "camera": "ISSWA",
+   "filter": "CL1+IR1",
+   "image_id": "W1507741809_2",
+   "kind": "moon",
+   "status": "no pointing: correlation 0.41",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSWA",
    "discs": [
     {
      "body": "Dione",
-     "diameter_px": 476.2,
-     "k": 0.8013,
-     "k_sigma": 0.00246,
-     "n_pixels": 46568,
-     "phase_deg": 79.717
+     "diameter_px": 329.1,
+     "k": 0.71457,
+     "k_sigma": 0.00072,
+     "n_pixels": 27472,
+     "phase_deg": 41.52
     }
    ],
-   "filter": "CL1+GRN",
-   "image_id": "W1662199539_1",
+   "filter": "CL1+IR1",
+   "image_id": "W1702383528_1",
    "kind": "moon",
    "offset_vu": [
-    0.86,
-    -1.45
+    3.79,
+    1.1
    ],
-   "peak": 0.765,
+   "peak": 0.779,
    "status": "ok",
    "target": "DIONE"
   },
   {
    "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Dione",
+     "diameter_px": 476.0,
+     "k": 0.80899,
+     "k_sigma": 0.00218,
+     "n_pixels": 47477,
+     "phase_deg": 79.275
+    }
+   ],
    "filter": "CL1+IR1",
-   "image_id": "W1507741809_2",
+   "image_id": "W1662199572_1",
    "kind": "moon",
-   "status": "no pointing: correlation 0.41",
+   "offset_vu": [
+    2.47,
+    0.67
+   ],
+   "peak": 0.779,
+   "status": "ok",
    "target": "DIONE"
   },
   {
@@ -4247,56 +5316,33 @@
   },
   {
    "camera": "ISSWA",
-   "discs": [
-    {
-     "body": "Dione",
-     "diameter_px": 476.0,
-     "k": 0.80899,
-     "k_sigma": 0.00218,
-     "n_pixels": 47477,
-     "phase_deg": 79.275
-    }
-   ],
-   "filter": "CL1+IR1",
-   "image_id": "W1662199572_1",
+   "filter": "CL1+RED",
+   "image_id": "W1507734203_2",
    "kind": "moon",
-   "offset_vu": [
-    2.47,
-    0.67
-   ],
-   "peak": 0.779,
-   "status": "ok",
+   "status": "no pointing: correlation 0.47",
    "target": "DIONE"
   },
   {
    "camera": "ISSWA",
    "discs": [
     {
-     "body": "Mimas",
-     "diameter_px": 448.8,
-     "k": 0.73417,
-     "k_sigma": 0.00087,
-     "n_pixels": 51019,
-     "phase_deg": 48.594
+     "body": "Dione",
+     "diameter_px": 155.9,
+     "k": 0.74327,
+     "k_sigma": 0.00078,
+     "n_pixels": 12131,
+     "phase_deg": 55.704
     }
    ],
-   "filter": "CL1+IR1",
-   "image_id": "W1644777646_1",
+   "filter": "CL1+RED",
+   "image_id": "W1556123061_1",
    "kind": "moon",
    "offset_vu": [
-    4.43,
-    2.23
+    3.79,
+    -0.1
    ],
-   "peak": 0.634,
+   "peak": 0.92,
    "status": "ok",
-   "target": "MIMAS"
-  },
-  {
-   "camera": "ISSWA",
-   "filter": "CL1+RED",
-   "image_id": "W1507734203_2",
-   "kind": "moon",
-   "status": "no pointing: correlation 0.47",
    "target": "DIONE"
   },
   {
@@ -4393,33 +5439,33 @@
   },
   {
    "camera": "ISSWA",
-   "discs": [
-    {
-     "body": "Dione",
-     "diameter_px": 155.9,
-     "k": 0.74327,
-     "k_sigma": 0.00078,
-     "n_pixels": 12131,
-     "phase_deg": 55.704
-    }
-   ],
-   "filter": "CL1+RED",
-   "image_id": "W1556123061_1",
-   "kind": "moon",
-   "offset_vu": [
-    3.79,
-    -0.1
-   ],
-   "peak": 0.92,
-   "status": "ok",
-   "target": "DIONE"
-  },
-  {
-   "camera": "ISSWA",
    "filter": "CL1+VIO",
    "image_id": "W1507745071_2",
    "kind": "moon",
    "status": "no pointing: correlation 0.36",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Dione",
+     "diameter_px": 476.4,
+     "k": 0.82003,
+     "k_sigma": 0.00235,
+     "n_pixels": 47345,
+     "phase_deg": 80.165
+    }
+   ],
+   "filter": "CL1+VIO",
+   "image_id": "W1662199506_1",
+   "kind": "moon",
+   "offset_vu": [
+    -0.7,
+    -0.74
+   ],
+   "peak": 0.786,
+   "status": "ok",
    "target": "DIONE"
   },
   {
@@ -4470,54 +5516,19 @@
   },
   {
    "camera": "ISSWA",
-   "discs": [],
    "filter": "CL1+VIO",
    "image_id": "W1511730029_2",
    "kind": "moon",
-   "offset_vu": [
-    1.35,
-    -1.41
-   ],
-   "peak": 0.63,
-   "status": "ok",
+   "status": "no moon disc measured: RHEA: its disc is clipped at the camera's full scale",
    "target": "RHEA"
   },
   {
    "camera": "ISSWA",
-   "discs": [],
    "filter": "CL1+VIO",
    "image_id": "W1519551520_1",
    "kind": "moon",
-   "offset_vu": [
-    -0.17,
-    -0.66
-   ],
-   "peak": 0.932,
-   "status": "ok",
+   "status": "no moon disc measured: TETHYS: its disc is clipped at the camera's full scale",
    "target": "TETHYS"
-  },
-  {
-   "camera": "ISSWA",
-   "discs": [
-    {
-     "body": "Dione",
-     "diameter_px": 476.4,
-     "k": 0.82003,
-     "k_sigma": 0.00235,
-     "n_pixels": 47345,
-     "phase_deg": 80.165
-    }
-   ],
-   "filter": "CL1+VIO",
-   "image_id": "W1662199506_1",
-   "kind": "moon",
-   "offset_vu": [
-    -0.7,
-    -0.74
-   ],
-   "peak": 0.786,
-   "status": "ok",
-   "target": "DIONE"
   },
   {
    "camera": "ISSWA",
@@ -4644,15 +5655,55 @@
   },
   {
    "camera": "ISSWA",
-   "discs": [],
    "filter": "IR3+CL2",
    "image_id": "W1511730128_2",
    "kind": "moon",
-   "offset_vu": [
-    0.56,
-    -0.89
+   "status": "no moon disc measured: RHEA: its disc is clipped at the camera's full scale",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 158.1,
+     "k": 0.81529,
+     "k_sigma": 0.00092,
+     "n_pixels": 9030,
+     "phase_deg": 79.75
+    }
    ],
-   "peak": 0.575,
+   "filter": "IR3+CL2",
+   "image_id": "W1484594345_1",
+   "kind": "moon",
+   "offset_vu": [
+    1.92,
+    4.63
+   ],
+   "peak": 0.897,
+   "status": "ok",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 310.1,
+     "k": 0.99391,
+     "k_sigma": 0.00572,
+     "n_pixels": 6057,
+     "phase_deg": 139.528
+    }
+   ],
+   "filter": "IR3+CL2",
+   "image_id": "W1521619120_1",
+   "kind": "moon",
+   "offset_vu": [
+    1.72,
+    1.4
+   ],
+   "peak": 0.744,
    "status": "ok",
    "target": "RHEA"
   },
@@ -4678,29 +5729,6 @@
    "peak": 0.929,
    "status": "ok",
    "target": "TETHYS"
-  },
-  {
-   "camera": "ISSWA",
-   "discs": [
-    {
-     "body": "Rhea",
-     "diameter_px": 310.1,
-     "k": 0.99391,
-     "k_sigma": 0.00572,
-     "n_pixels": 6057,
-     "phase_deg": 139.528
-    }
-   ],
-   "filter": "IR3+CL2",
-   "image_id": "W1521619120_1",
-   "kind": "moon",
-   "offset_vu": [
-    1.72,
-    1.4
-   ],
-   "peak": 0.744,
-   "status": "ok",
-   "target": "RHEA"
   },
   {
    "camera": "ISSWA",
@@ -4753,6 +5781,98 @@
     2.47
    ],
    "peak": 0.842,
+   "status": "ok",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Dione",
+     "diameter_px": 120.3,
+     "k": 0.63454,
+     "k_sigma": 0.00324,
+     "n_pixels": 9359,
+     "phase_deg": 34.258
+    }
+   ],
+   "filter": "IR4+IRP0",
+   "image_id": "W1481738138_2",
+   "kind": "moon",
+   "offset_vu": [
+    0.34,
+    1.99
+   ],
+   "peak": 0.875,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 112.9,
+     "k": 0.66208,
+     "k_sigma": 0.00103,
+     "n_pixels": 8029,
+     "phase_deg": 34.516
+    }
+   ],
+   "filter": "IR4+IRP0",
+   "image_id": "W1516202593_1",
+   "kind": "moon",
+   "offset_vu": [
+    -0.39,
+    2.06
+   ],
+   "peak": 0.904,
+   "status": "ok",
+   "target": "RHEA"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Dione",
+     "diameter_px": 120.4,
+     "k": 0.63484,
+     "k_sigma": 0.00319,
+     "n_pixels": 9386,
+     "phase_deg": 34.272
+    }
+   ],
+   "filter": "IR4+IRP90",
+   "image_id": "W1481738172_2",
+   "kind": "moon",
+   "offset_vu": [
+    0.93,
+    2.0
+   ],
+   "peak": 0.88,
+   "status": "ok",
+   "target": "DIONE"
+  },
+  {
+   "camera": "ISSWA",
+   "discs": [
+    {
+     "body": "Rhea",
+     "diameter_px": 113.0,
+     "k": 0.6606,
+     "k_sigma": 0.00101,
+     "n_pixels": 8036,
+     "phase_deg": 34.599
+    }
+   ],
+   "filter": "IR4+IRP90",
+   "image_id": "W1516202641_1",
+   "kind": "moon",
+   "offset_vu": [
+    0.24,
+    2.72
+   ],
+   "peak": 0.904,
    "status": "ok",
    "target": "RHEA"
   },
@@ -4992,21 +6112,11 @@
   },
   {
    "camera": "ISSNA",
-   "discs": [],
    "filter": "CL1+IR3",
    "image_id": "N1816644691_1",
    "kind": "moon",
-   "offset_vu": [
-    3.66,
-    12.22
-   ],
-   "peak": 0.763,
-   "status": "ok",
-   "target": "DIONE",
-   "verified_offset_vu": [
-    4.5,
-    11.5
-   ]
+   "status": "no moon disc measured: DIONE: only 18% of its lit area lies in the frame",
+   "target": "DIONE"
   },
   {
    "camera": "ISSNA",
@@ -5327,21 +6437,11 @@
   },
   {
    "camera": "ISSNA",
-   "discs": [],
    "filter": "CL1+CL2",
    "image_id": "N1598065103_1",
    "kind": "moon",
-   "offset_vu": [
-    7.51,
-    17.28
-   ],
-   "peak": 0.558,
-   "status": "ok",
-   "target": "ENCELADUS",
-   "verified_offset_vu": [
-    6.5703,
-    17.1875
-   ]
+   "status": "no moon disc measured: ENCELADUS: its disc is clipped at the camera's full scale",
+   "target": "ENCELADUS"
   },
   {
    "camera": "ISSNA",
@@ -5388,21 +6488,11 @@
   },
   {
    "camera": "ISSNA",
-   "discs": [],
    "filter": "CL1+GRN",
    "image_id": "N1853392805_1",
    "kind": "moon",
-   "offset_vu": [
-    4.67,
-    -16.91
-   ],
-   "peak": 0.603,
-   "status": "ok",
-   "target": "PROMETHEUS",
-   "verified_offset_vu": [
-    -3.3193,
-    -5.6868
-   ]
+   "status": "no moon disc measured: PROMETHEUS: highly irregular shape, which a spherical twin cannot match",
+   "target": "PROMETHEUS"
   },
   {
    "camera": "ISSNA",
@@ -5489,21 +6579,11 @@
   },
   {
    "camera": "ISSNA",
-   "discs": [],
    "filter": "CL1+CL2",
    "image_id": "N1555145539_1",
    "kind": "moon",
-   "offset_vu": [
-    4.63,
-    -12.12
-   ],
-   "peak": 0.944,
-   "status": "ok",
-   "target": "CALYPSO",
-   "verified_offset_vu": [
-    4.5251,
-    -11.96
-   ]
+   "status": "no moon disc measured: CALYPSO: about 3 px across",
+   "target": "CALYPSO"
   },
   {
    "camera": "ISSWA",
@@ -5523,21 +6603,11 @@
   },
   {
    "camera": "ISSNA",
-   "discs": [],
    "filter": "CL1+CL2",
    "image_id": "N1465178827_2",
    "kind": "moon",
-   "offset_vu": [
-    6.76,
-    -14.67
-   ],
-   "peak": 0.977,
-   "status": "ok",
-   "target": "ENCELADUS",
-   "verified_offset_vu": [
-    5.5,
-    -14.75
-   ]
+   "status": "no moon disc measured: ENCELADUS: about 6 px across",
+   "target": "ENCELADUS"
   },
   {
    "camera": "ISSNA",
@@ -5638,21 +6708,11 @@
   },
   {
    "camera": "ISSNA",
-   "discs": [],
    "filter": "CL1+CL2",
    "image_id": "N1777325846_1",
    "kind": "moon",
-   "offset_vu": [
-    6.96,
-    -1.9
-   ],
-   "peak": 0.889,
-   "status": "ok",
-   "target": "MIMAS",
-   "verified_offset_vu": [
-    6.0841,
-    -1.531
-   ]
+   "status": "no moon disc measured: MIMAS: only 82 lit pixels lie 3 px clear of the limb and the terminator",
+   "target": "MIMAS"
   },
   {
    "camera": "ISSNA",
@@ -5759,7 +6819,7 @@
    "target": "JUPITER"
   },
   {
-   "amplitude": 0.06788,
+   "amplitude": 0.06789,
    "amplitude_at_default": 0.05888,
    "camera": "ISSNA",
    "filter": "BL1+CL2",
@@ -5799,7 +6859,7 @@
    "wavenumber": 7.0
   },
   {
-   "amplitude": 0.06521,
+   "amplitude": 0.06522,
    "amplitude_at_default": 0.05673,
    "camera": "ISSNA",
    "filter": "BL1+CL2",
@@ -5863,61 +6923,61 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.05796,
-   "amplitude_at_default": 0.04212,
+   "amplitude": 0.0584,
+   "amplitude_at_default": 0.04219,
    "camera": "ISSNA",
    "filter": "BL1+GRN",
    "image_id": "N1463294922_2",
    "kind": "planet",
    "latitude_span_deg": 96.8,
-   "n_pixels": 200322,
+   "n_pixels": 100161,
    "offset_vu": [
     9.33,
     5.82
    ],
    "peak": 0.63,
-   "phase_deg": -13.09,
-   "rms_residual": 0.02714,
+   "phase_deg": -13.22,
+   "rms_residual": 0.02715,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
   },
   {
-   "amplitude": 0.05771,
-   "amplitude_at_default": 0.04189,
+   "amplitude": 0.05798,
+   "amplitude_at_default": 0.04181,
    "camera": "ISSNA",
    "filter": "BL1+GRN",
    "image_id": "N1463321772_1",
    "kind": "planet",
    "latitude_span_deg": 96.7,
-   "n_pixels": 202755,
+   "n_pixels": 101378,
    "offset_vu": [
     3.99,
     0.9
    ],
    "peak": 0.634,
-   "phase_deg": -13.31,
-   "rms_residual": 0.02618,
+   "phase_deg": -13.39,
+   "rms_residual": 0.02619,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
   },
   {
-   "amplitude": 0.0542,
-   "amplitude_at_default": 0.04016,
+   "amplitude": 0.05452,
+   "amplitude_at_default": 0.04015,
    "camera": "ISSNA",
    "filter": "BL1+GRN",
    "image_id": "N1463780294_1",
    "kind": "planet",
    "latitude_span_deg": 96.7,
-   "n_pixels": 251946,
+   "n_pixels": 125973,
    "offset_vu": [
     7.15,
     0.9
    ],
    "peak": 0.66,
-   "phase_deg": -13.9,
-   "rms_residual": 0.02637,
+   "phase_deg": -14.02,
+   "rms_residual": 0.0263,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
@@ -6143,7 +7203,7 @@
    "wavenumber": 13.0
   },
   {
-   "amplitude": 0.07163,
+   "amplitude": 0.07549,
    "amplitude_at_default": 0.04832,
    "camera": "ISSNA",
    "filter": "CL1+CB1",
@@ -6156,14 +7216,14 @@
     10.74
    ],
    "peak": 0.577,
-   "phase_deg": -30.2,
-   "rms_residual": 0.02479,
+   "phase_deg": -32.22,
+   "rms_residual": 0.0247,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.07277,
+   "amplitude": 0.07674,
    "amplitude_at_default": 0.04907,
    "camera": "ISSNA",
    "filter": "CL1+CB1",
@@ -6176,14 +7236,14 @@
     -2.65
    ],
    "peak": 0.562,
-   "phase_deg": -28.95,
-   "rms_residual": 0.02605,
+   "phase_deg": -31.07,
+   "rms_residual": 0.02596,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.07215,
+   "amplitude": 0.07654,
    "amplitude_at_default": 0.04752,
    "camera": "ISSNA",
    "filter": "CL1+CB1",
@@ -6196,14 +7256,14 @@
     5.03
    ],
    "peak": 0.551,
-   "phase_deg": -31.29,
-   "rms_residual": 0.02451,
+   "phase_deg": -33.44,
+   "rms_residual": 0.0244,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.07263,
+   "amplitude": 0.07704,
    "amplitude_at_default": 0.04867,
    "camera": "ISSNA",
    "filter": "CL1+CB1",
@@ -6216,48 +7276,48 @@
     14.21
    ],
    "peak": 0.561,
-   "phase_deg": -29.78,
-   "rms_residual": 0.02519,
+   "phase_deg": -32.05,
+   "rms_residual": 0.02507,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.07138,
-   "amplitude_at_default": 0.04799,
+   "amplitude": 0.07578,
+   "amplitude_at_default": 0.04797,
    "camera": "ISSNA",
    "filter": "CL1+CB1",
    "image_id": "N1463313360_2",
    "kind": "planet",
    "latitude_span_deg": 96.7,
-   "n_pixels": 201970,
+   "n_pixels": 100985,
    "offset_vu": [
     7.71,
     -0.03
    ],
    "peak": 0.616,
-   "phase_deg": -27.97,
-   "rms_residual": 0.02675,
+   "phase_deg": -30.44,
+   "rms_residual": 0.02667,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.07461,
-   "amplitude_at_default": 0.04853,
+   "amplitude": 0.07926,
+   "amplitude_at_default": 0.04858,
    "camera": "ISSNA",
    "filter": "CL1+CB1",
    "image_id": "N1464584953_1",
    "kind": "planet",
    "latitude_span_deg": 96.9,
-   "n_pixels": 397320,
+   "n_pixels": 198660,
    "offset_vu": [
     11.97,
     17.41
    ],
    "peak": 0.789,
-   "phase_deg": -27.99,
-   "rms_residual": 0.02417,
+   "phase_deg": -30.49,
+   "rms_residual": 0.02405,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
@@ -6335,7 +7395,7 @@
    "target": "JUPITER"
   },
   {
-   "amplitude": 0.03766,
+   "amplitude": 0.03774,
    "amplitude_at_default": 0.03042,
    "camera": "ISSNA",
    "filter": "CL1+CB2",
@@ -6348,14 +7408,14 @@
     10.06
    ],
    "peak": 0.576,
-   "phase_deg": 4.23,
+   "phase_deg": 4.12,
    "rms_residual": 0.01927,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
   },
   {
-   "amplitude": 0.04117,
+   "amplitude": 0.04304,
    "amplitude_at_default": 0.02951,
    "camera": "ISSNA",
    "filter": "CL1+CB2",
@@ -6368,14 +7428,14 @@
     3.75
    ],
    "peak": 0.566,
-   "phase_deg": -22.58,
-   "rms_residual": 0.01941,
+   "phase_deg": -24.78,
+   "rms_residual": 0.01938,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.04304,
+   "amplitude": 0.04528,
    "amplitude_at_default": 0.02967,
    "camera": "ISSNA",
    "filter": "CL1+CB2",
@@ -6388,14 +7448,14 @@
     -13.88
    ],
    "peak": 0.552,
-   "phase_deg": -25.44,
-   "rms_residual": 0.01936,
+   "phase_deg": -27.71,
+   "rms_residual": 0.01932,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.03654,
+   "amplitude": 0.03665,
    "amplitude_at_default": 0.02834,
    "camera": "ISSNA",
    "filter": "CL1+CB2",
@@ -6408,48 +7468,48 @@
     -23.32
    ],
    "peak": 0.559,
-   "phase_deg": 0.15,
+   "phase_deg": 0.02,
    "rms_residual": 0.01922,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
   },
   {
-   "amplitude": 0.03983,
+   "amplitude": 0.03996,
    "amplitude_at_default": 0.03067,
    "camera": "ISSNA",
    "filter": "CL1+CB2",
    "image_id": "N1463298894_2",
    "kind": "planet",
    "latitude_span_deg": 96.7,
-   "n_pixels": 200683,
+   "n_pixels": 100342,
    "offset_vu": [
     10.81,
     0.99
    ],
    "peak": 0.616,
-   "phase_deg": 6.47,
-   "rms_residual": 0.02059,
+   "phase_deg": 6.31,
+   "rms_residual": 0.0206,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
   },
   {
-   "amplitude": 0.04178,
-   "amplitude_at_default": 0.03238,
+   "amplitude": 0.04187,
+   "amplitude_at_default": 0.03236,
    "camera": "ISSNA",
    "filter": "CL1+CB2",
    "image_id": "N1464585041_1",
    "kind": "planet",
    "latitude_span_deg": 96.9,
-   "n_pixels": 397357,
+   "n_pixels": 198679,
    "offset_vu": [
     14.18,
     18.7
    ],
    "peak": 0.789,
-   "phase_deg": 8.67,
-   "rms_residual": 0.02157,
+   "phase_deg": 8.5,
+   "rms_residual": 0.02156,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
@@ -6575,7 +7635,7 @@
    "wavenumber": 12.0
   },
   {
-   "amplitude": 0.05021,
+   "amplitude": 0.05033,
    "amplitude_at_default": 0.03934,
    "camera": "ISSNA",
    "filter": "CL1+CB3",
@@ -6588,7 +7648,7 @@
     14.13
    ],
    "peak": 0.577,
-   "phase_deg": 1.16,
+   "phase_deg": 1.05,
    "rms_residual": 0.02238,
    "status": "ok",
    "target": "SATURN",
@@ -6603,21 +7663,21 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.04883,
-   "amplitude_at_default": 0.03788,
+   "amplitude": 0.04898,
+   "amplitude_at_default": 0.03787,
    "camera": "ISSNA",
    "filter": "CL1+CB3",
    "image_id": "N1463307660_2",
    "kind": "planet",
    "latitude_span_deg": 96.6,
-   "n_pixels": 201467,
+   "n_pixels": 100734,
    "offset_vu": [
     2.83,
     -0.91
    ],
    "peak": 0.617,
-   "phase_deg": 1.64,
-   "rms_residual": 0.02378,
+   "phase_deg": 1.52,
+   "rms_residual": 0.02382,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
@@ -6631,41 +7691,41 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.04015,
-   "amplitude_at_default": 0.03318,
+   "amplitude": 0.04075,
+   "amplitude_at_default": 0.03326,
    "camera": "ISSNA",
    "filter": "CL1+CB3",
    "image_id": "N1464559317_1",
    "kind": "planet",
    "latitude_span_deg": 86.6,
-   "n_pixels": 375459,
+   "n_pixels": 187730,
    "offset_vu": [
     10.05,
     28.81
    ],
    "peak": 0.617,
-   "phase_deg": 2.13,
-   "rms_residual": 0.02703,
+   "phase_deg": 1.44,
+   "rms_residual": 0.02673,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
   },
   {
-   "amplitude": 0.04975,
-   "amplitude_at_default": 0.03966,
+   "amplitude": 0.04992,
+   "amplitude_at_default": 0.03964,
    "camera": "ISSNA",
    "filter": "CL1+CB3",
    "image_id": "N1464585364_1",
    "kind": "planet",
    "latitude_span_deg": 96.8,
-   "n_pixels": 397417,
+   "n_pixels": 198709,
    "offset_vu": [
     12.31,
     18.21
    ],
    "peak": 0.785,
-   "phase_deg": 6.65,
-   "rms_residual": 0.02661,
+   "phase_deg": 6.49,
+   "rms_residual": 0.02658,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
@@ -6887,7 +7947,7 @@
    "wavenumber": 12.0
   },
   {
-   "amplitude": 0.09741,
+   "amplitude": 0.10274,
    "amplitude_at_default": 0.06292,
    "camera": "ISSNA",
    "filter": "CL1+GRN",
@@ -6900,14 +7960,14 @@
     11.26
    ],
    "peak": 0.568,
-   "phase_deg": -31.47,
-   "rms_residual": 0.03054,
+   "phase_deg": -33.45,
+   "rms_residual": 0.0304,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.09972,
+   "amplitude": 0.10532,
    "amplitude_at_default": 0.0646,
    "camera": "ISSNA",
    "filter": "CL1+GRN",
@@ -6920,8 +7980,8 @@
     -3.09
    ],
    "peak": 0.555,
-   "phase_deg": -31.41,
-   "rms_residual": 0.03052,
+   "phase_deg": -33.43,
+   "rms_residual": 0.03036,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
@@ -6935,7 +7995,7 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.09486,
+   "amplitude": 0.10065,
    "amplitude_at_default": 0.05993,
    "camera": "ISSNA",
    "filter": "CL1+GRN",
@@ -6948,14 +8008,14 @@
     6.06
    ],
    "peak": 0.541,
-   "phase_deg": -31.27,
-   "rms_residual": 0.02885,
+   "phase_deg": -33.45,
+   "rms_residual": 0.02868,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.09732,
+   "amplitude": 0.10357,
    "amplitude_at_default": 0.06141,
    "camera": "ISSNA",
    "filter": "CL1+GRN",
@@ -6968,8 +8028,8 @@
     -5.2
    ],
    "peak": 0.568,
-   "phase_deg": -31.88,
-   "rms_residual": 0.02956,
+   "phase_deg": -34.1,
+   "rms_residual": 0.02937,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
@@ -6999,41 +8059,41 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.08162,
-   "amplitude_at_default": 0.05144,
+   "amplitude": 0.08679,
+   "amplitude_at_default": 0.05145,
    "camera": "ISSNA",
    "filter": "CL1+IR1",
    "image_id": "N1463307537_2",
    "kind": "planet",
    "latitude_span_deg": 96.6,
-   "n_pixels": 201461,
+   "n_pixels": 100731,
    "offset_vu": [
     3.56,
     1.03
    ],
    "peak": 0.555,
-   "phase_deg": -30.44,
-   "rms_residual": 0.0274,
+   "phase_deg": -32.77,
+   "rms_residual": 0.02726,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.08018,
-   "amplitude_at_default": 0.05025,
+   "amplitude": 0.08512,
+   "amplitude_at_default": 0.05029,
    "camera": "ISSNA",
    "filter": "CL1+IR1",
    "image_id": "N1463532135_1",
    "kind": "planet",
    "latitude_span_deg": 96.8,
-   "n_pixels": 223292,
+   "n_pixels": 111646,
    "offset_vu": [
     5.94,
     10.79
    ],
    "peak": 0.564,
-   "phase_deg": -29.79,
-   "rms_residual": 0.02671,
+   "phase_deg": -32.07,
+   "rms_residual": 0.02659,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
@@ -7263,21 +8323,21 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.1354,
-   "amplitude_at_default": 0.08395,
+   "amplitude": 0.14346,
+   "amplitude_at_default": 0.08397,
    "camera": "ISSNA",
    "filter": "CL1+MT1",
    "image_id": "N1464585001_1",
    "kind": "planet",
    "latitude_span_deg": 96.9,
-   "n_pixels": 397379,
+   "n_pixels": 198690,
    "offset_vu": [
     14.32,
     18.29
    ],
    "peak": 0.673,
-   "phase_deg": -31.31,
-   "rms_residual": 0.03707,
+   "phase_deg": -33.5,
+   "rms_residual": 0.03683,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
@@ -7443,21 +8503,21 @@
    "target": "JUPITER"
   },
   {
-   "amplitude": 0.2694,
-   "amplitude_at_default": 0.21549,
+   "amplitude": 0.26954,
+   "amplitude_at_default": 0.21611,
    "camera": "ISSNA",
    "filter": "CL1+MT3",
    "image_id": "N1355187137_1",
    "kind": "planet",
    "latitude_span_deg": 91.9,
-   "n_pixels": 208392,
+   "n_pixels": 138928,
    "offset_vu": [
     -2.83,
     -5.26
    ],
    "peak": 0.505,
-   "phase_deg": -12.51,
-   "rms_residual": 0.15026,
+   "phase_deg": -12.54,
+   "rms_residual": 0.15029,
    "status": "ok",
    "target": "JUPITER",
    "wavenumber": 13.0
@@ -7519,7 +8579,7 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.16239,
+   "amplitude": 0.17828,
    "amplitude_at_default": 0.0786,
    "camera": "ISSNA",
    "filter": "CL1+UV3",
@@ -7532,28 +8592,28 @@
     6.23
    ],
    "peak": 0.68,
-   "phase_deg": 153.67,
-   "rms_residual": 0.04954,
+   "phase_deg": 145.49,
+   "rms_residual": 0.04887,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 4.0
   },
   {
-   "amplitude": 0.16031,
+   "amplitude": 0.17671,
    "amplitude_at_default": 0.07715,
    "camera": "ISSNA",
    "filter": "CL1+UV3",
    "image_id": "N1463296638_2",
    "kind": "planet",
    "latitude_span_deg": 96.7,
-   "n_pixels": 200490,
+   "n_pixels": 100245,
    "offset_vu": [
     10.57,
     5.86
    ],
    "peak": 0.701,
-   "phase_deg": 153.75,
-   "rms_residual": 0.05,
+   "phase_deg": 145.24,
+   "rms_residual": 0.04935,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 4.0
@@ -7575,21 +8635,21 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.16343,
+   "amplitude": 0.1781,
    "amplitude_at_default": 0.08133,
    "camera": "ISSNA",
    "filter": "CL1+UV3",
    "image_id": "N1464585540_1",
    "kind": "planet",
    "latitude_span_deg": 96.9,
-   "n_pixels": 397464,
+   "n_pixels": 198732,
    "offset_vu": [
     16.43,
     18.8
    ],
    "peak": 0.842,
-   "phase_deg": 155.51,
-   "rms_residual": 0.0506,
+   "phase_deg": 147.34,
+   "rms_residual": 0.05002,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 4.0
@@ -7603,7 +8663,7 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.06198,
+   "amplitude": 0.0656,
    "amplitude_at_default": 0.0405,
    "camera": "ISSNA",
    "filter": "HAL+CL2",
@@ -7616,14 +8676,14 @@
     7.16
    ],
    "peak": 0.54,
-   "phase_deg": -30.47,
-   "rms_residual": 0.02285,
+   "phase_deg": -32.6,
+   "rms_residual": 0.02276,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.05961,
+   "amplitude": 0.0635,
    "amplitude_at_default": 0.03854,
    "camera": "ISSNA",
    "filter": "HAL+CL2",
@@ -7636,14 +8696,14 @@
     -34.03
    ],
    "peak": 0.543,
-   "phase_deg": -33.35,
-   "rms_residual": 0.02165,
+   "phase_deg": -35.47,
+   "rms_residual": 0.02155,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.05567,
+   "amplitude": 0.06562,
    "amplitude_at_default": 0.04163,
    "camera": "ISSNA",
    "filter": "HAL+CL2",
@@ -7656,11 +8716,11 @@
     11.72
    ],
    "peak": 0.553,
-   "phase_deg": -2.37,
-   "rms_residual": 0.02211,
+   "phase_deg": -32.39,
+   "rms_residual": 0.02209,
    "status": "ok",
    "target": "SATURN",
-   "wavenumber": 6.0
+   "wavenumber": 5.0
   },
   {
    "camera": "ISSNA",
@@ -7671,7 +8731,7 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.06037,
+   "amplitude": 0.06437,
    "amplitude_at_default": 0.03771,
    "camera": "ISSNA",
    "filter": "HAL+CL2",
@@ -7684,8 +8744,8 @@
     -5.24
    ],
    "peak": 0.588,
-   "phase_deg": -32.39,
-   "rms_residual": 0.02095,
+   "phase_deg": -34.62,
+   "rms_residual": 0.02085,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
@@ -7755,41 +8815,41 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.06258,
-   "amplitude_at_default": 0.04538,
+   "amplitude": 0.07324,
+   "amplitude_at_default": 0.04547,
    "camera": "ISSNA",
    "filter": "IR2+IR1",
    "image_id": "N1463302184_2",
    "kind": "planet",
    "latitude_span_deg": 96.8,
-   "n_pixels": 201000,
+   "n_pixels": 100500,
    "offset_vu": [
     5.84,
     0.95
    ],
    "peak": 0.588,
-   "phase_deg": 0.58,
-   "rms_residual": 0.02566,
+   "phase_deg": -30.37,
+   "rms_residual": 0.0256,
    "status": "ok",
    "target": "SATURN",
-   "wavenumber": 6.0
+   "wavenumber": 5.0
   },
   {
-   "amplitude": 0.06878,
-   "amplitude_at_default": 0.04417,
+   "amplitude": 0.07301,
+   "amplitude_at_default": 0.04422,
    "camera": "ISSNA",
    "filter": "IR2+IR1",
    "image_id": "N1463528176_1",
    "kind": "planet",
    "latitude_span_deg": 96.8,
-   "n_pixels": 222884,
+   "n_pixels": 111442,
    "offset_vu": [
     3.78,
     9.46
    ],
    "peak": 0.594,
-   "phase_deg": -28.63,
-   "rms_residual": 0.02475,
+   "phase_deg": -30.99,
+   "rms_residual": 0.02464,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
@@ -7952,6 +9012,350 @@
    "image_id": "N1463324158_1",
    "kind": "planet",
    "status": "no pointing: correlation 0.03",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB2",
+   "image_id": "N1463897427_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB2",
+   "image_id": "N1463975128_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB2",
+   "image_id": "N1464095609_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB2",
+   "image_id": "N1464183509_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB2",
+   "image_id": "N1464345150_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB2",
+   "image_id": "N1464501211_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB3",
+   "image_id": "N1460274922_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB3",
+   "image_id": "N1463923787_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB3",
+   "image_id": "N1464094969_5",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB3",
+   "image_id": "N1464173717_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB3",
+   "image_id": "N1464344270_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+CB3",
+   "image_id": "N1464500571_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+IR3",
+   "image_id": "N1460273546_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+IR3",
+   "image_id": "N1462775262_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+IR3",
+   "image_id": "N1463983536_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+IR3",
+   "image_id": "N1464155917_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+IR3",
+   "image_id": "N1464335558_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "IRP0+IR3",
+   "image_id": "N1464500619_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+BL2",
+   "image_id": "N1459653164_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.46",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+BL2",
+   "image_id": "N1459997806_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.46",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+BL2",
+   "image_id": "N1460687090_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.46",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+BL2",
+   "image_id": "N1461031733_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.47",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+BL2",
+   "image_id": "N1462152120_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.49",
+   "target": "SATURN"
+  },
+  {
+   "amplitude": 0.04631,
+   "amplitude_at_default": 0.04631,
+   "camera": "ISSNA",
+   "filter": "P0+BL2",
+   "image_id": "N1462917020_1",
+   "kind": "planet",
+   "latitude_span_deg": 96.7,
+   "n_pixels": 170603,
+   "offset_vu": [
+    4.78,
+    -4.11
+   ],
+   "peak": 0.65,
+   "phase_deg": -7.49,
+   "rms_residual": 0.0317,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 8.0
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+CL2",
+   "image_id": "N1463258394_2",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+CL2",
+   "image_id": "N1463260495_2",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+CL2",
+   "image_id": "N1463282754_2",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P0+CL2",
+   "image_id": "N1463284855_2",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "amplitude": 0.04294,
+   "amplitude_at_default": 0.04294,
+   "camera": "ISSNA",
+   "filter": "P120+BL2",
+   "image_id": "N1459653068_1",
+   "kind": "planet",
+   "latitude_span_deg": 96.0,
+   "n_pixels": 62490,
+   "offset_vu": [
+    12.0,
+    7.94
+   ],
+   "peak": 0.616,
+   "phase_deg": -4.92,
+   "rms_residual": 0.03286,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 8.0
+  },
+  {
+   "amplitude": 0.04505,
+   "amplitude_at_default": 0.04505,
+   "camera": "ISSNA",
+   "filter": "P120+BL2",
+   "image_id": "N1459997710_1",
+   "kind": "planet",
+   "latitude_span_deg": 96.2,
+   "n_pixels": 67968,
+   "offset_vu": [
+    4.55,
+    7.08
+   ],
+   "peak": 0.615,
+   "phase_deg": -8.87,
+   "rms_residual": 0.03203,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 8.0
+  },
+  {
+   "amplitude": 0.04502,
+   "amplitude_at_default": 0.04502,
+   "camera": "ISSNA",
+   "filter": "P120+BL2",
+   "image_id": "N1460686994_1",
+   "kind": "planet",
+   "latitude_span_deg": 96.3,
+   "n_pixels": 81370,
+   "offset_vu": [
+    12.17,
+    -33.26
+   ],
+   "peak": 0.618,
+   "phase_deg": -6.62,
+   "rms_residual": 0.03253,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 8.0
+  },
+  {
+   "amplitude": 0.04404,
+   "amplitude_at_default": 0.04404,
+   "camera": "ISSNA",
+   "filter": "P120+BL2",
+   "image_id": "N1461031637_1",
+   "kind": "planet",
+   "latitude_span_deg": 96.4,
+   "n_pixels": 89648,
+   "offset_vu": [
+    7.93,
+    -25.22
+   ],
+   "peak": 0.624,
+   "phase_deg": -5.77,
+   "rms_residual": 0.03289,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 8.0
+  },
+  {
+   "amplitude": 0.04196,
+   "amplitude_at_default": 0.04196,
+   "camera": "ISSNA",
+   "filter": "P120+BL2",
+   "image_id": "N1462152024_1",
+   "kind": "planet",
+   "latitude_span_deg": 96.4,
+   "n_pixels": 127876,
+   "offset_vu": [
+    8.14,
+    12.69
+   ],
+   "peak": 0.643,
+   "phase_deg": -4.09,
+   "rms_residual": 0.03267,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 8.0
+  },
+  {
+   "camera": "ISSNA",
+   "filter": "P120+BL2",
+   "image_id": "N1462916924_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.48",
    "target": "SATURN"
   },
   {
@@ -8123,7 +9527,7 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.07751,
+   "amplitude": 0.08235,
    "amplitude_at_default": 0.05037,
    "camera": "ISSNA",
    "filter": "RED+CL2",
@@ -8136,48 +9540,48 @@
     -3.74
    ],
    "peak": 0.553,
-   "phase_deg": -31.09,
-   "rms_residual": 0.02572,
+   "phase_deg": -33.31,
+   "rms_residual": 0.02559,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.07407,
-   "amplitude_at_default": 0.04681,
+   "amplitude": 0.07881,
+   "amplitude_at_default": 0.04683,
    "camera": "ISSNA",
    "filter": "RED+CL2",
    "image_id": "N1463320033_1",
    "kind": "planet",
    "latitude_span_deg": 96.7,
-   "n_pixels": 202577,
+   "n_pixels": 101289,
    "offset_vu": [
     11.24,
     2.85
    ],
    "peak": 0.598,
-   "phase_deg": -30.4,
-   "rms_residual": 0.02477,
+   "phase_deg": -32.77,
+   "rms_residual": 0.02466,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.07216,
-   "amplitude_at_default": 0.04552,
+   "amplitude": 0.07693,
+   "amplitude_at_default": 0.04548,
    "camera": "ISSNA",
    "filter": "RED+CL2",
    "image_id": "N1463792051_1",
    "kind": "planet",
    "latitude_span_deg": 96.7,
-   "n_pixels": 253452,
+   "n_pixels": 126726,
    "offset_vu": [
     2.54,
     11.34
    ],
    "peak": 0.621,
-   "phase_deg": -31.63,
-   "rms_residual": 0.02482,
+   "phase_deg": -33.91,
+   "rms_residual": 0.02468,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
@@ -8199,61 +9603,61 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.09072,
-   "amplitude_at_default": 0.05756,
+   "amplitude": 0.09682,
+   "amplitude_at_default": 0.05759,
    "camera": "ISSNA",
    "filter": "RED+GRN",
    "image_id": "N1463294956_2",
    "kind": "planet",
    "latitude_span_deg": 96.7,
-   "n_pixels": 200329,
+   "n_pixels": 100165,
    "offset_vu": [
     7.33,
     8.76
    ],
    "peak": 0.599,
-   "phase_deg": -31.75,
-   "rms_residual": 0.02969,
+   "phase_deg": -34.07,
+   "rms_residual": 0.02954,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.09174,
-   "amplitude_at_default": 0.05777,
+   "amplitude": 0.09771,
+   "amplitude_at_default": 0.05776,
    "camera": "ISSNA",
    "filter": "RED+GRN",
    "image_id": "N1463321806_1",
    "kind": "planet",
    "latitude_span_deg": 96.6,
-   "n_pixels": 202744,
+   "n_pixels": 101372,
    "offset_vu": [
     2.88,
     4.19
    ],
    "peak": 0.601,
-   "phase_deg": -31.24,
-   "rms_residual": 0.02889,
+   "phase_deg": -33.58,
+   "rms_residual": 0.02872,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.09182,
-   "amplitude_at_default": 0.05823,
+   "amplitude": 0.0981,
+   "amplitude_at_default": 0.05826,
    "camera": "ISSNA",
    "filter": "RED+GRN",
    "image_id": "N1463778377_1",
    "kind": "planet",
    "latitude_span_deg": 96.8,
-   "n_pixels": 251731,
+   "n_pixels": 125866,
    "offset_vu": [
     4.8,
     4.15
    ],
    "peak": 0.629,
-   "phase_deg": -31.97,
-   "rms_residual": 0.0296,
+   "phase_deg": -34.3,
+   "rms_residual": 0.02943,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
@@ -8291,41 +9695,41 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.0725,
-   "amplitude_at_default": 0.04529,
+   "amplitude": 0.07704,
+   "amplitude_at_default": 0.04536,
    "camera": "ISSNA",
    "filter": "RED+IR1",
    "image_id": "N1463318260_1",
    "kind": "planet",
    "latitude_span_deg": 96.7,
-   "n_pixels": 202439,
+   "n_pixels": 101220,
    "offset_vu": [
     9.4,
     2.22
    ],
    "peak": 0.571,
-   "phase_deg": -29.55,
-   "rms_residual": 0.02423,
+   "phase_deg": -31.88,
+   "rms_residual": 0.02412,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
   },
   {
-   "amplitude": 0.07291,
+   "amplitude": 0.07753,
    "amplitude_at_default": 0.04588,
    "camera": "ISSNA",
    "filter": "RED+IR1",
    "image_id": "N1463778411_1",
    "kind": "planet",
    "latitude_span_deg": 96.7,
-   "n_pixels": 251722,
+   "n_pixels": 125861,
    "offset_vu": [
     4.92,
     3.7
    ],
    "peak": 0.601,
-   "phase_deg": -30.28,
-   "rms_residual": 0.02454,
+   "phase_deg": -32.62,
+   "rms_residual": 0.0244,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
@@ -8347,7 +9751,7 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.15826,
+   "amplitude": 0.39535,
    "amplitude_at_default": 0.05606,
    "camera": "ISSNA",
    "filter": "UV1+CL2",
@@ -8360,14 +9764,14 @@
     6.05
    ],
    "peak": 0.703,
-   "phase_deg": 160.48,
-   "rms_residual": 0.0531,
+   "phase_deg": 95.25,
+   "rms_residual": 0.05034,
    "status": "ok",
    "target": "SATURN",
-   "wavenumber": 4.0
+   "wavenumber": 3.0
   },
   {
-   "amplitude": 0.1495,
+   "amplitude": 0.38716,
    "amplitude_at_default": 0.05023,
    "camera": "ISSNA",
    "filter": "UV1+CL2",
@@ -8380,11 +9784,11 @@
     -8.36
    ],
    "peak": 0.705,
-   "phase_deg": 162.42,
-   "rms_residual": 0.05156,
+   "phase_deg": 94.45,
+   "rms_residual": 0.04891,
    "status": "ok",
    "target": "SATURN",
-   "wavenumber": 4.0
+   "wavenumber": 3.0
   },
   {
    "camera": "ISSNA",
@@ -8395,24 +9799,24 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.15028,
-   "amplitude_at_default": 0.0521,
+   "amplitude": 0.38083,
+   "amplitude_at_default": 0.05211,
    "camera": "ISSNA",
    "filter": "UV1+CL2",
    "image_id": "N1463523904_1",
    "kind": "planet",
    "latitude_span_deg": 96.8,
-   "n_pixels": 222427,
+   "n_pixels": 111214,
    "offset_vu": [
     11.3,
     8.0
    ],
    "peak": 0.681,
-   "phase_deg": 163.33,
-   "rms_residual": 0.06201,
+   "phase_deg": 95.22,
+   "rms_residual": 0.06199,
    "status": "ok",
    "target": "SATURN",
-   "wavenumber": 4.0
+   "wavenumber": 3.0
   },
   {
    "camera": "ISSNA",
@@ -8423,27 +9827,27 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.1394,
-   "amplitude_at_default": 0.11334,
+   "amplitude": 0.15189,
+   "amplitude_at_default": 0.11414,
    "camera": "ISSNA",
    "filter": "UV1+CL2",
    "image_id": "N1464071882_1",
    "kind": "planet",
    "latitude_span_deg": 55.7,
-   "n_pixels": 210493,
+   "n_pixels": 105247,
    "offset_vu": [
     9.01,
     7.76
    ],
    "peak": 0.511,
-   "phase_deg": 163.55,
-   "rms_residual": 0.0897,
+   "phase_deg": 150.2,
+   "rms_residual": 0.08686,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 4.0
   },
   {
-   "amplitude": 0.18942,
+   "amplitude": 0.21274,
    "amplitude_at_default": 0.07659,
    "camera": "ISSNA",
    "filter": "UV2+CL2",
@@ -8456,108 +9860,108 @@
     5.71
    ],
    "peak": 0.721,
-   "phase_deg": 154.46,
-   "rms_residual": 0.05059,
+   "phase_deg": 144.6,
+   "rms_residual": 0.04946,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 4.0
   },
   {
-   "amplitude": 0.18085,
-   "amplitude_at_default": 0.0731,
+   "amplitude": 0.20345,
+   "amplitude_at_default": 0.07313,
    "camera": "ISSNA",
    "filter": "UV2+CL2",
    "image_id": "N1463298380_2",
    "kind": "planet",
    "latitude_span_deg": 96.8,
-   "n_pixels": 200647,
+   "n_pixels": 100324,
    "offset_vu": [
     13.1,
     3.59
    ],
    "peak": 0.724,
-   "phase_deg": 155.53,
-   "rms_residual": 0.04933,
+   "phase_deg": 145.14,
+   "rms_residual": 0.04839,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 4.0
   },
   {
-   "amplitude": 0.18281,
-   "amplitude_at_default": 0.07625,
+   "amplitude": 0.20502,
+   "amplitude_at_default": 0.07619,
    "camera": "ISSNA",
    "filter": "UV2+CL2",
    "image_id": "N1463535904_1",
    "kind": "planet",
    "latitude_span_deg": 96.7,
-   "n_pixels": 223688,
+   "n_pixels": 111844,
    "offset_vu": [
     10.31,
     7.59
    ],
    "peak": 0.724,
-   "phase_deg": 156.17,
-   "rms_residual": 0.05107,
+   "phase_deg": 145.76,
+   "rms_residual": 0.05017,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 4.0
   },
   {
-   "amplitude": 0.18663,
-   "amplitude_at_default": 0.16674,
+   "amplitude": 0.19463,
+   "amplitude_at_default": 0.16868,
    "camera": "ISSNA",
    "filter": "UV2+CL2",
    "image_id": "N1464054665_1",
    "kind": "planet",
    "latitude_span_deg": 55.4,
-   "n_pixels": 207424,
+   "n_pixels": 103712,
    "offset_vu": [
     8.02,
     6.4
    ],
    "peak": 0.572,
-   "phase_deg": -175.6,
-   "rms_residual": 0.07108,
+   "phase_deg": -179.1,
+   "rms_residual": 0.06297,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
   },
   {
-   "amplitude": 0.17872,
-   "amplitude_at_default": 0.07874,
+   "amplitude": 0.2028,
+   "amplitude_at_default": 0.07888,
    "camera": "ISSNA",
    "filter": "UV2+CL2",
    "image_id": "N1464563253_1",
    "kind": "planet",
    "latitude_span_deg": 88.3,
-   "n_pixels": 379120,
+   "n_pixels": 189560,
    "offset_vu": [
     10.19,
     35.38
    ],
    "peak": 0.719,
-   "phase_deg": 155.17,
-   "rms_residual": 0.05369,
+   "phase_deg": 144.03,
+   "rms_residual": 0.05211,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 4.0
   },
   {
-   "amplitude": 0.18221,
-   "amplitude_at_default": 0.07761,
+   "amplitude": 0.20261,
+   "amplitude_at_default": 0.07763,
    "camera": "ISSNA",
    "filter": "UV2+CL2",
    "image_id": "N1464585492_1",
    "kind": "planet",
    "latitude_span_deg": 96.8,
-   "n_pixels": 397454,
+   "n_pixels": 198727,
    "offset_vu": [
     9.91,
     18.26
    ],
    "peak": 0.843,
-   "phase_deg": 156.73,
-   "rms_residual": 0.04929,
+   "phase_deg": 146.76,
+   "rms_residual": 0.04824,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 4.0
@@ -8611,7 +10015,7 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.03909,
+   "amplitude": 0.0391,
    "amplitude_at_default": 0.03646,
    "camera": "ISSWA",
    "filter": "CB2+CL2",
@@ -8624,7 +10028,7 @@
     1.69
    ],
    "peak": 0.529,
-   "phase_deg": 17.04,
+   "phase_deg": 16.98,
    "rms_residual": 0.02295,
    "status": "ok",
    "target": "SATURN",
@@ -8651,7 +10055,7 @@
    "wavenumber": 10.0
   },
   {
-   "amplitude": 0.05446,
+   "amplitude": 0.08403,
    "amplitude_at_default": 0.02347,
    "camera": "ISSWA",
    "filter": "CB2+CL2",
@@ -8664,14 +10068,14 @@
     0.22
    ],
    "peak": 0.608,
-   "phase_deg": 96.62,
-   "rms_residual": 0.0403,
+   "phase_deg": 53.26,
+   "rms_residual": 0.03948,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 2.0
   },
   {
-   "amplitude": 0.05172,
+   "amplitude": 0.06408,
    "amplitude_at_default": 0.02166,
    "camera": "ISSWA",
    "filter": "CB2+CL2",
@@ -8684,8 +10088,8 @@
     1.61
    ],
    "peak": 0.643,
-   "phase_deg": 106.3,
-   "rms_residual": 0.03776,
+   "phase_deg": 67.3,
+   "rms_residual": 0.03747,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 2.0
@@ -8699,24 +10103,168 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.08871,
+   "amplitude": 0.39471,
    "amplitude_at_default": 0.02487,
    "camera": "ISSWA",
    "filter": "CB2+CL2",
    "image_id": "W1847425088_1",
    "kind": "planet",
    "latitude_span_deg": 103.8,
-   "n_pixels": 262072,
+   "n_pixels": 174715,
    "offset_vu": [
     2.29,
     2.08
    ],
    "peak": 0.504,
-   "phase_deg": 53.34,
-   "rms_residual": 0.03479,
+   "phase_deg": -15.29,
+   "rms_residual": 0.03127,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 1.0
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CB2+IRP0",
+   "image_id": "W1475862805_5",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "amplitude": 0.14673,
+   "amplitude_at_default": 0.01445,
+   "camera": "ISSWA",
+   "filter": "CB2+IRP0",
+   "image_id": "W1562588494_1",
+   "kind": "planet",
+   "latitude_span_deg": 133.7,
+   "n_pixels": 153666,
+   "offset_vu": [
+    0.39,
+    -0.16
+   ],
+   "peak": 0.642,
+   "phase_deg": 55.09,
+   "rms_residual": 0.03539,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 1.0
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CB2+IRP0",
+   "image_id": "W1572566581_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.24",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CB2+IRP0",
+   "image_id": "W1572822669_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.37",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CB2+IRP0",
+   "image_id": "W1691944003_2",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.49",
+   "target": "SATURN"
+  },
+  {
+   "amplitude": 0.03912,
+   "amplitude_at_default": 0.02676,
+   "camera": "ISSWA",
+   "filter": "CB2+IRP0",
+   "image_id": "W1837882366_1",
+   "kind": "planet",
+   "latitude_span_deg": 97.7,
+   "n_pixels": 150697,
+   "offset_vu": [
+    1.13,
+    -5.66
+   ],
+   "peak": 0.786,
+   "phase_deg": 0.2,
+   "rms_residual": 0.03486,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 6.0
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CB2+IRP90",
+   "image_id": "W1475862824_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "amplitude": 0.06767,
+   "amplitude_at_default": 0.02033,
+   "camera": "ISSWA",
+   "filter": "CB2+IRP90",
+   "image_id": "W1562591581_1",
+   "kind": "planet",
+   "latitude_span_deg": 129.1,
+   "n_pixels": 150759,
+   "offset_vu": [
+    2.16,
+    -0.51
+   ],
+   "peak": 0.669,
+   "phase_deg": 97.08,
+   "rms_residual": 0.03874,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 2.0
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CB2+IRP90",
+   "image_id": "W1572637541_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.35",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CB2+IRP90",
+   "image_id": "W1572824524_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.40",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CB2+IRP90",
+   "image_id": "W1692288558_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.48",
+   "target": "SATURN"
+  },
+  {
+   "amplitude": 0.05654,
+   "amplitude_at_default": 0.03357,
+   "camera": "ISSWA",
+   "filter": "CB2+IRP90",
+   "image_id": "W1837882421_1",
+   "kind": "planet",
+   "latitude_span_deg": 97.7,
+   "n_pixels": 150725,
+   "offset_vu": [
+    2.12,
+    -5.41
+   ],
+   "peak": 0.801,
+   "phase_deg": 24.13,
+   "rms_residual": 0.03503,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 5.0
   },
   {
    "amplitude": 0.04863,
@@ -8747,21 +10295,21 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.04526,
+   "amplitude": 0.04524,
    "amplitude_at_default": 0.04106,
    "camera": "ISSWA",
    "filter": "CB3+CL2",
    "image_id": "W1569487838_1",
    "kind": "planet",
    "latitude_span_deg": 134.7,
-   "n_pixels": 260482,
+   "n_pixels": 130241,
    "offset_vu": [
     1.08,
     2.25
    ],
    "peak": 0.676,
    "phase_deg": 26.52,
-   "rms_residual": 0.03536,
+   "rms_residual": 0.03542,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 7.0
@@ -8791,7 +10339,247 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.06064,
+   "amplitude": 0.04537,
+   "amplitude_at_default": 0.0445,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP0",
+   "image_id": "W1476830593_1",
+   "kind": "planet",
+   "latitude_span_deg": 91.9,
+   "n_pixels": 83414,
+   "offset_vu": [
+    2.25,
+    2.19
+   ],
+   "peak": 0.53,
+   "phase_deg": 42.33,
+   "rms_residual": 0.02527,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 7.0
+  },
+  {
+   "amplitude": 0.03839,
+   "amplitude_at_default": 0.03622,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP0",
+   "image_id": "W1476923666_1",
+   "kind": "planet",
+   "latitude_span_deg": 91.4,
+   "n_pixels": 99090,
+   "offset_vu": [
+    2.23,
+    0.64
+   ],
+   "peak": 0.523,
+   "phase_deg": 38.97,
+   "rms_residual": 0.02113,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 7.0
+  },
+  {
+   "amplitude": 0.04332,
+   "amplitude_at_default": 0.04195,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP0",
+   "image_id": "W1476934328_1",
+   "kind": "planet",
+   "latitude_span_deg": 91.5,
+   "n_pixels": 101217,
+   "offset_vu": [
+    1.93,
+    0.2
+   ],
+   "peak": 0.523,
+   "phase_deg": 36.43,
+   "rms_residual": 0.02566,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 7.0
+  },
+  {
+   "amplitude": 0.04218,
+   "amplitude_at_default": 0.04193,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP0",
+   "image_id": "W1476944990_1",
+   "kind": "planet",
+   "latitude_span_deg": 91.4,
+   "n_pixels": 103422,
+   "offset_vu": [
+    1.62,
+    0.06
+   ],
+   "peak": 0.521,
+   "phase_deg": 42.12,
+   "rms_residual": 0.02383,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 7.0
+  },
+  {
+   "amplitude": 63.76365,
+   "amplitude_at_default": 0.05139,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP0",
+   "image_id": "W1774674170_1",
+   "kind": "planet",
+   "latitude_span_deg": 101.0,
+   "n_pixels": 171298,
+   "offset_vu": [
+    1.88,
+    -0.77
+   ],
+   "peak": 0.697,
+   "phase_deg": -28.92,
+   "rms_residual": 0.06603,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 1.0
+  },
+  {
+   "amplitude": 0.05324,
+   "amplitude_at_default": 0.03485,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP0",
+   "image_id": "W1837882623_1",
+   "kind": "planet",
+   "latitude_span_deg": 97.7,
+   "n_pixels": 150733,
+   "offset_vu": [
+    2.11,
+    -5.62
+   ],
+   "peak": 0.783,
+   "phase_deg": 11.12,
+   "rms_residual": 0.03808,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 6.0
+  },
+  {
+   "amplitude": 0.05165,
+   "amplitude_at_default": 0.04968,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP90",
+   "image_id": "W1476830665_1",
+   "kind": "planet",
+   "latitude_span_deg": 92.5,
+   "n_pixels": 83430,
+   "offset_vu": [
+    2.43,
+    2.11
+   ],
+   "peak": 0.522,
+   "phase_deg": 33.9,
+   "rms_residual": 0.02642,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 7.0
+  },
+  {
+   "amplitude": 0.048,
+   "amplitude_at_default": 0.04286,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP90",
+   "image_id": "W1476923738_1",
+   "kind": "planet",
+   "latitude_span_deg": 91.8,
+   "n_pixels": 99085,
+   "offset_vu": [
+    2.08,
+    0.42
+   ],
+   "peak": 0.518,
+   "phase_deg": 3.63,
+   "rms_residual": 0.02244,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 6.0
+  },
+  {
+   "amplitude": 0.05127,
+   "amplitude_at_default": 0.04916,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP90",
+   "image_id": "W1476934400_1",
+   "kind": "planet",
+   "latitude_span_deg": 91.2,
+   "n_pixels": 101203,
+   "offset_vu": [
+    2.17,
+    0.01
+   ],
+   "peak": 0.518,
+   "phase_deg": 28.41,
+   "rms_residual": 0.02703,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 7.0
+  },
+  {
+   "amplitude": 1.06816,
+   "amplitude_at_default": 0.02635,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP90",
+   "image_id": "W1774655572_1",
+   "kind": "planet",
+   "latitude_span_deg": 100.9,
+   "n_pixels": 167601,
+   "offset_vu": [
+    2.96,
+    -0.58
+   ],
+   "peak": 0.694,
+   "phase_deg": -23.88,
+   "rms_residual": 0.04515,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 1.0
+  },
+  {
+   "amplitude": 1.07052,
+   "amplitude_at_default": 0.02176,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP90",
+   "image_id": "W1788464793_1",
+   "kind": "planet",
+   "latitude_span_deg": 101.5,
+   "n_pixels": 148908,
+   "offset_vu": [
+    2.2,
+    2.3
+   ],
+   "peak": 0.698,
+   "phase_deg": -24.71,
+   "rms_residual": 0.04586,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 1.0
+  },
+  {
+   "amplitude": 0.0557,
+   "amplitude_at_default": 0.03836,
+   "camera": "ISSWA",
+   "filter": "CB3+IRP90",
+   "image_id": "W1837882701_1",
+   "kind": "planet",
+   "latitude_span_deg": 97.7,
+   "n_pixels": 150846,
+   "offset_vu": [
+    2.75,
+    -5.22
+   ],
+   "peak": 0.784,
+   "phase_deg": 7.82,
+   "rms_residual": 0.04205,
+   "status": "ok",
+   "target": "SATURN",
+   "wavenumber": 6.0
+  },
+  {
+   "amplitude": 0.06065,
    "amplitude_at_default": 0.05229,
    "camera": "ISSWA",
    "filter": "CL1+BL1",
@@ -8831,7 +10619,7 @@
    "wavenumber": 7.0
   },
   {
-   "amplitude": 0.07498,
+   "amplitude": 0.09756,
    "amplitude_at_default": 0.02182,
    "camera": "ISSWA",
    "filter": "CL1+BL1",
@@ -8844,14 +10632,14 @@
     4.55
    ],
    "peak": 0.671,
-   "phase_deg": -87.02,
-   "rms_residual": 0.03941,
+   "phase_deg": -119.59,
+   "rms_residual": 0.03839,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 2.0
   },
   {
-   "amplitude": 0.1034,
+   "amplitude": 0.10286,
    "amplitude_at_default": 0.01627,
    "camera": "ISSWA",
    "filter": "CL1+BL1",
@@ -8864,7 +10652,7 @@
     -1.4
    ],
    "peak": 0.614,
-   "phase_deg": -76.65,
+   "phase_deg": -78.65,
    "rms_residual": 0.03796,
    "status": "ok",
    "target": "SATURN",
@@ -8935,7 +10723,7 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.08694,
+   "amplitude": 0.08976,
    "amplitude_at_default": 0.06247,
    "camera": "ISSWA",
    "filter": "CL1+GRN",
@@ -8948,8 +10736,8 @@
     0.07
    ],
    "peak": 0.699,
-   "phase_deg": -10.09,
-   "rms_residual": 0.03194,
+   "phase_deg": -11.21,
+   "rms_residual": 0.0319,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 6.0
@@ -9092,6 +10880,102 @@
   },
   {
    "camera": "ISSWA",
+   "filter": "CL1+IRP0",
+   "image_id": "W1503817881_1",
+   "kind": "planet",
+   "status": "only 15094 usable pixels",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CL1+IRP0",
+   "image_id": "W1575653110_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CL1+IRP0",
+   "image_id": "W1575659012_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CL1+IRP0",
+   "image_id": "W1575666519_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CL1+IRP0",
+   "image_id": "W1657290433_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CL1+IRP0",
+   "image_id": "W1657321099_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CL1+IRP90",
+   "image_id": "W1503817997_1",
+   "kind": "planet",
+   "status": "only 14817 usable pixels",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CL1+IRP90",
+   "image_id": "W1575652946_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CL1+IRP90",
+   "image_id": "W1575658848_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CL1+IRP90",
+   "image_id": "W1575666355_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CL1+IRP90",
+   "image_id": "W1657290400_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "CL1+IRP90",
+   "image_id": "W1657321037_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
    "filter": "CL1+RED",
    "image_id": "W1475759288_1",
    "kind": "planet",
@@ -9195,21 +11079,21 @@
    "wavenumber": 7.0
   },
   {
-   "amplitude": 0.06553,
-   "amplitude_at_default": 0.03462,
+   "amplitude": 0.06789,
+   "amplitude_at_default": 0.03461,
    "camera": "ISSWA",
    "filter": "CL1+VIO",
    "image_id": "W1498033768_1",
    "kind": "planet",
    "latitude_span_deg": 138.7,
-   "n_pixels": 309756,
+   "n_pixels": 154878,
    "offset_vu": [
     1.2,
     3.4
    ],
    "peak": 0.589,
-   "phase_deg": -128.16,
-   "rms_residual": 0.04418,
+   "phase_deg": -125.94,
+   "rms_residual": 0.04414,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 5.0
@@ -9223,21 +11107,21 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.07949,
-   "amplitude_at_default": 0.01134,
+   "amplitude": 0.09583,
+   "amplitude_at_default": 0.01132,
    "camera": "ISSWA",
    "filter": "CL1+VIO",
    "image_id": "W1691726167_1",
    "kind": "planet",
    "latitude_span_deg": 135.1,
-   "n_pixels": 221728,
+   "n_pixels": 110864,
    "offset_vu": [
     1.91,
     0.21
    ],
    "peak": 0.737,
-   "phase_deg": 161.34,
-   "rms_residual": 0.04504,
+   "phase_deg": 160.78,
+   "rms_residual": 0.04462,
    "status": "ok",
    "target": "SATURN",
    "wavenumber": 4.0
@@ -9307,7 +11191,7 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.06147,
+   "amplitude": 0.06152,
    "amplitude_at_default": 0.05408,
    "camera": "ISSWA",
    "filter": "IR2+IR1",
@@ -9320,7 +11204,7 @@
     -0.12
    ],
    "peak": 0.518,
-   "phase_deg": 5.83,
+   "phase_deg": 5.74,
    "rms_residual": 0.02501,
    "status": "ok",
    "target": "SATURN",
@@ -9464,6 +11348,102 @@
   },
   {
    "camera": "ISSWA",
+   "filter": "IR4+IRP0",
+   "image_id": "W1475862858_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "IR4+IRP0",
+   "image_id": "W1476575533_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "IR4+IRP0",
+   "image_id": "W1488634893_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "IR4+IRP0",
+   "image_id": "W1505733665_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "IR4+IRP0",
+   "image_id": "W1508525899_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "IR4+IRP0",
+   "image_id": "W1568716627_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "IR4+IRP90",
+   "image_id": "W1475862903_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "IR4+IRP90",
+   "image_id": "W1476575602_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "IR4+IRP90",
+   "image_id": "W1488634949_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "IR4+IRP90",
+   "image_id": "W1505733699_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "IR4+IRP90",
+   "image_id": "W1508525944_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "IR4+IRP90",
+   "image_id": "W1568716672_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.00",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
    "filter": "IR5+CL2",
    "image_id": "W1476793407_6",
    "kind": "planet",
@@ -9560,6 +11540,102 @@
   },
   {
    "camera": "ISSWA",
+   "filter": "MT2+IRP0",
+   "image_id": "W1476830073_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.17",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT2+IRP0",
+   "image_id": "W1476923146_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.17",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT2+IRP0",
+   "image_id": "W1476930254_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.16",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT2+IRP0",
+   "image_id": "W1476940916_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.16",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT2+IRP0",
+   "image_id": "W1774655322_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.26",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT2+IRP0",
+   "image_id": "W1837882483_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.33",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT2+IRP90",
+   "image_id": "W1476830113_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.18",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT2+IRP90",
+   "image_id": "W1476919632_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.18",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT2+IRP90",
+   "image_id": "W1476930294_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.18",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT2+IRP90",
+   "image_id": "W1476944510_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.18",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT2+IRP90",
+   "image_id": "W1774692702_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.27",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT2+IRP90",
+   "image_id": "W1837882545_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.37",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
    "filter": "MT3+CL2",
    "image_id": "W1476792939_1",
    "kind": "planet",
@@ -9605,6 +11681,102 @@
    "kind": "planet",
    "status": "no pointing: correlation 0.00",
    "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP0",
+   "image_id": "W1476830233_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.09",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP0",
+   "image_id": "W1476919752_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.10",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP0",
+   "image_id": "W1476926860_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.10",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP0",
+   "image_id": "W1476937522_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.10",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP0",
+   "image_id": "W1476944630_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.10",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP0",
+   "image_id": "W1774692502_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.11",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP90",
+   "image_id": "W1476830353_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.10",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP90",
+   "image_id": "W1476919872_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.11",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP90",
+   "image_id": "W1476926980_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.11",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP90",
+   "image_id": "W1476937642_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.11",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP90",
+   "image_id": "W1476944750_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.11",
+   "target": "SATURN"
+  },
+  {
+   "camera": "ISSWA",
+   "filter": "MT3+IRP90",
+   "image_id": "W1774692622_1",
+   "kind": "planet",
+   "status": "no pointing: correlation 0.11",
+   "target": "SATURN"
   }
  ],
  "limb_darkening": {
@@ -9613,12 +11785,12 @@
     "Iapetus (bright terrain)"
    ],
    "body_levels": {
-    "Dione": 0.5899,
-    "Enceladus": 0.6195,
-    "Iapetus (dark terrain)": 0.5634,
-    "Mimas": 0.5977,
-    "Rhea": 0.5661,
-    "Tethys": 0.5967
+    "Dione": 0.5892,
+    "Enceladus": 0.6164,
+    "Iapetus (dark terrain)": 0.5587,
+    "Mimas": 0.5956,
+    "Rhea": 0.5674,
+    "Tethys": 0.5971
    },
    "cells": [
     {
@@ -9714,9 +11886,23 @@
     },
     {
      "body": "Dione",
+     "filter": "P0+UV3",
+     "median_k": 0.6127,
+     "median_phase_deg": 12.5,
+     "n_frames": 1
+    },
+    {
+     "body": "Dione",
      "filter": "P120+MT2",
      "median_k": 0.9442,
      "median_phase_deg": 106.9,
+     "n_frames": 1
+    },
+    {
+     "body": "Dione",
+     "filter": "P120+UV3",
+     "median_k": 0.6129,
+     "median_phase_deg": 12.6,
      "n_frames": 1
     },
     {
@@ -9843,6 +12029,34 @@
      "filter": "HAL+CL2",
      "median_k": 0.7087,
      "median_phase_deg": 26.0,
+     "n_frames": 1
+    },
+    {
+     "body": "Enceladus",
+     "filter": "P0+GRN",
+     "median_k": 0.6467,
+     "median_phase_deg": 11.3,
+     "n_frames": 1
+    },
+    {
+     "body": "Enceladus",
+     "filter": "P0+MT2",
+     "median_k": 0.6516,
+     "median_phase_deg": 14.9,
+     "n_frames": 1
+    },
+    {
+     "body": "Enceladus",
+     "filter": "P120+GRN",
+     "median_k": 0.646,
+     "median_phase_deg": 11.0,
+     "n_frames": 1
+    },
+    {
+     "body": "Enceladus",
+     "filter": "P120+MT2",
+     "median_k": 0.6528,
+     "median_phase_deg": 14.9,
      "n_frames": 1
     },
     {
@@ -9987,6 +12201,48 @@
     },
     {
      "body": "Iapetus (bright terrain)",
+     "filter": "P0+GRN",
+     "median_k": 0.5551,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (bright terrain)",
+     "filter": "P0+MT2",
+     "median_k": 0.5595,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (bright terrain)",
+     "filter": "P0+UV3",
+     "median_k": 0.5321,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (bright terrain)",
+     "filter": "P120+GRN",
+     "median_k": 0.5472,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (bright terrain)",
+     "filter": "P120+MT2",
+     "median_k": 0.5539,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (bright terrain)",
+     "filter": "P120+UV3",
+     "median_k": 0.5367,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (bright terrain)",
      "filter": "P60+GRN",
      "median_k": 0.5488,
      "median_phase_deg": 10.8,
@@ -10073,6 +12329,55 @@
      "body": "Iapetus (dark terrain)",
      "filter": "CL1+UV3",
      "median_k": 0.573,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (dark terrain)",
+     "filter": "P0+GRN",
+     "median_k": 0.5892,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (dark terrain)",
+     "filter": "P0+IR3",
+     "median_k": 0.7496,
+     "median_phase_deg": 80.5,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (dark terrain)",
+     "filter": "P0+MT2",
+     "median_k": 0.5903,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (dark terrain)",
+     "filter": "P0+UV3",
+     "median_k": 0.5723,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (dark terrain)",
+     "filter": "P120+GRN",
+     "median_k": 0.5894,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (dark terrain)",
+     "filter": "P120+MT2",
+     "median_k": 0.58,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Iapetus (dark terrain)",
+     "filter": "P120+UV3",
+     "median_k": 0.5684,
      "median_phase_deg": 10.8,
      "n_frames": 1
     },
@@ -10207,6 +12512,48 @@
      "filter": "IR4+IR3",
      "median_k": 1.1046,
      "median_phase_deg": 123.4,
+     "n_frames": 1
+    },
+    {
+     "body": "Mimas",
+     "filter": "P0+GRN",
+     "median_k": 0.6005,
+     "median_phase_deg": 10.8,
+     "n_frames": 1
+    },
+    {
+     "body": "Mimas",
+     "filter": "P0+MT2",
+     "median_k": 0.6664,
+     "median_phase_deg": 15.2,
+     "n_frames": 1
+    },
+    {
+     "body": "Mimas",
+     "filter": "P0+UV3",
+     "median_k": 0.6297,
+     "median_phase_deg": 15.2,
+     "n_frames": 1
+    },
+    {
+     "body": "Mimas",
+     "filter": "P120+GRN",
+     "median_k": 0.599,
+     "median_phase_deg": 10.6,
+     "n_frames": 1
+    },
+    {
+     "body": "Mimas",
+     "filter": "P120+MT2",
+     "median_k": 0.6673,
+     "median_phase_deg": 15.1,
+     "n_frames": 1
+    },
+    {
+     "body": "Mimas",
+     "filter": "P120+UV3",
+     "median_k": 0.6289,
+     "median_phase_deg": 15.2,
      "n_frames": 1
     },
     {
@@ -10347,6 +12694,48 @@
      "filter": "IR4+IR3",
      "median_k": 0.7028,
      "median_phase_deg": 19.0,
+     "n_frames": 1
+    },
+    {
+     "body": "Rhea",
+     "filter": "P0+GRN",
+     "median_k": 0.6048,
+     "median_phase_deg": 10.2,
+     "n_frames": 1
+    },
+    {
+     "body": "Rhea",
+     "filter": "P0+MT2",
+     "median_k": 0.626,
+     "median_phase_deg": 10.3,
+     "n_frames": 1
+    },
+    {
+     "body": "Rhea",
+     "filter": "P0+UV3",
+     "median_k": 0.5834,
+     "median_phase_deg": 10.3,
+     "n_frames": 1
+    },
+    {
+     "body": "Rhea",
+     "filter": "P120+GRN",
+     "median_k": 0.606,
+     "median_phase_deg": 10.2,
+     "n_frames": 1
+    },
+    {
+     "body": "Rhea",
+     "filter": "P120+MT2",
+     "median_k": 0.6258,
+     "median_phase_deg": 10.4,
+     "n_frames": 1
+    },
+    {
+     "body": "Rhea",
+     "filter": "P120+UV3",
+     "median_k": 0.5851,
+     "median_phase_deg": 10.3,
      "n_frames": 1
     },
     {
@@ -10533,6 +12922,62 @@
     },
     {
      "body": "Tethys",
+     "filter": "P0+CL2",
+     "median_k": 0.7053,
+     "median_phase_deg": 34.4,
+     "n_frames": 2
+    },
+    {
+     "body": "Tethys",
+     "filter": "P0+GRN",
+     "median_k": 0.6277,
+     "median_phase_deg": 10.3,
+     "n_frames": 1
+    },
+    {
+     "body": "Tethys",
+     "filter": "P0+MT2",
+     "median_k": 0.6441,
+     "median_phase_deg": 11.4,
+     "n_frames": 1
+    },
+    {
+     "body": "Tethys",
+     "filter": "P0+UV3",
+     "median_k": 0.6302,
+     "median_phase_deg": 11.3,
+     "n_frames": 1
+    },
+    {
+     "body": "Tethys",
+     "filter": "P120+CL2",
+     "median_k": 0.7062,
+     "median_phase_deg": 34.5,
+     "n_frames": 2
+    },
+    {
+     "body": "Tethys",
+     "filter": "P120+GRN",
+     "median_k": 0.6285,
+     "median_phase_deg": 10.3,
+     "n_frames": 1
+    },
+    {
+     "body": "Tethys",
+     "filter": "P120+MT2",
+     "median_k": 0.6449,
+     "median_phase_deg": 11.5,
+     "n_frames": 1
+    },
+    {
+     "body": "Tethys",
+     "filter": "P120+UV3",
+     "median_k": 0.6297,
+     "median_phase_deg": 11.3,
+     "n_frames": 1
+    },
+    {
+     "body": "Tethys",
      "filter": "P60+CL2",
      "median_k": 0.7056,
      "median_phase_deg": 34.4,
@@ -10602,29 +13047,31 @@
      "n_frames": 1
     }
    ],
-   "n_discs": 160,
-   "n_frames": 146,
+   "n_discs": 164,
+   "n_frames": 159,
+   "n_input_discs": 201,
+   "n_input_frames": 181,
    "offsets": [
     {
-     "error": 0.02498,
+     "error": 0.02608,
      "filter": "BL1+CL2",
      "n_bodies": 6,
      "n_frames": 6,
-     "offset": -0.02689
+     "offset": -0.02691
     },
     {
-     "error": 0.01633,
+     "error": 0.01598,
      "filter": "BL1+GRN",
      "n_bodies": 4,
      "n_frames": 4,
-     "offset": -0.01122
+     "offset": -0.01078
     },
     {
-     "error": 0.02223,
+     "error": 0.02454,
      "filter": "CL1+BL2",
      "n_bodies": 5,
-     "n_frames": 6,
-     "offset": 0.00112
+     "n_frames": 5,
+     "offset": 0.00094
     },
     {
      "error": null,
@@ -10634,116 +13081,172 @@
      "offset": null
     },
     {
-     "error": 0.03833,
+     "error": 0.03787,
      "filter": "CL1+CB2",
      "n_bodies": 3,
-     "n_frames": 5,
-     "offset": 0.01606
+     "n_frames": 4,
+     "offset": 0.01614
     },
     {
-     "error": 0.02197,
+     "error": 0.02088,
      "filter": "CL1+CB3",
      "n_bodies": 4,
-     "n_frames": 7,
-     "offset": 0.00355
+     "n_frames": 6,
+     "offset": 0.00438
     },
     {
-     "error": 0.01548,
+     "error": 0.01519,
      "filter": "CL1+GRN",
      "n_bodies": 3,
      "n_frames": 4,
-     "offset": -0.01759
+     "offset": -0.0158
     },
     {
-     "error": 0.03373,
+     "error": 0.03359,
      "filter": "CL1+IR1",
      "n_bodies": 4,
      "n_frames": 5,
-     "offset": -0.0305
+     "offset": -0.03005
     },
     {
-     "error": 0.01671,
+     "error": 0.01557,
      "filter": "CL1+IR3",
      "n_bodies": 4,
      "n_frames": 6,
-     "offset": 0.00029
+     "offset": 0.00155
     },
     {
-     "error": 0.03934,
+     "error": 0.03766,
      "filter": "CL1+MT1",
      "n_bodies": 4,
-     "n_frames": 5,
-     "offset": -0.00408
+     "n_frames": 4,
+     "offset": -0.00424
     },
     {
-     "error": 0.02288,
+     "error": 0.01997,
      "filter": "CL1+MT2",
      "n_bodies": 3,
-     "n_frames": 4,
-     "offset": 0.04556
+     "n_frames": 3,
+     "offset": 0.04592
     },
     {
-     "error": 0.02902,
+     "error": 0.02893,
      "filter": "CL1+MT3",
      "n_bodies": 2,
-     "n_frames": 5,
-     "offset": 0.00799
+     "n_frames": 4,
+     "offset": 0.00924
     },
     {
-     "error": 0.0153,
+     "error": 0.01475,
      "filter": "CL1+UV3",
      "n_bodies": 5,
-     "n_frames": 6,
-     "offset": -0.02355
+     "n_frames": 5,
+     "offset": -0.02215
     },
     {
-     "error": 0.03016,
+     "error": 0.03056,
      "filter": "HAL+CL2",
      "n_bodies": 3,
-     "n_frames": 4,
-     "offset": 0.02958
-    },
-    {
-     "error": 0.01497,
-     "filter": "IR2+CL2",
-     "n_bodies": 3,
      "n_frames": 3,
-     "offset": 0.01674
-    },
-    {
-     "error": 0.02114,
-     "filter": "IR2+IR1",
-     "n_bodies": 4,
-     "n_frames": 5,
-     "offset": 0.00354
-    },
-    {
-     "error": 0.03792,
-     "filter": "IR2+IR3",
-     "n_bodies": 4,
-     "n_frames": 5,
-     "offset": 0.06749
+     "offset": 0.02993
     },
     {
      "error": 0.01457,
+     "filter": "IR2+CL2",
+     "n_bodies": 3,
+     "n_frames": 3,
+     "offset": 0.01657
+    },
+    {
+     "error": 0.02189,
+     "filter": "IR2+IR1",
+     "n_bodies": 4,
+     "n_frames": 4,
+     "offset": 0.00336
+    },
+    {
+     "error": 0.03697,
+     "filter": "IR2+IR3",
+     "n_bodies": 4,
+     "n_frames": 4,
+     "offset": 0.06675
+    },
+    {
+     "error": 0.01458,
      "filter": "IR4+CL2",
      "n_bodies": 3,
      "n_frames": 3,
-     "offset": 0.02862
+     "offset": 0.02846
     },
     {
-     "error": 0.02186,
+     "error": 0.02162,
      "filter": "IR4+IR3",
      "n_bodies": 4,
-     "n_frames": 5,
-     "offset": 0.08656
+     "n_frames": 4,
+     "offset": 0.08554
     },
     {
      "error": null,
-     "filter": "P120+MT2",
+     "filter": "P0+CL2",
+     "n_bodies": 1,
+     "n_frames": 2,
+     "offset": null
+    },
+    {
+     "error": 0.01544,
+     "filter": "P0+GRN",
+     "n_bodies": 5,
+     "n_frames": 5,
+     "offset": -0.00619
+    },
+    {
+     "error": null,
+     "filter": "P0+IR3",
      "n_bodies": 1,
      "n_frames": 1,
      "offset": null
+    },
+    {
+     "error": 0.01579,
+     "filter": "P0+MT2",
+     "n_bodies": 5,
+     "n_frames": 5,
+     "offset": 0.01001
+    },
+    {
+     "error": 0.01477,
+     "filter": "P0+UV3",
+     "n_bodies": 5,
+     "n_frames": 5,
+     "offset": -0.01305
+    },
+    {
+     "error": null,
+     "filter": "P120+CL2",
+     "n_bodies": 1,
+     "n_frames": 2,
+     "offset": null
+    },
+    {
+     "error": 0.01505,
+     "filter": "P120+GRN",
+     "n_bodies": 5,
+     "n_frames": 5,
+     "offset": -0.00597
+    },
+    {
+     "error": 0.01525,
+     "filter": "P120+MT2",
+     "n_bodies": 6,
+     "n_frames": 6,
+     "offset": 0.0112
+    },
+    {
+     "error": 0.01515,
+     "filter": "P120+UV3",
+     "n_bodies": 5,
+     "n_frames": 5,
+     "offset": -0.01373
     },
     {
      "error": null,
@@ -10753,83 +13256,97 @@
      "offset": null
     },
     {
-     "error": 0.01441,
+     "error": 0.01418,
      "filter": "P60+GRN",
      "n_bodies": 6,
      "n_frames": 6,
-     "offset": -0.00479
+     "offset": -0.00371
     },
     {
-     "error": 0.0169,
+     "error": 0.0159,
      "filter": "P60+MT2",
      "n_bodies": 5,
      "n_frames": 5,
-     "offset": 0.00726
+     "offset": 0.00861
     },
     {
-     "error": 0.01471,
+     "error": 0.01498,
      "filter": "P60+UV3",
      "n_bodies": 5,
      "n_frames": 5,
-     "offset": -0.01496
+     "offset": -0.01406
     },
     {
-     "error": null,
+     "error": 0.02268,
      "filter": "RED+CL2",
      "n_bodies": 3,
      "n_frames": 3,
-     "offset": 0.02269
+     "offset": 0.02332
     },
     {
-     "error": 0.01572,
+     "error": 0.01505,
      "filter": "RED+GRN",
      "n_bodies": 4,
-     "n_frames": 5,
-     "offset": -0.00449
+     "n_frames": 4,
+     "offset": -0.00438
     },
     {
-     "error": 0.03155,
+     "error": 0.03157,
      "filter": "RED+IR1",
      "n_bodies": 3,
-     "n_frames": 4,
-     "offset": 0.01622
+     "n_frames": 3,
+     "offset": 0.01587
     },
     {
-     "error": 0.02654,
+     "error": 0.02589,
      "filter": "UV1+CL2",
      "n_bodies": 5,
      "n_frames": 5,
-     "offset": -0.05195
+     "offset": -0.05092
     },
     {
-     "error": 0.02505,
+     "error": 0.02422,
      "filter": "UV2+CL2",
      "n_bodies": 5,
      "n_frames": 5,
-     "offset": -0.0334
+     "offset": -0.03204
     },
     {
-     "error": 0.01793,
+     "error": 0.0178,
      "filter": "UV2+UV3",
      "n_bodies": 5,
      "n_frames": 5,
-     "offset": -0.01748
+     "offset": -0.01655
     }
    ],
-   "scatter": 0.03978,
-   "slope_error": 0.000325,
-   "slope_per_deg": 0.003064
+   "scatter": 0.0361,
+   "slope_error": 0.000268,
+   "slope_per_deg": 0.003088
   },
   "ISSWA": {
    "bodies_without_reference_disc": [],
    "body_levels": {
-    "Dione": 0.5496,
-    "Enceladus": 0.6277,
-    "Mimas": 0.569,
-    "Rhea": 0.5437,
-    "Tethys": 0.6082
+    "Dione": 0.5334,
+    "Enceladus": 0.6157,
+    "Mimas": 0.5667,
+    "Rhea": 0.5442,
+    "Tethys": 0.5913
    },
    "cells": [
+    {
+     "body": "Dione",
+     "filter": "CB2+IRP0",
+     "median_k": 0.6492,
+     "median_phase_deg": 34.2,
+     "n_frames": 1
+    },
+    {
+     "body": "Dione",
+     "filter": "CB2+IRP90",
+     "median_k": 0.6526,
+     "median_phase_deg": 34.2,
+     "n_frames": 1
+    },
     {
      "body": "Dione",
      "filter": "CB3+CL2",
@@ -10861,9 +13378,9 @@
     {
      "body": "Dione",
      "filter": "CL1+IR1",
-     "median_k": 0.809,
-     "median_phase_deg": 79.3,
-     "n_frames": 1
+     "median_k": 0.7618,
+     "median_phase_deg": 60.4,
+     "n_frames": 2
     },
     {
      "body": "Dione",
@@ -10877,6 +13394,20 @@
      "filter": "CL1+VIO",
      "median_k": 0.82,
      "median_phase_deg": 80.2,
+     "n_frames": 1
+    },
+    {
+     "body": "Dione",
+     "filter": "IR4+IRP0",
+     "median_k": 0.6345,
+     "median_phase_deg": 34.3,
+     "n_frames": 1
+    },
+    {
+     "body": "Dione",
+     "filter": "IR4+IRP90",
+     "median_k": 0.6348,
+     "median_phase_deg": 34.3,
      "n_frames": 1
     },
     {
@@ -10945,9 +13476,9 @@
     {
      "body": "Mimas",
      "filter": "CL1+IR1",
-     "median_k": 0.7094,
-     "median_phase_deg": 38.0,
-     "n_frames": 2
+     "median_k": 0.6846,
+     "median_phase_deg": 27.5,
+     "n_frames": 1
     },
     {
      "body": "Mimas",
@@ -10961,6 +13492,20 @@
      "filter": "CL1+VIO",
      "median_k": 0.6949,
      "median_phase_deg": 27.3,
+     "n_frames": 1
+    },
+    {
+     "body": "Rhea",
+     "filter": "CB2+IRP0",
+     "median_k": 0.6542,
+     "median_phase_deg": 34.4,
+     "n_frames": 1
+    },
+    {
+     "body": "Rhea",
+     "filter": "CB2+IRP90",
+     "median_k": 0.6519,
+     "median_phase_deg": 34.4,
      "n_frames": 1
     },
     {
@@ -11008,9 +13553,9 @@
     {
      "body": "Rhea",
      "filter": "IR3+CL2",
-     "median_k": 0.9939,
-     "median_phase_deg": 139.5,
-     "n_frames": 1
+     "median_k": 0.9046,
+     "median_phase_deg": 109.6,
+     "n_frames": 2
     },
     {
      "body": "Rhea",
@@ -11018,6 +13563,20 @@
      "median_k": 0.7887,
      "median_phase_deg": 86.7,
      "n_frames": 2
+    },
+    {
+     "body": "Rhea",
+     "filter": "IR4+IRP0",
+     "median_k": 0.6621,
+     "median_phase_deg": 34.5,
+     "n_frames": 1
+    },
+    {
+     "body": "Rhea",
+     "filter": "IR4+IRP90",
+     "median_k": 0.6606,
+     "median_phase_deg": 34.6,
+     "n_frames": 1
     },
     {
      "body": "Tethys",
@@ -11055,9 +13614,25 @@
      "n_frames": 1
     }
    ],
-   "n_discs": 43,
-   "n_frames": 41,
+   "n_discs": 35,
+   "n_frames": 33,
+   "n_input_discs": 52,
+   "n_input_frames": 50,
    "offsets": [
+    {
+     "error": null,
+     "filter": "CB2+IRP0",
+     "n_bodies": 2,
+     "n_frames": 2,
+     "offset": null
+    },
+    {
+     "error": null,
+     "filter": "CB2+IRP90",
+     "n_bodies": 2,
+     "n_frames": 2,
+     "offset": null
+    },
     {
      "error": null,
      "filter": "CB3+CL2",
@@ -11066,39 +13641,39 @@
      "offset": null
     },
     {
-     "error": 0.03222,
+     "error": 0.06682,
      "filter": "CL1+BL1",
      "n_bodies": 5,
      "n_frames": 6,
-     "offset": 0.03113
+     "offset": 0.02929
     },
     {
-     "error": 0.03198,
+     "error": 0.05788,
      "filter": "CL1+GRN",
      "n_bodies": 5,
      "n_frames": 5,
-     "offset": 0.0264
+     "offset": 0.0226
     },
     {
-     "error": 0.03331,
+     "error": 0.09761,
      "filter": "CL1+IR1",
      "n_bodies": 4,
      "n_frames": 5,
-     "offset": 0.04397
+     "offset": 0.04252
     },
     {
-     "error": 0.02932,
+     "error": 0.03524,
      "filter": "CL1+RED",
      "n_bodies": 5,
      "n_frames": 5,
-     "offset": 0.03815
+     "offset": 0.03454
     },
     {
      "error": null,
      "filter": "CL1+VIO",
      "n_bodies": 3,
      "n_frames": 3,
-     "offset": 0.03666
+     "offset": 0.0285
     },
     {
      "error": null,
@@ -11111,8 +13686,8 @@
      "error": null,
      "filter": "IR3+CL2",
      "n_bodies": 2,
-     "n_frames": 2,
-     "offset": null
+     "n_frames": 3,
+     "offset": -0.00527
     },
     {
      "error": null,
@@ -11120,11 +13695,25 @@
      "n_bodies": 1,
      "n_frames": 2,
      "offset": null
+    },
+    {
+     "error": null,
+     "filter": "IR4+IRP0",
+     "n_bodies": 2,
+     "n_frames": 2,
+     "offset": null
+    },
+    {
+     "error": null,
+     "filter": "IR4+IRP90",
+     "n_bodies": 2,
+     "n_frames": 2,
+     "offset": null
     }
    ],
-   "scatter": 0.03359,
-   "slope_error": 0.000926,
-   "slope_per_deg": 0.002811
+   "scatter": 0.03554,
+   "slope_error": 0.002192,
+   "slope_per_deg": 0.003113
   }
  },
  "reference_filter": "CL1+CL2",
