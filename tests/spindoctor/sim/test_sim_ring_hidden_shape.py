@@ -455,9 +455,7 @@ def test_an_extra_mode_in_km_on_an_orbit_in_km_is_accepted() -> None:
 
 def test_profile_errors_on_an_empty_profile_leave_the_refusal_to_the_envelope() -> None:
     """An empty profile with an empty error list is refused for its length."""
-    _refused(
-        _envelope(profile=[], shape_error={'profile_errors': []}), r'needs at least 2 samples'
-    )
+    _refused(_envelope(profile=[], shape_error={'profile_errors': []}), r'needs at least 2 samples')
 
 
 def test_profile_errors_on_mixed_offset_units_leave_the_refusal_to_the_envelope() -> None:
