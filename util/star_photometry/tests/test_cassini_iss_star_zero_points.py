@@ -16,6 +16,7 @@ from util.star_photometry.cassini_iss_star_zero_points import (
     _saturation_dn,
     calibration_terms,
     cassini_frames,
+    fit_reference_sun_distance,
     main,
     star_rows,
 )
@@ -341,3 +342,32 @@ def test_a_remote_holdings_root_given_as_a_string_is_read(
     assert opened == [f'{root}/metadata/COISS_2xxx/COISS_2999/COISS_2999_index.lbl']
     assert frame.path == f'{root}/calibrated/COISS_2xxx/COISS_2001/{spec}_CALIB.IMG'
     assert frame.extra['raw_path'] == f'{root}/volumes/COISS_2xxx/COISS_2001/{spec}.IMG'
+
+
+def _distance_rows(distances: list[float], reference_au: float) -> list[dict[str, Any]]:
+    """Fitting rows whose calibrated rate is the raw rate times (d / reference) squared."""
+    return [
+        {'rate': 100.0, 'rate_cal': 100.0 * (d / reference_au) ** 2, 'sun_distance_au': d}
+        for d in distances
+    ]
+
+
+def test_the_reference_distance_is_the_one_that_relates_the_two_rates() -> None:
+    """Rows built at a reference distance fit back to it."""
+    fit = fit_reference_sun_distance(_distance_rows([8.6 + 0.05 * i for i in range(40)], 9.1))
+    assert fit is not None
+    assert fit.reference_sun_distance_au == pytest.approx(9.1)
+
+
+def test_the_reference_distance_shrugs_off_a_discrepant_star() -> None:
+    """One star whose rates disagree moves the median by far less than the star's offset."""
+    rows = _distance_rows([9.0] * 40, 9.1)
+    rows.append({'rate': 100.0, 'rate_cal': 5000.0, 'sun_distance_au': 9.0})
+    fit = fit_reference_sun_distance(rows)
+    assert fit is not None
+    assert fit.reference_sun_distance_au == pytest.approx(9.1, rel=0.001)
+
+
+def test_the_reference_distance_needs_enough_stars() -> None:
+    """Too few stars give no fit."""
+    assert fit_reference_sun_distance(_distance_rows([9.0] * 5, 9.1)) is None
