@@ -849,8 +849,8 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
         'bodies': bodies,
         'ring_system': rings,
     }
-    # The scene's plate scale is the real frame's, so that the km per pixel of the rings and
-    # of Saturn, which the renderer takes from the range, are the real frame's.
+    # The scene's plate scale is the real frame's.  The renderer takes the km per pixel of
+    # the rings and of Saturn from the range and this scale, so they are the real frame's.
     detector: dict[str, Any] = {
         'sky_pixel_scale_arcsec': math.degrees(kpp / frame.range_km) * 3600.0
     }
