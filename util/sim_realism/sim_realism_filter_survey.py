@@ -46,6 +46,7 @@ import json
 import math
 import os
 import re
+import traceback
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -334,6 +335,9 @@ def _moon_discs(obs: Any, item: Mapping[str, Any], settings: Any) -> dict[str, A
     collect_real_discs(
         study, obs, frame, backplane=offset_backplane(obs, (dv, du)), clipped=settings.clipped
     )
+    if not study.discs:
+        reasons = '; '.join(f'{x.body}: {x.reason}' for x in study.excluded)
+        return {'status': f'no moon disc measured: {reasons or "none in view"}', 'target': target}
     return {
         'status': 'ok',
         'target': target,
@@ -427,6 +431,7 @@ def measure_frame(item: Mapping[str, Any]) -> dict[str, Any]:
         )
     except Exception as exc:  # one bad frame must not drop the others' facts
         out['status'] = f'error: {type(exc).__name__}: {exc}'
+        out['traceback'] = traceback.format_exc()
         return out
     out.update(result)
     if 'verified_offset_vu' in item and 'offset_vu' in out:
