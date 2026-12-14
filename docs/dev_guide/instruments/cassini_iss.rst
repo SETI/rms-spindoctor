@@ -1807,7 +1807,7 @@ bodies, and so an exponent offset from ``CL1+CL2``. All of them have an error. T
 zero.
 Of 254 Saturn and Jupiter frames, 103 gave a measurement. Saturn's bands have a best
 wavenumber of 3 to 8 and an amplitude of 0.041 to 0.384 at that wavenumber, over 15 filters
-measured on 3 or more frames. Jupiter's have a best wavenumber of 11 to 15 and an amplitude of 0.057 to
+measured on 3 or more frames. Jupiter's have a best wavenumber of 12 to 15 and an amplitude of 0.057 to
 0.098, over 4 filters. The record gives each filter's values.
 
 *Wide angle.* Of 63 moon frames, 50 gave a measurement (35 discs on 33 frames). The
