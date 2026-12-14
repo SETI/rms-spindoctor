@@ -8164,9 +8164,13 @@ with real frames is measured on frames that are not the six. The tool
 ``util/sim_realism/sim_realism_rings_edge_on_heldout.py`` reads the ring geometry tables of
 the PDS3 volumes ``COISS_2001`` to ``COISS_2116``. Its candidates are the frames whose observer
 lies within 0.1 degrees of the ring plane at every ring point in view. It groups them into
-observation sequences, leaves out each sequence that holds or lies within an hour of one of
-the six frames, and takes the frame nearest the plane of the first two sequences in each
-combination of phase bin and face. Its record is
+observation sequences and leaves out each sequence that holds or lies within an hour of one of
+the six frames. For each remaining sequence, it takes the frame nearest the plane whose
+predicted ring line the edge-on tool can read: the line crosses the frame over at least eight
+pixels of the main rings. The geometry tables omit where in the sky the ring plane lies, so
+the edge-on tool's own reading of each frame decides. The held-out set holds eight frames. It
+takes every such frame above 160 degrees of phase, then the frames that spread the phase
+angles most widely. Its record is
 ``util/sim_realism/realism_results/rings_edge_on_heldout.json``. The edge-on tool measures
 those frames after the six. The band is the range of the simulated-to-real ratios of ``Z`` and
 of the peak over the held-out frames that gave a ratio. A ratio of the six frames outside the
@@ -8175,16 +8179,11 @@ band carries an asterisk.
 **Measured ratios.** The tables are the output of
 ``python -m util.sim_realism.sim_realism_rings_edge_on --table``, which reads the record.
 Each ratio is the simulated value over the real value of ``Z`` or of the peak. A frame marked
-"not measured" lacks a ratio. A held-out frame is not read when the predicted ring line passes
-outside the frame, or crosses fewer than eight pixels of the main rings. The record's status
-gives the distance or the count. The geometry tables list the ring radii that the lines of
-sight in a field pass at their closest to Saturn. They do not show whether the line of the
-ring plane lies inside the field. The line of ``N1635792613_1``, ``N1652854202_1``, and
-``N1673422991_1`` lies 97, 94, and 81 pixels outside the frame. Those frames show a glow of
-stray light, a moon with a plume, and a cratered moon. Even the near rim of the ring
-ellipse lies outside each of them. The line of ``W1689173154_1`` crosses Saturn's disc
-and reaches the inner edge of the C ring only beyond the frame's edge. A frame whose real
-line is too faint to profile is read, and its ratios are not measured.
+"not measured" lacks a ratio. The record of the held-out search gives the reason for each
+candidate that is left out. The held-out frame ``N1652854416_1`` is the only one at a high ring
+phase angle, 156 degrees in the geometry tables. Its real line is too faint to profile, so
+its ratios are not measured. The phase column is the angle at the center of Saturn. It is
+129 degrees for that frame.
 
 **The six frames**
 
@@ -8237,24 +8236,14 @@ line is too faint to profile is read, and its ratios are not measured.
      - Face
      - Z ratio
      - Peak ratio
-   * - ``N1517620295_1``
+   * - ``N1520963744_1``
      - 111
      - lit
-     - 0.58
-     - 0.622
-   * - ``N1635792613_1``
-     - not read
-     - not read
-     - not measured
-     - not measured
-   * - ``N1652854202_1``
-     - not read
-     - not read
-     - not measured
-     - not measured
-   * - ``N1673422991_1``
-     - not read
-     - not read
+     - 0.374
+     - 0.704
+   * - ``N1652854416_1``
+     - 129
+     - unlit
      - not measured
      - not measured
    * - ``W1517402228_1``
@@ -8262,27 +8251,39 @@ line is too faint to profile is read, and its ratios are not measured.
      - unlit
      - 0.0155
      - 0.201
-   * - ``W1517409908_1``
-     - 115
+   * - ``W1517462085_1``
+     - 114
      - unlit
-     - 0.0105
-     - 0.2
-   * - ``W1517662330_1``
-     - 111
+     - 0.373
+     - 0.352
+   * - ``W1517670010_1``
+     - 110
      - lit
-     - 0.792
-     - 0.688
-   * - ``W1689173154_1``
-     - not read
-     - not read
-     - not measured
-     - not measured
+     - 0.816
+     - 0.706
+   * - ``W1517750531_1``
+     - 109
+     - lit
+     - 1.41
+     - 0.7
+   * - ``W1517781251_1``
+     - 109
+     - lit
+     - 2.41
+     - 1.01
+   * - ``W1517833331_1``
+     - 108
+     - lit
+     - 1.12
+     - 0.956
 
-The band over the 4 measured held-out frames: Z ratio 0.0105 to 0.792, peak ratio 0.2 to 0.688.
+The band over the 7 measured held-out frames: Z ratio 0.0155 to 2.41, peak ratio 0.201 to 1.01.
 
-No measured held-out frame lies near phase 175 degrees. The two frames of the six at that
-phase are therefore outside the measured band, and the band does not describe them. The
-held-out frame nearest that phase, ``N1635792613_1``, shows no ring line.
+The six frames lie at 113 and 175 degrees of phase. The measured held-out frames lie between
+108 and 115 degrees, so the band describes the frames near 113 degrees. The two frames of the
+six at 175 degrees lie outside it. Two sequences have candidates above 160 degrees. One is the
+sequence of the six. The ring line of the other lies at least 97 pixels outside each of its
+frames.
 
 The FOM 7 firewall
 ------------------
