@@ -952,7 +952,8 @@ def _shadow_caster(
         planet: The planet the rings circle, in render-grid units, or None.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         frame: The ring frame, as the rings are drawn.
-        projection: The view the planet's lines of sight follow.
+        projection: The view the rings are drawn in.  The planet's own view takes its
+            opening and node angles, and its camera from ``planet``.
         sun: The Sun's direction in the ring frame.
         grid: The render grid.
         epoch: Ring epoch in TDB seconds.
@@ -976,10 +977,18 @@ def _shadow_caster(
         )
         for feature in features
     )
+    planet_view = planet.view
     return RingShadowCaster(
         planet_name=planet.name,
         frame=frame,
         projection=projection,
+        planet_projection=RingProjection(
+            projection.opening_deg_obs,
+            projection.node_deg,
+            distance=None if planet_view is None else planet_view.focal,
+            axis_dv=0.0 if planet_view is None else planet_view.axis_dv,
+            axis_du=0.0 if planet_view is None else planet_view.axis_du,
+        ),
         sun=sun,
         planet=planet.shape,
         field=RingTauField(

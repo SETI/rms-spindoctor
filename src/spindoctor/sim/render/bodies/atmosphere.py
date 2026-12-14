@@ -140,6 +140,7 @@ from spindoctor.sim.render.bodies.haze_scattering import (
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
     outline_semi_a,
@@ -502,6 +503,7 @@ def apply_atmosphere(
     illumination_angle: float,
     phase_angle: float,
     silhouette: NDArrayFloatType,
+    view: BodyView | None = None,
 ) -> AtmosphereLayers:
     """Evaluate the haze layer over a reference-centered body radiance.
 
@@ -538,6 +540,9 @@ def apply_atmosphere(
         silhouette: The fraction of each pixel the body's solid outline covers at
             the reference center.  A pixel the outline covers takes on-disc haze
             even where it renders black.
+        view: The pinhole camera that sees the body, in grid pixels, or None for the
+            orthographic view.  The haze then follows the camera's lines of sight (see
+            :class:`~spindoctor.sim.render.bodies.haze_geometry.HazeBox`).
 
     Returns:
         The :class:`AtmosphereLayers`: the disc radiance, weighted by the coverage,
@@ -569,6 +574,7 @@ def apply_atmosphere(
         semi_a_outline=outline_semi_a(semi_a, semi_c, sub_observer_lat),
         e_outer=_outer_scale(spec, hg=hg, multiple=multiple, r_mean=r_mean),
         illumination=haze_illumination(spec.structure, illumination_angle, phase_angle),
+        view=view,
     )
     if box is None:
         return _clear_layers(out, emission, transmission)

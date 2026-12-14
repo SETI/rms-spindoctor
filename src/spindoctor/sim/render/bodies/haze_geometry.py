@@ -11,6 +11,7 @@ from typing import cast
 import numpy as np
 
 from spindoctor.sim.render.bodies.haze import latitude_sine
+from spindoctor.sim.shared.body_view import BodyView, perspective_reach_px, view_sight
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
     surface_normals,
@@ -298,6 +299,12 @@ class HazeBox:
         e_outer: The normalized ellipse radius of the halo's outer edge (1 on the
             limb).
         illumination: The unit vector toward the light, ``(v, u, z)``.
+        view: The pinhole camera that sees the body, or None for the orthographic view.
+            With a view, ``v_rot``, ``u_rot``, and ``e2`` are the coordinates of
+            :func:`~spindoctor.sim.shared.body_view.view_sight`, so the squared radius of
+            a pixel is the squared closest approach of its line of sight to the body
+            center in the ellipsoid's normalized coordinates, which is 1 on the limb and
+            ``e_outer**2`` on the halo's outer edge.
     """
 
     def __init__(
@@ -312,6 +319,7 @@ class HazeBox:
         semi_a_outline: float,
         e_outer: float,
         illumination: tuple[float, float, float],
+        view: BodyView | None = None,
     ) -> None:
         """Turn the box's coordinates into the body's frame."""
         self.rows = rows
@@ -332,9 +340,22 @@ class HazeBox:
         self.sin_rz = math.sin(rotation_z)
         self.e_outer = e_outer
         self.illumination = illumination
-        self.v_rot = self.v_ctr * self.cos_rz - self.u_ctr * self.sin_rz
-        self.u_rot = self.v_ctr * self.sin_rz + self.u_ctr * self.cos_rz
-        self.e2 = (self.v_rot / semi_a_outline) ** 2 + (self.u_rot / geometry.semi_b) ** 2
+        self.v_rot: NDArrayFloatType
+        self.u_rot: NDArrayFloatType
+        self.e2: NDArrayFloatType
+        if view is None:
+            self.v_rot = self.v_ctr * self.cos_rz - self.u_ctr * self.sin_rz
+            self.u_rot = self.v_ctr * self.sin_rz + self.u_ctr * self.cos_rz
+            self.e2 = (self.v_rot / semi_a_outline) ** 2 + (self.u_rot / geometry.semi_b) ** 2
+        else:
+            self.v_rot, self.u_rot, self.e2 = view_sight(
+                self.v_ctr[:, 0],
+                self.u_ctr[0, :],
+                view=view,
+                geometry=geometry,
+                cos_rz=self.cos_rz,
+                sin_rz=self.sin_rz,
+            )
         self._gathered: dict[tuple[tuple[int, ...], bytes], tuple[NDArrayFloatType, ...]] = {}
 
     @classmethod
@@ -349,6 +370,7 @@ class HazeBox:
         semi_a_outline: float,
         e_outer: float,
         illumination: tuple[float, float, float],
+        view: BodyView | None = None,
     ) -> 'HazeBox | None':
         """The haze box of a body on a grid, from the bounding box of its outer band.
 
@@ -361,16 +383,24 @@ class HazeBox:
             semi_a_outline: The outline's semi-axis along the pole, in grid pixels.
             e_outer: The normalized ellipse radius of the halo's outer edge.
             illumination: The unit vector toward the light, ``(v, u, z)``.
+            view: The pinhole camera that sees the body, or None.  The box then grows by
+                the radial stretch of the view and by the gap bound, so it still holds
+                every pixel whose ``e2`` is at most ``e_outer**2``.
 
         Returns:
             The box, or None when the outer band misses the grid.
         """
+        reach_a = e_outer * semi_a_outline
+        reach_b = e_outer * geometry.semi_b
+        if view is not None:
+            reach_a = perspective_reach_px(reach_a, view)
+            reach_b = perspective_reach_px(reach_b, view)
         box = band_bbox(
             shape,
             center_v=center_v,
             center_u=center_u,
-            reach_a=e_outer * semi_a_outline,
-            reach_b=e_outer * geometry.semi_b,
+            reach_a=reach_a,
+            reach_b=reach_b,
             cos_rz=math.cos(rotation_z),
             sin_rz=math.sin(rotation_z),
         )
@@ -385,6 +415,7 @@ class HazeBox:
             semi_a_outline=semi_a_outline,
             e_outer=e_outer,
             illumination=illumination,
+            view=view,
         )
 
     def centered(self, pixels: NDArrayBoolType) -> tuple[NDArrayFloatType, NDArrayFloatType]:

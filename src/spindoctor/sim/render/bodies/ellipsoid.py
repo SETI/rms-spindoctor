@@ -95,6 +95,7 @@ from spindoctor.sim.render.bodies.texture import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
     ellipsoid_image_normals,
@@ -156,6 +157,10 @@ class EllipsoidBodySpec:
         disc_texture: Banded zones/belts plus storm ovals, or None.
         transits: Transiting moon discs and cast shadows (texture on the
             rendered disc).
+        view: The pinhole camera that sees the body, in render-grid pixels, or None for
+            the orthographic view.  The surface, the limb, and the shading follow the
+            camera's lines of sight.  Relief and craters stay laid out on the detector
+            plane about the body's center.
     """
 
     semi_a_px: float
@@ -184,6 +189,7 @@ class EllipsoidBodySpec:
     albedo_texture: AlbedoTextureSpec | None = None
     disc_texture: DiscTextureSpec | None = None
     transits: tuple[TransitSpec, ...] = ()
+    view: BodyView | None = None
 
 
 @dataclass(frozen=True)
@@ -385,6 +391,7 @@ def _detector_projection(
         semi_c_px=grid.to_detector(spec.semi_c_px),
         rotation_z=spec.rotation_z,
         sub_observer_lat=spec.sub_observer_lat,
+        view=None if spec.view is None else spec.view.scaled(grid.to_detector(1.0)),
     )
 
 
@@ -433,6 +440,7 @@ def _project_box(
             rotation_z=spec.rotation_z,
             sub_observer_lat=spec.sub_observer_lat,
             anti_aliasing=anti_aliasing,
+            view=spec.view,
         )
 
     if rows is None or cols is None:

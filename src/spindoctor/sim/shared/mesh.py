@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from spindoctor.sim.shared.body_view import BodyView, view_project
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.sim.shared.spherical_harmonics import (
     degree_mean_square,
@@ -474,6 +475,7 @@ def render_polyhedral_body(
     anti_aliasing: float = 1.0,
     shading: str = 'flat',
     with_lit: bool = False,
+    view: BodyView | None = None,
 ) -> MeshBodyRender:
     """Render a mesh body's [0, 1] brightness and its silhouette.
 
@@ -501,6 +503,11 @@ def render_polyhedral_body(
             interpolated).
         with_lit: Whether to also find the lit pixels by their mean angle of
             incidence, which rasterizes the faces a second time.
+        view: The pinhole camera that sees the body, in the ``size`` grid's pixels, or
+            None for the orthographic view.  Each vertex lands where its line to the
+            camera crosses the image plane (:func:`~spindoctor.sim.shared.body_view.view_project`),
+            while the shading, the front faces, and the z-buffer keep the body-frame
+            geometry.
 
     Returns:
         The :class:`MeshBodyRender` on the ``size`` grid.
@@ -533,8 +540,14 @@ def render_polyhedral_body(
     # pixels on a canvas of any size.
     origin_v = math.floor(center[0] * aa_scale)
     origin_u = math.floor(center[1] * aa_scale)
-    px = (center[1] * aa_scale - origin_u) + verts_cam[:, 0]
-    py = (center[0] * aa_scale - origin_v) + verts_cam[:, 1]
+    if view is None:
+        vertex_du, vertex_dv = verts_cam[:, 0], verts_cam[:, 1]
+    else:
+        vertex_dv, vertex_du = view_project(
+            view.scaled(aa_scale), verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2]
+        )
+    px = (center[1] * aa_scale - origin_u) + vertex_du
+    py = (center[0] * aa_scale - origin_v) + vertex_dv
     depth = verts_cam[:, 2]
 
     p0 = verts_cam[mesh.faces[:, 0]]

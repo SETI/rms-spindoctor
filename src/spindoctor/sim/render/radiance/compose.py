@@ -46,7 +46,7 @@ behind every stacking decision, lives in the sibling
 
 import dataclasses
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -58,7 +58,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_integration_sec,
     resolve_star_flux_zero_point,
 )
-from spindoctor.sim.render.bodies.render import resolve_scene_body, scaled_body
+from spindoctor.sim.render.bodies.render import perspective_view, resolve_scene_body, scaled_body
 from spindoctor.sim.render.radiance.compositing import (
     Composite,
     PlacedBody,
@@ -81,10 +81,13 @@ from spindoctor.sim.scene.idealized import (
     ring_km_per_pixel,
 )
 from spindoctor.sim.scene.truth import Scene, scene_binning, scene_readout
-from spindoctor.sim.scene.truth_body import LitBody
+from spindoctor.sim.scene.truth_body import DEFAULT_ANTI_ALIASING, LitBody
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.seeds import derive_effect_seed
+from spindoctor.sim.shared.body_view import uses_perspective
+from spindoctor.sim.shared.ellipsoid import supersampling_scale
+from spindoctor.sim.shared.ring_layout import ring_system_reach_px
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
@@ -237,7 +240,7 @@ def compose_scene_radiance(frame: SimFrame) -> None:
     bodies = _place_bodies(frame, pointing)
     # The ring system is rendered before the bodies are painted so that its pixels
     # can go into the stack at their own depth, between the bodies.
-    ring_maps = _place_ring_system(frame, pointing, spokes_seed=streams.ring_spokes)
+    ring_maps = _place_ring_system(frame, pointing, spokes_seed=streams.ring_spokes, bodies=bodies)
     differential = frame.settings.differential_smear
     composite = composite_stack(
         frame,
@@ -341,6 +344,8 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
     filter_name = _scene_filter(scene)
     placed: list[PlacedBody] = []
     readout = scene_readout(scene)
+    mode = declared_value(scene, 'camera_projection')
+    rad_per_px = frame_rad_per_px(scene, readout)
     for body_number, scene_body in enumerate(scene.bodies or ()):
         body = resolve_scene_body(
             scene_body
@@ -389,6 +394,25 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
         render_body = LitBody.lit(
             render_body, illumination_angle=lit_illumination, phase_angle=lit_phase
         )
+        # The camera stands one focal length from the body's center, along the line of
+        # sight through the stated center turned by the roll.  The planted offset and the
+        # parallax move the drawn body and not the camera's view of it.
+        turned_v, turned_u = pointing.place(
+            pointing.center_v if body.center_v is None else body.center_v,
+            pointing.center_u if body.center_u is None else body.center_u,
+            range_km=None,
+        )
+        render_body = replace(
+            render_body,
+            view=perspective_view(
+                render_body,
+                mode=mode,
+                focal_px=grid.to_render(1.0 / rad_per_px),
+                axis_dv=turned_v - grid.to_render(pointing.center_v),
+                axis_du=turned_u - grid.to_render(pointing.center_u),
+                grid=grid,
+            ),
+        )
         placed.append(
             PlacedBody(
                 index=body_number,
@@ -401,7 +425,7 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
 
 
 def _place_ring_system(
-    frame: SimFrame, pointing: Pointing, *, spokes_seed: int
+    frame: SimFrame, pointing: Pointing, *, spokes_seed: int, bodies: list[PlacedBody]
 ) -> RingSystemMaps | None:
     """Place the ring system on the render grid and render its per-pixel maps.
 
@@ -420,6 +444,7 @@ def _place_ring_system(
         frame: The frame, which carries the scene, the grid, and the margin.
         pointing: The render's pointing error.
         spokes_seed: The spoke field's realization sub-seed.
+        bodies: The placed bodies, whose view the ring system's planet takes.
 
     Returns:
         The rendered maps, or None for a scene without a ring system.
@@ -443,15 +468,30 @@ def _place_ring_system(
     phase_deg = 0.0 if sun is None else float(declared_value(sun, 'phase_angle'))
     projection = RingProjection(float(geometry.opening_deg_obs), node_deg)
     readout = scene_readout(scene)
-    if range_km is not None:
-        grid = frame.grid
-        turned_v, turned_u = pointing.place(stated_v, stated_u, range_km=None)
+    grid = frame.grid
+    turned_v, turned_u = pointing.place(stated_v, stated_u, range_km=None)
+    axis_dv = turned_v - grid.to_render(pointing.center_v)
+    axis_du = turned_u - grid.to_render(pointing.center_u)
+    focal_det = 1.0 / frame_rad_per_px(scene, readout)
+    mode = declared_value(scene, 'camera_projection')
+    # A system without a range is drawn in ring-plane pixels, orthographically.  A system
+    # with a range takes the rule of the bodies, with its farthest edge as its reach.
+    in_perspective = range_km is not None and uses_perspective(
+        mode,
+        reach_px=ring_system_reach_px(
+            ring_system.features or (), km_per_pixel=ring_km_per_pixel(scene, readout)
+        ),
+        offset_px=grid.to_detector(math.hypot(axis_dv, axis_du)),
+        focal_px=focal_det,
+        supersampling=supersampling_scale(DEFAULT_ANTI_ALIASING),
+    )
+    if in_perspective:
         projection = RingProjection(
             float(geometry.opening_deg_obs),
             node_deg,
-            distance=grid.to_render(1.0 / frame_rad_per_px(scene, readout)),
-            axis_dv=turned_v - grid.to_render(pointing.center_v),
-            axis_du=turned_u - grid.to_render(pointing.center_u),
+            distance=grid.to_render(focal_det),
+            axis_dv=axis_dv,
+            axis_du=axis_du,
         )
     # The margin moves the frame's first pixel into the planes.
     margin = frame.margin
@@ -463,7 +503,7 @@ def _place_ring_system(
         projection=projection,
         illumination_angle_deg=illumination_deg - pointing.roll_deg,
         phase_angle_deg=phase_deg,
-        planet=_ring_planet(scene, frame.grid),
+        planet=_ring_planet(scene, frame.grid, bodies),
         km_per_pixel=ring_km_per_pixel(scene, readout),
         time=float(declared_value(scene, 'time')),
         epoch=float(declared_value(scene, 'ring_epoch')),
@@ -472,7 +512,7 @@ def _place_ring_system(
     )
 
 
-def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
+def _ring_planet(scene: Scene, grid: RenderGrid, bodies: list[PlacedBody]) -> RingPlanet | None:
     """Return the ring system's planet, in render-grid units.
 
     The scene's rules put the planet at the ring system's center, with its pole on the
@@ -482,6 +522,7 @@ def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
     Parameters:
         scene: The scene.
         grid: The render grid.
+        bodies: The placed bodies, whose view the planet takes.
 
     Returns:
         The planet, or None unless the ring system gives one.
@@ -496,7 +537,8 @@ def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
             shape = Spheroid(
                 equatorial_radius=grid.to_render(semi_b), polar_radius=grid.to_render(semi_a)
             )
-            return RingPlanet(name=name, shape=shape)
+            placed = next(item for item in bodies if item.index == index)
+            return RingPlanet(name=name, shape=shape, view=placed.body.view)
     raise AssertionError(f'the scene rules require the ring planet {name!r} as a body')
 
 

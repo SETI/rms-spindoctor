@@ -49,6 +49,7 @@ from spindoctor.sim.scene.truth_body import (
     Body,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
+from spindoctor.sim.shared.body_view import BodyView, perspective_reach_px
 from spindoctor.sim.shared.mesh import (
     Mesh,
     MeshBodyRender,
@@ -136,6 +137,7 @@ def _render_mesh_shape(
     relief_rms: float,
     relief_corr_deg: float,
     relief_seed: int,
+    view: BodyView | None = None,
 ) -> MeshBodyRender:
     """Draw an irregular mesh body shape and its coverage at the reference center.
 
@@ -156,6 +158,7 @@ def _render_mesh_shape(
         phase_angle=phase_angle,
         anti_aliasing=anti_aliasing,
         shading=shading,
+        view=view,
     )
 
 
@@ -188,6 +191,7 @@ def render_single_mesh_body(
     grid: RenderGrid,
     body_index: int = 0,
     margin: int = 0,
+    view: BodyView | None = None,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render one polyhedral-mesh body into the image in place.
 
@@ -216,6 +220,7 @@ def render_single_mesh_body(
             the canvas edges are aligned.
         body_index: Stable index of this body in the scene's body list.
         margin: How many pixels the image extends past the frame on each side.
+        view: The pinhole camera that sees the body, in render-grid pixels, or None.
 
     Returns:
         Tuple of (body_mask, body_info_dict) matching the ellipsoid path.
@@ -238,6 +243,7 @@ def render_single_mesh_body(
         body_index=body_index,
         margin=margin,
         box_drawing=False,
+        view=view,
     )
     # A mesh body's pose is an arbitrary 3D rotation, so fall back to the
     # bounding sphere of the ellipsoidal envelope for both image axes.
@@ -271,6 +277,7 @@ def place_mesh_body(
     body_index: int,
     margin: int,
     box_drawing: bool,
+    view: BodyView | None = None,
 ) -> PlacedBody:
     """Place one polyhedral-mesh body on the image.
 
@@ -292,6 +299,7 @@ def place_mesh_body(
         box_drawing: True when the image is a supersampled small body's box, whose
             drawing can hold millions of pixels, so it is kept with the large canvases
             and not with the shapes drawn on a frame.
+        view: The pinhole camera that sees the body, in the image's pixels, or None.
 
     Returns:
         The body on the image.  When a pose scatter is drawn, its extra info carries the
@@ -309,6 +317,8 @@ def place_mesh_body(
         relief_rms=relief_rms,
         relief_corr_deg=relief_corr_deg,
     )
+    if view is not None:
+        reach = perspective_reach_px(reach, view)
     canvas = body_canvas(
         (size_v, size_u),
         center_v=center_v,
@@ -342,6 +352,7 @@ def place_mesh_body(
         relief_rms=relief_rms,
         relief_corr_deg=relief_corr_deg,
         relief_seed=streams.relief_seed,
+        view=view,
     )
     placed = place_single_body(
         image_shape,

@@ -86,6 +86,7 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingSystem,
     PhaseAngle,
 )
+from spindoctor.sim.shared.body_view import CameraProjection
 from spindoctor.sim.shared.lighting import body_light
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
@@ -617,6 +618,7 @@ class IdealizedScene:
             the exposure, in pixels.
         ring_system: The optical-depth ring system in the frame.
         sun: The direction of the Sun.
+        camera_projection: Whether bodies and the ring system are drawn in perspective.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -733,6 +735,17 @@ class IdealizedScene:
         'idealized',
         'The direction of the Sun. It lights the ring system and every body.',
         when_absent='the Sun behind the observer, at phase angle 0',
+    )
+    camera_projection: CameraProjection | None = optional(
+        'idealized',
+        'How a pinhole camera draws the scene: ``perspective`` draws every body and the '
+        'ring system through the line of sight of each pixel, ``orthographic`` draws each '
+        'about its own center as a camera infinitely far away does, and ``auto`` draws an '
+        'object in perspective when the perspective drawing moves it from the orthographic '
+        'one by more than a subpixel of its drawing. The camera stands one focal length '
+        "(the reciprocal of the frame's plate scale) from each object's center. A ring "
+        'system without a range is drawn orthographically in ring-plane pixels.',
+        default='auto',
     )
 
     def __post_init__(self) -> None:

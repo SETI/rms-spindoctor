@@ -1,0 +1,340 @@
+"""The pinhole view of a body that the simulator's perspective drawing shares.
+
+A real camera is a pinhole, so a body away from the optical axis has the outline and
+surface that its own line of sight gives, not those of a camera infinitely far away.  The
+ellipsoid, haze, and mesh renderers draw an off-axis body through one :class:`BodyView`,
+which holds the camera's focal length in pixels and the body's offset from the optical
+axis.  A body's semi-axes are stated in pixels at the body's own range, so the range
+cancels: the camera stands ``focal`` pixels from the body's center.
+
+A scene's ``camera_projection`` chooses the view of every body and of the ring system.
+``auto`` draws an object in perspective when the closed-form bound on how far the
+perspective view moves it, times a safety factor, reaches half of a fine pixel of its
+drawing (:func:`uses_perspective`).  Whether to draw in perspective is then a function of
+the scene's values alone, so a baseline needs no state of the machine that draws it.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
+
+import numpy as np
+
+from spindoctor.support.stable_math import stable_hypot
+from spindoctor.support.types import NDArrayFloatType
+
+if TYPE_CHECKING:
+    from spindoctor.sim.shared.ellipsoid import EllipsoidGeometry
+
+__all__ = [
+    'PERSPECTIVE_SAFETY_FACTOR',
+    'BodyView',
+    'CameraProjection',
+    'perspective_cutoff_px',
+    'perspective_gap_bound_px',
+    'perspective_reach_px',
+    'uses_perspective',
+    'view_project',
+    'view_sight',
+]
+
+# Grid rows worked at a time, so a strip's temporaries stay small on a large grid.
+_STRIP_ROWS = 128
+
+#: The camera projection a scene asks for: perspective, orthographic, or the choice by size.
+CameraProjection = Literal['auto', 'perspective', 'orthographic']
+
+#: How far the closed-form gap bound can fall short of the exact gap between the two views.
+#: The exact gap measured over radii of 5 to 300 px, focal lengths of 1e3 to 1e5 px, and
+#: angles off the axis of 0 to 25 degrees is at most 1.57 times the bound.
+PERSPECTIVE_SAFETY_FACTOR = 1.6
+
+
+@dataclass(frozen=True)
+class BodyView:
+    """The pinhole camera that sees a body.
+
+    A body's semi-axes are stated in pixels at the body's own range, so its camera stands
+    ``focal`` pixels from the body's center whatever the range is, and only the body's
+    offset from the optical axis matters.  The body is seen along the line of sight to
+    its center: the camera's image axes are carried onto the plane perpendicular to that
+    line, as the ring view carries the line of nodes.
+
+    Parameters:
+        focal: The focal length in pixels, which is also the camera's distance from the
+            body's center in the body's pixels.
+        axis_dv: The body center's v minus the optical axis's v, in pixels.
+        axis_du: The body center's u minus the optical axis's u, in pixels.
+    """
+
+    focal: float
+    axis_dv: float = 0.0
+    axis_du: float = 0.0
+
+    def __post_init__(self) -> None:
+        """Refuse a focal length that is not positive and finite.
+
+        Raises:
+            ValueError: If ``focal`` is not a positive finite number.
+        """
+        if not (math.isfinite(self.focal) and self.focal > 0.0):
+            raise ValueError(f'a perspective focal length is positive and finite, not {self.focal}')
+
+    def scaled(self, factor: float) -> BodyView:
+        """The same view on a grid ``factor`` times finer.
+
+        Parameters:
+            factor: How many of the new grid's pixels make one of the old grid's.
+
+        Returns:
+            The view with its focal length and offsets in the new grid's pixels.
+        """
+        return BodyView(self.focal * factor, self.axis_dv * factor, self.axis_du * factor)
+
+
+def perspective_gap_bound_px(reach_px: float, *, offset_px: float, focal_px: float) -> float:
+    """A closed-form bound on how far the perspective view moves a body from its orthographic one.
+
+    The gap between the two views of a body of radius ``R`` at an angle ``theta`` from the
+    optical axis is about ``R * (tan(theta)**2 + R / (2 * focal))``: the radial scale
+    grows as ``1 / cos(theta)**2`` off the axis, and the nearer parts of the surface
+    shift by ``R**2 / (2 * focal)``.
+
+    Parameters:
+        reach_px: The body's largest reach from its center, in pixels.
+        offset_px: The body center's distance from the optical axis, in pixels.
+        focal_px: The focal length, in pixels.
+
+    Returns:
+        The estimate of the gap, in pixels.
+    """
+    tan_sq = (offset_px / focal_px) ** 2
+    return reach_px * (tan_sq + reach_px / (2.0 * focal_px))
+
+
+def perspective_reach_px(reach_px: float, view: BodyView) -> float:
+    """How far a body reaches from its center in the perspective view, at most.
+
+    The view stretches the radial scale by ``1 / cos(theta)**2`` at an angle ``theta``
+    off the optical axis and by about ``1 + (R / focal)**2`` for a body of radius ``R``.
+    The gap bound, twice over, covers the shift of the body's image off its center.
+
+    Parameters:
+        reach_px: The body's reach from its center in the orthographic view, in pixels.
+        view: The camera.
+
+    Returns:
+        A reach that holds the body's image, in pixels.
+    """
+    offset = math.hypot(view.axis_dv, view.axis_du)
+    stretch = (1.0 + (offset / view.focal) ** 2) * (1.0 + (reach_px / view.focal) ** 2)
+    return reach_px * stretch + 2.0 * perspective_gap_bound_px(
+        reach_px, offset_px=offset, focal_px=view.focal
+    )
+
+
+def perspective_cutoff_px(supersampling: int) -> float:
+    """The gap under which a perspective drawing cannot be told from an orthographic one.
+
+    A body is drawn on a grid supersampled along each axis by ``supersampling``, which
+    places its limb to half of a fine pixel.
+
+    Parameters:
+        supersampling: The grid's pixels per pixel along each axis, from
+            :func:`~spindoctor.sim.shared.ellipsoid.supersampling_scale`.
+
+    Returns:
+        Half of a fine pixel, in pixels of the grid the body's geometry is stated on.
+    """
+    return 0.5 / supersampling
+
+
+def uses_perspective(
+    mode: CameraProjection,
+    *,
+    reach_px: float,
+    offset_px: float,
+    focal_px: float,
+    supersampling: int,
+) -> bool:
+    """Whether a body or a ring system is drawn in perspective.
+
+    ``perspective`` and ``orthographic`` decide it outright.  ``auto`` draws in
+    perspective when :data:`PERSPECTIVE_SAFETY_FACTOR` times the closed-form gap bound
+    reaches :func:`perspective_cutoff_px`, so a drawing whose two views differ by less
+    than a subpixel stays orthographic.
+
+    Parameters:
+        mode: The scene's camera projection.
+        reach_px: The largest reach from the object's center, in pixels.
+        offset_px: The object center's distance from the optical axis, in pixels.
+        focal_px: The focal length, in pixels.
+        supersampling: The drawing's supersampling along each axis.
+
+    Returns:
+        True for a perspective drawing.
+    """
+    if mode != 'auto':
+        return mode == 'perspective'
+    bound = perspective_gap_bound_px(reach_px, offset_px=offset_px, focal_px=focal_px)
+    return PERSPECTIVE_SAFETY_FACTOR * bound >= perspective_cutoff_px(supersampling)
+
+
+def _view_axes(
+    view: BodyView, cos_rz: float, sin_rz: float
+) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
+    """The body's rotated frame in camera coordinates ``(u, v, k)``.
+
+    The first and second axes are the in-plane rotation's image axes carried onto the
+    plane perpendicular to the line of sight to the body's center, and the third points
+    from the body to the camera.  The three are right-handed, as they are on the optical
+    axis.
+
+    Parameters:
+        view: The camera.
+        cos_rz: Cosine of the in-plane rotation.
+        sin_rz: Sine of the in-plane rotation.
+
+    Returns:
+        The first, second, and third axes.
+    """
+    norm = math.sqrt(view.axis_du**2 + view.axis_dv**2 + view.focal**2)
+    c = (view.axis_du / norm, view.axis_dv / norm, view.focal / norm)
+    g = (-sin_rz, cos_rz, 0.0)
+    along = g[0] * c[0] + g[1] * c[1] + g[2] * c[2]
+    e1 = (g[0] - along * c[0], g[1] - along * c[1], g[2] - along * c[2])
+    length = math.sqrt(e1[0] ** 2 + e1[1] ** 2 + e1[2] ** 2)
+    e1 = (e1[0] / length, e1[1] / length, e1[2] / length)
+    e2 = (
+        e1[1] * c[2] - e1[2] * c[1],
+        e1[2] * c[0] - e1[0] * c[2],
+        e1[0] * c[1] - e1[1] * c[0],
+    )
+    return e1, e2, (-c[0], -c[1], -c[2])
+
+
+def view_sight(
+    v_axis: NDArrayFloatType,
+    u_axis: NDArrayFloatType,
+    *,
+    view: BodyView,
+    geometry: EllipsoidGeometry,
+    cos_rz: float,
+    sin_rz: float,
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+    """Where each pixel's line of sight meets the ellipsoid, as orthographic coordinates.
+
+    Each pixel's line leaves the camera, which stands ``view.focal`` pixels from the
+    ellipsoid's center along the third axis of the rotated frame.  Where the line meets
+    the ellipsoid, the nearer point has rotated-frame coordinates ``(first, second)``,
+    and the orthographic line through them parallel to the third axis meets the
+    ellipsoid at the same point, because every point the camera sees faces the third
+    axis.  The coordinates returned are those ``(first, second)``, with the squared
+    normalized outline distance they give, so :func:`surface_unit_coords`,
+    :func:`surface_normals`, and the haze geometry read the perspective surface through
+    the functions that read an orthographic one.
+
+    A line that misses the ellipsoid takes the coordinates of its closest approach,
+    scaled onto the outline in azimuth and out to the normalized distance of the closest
+    approach.  The squared distance is then exactly the closest approach's squared
+    normalized distance, which is 1 on the perspective limb, so the limb is the
+    perspective one.  The focal length going to infinity gives the orthographic
+    coordinates.
+
+    Parameters:
+        v_axis: Each row's v relative to the body center, before rotation, in pixels.
+        u_axis: Each column's u relative to the body center, before rotation.
+        view: The camera.
+        geometry: The ellipsoid's shape and orientation, in the axes' pixels.
+        cos_rz: Cosine of the in-plane rotation.
+        sin_rz: Sine of the in-plane rotation.
+
+    Returns:
+        ``(v_rot, u_rot, ellipse_dist_sq)`` on the grid the axes span, in the form
+        :func:`project_ellipsoid` returns them.
+    """
+    e1, e2, toward = _view_axes(view, cos_rz, sin_rz)
+    semi = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
+    semi_a_outline = (
+        geometry.semi_a
+        if geometry.sin_lat == 0.0
+        else float(
+            stable_hypot(geometry.semi_a * geometry.cos_lat, geometry.semi_c * geometry.sin_lat)
+        )
+    )
+    # The camera's position, in the body frame and divided by the semi-axes.
+    cam_x, _cam_y, cam_z = geometry.to_body(0.0, 0.0, view.focal)
+    on_x = cam_x / semi[0]
+    on_z = cam_z / semi[2]
+    shape = (v_axis.shape[0], u_axis.shape[0])
+    v_eff = np.empty(shape)
+    u_eff = np.empty(shape)
+    dist_sq = np.empty(shape)
+    du_row = ((view.axis_du + u_axis) / view.focal)[np.newaxis, :]
+    for start in range(0, shape[0], _STRIP_ROWS):
+        rows = slice(start, start + _STRIP_ROWS)
+        dv_col = ((view.axis_dv + v_axis[rows]) / view.focal)[:, np.newaxis]
+        d_first = e1[0] * du_row + e1[1] * dv_col + e1[2]
+        d_second = e2[0] * du_row + e2[1] * dv_col + e2[2]
+        d_toward = toward[0] * du_row + toward[1] * dv_col + toward[2]
+        bx, by, bz = geometry.to_body(d_first, d_second, d_toward)
+        dx = bx / semi[0]
+        dy = by / semi[1]
+        dz = bz / semi[2]
+        along_sq = dx * dx + dy * dy + dz * dz
+        cross_x = -on_z * dy
+        cross_y = on_z * dx - on_x * dz
+        cross_z = on_x * dy
+        miss_sq = (cross_x**2 + cross_y**2 + cross_z**2) / along_sq
+        closest_x = (dy * cross_z - dz * cross_y) / along_sq
+        closest_y = (dz * cross_x - dx * cross_z) / along_sq
+        closest_z = (dx * cross_y - dy * cross_x) / along_sq
+        back = np.sqrt(np.maximum(0.0, 1.0 - miss_sq) / along_sq)
+        norm = np.sqrt(np.maximum(1.0, miss_sq))
+        point_x = (closest_x - back * dx) / norm * semi[0]
+        point_y = (closest_y - back * dy) / norm * semi[1]
+        point_z = (closest_z - back * dz) / norm * semi[2]
+        first, second, _toward = geometry.to_view(point_x, point_y, point_z)
+        outline_sq = (first / semi_a_outline) ** 2 + (second / geometry.semi_b) ** 2
+        hit = miss_sq <= 1.0
+        # A miss moves out along the outline to its closest approach's normalized distance.
+        out = np.where(
+            hit, 1.0, np.sqrt(miss_sq / np.maximum(outline_sq, np.finfo(np.float64).tiny))
+        )
+        v_eff[rows] = first * out
+        u_eff[rows] = second * out
+        dist_sq[rows] = np.where(hit, outline_sq, miss_sq)
+    return v_eff, u_eff, dist_sq
+
+
+def view_project(
+    view: BodyView,
+    first: NDArrayFloatType,
+    second: NDArrayFloatType,
+    toward: NDArrayFloatType,
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """Project points of the body's frame to pixel offsets from the body's center.
+
+    The frame is the one :func:`view_sight` uses with no in-plane rotation: the first
+    axis along ``v`` and the second along ``u`` where the body's center is on the
+    optical axis, and the third toward the camera.
+
+    Parameters:
+        view: The camera.
+        first: The points' coordinates along the first axis, in pixels.
+        second: The coordinates along the second axis.
+        toward: The coordinates toward the camera.
+
+    Returns:
+        ``(dv, du)``: where each point lands, relative to the body's center in the image.
+    """
+    e1, e2, third = _view_axes(view, 1.0, 0.0)
+    cam_u = -third[0] * view.focal + first * e1[0] + second * e2[0] + toward * third[0]
+    cam_v = -third[1] * view.focal + first * e1[1] + second * e2[1] + toward * third[1]
+    cam_k = -third[2] * view.focal + first * e1[2] + second * e2[2] + toward * third[2]
+    return (
+        view.focal * cam_v / cam_k - view.axis_dv,
+        view.focal * cam_u / cam_k - view.axis_du,
+    )

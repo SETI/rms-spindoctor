@@ -58,6 +58,7 @@ __all__ = [
     'RingWave',
     'band_outer_orbit',
     'ring_feature_layout',
+    'ring_system_reach_px',
 ]
 
 WAVE_UNDERFLOW_DAMPINGS: float = 750.0
@@ -435,3 +436,32 @@ def band_outer_orbit(
     if layout.width is None:
         return None
     return orbit.widened(layout.width)
+
+
+def ring_system_reach_px(
+    features: tuple[IdealizedRingFeatureEntry, ...], *, km_per_pixel: float
+) -> float:
+    """How far a ring system's farthest edge lies from its center, in ring-plane pixels.
+
+    The reach of a feature is the apocenter of its orbit, or of its band's outer edge.
+    The orbit's modes and the layout's outward reach are left out, so the figure is the
+    radius of the farthest edge as the catalog states it.
+
+    Parameters:
+        features: The ring system's features.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+
+    Returns:
+        The largest apocenter, or 0 for a system without a feature.
+    """
+    reach = 0.0
+    for feature in features:
+        orbit = ring_orbit(feature.orbit, km_per_pixel=km_per_pixel)
+        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+        outer = band_outer_orbit(
+            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda orbit: orbit
+        )
+        for edge in (orbit, outer):
+            if edge is not None:
+                reach = max(reach, edge.a + edge.ae)
+    return reach

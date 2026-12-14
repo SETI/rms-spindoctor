@@ -79,7 +79,14 @@ from spindoctor.sim.scene.truth_body import (
     LitBody,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
-from spindoctor.sim.shared.ellipsoid import outline_half_extents
+from spindoctor.sim.shared.body_view import (
+    BodyView,
+    CameraProjection,
+    perspective_reach_px,
+    uses_perspective,
+)
+from spindoctor.sim.shared.ellipsoid import outline_half_extents, supersampling_scale
+from spindoctor.sim.shared.mesh import mesh_projected_reach_px
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -89,6 +96,7 @@ __all__ = [
     'ROUGHNESS_NODE_SPACING_PX',
     'ROUGHNESS_REACH_SIGMAS',
     'clear_ellipsoid_shape_caches',
+    'perspective_view',
     'render_single_body',
     'resolve_scene_body',
     'roughness_nodes',
@@ -173,6 +181,67 @@ def scaled_body(
         range_km=range_km,
         anti_aliasing=0.0 if preview else value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING),
     )
+
+
+def perspective_view(
+    body: LitBody,
+    *,
+    mode: CameraProjection,
+    focal_px: float,
+    axis_dv: float,
+    axis_du: float,
+    grid: RenderGrid,
+) -> BodyView | None:
+    """The camera that sees a body, or None when the body is drawn orthographically.
+
+    ``mode`` decides outright for ``perspective`` and ``orthographic``.  ``auto`` draws the
+    body in perspective when the closed-form bound on the gap between the two views, times
+    the safety factor, reaches half of a fine pixel of the body's drawing (see
+    :func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The bound's reach is the
+    body's largest extent: its semi-axes, its haze layer's outer edge, or its mesh's
+    farthest vertex.  The drawing's fine pixel is the anti-aliasing supersample of the
+    detector grid, or the render grid's own pixel when the render grid is finer.
+
+    Parameters:
+        body: The body, lit and on the render grid.
+        mode: The scene's camera projection.
+        focal_px: The camera's focal length, in render-grid pixels.
+        axis_dv: The body center's v minus the optical axis's v, in render-grid pixels.
+        axis_du: The body center's u minus the optical axis's u, in render-grid pixels.
+        grid: The render grid.
+
+    Returns:
+        The view, in render-grid pixels, or None for the orthographic view.
+    """
+    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    reach = max(semi_a_px, semi_b_px, semi_c_px)
+    if body.shape_model == 'polyhedral_mesh':
+        reach = mesh_projected_reach_px((semi_a_px, semi_b_px, semi_c_px), body.mesh_spec())
+    else:
+        atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
+        if atmosphere_spec is not None:
+            reach = max(
+                reach,
+                *halo_reach(
+                    atmosphere_spec,
+                    semi_a=semi_a_px,
+                    semi_b=semi_b_px,
+                    semi_c=semi_c_px,
+                    rotation_z=float(np.radians(value_or(body.rotation_z, 0.0))),
+                    sub_observer_lat=float(np.radians(value_or(body.sub_observer_lat_deg, 0.0))),
+                    phase_angle=float(np.radians(body.phase_angle)),
+                ),
+            )
+    anti_aliasing = value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING) if grid.factor == 1 else 0.0
+    if not uses_perspective(
+        mode,
+        reach_px=grid.to_detector(reach),
+        offset_px=grid.to_detector(math.hypot(axis_dv, axis_du)),
+        focal_px=grid.to_detector(focal_px),
+        supersampling=supersampling_scale(anti_aliasing),
+    ):
+        return None
+    return BodyView(focal_px, axis_dv, axis_du)
 
 
 def _reference_center(size_v: int, size_u: int) -> tuple[float, float]:
@@ -477,6 +546,7 @@ class _MeshArguments(TypedDict):
     illumination_angle: float
     phase_angle: float
     anti_aliasing: float
+    view: BodyView | None
 
 
 def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
@@ -488,7 +558,7 @@ def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
 
     Returns:
         The semi-axes, the light's azimuth and the phase angle in radians, and the
-        silhouette's anti-aliasing, as keywords of
+        silhouette's anti-aliasing, and the view, as keywords of
         :func:`~spindoctor.sim.render.bodies.mesh.render_single_mesh_body`.
     """
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
@@ -505,6 +575,7 @@ def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
         anti_aliasing=(
             value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING) if grid.factor == 1 else 0.0
         ),
+        view=body.view,
     )
 
 
@@ -899,6 +970,9 @@ def _ellipsoid_reach(
         )
         reach_v = max(reach_v, halo_v)
         reach_u = max(reach_u, halo_u)
+    if body.view is not None:
+        reach_v = perspective_reach_px(reach_v, body.view)
+        reach_u = perspective_reach_px(reach_u, body.view)
     return reach_v, reach_u
 
 
@@ -1002,6 +1076,7 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
         albedo_texture=albedo_spec_from_block(body.albedo_texture, seed=seeds.albedo_seed),
         disc_texture=disc_texture_spec_from_block(body.disc_texture),
         transits=transit_specs_from_block(body.transits),
+        view=body.view,
     )
 
 
@@ -1051,6 +1126,7 @@ def _apply_body_atmosphere(
         illumination_angle=float(np.radians(body.illumination_angle)),
         phase_angle=float(np.radians(body.phase_angle)),
         silhouette=ellipsoid_render.silhouette,
+        view=body.view,
     )
     return layers.disc, layers.halo
 

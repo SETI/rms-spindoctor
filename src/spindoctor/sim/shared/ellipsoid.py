@@ -23,6 +23,7 @@ from typing import TypeVar, cast
 
 import numpy as np
 
+from spindoctor.sim.shared.body_view import BodyView, view_sight
 from spindoctor.sim.shared.inplace import result_array
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -507,6 +508,34 @@ def _arrays_of_one_kind(components: tuple[NDArrayFloatType, ...]) -> bool:
     )
 
 
+def _outline_distance_sq(
+    v_rot: NDArrayFloatType, u_rot: NDArrayFloatType, semi_a_outline: float, semi_b: float
+) -> NDArrayFloatType:
+    """The squared normalized distance of each pixel from the outline's center.
+
+    The projected outline is the ellipse ``(v_rot/a_outline)^2 + (u_rot/b)^2 = 1``.  The
+    second term is built in place a strip of rows at a time, which gives the same bits as
+    the plain expression with no grid-sized temporary.
+
+    Parameters:
+        v_rot: Each pixel's coordinate along the rotated first axis, in pixels.
+        u_rot: Each pixel's coordinate along the rotated second axis, in pixels.
+        semi_a_outline: The outline's semi-axis along the first axis.
+        semi_b: The outline's semi-axis along the second axis.
+
+    Returns:
+        The squared distance, 1 on the outline.
+    """
+    ellipse_dist_sq = v_rot / semi_a_outline
+    np.square(ellipse_dist_sq, out=ellipse_dist_sq)
+    for start in range(0, v_rot.shape[0], _STRIP_ROWS):
+        rows = slice(start, start + _STRIP_ROWS)
+        across = u_rot[rows] / semi_b
+        np.square(across, out=across)
+        ellipse_dist_sq[rows] += across
+    return ellipse_dist_sq
+
+
 def project_ellipsoid(
     size: tuple[int, int],
     center: tuple[float, float],
@@ -517,6 +546,7 @@ def project_ellipsoid(
     rotation_z: float = 0.0,
     sub_observer_lat: float = 0.0,
     anti_aliasing: float = 0.0,
+    view: BodyView | None = None,
 ) -> EllipsoidProjection:
     """Project an ellipsoid onto a pixel grid.
 
@@ -545,6 +575,11 @@ def project_ellipsoid(
         anti_aliasing: Anti-aliasing amount in [0, 1].  Above 0 the grid is
             supersampled by ``int(1 + 3 * anti_aliasing)`` along each axis, up to 4;
             at 0 it is the ``size`` grid itself.
+        view: The pinhole camera that sees the body, in the ``size`` grid's pixels, or
+            None for the orthographic view, which is the camera at an infinite
+            distance.  A view replaces ``v_rot``, ``u_rot``, and ``ellipse_dist_sq``
+            with the coordinates :func:`view_sight` gives, so every reader of the
+            projection sees the surface the camera sees.
 
     Returns:
         The :class:`EllipsoidProjection` on the supersampled grid.
@@ -572,19 +607,21 @@ def project_ellipsoid(
     # Apply rotation_z (in-plane rotation around z-axis, clockwise)
     cos_rz = float(np.cos(rotation_z))
     sin_rz = float(np.sin(rotation_z))
-    v_rot = (v_axis * cos_rz)[:, np.newaxis] - (u_axis * sin_rz)[np.newaxis, :]
-    u_rot = (v_axis * sin_rz)[:, np.newaxis] + (u_axis * cos_rz)[np.newaxis, :]
-
-    # The projected outline is the ellipse (v_rot/a_outline)^2 + (u_rot/b)^2 = 1.
-    # Built in place, the second term a strip of rows at a time, which gives the same
-    # bits as the plain expression with no grid-sized temporary.
-    ellipse_dist_sq = v_rot / semi_a_outline
-    np.square(ellipse_dist_sq, out=ellipse_dist_sq)
-    for start in range(0, shape[0], _STRIP_ROWS):
-        rows = slice(start, start + _STRIP_ROWS)
-        across = u_rot[rows] / semi_b
-        np.square(across, out=across)
-        ellipse_dist_sq[rows] += across
+    cos_lat = float(np.cos(sub_observer_lat))
+    sin_lat = float(np.sin(sub_observer_lat))
+    if view is not None:
+        v_rot, u_rot, ellipse_dist_sq = view_sight(
+            v_axis,
+            u_axis,
+            view=view.scaled(aa_scale),
+            geometry=EllipsoidGeometry(semi_a, semi_b, semi_c, cos_lat, sin_lat),
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
+        )
+    else:
+        v_rot = (v_axis * cos_rz)[:, np.newaxis] - (u_axis * sin_rz)[np.newaxis, :]
+        u_rot = (v_axis * sin_rz)[:, np.newaxis] + (u_axis * cos_rz)[np.newaxis, :]
+        ellipse_dist_sq = _outline_distance_sq(v_rot, u_rot, semi_a_outline, semi_b)
 
     return EllipsoidProjection(
         aa_scale=aa_scale,
@@ -595,8 +632,8 @@ def project_ellipsoid(
         semi_a_outline=semi_a_outline,
         cos_rz=cos_rz,
         sin_rz=sin_rz,
-        cos_lat=float(np.cos(sub_observer_lat)),
-        sin_lat=float(np.sin(sub_observer_lat)),
+        cos_lat=cos_lat,
+        sin_lat=sin_lat,
         v_coords=np.broadcast_to(v_axis[:, np.newaxis], shape),
         u_coords=np.broadcast_to(u_axis[np.newaxis, :], shape),
         v_rot=v_rot,
