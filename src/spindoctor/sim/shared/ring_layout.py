@@ -459,7 +459,7 @@ def ring_system_reach_px(
         orbit = ring_orbit(feature.orbit, km_per_pixel=km_per_pixel)
         layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
         outer = band_outer_orbit(
-            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda orbit: orbit
+            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda edge: edge
         )
         for edge in (orbit, outer):
             if edge is not None:

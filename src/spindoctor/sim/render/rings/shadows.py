@@ -426,8 +426,8 @@ def spheroid_sky_points(
     Parameters:
         dv: Pixel offsets from the planet's center along ``v``.
         du: The same pixels' offsets along ``u``.
-        projection: The view in which the planet is drawn, with the planet's center at the ring
-            center.
+        projection: The view in which the planet is drawn, with the planet's center at
+            the ring center.
         planet: The planet, in the unit of the offsets.
 
     Returns:

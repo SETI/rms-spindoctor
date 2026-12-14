@@ -5146,6 +5146,36 @@ losses, the fixed pattern, and the artifact-mode activations stay on ``random_se
 (see :ref:`sim-stage-pipeline`). ``offset_rotation_deg`` turns everything in the field
 of view about the boresight, as :ref:`the planted roll <sim-planted-roll>` describes.
 
+.. _sim-camera-projection:
+
+The camera projection
+---------------------
+
+The scene's ``camera_projection`` is ``auto`` (the default), ``perspective``, or
+``orthographic``. It decides the drawing of every body, haze layer, mesh, and ring system
+alike. An object in perspective is seen by a pinhole camera that stands one focal length
+from its center. The focal length is the reciprocal of the frame's angular pixel scale,
+in pixels. An object in the orthographic view is drawn about its own center, as a camera
+infinitely far away draws it.
+
+Under ``auto`` each object is drawn in perspective when 1.6 times its gap bound reaches
+the cutoff. The gap bound is the closed-form estimate
+``R * (tan(theta)**2 + R / (2 * focal))`` of how far the perspective view moves the
+object's drawing from the orthographic one, in pixels. Here ``R`` is the object's largest
+reach, and ``theta`` is the angle of the object's center off the optical axis. The cutoff
+is half of a fine pixel. A fine pixel is one pixel of the supersampled grid on which the
+object's edge is drawn, a quarter of a detector pixel along each axis at the default
+anti-aliasing. A ring system without ``range_km`` is always drawn orthographically in
+ring-plane pixels. A scene that asks for ``orthographic`` draws a ring system with
+``range_km`` orthographically as well.
+
+The navigator's predicted outline of a simulated body is drawn through the same view.
+The observation supplies the focal length from the frame's plate scale, as a real frame
+does. The body's entry in the navigator's view applies the same ``auto`` rule. The mesh
+body model, the occluders of other bodies, and the haze model's contaminant boxes all
+take that view. The navigator's view omits a body's atmosphere. The ``auto`` rule in that
+view counts the body alone.
+
 .. _sim-body-params:
 
 Body parameters
@@ -5294,42 +5324,26 @@ sides project through the same view
 (:class:`~spindoctor.sim.shared.ring_projection.RingProjection`), so predicted
 edges land in projected positions by construction.
 
-The scene's ``camera_projection`` is ``auto``, ``perspective``, or ``orthographic``. It
-decides the drawing of every body, haze layer, mesh, and ring system alike. Under ``auto``
-each object is drawn in perspective when 1.6 times the closed-form gap ``R * (tan(theta)**2 +
-R / (2 * focal))`` between the two views reaches half of a fine pixel of its drawing. Here
-``R`` is the object's largest reach, ``theta`` is the angle of its center off the optical
-axis, and the fine pixel is the anti-aliasing supersample. A body in perspective is seen by
-a pinhole camera one focal length from its center. A ring system without ``range_km`` is
-always drawn orthographically. A scene that asks for ``orthographic`` draws a ring system
-with ``range_km`` orthographically as well.
-
-The navigator's predicted outline of a simulated body is drawn through the same view. The
-observation supplies the focal length from the frame's plate scale, as a real frame does,
-and the body's entry in the navigator's view applies the same rule. The mesh body model, the
-occluders of other bodies, and the haze model's contaminant boxes all take that view. The
-navigator's view omits a body's atmosphere.  The rule there counts the body alone.
-
-A ring system with ``range_km`` that is drawn in perspective is seen by a pinhole camera at that range, with
-its optical axis through the frame center and a focal length of ``1 / rad_per_px`` pixels,
-where ``rad_per_px`` is the frame's angular pixel scale, equal to ``km_per_pixel / range_km``
-for the system's km per pixel. A ring system without ``range_km`` is drawn orthographically:
-every line of sight is parallel, as from a camera infinitely far away, with one center, one
-opening angle, and one scale for the whole frame, and ``|B| = 90`` draws sky-plane circles.
-B is the
-opening angle at the ring center, and the line of sight to the ring center passes
-through ``center_v`` and ``center_u``. Each pixel maps to the ring plane where its
-line of sight crosses the plane. In a perspective view, concentric circles project as
-ellipses that are not concentric, the near side of the ring larger than the far side, and the
-radial scale changes across the frame; a pixel whose line of sight passes above the
-plane's horizon shows only the background, and the predicted edges stay below it.
-A moonlet behind the camera is not drawn. A camera roll turns the line of sight to
-the ring center with the frame, and the planted offset and an ephemeris parallax
-move the drawn system as they move every other object, so the system predicted by
-the navigator and the one drawn differ by the planted pointing alone, when the
-orbits are free of inclination modes, which the navigator leaves out, and of a
-planted orbit error. The camera's
-lens distortion is drawn by the optics stage, apart from the projection.
+A ring system that is drawn in perspective is seen by a pinhole camera at its
+``range_km``, with its optical axis through the frame center and a focal length of
+``1 / rad_per_px`` pixels. Here ``rad_per_px`` is the frame's angular pixel scale, equal
+to ``km_per_pixel / range_km`` for the system's km per pixel.
+:ref:`sim-camera-projection` gives the rule that chooses the view. A ring system without
+``range_km`` is drawn orthographically. Every line of sight is parallel, as from a camera
+infinitely far away. The frame has one center, one opening angle, and one scale. A system
+with ``|B| = 90`` draws sky-plane circles. B is the opening angle at the ring center. The
+line of sight to the ring center passes through ``center_v`` and ``center_u``. Each pixel
+maps to the ring plane where its line of sight crosses the plane. In a perspective view,
+concentric circles project as ellipses that are not concentric. The near side of the
+ring is larger than the far side, and the radial scale changes across the frame. A pixel
+whose line of sight passes above the plane's horizon shows only the background. The
+predicted edges stay below it. A moonlet behind the camera is not drawn. A camera roll
+turns the line of sight to the ring center with the frame. The planted offset and an
+ephemeris parallax move the drawn system as they move every other object. The system
+predicted by the navigator and the one drawn therefore differ by the planted pointing
+alone, when the orbits are free of inclination modes and of a planted orbit error. The
+navigator leaves inclination modes out. The camera's lens distortion is drawn by the
+optics stage, apart from the projection.
 
 The perspective view is written in the simulator and tested against the ring
 geometry that oops computes for a real frame; the measured agreement is in the
