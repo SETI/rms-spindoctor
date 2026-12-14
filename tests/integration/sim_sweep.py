@@ -68,7 +68,7 @@ def _make_sweep_draws() -> tuple[SweepDraw, ...]:
 
 
 SWEEP_DRAWS: tuple[SweepDraw, ...] = _make_sweep_draws()
-"""The 24 draws a sweep is measured on, the set the truth checks of ``sim_truth`` use.
+"""The 24 draws that a sweep is measured on, the set that the truth checks of ``sim_truth`` use.
 
 The committed draw, then ``random_seed`` 101, 202, ..., 1515, then ``noise_seed`` 2101,
 2202, ..., 2808.  The ``noise_seed`` range does not overlap the ``random_seed`` values,

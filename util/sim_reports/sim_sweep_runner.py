@@ -16,7 +16,7 @@ collection of images behind a response curve can be inspected by eye.  Pass
 without running navigation or writing JSON/figures.
 
 Pass ``--draws RECORD`` to measure instead: every raw offset sweep (the fine and wide
-sweeps of each technique, not the calibrated one) is navigated on each of the 24 draws of
+sweeps of each technique; the calibrated sweep is left out) is navigated on each of the 24 draws of
 ``tests.integration.sim_sweep.SWEEP_DRAWS``, and RECORD receives the error of every step on
 every draw, with the commit and whether the working tree had changes.  The record is the
 input of ``python -m util.sim_reports.sweep_accuracy``.  ``--workers N`` spreads the

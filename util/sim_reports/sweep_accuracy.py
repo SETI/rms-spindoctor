@@ -135,7 +135,7 @@ def draw_statistics(errors: tuple[float | None, ...]) -> DrawStatistics:
     """
     present = [e for e in errors if e is not None]
     if not present:
-        raise ValueError('every step lacks an offset, so there is no error statistic')
+        raise ValueError('every step lacks an offset to give an error statistic')
     return DrawStatistics(
         median=statistics.median(present), worst=max(present), missing=len(errors) - len(present)
     )

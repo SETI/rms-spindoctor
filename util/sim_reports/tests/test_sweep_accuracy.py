@@ -51,7 +51,7 @@ def test_draw_statistics_are_the_median_and_largest_of_the_present_errors() -> N
 
 
 def test_draw_statistics_of_a_sweep_with_no_offsets_is_refused() -> None:
-    """A draw in which every step lacks an offset has no statistic."""
+    """A draw in which every step lacks an offset is refused."""
     with pytest.raises(ValueError, match='every step lacks an offset'):
         sweep_accuracy.draw_statistics((None, None))
 
