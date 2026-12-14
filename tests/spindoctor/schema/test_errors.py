@@ -422,3 +422,9 @@ def test_an_issue_without_a_rule_reads_nothing_and_prints_unchanged() -> None:
     issue = parse_error(Aliases, {'int_': 'a'}).issues[0]
     assert issue.reads == ()
     assert str(issue) == "test.yaml: int_: expected an integer, got str 'a'"
+
+
+def test_an_unknown_keys_issue_keeps_each_key_path() -> None:
+    """An unknown keys line groups the keys under their mapping.  The issue keeps each path."""
+    raw = {**OUTER, 'inner': {'low': 0.0, 'high': 1.0, 'mid': 0.5, 'avg': 0.5}}
+    assert parse_error(Outer, raw).issues[0].reads == ('inner.mid', 'inner.avg')

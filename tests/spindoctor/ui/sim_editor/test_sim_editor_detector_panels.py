@@ -24,7 +24,7 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import Noise
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.detector import noise_effective_values
+from spindoctor.ui.sim_editor.detector import noise_effective_values, noise_unused_keys
 from spindoctor.ui.sim_editor.field_row import refusal_reasons
 
 
@@ -658,3 +658,14 @@ def test_an_unrelated_refusal_keeps_the_noise_keys_the_chain_ignores_grayed(mode
         }
     )
     assert not row.label.isEnabled()
+
+
+def test_a_refused_scene_classifies_the_noise_keys_by_its_detector_model(
+    model: Any,
+) -> None:
+    """A detector model changed to vidicon frees the vidicon noise keys under an unrelated
+    refusal."""
+    scene = {**_COISS_NAC, 'size_v': -1, 'detector': {'detector_model': 'vidicon'}}
+    reasons = noise_unused_keys(scene)
+    assert reasons is not None
+    assert 'vidicon.read_noise_line_dn' not in reasons

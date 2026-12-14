@@ -85,6 +85,8 @@ class BlockControls(QWidget):
             row's check box alone.
         keys: The block's keys that get controls, in the order of their rows, or None for
             every key in the order the block declares them.
+        prefix: The block's path in the scene with a trailing dot, such as
+            ``'optics.psf.'``, shown in the tooltips.  Empty for a block at the top level.
     """
 
     #: Emitted when the operator edits any key of the block.
@@ -97,6 +99,7 @@ class BlockControls(QWidget):
         choice_keys: Collection[str] = (),
         flag_keys: Collection[str] = (),
         keys: Collection[str] | None = None,
+        prefix: str = '',
     ) -> None:
         """Build a row per scalar field, a nested group per typed-block field, and an
         entry list per field that holds a list of typed blocks."""
@@ -133,7 +136,7 @@ class BlockControls(QWidget):
                     control = dataclasses.replace(control, kind='choice', choices=())
                 elif key in flag_keys:
                     control = dataclasses.replace(control, kind='flag')
-                row = FieldRow(control)
+                row = FieldRow(dataclasses.replace(control, path=f'{prefix}{key}'))
                 row.edited.connect(self.edited)
                 self.rows[key] = row
                 form.addRow(row.label, row)
@@ -143,20 +146,25 @@ class BlockControls(QWidget):
             if entry is None and inner is None:
                 exceptions.append(key)
                 continue
-            tip = describe_key(editor_label(item), key, declaration_of(item).description)
+            tip = describe_key(
+                editor_label(item), f'{prefix}{key}', declaration_of(item).description
+            )
             group = QGroupBox(editor_label(item))
             group.setToolTip(tip)
             if entry is not None:
-                entries = EntryList(entry)
+                entries = EntryList(entry, prefix=f'{prefix}{key}')
                 entries.edited.connect(self.edited)
                 self.lists[key] = entries
                 QVBoxLayout(group).addWidget(entries)
+                self._groups[key] = group
+                self._group_tips[key] = tip
                 form.addRow(group)
                 continue
             controls = BlockControls(
                 typing.cast(type, inner),
                 choice_keys=_inner_paths(choice_keys, key),
                 flag_keys=_inner_paths(flag_keys, key),
+                prefix=f'{prefix}{key}.',
             )
             controls.edited.connect(self.edited)
             self.nested[key] = controls
@@ -265,6 +273,7 @@ class BlockControls(QWidget):
     def set_choices(
         self,
         choices: Mapping[str, Sequence[Any]],
+        *,
         unusable: Mapping[str, Mapping[Any, str]] | None = None,
     ) -> None:
         """Offer each choice key the camera's values.
@@ -276,7 +285,7 @@ class BlockControls(QWidget):
         """
         rows = self.all_rows()
         for path, values in choices.items():
-            rows[path].set_choices(values, (unusable or {}).get(path))
+            rows[path].set_choices(values, unusable=(unusable or {}).get(path))
 
     def mark_refused(self, reasons: Mapping[str, str]) -> None:
         """Mark each row and list entry that the validator refuses, and clear the rest.
@@ -302,6 +311,12 @@ class BlockControls(QWidget):
                 self._group_tips[key] if reason is None else f'{REFUSAL_PREFIX}{reason}'
             )
         for key, entries in self.lists.items():
+            reason = reasons.get(key)
+            group = self._groups[key]
+            group.setStyleSheet('' if reason is None else 'QGroupBox { color: #c62828; }')
+            group.setToolTip(
+                self._group_tips[key] if reason is None else f'{REFUSAL_PREFIX}{reason}'
+            )
             entries.mark_refused(key, reasons)
 
     def show_unavailable(self, reasons: Mapping[str, str]) -> None:
@@ -355,15 +370,17 @@ class EntryList(QWidget):
 
     Parameters:
         entry: The typed block of one entry.
+        prefix: The list's path in the scene, shown in the tooltips of each entry's keys.
     """
 
     #: Emitted when the operator adds, removes, or edits an entry.
     edited = pyqtSignal()
 
-    def __init__(self, entry: type) -> None:
+    def __init__(self, entry: type, *, prefix: str = '') -> None:
         """Build the empty list and its add button."""
         super().__init__()
         self._entry = entry
+        self._prefix = prefix
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self._entries_layout = QVBoxLayout()
@@ -371,6 +388,11 @@ class EntryList(QWidget):
         self.add_button = QPushButton('Add entry')
         self.add_button.clicked.connect(self._on_add)
         layout.addWidget(self.add_button)
+        #: The button that leaves the whole list out of the scene, enabled while the
+        #: scene carries the list, even an empty one.
+        self.remove_list_button = QPushButton('Remove list')
+        self.remove_list_button.clicked.connect(self._on_remove_list)
+        layout.addWidget(self.remove_list_button)
         # Each entry's group and controls, in list order.
         self._groups: list[QGroupBox] = []
         #: Each entry's controls, in list order.
@@ -382,6 +404,19 @@ class EntryList(QWidget):
         #: The values of an entry that the add button appends, or None for an entry with
         #: every key unset; a panel sets them for an entry that needs a key to be valid.
         self.new_entry: Mapping[str, Any] | None = None
+        self._sync_remove_list()
+
+    def _sync_remove_list(self) -> None:
+        """Enable the list's removal button while the scene carries the list."""
+        self.remove_list_button.setEnabled(self.entries() is not None)
+
+    def _on_remove_list(self) -> None:
+        """Leave the whole list, with every entry, out of the scene."""
+        while self._groups:
+            self._remove_at(len(self._groups) - 1, renumber=False)
+        self._kept_empty = False
+        self._sync_remove_list()
+        self.edited.emit()
 
     def load(self, entries: Sequence[Any] | None) -> None:
         """Show a scene's entries, replacing the ones shown.
@@ -394,6 +429,7 @@ class EntryList(QWidget):
         self._kept_empty = entries is not None
         for entry in entries or ():
             self._append(entry if isinstance(entry, Mapping) else None)
+        self._sync_remove_list()
 
     def entries(self) -> list[dict[str, Any]] | None:
         """The list the entries describe, or None when the scene leaves it out."""
@@ -403,7 +439,7 @@ class EntryList(QWidget):
 
     def _append(self, values: Mapping[str, Any] | None) -> None:
         """Add an entry showing ``values`` at the end of the list."""
-        controls = BlockControls(self._entry)
+        controls = BlockControls(self._entry, prefix=f'{self._prefix}[].')
         controls.load(values)
         controls.edited.connect(self.edited)
         group = QGroupBox()
@@ -417,6 +453,7 @@ class EntryList(QWidget):
         self.entry_controls.append(controls)
         self.remove_buttons.append(remove)
         group.setTitle(f'Entry {len(self._groups)}')
+        self._sync_remove_list()
 
     def _remove_at(self, index: int, *, renumber: bool = True) -> None:
         """Remove and delete the entry at ``index``.
@@ -461,4 +498,5 @@ class EntryList(QWidget):
         """Remove an entry; removing the last one leaves the list out of the scene."""
         self._remove_at(self._groups.index(group))
         self._kept_empty = False
+        self._sync_remove_list()
         self.edited.emit()

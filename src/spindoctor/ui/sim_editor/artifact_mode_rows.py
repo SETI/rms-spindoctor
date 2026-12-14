@@ -52,7 +52,7 @@ class ModePanel:
         self.group.setCheckable(True)
         self.group.setChecked(False)
         #: The generated rows of the mode's parameters.
-        self.controls = BlockControls(mode.params_type)
+        self.controls = BlockControls(mode.params_type, prefix=f'artifacts.{mode.name}.')
         QVBoxLayout(self.group).addWidget(self.controls)
         # Why the scene cannot use the mode, or None when it can.
         self._reason: str | None = None

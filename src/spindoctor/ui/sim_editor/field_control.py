@@ -170,6 +170,7 @@ class FieldControl:
             kind, range, decimals, and step are given by item_kind and the fields
             above; 0 for any other control.
         item_kind: The kind of each item of a list control, float or int.
+        path: The key's full path in the scene, shown in the tooltip.  The key when empty.
     """
 
     key: str
@@ -183,6 +184,7 @@ class FieldControl:
     step: float | None = None
     length: int = 0
     item_kind: ControlKind = 'float'
+    path: str = ''
 
     @property
     def absent_text(self) -> str:
@@ -204,7 +206,8 @@ class FieldControl:
             ending = 'The scene must set this key.'
         else:
             ending = f'When the scene leaves this key out, it gets {self.absent_text}.'
-        return f'{describe_key(self.label, self.key, self.declaration.description)}\n\n{ending}'
+        head = describe_key(self.label, self.path or self.key, self.declaration.description)
+        return f'{head}\n\n{ending}'
 
     @property
     def fallback(self) -> Any:

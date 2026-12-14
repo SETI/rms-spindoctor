@@ -30,6 +30,7 @@ from spindoctor.sim.instruments.resolvers import (
     cataloged_filters,
     default_downlink_table_name,
     downlink_table_names,
+    resolve_data_units,
     resolve_detector_defaults,
     resolve_detector_model,
 )
@@ -136,17 +137,23 @@ def noise_unused_keys(scene: Mapping[str, Any]) -> dict[str, str] | None:
         scene: A scene mapping.
 
     Returns:
-        The reason for each key path, or None when validation refuses the scene, since the
-        detector chain is then unknown.
+        The reason for each key path, or None when the scene's camera or detector model
+        cannot be resolved, since the detector chain is then unknown.  Another rule's
+        refusal of the scene does not matter.
     """
-    resolved = _resolved(scene)
-    if resolved is None:
+    block = scene.get('detector')
+    instrument = scene.get('instrument')
+    try:
+        chain = resolve_detector_model(instrument, block if isinstance(block, Mapping) else None)
+        data_units = resolve_data_units(instrument)
+    except ValueError:
         return None
-    chain = resolved[1].detector_model
-    read = NOISE_KEYS_READ[chain]
+    read = NOISE_KEYS_READ.get(chain)
+    if read is None:
+        return None
     reason = f'This scene uses the {chain} detector model. That model ignores this key.'
     reasons = {path: reason for path in _NOISE_PATHS if path not in read}
-    if resolved[1].data_units == 'raw_dn':
+    if data_units == 'raw_dn':
         raw_reason = 'The simulator applies this residual only to a calibrated frame.'
         for path in _CALIBRATION_RESIDUALS:
             reasons.setdefault(path, raw_reason)

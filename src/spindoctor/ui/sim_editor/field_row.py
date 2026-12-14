@@ -216,6 +216,10 @@ class FieldRow(QWidget):
         self._choice_reasons: Mapping[Any, str] = {}
         # Whether the box is checked and the row waits for the operator to type a value.
         self._awaiting = False
+        # Whether the text last typed into the waiting number control was refused.
+        self._typed_refused = False
+        # The value that a number control showed when the row last drew it.
+        self._displayed: float | None = None
         #: Called as the operator checks the box, before the row takes the renderer's
         #: value, so the owning panel can bring that value up to date.
         self.before_set: Callable[[], None] | None = None
@@ -232,7 +236,9 @@ class FieldRow(QWidget):
             editor.hide()
         elif control.kind == 'bool':
             editor = QCheckBox('on')
-            editor.toggled.connect(self._on_value_edited)
+            # The first click on a blank box turns its partly checked state to checked.
+            # That is not a change of its Boolean value, and ``toggled`` is silent.
+            editor.stateChanged.connect(self._on_value_edited)
         elif control.kind == 'choice':
             editor = QComboBox()
             editor.addItems([str(choice) for choice in self._choices])
@@ -275,7 +281,8 @@ class FieldRow(QWidget):
         editor = self.editor
         if not self._awaiting or not isinstance(editor, QSpinBox | QDoubleSpinBox):
             return
-        if editor.validate(text, 0)[0] == QValidator.State.Acceptable:
+        self._typed_refused = editor.validate(text, 0)[0] != QValidator.State.Acceptable
+        if not self._typed_refused:
             self._on_value_edited()
 
     def is_set(self) -> bool:
@@ -353,6 +360,9 @@ class FieldRow(QWidget):
                 editor.clear()
         else:
             editor.setValue(float(value))
+            # The control rounds and clamps in its own way.  Its value is the one to
+            # compare an edit with.
+            self._displayed = editor.value()
         editor.blockSignals(False)
 
     def _drop_unselected_extras(self, *, keep_current: bool = True) -> None:
@@ -557,7 +567,7 @@ class FieldRow(QWidget):
                 item.setToolTip(reason or '')
 
     def set_choices(
-        self, choices: Sequence[Any], unusable: Mapping[Any, str] | None = None
+        self, choices: Sequence[Any], *, unusable: Mapping[Any, str] | None = None
     ) -> None:
         """Offer ``choices`` in a choice control, keeping the value that it shows.
 
@@ -618,6 +628,7 @@ class FieldRow(QWidget):
                 # Only the renderer knows the value and the scene is refused: the box is
                 # checked and the operator types the value.
                 self._awaiting = True
+                self._typed_refused = False
                 self._loaded = None
                 # The refusal arrived while the box was already checked, so the
                 # earlier renderer value is still drawn.
@@ -651,14 +662,15 @@ class FieldRow(QWidget):
         self._refresh_state()
         self.edited.emit()
 
-    @staticmethod
-    def _loaded_display(editor: QDoubleSpinBox, value: float) -> float:
-        """The value that ``editor`` shows after it loads ``value``."""
-        return min(max(round(value, editor.decimals()), editor.minimum()), editor.maximum())
-
     def _on_value_edited(self, *_args: Any) -> None:
         """Pass an edit of a set key on, which replaces the value loaded for it."""
         if not self.is_set():
+            return
+        if self._awaiting and self._typed_refused:
+            # Return on a refused entry makes Qt restore the earlier number and report it
+            # as a change.  The row keeps waiting for a number that the control accepts.
+            self._typed_refused = False
+            self._show_blank()
             return
         if self._awaiting and isinstance(self.editor, ListBox) and not self.editor.is_complete():
             # A list stays pending until every blank item has its own input, since
@@ -667,10 +679,15 @@ class FieldRow(QWidget):
         self._awaiting = False
         self._drop_unselected_extras()
         editor = self.editor
+        if isinstance(editor, QCheckBox) and editor.isTristate():
+            # The blank box has made its choice.  The next click sets false.
+            editor.blockSignals(True)
+            editor.setTristate(False)
+            editor.blockSignals(False)
         if (
             isinstance(editor, QDoubleSpinBox)
             and isinstance(self._loaded, float | int)
-            and editor.value() == self._loaded_display(editor, float(self._loaded))
+            and editor.value() == self._displayed
         ):
             # Return pressed without a change re-emits the value, which must not
             # replace the loaded digits that the control rounds or clamps.

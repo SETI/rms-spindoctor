@@ -287,7 +287,7 @@ class RingFeaturePanel:
 
     def _add_group(self, layout: QVBoxLayout, block: type, keys: tuple[str, ...]) -> None:
         """Add the generated controls of ``keys`` of a typed block to a page."""
-        controls = BlockControls(block, keys=keys)
+        controls = BlockControls(block, keys=keys, prefix=f'ring_system.features[{self.index}].')
         controls.edited.connect(self._on_edited)
         self.groups.append((keys, controls))
         layout.addWidget(controls)
@@ -475,7 +475,9 @@ class RingSystemPanel(BlockPanel):
     def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
         """A row or group for every key of the ring system but its features, with the
         planet offered from the scene's bodies."""
-        return BlockControls(block, keys=_SYSTEM_KEYS, choice_keys=self._choices.keys())
+        return BlockControls(
+            block, keys=_SYSTEM_KEYS, choice_keys=self._choices.keys(), prefix='ring_system.'
+        )
 
     def _concerns(self, path: str) -> bool:
         """Whether a refused key path lies in the ring system outside its features."""

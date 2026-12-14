@@ -17,7 +17,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 try:
     from PyQt6.QtCore import QEvent, Qt
     from PyQt6.QtGui import QFocusEvent, QKeyEvent, QValidator
-    from PyQt6.QtWidgets import QApplication, QComboBox, QDoubleSpinBox, QSpinBox
+    from PyQt6.QtWidgets import QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
@@ -721,7 +721,7 @@ def test_the_refusal_reason_leads_the_tooltip_of_a_blank_row(controls: BlockCont
 def test_checking_a_choice_row_skips_an_unusable_default(qapp: QApplication) -> None:
     """A displayed value that the menu disables is not written when the row is checked."""
     controls = BlockControls(_Block, choice_keys=('count',))
-    controls.set_choices({'count': (2, 4)}, {'count': {2: 'refused'}})
+    controls.set_choices({'count': (2, 4)}, unusable={'count': {2: 'refused'}})
     controls.show_unset({'count': 2})
     controls.rows['count'].set_check.setChecked(True)
     assert controls.block() == {'count': 4}
@@ -730,6 +730,68 @@ def test_checking_a_choice_row_skips_an_unusable_default(qapp: QApplication) -> 
 def test_a_choice_row_with_no_usable_choice_stays_unchecked(qapp: QApplication) -> None:
     """Checking a choice row whose every choice is disabled leaves it unchecked."""
     controls = BlockControls(_Block, choice_keys=('count',))
-    controls.set_choices({'count': (2, 4)}, {'count': {2: 'refused', 4: 'refused'}})
+    controls.set_choices({'count': (2, 4)}, unusable={'count': {2: 'refused', 4: 'refused'}})
     controls.rows['count'].set_check.setChecked(True)
     assert controls.block() == {}
+
+
+def test_a_row_tooltip_gives_the_full_key_path(qapp: QApplication) -> None:
+    """A row built with the path of its block shows the full key path in its tooltip."""
+    controls = BlockControls(_Inner, prefix='optics.psf.')
+    assert 'Key: optics.psf.depth\n' in controls.rows['depth'].label.toolTip()
+
+
+def test_a_list_marked_refused_by_its_own_path(controls: BlockControls) -> None:
+    """A refusal that names the list itself marks the list's group."""
+    controls.load({'items': [{}]})
+    controls.mark_refused({'items': 'not for this body'})
+    assert controls._groups['items'].toolTip() == 'The scene is refused. not for this body'
+
+
+def test_an_empty_loaded_list_can_be_removed(controls: BlockControls) -> None:
+    """The list's removal button leaves a loaded empty list out of the block."""
+    controls.load({'items': []})
+    button = controls.lists['items'].remove_list_button
+    assert button.isEnabled()
+    button.click()
+    assert controls.block() == {}
+
+
+def test_a_list_the_scene_leaves_out_has_nothing_to_remove(controls: BlockControls) -> None:
+    """The list's removal button is disabled while the scene leaves the list out."""
+    controls.load({})
+    assert not controls.lists['items'].remove_list_button.isEnabled()
+
+
+def test_a_refused_entry_of_a_blank_row_waits_for_a_valid_number(controls: BlockControls) -> None:
+    """Return on a lone minus sign leaves a checked blank row unwritten."""
+    controls.show_unset({'scale': 3.0})
+    row = controls.rows['scale']
+    row.before_set = row.show_refused
+    row.set_check.setChecked(True)
+    box = _spin(controls, 'scale')
+    type_number(box, '-')
+    box.valueChanged.emit(3.0)
+    assert controls.block() == {}
+
+
+def test_a_value_the_box_rounds_differently_is_an_edit(qapp: QApplication) -> None:
+    """Typing the number that Python rounds a loaded value to, not the box, is an edit."""
+    controls = BlockControls(_Block)
+    # The box shows 0.625 as 0.63, while Python rounds it to 0.62.
+    controls.load({'rate': 0.625})
+    type_number(_spin(controls, 'rate'), '0.62')
+    assert controls.block() == {'rate': 0.62}
+
+
+def test_the_first_click_on_a_blank_check_box_writes_the_key(qapp: QApplication) -> None:
+    """A blank Boolean row writes true as soon as its partly checked box is clicked."""
+    controls = BlockControls(_Block)
+    controls.show_unset({})
+    row = controls.rows['flag']
+    row.show_refused()
+    row.set_check.setChecked(True)
+    row.before_set = None
+    editor = typing.cast(QCheckBox, row.editor)
+    editor.setCheckState(Qt.CheckState.Checked)
+    assert controls.block() == {'flag': True}

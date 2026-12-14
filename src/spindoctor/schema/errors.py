@@ -90,7 +90,8 @@ class Issue:
             for the file as a whole.
         message: What is wrong.
         reads: The dotted key path of each other key that the problem depends on, when a
-            rule compares keys; empty otherwise.  Not part of the written line.
+            rule compares keys, or of each unknown key that a line groups under its mapping.
+            Empty otherwise.  Not part of the written line.
     """
 
     source: str
@@ -551,7 +552,10 @@ class _Reporter:
         if not any(sources):
             sources = [self.origin(keys) for keys in found.named or [found.keys]]
         label = ', '.join(dict.fromkeys(sources))
-        reads = tuple(format_key_path(self._raw, keys) for keys in found.reads)
+        # An unknown key's line groups the keys under their mapping.  The key paths stay in
+        # the issue so that a caller can find each offending key.
+        located = found.reads or (found.named if found.kind == 'unknown' else [])
+        reads = tuple(format_key_path(self._raw, keys) for keys in located)
         return Issue(label, format_key_path(self._raw, found.keys), message, reads)
 
     def _last_origin(self, paths: Sequence[KeyPath]) -> str:

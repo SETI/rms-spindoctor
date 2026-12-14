@@ -172,7 +172,12 @@ class BlockPanel:
             block: The block's typed dataclass.
             flags: The key paths that are written true or left out.
         """
-        return BlockControls(block, choice_keys=self._choices.keys(), flag_keys=flags)
+        return BlockControls(
+            block,
+            choice_keys=self._choices.keys(),
+            flag_keys=flags,
+            prefix=f'{self.key}.' if self.key else '',
+        )
 
     def _concerns(self, path: str) -> bool:
         """Whether a refused key path lies inside the panel's block."""
@@ -200,7 +205,7 @@ class BlockPanel:
         """List, in each choice key's row, the values the scene's camera offers."""
         self.controls.set_choices(
             {path: source(scene) for path, source in self._choices.items()},
-            self._unusable_choices(scene) if self._unusable_choices else None,
+            unusable=self._unusable_choices(scene) if self._unusable_choices else None,
         )
 
     @property

@@ -105,19 +105,23 @@ def optics_unused_keys(scene: Mapping[str, Any]) -> dict[str, str] | None:
         scene: A scene mapping.
 
     Returns:
-        The reason for each key path, or None when validation refuses the scene.
+        The reason for each key path, or None when the ``optics`` block cannot be read.
+        Another rule's refusal of the scene does not matter.
     """
-    try:
-        optics = parse_scene(scene).optics
-    except SimSceneValidationError:
+    optics = scene.get('optics') or {}
+    if not isinstance(optics, Mapping):
+        return None
+    psf = optics.get('psf') or {}
+    stray = optics.get('stray_light') or {}
+    if not isinstance(psf, Mapping) or not isinstance(stray, Mapping):
+        return None
+    model = stray.get('model', DEFAULT_STRAY_LIGHT_MODEL)
+    if model not in ('linear', 'radial'):
         return None
     reasons: dict[str, str] = {}
-    psf = optics.psf if optics is not None else None
-    if psf is not None and psf.match_navigator:
+    if psf.get('match_navigator') is True:
         for key in PSF_KERNEL_KEYS:
             reasons[f'psf.{key}'] = "The scene uses the navigator's PSF in place of this kernel."
-    stray = optics.stray_light if optics is not None else None
-    model = DEFAULT_STRAY_LIGHT_MODEL if stray is None else declared_value(stray, 'model')
     if model == 'linear':
         for key in _CENTER_KEYS:
             reasons[f'stray_light.{key}'] = (

@@ -262,7 +262,7 @@ class BodyPanel:
         #: Each sub-panel's controls, by title.
         self.groups: dict[str, BlockControls] = {}
         for title, keys in BODY_SUB_PANELS:
-            controls = BlockControls(Body, keys=keys)
+            controls = BlockControls(Body, keys=keys, prefix=f'bodies[{index}].')
             controls.edited.connect(self._on_edited)
             self.groups[title] = controls
             self.pages.addTab(scrolled(controls), title)

@@ -86,7 +86,7 @@ class StarPanel:
         self._widget = QWidget()
         layout = QVBoxLayout(self._widget)
         #: The star's generated controls.
-        self.controls = BlockControls(Star)
+        self.controls = BlockControls(Star, prefix=f'stars[{index}].')
         self.controls.edited.connect(lambda: on_edit(self))
         layout.addWidget(scrolled(self.controls), stretch=1)
         #: The lines of a refusal that concern the star, hidden while there are none.
