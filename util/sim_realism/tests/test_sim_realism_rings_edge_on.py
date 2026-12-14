@@ -5,18 +5,22 @@ The profiles and frames are built in memory.  CI runs the file.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
+import util.sim_realism.sim_realism_rings_edge_on as edge_on
 from util.sim_realism.sim_realism_rings_edge_on import (
+    F_RING_THICKNESS_KM,
     BinStats,
     LineGeometry,
     LineStats,
     RealFrame,
     build_scene,
+    measure_frame,
     measure_line,
     profile_stats,
     ring_feature_at,
@@ -311,3 +315,50 @@ def test_scene_line_radius_counts_from_the_ring_center() -> None:
     """The radius at an along-line coordinate is its magnitude times the plate scale."""
     scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
     assert scene_line(scene).radius_of_s(-100.0) == pytest.approx(2400.0)
+
+
+def test_build_scene_draws_the_f_ring_dusty() -> None:
+    """The F ring is a dusty feature."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(120000.0, 141000.0)))
+    assert _features(scene)['F_RING']['dusty'] is True
+
+
+def test_build_scene_gives_the_f_ring_its_published_thickness() -> None:
+    """The F ring has the height of Poulet et al. (2000), 21 km."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(120000.0, 141000.0)))
+    assert _features(scene)['F_RING']['thickness_km'] == F_RING_THICKNESS_KM == 21.0
+
+
+def test_build_scene_leaves_the_a_ring_thin_and_not_dusty() -> None:
+    """A ring other than the F ring leaves out both the thickness and the dust."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(120000.0, 141000.0)))
+    assert {'thickness_km', 'dusty'} & set(_features(scene)['A_RING']) == set()
+
+
+def test_measure_frame_keeps_the_real_numbers_when_the_sim_line_is_empty(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A rendered frame with no ridge is recorded with a status, the real peak, and no ratios."""
+    rng = np.random.default_rng(3)
+    v, _u = np.mgrid[0:1024, 0:1024].astype(float)
+    real_image = _BACKGROUND + _gaussian(v - 500.0) + rng.normal(0.0, 1e-4, (1024, 1024))
+    line = LineGeometry(
+        center_uv=(500.0, 500.0),
+        direction_uv=(1.0, 0.0),
+        s_range=(0.0, 1023.0),
+        radius_of_s=lambda s: 125000.0 + s,
+        km_per_px=24.0,
+    )
+    frame = dataclasses.replace(
+        _frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(120000.0, 141000.0)),
+        image=real_image,
+        line=line,
+    )
+    monkeypatch.setattr(edge_on, 'read_real_frame', lambda frame_id: frame)
+    monkeypatch.setattr(edge_on, 'render_scene', lambda scene: (np.zeros((1024, 1024)), {}))
+    record = measure_frame('N1517574799_1')
+    assert record['status'] == 'no usable profile in the simulated line'
+    assert record['real']['peak'] == pytest.approx(_PEAK, rel=0.02)
+    assert record['sim'] is None
+    assert record['sim_over_real'] is None
+    assert record['geometry']['phase_deg'] == pytest.approx(112.8)

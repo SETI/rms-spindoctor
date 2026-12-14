@@ -94,6 +94,11 @@ RING_CATALOG: dict[str, tuple[float, float, float]] = {
     'F_RING': (140220.0, 40.0, 0.8),
 }
 
+# The F ring's vertical height, in km: H = 21 +/- 4 km, the physically thick ribbon that
+# Poulet et al. (2000, Icarus 145, 147-165, abstract and section IV) fit to the 1995
+# ring-plane crossing observations.  The F ring is also dusty.
+F_RING_THICKNESS_KM = 21.0
+
 # Cross-line sampling: the profile runs from -WING_PX to +WING_PX about the predicted
 # line.  The peak is searched within PEAK_WINDOW_PX of the line.  Z is summed within
 # PEAK_WINDOW_PX of the peak.
@@ -600,8 +605,9 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
     when its disc reaches into the frame, and the ring center is then Saturn's.  Otherwise
     the ring center is placed so that the middle of the real line has the right radius,
     because Saturn's pixel is not reliable far outside the frame.  The scene's pointing
-    is the prediction.  Its thickness is left unset, and its ring photometry is the
-    renderer's default.
+    is the prediction.  The F ring is dusty and has the thickness
+    :data:`F_RING_THICKNESS_KM`.  Every other ring leaves its thickness unset and takes
+    the renderer's default photometry.
 
     Parameters:
         frame: The real frame.
@@ -640,20 +646,22 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
         inner = center_km - width_km / 2
         if inner + width_km < low or inner > high:
             continue
-        features.append(
-            {
-                'name': name,
-                'kind': 'ringlet',
-                'tau': tau,
-                'width_px': width_km / kpp,
-                'orbit': {
-                    'a_px': inner / kpp,
-                    'ae_px': 0.0,
-                    'long_peri_deg': 0.0,
-                    'rate_peri_deg_per_day': 0.0,
-                },
-            }
-        )
+        feature: dict[str, Any] = {
+            'name': name,
+            'kind': 'ringlet',
+            'tau': tau,
+            'width_px': width_km / kpp,
+            'orbit': {
+                'a_px': inner / kpp,
+                'ae_px': 0.0,
+                'long_peri_deg': 0.0,
+                'rate_peri_deg_per_day': 0.0,
+            },
+        }
+        if name == 'F_RING':
+            feature['dusty'] = True
+            feature['thickness_km'] = F_RING_THICKNESS_KM
+        features.append(feature)
     rings: dict[str, Any] = {
         'range_km': frame.range_km,
         'km_per_pixel': kpp,
@@ -742,24 +750,45 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
         frame_id: The image ID.
 
     Returns:
-        The record entry: the frame's geometry, the real and simulated summaries, and
-        the simulated-to-real ratios of the peak, the FWHM, and ``Z``.
+        The record entry: a status, the frame's geometry, the real and simulated summaries,
+        and the simulated-to-real ratios of the peak, the FWHM, and ``Z``.  The status is
+        ``measured`` when both lines gave a profile.  Otherwise it says which line gave
+        none, the summary of that line and the ratios are None. Every other number of
+        the frame is kept.
     """
     frame = read_real_frame(frame_id)
-    real = summarize_bins(measure_line(frame.image, frame.line), min_snr=_MIN_SNR)
+    real: LineSummary | None = None
+    sim: LineSummary | None = None
+    try:
+        real = summarize_bins(measure_line(frame.image, frame.line), min_snr=_MIN_SNR)
+    except ValueError:
+        pass
     scene = build_scene(frame)
     image, _meta = render_scene(scene)
-    sim = summarize_bins(
-        measure_line(np.asarray(image, float), scene_line(scene)),
-        radius_range_km=real.radius_range_km,
-    )
-    ratio = {
-        'peak': sim.peak / real.peak,
-        'fwhm_km': sim.fwhm_km / real.fwhm_km,
-        'z_km': sim.z_km / real.z_km,
-    }
+    try:
+        sim = summarize_bins(
+            measure_line(np.asarray(image, float), scene_line(scene)),
+            radius_range_km=None if real is None else real.radius_range_km,
+        )
+    except ValueError:
+        pass
+    status = 'measured'
+    if real is None and sim is None:
+        status = 'no usable profile in the real frame or the simulated line'
+    elif real is None:
+        status = 'no usable profile in the real frame'
+    elif sim is None:
+        status = 'no usable profile in the simulated line'
+    ratio = None
+    if real is not None and sim is not None:
+        ratio = {
+            'peak': sim.peak / real.peak,
+            'fwhm_km': sim.fwhm_km / real.fwhm_km,
+            'z_km': sim.z_km / real.z_km,
+        }
     record: dict[str, Any] = _finite(
         {
+            'status': status,
             'geometry': {
                 'camera': scene['instrument'],
                 'range_km': frame.range_km,
@@ -772,8 +801,8 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
                 'filter': frame.filter_name,
                 'rings': [f['name'] for f in scene['ring_system']['features']],
             },
-            'real': asdict(real),
-            'sim': asdict(sim),
+            'real': None if real is None else asdict(real),
+            'sim': None if sim is None else asdict(sim),
             'sim_over_real': ratio,
         }
     )
@@ -791,7 +820,12 @@ def main() -> None:
     frames = {}
     for frame_id in FRAME_IDS:
         frames[frame_id] = measure_frame(frame_id)
-        print(frame_id, json.dumps(frames[frame_id]['sim_over_real']), flush=True)
+        print(
+            frame_id,
+            frames[frame_id]['status'],
+            json.dumps(frames[frame_id]['sim_over_real']),
+            flush=True,
+        )
     record = {
         'tool': 'util.sim_realism.sim_realism_rings_edge_on',
         'code_commit': provenance.commit,
