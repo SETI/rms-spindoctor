@@ -155,12 +155,12 @@ def test_star_radii_do_not_depend_on_an_error_in_the_starting_center() -> None:
 
 
 def test_a_star_whose_center_would_move_past_the_limit_is_dropped() -> None:
-    """A start 3 px from the star, whose box holds only a tail, gives no star sample."""
+    """A start 3 px from the star leaves only a tail in the box, and the star is dropped."""
     assert _star_samples((3.0, 0.0))['star_ee50'] == []
 
 
 def test_a_star_without_light_above_its_sky_is_dropped() -> None:
-    """A flat cutout has no peak to center on, so it gives no star sample."""
+    """A flat cutout lacks a peak to center on, and the star is dropped."""
     samples = extract_feature_samples(
         np.full((64, 64), 10.0),
         [_star_feature((0.0, 0.0))],
