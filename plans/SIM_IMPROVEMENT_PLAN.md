@@ -559,7 +559,7 @@ integration tier; idealized scenes and every existing baseline are unchanged.
 
 | Issue | Subject |
 |---|---|
-| #1614 | **In progress (Priority 3 Important); the realism record is regenerated on main after PR #1616.** Re-centroid each star cutout on both sides of the realism match |
+| #1614 | **In review as PR #1625 (Priority 3 Important); the realism record is regenerated on main after PR #1616.** Re-centroid each star cutout on both sides of the realism match |
 | #903, hold-out and transfer parts | **#903 keeps only these parts; its regression part is done (PR #980).** In-sample tuning, no hold-out, no transfer check (the censored noise comparison for Galileo and Voyager is done with the regression part); waits on #918 and #1614 |
 | #227 | **Open (Priority 2 Essential); closes on the operator's verdict after #903.** Umbrella: de-circularize the simulator |
 | #153, real-versus-simulated diagnostics part | **Part 2 stays (operator, 2026-12-02), beside #903.** Per-technique comparison of simulated and real diagnostics, run beside the transfer check | |
