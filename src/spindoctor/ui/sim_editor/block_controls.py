@@ -186,6 +186,10 @@ class BlockControls(QWidget):
         self._unowned: dict[str, Any] = {}
         # Why the scene's camera does not use each key path, as last shown.
         self._unavailable: dict[str, str] = {}
+        # The validator's reason for each nested group that it refuses.
+        self._group_refusals: dict[str, str] = {}
+        # Whether each nested group is grayed out whole as unused by the camera.
+        self._group_unused: dict[str, bool] = {}
         # Whether the scene carries the block while it has no key, as a loaded empty block
         # does until the operator edits it.
         self._kept_empty = False
@@ -299,17 +303,19 @@ class BlockControls(QWidget):
         for key, controls in self.nested.items():
             reason = reasons.get(key)
             inner = inner_reasons(dict(reasons), key)
-            if reason is not None:
-                # The block itself is refused: its set rows carry the reason too.
+            if reason is not None and not inner:
+                # Only the block as a whole is refused: its set rows carry the reason too.
                 for path, row in controls.all_rows().items():
                     if row.is_set():
                         inner.setdefault(path, reason)
             controls.mark_refused(inner)
             group = self._groups[key]
             group.setStyleSheet('' if reason is None else 'QGroupBox { color: #c62828; }')
-            group.setToolTip(
-                self._group_tips[key] if reason is None else f'{REFUSAL_PREFIX}{reason}'
-            )
+            if reason is None:
+                self._group_refusals.pop(key, None)
+            else:
+                self._group_refusals[key] = reason
+            self._show_group_tip(key)
         for key, entries in self.lists.items():
             reason = reasons.get(key)
             group = self._groups[key]
@@ -347,10 +353,35 @@ class BlockControls(QWidget):
             group = self._groups[key]
             # A retained empty block keeps its group enabled so that its button can remove it.
             group.setEnabled(not unused or controls.kept_empty)
-            reasons = sorted({row.unavailable for row in rows if row.unavailable is not None})
-            note = '\n\n'.join(reasons) + '\n\n' if unused else ''
-            group.setToolTip(note + self._group_tips[key])
+            self._group_unused[key] = unused
+            self._show_group_tip(key)
             controls._enable_groups()
+
+    def _show_group_tip(self, key: str) -> None:
+        """Set a nested group's tooltip from its refusal and its availability.
+
+        A refused group leads with the validator's reason. A group grayed out whole adds
+        the reasons that its keys are unused. A group that is not refused ends with its own
+        description.
+
+        Parameters:
+            key: The nested group's key.
+        """
+        controls = self.nested[key]
+        refusal = self._group_refusals.get(key)
+        parts: list[str] = []
+        if refusal is not None:
+            parts.append(f'{REFUSAL_PREFIX}{refusal}')
+        if self._group_unused.get(key, False):
+            unused_reasons = {
+                row.unavailable
+                for row in controls.all_rows().values()
+                if row.unavailable is not None
+            }
+            parts.extend(sorted(unused_reasons))
+        if refusal is None:
+            parts.append(self._group_tips[key])
+        self._groups[key].setToolTip('\n\n'.join(parts))
 
     def all_rows(self) -> dict[str, FieldRow]:
         """Every row, nested ones included, keyed by its dotted path within the block."""

@@ -701,6 +701,27 @@ def test_a_refused_nested_block_is_marked_with_its_set_rows(controls: BlockContr
     assert controls.block() == {'inner': {'depth': 2.0}}
 
 
+def test_an_unknown_key_in_a_group_leaves_its_set_rows_unmarked(controls: BlockControls) -> None:
+    """A refusal about a key inside a group marks the group but not the group's other rows."""
+    controls.load({'inner': {'depth': 2.0}})
+    controls.mark_refused({'inner': 'unknown key', 'inner.sweep': 'unknown key'})
+    assert controls._groups['inner'].toolTip().startswith('The scene is refused. unknown key')
+    assert not controls.nested['inner'].rows['depth'].label.toolTip().startswith('The scene')
+
+
+def test_a_refused_unavailable_group_keeps_the_availability_note(controls: BlockControls) -> None:
+    """A refusal adds to the unused-group note, and clearing the refusal restores the note."""
+    controls.show_unavailable({'inner.depth': 'The camera does not use this.'})
+    controls.mark_refused({'unrelated': 'other'})
+    assert 'The camera does not use this.' in controls._groups['inner'].toolTip()
+    controls.mark_refused({'inner': 'not for this body'})
+    tip = controls._groups['inner'].toolTip()
+    assert tip.startswith('The scene is refused. not for this body')
+    assert 'The camera does not use this.' in tip
+    controls.mark_refused({})
+    assert 'The camera does not use this.' in controls._groups['inner'].toolTip()
+
+
 def test_clearing_the_refusal_restores_a_nested_group(controls: BlockControls) -> None:
     """A group marked as refused returns to its own tooltip when the refusal clears."""
     controls.load({'inner': {'depth': 2.0}})
