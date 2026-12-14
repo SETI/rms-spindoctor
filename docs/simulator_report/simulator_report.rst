@@ -849,7 +849,7 @@ The other instruments
 **Cassini WAC** (4 frames, limited).  The cohort's two star frames give
 9 usable real star cutouts that pin the tuned WAC kernel: cohort
 EE50/EE80 = 1.03/1.73 px against simulated 1.07/1.98 px over 9 real and 10 simulated cutouts,
-normalized W1 0.46 and 0.70 (from 1.32 and 3.16 before tuning).  The
+normalized W1 0.46 and 0.70.  The
 matched scenes render each frame's own filter, gain state, and downlink
 table and the calibration residual (see the calibrated-product known
 gap).  Two of the four frame pairs, the 12-bit ones, are compared.  Pooled,
