@@ -11,7 +11,7 @@
       0.7918
     ]
   },
-  "code_commit": "3ff650cac072a82938b2a53cc99fb77b758f7888",
+  "code_commit": "42ee18da62e372b92f1353ca890b9f88c4849fb7",
   "code_dirty": false,
   "frames": {
     "N1517518204_1": {
@@ -518,15 +518,15 @@
     },
     "N1635792613_1": {
       "sim_over_real": null,
-      "status": "not measured: N1635792613_1: the predicted ring line does not cross the frame"
+      "status": "not measured: N1635792613_1: the predicted ring line passes 97 px outside the frame"
     },
     "N1652854202_1": {
       "sim_over_real": null,
-      "status": "not measured: N1652854202_1: the predicted ring line does not cross the frame"
+      "status": "not measured: N1652854202_1: the predicted ring line passes 94 px outside the frame"
     },
     "N1673422991_1": {
       "sim_over_real": null,
-      "status": "not measured: N1673422991_1: the predicted ring line does not cross the frame"
+      "status": "not measured: N1673422991_1: the predicted ring line passes 81 px outside the frame"
     },
     "W1517402228_1": {
       "geometry": {
@@ -750,50 +750,8 @@
       "status": "measured"
     },
     "W1689173154_1": {
-      "geometry": {
-        "camera": "coiss_calib_wac",
-        "exposure_sec": 0.005,
-        "filter": "CL1+IR1",
-        "km_per_px": 300.3,
-        "node_deg": 178.8,
-        "obs_elev_deg": 0.01529,
-        "phase_deg": 11.26,
-        "range_km": 1257000.0,
-        "rings": [
-          "C_RING"
-        ],
-        "sun_elev_deg": 10.29,
-        "sun_elev_scene_deg": 10.29,
-        "sun_phase_scene_deg": 11.26,
-        "sun_ring": [
-          -0.0798,
-          -0.9807,
-          0.1786
-        ]
-      },
-      "real": null,
-      "sim": {
-        "bins_by_feature": {
-          "C_RING": 2
-        },
-        "fwhm_km": null,
-        "fwhm_px": null,
-        "n_bins": 2,
-        "n_used": 2,
-        "offset_px": -1.5,
-        "peak": 0.05137,
-        "peak_feature": "C_RING",
-        "peak_feature_offset_km": 14140.0,
-        "peak_radius_km": 60360.0,
-        "radius_range_km": [
-          60360.0,
-          62760.0
-        ],
-        "z_km": 284.2
-      },
-      "sim_exposure_scale": 8.0,
       "sim_over_real": null,
-      "status": "no usable profile in the real frame"
+      "status": "not measured: W1689173154_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
     }
   },
   "tool": "util.sim_realism.sim_realism_rings_edge_on",
