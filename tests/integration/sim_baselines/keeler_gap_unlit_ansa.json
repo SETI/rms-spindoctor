@@ -1,8 +1,8 @@
 {
-  "confidence": 0.84,
-  "confidence_rank": "medium",
-  "offset_du_px": 22.181602906990555,
-  "offset_dv_px": -13.876708882563944,
+  "confidence": 0.899466433261993,
+  "confidence_rank": "high",
+  "offset_du_px": 22.110766741125957,
+  "offset_dv_px": -13.985615404932613,
   "scene_name": "keeler_gap_unlit_ansa",
   "status": "success"
 }
