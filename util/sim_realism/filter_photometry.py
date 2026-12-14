@@ -455,7 +455,7 @@ def fit_band_contrast(
     """
     if intensity.size < 1000:
         return None
-    step = max(1, intensity.size // _MAX_BAND_PIXELS)
+    step = math.ceil(intensity.size / _MAX_BAND_PIXELS)
     data = np.asarray(intensity[::step], dtype=np.float64)
     basis = _shading_basis(mu0[::step], mu[::step])
     lat = np.asarray(lat_rad[::step], dtype=np.float64)

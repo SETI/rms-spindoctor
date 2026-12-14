@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from scipy import ndimage
 from util.sim_realism.filter_photometry import (
+    _MAX_BAND_PIXELS,
     BandRow,
     DiscRow,
     edge_image,
@@ -36,10 +37,10 @@ def _sphere(
 
 
 def _disc(
-    k: float, amplitude: float, wavenumber: float, phase_deg: float = 40.0
+    k: float, amplitude: float, wavenumber: float, phase_deg: float = 40.0, radius: int = 220
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """A sphere's counted pixels, shaded by Minnaert's law times a band factor."""
-    inside, mu0, mu, lat, _x = _sphere(220, phase_deg)
+    inside, mu0, mu, lat, _x = _sphere(radius, phase_deg)
     keep = inside & (mu0 > 0.25) & (mu > 0.25)
     mu0, mu, lat = mu0[keep], mu[keep], lat[keep]
     band = 1.0 + amplitude * np.cos(wavenumber * lat + math.radians(30.0))
@@ -83,6 +84,15 @@ def test_the_default_wavenumber_amplitude_is_reported() -> None:
     fit = fit_band_contrast(intensity, mu0, mu, lat)
     assert fit is not None
     assert fit.amplitude_at_default == pytest.approx(0.15, abs=0.01)
+
+
+def test_a_large_disc_is_thinned_to_the_pixel_maximum() -> None:
+    """A disc of 1.5 to 2 times the maximum is thinned so the fit counts no more than it."""
+    intensity, mu0, mu, lat = _disc(0.8, 0.2, 8.0, radius=330)
+    assert _MAX_BAND_PIXELS < intensity.size < 2 * _MAX_BAND_PIXELS
+    fit = fit_band_contrast(intensity, mu0, mu, lat, wavenumbers=(8.0,))
+    assert fit is not None
+    assert fit.n_pixels <= _MAX_BAND_PIXELS
 
 
 def test_a_disc_with_too_few_pixels_gives_no_fit() -> None:
