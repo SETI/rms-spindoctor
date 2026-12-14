@@ -8240,33 +8240,33 @@ its ratios are not measured. The phase column is the angle at the center of Satu
    * - ``N1517518204_1``
      - 113
      - unlit
-     - 0.52
-     - 0.664
+     - 0.51
+     - 0.647
    * - ``N1517519449_1``
      - 113
      - unlit
-     - 0.862
-     - 0.99
+     - 0.854
+     - 0.968*
    * - ``N1517573902_1``
      - 112
      - lit
-     - 0.423
-     - 0.501
+     - 0.418
+     - 0.494
    * - ``N1517574799_1``
      - 112
      - lit
-     - 0.422
-     - 0.456
+     - 0.415
+     - 0.451
    * - ``N1635781254_1``
      - 175
      - lit
-     - 0.0563
-     - 0.067*
+     - 0.0591
+     - 0.0736*
    * - ``W1635782096_1``
      - 175
      - unlit
-     - 0.076
-     - 0.251
+     - 0.0828
+     - 0.274
 
 **The held-out frames**
 
@@ -8281,7 +8281,7 @@ its ratios are not measured. The phase column is the angle at the center of Satu
    * - ``N1520963744_1``
      - 111
      - lit
-     - 0.375
+     - 0.363
      - 0.704
    * - ``N1652854416_1``
      - 129
@@ -8296,35 +8296,35 @@ its ratios are not measured. The phase column is the angle at the center of Satu
    * - ``W1517462085_1``
      - 114
      - unlit
-     - 0.373
-     - 0.352
+     - 0.451
+     - 0.429
    * - ``W1517670010_1``
      - 110
      - lit
-     - 0.816
-     - 0.706
+     - 0.301
+     - 0.282
    * - ``W1517750531_1``
      - 109
      - lit
-     - 1.41
-     - 0.7
+     - 1.26
+     - 0.597
    * - ``W1517781251_1``
      - 109
      - lit
-     - 2.41
-     - 1.01
+     - 2.02
+     - 0.801
    * - ``W1517833331_1``
      - 108
      - lit
-     - 1.12
-     - 0.956
+     - 1.04
+     - 0.854
 
-The band over the 7 measured held-out frames: Z ratio 0.0155 to 2.41, peak ratio 0.201 to 1.01.
+The band over the 7 measured held-out frames: Z ratio 0.0155 to 2.02, peak ratio 0.201 to 0.854.
 
 The six frames lie at 113 and 175 degrees of phase. The measured held-out frames lie between
-108 and 115 degrees, so the band describes the frames near 113 degrees. The two frames of the
-six at 175 degrees have ``Z`` ratios of 0.056 and 0.076, which lie inside the ``Z`` band. Their
-peak ratios are 0.067 and 0.251. The first lies below the band, which the asterisk marks.
+108 and 115 degrees. The band therefore describes the frames near 113 degrees. The two frames of
+the six at 175 degrees have ``Z`` ratios of 0.0591 and 0.0828. Both lie inside the ``Z`` band.
+Their peak ratios are 0.0736 and 0.274. The first lies below the band, as the asterisk marks.
 The second lies inside it. Two sequences have candidates above 160 degrees. One is the
 sequence of the six. The ring line of the other lies at least 97 pixels outside each of its
 frames.
