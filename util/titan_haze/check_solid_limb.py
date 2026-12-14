@@ -153,8 +153,11 @@ class LineOfSightReference:
         beta = self._beta(np.sqrt(d * d + z * z))
         tau_observer = np.concatenate([[0.0], np.cumsum(0.5 * (beta[1:] + beta[:-1]) * dz)])
         tau_sun = self._tau_sun(np.full(z.shape, d), z)
-        haze = 0.25 * self.albedo * self.phase_function * float(
-            np.trapezoid(beta * np.exp(-tau_observer - tau_sun), dx=dz)
+        haze = (
+            0.25
+            * self.albedo
+            * self.phase_function
+            * float(np.trapezoid(beta * np.exp(-tau_observer - tau_sun), dx=dz))
         )
         surface = 0.0
         if hits:

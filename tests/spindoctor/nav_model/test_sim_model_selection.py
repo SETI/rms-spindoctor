@@ -132,7 +132,6 @@ def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
         'NavModelBody',
         'NavModelBodySimulated',
         'NavModelRings',
-        'NavModelRingsSimulated',
         'NavModelTitan',
     ]
 
@@ -234,19 +233,6 @@ def _ring_model_names(scene: dict[str, Any]) -> list[str]:
 def test_a_ring_system_with_a_planet_and_a_range_builds_the_production_ring_model() -> None:
     """A ring plane in oops is navigated by the production model, one model for the planet."""
     assert _ring_model_names(_shadow_scene()) == ['rings:SATURN']
-
-
-def test_a_ring_system_without_a_planet_builds_the_simulated_ring_models() -> None:
-    """A ring system that lacks a ring plane keeps one simulated model per navigable feature."""
-    scene = _shadow_scene()
-    del scene['ring_system']['planet']
-    assert _ring_model_names(scene) == ['rings_sim:B_RING', 'rings_sim:A_RING']
-
-
-def test_a_ring_system_never_builds_both_ring_models() -> None:
-    """The production model and the simulated one never claim the same ring system."""
-    names = _ring_model_names(_shadow_scene())
-    assert not any(name.startswith('rings_sim') for name in names)
 
 
 def _emitted_edge_pixels(model: Any) -> Any:

@@ -124,7 +124,7 @@ INSTRUMENT_FOR: dict[tuple[str, str | None, str], str] = realism_cohort_instrume
 
 
 # Scene classes -> NavModel globs for the feature FOMs (the sim-side models
-# are registered as body_sim:/rings_sim:, and the production body model of an ellipsoid body
+# are registered as body_sim:, and the production body model of an ellipsoid body
 # as body:, so both spellings appear).  Classes
 # absent here contribute pixel statistics only.  body_irregular and
 # below_resolution_body are deliberately excluded from FOM 3: an ellipsoid
@@ -132,7 +132,7 @@ INSTRUMENT_FOR: dict[tuple[str, str | None, str], str] = realism_cohort_instrume
 # forward-model fidelity.
 _STAR_MODELS = ['stars']
 _BODY_MODELS = ['body:*', 'body_sim:*']
-_RING_MODELS = ['rings:*', 'rings_sim:*']
+_RING_MODELS = ['rings:*']
 _TITAN_MODELS = ['titan:*']
 MODELS_FOR_CLASS: dict[str, list[str]] = {
     'star_dominated': _STAR_MODELS,

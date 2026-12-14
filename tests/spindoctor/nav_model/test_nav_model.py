@@ -75,7 +75,6 @@ def test_scene_view_observation_asks_the_star_model_and_the_simulated_models(
     assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=False) == [
         'NavModelStars',
         'NavModelBodySimulated',
-        'NavModelRingsSimulated',
     ]
 
 
@@ -88,7 +87,6 @@ def test_scene_view_observation_with_oops_rings_also_asks_the_production_ring_mo
         'NavModelBody',
         'NavModelBodySimulated',
         'NavModelRings',
-        'NavModelRingsSimulated',
         'NavModelTitan',
     ]
 
@@ -101,7 +99,6 @@ def test_scene_view_observation_with_oops_bodies_also_asks_the_production_body_m
         'NavModelStars',
         'NavModelBody',
         'NavModelBodySimulated',
-        'NavModelRingsSimulated',
         'NavModelTitan',
     ]
 

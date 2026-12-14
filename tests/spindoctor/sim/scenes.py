@@ -48,6 +48,7 @@ __all__ = [
     'typed_moonlet',
     'typed_ring_feature',
     'typed_ring_system',
+    'with_ring_planet',
     'zero_bias',
 ]
 
@@ -86,6 +87,11 @@ def quiet_instrument_defaults(instrument: str) -> dict[str, Any]:
     return {'instrument_defaults': True, **off}
 
 
+#: Whether :func:`with_ring_planet` adds a planet.  The tests of the rule that a ring system
+#: states its planet turn it off.
+AUTO_RING_PLANET = True
+
+
 def typed_scene(scene: dict[str, Any]) -> Scene:
     """The typed form of a scene a test names only the keys it reads of.
 
@@ -96,7 +102,53 @@ def typed_scene(scene: dict[str, Any]) -> Scene:
     Returns:
         The typed scene.
     """
-    return parse_scene({'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, **scene})
+    return parse_scene(
+        with_ring_planet({'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, **scene})
+    )
+
+
+def with_ring_planet(scene: dict[str, Any]) -> dict[str, Any]:
+    """The scene with a small planet at the center of a ring system that leaves out its own.
+
+    A ring system states the planet it circles and its range, and the planet is an
+    ellipsoid body at the ring center with its pole on the ring pole.  A test that reads only
+    the rings gets a planet one pixel in radius, which a frame hardly shows.  A range left out
+    is the one that makes a ring-plane pixel 1 km.
+
+    Parameters:
+        scene: The scene mapping, which has an ``instrument``, a size, and a ``ring_system``
+            with a ``geometry`` when it is to gain a planet.
+
+    Returns:
+        A copy of the scene with the planet and its range, or the scene itself when it has
+        no ring system or its ring system has a planet.
+    """
+    ring = scene.get('ring_system')
+    if ring is None or 'planet' in ring or not AUTO_RING_PLANET:
+        return scene
+    if not {'instrument', 'size_v', 'size_u'} <= scene.keys() or 'geometry' not in ring:
+        return scene
+    geometry = ring['geometry']
+    rad_per_px = resolve_frame_rad_per_px(scene['instrument'], 1)
+    range_km = ring.get('range_km', 1.0 / rad_per_px)
+    center_v = geometry.get('center_v', scene['size_v'] / 2)
+    center_u = geometry.get('center_u', scene['size_u'] / 2)
+    planet = {
+        'name': 'SATURN',
+        'center_v': center_v,
+        'center_u': center_u,
+        'semi_a_px': 1.0,
+        'semi_b_px': 1.0,
+        'semi_c_px': 1.0,
+        'sub_observer_lat_deg': geometry['opening_deg_obs'],
+        'rotation_z': (180.0 - geometry.get('node_deg', 0.0)) % 360.0,
+        'range_km': range_km,
+    }
+    return {
+        **scene,
+        'bodies': [*scene.get('bodies', []), planet],
+        'ring_system': {**ring, 'planet': 'SATURN', 'range_km': range_km},
+    }
 
 
 _RING_GEOMETRY: dict[str, Any] = {'opening_deg_obs': 45.0}
@@ -292,7 +344,7 @@ def frame_scene(
         {'instrument': instrument, 'size_v': size_v, 'size_u': size_u, 'random_seed': seed}
     )
     scene.update(copy.deepcopy(blocks))
-    return scene
+    return with_ring_planet(scene)
 
 
 def disc_body(

@@ -18,15 +18,21 @@ from typing import Any
 import numpy as np
 import pytest
 from tests.shims import bare_nav_context
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    ring_system_block,
+    star_entry,
+    with_ring_planet,
+)
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.nav_model.nav_model import NavModel
+from spindoctor.nav_model.nav_model_rings import NavModelRings
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
-from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
@@ -75,7 +81,7 @@ _SCENES: dict[str, Callable[[], dict[str, Any]]] = {
     'star': lambda: _scene(stars=[star_entry(_STATED, _STATED, 2.0)]),
     'body': lambda: _scene(bodies=[_sphere(shape_model='polyhedral_mesh', mesh_lumpiness=0.0)]),
     'titan': lambda: _scene(bodies=[_titan()]),
-    'ringlet': lambda: _scene(ring_system=_ring_system()),
+    'ringlet': lambda: with_ring_planet(_scene(ring_system=_ring_system())),
 }
 
 
@@ -108,7 +114,7 @@ def _models(kind: str, obs: ObsSim) -> list[NavModel]:
         return [NavModelBodySimulated('body', obs, 'BODY', obs.nav_params.bodies[0])]
     if kind == 'titan':
         return NavModelTitan.instances_for_obs(obs, config=DEFAULT_CONFIG)
-    return NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    return NavModelRings.instances_for_obs(obs, config=DEFAULT_CONFIG)
 
 
 _PAYLOADS: list[tuple[str, NavFeatureType]] = [

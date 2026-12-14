@@ -771,7 +771,7 @@ def _check_titan_shape(scene: Scene) -> None:
 
 
 def _check_ring_planet(scene: Scene) -> None:
-    """Refuse a ring planet that does not sit where the ring system puts it.
+    """Refuse a ring system without a planet, and a planet that does not sit where it puts it.
 
     The planet's shadow on the rings and the rings' shadow on the planet are cast in the
     ring frame, around the ring system's center, so the ring system's planet is
@@ -784,12 +784,20 @@ def _check_ring_planet(scene: Scene) -> None:
         scene: The scene.
 
     Raises:
-        RuleError: If the ring system's planet is not one of the scene's
-            bodies, breaks one of these conditions, or differs from ``closest_planet``.
+        RuleError: If a ring system leaves out its planet or its range, or its planet is not
+            one of the scene's bodies, breaks one of these conditions, or differs from
+            ``closest_planet``.
     """
     ring_system = scene.ring_system
-    if ring_system is None or ring_system.planet is None:
+    if ring_system is None:
         return
+    if ring_system.planet is None:
+        raise RuleError(
+            'is required: a ring system circles a planet, and the production ring model reads '
+            'the planet and the range through the observation',
+            at=('ring_system', 'planet'),
+            reads=(('ring_system', 'features'),),
+        )
     name = ring_system.planet.upper()
     named = [
         index

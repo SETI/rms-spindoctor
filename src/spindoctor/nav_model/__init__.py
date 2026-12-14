@@ -22,7 +22,7 @@ Modules:
         ``NavModelTitan`` -- haze-envelope model for a body whose opaque
         atmosphere hides its surface.
     ``simulated``
-        The simulated sibling of each model above, built from the filtered
+        The simulated sibling of the body model, built from the filtered
         navigator view of a synthetic frame's scene.
     ``titan_geometry``
         Observation-side geometry extraction feeding ``NavModelTitan``.
@@ -45,7 +45,6 @@ from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 # isort: split
 from spindoctor.nav_model.nav_model_rings import NavModelRings
 from spindoctor.nav_model.nav_model_rings_base import NavModelRingsBase
-from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 
 # isort: split
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
@@ -58,7 +57,6 @@ __all__ = [
     'NavModelBodySimulated',
     'NavModelRings',
     'NavModelRingsBase',
-    'NavModelRingsSimulated',
     'NavModelStars',
     'NavModelTitan',
     'TitanGeometryInputs',

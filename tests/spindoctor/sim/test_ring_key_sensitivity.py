@@ -1,4 +1,4 @@
-"""Each unit-named ring key is read under its name, on both sides of the boundary.
+"""Each unit-named ring key is read under its name by the renderer.
 
 A reader that looks a key up under any other name reads it as absent: the
 reader falls back to its default and the scene renders as though the key were
@@ -6,12 +6,7 @@ missing, with nothing to say so.  These tests perturb each ring-plane length
 and angle that sets a feature's radial shape, its catalog orbit, its m-modes
 and edge wave, the brightness modulation's peak, the spoke band, and a
 moonlet's orbit radius, in a scene that carries all of them, and check that the
-change reaches every reader that should see it.  The rendered image must
-change for every key.  The navigator's prediction must change for each
-idealized key it reads, and stay identical for the rest: the truth-side clutter
-never crosses the information boundary, and the prediction is geometric, so a
-wave train's radial wavelength and damping and an inward ramp's width (its
-sharp end is the orbit itself) leave it alone.
+rendered image changes for every key.
 """
 
 import copy
@@ -19,13 +14,11 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.scenes import with_ring_planet
 
-from spindoctor.nav_model.simulated.predicted_ring import create_predicted_ring_feature
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.scene.boundary import build_nav_params
-from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
-from spindoctor.sim.shared.ring_projection import RingProjection
-from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 200
 
@@ -61,6 +54,11 @@ def _scene() -> dict[str, Any]:
     precession rate moves the orbit, and the render oversamples, so the
     renderer's scaling of each length is exercised as well.
     """
+    return with_ring_planet(_scene_without_planet())
+
+
+def _scene_without_planet() -> dict[str, Any]:
+    """The scene's mapping before it gains its ring planet."""
     return {
         'instrument': 'coiss_nac',
         'size_v': _SIZE,
@@ -135,60 +133,34 @@ def _scene() -> dict[str, Any]:
 # Feature indices in _scene()'s feature list.
 _RL, _RAMPOUT, _RAMPIN, _WV = 1, 2, 3, 4
 
-# (path under ring_system, whether the navigator's prediction reads the key).
-_CASES: list[tuple[tuple[str | int, ...], bool]] = [
-    (('features', _RL, 'width_px'), True),
-    (('features', _RAMPOUT, 'width_px'), True),
-    (('features', _RAMPIN, 'width_px'), False),
-    (('features', _WV, 'wavelength_px'), False),
-    (('features', _WV, 'density_wave_damping_px'), False),
+# The path under ring_system of each key that sets a feature's shape, orbit, or clutter.
+_PATHS: list[tuple[str | int, ...]] = [
+    ('features', _RL, 'width_px'),
+    ('features', _RAMPOUT, 'width_px'),
+    ('features', _RAMPIN, 'width_px'),
+    ('features', _WV, 'wavelength_px'),
+    ('features', _WV, 'density_wave_damping_px'),
     *[
-        (('features', _RL, 'orbit', key), True)
+        ('features', _RL, 'orbit', key)
         for key in ('a_px', 'ae_px', 'long_peri_deg', 'rate_peri_deg_per_day')
     ],
-    *[(('features', _RL, 'orbit', 'modes', 0, key), True) for key in ('amp_px', 'peri_deg')],
+    *[('features', _RL, 'orbit', 'modes', 0, key) for key in ('amp_px', 'peri_deg')],
     *[
-        (('features', _RL, 'orbit', 'edge_wave', key), True)
+        ('features', _RL, 'orbit', 'edge_wave', key)
         for key in ('amp_px', 'wavelength_px', 'edge_wave_damping_deg', 'lam0_deg')
     ],
-    (('azimuthal', 'modulation', 'brightness_peak_longitude_deg'), False),
-    (('azimuthal', 'spokes', 'r_inner_px'), False),
-    (('azimuthal', 'spokes', 'r_outer_px'), False),
-    (('moonlets', 0, 'a_px'), False),
+    ('azimuthal', 'modulation', 'brightness_peak_longitude_deg'),
+    ('azimuthal', 'spokes', 'r_inner_px'),
+    ('azimuthal', 'spokes', 'r_outer_px'),
+    ('moonlets', 0, 'a_px'),
 ]
-_IDS = ['.'.join(str(step) for step in path) for path, _ in _CASES]
+_IDS = ['.'.join(str(step) for step in path) for path in _PATHS]
 
 
 def _render(scene: dict[str, Any]) -> NDArrayFloatType:
     """The rendered image of ``scene``."""
     img, _meta = render_scene(copy.deepcopy(scene))
     return np.asarray(img, dtype=np.float64)
-
-
-def _predictions(scene: dict[str, Any]) -> list[NDArrayBoolType]:
-    """Every navigable feature's predicted coverage and edge masks, in order."""
-    nav = build_nav_params(parse_scene(scene))
-    ring_system = nav.ring_system
-    assert ring_system is not None
-    geometry = ring_system.geometry
-    center_v, center_u = geometry.center_vu((_SIZE, _SIZE))
-    masks: list[NDArrayBoolType] = []
-    for feature in ring_system.features or ():
-        prediction = create_predicted_ring_feature(
-            (_SIZE, _SIZE),
-            feature,
-            center_v=center_v,
-            center_u=center_u,
-            projection=RingProjection(
-                geometry.opening_deg_obs, 0.0 if geometry.node_deg is None else geometry.node_deg
-            ),
-            km_per_pixel=1.0,
-            time=scene['time'],
-            epoch=scene['ring_epoch'],
-        )
-        masks.append(prediction.mask)
-        masks.extend(edge.mask for edge in prediction.edges)
-    return masks
 
 
 def _perturbed(path: tuple[str | int, ...]) -> dict[str, Any]:
@@ -202,33 +174,14 @@ def _perturbed(path: tuple[str | int, ...]) -> dict[str, Any]:
 
 
 @pytest.fixture(scope='module')
-def baseline() -> tuple[NDArrayFloatType, list[NDArrayBoolType]]:
-    """The unperturbed scene's render and predictions."""
-    scene = validate_sim_params(_scene(), source='baseline')
-    return _render(scene), _predictions(scene)
+def baseline() -> NDArrayFloatType:
+    """The unperturbed scene's render."""
+    return _render(validate_sim_params(_scene(), source='baseline'))
 
 
-@pytest.mark.parametrize(('path', 'navigator_reads'), _CASES, ids=_IDS)
+@pytest.mark.parametrize('path', _PATHS, ids=_IDS)
 def test_perturbing_a_key_changes_the_render(
-    path: tuple[str | int, ...],
-    navigator_reads: bool,
-    baseline: tuple[NDArrayFloatType, list[NDArrayBoolType]],
+    path: tuple[str | int, ...], baseline: NDArrayFloatType
 ) -> None:
     """The renderer reads the key under its name, so changing it changes the image."""
-    image = _render(_perturbed(path))
-    assert not np.array_equal(image, baseline[0])
-
-
-@pytest.mark.parametrize(('path', 'navigator_reads'), _CASES, ids=_IDS)
-def test_perturbing_a_key_changes_the_prediction_exactly_when_the_navigator_reads_it(
-    path: tuple[str | int, ...],
-    navigator_reads: bool,
-    baseline: tuple[NDArrayFloatType, list[NDArrayBoolType]],
-) -> None:
-    """The navigator's prediction moves with each key it reads and with no other."""
-    masks = _predictions(_perturbed(path))
-    base = baseline[1]
-    changed = len(masks) != len(base) or any(
-        not np.array_equal(mask, base_mask) for mask, base_mask in zip(masks, base, strict=False)
-    )
-    assert changed == navigator_reads
+    assert not np.array_equal(_render(_perturbed(path)), baseline)
