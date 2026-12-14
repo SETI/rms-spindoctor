@@ -23,7 +23,7 @@ exposure_sec: 0.3
 # 122,170) / 672 = 21.73.
 #
 # RingEdgeNav carries the fused answer and lands 0.07 to 0.25 px off over the 24 draws, 1.7 to
-# 7.4 of its reported sigmas, so the fused answer is held to a band on that measure. The
+# 7.4 of its reported sigmas.  The fused answer is held to a band on that measure. The
 # navigator's simulated ring model predicts the ring edges inside the shadow as well (#897).
 # BodyDiscCorrelateNav lands 0.20 to 0.21 px off, BodyLimbNav 0.31 to 0.33 px, and
 # RingAnnulusNav 0.01 to 0.02 px.  BodyBlobNav lands 6.97 to 6.99 px off at confidence 0 and

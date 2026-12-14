@@ -41,10 +41,10 @@ ring_epoch: 252460865.184
 # the camera ships.
 #
 # Measured outcome over 24 draws: success at medium confidence 0.78 on every draw.
-# The fused answer, which is RingEdgeNav's, lies 0.933 to 0.941 px from the planted
-# offset, at 8.7 to 9.4 times the reported covariance.  Every miss lies along one line in the image (dv
-# +0.62 to +0.66 px, du +0.69 to +0.73 px), the direction in which these gently curved
-# arcs determine the fit least, and the reported sigma does not cover it.
+# The fused answer is RingEdgeNav's.  It lies 0.933 to 0.941 px from the planted
+# offset, at 8.7 to 9.4 times the reported covariance.  Every miss lies along one line in the
+# image (dv +0.62 to +0.66 px, du +0.69 to +0.73 px), the direction in which these gently
+# curved arcs determine the fit least.  The reported sigma does not cover it.
 # RingAnnulusNav is 18.1 px off at confidence 0.  Structure that the navigator is never
 # told about moves the answer along that line by pixels.  On the committed draw, with
 # the planted twist removed, the answer lands 2.62 px off on the other side of the
@@ -63,8 +63,8 @@ expected:
   known_offset_error_px: 0.937
   known_offset_error_tol_px: 0.054
   techniques:
-    # The edge fit lands 0.93 to 0.94 px off along the edges, which the reported sigma does
-    # not cover (#1502).
+    # The edge fit lands 0.93 to 0.94 px off along the edges.  The reported sigma does
+    # not cover it (#1502).
     fused:
       sigma_band: {smallest: 8.661, largest: 9.446, margin: 0.157, low: 8.504, high: 9.603}
 artifacts:

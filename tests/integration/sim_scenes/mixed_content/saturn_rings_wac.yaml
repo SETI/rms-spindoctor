@@ -22,7 +22,7 @@ exposure_sec: 0.3
 # 122,170) / 672 = 21.73.
 #
 # RingEdgeNav carries the fused answer and lands 0.09 to 0.17 px off over the 24 draws,
-# 3.3 to 6.3 of its reported sigmas, above the 3 sigma limit, so the fused answer is held
+# 3.3 to 6.3 of its reported sigmas, above the 3 sigma limit.  The fused answer is held
 # to a band on that measure.  The simulated rings are about 4 times too faint against
 # Saturn (#895).
 #
