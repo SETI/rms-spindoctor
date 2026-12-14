@@ -10,6 +10,7 @@ is deleted.
 object.  It reads the edited scene through a callable, since loading a scene replaces it.
 """
 
+import math
 import re
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -442,9 +443,21 @@ class ObjectTabs:
             candidate += 1.0
         return candidate
 
+    def refresh_ranges(self) -> None:
+        """Put the body tabs in the order of the bodies' ranges and recheck the warning.
+
+        The ranges follow the frame's plate scale, so an edit of any panel can change them.
+        The tabs move without being rebuilt, so the control being edited keeps its focus.
+        """
+        self._reorder_kind_tabs('body', self._body_order())
+        self._validate_ranges()
+
     def _validate_ranges(self) -> None:
-        """Show a warning above the tabs while two bodies share a range."""
-        ranges = self._body_ranges_km()
+        """Show a warning above the tabs while two bodies share a range.
+
+        A body whose range is unresolved, because validation refuses the scene, is left out.
+        """
+        ranges = [value for value in self._body_ranges_km() if not math.isnan(value)]
         duplicates = len(ranges) != len(set(ranges))
         self.warning_label.setText('Warning: duplicate body ranges' if duplicates else '')
 

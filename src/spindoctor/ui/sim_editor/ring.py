@@ -550,6 +550,11 @@ class RingSystemPanel(BlockPanel):
         super().show_effective(scene)
         self.range_info.setText(ring_system_range_info(scene))
 
+    def show_refused(self) -> None:
+        """Show each unset row as a refused scene leaves it, and clear the range's size."""
+        super().show_refused()
+        self.range_info.setText('')
+
     def save(self, scene: dict[str, Any]) -> None:
         """Write the ring system's keys into the scene, keeping its features."""
         ring_system = self.controls.block()

@@ -151,6 +151,37 @@ def test_an_unset_range_counts_toward_the_duplicate_warning(qapp: QApplication) 
     assert _loaded(scene).object_tabs.warning_label.text() == 'Warning: duplicate body ranges'
 
 
+def test_unresolved_ranges_do_not_raise_the_duplicate_warning(qapp: QApplication) -> None:
+    """Two bodies without ranges in a refused scene are not duplicates of each other."""
+    scene = {
+        **_FRAME_300_BY_400,
+        'random_seed': 42,
+        'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY}],
+    }
+    model = _loaded(scene)
+    model.sim_params['size_u'] = MIN_FRAME_SIZE_PX - 1
+    model.object_tabs.rebuild()
+    assert model.object_tabs.warning_label.text() == ''
+
+
+def test_a_new_plate_scale_reorders_the_body_tabs(qapp: QApplication) -> None:
+    """The tabs stay nearest-first when an edit of the plate scale moves a body's range."""
+    scene = {
+        **_FRAME_300_BY_400,
+        'random_seed': 42,
+        'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY, 'range_km': 1.5e6}],
+    }
+    model = _loaded(scene)
+    tabs = model.object_tabs
+    first = tabs.tab_widget.tabText(tabs.tab_index('body', 0))
+    assert tabs.tab_index('body', 1) < tabs.tab_index('body', 0)
+    row = model._general_panel.fov_row
+    row.set_check.setChecked(True)
+    row.editor.setValue(0.5)
+    assert tabs.tab_widget.tabText(tabs.tab_index('body', 0)) == first
+    assert tabs.tab_index('body', 0) < tabs.tab_index('body', 1)
+
+
 def test_adding_a_ring_to_a_ring_system_without_features(qapp: QApplication) -> None:
     """A ring system that leaves out ``features`` takes the added ring as its first."""
     scene = {

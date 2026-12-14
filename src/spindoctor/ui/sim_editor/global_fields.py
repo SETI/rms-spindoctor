@@ -227,6 +227,7 @@ class GeneralPanel(TopLevelPanel):
         form.insertRow(at + 2, self.fov_info)
         self._fov_typed = False
         self.fov_row.edited.connect(self._on_fov_edited)
+        self.fov_row.before_set = self._refresh
         self._on_edit = on_edit
 
     def _on_fov_edited(self) -> None:
@@ -245,8 +246,7 @@ class GeneralPanel(TopLevelPanel):
         row = self.fov_row
         if plate is None:
             camera = frame_field_of_view_deg(scene)
-            if not row.is_set():
-                row.show_unset(None if camera is None else camera[0])
+            row.show_unset(None if camera is None else camera[0])
         else:
             shown = frame_field_of_view_deg(scene)
             if shown is not None and not (

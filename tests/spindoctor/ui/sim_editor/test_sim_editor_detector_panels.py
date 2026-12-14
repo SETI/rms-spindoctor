@@ -556,6 +556,15 @@ def test_a_loaded_plate_scale_shows_its_field_of_view(model: Any) -> None:
     assert row.editor.value() == pytest.approx(128 * 7.0 / 3600)
 
 
+def test_checking_the_field_of_view_row_keeps_the_native_plate_scale(model: Any) -> None:
+    """A binning change before the redraw does not halve the plate scale the row writes."""
+    model.apply_scene(copy.deepcopy(_BINNED_NAC))
+    model.sim_params['detector'] = {'binning': 4}
+    row = model._general_panel.fov_row
+    row.set_check.setChecked(True)
+    assert model.sim_params['detector']['sky_pixel_scale_arcsec'] == pytest.approx(1.2376)
+
+
 def test_clearing_the_field_of_view_removes_the_plate_scale(model: Any) -> None:
     """Unchecking the row removes the key and leaves the other detector keys."""
     model.apply_scene({**copy.deepcopy(_BINNED_NAC), 'detector': {'binning': 2, 'bias_dn': 5.0}})

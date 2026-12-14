@@ -209,6 +209,8 @@ def body_ranges_km(scene: Mapping[str, Any]) -> list[float]:
         The ranges in km, one per entry of the scene's ``bodies`` list.
     """
     listed = scene.get('bodies') or []
+    if not listed:
+        return []
     try:
         typed = parse_scene(scene)
     except SimSceneValidationError:
@@ -425,6 +427,7 @@ class BodyPanel:
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
         if error is not None:
+            self.range_info.setText('')
             for controls in self.groups.values():
                 controls.show_refused()
 

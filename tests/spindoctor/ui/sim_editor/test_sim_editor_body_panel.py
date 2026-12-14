@@ -370,6 +370,14 @@ def test_a_refusal_blanks_an_unset_row(model: Any) -> None:
     assert panel.rows()['center_v'].editor.text() == ''
 
 
+def test_a_refusal_clears_the_range_info(model: Any) -> None:
+    """The size beside the range is cleared while the scene is refused."""
+    panel = _loaded(model, {'semi_a_px': 40.0, 'semi_b_px': 40.0, 'range_km': 1e6})
+    assert panel.range_info.text() != ''
+    panel.show_refusal(SimSceneValidationError('scene: bodies[0].range_km: refused'))
+    assert panel.range_info.text() == ''
+
+
 def test_a_named_bodys_range_shows_its_diameter_and_scale(model: Any) -> None:
     """A body in the body-shape table shows its diameter in pixels at its range."""
     # The generic frame spans 1 arcsec per pixel, so 1e6 km gives 4.848 km per pixel, and

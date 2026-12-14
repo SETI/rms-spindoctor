@@ -507,6 +507,16 @@ def test_the_ring_systems_range_shows_the_scale_and_outermost_radius(model: Any)
     )
 
 
+def test_a_refusal_clears_the_ring_systems_range_info(model: Any) -> None:
+    """The scale and radius beside the range are cleared while the scene is refused."""
+    feature = {'kind': 'edge', 'tau': 0.5, 'orbit': {'a_px': 50.0}}
+    _loaded(model, {'range_km': 1e6, 'geometry': {'opening_deg_obs': 30.0}, 'features': [feature]})
+    panel = model.object_tabs.ring_system_panel
+    assert panel.range_info.text() != ''
+    panel.show_refusal(SimSceneValidationError('scene: ring_system.range_km: refused'))
+    assert panel.range_info.text() == ''
+
+
 def test_a_feature_given_in_km_shows_its_radius_in_pixels(model: Any) -> None:
     """A feature given in km shows its radius converted to pixels."""
     feature = {'kind': 'edge', 'tau': 0.5, 'orbit': {'a_km': 484.814}}
