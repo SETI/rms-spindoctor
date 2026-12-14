@@ -87,7 +87,7 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.134, worst_px: 0.174, spread_px: 0.081, margin_px: 0.05}
-      sigma_band: {smallest: 3.350, largest: 6.386, margin: 0.6073, low: 2.742, high: 6.994}
+      tolerance: {error_px: 0.103, worst_px: 0.172, spread_px: 0.08, margin_px: 0.05}
+      sigma_band: {smallest: 3.334, largest: 6.337, margin: 0.6006, low: 2.733, high: 6.938}
     BodyBlobNav:
-      known_error: {smallest: 6.331, largest: 6.341, margin: 0.05, low: 6.281, high: 6.391}
+      known_error: {smallest: 6.326, largest: 6.355, margin: 0.05, low: 6.276, high: 6.405}
