@@ -389,6 +389,18 @@ def test_build_scene_keeps_the_rings_the_line_crosses() -> None:
     assert sorted(_features(scene)) == ['A_RING', 'CASSINI_DIVISION', 'F_RING']
 
 
+def test_build_scene_keeps_the_f_ring_when_the_radius_range_stops_short() -> None:
+    """The F ring lies along the whole line, so a range that ends inside it still has it."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
+    assert 'F_RING' in _features(scene)
+
+
+def test_build_scene_drops_the_f_ring_when_the_line_lies_beyond_it() -> None:
+    """A line that begins past the F ring's outer edge does not cross it."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(141000.0, 150000.0)))
+    assert 'F_RING' not in _features(scene)
+
+
 def test_build_scene_sets_the_detector_filter() -> None:
     """The detector filter is the frame's own."""
     scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
