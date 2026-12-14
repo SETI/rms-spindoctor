@@ -1025,15 +1025,14 @@ The wide-angle fit holds 43 discs on 41 frames, with a scatter of 0.034 and a sl
 The wide-angle filters without a value are ``CB3+CL2`` (2 frames, 1 body); ``IR2+CL2`` (5
 frames, 1 body); ``IR3+CL2`` (2 frames, 2 bodies); ``IR4+CL2`` (2 frames, 1 body).  The
 offset of ``CL1+VIO`` is given without an error, for the same reason as above.  The five offsets are all
-positive, between 0.026 and 0.044, and each lies within 1.4 errors of zero.
+positive, between 0.026 and 0.044.  The four with errors each lie within 1.4 errors of zero.
 
 *Band contrast.*  The amplitude is the semi-amplitude of the factor
 ``1 + A cos(w * lat + phi)`` fitted to a frame, with ``w`` searched over the integers 1 to 24.
 The tables give the median over frames of the amplitude at each frame's best ``w``, the
 range of the best ``w``, and the median amplitude with ``w`` held at 8.  The errors are
-resamples of the frames.  The best ``w`` is chosen as the frame's smallest residual, so
-the amplitude at the best ``w`` is at least what a fixed ``w`` finds on the same frame;
-the amplitude at ``w = 8`` is the one a scene gets when it leaves the wavenumber out.
+resamples of the frames.  The best ``w`` is chosen as the frame's smallest residual.  The
+amplitude at ``w = 8`` is the one a scene gets when it leaves the wavenumber out.
 The best ``w`` is 4 on every narrow-angle Saturn frame of ``CL1+UV3`` and ``UV1+CL2`` and on
 5 of 6 of ``UV2+CL2``.  The search reaches down to 1, so each of these 4s is an interior
 minimum of the residual.  On the wide angle camera, 5 of the 19 Saturn frames fit best at
@@ -1249,8 +1248,9 @@ Wide-angle Saturn filters without a value: ``CB3+CL2`` (2 frames); ``CL1+GRN`` (
 The survey measures these values and leaves every simulator default alone.  The simulator's band
 amplitude defaults to 0 and its wavenumber to 8, and a scene sets either one.  Saturn's best
 ``w`` values below 6 and Jupiter's, which are 11 to 15, fall outside the range of 6 to 10 that
-the scene key's documentation gives as Saturn-like.  A filter that is
-not in a table was not measured, which is different from a measured amplitude of 0.
+the scene key's documentation gives as Saturn-like.  A filter with no value in a table has
+too few frames or bodies for a fit, though its frames may be measured; that is different from
+a measured amplitude of 0.
 
 The headline reading: each matched star frame now holds the catalog stars
 of its real frame's field, and the simulated star cutouts number 9, from 6

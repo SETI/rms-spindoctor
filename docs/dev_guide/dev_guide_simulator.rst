@@ -8062,9 +8062,9 @@ in the record and no value.
    python -m util.sim_realism.sim_realism_filter_survey select
    python -m util.sim_realism.sim_realism_filter_survey measure
 
-The ``measure`` step runs 4 worker processes, the most the holdings share serves, and
-rewrites ``util/sim_realism/realism_results/filter_photometry.json``, which records the
-commit it ran on.  The arithmetic's unit tests build discs with a known exponent and a
+The ``measure`` step runs 3 worker processes and rewrites
+``util/sim_realism/realism_results/filter_photometry.json``, which records the commit it
+ran on.  The arithmetic's unit tests build discs with a known exponent and a
 known band amplitude and need no holdings.
 
 The FOM 7 firewall
