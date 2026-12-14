@@ -68,8 +68,8 @@ __all__ = [
     'LineStats',
     'LineSummary',
     'measure_line',
-    'render_resolved',
     'profile_stats',
+    'render_resolved',
     'ring_feature_at',
     'summarize_bins',
 ]
