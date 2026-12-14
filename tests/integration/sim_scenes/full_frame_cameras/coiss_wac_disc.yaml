@@ -42,8 +42,11 @@ offset_rotation_deg: -0.0115
 # The disc correlation lands 0.28 px off but discards that answer on every draw
 # (#1147).  The correlation marks any answer within 2 px of its search window's edge
 # spurious, and the WAC window is 13 px, so every answer past 11 px on an axis is
-# thrown away; real WAC errors reach 12.4 px.  The limb fit carries the frame alone,
-# 0.11 to 0.13 px off over 16 seeds toward the Sun, at low tier with a 2.6 px sigma.
+# thrown away; real WAC errors reach 12.4 px.  The limb fit carries the frame alone.  Over
+# 24 draws the error is 0.515 to 0.519 px, toward the Sun.  The draws are the committed
+# seeds, 15 values of random_seed from 101 to 1515, and 8 values of noise_seed from 2101
+# to 2808.  Every draw is at low tier with a sigma of 0.20 px.  The error is 2.61 sigma
+# on each.
 # The Lambert template's bias on the lunar-Lambert body (#1110) adds to that error.
 # The block holds
 # the low tier, so a fix that keeps the disc answer fails here until the block is
