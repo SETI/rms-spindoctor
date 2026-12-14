@@ -24,7 +24,7 @@ frames.  A cohort frame that was also selected as a planet frame is not a second
 Its verified pointing goes onto the planet entry.  The list is written to
 ``filter_photometry_frames.json``.
 
-**Pointing.**  A frame outside the library has no verified pointing, and the kernels' is
+**Pointing.**  A frame outside the library lacks verified pointing.  The kernels' pointing is
 off by tens of pixels.  :func:`~util.sim_realism.filter_photometry.locate_offset`
 correlates the frame with a model of the moon the selection chose, or of the planet, and the
 frame is measured at that offset.  A cohort frame's model is of its largest moon in the
@@ -130,8 +130,8 @@ _PLANET_MAX_PHASE_DEG = 80.0
 _MOON_FRAMES_PER_FILTER = 6
 _PLANET_FRAMES_PER_FILTER = 6
 
-# The pointing search reaches this far, in pixels, and a correlation below the peak
-# value gives no pointing.
+# The pointing search reaches this far, in pixels.  A frame whose correlation peak lies below
+# this value is left without pointing.
 _MAX_SHIFT_PX = 150.0
 _MIN_PEAK = 0.5
 
@@ -240,7 +240,7 @@ def _spread_phase(
 
     A body with several slots spreads them along its own phases.  A body with one slot takes
     the frame whose phase lies farthest from every phase picked so far, starting from the
-    smallest phase when nothing is picked.
+    smallest phase when the list is empty.
     """
     picked: list[dict[str, Any]] = []
     for body in sorted(by_body):
@@ -263,8 +263,8 @@ def _spread_phase(
 def _pick_moons(items: list[dict[str, Any]], count: int) -> list[dict[str, Any]]:
     """Pick moon frames of one filter, taking the moons in turn and spreading phase.
 
-    A moon with fewer frames than its turn's share gives them all, and the slots it leaves
-    go to the moons that still have frames, until ``count`` frames are picked or none are
+    A moon with fewer frames than its turn's share gives them all.  The slots it leaves
+    go to the moons with frames left, until ``count`` frames are picked or none are
     left.  A moon with one slot takes the frame that adds the most phase coverage.
     """
     by_body: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -526,8 +526,8 @@ def measure_frame(item: Mapping[str, Any]) -> dict[str, Any]:
         item: The frame, as :func:`select_frames` gives it.
 
     Returns:
-        The frame's facts and its measurement, with a ``status`` that is ``'ok'`` or says
-        why the frame gave nothing.
+        The frame's facts and its measurement, with a ``status`` that is ``'ok'`` or gives
+        the reason the frame failed.
     """
     out: dict[str, Any] = {k: item[k] for k in ('image_id', 'camera', 'filter', 'kind', 'target')}
     try:
@@ -752,7 +752,7 @@ def main() -> int:
     if measured and all(str(f.get('status', '')).startswith('error:') for f in measured):
         failures = args.results_dir / FAILURES_NAME
         failures.write_text(json.dumps(measured, indent=1, sort_keys=True) + '\n')
-        print(f'every frame failed. The record is unchanged. Diagnostics: {failures}')
+        print(f'every frame failed. The record stays as it was. Diagnostics: {failures}')
         return 1
     record = build_record(measured)
     record['code_commit'] = provenance.commit

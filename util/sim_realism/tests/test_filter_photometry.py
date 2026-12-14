@@ -181,7 +181,7 @@ def _clamped_disc() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
 
 
 def test_a_fit_whose_band_factor_goes_negative_is_skipped() -> None:
-    """A single wavenumber whose best band factor is not positive on the disc gives no fit."""
+    """A fit is refused at a wavenumber whose best band factor is not positive on the disc."""
     intensity, mu0, mu, lat = _clamped_disc()
     assert fit_band_contrast(intensity, mu0, mu, lat, wavenumbers=(8.0,)) is None
 
@@ -297,7 +297,7 @@ def test_a_single_resample_gives_no_error() -> None:
 
 
 def test_a_filter_with_two_frames_gives_no_offset() -> None:
-    """Two frames are below the threshold, so the filter has no offset."""
+    """A filter with two frames, under the threshold, is left without an offset."""
     rows = _rows('CL1+CL2', 0.0, 6, seed=1) + _rows('CL1+IR3', 0.1, 2, seed=3)
     fit = fit_filter_offsets(rows, reference='CL1+CL2', n_boot=50)
     assert fit is not None

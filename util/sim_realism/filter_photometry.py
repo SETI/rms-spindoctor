@@ -5,7 +5,7 @@ photometric-law study fits to each resolved moon disc.  A giant planet's belts a
 modulate its brightness with latitude, which the simulator draws as
 ``1 + band_amplitude * cos(band_wavenumber * lat + phase)`` with ``lat`` the body-polar
 (squashed) latitude.  This module measures both quantities in every camera filter.  It
-holds no geometry code and no image reading, so it runs on arrays alone:
+reads arrays alone, without geometry code or image reading:
 
 * :func:`locate_offset` finds how far a frame's pointing is from the kernels' by
   correlating the frame with a shaded model disc.  A frame outside the image library has no
@@ -77,7 +77,7 @@ Wavenumbers 1 and 2 are a north-south trend and a pole-to-equator trend, so a fr
 best fit is one of them has its strongest latitude structure on that scale.
 """
 
-# A fit that kept fewer of the bootstrap samples than this share reports no error.
+# A fit that kept fewer of the bootstrap samples than this share leaves its error out.
 _MIN_VALID_SHARE = 0.9
 
 # A scatter needs at least this many estimates.
@@ -316,7 +316,7 @@ def fit_filter_offsets(
     Each disc's exponent is modeled as its body's level, plus a slope shared by every
     body times its phase, plus its filter's offset from ``reference``.  A filter is fitted
     when at least :data:`MIN_FRAMES_PER_FILTER` independent frames and
-    :data:`MIN_BODIES_PER_FILTER` bodies carry it.  A body with no disc in the reference
+    :data:`MIN_BODIES_PER_FILTER` bodies carry it.  A body that lacks a disc in the reference
     filter is left out of the fit.  The errors resample whole frames with replacement.  A
     resample that cannot determine the fit, or that leaves out the filter, does not give an
     estimate for it.  A filter's error is the scatter of the estimates that resamples gave.  It is
