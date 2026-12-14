@@ -600,7 +600,24 @@ plane from the ascending node.
   orbit.edge_wave       amp_px, wavelength_px (an arc length along the orbit),
                         edge_wave_damping_deg (at most 360/pi, about
                         114.59), lam0_deg (the launch longitude)
-  orbit_error           delta_a_px, delta_ae_px, delta_long_peri_deg
+  orbit_error           delta_a_px, delta_ae_px, delta_long_peri_deg,
+                        extra_modes, edge_wave
+  orbit_error.extra_modes[]
+                        m, amp_px (amp_km on a km orbit), peri_deg,
+                        pattern_speed_deg_per_day; modes drawn in addition to
+                        the orbit's own, on every edge of a band
+  orbit_error.edge_wave amp_px, wavelength_px, edge_wave_damping_deg (at most
+                        360/pi), lam0_deg; the edge wave drawn in place of the
+                        orbit's own, on every edge of a band
+  shape_error           delta_tau, delta_width_px (delta_width_km), delta_fwhm_px
+                        (delta_fwhm_km), profile_errors; a ringlet, gap, or ramp
+                        that sets a width takes delta_width (a band with an
+                        outer_orbit moves that orbit), a Gaussian envelope
+                        takes delta_fwhm, and a tabulated envelope takes
+                        profile_errors; delta_tau is for every kind
+  shape_error.profile_errors[]
+                        delta_offset_px (delta_offset_km), delta_level; one
+                        entry per sample of the envelope's profile, in order
   declared_orbit_sigma  sigma_a_px, sigma_ae_px, sigma_long_peri_deg
   azimuthal.modulation  amplitude, m (an integer of at least 1, default 1),
                         brightness_peak_longitude_deg (the longitude of a
@@ -646,9 +663,11 @@ outward of its launch radius.  An edge wave's envelope decays in longitude,
 over degrees downstream of its launch longitude.
 
 Each catalog length has a km twin of its _px key (a_km, ae_km, amp_km,
-width_km, delta_a_km, delta_ae_km, sigma_a_km, and sigma_ae_km), and a block
-sets at most one key of each pair.  The ring system's range times the frame's angular pixel scale turns km into
-ring-plane pixels, so a system with a length in km sets range_km.  An orbit's radial lengths take the unit of its semimajor axis, and
+width_km, delta_a_km, delta_ae_km, delta_width_km, delta_fwhm_km,
+delta_offset_km, sigma_a_km, and sigma_ae_km), and a block
+sets at most one key of each pair.  The ring system's range times the frame's angular
+pixel scale turns km into ring-plane pixels, so a system with a length in km sets
+range_km.  An orbit's radial lengths take the unit of its semimajor axis, and
 so does its orbit_error; an edge wave's amp_px and wavelength_px stay in
 ring-plane pixels on either kind of orbit.  A band's outer_orbit takes every key of orbit, in the
 same unit, with a larger semimajor axis.

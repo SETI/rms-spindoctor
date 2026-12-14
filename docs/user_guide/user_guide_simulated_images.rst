@@ -200,8 +200,11 @@ Each ring feature has a tab of its own, with four pages:
 - Feature: the feature's kind, name, optical depth, brightness, and thickness, and the
   settings of its radial profile.
 - Orbit: its semimajor axis, eccentricity, and modes.
-- Errors: the error planted in its orbit and the orbit uncertainty given to the
-  navigator.
+- Errors: the errors planted in the feature and the orbit uncertainty given to the
+  navigator. The rows of the orbit error shift the orbit and add extra modes and an edge
+  wave to it. The rows of the shape error change the optical depth, the width of a band
+  or a Gaussian envelope, and each sample of a tabulated envelope. The navigator is not
+  told about any of them.
 - Structure: how it varies around the ring, with an arc, clumps, kinks, and its own
   brightness variation and spokes. The navigator is not told about any of it.
 
