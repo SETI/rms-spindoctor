@@ -1135,8 +1135,7 @@ in the frame. That is why a model name can carry the subject it was built for:
        catalog is populated, so ``rings:SATURN`` is the name you will see.
    * - ``titan:TITAN``
      - The haze envelope of a body whose atmosphere hides its surface, created
-       whenever Titan is in the frame. On a simulated image the equivalent model is
-       named ``titan_sim:TITAN``.
+       whenever Titan is in the frame, on a simulated image too.
 
 Two conveniences apply to model patterns. The part after the colon is capitalized for you,
 so ``body:saturn`` matches ``body:SATURN``. And a bare prefix that has no colon and no

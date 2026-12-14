@@ -290,17 +290,12 @@ model emits that image as its template. The shared
 :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` draws the outline of an
 ellipsoid that hides part of a mesh body. The body model draws its
 template and its occluders through
-:mod:`spindoctor.nav_model.simulated.predicted_body`, and
-:class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated` draws the
-bodies that hide or crowd Titan's haze through it too. That module chooses between
+:mod:`spindoctor.nav_model.simulated.predicted_body`. That module chooses between
 the two renderers by the body's shape model and puts a body that states no center at
-the frame center, as the renderer does. The haze model's own envelope is a disc of
-the predicted radius, which it paints for itself.
+the frame center, as the renderer does.
 The catalog of a scene's stars, :class:`~spindoctor.obs.sim_star_catalog.SimStarCatalog`,
-takes its defaults from the shared star record builder. The haze model places each
-star it masks at
-:meth:`~spindoctor.sim.scene.idealized.IdealizedStar.position_vu`, as that builder
-does, and gives a star that leaves its magnitude out the builder's default magnitude.
+takes its defaults from the shared star record builder. The production haze model masks
+the stars of that catalog. A scene's frame never queries a real catalog.
 
 .. _sim-information-boundary:
 
@@ -4579,8 +4574,8 @@ far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
 the lit face of the rings. Over 24 draws it is a success every time, high-tier on 19
 of them. RingEdgeNav, which carries the fused answer, lands 0.10 to 0.28 px off. The
 same frame without the ring planet lands 0.01 to 0.08 px off: the shadow's edges
-cross the ring edges, and the navigator's simulated ring model predicts the ring
-edges inside the shadow as well.
+cross the ring edges. The navigator's production ring model leaves out the ring
+edges inside the shadow.
 
 .. _sim-dense-rings:
 
@@ -6732,10 +6727,35 @@ frame with the simulator's renderer, and exposes the navigator view
 ``obs.nav_params`` to the navigator (see
 :ref:`sim-information-boundary`). Because ``ObsSim``'s ``model_source`` is
 ``scene_view``, the navigator builds the simulated models
-(``NavModelBodySimulated``, ``NavModelRingsSimulated``, and ``NavModelTitanSimulated``),
-which read that navigator view, the production star model, which reads the scene's stars
-as the ``sim`` catalog, and none of the models that need SPICE. From there the same
-techniques run and produce the same ``NavResult``.
+(``NavModelBodySimulated`` and ``NavModelRingsSimulated``), which read that navigator view,
+the production star model, which reads the scene's stars as the ``sim`` catalog, and the
+production body, ring, and haze models wherever the observation registers what they read in
+oops. From there the same techniques run and produce the same ``NavResult``.
+
+Which model navigates a simulated frame follows from what the scene states:
+
+- A body that oops draws, which is every ellipsoid, is navigated by ``NavModelBody``.
+  A polyhedral mesh is navigated by ``NavModelBodySimulated``, because oops does not hold
+  it.
+- A body named ``TITAN`` is navigated by ``NavModelTitan``, which reads its radius, its
+  center, and its sunward axis from oops, and masks the stars of the scene's catalog. A
+  ``TITAN`` that is a polyhedral mesh is refused when the scene loads.
+- A ring system whose ``planet`` is one of the scene's ellipsoid bodies, which states its
+  ``range_km``, and whose opening angle is not zero, holds a ring plane in oops. Its
+  navigable features are published as the ring catalog of the planet, in km, and
+  ``NavModelRings`` navigates them: it hides the ring edges behind the planet and in its
+  shadow, scores each feature by its visible arc, and runs the four-pass filter. A ring
+  system that lacks a ring plane, because it leaves out its planet or its range or has an edge-on
+  opening angle, or because a navigable feature carries an ``edge_wave`` that no catalog
+  can hold, is navigated by ``NavModelRingsSimulated``. Both models never claim one ring
+  system.
+
+A ramp and a wave are published as the one sharp edge they have. The linear end of a ramp
+and the damped train of a wave are in the image alone, as they are on a real frame. The
+declared uncertainty of an edge is its ``sigma_a``, published as the edge's fit residual.
+The other declared uncertainties do not belong in a ring catalog and are not published.
+A feature that declares none takes the configured default uncertainty of the production
+model.
 
 The observation's oops geometry is a synthetic camera. Its frame is a fixed turn of J2000
 whose boresight points at right ascension 180 degrees and declination +10 degrees, off the

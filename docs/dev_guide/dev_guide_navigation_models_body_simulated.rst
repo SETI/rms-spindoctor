@@ -171,7 +171,7 @@ Restrictions and assumptions
   parameters), and the ``atmosphere`` catalog scenes pin that measured bias. Those
   scenes carry a body named ``HAZEMOON`` so they stay in this haze-blind regime; a
   simulated body named ``TITAN`` is claimed by
-  :class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated`
+  :class:`~spindoctor.nav_model.nav_model_titan.NavModelTitan`
   instead, which predicts the haze envelope rather than a hard limb.
 - The simulated body is rendered onto a fixed extfov image without per-instrument noise
   or PSF smearing; the operator's downstream noise-injection pipeline supplies those.
