@@ -450,6 +450,7 @@ gap affects, from the critique's population counts.
 | #1568 | **Done (PR #1578).** Sweep ring thickness on edge-on scenes |
 | #1262 | **Closed, not planned: the 0.41 px is LORRI's real camera twist, which the simulator draws correctly.** Both LORRI star-field scenes navigate with a steady 0.41 px error |
 | #1554 | **Open, in progress (Priority 3 Important).** One radiometric scale: the remaining scenes (PR S), the scale, ring albedo, and Voyager (rest of #895) |
+| #1636 | **Open (Priority 4 Useful); after #1554.** Give bodies per-filter photometry from the filter survey |
 | #1527 | **Open, in review as PR #1632 (Priority 2 Essential).** Draw ellipsoid bodies in perspective in scenes that state a range; ellipsoid bodies only |
 | #1592 | **Open (Priority 2 Essential); closes into #1527 once #1606 merges.** Draw scenes that state a range in perspective |
 | #1570 | **Open, in progress (Priority 3 Important); the measurement tool is in review as PR #1630, and the ring photometry PR follows.** Edge-on ring brightness from real Cassini frames |
@@ -515,7 +516,7 @@ model does not gain them.
 |---|---|
 | #883 | **Done (PR #1566).** PSF width by filter |
 | #882 | **Done.** Star color in narrow filters (mechanism done by #1514; values moved to #1307) |
-| #884 | **Open, in progress (Priority 4 Useful).** Body photometry by filter; the measurement PR (per-filter Minnaert k and band contrast) is in progress, and adoption follows #1554 |
+| #884 | **Done (PR #1620); adoption moved to #1636.** Body photometry by filter; the measurement PR (per-filter Minnaert k and band contrast) is in progress, and adoption follows #1554 |
 | #881 | **Done (PR #1137).** The simulated haze changes its optical depth, albedo, and limb altitude with wavelength |
 
 4a and 4b come first because Phase 5 needs them. 4c through 4f can run in parallel with Phase 5
