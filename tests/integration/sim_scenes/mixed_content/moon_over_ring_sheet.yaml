@@ -57,9 +57,9 @@ ring_system:
     tau: 0.1
     albedo: 0.9
     navigable: false
-    width_km: 6000.0
+    width_km: 4480.667
     orbit:
-      a_km: 116500.0
+      a_km: 117569.41
   - name: B_RING
     kind: edge
     side: in

@@ -12,6 +12,7 @@ import pytest
 from tests.packaged_sections import config_with_rings, packaged_rings, ring_catalog
 from tests.spindoctor.sim.scenes import render_ring_mapping, typed_ring_system
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_rings import RingFeatureEntry, RingModeEntry
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.ring_catalog import (
@@ -545,3 +546,74 @@ def test_the_saturn_catalog_round_trips_through_the_scene_features(saturn: Catal
         assert len(sides) == len(back)
         for want, got in zip(sides, back, strict=True):
             assert np.allclose(_flat(want), _flat(got), rtol=1.0e-9, atol=1.0e-9)
+
+
+# The idealized ring scenes drawn at real Saturn radii, by path under the scene catalog.
+_PHYSICAL_RING_SCENES = (
+    'algorithmic_invariants/planted_offset_ring',
+    'algorithmic_invariants/planted_rank1_ring_flat',
+    'camera_roll/roll_ring_edges',
+    'mixed_content/moon_over_ring_sheet',
+    'ring_system/edge_wave_gap',
+    'ring_system/mmode_ringlet',
+    'ring_system/moonlet_propeller',
+    'ring_system/orbit_error_ringlet',
+    'ring_system/spoked_sheet',
+)
+# How far, in km, a drawn feature radius may sit from a catalog radius: the scenes write
+# radii to three decimals.
+_SCENE_RADIUS_TOLERANCE_KM = 0.01
+
+
+def _known_saturn_radii_km() -> list[float]:
+    """Return every edge radius of the Saturn ring catalog and of its annuli.
+
+    Returns:
+        The catalog's base radii, the semi-major axis of each edge's base orbit, and the
+        inner and outer radius of each of the planet's occlusion annuli.
+    """
+    catalog = DEFAULT_CONFIG.sky.rings.ring_features['SATURN']
+    radii: list[float] = []
+    for entry in catalog.features.values():
+        radii.extend(entry.base_radii)
+        for data in (entry.inner_data, entry.outer_data):
+            radii.extend(mode.a for mode in data or () if mode.a is not None)
+    for inner, outer in DEFAULT_CONFIG.sky.stars.ring_occlusion_radii_km['SATURN']:
+        radii.extend((inner, outer))
+    return radii
+
+
+def _drawn_edge_radii_km(features: list[dict[str, Any]]) -> list[tuple[str, float]]:
+    """Return the name and radius of each edge a scene's ring features draw.
+
+    Parameters:
+        features: The scene's ``ring_system.features``.
+
+    Returns:
+        One pair for each feature's inner edge and one for its outer edge, when it has one.
+    """
+    drawn: list[tuple[str, float]] = []
+    for feature in features:
+        name = str(feature.get('name', feature['kind']))
+        inner = float(feature['orbit']['a_km'])
+        drawn.append((name, inner))
+        if 'outer_orbit' in feature:
+            drawn.append((name, float(feature['outer_orbit']['a_km'])))
+        elif feature['kind'] != 'edge' and 'width_km' in feature:
+            drawn.append((name, inner + float(feature['width_km'])))
+    return drawn
+
+
+@pytest.mark.parametrize('scene_path', _PHYSICAL_RING_SCENES)
+def test_every_ring_scene_edge_is_at_a_catalog_or_annulus_radius(scene_path: str) -> None:
+    """Each edge a physical ring scene draws sits at a radius of the ring catalog or an annulus."""
+    scene = load_sim_scene(
+        Path(__file__).parents[3] / 'integration/sim_scenes' / f'{scene_path}.yaml'
+    )
+    known = np.asarray(_known_saturn_radii_km())
+    off = [
+        (name, radius)
+        for name, radius in _drawn_edge_radii_km(scene['ring_system']['features'])
+        if float(np.min(np.abs(known - radius))) > _SCENE_RADIUS_TOLERANCE_KM
+    ]
+    assert off == []
