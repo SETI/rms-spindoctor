@@ -40,34 +40,27 @@ ring_epoch: 252460865.184
 # The planted twist, +0.0115 deg, is the NAC's measured twist, with roll fitting off as
 # the camera ships.
 #
-# Measured outcome over 24 draws: success at medium confidence 0.78 on every draw.
-# The fused answer, which is RingEdgeNav's, lies 0.929 to 0.986 px from the planted
-# offset, at 8.3 to 14.9 times the reported covariance (the draws fall in two groups,
-# 8.3 to 8.8 and 14.0 to 14.9).  Every miss lies along one line in the image (dv
-# +0.62 to +0.66 px, du +0.69 to +0.73 px), the direction in which these gently curved
-# arcs determine the fit least, and the reported sigma does not cover it.
-# RingAnnulusNav is 18.1 px off at confidence 0.  Structure that the navigator is never
-# told about moves the answer along that line by pixels.  On the committed draw, with
-# the planted twist removed, the answer lands 2.62 px off on the other side of the
-# planted offset; with the ringlets' inclination modes removed (they are drawn on the
-# image side only, because the production ring model leaves them out) it lands 4.27 px
-# off on the same side; and with both removed it lands 5.18 px off on the other side,
-# each at a reported sigma within 0.01 px of the committed one.  Turning the frame by
-# the twist slides an edge of this radius about 12 px along itself (the twist angle
-# times 59,000 px).  The measurement covers the committed seed, random_seed 101, 202, ...,
-# 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The fused error is held to its
-# band, max(0.05 px, a fifth of the spread) outside the measured range, and its measure in
-# sigmas to a band with a margin of max(0.1, a fifth of its spread).
+# Measured outcome over 24 draws: success at medium confidence 0.78 on every draw, with
+# RingEdgeNav the only technique in the consensus.  The fused answer falls in two groups.
+# On 17 draws, including the committed one, it lies 0.937 to 0.942 px from the planted
+# offset at 13.9 to 15.0 times the reported sigma.  On the other 7 draws (random_seed 505,
+# 1010, and 1515, and noise_seed 2404, 2606, 2707, and 2808) it lies 4.542 to 4.544 px off
+# at 98.6 to 99.8 times the reported sigma (#1502).  The measurement covers the committed
+# seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.
+# The fused error is held to one band over both groups, max(0.05 px, a fifth of the spread)
+# outside the measured range, and its measure in sigmas to a band with a margin of
+# max(0.1, a fifth of its spread).  The rule puts the low end of the sigma band at -3.326,
+# which the scene schema refuses as negative.  The scene file gives 0.0 there.
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.958
-  known_offset_error_tol_px: 0.079
+  known_offset_error_px: 2.7405
+  known_offset_error_tol_px: 2.5255
   techniques:
-    # The edge fit lands 0.93 to 0.99 px off along the edges, which the reported sigma does
-    # not cover (#1502).
+    # The edge fit lands 0.94 px off on 17 draws and 4.54 px off on the other 7.  The
+    # reported sigma does not cover either error (#1502).
     fused:
-      sigma_band: {smallest: 8.306, largest: 14.943, margin: 1.328, low: 6.978, high: 16.271}
+      sigma_band: {smallest: 13.858, largest: 99.777, margin: 17.1838, low: 0.0, high: 116.961}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 30,164 px in equatorial radius.

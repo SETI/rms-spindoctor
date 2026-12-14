@@ -63,14 +63,19 @@ exposure_sec: 3.8
 # the ring scatters more than once, so the albedo that matches an unlit ring
 # is high.
 #
-# The bands below are re-measured with this scene's baseline.
+# Measured outcome: success at medium tier on every draw (confidence 0.840 to 0.899), with
+# RingEdgeNav the only technique in the consensus.  It lands 1.607 to 1.615 px from the
+# planted offset at 30.6 to 31.5 times the reported sigma.  The measurement covers the
+# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
+# draws.  The band puts each end max(0.05 px, a fifth of the spread) outside the measured
+# range: [1.557, 1.665] px for the error and [30.371, 31.679] for its measure in sigmas.
 expected:
-  max_success_error_px: 3.707
+  max_success_error_px: 1.665
   techniques:
-    # dense_rings.  RingEdgeNav lands about 1.6 px off along the curved edges at a
-    # sigma of 0.04 px in v and 1.7 px in u (#755).
+    # dense_rings.  RingEdgeNav lands 1.6 px off.  The reported sigma does not cover the
+    # error (#755).
     fused:
-      sigma_band: {smallest: 27.186, largest: 38.989, margin: 2.3606, low: 24.825, high: 41.350}
+      sigma_band: {smallest: 30.558, largest: 31.492, margin: 0.1868, low: 30.371, high: 31.679}
 artifacts:
   instrument_defaults: true
 detector:
