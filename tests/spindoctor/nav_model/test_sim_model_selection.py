@@ -6,46 +6,19 @@ sides: its haze hides the surface an ellipsoid prediction assumes, so it belongs
 to the haze model alone and the two must never both claim it.
 """
 
+from pathlib import Path
 from typing import Any, cast
 
+import numpy as np
 import pytest
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model import NavModel, build_models_for_obs
 from spindoctor.nav_model.nav_model_body import NavModelBody
+from spindoctor.nav_model.nav_model_titan import NavModelTitan
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
-from spindoctor.nav_model.simulated.titan import (
-    REQUIRED_SIM_PARAMS,
-    NavModelTitanSimulated,
-)
-from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
-
-
-class _FakeObs:
-    """Minimal stand-in that carries only a ``nav_params`` navigator view.
-
-    Because nothing is rendered, a selection rule can be exercised on a body
-    the renderer could not draw (a body that states no size renders as a
-    divide-by-zero ellipse, which would fail the fixture before the rule under
-    test ran).
-    """
-
-    def __init__(self, nav_params: NavigatorScene) -> None:
-        self.nav_params = nav_params
-
-
-def _fake_obs(bodies: list[dict[str, Any]]) -> ObsSnapshotInst:
-    """Return a ``_FakeObs`` of the given bodies, typed as the rules' observation."""
-    view = NavigatorScene(
-        instrument='coiss_nac',
-        size_v=96,
-        size_u=96,
-        binning=1,
-        bodies=tuple(IdealizedBody(**body) for body in bodies),
-    )
-    return cast(ObsSnapshotInst, _FakeObs(view))
+from spindoctor.sim.scene.io import load_sim_scene
 
 
 def _sim_obs(bodies: list[dict[str, Any]]) -> ObsSim:
@@ -109,9 +82,9 @@ def test_sim_obs_builds_one_model_per_body() -> None:
 
 
 def test_sim_titan_builds_the_haze_model() -> None:
-    """A configured simulated Titan yields a NavModelTitanSimulated."""
+    """A simulated Titan yields the production NavModelTitan."""
     models = build_models_for_obs(_sim_obs([_titan_body()]))
-    assert any(isinstance(m, NavModelTitanSimulated) for m in models)
+    assert [m.name for m in models if isinstance(m, NavModelTitan)] == ['titan:TITAN']
 
 
 def test_sim_titan_does_not_build_a_body_model() -> None:
@@ -133,44 +106,16 @@ def test_sim_non_titan_body_is_unaffected_by_the_exclusion() -> None:
 def test_sim_non_titan_body_builds_no_haze_model() -> None:
     """A body that is not Titan is never routed to the haze model."""
     models = build_models_for_obs(_sim_obs([_body('RHEA', 48.0)]))
-    assert not any(isinstance(m, NavModelTitanSimulated) for m in models)
+    assert not any(isinstance(m, NavModelTitan) for m in models)
 
 
 def test_sim_mixed_scene_routes_each_body_once() -> None:
     """In a Titan-plus-moon scene each body reaches exactly one model family."""
     models = build_models_for_obs(_sim_obs([_titan_body(30.0), _body('RHEA', 70.0)]))
     body_models = [m for m in models if isinstance(m, NavModelBody)]
-    haze_models = [m for m in models if isinstance(m, NavModelTitanSimulated)]
+    haze_models = [m for m in models if isinstance(m, NavModelTitan)]
     assert [m.name for m in body_models] == ['body:RHEA']
-    assert [m.name for m in haze_models] == ['titan_sim:TITAN']
-
-
-def test_sim_titan_without_axes_builds_no_model() -> None:
-    """A simulated Titan with no stated size yields no model."""
-    body = _titan_body()
-    del body['semi_b_px']
-    obs = _fake_obs([body])
-    assert NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG) == []
-
-
-def test_sim_titan_with_every_required_param_builds_one_model() -> None:
-    """The guard admits a body carrying all of REQUIRED_SIM_PARAMS.
-
-    The companion to the two omission tests: without this, deleting a
-    required key from the tuple would silently stop being tested.
-    """
-    obs = _fake_obs([_titan_body()])
-    instances = NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
-    assert len(instances) == 1
-
-
-@pytest.mark.parametrize('key', sorted(REQUIRED_SIM_PARAMS))
-def test_required_sim_param_is_load_bearing(key: str) -> None:
-    """Omitting any single required parameter suppresses the model."""
-    body = _titan_body()
-    del body[key]
-    obs = _fake_obs([body])
-    assert NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG) == []
+    assert [m.name for m in haze_models] == ['titan:TITAN']
 
 
 def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
@@ -189,7 +134,6 @@ def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
         'NavModelRings',
         'NavModelRingsSimulated',
         'NavModelTitan',
-        'NavModelTitanSimulated',
     ]
 
 
@@ -262,10 +206,129 @@ def test_a_sim_mesh_body_takes_its_scale_from_the_supplied_config(nav_config_wit
     assert cast(NavModelBodySimulated, models[0])._km_per_pixel == pytest.approx(1.0)
 
 
-def test_a_sim_titan_takes_its_scale_from_the_supplied_config(nav_config_with: Any) -> None:
-    """The haze model's km per pixel reads the supplied configuration's radii."""
-    config = _config_with_radii(nav_config_with, 'TITAN', [100.0, 100.0, 100.0])
+def test_a_sim_titan_without_a_range_takes_its_scale_from_the_body_shape_table() -> None:
+    """A Titan that leaves out its range sits where the table's mean radius spans its pixels."""
     titan = {**_titan_body(), 'semi_a_px': 50.0, 'semi_b_px': 50.0, 'semi_c_px': 50.0}
     del titan['range_km']
-    models = NavModelTitanSimulated.instances_for_obs(_sim_obs([titan]), config=config)
-    assert cast(NavModelTitanSimulated, models[0])._km_per_pixel == pytest.approx(2.0)
+    obs = _sim_obs([titan])
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    radii = DEFAULT_CONFIG.sky.body_shape['TITAN'].radii_km
+    assert radii is not None
+    assert model.geometry_inputs.km_per_px == pytest.approx(sum(radii) / 3.0 / 50.0, rel=1e-3)
+
+
+_SCENES = Path(__file__).parents[2] / 'integration' / 'sim_scenes'
+
+
+def _shadow_scene() -> dict[str, Any]:
+    """The scene of the planet's shadow across the rings, as a mapping."""
+    return load_sim_scene(_SCENES / 'mixed_content' / 'saturn_ring_shadow_wac.yaml')
+
+
+def _ring_model_names(scene: dict[str, Any]) -> list[str]:
+    """The names of the ring models that a scene builds."""
+    models = build_models_for_obs(ObsSim.from_file('sim://rings', sim_params=scene))
+    return [m.name for m in models if m.name.startswith('rings')]
+
+
+def test_a_ring_system_with_a_planet_and_a_range_builds_the_production_ring_model() -> None:
+    """A ring plane in oops is navigated by the production model, one model for the planet."""
+    assert _ring_model_names(_shadow_scene()) == ['rings:SATURN']
+
+
+def test_a_ring_system_without_a_planet_builds_the_simulated_ring_models() -> None:
+    """A ring system that lacks a ring plane keeps one simulated model per navigable feature."""
+    scene = _shadow_scene()
+    del scene['ring_system']['planet']
+    assert _ring_model_names(scene) == ['rings_sim:B_RING', 'rings_sim:A_RING']
+
+
+def test_a_ring_system_never_builds_both_ring_models() -> None:
+    """The production model and the simulated one never claim the same ring system."""
+    names = _ring_model_names(_shadow_scene())
+    assert not any(name.startswith('rings_sim') for name in names)
+
+
+def _emitted_edge_pixels(model: Any) -> Any:
+    """The union of the ring-edge masks of a production ring model that has run."""
+    union = None
+    for _feature, _image, _mask, _radius, edges in cast(Any, model)._render_results:
+        for mask, _label, _edge in edges:
+            union = mask if union is None else union | mask
+    return union
+
+
+def test_the_production_ring_model_emits_no_edge_behind_the_planet() -> None:
+    """No ring edge that the planet hides is emitted, and the band masks leave the shadow.
+
+    The simulated model emits the edges behind the planet: the check holds only because
+    the production model runs its occlusion and shadow masks on the scene.
+    """
+    obs = ObsSim.from_file('sim://hidden', sim_params=_shadow_scene())
+    (model,) = [m for m in build_models_for_obs(obs) if m.name == 'rings:SATURN']
+    model.create_model()
+    backplane = obs.ext_bp
+    ring_key = obs.oops_ring_key('SATURN')
+    assert ring_key is not None
+    behind = backplane.where_in_front(obs.oops_key('saturn'), ring_key)
+    hidden = np.asarray(behind.mvals.filled(False), dtype=bool)
+    shadow = np.asarray(
+        backplane.where_inside_shadow(
+            obs.oops_ring_event_key('SATURN'), obs.oops_surface_key('saturn')
+        ).mvals.filled(False),
+        dtype=bool,
+    )
+    edges = _emitted_edge_pixels(model)
+    assert edges is not None
+    assert edges.any()
+    assert not (edges & hidden).any()
+    assert shadow.any()
+    for _feature, _image, band_mask, _radius, _edges in cast(Any, model)._render_results:
+        assert not (band_mask & shadow).any()
+
+
+def _titan_haze_obs() -> ObsSim:
+    """The committed Titan haze scene, as an observation."""
+    return ObsSim.from_file(
+        'sim://titan', sim_params=load_sim_scene(_SCENES / 'atmosphere' / 'titan_haze.yaml')
+    )
+
+
+def test_the_production_haze_model_reads_the_scene_titan_from_oops() -> None:
+    """The haze geometry of titan_haze is the scene's: its center, radius, and scale."""
+    obs = _titan_haze_obs()
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    geometry = model.geometry_inputs
+    body = (obs.nav_params.bodies or ())[0]
+    km_per_pixel = obs.nav_params.body_km_per_pixel(0)
+    assert geometry.km_per_px == pytest.approx(km_per_pixel, rel=1.0e-9)
+    assert body.semi_a_px is not None
+    assert body.semi_b_px is not None
+    assert geometry.r_solid_px == pytest.approx(0.5 * (body.semi_a_px + body.semi_b_px), rel=1.0e-9)
+
+
+def test_a_simulated_titan_radius_is_the_mean_of_its_image_plane_semi_axes() -> None:
+    """A Titan whose semi-axes differ has the radius the haze model's circular fit uses."""
+    titan = {**_titan_body(), 'semi_a_px': 30.0, 'semi_b_px': 20.0, 'semi_c_px': 20.0}
+    obs = _sim_obs([titan])
+    km_per_pixel = obs.nav_params.body_km_per_pixel(0)
+    assert obs.oops_radius_km('TITAN') == pytest.approx(25.0 * km_per_pixel, rel=1.0e-9)
+
+
+def test_a_simulated_titan_masks_the_stars_of_its_scene_and_opens_no_real_catalog(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The bright-star mask of a simulated frame queries the scene's catalog alone."""
+    asked: list[str] = []
+
+    def _stars(obs: Any, config: Any, *, catalog_name: str, **kwargs: Any) -> list[Any]:
+        asked.append(catalog_name)
+        return []
+
+    scene = load_sim_scene(_SCENES / 'atmosphere' / 'titan_haze.yaml')
+    scene['stars'] = [{'v': 20.0, 'u': 20.0, 'vmag': 1.0}]
+    obs = ObsSim.from_file('sim://titan_stars', sim_params=scene)
+    monkeypatch.setattr('spindoctor.nav_model.titan_geometry.stars_in_extfov', _stars)
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    model.create_model()
+    assert asked == ['sim']

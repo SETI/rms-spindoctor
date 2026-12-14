@@ -20,7 +20,11 @@ from spindoctor.obs import ObsSnapshotInst
 
 
 def _classes_asked(
-    monkeypatch: pytest.MonkeyPatch, model_source: str, *, has_oops_bodies: bool
+    monkeypatch: pytest.MonkeyPatch,
+    model_source: str,
+    *,
+    has_oops_bodies: bool,
+    has_oops_rings: bool = False,
 ) -> list[str]:
     """Return the shipped model classes the builder asks for an observation.
 
@@ -29,6 +33,7 @@ def _classes_asked(
             recorder for the duration of the test.
         model_source: The observation's ``model_source``.
         has_oops_bodies: Whether oops holds the observation's bodies.
+        has_oops_rings: Whether the production ring model navigates the observation.
 
     Returns:
         The names of the shipped classes asked, in registry order.
@@ -53,6 +58,7 @@ def _classes_asked(
                 model_source=model_source,
                 config=DEFAULT_CONFIG,
                 has_oops_bodies=has_oops_bodies,
+                has_oops_rings=has_oops_rings,
                 star_catalog_names=lambda config: (
                     ('sim',) if model_source == 'scene_view' else ('ucac4',)
                 ),
@@ -70,7 +76,20 @@ def test_scene_view_observation_asks_the_star_model_and_the_simulated_models(
         'NavModelStars',
         'NavModelBodySimulated',
         'NavModelRingsSimulated',
-        'NavModelTitanSimulated',
+    ]
+
+
+def test_scene_view_observation_with_oops_rings_also_asks_the_production_ring_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A simulated frame whose ring plane is in oops is also given the production ring model."""
+    assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=True, has_oops_rings=True) == [
+        'NavModelStars',
+        'NavModelBody',
+        'NavModelBodySimulated',
+        'NavModelRings',
+        'NavModelRingsSimulated',
+        'NavModelTitan',
     ]
 
 
@@ -83,7 +102,7 @@ def test_scene_view_observation_with_oops_bodies_also_asks_the_production_body_m
         'NavModelBody',
         'NavModelBodySimulated',
         'NavModelRingsSimulated',
-        'NavModelTitanSimulated',
+        'NavModelTitan',
     ]
 
 
@@ -91,7 +110,7 @@ def test_spice_observation_asks_only_the_production_models(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A real frame's models come from the classes that work from SPICE geometry."""
-    assert _classes_asked(monkeypatch, 'spice', has_oops_bodies=True) == [
+    assert _classes_asked(monkeypatch, 'spice', has_oops_bodies=True, has_oops_rings=True) == [
         'NavModelStars',
         'NavModelBody',
         'NavModelRings',
