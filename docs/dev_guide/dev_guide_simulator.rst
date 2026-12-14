@@ -3857,7 +3857,7 @@ clear combination when the scene sets none, read through the camera's
 passband table. Each quantity is averaged over the passband weighted by the solar
 flux times the transmission, the optical depth in its logarithm, since the limb's
 height goes as the scale height times that logarithm, and the rest directly. Below
-430 nm and above 1078 nm the table holds its end values. The body's
+430 nm and above 1078 nm the table holds its end values.
 The body's range times the frame's angular scale sets the scale in km per pixel. A body
 named ``TITAN`` that leaves out its range takes the range at which Titan's 2575 km mean
 radius spans the mean of its semi-axes in pixels; any other body without a range takes the
@@ -5302,8 +5302,8 @@ opening angle, and one scale for the whole frame, and ``|B| = 90`` draws sky-pla
 B is the
 opening angle at the ring center, and the line of sight to the ring center passes
 through ``center_v`` and ``center_u``. Each pixel maps to the ring plane where its
-line of sight crosses the plane. Concentric circles then project as ellipses that
-are not concentric, the near side of the ring larger than the far side, and the
+line of sight crosses the plane. In a perspective view, concentric circles project as
+ellipses that are not concentric, the near side of the ring larger than the far side, and the
 radial scale changes across the frame; a pixel whose line of sight passes above the
 plane's horizon shows only the background, and the predicted edges stay below it.
 A moonlet behind the camera is not drawn. A camera roll turns the line of sight to

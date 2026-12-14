@@ -147,7 +147,8 @@ set a body's name, the editor shows the name given to it by the simulator, such 
 ``SIM-BODY-1`` for the first body in the list. If the scene does not set a body's
 center, the editor shows the center of the frame. Semi-axis c shows the smaller of the
 other two. The range shows the distance at which the mean of a named body's table radii spans the
-mean of its semi-axes, or else the distance at which one pixel spans 10 km. If the
+mean of its semi-axes, or else the distance at which one pixel spans about 10 km. The
+span grows by 0.1 percent for each body ahead of it in the scene's list. If the
 scene does not set a body's limb roughness, the editor shows the roughness given by that
 body's name. On the Navigator page, each setting left out of the
 navigator's override shows the body's own value, which the navigator uses in its place.

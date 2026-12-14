@@ -73,7 +73,9 @@ The observation gives the synthetic oops frame one angular pixel scale: the inst
 scale times the binning, with the scene's ``detector.sky_pixel_scale_arcsec`` replacing the
 plate scale when the scene sets it. The navigator's view carries the plate scale and the
 binning, as a real frame's label states them. Each ellipsoid body sits at its ``range_km``
-along the ray through its pixel, so its km per pixel is its range times the angular scale.
+along the ray through its pixel, so its km per pixel is its range times the angular scale in
+radians per pixel. That scale is the plate scale in arcseconds per native pixel, times the binning,
+converted to radians.
 A named body that leaves out its range takes the range at which the body-shape table's
 mean radius spans the mean of its semi-axes in pixels. Any other body without a range sits at
 the range where one pixel spans 10 km, times ``1 + 0.001 n``, where n counts from 0 along the
@@ -192,7 +194,6 @@ Its fields:
 - ``name`` — body label used in metadata and the summary PNG.
 - ``center_v``, ``center_u`` — the body center, in pixel-corner coordinates (see
   :ref:`coordinate-systems`).
-- ``range_km`` — subject distance in km (defaults to ``+inf``).
 - ``semi_a_px``, ``semi_b_px``, ``semi_c_px`` — the three semi-axes of the ellipsoid in
   pixels, each half its width along that axis. ``semi_c_px`` defaults to
   ``min(semi_a_px, semi_b_px)``
@@ -210,7 +211,8 @@ Its fields:
   scale. When the scene leaves it out, a body listed in the navigator's body-shape table with
   ``radii_km`` takes the range at which the mean of the table's radii spans the mean of its semi-axes in
   pixels: the scene draws that body at a size of its own choosing, and the range follows the
-  drawn size. Any other body takes the range at which one pixel spans 10 km. The km per
+  drawn size. Any other body takes the range at which one pixel spans 10 km times
+  ``1 + 0.001 n``, where n counts from 0 along the scene's full list of bodies. The km per
   pixel feeds the limb emission rule and the blob's phase-irregularity factor.
 
 A scene's ``nav_override`` for the body is overlaid onto these fields by the
