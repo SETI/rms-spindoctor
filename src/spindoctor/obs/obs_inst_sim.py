@@ -452,7 +452,7 @@ class ObsSim(ObsSnapshotInst):
     def oops_radius_km(self, body_name: str) -> float:
         """The radius of a scene body that the navigation models treat as a sphere, in km.
 
-        The haze model fits one circular radius, so the radius is the mean of the body's
+        The haze model fits one circular radius. That radius is the mean of the body's
         two image-plane semi-axes at the body's km per pixel.  The radius that oops holds
         for the body is the longest semi-axis.
 
@@ -463,7 +463,7 @@ class ObsSim(ObsSnapshotInst):
             The radius, in km.
 
         Raises:
-            KeyError: The name is not a body registered in oops; callers check
+            KeyError: The name is not a body registered in oops. Callers check
                 ``is_in_oops`` first.
         """
         names = self._oops_names[body_name.upper()]
@@ -511,11 +511,11 @@ class ObsSim(ObsSnapshotInst):
     ) -> 'RingCatalog | None':
         """The ring catalog of the scene's navigable features, read as a real catalog is.
 
-        The catalog holds the navigator's view of the ring system alone, so the planted
+        The catalog holds the navigator's view of the ring system alone. The planted
         orbit error never reaches it.  Its tuning numbers are the configured catalog's.  Its
-        epoch is the one at which the production ring model, which evaluates an orbit at the
-        frame's midtime minus the catalog epoch, finds the orbit at the scene's time since
-        its ring epoch.
+        epoch is the one at which the production ring model finds the orbit at the scene's time
+        since its ring epoch. The model evaluates an orbit at the frame's midtime minus the
+        catalog epoch.
 
         Parameters:
             planet: The planet's name.
@@ -524,7 +524,7 @@ class ObsSim(ObsSnapshotInst):
 
         Returns:
             The scene's catalog when its ring system circles this planet and has a
-            registered ring plane, and the configuration has a catalog for the planet;
+            registered ring plane, and the configuration has a catalog for the planet.
             None otherwise.
         """
         ring = self._oops_ring

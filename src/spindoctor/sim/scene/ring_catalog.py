@@ -34,16 +34,16 @@ The catalog states orbits only.  The optical depths, and the sheets a catalog ga
 cut from, are the scene author's choice, so the caller gives them.
 
 :func:`scene_ring_catalog` is the inverse.  It reads the navigator's view of a ring
-system, which holds the navigable features alone and never the planted orbit error, and
-writes each feature as a ``RingFeatureEntry`` in km:
+system. The view holds the navigable features alone and never the planted orbit error.
+The function writes each feature as a ``RingFeatureEntry`` in km:
 
 - A ringlet or a gap with both edges becomes a ``RINGLET`` or ``GAP`` with an inner and an
   outer edge.  The outer edge is the feature's ``outer_orbit``, or the orbit widened by
-  the width, which keeps the orbit's ``ae`` and perturbations.
+  the width. The widened orbit keeps the orbit's ``ae`` and perturbations.
 - An edge, a ramp, and a wave become a ``RINGLET`` with the one boundary the navigator
   fits: the inner edge of a feature that fills outward, and the outer edge of a feature
   that fills inward.  A ramp's linear end and a wave's damped train are not in any
-  catalog, so they are drawn in the image alone.
+  catalog. They are drawn in the image alone.
 - An envelope lacks a boundary and is left out.
 - A radial mode becomes a perturbation of its mode number and an inclination mode one of
   its mode number plus 90.  The declared ``sigma_a`` of an edge becomes its ``rms``.  The
@@ -75,7 +75,7 @@ __all__ = [
 ]
 
 #: The decimals of the seconds that the published catalog epoch is written with.  A
-#: catalog epoch is a UTC string, so the digits decide how closely the production model's
+#: catalog epoch is a UTC string. The digits decide how closely the production model's
 #: orbit time matches the scene's.
 CATALOG_EPOCH_DIGITS = 6
 
@@ -383,7 +383,7 @@ def scene_ring_catalog(
     """Write the navigator's view of a scene's ring system as a ring catalog in km.
 
     The catalog's tuning numbers (the fade widths and the smallest feature width) are the
-    navigator's own, so they are the configured catalog's.  Only the features and the
+    configured catalog's, which is the navigator's own.  Only the features and the
     epoch are the scene's.
 
     Parameters:
@@ -391,7 +391,7 @@ def scene_ring_catalog(
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
         configured: The configured catalog of the ring system's planet.
         epoch_et: The epoch of the catalog's orbits, in TDB seconds.  The production model
-            evaluates an orbit at its observation's midtime minus this epoch, so the caller
+            evaluates an orbit at its observation's midtime minus this epoch. The caller
             gives the midtime minus the scene's time since its ring epoch.
 
     Returns:

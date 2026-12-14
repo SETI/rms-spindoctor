@@ -1150,7 +1150,7 @@ def test_the_navigator_view_carries_the_plate_scale_and_the_ranges() -> None:
 _CATALOG_PARITY_TOLERANCE_PX = 0.05
 """How far, in ring-plane pixels, a published edge may lie from the scene's orbit.
 
-The oops ring radius and the renderer's agree to 0.01 px, and the published epoch is
+The oops ring radius and the renderer's agree to 0.01 px. The published epoch is
 written to the microsecond."""
 
 
@@ -1168,7 +1168,7 @@ def test_a_ring_scene_reports_its_ring_planet_as_the_closest_planet() -> None:
 
 
 def test_a_scene_without_a_ring_system_reports_no_closest_planet() -> None:
-    """A scene of bodies alone leaves out its closest planet, so it reports None."""
+    """A scene of bodies alone leaves out its closest planet and reports None."""
     obs = ObsSim.from_file('sim://no_closest', sim_params=_body_scene())
     assert obs.closest_planet is None
 
@@ -1182,7 +1182,7 @@ def test_the_production_ring_model_navigates_a_scene_with_a_ring_plane() -> None
 
 
 def test_a_scene_without_a_ring_plane_leaves_the_rings_to_the_simulated_model() -> None:
-    """A ring system that leaves out its planet lacks a ring plane, so production does not apply."""
+    """A ring system that leaves out its planet lacks a ring plane. Production does not apply."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     del scene['ring_system']['planet']
     obs = ObsSim.from_file('sim://no_plane', sim_params=scene)
@@ -1205,7 +1205,7 @@ def test_a_navigable_edge_wave_leaves_the_rings_to_the_simulated_model() -> None
 
 
 def test_the_scene_catalog_holds_the_navigable_features_only() -> None:
-    """The catalog the model reads lists the navigable rings, and never the C ring."""
+    """The catalog the model reads lists the navigable rings and leaves out the C ring."""
     obs = ObsSim.from_file(
         'sim://catalog', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     )
@@ -1223,7 +1223,7 @@ def test_a_planet_without_a_scene_ring_plane_has_no_scene_catalog() -> None:
 
 
 def test_the_scene_catalog_epoch_puts_the_frame_at_the_scene_time_since_its_ring_epoch() -> None:
-    """The model evaluates an orbit at the midtime minus the epoch, which the scene fixes."""
+    """The model evaluates an orbit at the midtime minus the epoch fixed by the scene."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene.update(time=86400.0 * 40.0, ring_epoch=86400.0 * 10.0)
     obs = ObsSim.from_file('sim://epoch', sim_params=scene)
@@ -1236,7 +1236,7 @@ def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() ->
     """A production edge radius equals the scene's orbit radius to 0.05 px over the frame.
 
     The scene gives the navigable rings an eccentricity, a radial mode, and a time since
-    their epoch, so the check reads the transcription of the orbit as well as its radius.
+    their epoch. The check reads the transcription of the orbit as well as its radius.
     """
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene.update(time=86400.0 * 40.0, ring_epoch=86400.0 * 10.0)

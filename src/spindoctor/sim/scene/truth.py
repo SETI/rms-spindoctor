@@ -764,7 +764,7 @@ def _check_titan_shape(scene: Scene) -> None:
         if body.name_at(index).upper() == 'TITAN' and body.shape_model == 'polyhedral_mesh':
             raise RuleError(
                 'is named TITAN, whose haze envelope extends from one radius. Titan is an '
-                'ellipsoid, and a polyhedral mesh lacks such a radius',
+                'ellipsoid. A polyhedral mesh lacks such a radius',
                 at=('bodies', index, 'shape_model'),
                 reads=(('bodies', index, 'name'), ('bodies', index, 'shape_model')),
             )
