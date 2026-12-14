@@ -4,8 +4,9 @@ A scene's feature is its catalog entry, known to the navigator, plus truth drawn
 the frame.  This module turns one feature into a
 :class:`~spindoctor.sim.render.rings.footprint.PlacedFeature` on the render grid.  The
 placed feature holds the catalog orbit with the planted ephemeris error and the feature's
-kinks applied (the navigator predicts from the catalog orbit alone), the radial layout,
-and the radial band outside which the optical depth is exactly 0.0.  It also holds the arc
+kinks applied and the radial layout with the planted shape error applied (the navigator
+predicts from the catalog alone), and the radial band outside which the optical depth is
+exactly 0.0.  It also holds the arc
 and clump weight on the optical depth around the ring, and the per-feature brightness
 factor, which scales the light, not the optical depth.
 """
@@ -32,7 +33,7 @@ from spindoctor.sim.render.rings.shadows import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.ring_drawn import drawn_orbit
+from spindoctor.sim.scene.ring_drawn import drawn_feature, drawn_orbit
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
     RingFeatureStructure,
@@ -136,9 +137,11 @@ def place_feature(
         The placed feature.
     """
 
-    def prepare(catalog: RingOrbit, feature: RingFeatureEntry) -> RingOrbit:
+    def prepare(catalog: RingOrbit, feature: RingFeatureEntry, outer: bool = False) -> RingOrbit:
         """Take a catalog orbit in ring-plane pixels to the orbit drawn on the grid."""
-        drawn = grid.to_render_orbit(drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel))
+        drawn = grid.to_render_orbit(
+            drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel, outer=outer)
+        )
         if drawn.inclination_modes:
             drawn = replace(
                 drawn, height_to_radius=height_to_radius, height_per_radius=height_per_radius
@@ -146,13 +149,15 @@ def place_feature(
         return drawn
 
     orbit = prepare(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel), feature)
-    layout = ring_feature_layout(feature, scale=grid.to_render(1.0), km_per_pixel=km_per_pixel)
+    layout = ring_feature_layout(
+        drawn_feature(feature), scale=grid.to_render(1.0), km_per_pixel=km_per_pixel
+    )
     outer_orbit = band_outer_orbit(
-        feature,
+        drawn_feature(feature),
         orbit,
         layout,
         km_per_pixel=km_per_pixel,
-        prepare=functools.partial(prepare, feature=feature),
+        prepare=functools.partial(prepare, feature=feature, outer=True),
     )
     lo, hi = feature_radial_bounds(layout, orbit, outer_orbit, margin=margin)
     structure = feature.structure

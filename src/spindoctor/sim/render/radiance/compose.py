@@ -580,13 +580,34 @@ def _record_truth(
     )
 
 
+def _orbit_error_truth(error: Any) -> dict[str, Any]:
+    """A feature's planted orbit error as a plain mapping that serializes to JSON.
+
+    Parameters:
+        error: The feature's orbit error block.
+
+    Returns:
+        Each field that is set, with the extra modes and the edge wave as mappings.
+    """
+    plain = {
+        item.name: getattr(error, item.name)
+        for item in dataclasses.fields(error)
+        if getattr(error, item.name) is not None
+    }
+    for key in ('extra_modes', 'edge_wave'):
+        if key in plain:
+            plain[key] = set_mapping(error)[key]
+    return plain
+
+
 def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
     """The ring-system feature truth: each feature's identity, navigability, and error.
 
     The per-feature applied orbit error is the planted ephemeris misplacement the
     navigator must absorb, recorded for the recovery harnesses.  The structure is the
     feature's planted arc, clumps, kinks, and brightness variation.  The clumps and kinks
-    include every one drawn from a population.
+    include every one drawn from a population.  The orbit error's extra modes and edge wave
+    and the shape error are recorded as plain mappings.
 
     Parameters:
         scene: The typed scene.
@@ -605,14 +626,9 @@ def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
                 'name': feature.name,
                 'kind': feature.kind,
                 'navigable': bool(declared_value(feature, 'navigable')),
-                'orbit_error': (
-                    {}
-                    if error is None
-                    else {
-                        item.name: getattr(error, item.name)
-                        for item in dataclasses.fields(error)
-                        if getattr(error, item.name) is not None
-                    }
+                'orbit_error': {} if error is None else _orbit_error_truth(error),
+                'shape_error': (
+                    {} if feature.shape_error is None else set_mapping(feature.shape_error)
                 ),
                 'structure': {} if feature.structure is None else set_mapping(feature.structure),
             }

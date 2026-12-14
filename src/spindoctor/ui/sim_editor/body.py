@@ -65,7 +65,9 @@ from spindoctor.sim.scene.truth_body import (
     Body,
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
-from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldRow, scrolled
+from spindoctor.ui.sim_editor.block_controls import BlockControls
+from spindoctor.ui.sim_editor.field_row import FieldRow, refusal_reasons
+from spindoctor.ui.sim_editor.scene_panel import scrolled
 
 __all__ = [
     'BODY_SUB_PANELS',
@@ -290,7 +292,7 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
         named = (*HAZE_MODEL_KEYS, 'detached_px')
         _reasons(reasons, named, 'The named haze_model sets this key.', prefix='atmosphere.')
     if body.get('name') is None and override.get('name') is None:
-        unnamed = "The navigator reads this key by the body's name, so set the name first."
+        unnamed = "The navigator reads this key by the body's name. Set the name first."
         for prefix in ('', 'nav_override.'):
             _reasons(reasons, BODY_SHAPE_KEYS, unnamed, prefix=prefix)
     return reasons
@@ -328,7 +330,7 @@ class BodyPanel:
         #: Each sub-panel's controls, by title.
         self.groups: dict[str, BlockControls] = {}
         for title, keys in BODY_SUB_PANELS:
-            controls = BlockControls(Body, keys=keys)
+            controls = BlockControls(Body, keys=keys, prefix=f'bodies[{index}].')
             controls.edited.connect(self._on_edited)
             self.groups[title] = controls
             self.pages.addTab(scrolled(controls), title)
@@ -430,6 +432,9 @@ class BodyPanel:
             self.range_info.setText('')
             for controls in self.groups.values():
                 controls.show_refused()
+        reasons = refusal_reasons(error, prefix=f'bodies[{self.index}]')
+        for controls in self.groups.values():
+            controls.mark_refused(reasons)
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""

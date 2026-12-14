@@ -12,9 +12,10 @@ The renderer draws the features of each distinct elevation as one plane at that 
 A thick feature such as the F ring does not widen a thin one such as the A ring.
 """
 
+import functools
 from dataclasses import dataclass
 
-from spindoctor.sim.scene.ring_drawn import drawn_orbit, max_drawn_radius
+from spindoctor.sim.scene.ring_drawn import drawn_feature, drawn_orbit, max_drawn_radius
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingSystem
 from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
@@ -70,14 +71,20 @@ def ring_thickness_inclinations(
     reach = 0.0
     for feature in features:
 
-        def displaced(catalog: RingOrbit, feature: RingFeatureEntry = feature) -> RingOrbit:
+        def displaced(
+            catalog: RingOrbit, feature: RingFeatureEntry = feature, outer: bool = False
+        ) -> RingOrbit:
             """The catalog orbit with the feature's planted orbit error and kinks applied."""
-            return drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel)
+            return drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel, outer=outer)
 
         orbit = displaced(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel))
-        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+        layout = ring_feature_layout(drawn_feature(feature), scale=1.0, km_per_pixel=km_per_pixel)
         outer = band_outer_orbit(
-            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
+            drawn_feature(feature),
+            orbit,
+            layout,
+            km_per_pixel=km_per_pixel,
+            prepare=functools.partial(displaced, outer=True),
         )
         reach = max(reach, max_drawn_radius(orbit, epoch=epoch, time=time))
         if outer is not None:

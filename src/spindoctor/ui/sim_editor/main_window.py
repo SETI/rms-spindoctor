@@ -244,7 +244,7 @@ class CreateSimulatedImageModel(QMainWindow):
         self._saturation_overlay_check = QCheckBox('Saturation overlay')
         self._saturation_overlay_check.setChecked(self.display.show_saturation_overlay)
         self._saturation_overlay_check.setToolTip(
-            'Highlight pixels at or above the instrument saturation DN in red.'
+            'Check this box to show pixels at or above the camera saturation level in red.'
         )
         self._saturation_overlay_check.toggled.connect(self.display.set_saturation_overlay)
         vis_row.addWidget(self._saturation_overlay_check)

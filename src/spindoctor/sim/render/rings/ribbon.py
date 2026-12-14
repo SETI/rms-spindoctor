@@ -366,7 +366,7 @@ def _perspective_ribbon(
         The ribbon's maps, or None when it covers no pixel.
     """
     half_height = 0.5 * height_px
-    tau = float(feature.tau)
+    tau = float(item.layout.tau)
     size_v, size_u = shape
     v_centers = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v
     u_centers = np.arange(size_u, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_u
@@ -529,7 +529,7 @@ def feature_ribbon(
         height_per_radius=0.0,
         margin=0.0,
     )
-    tau = float(feature.tau)
+    tau = float(item.layout.tau)
     height_px = grid.to_render(height_km / km_per_pixel)
     if projection.perspective:
         return _perspective_ribbon(

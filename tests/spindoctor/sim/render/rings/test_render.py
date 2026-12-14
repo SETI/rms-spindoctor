@@ -435,6 +435,52 @@ def test_edge_on_band_follows_the_planted_orbit_error() -> None:
     assert _band_height(maps, 80) == 0.0
 
 
+def test_edge_on_band_follows_the_planted_width_error() -> None:
+    """The band of a 6 px tall ringlet ends at its drawn outer edge, not its catalog one.
+
+    The width error narrows the 30 to 42 px ringlet to 30 to 34 px. Column 84 is 36 px from
+    the ring center, so the band does not reach it. Column 78 is 30 px from the ring center, so
+    the band reaches it.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [_ringlet(30.0, 12.0, 1.0, shape_error={'delta_width_px': -8.0})],
+            b_obs=0.0,
+            thickness_km=6.0,
+        ),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert _band_height(maps, 84) == 0.0
+    assert _band_height(maps, 79) > 0.0
+
+
+def test_plane_elevation_follows_the_planted_mode() -> None:
+    """A planted mode that widens the drawn orbit lowers the sine of the plane's elevation."""
+    plain = _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, thickness_km=6.0)
+    hidden = _system(
+        [
+            _ringlet(
+                30.0,
+                12.0,
+                1.0,
+                orbit_error={'extra_modes': [{'m': 7, 'amp_px': 6.0, 'peri_deg': 0.0}]},
+            )
+        ],
+        b_obs=0.0,
+        thickness_km=6.0,
+    )
+    sines = [
+        ring_thickness_inclinations(typed_ring_system(block), km_per_pixel=1.0).system
+        for block in (plain, hidden)
+    ]
+    assert sines[1] < sines[0]
+
+
 def test_edge_on_plane_is_lit_whichever_side_the_sun_is_on() -> None:
     """A plane seen exactly edge-on takes the lit form with the Sun below it too."""
     above = _edge_on_maps(6.0)

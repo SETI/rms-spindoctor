@@ -4323,7 +4323,8 @@ Planted orbit error and the navigable subset
 --------------------------------------------
 
 A feature's truth-side ``orbit_error`` (``delta_a_px``, ``delta_ae_px``,
-``delta_long_peri_deg``) displaces the *rendered* feature off the catalog
+``delta_long_peri_deg``, and the hidden modes and edge wave described under
+:ref:`sim-ring-system`) displaces the *rendered* feature off the catalog
 orbit the navigator predicts from -- planted radial model error, the ring
 analog of the body ephemeris-error axis. Real ring features are misplaced
 relative to their published orbit solutions in exactly this way. The
@@ -5644,8 +5645,10 @@ holds and the prediction leaves out.
 
 **Lengths in km.** Each ring-plane length that a catalog supplies has a km twin of its
 ``_px`` key: ``a_km``, ``ae_km``, a radial or inclination mode's ``amp_km``,
-``width_km``, ``orbit_error``'s ``delta_a_km`` and ``delta_ae_km``, and
-``declared_orbit_sigma``'s ``sigma_a_km`` and ``sigma_ae_km``. A block sets at most
+``width_km``, ``orbit_error``'s ``delta_a_km``, ``delta_ae_km``, and extra-mode
+``amp_km``, ``shape_error``'s ``delta_width_km``, ``delta_fwhm_km``, and
+``delta_offset_km``, and ``declared_orbit_sigma``'s ``sigma_a_km`` and ``sigma_ae_km``.
+A block sets at most
 one key of each pair. The ring system's km per pixel, its ``range_km`` times
 the frame's angular scale, turns km into ring-plane pixels, so a system that gives a length
 in km sets ``range_km``. An orbit's radial lengths take the unit of its semimajor
@@ -5683,19 +5686,56 @@ scene's ``ring_epoch``. The catalog gives orbits only, so the caller chooses the
 optical depths and the sheets a gap is cut from. The ``dense_rings`` scene
 ``huygens_gap_catalog`` is written this way.
 
-**Planted orbit error.** A feature's truth-side ``orbit_error`` map
-(``delta_a_px``, ``delta_ae_px``, ``delta_long_peri_deg``) displaces the
-*rendered* feature while the navigator predicts from the catalog orbit, so
-features are misplaced relative to the model exactly as real ring features
-are relative to their published orbit solutions -- the ring analog of the
-body ephemeris-error axis. The idealized ``declared_orbit_sigma``
-(``sigma_a_px``, ``sigma_ae_px``, ``sigma_long_peri_deg``) is the
-uncertainty the navigator is entitled to know; the drawn error values never
-cross the boundary. Per-feature ``albedo``, ``phase_g`` (the
-Henyey-Greenstein asymmetry; negative backscatters, positive
-forward-scatters), and ``dusty`` are photometric truth. A feature that leaves ``phase_g`` out takes
-the dusty three-term function when ``dusty`` is true and the main rings' power-law phase
-function otherwise (:ref:`the ring phase function <sim-ring-phase>`).
+**Planted orbit error and shape error.** A feature's truth-side ``orbit_error`` and
+``shape_error`` blocks draw the feature differently from the catalog the navigator
+predicts from, so a feature is misplaced and misshapen relative to the model as real ring
+features are relative to their published solutions: the ring analog of the body
+ephemeris-error axis. The renderer applies both, and the information boundary drops both
+with every other truth key, so the navigator's view of the scene and its predicted feature
+hold only the catalog.
+
+``orbit_error`` displaces and reshapes the orbit. ``delta_a_px``, ``delta_ae_px``, and
+``delta_long_peri_deg`` shift the mode-1 ellipse. ``extra_modes`` lists radial modes with
+the keys of a catalog mode (``m``, ``amp_px`` or ``amp_km``, ``peri_deg``,
+``pattern_speed_deg_per_day``); the renderer draws them after the catalog's modes, so a
+hidden ``m = 7`` mode rides on whatever the catalog holds. ``edge_wave`` takes the keys of
+the catalog edge wave and replaces it in the drawn orbit; a feature whose catalog lacks an
+edge wave draws this one. A band's outer edge, whether it is the orbit widened by
+the width or its own ``outer_orbit``, takes the same shift, extra modes, and wave. A
+planted mode's amplitude is the innermost edge's, and the outer edge of a band built from
+a width takes that amplitude with its edge wave's wavelength measured along the longer
+outer circumference, so the wave has more cycles around that edge. The
+drawn semimajor axis stays positive, the drawn eccentric amplitude stays below it, and
+the drawn orbit, at the scene's time, stays at a positive radius under every kink, extra
+mode, and wave. A scene that breaks one of these is refused at validation.
+
+``shape_error`` changes the radial shape that the layout draws:
+
+- ``delta_tau`` is added to the optical depth of a feature of any kind, and the drawn
+  optical depth stays at least zero.
+- ``delta_width_px`` or ``delta_width_km`` is added to the width of a ringlet, a gap, or
+  a ramp, and the drawn width stays above zero. A band that gives its outer edge as an
+  ``outer_orbit`` takes it as a shift of the drawn outer orbit's semimajor axis, in the
+  orbit's unit, and the navigator predicts from the catalog outer orbit. A scene that sets
+  it on an edge or a wave, which have no width key, is refused.
+- ``delta_fwhm_px`` or ``delta_fwhm_km`` is added to the full width at half maximum of a
+  Gaussian envelope, which stays above zero.
+- ``profile_errors`` lists one entry per sample of a tabulated envelope, each with
+  ``delta_offset_px`` or ``delta_offset_km`` and ``delta_level``. The drawn offsets still
+  increase, and the drawn levels stay at least zero with one above zero.
+
+Every error takes the unit in which the feature gives the length it changes: an orbit in
+km takes ``delta_a_km``, ``delta_ae_km``, and extra modes with ``amp_km``; a width in km
+takes ``delta_width_km``; a profile in km takes ``delta_offset_km``. An error in the other
+unit is refused. The catalog width and profile stay what the navigator reads.
+
+The idealized ``declared_orbit_sigma`` (``sigma_a_px``, ``sigma_ae_px``,
+``sigma_long_peri_deg``) is the uncertainty the navigator is entitled to know; the drawn
+error values never cross the boundary. Per-feature ``albedo``, ``phase_g`` (the
+Henyey-Greenstein asymmetry; negative backscatters, positive forward-scatters), and
+``dusty`` are photometric truth. A feature that leaves ``phase_g`` out takes the dusty
+three-term function when ``dusty`` is true and the main rings' power-law phase function
+otherwise (:ref:`the ring phase function <sim-ring-phase>`).
 
 **Vertical thickness (truth).** ``ring_system.thickness_km`` is the thickness of every
 feature that sets none of its own ``thickness_km``. A scene that leaves both out has a
@@ -6457,37 +6497,46 @@ object's panel through another.
        (``scene_key`` in ``spindoctor.sim.scene.declare``). A long row puts its
        control below its label, so a panel fits a narrow tab.
    * - ``scene_panel.py``
-     - The ``ScenePanel`` protocol and the controls generated from the typed scene's
-       field table. Each scalar field gets a row: a check box that says whether the
-       scene sets the key, and the control described by ``field_control.py``. A key
-       that is written true or left out, which a panel marks as a flag, has the check
-       box alone. A field that holds a typed block gets a nested group whose block the
-       scene carries only while one of its keys is set, or while an empty block loaded from a
-       scene is unedited, since an empty block can override a camera default. A field that
-       holds a list of
-       typed blocks gets an entry list: a group of rows per entry, a button that adds
-       an entry with every key unset, and a button on each entry that removes it. The
-       scene carries the list while it has an entry, and an empty list loaded from a
-       scene stays in the saved scene until the list is edited; removing the last entry
-       leaves the key out. A field that no generated control edits, such as a list of
-       numbers of any length, is listed as an exception for its panel to handle. A panel may give
-       some keys a list of choices read from the scene's camera, and may list keys that
-       the scene does not use, given its camera or its other keys, each with a reason:
-       such a row is grayed out, with the reason in its tooltip, but keeps its check
-       box while the scene sets the key. A panel shows each refusal line about its
-       block, and a panel that asks for it also shows a line about another key whose
-       reason refers to its block, such as a body's range required by ``spk_error``.
-       A required typed block, such as a ring feature's ``orbit``, also gets a nested
-       group. A required key's check box stays checked while the scene uses the key, and
-       a required key that the scene does not use can be cleared. ``limit_row`` narrows
-       a number row's range to a bound set by another key, keeping the value shown.
-       ``BlockPanel`` edits one top-level block, and ``TopLevelPanel`` edits a few
-       scalar keys at the top level of the scene. While validation refuses the scene,
+     - The ``ScenePanel`` protocol, ``BlockPanel``, which edits one top-level block, and
+       ``TopLevelPanel``, which edits a few scalar keys at the top level of the scene. A
+       panel may give some keys a list of choices read from the scene's camera, and may
+       list keys that the scene does not use, given its camera or its other keys, each
+       with a reason: such a row is grayed out, with the reason in its tooltip, but
+       keeps its check box while the scene sets the key. A panel may also list the
+       choices of a menu that the scene cannot use, such as the binnings of a detector
+       model that reads out only unbinned frames, which the menu grays with the reason in the item's
+       tooltip. A panel shows each refusal line about its block, and a panel that asks for
+       it also shows a line about another key whose reason refers to its block, such as a
+       body's range required by ``spk_error``. ``limit_row`` narrows a number row's range
+       to a bound set by another key, keeping the value shown.
+   * - ``block_controls.py``
+     - The controls generated from the typed scene's field table. ``BlockControls``
+       gives each scalar field a row, a field that holds a typed block a nested group
+       whose block the scene carries only while one of its keys is set, or while an empty
+       block loaded from a scene is unedited, since an empty block can override a camera
+       default, and a field that holds a list of typed blocks an ``EntryList``: a group of
+       rows per entry, a button that adds an entry with every key unset, and a button on
+       each entry that removes it. The scene carries the list while it has an entry, and
+       an empty list loaded from a scene stays in the saved scene until the list is
+       edited; removing the last entry leaves the key out. A field that no generated
+       control edits, such as a list of numbers of any length, is listed as an exception
+       for its panel to handle. A required typed block, such as a ring feature's
+       ``orbit``, also gets a nested group.
+   * - ``field_row.py``
+     - ``FieldRow``, one scalar key: a check box that says whether the scene sets the
+       key, and the control described by ``field_control.py``. A key that is written true
+       or left out, which a panel marks as a flag, has the check box alone. A required
+       key's check box stays checked while the scene uses the key, and a required key
+       that the scene does not use can be cleared. While validation refuses the scene,
        the renderer cannot work out any value, so a panel calls ``show_refused`` on its
        rows: an unset row shows its declared default, or a blank without one. Checking
        a blank row then checks the box and enables the blank control, and the row
        leaves the key out of the scene until the operator types a value, or a value
-       into every item of a list.
+       into every item of a list. A row that holds a refused value has a red label and
+       the validator's message in its tooltip, and stays enabled with its value kept.
+       The module also holds ``refusal_reasons``, which finds the rows a refusal is about:
+       a row is marked when its key path is the path at fault or a path the rule reads,
+       and every panel marks its rows through it.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for
@@ -6652,7 +6701,7 @@ value the renderer draws with:
   renderer derives, and otherwise shows the default declared by the scene types.
 * **Values the editor cannot know.** A row is blank while its key is unset when the
   panel cannot say the renderer's value and the scene types declare no default, or
-  when the panel marks the key ``UNKNOWN`` (``scene_panel.py``), as the optics panel
+  when the panel marks the key ``UNKNOWN`` (``field_row.py``), as the optics panel
   does for the PSF keys while the render does not apply a PSF. The row's tooltip says that the
   renderer works the value out; for an ``expected`` key, it says that the test of the
   navigated frame does. Examples are a haze's ``g2`` and
@@ -7023,9 +7072,17 @@ instrument, on seven figures of merit:
    number of frames that added sky samples on the real side and on the simulated
    side.  These counts set the support labels of the sky statistics.
 2. **Star PSF** -- star-cutout radial profiles and encircled-energy radii
-   (EE50/EE80) on cohorts that contain star frames.  Where a cohort has no
-   star frames, the limb profile of figure 3 is the only PSF evidence and
-   the summary says so.
+   (EE50/EE80) on cohorts that contain star frames.  Each star's center is
+   re-measured on both sides before its profile is taken: it is the
+   positive-weighted centroid of the unsmoothed cutout, after the sky median is
+   subtracted, in a 7 x 7 pixel box about the star's predicted place plus the
+   frame's offset.  The same function serves the real frame and its twin, so an
+   error in the real frame's offset does not widen only the real profile.  A star
+   whose centroid lies more than 2 px from that starting place is left out, as the
+   fit of a star's center in the star photometry tools may move it no farther.  The
+   peak test, the contaminant guard, the saturation test, and the flat-top test run
+   at the re-centered position.  For a cohort lacking star frames, the limb
+   profile of figure 3 is the only PSF evidence.  The summary states this.
 3. **Limb profiles** -- intensity profiles sampled along the outward normals
    of the navigator's predicted limb polylines (shifted onto the actual limb
    by each frame's operator-verified offset), reduced to 10-90% rise widths

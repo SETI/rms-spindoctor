@@ -99,7 +99,8 @@ def test_an_exposure_no_longer_than_the_shutter_offset_fails() -> None:
     with pytest.raises(
         SimSceneValidationError,
         match=r'exposure_sec 0\.002 is not longer than the shutter offset of instrument '
-        r"'coiss_nac', which reaches 0\.002684 s on this frame",
+        r"'coiss_nac'\. The offset reaches 0\.002684 s on this frame\. Part of the frame "
+        r'would not collect any light\.',
     ):
         validate_sim_params(scene)
 
@@ -109,8 +110,9 @@ def test_a_frame_wider_than_the_detector_fails_with_a_shutter_offset() -> None:
     scene = frame_scene(size=(32, 1032), exposure_sec=1.0)
     with pytest.raises(
         SimSceneValidationError,
-        match=r'size_u 1032 at binning 1 spans 1032 native pixels, wider than the 1024 of '
-        r"instrument 'coiss_nac'",
+        match=r'size_u 1032 at binning 1 spans 1032 native pixels\. That is wider than the '
+        r"1024 native pixels of instrument 'coiss_nac'\. The instrument's shutter offset is "
+        r'known only across its detector\.',
     ):
         validate_sim_params(scene)
 
@@ -352,8 +354,8 @@ def test_a_scene_naming_a_mode_its_detector_chain_ignores_fails(
         scene['detector'] = detector
     with pytest.raises(
         SimSceneValidationError,
-        match=rf"artifact mode '{mode}' renders only in the .* detector chain; this scene "
-        rf'renders with detector_model {model}',
+        match=rf"artifact mode '{mode}' renders only with the .* detector model\. "
+        rf'This scene uses detector_model {model}\.',
     ):
         validate_sim_params(scene)
 
@@ -368,11 +370,24 @@ def test_instrument_defaults_turning_on_a_mode_the_chain_ignores_fails() -> None
     )
     with pytest.raises(
         SimSceneValidationError,
-        match=r"instrument_defaults turns on artifact mode 'frame_transfer_smear', which "
-        r'renders only in the ccd detector chain; this scene renders with detector_model '
-        r'vidicon',
+        match=r"instrument_defaults turns on artifact mode 'frame_transfer_smear'\. That "
+        r'mode renders only with the ccd detector model\. This scene uses detector_model '
+        r'vidicon\. Drop the group or the detector_model override\.',
     ):
         validate_sim_params(scene)
+
+
+def test_the_default_artifact_refusal_reads_the_camera() -> None:
+    """The refusal of a default mode follows the camera, so the camera row is marked."""
+    scene = frame_scene(
+        instrument='nhlorri',
+        size=32,
+        detector={'detector_model': 'vidicon'},
+        artifacts={'instrument_defaults': True},
+    )
+    with pytest.raises(SimSceneValidationError, match='turns on artifact mode') as caught:
+        validate_sim_params(scene)
+    assert 'instrument' in caught.value.issues[0].reads
 
 
 def test_instrument_defaults_without_detector_artifacts_skip_the_chain_check() -> None:
@@ -389,7 +404,7 @@ def test_instrument_defaults_without_detector_artifacts_skip_the_chain_check() -
 def test_a_scene_naming_an_unlisted_downlink_table_fails() -> None:
     """A scene's downlink table must be one its camera lists."""
     scene = frame_scene(size=32, detector={'downlink_table': 'x'})
-    with pytest.raises(SimSceneValidationError, match=r"available tables: \['table_12_to_8'\]"):
+    with pytest.raises(SimSceneValidationError, match=r"Available tables: \['table_12_to_8'\]\."):
         validate_sim_params(scene)
 
 
@@ -398,9 +413,9 @@ def test_a_downlink_table_no_quantization_reads_fails() -> None:
     scene = frame_scene(size=32, detector={'downlink_table': 'table_12_to_8'})
     with pytest.raises(
         SimSceneValidationError,
-        match=r"detector\.downlink_table 'table_12_to_8' has no effect: only the sqrt_lut "
-        r"quantization reads it, and this scene quantizes with 'exact'; "
-        r'set detector\.quantization: sqrt_lut, or drop the key',
+        match=r"detector\.downlink_table 'table_12_to_8' is ignored\. Only the sqrt_lut "
+        r"quantization reads it\. This scene quantizes with 'exact'\. "
+        r'Set detector\.quantization: sqrt_lut, or drop the key\.',
     ):
         validate_sim_params(scene)
 
@@ -410,7 +425,7 @@ def test_a_contour_step_the_quantization_ignores_fails() -> None:
     scene = frame_scene(size=32, detector={'quantization': '8bit', 'contour_step': 4})
     with pytest.raises(
         SimSceneValidationError,
-        match=r'detector\.contour_step 4 has no effect: only the contour_8bit quantization',
+        match=r'detector\.contour_step 4 is ignored\. Only the contour_8bit quantization',
     ):
         validate_sim_params(scene)
 

@@ -350,8 +350,8 @@ class DetectorOverride:
         """Refuse settings the detector chain cannot honor together."""
         if self.detector_model == 'vidicon' and self.binning not in (None, 1):
             raise RuleError(
-                f'binning {self.binning} is not supported with detector_model vidicon; the '
-                'vidicon DN path has no binned readout',
+                f'binning {self.binning} is not supported with detector_model vidicon. '
+                'The vidicon detector model does not read out binned frames.',
                 at='binning',
                 reads=('binning', 'detector_model'),
             )
@@ -359,14 +359,14 @@ class DetectorOverride:
             return
         if self.exposure_ref_sec is not None:
             raise RuleError(
-                'filter and exposure_ref_sec both set the signal scale; set one of them',
+                'filter and exposure_ref_sec both set the signal scale. Set only one of them.',
                 at='filter',
                 reads=('filter', 'exposure_ref_sec'),
             )
         if self.detector_model == 'vidicon':
             raise RuleError(
-                'filter sets the CCD signal scale; the vidicon DN path has no reference '
-                'exposure for it to set',
+                'filter sets the CCD signal scale. The vidicon detector model does not use a '
+                'reference exposure.',
                 at='filter',
                 reads=('filter', 'detector_model'),
             )
