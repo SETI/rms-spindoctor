@@ -99,7 +99,6 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 import numpy as np
-import oops
 from oops import Meshgrid
 from oops.backplane import Backplane
 
@@ -351,18 +350,6 @@ class _BodyScale:
     phase_deg: float
 
 
-def _body_radius_km(body_name: str) -> float:
-    """Return a body's registered equatorial radius in kilometers.
-
-    No modified body is ever registered with ``oops`` for the haze
-    envelope: nothing here needs an inflated body in the SPICE inventory,
-    and registering one would mutate process-wide registry state.  The
-    envelope is a plain number derived from this radius plus the configured
-    atmosphere height.
-    """
-    return float(oops.Body.lookup(body_name).radius)
-
-
 def _body_scale(obs: ObsSnapshotInst, config: Config) -> _BodyScale | None:
     """Return the image scale, apparent radii, and phase.
 
@@ -381,10 +368,14 @@ def _body_scale(obs: ObsSnapshotInst, config: Config) -> _BodyScale | None:
     """
     try:
         ext_bp = obs.ext_bp
-        res_u = float(ext_bp.center_resolution(TITAN_BODY_NAME, axis='u').vals)
-        res_v = float(ext_bp.center_resolution(TITAN_BODY_NAME, axis='v').vals)
-        phase_deg = float(np.degrees(ext_bp.center_phase_angle(TITAN_BODY_NAME).vals))
-        radius_km = _body_radius_km(TITAN_BODY_NAME)
+        titan_key = obs.oops_key(TITAN_BODY_NAME)
+        res_u = float(ext_bp.center_resolution(titan_key, axis='u').vals)
+        res_v = float(ext_bp.center_resolution(titan_key, axis='v').vals)
+        phase_deg = float(np.degrees(ext_bp.center_phase_angle(titan_key).vals))
+        # No modified body is ever registered with oops for the haze envelope: the
+        # envelope is a plain number derived from this radius plus the configured
+        # atmosphere height.
+        radius_km = obs.oops_radius_km(TITAN_BODY_NAME)
     except Exception as exc:
         IMAGE_LOGGER.error(
             'Titan: image scale, phase or body radius could not be evaluated: %s', exc
@@ -646,7 +637,7 @@ def _symmetry_axis(
         )
     try:
         bp, meshgrid = _restricted_backplane(obs, bbox_nominal, undersample=undersample)
-        incidence = bp.incidence_angle(TITAN_BODY_NAME)
+        incidence = bp.incidence_angle(obs.oops_key(TITAN_BODY_NAME))
         invalid = np.asarray(incidence.expand_mask().mask, dtype=bool)
         values = np.asarray(incidence.vals, dtype=np.float64)
         uv = np.asarray(meshgrid.uv.vals, dtype=np.float64)
@@ -792,16 +783,26 @@ def _paint_bright_stars(
     """Paint a disc over every catalog star brighter than ``vmag_limit``.
 
     Queries the two photometry-reference catalogs and never the bright end
-    of UCAC4, whose merged magnitudes saturate inside the mask's range.
+    of UCAC4, whose merged magnitudes saturate inside the mask's range.  A simulated frame
+    queries its scene's stars alone.
     Duplicates between the two queries are harmless: they paint overlapping
     discs.  A star record carries a nominal-frame pixel corner position, so the half-pixel
     half pixel comes off and the extfov margins go on before painting: the disc
     has to land on the pixels the star's light actually fell on.
     """
-    queries: tuple[tuple[StarCatalogName, float, float], ...] = (
-        ('ybsc', STAR_MASK_YBSC_MIN_VMAG, STAR_MASK_PHOTOMETRY_SPLIT_VMAG),
-        ('tycho2', STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
-    )
+    catalogs = obs.star_catalog_names(config)
+    if not catalogs:
+        # An empty list of catalogs leaves the mask without a star to paint.
+        return
+    queries: tuple[tuple[StarCatalogName, float, float], ...]
+    if 'sim' in catalogs:
+        # A simulated frame's stars are its scene's. A real catalog does not describe its sky.
+        queries = (('sim', STAR_MASK_YBSC_MIN_VMAG, vmag_limit),)
+    else:
+        queries = (
+            ('ybsc', STAR_MASK_YBSC_MIN_VMAG, STAR_MASK_PHOTOMETRY_SPLIT_VMAG),
+            ('tycho2', STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
+        )
     for catalog_name, mag_min, mag_max in queries:
         if mag_max <= mag_min:
             continue
