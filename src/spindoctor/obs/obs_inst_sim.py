@@ -14,7 +14,7 @@ import itertools
 import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import oops
@@ -60,6 +60,9 @@ from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.sim.shared.lighting import camera_frame_light
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
+
+if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from spindoctor.config.sections_rings import RingCatalog
 
 
 @dataclasses.dataclass(frozen=True)
@@ -446,6 +449,31 @@ class ObsSim(ObsSnapshotInst):
         """
         return self._oops_names[body_name.upper()].body
 
+    def oops_radius_km(self, body_name: str) -> float:
+        """The radius of a scene body that the navigation models treat as a sphere, in km.
+
+        The haze model fits one circular radius, so the radius is the mean of the body's
+        two image-plane semi-axes at the body's km per pixel.  The radius that oops holds
+        for the body is the longest semi-axis.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The radius, in km.
+
+        Raises:
+            KeyError: The name is not a body registered in oops; callers check
+                ``is_in_oops`` first.
+        """
+        names = self._oops_names[body_name.upper()]
+        for index, body in enumerate(self.nav_params.bodies or ()):
+            if body.name_at(index).upper() == body_name.upper():
+                semi_a = float(body.semi_a_px or 1.0)
+                semi_b = float(body.semi_b_px or semi_a)
+                return 0.5 * (semi_a + semi_b) * names.scene_range_km * self.nav_params.rad_per_px()
+        raise KeyError(body_name)
+
     def oops_ring_key(self, planet: str) -> str | None:
         """The backplane name of the scene's ring plane, when the scene registered one.
 
@@ -460,6 +488,64 @@ class ObsSim(ObsSnapshotInst):
         if ring is None or planet.upper() != ring.planet:
             return None
         return ring.key
+
+    @property
+    def has_oops_rings(self) -> bool:
+        """True when the production ring model navigates this scene's ring system.
+
+        That is when the scene registered a ring plane in oops, the configuration has a ring
+        catalog for the ring planet, and every navigable feature is one that a catalog can
+        hold.  A feature with an ``edge_wave`` is not, because a catalog cannot hold an edge wave.
+        """
+        ring = self._oops_ring
+        if ring is None or self.closest_planet is None:
+            return False
+        if self.ring_catalog(ring.planet, self.config.sky.rings.ring_features) is None:
+            return False
+        scene_ring = self.nav_params.ring_system
+        features = () if scene_ring is None else scene_ring.features or ()
+        return all(feature.orbit.edge_wave is None for feature in features)
+
+    def ring_catalog(
+        self, planet: str, configured: 'Mapping[str, RingCatalog]'
+    ) -> 'RingCatalog | None':
+        """The ring catalog of the scene's navigable features, read as a real catalog is.
+
+        The catalog holds the navigator's view of the ring system alone, so the planted
+        orbit error never reaches it.  Its tuning numbers are the configured catalog's.  Its
+        epoch is the one at which the production ring model, which evaluates an orbit at the
+        frame's midtime minus the catalog epoch, finds the orbit at the scene's time since
+        its ring epoch.
+
+        Parameters:
+            planet: The planet's name.
+            configured: Each planet's configured ring catalog, keyed by upper-cased SPICE
+                name, from which the tuning numbers come.
+
+        Returns:
+            The scene's catalog when its ring system circles this planet and has a
+            registered ring plane, and the configuration has a catalog for the planet;
+            None otherwise.
+        """
+        ring = self._oops_ring
+        scene_ring = self.nav_params.ring_system
+        if ring is None or scene_ring is None or planet.upper() != ring.planet:
+            return None
+        base = configured.get(ring.planet)
+        if base is None:
+            return None
+        # The catalog module reads the ring configuration types, whose import loads the
+        # navigation techniques and so this package: it cannot be imported at the top.
+        from spindoctor.sim.scene.ring_catalog import scene_ring_catalog
+
+        time = self.nav_params.time
+        epoch = self.nav_params.ring_epoch
+        return scene_ring_catalog(
+            scene_ring,
+            km_per_pixel=self.nav_params.ring_km_per_pixel(),
+            configured=base,
+            epoch_et=float(self.midtime) - (float(time or 0.0) - float(epoch or 0.0)),
+        )
 
     def ring_occlusion_annuli(
         self, planet: str, configured: Mapping[str, Sequence[tuple[float, float]]]
@@ -710,11 +796,16 @@ class ObsSim(ObsSnapshotInst):
         # are built from it.
         config = scene_body_shape_config(config, nav_params)
 
+        # A scene whose rings circle a planet reports that planet as the closest, as a real
+        # frame of a planet's rings does.  A scene that states both agrees with itself.
+        closest_planet = sim_params.get('closest_planet')
+        if closest_planet is None and geometry.ring is not None:
+            closest_planet = geometry.ring.planet
         new_obs = ObsSim(
             snapshot,
             config=config,
             extfov_margin_vu=extfov_margin_vu,
-            closest_planet=sim_params.get('closest_planet'),
+            closest_planet=closest_planet,
             simulated=True,
         )
         new_obs._camera_block = inst_config

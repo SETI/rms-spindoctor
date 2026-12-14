@@ -24,7 +24,7 @@ exposure_sec: 0.3
 #
 # RingEdgeNav carries the fused answer and lands 0.08 to 0.26 px off over the 24 draws, 1.8 to
 # 7.5 of its reported sigmas, so the fused answer is held to a band on that measure. The
-# navigator's simulated ring model predicts the ring edges inside the shadow as well (#897).
+# navigator's production ring model leaves out the ring edges that lie inside the planet's shadow.
 # BodyDiscCorrelateNav lands 0.20 px off, BodyLimbNav 0.31 to 0.33 px, and
 # RingAnnulusNav 0.01 to 0.03 px.  BodyBlobNav lands 7.66 to 7.68 px off at confidence 0 and
 # does not flag it (#975).  The frame is a success on every draw, high-tier on 23 of the 24

@@ -9,9 +9,10 @@ exposure_sec: 0.3
 # across, flattened to its real 0.902 polar ratio, with its C, B, and A rings at their
 # real radii relative to the planet, seen at a 20 degree opening.  The planet hides
 # the rings' far side and the rings cross in front of its near side.  The B and A
-# rings' edges are navigable; the faint C ring is not.  The ring system leaves out its
-# planet, so the frame shows the rings and Saturn without the shadows between them;
-# saturn_ring_shadow_wac draws them.
+# rings' edges are navigable; the faint C ring is not.  The ring system's planet is
+# Saturn, so the planet and the rings shadow each other under the scene's Sun. The
+# navigator's production ring model hides the ring edges behind the planet and in its
+# shadow, as it does on a real frame.
 #
 # The rings' orbits are their inner edges, each drawn outward by its width at 672 km/px,
 # from the real radii that full_frame_cameras/vgiss_1_wac_saturn cites: inner edges of
@@ -50,12 +51,14 @@ bodies:
     semi_a_px: 80.9
     semi_b_px: 89.7
     semi_c_px: 89.7
-    sub_observer_lat_deg: -20.0
+    sub_observer_lat_deg: 20.0
+    rotation_z: 180.0
     range_km: 5600000.0
 sun:
   illumination_angle: 271.5634
   phase_angle: 30.0
 ring_system:
+  planet: SATURN
   range_km: 5600000.0
   geometry:
     center_v: 270.0

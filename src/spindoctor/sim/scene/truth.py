@@ -663,11 +663,13 @@ class Scene(IdealizedScene):
             RuleError: If the scene is in another format version, an outlier draw uses
                 the scene's own ``random_seed`` or the seed used by its detector noise, or
                 ``spk_error`` is set and a body or the ring system has no ``range_km``, or
-                the ring planet breaks a rule of :func:`_check_ring_planet`.
+                the ring planet breaks a rule of :func:`_check_ring_planet`, or a body named
+                TITAN is a polyhedral mesh.
         """
         super().__post_init__()
         self._refuse_own_draw_as_outlier()
         _check_ring_planet(self)
+        _check_titan_shape(self)
         self._check_drawn_populations()
         if self.spk_error is None:
             return
@@ -745,6 +747,29 @@ def _angle_gap_deg(a_deg: float, b_deg: float) -> float:
     return abs((a_deg - b_deg + 180.0) % 360.0 - 180.0)
 
 
+def _check_titan_shape(scene: Scene) -> None:
+    """Refuse a body named TITAN that is a polyhedral mesh.
+
+    The navigator's haze model takes Titan's radius, its center, and its sunward axis from
+    oops. Oops holds only ellipsoids. A mesh lacks a single radius for the haze
+    envelope to extend from.
+
+    Parameters:
+        scene: The scene.
+
+    Raises:
+        RuleError: If a body named TITAN sets ``shape_model`` to ``polyhedral_mesh``.
+    """
+    for index, body in enumerate(scene.bodies or ()):
+        if body.name_at(index).upper() == 'TITAN' and body.shape_model == 'polyhedral_mesh':
+            raise RuleError(
+                'is named TITAN, whose haze envelope extends from one radius. Titan is an '
+                'ellipsoid, and a polyhedral mesh lacks such a radius',
+                at=('bodies', index, 'shape_model'),
+                reads=(('bodies', index, 'name'), ('bodies', index, 'shape_model')),
+            )
+
+
 def _check_ring_planet(scene: Scene) -> None:
     """Refuse a ring planet that does not sit where the ring system puts it.
 
@@ -760,7 +785,7 @@ def _check_ring_planet(scene: Scene) -> None:
 
     Raises:
         RuleError: If the ring system's planet is not one of the scene's
-            bodies or breaks one of these conditions.
+            bodies, breaks one of these conditions, or differs from ``closest_planet``.
     """
     ring_system = scene.ring_system
     if ring_system is None or ring_system.planet is None:
@@ -776,10 +801,17 @@ def _check_ring_planet(scene: Scene) -> None:
             f'{ring_system.planet!r} is not one of the bodies',
             at=('ring_system', 'planet'),
         )
+    at_planet = ('ring_system', 'planet')
+    if scene.closest_planet is not None and scene.closest_planet.upper() != name:
+        raise RuleError(
+            f'must be the ring planet, {ring_system.planet!r}, or be left out; got '
+            f'{scene.closest_planet!r}',
+            at=('closest_planet',),
+            reads=(at_planet, ('closest_planet',)),
+        )
     index = named[0]
     body = (scene.bodies or ())[index]
     geometry = ring_system.geometry
-    at_planet = ('ring_system', 'planet')
 
     def refuse(key: str, message: str, *reads: tuple[str | int, ...]) -> None:
         raise RuleError(

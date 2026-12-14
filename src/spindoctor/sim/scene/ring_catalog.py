@@ -1,4 +1,8 @@
-"""Ring features for a simulated scene, read from the navigator's ring catalog.
+"""Ring features of a simulated scene, and the ring catalog the navigator reads them as.
+
+The module runs in both directions.  :func:`catalog_ring_features` writes a catalog as
+scene features, and :func:`scene_ring_catalog` writes a scene's navigable features as the
+catalog that the production ring model predicts from.
 
 :func:`catalog_ring_features` reads one planet's ring catalog from the navigator
 configuration (``sky.rings.ring_features``) and writes each of its features as a
@@ -29,6 +33,22 @@ carries in TDB seconds for the scene's ``ring_epoch``.
 The catalog states orbits only.  The optical depths, and the sheets a catalog gap is
 cut from, are the scene author's choice, so the caller gives them.
 
+:func:`scene_ring_catalog` is the inverse.  It reads the navigator's view of a ring
+system, which holds the navigable features alone and never the planted orbit error, and
+writes each feature as a ``RingFeatureEntry`` in km:
+
+- A ringlet or a gap with both edges becomes a ``RINGLET`` or ``GAP`` with an inner and an
+  outer edge.  The outer edge is the feature's ``outer_orbit``, or the orbit widened by
+  the width, which keeps the orbit's ``ae`` and perturbations.
+- An edge, a ramp, and a wave become a ``RINGLET`` with the one boundary the navigator
+  fits: the inner edge of a feature that fills outward, and the outer edge of a feature
+  that fills inward.  A ramp's linear end and a wave's damped train are not in any
+  catalog, so they are drawn in the image alone.
+- An envelope lacks a boundary and is left out.
+- A radial mode becomes a perturbation of its mode number and an inclination mode one of
+  its mode number plus 90.  The declared ``sigma_a`` of an edge becomes its ``rms``.  The
+  other declared uncertainties do not belong in a catalog and are not published.
+
 The module is distinct from the scene types because it reads the navigator
 configuration and writes scene mappings, and the scene types do only their own parsing.
 """
@@ -36,14 +56,28 @@ configuration and writes scene mappings, and the scene types do only their own p
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from spindoctor.config import DEFAULT_CONFIG, Config
-from spindoctor.config.sections_rings import RingFeatureEntry, RingModeEntry
-from spindoctor.support.time import utc_to_et
+from spindoctor.config.sections_rings import RingCatalog, RingFeatureEntry, RingModeEntry
+from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
+from spindoctor.sim.shared.ring import RingOrbit, ring_length_px, ring_orbit
+from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
+from spindoctor.support.time import et_to_utc, utc_to_et
 
-__all__ = ['INCLINATION_MODE_OFFSET', 'CatalogRings', 'catalog_ring_features']
+__all__ = [
+    'CATALOG_EPOCH_DIGITS',
+    'INCLINATION_MODE_OFFSET',
+    'CatalogRings',
+    'catalog_ring_features',
+    'scene_ring_catalog',
+]
+
+#: The decimals of the seconds that the published catalog epoch is written with.  A
+#: catalog epoch is a UTC string, so the digits decide how closely the production model's
+#: orbit time matches the scene's.
+CATALOG_EPOCH_DIGITS = 6
 
 #: A catalog mode number above this is an inclination mode, whose wavenumber is the mode
 #: number minus this offset.
@@ -238,3 +272,136 @@ def catalog_ring_features(
             )
         )
     return CatalogRings(ring_epoch=utc_to_et(catalog.epoch), features=tuple(features))
+
+
+def _edge_from_orbit(
+    orbit: RingOrbit, sigma_km: float | None, km_per_pixel: float
+) -> tuple[RingModeEntry, ...]:
+    """Write one edge's orbit as catalog mode entries in km.
+
+    Parameters:
+        orbit: The edge's orbit, its radial fields in ring-plane pixels.
+        sigma_km: The declared uncertainty of the semimajor axis in km, or None.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+
+    Returns:
+        The base orbit, then each radial mode, then each inclination mode.
+    """
+    entries = [
+        RingModeEntry(
+            mode=1,
+            a=orbit.a * km_per_pixel,
+            rms=sigma_km,
+            ae=orbit.ae * km_per_pixel,
+            long_peri=orbit.long_peri,
+            rate_peri=orbit.rate_peri,
+        )
+    ]
+    for radial in orbit.modes:
+        entries.append(
+            RingModeEntry(
+                mode=radial.m,
+                amplitude=radial.amp * km_per_pixel,
+                phase=radial.peri,
+                pattern_speed=radial.speed,
+            )
+        )
+    for tilt in orbit.inclination_modes:
+        entries.append(
+            RingModeEntry(
+                mode=tilt.m + INCLINATION_MODE_OFFSET,
+                amplitude=tilt.amp * km_per_pixel,
+                phase=tilt.node,
+                pattern_speed=tilt.speed,
+            )
+        )
+    return tuple(entries)
+
+
+def _feature_entry(
+    index: int, feature: IdealizedRingFeatureEntry, km_per_pixel: float
+) -> RingFeatureEntry | None:
+    """Write one navigable scene feature as a catalog feature.
+
+    Parameters:
+        index: The feature's position in the ring system's list.
+        feature: The feature, from the navigator's view.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+
+    Returns:
+        The catalog feature, or None for a feature that lacks a boundary to fit.
+    """
+    layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+    if not layout.edges:
+        return None
+    orbit = ring_orbit(feature.orbit, km_per_pixel=km_per_pixel)
+    outer = band_outer_orbit(
+        feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda widened: widened
+    )
+    sigma = feature.declared_orbit_sigma
+    outer_sigma = None if sigma is None else sigma.outer_orbit
+
+    def sigma_km(block: Any) -> float | None:
+        """A block's declared semimajor-axis uncertainty in km, or None."""
+        if block is None:
+            return None
+        length = ring_length_px(block.sigma_a_px, block.sigma_a_km, km_per_pixel=km_per_pixel)
+        return None if length is None else length * km_per_pixel
+
+    inner_data: tuple[RingModeEntry, ...] | None = None
+    outer_data: tuple[RingModeEntry, ...] | None = None
+    for edge in layout.edges:
+        if edge.widened:
+            assert outer is not None
+            entries = _edge_from_orbit(
+                outer, sigma_km(outer_sigma) or sigma_km(sigma), km_per_pixel
+            )
+        else:
+            entries = _edge_from_orbit(orbit, sigma_km(sigma), km_per_pixel)
+        # A lone boundary lies on the side that the feature's material lies away from.
+        fills_inward = layout.side == 'in'
+        is_outer = edge.edge_type == 'outer' or (edge.edge_type == 'edge' and fills_inward)
+        if is_outer:
+            outer_data = entries
+        else:
+            inner_data = entries
+    return RingFeatureEntry(
+        feature_type='GAP' if feature.kind == 'gap' else 'RINGLET',
+        name=feature.name_at(index),
+        inner_data=inner_data,
+        outer_data=outer_data,
+    )
+
+
+def scene_ring_catalog(
+    ring: IdealizedRingSystem,
+    *,
+    km_per_pixel: float,
+    configured: RingCatalog,
+    epoch_et: float,
+) -> RingCatalog:
+    """Write the navigator's view of a scene's ring system as a ring catalog in km.
+
+    The catalog's tuning numbers (the fade widths and the smallest feature width) are the
+    navigator's own, so they are the configured catalog's.  Only the features and the
+    epoch are the scene's.
+
+    Parameters:
+        ring: The ring system of the navigator's view, whose features are the navigable ones.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+        configured: The configured catalog of the ring system's planet.
+        epoch_et: The epoch of the catalog's orbits, in TDB seconds.  The production model
+            evaluates an orbit at its observation's midtime minus this epoch, so the caller
+            gives the midtime minus the scene's time since its ring epoch.
+
+    Returns:
+        The catalog.
+    """
+    features: dict[str, RingFeatureEntry] = {}
+    for index, feature in enumerate(ring.features or ()):
+        entry = _feature_entry(index, feature, km_per_pixel)
+        if entry is not None:
+            features[feature.name_at(index).upper()] = entry
+    return replace(
+        configured, epoch=et_to_utc(epoch_et, digits=CATALOG_EPOCH_DIGITS), features=features
+    )
