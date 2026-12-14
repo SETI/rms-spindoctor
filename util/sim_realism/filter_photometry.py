@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import scipy.ndimage
+import scipy.optimize
 
 from spindoctor.support.types import NDArrayFloatType
 
@@ -79,8 +80,8 @@ best fit is one of them has its strongest latitude structure on that scale.
 # A fit that kept fewer of the bootstrap samples than this share reports no error.
 _MIN_VALID_SHARE = 0.9
 
-# Passes of the alternating least squares of the band fit.
-_BAND_PASSES = 8
+# The relative tolerance of the band fit's iteration, on its parameters and its residual.
+_BAND_TOLERANCE = 1e-10
 
 # Pixels the band fit keeps, every n-th in row-major order.
 _MAX_BAND_PIXELS = 200_000
@@ -430,23 +431,49 @@ def _fit_one_wavenumber(
 ) -> tuple[float, float, float]:
     """Fit shading times ``1 + a cos + b sin`` at one wavenumber.
 
+    The shading coefficients and ``(a, b)`` are solved together by Levenberg-Marquardt on
+    the residual ``shading * (1 + a cos + b sin) - intensity``, with its analytic
+    Jacobian.  The start is the linear fit of the shading alone followed by the linear
+    fit of ``(a, b)`` to what the shading leaves.  The iteration stops when the
+    parameters and the residual each change by a relative :data:`_BAND_TOLERANCE`.
+
     Returns:
         ``(amplitude, phase_rad, rms residual)`` with the residual in the intensity's units.
     """
     cos_term = np.cos(wavenumber * lat_rad)
     sin_term = np.sin(wavenumber * lat_rad)
-    a = b = 0.0
-    shading = np.zeros_like(intensity)
-    for _ in range(_BAND_PASSES):
-        band = 1.0 + a * cos_term + b * sin_term
-        coef, _res, _rank, _sv = np.linalg.lstsq(basis * band[:, None], intensity, rcond=None)
-        shading = basis @ coef
-        extra = np.stack([shading * cos_term, shading * sin_term], axis=1)
-        step, _res, _rank, _sv = np.linalg.lstsq(extra, intensity - shading, rcond=None)
-        a, b = float(step[0]), float(step[1])
-    band = 1.0 + a * cos_term + b * sin_term
-    resid = intensity - shading * band
-    return math.hypot(a, b), math.atan2(-b, a), float(np.sqrt(np.mean(resid**2)))
+    scale = float(np.mean(intensity))
+    target = intensity / scale
+    coef, _res, _rank, _sv = np.linalg.lstsq(basis, target, rcond=None)
+    shading = basis @ coef
+    extra = np.stack([shading * cos_term, shading * sin_term], axis=1)
+    step, _res, _rank, _sv = np.linalg.lstsq(extra, target - shading, rcond=None)
+    n_coef = basis.shape[1]
+
+    def residual(params: NDArrayFloatType) -> NDArrayFloatType:
+        band = 1.0 + params[n_coef] * cos_term + params[n_coef + 1] * sin_term
+        return np.asarray((basis @ params[:n_coef]) * band - target)
+
+    def jacobian(params: NDArrayFloatType) -> NDArrayFloatType:
+        band = 1.0 + params[n_coef] * cos_term + params[n_coef + 1] * sin_term
+        shade = basis @ params[:n_coef]
+        return np.concatenate(
+            [basis * band[:, None], (shade * cos_term)[:, None], (shade * sin_term)[:, None]],
+            axis=1,
+        )
+
+    result = scipy.optimize.least_squares(
+        residual,
+        np.concatenate([coef, step]),
+        jac=jacobian,
+        method='lm',
+        xtol=_BAND_TOLERANCE,
+        ftol=_BAND_TOLERANCE,
+        gtol=_BAND_TOLERANCE,
+    )
+    a, b = float(result.x[n_coef]), float(result.x[n_coef + 1])
+    rms = float(np.sqrt(np.mean(result.fun**2))) * scale
+    return math.hypot(a, b), math.atan2(-b, a), rms
 
 
 def fit_band_contrast(
@@ -461,9 +488,9 @@ def fit_band_contrast(
 
     The band factor is ``1 + A cos(w * lat + phi)``, as the simulator draws it.  The
     shading is a quadratic polynomial in the cosines of incidence and emission, so the
-    disc's limb darkening does not count as bands.  The fit alternates between the
-    shading and the band factor, each linear given the other, at each wavenumber of the
-    grid, and keeps the wavenumber with the smallest residual.
+    disc's limb darkening does not count as bands.  At each wavenumber of the grid the
+    shading and the band factor are solved together to convergence, and the wavenumber
+    with the smallest residual is kept.
 
     Parameters:
         intensity: The counted pixels' brightness.

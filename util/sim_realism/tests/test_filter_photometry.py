@@ -48,6 +48,47 @@ def _disc(
     return 0.5 * mu0**k * mu ** (k - 1.0) * band, mu0, mu, lat
 
 
+def _basis_disc(
+    amplitude: float, wavenumber: float, band_phase_deg: float
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """A sphere whose shading lies exactly in the fit's quadratic basis, times bands."""
+    inside, mu0, mu, lat, _x = _sphere(220, 40.0)
+    keep = inside & (mu0 > 0.25) & (mu > 0.25)
+    mu0, mu, lat = mu0[keep], mu[keep], lat[keep]
+    shading = 0.1 + 0.5 * mu0 + 0.2 * mu + 0.3 * mu0 * mu - 0.1 * mu0**2 + 0.05 * mu**2
+    band = 1.0 + amplitude * np.cos(wavenumber * lat + math.radians(band_phase_deg))
+    return shading * band, mu0, mu, lat
+
+
+_BAND_CASES = [(w, ph) for w in (1.0, 2.0, 4.0, 8.0, 16.0, 24.0) for ph in (0.0, 60.0, 120.0)]
+
+
+@pytest.mark.parametrize(('wavenumber', 'phase_deg'), _BAND_CASES)
+def test_in_basis_bands_give_their_amplitude_at_every_wavenumber(
+    wavenumber: float, phase_deg: float
+) -> None:
+    """A noiseless disc shaded inside the basis fits its amplitude, to the solver's tolerance.
+
+    The solver stops at a relative change of 1e-10, so a noiseless fit is exact to well
+    inside 1e-8 in the amplitude.
+    """
+    intensity, mu0, mu, lat = _basis_disc(0.1, wavenumber, phase_deg)
+    fit = fit_band_contrast(intensity, mu0, mu, lat, wavenumbers=(wavenumber,))
+    assert fit is not None
+    assert fit.amplitude == pytest.approx(0.1, abs=1e-8)
+
+
+@pytest.mark.parametrize(('wavenumber', 'phase_deg'), _BAND_CASES)
+def test_in_basis_bands_give_their_phase_at_every_wavenumber(
+    wavenumber: float, phase_deg: float
+) -> None:
+    """A noiseless disc shaded inside the basis fits its phase, to the solver's tolerance."""
+    intensity, mu0, mu, lat = _basis_disc(0.1, wavenumber, phase_deg)
+    fit = fit_band_contrast(intensity, mu0, mu, lat, wavenumbers=(wavenumber,))
+    assert fit is not None
+    assert fit.phase_deg == pytest.approx(phase_deg, abs=1e-6)
+
+
 def test_locate_offset_recovers_a_fractional_shift() -> None:
     """A model disc moved by a fractional shift is found at that shift."""
     inside, mu0, mu, _lat, _x = _sphere(60, 30.0)
