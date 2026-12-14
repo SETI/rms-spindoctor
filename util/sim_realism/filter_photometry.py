@@ -205,8 +205,8 @@ class FilterOffset:
 
     Parameters:
         filter_name: The filter combination.
-        n_frames: The independent frames that carry it.
-        n_bodies: The bodies those frames show.
+        n_frames: The independent frames that carry it with a body that has a reference disc.
+        n_bodies: The bodies with a reference disc that those frames show.
         offset: The offset, or None when the filter is below the thresholds.
         error: The offset's standard error from resampling frames, or None.
     """
@@ -231,6 +231,9 @@ class OffsetFit:
         scatter: The standard deviation of the discs' residuals from the model.
         n_discs: The discs the model was fitted to.
         n_frames: The frames they come from.
+        unused: The bodies with no disc in the reference filter, which are left out.
+        n_input_discs: The discs given, including those left out of the fit.
+        n_input_frames: The frames given, including those left out of the fit.
     """
 
     reference: str
@@ -242,6 +245,21 @@ class OffsetFit:
     n_discs: int
     n_frames: int
     unused: list[str] = field(default_factory=list)
+    n_input_discs: int = 0
+    n_input_frames: int = 0
+
+
+def _fitted_discs(rows: Sequence[DiscRow], reference: str, filters: Sequence[str]) -> list[DiscRow]:
+    """The discs the exponent model is fitted to.
+
+    Only bodies with a disc in the reference filter are fitted, since a body seen only
+    through other filters cannot be told from those filters' offsets.  Only the reference
+    and the given filters are fitted.
+    """
+    anchored = {row.body for row in rows if row.filter_name == reference}
+    return [
+        row for row in rows if row.body in anchored and row.filter_name in {reference, *filters}
+    ]
 
 
 def _solve_offsets(
@@ -252,10 +270,7 @@ def _solve_offsets(
     Only bodies with a disc in the reference filter are fitted, since a body seen only
     through other filters cannot be told from those filters' offsets.
     """
-    anchored = {row.body for row in rows if row.filter_name == reference}
-    used = [
-        row for row in rows if row.body in anchored and row.filter_name in {reference, *filters}
-    ]
+    used = _fitted_discs(rows, reference, filters)
     bodies = sorted({row.body for row in used})
     present = [name for name in filters if any(row.filter_name == name for row in used)]
     if not used or len({row.phase_deg for row in used}) < 2:
@@ -307,9 +322,13 @@ def fit_filter_offsets(
     anchored = {row.body for row in discs if row.filter_name == reference}
     counts: dict[str, set[str]] = defaultdict(set)
     bodies_of: dict[str, set[str]] = defaultdict(set)
+    seen: set[str] = set()
     for row in discs:
-        counts[row.filter_name].add(row.frame)
+        seen.add(row.filter_name)
+        # A disc of a body without a reference disc is left out of the fit, so its frame
+        # does not count toward the frames a filter needs.
         if row.body in anchored:
+            counts[row.filter_name].add(row.frame)
             bodies_of[row.filter_name].add(row.body)
     measurable = sorted(
         name
@@ -322,6 +341,7 @@ def fit_filter_offsets(
     if solved is None:
         return None
     slope, levels, offsets, scatter = solved
+    fitted = _fitted_discs(discs, reference, measurable)
     frames = sorted({row.frame for row in discs})
     by_frame: dict[str, list[DiscRow]] = defaultdict(list)
     for row in discs:
@@ -340,7 +360,7 @@ def fit_filter_offsets(
             boot_offsets[name].append(value)
     need = _MIN_VALID_SHARE * n_boot
     table = []
-    for name in sorted(counts):
+    for name in sorted(seen):
         if name == reference:
             continue
         error = None
@@ -362,9 +382,11 @@ def fit_filter_offsets(
         body_levels=levels,
         offsets=table,
         scatter=scatter,
-        n_discs=len(discs),
-        n_frames=len(frames),
+        n_discs=len(fitted),
+        n_frames=len({row.frame for row in fitted}),
         unused=sorted({row.body for row in discs} - anchored),
+        n_input_discs=len(discs),
+        n_input_frames=len(frames),
     )
 
 

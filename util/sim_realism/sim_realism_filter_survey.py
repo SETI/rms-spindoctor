@@ -511,6 +511,8 @@ def build_record(frames: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             record['limb_darkening'][camera] = {
                 'n_discs': fit.n_discs,
                 'n_frames': fit.n_frames,
+                'n_input_discs': fit.n_input_discs,
+                'n_input_frames': fit.n_input_frames,
                 'slope_per_deg': round(fit.slope_per_deg, 6),
                 'slope_error': None if fit.slope_error is None else round(fit.slope_error, 6),
                 'scatter': round(fit.scatter, 5),

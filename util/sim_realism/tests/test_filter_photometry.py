@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -139,6 +140,43 @@ def test_the_shared_slope_is_recovered() -> None:
     fit = fit_filter_offsets(rows, reference='CL1+CL2', n_boot=200)
     assert fit is not None
     assert fit.slope_per_deg == pytest.approx(0.0025, abs=0.0005)
+
+
+def _with_unanchored_frames() -> list[DiscRow]:
+    """A filter with one frame of anchored bodies and two frames of an unanchored body."""
+    extra = [DiscRow(f'ONLY-{i}', 'TETHYS', 'CL1+IR3', 30.0 + 20.0 * i, 0.7) for i in range(2)]
+    one = [replace(row, frame='MIXED') for row in _rows('CL1+IR3', 0.1, 1, seed=3)]
+    return _rows('CL1+CL2', 0.0, 6, seed=1) + one + extra
+
+
+def test_frames_of_unanchored_bodies_do_not_make_a_filter_measurable() -> None:
+    """One frame of anchored bodies and two of an unanchored body give no offset."""
+    fit = fit_filter_offsets(_with_unanchored_frames(), reference='CL1+CL2', n_boot=50)
+    assert fit is not None
+    entry = next(item for item in fit.offsets if item.filter_name == 'CL1+IR3')
+    assert entry.offset is None
+
+
+def test_a_filter_reports_the_frames_that_carry_an_anchored_body() -> None:
+    """The frame count of a filter leaves out the frames of an unanchored body."""
+    fit = fit_filter_offsets(_with_unanchored_frames(), reference='CL1+CL2', n_boot=50)
+    assert fit is not None
+    entry = next(item for item in fit.offsets if item.filter_name == 'CL1+IR3')
+    assert entry.n_frames == 1
+
+
+def test_the_fit_reports_the_discs_and_frames_it_used() -> None:
+    """The fitted counts leave out the unanchored body and the unmeasurable filter."""
+    fit = fit_filter_offsets(_with_unanchored_frames(), reference='CL1+CL2', n_boot=50)
+    assert fit is not None
+    assert (fit.n_discs, fit.n_frames) == (12, 6)
+
+
+def test_the_fit_reports_the_discs_and_frames_it_was_given() -> None:
+    """The input counts include every disc and frame given."""
+    fit = fit_filter_offsets(_with_unanchored_frames(), reference='CL1+CL2', n_boot=50)
+    assert fit is not None
+    assert (fit.n_input_discs, fit.n_input_frames) == (12 + 2 + 2, 6 + 1 + 2)
 
 
 def test_a_filter_with_two_frames_gives_no_offset() -> None:
