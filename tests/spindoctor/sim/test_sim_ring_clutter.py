@@ -436,11 +436,15 @@ def test_a_kink_in_km_is_scaled_by_the_ring_system() -> None:
         _CENTER,
         _CENTER,
         [{**band, 'structure': {'kinks': [{**kink, 'amp_km': 3000.0}]}}],
-        km_per_pixel=1000.0,
         range_km=1.0e6,
     )
     maps = render_ring_mapping(
-        (_SIZE, _SIZE), system, center_v=_CENTER, center_u=_CENTER, node_deg=0.0
+        (_SIZE, _SIZE),
+        system,
+        center_v=_CENTER,
+        center_u=_CENTER,
+        node_deg=0.0,
+        km_per_pixel=1000.0,
     )
     _, in_pixels = _narrow_pair({**kink, 'amp_px': 3.0})
     assert not bool(maps.mask[_probe(90.0, 21.0)])

@@ -169,7 +169,6 @@ from spindoctor.sim.render.rings.shadows import (
     sun_direction,
 )
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
     RingMoonlet,
@@ -227,6 +226,7 @@ def render_ring_system(
     illumination_angle_deg: float = 0.0,
     phase_angle_deg: float = 0.0,
     planet: RingPlanet | None = None,
+    km_per_pixel: float = 1.0,
     time: float = 0.0,
     epoch: float = 0.0,
     grid: RenderGrid,
@@ -252,6 +252,8 @@ def render_ring_system(
             in degrees, with the camera roll applied, as it is to a body's.
         phase_angle_deg: The scene Sun's phase angle, in degrees.
         planet: The planet the rings circle, in render-grid units, or None.
+        km_per_pixel: The ring plane's scale, in km per ring-plane pixel: the system's
+            range times the frame's angular pixel scale, or 1 for a system without a range.
         time: Scene time in TDB seconds (mode-1 pericenter precession).
         epoch: Ring epoch in TDB seconds.
         grid: The render grid.  Radii and widths convert to render pixels through
@@ -288,10 +290,10 @@ def render_ring_system(
         ),
         frame,
     )
-    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
     shadow_caster = ring_shadow_caster(
         ring_system,
         planet=planet,
+        km_per_pixel=km_per_pixel,
         frame=frame,
         projection=projection,
         sun=sun,
@@ -323,6 +325,7 @@ def render_ring_system(
             sun=sun,
             phase_angle_deg=phase_angle_deg,
             planet=planet,
+            km_per_pixel=km_per_pixel,
             time=time,
             epoch=epoch,
             grid=grid,
@@ -411,6 +414,7 @@ def _render_plane(
     sun: RingSun,
     phase_angle_deg: float,
     planet: RingPlanet | None,
+    km_per_pixel: float,
     time: float,
     epoch: float,
     grid: RenderGrid,
@@ -433,6 +437,7 @@ def _render_plane(
         sun: The Sun's direction in the ring frame.
         phase_angle_deg: The scene Sun's phase angle, in degrees.
         planet: The planet the rings circle, or None.
+        km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         time: Scene time in TDB seconds.
         epoch: Ring epoch in TDB seconds.
         grid: The render grid.
@@ -456,7 +461,6 @@ def _render_plane(
     # The vertical thickness keeps the plane from being thinner than a line: its
     # inclination is the least elevation, of the observer and of the Sun, the plane is
     # drawn at (see ring_thickness_inclinations).
-    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
     edge_on = b_obs == 0.0
     if abs(math.sin(math.radians(b_obs))) < inclination:
         b_obs = math.copysign(math.degrees(math.asin(inclination)), b_obs)
@@ -707,7 +711,9 @@ def _render_plane(
     ap_map = ap_weighted
     np.divide(ap_map, ap_weight, out=ap_map, where=emitting)
     np.copyto(ap_map, 0.0, where=~emitting)
-    photometry = RingPhotometry(mu=view_mu, mu0=mu0, lit=lit, phase_angle=phase_angle)
+    photometry = RingPhotometry(
+        mu=view_mu, mu0=mu0, lit=lit, phase_angle=phase_angle, reference_mu=mu
+    )
     albedo_map = albedo_weighted
     np.divide(albedo_map, ap_weight, out=albedo_map, where=emitting)
     intensity = ring_reflection_factor(tau_map, view_mu, mu0, lit=lit)

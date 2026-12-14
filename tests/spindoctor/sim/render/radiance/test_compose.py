@@ -61,7 +61,6 @@ def _ring_system() -> dict[str, Any]:
     }
     ring_system = ring_system_block(32.5, 40.5, [feature])
     ring_system['range_km'] = 2.0e6
-    ring_system['km_per_pixel'] = 1000.0
     return ring_system
 
 

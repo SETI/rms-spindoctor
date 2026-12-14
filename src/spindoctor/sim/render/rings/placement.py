@@ -248,6 +248,7 @@ def ring_shadow_caster(
     ring_system: RingSystem,
     *,
     planet: RingPlanet | None,
+    km_per_pixel: float,
     frame: RingFrame,
     projection: RingProjection,
     sun: RingSun,
@@ -263,6 +264,7 @@ def ring_shadow_caster(
     Parameters:
         ring_system: The scene's typed ``ring_system`` block.
         planet: The planet the rings circle, in render-grid units, or None.
+        km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         frame: The ring frame, as the rings are drawn.
         projection: The view the planet's lines of sight follow.
         sun: The Sun's direction in the ring frame.
@@ -277,7 +279,6 @@ def ring_shadow_caster(
     features = ring_system.features or ()
     if planet is None or not features or sun.mu0 == 0.0:
         return None
-    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
     placed = tuple(
         place_feature(
             feature,

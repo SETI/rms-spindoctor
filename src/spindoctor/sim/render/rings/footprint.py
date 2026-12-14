@@ -166,20 +166,26 @@ class RingPhotometry:
         mu0: ``|sin B_sun|``.
         lit: Whether the observer sees the lit face.
         phase_angle: The phase angle in radians.
+        reference_mu: The one viewing cosine that the multiple-scattering table is read at,
+            or None to read the median of the map.  A render passes the cosine at the ring
+            center, which does not depend on how much of the plane the grid covers.
     """
 
     mu: float | NDArrayFloatType
     mu0: float
     lit: bool
     phase_angle: float
+    reference_mu: float | None = None
 
     @functools.cached_property
     def multiple_mu(self) -> float:
         """The one viewing cosine that the multiple-scattering table is read at.
 
-        Orthographically it is the cosine itself.  In perspective it is the median of the
-        map's positive finite values.
+        Orthographically it is the cosine itself.  In perspective it is ``reference_mu``
+        when that is given, and otherwise the median of the map's positive finite values.
         """
+        if self.reference_mu is not None:
+            return float(self.reference_mu)
         if not isinstance(self.mu, np.ndarray):
             return float(self.mu)
         usable = self.mu[np.isfinite(self.mu) & (self.mu > 0.0)]

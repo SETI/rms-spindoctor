@@ -167,16 +167,21 @@ def test_roll_turns_the_whole_ring_pattern_a_quarter_turn() -> None:
 def _perspective(ring_system: dict[str, object]) -> dict[str, object]:
     """The ring system seen in perspective from 200 ring-plane pixels away.
 
+    The frame's plate scale is set (see :func:`_perspective_params`) so that one pixel
+    spans 1/200 radian, and the range of 200 km then gives 1 km per ring-plane pixel.
     At that distance the 25 px ringlet's near side is drawn about a quarter wider than its
     far side, and the system's center sits off the optical axis.
     """
     system = copy.deepcopy(ring_system)
     system['range_km'] = 200.0
-    system['km_per_pixel'] = 1.0
-    geometry = system['geometry']
-    assert isinstance(geometry, dict)
-    geometry['projection'] = 'perspective'
     return system
+
+
+def _perspective_params(**overrides: object) -> dict[str, object]:
+    """Noiseless params whose plate scale is 1/200 radian per pixel (see ``_perspective``)."""
+    detector = zero_bias()
+    detector['sky_pixel_scale_arcsec'] = math.degrees(1.0 / 200.0) * 3600.0
+    return _noiseless_params(detector=detector, **overrides)
 
 
 def test_roll_turns_a_perspective_ring_pattern_a_quarter_turn() -> None:
@@ -188,10 +193,10 @@ def test_roll_turns_a_perspective_ring_pattern_a_quarter_turn() -> None:
     """
     system = _perspective(_CHIRAL_RING_SYSTEM)
     rolled, _rolled_meta = render_scene(
-        _noiseless_params(instrument='generic', offset_rotation_deg=90.0, ring_system=system)
+        _perspective_params(instrument='generic', offset_rotation_deg=90.0, ring_system=system)
     )
     unrolled, _unrolled_meta = render_scene(
-        _noiseless_params(instrument='generic', offset_rotation_deg=0.0, ring_system=system)
+        _perspective_params(instrument='generic', offset_rotation_deg=0.0, ring_system=system)
     )
     np.testing.assert_array_equal(rolled, np.rot90(unrolled, 1))
 
@@ -205,9 +210,9 @@ def test_offset_moves_a_perspective_ring_pattern_as_a_whole() -> None:
     """
     system = _perspective(_CHIRAL_RING_SYSTEM)
     moved, _moved_meta = render_scene(
-        _noiseless_params(instrument='generic', offset_v=4.0, offset_u=-3.0, ring_system=system)
+        _perspective_params(instrument='generic', offset_v=4.0, offset_u=-3.0, ring_system=system)
     )
-    still, _still_meta = render_scene(_noiseless_params(instrument='generic', ring_system=system))
+    still, _still_meta = render_scene(_perspective_params(instrument='generic', ring_system=system))
     np.testing.assert_array_equal(moved[4:, :-3], still[:-4, 3:])
 
 

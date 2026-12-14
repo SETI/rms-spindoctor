@@ -104,11 +104,11 @@ The model consumes the same ``titan`` configuration block as its catalog-driven 
 
 Scene-side, the body parameters it requires are
 :data:`~spindoctor.nav_model.simulated.titan.REQUIRED_SIM_PARAMS` -- ``center_v``,
-``center_u``, ``semi_a_px``, ``semi_b_px``, and ``km_per_pixel``. The center and the two
-image-plane semi-axes give the predicted disc; the pixel scale is what turns the configured
-atmosphere height in kilometers into an envelope radius in pixels, and without it the envelope
--- the outer bound of everything the fit samples -- would have to be invented.
-``rotation_z`` and ``range_km`` are read when present. The body's light is the scene Sun's, as
+``center_u``, ``semi_a_px``, and ``semi_b_px``. The center and the two image-plane semi-axes
+give the predicted disc. The model also takes the body's km per pixel, which is its range
+times the frame's angular scale, and uses it to turn the configured atmosphere height in
+kilometers into an envelope radius in pixels.
+``rotation_z`` is read when present. The body's light is the scene Sun's, as
 :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light_angles` gives it.
 
 The haze the scene actually renders is configured by the body's ``atmosphere`` block, documented

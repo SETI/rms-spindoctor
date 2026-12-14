@@ -29,39 +29,27 @@ exposure_sec: 1.0
 # puts the A ring at about 640 DN.  The planted twist, +0.0115 deg, is the
 # NAC's measured twist, with roll fitting off as the camera ships.
 #
-# Measured outcome (2026-11-24): success at medium tier (confidence 0.68),
-# 0.842 px from the planted offset along the line of nodes, the radial
-# direction at the ansa, with a reported sigma of 0.023 to 0.051 px: 16
-# sigma.  Neither the twist (0.852 px with it removed) nor the unmodeled F
-# ring and Encke ringlet (0.844 px with them removed) moves it.  The Keeler
-# gap does: with the gap unknown to the navigator the committed draw is
-# 0.060 px off at 1.8 sigma.  The gap is 3.7 px wide at the ansa, but its
-# arms are foreshortened to 0.58 to 3.7 px on the sky, 0.84 px at the
-# median, and it is at least 2 px wide on only 105 of the 1,098 px of its
-# arc.  The simulated ring model keeps every navigable feature, and the
-# production ring model would keep this one too, since it judges a feature
-# by the finest radial resolution in the frame.  So the fit uses two edges
-# the image does not resolve over most of their length (#1152).  The
-# measurement covers the committed seed, random_seed 101, 202, ...,
-# 1515, and noise_seed 2101 to 2808: 24 distinct draws (the random seed draws only the
-# detector noise here, so the noise seeds do not repeat it).
-#
-# Re-measured (2026-12-03) on the same 24 draws with the NAC's fitted power-law
-# PSF wing (#1306): 0.908 to 0.994 px and 18.7 to 20.0 sigma, at medium tier on
-# every draw (0.832 to 0.874 px and 15.9 to 18.0 sigma with the cohort-fitted
-# kernel).  The band puts each end max(0.05 px, a fifth of the spread) outside the
-# measured range: [0.857, 1.045] px.
+# Measured outcome: the frame is drawn in perspective at the range of the real frame, 10
+# km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
+# 0.699), 0.917 to 0.949 px from the planted offset at 19.8 to 20.6 times the reported
+# sigma, with RingEdgeNav the only technique in the consensus.  The Keeler gap is resolved
+# only near the ansa: at the ansa it is 3.7 px wide, but its arms are foreshortened on the
+# sky, so the fit uses two edges that the image does not resolve over most of their length
+# (#1152).  The measurement covers the committed seed, random_seed 101, 202, ..., 1515, and
+# noise_seed 2101 to 2808: 24 distinct draws (the random seed draws only the detector
+# noise here, so the noise seeds do not repeat it).  The band puts each end
+# max(0.05 px, a fifth of the spread) outside the measured range.
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.951
+  known_offset_error_px: 0.941
   known_offset_error_tol_px: 0.094
   techniques:
     # At a ring opening of 2.5 degrees the Keeler gap is resolved only near the ansa,
-    # and fitting its two edges puts the answer 0.91 to 0.99 px off at 18.7 to 20.0
+    # and fitting its two edges puts the answer 0.92 to 0.95 px off at 19.8 to 20.6
     # times the reported sigma (#1152).
     fused:
-      sigma_band: {smallest: 18.671, largest: 20.018, margin: 0.2694, low: 18.401, high: 20.288}
+      sigma_band: {smallest: 19.755, largest: 20.615, margin: 0.172, low: 19.583, high: 20.788}
 artifacts:
   instrument_defaults: true
 bodies: []
@@ -69,6 +57,9 @@ sun:
   illumination_angle: 77.232867
   phase_angle: 40.0
 ring_system:
+  # The range of the modeled frame: its scale of 10 km/px over the NAC's
+  # plate scale of 6.00005 urad per pixel.
+  range_km: 1666652.0
   geometry:
     center_v: -203.801
     center_u: -13098.297

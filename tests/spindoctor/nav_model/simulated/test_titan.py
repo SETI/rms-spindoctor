@@ -33,6 +33,7 @@ from spindoctor.nav_model.simulated.titan import (
 )
 from spindoctor.nav_model.titan_geometry import occluded_disc_fraction
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 _SIZE = 300
@@ -41,6 +42,8 @@ _SOLID_RADIUS_PX = 60.0
 # Titan's published mean radius over the apparent radius above: the scene's
 # pixel scale, and therefore the one the envelope radius is derived through.
 _KM_PER_PIXEL = 2575.0 / _SOLID_RADIUS_PX
+# The range at which one NAC pixel spans that scale.
+_RANGE_KM = _KM_PER_PIXEL / resolve_frame_rad_per_px('coiss_nac', 1)
 
 # A body placed away from the frame center, and at different v and u, so a
 # prediction that had reached for either instead of the body's own center
@@ -73,8 +76,7 @@ def _titan(**overrides: Any) -> dict[str, Any]:
         'semi_a_px': _SOLID_RADIUS_PX,
         'semi_b_px': _SOLID_RADIUS_PX,
         'semi_c_px': _SOLID_RADIUS_PX,
-        'km_per_pixel': _KM_PER_PIXEL,
-        'range_km': 1.2e6,
+        'range_km': _RANGE_KM,
         'atmosphere': {'scale_height_px': 8.0, 'tau_ref': 3.0, 'g': 0.5},
         **overrides,
     }
@@ -86,11 +88,13 @@ def _obs(
     *,
     instrument: str = 'coiss_nac',
     sun: dict[str, float] | None = None,
+    plate_scale_arcsec: float | None = None,
 ) -> ObsSim:
     """Build a simulated observation carrying the given bodies and stars.
 
     The scene's Sun lights every body: from the right at 45 degrees phase unless ``sun``
-    gives its ``illumination_angle`` and ``phase_angle``.
+    gives its ``illumination_angle`` and ``phase_angle``. The detector overrides the
+    instrument's plate scale when ``plate_scale_arcsec`` is given.
     """
     scene: dict[str, Any] = {
         'instrument': instrument,
@@ -103,6 +107,8 @@ def _obs(
     }
     if stars is not None:
         scene['stars'] = stars
+    if plate_scale_arcsec is not None:
+        scene['detector'] = {'sky_pixel_scale_arcsec': plate_scale_arcsec}
     return ObsSim.from_file('/tmp/titan_sim.json', sim_params=scene)
 
 
@@ -243,14 +249,17 @@ def test_predicted_center_is_the_rendered_disc_center() -> None:
     """
     # The generic camera exposes every column alike, so no shutter offset makes the
     # frame brighter on one side than the other.
-    # A body without a range sits at the frame center as far as the Sun is concerned, so
-    # the Sun's zero phase holds at the off-center disc and the light stays symmetric.
+    # The view ray to an off-center disc leaves the Sun's zero phase by the disc's offset
+    # times the angle per pixel, which lights one side of the disc more. A plate scale of
+    # 1e-9 arcsec turns the ray by under 1e-12 radian, so the light stays symmetric to the
+    # frame's rounding.
     titan = _titan(center_v=_DISC_V, center_u=_DISC_U)
     titan.pop('range_km')
     obs = _obs(
         [titan],
         instrument='generic',
         sun={'illumination_angle': 90.0, 'phase_angle': 0.0},
+        plate_scale_arcsec=1e-9,
     )
     image = _rendered_image(obs)
     measured = _rendered_disc_center_vu(image)
@@ -324,7 +333,7 @@ def test_filters_are_empty_for_a_simulated_frame() -> None:
 
 def test_subject_range_comes_from_the_scene() -> None:
     """The scene's range_km becomes the feature's subject range."""
-    assert _model([_titan()]).geometry_inputs.subject_range_km == pytest.approx(1.2e6)
+    assert _model([_titan()]).geometry_inputs.subject_range_km == pytest.approx(_RANGE_KM)
 
 
 def test_missing_range_is_infinite_not_zero() -> None:
@@ -637,7 +646,9 @@ def test_tiny_titan_is_hard_zero_reliability() -> None:
     through the standard statuses with an attributing record, rather than
     vanishing.
     """
-    body = _titan(semi_a_px=10.0, semi_b_px=10.0, semi_c_px=10.0, km_per_pixel=2575.0 / 10.0)
+    body = _titan(
+        semi_a_px=10.0, semi_b_px=10.0, semi_c_px=10.0, range_km=_RANGE_KM * _SOLID_RADIUS_PX / 10.0
+    )
     model = _model([body])
     model.create_model()
     features = model.to_features(None)

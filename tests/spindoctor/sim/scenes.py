@@ -12,12 +12,16 @@ prefer them.
 
 import copy
 import dataclasses
+import math
 from typing import Any
 
 import numpy as np
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
-from spindoctor.sim.instruments.resolvers import instrument_default_modes
+from spindoctor.sim.instruments.resolvers import (
+    instrument_default_modes,
+    resolve_frame_rad_per_px,
+)
 from spindoctor.sim.render.feature_loci import FeatureLoci
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
@@ -137,6 +141,13 @@ def render_ring_mapping(
     """
     kwargs.setdefault('grid', RenderGrid(shape))
     system = typed_ring_system(ring_system)
+    # The ring plane's scale is the range times the NAC's angle per pixel.
+    kwargs.setdefault(
+        'km_per_pixel',
+        1.0
+        if system.range_km is None
+        else float(system.range_km) * resolve_frame_rad_per_px('coiss_nac', 1),
+    )
     node_deg = float(kwargs.pop('node_deg', 0.0))
     kwargs.setdefault(
         'projection', RingProjection(float(system.geometry.opening_deg_obs), node_deg)
@@ -384,6 +395,36 @@ def star_entry(v: float, u: float, vmag: float, *, name: str = 'S', **keys: Any)
         A fresh star mapping, ready for a scene's ``stars`` list.
     """
     return {'name': name, 'v': v, 'u': u, 'vmag': vmag, **copy.deepcopy(keys)}
+
+
+def ring_view_mu(
+    v: float, u: float, *, center_v: float, center_u: float, opening_deg_obs: float
+) -> float:
+    """The cosine of the viewing angle from the ring normal at frame position ``(v, u)``.
+
+    A ring system with a range is drawn in perspective: the pinhole camera sits at the
+    ring's range, with focal length ``f`` pixels equal to the reciprocal of the NAC's
+    angle per pixel. The ray through ``(v, u)`` is ``(u - cu, v - cv, f)`` in pixels, and
+    the ring normal is ``(0, cos B, sin B)`` for opening ``B``, with the near arm toward
+    larger v. Then ``mu = |n . ray| / |ray|``, which is ``sin B`` at the ring center and
+    differs from it by about ``(v - cv) / (f tan B)`` elsewhere.
+
+    Parameters:
+        v: The frame row, in pixels.
+        u: The frame column, in pixels.
+        center_v: The ring center's row.
+        center_u: The ring center's column.
+        opening_deg_obs: The ring opening angle toward the observer, in degrees.
+
+    Returns:
+        The cosine of the angle between the ray and the ring normal.
+    """
+    focal = 1.0 / resolve_frame_rad_per_px('coiss_nac', 1)
+    dv = v - center_v
+    du = u - center_u
+    opening = math.radians(opening_deg_obs)
+    along = dv * math.cos(opening) + focal * math.sin(opening)
+    return abs(along) / math.sqrt(du**2 + dv**2 + focal**2)
 
 
 def ring_system_block(

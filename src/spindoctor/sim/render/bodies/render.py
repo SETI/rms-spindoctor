@@ -113,6 +113,7 @@ def resolve_scene_body(
     index: int,
     instrument: str | None,
     filter_name: str | None,
+    km_per_pixel: float,
 ) -> Body:
     """Resolve one scene body's name and named haze.
 
@@ -126,11 +127,14 @@ def resolve_scene_body(
         index: The body's position in the scene's ``bodies`` list.
         instrument: The scene's instrument.
         filter_name: The scene's ``detector.filter``, or None for the clear filter.
+        km_per_pixel: The km one pixel spans at the body.
 
     Returns:
         The body with its name and its haze written out.
     """
-    resolved = resolve_model_atmosphere(body, instrument=instrument, filter_name=filter_name)
+    resolved = resolve_model_atmosphere(
+        body, instrument=instrument, filter_name=filter_name, km_per_pixel=km_per_pixel
+    )
     return replace(resolved, name=resolved.name_at(index))
 
 

@@ -21,6 +21,7 @@ from tests.spindoctor.sim.scenes import (
     frame_scene,
     render_ring_mapping,
     ring_system_block,
+    ring_view_mu,
     stage_frame,
     star_entry,
     typed_ring_system,
@@ -577,9 +578,7 @@ def _thickness_limit(structure: dict[str, Any] | None) -> float:
     if structure is not None:
         feature['structure'] = structure
     system = typed_ring_system(_system([feature], b_obs=0.0, thickness_km=6.0))
-    return ring_thickness_inclinations(
-        system, km_per_pixel=float(system.km_per_pixel or 1.0)
-    ).features[0]
+    return ring_thickness_inclinations(system, km_per_pixel=1.0).features[0]
 
 
 def test_an_outward_kink_raises_the_edge_on_radius_the_thickness_limit_reads() -> None:
@@ -618,8 +617,8 @@ def _two_thickness_maps(inner_km: float, outer_km: float) -> RingSystemMaps:
             ],
             b_obs=0.0,
             range_km=1.0e6,
-            km_per_pixel=1.0,
         ),
+        km_per_pixel=1.0,
         opening_deg_sun=30.0,
         center_v=48.0,
         center_u=48.0,
@@ -650,8 +649,8 @@ def test_features_of_one_thickness_draw_as_one_plane() -> None:
             b_obs=0.0,
             thickness_km=2.0,
             range_km=1.0e6,
-            km_per_pixel=1.0,
         ),
+        km_per_pixel=1.0,
         opening_deg_sun=30.0,
         center_v=48.0,
         center_u=48.0,
@@ -938,17 +937,18 @@ def test_near_arm_composites_in_front_far_arm_behind() -> None:
     B = 30, node = 0: the near arm (positive dv) crosses in front of a body
     at the ring center's range, the far arm (negative dv) passes behind it.
     """
-    ring_system = _system(
-        [_ringlet(18.0, 10.0, 1.0)], b_obs=30.0, range_km=1.0e6, km_per_pixel=1000.0
-    )
+    ring_system = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=30.0, range_km=1.0e6)
     img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system))
     body_img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)]))
     # At du ~ 0 the band spans ring-plane radii 18-28, which project to
     # |dv| in 9-14 at B = 30; probe one full-coverage pixel inside each arm
     # (pixel row 59 sits at dv = +11.5, ring radius ~23, mid-band).
     near_v, far_v = 59, 37
-    mu = math.sin(math.radians(30.0))
-    factor = mu / (mu + mu) * (1.0 - math.exp(-1.0 * (2.0 / mu)))
+    # The ring is drawn in perspective: the Sun's cosine is sin B, the viewing cosine is
+    # that of the pixel's ray.
+    mu0 = math.sin(math.radians(30.0))
+    mu = ring_view_mu(near_v + 0.5, 48.5, center_v=48.0, center_u=48.0, opening_deg_obs=30.0)
+    factor = mu0 / (mu0 + mu) * (1.0 - math.exp(-1.0 * (1.0 / mu0 + 1.0 / mu)))
     intensity = (
         DEFAULT_RING_ALBEDO / 4.0 * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, 0.0) * factor
     )
@@ -1001,7 +1001,6 @@ def test_gap_reveals_the_body_behind_the_sheet() -> None:
         [_ringlet(5.0, 35.0, 2.0), dict(_ringlet(18.0, 10.0, 2.0), kind='gap')],
         b_obs=30.0,
         range_km=9.0e5,
-        km_per_pixel=1000.0,
     )
     img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system))
     body_img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)]))
@@ -1062,9 +1061,7 @@ def test_oversampled_interior_matches_detector_grid_render() -> None:
 
 def test_differential_smear_layers_recompose_the_ring_system_exactly() -> None:
     """Zero-vector per-class smear reproduces the composite (exact layers)."""
-    ring_system = _system(
-        [_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, range_km=9.0e5, km_per_pixel=1000.0
-    )
+    ring_system = _system([_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, range_km=1.666639e08)
     common: dict[str, Any] = {
         'bodies': [_body_at_center(1.0e6)],
         'stars': [star_entry(10.5, 80.5, 6.0)],
@@ -1091,7 +1088,7 @@ def _ring_planet_scene(*, planet: bool, smear: bool) -> dict[str, Any]:
         sub_observer_lat_deg=30.0,
         rotation_z=180.0,
     )
-    keys: dict[str, Any] = {'range_km': 1.0e6, 'km_per_pixel': 1000.0}
+    keys: dict[str, Any] = {'range_km': 1.0e6}
     if planet:
         keys['planet'] = 'SATURN'
     scene: dict[str, Any] = {
