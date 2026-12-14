@@ -98,6 +98,78 @@ def test_a_sphere_off_axis_has_the_exact_surface_height() -> None:
     assert float(np.max(np.abs((unit[2] * 40.0 - height)[hit]))) < 1e-6
 
 
+def _tilted_ray_cast(
+    semi: tuple[float, float, float],
+    view: BodyView,
+    rotation_z: float,
+    latitude: float,
+    v_px: np.ndarray,
+    u_px: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Cast each pixel's ray at a tilted, rotated ellipsoid, in camera coordinates ``(u, v, k)``.
+
+    The body's axes are built here from the line of sight to its center, the in-plane
+    rotation, and the sub-observer latitude.
+
+    Returns:
+        Whether each ray hits, and the first hit point in the body frame divided by the
+        semi-axes.
+    """
+    focal = view.focal
+    sight = np.array([view.axis_du, view.axis_dv, focal])
+    sight /= np.linalg.norm(sight)
+    # The in-plane rotation's image axis, carried onto the plane perpendicular to the sight.
+    guide = np.array([-math.sin(rotation_z), math.cos(rotation_z), 0.0])
+    first = guide - (guide @ sight) * sight
+    first /= np.linalg.norm(first)
+    second = np.cross(first, sight)
+    third = -sight
+    pole = math.cos(latitude) * first + math.sin(latitude) * third
+    across = second
+    depth = -math.sin(latitude) * first + math.cos(latitude) * third
+    frame = np.stack([pole, across, depth])  # Rows are the body's axes in camera coordinates.
+    scale = np.array(semi)
+    center = focal * sight
+    rays = np.stack(
+        [(view.axis_du + u_px) / focal, (view.axis_dv + v_px) / focal, np.ones_like(u_px)],
+        axis=-1,
+    )
+    rays /= np.linalg.norm(rays, axis=-1, keepdims=True)
+    direction = (rays @ frame.T) / scale
+    origin = (-center @ frame.T) / scale
+    quad_a = np.sum(direction**2, axis=-1)
+    quad_b = direction @ origin
+    discriminant = quad_b**2 - quad_a * (origin @ origin - 1.0)
+    hit = discriminant >= 0.0
+    nearer = (-quad_b - np.sqrt(np.maximum(discriminant, 0.0))) / quad_a
+    return hit, origin + nearer[..., None] * direction
+
+
+def test_a_tilted_rotated_oblate_spheroid_off_axis_has_the_exact_perspective_surface() -> None:
+    """The limb and the surface point match a ray cast at a rotated, tipped spheroid."""
+    view = BodyView(focal=700.0, axis_dv=-120.0, axis_du=210.0)
+    semi = (50.0, 50.0, 38.0)
+    rotation_z = 0.6
+    latitude = 0.5
+    projection = project_ellipsoid(
+        (_SIZE, _SIZE),
+        _CENTER,
+        semi[0],
+        semi_b_px=semi[1],
+        semi_c_px=semi[2],
+        rotation_z=rotation_z,
+        sub_observer_lat=latitude,
+        view=view,
+    )
+    hit, cast_point = _tilted_ray_cast(
+        semi, view, rotation_z, latitude, projection.v_coords, projection.u_coords
+    )
+    inside = projection.ellipse_dist_sq < 1.0
+    unit = np.stack(projection.surface_unit_coords(), axis=-1)
+    assert int(np.sum(inside != hit)) == 0
+    assert float(np.max(np.abs(unit - cast_point)[hit])) < 1e-6
+
+
 def test_a_very_distant_camera_draws_the_orthographic_surface() -> None:
     """The focal length going to infinity gives the orthographic drawing."""
     far = _sphere(40.0, BodyView(focal=1e10, axis_dv=30.0, axis_du=20.0))
@@ -130,16 +202,22 @@ def test_the_cutoff_is_half_a_fine_pixel() -> None:
 
 
 def test_a_body_that_reaches_far_from_the_axis_gets_a_wider_reach() -> None:
-    """The reach grows with the radial stretch and the gap bound."""
-    assert perspective_reach_px(100.0, BodyView(1000.0, 400.0, 0.0)) > 116.0
+    """The reach is the radial stretch plus twice the gap bound.
+
+    The stretch is 100 * 1.16 * 1.01 = 117.16 and the gap bound is
+    100 * (0.16 + 100 / 2000) = 21.
+    """
+    reach = perspective_reach_px(100.0, BodyView(1000.0, 400.0, 0.0))
+    assert reach == pytest.approx(117.16 + 42.0, rel=1e-12)
 
 
-# The grid of the measured gap: radii, focal lengths, and angles off the axis.
+# The grid of the measured gap: radii, focal lengths, and angles off the axis.  Its ends are the
+# ends of the range that the safety factor's comment claims.
 _GAP_GRID = [
     (radius, focal, angle)
-    for radius in (8.0, 40.0, 150.0)
-    for focal in (1.0e3, 1.0e4)
-    for angle in (0.0, 5.0, 15.0)
+    for radius in (5.0, 40.0, 150.0, 300.0)
+    for focal in (1.0e3, 1.0e4, 1.0e5)
+    for angle in (0.0, 5.0, 15.0, 25.0)
 ]
 
 

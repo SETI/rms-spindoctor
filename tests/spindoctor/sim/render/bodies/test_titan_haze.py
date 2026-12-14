@@ -200,14 +200,26 @@ def test_auto_counts_titans_haze_in_the_reach_of_the_body() -> None:
 
 
 def test_titans_haze_is_drawn_through_the_bodys_view() -> None:
-    """A scene that asks for perspective draws the haze about the body differently."""
+    """The light that the haze adds to a body differs between the two projections.
+
+    The same scene is drawn with and without the haze in each projection.  Subtracting
+    the scene without haze leaves what the haze adds.  That would match across the
+    projections if the haze ignored the body's view.
+    """
     near = {'sky_pixel_scale_arcsec': 500.0}
     kwargs: dict[str, Any] = {'instrument': 'coiss_wac', 'size': 160, 'detector': near}
-    body = disc_body(120.0, 60.0, 30.0, range_km=1.0e6, atmosphere={'haze_model': 'titan'})
-    perspective, _ = render_scene(
-        frame_scene(bodies=[body], camera_projection='perspective', **kwargs), source='test'
-    )
-    orthographic, _ = render_scene(
-        frame_scene(bodies=[body], camera_projection='orthographic', **kwargs), source='test'
-    )
+
+    def added_by_haze(projection: str) -> Any:
+        drawn = {}
+        for haze in (True, False):
+            body = disc_body(120.0, 60.0, 30.0, range_km=1.0e6)
+            if haze:
+                body['atmosphere'] = {'haze_model': 'titan'}
+            scene = frame_scene(bodies=[body], camera_projection=projection, **kwargs)
+            drawn[haze], _ = render_scene(scene, source='test')
+        return drawn[True] - drawn[False]
+
+    perspective = added_by_haze('perspective')
+    orthographic = added_by_haze('orthographic')
+    assert float(np.max(np.abs(orthographic))) > 0.0
     assert not np.array_equal(perspective, orthographic)

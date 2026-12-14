@@ -84,6 +84,48 @@ class _OopsComparison:
     longitude_offset_deg: float
 
 
+@dataclass(frozen=True)
+class _Frame:
+    """The oops observation of W1592117070 and the geometry both comparisons share.
+
+    Parameters:
+        obs: The observation, its field of view flattened to the frame's pixel scale.
+        backplane: The observation's backplanes.
+        opening_deg: The opening angle of the ring plane toward the observer, in degrees.
+        focal: The camera's focal length, in pixels.
+        km_per_pixel: The pixel scale at Saturn, in kilometers.
+        center_u: The u of Saturn's center, in pixels.
+        center_v: The v of Saturn's center, in pixels.
+    """
+
+    obs: ObsCassiniISS
+    backplane: Backplane
+    opening_deg: float
+    focal: float
+    km_per_pixel: float
+    center_u: float
+    center_v: float
+
+
+def _load_frame() -> _Frame:
+    """Read W1592117070 from the holdings and take the geometry that oops gives it.
+
+    The frame's polynomial field of view carries the scale and shape the stubs leave out.
+    It is replaced by a flat one, since the simulator draws distortion in its optics stage.
+    """
+    holdings = os.environ['PDS3_HOLDINGS_DIR'].rstrip('/')
+    obs = ObsCassiniISS.from_file(f'{holdings}/{_OOPS_FRAME}')
+    lens: Any = obs.fov
+    obs.fov = FlatFOV(lens.uv_scale, lens.uv_shape)
+    backplane = Backplane(obs)
+    emission = backplane.ring_center_emission_angle('saturn:ring', pole='prograde')
+    opening_deg = 90.0 - math.degrees(float(np.asarray(emission.vals).ravel()[0]))
+    range_km = float(np.asarray(backplane.center_distance('saturn').vals).ravel()[0])
+    focal = 1.0 / float(np.asarray(lens.uv_scale.vals)[0])
+    center_u, center_v = (float(value) for value in np.asarray(obs.uv_from_path('SATURN').vals))
+    return _Frame(obs, backplane, opening_deg, focal, range_km / focal, center_u, center_v)
+
+
 def _derived_node_deg(obs: ObsCassiniISS) -> float:
     """The image position angle of the line of nodes at the ring center, from oops alone.
 
@@ -128,22 +170,14 @@ def oops_comparison() -> _OopsComparison:
     counterpart, is fitted to oops's ring radii.  The frame's lens distortion is set
     aside, since the simulator draws distortion in its optics stage.
     """
-    holdings = os.environ['PDS3_HOLDINGS_DIR'].rstrip('/')
-    obs = ObsCassiniISS.from_file(f'{holdings}/{_OOPS_FRAME}')
-    # The frame's polynomial field of view carries the scale and shape the stubs leave out.
-    lens: Any = obs.fov
-    obs.fov = FlatFOV(lens.uv_scale, lens.uv_shape)
-    backplane = Backplane(obs)
+    frame = _load_frame()
+    obs, backplane, focal = frame.obs, frame.backplane, frame.focal
+    opening_deg, km_per_pixel = frame.opening_deg, frame.km_per_pixel
+    center_u, center_v = frame.center_u, frame.center_v
     radius = backplane.ring_radius('saturn:ring')
     radius_km = np.asarray(radius.vals)
     longitude = np.asarray(backplane.ring_longitude('saturn:ring', reference='obs').vals)
     masked = np.broadcast_to(np.asarray(radius.mask), radius_km.shape)
-    emission = backplane.ring_center_emission_angle('saturn:ring', pole='prograde')
-    opening_deg = 90.0 - math.degrees(float(np.asarray(emission.vals).ravel()[0]))
-    range_km = float(np.asarray(backplane.center_distance('saturn').vals).ravel()[0])
-    focal = 1.0 / float(np.asarray(lens.uv_scale.vals)[0])
-    km_per_pixel = range_km / focal
-    center_u, center_v = (float(value) for value in np.asarray(obs.uv_from_path('SATURN').vals))
     size_v, size_u = radius_km.shape
     node_derived = _derived_node_deg(obs)
 
@@ -300,19 +334,11 @@ def body_comparison() -> _BodyComparison:
     spheroid from them without fitting any value.  It draws it once through the body's
     pinhole view and once in the orthographic view about the body's center.
     """
-    holdings = os.environ['PDS3_HOLDINGS_DIR'].rstrip('/')
-    obs = ObsCassiniISS.from_file(f'{holdings}/{_OOPS_FRAME}')
-    lens: Any = obs.fov
-    obs.fov = FlatFOV(lens.uv_scale, lens.uv_shape)
-    backplane = Backplane(obs)
-    disc = np.asarray(backplane.where_intercepted('saturn').vals).astype(bool)
+    frame = _load_frame()
+    obs, focal, opening_deg = frame.obs, frame.focal, frame.opening_deg
+    center_u, center_v, km_per_pixel = frame.center_u, frame.center_v, frame.km_per_pixel
+    disc = np.asarray(frame.backplane.where_intercepted('saturn').vals).astype(bool)
     size_v, size_u = disc.shape
-    emission = backplane.ring_center_emission_angle('saturn:ring', pole='prograde')
-    opening_deg = 90.0 - math.degrees(float(np.asarray(emission.vals).ravel()[0]))
-    range_km = float(np.asarray(backplane.center_distance('saturn').vals).ravel()[0])
-    focal = 1.0 / float(np.asarray(lens.uv_scale.vals)[0])
-    km_per_pixel = range_km / focal
-    center_u, center_v = (float(value) for value in np.asarray(obs.uv_from_path('SATURN').vals))
     axis_dv = center_v - size_v / 2.0
     axis_du = center_u - size_u / 2.0
     rotation = _pole_rotation_rad(obs, (axis_du, axis_dv))

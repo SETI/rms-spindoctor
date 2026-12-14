@@ -189,8 +189,8 @@ def test_body_with_no_lit_pixel_is_flat() -> None:
     assert np.all(dark.image[dark.silhouette] == UNLIT_BODY_BRIGHTNESS)
 
 
-# A camera whose focal length is 412 px.  A body 100 px off the axis is seen at 13 degrees,
-# and its limb stands pixels from the orthographic outline.
+# A coarse plate scale gives a short focal length.  A body well off the frame's center is seen
+# at a large angle off the axis, and its limb stands pixels from the orthographic outline.
 _NEAR_CAMERA = {'sky_pixel_scale_arcsec': 500.0}
 
 
@@ -286,6 +286,12 @@ def test_an_unknown_pixel_scale_gives_no_view() -> None:
 
 
 def test_the_canvas_of_a_perspective_body_is_larger() -> None:
-    """A body seen from a near camera needs a larger canvas to hold its whole silhouette."""
+    """A body seen from a near camera needs a larger canvas to hold its whole silhouette.
+
+    The body's reach is 45 px.  Its stretch in the view is 45 * 1.16 * 1.2025 = 62.77 px
+    and twice its gap bound is 2 * 45 * (0.16 + 45 / 200) = 34.65 px.  The canvas is
+    twice the sum, rounded up, plus 16 px.  The orthographic canvas is 2 * 45 + 16 px.
+    """
     body = _mesh_body()
-    assert predicted_canvas_px(body, BodyView(100.0, 40.0, 0.0)) > predicted_canvas_px(body)
+    assert predicted_canvas_px(body) == 106
+    assert predicted_canvas_px(body, BodyView(100.0, 40.0, 0.0)) == 211
