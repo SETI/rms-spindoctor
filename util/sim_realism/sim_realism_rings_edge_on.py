@@ -369,7 +369,7 @@ def measure_line(image: NDArrayFloatType, geometry: LineGeometry) -> list[BinSta
     offsets = np.arange(-WING_PX, WING_PX + 1, dtype=float)
     width = max(_MIN_BIN_WIDTH_PX, int((last - first) // _BINS_ALONG_LINE))
     bins = []
-    # ``last`` is the last whole coordinate inside the frame, so a bin that starts at
+    # ``last`` is the last whole coordinate inside the frame. A bin that starts at
     # ``last - width + 1`` is complete.
     for start in np.arange(first, last - width + 2, width):
         columns = [

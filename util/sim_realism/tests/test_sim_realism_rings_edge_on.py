@@ -183,7 +183,7 @@ def test_measure_line_keeps_a_single_complete_bin() -> None:
 
 
 def test_measure_line_keeps_every_complete_bin() -> None:
-    """A line of two bin widths gives both bins, and no incomplete third one."""
+    """A line of two bin widths gives two bins."""
     image, geometry = _ridge_image(0.0)
     short = dataclasses.replace(geometry, s_range=(0.0, 15.0))
     assert len(measure_line(image, short)) == 2
@@ -293,7 +293,7 @@ def test_px_outside_frame_measures_the_gap_to_the_frame() -> None:
 
 
 def test_px_outside_frame_is_zero_for_a_line_through_the_frame() -> None:
-    """A line that passes between two samples outside the frame still crosses it."""
+    """A line whose two samples are outside the frame crosses it between them."""
     line = np.array([[-500.0, 300.0], [1500.0, 300.0]])
     assert _px_outside_frame([line], (1024, 1024)) == 0.0
 
@@ -304,7 +304,7 @@ def test_px_on_main_rings_counts_the_pixels_at_ring_radii() -> None:
 
 
 def test_px_on_main_rings_is_zero_over_an_unknown_radius() -> None:
-    """A line whose radius is NaN everywhere has no pixel on the rings."""
+    """A line whose radius is NaN everywhere crosses zero pixels of the rings."""
     assert _px_on_main_rings((0.0, 99.0), lambda s: math.nan) == 0
 
 
