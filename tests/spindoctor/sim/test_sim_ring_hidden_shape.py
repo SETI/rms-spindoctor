@@ -344,6 +344,21 @@ def test_a_width_error_that_keeps_an_eccentric_outer_orbit_outside_is_drawn() ->
     assert drawn_feature(feature).outer_orbit.a_px == 45.0  # type: ignore[union-attr]
 
 
+def test_a_width_error_that_lifts_an_eccentric_outer_orbit_is_drawn_and_rendered() -> None:
+    """The outer orbit at 24 with amplitude 8 dips to 16, inside the inner orbit at 20.
+
+    The 6 px width error lifts the drawn outer edge to at least 22, so the band renders.
+    """
+    feature = {
+        'kind': 'ringlet',
+        'tau': 1.0,
+        'orbit': {'a_px': 20.0},
+        'outer_orbit': {'a_px': 24.0, 'ae_px': 8.0},
+        'shape_error': {'delta_width_px': 6.0},
+    }
+    assert bool(_render(feature).mask[_probe(0.0, 21.0)])
+
+
 def test_a_width_and_orbit_error_that_are_valid_together_draw_a_band() -> None:
     """The outer orbit's catalog ellipse is never validated half-corrected.
 
