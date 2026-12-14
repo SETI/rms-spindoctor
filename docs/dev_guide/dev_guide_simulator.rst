@@ -8220,33 +8220,33 @@ its ratios are not measured. The phase column is the angle at the center of Satu
    * - ``N1517518204_1``
      - 113
      - unlit
-     - 0.171
-     - 0.248
+     - 0.52
+     - 0.664
    * - ``N1517519449_1``
      - 113
      - unlit
-     - 0.062
-     - 0.0788*
+     - 0.862
+     - 0.99
    * - ``N1517573902_1``
      - 112
      - lit
-     - 0.0371
-     - 0.0488*
+     - 0.423
+     - 0.501
    * - ``N1517574799_1``
      - 112
      - lit
-     - 0.0838
-     - 0.0942*
+     - 0.422
+     - 0.456
    * - ``N1635781254_1``
      - 175
      - lit
-     - 0.000665*
-     - 0.00586*
+     - 0.0563
+     - 0.067*
    * - ``W1635782096_1``
      - 175
      - unlit
-     - 0.000908*
-     - 0.0031*
+     - 0.076
+     - 0.251
 
 **The held-out frames**
 
@@ -8261,7 +8261,7 @@ its ratios are not measured. The phase column is the angle at the center of Satu
    * - ``N1520963744_1``
      - 111
      - lit
-     - 0.374
+     - 0.375
      - 0.704
    * - ``N1652854416_1``
      - 129
@@ -8303,7 +8303,9 @@ The band over the 7 measured held-out frames: Z ratio 0.0155 to 2.41, peak ratio
 
 The six frames lie at 113 and 175 degrees of phase. The measured held-out frames lie between
 108 and 115 degrees, so the band describes the frames near 113 degrees. The two frames of the
-six at 175 degrees lie outside it. Two sequences have candidates above 160 degrees. One is the
+six at 175 degrees have ``Z`` ratios of 0.056 and 0.076, which lie inside the ``Z`` band. Their
+peak ratios are 0.067 and 0.251. The first lies below the band, which the asterisk marks.
+The second lies inside it. Two sequences have candidates above 160 degrees. One is the
 sequence of the six. The ring line of the other lies at least 97 pixels outside each of its
 frames.
 
