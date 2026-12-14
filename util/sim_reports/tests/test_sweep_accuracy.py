@@ -1,0 +1,207 @@
+"""The sweep accuracy script computes its statistics and bounds from a draw record."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from tests.integration.sim_sweep import SWEEP_DRAWS
+from util.sim_reports import sim_sweep_runner, sweep_accuracy
+
+
+def _record_document(errors: list[list[float | None]], technique: str = 'T') -> dict[str, Any]:
+    """Return a record document with one sweep, ``errors`` giving one row per draw."""
+    return {
+        'format': sweep_accuracy.RECORD_FORMAT,
+        'commit': 'abc',
+        'dirty': False,
+        'draws': [{'key': d.key, 'seed': d.seed} for d in SWEEP_DRAWS],
+        'sweeps': {
+            'disc_offset_fine': {
+                'technique': technique,
+                'values': [0.0, 0.5, 1.0],
+                'errors': errors,
+            }
+        },
+    }
+
+
+def _rows(first: list[float | None]) -> list[list[float | None]]:
+    """Return 24 draws of errors, each ``first`` scaled by one more percent than the last."""
+    return [
+        [None if e is None else e * (1 + 0.01 * i) for e in first] for i in range(len(SWEEP_DRAWS))
+    ]
+
+
+def _write(tmp_path: Path, document: dict[str, Any]) -> Path:
+    """Write ``document`` as a record file and return its path."""
+    path = tmp_path / 'record.json'
+    path.write_text(json.dumps(document))
+    return path
+
+
+def test_draw_statistics_are_the_median_and_largest_of_the_present_errors() -> None:
+    """A step lacking an offset is counted and left out of the median and the largest."""
+    stats = sweep_accuracy.draw_statistics((0.1, None, 0.3, 0.2))
+    assert stats.median == pytest.approx(0.2)
+    assert stats.worst == pytest.approx(0.3)
+    assert stats.missing == 1
+
+
+def test_draw_statistics_of_a_sweep_with_no_offsets_is_refused() -> None:
+    """A draw in which every step lacks an offset has no statistic."""
+    with pytest.raises(ValueError, match='every step lacks an offset'):
+        sweep_accuracy.draw_statistics((None, None))
+
+
+def test_one_sided_bound_adds_the_larger_of_the_floor_and_a_fifth_of_the_largest() -> None:
+    """The margin is a fifth of the largest value when that exceeds the floor."""
+    bound = sweep_accuracy.bound_from_values([0.5, 1.0], margin_floor_px=0.05, two_sided=False)
+    assert bound.margin == pytest.approx(0.2)
+    assert bound.high == pytest.approx(1.2)
+    assert bound.low is None
+
+
+def test_one_sided_bound_uses_the_floor_when_it_is_larger() -> None:
+    """A tiny error takes the floor as its margin."""
+    bound = sweep_accuracy.bound_from_values(
+        [0.0004, 0.0006], margin_floor_px=0.005, two_sided=False
+    )
+    assert bound.margin == pytest.approx(0.005)
+    assert bound.high == pytest.approx(0.006)
+
+
+def test_one_sided_bound_rounds_up_to_a_thousandth() -> None:
+    """The limit is rounded up, not to the nearest value."""
+    bound = sweep_accuracy.bound_from_values([0.1002], margin_floor_px=0.0, two_sided=False)
+    assert bound.high == pytest.approx(0.121)
+
+
+def test_bound_on_a_multiple_of_a_thousandth_does_not_round_further() -> None:
+    """A limit that falls exactly on a multiple of 0.001 stays there."""
+    bound = sweep_accuracy.bound_from_values([0.01], margin_floor_px=0.005, two_sided=False)
+    assert bound.high == pytest.approx(0.015)
+
+
+def test_two_sided_band_scales_its_margin_by_the_spread() -> None:
+    """A band's margin is a fifth of the spread, or the floor when that is larger."""
+    bound = sweep_accuracy.bound_from_values([1.0, 1.5, 2.0], margin_floor_px=0.05, two_sided=True)
+    assert bound.spread == pytest.approx(1.0)
+    assert bound.margin == pytest.approx(0.2)
+    assert bound.low == pytest.approx(0.8)
+    assert bound.high == pytest.approx(2.2)
+
+
+def test_two_sided_band_rounds_outward_and_stays_at_or_above_zero() -> None:
+    """The low end rounds down and never falls below zero."""
+    bound = sweep_accuracy.bound_from_values(
+        [0.0002, 0.0004], margin_floor_px=0.005, two_sided=True
+    )
+    assert bound.low == 0.0
+    assert bound.high == pytest.approx(0.006)
+
+
+def test_bounds_for_a_sweep_use_the_committed_draw_as_the_committed_value() -> None:
+    """The first draw is the committed one."""
+    sweep = sweep_accuracy.SweepErrors(
+        technique='T', values=(0.0, 1.0), errors=tuple(tuple(r) for r in _rows([0.1, 0.3]))
+    )
+    bounds = sweep_accuracy.bounds_for_sweep(sweep, margin_floor_px=0.005, two_sided=False)
+    assert bounds.median.committed == pytest.approx(0.2)
+    assert bounds.worst.committed == pytest.approx(0.3)
+    assert bounds.worst.largest == pytest.approx(0.3 * 1.23)
+
+
+def test_bounds_refuse_a_missing_count_that_differs_between_draws() -> None:
+    """The missing-offset count must be the same on every draw."""
+    errors: list[tuple[float | None, ...]] = [(0.1, 0.2)] * 23 + [(0.1, None)]
+    sweep = sweep_accuracy.SweepErrors(technique='T', values=(0.0, 1.0), errors=tuple(errors))
+    with pytest.raises(ValueError, match=r'missing-offset count differs between draws: \[0, 1\]'):
+        sweep_accuracy.bounds_for_sweep(sweep, margin_floor_px=0.005, two_sided=False)
+
+
+def test_record_round_trips_through_the_loader(tmp_path: Path) -> None:
+    """A record file loads into its sweeps, commit, and dirty flag."""
+    path = _write(tmp_path, _record_document(_rows([0.1, 0.2, None])))
+    record = sweep_accuracy.load_record(path)
+    assert record.commit == 'abc'
+    assert record.sweeps['disc_offset_fine'].errors[0] == (0.1, 0.2, None)
+    assert len(record.sweeps['disc_offset_fine'].errors) == 24
+
+
+def test_record_with_other_draws_is_refused(tmp_path: Path) -> None:
+    """A record made on a different draw list is refused."""
+    document = _record_document(_rows([0.1, 0.2, 0.3]))
+    document['draws'][1]['seed'] = 1
+    with pytest.raises(ValueError, match='draws differ from SWEEP_DRAWS'):
+        sweep_accuracy.load_record(_write(tmp_path, document))
+
+
+def test_record_with_a_short_draw_is_refused(tmp_path: Path) -> None:
+    """A draw with the wrong number of steps is refused."""
+    errors = _rows([0.1, 0.2, 0.3])
+    errors[3] = [0.1, 0.2]
+    with pytest.raises(ValueError, match='wrong number of steps'):
+        sweep_accuracy.load_record(_write(tmp_path, _record_document(errors)))
+
+
+def test_record_of_another_format_is_refused(tmp_path: Path) -> None:
+    """A record whose format version differs is refused."""
+    document = _record_document(_rows([0.1, 0.2, 0.3]))
+    document['format'] = 99
+    with pytest.raises(ValueError, match='record format 99'):
+        sweep_accuracy.load_record(_write(tmp_path, document))
+
+
+def test_main_prints_the_three_tables(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The script prints the committed-draw, draw-range, and limits tables."""
+    path = _write(tmp_path, _record_document(_rows([0.1, 0.2, 0.3]), technique='BodyDiscNav'))
+    code = sweep_accuracy.main(
+        [str(path), '--margin-floor-px', '0.005', '--two-sided', 'disc_offset_fine']
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    assert 'Recovery error (px) over the steps of the committed draw' in out
+    assert 'across 24 draws' in out
+    assert 'BodyDiscNav (disc_offset_fine)' in out
+    assert ' to ' in out
+
+
+def test_main_requires_the_margin_floor_and_the_sides(tmp_path: Path) -> None:
+    """The floor and the choice of sides are required arguments."""
+    path = _write(tmp_path, _record_document(_rows([0.1, 0.2, 0.3])))
+    with pytest.raises(SystemExit):
+        sweep_accuracy.main([str(path), '--two-sided'])
+
+
+def test_main_refuses_a_two_sided_name_that_is_not_in_the_record(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A two-sided sweep name the record lacks is reported and exits with 1."""
+    path = _write(tmp_path, _record_document(_rows([0.1, 0.2, 0.3])))
+    code = sweep_accuracy.main([str(path), '--margin-floor-px', '0.005', '--two-sided', 'nope'])
+    assert code == 1
+    assert "['nope']" in capsys.readouterr().err
+
+
+def test_measure_draws_writes_one_row_of_errors_per_draw(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The runner's record holds the errors of each raw offset sweep on every draw."""
+    monkeypatch.setattr(sim_sweep_runner, '_navigate_draw', _fake_navigate)
+    root = Path(__file__).parents[3] / 'tests' / 'integration' / 'sim_sweeps'
+    paths = [root / 'disc_offset_fine.yaml', root / 'disc_offset_fine_calib.yaml']
+    document = sim_sweep_runner.measure_draws(paths, workers=1)
+    assert list(document['sweeps']) == ['disc_offset_fine']
+    errors = document['sweeps']['disc_offset_fine']['errors']
+    assert len(errors) == 24
+    assert errors[5][0] == 5.0
+    assert document['format'] == sweep_accuracy.RECORD_FORMAT
+    assert [d['key'] for d in document['draws']][:2] == ['committed', 'random_seed']
+
+
+def _fake_navigate(task: tuple[Path, int]) -> list[float | None]:
+    """Return the draw index as the error at the first step and None at the rest."""
+    return [float(task[1])] + [None] * 22

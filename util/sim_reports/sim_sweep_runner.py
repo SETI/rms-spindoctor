@@ -14,24 +14,37 @@ PNG under ``DIR/<sweep_name>/`` -- the frames the sweep navigates -- so the
 collection of images behind a response curve can be inspected by eye.  Pass
 ``--only NAME`` to restrict to one sweep and ``--no-navigate`` to dump images
 without running navigation or writing JSON/figures.
+
+Pass ``--draws RECORD`` to measure instead: every raw offset sweep (the fine and wide
+sweeps of each technique, not the calibrated one) is navigated on each of the 24 draws of
+``tests.integration.sim_sweep.SWEEP_DRAWS``, and RECORD receives the error of every step on
+every draw, with the commit and whether the working tree had changes.  The record is the
+input of ``python -m util.sim_reports.sweep_accuracy``.  ``--workers N`` spreads the
+(sweep, draw) navigations over N processes.  A measurement of all 24 draws navigates
+about 5,000 frames.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from tests.integration.checkout_guard import require_checkout_package
 from tests.integration.sim_sweep import (
+    SWEEP_DRAWS,
     build_sweep_params,
+    is_raw_offset_sweep,
     iter_sweep_paths,
     load_sweep,
     run_sweep,
 )
+from util.sim_reports.sweep_accuracy import RECORD_FORMAT
 
 from spindoctor.sim.png_export import render_scene_png
 
@@ -66,6 +79,70 @@ def _dump_sweep_images(
     return len(steps)
 
 
+def _navigate_draw(task: tuple[Path, int]) -> list[float | None]:
+    """Navigate one sweep on one draw and return the error at each step.
+
+    Parameters:
+        task: The sweep's spec path and the index of the draw in ``SWEEP_DRAWS``.
+
+    Returns:
+        The pinned technique's error in pixels at each step, ``None`` where the
+        technique gave an empty result.
+    """
+    sweep_path, draw_index = task
+    rows = run_sweep(load_sweep(sweep_path), draw=SWEEP_DRAWS[draw_index])
+    return [row.offset_error_px for row in rows]
+
+
+def _git_state() -> tuple[str, bool]:
+    """Return the current commit and whether tracked files differ from it."""
+    repo = Path(__file__).parents[2]
+    commit = subprocess.run(
+        ['git', 'rev-parse', 'HEAD'], cwd=repo, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    changes = subprocess.run(
+        ['git', 'status', '--porcelain', '--untracked-files=no'],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    return commit, bool(changes)
+
+
+def measure_draws(sweep_paths: list[Path], *, workers: int) -> dict[str, Any]:
+    """Navigate each raw offset sweep on every draw and return the record document.
+
+    Parameters:
+        sweep_paths: The sweep specs to consider; only raw offset sweeps are navigated.
+        workers: The number of processes to spread the navigations over.
+
+    Returns:
+        The record: format version, commit, dirty flag, the draw list, and for each sweep
+        its technique, values, and the errors indexed by draw and then step.
+    """
+    specs = [load_sweep(p) for p in sweep_paths if is_raw_offset_sweep(p.stem)]
+    tasks = [(spec.path, index) for spec in specs for index in range(len(SWEEP_DRAWS))]
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(_navigate_draw, tasks))
+    commit, dirty = _git_state()
+    sweeps: dict[str, Any] = {}
+    for position, spec in enumerate(specs):
+        start = position * len(SWEEP_DRAWS)
+        sweeps[spec.sweep_name] = {
+            'technique': spec.technique,
+            'values': list(spec.values),
+            'errors': results[start : start + len(SWEEP_DRAWS)],
+        }
+    return {
+        'format': RECORD_FORMAT,
+        'commit': commit,
+        'dirty': dirty,
+        'draws': [{'key': d.key, 'seed': d.seed} for d in SWEEP_DRAWS],
+        'sweeps': sweeps,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     """Render + navigate every sweep, write its per-step JSON, and plot figures."""
     parser = argparse.ArgumentParser(description='Run the sim parameter sweeps.')
@@ -87,6 +164,20 @@ def main(argv: list[str] | None = None) -> int:
         action='store_true',
         help='only dump images (skip navigation, JSON, and figures)',
     )
+    parser.add_argument(
+        '--draws',
+        metavar='RECORD',
+        type=Path,
+        default=None,
+        help='navigate the raw offset sweeps on all 24 draws and write the errors to RECORD',
+    )
+    parser.add_argument(
+        '--workers',
+        metavar='N',
+        type=int,
+        default=1,
+        help='processes to spread the --draws navigations over',
+    )
     args = parser.parse_args(argv)
 
     sweep_paths = iter_sweep_paths(_SWEEPS_ROOT)
@@ -95,6 +186,12 @@ def main(argv: list[str] | None = None) -> int:
     if not sweep_paths:
         print('No sweeps found; nothing to do.', file=sys.stderr)
         return 1
+
+    if args.draws is not None:
+        document = measure_draws(sweep_paths, workers=args.workers)
+        args.draws.write_text(json.dumps(document, indent=2, sort_keys=True) + '\n')
+        print(f'Wrote the draw record for {len(document["sweeps"])} sweep(s) to {args.draws}')
+        return 0
 
     if args.dump_images is not None:
         total = 0

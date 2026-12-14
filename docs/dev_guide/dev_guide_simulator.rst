@@ -2790,6 +2790,29 @@ population bound was measured over 25 draws and holds for every choice of 5 of t
 The population of irregular shapes is asserted the same way, in
 ``test_sim_irregularity_population``.
 
+The raw offset sweeps (the fine and wide sweep of each technique) are measured on 24
+draws: the scene's own draw, ``random_seed`` at 101, 202, ..., 1515, and ``noise_seed`` at
+2101, 2202, ..., 2808. These are the draws of the truth checks in
+``tests/integration/sim_truth.py``, held in ``SWEEP_DRAWS`` of the sweep harness. The
+``noise_seed`` range does not overlap the ``random_seed`` values. Each draw is a
+distinct frame. ``python -m util.sim_reports.sim_sweep_runner --draws RECORD`` navigates
+every raw offset sweep on every draw and writes the error at each step. A measurement of
+all 24 draws navigates about 5,000 frames. It is run on demand and not by the test
+suite.
+
+``python -m util.sim_reports.sweep_accuracy RECORD`` reads that record and takes two
+statistics for each sweep and draw: the median and the largest error over the steps on
+which the technique gave an offset. A step without an offset is counted. The script
+prints the committed draw's error, the range of each statistic over the draws, and the
+limit each statistic would be held to. The margin outside the measured range is the
+larger of a floor and a fifth of the largest value, or for a band a fifth of the spread.
+The floor and the choice between an upper limit and a band are arguments the script
+requires. A sweep spec may hold an ``expected:`` block with the ``median`` and ``worst``
+bounds and the ``missing_offsets`` count. Each bound lists the committed-draw value, the
+smallest and largest values over the draws, the spread, the margin, ``high``, and for a
+band ``low``. The loader refuses an unknown or missing key and a limit that lies inside
+the measured range.
+
 A *model-mismatch* sweep uses this harness to characterize one render-vs-navigate
 disagreement. Each but ``atmosphere_haze_albedo`` starts from a
 **self-consistency floor** -- the value at which
