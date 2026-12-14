@@ -57,15 +57,17 @@ The photometry is the single-scattering closed form of
 Henyey-Greenstein ``P(g, alpha)`` of
 :func:`~spindoctor.sim.shared.lighting.henyey_greenstein_phase`.
 
-A ring plane has a vertical thickness (``thickness_km``), which sets its inclination:
-the sine of the least elevation the plane is drawn at, ``thickness / (2 * outermost
-radius)``, so that the system's minor axis is never narrower than its thickness
-(:func:`ring_thickness_inclination`).  An opening angle below it is drawn at it, so a ring
-plane seen exactly edge-on is a line of the thickness, whose pixels the footprint
-integration weighs by the area they cover.  With the Sun exactly in the ring plane the
-rings take the inclination as the Sun's elevation, which draws them nearly invisible, and
-they still dim the light behind them.  A system with no thickness has an inclination of
-0: seen exactly edge-on it draws nothing, and with the Sun in its plane it emits nothing.
+A ring feature has a vertical thickness (``thickness_km``), which sets its inclination:
+the sine of the least elevation the feature is drawn at, ``thickness / (2 * outermost
+radius)`` (:func:`~spindoctor.sim.render.rings.planes.ring_thickness_inclinations`).  An
+opening angle below it is drawn at it, so a ring plane seen exactly edge-on is a line of
+the thickness, whose pixels the footprint integration weighs by the area they cover.  The
+features of each distinct inclination are drawn as one plane at that inclination.  The
+planes composite, and a thick feature does not widen a thin one.  With the Sun exactly in
+the ring plane the rings take the inclination as the Sun's elevation, which draws them
+nearly invisible, and they still dim the light behind them.  A feature with no thickness
+has an inclination of 0: seen exactly edge-on it draws nothing, and with the Sun in its
+plane it emits nothing.
 The unlit branch produces the real inversion: moderate-tau features bright from the
 dark side, high-tau features nearly black.
 
@@ -126,7 +128,12 @@ from spindoctor.sim.render.rings.footprint import (
     split_sloped_pixels,
 )
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
-from spindoctor.sim.render.rings.placement import feature_spokes_seed, place_feature
+from spindoctor.sim.render.rings.placement import (
+    feature_spokes_seed,
+    place_feature,
+    ring_shadow_caster,
+)
+from spindoctor.sim.render.rings.planes import plane_groups, ring_thickness_inclinations
 from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
     feature_boundaries,
@@ -135,11 +142,9 @@ from spindoctor.sim.render.rings.profiles import (
     feature_tau,
 )
 from spindoctor.sim.render.rings.shadows import (
-    RingFrame,
     RingPlanet,
     RingShadowCaster,
     RingSun,
-    RingTauField,
     planet_shadow_lit_fraction,
     ring_frame,
     ring_sun,
@@ -147,15 +152,10 @@ from spindoctor.sim.render.rings.shadows import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.ring_drawn import drawn_orbit, max_drawn_radius
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
+    RingMoonlet,
     RingSystem,
-)
-from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
-from spindoctor.sim.shared.ring_layout import (
-    band_outer_orbit,
-    ring_feature_layout,
 )
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
@@ -264,9 +264,6 @@ def render_ring_system(
                 f'features[{index}] holds a clump or kink population, which the renderer cannot '
                 'draw; call drawn_ring_system first and render the ring system it returns'
             )
-    size_u = shape[1]
-    geometry = ring_system.geometry
-    b_obs = float(geometry.opening_deg_obs)
     frame = ring_frame(projection)
     sun = ring_sun(
         sun_direction(
@@ -274,7 +271,8 @@ def render_ring_system(
         ),
         frame,
     )
-    shadow_caster = _shadow_caster(
+    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
+    shadow_caster = ring_shadow_caster(
         ring_system,
         planet=planet,
         frame=frame,
@@ -284,25 +282,135 @@ def render_ring_system(
         epoch=epoch,
         time=time,
     )
+    inclinations = ring_thickness_inclinations(
+        ring_system, km_per_pixel=km_per_pixel, epoch=epoch, time=time
+    )
+    all_features = ring_system.features or ()
+    all_moonlets = list(ring_system.moonlets or ())
+    merged: RingSystemMaps | None = None
+    for inclination, indices, with_moonlets in plane_groups(
+        inclinations, has_moonlets=bool(all_moonlets)
+    ):
+        maps = _render_plane(
+            shape,
+            ring_system,
+            features=[all_features[i] for i in indices],
+            feature_indices=indices,
+            moonlets=all_moonlets if with_moonlets else [],
+            inclination=inclination,
+            center_v=center_v,
+            center_u=center_u,
+            projection=projection,
+            sun=sun,
+            phase_angle_deg=phase_angle_deg,
+            planet=planet,
+            time=time,
+            epoch=epoch,
+            grid=grid,
+            spokes_seed=spokes_seed,
+        )
+        merged = maps if merged is None else _merge_planes(merged, maps)
+    assert merged is not None
+    return replace(merged, shadow_caster=shadow_caster)
+
+
+def _merge_planes(first: RingSystemMaps, second: RingSystemMaps) -> RingSystemMaps:
+    """Composite the maps of two ring planes drawn at different elevations.
+
+    The planes cover the same pixels where their lines of different width overlap.  The
+    transmissions multiply.  The intensity is the opacity-weighted mean emission of the two
+    planes times the opacity of the pair, ``(I1 + I2) / (o1 + o2) * (1 - T1 * T2)`` with
+    ``o = 1 - T``, which is the sum where only one plane covers a pixel and never exceeds
+    the sum where both do.  The depth is that of the more opaque plane.
+
+    Parameters:
+        first: The maps composited so far.
+        second: The maps of the next plane.
+
+    Returns:
+        The merged maps, without a shadow caster.
+    """
+    opacity_sum = (1.0 - first.transmission) + (1.0 - second.transmission)
+    transmission = first.transmission * second.transmission
+    total = first.intensity + second.intensity
+    covered = opacity_sum > 0.0
+    intensity = total.copy()
+    np.divide(total * (1.0 - transmission), opacity_sum, out=intensity, where=covered)
+    depth_km = first.depth_km
+    if first.depth_km is None:
+        depth_km = second.depth_km
+    elif second.depth_km is not None:
+        depth_km = np.where(
+            second.transmission < first.transmission, second.depth_km, first.depth_km
+        )
+    return RingSystemMaps(
+        intensity=intensity,
+        transmission=transmission,
+        mask=first.mask | second.mask,
+        depth_km=depth_km,
+    )
+
+
+def _render_plane(
+    shape: tuple[int, int],
+    ring_system: RingSystem,
+    *,
+    features: list[RingFeatureEntry],
+    feature_indices: tuple[int, ...],
+    moonlets: list[RingMoonlet],
+    inclination: float,
+    center_v: float,
+    center_u: float,
+    projection: RingProjection,
+    sun: RingSun,
+    phase_angle_deg: float,
+    planet: RingPlanet | None,
+    time: float,
+    epoch: float,
+    grid: RenderGrid,
+    spokes_seed: int,
+) -> RingSystemMaps:
+    """Render the features and moonlets that share one plane inclination.
+
+    Parameters:
+        shape: The shape of the planes drawn into.
+        ring_system: The scene's typed ``ring_system`` block, for its geometry, range,
+            scale, and azimuthal structure.
+        features: The plane's features.
+        feature_indices: The position of each feature in the system's list, which seeds
+            its spoke field.
+        moonlets: The moonlets drawn with the plane.
+        inclination: The sine of the least elevation the plane is drawn at.
+        center_v: Ring-system center v on the render grid.
+        center_u: Ring-system center u on the render grid.
+        projection: The view on the render grid.
+        sun: The Sun's direction in the ring frame.
+        phase_angle_deg: The scene Sun's phase angle, in degrees.
+        planet: The planet the rings circle, or None.
+        time: Scene time in TDB seconds.
+        epoch: Ring epoch in TDB seconds.
+        grid: The render grid.
+        spokes_seed: Seed for the azimuthal spoke field's realization.
+
+    Returns:
+        The plane's maps, without a shadow caster.
+    """
+    size_u = shape[1]
+    geometry = ring_system.geometry
+    b_obs = float(geometry.opening_deg_obs)
     zero_maps = RingSystemMaps(
         intensity=np.zeros(shape, dtype=np.float64),
         transmission=np.ones(shape, dtype=np.float64),
         mask=np.zeros(shape, dtype=np.bool_),
         depth_km=None,
-        shadow_caster=shadow_caster,
     )
-    features = ring_system.features or ()
-    moonlets = list(ring_system.moonlets or ())
     if not features and not moonlets:
         return zero_maps
 
     # The vertical thickness keeps the plane from being thinner than a line: its
     # inclination is the least elevation, of the observer and of the Sun, the plane is
-    # drawn at (see ring_thickness_inclination).
+    # drawn at (see ring_thickness_inclinations).
     km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
-    inclination = ring_thickness_inclination(
-        ring_system, km_per_pixel=km_per_pixel, epoch=epoch, time=time
-    )
     edge_on = b_obs == 0.0
     if abs(math.sin(math.radians(b_obs))) < inclination:
         b_obs = math.copysign(math.degrees(math.asin(inclination)), b_obs)
@@ -376,7 +484,7 @@ def render_ring_system(
     reached_offsets: list[NDArrayFloatType] = []
     reached_allowed: list[NDArrayBoolType] = []
     reached_widths: list[NDArrayFloatType] = []
-    for index, feature in enumerate(features):
+    for index, feature in zip(feature_indices, features, strict=True):
         item = place_feature(
             feature,
             grid=grid,
@@ -647,7 +755,6 @@ def render_ring_system(
         transmission=transmission,
         mask=mask,
         depth_km=depth_km,
-        shadow_caster=shadow_caster,
     )
 
 
@@ -659,58 +766,6 @@ def _draws_spokes(feature: RingFeatureEntry) -> bool:
         and structure.azimuthal is not None
         and (structure.azimuthal.spokes is not None)
     )
-
-
-def ring_thickness_inclination(
-    ring_system: RingSystem, *, km_per_pixel: float, epoch: float = 0.0, time: float = 0.0
-) -> float:
-    """The sine of the least elevation, above the ring plane, that the plane is drawn at.
-
-    The rings have a vertical thickness, so a plane seen edge-on is a line of that
-    thickness, never a curve with no width.  The line is the system's outermost ellipse
-    at the elevation where its minor axis equals the thickness, ``thickness / (2 * R)``
-    with ``R`` the largest radius, over longitude, of any feature's drawn orbit (the catalog
-    orbit with its planted orbit error, modes, edge wave, and kinks applied) or its band's
-    outer orbit, at the scene's time.  A plane lit edge-on takes the same value as the Sun's
-    elevation: sunlight reaches the rim of the slab and little else.  The plane is drawn at
-    one opening angle, so the whole drawn line has the thickness of the thickest feature.
-
-    Parameters:
-        ring_system: The scene's typed ``ring_system`` block.
-        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
-        epoch: The ring epoch, in TDB seconds.
-        time: The scene time, in TDB seconds.
-
-    Returns:
-        The sine of the elevation, at most 1; 0 when the system has no feature or no
-        thickness.
-    """
-    features = ring_system.features or ()
-    system_thickness = float(ring_system.thickness_km or 0.0)
-    thickness = max(
-        (system_thickness if f.thickness_km is None else float(f.thickness_km) for f in features),
-        default=system_thickness,
-    )
-    if thickness <= 0.0:
-        return 0.0
-    reach = 0.0
-    for feature in features:
-
-        def displaced(catalog: RingOrbit, feature: RingFeatureEntry = feature) -> RingOrbit:
-            """The catalog orbit with the feature's planted orbit error and kinks applied."""
-            return drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel)
-
-        orbit = displaced(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel))
-        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
-        outer = band_outer_orbit(
-            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
-        )
-        reach = max(reach, max_drawn_radius(orbit, epoch=epoch, time=time))
-        if outer is not None:
-            reach = max(reach, max_drawn_radius(outer, epoch=epoch, time=time))
-    if reach <= 0.0:
-        return 0.0
-    return min(1.0, thickness / km_per_pixel / (2.0 * reach))
 
 
 # Grid rows mapped to the ring plane at a time.  A strip's temporaries stay a few
@@ -926,64 +981,3 @@ def _concat_int(parts: list[NDArrayIntType]) -> NDArrayIntType:
 def _concat_float(parts: list[NDArrayFloatType]) -> NDArrayFloatType:
     """Concatenate float arrays, or return an empty one."""
     return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float64)
-
-
-def _shadow_caster(
-    ring_system: RingSystem,
-    *,
-    planet: RingPlanet | None,
-    frame: RingFrame,
-    projection: RingProjection,
-    sun: RingSun,
-    grid: RenderGrid,
-    epoch: float,
-    time: float,
-) -> RingShadowCaster | None:
-    """Return what the planet's renderer needs to cast the rings' shadow on it.
-
-    The features are placed in the ring plane, without the shift the observer's view
-    gives an inclination mode's height, since the shadow follows the Sun's rays.
-
-    Parameters:
-        ring_system: The scene's typed ``ring_system`` block.
-        planet: The planet the rings circle, in render-grid units, or None.
-        frame: The ring frame, as the rings are drawn.
-        projection: The view the planet's lines of sight follow.
-        sun: The Sun's direction in the ring frame.
-        grid: The render grid.
-        epoch: Ring epoch in TDB seconds.
-        time: Scene time in TDB seconds.
-
-    Returns:
-        The caster, or None when there is no planet, no feature, or the Sun stands in
-        the ring plane, where no sunlight crosses the rings.
-    """
-    features = ring_system.features or ()
-    if planet is None or not features or sun.mu0 == 0.0:
-        return None
-    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
-    placed = tuple(
-        place_feature(
-            feature,
-            grid=grid,
-            km_per_pixel=km_per_pixel,
-            height_to_radius=0.0,
-            height_per_radius=0.0,
-            margin=0.0,
-        )
-        for feature in features
-    )
-    return RingShadowCaster(
-        planet_name=planet.name,
-        frame=frame,
-        projection=projection,
-        sun=sun,
-        planet=planet.shape,
-        field=RingTauField(
-            placed=placed,
-            moonlets=tuple(ring_system.moonlets or ()),
-            grid=grid,
-            epoch=epoch,
-            time=time,
-        ),
-    )

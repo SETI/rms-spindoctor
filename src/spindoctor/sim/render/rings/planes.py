@@ -1,0 +1,124 @@
+"""The ring planes of a system: one per distinct vertical thickness.
+
+The vertical thickness of a ring feature (``thickness_km``) sets the least elevation,
+above the ring plane, that the feature is drawn at.  A plane seen edge-on is a
+line of that thickness and never a curve with no width.  The thickness converts to an
+elevation at the system's largest drawn radius, ``thickness / (2 * R)``.  At that elevation
+the system's outermost ellipse is as wide as the thickness.  Every feature converts at the
+same ``R``.  Two features of one thickness therefore share one elevation.  A feature of a
+different thickness has its own.
+
+The renderer draws the features of each distinct elevation as one plane at that elevation.
+A thick feature such as the F ring does not widen a thin one such as the A ring.
+"""
+
+from dataclasses import dataclass
+
+from spindoctor.sim.scene.ring_drawn import drawn_orbit, max_drawn_radius
+from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingSystem
+from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
+from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
+
+__all__ = [
+    'PlaneInclinations',
+    'plane_groups',
+    'ring_thickness_inclinations',
+]
+
+
+@dataclass(frozen=True)
+class PlaneInclinations:
+    """The sine of the least elevation each feature is drawn at.
+
+    Parameters:
+        features: One value for each feature of the system, in order.
+        system: The value for the system's own ``thickness_km``.  A moonlet and a
+            system without a feature take it.
+    """
+
+    features: tuple[float, ...]
+    system: float
+
+
+def ring_thickness_inclinations(
+    ring_system: RingSystem, *, km_per_pixel: float, epoch: float = 0.0, time: float = 0.0
+) -> PlaneInclinations:
+    """The sine of the least elevation, above the ring plane, each feature is drawn at.
+
+    A feature's thickness is its own ``thickness_km``, or the system's when it sets none.
+    Its value is ``thickness / (2 * R)`` with ``R`` the largest radius, over longitude, of
+    any feature's drawn orbit (the catalog orbit with its planted orbit error, modes, edge
+    wave, and kinks applied) or its band's outer orbit, at the scene's time.  A plane lit
+    edge-on takes the same value as the Sun's elevation: sunlight reaches the rim of the
+    slab and little else.
+
+    Parameters:
+        ring_system: The scene's typed ``ring_system`` block.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+        epoch: The ring epoch, in TDB seconds.
+        time: The scene time, in TDB seconds.
+
+    Returns:
+        The sines, each at most 1.  A feature with no thickness, and every value of a
+        system with no feature, is 0.
+    """
+    features = ring_system.features or ()
+    system_thickness = float(ring_system.thickness_km or 0.0)
+    thicknesses = tuple(
+        system_thickness if f.thickness_km is None else float(f.thickness_km) for f in features
+    )
+    reach = 0.0
+    for feature in features:
+
+        def displaced(catalog: RingOrbit, feature: RingFeatureEntry = feature) -> RingOrbit:
+            """The catalog orbit with the feature's planted orbit error and kinks applied."""
+            return drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel)
+
+        orbit = displaced(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel))
+        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+        outer = band_outer_orbit(
+            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
+        )
+        reach = max(reach, max_drawn_radius(orbit, epoch=epoch, time=time))
+        if outer is not None:
+            reach = max(reach, max_drawn_radius(outer, epoch=epoch, time=time))
+
+    def sine(thickness: float) -> float:
+        """The sine of the elevation at which the outermost ellipse is as wide as ``thickness``."""
+        if thickness <= 0.0 or reach <= 0.0:
+            return 0.0
+        return min(1.0, thickness / km_per_pixel / (2.0 * reach))
+
+    return PlaneInclinations(
+        features=tuple(sine(t) for t in thicknesses), system=sine(system_thickness)
+    )
+
+
+def plane_groups(
+    inclinations: PlaneInclinations, *, has_moonlets: bool
+) -> list[tuple[float, tuple[int, ...], bool]]:
+    """Group a system's features by the elevation they are drawn at.
+
+    The moonlets are drawn with the plane of the largest elevation, the one the system's
+    thickest feature has.  A system with no feature is one plane at the system's own
+    elevation.
+
+    Parameters:
+        inclinations: The elevation of each feature and of the system.
+        has_moonlets: Whether the system has any moonlet.
+
+    Returns:
+        One ``(inclination, feature indices, draws moonlets)`` triple for each plane, the
+        largest inclination first.
+    """
+    if not inclinations.features:
+        return [(inclinations.system, (), True)]
+    distinct = sorted(set(inclinations.features), reverse=True)
+    return [
+        (
+            value,
+            tuple(i for i, f in enumerate(inclinations.features) if f == value),
+            has_moonlets and value == distinct[0],
+        )
+        for value in distinct
+    ]

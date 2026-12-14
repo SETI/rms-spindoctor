@@ -32,6 +32,11 @@ from spindoctor.sim.render.rings import placement as placement_module
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.curved import CURVATURE_TOLERANCE, find_curved_pixels
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.rings.planes import (
+    PlaneInclinations,
+    plane_groups,
+    ring_thickness_inclinations,
+)
 from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid, sun_for_ring_elevation
 from spindoctor.sim.render.stages import RenderGrid
@@ -502,9 +507,9 @@ def _thickness_limit(structure: dict[str, Any] | None) -> float:
     if structure is not None:
         feature['structure'] = structure
     system = typed_ring_system(_system([feature], b_obs=0.0, thickness_km=6.0))
-    return render_module.ring_thickness_inclination(
+    return ring_thickness_inclinations(
         system, km_per_pixel=float(system.km_per_pixel or 1.0)
-    )
+    ).features[0]
 
 
 def test_an_outward_kink_raises_the_edge_on_radius_the_thickness_limit_reads() -> None:
@@ -530,6 +535,106 @@ def test_two_narrow_kinks_at_opposite_longitudes_read_the_largest_radius_not_the
     plain = _thickness_limit(None)
     kinked = _thickness_limit({'kinks': kinks})
     assert kinked == pytest.approx(plain * 24.0 / 34.0, rel=1e-12)
+
+
+def _two_thickness_maps(inner_km: float, outer_km: float) -> RingSystemMaps:
+    """Two ringlets seen edge-on, 20 to 24 px and 34 to 42 px, of the given thicknesses."""
+    return render_ring_mapping(
+        (96, 96),
+        _system(
+            [
+                _ringlet(20.0, 4.0, 1.0, thickness_km=inner_km),
+                _ringlet(34.0, 8.0, 1.0, thickness_km=outer_km),
+            ],
+            b_obs=0.0,
+            range_km=1.0e6,
+            km_per_pixel=1.0,
+        ),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+
+
+def _rows_in(maps: RingSystemMaps, columns: slice) -> int:
+    """The number of pixel rows that the rings cover in ``columns``."""
+    return int(np.flatnonzero(maps.mask[:, columns].any(axis=1)).size)
+
+
+def test_a_thick_feature_does_not_widen_a_thin_one() -> None:
+    """A 2 km outer ringlet draws 2 rows beyond the reach of an 8 km inner one."""
+    assert _rows_in(_two_thickness_maps(8.0, 2.0), slice(82, 91)) == 2
+
+
+def test_a_thick_feature_draws_its_own_thickness() -> None:
+    """An inner ringlet of 8 km covers more rows over its columns than one of 2 km."""
+    thick = _rows_in(_two_thickness_maps(8.0, 2.0), slice(66, 75))
+    thin = _rows_in(_two_thickness_maps(2.0, 2.0), slice(66, 75))
+    assert thick > thin
+
+
+def test_features_of_one_thickness_draw_as_one_plane() -> None:
+    """Two ringlets of one thickness render as they do with that thickness on the system."""
+    own = _two_thickness_maps(2.0, 2.0)
+    shared = render_ring_mapping(
+        (96, 96),
+        _system(
+            [_ringlet(20.0, 4.0, 1.0), _ringlet(34.0, 8.0, 1.0)],
+            b_obs=0.0,
+            thickness_km=2.0,
+            range_km=1.0e6,
+            km_per_pixel=1.0,
+        ),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert bool(np.array_equal(own.intensity, shared.intensity))
+    assert bool(np.array_equal(own.transmission, shared.transmission))
+
+
+def test_plane_groups_give_the_moonlets_to_the_thickest_plane() -> None:
+    """Features group by inclination, thickest first, and the first group draws the moonlets."""
+    groups = plane_groups(
+        PlaneInclinations(features=(0.1, 0.3, 0.1), system=0.0), has_moonlets=True
+    )
+    assert groups == [(0.3, (1,), True), (0.1, (0, 2), False)]
+
+
+def test_plane_groups_of_a_system_without_features_is_one_plane() -> None:
+    """A system with no feature is one plane at its own inclination, with its moonlets."""
+    groups = plane_groups(PlaneInclinations(features=(), system=0.2), has_moonlets=True)
+    assert groups == [(0.2, (), True)]
+
+
+def _plane_maps(intensity: float, transmission: float, depth: float) -> RingSystemMaps:
+    """A 1x1 plane's maps."""
+    return RingSystemMaps(
+        intensity=np.full((1, 1), intensity),
+        transmission=np.full((1, 1), transmission),
+        mask=np.full((1, 1), transmission < 1.0),
+        depth_km=np.full((1, 1), depth),
+    )
+
+
+def test_merging_with_an_empty_plane_keeps_the_other_plane() -> None:
+    """A plane with a transmission of 1 leaves the other plane's intensity and depth as they are."""
+    merged = render_module._merge_planes(_plane_maps(0.2, 0.5, 7.0), _plane_maps(0.0, 1.0, 9.0))
+    assert float(merged.intensity[0, 0]) == pytest.approx(0.2)
+    assert float(merged.transmission[0, 0]) == pytest.approx(0.5)
+    assert merged.depth_km is not None
+    assert float(merged.depth_km[0, 0]) == 7.0
+
+
+def test_merging_two_planes_multiplies_transmission_and_stays_under_the_sum() -> None:
+    """Two covering planes multiply their transmissions and emit less than the sum."""
+    merged = render_module._merge_planes(_plane_maps(0.2, 0.5, 7.0), _plane_maps(0.1, 0.5, 9.0))
+    assert float(merged.transmission[0, 0]) == pytest.approx(0.25)
+    assert float(merged.intensity[0, 0]) == pytest.approx(0.3 * 0.75 / 1.0)
 
 
 def _grazing_maps(opening_deg_sun: float = 0.0) -> render_module.RingSystemMaps:

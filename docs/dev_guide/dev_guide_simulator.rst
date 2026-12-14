@@ -4353,15 +4353,22 @@ Vertical thickness and edge-on views
 ------------------------------------
 
 Each feature has a vertical thickness, ``thickness_km``, which the system's own
-``thickness_km`` supplies when the feature sets none, and the renderer turns them into one
-number, the plane's thickness inclination: the sine of the least elevation above the ring
-plane that the plane is drawn at. It is ``thickness / (2 R)``, with ``thickness`` the
-largest thickness of any feature and ``R`` the largest ``a + ae`` of any feature's orbit
-or its band's outer orbit. At that elevation the system's outermost ellipse has a minor
-axis as wide as the thickness. The thickness is a scene setting, so a sweep can vary it. A
-scene that leaves it out at both levels has a thickness of 0, and so does a system with no
-feature. Their inclination is 0, a plane seen exactly edge-on then draws nothing, and a Sun
-exactly in the plane lights nothing. Only a positive thickness turns the line on.
+``thickness_km`` supplies when the feature sets none. The renderer turns the thickness of
+each feature into its inclination: the sine of the least elevation above the ring plane
+that the feature is drawn at. It is ``thickness / (2 R)``, with ``R`` the largest ``a + ae``
+of any feature's orbit or its band's outer orbit. At that elevation an ellipse of radius
+``R`` has a minor axis as wide as the thickness. Every feature converts at the same ``R``.
+Features of one thickness therefore share one inclination. The thickness is a scene setting, so a
+sweep can vary it. A feature of thickness 0 has an inclination of 0, and so does every
+feature of a system whose thicknesses are all left out. A plane seen exactly edge-on then
+draws nothing, and a Sun exactly in the plane lights nothing. Only a positive thickness
+turns the line on.
+
+The renderer draws the features of each distinct inclination as one plane at that
+inclination and composites the planes. The moonlets are drawn with the plane of the
+largest inclination. Where the lines of two planes overlap, the transmissions multiply and
+the emission is the opacity-weighted mean of the two planes times the opacity of the pair.
+That emission is at most the sum of the two emissions.
 
 The inclination enters in two places.
 
@@ -4382,9 +4389,9 @@ The inclination enters in two places.
   exactly edge-on takes the lit form of the photometry. When the observer and the Sun
   are both in the plane, both elevations are the inclination, and the line stays bright.
 
-The thickness is the thickest feature's because the plane is drawn at one opening angle.
-A thick F ring in a scene with the main rings therefore widens the whole line, including
-the stretch that lies over the main rings. The renderer does not draw the extra width that
+Each feature is drawn at its own inclination. A thick F ring in a scene with the main
+rings draws a thick line. The main rings keep the thin line of their own thickness,
+including where the two lines cross. The renderer does not draw the extra width that
 a feature's thickness adds to its own radial extent at an opening angle above the
 inclination, where it is far smaller than a pixel at any scale a frame has (a thickness
 of 100 m seen at one degree widens an edge by 6 km).

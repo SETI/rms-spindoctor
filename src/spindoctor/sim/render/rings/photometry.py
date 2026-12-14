@@ -10,7 +10,7 @@ normal, ``mu0 = |sin B_sun|``, the observer on the lit face iff
 
 With the Sun in the ring plane, ``mu0 = 0``, both forms take their limit, 0: the rings
 emit nothing.  The renderer gives a system with a vertical thickness a positive ``mu0``
-(:func:`~spindoctor.sim.render.rings.render.ring_thickness_inclination`), which both
+(:func:`~spindoctor.sim.render.rings.planes.ring_thickness_inclinations`), which both
 forms turn into a nearly invisible plane.
 
 The transmission is ``exp(-tau/mu)``.  Every form is a sum of exponentials in tau, or

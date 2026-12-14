@@ -19,12 +19,20 @@ import numpy as np
 from spindoctor.sim.render.rings.clutter import azimuthal_intensity_factor
 from spindoctor.sim.render.rings.footprint import PlacedFeature
 from spindoctor.sim.render.rings.profiles import FeatureClump, FeatureStructure
+from spindoctor.sim.render.rings.shadows import (
+    RingFrame,
+    RingPlanet,
+    RingShadowCaster,
+    RingSun,
+    RingTauField,
+)
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.ring_drawn import drawn_orbit
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
     RingFeatureStructure,
+    RingSystem,
 )
 from spindoctor.sim.shared.ring import RingOrbit, longitude_sigma, ring_orbit
 from spindoctor.sim.shared.ring_layout import (
@@ -32,10 +40,12 @@ from spindoctor.sim.shared.ring_layout import (
     band_outer_orbit,
     ring_feature_layout,
 )
+from spindoctor.sim.shared.ring_projection import RingProjection
 
 __all__ = [
     'feature_spokes_seed',
     'place_feature',
+    'ring_shadow_caster',
 ]
 
 
@@ -223,3 +233,64 @@ def feature_radial_bounds(
     if outer_orbit is not None:
         hi = max(hi, orbit_radial_bounds(outer_orbit)[1])
     return max(lo - margin, 0.0), hi + margin
+
+
+def ring_shadow_caster(
+    ring_system: RingSystem,
+    *,
+    planet: RingPlanet | None,
+    frame: RingFrame,
+    projection: RingProjection,
+    sun: RingSun,
+    grid: RenderGrid,
+    epoch: float,
+    time: float,
+) -> RingShadowCaster | None:
+    """Return what the planet's renderer needs to cast the rings' shadow on it.
+
+    The features are placed in the ring plane, without the shift the observer's view
+    gives an inclination mode's height, since the shadow follows the Sun's rays.
+
+    Parameters:
+        ring_system: The scene's typed ``ring_system`` block.
+        planet: The planet the rings circle, in render-grid units, or None.
+        frame: The ring frame, as the rings are drawn.
+        projection: The view the planet's lines of sight follow.
+        sun: The Sun's direction in the ring frame.
+        grid: The render grid.
+        epoch: Ring epoch in TDB seconds.
+        time: Scene time in TDB seconds.
+
+    Returns:
+        The caster, or None when there is no planet, no feature, or the Sun stands in
+        the ring plane, where no sunlight crosses the rings.
+    """
+    features = ring_system.features or ()
+    if planet is None or not features or sun.mu0 == 0.0:
+        return None
+    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
+    placed = tuple(
+        place_feature(
+            feature,
+            grid=grid,
+            km_per_pixel=km_per_pixel,
+            height_to_radius=0.0,
+            height_per_radius=0.0,
+            margin=0.0,
+        )
+        for feature in features
+    )
+    return RingShadowCaster(
+        planet_name=planet.name,
+        frame=frame,
+        projection=projection,
+        sun=sun,
+        planet=planet.shape,
+        field=RingTauField(
+            placed=placed,
+            moonlets=tuple(ring_system.moonlets or ()),
+            grid=grid,
+            epoch=epoch,
+            time=time,
+        ),
+    )
