@@ -16,16 +16,20 @@ quantities in every filter of the simulator's catalog:
 tables and index.  A moon frame shows one of the six mid-sized moons at least 100 px
 across at a phase angle of 10 to 140 degrees.  A planet frame shows the disc between 150
 and 600 px in radius at a phase angle under 80 degrees.  Only full-frame products of a
-filter the simulator catalogs are kept.  Each camera and filter keeps the frames that
-spread over the moons and the phase angles (moons), or over the mission (planets).  The
+filter the simulator catalogs are kept.  Each camera and filter keeps at most 6 moon
+frames, spread over the moons and the phase angles.  Each camera, filter, and planet keeps
+at most 6 planet frames, at the times nearest to evenly spaced times over the mission.  The
 frames of the image library's cohort that the law study measures are added to the moon
-frames.  The list is written to ``filter_photometry_frames.json``.
+frames.  A cohort frame that was also selected as a planet frame is not a second job.
+Its verified pointing goes onto the planet entry.  The list is written to
+``filter_photometry_frames.json``.
 
 **Pointing.**  A frame outside the library has no verified pointing, and the kernels' is
 off by tens of pixels.  :func:`~util.sim_realism.filter_photometry.locate_offset`
 correlates the frame with a shaded model of its largest moon, or of the planet, and the
-frame is measured at that offset.  The cohort frames carry verified offsets, and the
-record gives how far the correlation lands from each.
+frame is measured at that offset.  The model covers the sky around the frame as far as the
+search reaches.  The cohort frames carry verified offsets.  The record gives how far the
+correlation lands from each.
 
 **Measuring.**  A moon frame goes through the law study's disc selection and fit
 (:func:`~util.sim_realism.sim_realism_laws_discs.collect_real_discs`), with the same
@@ -46,6 +50,7 @@ import json
 import math
 import os
 import re
+import sys
 import traceback
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
@@ -74,17 +79,20 @@ from util.sim_realism.filter_photometry import (
 from util.sim_realism.sim_realism_body import offset_backplane
 from util.sim_realism.sim_realism_frames_cassini import cassini_frame_settings
 from util.sim_realism.sim_realism_laws import LawStudyInputs, StudyFrame
-from util.sim_realism.sim_realism_laws_discs import bodies_in_view, collect_real_discs
+from util.sim_realism.sim_realism_laws_discs import collect_real_discs
 from util.sim_realism.sim_realism_report import code_provenance
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs import ObsCassiniISS
 from spindoctor.sim.instruments.resolvers import cataloged_filters
 
 __all__ = [
+    'FAILURES_NAME',
     'FRAMES_NAME',
     'RECORD_NAME',
     'build_record',
     'measure_frame',
+    'merge_cohort',
     'select_frames',
 ]
 
@@ -94,6 +102,9 @@ FRAMES_NAME = 'filter_photometry_frames.json'
 
 RECORD_NAME = 'filter_photometry.json'
 """The measurement's record, in the realism results directory."""
+
+FAILURES_NAME = 'filter_photometry_failures.json'
+"""The frames' diagnostics when every frame fails, in the realism results directory."""
 
 REFERENCE_FILTER = 'CL1+CL2'
 
@@ -153,9 +164,10 @@ def _summary_candidates(directory: FCPath, volume: str) -> dict[str, dict[str, A
     found: dict[str, dict[str, Any]] = {}
     for kind in ('moon', 'saturn', 'jupiter'):
         label = directory / f'{volume}_{kind}_summary.lbl'
-        if not label.exists():
+        try:
+            names = _columns(label)
+        except FileNotFoundError:
             continue
-        names = _columns(label)
         with (directory / f'{volume}_{kind}_summary.tab').open('r') as stream:
             for row in csv.reader(stream):
                 entry = dict(zip(names, (cell.strip() for cell in row), strict=False))
@@ -196,12 +208,63 @@ def _spread(items: Sequence[Mapping[str, Any]], count: int) -> list[Mapping[str,
     return [items[int(i)] for i in positions]
 
 
+def _clock(image_id: str) -> float:
+    """The spacecraft clock count in a Cassini image ID, such as ``N1459552012_1``."""
+    return float(image_id[1:].split('_')[0])
+
+
+def _spread_in_time(items: Sequence[Mapping[str, Any]], count: int) -> list[Mapping[str, Any]]:
+    """Pick ``count`` items nearest to times evenly spaced from the first to the last.
+
+    The time of a frame is the spacecraft clock count in its image ID.  Each target time
+    takes the nearest frame not yet picked.  A long stretch with few frames is as
+    represented as a dense one.
+    """
+    if len(items) <= count:
+        return list(items)
+    times = [_clock(item['image_id']) for item in items]
+    free = list(range(len(items)))
+    picked = []
+    for target in np.linspace(min(times), max(times), count):
+        best = min(free, key=lambda i: (abs(times[i] - target), items[i]['image_id']))
+        free.remove(best)
+        picked.append(best)
+    return [items[i] for i in sorted(picked)]
+
+
+def _spread_phase(
+    by_body: Mapping[str, list[dict[str, Any]]], quota: Mapping[str, int]
+) -> list[dict[str, Any]]:
+    """Pick each body's frames, spreading phase over the bodies' combined picks.
+
+    A body with several slots spreads them along its own phases.  A body with one slot takes
+    the frame whose phase lies farthest from every phase picked so far, starting from the
+    smallest phase when nothing is picked.
+    """
+    picked: list[dict[str, Any]] = []
+    for body in sorted(by_body):
+        if quota[body] > 1:
+            picked.extend(dict(x) for x in _spread(by_body[body], quota[body]))
+    for body in sorted(by_body):
+        if quota[body] != 1:
+            continue
+        if picked:
+            choice = max(
+                by_body[body],
+                key=lambda x: min(abs(x['phase_deg'] - p['phase_deg']) for p in picked),
+            )
+        else:
+            choice = by_body[body][0]
+        picked.append(dict(choice))
+    return sorted(picked, key=lambda x: (x['target'], x['phase_deg'], x['image_id']))
+
+
 def _pick_moons(items: list[dict[str, Any]], count: int) -> list[dict[str, Any]]:
     """Pick moon frames of one filter, taking the moons in turn and spreading phase.
 
     A moon with fewer frames than its turn's share gives them all, and the slots it leaves
     go to the moons that still have frames, until ``count`` frames are picked or none are
-    left.
+    left.  A moon with one slot takes the frame that adds the most phase coverage.
     """
     by_body: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for item in sorted(items, key=lambda x: x['phase_deg']):
@@ -217,7 +280,7 @@ def _pick_moons(items: list[dict[str, Any]], count: int) -> list[dict[str, Any]]
             take = min(share + (1 if index < extra else 0), len(by_body[body]) - quota[body])
             quota[body] += take
             remaining -= take
-    return [dict(x) for body in sorted(by_body) for x in _spread(by_body[body], quota[body])]
+    return _spread_phase(by_body, quota)
 
 
 def select_frames(metadata_root: str | Path | FCPath) -> dict[str, list[dict[str, Any]]]:
@@ -279,7 +342,7 @@ def select_frames(metadata_root: str | Path | FCPath) -> dict[str, list[dict[str
         if key == 'moons':
             out[key].extend(_pick_moons(items, _MOON_FRAMES_PER_FILTER))
         else:
-            out[key].extend(dict(x) for x in _spread(items, _PLANET_FRAMES_PER_FILTER))
+            out[key].extend(dict(x) for x in _spread_in_time(items, _PLANET_FRAMES_PER_FILTER))
     return out
 
 
@@ -302,21 +365,40 @@ def _product_path(item: Mapping[str, Any]) -> FCPath:
 
 def _align(obs: Any, body: str) -> tuple[float, float, float]:
     """The frame's pointing offset found by correlating it with one body's model disc."""
-    backplane = offset_backplane(obs, (0.0, 0.0))
+    pad = math.ceil(_MAX_SHIFT_PX)
+    # The model covers the sky around the frame as far as the search reaches.  A limb just
+    # outside the frame can then be shifted into it.
+    backplane = offset_backplane(obs, (0.0, 0.0), pad_px=pad)
     on_body = np.asarray(backplane.where_intercepted(body).vals, dtype=bool)
     mu0 = np.cos(_plane(backplane.incidence_angle(body), math.pi))
     # The edges of the lit part of the limb, which the real disc shows whatever its shading.
     lit_edge = scipy.ndimage.binary_dilation(on_body & (mu0 > 0.05), iterations=4)
     model = edge_image(on_body.astype(np.float64)) * lit_edge
-    frame = edge_image(np.asarray(obs.data, dtype=np.float64))
+    frame = np.pad(edge_image(np.asarray(obs.data, dtype=np.float64)), pad)
     return locate_offset(frame, model, max_shift_px=_MAX_SHIFT_PX)
+
+
+def _moons_within_reach(obs: Any) -> list[tuple[str, Mapping[str, Any]]]:
+    """The moons whose predicted box reaches the frame within the pointing search.
+
+    Parameters:
+        obs: The frame's observation.
+
+    Returns:
+        Each moon, not the planet, with its inventory entry.
+    """
+    planet = getattr(obs, 'closest_planet', None)
+    names = [name for name in obs.candidate_bodies(DEFAULT_CONFIG) if name != planet]
+    if not names:
+        return []
+    found = obs.inventory(names, expand=_MAX_SHIFT_PX, return_type='full')
+    return [(name, found[name]) for name in names if found.get(name) is not None]
 
 
 def _moon_discs(obs: Any, item: Mapping[str, Any], settings: Any) -> dict[str, Any]:
     """Measure every moon of a frame at the pointing the correlation finds."""
     instrument = _INSTRUMENT[item['camera']]
-    planet = getattr(obs, 'closest_planet', None)
-    in_view = [(body, entry) for body, entry in bodies_in_view(obs, (0.0, 0.0)) if body != planet]
+    in_view = _moons_within_reach(obs)
     if not in_view:
         return {'status': 'no moon in view'}
     target = max(in_view, key=lambda pair: max(pair[1]['u_pixel_size'], pair[1]['v_pixel_size']))[0]
@@ -335,14 +417,18 @@ def _moon_discs(obs: Any, item: Mapping[str, Any], settings: Any) -> dict[str, A
     collect_real_discs(
         study, obs, frame, backplane=offset_backplane(obs, (dv, du)), clipped=settings.clipped
     )
+    aligned = {'offset_vu': [round(dv, 2), round(du, 2)], 'peak': round(peak, 3)}
     if not study.discs:
         reasons = '; '.join(f'{x.body}: {x.reason}' for x in study.excluded)
-        return {'status': f'no moon disc measured: {reasons or "none in view"}', 'target': target}
+        return {
+            'status': f'no moon disc measured: {reasons or "none in view"}',
+            'target': target,
+            **aligned,
+        }
     return {
         'status': 'ok',
         'target': target,
-        'offset_vu': [round(dv, 2), round(du, 2)],
-        'peak': round(peak, 3),
+        **aligned,
         'discs': [
             {
                 'body': disc.label,
@@ -387,7 +473,7 @@ def _planet_bands(obs: Any, item: Mapping[str, Any], settings: Any) -> dict[str,
         return {'status': f'only {span:.0f} degrees of latitude'}
     fit = fit_band_contrast(data[keep], mu0[keep], mu[keep], lat[keep])
     if fit is None:
-        return {'status': 'too few pixels'}
+        return {'status': 'no band fit converged inside the simulator range'}
     return {
         'status': 'ok',
         'offset_vu': [round(dv, 2), round(du, 2)],
@@ -396,7 +482,9 @@ def _planet_bands(obs: Any, item: Mapping[str, Any], settings: Any) -> dict[str,
         'amplitude': round(fit.amplitude, 5),
         'wavenumber': fit.wavenumber,
         'phase_deg': round(fit.phase_deg, 2),
-        'amplitude_at_default': round(fit.amplitude_at_default, 5),
+        'amplitude_at_default': (
+            None if fit.amplitude_at_default is None else round(fit.amplitude_at_default, 5)
+        ),
         'rms_residual': round(fit.rms_residual, 5),
         'n_pixels': fit.n_pixels,
     }
@@ -572,23 +660,56 @@ def _cohort_frames() -> list[dict[str, Any]]:
     return out
 
 
-def main() -> None:
-    """CLI entry: ``select`` the frames, or ``measure`` them and write the record."""
+def merge_cohort(
+    chosen: dict[str, list[dict[str, Any]]], cohort: Sequence[Mapping[str, Any]]
+) -> dict[str, list[dict[str, Any]]]:
+    """Add the cohort frames to the selection without measuring a frame twice.
+
+    A holdings moon frame that is also a cohort frame is replaced by the cohort's entry,
+    which carries the verified pointing.  A cohort frame that the selection took as a planet
+    frame is not a moon job: its verified pointing goes onto the planet entry.
+
+    Parameters:
+        chosen: The selection, in ``'moons'`` and ``'planets'``.
+        cohort: The cohort frames, each with its verified offset.
+
+    Returns:
+        The merged selection.
+    """
+    verified = {item['image_id']: item['verified_offset_vu'] for item in cohort}
+    planets = [
+        {**item, 'verified_offset_vu': verified[item['image_id']]}
+        if item['image_id'] in verified
+        else item
+        for item in chosen['planets']
+    ]
+    planet_ids = {item['image_id'] for item in chosen['planets']}
+    added = [dict(item) for item in cohort if item['image_id'] not in planet_ids]
+    known = {item['image_id'] for item in added}
+    moons = [m for m in chosen['moons'] if m['image_id'] not in known] + added
+    return {'moons': moons, 'planets': planets}
+
+
+def main() -> int:
+    """CLI entry: ``select`` the frames, or ``measure`` them and write the record.
+
+    Returns:
+        The exit status.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('step', choices=('select', 'measure'))
     parser.add_argument('--results-dir', type=Path, default=_RESULTS_ROOT)
     parser.add_argument('--limit', type=int, default=None, help='measure only the first n frames')
     args = parser.parse_args()
+    if args.limit is not None and args.results_dir.resolve() == _RESULTS_ROOT.resolve():
+        parser.error('--limit measures part of the frames and needs its own --results-dir')
     frames_path = args.results_dir / FRAMES_NAME
     if args.step == 'select':
         metadata = FCPath(os.environ['PDS3_HOLDINGS_DIR']) / 'metadata'
-        chosen = select_frames(metadata)
-        cohort = _cohort_frames()
-        known = {item['image_id'] for item in cohort}
-        chosen['moons'] = [m for m in chosen['moons'] if m['image_id'] not in known] + cohort
+        chosen = merge_cohort(select_frames(metadata), _cohort_frames())
         frames_path.write_text(json.dumps(chosen, indent=1, sort_keys=True) + '\n')
         print(f'selected {len(chosen["moons"])} moon and {len(chosen["planets"])} planet frames')
-        return
+        return 0
     provenance = code_provenance()
     if provenance is None:
         parser.error('git cannot name the commit checked out')
@@ -599,6 +720,11 @@ def main() -> None:
         max_workers=3, mp_context=get_context('spawn'), max_tasks_per_child=1
     ) as pool:
         measured = list(pool.map(measure_frame, items, chunksize=1))
+    if measured and all(str(f.get('status', '')).startswith('error:') for f in measured):
+        failures = args.results_dir / FAILURES_NAME
+        failures.write_text(json.dumps(measured, indent=1, sort_keys=True) + '\n')
+        print(f'every frame failed. The record is unchanged. Diagnostics: {failures}')
+        return 1
     record = build_record(measured)
     record['code_commit'] = provenance.commit
     record['code_dirty'] = provenance.dirty
@@ -606,7 +732,8 @@ def main() -> None:
     path.write_text(json.dumps(record, indent=1, sort_keys=True, allow_nan=False) + '\n')
     ok = sum(1 for f in measured if f.get('status') == 'ok')
     print(f'measured {ok} of {len(measured)} frames; record: {path}')
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
