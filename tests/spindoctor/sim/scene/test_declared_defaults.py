@@ -309,6 +309,15 @@ _JITTER_STEPS = {
 # for every key at once.  The contour step is read only by the contour quantization, and
 # the ramp direction only by the linear stray-light model.
 _CONTEXT: dict[Path, dict[Path, Any]] = {
+    # A wide-angle camera and a body of 22 px, which the perspective drawing moves by a
+    # visible part of a pixel while auto keeps the orthographic one.
+    ('camera_projection',): {
+        ('instrument',): 'coiss_wac',
+        ('bodies', 0, 'semi_a_px'): 22.0,
+        ('bodies', 0, 'semi_b_px'): 22.0,
+        ('bodies', 0, 'semi_c_px'): 22.0,
+        ('bodies', 0, 'center_v'): 40.0,
+    },
     ('detector', 'contour_step'): {
         ('detector', 'quantization'): 'contour_8bit',
         ('detector', 'contour_step'): 5,
