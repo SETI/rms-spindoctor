@@ -1574,7 +1574,7 @@ table rate times the square of the ratio of the reference distance to the surfac
 distance. A scene's Sun distance therefore sets its surface scale for every filter, and a
 scene that sets none takes the clear combination CL1+CL2. A scene states its
 distance with ``sun.distance_au``, or selects a body with ``sun.distance_body`` and takes
-that body's heliocentric distance. A scene that states neither takes Saturn's, the
+that body's heliocentric distance. A scene that leaves out both takes Saturn's, the
 entry's ``filters.default_sun_distance_body``. The distance of a body comes from SPICE
 at the scene's ``time`` when the scene states one and oops has the body's ephemeris
 loaded. Otherwise it is the mean in ``sun_distances.json`` beside the instrument

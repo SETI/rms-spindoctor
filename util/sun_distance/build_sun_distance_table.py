@@ -15,8 +15,8 @@ count, and the SPK kernels that were loaded. Each value traces to a measurement.
 
 The windows are those of the encounters that the cameras of the catalog observed: Saturn
 over the Cassini orbital tour, Jupiter over the Galileo orbital tour, and Pluto on the day
-of its flyby.  A moon takes its planet's row.  A body whose ephemeris the loaded kernels
-lack gets no row, and the script says so.
+of its flyby.  A moon takes its planet's row.  The script reports a body whose ephemeris is
+missing from the loaded kernels and writes no row for it.
 
 The default output is ``src/spindoctor/sim/instruments/sun_distances.json``.
 """

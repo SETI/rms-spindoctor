@@ -416,7 +416,7 @@ def test_an_unnamed_filter_takes_the_clear_combination_surface_rate() -> None:
 
 @pytest.mark.usefixtures('plain_camera')
 def test_a_camera_without_a_reference_distance_refuses_a_surface_rate() -> None:
-    """A filter table without a reference Sun distance gives no surface rate."""
+    """A filter table without a reference Sun distance cannot give a surface rate."""
     with pytest.raises(ValueError, match="'fictional_cam' does not state a Sun distance"):
         resolve_surface_rate(FICTIONAL_CAMERA_NAME, None, sun_distance_au=9.0)
 
@@ -472,7 +472,7 @@ def test_a_body_without_a_row_is_refused_with_the_bodies_of_the_table() -> None:
 def test_a_stated_time_without_spice_warns_and_takes_the_table_mean(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The table's mean stands in for SPICE, and the warning says so."""
+    """The table's mean stands in for SPICE, and the warning reports it."""
     monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: None)
     scene = _sun_scene(time='2008-01-01T00:00:00')
     with pytest.warns(SunDistanceTableWarning, match='table mean of 9.5'):
@@ -512,7 +512,7 @@ def test_a_non_positive_sun_distance_is_refused(distance: float) -> None:
 def test_a_camera_without_a_reference_distance_refuses_a_sun_distance(
     instrument: str, key: str
 ) -> None:
-    """A camera whose surface scale is its detector pair has no Sun to scale it."""
+    """A camera whose surface scale is its detector pair does not have a Sun to scale it."""
     scene = _scene(instrument)
     scene['sun'] = {key: 9.0 if key == 'distance_au' else 'SATURN'}
     with pytest.raises(SimSceneValidationError, match=f'sun.{key} is refused'):

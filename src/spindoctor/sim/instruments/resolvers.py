@@ -847,7 +847,7 @@ def default_sun_distance_body(instrument: str | None) -> str:
         The body's SPICE name.
 
     Raises:
-        FilterCatalogError: If the camera's entry has no filter table.
+        FilterCatalogError: If the camera's entry lacks a filter table.
         ValueError: If the instrument is not in the catalog, or its filter table lacks a
             default body.
     """

@@ -5931,7 +5931,7 @@ for the NAC and 9.13 AU for the WAC. Each is the median distance, over the stars
 star zero point fit, at which the table's rate for a surface agrees with the stars'
 calibrated rates (see :ref:`the Cassini ISS chapter <coiss-filter-throughputs>`). A
 scene sets its Sun distance with ``sun.distance_au`` or ``sun.distance_body``. A scene
-that sets neither takes the camera's default body, Saturn for Cassini. A camera without a
+that leaves out both takes the camera's default body, Saturn for Cassini. A camera without a
 reference distance keeps the nominal scale its instrument entry declares
 (``signal_full_scale_e``). The filter
 also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: the

@@ -104,7 +104,7 @@ class BodyAlbedoEntry:
         source: The citation: authors, year, journal, and the table or passage the value
             was read from.
         wavelength_nm: The wavelength the source gives for the band, in nm.  A key left out
-            is read as None, for a source that states no wavelength.
+            is read as None, for a source that does not state a wavelength.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG

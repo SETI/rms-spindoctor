@@ -336,7 +336,7 @@ def test_a_wac_frame_reads_dn_in_inverse_proportion_to_its_gain_state(
 ) -> None:
     """The DN above bias of a lit disc scales as the state 2 gain over the state's gain."""
     # The wide angle camera's surface rate is about ten times the narrow angle camera's.
-    # The exposure is shorter, and still longer than its shutter offset.
+    # The exposure is shorter, and longer than its shutter offset.
     lit = {**_LIT_BODY, 'exposure_sec': 0.004}
     reference = _scene('coiss_wac', **lit)
     selected = _scene('coiss_wac', **lit)

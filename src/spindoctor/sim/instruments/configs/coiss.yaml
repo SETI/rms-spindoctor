@@ -437,7 +437,7 @@ coiss_nac:
     # 3b868239b: the median, over 519 stars on 53 NAC frames, of the distance implied
     # by each star's calibrated and raw rates (fractional scatter 0.023, standard error 0.011 AU).
     reference_sun_distance_au: 9.04
-    # A scene that states no Sun distance takes Saturn's, the camera's primary target.
+    # A scene that leaves out the Sun distance takes Saturn's, the camera's primary target.
     default_sun_distance_body: SATURN
     # CISSCAL divides a polarizer frame by its clear combination's efficiency, so a
     # calibrated simulated frame does too: each polarizer element, and the clear
@@ -958,7 +958,7 @@ coiss_wac:
     # 3b868239b: the median, over 303 stars on 25 WAC frames, of the distance implied
     # by each star's calibrated and raw rates (fractional scatter 0.025, standard error 0.017 AU).
     reference_sun_distance_au: 9.13
-    # A scene that states no Sun distance takes Saturn's, the camera's primary target.
+    # A scene that leaves out the Sun distance takes Saturn's, the camera's primary target.
     default_sun_distance_body: SATURN
     # As for the narrow angle camera, with the polarizers in wheel 2.
     polarizer_clear:

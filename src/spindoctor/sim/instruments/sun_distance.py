@@ -115,7 +115,7 @@ def table_distance_au(body: str) -> SunDistanceRow:
         The row.
 
     Raises:
-        ValueError: If neither the body nor its planet has a row.
+        ValueError: If the table lacks a row for the body and for its planet.
     """
     rows, planet_of = _load_table()
     name = body.upper()
@@ -182,7 +182,7 @@ def resolve_sun_distance_au(
     row = table_distance_au(body)
     if time_tdb is not None:
         warnings.warn(
-            f'the scene states a time, but SPICE gives no distance of {body} from the Sun '
+            f'the scene states a time, but SPICE does not give the distance of {body} from the Sun '
             f'there. The surface scale takes the table mean of {row.distance_au:.3f} AU '
             f'over {row.epoch_start} to {row.epoch_end}. State sun.distance_au to set it.',
             SunDistanceTableWarning,
