@@ -44,7 +44,7 @@ exposure_sec: 7.68
 # Not drawn: the real frames sit in the image library's scattered-light class,
 # but their sky glow is faint, 0.005 to 0.008 I/F across C3446143 against a
 # disc peak of 0.33, and the scene does not draw it.  The ring system's planet is
-# Saturn, so the planet and the rings shadow each other under the scene's Sun.
+# Saturn. The planet and the rings shadow each other under the scene's Sun.
 #
 # The planted offset, 31.7 px down and left, matches the library frames' 28.8
 # and 33.4 px, which point up and left.  No Voyager 1 twist is measured, since

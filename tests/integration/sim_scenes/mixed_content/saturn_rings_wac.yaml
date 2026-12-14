@@ -10,7 +10,7 @@ exposure_sec: 0.3
 # real radii relative to the planet, seen at a 20 degree opening.  The planet hides
 # the rings' far side and the rings cross in front of its near side.  The B and A
 # rings' edges are navigable; the faint C ring is not.  The ring system's planet is
-# Saturn, so the planet and the rings shadow each other under the scene's Sun. The
+# Saturn. The planet and the rings shadow each other under the scene's Sun. The
 # navigator's production ring model hides the ring edges behind the planet and in its
 # shadow, as it does on a real frame.
 #

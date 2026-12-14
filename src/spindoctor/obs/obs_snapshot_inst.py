@@ -235,7 +235,7 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
     ) -> 'RingCatalog | None':
         """The ring catalog that the ring model predicts a planet's rings from.
 
-        A real frame's rings are the planet's real ones, so the configured catalog is the
+        A real frame's rings are the planet's real ones. The configured catalog is the
         catalog.
 
         Parameters:

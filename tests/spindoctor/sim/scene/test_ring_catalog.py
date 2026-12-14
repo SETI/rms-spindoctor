@@ -402,7 +402,7 @@ def test_a_feature_kind_is_published_as_the_boundaries_the_navigator_fits(
 
 
 def test_an_envelope_is_left_out_of_the_catalog() -> None:
-    """An envelope has no boundary, so a catalog has nothing to say about it."""
+    """An envelope has no boundary, and a catalog leaves it out."""
     envelope = {
         'name': 'E',
         'kind': 'envelope',
@@ -459,7 +459,7 @@ def test_an_inclination_mode_is_published_above_the_radial_modes() -> None:
 
 
 def test_only_the_declared_semimajor_axis_uncertainty_is_published() -> None:
-    """The edge's fit residual is the declared sigma_a in km, and no other sigma is kept."""
+    """The edge's fit residual is the declared sigma_a in km. No other sigma is kept."""
     feature = {
         'name': 'F',
         'kind': 'edge',

@@ -284,7 +284,7 @@ def test_a_real_frame_has_no_ring_catalog_for_a_planet_the_configuration_lacks()
 
 
 def test_a_real_frame_is_navigated_by_the_production_ring_model() -> None:
-    """A real frame holds its ring plane in oops, so the production ring model applies."""
+    """A real frame holds its ring plane in oops. The production ring model applies."""
     assert ObsSnapshotInst.has_oops_rings.fget(_real_frame()) is True  # type: ignore[attr-defined]
 
 
