@@ -242,6 +242,29 @@ file sets it with the ``star_smear`` key:
 The navigator is told the smear, as it would be told the spacecraft's pointing motion, and
 predicts each star as a streak too. The stars of the background sky are not smeared.
 
+The background sky
+==================
+
+A scene's ``sky_counts`` section adds background stars that the navigator is not told about.
+The number of stars depends on the galactic latitude of the field: a field near the plane of
+the Milky Way holds about 790 stars per square degree brighter than magnitude 14, a field
+at latitude 30 degrees holds about 190, and a field at the galactic pole holds about 80.
+The ``galactic_latitude_deg`` key gives the latitude of the field, from 0 to 90 degrees,
+and the simulator draws the stars at the count that the latitude gives. The count is the
+same north and south of the plane, so a field at latitude -30 degrees takes the value 30:
+
+.. code-block:: yaml
+
+   sky_counts:
+     galactic_latitude_deg: 15.0
+
+A scene that leaves the key out gets the count at latitude 30 degrees. Instead of the
+latitude, a scene may set the two constants of the count law, ``a`` and ``b``. A scene
+that sets the latitude together with ``a`` or ``b`` is refused. Keep the latitude to
+follow the fitted law, or remove it and set both constants. The ``density_factor`` key
+scales whichever count applies. The editor's background sky group has a row for the
+latitude.
+
 The camera's own defaults
 =========================
 
