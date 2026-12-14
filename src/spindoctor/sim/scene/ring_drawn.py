@@ -131,16 +131,20 @@ def drawn_feature(feature: RingFeatureEntry) -> RingFeatureEntry:
     Returns:
         The feature itself when its shape error is unset, and otherwise a copy whose optical
         depth, band width, Gaussian width, and tabulated profile carry the error.  A band
-        given by an outer orbit keeps that orbit; :func:`drawn_orbit` applies the band's width
-        error to the drawn outer orbit.
+        given by an outer orbit keeps that orbit and its width error. The copy then
+        validates the same edges that :func:`drawn_orbit` draws. The layout built from the
+        copy does not read the width error. The outer edge is shifted once.
     """
     error = feature.shape_error
     if error is None:
         return feature
     changes: dict[str, Any] = {
         'tau': feature.tau + float(declared_value(error, 'delta_tau')),
-        'shape_error': None,
     }
+    # A band's outer-orbit width error stays on the copy so the rebuilt feature validates
+    # the same outer edge that drawn_orbit draws.
+    if not _outer_edge_gives_width(feature, error):
+        changes['shape_error'] = None
     for stem in ('width', 'fwhm'):
         for unit in ('px', 'km'):
             delta = getattr(error, f'delta_{stem}_{unit}')
@@ -158,6 +162,16 @@ def drawn_feature(feature: RingFeatureEntry) -> RingFeatureEntry:
             for point, delta in zip(profile, error.profile_errors, strict=True)
         )
     return replace(feature, **changes)
+
+
+def _outer_edge_gives_width(feature: RingFeatureEntry, error: Any) -> bool:
+    """Whether the shape error carries a width change drawn on the feature's outer orbit."""
+    return any(
+        getattr(error, f'delta_{stem}_{unit}') is not None
+        and _band_outer_gives_width(feature, stem, unit)
+        for stem in ('width', 'fwhm')
+        for unit in ('px', 'km')
+    )
 
 
 def _band_outer_gives_width(feature: RingFeatureEntry, stem: str, unit: str) -> bool:

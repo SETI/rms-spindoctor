@@ -326,6 +326,24 @@ def test_a_width_error_that_cancels_an_outer_orbit_band_is_refused() -> None:
     _refused(_outer_band(shape_error={'delta_width_px': -4.0}), r'pushes the drawn width to 0\.0')
 
 
+def test_a_width_error_that_keeps_an_eccentric_outer_orbit_outside_is_drawn() -> None:
+    """The drawn copy validates the outer orbit together with its width error.
+
+    The outer orbit alone reaches radius 39, inside the inner orbit at 40. The 2 px width
+    error lifts it to 41.
+    """
+    feature = typed_ring_feature(
+        {
+            'kind': 'ringlet',
+            'tau': 1.0,
+            'orbit': {'a_px': 40.0},
+            'outer_orbit': {'a_px': 45.0, 'ae_px': 6.0},
+            'shape_error': {'delta_width_px': 2.0},
+        }
+    )
+    assert drawn_feature(feature).outer_orbit.a_px == 45.0  # type: ignore[union-attr]
+
+
 def test_a_width_and_orbit_error_that_are_valid_together_draw_a_band() -> None:
     """The outer orbit's catalog ellipse is never validated half-corrected.
 

@@ -363,7 +363,25 @@ def test_the_hidden_shape_keys_have_generated_controls(model: Any) -> None:
 def test_the_width_error_row_is_on_the_errors_page(model: Any) -> None:
     """The width error has a row among the feature's rows."""
     panel = _loaded(model, _hidden_shape_ring_system())
-    assert 'shape_error.delta_width_px' in panel.rows()
+    errors = next(group for keys, group in panel.groups if 'shape_error' in keys)
+    assert 'shape_error.delta_width_px' in errors.all_rows()
+
+
+def test_profile_errors_are_added_and_edited_per_sample(model: Any) -> None:
+    """Two added profile errors are saved in order, each against its own profile sample."""
+    ring_system = _hidden_shape_ring_system()
+    del ring_system['features'][1]['shape_error']
+    model.apply_scene({**_FRAME, 'ring_system': ring_system})
+    panel = model.object_tabs.ring_panels[1]
+    errors = next(group for keys, group in panel.groups if 'shape_error' in keys)
+    entries = errors.nested['shape_error'].lists['profile_errors']
+    entries.add_button.click()
+    entries.add_button.click()
+    for entry, value in zip(entries.entry_controls, (-0.5, 0.25), strict=True):
+        _set(entry.rows['delta_offset_px'], value)
+    panel.save(model.sim_params)
+    saved = model.sim_params['ring_system']['features'][1]['shape_error']
+    assert saved == {'profile_errors': [{'delta_offset_px': -0.5}, {'delta_offset_px': 0.25}]}
 
 
 def _populated_ring_system() -> dict[str, Any]:
