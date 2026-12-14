@@ -335,7 +335,7 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
     ),
     # The four panels below are the ring_system catalog scenes of the same names
     # (tests/integration/sim_scenes/ring_system/) without their planted offsets and
-    # expected blocks, which the gallery does not exercise.
+    # expected blocks.  The gallery does not exercise either one.
     ('ring_edge_wave_gap', _catalog_scene('ring_system/edge_wave_gap.yaml'), {'gamma': 1.2}),
     ('ring_mmode', _catalog_scene('ring_system/mmode_ringlet.yaml'), {'gamma': 1.2}),
     ('ring_spokes', _catalog_scene('ring_system/spoked_sheet.yaml'), {'gamma': 1.2}),
