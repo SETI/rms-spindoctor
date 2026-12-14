@@ -808,7 +808,6 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
         features.append(feature)
     rings: dict[str, Any] = {
         'range_km': frame.range_km,
-        'km_per_pixel': kpp,
         'geometry': {
             'center_v': center_v,
             'center_u': center_u,
@@ -850,8 +849,14 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
         'bodies': bodies,
         'ring_system': rings,
     }
+    # The scene's plate scale is the real frame's, so that the km per pixel of the rings and
+    # of Saturn, which the renderer takes from the range, are the real frame's.
+    detector: dict[str, Any] = {
+        'sky_pixel_scale_arcsec': math.degrees(kpp / frame.range_km) * 3600.0
+    }
     if frame.filter_name is not None:
-        scene['detector'] = {'filter': frame.filter_name}
+        detector['filter'] = frame.filter_name
+    scene['detector'] = detector
     return scene
 
 
@@ -885,7 +890,9 @@ def scene_line(scene: dict[str, Any]) -> LineGeometry:
     """
     rings = scene['ring_system']
     geometry = rings['geometry']
-    kpp = float(rings['km_per_pixel'])
+    kpp = float(rings['range_km']) * math.radians(
+        float(scene['detector']['sky_pixel_scale_arcsec']) / 3600.0
+    )
     node = math.radians(geometry['node_deg'])
     direction = (math.cos(node), -math.sin(node))
     center = (float(geometry['center_u']), float(geometry['center_v']))

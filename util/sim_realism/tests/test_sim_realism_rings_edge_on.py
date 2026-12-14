@@ -404,15 +404,22 @@ def test_build_scene_drops_the_f_ring_when_the_line_lies_beyond_it() -> None:
 def test_build_scene_sets_the_detector_filter() -> None:
     """The detector filter is the frame's own."""
     scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
-    assert scene['detector'] == {'filter': 'CL1+CL2'}
+    assert scene['detector']['filter'] == 'CL1+CL2'
+
+
+def test_build_scene_sets_the_plate_scale_from_the_frame() -> None:
+    """The scene's plate scale and range give the frame's km per pixel."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
+    arcsec = scene['detector']['sky_pixel_scale_arcsec']
+    assert scene['ring_system']['range_km'] * math.radians(arcsec / 3600.0) == pytest.approx(24.0)
 
 
 def test_build_scene_leaves_the_filter_out_when_it_is_unknown() -> None:
-    """A frame whose filter is missing from the catalog gets a scene without a detector block."""
+    """A frame whose filter is missing from the catalog gets a detector block without a filter."""
     frame = _frame(
         saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0), filter_name=None
     )
-    assert 'detector' not in build_scene(frame)
+    assert 'filter' not in build_scene(frame)['detector']
 
 
 def test_build_scene_always_draws_saturn_at_the_ring_center() -> None:
