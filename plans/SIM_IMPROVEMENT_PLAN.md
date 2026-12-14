@@ -452,10 +452,10 @@ gap affects, from the critique's population counts.
 | #1554 | **Open, in progress (Priority 3 Important).** One radiometric scale: the remaining scenes (PR S), the scale, ring albedo, and Voyager (rest of #895) |
 | #1527 | **Open (Priority 2 Essential); after #1606.** Draw ellipsoid bodies in perspective in scenes that state a range; ellipsoid bodies only |
 | #1592 | **Open (Priority 2 Essential); closes into #1527 once #1606 merges.** Draw scenes that state a range in perspective |
-| #1570 | **Open, in progress (Priority 3 Important); design step.** Edge-on ring brightness from real Cassini frames |
-| #1521 | **Open (Priority 5 Minor).** Ring shadow and ring emission over one pixel footprint |
+| #1570 | **Open, in progress (Priority 3 Important); the measurement tool is in review as PR #1630, and the ring photometry PR follows.** Edge-on ring brightness from real Cassini frames |
+| #1521 | **Open, in progress in the ring photometry PR of #1570 (Priority 5 Minor).** Ring shadow and ring emission over one pixel footprint |
 | #1523 | **Open (Priority 5 Minor).** Ring shadow on the planet per anti-aliasing sample at the limb |
-| #1524 | **Open (Priority 4 Useful).** Planetshine on the rings, unlit face and planet shadow |
+| #1524 | **Open, in progress in the ring photometry PR of #1570 (Priority 4 Useful).** Planetshine on the rings, unlit face and planet shadow |
 | #1525 | **Open (Priority 5 Minor).** Ringshine on the planet, inside the ring shadow |
 
 **4b. Ring geometry and structure (the largest real population: 177,540 Cassini ring frames):**
