@@ -4405,14 +4405,11 @@ angle gives the navigator a prediction. The rendered ring is drawn at that openi
 only when it is above the thickness inclination. Below the inclination the ring is drawn
 at the inclination, so its geometry can differ from the navigator's prediction.
 
-Six calibrated Cassini frames taken within 0.006 degrees of the ring plane were rendered at
-their real geometry and compared with the real cross-line profiles. At the real opening
-angle the simulated line is as wide as the real one in the distant narrow-angle frames,
-because the pixel and the camera PSF set that width. The line is 10 to 60 times too faint.
-A thickness of about 50 km reproduces the width and peak of the lit B ring frame, but no
-single thickness fits all six, and the unlit face seen near forward scattering is far too
-faint. The thickness therefore has no default. The photometry that a real edge-on line
-needs is missing from the simulator.
+Six calibrated Cassini frames taken within 0.006 degrees of the ring plane are rendered at
+their real geometry and compared with the real cross-line profiles in
+:ref:`sim-realism-rings-edge-on`. That section lists what the renderer draws near edge-on,
+the source of each term, and the measured ratios. A scene leaves the thickness out unless it
+wants a line at an exactly edge-on opening angle.
 
 Saturn's rings are about 30 m thick. With ``R`` of 140,000 km, the thickness inclination
 is about 0.000006 degrees, so the thickness changes only a frame seen or lit within that
@@ -5339,6 +5336,43 @@ orbits are free of inclination modes, which the navigator leaves out, and of a
 planted orbit error. The camera's
 lens distortion is drawn by the optics stage, apart from the projection.
 
+.. _sim-ring-multiple:
+
+**Multiple scattering.** Light that scatters more than once adds to the single-scattering
+forms. The renderer draws it for isotropic scattering, as Poulet et al. (2000, Icarus 145,
+147-165, Eqs. 5 and 6) do with Chandrasekhar's :math:`X` and :math:`Y` functions. For an
+observer in the ring plane, the multiple scattering that leaves the lit face is
+:math:`(\omega_0 / 4)\,[X(\mu_0) - 1]`. The multiple scattering that leaves the other face is
+:math:`(\omega_0 / 4)\,[Y(\mu_0) - e^{-\tau/\mu_0}]`. Here :math:`\omega_0` is the
+single-scattering albedo, the feature's ``albedo``, and :math:`\mu_0` is the sine of the Sun's
+elevation. The renderer solves the same problem through the layer's source function
+:math:`J(t)`, which satisfies
+
+.. math::
+
+   J(t) = \frac{\omega_0}{4} e^{-t/\mu_0}
+          + \frac{\omega_0}{2} \int_0^\tau J(t') \, E_1(|t - t'|) \, dt'
+
+on a layer of normal optical depth :math:`\tau`. The first term of :math:`J` is the sunlight
+that scatters once. The rest is the light that has scattered more than once, :math:`J_m`. An
+observer at viewing cosine :math:`\mu` sees :math:`(1/\mu) \int J_m(t) \, e^{-t/\mu} \, dt`
+of the lit face. The observer of the other face sees the same integral from the far side.
+At :math:`\mu \to 0` the integral is :math:`J_m` at the face. That is the pair of terms
+above. The source function holds at any viewing cosine. The solution uses cells of constant
+:math:`J` that are thinnest at the faces, with :math:`E_1` integrated over each cell. A table
+over optical depth from :math:`10^{-4}` to 100 and over albedo from 0 to 1 is solved once
+for each Sun elevation, viewing cosine, and face, and the renderer interpolates it. The
+tests check the reflected term against the :math:`H` function of a semi-infinite layer,
+:math:`X(\mu_0) \to H(\mu_0)`, and against the second-order series for a dark layer,
+:math:`(\omega_0^2 / 8) \, \mu_0 \ln(1 + 1/\mu_0)`.
+
+The term is isotropic. It does not follow a feature's phase function. Poulet et al. note
+that isotropy slightly overestimates the multiple scattering of backscattering rings. A pixel
+reads the mean albedo of the features that cover it, weighted by their optical depth, and the
+photometry of a perspective view reads one viewing cosine, the median over the frame. A pixel
+that a boundary cuts takes the term at the optical depth of each piece of its footprint, like
+the single-scattering forms. The planet's light on the rings has single scattering only.
+
 .. _sim-ring-phase:
 
 **The ring phase function.** A feature that sets ``phase_g`` scatters with the
@@ -5409,7 +5443,8 @@ longitude all follow from that direction and the ring pole. A Sun exactly in the
 
 **Photometry and compositing.** Brightness derives from the composed tau and
 the viewing/lighting geometry via the single-scattering closed forms with a
-phase function evaluated at the Sun's ``phase_angle`` (see :ref:`the ring phase function <sim-ring-phase>`);
+phase function evaluated at the Sun's ``phase_angle`` (see :ref:`the ring phase function <sim-ring-phase>`)
+and an isotropic multiple-scattering term (:ref:`the multiple scattering <sim-ring-multiple>`);
 the unlit side (the observer and the Sun on opposite sides of
 the ring plane) produces the
 real inversion, moderate-tau features bright from the dark side and high-tau
@@ -8092,24 +8127,155 @@ The edge-on ring line
 
 A ring seen from within a fraction of a degree of its plane is a thin bright line.
 ``util/sim_realism/sim_realism_rings_edge_on.py`` measures that line in six calibrated
-Cassini frames and in a rendered twin of each.  A twin has the frame's camera, range,
-plate scale, signed opening angle, Sun elevation, phase angle, and rings.  It is
-rendered through the camera's optics without noise.  For each frame the tool straightens
-the line and measures the peak I/F across it, its full width at half maximum, and ``Z``,
-the cross-line integral of the I/F in km.  It also records the range of ring-plane radii
-that the line covers and the ring that its brightest bin falls on.  The record is
-``util/sim_realism/realism_results/rings_edge_on.json``.  It holds the real and
-simulated numbers for each frame and their ratios, with the commit that made it.  A
-frame whose rendered line gives no usable profile is recorded with a status that identifies the
-line, along with its real numbers and geometry. The record leaves out the simulated summary and the ratios.  Run
-the tool from the root of a checkout with
+Cassini frames and in a rendered twin of each. A twin has the frame's camera, range,
+plate scale, signed opening angle, phase angle, and rings. Its Sun has the direction of the
+real Sun, which the tool reads from the frame's own geometry as the Sun's components along
+the ring frame's axes. A line that the real Sun puts partly in Saturn's shadow is partly in
+shadow in the twin. The twin is rendered through the camera's optics without noise. For each
+frame the tool straightens the line and measures the peak I/F across it, its full width at
+half maximum, and ``Z``, the cross-line integral of the I/F in km. It also records the range
+of ring-plane radii that the line covers and the ring that its brightest bin falls on. The
+record is ``util/sim_realism/realism_results/rings_edge_on.json``. It holds the real and
+simulated numbers for each frame and their ratios, with the commit that made it. A frame
+whose rendered line cannot be profiled is recorded with a status that identifies the
+line, along with its real numbers and geometry. The record leaves out the simulated summary
+and the ratios. Run the tool from the root of a checkout with
 ``python -m util.sim_realism.sim_realism_rings_edge_on``.
 
-The twin's F ring is dusty. It scatters by the three-term function of
-:ref:`the ring phase function <sim-ring-phase>`.  Its vertical thickness is 21 km, the
-height :math:`H = 21 \pm 4` km that Poulet et al. (2000, Icarus 145, 147-165) fit to the
-F ring as a physically thick ribbon, from the 1995 ring-plane crossing observations.  The other rings
-take the renderer's defaults.
+**What the renderer draws near edge-on.** Each term has a published source. No value is fitted
+to the six frames.
+
+- Single scattering by the closed forms of the lit and unlit faces, as Poulet et al. (2000,
+  Icarus 145, 147-165, Eqs. 3 and 4) give them from Chandrasekhar (1960).
+- A vertical thickness for each feature, which sets the line's width (:ref:`sim-ring-thickness`).
+  The twin's F ring has a thickness of 21 km, the height :math:`H = 21 \pm 4` km that Poulet et
+  al. fit to the F ring as a physically thick ribbon, from the 1995 ring-plane crossing
+  observations. The other rings take the renderer's defaults.
+- The main rings' phase function, the power law of Poulet et al. (Eq. 9) with
+  :math:`n = 1.8`. The twin's F ring is dusty and scatters by the three-term fit of Hedman
+  and Stark (2015, ApJ 811, 67) to the G ring (:ref:`the ring phase function <sim-ring-phase>`).
+- Light from the planet, which Poulet et al. (section III.2.1) identify as the dominant light of
+  the unlit face. The planet is a Lambert sphere. The twin gives Saturn the geometric albedo
+  0.499 of the NASA Planetary Fact Sheet.
+- Multiple scattering, isotropic, from Poulet et al. (Eqs. 5 and 6) (:ref:`the multiple scattering <sim-ring-multiple>`).
+
+**Held-out frames and the band.** The terms are fixed from published values. Their agreement
+with real frames is measured on frames that are not the six. The tool
+``util/sim_realism/sim_realism_rings_edge_on_heldout.py`` reads the ring geometry tables of
+the PDS3 volumes ``COISS_2001`` to ``COISS_2116``. Its candidates are the frames whose observer
+lies within 0.1 degrees of the ring plane at every ring point in view. It groups them into
+observation sequences, leaves out each sequence that holds or lies within an hour of one of
+the six frames, and takes the frame nearest the plane of the first two sequences in each
+combination of phase bin and face. Its record is
+``util/sim_realism/realism_results/rings_edge_on_heldout.json``. The edge-on tool measures
+those frames after the six. The band is the range of the simulated-to-real ratios of ``Z`` and
+of the peak over the held-out frames that gave a ratio. A ratio of the six frames outside the
+band carries an asterisk.
+
+**Measured ratios.** The tables are the output of
+``python -m util.sim_realism.sim_realism_rings_edge_on --table``, which reads the record.
+Each ratio is the simulated value over the real value of ``Z`` or of the peak. A frame marked
+"not measured" lacks a ratio. A held-out frame is not read when the predicted ring line does
+not cross the frame. A frame whose real line is too faint to profile is read, and its ratios
+are not measured.
+
+**The six frames**
+
+.. list-table::
+   :header-rows: 1
+
+   * - Frame
+     - Phase (deg)
+     - Face
+     - Z ratio
+     - Peak ratio
+   * - ``N1517518204_1``
+     - 113
+     - unlit
+     - 0.171
+     - 0.248
+   * - ``N1517519449_1``
+     - 113
+     - unlit
+     - 0.062
+     - 0.0788*
+   * - ``N1517573902_1``
+     - 112
+     - lit
+     - 0.0371
+     - 0.0488*
+   * - ``N1517574799_1``
+     - 112
+     - lit
+     - 0.0838
+     - 0.0942*
+   * - ``N1635781254_1``
+     - 175
+     - lit
+     - 0.000665*
+     - 0.00586*
+   * - ``W1635782096_1``
+     - 175
+     - unlit
+     - 0.000908*
+     - 0.0031*
+
+**The held-out frames**
+
+.. list-table::
+   :header-rows: 1
+
+   * - Frame
+     - Phase (deg)
+     - Face
+     - Z ratio
+     - Peak ratio
+   * - ``N1517620295_1``
+     - 111
+     - lit
+     - 0.58
+     - 0.622
+   * - ``N1635792613_1``
+     - not read
+     - not read
+     - not measured
+     - not measured
+   * - ``N1652854202_1``
+     - not read
+     - not read
+     - not measured
+     - not measured
+   * - ``N1673422991_1``
+     - not read
+     - not read
+     - not measured
+     - not measured
+   * - ``W1517402228_1``
+     - 115
+     - unlit
+     - 0.0155
+     - 0.201
+   * - ``W1517409908_1``
+     - 115
+     - unlit
+     - 0.0105
+     - 0.2
+   * - ``W1517662330_1``
+     - 111
+     - lit
+     - 0.792
+     - 0.688
+   * - ``W1689173154_1``
+     - 11
+     - lit
+     - not measured
+     - not measured
+
+The band over the 4 measured held-out frames: Z ratio 0.0105 to 0.792, peak ratio 0.2 to 0.688.
+
+No measured held-out frame lies near phase 175 degrees. The two frames of the six at that
+phase are therefore outside the measured band, and the band does not describe them. The
+held-out frame nearest that phase was not read.
 
 The FOM 7 firewall
 ------------------

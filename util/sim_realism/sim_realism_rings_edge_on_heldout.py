@@ -310,13 +310,15 @@ def ratio_tables(record: dict[str, Any]) -> str:
     band = record['band']
 
     def row(frame_id: str, entry: dict[str, Any]) -> str:
-        geometry, ratio = entry['geometry'], entry['sim_over_real']
-        face = 'lit' if geometry['obs_elev_deg'] * geometry['sun_elev_deg'] > 0 else 'unlit'
-        if ratio is None:
-            cells = ['not measured', 'not measured']
+        geometry, ratio = entry.get('geometry'), entry['sim_over_real']
+        if geometry is None:
+            columns = [f'``{frame_id}``', 'not read', 'not read', 'not measured', 'not measured']
         else:
-            cells = [_ratio_cell(ratio[key], band.get(key)) for key in ('z_km', 'peak')]
-        columns = [f'``{frame_id}``', f'{geometry["phase_deg"]:.0f}', face, *cells]
+            face = 'lit' if geometry['obs_elev_deg'] * geometry['sun_elev_deg'] > 0 else 'unlit'
+            cells = ['not measured'] * 2
+            if ratio is not None:
+                cells = [_ratio_cell(ratio[key], band.get(key)) for key in ('z_km', 'peak')]
+            columns = [f'``{frame_id}``', f'{geometry["phase_deg"]:.0f}', face, *cells]
         return '   * - ' + '\n     - '.join(columns)
 
     header = (

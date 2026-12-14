@@ -189,6 +189,13 @@ def test_tables_mark_a_ratio_outside_the_band() -> None:
     assert '0.4*' not in text
 
 
+def test_tables_list_a_frame_that_was_not_read() -> None:
+    """A frame without geometry or ratios is listed as not measured."""
+    record = _record()
+    record['held_out_frames']['X1'] = {'status': 'not measured', 'sim_over_real': None}
+    assert '``X1``\n     - not read\n     - not read\n     - not measured' in ratio_tables(record)
+
+
 def test_tables_state_the_band() -> None:
     """The tables end with the band's range."""
     assert 'Z ratio 0.1 to 0.1, peak ratio 0.4 to 0.4' in ratio_tables(_record())
