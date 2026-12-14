@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -272,3 +273,45 @@ def test_measure_draws_refuses_tracked_contents_that_changed(
 def _fake_navigate(task: tuple[Path, int]) -> list[float | None]:
     """Return the draw index as the error at the first step and None at the rest."""
     return [float(task[1])] + [None] * 22
+
+
+def test_a_bound_with_no_margin_stays_outside_values_just_above_a_multiple() -> None:
+    """The rounding tolerance does not lift the high bound below the largest value."""
+    bound = sweep_accuracy.bound_from_values(
+        [0.1000000000001, 0.1000000000001], margin_floor_px=0.0, two_sided=True
+    )
+    assert bound.high >= bound.largest
+
+
+def test_a_bound_with_no_margin_stays_outside_values_just_below_a_multiple() -> None:
+    """The rounding tolerance does not lift the low bound above the smallest value."""
+    bound = sweep_accuracy.bound_from_values(
+        [0.0999999999999, 0.0999999999999], margin_floor_px=0.0, two_sided=True
+    )
+    assert bound.low is not None
+    assert bound.low <= bound.smallest
+
+
+def test_a_bound_on_a_multiple_keeps_the_multiple() -> None:
+    """A value on the grid is its own bound when the margin is zero."""
+    bound = sweep_accuracy.bound_from_values([0.1, 0.1], margin_floor_px=0.0, two_sided=True)
+    assert bound.high == pytest.approx(0.1)
+    assert bound.low == pytest.approx(0.1)
+
+
+def test_measure_inputs_that_are_untracked_make_the_checkout_dirty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An untracked scene file is dirty and changes the digest, though git reports clean."""
+    scenes = tmp_path / 'tests' / 'integration' / 'sim_scenes'
+    scenes.mkdir(parents=True)
+    (scenes / 'kept.yaml').write_text('a: 1\n')
+    git = ['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com']
+    for command in (['init', '-q'], ['add', '.'], ['commit', '-q', '-m', 'x']):
+        subprocess.run([*git, *command], cwd=tmp_path, check=True)
+    monkeypatch.setattr(sim_sweep_runner, '_REPO', tmp_path)
+    clean_digest = sim_sweep_runner.diff_digest()
+    assert sim_sweep_runner.git_state()[1] is False
+    (scenes / 'added.yaml').write_text('b: 2\n')
+    assert sim_sweep_runner.git_state()[1] is True
+    assert sim_sweep_runner.diff_digest() != clean_digest

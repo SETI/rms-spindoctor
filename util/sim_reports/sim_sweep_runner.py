@@ -96,29 +96,57 @@ def _navigate_draw(task: tuple[Path, int]) -> list[float | None]:
     return [row.offset_error_px for row in rows]
 
 
+_REPO = Path(__file__).parents[2]
+"""The checkout that the records describe."""
+
+_UNTRACKED_INPUT_DIRS = ('tests/integration/sim_scenes', 'tests/integration/sim_sweeps')
+"""Directories whose untracked files are measured, so the commit cannot reproduce them."""
+
+
+def _untracked_inputs() -> list[str]:
+    """Return the untracked files under the scene and sweep directories, sorted."""
+    listing = subprocess.run(
+        ['git', 'ls-files', '--others', '--exclude-standard', '--', *_UNTRACKED_INPUT_DIRS],
+        cwd=_REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return sorted(listing.splitlines())
+
+
 def git_state() -> tuple[str, bool]:
-    """Return the current commit and whether tracked files differ from it."""
-    repo = Path(__file__).parents[2]
+    """Return the current commit and whether the measured inputs differ from it.
+
+    The inputs differ when a tracked file is changed or when an untracked file lies under
+    the scene or sweep directories.
+    """
     commit = subprocess.run(
-        ['git', 'rev-parse', 'HEAD'], cwd=repo, capture_output=True, text=True, check=True
+        ['git', 'rev-parse', 'HEAD'], cwd=_REPO, capture_output=True, text=True, check=True
     ).stdout.strip()
     changes = subprocess.run(
         ['git', 'status', '--porcelain', '--untracked-files=no'],
-        cwd=repo,
+        cwd=_REPO,
         capture_output=True,
         text=True,
         check=True,
     ).stdout.strip()
-    return commit, bool(changes)
+    return commit, bool(changes) or bool(_untracked_inputs())
 
 
 def diff_digest() -> str:
-    """Return a digest of the tracked-file contents that differ from the current commit."""
-    repo = Path(__file__).parents[2]
+    """Return a digest of the file contents that differ from the current commit.
+
+    The digest covers the tracked changes and the untracked scene and sweep files.
+    """
     diff = subprocess.run(
-        ['git', 'diff', 'HEAD', '--no-color'], cwd=repo, capture_output=True, check=True
+        ['git', 'diff', 'HEAD', '--no-color'], cwd=_REPO, capture_output=True, check=True
     ).stdout
-    return hashlib.sha256(diff).hexdigest()
+    digest = hashlib.sha256(diff)
+    for name in _untracked_inputs():
+        digest.update(name.encode())
+        digest.update((_REPO / name).read_bytes())
+    return digest.hexdigest()
 
 
 def measure_draws(sweep_paths: list[Path], *, workers: int) -> dict[str, Any]:

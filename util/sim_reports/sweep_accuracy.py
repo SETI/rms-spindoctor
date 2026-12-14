@@ -159,14 +159,28 @@ def draw_statistics(errors: tuple[float | None, ...]) -> DrawStatistics:
     )
 
 
-def _round_up(value: float) -> float:
-    """Round ``value`` up to a multiple of :data:`ROUND_PX`."""
-    return round(math.ceil(value / ROUND_PX - _ROUND_TOLERANCE) * ROUND_PX, 3)
+def _round_up(value: float, *, not_below: float) -> float:
+    """Round ``value`` up to a multiple of :data:`ROUND_PX`, not below ``not_below``.
+
+    The tolerance keeps a value on a multiple from rounding outward. It can also lift the
+    result below ``not_below``, which is then rounded up without the tolerance.
+    """
+    rounded = round(math.ceil(value / ROUND_PX - _ROUND_TOLERANCE) * ROUND_PX, 3)
+    if rounded < not_below:
+        rounded = round(math.ceil(not_below / ROUND_PX) * ROUND_PX, 3)
+    return rounded
 
 
-def _round_down(value: float) -> float:
-    """Round ``value`` down to a multiple of :data:`ROUND_PX`, not below zero."""
-    return max(0.0, round(math.floor(value / ROUND_PX + _ROUND_TOLERANCE) * ROUND_PX, 3))
+def _round_down(value: float, *, not_above: float) -> float:
+    """Round ``value`` down to a multiple of :data:`ROUND_PX`, within ``[0, not_above]``.
+
+    The tolerance keeps a value on a multiple from rounding outward. It can also lift the
+    result above ``not_above``, which is then rounded down without the tolerance.
+    """
+    rounded = round(math.floor(value / ROUND_PX + _ROUND_TOLERANCE) * ROUND_PX, 3)
+    if rounded > not_above:
+        rounded = round(math.floor(not_above / ROUND_PX) * ROUND_PX, 3)
+    return max(0.0, rounded)
 
 
 def bound_from_values(
@@ -192,8 +206,8 @@ def bound_from_values(
         largest=largest,
         spread=spread,
         margin=margin,
-        high=_round_up(largest + margin),
-        low=_round_down(smallest - margin) if two_sided else None,
+        high=_round_up(largest + margin, not_below=largest),
+        low=_round_down(smallest - margin, not_above=smallest) if two_sided else None,
     )
 
 
