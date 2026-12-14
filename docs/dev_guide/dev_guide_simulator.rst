@@ -3859,9 +3859,10 @@ flux times the transmission, the optical depth in its logarithm, since the limb'
 height goes as the scale height times that logarithm, and the rest directly. Below
 430 nm and above 1078 nm the table holds its end values.
 The body's range times the frame's angular scale sets the scale in km per pixel. A body
-named ``TITAN`` that leaves out its range takes the range at which Titan's 2575 km mean
-radius spans the mean of its semi-axes in pixels; any other body without a range takes the
-default range of an unlisted body, at which one pixel spans about 10 km. The haze
+that leaves out its range and whose name the body-shape table lists with radii, such as
+``TITAN`` or ``RHEA``, takes the range at which the mean of the table's radii spans the mean
+of its semi-axes in pixels. A body without a table entry takes the default range, at which
+one pixel spans about 10 km. The haze
 is not modeled in
 methane-band or methane-window filters, where methane absorbs the light or lets the
 surface show through, so validation refuses a Titan haze in such a filter, in a
