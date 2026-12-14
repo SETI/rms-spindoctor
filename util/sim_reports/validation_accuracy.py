@@ -31,6 +31,7 @@ import functools
 import json
 import statistics
 import sys
+import traceback
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
@@ -140,7 +141,8 @@ def scene_kind(scene: dict[str, Any]) -> str:
     """Return the kind of content a scene shows.
 
     A scene with a ring system is a ring scene.  Otherwise a scene with a body is a
-    resolved disc, and a scene with stars or a star count model is a star field.  Any
+    resolved disc when a body is navigable, and a scene with stars or a star count model is
+    a star field.  A body marked ``navigable: false`` does not make a resolved disc.  Any
     other scene is ``other``.
 
     Parameters:
@@ -148,7 +150,7 @@ def scene_kind(scene: dict[str, Any]) -> str:
     """
     if scene.get('ring_system'):
         return 'ring'
-    if scene.get('bodies'):
+    if any(body.get('navigable', True) for body in scene.get('bodies') or ()):
         return 'resolved disc'
     if scene.get('stars') or scene.get('sky_counts'):
         return 'star field'
@@ -172,8 +174,9 @@ def exclusion_reason(scene: dict[str, Any]) -> str | None:
 def measure_draw(scene: dict[str, Any], draw: SweepDraw, navigate: Navigator) -> dict[str, Any]:
     """Navigate a scene on one draw and return the draw's measurements.
 
-    A navigation that raises is recorded by its exception type. One failing scene then does
-    not discard the other measurements of a long run.
+    A navigation that raises is recorded by its exception type, and its traceback goes to
+    standard error with the scene name and the draw. One failing scene then does not discard
+    the other measurements of a long run.
 
     Parameters:
         scene: The validated scene mapping.
@@ -187,6 +190,11 @@ def measure_draw(scene: dict[str, Any], draw: SweepDraw, navigate: Navigator) ->
     try:
         result = navigate(drawn)
     except Exception as exc:  # A raise is data about the scene, not a reason to stop the run.
+        print(
+            f'{scene.get("scene_name")} on draw {draw.key}={draw.seed} raised:\n'
+            f'{traceback.format_exc()}',
+            file=sys.stderr,
+        )
         return {
             'error_px': None,
             'sigma': None,

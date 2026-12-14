@@ -77,6 +77,10 @@ def _record(scenes: dict[str, va.SceneRecord]) -> va.ValidationRecord:
             {'ring_system': None, 'bodies': [{'name': 'MIMAS'}], 'stars': [{'v': 1}]},
             'resolved disc',
         ),
+        (
+            {'bodies': [{'name': 'UNKNOWN', 'navigable': False}], 'stars': [{'v': 1}]},
+            'star field',
+        ),
         ({'bodies': [], 'stars': [{'v': 1}]}, 'star field'),
         ({'bodies': [], 'sky_counts': {'a': 1}}, 'star field'),
         ({'bodies': []}, 'other'),
@@ -138,8 +142,8 @@ def test_measure_draw_without_an_offset_has_no_error() -> None:
     assert row['status'] == 'failed'
 
 
-def test_measure_draw_records_a_navigation_that_raises() -> None:
-    """The exception type is the status, and the error is empty."""
+def test_measure_draw_records_a_navigation_that_raises(capsys: pytest.CaptureFixture[str]) -> None:
+    """The exception type is the status, the error is empty, and the traceback is shown."""
 
     def navigate(scene: dict[str, Any]) -> NavResult:
         raise RuntimeError('boom')
@@ -148,6 +152,9 @@ def test_measure_draw_records_a_navigation_that_raises() -> None:
     assert row['status'] == 'exception RuntimeError'
     assert row['error_px'] is None
     assert row['tier'] is None
+    err = capsys.readouterr().err
+    assert 'RuntimeError: boom' in err
+    assert 'on draw' in err
 
 
 def test_build_record_holds_each_scene_on_each_draw() -> None:
