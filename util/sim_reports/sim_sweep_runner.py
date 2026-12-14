@@ -27,6 +27,7 @@ about 5,000 frames.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
@@ -35,6 +36,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from filecache import FCPath
 from tests.integration.checkout_guard import require_checkout_package
 from tests.integration.sim_sweep import (
     SWEEP_DRAWS,
@@ -110,6 +112,15 @@ def git_state() -> tuple[str, bool]:
     return commit, bool(changes)
 
 
+def diff_digest() -> str:
+    """Return a digest of the tracked-file contents that differ from the current commit."""
+    repo = Path(__file__).parents[2]
+    diff = subprocess.run(
+        ['git', 'diff', 'HEAD', '--no-color'], cwd=repo, capture_output=True, check=True
+    ).stdout
+    return hashlib.sha256(diff).hexdigest()
+
+
 def measure_draws(sweep_paths: list[Path], *, workers: int) -> dict[str, Any]:
     """Navigate each raw offset sweep on every draw and return the record document.
 
@@ -126,6 +137,7 @@ def measure_draws(sweep_paths: list[Path], *, workers: int) -> dict[str, Any]:
             the record holds one error per value, or if the checkout changed during the
             measurement.
     """
+    state = (git_state(), diff_digest())
     specs = [load_sweep(p) for p in sweep_paths if is_raw_offset_sweep(p.stem)]
     for spec in specs:
         if spec.ensemble_seeds != 1:
@@ -133,11 +145,11 @@ def measure_draws(sweep_paths: list[Path], *, workers: int) -> dict[str, Any]:
                 f'{spec.path}: ensemble_seeds is {spec.ensemble_seeds}, but the record holds '
                 'one error per value'
             )
-    commit, dirty = git_state()
+    commit, dirty = state[0]
     tasks = [(spec.path, index) for spec in specs for index in range(len(SWEEP_DRAWS))]
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(_navigate_draw, tasks))
-    if git_state() != (commit, dirty):
+    if (git_state(), diff_digest()) != state:
         raise ValueError('the checkout changed during the measurement; run it again')
     sweeps: dict[str, Any] = {}
     for position, spec in enumerate(specs):
@@ -180,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         '--draws',
         metavar='RECORD',
-        type=Path,
+        type=FCPath,
         default=None,
         help='navigate the raw offset sweeps on all 24 draws and write the errors to RECORD',
     )

@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from filecache import FCPath
 from tests.integration.sim_scene_checks import SCENES_ROOT
 from tests.integration.sim_sweep import SWEEP_DRAWS
 from tests.integration.sim_truth import validation_scene_paths
@@ -171,6 +172,25 @@ def test_a_record_round_trips_through_its_file(tmp_path: Path) -> None:
     loaded = va.load_record(path)
     assert loaded.draws == _DRAWS
     assert sorted(loaded.scenes) == sorted(p.stem for p in paths)
+
+
+def test_load_record_accepts_a_string_path_and_an_fcpath(tmp_path: Path) -> None:
+    """The loader reads a record named by a local string or an FCPath."""
+    path = tmp_path / 'record.json'
+    path.write_text(json.dumps(_document()))
+    from_string = va.load_record(str(path))
+    from_fcpath = va.load_record(FCPath(path))
+    assert from_string.commit == 'abc'
+    assert from_fcpath == from_string
+
+
+def test_build_record_refuses_a_checkout_that_changed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A commit that differs after the measurements means the record would be mislabeled."""
+    states = iter([('a', False), ('b', False)])
+    monkeypatch.setattr(va, 'git_state', lambda: next(states))
+    paths = validation_scene_paths(SCENES_ROOT)[:1]
+    with pytest.raises(ValueError, match='checkout changed'):
+        va.build_record(paths, _DRAWS[:1], navigate=_navigator_off_by(0.0, 0.5))
 
 
 def _document(**changes: Any) -> dict[str, Any]:

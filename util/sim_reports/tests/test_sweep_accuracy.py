@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from filecache import FCPath
 from tests.integration.sim_sweep import SWEEP_DRAWS, load_sweep
 from util.sim_reports import sim_sweep_runner, sweep_accuracy
 
@@ -132,6 +133,15 @@ def test_record_round_trips_through_the_loader(tmp_path: Path) -> None:
     assert len(record.sweeps['disc_offset_fine'].errors) == 24
 
 
+def test_record_loads_from_a_string_path_and_an_fcpath(tmp_path: Path) -> None:
+    """The loader accepts a local string path and an FCPath as well as a Path."""
+    path = _write(tmp_path, _record_document(_rows([0.1, 0.2, None])))
+    from_string = sweep_accuracy.load_record(str(path))
+    from_fcpath = sweep_accuracy.load_record(FCPath(path))
+    assert from_string.commit == 'abc'
+    assert from_fcpath == from_string
+
+
 def test_record_with_other_draws_is_refused(tmp_path: Path) -> None:
     """A record made on a different draw list is refused."""
     document = _record_document(_rows([0.1, 0.2, 0.3]))
@@ -241,6 +251,19 @@ def test_measure_draws_refuses_a_checkout_that_changed(monkeypatch: pytest.Monke
     monkeypatch.setattr(sim_sweep_runner, '_navigate_draw', _fake_navigate)
     states = iter([('a', False), ('b', False)])
     monkeypatch.setattr(sim_sweep_runner, 'git_state', lambda: next(states))
+    root = Path(__file__).parents[3] / 'tests' / 'integration' / 'sim_sweeps'
+    with pytest.raises(ValueError, match='checkout changed'):
+        sim_sweep_runner.measure_draws([root / 'disc_offset_fine.yaml'], workers=1)
+
+
+def test_measure_draws_refuses_tracked_contents_that_changed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A tracked file edited in an already dirty checkout makes the record mislabeled."""
+    monkeypatch.setattr(sim_sweep_runner, '_navigate_draw', _fake_navigate)
+    monkeypatch.setattr(sim_sweep_runner, 'git_state', lambda: ('a', True))
+    digests = iter(['one', 'two'])
+    monkeypatch.setattr(sim_sweep_runner, 'diff_digest', lambda: next(digests))
     root = Path(__file__).parents[3] / 'tests' / 'integration' / 'sim_sweeps'
     with pytest.raises(ValueError, match='checkout changed'):
         sim_sweep_runner.measure_draws([root / 'disc_offset_fine.yaml'], workers=1)

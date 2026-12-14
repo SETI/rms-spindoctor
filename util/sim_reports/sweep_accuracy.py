@@ -31,6 +31,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from filecache import FCPath
 from tests.integration.checkout_guard import require_checkout_package
 from tests.integration.sim_sweep import SWEEP_DRAWS, SweepBound, SweepExpected
 
@@ -99,11 +100,11 @@ def _valid_error(error: object) -> bool:
     return math.isfinite(error) and error >= 0
 
 
-def load_record(path: Path) -> SweepRecord:
+def load_record(path: str | Path | FCPath) -> SweepRecord:
     """Read a sweep draw record and check that it covers the standard draws.
 
     Parameters:
-        path: The JSON record written by the sweep runner.
+        path: The JSON record written by the sweep runner, as a local path or a URL.
 
     Returns:
         The parsed record.
@@ -112,6 +113,7 @@ def load_record(path: Path) -> SweepRecord:
         ValueError: If the format version or the draw list differs from the current
             one, or a sweep does not hold one row of errors per draw.
     """
+    path = FCPath(path)
     raw = json.loads(path.read_text())
     if raw.get('format') != RECORD_FORMAT:
         raise ValueError(f'{path}: record format {raw.get("format")!r}, expected {RECORD_FORMAT}')
@@ -335,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description='Compute per-sweep error statistics and bounds from a sweep draw record.'
     )
-    parser.add_argument('record', type=Path, help='the JSON record from sim_sweep_runner --draws')
+    parser.add_argument('record', type=FCPath, help='the JSON record from sim_sweep_runner --draws')
     parser.add_argument(
         '--margin-floor-px',
         type=float,

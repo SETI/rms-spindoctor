@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from filecache import FCPath
 from tests.integration.checkout_guard import require_checkout_package
 from tests.integration.sim_expected import navigate_scene
 from tests.integration.sim_scene_checks import SCENES_ROOT, expects_success, has_known_error
@@ -48,7 +49,7 @@ from tests.integration.sim_truth import (
     offset_error_px,
     validation_scene_paths,
 )
-from util.sim_reports.sim_sweep_runner import git_state
+from util.sim_reports.sim_sweep_runner import diff_digest, git_state
 from util.sim_reports.sweep_accuracy import format_value, rst_table
 
 from spindoctor.nav_orchestrator.nav_result import NavResult
@@ -243,7 +244,11 @@ def build_record(
     Returns:
         The record: format version, commit, dirty flag, the draw list, and each scene's
         measurements.
+
+    Raises:
+        ValueError: If the checkout changed during the measurement.
     """
+    state = (git_state(), diff_digest())
     tasks = [(path, index) for path in paths for index in range(len(draws))]
     task_function = functools.partial(_measure_task, navigate=navigate)
     if workers > 1:
@@ -265,7 +270,9 @@ def build_record(
             'excluded_reason': exclusion_reason(scene),
             **{key: [row[key] for row in rows] for key in ('error_px', 'sigma', 'status', 'tier')},
         }
-    commit, dirty = git_state()
+    if (git_state(), diff_digest()) != state:
+        raise ValueError('the checkout changed during the measurement; run it again')
+    commit, dirty = state[0]
     return {
         'format': RECORD_FORMAT,
         'commit': commit,
@@ -275,11 +282,11 @@ def build_record(
     }
 
 
-def load_record(path: Path) -> ValidationRecord:
+def load_record(path: str | Path | FCPath) -> ValidationRecord:
     """Read a validation record and check its layout.
 
     Parameters:
-        path: The JSON record written by the ``record`` subcommand.
+        path: The JSON record written by the ``record`` subcommand, as a local path or a URL.
 
     Returns:
         The parsed record.
@@ -288,6 +295,7 @@ def load_record(path: Path) -> ValidationRecord:
         ValueError: If the format version differs from the current one, the draws are not
             a leading part of ``SWEEP_DRAWS``, or a scene lacks one entry per draw.
     """
+    path = FCPath(path)
     raw = json.loads(path.read_text())
     if raw.get('format') != RECORD_FORMAT:
         raise ValueError(f'{path}: record format {raw.get("format")!r}, expected {RECORD_FORMAT}')
@@ -445,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0] if __doc__ else None)
     commands = parser.add_subparsers(dest='command', required=True)
     record_parser = commands.add_parser('record', help='navigate the validation scenes')
-    record_parser.add_argument('out', type=Path, help='the JSON record to write')
+    record_parser.add_argument('out', type=FCPath, help='the JSON record to write')
     record_parser.add_argument('--workers', type=int, default=1, help='processes to use')
     record_parser.add_argument(
         '--only', nargs='*', metavar='NAME', default=None, help='restrict to these scenes'
@@ -458,7 +466,7 @@ def main(argv: list[str] | None = None) -> int:
         help='navigate only the first N of the 24 draws',
     )
     table_parser = commands.add_parser('table', help='print the per-camera tables')
-    table_parser.add_argument('record', type=Path, help='the JSON record from the record command')
+    table_parser.add_argument('record', type=FCPath, help='the JSON record from the record command')
     args = parser.parse_args(argv)
     if args.command == 'table':
         print(all_tables(load_record(args.record)))
