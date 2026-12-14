@@ -198,7 +198,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``931d2e25`` on 2026-12-13. A separate tool
+The current record was made at commit ``f9a1f93a`` on 2026-12-14. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -212,7 +212,7 @@ the navigator's own outputs, and tuning the image side until the
 navigator's diagnostics agree would re-admit circularity through parameter
 fitting.
 
-Cohort support (2026-12-13 record, 75 frames).  A label counts the frames that
+Cohort support (2026-12-14 record, 75 frames).  A label counts the frames that
 contribute to the figure of merit on each side, real and simulated, and the
 smaller count sets it: *unsupported* below 2 frames, *limited* for 2 to 7, and
 *supported* for 8 or more.
@@ -366,7 +366,7 @@ rendered frames match the real Cassini cohort on FOMs 1-6.  The instrument
 entries under ``sim/instruments/configs/`` state each tuned value, with its
 tuning date and cohort statistics in the comment beside it.  This table records
 the headline divergences before that pass and in the current record
-(2026-12-13; normalized W1; smaller is better, ~1 means displaced by one
+(2026-12-14; normalized W1; smaller is better, ~1 means displaced by one
 real IQR):
 
 .. list-table::
@@ -398,16 +398,16 @@ real IQR):
      - 15700
      - 34128
    * - star EE50 (FOM 2)
-     - 0.87 px
+     - 0.80 px
      - 1.09
      - 0.87
-     - 58
+     - 57
      - 45
    * - star EE80 (FOM 2)
-     - 1.67 px
+     - 1.66 px
      - 1.28
-     - 0.22
-     - 58
+     - 0.35
+     - 57
      - 45
    * - limb rise width, co-populated strata (FOM 3)
      - 2.59 px
@@ -491,7 +491,7 @@ real IQR):
    like-for-like "before" number cannot be reconstructed for the
    pre-tuning model, so the cell is blank.
 
-The FOM 3 strata behind the pooled number (2026-12-13; p = phase bin
+The FOM 3 strata behind the pooled number (2026-12-14; p = phase bin
 < 60 / 60-120 / > 120 deg, r = diameter bin < 100 / 100-400 / > 400 px):
 
 .. list-table::
@@ -752,12 +752,12 @@ twins fit 0.98 and 0.97.
 
 The headline reading: each matched star frame now holds the catalog stars
 of its real frame's field, and the simulated star cutouts number 45, from 14
-of the matched frames, against 58 real cutouts from 13 frames.  The record
+of the matched frames, against 57 real cutouts from 12 frames.  The record
 before (2026-11-07) had 32 simulated cutouts, drawn from a made-up magnitude
 ladder.  The simulator draws NAC stars fainter than real stars of the same
 catalog magnitude.  The record rates FOM 2 as supported on the NAC.  On those 45
-cutouts the simulated EE50 and EE80 medians are 0.82 and 1.72 px, against 0.87
-and 1.67 px real (W1/IQR 0.87 and 0.22).  The kernel is the tuned one.  The isolated
+cutouts the simulated EE50 and EE80 medians are 0.84 and 1.88 px, against 0.80
+and 1.66 px real (W1/IQR 0.87 and 0.35).  The kernel is the tuned one.  The isolated
 stationary artifact rate is 3.3e-6 of pixels real, with a spread of 1.4e-6, against
 2.7e-6 simulated, with hot pixels recurring at fixed detector positions on both
 sides.  This comparison counts a spike only where no other spike of its frame lies
@@ -780,10 +780,10 @@ simulated median above the real one (2.3e-4 vs 2.0e-4 I/F).  Only patches on dar
 downlink format remains (the table's first footnote).  The record doesn't
 separate the causes of the differences in limb width.  Limb content may
 contribute (real topography, the smooth law's approximation), and so may
-the rendered PSF: the simulated star cutouts are narrower than the
-real ones at EE50 and wider at EE80.  The curve *shapes* agree
+the rendered PSF: the simulated star cutouts are wider than the
+real ones at both EE50 and EE80.  The curve *shapes* agree
 closer than the scalar samples: the density-W1 of the frame-averaged
-curves is 0.05 for the sky power spectrum, 0.14 for the star radial
+curves is 0.05 for the sky power spectrum, 0.10 for the star radial
 profile, 0.09 for the limb profile, and 0.09 for the ring radial profile
 (axis units over the real IQR; ``curve_divergences`` in the summary).
 The sky power spectrum's distance fell from 0.29 in the 2026-11-07
@@ -847,9 +847,9 @@ The other instruments
 ---------------------
 
 **Cassini WAC** (4 frames, limited).  The cohort's two star frames give
-10 usable real star cutouts that pin the tuned WAC kernel: cohort
-EE50/EE80 = 1.31/2.08 px against simulated 1.07/1.98 px over 10 cutouts,
-normalized W1 0.58 and 0.57 (from 1.32 and 3.16 before tuning).  The
+9 usable real star cutouts that pin the tuned WAC kernel: cohort
+EE50/EE80 = 1.03/1.73 px against simulated 1.07/1.98 px over 9 real and 10 simulated cutouts,
+normalized W1 0.46 and 0.70 (from 1.32 and 3.16 before tuning).  The
 matched scenes render each frame's own filter, gain state, and downlink
 table and the calibration residual (see the calibrated-product known
 gap).  Two of the four frame pairs, the 12-bit ones, are compared.  Pooled,
@@ -938,8 +938,8 @@ star fields, and the matched frames render through the 4x4 readout mode,
 where the catalog's native kernel is rescaled to binned pixels.  Each
 matched frame holds its field's catalog stars, and the two sides give 16
 star cutouts each.  The simulated stars are narrower than the real ones
-at both radii (EE50 0.39 sim vs 0.59 px real, EE80 0.67 vs 1.23 px;
-normalized W1 1.5 and 1.6), and the wing falls further short: the real
+at both radii (EE50 0.40 sim vs 0.57 px real, EE80 0.65 vs 1.14 px;
+normalized W1 2.7 and 0.68), and the wing falls further short: the real
 profile carries far more energy between the two radii than the kernel's
 interim 1.2% wing allows, the signature the NAC kernel showed before its
 wing was tuned.  The frames' bright tail is short by the same mechanism
@@ -956,7 +956,7 @@ For a handful of matched pairs per instrument (at most three: one star
 field, one limb frame, one ring frame) the full navigator ran on both the
 real frame and its matched simulated frame; the per-technique diagnostics
 are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
-2026-12-13 pairs:
+2026-12-14 pairs:
 
 - Star-field pairs behave comparably where both sides lock:
   ``StarFieldFromCatalogNav`` reports 0.95 confidence on both sides of the
