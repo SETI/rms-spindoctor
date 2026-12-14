@@ -97,6 +97,30 @@ def test_scene_sun_for_an_elevation_reaches_it() -> None:
     assert sun.elevation_deg == pytest.approx(-10.5, abs=1e-9)
 
 
+def test_a_sun_20_degrees_up_shadows_one_stretch_of_the_a_rings_middle_radius() -> None:
+    """Saturn's shadow covers about 40 degrees of the A ring's middle radius, on the far side.
+
+    The Sun stands 20 degrees above the ring plane at an 8 degree phase angle from a view 28
+    degrees above it.  The shadow lies on the side of the planet away from the Sun.  The
+    ring longitudes toward the Sun and toward the observer stay lit.
+    """
+    sun = ring_sun(
+        sun_direction(illumination_angle_deg=160.0, phase_angle_deg=8.0),
+        ring_frame(RingProjection(28.0, 20.0)),
+    )
+    longitudes = np.radians(np.arange(0.0, 360.0, 1.0))
+    shaded = (
+        planet_shadow_function(
+            np.full_like(longitudes, 129410.0), longitudes, sun=sun, planet=_SPHERE
+        )
+        < 0.0
+    )
+    anti_sun = np.degrees(sun.longitude) + 180.0
+    away = np.abs((np.degrees(longitudes) - anti_sun + 180.0) % 360.0 - 180.0)
+    assert int(shaded.sum()) == pytest.approx(40, abs=2)
+    assert bool(np.all(away[shaded] < 21.0))
+
+
 def test_scene_sun_beyond_the_largest_phase_keeps_the_elevation() -> None:
     """A phase angle past 180 less both opening angles drops to it, at the elevation.
 

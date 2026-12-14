@@ -20,11 +20,10 @@ detector:
 # way, so RingEdgeNav constrains both axes and the roll (a rank-2 fit), and an ellipse turned
 # about its own center is a different curve, so the roll is observable.  The Sun stands 20 deg
 # above the ring plane at an 8 deg phase angle, the smallest phase angle that reaches a 20 deg
-# elevation from a 28 deg view.  At this Sun the renderer puts Saturn's shadow on the A ring
-# darkens the A ring's middle radius over two stretches, about 70 degrees of ring longitude
-# on the far side and 75 degrees on the near side.  The production ring model hides the edge
-# points that lie in shadow, and the ring-edge fit runs on the rest.  Saturn's limb is also in
-# the frame.
+# elevation from a 28 deg view.  At this Sun Saturn's shadow falls on the far side of the A ring
+# only, over about 40 degrees of ring longitude at the ring's middle radius.  The near side
+# stays lit.  The production ring model hides the edge points that lie in shadow.  The
+# ring-edge fit runs on the rest.  Saturn's limb is also in the frame.
 bodies:
 - name: SATURN
   center_v: 290.0
