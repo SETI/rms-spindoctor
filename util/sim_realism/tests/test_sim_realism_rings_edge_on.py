@@ -172,6 +172,20 @@ def test_measure_line_on_a_tilted_ridge_recovers_z() -> None:
     assert bins[len(bins) // 2].stats.z_km == pytest.approx(_Z_KM, rel=0.03)
 
 
+def test_measure_line_keeps_a_single_complete_bin() -> None:
+    """A line of exactly one bin width, ending at its last coordinate, gives that bin."""
+    image, geometry = _ridge_image(0.0)
+    short = dataclasses.replace(geometry, s_range=(0.0, 7.0))
+    assert len(measure_line(image, short)) == 1
+
+
+def test_measure_line_keeps_every_complete_bin() -> None:
+    """A line of two bin widths gives both bins, and no incomplete third one."""
+    image, geometry = _ridge_image(0.0)
+    short = dataclasses.replace(geometry, s_range=(0.0, 15.0))
+    assert len(measure_line(image, short)) == 2
+
+
 def test_measure_line_radius_grows_along_the_line() -> None:
     """The bins are in order along the line.  Their radii follow the geometry."""
     image, geometry = _ridge_image(0.0)
@@ -231,6 +245,31 @@ def test_summarize_bins_counts_bins_by_ring() -> None:
     """Each used bin is counted for its nearest ring."""
     bins = [_bin(100000.0, 0.1), _bin(101000.0, 0.1), _bin(130000.0, 0.1)]
     assert summarize_bins(bins).bins_by_feature == {'B_RING': 2, 'A_RING': 1}
+
+
+def test_summarize_bins_keeps_bins_of_unknown_radius() -> None:
+    """Bins whose radius is unknown stay in the medians."""
+    summary = summarize_bins([_bin(math.nan, 0.1), _bin(math.nan, 0.3)])
+    assert summary.peak == pytest.approx(0.2)
+
+
+def test_summarize_bins_marks_an_unknown_radius_range() -> None:
+    """When no bin has a radius, the radius range is NaN twice."""
+    summary = summarize_bins([_bin(math.nan, 0.1), _bin(math.nan, 0.3)])
+    assert all(math.isnan(r) for r in summary.radius_range_km)
+
+
+def test_summarize_bins_gives_no_ring_to_a_brightest_bin_of_unknown_radius() -> None:
+    """A brightest bin without a radius has the empty ring name and a NaN distance."""
+    summary = summarize_bins([_bin(100000.0, 0.1), _bin(math.nan, 0.9)])
+    assert summary.peak_feature == ''
+    assert math.isnan(summary.peak_feature_offset_km)
+
+
+def test_summarize_bins_keeps_a_bin_with_zero_wing_noise() -> None:
+    """A bin with a positive peak over wings of zero noise passes the signal-to-noise cut."""
+    summary = summarize_bins([_bin(100000.0, 0.1, noise=0.0)], min_snr=5.0)
+    assert summary.n_used == 1
 
 
 def test_summarize_bins_refuses_an_empty_line() -> None:
@@ -355,15 +394,20 @@ def test_build_scene_gives_saturn_its_published_geometric_albedo() -> None:
 def test_build_scene_keeps_a_near_ring_center() -> None:
     """The center of a Saturn that is in view is the ring center."""
     scene = build_scene(_frame(saturn_uv=(-500.0, -2200.0), radius_in_frame_km=(60000.0, 88000.0)))
-    assert scene['ring_system']['geometry']['center_u'] == -500.0
+    geometry = scene['ring_system']['geometry']
+    assert geometry['center_u'] == -500.0
+    assert geometry['center_v'] == -2200.0
 
 
 def test_build_scene_anchors_a_far_ring_center_on_the_line() -> None:
     """The center of a Saturn out of view is replaced by one that puts the anchor at its radius."""
     scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(90900.0, 93800.0)))
     line = scene_line(scene)
-    s = (300.0 - line.center_uv[0]) / line.direction_uv[0]
-    assert line.radius_of_s(s) == pytest.approx(91500.0, rel=1e-3)
+    to_anchor = (300.0 - line.center_uv[0], 400.0 - line.center_uv[1])
+    along = to_anchor[0] * line.direction_uv[0] + to_anchor[1] * line.direction_uv[1]
+    across = to_anchor[0] * line.direction_uv[1] - to_anchor[1] * line.direction_uv[0]
+    assert across == pytest.approx(0.0, abs=1e-6)
+    assert line.radius_of_s(along) == pytest.approx(91500.0, rel=1e-3)
 
 
 def test_scene_line_radius_counts_from_the_ring_center() -> None:

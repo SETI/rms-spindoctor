@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from filecache import FCPath
 from util.sim_realism.sim_realism_rings_edge_on_heldout import (
     PER_BIN,
     SEQUENCE_GAP_S,
@@ -205,4 +206,4 @@ def test_held_out_ids_read_the_recorded_frames(tmp_path: Path) -> None:
     """The held-out IDs come from the search record, in its order."""
     path = tmp_path / 'held.json'
     path.write_text(json.dumps({'held_out': [{'frame_id': 'N1_1'}, {'frame_id': 'W2_1'}]}))
-    assert held_out_ids(path) == ['N1_1', 'W2_1']
+    assert held_out_ids(FCPath(path)) == ['N1_1', 'W2_1']

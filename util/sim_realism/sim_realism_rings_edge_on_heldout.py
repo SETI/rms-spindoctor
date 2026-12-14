@@ -72,7 +72,7 @@ _FIRST_VOLUME = 2001
 _LAST_VOLUME = 2116
 _READS_IN_FLIGHT = 4
 _METADATA = 'metadata/COISS_2xxx'
-_RESULTS_ROOT = Path(__file__).parent / 'realism_results'
+_RESULTS_ROOT = FCPath(Path(__file__).parent) / 'realism_results'
 DEFAULT_RECORD = _RESULTS_ROOT / 'rings_edge_on_heldout.json'
 _COLUMNS = (
     'FILE_SPECIFICATION_NAME',
@@ -255,7 +255,7 @@ def select_held_out(candidates: list[Candidate], excluded: Sequence[str]) -> lis
     return chosen
 
 
-def held_out_ids(path: Path = DEFAULT_RECORD) -> list[str]:
+def held_out_ids(path: FCPath = DEFAULT_RECORD) -> list[str]:
     """Return the image IDs of the held-out frames that a search recorded.
 
     Parameters:
@@ -341,7 +341,7 @@ def ratio_tables(record: dict[str, Any]) -> str:
 def main() -> None:
     """Search the geometry tables and write the held-out record."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--out', type=Path, default=DEFAULT_RECORD, help='where to write')
+    parser.add_argument('--out', type=FCPath, default=DEFAULT_RECORD, help='where to write')
     args = parser.parse_args()
     # Imported here, since the tool imports this module and loads the SPICE and OOPS stack.
     from util.sim_realism.sim_realism_rings_edge_on import FRAME_IDS
@@ -371,8 +371,8 @@ def main() -> None:
             for lit in (True, False)
         },
     }
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + '\n')
+    with args.out.open('w') as out:
+        out.write(json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + '\n')
     print(json.dumps({k: v for k, v in record.items() if k != 'held_out'}, indent=1))
     for c in held_out:
         print(c)

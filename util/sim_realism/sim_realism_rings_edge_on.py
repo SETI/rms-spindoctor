@@ -148,7 +148,7 @@ _SATURN_GEOMETRIC_ALBEDO = 0.499
 # calibrations of each frame.  They differ by several percent in I/F.
 _CALIBRATED_RELEASE = 'COISS_2xxx_v2'
 
-_RESULTS_ROOT = Path(__file__).parent / 'realism_results'
+_RESULTS_ROOT = FCPath(Path(__file__).parent) / 'realism_results'
 DEFAULT_RECORD = _RESULTS_ROOT / 'rings_edge_on.json'
 
 
@@ -215,15 +215,18 @@ class LineSummary:
     Parameters:
         n_bins: How many bins along the line gave a measurement.
         n_used: How many of them are in the medians.
-        radius_range_km: The smallest and largest ring-plane radius of the used bins.
+        radius_range_km: The smallest and largest ring-plane radius of the used bins whose
+            radius is known, or NaN twice when none is known.
         peak: The median peak, in I/F.
         fwhm_px: The median FWHM, in pixels.
         fwhm_km: The median FWHM, in km.
         z_km: The median ``Z``, in km.
         offset_px: The median position of the peak across the line, in pixels.
-        peak_radius_km: The radius of the used bin with the largest peak.
-        peak_feature: The catalog ring nearest that radius.
-        peak_feature_offset_km: The distance from that ring's edges, 0 inside the ring.
+        peak_radius_km: The radius of the used bin with the largest peak, or NaN.
+        peak_feature: The catalog ring nearest that radius, or the empty string when the
+            radius is NaN.
+        peak_feature_offset_km: The distance from that ring's edges, 0 inside the ring, or
+            NaN when the radius is NaN.
         bins_by_feature: How many used bins fall nearest each catalog ring.
     """
 
@@ -365,7 +368,9 @@ def measure_line(image: NDArrayFloatType, geometry: LineGeometry) -> list[BinSta
     offsets = np.arange(-WING_PX, WING_PX + 1, dtype=float)
     width = max(_MIN_BIN_WIDTH_PX, int((last - first) // _BINS_ALONG_LINE))
     bins = []
-    for start in np.arange(first, last - width + 1, width):
+    # ``last`` is the last whole coordinate inside the frame, so a bin that starts at
+    # ``last - width + 1`` is complete.
+    for start in np.arange(first, last - width + 2, width):
         columns = [
             _column(image, geometry, float(s), offsets)
             for s in range(int(start), int(start) + width)
@@ -396,7 +401,8 @@ def summarize_bins(
             every bin when none is inside it.
 
     Returns:
-        The summary.  Its medians are NaN-aware.
+        The summary.  Its medians are NaN-aware.  A bin whose radius is unknown stays in
+        the medians unless ``min_snr`` is given.
 
     Raises:
         ValueError: When no bin is left.
@@ -406,8 +412,8 @@ def summarize_bins(
         used = [
             b
             for b in used
-            if b.stats.noise > 0
-            and b.stats.peak / b.stats.noise > min_snr
+            if math.isfinite(b.stats.noise)
+            and b.stats.peak > min_snr * b.stats.noise
             and math.isfinite(b.radius_km)
         ]
     if radius_range_km is not None:
@@ -421,7 +427,11 @@ def summarize_bins(
 
     radii = [b.radius_km for b in used if math.isfinite(b.radius_km)]
     brightest = max(used, key=lambda b: b.stats.peak)
-    feature, gap = ring_feature_at(brightest.radius_km)
+    # A bin whose radius is unknown keeps its measurement.  Its ring is then the empty name
+    # and its distance from the ring is NaN.
+    feature, gap = ('', math.nan)
+    if math.isfinite(brightest.radius_km):
+        feature, gap = ring_feature_at(brightest.radius_km)
     tally: dict[str, int] = {}
     for radius in radii:
         name = ring_feature_at(radius)[0]
@@ -429,7 +439,7 @@ def summarize_bins(
     return LineSummary(
         n_bins=len(bins),
         n_used=len(used),
-        radius_range_km=(min(radii), max(radii)),
+        radius_range_km=(min(radii), max(radii)) if radii else (math.nan, math.nan),
         peak=median([b.stats.peak for b in used]),
         fwhm_px=median([b.stats.fwhm_px for b in used]),
         fwhm_km=median([b.stats.fwhm_km for b in used]),
@@ -486,7 +496,7 @@ class RealFrame:
     filter_name: str | None
 
 
-def _find_calibrated(frame_id: str) -> str:
+def _find_calibrated(frame_id: str) -> FCPath:
     """Return the path of a frame's calibrated product in the PDS3 holdings.
 
     The holdings hold each volume's frames in directories named for the first and last
@@ -510,7 +520,7 @@ def _find_calibrated(frame_id: str) -> str:
         if first.isdigit() and last.isdigit() and int(first) <= count <= int(last):
             product = directory / f'{frame_id}_CALIB.IMG'
             if product.exists():
-                return product.as_posix()
+                return product
     raise FileNotFoundError(f'no calibrated product of {frame_id} under PDS3_HOLDINGS_DIR')
 
 
@@ -937,7 +947,7 @@ def main() -> None:
     """Measure the six frames and the held-out frames, and write the record."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        '--out', type=Path, default=DEFAULT_RECORD, help='where to write the record'
+        '--out', type=FCPath, default=DEFAULT_RECORD, help='where to write the record'
     )
     parser.add_argument(
         '--table', action='store_true', help='print the record as developer-guide tables'
@@ -973,8 +983,8 @@ def main() -> None:
         'band': _finite(held_out_band(sets['held_out_frames'])),
         **sets,
     }
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + '\n')
+    with args.out.open('w') as out:
+        out.write(json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + '\n')
 
 
 if __name__ == '__main__':
