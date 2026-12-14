@@ -15,6 +15,7 @@ from util.sim_realism.filter_photometry import (
     locate_offset,
     summarize_by_filter,
 )
+from util.sim_realism.sim_realism_filter_survey import _FILTER_PATTERN, _pick_moons
 
 
 def _sphere(
@@ -186,3 +187,32 @@ def test_edge_image_peaks_at_a_step() -> None:
     image[:, 20:] = 1.0
     edges = edge_image(image)
     assert int(np.argmax(edges[20])) in (19, 20)
+
+
+def _moon_frames(counts: dict[str, int]) -> list[dict[str, object]]:
+    """Moon frames of one filter, with the given number of frames for each body."""
+    return [
+        {'target': body, 'phase_deg': 10.0 + 5.0 * i, 'image_id': f'{body}{i}'}
+        for body, count in counts.items()
+        for i in range(count)
+    ]
+
+
+def test_pick_moons_gives_unused_slots_to_the_other_bodies() -> None:
+    """A body with one frame leaves its slots to a body with many, up to the count."""
+    picked = _pick_moons(_moon_frames({'A': 1, 'B': 10}), 6)
+    assert len(picked) == 6
+    assert sum(1 for x in picked if x['target'] == 'A') == 1
+
+
+def test_pick_moons_takes_every_frame_when_there_are_too_few() -> None:
+    """Fewer frames than the count are all picked."""
+    assert len(_pick_moons(_moon_frames({'A': 1, 'B': 2}), 6)) == 3
+
+
+def test_filter_pattern_reads_filter_names_of_any_length() -> None:
+    """The polarizer filters, whose names are two and four characters, are read."""
+    line = '"COISS_2001 ","OFF ",  14.8,"P0  ","P120",  -0.4,"ISSNA","FULL"'
+    match = _FILTER_PATTERN.search(line)
+    assert match is not None
+    assert (match.group(1), match.group(2)) == ('P0', 'P120')

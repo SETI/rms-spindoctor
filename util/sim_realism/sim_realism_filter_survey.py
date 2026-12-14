@@ -133,10 +133,10 @@ _VOLUMES = [('COISS_1xxx', n) for n in range(1001, 1010)] + [
     ('COISS_2xxx', n) for n in range(2001, 2117)
 ]
 
-_FILTER_PATTERN = re.compile(r'"(\w{3})\s*","(\w{3})\s*".*?"(ISS[NW]A)\s*","(\w+)\s*"')
+_FILTER_PATTERN = re.compile(r'"(\w{2,5})\s*","(\w{2,5})\s*".*?"(ISS[NW]A)\s*","(\w+)\s*"')
 
 
-def _columns(label: Path) -> list[str]:
+def _columns(label: FCPath) -> list[str]:
     """The column names of a PDS3 table, in order."""
     return re.findall(r'^\s+NAME\s+=\s+(\S+)', label.read_text(), re.M)
 
@@ -147,7 +147,7 @@ def _frame_id(spec: str) -> str:
     return name.replace('.LBL', '').replace('.IMG', '').strip()
 
 
-def _summary_candidates(directory: Path, volume: str) -> dict[str, dict[str, Any]]:
+def _summary_candidates(directory: FCPath, volume: str) -> dict[str, dict[str, Any]]:
     """The frames of one volume whose summary tables say they suit the survey."""
     found: dict[str, dict[str, Any]] = {}
     for kind in ('moon', 'saturn', 'jupiter'):
@@ -155,7 +155,7 @@ def _summary_candidates(directory: Path, volume: str) -> dict[str, dict[str, Any
         if not label.exists():
             continue
         names = _columns(label)
-        with (directory / f'{volume}_{kind}_summary.tab').open() as stream:
+        with (directory / f'{volume}_{kind}_summary.tab').open('r') as stream:
             for row in csv.reader(stream):
                 entry = dict(zip(names, (cell.strip() for cell in row), strict=False))
                 target = entry['TARGET_NAME']
@@ -196,25 +196,30 @@ def _spread(items: Sequence[Mapping[str, Any]], count: int) -> list[Mapping[str,
 
 
 def _pick_moons(items: list[dict[str, Any]], count: int) -> list[dict[str, Any]]:
-    """Pick moon frames of one filter, taking the moons in turn and spreading phase."""
+    """Pick moon frames of one filter, taking the moons in turn and spreading phase.
+
+    A moon with fewer frames than its turn's share gives them all, and the slots it leaves
+    go to the moons that still have frames, until ``count`` frames are picked or none are
+    left.
+    """
     by_body: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for item in sorted(items, key=lambda x: x['phase_deg']):
         by_body[item['target']].append(item)
-    chosen: list[dict[str, Any]] = []
-    depth = 0
-    while len(chosen) < count and any(len(v) > depth for v in by_body.values()):
-        for body in sorted(by_body):
-            group = by_body[body]
-            if len(chosen) < count and len(group) > depth:
-                width = max(1, -(-count // len(by_body)))
-                picks = [dict(x) for x in _spread(group, width)]
-                if depth < len(picks) and picks[depth] not in chosen:
-                    chosen.append(picks[depth])
-        depth += 1
-    return chosen
+    quota = dict.fromkeys(by_body, 0)
+    remaining = count
+    while remaining > 0:
+        open_bodies = [b for b in sorted(by_body) if quota[b] < len(by_body[b])]
+        if not open_bodies:
+            break
+        share, extra = divmod(remaining, len(open_bodies))
+        for index, body in enumerate(open_bodies):
+            take = min(share + (1 if index < extra else 0), len(by_body[body]) - quota[body])
+            quota[body] += take
+            remaining -= take
+    return [dict(x) for body in sorted(by_body) for x in _spread(by_body[body], quota[body])]
 
 
-def select_frames(metadata_root: Path) -> dict[str, list[dict[str, Any]]]:
+def select_frames(metadata_root: str | Path | FCPath) -> dict[str, list[dict[str, Any]]]:
     """Select the survey's frames from the holdings' summary tables and indexes.
 
     Parameters:
@@ -224,16 +229,17 @@ def select_frames(metadata_root: Path) -> dict[str, list[dict[str, Any]]]:
         The frames, in ``'moons'`` and ``'planets'``.  Each is a mapping of the image ID,
         volume, product path, camera, filter, target, size, and phase.
     """
+    root = FCPath(metadata_root)
     candidates: list[dict[str, Any]] = []
     for group, number in _VOLUMES:
         volume = f'COISS_{number}'
-        directory = metadata_root / group / volume
-        if not directory.is_dir():
+        directory = root / group / volume
+        if not directory.exists():
             continue
         found = _summary_candidates(directory, volume)
         if not found:
             continue
-        with (directory / f'{volume}_index.tab').open() as stream:
+        with (directory / f'{volume}_index.tab').open('r') as stream:
             for line in stream:
                 match = _FILTER_PATTERN.search(line)
                 cells = line.split(',', 10)
@@ -568,7 +574,7 @@ def main() -> None:
     args = parser.parse_args()
     frames_path = args.results_dir / FRAMES_NAME
     if args.step == 'select':
-        metadata = Path(os.environ['PDS3_HOLDINGS_DIR']) / 'metadata'
+        metadata = FCPath(os.environ['PDS3_HOLDINGS_DIR']) / 'metadata'
         chosen = select_frames(metadata)
         cohort = _cohort_frames()
         known = {item['image_id'] for item in cohort}
