@@ -11,36 +11,69 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# A centered, face-on (B = 90) ring_system ringlet whose inner and outer
-# edges are well-curved circular arcs.  The navigable feature's catalog
-# orbit reaches the navigator through nav_params; the simulated ring model
-# emits one RING_EDGE per edge -- a per-vertex polyline with outward radial
-# normals -- which RingEdgeNav fits against the image-edge distance
-# transform.  Two curved arcs constrain the offset in both axes, so the
-# planted offset is recovered.  tau = 2 renders the band at an I/F near 0.16
-# through the single-scattering photometry (the closed-form
-# saturation limit for the default albedo is ~0.166), which through CL1+CL2 for
-# 0.38 s reads about 3,000 DN, far above the 0.4 DN read noise.  Recovery is asserted on the RingEdgeNav per-technique
-# result; the fused ensemble outcome is pinned by the scene baseline.
-bodies: []
+# Saturn and its rings face-on (B = 90) in one NAC frame at 1,300 km/px (range 216,666,667 km).
+# The planet is centered and 46.4 px in equatorial radius (60,268 km, from the body-shape
+# table).  The rings stand at their real radii.  The C ring runs from 74,490 to 91,980 km and
+# the B ring from 91,980 to 117,569 km, both drawn and neither navigable.  The A ring runs from
+# the cataloged inner edge, 122,050 km, to the outer edge of the cataloged outer ringlet,
+# 136,770 km.  The Cassini Division between the B and A rings is empty.  The C and B ring
+# bounds are the annuli of the star model's ring_occlusion_radii_km, and the others are read
+# from the ring catalog, so no radius is typed.
+# The A ring is the navigable ringlet.  It is the broadest ringlet with both edges in the
+# catalog, so its two edges are whole circles 93.9 and 105.2 px in radius, 11.3 px apart.  The
+# planted offset is recovered from these two curved arcs in both axes through the production
+# ring model.  Saturn's limb is also in the frame, so the body techniques join the fused
+# answer.  tau = 2 renders the A ring at an I/F near 0.16 through the single-scattering
+# photometry (the closed-form saturation limit for the default albedo is ~0.166), which
+# through CL1+CL2 for 0.38 s reads about 3,000 DN, far above the 0.4 DN read noise.  Saturn's
+# disc reads at the 4,095 DN ceiling.  Recovery is asserted on the RingEdgeNav per-technique
+# result.  The fused ensemble outcome is pinned by the scene baseline.
+bodies:
+- name: SATURN
+  center_v: 110.0
+  center_u: 110.0
+  semi_a_px: 41.818
+  semi_b_px: 46.36
+  semi_c_px: 46.36
+  sub_observer_lat_deg: 90.0
+  rotation_z: 180.0
+  range_km: 216666667.0
 ring_system:
+  planet: SATURN
+  range_km: 216666667.0
   geometry:
     center_v: 110.0
     center_u: 110.0
     opening_deg_obs: 90.0
     node_deg: 0.0
   features:
-    - name: SATURN
-      kind: ringlet
-      tau: 2.0
-      width_px: 25.0
-      navigable: true
-      orbit: {a_px: 60.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+  - name: C_RING
+    kind: ringlet
+    tau: 0.1
+    navigable: false
+    width_km: 17490.0
+    orbit:
+      a_km: 74490.0
+  - name: B_RING
+    kind: ringlet
+    tau: 2.0
+    navigable: false
+    width_km: 25589.41
+    orbit:
+      a_km: 91980.0
+  - name: A_RING
+    kind: ringlet
+    tau: 2.0
+    navigable: true
+    width_km: 14720.013
+    orbit:
+      a_km: 122050.077
 artifacts:
   instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
+# The bands below are re-measured with this scene's baseline.
 expected:
   status: success
   techniques:

@@ -79,11 +79,23 @@ expected:
       known_error: {smallest: 5.277, largest: 5.282, margin: 0.05, low: 5.227, high: 5.332}
 artifacts:
   instrument_defaults: true
-bodies: []
+# Saturn is the ring system's planet, at the ring center and 30,134 px in equatorial radius.
+# Its limb and its shadow lie outside the frame.
+bodies:
+- name: SATURN
+  center_v: 7354.162
+  center_u: -42729.71
+  semi_a_px: 27182.027
+  semi_b_px: 30134.03
+  semi_c_px: 30134.03
+  sub_observer_lat_deg: 14.0
+  rotation_z: 171.0
+  range_km: 333330.0
 sun:
   illumination_angle: 66.449068
   phase_angle: 40.0
 ring_system:
+  planet: SATURN
   # The range of the modeled frame: its scale of 2 km/px over the NAC's
   # plate scale of 6.00005 urad per pixel.
   range_km: 333330.0

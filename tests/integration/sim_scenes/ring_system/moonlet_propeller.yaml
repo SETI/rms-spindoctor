@@ -11,43 +11,139 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# An Encke-style arrangement: a broad navigable sheet with a NON-navigable
-# gap (radii 58-66 px) carved through it -- two strong distractor edges the
-# navigator was never told about -- and a bright embedded moonlet at the
-# gap center carrying a propeller tau disturbance (two partial-gap lobes
-# straddling it).  The moonlet is a blob/star confounder sitting exactly
-# on the ring; the planted offset must be recovered from the sheet's outer
-# and inner catalog edges alone.
-bodies: []
+# The Encke gap and the A ring's outer ringlet at 30 km/px (range 5,000,000 km).  The cataloged
+# Encke gap, 133,423 to 133,745 km (10.7 px), is cut from the A ring and is not navigable:
+# its two edges are strong distractors the navigator is never told about.  The Keeler gap's
+# edge, at 136,485 km, is drawn and not navigable.  The A ring's outer ringlet, 136,522 to
+# 136,770 km (8.3 px), is the navigable feature.  A bright embedded moonlet at the Encke gap's
+# center, on the gap's middle radius, carries a propeller tau disturbance of two partial-gap
+# lobes straddling it.  It is drawn 1.5 px in radius so that it resolves as the blob
+# confounder the scene needs.  The planted offset must be recovered from the ringlet's two
+# catalog edges alone.  The ring center lies 4,400 px off-frame, so those edges are nearly
+# straight, 1.4 px of sagitta over the frame, and their normals are close to parallel.  The
+# offset is observable mainly across them.  Saturn is the planet at the ring center, 2,009 px
+# in equatorial radius, and lies outside the frame.
+bodies:
+- name: SATURN
+  center_v: 110.0
+  center_u: -4391.769
+  semi_a_px: 1812.133
+  semi_b_px: 2008.933
+  semi_c_px: 2008.933
+  sub_observer_lat_deg: 90.0
+  rotation_z: 180.0
+  range_km: 5000000.0
+time: 255052865.184
+ring_epoch: 252460865.18392503
 ring_system:
+  planet: SATURN
+  range_km: 5000000.0
   geometry:
     center_v: 110.0
-    center_u: 110.0
+    center_u: -4391.769
     opening_deg_obs: 90.0
     node_deg: 0.0
   features:
-    - name: ASHEET
-      kind: ringlet
-      tau: 1.8
-      width_px: 45.0
-      navigable: true
-      orbit: {a_px: 40.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
-    - name: ENCKE
-      kind: gap
-      tau: 1.8
-      width_px: 8.0
-      orbit: {a_px: 58.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+  - name: KEELER_A_RING_OE_2006_01_01_2009_07_01
+    navigable: true
+    kind: ringlet
+    tau: 1.0
+    orbit:
+      a_km: 136522.08727
+      ae_km: 0.9887854
+      long_peri_deg: 322.43688
+      rate_peri_deg_per_day: 2.9890023
+    outer_orbit:
+      a_km: 136770.09
+      ae_km: 0.0
+      long_peri_deg: 0.0
+      rate_peri_deg_per_day: 0.0
+      modes:
+      - m: 3
+        amp_km: 2.28
+        peri_deg: 8.31
+        pattern_speed_deg_per_day: 403.85329
+      - m: 4
+        amp_km: 1.8
+        peri_deg: 6.64
+        pattern_speed_deg_per_day: 453.94649
+      - m: 5
+        amp_km: 4.85
+        peri_deg: 60.92
+        pattern_speed_deg_per_day: 484.02086
+      - m: 6
+        amp_km: 1.92
+        peri_deg: 17.1
+        pattern_speed_deg_per_day: 504.07364
+      - m: 7
+        amp_km: 12.91
+        peri_deg: 4.15
+        pattern_speed_deg_per_day: 518.35437
+      - m: 8
+        amp_km: 2.77
+        peri_deg: 23.89
+        pattern_speed_deg_per_day: 529.10426
+      - m: 9
+        amp_km: 3.12
+        peri_deg: 30.56
+        pattern_speed_deg_per_day: 537.44541
+      - m: 10
+        amp_km: 1.51
+        peri_deg: 30.95
+        pattern_speed_deg_per_day: 544.12491
+      - m: 18
+        amp_km: 1.95
+        peri_deg: 4.62
+        pattern_speed_deg_per_day: 570.85163
+    declared_orbit_sigma:
+      sigma_a_km: 1.005577
+      outer_orbit:
+        sigma_a_km: 1.78
+  - name: KEELER_GAP
+    navigable: false
+    kind: edge
+    tau: 0.5
+    side: in
+    orbit:
+      a_km: 136484.91
+      ae_km: 0.0
+      long_peri_deg: 0.0
+      rate_peri_deg_per_day: 0.0
+    declared_orbit_sigma:
+      sigma_a_km: 3.62
+  - name: ENCKE_GAP
+    navigable: false
+    kind: gap
+    tau: 0.5
+    orbit:
+      a_km: 133423.23793
+      ae_km: 0.0
+      long_peri_deg: 0.0
+      rate_peri_deg_per_day: 0.0
+    outer_orbit:
+      a_km: 133744.83759
+      ae_km: 0.0
+      long_peri_deg: 0.0
+      rate_peri_deg_per_day: 0.0
+    declared_orbit_sigma:
+      sigma_a_km: 0.948856
+      outer_orbit:
+        sigma_a_km: 0.808255
   moonlets:
-    - a_px: 62.0
-      lam_deg: 130.0
-      radius_px: 1.5
-      amplitude: 0.5
-      propeller: {length_deg: 25.0, width_px: 3.0, contrast: -0.7}
+  - a_px: 4452.801
+    lam_deg: 0.3217
+    radius_px: 1.5
+    amplitude: 0.5
+    propeller:
+      length_deg: 0.3474
+      width_px: 3.0
+      contrast: -0.7
 artifacts:
   instrument_defaults: [noise]
 offset_v: -0.8
 offset_u: -1.1
 offset_rotation_deg: 0.0
+# The bands below are re-measured with this scene's baseline.
 expected:
   status: success
   confidence_tier: high

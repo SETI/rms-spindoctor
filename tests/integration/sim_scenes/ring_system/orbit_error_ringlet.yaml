@@ -11,73 +11,78 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# The planted-ephemeris-error axis: a centered navigable ringlet whose
-# rendered orbit is displaced 2.5 px outward of the catalog orbit the
-# navigator predicts from (delta_a_px, a truth key).  A uniform radial
-# misplacement has no exact translational equivalent, but the robust
-# edge fit down-weights the far arc and locks onto one side of the
-# annulus, absorbing the ephemeris error into the recovered offset
-# instead of the residuals -- through 2026-07-18 that recovery fused as
-# a CONFIDENT high-tier success (conf 0.89, sigma 0.17 px, ~3 px wrong),
-# this scene's standing ensemble-gap evidence.
-# Both ring techniques consume the declared sigma_a_px error bar.  The
-# declared radial uncertainty is added to each technique's reported
-# covariance through the translation such a displacement is absorbed
-# into: RingEdgeNav from its fit vertices, RingAnnulusNav from the same
-# edge normals painted into its composite template.  On this CLOSED
-# ringlet the linearized absorption is near zero for both (a uniform
-# radial error dilates a full ring rather than translating it), yet the
-# nonlinear acquisition demonstrably does lock onto a translation, so the
-# term is reported isotropically -- the bound on every axis, since which
-# direction it locks is exactly what cannot be predicted.  Because the
-# two ring techniques read one catalog model, the ensemble collapses them
-# to a single witness before the fuse, so the declared error bar isn't
-# shrunk by a second, correlated view of the same misplaced annulus.
-# Measured outcome (2026-11-30, with the camera's own noise):
-# success/LOW at (4.12, -2.29) px against the planted (1.13, -1.37), fused
-# error 3.13 px, 1.25 times the fused sigma, confidence 0.90 -- the error bar
-# holds the tier at low and keeps the error well inside 3 sigma.  That wide
-# error bar is the point: the frame reports a radial precision consistent with
-# how far it can actually be from truth.
-# Over 24 draws (the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 2101 to 2808) the error is 3.114 to 3.146 px.  Under the 4 DN read
-# noise the scene first carried, the fit locked onto the other side of the
-# annulus and the error was 1.633 to 1.636 px; while the ring edges were drawn
-# with a tau-scaled anti-aliasing ramp (#891), the arc the fit locked onto
-# depended on the noise draw, and the error ranged from 1.77 to 3.18 px.  The
-# band (#960) puts each end a margin of max(0.05 px, a fifth of the 0.019 px
-# spread) outside the measured range, giving [3.068, 3.188] px.  The fused
-# error stays within 1.26 sigma on every draw.
-# NOTE ON WHAT THIS SCENE GUARDS: the recovered error staying in the
-# [3.068, 3.188] px band and the tier staying at low.  The tier is a coarse
-# sigma check: the frame rises to medium only once the fused sigma falls to
-# the medium tier's 2.0 px bound.  The truth checks add a finer one: the fused
-# error must stay within 3 sigma (test_sim_truth_checks).  The original
-# recovery was confidently wrong: about 3 px off, with an error bar that did
-# not cover that error.  Both sigma checks catch that coming back.  The
-# standing hazard it documents is that a planted radial catalog error is
-# still absorbed into the offset at all.
-expected:
-  status: success
-  confidence_tier: low
-  known_offset_error_px: 3.1295
-  known_offset_error_tol_px: 0.0665
-bodies: []
+# The planted-ephemeris-error axis on a whole-system face-on frame at 1,300 km/px (range
+# 216,666,667 km), centered, with Saturn 46.4 px in equatorial radius at the center.  The B
+# ring, from 91,980 to 117,569 km (70.7 to 90.4 px, 19.7 px wide), is the navigable ringlet.
+# Its rendered orbit is displaced 3,250 km (2.5 px) outward of the catalog orbit the
+# navigator predicts from (delta_a_km, a truth key), and the declared sigma_a_km is the same
+# 3,250 km.  The C and A rings are drawn at their real radii and are not navigable.  The
+# planted error is far larger than any catalog uncertainty, which stays under about 10 km.
+# The scene holds it at 2.5 px because the hazard it documents is visible on a closed ringlet
+# only at that size.
+# A uniform radial misplacement has no exact translational equivalent, but the robust edge
+# fit down-weights the far arc and locks onto one side of the annulus, absorbing the ephemeris
+# error into the recovered offset instead of the residuals.  Both ring techniques consume the
+# declared sigma_a error bar.  The declared radial uncertainty is added to each technique's
+# reported covariance through the translation such a displacement is absorbed into:
+# RingEdgeNav from its fit vertices, RingAnnulusNav from the same edge normals painted into
+# its composite template.  On this CLOSED ringlet the linearized absorption is near zero for
+# both (a uniform radial error dilates a full ring rather than translating it), yet the
+# nonlinear acquisition can lock onto a translation, so the term is reported isotropically.
+# Because the two ring techniques read one catalog model, the ensemble collapses them to a
+# single witness before the fuse, so the declared error bar is not shrunk by a second,
+# correlated view of the same misplaced annulus.
+# Saturn's limb is also in the frame and carries no planted error, so the body techniques
+# join the fused answer.  The hazard is read on the ring-edge techniques' own results.
+bodies:
+- name: SATURN
+  center_v: 110.0
+  center_u: 110.0
+  semi_a_px: 41.818
+  semi_b_px: 46.36
+  semi_c_px: 46.36
+  sub_observer_lat_deg: 90.0
+  rotation_z: 180.0
+  range_km: 216666667.0
 ring_system:
+  planet: SATURN
+  range_km: 216666667.0
   geometry:
     center_v: 110.0
     center_u: 110.0
     opening_deg_obs: 90.0
     node_deg: 0.0
   features:
-    - name: MISPLACED
-      kind: ringlet
-      tau: 2.0
-      width_px: 20.0
-      navigable: true
-      orbit: {a_px: 60.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
-      orbit_error: {delta_a_px: 2.5}
-      declared_orbit_sigma: {sigma_a_px: 2.5}
+  - name: C_RING
+    kind: ringlet
+    tau: 0.1
+    navigable: false
+    width_km: 17490.0
+    orbit:
+      a_km: 74490.0
+  - name: B_RING
+    kind: ringlet
+    tau: 2.0
+    navigable: true
+    width_km: 25589.41
+    orbit:
+      a_km: 91980.0
+    orbit_error:
+      delta_a_km: 3250.0
+    declared_orbit_sigma:
+      sigma_a_km: 3250.0
+  - name: A_RING
+    kind: ringlet
+    tau: 1.0
+    navigable: false
+    width_km: 14720.013
+    orbit:
+      a_km: 122050.077
+expected:
+  status: success
+  confidence_tier: low
+  known_offset_error_px: 3.1295
+  known_offset_error_tol_px: 0.0665
 artifacts:
   instrument_defaults: [noise]
 offset_v: 1.13

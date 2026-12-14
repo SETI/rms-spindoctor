@@ -11,61 +11,75 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# A flat (rank-1) face-on ring_system ringlet: the ring center sits
-# ~50000 px off-frame to the left, so the two edges crossing the FOV are
-# straight to well under the 1 px FLAT_CURVATURE_THRESHOLD_PX (sagitta
-# ~0.2 px over the frame) and the simulated ring model emits both
-# RING_EDGE polylines with is_straight_line=True.  Both edge normals are
-# ~+u, so only the planted offset's u component is observable; RingEdgeNav
-# returns an exactly rank-1 covariance and the ensemble surfaces
-# status_reason=rank_1_only with the minimum-norm offset (the v component
-# projected away).  This is the end-to-end sim anchor for the
-# ring_only_flat scene class.
-# The recovered du misses the planted -1.6 by about 0.46 px (#873).  The
-# render puts both edges on their authored radii.  The miss is in the
-# predicted edges: each vertex sits at the center of a border pixel, up to
-# half a pixel from the exact edge, as in the navigator's ring model for
-# real frames (#1092).  These edges run parallel to the v axis at an
-# almost constant pixel phase (the catalog edges sit at u = 70 and 150 and
-# bow 0.12 px toward lower u at the top and bottom of the frame), so the
-# in-frame vertices the fit uses, 220 on each edge, sit 0.460 px toward
-# lower u on average, matching the miss to 0.001 px.  Moving the ring
-# center in 0.1 px steps moves the miss from -0.34 to +0.46 px while the
-# render stays exact; across those steps the miss follows the mean vertex
-# offset to within about 0.09 px.
-bodies: []
+# A flat (rank-1) face-on view of the Encke gap in the A ring at 4 km/px (range 666,667 km).
+# The gap's cataloged edges, 133,423 and 133,745 km, are 80.4 px apart, and the sheet it is cut
+# from is the A ring, which fills inward from its outer edge at 136,770 km.  The ring center
+# lies 33,286 px off-frame to the left, so the two edges crossing the frame are straight to
+# well under the 1 px FLAT_CURVATURE_THRESHOLD_PX (a sagitta of 0.2 px over the frame) and
+# the production ring model emits both as RING_EDGE polylines with is_straight_line=True.
+# Saturn is the planet at the ring center, 15,067 px in equatorial radius, so its limb lies
+# 18,000 px beyond the frame's left edge.  Both edge normals are ~+u, so only the u component
+# of the planted offset is observable.  RingEdgeNav returns an exactly rank-1 covariance and the
+# ensemble surfaces status_reason=rank_1_only with the minimum-norm offset (the v component
+# projected away).  This is the end-to-end sim anchor for the ring_only_flat scene class.
+# The vertices of the predicted edges sit at border-pixel centers, up to half a pixel from the
+# exact edge, as in the navigator's ring model for real frames (#1092).  The recovered u
+# component carries that offset (#873).
+bodies:
+- name: SATURN
+  center_v: 110.0
+  center_u: -33285.993
+  semi_a_px: 13590.993
+  semi_b_px: 15066.992
+  semi_c_px: 15066.992
+  sub_observer_lat_deg: 90.0
+  rotation_z: 180.0
+  range_km: 666667.0
 ring_system:
+  planet: SATURN
+  range_km: 666667.0
   geometry:
     center_v: 110.0
-    center_u: -49890.0
+    center_u: -33285.993
     opening_deg_obs: 90.0
     node_deg: 0.0
   features:
-    - name: SATURN
-      kind: ringlet
-      tau: 2.0
-      width_px: 80.0
-      navigable: true
-      orbit: {a_px: 49960.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+  - name: A_RING
+    kind: edge
+    side: in
+    tau: 1.0
+    navigable: false
+    orbit:
+      a_km: 136770.09
+  - name: ENCKE_GAP
+    navigable: true
+    kind: gap
+    tau: 1.0
+    orbit:
+      a_km: 133423.23793
+      ae_km: 0.0
+      long_peri_deg: 0.0
+      rate_peri_deg_per_day: 0.0
+    outer_orbit:
+      a_km: 133744.83759
+      ae_km: 0.0
+      long_peri_deg: 0.0
+      rate_peri_deg_per_day: 0.0
+    declared_orbit_sigma:
+      sigma_a_km: 0.948856
+      outer_orbit:
+        sigma_a_km: 0.808255
 artifacts:
   instrument_defaults: [noise]
 offset_v: 2.75
 offset_u: -1.6
 offset_rotation_deg: 0.0
+# The bands below are re-measured with this scene's baseline.
 expected:
   status: success
   techniques:
-    # RingEdgeNav lands 51.8 px off along the straight edge, the unobservable axis
-    # (#755).
     RingEdgeNav:
       known_error: {smallest: 51.754, largest: 51.760, margin: 0.05, low: 51.703, high: 51.810}
-    # The observable component misses by 0.46 px against a 0.095 px sigma (#873).
     fused:
       sigma_band: {smallest: 4.823, largest: 4.879, margin: 0.1, low: 4.722, high: 4.980}
-  # The rank-1 flat-ring scene misses its planted shift along the one observable axis, the
-  # edge normal, by about 0.46 px (#873).  The render puts both edges on their radii.  The
-  # predicted edges' vertices sit at border-pixel centers (#1092), and along these straight
-  # edges, which run parallel to the v axis, the in-frame vertices the fit uses, 220 on
-  # each edge, sit 0.460 px toward lower u on average; the fit inherits that.  The band
-  # holds that component's magnitude.
   rank1_normal_error: {smallest: 0.4591, largest: 0.4615, margin: 0.05, low: 0.409, high: 0.512}

@@ -11,43 +11,70 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# A planted roll on an inclined ringlet far from the boresight.  The ringlet's center
-# sits 311 px from the boresight, where the roll moves it by 6.7 px.  Seen at 28 deg,
-# its two edges are ellipses whose normals point every way, so RingEdgeNav constrains
-# both axes and the roll (a rank-2 fit), and an ellipse turned about its own center is
-# a different curve, so the roll is observable.  The Sun stands 20 deg above the ring
-# plane at an 8 deg phase angle, the smallest phase angle that reaches a 20 deg
-# elevation from a 28 deg view.
-artifacts:
-  instrument_defaults: true
-fit_camera_rotation: true
-bodies: []
+# A planted roll on the A ring of a whole-system frame at 550 km/px (range 91,666,667 km), 311
+# px from the boresight.  The A ring's cataloged inner edge, 122,050 km, and outer edge, 136,770
+# km, are ellipses with semimajor axes of 221.9 and 248.7 px.  The ring center, where the
+# planet sits, is 311 px from the boresight, where the roll moves it by 6.7 px.  Saturn is 109.6
+# px in equatorial radius.  The C and B rings are drawn at their real radii and are not
+# navigable.  Seen at 28 deg, the A ring's two edges are ellipses whose normals point every
+# way, so RingEdgeNav constrains both axes and the roll (a rank-2 fit), and an ellipse turned
+# about its own center is a different curve, so the roll is observable.  The Sun stands 20 deg
+# above the ring plane at an 8 deg phase angle, the smallest phase angle that reaches a 20 deg
+# elevation from a 28 deg view.  At this Sun the renderer puts Saturn's shadow on the A ring
+# darkens the A ring's middle radius over two stretches, about 70 degrees of ring longitude
+# on the far side and 75 degrees on the near side.  The production ring model hides the edge
+# points that lie in shadow, and the ring-edge fit runs on the rest.  Saturn's limb is also in
+# the frame.
+bodies:
+- name: SATURN
+  center_v: 290.0
+  center_u: 730.0
+  semi_a_px: 98.844
+  semi_b_px: 109.578
+  semi_c_px: 109.578
+  sub_observer_lat_deg: 28.0
+  rotation_z: 160.0
+  range_km: 91666667.0
 sun:
   illumination_angle: 160.0
   phase_angle: 8.0
 ring_system:
+  planet: SATURN
+  range_km: 91666667.0
   geometry:
     center_v: 290.0
     center_u: 730.0
     opening_deg_obs: 28.0
     node_deg: 20.0
   features:
-    - name: RINGLET
-      kind: ringlet
-      tau: 1.0
-      width_px: 12.0
-      navigable: true
-      orbit: {a_px: 130.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+  - name: C_RING
+    kind: ringlet
+    tau: 0.1
+    navigable: false
+    width_km: 17490.0
+    orbit:
+      a_km: 74490.0
+  - name: B_RING
+    kind: ringlet
+    tau: 2.0
+    navigable: false
+    width_km: 25589.41
+    orbit:
+      a_km: 91980.0
+  - name: A_RING
+    kind: ringlet
+    tau: 1.0
+    navigable: true
+    width_km: 14720.013
+    orbit:
+      a_km: 122050.077
+artifacts:
+  instrument_defaults: true
+fit_camera_rotation: true
 offset_v: 1.73
 offset_u: 2.21
 offset_rotation_deg: -1.24
-# Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  RingEdgeNav fits the roll within 0.03 deg and lands within 0.125 px;
-# RingAnnulusNav does not report an angle, is converted with that roll, and lands within 0.114 px.
-# The fused answer lands within 0.125 px at high confidence, 0.44 to 0.56 sigmas of its
-# reported covariance.  A render with the roll applied by hand to the ring's center and
-# node matches this one pixel for pixel.  Each tolerance's margin is max(0.05 px, a fifth
-# of its largest error).
+# The bands below are re-measured with this scene's baseline.
 expected:
   status: success
   confidence_tier: high

@@ -11,37 +11,80 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# A resonantly forced m = 2 ringlet (the B-ring outer-edge shape:
-# r = a_px - amp_px*cos(2*(lam - peri_deg)) with amp_px 5 at
-# peri_deg 40 in the ring-plane frame), viewed inclined at B = 65
-# with a rotated node.  The mode is catalog knowledge in the navigable
-# feature's orbit, so both sides place the same two-lobed edges and the
-# planted offset is recoverable through the projection.
-bodies: []
+# The B ring's outer edge with its cataloged m = 2 to 6 modes, at 60 km/px (range 10,000,000
+# km), viewed inclined at B = 65 with the node at 15 deg.  The edge is the Huygens gap's inner
+# edge, 117,569 km, with the modes of its catalog orbit (the largest m = 2 terms are 38 and
+# 32 km) at the scene's time, 30 days after the catalog epoch.  The frame is centered at ring
+# longitude 343 deg, where the modes displace the edge most, by about 63 km (1.0 px).  The
+# mode terms are catalog knowledge in the navigable edge's orbit, so both sides place the same
+# edge and the planted offset is recoverable through the projection.  The edge is a circle
+# 1,959 px in radius, a sagitta of about 4 px over the frame.  Saturn is the planet at the
+# ring center, 1,004 px in equatorial radius, and lies outside the frame.
+# At this scale the modes move the edge by at most about 1 px, so they are small shifts of one
+# curved edge.  The scene tests that the navigator evaluates the modes at the right
+# longitude, and the lobes of the m = 2 shape are not visible in the frame.
+bodies:
+- name: SATURN
+  center_v: 93.472
+  center_u: -1837.233
+  semi_a_px: 906.067
+  semi_b_px: 1004.467
+  semi_c_px: 1004.467
+  sub_observer_lat_deg: 65.0
+  rotation_z: 165.0
+  range_km: 10000000.0
+time: 255052865.184
+ring_epoch: 252460865.18392503
 ring_system:
+  planet: SATURN
+  range_km: 10000000.0
   geometry:
-    center_v: 110.0
-    center_u: 110.0
+    center_v: 93.472
+    center_u: -1837.233
     opening_deg_obs: 65.0
     node_deg: 15.0
   features:
-    - name: BRINGEDGE
-      kind: ringlet
-      tau: 2.0
-      width_px: 12.0
-      navigable: true
-      orbit:
-        a_px: 70.0
-        ae_px: 0.0
-        long_peri_deg: 0.0
-        rate_peri_deg_per_day: 0.0
-        modes:
-          - {m: 2, amp_px: 5.0, peri_deg: 40.0}
+  - name: BRINGEDGE
+    kind: edge
+    side: in
+    tau: 2.0
+    navigable: true
+    orbit:
+      a_km: 117569.41
+      ae_km: 22.89
+      long_peri_deg: 66.89
+      rate_peri_deg_per_day: 5.083
+      modes:
+      - m: 2
+        amp_km: 37.94
+        peri_deg: 117.29
+        pattern_speed_deg_per_day: 382.07925
+      - m: 2
+        amp_km: 31.77
+        peri_deg: 164.83
+        pattern_speed_deg_per_day: 381.98729
+      - m: 3
+        amp_km: 10.92
+        peri_deg: 22.06
+        pattern_speed_deg_per_day: 507.70626
+      - m: 4
+        amp_km: 7.24
+        peri_deg: 7.52
+        pattern_speed_deg_per_day: 570.52601
+      - m: 5
+        amp_km: 5.84
+        peri_deg: 66.45
+        pattern_speed_deg_per_day: 608.2082
+      - m: 6
+        amp_km: 2.93
+        peri_deg: 99.17
+        pattern_speed_deg_per_day: 633.3236
 artifacts:
   instrument_defaults: [noise]
 offset_v: -1.7
 offset_u: 0.8
 offset_rotation_deg: 0.0
+# The bands below are re-measured with this scene's baseline.
 expected:
   status: success
   confidence_tier: high

@@ -11,31 +11,60 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# A broad navigable sheet (radii 45-85 px) crossed by six seeded dark
-# spokes (contrast -0.5, azimuthally sharp, radially broad over 50-80 px).
-# The spokes are truth-side albedo clutter the navigator was never told
-# about: strong non-radial brightness edges crossing the two navigable
-# band edges, the moving-confounder regime of real B-ring frames.  The
-# planted offset must still be recovered from the band edges.
-bodies: []
+# The B ring with spokes, face-on, in a whole-system frame at 1,300 km/px (range 216,666,667
+# km).  The B ring, from 91,980 to 117,569 km (70.7 to 90.4 px), is the navigable ringlet.
+# The spokes are six seeded dark features (contrast -0.5, azimuthally sharp) spread over the
+# middle 70 percent of the B ring's width (radii 73.7 to 87.5 px).  The spokes are truth-side
+# albedo clutter the navigator was never told about: strong non-radial brightness edges next
+# to the two navigable band edges, the moving-confounder regime of real B-ring frames.  The
+# C and A rings are drawn at their real radii and are not navigable.  Saturn is the planet at
+# the center, 46.4 px in equatorial radius, and its limb is also in the frame.  The planted
+# offset must still be recovered from the band edges.
+bodies:
+- name: SATURN
+  center_v: 110.0
+  center_u: 110.0
+  semi_a_px: 41.818
+  semi_b_px: 46.36
+  semi_c_px: 46.36
+  sub_observer_lat_deg: 90.0
+  rotation_z: 180.0
+  range_km: 216666667.0
 ring_system:
+  planet: SATURN
+  range_km: 216666667.0
   geometry:
     center_v: 110.0
     center_u: 110.0
     opening_deg_obs: 90.0
     node_deg: 0.0
   features:
-    - name: BSHEET
-      kind: ringlet
-      tau: 1.5
-      width_px: 40.0
-      navigable: true
-      orbit: {a_px: 45.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+  - name: C_RING
+    kind: ringlet
+    tau: 0.1
+    navigable: false
+    width_km: 17490.0
+    orbit:
+      a_km: 74490.0
+  - name: B_RING
+    kind: ringlet
+    tau: 1.5
+    navigable: true
+    width_km: 25589.41
+    orbit:
+      a_km: 91980.0
+  - name: A_RING
+    kind: ringlet
+    tau: 1.0
+    navigable: false
+    width_km: 14720.013
+    orbit:
+      a_km: 122050.077
   azimuthal:
     spokes:
       count: 6
-      r_inner_px: 50.0
-      r_outer_px: 80.0
+      r_inner_px: 73.706
+      r_outer_px: 87.485
       contrast: -0.5
       width_deg: 14.0
 artifacts:
@@ -43,6 +72,7 @@ artifacts:
 offset_v: 0.9
 offset_u: 1.4
 offset_rotation_deg: 0.0
+# The bands below are re-measured with this scene's baseline.
 expected:
   status: success
   confidence_tier: high
