@@ -18,6 +18,7 @@ import pytest
 from tests.spindoctor.sim.scenes import frame_scene, render_ring_mapping, ring_system_block
 
 from spindoctor.schema import parse
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
@@ -247,6 +248,10 @@ def _system(features: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
     return system
 
 
+# The NAC range at which one pixel spans 2 km.
+_RANGE_AT_2_KM_PER_PIXEL = 2.0 / resolve_frame_rad_per_px('coiss_nac', 1)
+
+
 def _tau_map(features: list[dict[str, Any]], **extra: Any) -> NDArrayFloatType:
     """Render face-on and recover the composed tau map from the transmission."""
     maps = render_ring_mapping(
@@ -398,7 +403,7 @@ def test_gaussian_envelope_halves_at_half_its_fwhm() -> None:
 
 def test_gaussian_envelope_in_km_is_scaled_by_the_ring_system_scale() -> None:
     """A Gaussian given in km at 2 km per pixel halves 5 px from the orbit."""
-    tau_map = _tau_map([_envelope_feature(fwhm_km=20.0)], range_km=400.0, km_per_pixel=2.0)
+    tau_map = _tau_map([_envelope_feature(fwhm_km=20.0)], range_km=_RANGE_AT_2_KM_PER_PIXEL)
     assert _probe(tau_map, 25) == pytest.approx(1.0, rel=1e-9)
 
 
@@ -443,7 +448,7 @@ def test_tabulated_envelope_in_km_is_scaled_by_the_ring_system_scale() -> None:
         {'offset_km': 0.0, 'level': 5.0},
         {'offset_km': 8.0, 'level': 0.0},
     ]
-    tau_map = _tau_map([_envelope_feature(profile=profile)], range_km=400.0, km_per_pixel=2.0)
+    tau_map = _tau_map([_envelope_feature(profile=profile)], range_km=_RANGE_AT_2_KM_PER_PIXEL)
     assert _probe(tau_map, 22) == pytest.approx(1.0, rel=1e-9)
     assert _probe(tau_map, 18) == pytest.approx(1.0, rel=1e-9)
 

@@ -163,21 +163,6 @@ def test_an_unset_center_shows_the_frame_center(model: Any) -> None:
     assert row.editor.value() == pytest.approx(70.0)
 
 
-def test_the_projection_row_offers_both_projections(model: Any) -> None:
-    """The ring system's projection row is a choice of the two projections."""
-    _loaded(model, _FULL_RING_SYSTEM)
-    combo = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.projection'].editor
-    assert [combo.itemText(i) for i in range(combo.count())] == ['orthographic', 'perspective']
-
-
-def test_an_unset_projection_shows_orthographic(model: Any) -> None:
-    """The ring system's unset projection shows the orthographic default."""
-    _loaded(model, _FULL_RING_SYSTEM)
-    model.display.update_image()
-    row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.projection']
-    assert row._shown_value() == 'orthographic'
-
-
 def test_a_shape_key_the_kind_does_not_take_is_grayed_out(model: Any) -> None:
     """An edge feature's width row is grayed out, with the kinds that take it."""
     _loaded(model, _FULL_RING_SYSTEM)
@@ -503,3 +488,39 @@ def test_a_refusal_blanks_an_unset_feature_row(model: Any) -> None:
     assert panel.rows()['name'].editor.text() != ''
     panel.show_refusal(SimSceneValidationError('scene: ring_system.features[1].tau: refused'))
     assert panel.rows()['name'].editor.text() == ''
+
+
+def test_the_ring_systems_range_shows_the_scale_and_outermost_radius(model: Any) -> None:
+    """A feature given in pixels shows its radius in km at the range's scale."""
+    _loaded(
+        model,
+        {
+            'range_km': 1e6,
+            'geometry': {'opening_deg_obs': 30.0},
+            'features': _FULL_RING_SYSTEM['features'],
+        },
+    )
+    # The generic frame spans 1 arcsec per pixel, so 1e6 km gives 4.848 km per pixel, and
+    # the outermost feature at 50 pixels is 242.4 km out.
+    assert model.object_tabs.ring_system_panel.range_info.text() == (
+        '4.848 km per pixel; outermost feature at 50 px (242.41 km)'
+    )
+
+
+def test_a_refusal_clears_the_ring_systems_range_info(model: Any) -> None:
+    """The scale and radius beside the range are cleared while the scene is refused."""
+    feature = {'kind': 'edge', 'tau': 0.5, 'orbit': {'a_px': 50.0}}
+    _loaded(model, {'range_km': 1e6, 'geometry': {'opening_deg_obs': 30.0}, 'features': [feature]})
+    panel = model.object_tabs.ring_system_panel
+    assert panel.range_info.text() != ''
+    panel.show_refusal(SimSceneValidationError('scene: ring_system.range_km: refused'))
+    assert panel.range_info.text() == ''
+
+
+def test_a_feature_given_in_km_shows_its_radius_in_pixels(model: Any) -> None:
+    """A feature given in km shows its radius converted to pixels."""
+    feature = {'kind': 'edge', 'tau': 0.5, 'orbit': {'a_km': 484.814}}
+    _loaded(model, {'range_km': 1e6, 'geometry': {'opening_deg_obs': 30.0}, 'features': [feature]})
+    assert model.object_tabs.ring_system_panel.range_info.text() == (
+        '4.848 km per pixel; outermost feature at 100 px (484.81 km)'
+    )

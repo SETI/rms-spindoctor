@@ -494,3 +494,96 @@ def test_an_accepted_scene_clears_the_refusal(model: Any) -> None:
     row.set_check.setChecked(False)
     model.display.update_image()
     assert model._detector_panel.refusal.isHidden()
+
+
+# ---- The field of view row of the Frame panel ----
+
+# A coiss_nac frame 128 samples wide and 64 lines tall, read at a binning of 2: its pixel
+# spans 2 * 1.2376 arcsec.
+_BINNED_NAC: dict[str, Any] = {
+    'instrument': 'coiss_nac',
+    'size_v': 64,
+    'size_u': 128,
+    'random_seed': 1,
+    'detector': {'binning': 2},
+}
+
+
+def test_the_field_of_view_label_gives_both_axes(model: Any) -> None:
+    """The label gives the camera's field of view across the width and the height, in degrees."""
+    model.apply_scene(copy.deepcopy(_BINNED_NAC))
+    assert model._general_panel.fov_info.text() == 'Field of view: 0.08801 x 0.044 deg'
+
+
+def test_a_refused_scene_clears_the_field_of_view_readouts(model: Any) -> None:
+    """A refused scene leaves the label empty and the unset row without the camera's value."""
+    model.apply_scene(copy.deepcopy(_BINNED_NAC))
+    model._general_panel.show_refused()
+    assert model._general_panel.fov_info.text() == ''
+    assert model._general_panel.fov_row.editor.lineEdit().text() == ''
+
+
+def test_a_refused_scene_keeps_a_field_of_view_set_by_the_scene(model: Any) -> None:
+    """A field of view that the scene sets stays in its row when the scene is refused."""
+    model.apply_scene({**copy.deepcopy(_BINNED_NAC), 'detector': {'sky_pixel_scale_arcsec': 7.0}})
+    model._general_panel.show_refused()
+    assert model._general_panel.fov_row.editor.value() == pytest.approx(128 * 7.0 / 3600)
+
+
+def test_the_unset_field_of_view_row_shows_the_cameras_value(model: Any) -> None:
+    """An unset row shows the field of view across the width: plate scale x binning x width."""
+    model.apply_scene(copy.deepcopy(_BINNED_NAC))
+    assert model._general_panel.fov_row._shown_value() == pytest.approx(128 * 2 * 1.2376 / 3600)
+
+
+def test_the_field_of_view_label_follows_the_frame_width(model: Any) -> None:
+    """Editing the frame width updates the label at the next redraw."""
+    model.apply_scene(copy.deepcopy(_BINNED_NAC))
+    model._general_panel.controls.rows['size_u'].editor.setValue(256)
+    model._general_panel.show_effective(model.sim_params)
+    assert model._general_panel.fov_info.text() == 'Field of view: 0.176 x 0.044 deg'
+
+
+def test_a_typed_field_of_view_writes_the_plate_scale(model: Any) -> None:
+    """A typed field of view is written as its degrees x 3600 over the width x binning."""
+    model.apply_scene(copy.deepcopy(_BINNED_NAC))
+    row = model._general_panel.fov_row
+    row.set_check.setChecked(True)
+    row.editor.setValue(0.5)
+    assert model.sim_params['detector']['sky_pixel_scale_arcsec'] == pytest.approx(
+        0.5 * 3600 / (128 * 2)
+    )
+
+
+def test_a_typed_field_of_view_is_not_a_scene_key(model: Any) -> None:
+    """The scene holds the plate scale and the binning, and a field of view key is absent."""
+    model.apply_scene(copy.deepcopy(_BINNED_NAC))
+    row = model._general_panel.fov_row
+    row.set_check.setChecked(True)
+    row.editor.setValue(0.5)
+    assert sorted(model.sim_params['detector']) == ['binning', 'sky_pixel_scale_arcsec']
+
+
+def test_a_loaded_plate_scale_shows_its_field_of_view(model: Any) -> None:
+    """A scene's plate scale shows as the field of view across the width, and saves as loaded."""
+    model.apply_scene({**copy.deepcopy(_BINNED_NAC), 'detector': {'sky_pixel_scale_arcsec': 7.0}})
+    row = model._general_panel.fov_row
+    assert row.editor.value() == pytest.approx(128 * 7.0 / 3600)
+
+
+def test_checking_the_field_of_view_row_keeps_the_native_plate_scale(model: Any) -> None:
+    """A binning change before the redraw does not halve the plate scale the row writes."""
+    model.apply_scene(copy.deepcopy(_BINNED_NAC))
+    model.sim_params['detector'] = {'binning': 4}
+    row = model._general_panel.fov_row
+    row.set_check.setChecked(True)
+    assert model.sim_params['detector']['sky_pixel_scale_arcsec'] == pytest.approx(1.2376)
+
+
+def test_clearing_the_field_of_view_removes_the_plate_scale(model: Any) -> None:
+    """Unchecking the row removes the key and leaves the other detector keys."""
+    model.apply_scene({**copy.deepcopy(_BINNED_NAC), 'detector': {'binning': 2, 'bias_dn': 5.0}})
+    row = model._general_panel.fov_row
+    row.set_check.setChecked(True)
+    row.set_check.setChecked(False)
+    assert model.sim_params['detector'] == {'binning': 2, 'bias_dn': 5.0}

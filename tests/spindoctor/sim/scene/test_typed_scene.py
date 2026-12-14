@@ -430,7 +430,6 @@ def test_a_gain_state_the_selected_mode_lacks_is_refused(
         ('semi_a_px', -3.0, 'a positive number'),
         ('semi_c_px', 0.0, 'a positive number'),
         ('range_km', 0.0, 'a positive number'),
-        ('km_per_pixel', 0.0, 'a positive number'),
         ('mesh_lumpiness', -0.1, 'a number in [0, 1]'),
         ('mesh_lumpiness', 1.5, 'a number in [0, 1]'),
         ('mesh_lumpiness', 4000.0, 'a number in [0, 1]'),
@@ -567,7 +566,6 @@ def _ring_planet_scene() -> dict[str, Any]:
         node_deg=20.0,
         planet='RHEA',
         range_km=1.0e6,
-        km_per_pixel=1000.0,
     )
     return scene
 
@@ -853,6 +851,30 @@ def test_a_body_definition_key_the_scene_never_passes_is_refused(key: str) -> No
     """A key of the navigator's body definitions that a scene may not set is unknown."""
     scene = body_scene(body={key: 5.0})
     message = f'bodies[0]: unknown keys: [{key!r}]'
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        parse_scene(scene, source='probe')
+
+
+@pytest.mark.parametrize(
+    ('block', 'message'),
+    [
+        ('body', "bodies[0]: unknown keys: ['km_per_pixel']"),
+        ('ring_system', "ring_system: unknown keys: ['km_per_pixel']"),
+        ('geometry', "ring_system.geometry: unknown keys: ['projection']"),
+    ],
+)
+def test_a_removed_scale_or_projection_key_is_refused(block: str, message: str) -> None:
+    """A body or ring system takes its km per pixel from its range, so the key is unknown."""
+    feature = {'name': 'R', 'kind': 'ringlet', 'tau': 1.0, 'width_px': 4.0, 'orbit': {'a_px': 9.0}}
+    if block == 'body':
+        scene = body_scene(body={'km_per_pixel': 10.0})
+    else:
+        ring_system = ring_system_block(32.0, 32.0, [feature])
+        if block == 'ring_system':
+            ring_system['km_per_pixel'] = 10.0
+        else:
+            ring_system['geometry']['projection'] = 'perspective'
+        scene = frame_scene(ring_system=ring_system)
     with pytest.raises(SimSceneValidationError, match=re.escape(message)):
         parse_scene(scene, source='probe')
 

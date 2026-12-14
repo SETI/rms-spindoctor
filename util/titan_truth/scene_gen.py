@@ -48,6 +48,8 @@ import random
 from collections.abc import Iterator
 from typing import Any
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+
 FAMILIES: tuple[str, ...] = (
     'clean',
     'clouds',
@@ -74,7 +76,8 @@ CENTER_PX: float = FRAME_PX / 2.0
 # only how far away it is, so the apparent size axis is a real range axis
 # rather than an invented one.
 TITAN_RADIUS_KM: float = 2575.0
-RANGE_KM: float = 1.2e6
+_NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
+"""The angle one pixel of the Cassini narrow-angle camera spans, in radians."""
 
 # Apparent solid radius range, in pixels.  The configured 700 km atmosphere
 # height adds ~27% to it, so the smallest body here has a 71 px envelope
@@ -352,8 +355,7 @@ def _base_scene(rng: random.Random, seed: int) -> tuple[dict[str, Any], float]:
                 'semi_b_px': semi_px,
                 'semi_c_px': semi_px,
                 'rotation_z': round(illumination_deg + BODY_ROLL_FROM_SUN_DEG, 4),
-                'km_per_pixel': round(TITAN_RADIUS_KM / r_solid_px, 6),
-                'range_km': RANGE_KM,
+                'range_km': round(TITAN_RADIUS_KM / r_solid_px / _NAC_RAD_PER_PX, 1),
                 'atmosphere': _haze_block(),
             }
         ],
