@@ -5315,6 +5315,26 @@ orbits are free of inclination modes, which the navigator leaves out, and of a
 planted orbit error. The camera's
 lens distortion is drawn by the optics stage, apart from the projection.
 
+.. _sim-ring-phase:
+
+**The ring phase function.** A feature that sets ``phase_g`` scatters with the
+one-term Henyey-Greenstein function of that asymmetry. A feature that leaves it out
+scatters as the main rings do, with the power law of Poulet et al. (2000, Icarus 145,
+147-165, Eq. 9). They took the form from Ockert et al. (1987):
+
+.. math::
+
+   P(\alpha) = c_n \, (\pi - \alpha)^n
+
+Here :math:`\alpha` is the phase angle, 0 at opposition, and :math:`n` is a positive index.
+The constant :math:`c_n` normalizes the integral of :math:`P` over :math:`4\pi`
+steradians to :math:`4\pi`. :math:`P` then has the mean 1 that the Henyey-Greenstein
+function has. The simulator uses :math:`n = 1.8`, the value Poulet et al. fit to the
+B ring at 0.89 micrometers with a single-scattering albedo of 0.55. Their value and
+normalization give a geometric albedo of 0.42. They quote about 0.4. The power
+law is largest at opposition and falls to zero at a phase angle of :math:`\pi`. It has
+no forward-scattering lobe.
+
 The perspective projection is written in the simulator and tested against the ring
 geometry that oops computes for a real frame; the measured agreement is in the
 instrument chapters.
@@ -5327,8 +5347,8 @@ longitude all follow from that direction and the ring pole. A Sun exactly in the
 
 **Photometry and compositing.** Brightness derives from the composed tau and
 the viewing/lighting geometry via the single-scattering closed forms with a
-one-term Henyey-Greenstein phase function evaluated at the Sun's
-``phase_angle``; the unlit side (the observer and the Sun on opposite sides of
+phase function evaluated at the Sun's ``phase_angle`` (see :ref:`the ring phase function <sim-ring-phase>`);
+the unlit side (the observer and the Sun on opposite sides of
 the ring plane) produces the
 real inversion, moderate-tau features bright from the dark side and high-tau
 features nearly black. The system composites over the body stack as a
@@ -5549,7 +5569,8 @@ body ephemeris-error axis. The idealized ``declared_orbit_sigma``
 uncertainty the navigator is entitled to know; the drawn error values never
 cross the boundary. Per-feature ``albedo`` and ``phase_g`` (the
 Henyey-Greenstein asymmetry; negative backscatters, positive
-forward-scatters) are photometric truth.
+forward-scatters) are photometric truth. A feature that leaves ``phase_g`` out takes
+the main rings' power-law phase function (:ref:`the ring phase function <sim-ring-phase>`).
 
 **Vertical thickness (truth).** ``ring_system.thickness_km`` is the thickness of every
 feature that sets none of its own ``thickness_km``. A scene that leaves both out has a

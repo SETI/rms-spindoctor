@@ -13,10 +13,12 @@ function here, so a scattering asymmetry ``g`` means the same thing in both.
 Every function takes explicit angles in radians and never reads a scene mapping.
 """
 
+import functools
 import math
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.integrate import quad
 
 __all__ = [
     'body_light',
@@ -24,6 +26,7 @@ __all__ = [
     'henyey_greenstein_phase',
     'illumination_vector',
     'in_plane_light_direction',
+    'power_law_phase',
 ]
 
 
@@ -241,3 +244,39 @@ def henyey_greenstein_phase(
     cos_phase = math.cos(phase_angle)
     denominator = (1.0 + g * g + 2.0 * g * cos_phase) ** 1.5
     return float((1.0 - g * g) / max(denominator, denominator_floor))
+
+
+@functools.cache
+def _power_law_norm(n: float) -> float:
+    """The constant ``c_n`` that makes the power-law phase function average to 1 over a sphere.
+
+    Parameters:
+        n: The power-law index.
+
+    Returns:
+        ``2 / integral(x**n * sin(x), x = 0 to pi)``.  With it ``c_n * (pi - alpha)**n`` has
+        the mean 1 over 4 pi steradians.
+    """
+    integral, _error = quad(lambda x: x**n * math.sin(x), 0.0, math.pi, epsabs=0.0, epsrel=1e-12)
+    return float(2.0 / integral)
+
+
+def power_law_phase(n: float, phase_angle: float) -> float:
+    """The power-law phase function of the main rings at a phase angle.
+
+    ``P = c_n * (pi - phase)**n``, the empirical form of Poulet et al. (2000, Icarus 145,
+    147-165, Eq. 9), who took it from Ockert et al. (1987).  ``c_n`` normalizes the integral
+    of ``P`` over 4 pi steradians to 4 pi.  ``P`` then has the mean 1 over the sphere, as
+    :func:`henyey_greenstein_phase` does.  The phase angle is 0 at opposition, where ``P``
+    is largest, and a larger ``n`` is a steeper backscatter.  Poulet et al. fit ``n = 1.8``
+    to the B ring.  With the single-scattering albedo 0.55 it gives the B ring's geometric
+    albedo of about 0.42.
+
+    Parameters:
+        n: The power-law index, positive.
+        phase_angle: Phase angle in radians, [0, pi].
+
+    Returns:
+        The phase function value (nonnegative).
+    """
+    return float(_power_law_norm(n) * (math.pi - phase_angle) ** n)

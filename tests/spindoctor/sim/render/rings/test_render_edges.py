@@ -34,8 +34,8 @@ from spindoctor.sim.render.rings.clutter import moonlet_disc_coverage, propeller
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
-from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
-from spindoctor.sim.shared.lighting import henyey_greenstein_phase
+from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_POWER_INDEX
+from spindoctor.sim.shared.lighting import power_law_phase
 from spindoctor.sim.shared.ring import (
     RingOrbit,
     compute_orbit_radii,
@@ -267,7 +267,7 @@ def test_half_covered_pixel_emits_half_the_full_brightness() -> None:
     expected_full = (
         DEFAULT_RING_ALBEDO
         / 4.0
-        * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+        * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, 0.0)
         * float(ring_reflection_factor(np.array([2.0]), 1.0, 1.0, lit=True)[0])
     )
     assert full_intensity == pytest.approx(expected_full, rel=1e-12, abs=0.0)
@@ -376,7 +376,7 @@ def _reference(system: dict[str, Any], columns: list[int], axis: str = 'u') -> N
     mu0 = abs(math.sin(math.radians(b_sun)))
     # The scene Sun reaches the elevation at the smallest phase angle that can.
     phase = math.radians(abs(b_obs - b_sun))
-    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, phase)
+    ap = DEFAULT_RING_ALBEDO / 4.0 * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, phase)
     fractions = (np.arange(_REFERENCE_SAMPLES) + 0.5) / _REFERENCE_SAMPLES
     result = np.zeros(len(columns), dtype=np.float64)
     for index, column in enumerate(columns):
@@ -567,7 +567,7 @@ def test_ramp_at_extreme_optical_depth_matches_the_analytic_integral() -> None:
     mean = mu0 / (mu0 - mu) * (band_mean_exp(1.0 / mu0) - band_mean_exp(1.0 / mu))
     # The scene Sun reaches the elevation at the smallest phase angle that can.
     phase = math.radians(abs(b_obs - b_sun))
-    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, phase)
+    ap = DEFAULT_RING_ALBEDO / 4.0 * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, phase)
     # The pixel is integrated over its square, whose distribution of radius differs from
     # the straight footprint's by about 1e-3 here (measured: 1.04303e-05 against 1.04180e-05
     # for the straight footprint's integral).
@@ -596,7 +596,7 @@ def test_wide_ramp_pixel_beside_the_major_axis_is_integrated_over_its_square() -
         grid=RenderGrid((size, size), 1),
     )
     mu = math.sin(math.radians(b_obs))
-    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+    ap = DEFAULT_RING_ALBEDO / 4.0 * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, 0.0)
     samples = (np.arange(600) + 0.5) / 600
     columns = [10, 32, 55]
     expected = []

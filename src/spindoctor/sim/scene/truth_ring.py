@@ -65,7 +65,7 @@ __all__ = [
     'DEFAULT_MODULATION_M',
     'DEFAULT_MOONLET_RADIUS_PX',
     'DEFAULT_RING_ALBEDO',
-    'DEFAULT_RING_PHASE_G',
+    'DEFAULT_RING_PHASE_POWER_INDEX',
     'RingAzimuthal',
     'RingAzimuthalModulation',
     'RingAzimuthalSpokes',
@@ -92,9 +92,9 @@ _CROSSING_TOLERANCE = 1.0e-9
 #: The single-scattering albedo (times its normalization) of a feature that leaves
 #: ``albedo`` out; dusty features set higher values.
 DEFAULT_RING_ALBEDO = 0.5
-#: The Henyey-Greenstein asymmetry of a feature that leaves ``phase_g`` out: the main
-#: rings' backscatter; dusty features set about +0.6.
-DEFAULT_RING_PHASE_G = -0.3
+#: The index of the power-law phase function of a feature that leaves ``phase_g`` out: the
+#: B ring's fit of Poulet et al. (2000, Icarus 145, 147-165), ``n = 1.8``.
+DEFAULT_RING_PHASE_POWER_INDEX = 1.8
 #: The azimuthal wavenumber of a brightness modulation that leaves ``m`` out.
 DEFAULT_MODULATION_M = 1
 #: The radius, in image pixels, of the disc of a moonlet that leaves ``radius_px`` out.
@@ -443,7 +443,7 @@ class RingFeature(IdealizedRingFeature):
 
     Parameters:
         albedo: The feature's single-scattering albedo.
-        phase_g: The feature's Henyey-Greenstein asymmetry.
+        phase_g: The feature's Henyey-Greenstein asymmetry, when it states one.
         thickness_km: The feature's vertical thickness, in km.
         orbit_error: The planted error in the feature's orbit.
         structure: The feature's arc, clumps, kinks, and brightness variation around the ring.
@@ -458,8 +458,8 @@ class RingFeature(IdealizedRingFeature):
     phase_g: Asymmetry | None = optional(
         'truth',
         "The feature's Henyey-Greenstein asymmetry, strictly between -1 and 1: negative "
-        'backscatters, as the main rings do, and positive forward-scatters, as dust does.',
-        default=DEFAULT_RING_PHASE_G,
+        'backscatters and positive forward-scatters, as dust does.',
+        when_absent="the main rings' power-law phase function, with index 1.8",
     )
     thickness_km: NonNeg | None = optional(
         'truth',

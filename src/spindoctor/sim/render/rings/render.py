@@ -53,9 +53,11 @@ area (:mod:`spindoctor.sim.render.rings.curved`).  Any other pixel is evaluated
 at its center.
 
 The photometry is the single-scattering closed form of
-:mod:`spindoctor.sim.render.rings.photometry`, lit by the one-term
-Henyey-Greenstein ``P(g, alpha)`` of
-:func:`~spindoctor.sim.shared.lighting.henyey_greenstein_phase`.
+:mod:`spindoctor.sim.render.rings.photometry`.  A feature that sets ``phase_g`` is lit by
+the one-term Henyey-Greenstein ``P(g, alpha)`` of
+:func:`~spindoctor.sim.shared.lighting.henyey_greenstein_phase`.  A feature that leaves it
+out is lit by the power law of Poulet et al. (2000, Icarus 145, 147-165, Eq. 9),
+:func:`~spindoctor.sim.shared.lighting.power_law_phase`.
 
 A ring feature has a vertical thickness (``thickness_km``), which sets its inclination:
 the sine of the least elevation the feature is drawn at, ``thickness / (2 * outermost

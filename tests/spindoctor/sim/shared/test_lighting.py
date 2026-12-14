@@ -8,6 +8,7 @@ for a forward scatterer, and holds its denominator at a caller's floor.
 import math
 from typing import Any
 
+import numpy as np
 import pytest
 
 from spindoctor.sim.scene.idealized import IdealizedBody, SceneSun
@@ -16,6 +17,7 @@ from spindoctor.sim.shared.lighting import (
     camera_frame_light,
     henyey_greenstein_phase,
     illumination_vector,
+    power_law_phase,
 )
 
 
@@ -121,3 +123,22 @@ def test_camera_frame_light_on_the_boresight_is_the_light() -> None:
     )
     result = camera_frame_light(40.0, 35.0, offset_v_px=0.0, offset_u_px=0.0, rad_per_px=1e-3)
     assert result == pytest.approx(expected, abs=1e-12)
+
+
+def test_power_law_phase_averages_to_one_over_the_sphere() -> None:
+    """The normalization makes the power law's mean over 4 pi steradians 1."""
+    angles = np.linspace(0.0, math.pi, 20001)
+    values = np.array([power_law_phase(1.8, float(a)) for a in angles])
+    mean = float(np.trapezoid(values * np.sin(angles), angles)) / 2.0
+    assert mean == pytest.approx(1.0, abs=1e-6)
+
+
+def test_power_law_phase_reproduces_the_b_ring_geometric_albedo() -> None:
+    """With the albedo 0.55, n = 1.8 gives the geometric albedo 0.42 near the 0.4 of the paper."""
+    assert 0.55 * power_law_phase(1.8, 0.0) / 4.0 == pytest.approx(0.42, abs=0.005)
+
+
+def test_power_law_phase_is_proportional_to_the_scattering_angle_power() -> None:
+    """The ratio of the function at two phases is the ratio of (pi - phase) to the power n."""
+    ratio = power_law_phase(1.8, math.radians(90.0)) / power_law_phase(1.8, math.radians(60.0))
+    assert ratio == pytest.approx((90.0 / 120.0) ** 1.8, rel=1e-12)

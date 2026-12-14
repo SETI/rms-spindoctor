@@ -41,9 +41,9 @@ from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid, sun_for_ring_elevation
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
+from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_POWER_INDEX
 from spindoctor.sim.scene.validate import validate_sim_params
-from spindoctor.sim.shared.lighting import henyey_greenstein_phase
+from spindoctor.sim.shared.lighting import henyey_greenstein_phase, power_law_phase
 from spindoctor.sim.shared.ring import RingInclinationMode, RingOrbit, compute_orbit_radii
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
@@ -294,7 +294,7 @@ def test_face_on_emission_mixes_by_annulus_coverage() -> None:
     full = (
         DEFAULT_RING_ALBEDO
         / 4.0
-        * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+        * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, 0.0)
         * float(ring_reflection_factor(_tau_array(tau), 1.0, 1.0, lit=True)[0])
     )
     coverage = _face_on_annulus_coverage(a_inner, a_outer)
@@ -317,7 +317,7 @@ def test_default_photometry_matches_the_closed_form() -> None:
     expected = (
         DEFAULT_RING_ALBEDO
         / 4.0
-        * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, math.radians(10.0))
+        * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, math.radians(10.0))
         * mu0
         / (mu0 + mu)
         * (1.0 - math.exp(-(1.0 / mu0 + 1.0 / mu)))
@@ -637,6 +637,29 @@ def test_merging_two_planes_multiplies_transmission_and_stays_under_the_sum() ->
     assert float(merged.intensity[0, 0]) == pytest.approx(0.3 * 0.75 / 1.0)
 
 
+def _phase_scene_maps(**feature: Any) -> RingSystemMaps:
+    """A ringlet of optical depth 1 at B = 30 and phase 0, with ``feature``'s extra keys."""
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0, **feature)], b_obs=30.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+
+
+def test_a_stated_phase_g_scatters_as_henyey_greenstein() -> None:
+    """A feature that sets phase_g is brighter by the ratio of the two phase functions."""
+    stated = float(np.max(_phase_scene_maps(phase_g=-0.3).intensity))
+    default = float(np.max(_phase_scene_maps().intensity))
+    expected = henyey_greenstein_phase(-0.3, 0.0) / power_law_phase(
+        DEFAULT_RING_PHASE_POWER_INDEX, 0.0
+    )
+    assert stated / default == pytest.approx(expected, rel=1e-9)
+
+
 def _grazing_maps(opening_deg_sun: float = 0.0) -> render_module.RingSystemMaps:
     """A ringlet of optical depth 2 and thickness 0.1 at B = 45, the Sun in the plane by default."""
     return render_ring_mapping(
@@ -840,7 +863,7 @@ def test_near_arm_composites_in_front_far_arm_behind() -> None:
     mu = math.sin(math.radians(30.0))
     factor = mu / (mu + mu) * (1.0 - math.exp(-1.0 * (2.0 / mu)))
     intensity = (
-        DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0) * factor
+        DEFAULT_RING_ALBEDO / 4.0 * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, 0.0) * factor
     )
     transmission = math.exp(-1.0 / mu)
     expected_near = intensity + transmission * body_img[near_v, 48]
@@ -1136,7 +1159,7 @@ def test_a_perspective_ringlet_emits_at_each_pixels_own_viewing_cosine() -> None
     inside = (view.r - 8.0 > view.scale) & (44.0 - view.r > view.scale)
     mu = view.mu[inside]
     mu0 = math.sin(math.radians(30.0))
-    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+    ap = DEFAULT_RING_ALBEDO / 4.0 * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, 0.0)
     expected = ap * mu0 / (mu0 + mu) * (1.0 - np.exp(-tau * (1.0 / mu0 + 1.0 / mu)))
     np.testing.assert_allclose(maps.intensity[inside], expected, rtol=1e-12, atol=0.0)
 

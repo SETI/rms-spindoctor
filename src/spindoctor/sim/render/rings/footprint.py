@@ -55,8 +55,12 @@ from spindoctor.sim.render.rings.profiles import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet
-from spindoctor.sim.shared.lighting import henyey_greenstein_phase
+from spindoctor.sim.scene.truth_ring import (
+    DEFAULT_RING_PHASE_POWER_INDEX,
+    RingFeatureEntry,
+    RingMoonlet,
+)
+from spindoctor.sim.shared.lighting import henyey_greenstein_phase, power_law_phase
 from spindoctor.sim.shared.ring import RingOrbit
 from spindoctor.sim.shared.ring_layout import WAVE_UNDERFLOW_DAMPINGS, RingFeatureLayout
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
@@ -210,8 +214,15 @@ def accumulate_feature(
     tau[sel] += contribution
     feature = item.feature
     albedo = float(declared_value(feature, 'albedo'))
-    phase_g = float(declared_value(feature, 'phase_g'))
-    ap = albedo / 4.0 * henyey_greenstein_phase(phase_g, phase_angle)
+    # A feature that states ``phase_g`` scatters as Henyey-Greenstein.  One that leaves it
+    # out scatters as the main rings do, by the power law of Poulet et al. (2000).
+    phase_g = feature.phase_g
+    phase = (
+        power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, phase_angle)
+        if phase_g is None
+        else henyey_greenstein_phase(float(phase_g), phase_angle)
+    )
+    ap = albedo / 4.0 * phase
     positive = np.clip(contribution, 0.0, None)
     ap_weight[sel] += positive
     # Scaled in place once the weight has it; ap * positive, to the last bit.

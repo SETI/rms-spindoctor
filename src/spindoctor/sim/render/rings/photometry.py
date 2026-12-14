@@ -2,7 +2,7 @@
 
 With ``mu`` the cosine of the angle between the line of sight and the ring plane's
 normal, ``mu0 = |sin B_sun|``, the observer on the lit face iff
-``sign(B_obs) == sign(B_sun)``, and the one-term Henyey-Greenstein ``P(g, alpha)``:
+``sign(B_obs) == sign(B_sun)``, and the phase function ``P(alpha)``, mean 1 over the sphere:
 
 - lit:   ``I = A/4 * P * mu0/(mu0 + mu) * (1 - exp(-tau*(1/mu0 + 1/mu)))``
 - unlit: ``I = A/4 * P * mu0/(mu0 - mu) * (exp(-tau/mu0) - exp(-tau/mu))``,
