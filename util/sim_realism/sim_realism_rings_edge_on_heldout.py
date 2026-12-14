@@ -16,9 +16,15 @@ Candidates are grouped into observation sequences, runs of frames whose spacecra
 counts are less than :data:`SEQUENCE_GAP_S` apart.  A sequence that holds one of the six
 frames, or lies within :data:`SEQUENCE_GAP_S` of it, is excluded, because its frames share
 the lighting, the range, and the ring longitude of the six.  Each remaining sequence is
-reduced to the frame whose observer lies nearest the plane.  The held-out set takes from
-those, for each combination of phase bin and lit or unlit face, the first :data:`PER_BIN`
-sequences in order of clock count.  A rendered image takes part in the choice of none.
+reduced to the frame whose observer lies nearest the plane and whose predicted ring line
+the edge-on tool can measure: the line crosses the frame over at least the pixels of main
+rings that the tool requires.  The geometry tables cannot show that, because they omit where
+in the sky the ring plane lies.  The tool's own reading of the frame decides.
+
+The held-out set takes every such frame with a phase above :data:`HIGH_PHASE_DEG`, then
+the frames that spread the phase angles most widely, until it holds :data:`HELD_OUT_SIZE`
+frames.  The record lists each other candidate with its reason.
+A rendered image takes part in the choice of none.
 
 Usage::
 
@@ -35,7 +41,7 @@ import argparse
 import json
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -45,6 +51,8 @@ from filecache import FCPath
 
 __all__ = [
     'Candidate',
+    'LeftOut',
+    'Selection',
     'find_candidates',
     'held_out_band',
     'held_out_ids',
@@ -64,9 +72,11 @@ MAX_ELEVATION_DEG = 0.1
 MAIN_RING_KM = (74500.0, 140240.0)
 # Frames whose clock counts differ by less than this many seconds belong to one sequence.
 SEQUENCE_GAP_S = 3600
-# The phase bins, in degrees, and the number of sequences that each bin and face contributes.
-PHASE_BINS_DEG = ((0.0, 60.0), (60.0, 120.0), (120.0, 150.0), (150.0, 180.0))
-PER_BIN = 2
+# The number of held-out frames to choose.
+HELD_OUT_SIZE = 8
+# Every usable frame with a phase above this many degrees is held out.  The six frames at
+# the highest phase lie near 175 degrees.
+HIGH_PHASE_DEG = 160.0
 
 _FIRST_VOLUME = 2001
 _LAST_VOLUME = 2116
@@ -115,6 +125,34 @@ class Candidate:
     def lit(self) -> bool:
         """Whether the observer and the Sun are on the same side of the ring plane."""
         return self.obs_elev_deg * self.sun_elev_deg > 0.0
+
+
+@dataclass(frozen=True)
+class LeftOut:
+    """A candidate that the held-out set leaves out, with the reason.
+
+    Parameters:
+        frame_id: The image ID.
+        phase_deg: The mean of the smallest and largest ring phase angle.
+        reason: Why the frame is not in the held-out set.
+    """
+
+    frame_id: str
+    phase_deg: float
+    reason: str
+
+
+@dataclass(frozen=True)
+class Selection:
+    """The held-out frames and the candidates that were left out.
+
+    Parameters:
+        held_out: The chosen frames, in clock order.
+        left_out: Each other candidate and its reason, in clock order.
+    """
+
+    held_out: list[Candidate]
+    left_out: list[LeftOut]
 
 
 def _column_layout(label: str) -> dict[str, tuple[int, int]]:
@@ -227,32 +265,79 @@ def sequences_of(candidates: list[Candidate]) -> list[list[Candidate]]:
     return runs
 
 
-def select_held_out(candidates: list[Candidate], excluded: Sequence[str]) -> list[Candidate]:
+def _spread(usable: list[Candidate], size: int) -> list[Candidate]:
+    """Choose frames that spread the phase angles: the high phases, then the farthest apart.
+
+    The first frame is the one of the lowest phase when no frame lies above
+    :data:`HIGH_PHASE_DEG`.  Each further frame is the one whose phase lies farthest from
+    the nearest phase of the frames chosen so far, the earlier clock count first.
+    """
+    chosen = [c for c in usable if c.phase_deg > HIGH_PHASE_DEG]
+    if not chosen and usable:
+        chosen = [min(usable, key=lambda c: (c.phase_deg, c.clock))]
+    rest = [c for c in usable if c not in chosen]
+    while rest and len(chosen) < size:
+        pick = max(
+            rest,
+            key=lambda c: (min(abs(c.phase_deg - d.phase_deg) for d in chosen), -c.clock),
+        )
+        chosen.append(pick)
+        rest.remove(pick)
+    return sorted(chosen, key=lambda c: c.clock)
+
+
+def select_held_out(
+    candidates: list[Candidate],
+    excluded: Sequence[str],
+    unusable: Callable[[str], str | None],
+    *,
+    size: int = HELD_OUT_SIZE,
+) -> Selection:
     """Choose the held-out frames from the candidates.
+
+    Each sequence that lies clear of the six frames is reduced to the frame nearest the ring
+    plane for which ``unusable`` returns ``None``.  The frames of a sequence are tried in
+    that order, and the frames after the first usable one are not tried.  The held-out
+    set is then chosen from those frames by :func:`_spread`.
 
     Parameters:
         candidates: The candidates, sorted by clock count.
         excluded: The image IDs of the frames that the held-out set must stay clear of.
+        unusable: Called with an image ID.  It returns the reason that the edge-on tool cannot
+            measure the frame, or ``None`` when it can.
+        size: The number of frames to choose.
 
     Returns:
-        The frames: for each phase bin and face, the first :data:`PER_BIN` sequences in
-        clock order, each as its frame nearest the ring plane.  A sequence that holds or
-        lies within a gap of the six frames is left out.
+        The chosen frames and the reason for each candidate that is left out.
     """
     six = [int(frame_id[1:11]) for frame_id in excluded]
-    best = []
+    usable: list[Candidate] = []
+    reasons: dict[str, str] = {}
     for run in sequences_of(candidates):
-        near_six = any(
-            run[0].clock - SEQUENCE_GAP_S < c < run[-1].clock + SEQUENCE_GAP_S for c in six
-        )
-        if not near_six:
-            best.append(min(run, key=lambda c: c.max_abs_obs_elev_deg))
-    chosen: list[Candidate] = []
-    for low, high in PHASE_BINS_DEG:
-        for lit in (True, False):
-            matching = [c for c in best if low <= c.phase_deg < high and c.lit == lit]
-            chosen.extend(matching[:PER_BIN])
-    return chosen
+        if any(run[0].clock - SEQUENCE_GAP_S < c < run[-1].clock + SEQUENCE_GAP_S for c in six):
+            for c in run:
+                reasons[c.frame_id] = 'its sequence holds or lies within an hour of the six frames'
+            continue
+        found: Candidate | None = None
+        for c in sorted(run, key=lambda c: c.max_abs_obs_elev_deg):
+            if found is not None:
+                reasons[c.frame_id] = f'{found.frame_id} lies nearer the plane in its sequence'
+            elif (reason := unusable(c.frame_id)) is None:
+                found = c
+            else:
+                reasons[c.frame_id] = reason
+        if found is not None:
+            usable.append(found)
+    chosen = _spread(usable, size)
+    for c in usable:
+        if c not in chosen:
+            reasons[c.frame_id] = f'the {size} chosen frames spread the phase angles more widely'
+    left_out = [
+        LeftOut(c.frame_id, c.phase_deg, reasons[c.frame_id])
+        for c in candidates
+        if c.frame_id in reasons and c not in chosen
+    ]
+    return Selection(chosen, left_out)
 
 
 def held_out_ids(path: FCPath = DEFAULT_RECORD) -> list[str]:
@@ -344,36 +429,37 @@ def main() -> None:
     parser.add_argument('--out', type=FCPath, default=DEFAULT_RECORD, help='where to write')
     args = parser.parse_args()
     # Imported here, since the tool imports this module and loads the SPICE and OOPS stack.
-    from util.sim_realism.sim_realism_rings_edge_on import FRAME_IDS
+    from util.sim_realism.sim_realism_rings_edge_on import FRAME_IDS, read_real_frame
+
+    def unusable(frame_id: str) -> str | None:
+        """Return why the edge-on tool cannot measure a frame, or None when it can."""
+        try:
+            read_real_frame(frame_id)
+        except (FileNotFoundError, RuntimeError) as error:
+            return str(error)
+        return None
 
     candidates, rows = find_candidates(FRAME_IDS)
     runs = sequences_of(candidates)
-    held_out = select_held_out(candidates, FRAME_IDS)
+    selection = select_held_out(candidates, FRAME_IDS, unusable)
+    held_out = selection.held_out
     record: dict[str, Any] = {
         'tool': 'util.sim_realism.sim_realism_rings_edge_on_heldout',
         'max_elevation_deg': MAX_ELEVATION_DEG,
         'sequence_gap_s': SEQUENCE_GAP_S,
-        'phase_bins_deg': PHASE_BINS_DEG,
-        'per_bin': PER_BIN,
+        'held_out_size': HELD_OUT_SIZE,
+        'high_phase_deg': HIGH_PHASE_DEG,
         'rows_scanned': rows,
         'candidates': len(candidates),
         'sequences': len(runs),
         'held_out': [asdict(c) | {'lit': c.lit} for c in held_out],
-        'candidates_by_phase_bin': {
-            f'{low:g}-{high:g}': sum(1 for c in candidates if low <= c.phase_deg < high)
-            for low, high in PHASE_BINS_DEG
-        },
-        'sequences_by_phase_bin_and_face': {
-            f'{low:g}-{high:g} {"lit" if lit else "unlit"}': sum(
-                1 for run in runs if low <= run[0].phase_deg < high and run[0].lit == lit
-            )
-            for low, high in PHASE_BINS_DEG
-            for lit in (True, False)
-        },
+        'left_out': [asdict(c) for c in selection.left_out],
     }
     with args.out.open('w') as out:
         out.write(json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + '\n')
-    print(json.dumps({k: v for k, v in record.items() if k != 'held_out'}, indent=1))
+    print(
+        json.dumps({k: v for k, v in record.items() if k not in ('held_out', 'left_out')}, indent=1)
+    )
     for c in held_out:
         print(c)
 

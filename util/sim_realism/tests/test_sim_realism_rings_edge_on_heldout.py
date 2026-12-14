@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 from filecache import FCPath
 from util.sim_realism.sim_realism_rings_edge_on_heldout import (
-    PER_BIN,
+    HIGH_PHASE_DEG,
     SEQUENCE_GAP_S,
     Candidate,
     held_out_band,
@@ -130,29 +131,103 @@ def _id(clock: int) -> str:
     return f'N{clock}_1'
 
 
+def _usable(_frame_id: str) -> str | None:
+    """Accept every frame."""
+    return None
+
+
+def _refuse(*frame_ids: str) -> Callable[[str], str | None]:
+    """Return a check that refuses the given frames with a reason."""
+
+    def check(frame_id: str) -> str | None:
+        return 'the line is outside the frame' if frame_id in frame_ids else None
+
+    return check
+
+
+def _clocks(frames: list[Candidate]) -> list[int]:
+    return [c.clock for c in frames]
+
+
 def test_held_out_skips_a_sequence_near_an_excluded_frame() -> None:
     """A sequence within a gap of an excluded frame is left out, and a far one is kept."""
     frames = [_candidate(_BASE), _candidate(_BASE + 10 * SEQUENCE_GAP_S)]
-    chosen = select_held_out(frames, [_id(_BASE + SEQUENCE_GAP_S // 2)])
-    assert [c.clock for c in chosen] == [_BASE + 10 * SEQUENCE_GAP_S]
+    chosen = select_held_out(frames, [_id(_BASE + SEQUENCE_GAP_S // 2)], _usable)
+    assert _clocks(chosen.held_out) == [_BASE + 10 * SEQUENCE_GAP_S]
+
+
+def test_held_out_gives_the_reason_for_a_sequence_near_an_excluded_frame() -> None:
+    """A frame of a sequence near an excluded frame is left out with the reason."""
+    frames = [_candidate(_BASE), _candidate(_BASE + 10 * SEQUENCE_GAP_S)]
+    chosen = select_held_out(frames, [_id(_BASE + SEQUENCE_GAP_S // 2)], _usable)
+    assert [(c.frame_id, 'within an hour' in c.reason) for c in chosen.left_out] == [
+        (_id(_BASE), True)
+    ]
 
 
 def test_held_out_leaves_out_a_sequence_that_holds_an_excluded_frame() -> None:
     """The sequence of an excluded frame leaves the held-out set empty."""
     frames = [_candidate(_BASE), _candidate(_BASE + 100)]
-    assert select_held_out(frames, [_id(_BASE + 50)]) == []
+    assert select_held_out(frames, [_id(_BASE + 50)], _usable).held_out == []
 
 
 def test_held_out_takes_the_frame_nearest_the_plane_of_each_sequence() -> None:
     """A sequence is reduced to the frame whose observer lies nearest the plane."""
     frames = [_candidate(_BASE, obs=0.08), _candidate(_BASE + 100, obs=0.01)]
-    assert [c.clock for c in select_held_out(frames, [])] == [_BASE + 100]
+    chosen = select_held_out(frames, [], _usable)
+    assert _clocks(chosen.held_out) == [_BASE + 100]
+    assert chosen.left_out[0].reason == f'{_id(_BASE + 100)} lies nearer the plane in its sequence'
 
 
-def test_held_out_takes_a_few_sequences_for_each_bin() -> None:
-    """Each phase bin and face gives at most the first few sequences."""
-    frames = [_candidate(_BASE + n * 10 * SEQUENCE_GAP_S) for n in range(PER_BIN + 3)]
-    assert len(select_held_out(frames, [])) == PER_BIN
+def test_held_out_takes_the_next_frame_when_the_nearest_is_unusable() -> None:
+    """A frame whose line cannot be measured gives way to the next nearest of its sequence."""
+    frames = [_candidate(_BASE, obs=0.08), _candidate(_BASE + 100, obs=0.01)]
+    chosen = select_held_out(frames, [], _refuse(_id(_BASE + 100)))
+    assert _clocks(chosen.held_out) == [_BASE]
+    assert chosen.left_out[0].reason == 'the line is outside the frame'
+
+
+def test_held_out_leaves_out_a_sequence_without_a_usable_frame() -> None:
+    """A sequence whose frames all lack a usable line leaves the held-out set empty."""
+    frames = [_candidate(_BASE), _candidate(_BASE + 100)]
+    chosen = select_held_out(frames, [], _refuse(_id(_BASE), _id(_BASE + 100)))
+    assert chosen.held_out == []
+    assert len(chosen.left_out) == 2
+
+
+def test_held_out_stops_at_the_size() -> None:
+    """The held-out set stops at the requested number of frames."""
+    frames = [_candidate(_BASE + n * 10 * SEQUENCE_GAP_S, phase=50.0 + n) for n in range(6)]
+    assert len(select_held_out(frames, [], _usable, size=4).held_out) == 4
+
+
+def test_held_out_spreads_the_phase_angles() -> None:
+    """The frames chosen after the lowest phase lie farthest from the phases chosen so far."""
+    phases = [10.0, 20.0, 90.0, 100.0, 50.0]
+    frames = [
+        _candidate(_BASE + n * 10 * SEQUENCE_GAP_S, phase=phase) for n, phase in enumerate(phases)
+    ]
+    chosen = select_held_out(frames, [], _usable, size=3)
+    assert sorted(c.phase_deg for c in chosen.held_out) == [10.0, 50.0, 100.0]
+
+
+def test_held_out_takes_every_high_phase_frame() -> None:
+    """A usable frame above the high phase is chosen whatever the spread."""
+    phases = [10.0, 20.0, HIGH_PHASE_DEG + 5.0, HIGH_PHASE_DEG + 6.0]
+    frames = [
+        _candidate(_BASE + n * 10 * SEQUENCE_GAP_S, phase=phase) for n, phase in enumerate(phases)
+    ]
+    chosen = select_held_out(frames, [], _usable, size=2)
+    assert sorted(c.phase_deg for c in chosen.held_out) == phases[2:]
+
+
+def test_held_out_gives_the_reason_for_a_frame_that_spreads_less() -> None:
+    """A usable frame that is not chosen is left out with the reason."""
+    frames = [_candidate(_BASE + n * 10 * SEQUENCE_GAP_S, phase=10.0 + n) for n in range(3)]
+    chosen = select_held_out(frames, [], _usable, size=2)
+    assert [c.reason for c in chosen.left_out] == [
+        'the 2 chosen frames spread the phase angles more widely'
+    ]
 
 
 def _entry(z: float, peak: float) -> dict[str, Any]:
