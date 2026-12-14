@@ -52,7 +52,7 @@ have, so mypy checks the information boundary.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator
@@ -796,7 +796,8 @@ def body_range_km(
         readout: The frame's readout binning and plate scale override.
         config: The configuration whose body-shape table is read; the default one when None.
         order: The body's position in the scene's full ``bodies`` list, for the default
-            range's step, when ``scene`` leaves out a withheld body; ``index`` when None.
+            range's step.  A navigator view that leaves out a withheld body supplies it,
+            and ``index`` stands in when ``order`` is None and the scene supplies none.
 
     Returns:
         The range in km.
@@ -804,6 +805,8 @@ def body_range_km(
     body = (scene.bodies or ())[index]
     if body.range_km is not None:
         return float(body.range_km)
+    if order is None and isinstance(scene, NavigatorScene) and scene.scene_positions is not None:
+        order = scene.scene_positions[index]
     ring = scene.ring_system
     if (
         ring is not None
@@ -883,6 +886,8 @@ class NavigatorScene(IdealizedScene):
         sky_pixel_scale_arcsec: The scene's plate scale per native pixel, or None.
         gain_state: The commanded gain state, or None for the camera's default state.
         filter: The filter combination, or None when the scene leaves it out.
+        scene_positions: The position in the scene's full ``bodies`` list of each body
+            in ``bodies``, or None when the view leaves out no body.
     """
 
     binning: PositiveInt = required(
@@ -904,6 +909,8 @@ class NavigatorScene(IdealizedScene):
         "The filter combination, from the scene's ``detector.filter``.",
         when_absent="none; the star limit takes the clear filter's offset of 0",
     )
+
+    scene_positions: tuple[int, ...] | None = field(default=None, repr=False)
 
     def readout(self) -> FrameReadout:
         """The frame's binning and plate scale override."""

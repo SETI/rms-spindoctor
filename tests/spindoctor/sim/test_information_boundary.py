@@ -14,6 +14,7 @@ import math
 from typing import Any
 
 import pytest
+from tests.packaged_sections import NavConfigWith
 from tests.spindoctor.sim.scenes import frame_scene, star_entry
 
 from spindoctor.nav_model import build_models_for_obs
@@ -732,8 +733,8 @@ def test_the_readout_binning_crosses_the_boundary() -> None:
 
 
 def test_the_readout_plate_scale_gain_and_filter_are_the_only_detector_values_that_cross() -> None:
-    """Every field of ``nav_params`` is an idealized key except the echoed binning, gain
-    state, and filter."""
+    """Every field of ``nav_params`` is an idealized key except the echoed binning, plate
+    scale, gain state, and filter, and the scene position of each body."""
     scene = _truth_exercising_scene()
     scene['detector'] = {**scene['detector'], 'binning': 2}
     fields = {item.name for item in dataclasses.fields(_nav(scene))}
@@ -742,6 +743,7 @@ def test_the_readout_plate_scale_gain_and_filter_are_the_only_detector_values_th
         'sky_pixel_scale_arcsec',
         'gain_state',
         'filter',
+        'scene_positions',
     }
 
 
@@ -889,6 +891,25 @@ def test_a_default_range_ignores_a_withheld_body_before_it() -> None:
     typed = parse_scene(scene, source='boundary_probe')
     expected = body_range_km(typed, 1, scene_readout(typed))
     assert _nav(scene).body_range_km(0) == pytest.approx(expected)
+
+
+def test_a_default_range_follows_the_configuration_after_a_withheld_body(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A table-radius range after a withheld body follows the radii of the given configuration."""
+    body = {
+        'name': 'RHEA',
+        'center_v': 60.0,
+        'center_u': 60.0,
+        'semi_a_px': 5.0,
+        'semi_b_px': 5.0,
+    }
+    withheld = {**body, 'navigable': False, 'name': 'MIMAS', 'center_v': 20.0, 'center_u': 20.0}
+    view = _nav(frame_scene(bodies=[withheld, body]))
+    doubled = nav_config_with(
+        {'sky': {'body_shape': {'RHEA': {'radii_km': [1530.0, 1526.2, 1524.8]}}}}
+    )
+    assert view.body_range_km(0, doubled) == pytest.approx(2.0 * view.body_range_km(0))
 
 
 def test_a_withheld_body_is_drawn() -> None:
