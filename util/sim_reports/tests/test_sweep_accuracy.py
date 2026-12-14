@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.integration.sim_sweep import SWEEP_DRAWS
+from tests.integration.sim_sweep import SWEEP_DRAWS, load_sweep
 from util.sim_reports import sim_sweep_runner, sweep_accuracy
 
 
@@ -155,6 +156,28 @@ def test_record_of_another_format_is_refused(tmp_path: Path) -> None:
         sweep_accuracy.load_record(_write(tmp_path, document))
 
 
+@pytest.mark.parametrize('bad', [True, -0.1, float('nan'), 'x'])
+def test_record_with_an_invalid_error_is_refused(tmp_path: Path, bad: object) -> None:
+    """An error that is not null or a finite, nonnegative number is refused with its place."""
+    errors: list[list[Any]] = _rows([0.1, 0.2, 0.3])
+    errors[4][1] = bad
+    with pytest.raises(ValueError, match='sweep disc_offset_fine, draw 4, step 1'):
+        sweep_accuracy.load_record(_write(tmp_path, _record_document(errors)))
+
+
+@pytest.mark.parametrize('floor', ['nan', 'inf', '-0.1'])
+def test_main_refuses_a_margin_floor_that_is_not_finite_and_nonnegative(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], floor: str
+) -> None:
+    """A NaN, infinite, or negative floor is refused before any table is printed."""
+    path = _write(tmp_path, _record_document(_rows([0.1, 0.2, 0.3])))
+    with pytest.raises(SystemExit):
+        sweep_accuracy.main([str(path), f'--margin-floor-px={floor}', '--two-sided'])
+    captured = capsys.readouterr()
+    assert 'at least zero' in captured.err
+    assert captured.out == ''
+
+
 def test_main_prints_the_three_tables(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """The script prints the committed-draw, draw-range, and limits tables."""
     path = _write(tmp_path, _record_document(_rows([0.1, 0.2, 0.3]), technique='BodyDiscNav'))
@@ -200,6 +223,27 @@ def test_measure_draws_writes_one_row_of_errors_per_draw(
     assert errors[5][0] == 5.0
     assert document['format'] == sweep_accuracy.RECORD_FORMAT
     assert [d['key'] for d in document['draws']][:2] == ['committed', 'random_seed']
+
+
+def test_measure_draws_refuses_a_sweep_replicated_over_seeds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A raw offset sweep with several seeds per value cannot fit the record."""
+    root = Path(__file__).parents[3] / 'tests' / 'integration' / 'sim_sweeps'
+    spec = dataclasses.replace(load_sweep(root / 'disc_offset_fine.yaml'), ensemble_seeds=2)
+    monkeypatch.setattr(sim_sweep_runner, 'load_sweep', lambda path: spec)
+    with pytest.raises(ValueError, match='ensemble_seeds is 2'):
+        sim_sweep_runner.measure_draws([root / 'disc_offset_fine.yaml'], workers=1)
+
+
+def test_measure_draws_refuses_a_checkout_that_changed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A commit that differs after the navigations means the record would be mislabeled."""
+    monkeypatch.setattr(sim_sweep_runner, '_navigate_draw', _fake_navigate)
+    states = iter([('a', False), ('b', False)])
+    monkeypatch.setattr(sim_sweep_runner, 'git_state', lambda: next(states))
+    root = Path(__file__).parents[3] / 'tests' / 'integration' / 'sim_sweeps'
+    with pytest.raises(ValueError, match='checkout changed'):
+        sim_sweep_runner.measure_draws([root / 'disc_offset_fine.yaml'], workers=1)
 
 
 def _fake_navigate(task: tuple[Path, int]) -> list[float | None]:

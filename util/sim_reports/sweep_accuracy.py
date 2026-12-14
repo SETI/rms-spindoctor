@@ -90,6 +90,15 @@ class DrawStatistics:
     missing: int
 
 
+def _valid_error(error: object) -> bool:
+    """Return whether ``error`` is ``None`` or a finite, nonnegative number."""
+    if error is None:
+        return True
+    if isinstance(error, bool) or not isinstance(error, int | float):
+        return False
+    return math.isfinite(error) and error >= 0
+
+
 def load_record(path: Path) -> SweepRecord:
     """Read a sweep draw record and check that it covers the standard draws.
 
@@ -113,6 +122,13 @@ def load_record(path: Path) -> SweepRecord:
     for name, body in raw['sweeps'].items():
         values = tuple(float(v) for v in body['values'])
         errors = tuple(tuple(row) for row in body['errors'])
+        for draw_index, row in enumerate(errors):
+            for step, error in enumerate(row):
+                if not _valid_error(error):
+                    raise ValueError(
+                        f'{path}: sweep {name}, draw {draw_index}, step {step} has the error '
+                        f'{error!r}. An error is null or a finite, nonnegative number.'
+                    )
         if len(errors) != len(SWEEP_DRAWS):
             raise ValueError(f'{path}: sweep {name} has {len(errors)} draws of errors')
         if any(len(row) != len(values) for row in errors):
@@ -334,6 +350,8 @@ def main(argv: list[str] | None = None) -> int:
         help='the sweeps held to a band; every other sweep takes an upper limit alone',
     )
     args = parser.parse_args(argv)
+    if not math.isfinite(args.margin_floor_px) or args.margin_floor_px < 0:
+        parser.error('--margin-floor-px must be a finite number that is at least zero')
     record = load_record(args.record)
     unknown = sorted(set(args.two_sided) - set(record.sweeps))
     if unknown:

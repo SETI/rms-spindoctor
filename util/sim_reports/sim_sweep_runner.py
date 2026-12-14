@@ -120,12 +120,25 @@ def measure_draws(sweep_paths: list[Path], *, workers: int) -> dict[str, Any]:
     Returns:
         The record: format version, commit, dirty flag, the draw list, and for each sweep
         its technique, values, and the errors indexed by draw and then step.
+
+    Raises:
+        ValueError: If a raw offset sweep replicates its points over several seeds, since
+            the record holds one error per value, or if the checkout changed during the
+            measurement.
     """
     specs = [load_sweep(p) for p in sweep_paths if is_raw_offset_sweep(p.stem)]
+    for spec in specs:
+        if spec.ensemble_seeds != 1:
+            raise ValueError(
+                f'{spec.path}: ensemble_seeds is {spec.ensemble_seeds}, but the record holds '
+                'one error per value'
+            )
+    commit, dirty = git_state()
     tasks = [(spec.path, index) for spec in specs for index in range(len(SWEEP_DRAWS))]
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(_navigate_draw, tasks))
-    commit, dirty = git_state()
+    if git_state() != (commit, dirty):
+        raise ValueError('the checkout changed during the measurement; run it again')
     sweeps: dict[str, Any] = {}
     for position, spec in enumerate(specs):
         start = position * len(SWEEP_DRAWS)
