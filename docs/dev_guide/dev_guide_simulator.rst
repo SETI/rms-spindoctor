@@ -4365,10 +4365,10 @@ each feature into its inclination: the sine of the least elevation above the rin
 that the feature is drawn at. It is ``thickness / (2 R)``, with ``R`` the largest ``a + ae``
 of any feature's orbit or its band's outer orbit. At that elevation an ellipse of radius
 ``R`` has a minor axis as wide as the thickness. Every feature converts at the same ``R``.
-Features of one thickness therefore share one inclination. The thickness is a scene setting, so a
-sweep can vary it. A feature of thickness 0 has an inclination of 0, and so does every
-feature of a system whose thicknesses are all left out. A plane seen exactly edge-on then
-draws nothing, and a Sun exactly in the plane lights nothing. Only a positive thickness
+Features of one thickness therefore share one inclination. The thickness is a scene setting. A
+sweep can vary it. A feature of thickness 0 has an inclination of 0. So does every
+feature of a system whose thicknesses are all left out. A plane seen exactly edge-on is then
+invisible. A Sun exactly in the plane leaves it dark. Only a positive thickness
 turns the line on.
 
 The renderer draws the features of each distinct inclination as one plane at that
@@ -4593,7 +4593,7 @@ the element's direction. The ring answers with the single-scattering forms of th
 light, reflected where the observer sees the face that the element lights and diffusely
 transmitted where the observer sees the other face. The phase function is the first feature's
 of the ring plane, evaluated at the angle between each element and the observer. The
-planet's light adds to the shadowed sunlight, so the face that the Sun does not light and the
+planet's light adds to the shadowed sunlight. The face that the Sun does not light and the
 rings beside the planet's shadow gain it. A point in the planet's shadow does not, because no
 sunlit part of a sphere is in view from it. The rings' shadow on the planet and the light that
 the rings scatter back to the planet are left out. A body's own photometric law does not
@@ -4614,10 +4614,10 @@ center, and the shadow falls on the surface that is drawn. The Sun's rays are pa
 both projections, so the planet's shadow on the rings differs between them only in where
 each pixel's line of sight meets the ring plane, and the Sun is placed relative to the
 line of sight to the ring center, so its phase angle holds at the ring center. Rings seen exactly
-edge-on draw a line (:ref:`sim-ring-thickness`), and they still shadow the planet. With the
+edge-on draw a line (:ref:`sim-ring-thickness`) and shadow the planet. With the
 Sun exactly in the ring plane, the rings leave the whole planet in sunlight. They are
-nearly invisible to an observer above the thickness inclination, while they still dim the
-light from behind them, and the line stays bright when the observer is in the plane too.
+nearly invisible to an observer above the thickness inclination. They dim the
+light from behind them. The line stays bright when the observer is in the plane too.
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
@@ -5395,7 +5395,7 @@ The term is isotropic. It does not follow a feature's phase function. Poulet et 
 that isotropy slightly overestimates the multiple scattering of backscattering rings. A pixel
 reads the mean albedo of the features that cover it, weighted by their optical depth. A perspective
 view reads the multiple scattering at one viewing cosine, the one at the ring center. The
-term is the same however much of the plane the grid covers. A feature's brightness
+term is the same for any part of the plane that the grid covers. A feature's brightness
 modulation scales the single-scattering terms and leaves the multiple scattering as it is. A pixel
 that a boundary cuts takes the term at the optical depth of each piece of its footprint, like
 the single-scattering forms. The planet's light on the rings has single scattering only.
@@ -5455,8 +5455,8 @@ The paper's factor of :math:`1/4\pi` is left out. The simulator uses the G ring'
 The fit of the D68 ringlet has :math:`(g, w)` of (0.995, 0.754), (0.585, 0.151), and
 (0.005, 0.095). The module holds it beside the G ring's. The authors attach no physical
 meaning to the parameters. They recommend the fit as a quick approximation of the
-scattering function of a dusty ring. The F ring is dusty. The simulator holds no published fit
-of the F ring's own scattering function, so the F ring uses the G ring's.
+scattering function of a dusty ring. The F ring is dusty. The simulator uses the G ring's fit
+for the F ring because no fit of the F ring's own scattering function is published.
 
 The perspective view is written in the simulator and tested against the ring
 geometry that oops computes for a real frame; the measured agreement is in the

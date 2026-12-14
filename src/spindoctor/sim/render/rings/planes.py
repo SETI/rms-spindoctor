@@ -2,7 +2,7 @@
 
 The vertical thickness of a ring feature (``thickness_km``) sets the least elevation,
 above the ring plane, that the feature is drawn at.  A plane seen edge-on is a
-line of that thickness and never a curve with no width.  The thickness converts to an
+line of that thickness and not a curve of zero width.  The thickness converts to an
 elevation at the system's largest drawn radius, ``thickness / (2 * R)``.  At that elevation
 the system's outermost ellipse is as wide as the thickness.  Every feature converts at the
 same ``R``.  Two features of one thickness therefore share one elevation.  A feature of a
@@ -60,8 +60,8 @@ def ring_thickness_inclinations(
         time: The scene time, in TDB seconds.
 
     Returns:
-        The sines, each at most 1.  A feature with no thickness, and every value of a
-        system with no feature, is 0.
+        The sines, each at most 1.  A feature of thickness 0 is 0, and so is every value of
+        a system without features.
     """
     features = ring_system.features or ()
     system_thickness = float(ring_system.thickness_km or 0.0)
@@ -107,7 +107,7 @@ def plane_groups(
     """Group a system's features by the elevation they are drawn at.
 
     The moonlets are drawn with the plane of the largest elevation, the one the system's
-    thickest feature has.  A system with no feature is one plane at the system's own
+    thickest feature has.  A system without features is one plane at the system's own
     elevation.
 
     Parameters:

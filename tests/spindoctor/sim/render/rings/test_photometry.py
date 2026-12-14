@@ -173,7 +173,7 @@ def test_multiple_scattering_is_zero_where_there_is_no_layer() -> None:
 
 
 def test_multiple_scattering_of_an_opaque_layer_does_not_reach_the_far_face() -> None:
-    """Nothing diffuses through an opaque layer to the face that the Sun does not light."""
+    """Light cannot diffuse through an opaque layer to the face that the Sun does not light."""
     result = ring_multiple_scattering(_array(60.0), _array(0.9), 0.3, 0.4, lit=False)
     assert result[0] == pytest.approx(0.0, abs=1e-8)
 

@@ -594,7 +594,7 @@ def _pixel_of_direction(obs: Any, direction: NDArrayFloatType) -> NDArrayFloatTy
 def pinhole_uv(obs: Any, direction: NDArrayFloatType) -> tuple[float, float]:
     """Return the pixel where a pinhole camera of the frame's pointing sees a direction.
 
-    The camera has the frame's pointing, its plate scale, and no distortion.  Its optical
+    The camera has the frame's pointing, its plate scale, and zero distortion.  Its optical
     axis passes through the frame's center.  The camera's tangent coordinates of the
     direction, measured from those of the frame's center pixel, divide by the plate scale
     of each axis to give the pixel offset from the frame's center.

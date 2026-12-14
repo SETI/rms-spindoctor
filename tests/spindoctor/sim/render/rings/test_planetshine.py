@@ -75,7 +75,7 @@ def test_a_distant_planet_lights_a_thick_ring_by_its_solid_angle() -> None:
     A Lambert sphere seen at zero phase averages 2/3 of its normal albedo over its disc.
 
     The ring is thick, so only the lit face emits, and the plane is drawn at the elevation
-    0.3, above every element's elevation, so the factor is ``0.3 / (0.3 + 1)``.  The
+    0.3, above every element's elevation.  The factor is therefore ``0.3 / (0.3 + 1)``.  The
     intensity is the ring's ``A / 4`` times the disc's solid angle over pi, times the disc's
     mean I/F, times that factor.
     """

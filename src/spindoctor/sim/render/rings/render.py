@@ -65,14 +65,14 @@ Poulet et al. (2000, Icarus 145, 147-165, Eq. 9),
 A ring feature has a vertical thickness (``thickness_km``), which sets its inclination:
 the sine of the least elevation the feature is drawn at, ``thickness / (2 * outermost
 radius)`` (:func:`~spindoctor.sim.render.rings.planes.ring_thickness_inclinations`).  An
-opening angle below it is drawn at it, so a ring plane seen exactly edge-on is a line of
+opening angle below it is drawn at it.  A ring plane seen exactly edge-on is therefore a line of
 the thickness, whose pixels the footprint integration weighs by the area they cover.  The
 features of each distinct inclination are drawn as one plane at that inclination.  The
 planes composite, and a thick feature does not widen a thin one.  With the Sun exactly in
-the ring plane the rings take the inclination as the Sun's elevation, which draws them
-nearly invisible, and they still dim the light behind them.  A feature with no thickness
-has an inclination of 0: seen exactly edge-on it draws nothing, and with the Sun in its
-plane it emits nothing.
+the ring plane the rings take the inclination as the Sun's elevation.  This draws them
+nearly invisible.  They dim the light behind them.  A feature of thickness 0
+has an inclination of 0.  Seen exactly edge-on it is invisible.  With the Sun in its
+plane it is dark.
 A ringlet that has a thickness is a ribbon of that height while the far arm of the largest
 ring lies within one height of the ring plane.  It is drawn as a filled band of that height
 instead of as a plane (:mod:`spindoctor.sim.render.rings.ribbon`), with the brightness of its
@@ -465,8 +465,8 @@ def _render_plane(
     if abs(math.sin(math.radians(b_obs))) < inclination:
         b_obs = math.copysign(math.degrees(math.asin(inclination)), b_obs)
         projection = replace(projection, opening_deg_obs=b_obs)
-    # With no thickness a plane seen exactly edge-on is a curve with no width and draws
-    # nothing, though its rings still shadow their planet.
+    # A plane of thickness 0 seen exactly edge-on is a curve of zero width and is invisible.
+    # Its rings shadow their planet.
     if b_obs == 0.0:
         return zero_maps
     mu = abs(math.sin(math.radians(b_obs)))

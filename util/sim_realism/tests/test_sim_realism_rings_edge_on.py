@@ -594,7 +594,7 @@ def test_build_scene_leaves_the_a_ring_thin_and_not_dusty() -> None:
 def test_measure_frame_keeps_the_real_numbers_when_the_sim_line_is_empty(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A rendered frame with no ridge is recorded with a status, the real peak, and no ratios."""
+    """A rendered frame without a ridge is recorded with a status and the real peak only."""
     rng = np.random.default_rng(3)
     v, _u = np.mgrid[0:1024, 0:1024].astype(float)
     real_image = _BACKGROUND + _gaussian(v - 500.0) + rng.normal(0.0, 1e-4, (1024, 1024))

@@ -278,7 +278,7 @@ def ring_shadow_caster(
         time: Scene time in TDB seconds.
 
     Returns:
-        The caster, or None when there is no planet, no feature, or the Sun stands in
+        The caster, or None when the system lacks a planet or a feature, or the Sun stands in
         the ring plane, where no sunlight crosses the rings.
     """
     features = ring_system.features or ()

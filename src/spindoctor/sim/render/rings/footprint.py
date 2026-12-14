@@ -168,7 +168,7 @@ class RingPhotometry:
         phase_angle: The phase angle in radians.
         reference_mu: The one viewing cosine that the multiple-scattering table is read at,
             or None to read the median of the map.  A render passes the cosine at the ring
-            center.  It is the same however much of the plane the grid covers.
+            center.  It is the same for any part of the plane that the grid covers.
     """
 
     mu: float | NDArrayFloatType

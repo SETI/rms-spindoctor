@@ -8,14 +8,14 @@ the planet's shadow it is the only light that the rings have.
 **The source.**  The planet is a sphere of its equatorial radius ``R``, centered on the
 ring plane's origin.  A ring point at radius ``r`` sees the planet as a disc of angular
 radius ``asin(R / r)``, centered on the direction to the planet's center, which lies in
-the ring plane.  The disc is half above the plane and half below it, so the planet lights
+the ring plane.  The disc is half above the plane and half below it.  The planet lights
 the north face from its northern half and the south face from its southern half.  The
 disc is divided into :data:`N_ELEMENTS` elements of equal solid angle.  The ray from the
 ring point through an element meets the sphere at a surface point whose normal ``n``
 gives the Sun's incidence there, ``mu0_p = n . sun`` where positive.  The surface is a
 Lambert surface of the planet's normal albedo ``A``, so the element has the I/F
 ``A * mu0_p``.  A planet's night side is dark.  A point in the planet's shadow is
-a point from which no sunlit part of a sphere is in view, so the shadow stays dark in this
+a point from which no sunlit part of a sphere is in view.  The shadow stays dark in this
 light.  The rings beside the shadow and the rings on the face that the Sun does not light
 receive it.
 

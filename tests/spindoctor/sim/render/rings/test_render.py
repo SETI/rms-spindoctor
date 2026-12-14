@@ -809,7 +809,7 @@ def test_plane_groups_give_the_moonlets_to_the_thickest_plane() -> None:
 
 
 def test_plane_groups_of_a_system_without_features_is_one_plane() -> None:
-    """A system with no feature is one plane at its own inclination, with its moonlets."""
+    """A system without features is one plane at its own inclination, with its moonlets."""
     groups = plane_groups(PlaneInclinations(features=(), system=0.2), has_moonlets=True)
     assert groups == [(0.2, (), True)]
 

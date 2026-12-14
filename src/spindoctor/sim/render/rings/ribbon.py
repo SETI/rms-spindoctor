@@ -363,7 +363,7 @@ def _perspective_ribbon(
         time: The scene time in TDB seconds.
 
     Returns:
-        The ribbon's maps, or None when it covers no pixel.
+        The ribbon's maps, or None when it covers zero pixels.
     """
     half_height = 0.5 * height_px
     tau = float(item.layout.tau)
@@ -517,7 +517,7 @@ def feature_ribbon(
         time: The scene time in TDB seconds.
 
     Returns:
-        The ribbon's maps, or None when it covers no pixel.
+        The ribbon's maps, or None when it covers zero pixels.
     """
     sin_b = max(abs(math.sin(math.radians(projection.opening_deg_obs))), _MIN_SIN_B)
     node = math.radians(projection.node_deg)
