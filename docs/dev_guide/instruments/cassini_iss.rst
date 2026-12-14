@@ -981,8 +981,8 @@ The wing form is the one that follows the stars. A power-law wing, flat inside
 ``r_inner`` and falling as r^-index out to ``r_outer``, was fitted to the same stack from
 eight starting kernels. Each start ends on the bounds of the fit, at ``w`` 0.9 and an
 ``r_outer`` of 32 pixels, with ``sigma`` 1.11, index 3.71, and ``r_inner`` 1.09. Its
-chi-square is 11.4 per point, against 10.1 for the Moffat wing, and the stars do not constrain its ``r_outer`` (the
-fit's error is 50 pixels). The power law therefore does not describe
+chi-square is 11.24 per point, against 10.06 for the Moffat wing. The stars do not
+constrain its ``r_outer`` (the fit's error is 50 pixels). The power law therefore does not describe
 these stars better than the Moffat wing. The slope of the stacked rings alone from 4 to
 16 pixels is 3.59 +- 0.06, where the Moffat wing falls as r^-3.90 over the whole profile.
 
