@@ -452,6 +452,15 @@ class ObjectTabs:
         self._reorder_kind_tabs('body', self._body_order())
         self._validate_ranges()
 
+    def _finish_object_edit(self) -> None:
+        """Refresh the body ranges, then redraw, after any object panel wrote the scene.
+
+        Whether the scene validates decides the body ranges, so every object edit refreshes
+        the tab order and the duplicate-range warning, not only an edit of a body.
+        """
+        self.refresh_ranges()
+        self._request_update()
+
     def _validate_ranges(self) -> None:
         """Show a warning above the tabs while two bodies share a range.
 
@@ -490,9 +499,7 @@ class ObjectTabs:
             self.tab_widget.setTabText(
                 tab_idx, _body_title(self._scene_list('bodies'), panel.index)
             )
-        self._reorder_kind_tabs('body', self._body_order())
-        self._validate_ranges()
-        self._request_update()
+        self._finish_object_edit()
 
     def _build_ring_panel(self, idx: int) -> RingFeaturePanel:
         """Build and load the panel of the ring feature at ``idx``, tagged for the tab
@@ -520,7 +527,7 @@ class ObjectTabs:
         if tab_idx is not None:
             features = scene_ring_features(self._scene())
             self.tab_widget.setTabText(tab_idx, _ring_title(features, panel.index))
-        self._request_update()
+        self._finish_object_edit()
 
     def _on_ring_system_panel_edited(self, panel: BlockPanel) -> None:
         """Write the edited ring system's keys into the scene and redraw.
@@ -529,7 +536,7 @@ class ObjectTabs:
             panel: The ring system's panel.
         """
         panel.save(self._scene())
-        self._request_update()
+        self._finish_object_edit()
 
     def _build_star_panel(self, idx: int) -> StarPanel:
         """Build and load the panel of the star at ``idx``, tagged for the tab lookups."""
@@ -555,4 +562,4 @@ class ObjectTabs:
         if tab_idx is not None:
             self.tab_widget.setTabText(tab_idx, _star_title(self._scene_list('stars'), panel.index))
         self._reorder_kind_tabs('star', self._star_order())
-        self._request_update()
+        self._finish_object_edit()
