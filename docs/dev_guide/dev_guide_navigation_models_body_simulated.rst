@@ -73,7 +73,7 @@ The observation gives the synthetic oops frame one angular pixel scale: the inst
 scale times the binning, with the scene's ``detector.sky_pixel_scale_arcsec`` replacing the
 plate scale when the scene sets it. The navigator's view carries the plate scale and the
 binning, as a real frame's label states them. Each ellipsoid body sits at its ``range_km``
-along the ray through its pixel, so its km per pixel is its range times the angular scale in
+along the ray through its pixel. Its km per pixel is then its range times the angular scale in
 radians per pixel. That scale is the plate scale in arcseconds per native pixel, times the binning,
 converted to radians.
 A named body that leaves out its range takes the range at which the body-shape table's
