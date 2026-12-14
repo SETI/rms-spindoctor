@@ -232,7 +232,7 @@ class OffsetFit:
         scatter: The standard deviation of the discs' residuals from the model.
         n_discs: The discs the model was fitted to.
         n_frames: The frames they come from.
-        unused: The bodies with no disc in the reference filter, which are left out.
+        unused: The bodies that lack a disc in the reference filter, which are left out.
         n_input_discs: The discs given, including those left out of the fit.
         n_input_frames: The frames given, including those left out of the fit.
     """
