@@ -19,6 +19,9 @@ from util.sim_realism.sim_realism_rings_edge_on import (
     LineGeometry,
     LineStats,
     RealFrame,
+    _main_ring_extent_km,
+    _px_on_main_rings,
+    _px_outside_frame,
     build_scene,
     measure_frame,
     measure_line,
@@ -276,6 +279,33 @@ def test_summarize_bins_refuses_an_empty_line() -> None:
     """A line without a usable bin raises."""
     with pytest.raises(ValueError, match='no bin of the line'):
         summarize_bins([])
+
+
+def test_main_ring_extent_runs_from_the_c_ring_to_the_f_ring() -> None:
+    """The main rings run from the C ring's inner edge to the F ring's outer edge."""
+    assert _main_ring_extent_km() == pytest.approx((74500.0, 140240.0))
+
+
+def test_px_outside_frame_measures_the_gap_to_the_frame() -> None:
+    """A line that runs 100 pixels left of the frame is 100 pixels outside it."""
+    line = np.array([[-100.0, 200.0], [-100.0, 600.0]])
+    assert _px_outside_frame([line], (1024, 1024)) == pytest.approx(100.0)
+
+
+def test_px_outside_frame_is_zero_for_a_line_through_the_frame() -> None:
+    """A line that passes between two samples outside the frame still crosses it."""
+    line = np.array([[-500.0, 300.0], [1500.0, 300.0]])
+    assert _px_outside_frame([line], (1024, 1024)) == 0.0
+
+
+def test_px_on_main_rings_counts_the_pixels_at_ring_radii() -> None:
+    """Only the whole coordinates whose radius lies in the main rings are counted."""
+    assert _px_on_main_rings((0.0, 99.0), lambda s: 70000.0 + 1000.0 * s) == 66
+
+
+def test_px_on_main_rings_is_zero_over_an_unknown_radius() -> None:
+    """A line whose radius is NaN everywhere has no pixel on the rings."""
+    assert _px_on_main_rings((0.0, 99.0), lambda s: math.nan) == 0
 
 
 def _frame(

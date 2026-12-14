@@ -47,6 +47,7 @@ the developer guide and does not measure.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
 import os
@@ -524,6 +525,50 @@ def _find_calibrated(frame_id: str) -> FCPath:
     raise FileNotFoundError(f'no calibrated product of {frame_id} under PDS3_HOLDINGS_DIR')
 
 
+def _px_outside_frame(branches: list[NDArrayFloatType], shape: tuple[int, int]) -> float:
+    """Return how far, in pixels, a polyline of ``(u, v)`` points passes from the frame.
+
+    Parameters:
+        branches: Each branch is an ``(n, 2)`` array of points, in order along the line.
+        shape: The frame's ``(nv, nu)``.
+
+    Returns:
+        The smallest distance from the frame's pixels to any point of the polylines, 0 when
+        one crosses the frame, or infinity when no point is finite.
+    """
+    nv, nu = shape
+    best = math.inf
+    fractions = np.linspace(0.0, 1.0, 65)[:, None]
+    for branch in branches:
+        for first, second in itertools.pairwise(branch):
+            points = first + fractions * (second - first)
+            points = points[np.isfinite(points).all(axis=1)]
+            if len(points) == 0:
+                continue
+            dx = np.maximum(np.maximum(-points[:, 0], points[:, 0] - (nu - 1)), 0.0)
+            dy = np.maximum(np.maximum(-points[:, 1], points[:, 1] - (nv - 1)), 0.0)
+            best = min(best, float(np.hypot(dx, dy).min()))
+    return best
+
+
+def _main_ring_extent_km() -> tuple[float, float]:
+    """Return the smallest inner and the largest outer edge radius of :data:`RING_CATALOG`."""
+    return (
+        min(center - width / 2 for center, width, _ in RING_CATALOG.values()),
+        max(center + width / 2 for center, width, _ in RING_CATALOG.values()),
+    )
+
+
+def _px_on_main_rings(s_range: tuple[float, float], radius_of_s: Callable[[float], float]) -> int:
+    """Count the whole along-line coordinates whose radius lies in the main rings."""
+    low, high = _main_ring_extent_km()
+    return sum(
+        1
+        for s in range(int(s_range[0]), int(s_range[1]) + 1)
+        if low <= radius_of_s(float(s)) <= high
+    )
+
+
 def _pixel_of_direction(obs: Any, direction: NDArrayFloatType) -> NDArrayFloatType:
     """Return the ``(u, v)`` pixel at which a J2000 direction from the camera appears."""
     ra = math.atan2(direction[1], direction[0])
@@ -556,7 +601,9 @@ def read_real_frame(frame_id: str) -> RealFrame:
         The frame and its geometry.
 
     Raises:
-        RuntimeError: When fewer than two points of the predicted line fall in the frame.
+        RuntimeError: When fewer than two points of the predicted line fall in the frame, or
+            when the line crosses fewer than :data:`_MIN_BIN_WIDTH_PX` pixels of the main
+            rings.  The message gives the reason.
     """
     path = _find_calibrated(frame_id)
     obs: Any = ObsCassiniISS.from_file(path)
@@ -604,7 +651,14 @@ def read_real_frame(frame_id: str) -> RealFrame:
     reach = (pts[:, 0] >= 0) & (pts[:, 0] < nu) & (pts[:, 1] > -200) & (pts[:, 1] < nv + 200)
     near = (pts[:, 0] >= -80) & (pts[:, 0] < nu + 80) & (pts[:, 1] >= -80) & (pts[:, 1] < nv + 80)
     if reach.sum() < 2 or near.sum() < 2:
-        raise RuntimeError(f'{frame_id}: the predicted ring line does not cross the frame')
+        outside = _px_outside_frame(
+            [pts[: len(pts) // 2, :2], pts[len(pts) // 2 :, :2]], image.shape
+        )
+        if outside > 0:
+            raise RuntimeError(
+                f'{frame_id}: the predicted ring line passes {outside:.0f} px outside the frame'
+            )
+        raise RuntimeError(f'{frame_id}: the predicted ring line crosses the frame between samples')
     cen = pts[near, :2].mean(axis=0)
     direction_uv = np.linalg.svd(pts[near, :2] - cen)[2][0]
     along = (pts[near, :2] - cen) @ direction_uv
@@ -619,6 +673,13 @@ def read_real_frame(frame_id: str) -> RealFrame:
             return math.nan
         return float(np.interp(s, along, radii))
 
+    ring_low, ring_high = _main_ring_extent_km()
+    on_rings = _px_on_main_rings(s_range, radius_of_s)
+    if on_rings < _MIN_BIN_WIDTH_PX:
+        raise RuntimeError(
+            f'{frame_id}: the ring line crosses {on_rings} px of the main rings '
+            f'(radii {ring_low:.0f} to {ring_high:.0f} km) in the frame'
+        )
     middle = int(np.argmin(np.abs(radii - np.median(radii))))
     anchor_point = pts[near][order][middle]
     growing = 1.0 if radii[-1] > radii[0] else -1.0
