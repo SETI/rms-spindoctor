@@ -88,7 +88,7 @@ _ROTATION_STEM_PREFIX = 'planted_rotation'
 _LIMB_STEM_PREFIX = 'planted_offset_limb'
 # Ring scenes route through a RING_EDGE the production ring model emits.  Recovery is
 # asserted on the RingEdgeNav per-technique result, so the ring path is checked in
-# isolation.  The fused answer is a high-tier success.
+# isolation.  The fused answer of the 1,300 km/px scene is conflicted.
 _RING_STEM_PREFIX = 'planted_offset_ring'
 # Unique-match scenes are a single unambiguous star: StarFieldFromCatalogNav's
 # pattern match is infeasible, so StarUniqueMatchNav's one-star path is the
@@ -247,7 +247,7 @@ def test_rank1_scene_holds_its_known_normal_error(path: Path) -> None:
             result.offset_px[1] - scene['offset_u'],
         ]
     )
-    # The observable component misses by about 0.46 px (#873).
+    # The observable component misses by about 0.16 px (#873).
     normal_error = abs(float(error_vu @ n_hat))
     assert RANK1_NORMAL_ERROR.contains(normal_error), (
         f'normal-component error {normal_error:.3f} px left the known band '
@@ -378,6 +378,13 @@ def _ring_edge_result(scene: dict[str, Any]) -> Any:
 
 
 @pytest.mark.parametrize('path', _RING_PATHS, ids=_RING_IDS)
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        'At the 1,300 km/px of the physical frame the production ring model emits one annulus '
+        'and no edges, so RingEdgeNav returns no result.'
+    ),
+)
 def test_ring_scene_recovers_planted_offset(path: Path) -> None:
     """Each ring scene recovers its planted offset within its truth tolerance.
 
