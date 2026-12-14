@@ -3858,9 +3858,11 @@ passband table. Each quantity is averaged over the passband weighted by the sola
 flux times the transmission, the optical depth in its logarithm, since the limb's
 height goes as the scale height times that logarithm, and the rest directly. Below
 430 nm and above 1078 nm the table holds its end values. The body's
-The body's range times the frame's angular scale sets the scale in km per pixel; a body
-without a range stands for Titan at its own size, its mean semi-axis being Titan's 2575 km
-radius. The haze is not modeled in
+The body's range times the frame's angular scale sets the scale in km per pixel. A body
+named ``TITAN`` that leaves out its range takes the range at which Titan's 2575 km mean
+radius spans the mean of its semi-axes in pixels; any other body without a range takes the
+default range of an unlisted body, at which one pixel spans about 10 km. The haze
+is not modeled in
 methane-band or methane-window filters, where methane absorbs the light or lets the
 surface show through, so validation refuses a Titan haze in such a filter, in a
 filter that puts more than a tenth of its light in the cores of the methane bands
@@ -5292,7 +5294,7 @@ edges land in projected positions by construction.
 
 A ring system with ``range_km`` is drawn in perspective: a pinhole camera at that range, with
 its optical axis through the frame center and a focal length of ``1 / rad_per_px`` pixels,
-where ``rad_per_px`` is the frame's angular pixel scale, equal to ``range_km / km_per_pixel``
+where ``rad_per_px`` is the frame's angular pixel scale, equal to ``km_per_pixel / range_km``
 for the system's km per pixel. A ring system without ``range_km`` is drawn orthographically:
 every line of sight is parallel, as from a camera infinitely far away, with one center, one
 opening angle, and one scale for the whole frame, and ``|B| = 90`` draws sky-plane circles.

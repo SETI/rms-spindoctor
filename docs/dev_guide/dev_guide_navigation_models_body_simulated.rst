@@ -76,8 +76,10 @@ binning, as a real frame's label states them. Each ellipsoid body sits at its ``
 along the ray through its pixel, so its km per pixel is its range times the angular scale.
 A named body that leaves out its range takes the range at which the body-shape table's
 mean radius spans the mean of its semi-axes in pixels. Any other body without a range sits at
-the range where one pixel spans 10 km, and each later such body sits a thousandth farther
-than the one before. A mesh body is not in oops, so one that is nearer than an ellipsoid body
+the range where one pixel spans 10 km, times ``1 + 0.001 n``, where n counts from 0 along the
+scene's full list of bodies. A body listed after a body with its own range therefore spans
+slightly more than 10 km per pixel, and a body that follows a withheld body keeps the range of
+its scene position, which the navigator's view states. A mesh body is not in oops, so one that is nearer than an ellipsoid body
 hides that body through its predicted outline: the production model drops the pixels and
 limb vertices that the mesh covers.
 
