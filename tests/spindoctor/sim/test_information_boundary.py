@@ -28,8 +28,9 @@ from spindoctor.sim.scene.boundary import (
     TRUTH_KEYS,
     build_nav_params,
 )
-from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene, body_range_km
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit, RingFeatureOrbitSigma
+from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_atmosphere import ATMOSPHERE_KEYS
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
@@ -878,6 +879,16 @@ def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
     )
     view = _nav(scene)
     assert [body.name for body in view.bodies or ()] == ['SIM-BODY-2']
+
+
+def test_a_default_range_ignores_a_withheld_body_before_it() -> None:
+    """A body without a range keeps the default range of its scene position."""
+    body = {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0}
+    withheld = {**body, 'navigable': False, 'center_v': 20.0, 'center_u': 20.0}
+    scene = frame_scene(bodies=[withheld, body])
+    typed = parse_scene(scene, source='boundary_probe')
+    expected = body_range_km(typed, 1, scene_readout(typed))
+    assert _nav(scene).body_range_km(0) == pytest.approx(expected)
 
 
 def test_a_withheld_body_is_drawn() -> None:

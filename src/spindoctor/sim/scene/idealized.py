@@ -773,7 +773,12 @@ def frame_rad_per_px(scene: IdealizedScene, readout: FrameReadout) -> float:
 
 
 def body_range_km(
-    scene: IdealizedScene, index: int, readout: FrameReadout, config: Config | None = None
+    scene: IdealizedScene,
+    index: int,
+    readout: FrameReadout,
+    config: Config | None = None,
+    *,
+    order: int | None = None,
 ) -> float:
     """The range of the scene's body at ``index``, in km.
 
@@ -782,14 +787,16 @@ def body_range_km(
     radii sits where the mean of those radii spans the mean of its pixel semi-axes (a, b,
     and c, with c at its default).  The ratio of means does not depend on which axis is
     listed first.  Any other body sits where one pixel spans
-    :data:`DEFAULT_BODY_KM_PER_PIXEL`, and each later entry sits a thousandth farther than
-    the one before, which keeps the entry order as the order of distance.
+    :data:`DEFAULT_BODY_KM_PER_PIXEL` times ``1 + 0.001 * n`` for the body's position n in
+    the full ``bodies`` list, which keeps the entry order as the order of distance.
 
     Parameters:
         scene: A scene or the navigator's view of it.
         index: The body's position in the scene's ``bodies`` list.
         readout: The frame's readout binning and plate scale override.
         config: The configuration whose body-shape table is read; the default one when None.
+        order: The body's position in the scene's full ``bodies`` list, for the default
+            range's step, when ``scene`` leaves out a withheld body; ``index`` when None.
 
     Returns:
         The range in km.
@@ -817,7 +824,11 @@ def body_range_km(
         mean_px = sum(body.semi_axes_px()) / 3.0
         if mean_px > 0.0:
             return sum(float(r) for r in entry.radii_km) / 3.0 / (mean_px * rad_per_px)
-    return DEFAULT_BODY_KM_PER_PIXEL / rad_per_px * (1.0 + _ORDER_STEP * index)
+    return (
+        DEFAULT_BODY_KM_PER_PIXEL
+        / rad_per_px
+        * (1.0 + _ORDER_STEP * (index if order is None else order))
+    )
 
 
 def body_km_per_pixel(

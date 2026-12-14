@@ -35,6 +35,7 @@ from spindoctor.sim.scene.idealized import (
     IdealizedScene,
     IdealizedStar,
     NavigatorScene,
+    body_range_km,
 )
 from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeature,
@@ -264,7 +265,7 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     # canonical form, so that is what the navigator receives.
     raw_filter = None if detector is None else detector.filter
     filter_name = None if raw_filter is None else '+'.join(canonical_filter_elements(raw_filter))
-    return NavigatorScene(
+    view = NavigatorScene(
         **top_level,
         bodies=_navigator_bodies(scene.bodies or ()),
         stars=tuple(
@@ -280,6 +281,38 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
         gain_state=gain_state,
         filter=filter_name,
     )
+    return _with_shifted_ranges(view, scene.bodies or ())
+
+
+def _with_shifted_ranges(view: NavigatorScene, bodies: Sequence[Body]) -> NavigatorScene:
+    """The view, with each shifted body's range stated when it leaves its range out.
+
+    A body without a range sits where its position in the full ``bodies`` list puts it.
+    A body that follows a withheld one has a different position in the view, so its
+    range is stated here, from the position it has in the scene.
+
+    Parameters:
+        view: The navigator view, with each withheld body left out.
+        bodies: The typed bodies, in scene order.
+
+    Returns:
+        ``view``, or a copy with the ranges of the shifted bodies stated.
+    """
+    kept = [index for index, body in enumerate(bodies) if body.navigable is not False]
+    shifted = [
+        (position, index)
+        for position, index in enumerate(kept)
+        if position != index and (view.bodies or ())[position].range_km is None
+    ]
+    if not shifted:
+        return view
+    listed = list(view.bodies or ())
+    for position, index in shifted:
+        listed[position] = dataclasses.replace(
+            listed[position],
+            range_km=body_range_km(view, position, view.readout(), order=index),
+        )
+    return dataclasses.replace(view, bodies=tuple(listed))
 
 
 def _idealized_part(cls: type[_Idealized], value: _Idealized) -> _Idealized:
