@@ -28,6 +28,7 @@ from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 from spindoctor.nav_model.simulated.titan import NavModelTitanSimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.support.types import NDArrayFloatType
 
@@ -44,21 +45,15 @@ def _scene(**content: Any) -> dict[str, Any]:
 
 def _sphere(name: str = 'BODY', **extra: Any) -> dict[str, Any]:
     """A head-on, fully lit sphere stated at the probe position."""
-    return disc_body(
-        _STATED,
-        _STATED,
-        10.0,
-        name=name,
-        range_km=1.0e6,
-        **extra,
-    )
+    extra.setdefault('range_km', 1.0e6)
+    return disc_body(_STATED, _STATED, 10.0, name=name, **extra)
 
 
 def _titan() -> dict[str, Any]:
-    """A Titan with a haze layer, stated at the probe position."""
+    """A Titan with a haze layer at 20 km per pixel, stated at the probe position."""
     return _sphere(
         'TITAN',
-        km_per_pixel=20.0,
+        range_km=20.0 / resolve_frame_rad_per_px('coiss_nac', 1),
         atmosphere={'scale_height_px': 4.0, 'tau_ref': 1.0, 'g': 0.0},
     )
 

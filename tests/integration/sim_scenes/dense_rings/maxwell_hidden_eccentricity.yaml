@@ -53,50 +53,30 @@ detector:
 # curved arcs.  The planted twist, +0.0115 deg, is the NAC's measured
 # twist, with roll fitting off as the camera ships.
 #
-# Measured outcome (2026-11-24): conflicted on every draw.  RingEdgeNav
-# answers 6.80 px from the planted offset at confidence 0.90 with a
-# reported sigma of 0.048 to 0.073 px: 120 sigma.  The error is 5.00 px
-# across the edges, matching the ringlet's displacement, so the fit
-# followed the ringlet and gave up the gap's correct edges, and 4.61 px
-# along them.  With the ringlet drawn circular the committed draw is
-# 0.599 px off (0.089 px with the twist removed too), so the hidden
-# eccentricity carries the error, and the reported sigma does not cover it
-# (#1144).  With only the twist removed it is 6.48 px off at 144 sigma.
-# RingAnnulusNav answers 11.80 px off at confidence 0.86 on every draw and
-# does not flag it (#1144).  The ensemble sees the two disagree and returns
-# conflicted.  The annulus error also comes from the hidden eccentricity:
-# with the ringlet drawn circular the annulus answer is 0.40 px off and
-# flagged, and with only the twist removed it is 6.62 px off and flagged,
-# and the frame succeeds on RingEdgeNav alone.  The measurement covers the
+# Measured outcome: the frame is drawn in perspective at the range of the real frame, 2
+# km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
+# 0.767).  RingEdgeNav answers 5.277 to 5.282 px from the planted offset at 141.9 to 142.1
+# times the reported sigma: it follows the ringlet, which is drawn eccentric while the
+# navigator's orbit is circular, and gives up the gap's correct edges, so the reported sigma
+# does not cover the error (#1144).  RingAnnulusNav answers 5.673 px off and is flagged
+# spurious on every draw, so the fused answer is RingEdgeNav's.  The measurement covers the
 # committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
-# draws (the random seed draws only the detector noise here, so the noise seeds
-# do not repeat it).  RingEdgeNav is 6.800 to
-# 6.820 px off and RingAnnulusNav 11.804 px off on every draw.
-#
-# Re-measured (2026-12-03) on the same 24 draws with the NAC's fitted power-law
-# PSF wing (#1306): success at high tier on every draw.  RingEdgeNav is 6.807 to
-# 6.821 px off, and the fused answer is RingEdgeNav's, at 112.7 to 120.2 times
-# the reported sigma.  RingAnnulusNav answers 8.950 px off on every draw and is
-# not flagged spurious, and the ensemble does not see the two answers as
-# disagreeing, so the frame returns a confident wrong answer instead of
-# conflicting (#1144).  Each band's ends sit outside the measured range by
-# max(0.05 px, a fifth of the spread) for an error, and by max(0.1, a fifth of
-# the spread) for the sigma multiple.
+# draws (the random seed draws only the detector noise here, so the noise seeds do not
+# repeat it).  Each band's ends sit outside the measured range by max(0.05 px, a fifth of
+# the spread) for an error, and by max(0.1, a fifth of the spread) for the sigma multiple.
 expected:
   status: success
-  confidence_tier: high
-  known_offset_error_px: 6.814
+  confidence_tier: medium
+  known_offset_error_px: 5.279
   known_offset_error_tol_px: 0.057
   techniques:
     # The edge fit follows a ringlet drawn eccentric while the navigator's orbit is
-    # circular, 6.8 px off at a sigma near 0.06 px (#1144).  The annulus correlation,
-    # pulled by the same ringlet, lands 8.95 px off and is not flagged spurious.
+    # circular, 5.3 px off at 142 times the reported sigma (#1144).  The annulus
+    # correlation, pulled by the same ringlet, lands 5.7 px off and is flagged spurious.
     fused:
-      sigma_band: {smallest: 112.721, largest: 120.210, margin: 1.4978, low: 111.222, high: 121.708}
+      sigma_band: {smallest: 141.878, largest: 142.095, margin: 0.1, low: 141.778, high: 142.195}
     RingEdgeNav:
-      known_error: {smallest: 6.807, largest: 6.821, margin: 0.05, low: 6.757, high: 6.871}
-    RingAnnulusNav:
-      known_error: {smallest: 8.950, largest: 8.950, margin: 0.05, low: 8.900, high: 9.001}
+      known_error: {smallest: 5.277, largest: 5.282, margin: 0.05, low: 5.227, high: 5.332}
 artifacts:
   instrument_defaults: true
 bodies: []
@@ -104,6 +84,9 @@ sun:
   illumination_angle: 66.449068
   phase_angle: 40.0
 ring_system:
+  # The range of the modeled frame: its scale of 2 km/px over the NAC's
+  # plate scale of 6.00005 urad per pixel.
+  range_km: 333330.0
   geometry:
     center_v: 7354.162
     center_u: -42729.71

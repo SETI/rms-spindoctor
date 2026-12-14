@@ -87,21 +87,21 @@ def _moon(**keys: float) -> IdealizedBody:
 def test_light_angles_give_the_sun_to_a_body_without_a_scale() -> None:
     """A body that leaves its physical scale unset is lit by the Sun's angles as they are."""
     sun = SceneSun(illumination_angle=70.0, phase_angle=50.0)
-    assert _moon().light_angles(sun, (200, 200)) == (70.0, 50.0)
+    assert _moon().light_angles(sun, (200, 200), 0.0) == (70.0, 50.0)
 
 
 def test_light_angles_follow_the_bodys_position() -> None:
     """A body with a range and a scale stands at its angular offset from the center."""
     sun = SceneSun(illumination_angle=180.0, phase_angle=90.0)
-    near = _moon(range_km=1.0e5, km_per_pixel=100.0, center_v=100.0).light_angles(sun, (200, 200))
-    off = _moon(range_km=1.0e5, km_per_pixel=100.0).light_angles(sun, (200, 200))
+    near = _moon(center_v=100.0).light_angles(sun, (200, 200), 1.0e-3)
+    off = _moon().light_angles(sun, (200, 200), 1.0e-3)
     assert off[1] == pytest.approx(90.0 + math.degrees(math.atan(0.1)))
     assert near[1] == 90.0
 
 
 def test_light_angles_without_a_sun_is_front_lit() -> None:
     """A scene with no Sun block lights a body from behind the observer."""
-    assert _moon().light_angles(None, (200, 200)) == (0.0, 0.0)
+    assert _moon().light_angles(None, (200, 200), 0.0) == (0.0, 0.0)
 
 
 def test_camera_frame_light_undoes_the_body_light_turn() -> None:

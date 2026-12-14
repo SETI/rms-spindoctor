@@ -8,6 +8,7 @@ campaign's ``scene_gen`` module.
 from __future__ import annotations
 
 import importlib.util
+import math
 import random
 from pathlib import Path
 from types import ModuleType
@@ -110,11 +111,13 @@ def test_semi_axes_scale_from_the_radius(
 def test_drawn_mean_radius_in_km_is_the_catalog_mean_radius(
     irregular_fraction: float,
 ) -> None:
-    """``km_per_pixel`` times the mean of the drawn semi-axes is the catalog mean radius."""
+    """The range times the scale times the mean semi-axis is the catalog mean radius."""
     for body in _bodies(irregular_fraction=irregular_fraction):
         mean_radius_px = (body['semi_a_px'] + body['semi_b_px'] + body['semi_c_px']) / 3.0
         catalog_mean_radius_km = scene_gen._catalog()[body['name']][0]
-        assert body['km_per_pixel'] * mean_radius_px == pytest.approx(catalog_mean_radius_km)
+        assert body['range_km'] * math.radians(1.2376 / 3600.0) * mean_radius_px == pytest.approx(
+            catalog_mean_radius_km
+        )
 
 
 def test_regular_moons_are_ellipsoids_with_photometric_keys() -> None:

@@ -9,24 +9,41 @@ inset of the camera's star PSF, and :class:`TruthDeclarationsPanel`, the list of
 the scene declares equal to their published values, each with a remove button.
 """
 
-from collections.abc import Callable, Mapping
+import dataclasses
+import math
+import typing
+from collections.abc import Callable, Collection, Mapping
 from typing import Any
 
 import numpy as np
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QImage, QPixmap
-from PyQt6.QtWidgets import QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import (
+    QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT, sim_instrument_names
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+from spindoctor.sim.scene.declare import declaration_of, scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.fields import DEFAULT_BINNING
 from spindoctor.sim.scene.idealized import SceneSun
 from spindoctor.sim.scene.truth import Expected, SkyCounts, SpkError
+from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_echo import stale_truth_declarations
 from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.support.status_reason import NavStatusReason
-from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel
+from spindoctor.ui.sim_editor.detector import PLATE_SCALE_KEY
+from spindoctor.ui.sim_editor.field_control import field_control
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ChoiceSource, FieldRow, TopLevelPanel
 
 # The seed given by the editor to a new scene.
 NEW_SCENE_RANDOM_SEED = 42
@@ -98,6 +115,184 @@ def general_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     return {'noise_seed': typed.random_seed, 'star_smear': smear}
 
 
+def frame_field_of_view_deg(
+    scene: Mapping[str, Any], plate_scale_arcsec: float | None = None
+) -> tuple[float, float] | None:
+    """The field of view across the frame's width and height, in degrees.
+
+    The angle is the frame's pixel scale (see
+    :func:`~spindoctor.sim.instruments.resolvers.resolve_frame_rad_per_px`) times the frame
+    size.
+
+    Parameters:
+        scene: A scene mapping.
+        plate_scale_arcsec: The plate scale per native pixel to use, or None for the
+            scene's ``detector.sky_pixel_scale_arcsec``, else the camera's.
+
+    Returns:
+        The width's and the height's field of view; None when the scene's camera, size, or
+        binning cannot give one.
+    """
+    detector = scene.get('detector')
+    detector = detector if isinstance(detector, Mapping) else {}
+    plate = detector.get(PLATE_SCALE_KEY) if plate_scale_arcsec is None else plate_scale_arcsec
+    try:
+        rad_per_px = resolve_frame_rad_per_px(
+            scene.get('instrument'), int(detector.get('binning') or DEFAULT_BINNING), plate
+        )
+        return (
+            math.degrees(rad_per_px * float(scene['size_u'])),
+            math.degrees(rad_per_px * float(scene['size_v'])),
+        )
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _field_of_view_row() -> FieldRow:
+    """The row that sets the field of view across the frame's width.
+
+    It reads the range and decimals of the plate scale's control, so a value that the row
+    holds is one that the scene accepts as a plate scale.
+    """
+    item = next(
+        item for item in dataclasses.fields(DetectorOverride) if scene_key(item) == PLATE_SCALE_KEY
+    )
+    hints = typing.get_type_hints(DetectorOverride, include_extras=True)
+    control = field_control(item, hints[item.name])
+    assert control is not None
+    declaration = dataclasses.replace(
+        declaration_of(item),
+        description=(
+            'The field of view across the frame width, in degrees. The scene stores the '
+            'plate scale that gives it, detector.sky_pixel_scale_arcsec: the field of view '
+            'in arcsec over the width in native pixels.'
+        ),
+        when_absent="the camera's plate scale",
+        label=None,
+    )
+    return FieldRow(
+        dataclasses.replace(
+            control,
+            key=f'detector.{PLATE_SCALE_KEY}',
+            declaration=declaration,
+            label='Field of view across width (deg)',
+            minimum=1.0e-7,
+            maximum=360.0,
+            decimals=7,
+            step=0.01,
+        )
+    )
+
+
+class GeneralPanel(TopLevelPanel):
+    """The Frame panel: the scalar keys, with the field of view beside the frame size.
+
+    The field of view row edits the ``detector`` block's plate scale.  It shows the
+    camera's field of view while the scene leaves the plate scale out, and a typed value
+    is written as the plate scale that gives it.  A label gives the full field of view
+    across both axes.
+
+    Parameters:
+        keys: The top-level keys that the panel edits.
+        effective: Returns the renderer's value of each key that it can say.
+        scene: Returns the scene being edited.
+        on_edit: Called with the panel after each edit of its controls.
+        title: The panel's group title.
+        choices: For each key whose values the panel offers, returns those values.
+    """
+
+    def __init__(
+        self,
+        keys: Collection[str],
+        *,
+        effective: Callable[[Mapping[str, Any]], Mapping[str, Any]],
+        scene: Callable[[], dict[str, Any]],
+        on_edit: Callable[[BlockPanel], None],
+        title: str,
+        choices: Mapping[str, ChoiceSource] | None = None,
+    ) -> None:
+        """Build the panel and insert the field of view row below the frame width."""
+        super().__init__(
+            keys, effective=effective, scene=scene, on_edit=on_edit, title=title, choices=choices
+        )
+        #: The row of the field of view across the frame's width, in degrees.
+        self.fov_row = _field_of_view_row()
+        #: The full field of view across both axes, shown as information.
+        self.fov_info = QLabel()
+        form = self.controls.layout()
+        assert isinstance(form, QFormLayout)
+        at, _ = form.getWidgetPosition(self.controls.rows['size_u'])
+        assert at is not None
+        form.insertRow(at + 1, self.fov_row.label, self.fov_row)
+        form.insertRow(at + 2, self.fov_info)
+        self._fov_typed = False
+        self.fov_row.edited.connect(self._on_fov_edited)
+        self.fov_row.before_set = self._refresh
+        self._on_edit = on_edit
+
+    def _on_fov_edited(self) -> None:
+        """Pass an edit of the field of view row on, to be written as the plate scale."""
+        self._fov_typed = True
+        self._on_edit(self)
+
+    def _show_field_of_view(self, scene: Mapping[str, Any]) -> None:
+        """Show the row and the label for the scene.
+
+        The row shows the field of view of the scene's plate scale, or the camera's while
+        the scene leaves the plate scale out.  An edit in progress is left as typed.
+        """
+        detector = scene.get('detector')
+        plate = detector.get(PLATE_SCALE_KEY) if isinstance(detector, Mapping) else None
+        row = self.fov_row
+        if plate is None:
+            camera = frame_field_of_view_deg(scene)
+            row.show_unset(None if camera is None else camera[0])
+        else:
+            shown = frame_field_of_view_deg(scene)
+            if shown is not None and not (
+                row.is_set() and row.value() is not None and math.isclose(row.value(), shown[0])
+            ):
+                row.load(shown[0])
+        both = frame_field_of_view_deg(scene)
+        self.fov_info.setText(
+            '' if both is None else f'Field of view: {both[0]:.4g} x {both[1]:.4g} deg'
+        )
+
+    def _write_plate_scale(self, scene: dict[str, Any]) -> None:
+        """Write the row's field of view as the plate scale, or remove the key."""
+        value = self.fov_row.value()
+        detector = scene.get('detector')
+        block = dict(detector) if isinstance(detector, Mapping) else {}
+        if value is None:
+            block.pop(PLATE_SCALE_KEY, None)
+        else:
+            binning = int(block.get('binning') or DEFAULT_BINNING)
+            block[PLATE_SCALE_KEY] = value * 3600.0 / (scene['size_u'] * binning)
+        if block:
+            scene['detector'] = block
+        else:
+            scene.pop('detector', None)
+
+    def load(self, scene: Mapping[str, Any]) -> None:
+        """Show the scene's values of the panel's keys and its field of view."""
+        super().load(scene)
+        self.fov_row.load(None)
+        self._show_field_of_view(scene)
+
+    def save(self, scene: dict[str, Any]) -> None:
+        """Write each set key, and the plate scale when the field of view was edited."""
+        super().save(scene)
+        if self._fov_typed:
+            self._fov_typed = False
+            self._write_plate_scale(scene)
+        self._show_field_of_view(scene)
+
+    def show_effective(self, scene: Mapping[str, Any]) -> None:
+        """Show the renderer's values, and the field of view for the scene."""
+        super().show_effective(scene)
+        self._show_field_of_view(scene)
+
+
 def build_general_panel(
     scene: Callable[[], dict[str, Any]], on_edit: Callable[[BlockPanel], None]
 ) -> TopLevelPanel:
@@ -110,7 +305,7 @@ def build_general_panel(
     Returns:
         The panel.
     """
-    return TopLevelPanel(
+    return GeneralPanel(
         GENERAL_KEYS,
         effective=general_effective_values,
         scene=scene,

@@ -261,7 +261,7 @@ class RingFeatureOrbit:
             _ORBIT,
             'a_km',
             more='Exactly one of ``a_px`` and ``a_km`` is set. The ring system turns km into '
-            'ring-plane pixels with its ``km_per_pixel``.',
+            "ring-plane pixels with its range times the frame's angular pixel scale.",
         ),
         when_absent='``a_px`` gives the semimajor axis',
         editor=EditorHint(minimum=0.1, maximum=1.0e7, decimals=2),

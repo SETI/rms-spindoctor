@@ -33,7 +33,6 @@ def test_a_width_in_km_is_divided_by_the_scale() -> None:
             'features': [
                 {'kind': 'ringlet', 'tau': 1.0, 'width_km': 5.0, 'orbit': {'a_km': 1000.0}}
             ],
-            'km_per_pixel': 2.0,
             'range_km': 1.0e6,
         }
     )
