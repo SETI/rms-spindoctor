@@ -1196,7 +1196,7 @@ def _wave_scene() -> dict[str, Any]:
     return scene
 
 
-def test_a_navigable_edge_wave_still_gets_the_production_ring_model() -> None:
+def test_a_navigable_edge_wave_gets_the_production_ring_model() -> None:
     """A scene whose navigable feature carries an edge wave is navigated by the ring model."""
     assert ObsSim.from_file('sim://wave', sim_params=_wave_scene()).has_oops_rings
 
