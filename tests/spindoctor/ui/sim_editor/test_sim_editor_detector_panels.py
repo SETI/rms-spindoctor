@@ -20,10 +20,12 @@ except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import Noise
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.detector import noise_effective_values
+from spindoctor.ui.sim_editor.detector import noise_effective_values, noise_unused_keys
+from spindoctor.ui.sim_editor.field_row import refusal_reasons
 
 
 def _table_paths(block: type, prefix: str = '') -> list[str]:
@@ -358,7 +360,7 @@ def test_the_reference_exposure_is_grayed_out_on_the_vidicon_chain(model: Any) -
     model._detector_panel.show_effective(model.sim_params)
     row = model._detector_panel.controls.rows['exposure_ref_sec']
     assert row.unavailable == (
-        'This scene renders through the vidicon detector chain, which ignores this key.'
+        'This scene uses the vidicon detector model. That model ignores this key.'
     )
 
 
@@ -481,7 +483,8 @@ def test_a_cross_field_refusal_shows_the_validators_message(model: Any) -> None:
     model._detector_panel.controls.rows['exposure_ref_sec'].set_check.setChecked(True)
     model.display.update_image()
     assert model._detector_panel.refusal.text() == (
-        'detector.filter: filter and exposure_ref_sec both set the signal scale; set one of them'
+        'detector.filter: filter and exposure_ref_sec both set the signal scale. '
+        'Set only one of them.'
     )
 
 
@@ -494,6 +497,178 @@ def test_an_accepted_scene_clears_the_refusal(model: Any) -> None:
     row.set_check.setChecked(False)
     model.display.update_image()
     assert model._detector_panel.refusal.isHidden()
+
+
+def _show_refusal(model: Any) -> None:
+    """Redraw the editor, so every panel shows the refusal of the scene as it stands."""
+    model.display.update_image()
+
+
+def _edit(model: Any, panel: str, key: str, text: str) -> None:
+    """Pick ``text`` in the choice row of ``key``, as the operator does."""
+    controls = {
+        'general': model._general_panel.controls,
+        'detector': model._detector_panel.controls,
+    }[panel]
+    row = controls.rows[key]
+    row.set_check.setChecked(True)
+    row.editor.setCurrentText(text)
+    _show_refusal(model)
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'detector', 'edit', 'marked', 'message'),
+    [
+        pytest.param(
+            'coiss_nac',
+            {'quantization': 'sqrt_lut', 'downlink_table': 'table_12_to_8'},
+            ('detector', 'quantization', 'exact'),
+            'downlink_table',
+            'is ignored. Only the sqrt_lut quantization reads it.',
+            id='table-under-exact-quantization',
+        ),
+        pytest.param(
+            'coiss_nac',
+            {'gain_state': 3},
+            ('general', 'instrument', 'nhlorri'),
+            'gain_state',
+            'is not listed for instrument',
+            id='gain-after-camera-switch',
+        ),
+        pytest.param(
+            'coiss_nac',
+            {'binning': 4},
+            ('general', 'instrument', 'gossi'),
+            'binning',
+            'is not a readout mode listed for instrument',
+            id='binning-after-camera-switch',
+        ),
+        pytest.param(
+            'coiss_nac',
+            {'binning': 2},
+            ('detector', 'detector_model', 'vidicon'),
+            'binning',
+            'The vidicon detector model does not read out binned frames.',
+            id='binning-under-vidicon',
+        ),
+        pytest.param(
+            'coiss_nac',
+            {'quantization': 'sqrt_lut', 'downlink_table': 'table_12_to_8'},
+            ('general', 'instrument', 'nhlorri'),
+            'downlink_table',
+            'is not listed for instrument',
+            id='table-after-camera-switch',
+        ),
+    ],
+)
+def test_a_refusal_marks_the_row_that_holds_the_refused_value(
+    model: Any,
+    instrument: str,
+    detector: dict[str, Any],
+    edit: tuple[str, str, str],
+    marked: str,
+    message: str,
+) -> None:
+    """The refused value's row is marked with the message, stays enabled, and keeps its value."""
+    model.apply_scene({**_COISS_NAC, 'instrument': instrument, 'detector': detector})
+    _edit(model, *edit)
+    row = model._detector_panel.controls.rows[marked]
+    assert row.label.styleSheet() != ''
+    assert row.editor.isEnabled()
+    assert row.editor.toolTip().startswith('The scene is refused. ')
+    assert message in row.editor.toolTip()
+    assert model.sim_params['detector'][marked] == detector[marked]
+
+
+def test_a_camera_switch_marks_a_refused_row_and_switching_back_clears_it(model: Any) -> None:
+    """A binning that the new camera lacks is marked, and the mark goes with the refusal."""
+    model.apply_scene({**_COISS_NAC, 'detector': {'binning': 4}})
+    row = model._detector_panel.controls.rows['binning']
+    _edit(model, 'general', 'instrument', 'gossi')
+    assert row.label.styleSheet() != ''
+    _edit(model, 'general', 'instrument', 'coiss_nac')
+    assert row.label.styleSheet() == ''
+    assert 'The scene is refused.' not in row.editor.toolTip()
+
+
+def test_the_binning_menu_grays_the_binnings_the_vidicon_model_cannot_read(model: Any) -> None:
+    """Under the vidicon model binnings 2 and 4 are grayed, with the reason in the tooltip."""
+    model.apply_scene({**_COISS_NAC, 'detector': {'detector_model': 'vidicon'}})
+    combo = model._detector_panel.controls.rows['binning'].editor
+    items = {combo.itemText(i): combo.model().item(i) for i in range(combo.count())}
+    assert items['1'].isEnabled()
+    assert not items['2'].isEnabled()
+    assert not items['4'].isEnabled()
+    assert items['4'].toolTip() == (
+        'Binned readout is not available with the vidicon detector model.'
+    )
+
+
+def test_the_binning_menu_grays_a_set_binning_the_camera_does_not_list(model: Any) -> None:
+    """A binning set outside the camera's catalog stays listed, grayed, and keeps its value."""
+    model.apply_scene({**_COISS_NAC, 'instrument': 'gossi', 'detector': {'binning': 4}})
+    row = model._detector_panel.controls.rows['binning']
+    combo = row.editor
+    item = combo.model().item(combo.findText('4'))
+    assert not item.isEnabled()
+    assert row.value() == 4
+
+
+def test_a_refusal_marks_the_path_at_fault_and_every_path_the_rule_reads() -> None:
+    """The reasons cover the key at fault and the keys read, relative to the block."""
+    error = SimSceneValidationError.for_key(
+        'probe', 'a broken pair', at='detector.binning', reads=['detector.filter', 'instrument']
+    )
+    reasons = refusal_reasons(error, prefix='detector')
+    assert reasons == {'binning': 'a broken pair', 'filter': 'a broken pair'}
+
+
+def test_a_reason_that_names_a_row_in_words_does_not_mark_it() -> None:
+    """Only the structured paths mark a row, not a row name that the message mentions."""
+    error = SimSceneValidationError.for_key(
+        'probe', 'binning and filter disagree', at='detector.binning', reads=['detector.binning']
+    )
+    assert 'filter' not in refusal_reasons(error, prefix='detector')
+
+
+def test_a_refusal_without_issues_marks_no_row() -> None:
+    """A refusal that gives only text, such as a plain status-bar message, leaves rows unmarked."""
+    error = SimSceneValidationError('probe: detector.binning: refused')
+    assert refusal_reasons(error, prefix='detector') == {}
+
+
+def test_a_refused_scene_still_grays_the_keys_the_quantization_does_not_read(model: Any) -> None:
+    """A scene that another rule refuses shows which detector keys the quantization ignores."""
+    model.apply_scene({**_COISS_NAC, 'detector': {'binning': 8}})
+    _show_refusal(model)
+    row = model._detector_panel.controls.rows['contour_step']
+    assert not row.label.isEnabled()
+    assert 'quantizes with' in row.label.toolTip()
+
+
+def test_an_unrelated_refusal_keeps_the_noise_keys_the_chain_ignores_grayed(model: Any) -> None:
+    """A scene refused for another rule keeps the camera's grayed noise rows as they are."""
+    model.apply_scene({**_COISS_NAC})
+    row = model._noise_panel.controls.all_rows()['vidicon.read_noise_line_dn']
+    model.apply_scene(
+        {
+            **_COISS_NAC,
+            'spk_error': {'dv_px': 1.0},
+            'bodies': [{'semi_a_px': 20.0, 'semi_b_px': 15.0}],
+        }
+    )
+    assert not row.label.isEnabled()
+
+
+def test_a_refused_scene_classifies_the_noise_keys_by_its_detector_model(
+    model: Any,
+) -> None:
+    """A detector model changed to vidicon frees the vidicon noise keys under an unrelated
+    refusal."""
+    scene = {**_COISS_NAC, 'size_v': -1, 'detector': {'detector_model': 'vidicon'}}
+    reasons = noise_unused_keys(scene)
+    assert reasons is not None
+    assert 'vidicon.read_noise_line_dn' not in reasons
 
 
 # ---- The field of view row of the Frame panel ----

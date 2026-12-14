@@ -8,6 +8,7 @@ and that the generated reference lists every typed key under its block.
 """
 
 import dataclasses
+import pickle
 import re
 import types
 from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
@@ -420,7 +421,7 @@ def test_a_gain_state_the_selected_mode_lacks_is_refused(
     _binned_mode_with_own_gain_states(monkeypatch)
     scene = frame_scene(detector={'binning': 2, 'gain_state': 0})
     clear_validation_cache()
-    with pytest.raises(SimSceneValidationError, match=r'available states: \[4, 5\]'):
+    with pytest.raises(SimSceneValidationError, match=r'Available states: \[4, 5\]\.'):
         validate_sim_params(scene)
 
 
@@ -727,7 +728,8 @@ def test_parse_body_refuses_an_unknown_key() -> None:
 def test_parse_body_refuses_an_explicit_null() -> None:
     """A body entry with a key set to null is refused, as it is inside a scene."""
     with pytest.raises(
-        SimSceneValidationError, match=r'probe: atmosphere is null; leave the key out'
+        SimSceneValidationError,
+        match=r'probe: atmosphere is null\. Leave the key out to take its default\.',
     ):
         parse_body({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None}, source='probe')
 
@@ -861,7 +863,8 @@ def test_instrument_defaults_refuses_null() -> None:
     scene = frame_scene(instrument='generic', artifacts={'instrument_defaults': None})
     with pytest.raises(
         SimSceneValidationError,
-        match=r'probe: artifacts\.instrument_defaults is null; leave the key out',
+        match=r'probe: artifacts\.instrument_defaults is null\. '
+        r'Leave the key out to take its default\.',
     ):
         parse_scene(scene, source='probe')
 
@@ -933,3 +936,41 @@ def test_body_shape_attributes_in_a_nav_override_need_a_name_too() -> None:
     del scene['bodies'][0]['name']
     with pytest.raises(SimSceneValidationError, match=r'bodies\[0\]\.albedo_variation.*a name'):
         parse_scene(scene, source='probe')
+
+
+def test_a_refusal_by_a_dataclass_rule_carries_the_key_and_the_keys_it_reads() -> None:
+    """A status that disagrees with the tier gives issues with the paths at fault and read."""
+    scene = frame_scene(expected={'status': 'failed', 'confidence_tier': 'high'})
+    with pytest.raises(SimSceneValidationError, match='disagree') as caught:
+        parse_scene(scene, source='probe')
+    issue = caught.value.issues[0]
+    assert issue.path == 'expected.confidence_tier'
+    assert set(issue.reads) == {'expected.status', 'expected.confidence_tier'}
+
+
+def test_a_refusal_by_a_scene_rule_carries_the_key_and_the_keys_it_reads() -> None:
+    """A binning the camera does not list gives the paths at fault and read."""
+    scene = frame_scene(detector={'binning': 8})
+    with pytest.raises(
+        SimSceneValidationError, match='is not a readout mode listed for instrument'
+    ) as caught:
+        parse_scene(scene, source='probe')
+    issue = caught.value.issues[0]
+    assert issue.path == 'detector.binning'
+    assert set(issue.reads) == {'detector.binning', 'instrument'}
+
+
+def test_the_shutter_refusals_read_the_detector_model() -> None:
+    """Both CCD shutter refusals depend on the detector model that selects the CCD chain."""
+    for blocks in ({'exposure_sec': 1e-5}, {'size': (64, 2000)}):
+        with pytest.raises(SimSceneValidationError, match='shutter offset') as caught:
+            parse_scene(frame_scene(**blocks), source='probe')
+        assert 'detector.detector_model' in caught.value.issues[0].reads
+
+
+def test_a_refusal_keeps_its_text_and_issues_through_pickle() -> None:
+    """A refusal sent between processes arrives with the same message and issues."""
+    error = SimSceneValidationError.for_key('probe', 'broken', at='a.b', reads=['c'])
+    copy = pickle.loads(pickle.dumps(error))
+    assert str(copy) == 'probe: broken'
+    assert copy.issues == error.issues

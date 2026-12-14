@@ -22,6 +22,7 @@ from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.truth_optics import PSF_KERNEL_KEYS
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
+from spindoctor.ui.sim_editor.optics import optics_unused_keys
 
 # A small coiss_nac frame, 100 lines by 140 samples.
 _COISS_NAC: dict[str, Any] = {
@@ -289,3 +290,19 @@ def test_a_body_without_a_range_shows_its_refusal_in_the_spk_panel(model: Any) -
     assert model._spk_error_panel.refusal.text() == (
         'bodies[0].range_km: required when spk_error is set'
     )
+
+
+def test_a_refused_scene_classifies_the_stray_light_keys_by_its_model(model: Any) -> None:
+    """A stray light model changed to radial frees its center under an unrelated refusal."""
+    scene = {**_COISS_NAC, 'size_v': -1, 'optics': {'stray_light': {'model': 'radial'}}}
+    reasons = optics_unused_keys(scene)
+    assert reasons is not None
+    assert 'stray_light.center_v' not in reasons
+    assert 'stray_light.direction_deg' in reasons
+
+
+@pytest.mark.parametrize('key', ['optics', 'psf', 'stray_light'])
+def test_an_unreadable_optics_block_has_no_unused_keys(key: str) -> None:
+    """A block that is present but not a mapping leaves the unused keys unknown."""
+    scene: dict[str, Any] = {'optics': [] if key == 'optics' else {key: []}}
+    assert optics_unused_keys(scene) is None

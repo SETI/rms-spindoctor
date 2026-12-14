@@ -8,7 +8,8 @@ split over sub-panels:
 - Feature: the kind, the name, the optical depth, the navigability, the photometry, and
   the radial shape keys of every kind.
 - Orbit: the catalog orbit, with its normal modes and its edge wave.
-- Errors: the error planted in the orbit, and the uncertainty declared for it.
+- Errors: the errors planted in the orbit and in the radial shape, and the uncertainty
+  declared for the orbit.
 
 A radial shape key that the feature's kind does not take is grayed out, with the kinds
 that take it in its tooltip.  A key set by the feature stays set when its kind changes,
@@ -48,13 +49,9 @@ from spindoctor.sim.scene.idealized_ring import RING_KIND_SHAPE_KEYS, RING_SHAPE
 from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_ring import RingFeature, RingFeatureEntry, RingSystem
 from spindoctor.sim.scene.validate import parse_scene
-from spindoctor.ui.sim_editor.scene_panel import (
-    BlockControls,
-    BlockPanel,
-    FieldRow,
-    limit_row,
-    scrolled,
-)
+from spindoctor.ui.sim_editor.block_controls import BlockControls
+from spindoctor.ui.sim_editor.field_row import FieldRow, refusal_reasons
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, limit_row, scrolled
 
 __all__ = [
     'RING_FEATURE_SUB_PANELS',
@@ -75,7 +72,7 @@ RING_FEATURE_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
         ('kind', 'name', 'tau', 'navigable', 'albedo', 'phase_g', 'thickness_km', *RING_SHAPE_KEYS),
     ),
     ('Orbit', ('orbit',)),
-    ('Errors', ('orbit_error', 'declared_orbit_sigma')),
+    ('Errors', ('orbit_error', 'shape_error', 'declared_orbit_sigma')),
     ('Structure', ('structure',)),
 )
 
@@ -328,7 +325,7 @@ class RingFeaturePanel:
 
     def _add_group(self, layout: QVBoxLayout, block: type, keys: tuple[str, ...]) -> None:
         """Add the generated controls of ``keys`` of a typed block to a page."""
-        controls = BlockControls(block, keys=keys)
+        controls = BlockControls(block, keys=keys, prefix=f'ring_system.features[{self.index}].')
         controls.edited.connect(self._on_edited)
         self.groups.append((keys, controls))
         layout.addWidget(controls)
@@ -401,6 +398,10 @@ class RingFeaturePanel:
         if error is not None:
             for _, controls in self.groups:
                 controls.show_refused()
+        prefix = f'ring_system.features[{self.index}]'
+        reasons = refusal_reasons(error, prefix=prefix)
+        for _, controls in self.groups:
+            controls.mark_refused(reasons)
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""
@@ -518,7 +519,9 @@ class RingSystemPanel(BlockPanel):
     def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
         """A row or group for every key of the ring system but its features, with the
         planet offered from the scene's bodies."""
-        return BlockControls(block, keys=_SYSTEM_KEYS, choice_keys=self._choices.keys())
+        return BlockControls(
+            block, keys=_SYSTEM_KEYS, choice_keys=self._choices.keys(), prefix='ring_system.'
+        )
 
     def _concerns(self, path: str) -> bool:
         """Whether a refused key path lies in the ring system outside its features."""

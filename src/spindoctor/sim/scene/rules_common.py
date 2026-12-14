@@ -35,16 +35,22 @@ def _refuse_nulls(value: Any, path: str, *, source: str) -> None:
         for key, item in value.items():
             item_path = f'{path}.{key}' if path else str(key)
             if item is None:
-                raise SimSceneValidationError(
-                    f'{source}: {item_path} is null; leave the key out to take its default'
+                raise SimSceneValidationError.for_key(
+                    source,
+                    f'{item_path} is null. Leave the key out to take its default.',
+                    at=item_path,
+                    reads=[item_path],
                 )
             _refuse_nulls(item, item_path, source=source)
     elif isinstance(value, list | tuple):
         for index, item in enumerate(value):
             item_path = f'{path}[{index}]'
             if item is None:
-                raise SimSceneValidationError(
-                    f'{source}: {item_path} is null; give the list entry a value or remove it'
+                raise SimSceneValidationError.for_key(
+                    source,
+                    f'{item_path} is null. Give the list entry a value or remove it.',
+                    at=item_path,
+                    reads=[item_path],
                 )
             _refuse_nulls(item, item_path, source=source)
 
