@@ -210,6 +210,7 @@ _RING_BASE = frame_scene(
                 },
                 'albedo': 0.8,
                 'phase_g': 0.3,
+                'dusty': True,
                 'orbit_error': {
                     'delta_a_px': 0.5,
                     'delta_ae_px': 0.3,
@@ -446,6 +447,13 @@ def _with_outer_orbit(scene: dict[str, Any], position: int) -> dict[str, Any]:
     return _with(scene, ('ring_system', 'features', position), band)
 
 
+# The keys that must be left out of the base before the key at a path is read.  A dusty
+# feature scatters by its dust function only when it leaves ``phase_g`` out.
+_LEFT_OUT: dict[Path, Path] = {
+    ('ring_system', 'features', 0, 'dusty'): ('ring_system', 'features', 0, 'phase_g'),
+}
+
+
 def _base_for(path: Path) -> dict[str, Any]:
     """The base scene with the keys the key at ``path`` needs to be read."""
     bases = {
@@ -457,6 +465,8 @@ def _base_for(path: Path) -> dict[str, Any]:
     scene = bases.get(str(path[0]), _BASE)
     for needed, value in _CONTEXT.get(path, {}).items():
         scene = _with(scene, needed, value)
+    if path in _LEFT_OUT:
+        scene = _without(scene, _LEFT_OUT[path])
     if path[:2] == ('ring_system', 'features') and path[3:4] == ('outer_orbit',):
         scene = _with_outer_orbit(scene, int(path[2]))
     return scene

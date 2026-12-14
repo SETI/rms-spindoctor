@@ -60,7 +60,12 @@ from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
     RingMoonlet,
 )
-from spindoctor.sim.shared.lighting import henyey_greenstein_phase, power_law_phase
+from spindoctor.sim.shared.lighting import (
+    G_RING_PHASE_TERMS,
+    henyey_greenstein_phase,
+    multi_term_phase,
+    power_law_phase,
+)
 from spindoctor.sim.shared.ring import RingOrbit
 from spindoctor.sim.shared.ring_layout import WAVE_UNDERFLOW_DAMPINGS, RingFeatureLayout
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
@@ -215,13 +220,15 @@ def accumulate_feature(
     feature = item.feature
     albedo = float(declared_value(feature, 'albedo'))
     # A feature that states ``phase_g`` scatters as Henyey-Greenstein.  One that leaves it
-    # out scatters as the main rings do, by the power law of Poulet et al. (2000).
+    # out and is dusty scatters by the G ring's three terms (Hedman and Stark 2015).  Any
+    # other scatters as the main rings do, by the power law of Poulet et al. (2000).
     phase_g = feature.phase_g
-    phase = (
-        power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, phase_angle)
-        if phase_g is None
-        else henyey_greenstein_phase(float(phase_g), phase_angle)
-    )
+    if phase_g is not None:
+        phase = henyey_greenstein_phase(float(phase_g), phase_angle)
+    elif bool(declared_value(feature, 'dusty')):
+        phase = multi_term_phase(G_RING_PHASE_TERMS, phase_angle)
+    else:
+        phase = power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, phase_angle)
     ap = albedo / 4.0 * phase
     positive = np.clip(contribution, 0.0, None)
     ap_weight[sel] += positive

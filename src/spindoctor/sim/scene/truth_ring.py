@@ -24,6 +24,7 @@ import numpy as np
 
 from spindoctor.schema import (
     SCHEMA_CONFIG,
+    Bool,
     Float,
     NonNeg,
     Positive,
@@ -444,6 +445,7 @@ class RingFeature(IdealizedRingFeature):
     Parameters:
         albedo: The feature's single-scattering albedo.
         phase_g: The feature's Henyey-Greenstein asymmetry, when it states one.
+        dusty: Whether the feature scatters as dust does, forward as well as back.
         thickness_km: The feature's vertical thickness, in km.
         orbit_error: The planted error in the feature's orbit.
         structure: The feature's arc, clumps, kinks, and brightness variation around the ring.
@@ -460,6 +462,14 @@ class RingFeature(IdealizedRingFeature):
         "The feature's Henyey-Greenstein asymmetry, strictly between -1 and 1: negative "
         'backscatters and positive forward-scatters, as dust does.',
         when_absent="the main rings' power-law phase function, with index 1.8",
+    )
+    dusty: Bool | None = optional(
+        'truth',
+        'Whether the feature is a dusty ring, such as the F ring or the G ring, that scatters '
+        'light forward as well as back. A dusty feature that leaves ``phase_g`` out scatters '
+        'with the three-term Henyey-Greenstein fit of the G ring by Hedman and Stark (2015). '
+        'A feature that sets ``phase_g`` keeps its one term.',
+        default=False,
     )
     thickness_km: NonNeg | None = optional(
         'truth',

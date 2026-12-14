@@ -69,7 +69,17 @@ __all__ = [
 RING_FEATURE_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         'Feature',
-        ('kind', 'name', 'tau', 'navigable', 'albedo', 'phase_g', 'thickness_km', *RING_SHAPE_KEYS),
+        (
+            'kind',
+            'name',
+            'tau',
+            'navigable',
+            'albedo',
+            'phase_g',
+            'dusty',
+            'thickness_km',
+            *RING_SHAPE_KEYS,
+        ),
     ),
     ('Orbit', ('orbit',)),
     ('Errors', ('orbit_error', 'declared_orbit_sigma')),

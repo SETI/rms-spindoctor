@@ -56,7 +56,10 @@ The photometry is the single-scattering closed form of
 :mod:`spindoctor.sim.render.rings.photometry`.  A feature that sets ``phase_g`` is lit by
 the one-term Henyey-Greenstein ``P(g, alpha)`` of
 :func:`~spindoctor.sim.shared.lighting.henyey_greenstein_phase`.  A feature that leaves it
-out is lit by the power law of Poulet et al. (2000, Icarus 145, 147-165, Eq. 9),
+out is lit by the three-term Henyey-Greenstein fit of Hedman and Stark (2015, ApJ 811, 67,
+Table 7) when it is ``dusty``
+(:func:`~spindoctor.sim.shared.lighting.multi_term_phase`), and otherwise by the power law of
+Poulet et al. (2000, Icarus 145, 147-165, Eq. 9),
 :func:`~spindoctor.sim.shared.lighting.power_law_phase`.
 
 A ring feature has a vertical thickness (``thickness_km``), which sets its inclination:

@@ -15,19 +15,40 @@ Every function takes explicit angles in radians and never reads a scene mapping.
 
 import functools
 import math
+from collections.abc import Sequence
 
 import numpy as np
 from numpy.typing import NDArray
 from scipy.integrate import quad
 
 __all__ = [
+    'D68_PHASE_TERMS',
+    'G_RING_PHASE_TERMS',
     'body_light',
     'camera_frame_light',
     'henyey_greenstein_phase',
     'illumination_vector',
     'in_plane_light_direction',
+    'multi_term_phase',
     'power_law_phase',
 ]
+
+#: The three Henyey-Greenstein terms ``(g, weight)`` that Hedman and Stark (2015, ApJ 811, 67,
+#: Table 7, the three-component fit of the G ring) fit to the G ring's measured scattering
+#: function.  The weights sum to 1.  The G ring is a dusty ring seen at scattering angles from
+#: 170 to 0.5 degrees, with a strong forward-scattering peak that one term cannot fit.
+G_RING_PHASE_TERMS: tuple[tuple[float, float], ...] = (
+    (0.995, 0.643),
+    (0.665, 0.176),
+    (0.035, 0.181),
+)
+
+#: The same fit for the D68 ringlet (Hedman and Stark 2015, Table 7).  The weights sum to 1.
+D68_PHASE_TERMS: tuple[tuple[float, float], ...] = (
+    (0.995, 0.754),
+    (0.585, 0.151),
+    (0.005, 0.095),
+)
 
 
 def body_light(
@@ -244,6 +265,24 @@ def henyey_greenstein_phase(
     cos_phase = math.cos(phase_angle)
     denominator = (1.0 + g * g + 2.0 * g * cos_phase) ** 1.5
     return float((1.0 - g * g) / max(denominator, denominator_floor))
+
+
+def multi_term_phase(terms: Sequence[tuple[float, float]], phase_angle: float) -> float:
+    """The weighted sum of Henyey-Greenstein phase functions at a phase angle.
+
+    ``P = sum(w_i * P_HG(g_i, phase))``, the form of Hedman and Stark (2015, ApJ 811, 67,
+    their Eq. 3) without its ``1 / (4 pi)``.  With weights that sum to 1 the mean of ``P``
+    over the sphere is 1, as for :func:`henyey_greenstein_phase`.  Their scattering angle
+    is ``pi - phase``.
+
+    Parameters:
+        terms: The ``(g, weight)`` pairs, each ``g`` strictly inside (-1, 1).
+        phase_angle: Phase angle in radians, [0, pi].
+
+    Returns:
+        The phase function value (positive).
+    """
+    return float(sum(w * henyey_greenstein_phase(g, phase_angle) for g, w in terms))
 
 
 @functools.cache

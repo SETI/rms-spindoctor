@@ -5319,8 +5319,9 @@ lens distortion is drawn by the optics stage, apart from the projection.
 
 **The ring phase function.** A feature that sets ``phase_g`` scatters with the
 one-term Henyey-Greenstein function of that asymmetry. A feature that leaves it out
-scatters as the main rings do, with the power law of Poulet et al. (2000, Icarus 145,
-147-165, Eq. 9). They took the form from Ockert et al. (1987):
+and sets ``dusty`` scatters as dust does, with the three-term function below. Any other
+feature that leaves it out scatters as the main rings do, with the power law of Poulet et al.
+(2000, Icarus 145, 147-165, Eq. 9). They took the form from Ockert et al. (1987):
 
 .. math::
 
@@ -5334,6 +5335,43 @@ B ring at 0.89 micrometers with a single-scattering albedo of 0.55. Their value 
 normalization give a geometric albedo of 0.42. They quote about 0.4. The power
 law is largest at opposition and falls to zero at a phase angle of :math:`\pi`. It has
 no forward-scattering lobe.
+
+A dusty feature scatters forward. Hedman and Stark (2015, ApJ 811, 67) measured the
+scattering function of Saturn's G ring and of the D68 ringlet at scattering angles from
+170 to 0.5 degrees. Both have an extremely strong forward-scattering peak that a single
+Henyey-Greenstein term fits poorly (:math:`\chi^2/\nu` of 12.3 for the G ring). Their
+three-component fit (Eq. 3, Table 7) is a weighted sum of Henyey-Greenstein functions:
+
+.. math::
+
+   P(\alpha) = \sum_{i=1}^{3} w_i \, P_{\mathrm{HG}}(g_i, \alpha)
+
+Here :math:`P_{\mathrm{HG}}` is the function of the one-term case. Their scattering angle is
+:math:`\pi - \alpha`. The weights sum to 1. :math:`P` then has the mean 1 over the sphere.
+The paper's factor of :math:`1/4\pi` is left out. The simulator uses the G ring's fit
+(:math:`\chi^2/\nu` of 0.71):
+
+.. list-table::
+   :header-rows: 1
+
+   * - Term
+     - :math:`g`
+     - :math:`w`
+   * - 1
+     - 0.995
+     - 0.643
+   * - 2
+     - 0.665
+     - 0.176
+   * - 3
+     - 0.035
+     - 0.181
+
+The fit of the D68 ringlet has :math:`(g, w)` of (0.995, 0.754), (0.585, 0.151), and
+(0.005, 0.095). The module holds it beside the G ring's. The authors attach no physical
+meaning to the parameters. They recommend the fit as a quick approximation of the
+scattering function of a dusty ring. The F ring is dusty. The simulator holds no published fit
+of the F ring's own scattering function, so the F ring uses the G ring's.
 
 The perspective projection is written in the simulator and tested against the ring
 geometry that oops computes for a real frame; the measured agreement is in the
@@ -5567,10 +5605,11 @@ are relative to their published orbit solutions -- the ring analog of the
 body ephemeris-error axis. The idealized ``declared_orbit_sigma``
 (``sigma_a_px``, ``sigma_ae_px``, ``sigma_long_peri_deg``) is the
 uncertainty the navigator is entitled to know; the drawn error values never
-cross the boundary. Per-feature ``albedo`` and ``phase_g`` (the
+cross the boundary. Per-feature ``albedo``, ``phase_g`` (the
 Henyey-Greenstein asymmetry; negative backscatters, positive
-forward-scatters) are photometric truth. A feature that leaves ``phase_g`` out takes
-the main rings' power-law phase function (:ref:`the ring phase function <sim-ring-phase>`).
+forward-scatters), and ``dusty`` are photometric truth. A feature that leaves ``phase_g`` out takes
+the dusty three-term function when ``dusty`` is true and the main rings' power-law phase
+function otherwise (:ref:`the ring phase function <sim-ring-phase>`).
 
 **Vertical thickness (truth).** ``ring_system.thickness_km`` is the thickness of every
 feature that sets none of its own ``thickness_km``. A scene that leaves both out has a
@@ -8036,9 +8075,17 @@ the line and measures the peak I/F across it, its full width at half maximum, an
 the cross-line integral of the I/F in km.  It also records the range of ring-plane radii
 that the line covers and the ring that its brightest bin falls on.  The record is
 ``util/sim_realism/realism_results/rings_edge_on.json``.  It holds the real and
-simulated numbers for each frame and their ratios, with the commit that made it.  Run
+simulated numbers for each frame and their ratios, with the commit that made it.  A
+frame whose rendered line gives no usable profile is recorded with a status that identifies the
+line, along with its real numbers and geometry. The record leaves out the simulated summary and the ratios.  Run
 the tool from the root of a checkout with
 ``python -m util.sim_realism.sim_realism_rings_edge_on``.
+
+The twin's F ring is dusty. It scatters by the three-term function of
+:ref:`the ring phase function <sim-ring-phase>`.  Its vertical thickness is 21 km, the
+height :math:`H = 21 \pm 4` km that Poulet et al. (2000, Icarus 145, 147-165) fit to the
+F ring as a physically thick ribbon, from the 1995 ring-plane crossing observations.  The other rings
+take the renderer's defaults.
 
 The FOM 7 firewall
 ------------------

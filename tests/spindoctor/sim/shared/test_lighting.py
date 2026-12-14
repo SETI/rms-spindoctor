@@ -13,10 +13,13 @@ import pytest
 
 from spindoctor.sim.scene.idealized import IdealizedBody, SceneSun
 from spindoctor.sim.shared.lighting import (
+    D68_PHASE_TERMS,
+    G_RING_PHASE_TERMS,
     body_light,
     camera_frame_light,
     henyey_greenstein_phase,
     illumination_vector,
+    multi_term_phase,
     power_law_phase,
 )
 
@@ -142,3 +145,36 @@ def test_power_law_phase_is_proportional_to_the_scattering_angle_power() -> None
     """The ratio of the function at two phases is the ratio of (pi - phase) to the power n."""
     ratio = power_law_phase(1.8, math.radians(90.0)) / power_law_phase(1.8, math.radians(60.0))
     assert ratio == pytest.approx((90.0 / 120.0) ** 1.8, rel=1e-12)
+
+
+def test_g_ring_terms_have_weights_summing_to_one() -> None:
+    """The weights of Hedman and Stark (2015, Table 7) for the G ring sum to 1."""
+    assert sum(w for _g, w in G_RING_PHASE_TERMS) == pytest.approx(1.0, abs=1e-12)
+
+
+def test_d68_terms_have_weights_summing_to_one() -> None:
+    """The weights of Hedman and Stark (2015, Table 7) for D68 sum to 1."""
+    assert sum(w for _g, w in D68_PHASE_TERMS) == pytest.approx(1.0, abs=1e-12)
+
+
+def test_multi_term_phase_is_the_weighted_sum() -> None:
+    """Two terms give the weights times the two one-term values."""
+    phase = math.radians(100.0)
+    expected = 0.3 * henyey_greenstein_phase(0.9, phase) + 0.7 * henyey_greenstein_phase(
+        -0.2, phase
+    )
+    assert multi_term_phase([(0.9, 0.3), (-0.2, 0.7)], phase) == pytest.approx(expected, rel=1e-12)
+
+
+def test_multi_term_phase_averages_to_one_over_the_sphere() -> None:
+    """Weights that sum to 1 keep the mean over 4 pi steradians at 1."""
+    angles = np.linspace(0.0, math.pi, 200001)
+    values = np.array([multi_term_phase(G_RING_PHASE_TERMS, float(a)) for a in angles])
+    mean = float(np.trapezoid(values * np.sin(angles), angles)) / 2.0
+    assert mean == pytest.approx(1.0, abs=2e-3)
+
+
+def test_g_ring_terms_forward_scatter_far_above_backscatter() -> None:
+    """The G ring's function at phase 175 degrees is over ten times its value at phase 113."""
+    forward = multi_term_phase(G_RING_PHASE_TERMS, math.radians(175.0))
+    assert forward > 10.0 * multi_term_phase(G_RING_PHASE_TERMS, math.radians(113.0))

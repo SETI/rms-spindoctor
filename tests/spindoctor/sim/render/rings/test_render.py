@@ -43,7 +43,12 @@ from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_POWER_INDEX
 from spindoctor.sim.scene.validate import validate_sim_params
-from spindoctor.sim.shared.lighting import henyey_greenstein_phase, power_law_phase
+from spindoctor.sim.shared.lighting import (
+    G_RING_PHASE_TERMS,
+    henyey_greenstein_phase,
+    multi_term_phase,
+    power_law_phase,
+)
 from spindoctor.sim.shared.ring import RingInclinationMode, RingOrbit, compute_orbit_radii
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
@@ -658,6 +663,23 @@ def test_a_stated_phase_g_scatters_as_henyey_greenstein() -> None:
         DEFAULT_RING_PHASE_POWER_INDEX, 0.0
     )
     assert stated / default == pytest.approx(expected, rel=1e-9)
+
+
+def test_a_dusty_feature_scatters_by_the_g_ring_terms() -> None:
+    """A dusty feature that leaves phase_g out is brighter by the ratio of the two functions."""
+    dusty = float(np.max(_phase_scene_maps(dusty=True).intensity))
+    default = float(np.max(_phase_scene_maps().intensity))
+    expected = multi_term_phase(G_RING_PHASE_TERMS, 0.0) / power_law_phase(
+        DEFAULT_RING_PHASE_POWER_INDEX, 0.0
+    )
+    assert dusty / default == pytest.approx(expected, rel=1e-9)
+
+
+def test_a_stated_phase_g_overrides_the_dusty_phase_function() -> None:
+    """A dusty feature that sets phase_g scatters as the one Henyey-Greenstein term."""
+    both = float(np.max(_phase_scene_maps(dusty=True, phase_g=-0.3).intensity))
+    stated = float(np.max(_phase_scene_maps(phase_g=-0.3).intensity))
+    assert both == pytest.approx(stated, rel=1e-12)
 
 
 def _grazing_maps(opening_deg_sun: float = 0.0) -> render_module.RingSystemMaps:
