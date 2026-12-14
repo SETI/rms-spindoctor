@@ -2,8 +2,8 @@
 
 The ring-photometry terms of the simulator are fixed from published values.  Their
 agreement with real frames is then measured on frames that are not the six of
-:data:`util.sim_realism.sim_realism_rings_edge_on.FRAME_IDS`, so that the stated band
-does not rest on the frames that motivated the work.
+:data:`util.sim_realism.sim_realism_rings_edge_on.FRAME_IDS`.  The stated band does not
+rest on the frames that motivated the work.
 
 This program lists the candidates from the ring geometry tables of the PDS3 volumes
 ``COISS_2001`` to ``COISS_2116``.  Each table has a row for every image whose field of
@@ -16,10 +16,9 @@ Candidates are grouped into observation sequences, runs of frames whose spacecra
 counts are less than :data:`SEQUENCE_GAP_S` apart.  A sequence that holds one of the six
 frames, or lies within :data:`SEQUENCE_GAP_S` of it, is excluded, because its frames share
 the lighting, the range, and the ring longitude of the six.  Each remaining sequence is
-reduced to the frame whose observer lies nearest the plane, and the held-out set takes
-from those, for each combination of phase bin and lit or unlit face, the first
-:data:`PER_BIN` sequences in order of clock count.  No rendered image takes part in the
-choice.
+reduced to the frame whose observer lies nearest the plane.  The held-out set takes from
+those, for each combination of phase bin and lit or unlit face, the first :data:`PER_BIN`
+sequences in order of clock count.  A rendered image takes part in the choice of none.
 
 Usage::
 
@@ -61,11 +60,11 @@ __all__ = [
 MAX_ELEVATION_DEG = 0.1
 # The radii, in km, that the edge-on ring radii of a frame must overlap: the inner edge of the
 # C ring and the F ring's core, from RING_CATALOG of the edge-on tool.  A frame that looks at
-# the ring plane far from the main rings has no line to measure.
+# the ring plane far from the main rings lacks a line to measure.
 MAIN_RING_KM = (74500.0, 140240.0)
 # Frames whose clock counts differ by less than this many seconds belong to one sequence.
 SEQUENCE_GAP_S = 3600
-# The phase bins, in degrees, and the number of sequences that each bin and face gives.
+# The phase bins, in degrees, and the number of sequences that each bin and face contributes.
 PHASE_BINS_DEG = ((0.0, 60.0), (60.0, 120.0), (120.0, 150.0), (150.0, 180.0))
 PER_BIN = 2
 
@@ -129,7 +128,7 @@ def _column_layout(label: str) -> dict[str, tuple[int, int]]:
             layout[name[1]] = (int(start[1]) - 1, int(width[1]))
     missing = [name for name in _COLUMNS if name not in layout]
     if missing:
-        raise ValueError(f'the label has no column {missing[0]}')
+        raise ValueError(f'the label lacks the column {missing[0]}')
     return layout
 
 
@@ -197,7 +196,7 @@ def parse_table(volume: str, label: str, table: str, excluded: Sequence[str]) ->
 def _read_volume(volume: str, excluded: Sequence[str]) -> tuple[list[Candidate], int]:
     """Read one volume's geometry table; return its candidates and its row count.
 
-    A volume that has no geometry table gives no candidates and no rows.
+    A volume that lacks a geometry table returns an empty list and a row count of 0.
     """
     root = FCPath(os.environ['PDS3_HOLDINGS_DIR']) / _METADATA / volume
     stem = f'{volume}_ring_summary'

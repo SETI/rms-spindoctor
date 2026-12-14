@@ -155,19 +155,19 @@ def test_multiple_scattering_of_a_dark_layer_is_the_second_order_term() -> None:
 
 @pytest.mark.parametrize('lit', [True, False])
 def test_multiple_scattering_is_zero_for_a_black_layer(lit: bool) -> None:
-    """A layer of albedo 0 scatters nothing more than once."""
+    """A layer of albedo 0 does not scatter light a second time."""
     result = ring_multiple_scattering(_array(1.0), _array(0.0), 0.3, 0.4, lit=lit)
     assert result.tolist() == [0.0]
 
 
 def test_multiple_scattering_is_zero_with_the_light_in_the_plane() -> None:
-    """Light at zero elevation lights nothing."""
+    """Light at zero elevation does not light the layer."""
     result = ring_multiple_scattering(_array(1.0), _array(0.5), 0.3, 0.0, lit=True)
     assert result.tolist() == [0.0]
 
 
 def test_multiple_scattering_is_zero_where_there_is_no_layer() -> None:
-    """A point of optical depth 0 has no multiple scattering."""
+    """A point of optical depth 0 does not scatter more than once."""
     result = ring_multiple_scattering(_array(0.0), _array(0.5), 0.3, 0.4, lit=True)
     assert result.tolist() == [0.0]
 

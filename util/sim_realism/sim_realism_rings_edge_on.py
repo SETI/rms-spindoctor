@@ -41,7 +41,7 @@ The program writes ``util/sim_realism/realism_results/rings_edge_on.json`` unles
 ``--out`` gives another path.  It reads the calibrated frames from ``PDS3_HOLDINGS_DIR``
 and the SPICE kernels that the navigator uses.  It renders one scene for each frame.  Run
 it from the root of a checkout.  With ``--table`` it prints the record as the tables of
-the developer guide and measures nothing.
+the developer guide and does not measure.
 """
 
 from __future__ import annotations

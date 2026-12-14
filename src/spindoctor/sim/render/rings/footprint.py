@@ -177,8 +177,8 @@ class RingPhotometry:
     def multiple_mu(self) -> float:
         """The one viewing cosine that the multiple-scattering table is read at.
 
-        It is the cosine itself orthographically, and the median of the map's positive
-        finite values in perspective.
+        Orthographically it is the cosine itself.  In perspective it is the median of the
+        map's positive finite values.
         """
         if not isinstance(self.mu, np.ndarray):
             return float(self.mu)
@@ -660,7 +660,7 @@ def _evaluate(
 
 
 def _ap(ap_weighted: NDArrayFloatType, ap_weight: NDArrayFloatType) -> NDArrayFloatType:
-    """The tau-weighted mean of ``A/4 * P`` or of the albedo, or 0 where nothing emits."""
+    """The tau-weighted mean of ``A/4 * P`` or of the albedo, or 0 where no feature emits."""
     result: NDArrayFloatType = np.divide(
         ap_weighted,
         ap_weight,

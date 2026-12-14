@@ -678,8 +678,8 @@ def _render_plane(
     np.divide(albedo_map, ap_weight, out=albedo_map, where=emitting)
     intensity = ring_reflection_factor(tau_map, view_mu, mu0, lit=lit)
     intensity *= ap_map
-    # Light that scattered more than once is sunlight, so the planet's shadow takes it away
-    # with the single scattering.
+    # Light that scattered more than once is sunlight.  The planet's shadow takes it away with
+    # the single scattering.
     intensity += ring_multiple_scattering(tau_map, albedo_map, photometry.multiple_mu, mu0, lit=lit)
     transmission: NDArrayFloatType = np.negative(tau_map)
     transmission /= view_mu

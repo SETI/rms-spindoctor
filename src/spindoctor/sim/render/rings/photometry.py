@@ -25,15 +25,15 @@ et al. (2000, Icarus 145, 147-165, Eqs. 5 and 6) do with Chandrasekhar's X and Y
 functions.  For a view along the plane (``mu -> 0``) they give the reflected multiple
 scattering ``I/F = (w0/4) (X(mu0) - 1)`` and the transmitted multiple scattering
 ``I/F = (w0/4) (Y(mu0) - exp(-tau/mu0))``, with ``w0`` the single-scattering albedo.
-The function solves the same transfer problem through its source function ``J(t)``, which
-is ``J = (w0/4) exp(-t/mu0) + (w0/2) integral J(t') E1(|t - t'|) dt'`` over the layer.
-The light that has scattered more than once is the second part of ``J``, and the observer at
-cosine ``mu`` sees ``(1/mu) integral J_multiple(t) exp(-t/mu) dt`` of the near face
+The function solves the same transfer problem through the layer's source function ``J(t)``.
+It satisfies ``J = (w0/4) exp(-t/mu0) + (w0/2) integral J(t') E1(|t - t'|) dt'`` over the
+layer.  The light that has scattered more than once is the second part of ``J``.  The observer
+at cosine ``mu`` sees ``(1/mu) integral J_multiple(t) exp(-t/mu) dt`` of the near face
 (reflected) or of the far face (transmitted).  At ``mu -> 0`` that is ``J_multiple`` at the
-face, which is the pair of Poulet et al. terms.  Poulet et al. note that isotropic
-scattering slightly overestimates the multiple scattering of backscattering rings, and the
-term here is isotropic as well, so it does not follow the phase function.  The layer's
-albedo is the feature's ``albedo``.
+face.  It is the pair of Poulet et al. terms.  Poulet et al. note that isotropic scattering
+slightly overestimates the multiple scattering of backscattering rings.  The term here is
+isotropic as well.  It does not follow the phase function.  The layer's albedo is the
+feature's ``albedo``.
 
 Orthographically every line of sight is parallel and ``mu = |sin B_obs|`` everywhere, so
 ``mu`` is one number.  In perspective each pixel's line of sight meets the plane at its
@@ -68,7 +68,7 @@ _ALBEDO_NODES = np.linspace(0.0, 1.0, 11)
 _TAU_PER_DECADE = 8
 _TAU_LOG_RANGE = (-4.0, 2.0)
 # The layer is divided into cells that are thinnest at its faces and grow outward by this
-# ratio.  The first cell is this fraction of mu0 (at most 1), which resolves the sunlit skin of
+# ratio.  The first cell is this fraction of mu0 (at most 1).  It resolves the sunlit skin of
 # the layer and the source function at the face that the observer sees.
 _CELL_GROWTH = 1.25
 _FIRST_CELL_FRACTION = 0.002
@@ -365,7 +365,7 @@ def ring_multiple_scattering(
         albedo: The single-scattering albedo per point, in [0, 1].
         mu: The viewing cosine, nonzero.  A perspective view, whose cosine differs from point to
             point, is read at one representative value.
-        mu0: ``|sin B_sun|``; 0 gives 0.
+        mu0: ``|sin B_sun|``.  A value of 0 gives 0.
         lit: Whether the observer sees the lit face.
 
     Returns:

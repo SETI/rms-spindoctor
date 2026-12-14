@@ -86,13 +86,13 @@ def test_parse_table_drops_a_frame_far_from_the_plane() -> None:
 
 
 def test_parse_table_drops_a_frame_that_views_only_the_far_ring_plane() -> None:
-    """A frame whose edge-on radii lie beyond the main rings has no line to measure."""
+    """A frame whose edge-on radii lie beyond the main rings lacks a line to measure."""
     table = _row('N1500000000_1.LBL', 90.0, -20.0, -0.05, 0.04, (200000.0, 300000.0))
     assert parse_table('COISS_2001', _label(), table, []) == []
 
 
 def test_parse_table_drops_a_frame_without_edge_on_radii() -> None:
-    """A frame with the table's null radius has no line to measure."""
+    """A frame with the table's null radius lacks a line to measure."""
     table = _row('N1500000000_1.LBL', 90.0, -20.0, -0.05, 0.04, (-999.0, -999.0))
     assert parse_table('COISS_2001', _label(), table, []) == []
 
@@ -105,7 +105,7 @@ def test_parse_table_drops_an_excluded_frame() -> None:
 
 def test_parse_table_refuses_a_label_without_a_column() -> None:
     """A label that lacks a wanted column is refused."""
-    with pytest.raises(ValueError, match='no column FILE_SPECIFICATION_NAME'):
+    with pytest.raises(ValueError, match='lacks the column FILE_SPECIFICATION_NAME'):
         parse_table('COISS_2001', '', '', [])
 
 
@@ -137,7 +137,7 @@ def test_held_out_skips_a_sequence_near_an_excluded_frame() -> None:
 
 
 def test_held_out_leaves_out_a_sequence_that_holds_an_excluded_frame() -> None:
-    """The sequence of an excluded frame gives no held-out frame."""
+    """The sequence of an excluded frame leaves the held-out set empty."""
     frames = [_candidate(_BASE), _candidate(_BASE + 100)]
     assert select_held_out(frames, [_id(_BASE + 50)]) == []
 
@@ -171,7 +171,7 @@ def test_band_leaves_out_a_frame_without_a_ratio() -> None:
 
 
 def test_band_of_no_measured_frame_has_no_range() -> None:
-    """With no ratio there is no range to state."""
+    """A band cannot state a range without a ratio."""
     assert 'z_km' not in held_out_band({'a': {'sim_over_real': None}})
 
 
