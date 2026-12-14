@@ -341,7 +341,7 @@ def _check_exposure_outlasts_shutter_offset(
             f'instrument {scene.instrument!r}, whose shutter offset is stated only across '
             f'the detector',
             at='size_u',
-            reads=['size_u', 'detector.binning', 'instrument'],
+            reads=['size_u', 'detector.binning', 'detector.detector_model', 'instrument'],
         )
     exposure_sec = DEFAULT_EXPOSURE_SEC if scene.exposure_sec is None else scene.exposure_sec
     longest = float(offset.max())
@@ -352,5 +352,11 @@ def _check_exposure_outlasts_shutter_offset(
             f'of instrument {scene.instrument!r}, which reaches {longest:.6f} s on this '
             f'frame, so part of the frame would collect no light',
             at='exposure_sec',
-            reads=['exposure_sec', 'size_u', 'detector.binning', 'instrument'],
+            reads=[
+                'exposure_sec',
+                'size_u',
+                'detector.binning',
+                'detector.detector_model',
+                'instrument',
+            ],
         )

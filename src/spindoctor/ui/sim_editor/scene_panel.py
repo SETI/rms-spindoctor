@@ -230,6 +230,23 @@ class BlockPanel:
         if self._unavailable is not None:
             self.controls.show_unavailable(self._unavailable(scene))
 
+    @staticmethod
+    def _refusal_parts(error: SimSceneValidationError) -> list[tuple[str, str]]:
+        """The ``(key path, reason)`` of each problem in a refusal.
+
+        The pairs come from the refusal's issues, the same source that marks the rows.  A
+        refusal that carries no issues is split from its text, one ``<source>: <path>:
+        <reason>`` line at a time.
+        """
+        if error.issues:
+            return [(issue.path, issue.message) for issue in error.issues]
+        parts: list[tuple[str, str]] = []
+        for line in str(error).splitlines():
+            _, _, rest = line.partition(': ')
+            path, _, reason = rest.partition(': ')
+            parts.append((path, reason))
+        return parts
+
     def show_refusal(self, error: SimSceneValidationError | None) -> None:
         """Show each line of a refusal about a key of the block.
 
@@ -244,12 +261,10 @@ class BlockPanel:
             self.show_refused()
             if self._unavailable is not None:
                 self.controls.show_unavailable(self._unavailable(self._scene()))
-            for line in str(error).splitlines():
-                _, _, rest = line.partition(': ')
-                path, _, reason = rest.partition(': ')
+            for path, reason in self._refusal_parts(error):
                 named = self._related_refusals and re.search(rf'\b{self.key}\b', reason)
                 if self._concerns(path) or named:
-                    lines.append(rest)
+                    lines.append(f'{path}: {reason}' if path else reason)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
         self.controls.mark_refused(refusal_reasons(error, prefix=self.key))

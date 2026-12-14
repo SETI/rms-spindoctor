@@ -6300,7 +6300,7 @@ object's panel through another.
        panel may give some keys a list of choices read from the scene's camera, and may
        list keys that the scene does not use, given its camera or its other keys, each
        with a reason: such a row is grayed out, with the reason in its tooltip, but
-       keeps its check box while the scene sets the key. A panel may also name the
+       keeps its check box while the scene sets the key. A panel may also list the
        choices of a menu that the scene cannot use, such as the binnings of a detector
        model that reads out only unbinned frames, which the menu grays with the reason in the item's
        tooltip. A panel shows each refusal line about its block, and a panel that asks for

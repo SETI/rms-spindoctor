@@ -127,7 +127,7 @@ def check_truth_echo(sim_params: Mapping[str, Any], *, source: str) -> None:
             f"published_equals_truth lists {stale}, but instrument_config doesn't "
             f'repeat those truth values; remove them from the list',
             at='published_equals_truth',
-            reads=['published_equals_truth', 'instrument_config'],
+            reads=['published_equals_truth', 'instrument_config', *stale],
         )
     for truth, published in truth_echoes(sim_params):
         if truth in declared:

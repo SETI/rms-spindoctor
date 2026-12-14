@@ -909,6 +909,14 @@ def test_a_refusal_by_a_scene_rule_carries_the_key_and_the_keys_it_reads() -> No
     assert set(issue.reads) == {'detector.binning', 'instrument'}
 
 
+def test_the_shutter_refusals_read_the_detector_model() -> None:
+    """Both CCD shutter refusals depend on the detector model that selects the CCD chain."""
+    for blocks in ({'exposure_sec': 1e-5}, {'size': (64, 2000)}):
+        with pytest.raises(SimSceneValidationError, match='shutter offset') as caught:
+            parse_scene(frame_scene(**blocks), source='probe')
+        assert 'detector.detector_model' in caught.value.issues[0].reads
+
+
 def test_a_refusal_keeps_its_text_and_issues_through_pickle() -> None:
     """A refusal sent between processes arrives with the same message and issues."""
     error = SimSceneValidationError.for_key('probe', 'broken', at='a.b', reads=['c'])

@@ -24,6 +24,7 @@ except (ImportError, OSError) as exc:
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import type_number
 
 from spindoctor.schema import Bool, Float, NonNegInt, Positive, Unit
+from spindoctor.schema.errors import Issue
 from spindoctor.sim.artifact_modes.params import int_list
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -645,6 +646,20 @@ def test_a_block_panel_shows_a_refusal_naming_the_block_itself(qapp: QApplicatio
     )
     panel.show_refusal(SimSceneValidationError('scene: detector: invalid detector block'))
     assert panel.refusal.text() == 'detector: invalid detector block'
+
+
+def test_a_block_panel_shows_the_lines_of_the_refusals_issues(qapp: QApplication) -> None:
+    """The lines come from the issues, so a reason holding a colon stays whole."""
+    panel = BlockPanel(
+        'detector',
+        DetectorOverride,
+        effective=lambda _scene: {},
+        scene=lambda: {},
+        on_edit=lambda _panel: None,
+    )
+    issue = Issue('scene', 'detector.binning', 'bad: reason, with a colon')
+    panel.show_refusal(SimSceneValidationError('scene: unrelated text', (issue,)))
+    assert panel.refusal.text() == 'detector.binning: bad: reason, with a colon'
 
 
 def test_an_integer_list_item_follows_the_declared_step(qapp: QApplication) -> None:

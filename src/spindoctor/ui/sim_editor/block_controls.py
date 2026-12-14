@@ -209,7 +209,7 @@ class BlockControls(QWidget):
                 block[key] = value
         for key, controls in self.nested.items():
             inner = controls.block()
-            if inner or controls._kept_empty:
+            if inner or controls.kept_empty:
                 block[key] = inner
         for key, entries in self.lists.items():
             listed = entries.entries()
@@ -221,6 +221,11 @@ class BlockControls(QWidget):
         """Leave a nested block out of the scene, clearing every key in it."""
         controls.load(None)
         self.edited.emit()
+
+    @property
+    def kept_empty(self) -> bool:
+        """Whether the block is carried while it has no key, as a loaded empty block is."""
+        return self._kept_empty
 
     def _forget_kept_empty(self) -> None:
         """Stop carrying a loaded empty block once the operator edits it."""
@@ -307,7 +312,7 @@ class BlockControls(QWidget):
             )
             group = self._groups[key]
             # A retained empty block keeps its group enabled so that its button can remove it.
-            group.setEnabled(not unused or controls._kept_empty)
+            group.setEnabled(not unused or controls.kept_empty)
             reasons = sorted({row.unavailable for row in rows if row.unavailable is not None})
             note = '\n\n'.join(reasons) + '\n\n' if unused else ''
             group.setToolTip(note + self._group_tips[key])
