@@ -245,3 +245,27 @@ def test_two_observations_with_one_filename_keep_their_own_geometry() -> None:
     _sim_obs([{**_body('RHEA', 66.0), 'range_km': 9.0e5}])
     after = first.inventory(['RHEA'], return_type='full')['RHEA']['range']
     assert float(after) == float(before)
+
+
+def _config_with_radii(nav_config_with: Any, name: str, radii_km: list[float]) -> Any:
+    """A configuration whose body-shape table gives ``name`` the radii."""
+    return nav_config_with({'sky': {'body_shape': {name: {'radii_km': radii_km}}}})
+
+
+def test_a_sim_mesh_body_takes_its_scale_from_the_supplied_config(nav_config_with: Any) -> None:
+    """The mesh body's km per pixel reads the supplied configuration's radii."""
+    config = _config_with_radii(nav_config_with, 'RHEA', [30.0, 30.0, 30.0])
+    mesh = {**_body('RHEA', 48.0), 'shape_model': 'polyhedral_mesh', 'semi_a_px': 30.0}
+    mesh.update(semi_b_px=30.0, semi_c_px=30.0)
+    del mesh['range_km']
+    models = NavModelBodySimulated.instances_for_obs(_sim_obs([mesh]), config=config)
+    assert cast(NavModelBodySimulated, models[0])._km_per_pixel == pytest.approx(1.0)
+
+
+def test_a_sim_titan_takes_its_scale_from_the_supplied_config(nav_config_with: Any) -> None:
+    """The haze model's km per pixel reads the supplied configuration's radii."""
+    config = _config_with_radii(nav_config_with, 'TITAN', [100.0, 100.0, 100.0])
+    titan = {**_titan_body(), 'semi_a_px': 50.0, 'semi_b_px': 50.0, 'semi_c_px': 50.0}
+    del titan['range_km']
+    models = NavModelTitanSimulated.instances_for_obs(_sim_obs([titan]), config=config)
+    assert cast(NavModelTitanSimulated, models[0])._km_per_pixel == pytest.approx(2.0)

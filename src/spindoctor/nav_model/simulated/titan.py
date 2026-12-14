@@ -201,7 +201,7 @@ class NavModelTitanSimulated(NavModelTitan):
                     stars=stars,
                     sun=nav_params.sun,
                     rad_per_px=nav_params.rad_per_px(),
-                    km_per_pixel=nav_params.body_km_per_pixel(index),
+                    km_per_pixel=nav_params.body_km_per_pixel(index, config),
                     config=config,
                 )
             )
