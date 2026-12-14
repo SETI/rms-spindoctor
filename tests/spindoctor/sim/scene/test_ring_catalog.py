@@ -12,8 +12,13 @@ import pytest
 from tests.packaged_sections import config_with_rings, packaged_rings, ring_catalog
 from tests.spindoctor.sim.scenes import render_ring_mapping, typed_ring_system
 
+from spindoctor.config.sections_rings import RingFeatureEntry, RingModeEntry
 from spindoctor.sim.scene.io import load_sim_scene
-from spindoctor.sim.scene.ring_catalog import CatalogRings, catalog_ring_features
+from spindoctor.sim.scene.ring_catalog import (
+    CatalogRings,
+    catalog_ring_features,
+    scene_ring_catalog,
+)
 from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.support.time import utc_to_et
 
@@ -332,3 +337,211 @@ def test_an_edge_without_a_fit_residual_takes_the_configured_default() -> None:
 def test_an_outer_edge_without_a_fit_residual_takes_the_configured_default() -> None:
     """An outer edge whose catalog entry gives no residual takes the configured default."""
     assert _gap_sigma(0.2, None)['outer_orbit'] == {'sigma_a_km': 3.5}
+
+
+def _scene_catalog(
+    features: list[dict[str, Any]], *, km_per_pixel: float = 2.0, epoch_et: float = 0.5
+) -> dict[str, RingFeatureEntry]:
+    """The catalog features written from scene features, over the packaged Saturn catalog."""
+    system = typed_ring_system(
+        {
+            'geometry': {'opening_deg_obs': 30.0},
+            'range_km': 1.0e6,
+            'features': features,
+        }
+    )
+    configured = packaged_rings().ring_features['SATURN']
+    return scene_ring_catalog(
+        system, km_per_pixel=km_per_pixel, configured=configured, epoch_et=epoch_et
+    ).features
+
+
+def _orbit_px(a_px: float, **keys: Any) -> dict[str, Any]:
+    """A circular orbit block, with any keys added."""
+    return {'a_px': a_px, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0, **keys}
+
+
+def _base_a(modes: tuple[RingModeEntry, ...] | None) -> float | None:
+    """The semimajor axis of an edge's base orbit, or None for an edge the feature lacks."""
+    if modes is None:
+        return None
+    return next(mode.a for mode in modes if mode.a is not None)
+
+
+_KINDS: list[tuple[str, dict[str, Any], str, float | None, float | None]] = [
+    ('ringlet', {'kind': 'ringlet', 'width_px': 5.0}, 'RINGLET', 100.0, 110.0),
+    ('gap', {'kind': 'gap', 'width_px': 5.0}, 'GAP', 100.0, 110.0),
+    ('edge_out', {'kind': 'edge', 'side': 'out'}, 'RINGLET', 100.0, None),
+    ('edge_in', {'kind': 'edge', 'side': 'in'}, 'RINGLET', None, 100.0),
+    ('ramp_out', {'kind': 'ramp', 'width_px': 5.0, 'side': 'out'}, 'RINGLET', None, 110.0),
+    ('ramp_in', {'kind': 'ramp', 'width_px': 5.0, 'side': 'in'}, 'RINGLET', 100.0, None),
+    (
+        'wave',
+        {'kind': 'wave', 'wavelength_px': 4.0, 'density_wave_damping_px': 20.0},
+        'RINGLET',
+        100.0,
+        None,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ('keys', 'feature_type', 'inner_km', 'outer_km'),
+    [kind[1:] for kind in _KINDS],
+    ids=[kind[0] for kind in _KINDS],
+)
+def test_a_feature_kind_is_published_as_the_boundaries_the_navigator_fits(
+    keys: dict[str, Any], feature_type: str, inner_km: float | None, outer_km: float | None
+) -> None:
+    """Each kind becomes the catalog feature whose edges are the ones the navigator fits."""
+    feature = {'name': 'F', 'tau': 0.5, 'orbit': _orbit_px(50.0), **keys}
+    entry = _scene_catalog([feature])['F']
+    assert entry.feature_type == feature_type
+    assert _base_a(entry.inner_data) == inner_km
+    assert _base_a(entry.outer_data) == outer_km
+
+
+def test_an_envelope_is_left_out_of_the_catalog() -> None:
+    """An envelope has no boundary, so a catalog has nothing to say about it."""
+    envelope = {
+        'name': 'E',
+        'kind': 'envelope',
+        'tau': 0.5,
+        'fwhm_px': 6.0,
+        'orbit': _orbit_px(50.0),
+    }
+    assert _scene_catalog([envelope]) == {}
+
+
+def test_a_band_with_its_own_outer_orbit_publishes_that_orbit() -> None:
+    """A ringlet that gives an outer orbit publishes the outer orbit's own radius."""
+    feature = {
+        'name': 'F',
+        'kind': 'ringlet',
+        'tau': 0.5,
+        'orbit': _orbit_px(50.0),
+        'outer_orbit': _orbit_px(53.0, ae_px=0.5),
+    }
+    entry = _scene_catalog([feature])['F']
+    assert entry.outer_data is not None
+    assert (_base_a(entry.outer_data), entry.outer_data[0].ae) == (106.0, 1.0)
+
+
+def test_a_widened_edge_keeps_the_orbit_modes() -> None:
+    """The outer edge of a band is the orbit widened, with the orbit's perturbations."""
+    modes = [{'m': 2, 'amp_px': 0.5, 'peri_deg': 10.0, 'pattern_speed_deg_per_day': 1.0}]
+    feature = {
+        'name': 'F',
+        'kind': 'ringlet',
+        'tau': 0.5,
+        'width_px': 5.0,
+        'orbit': _orbit_px(50.0, modes=modes),
+    }
+    entry = _scene_catalog([feature])['F']
+    assert entry.inner_data is not None
+    assert entry.outer_data is not None
+    assert entry.outer_data[1:] == entry.inner_data[1:]
+
+
+def test_an_inclination_mode_is_published_above_the_radial_modes() -> None:
+    """An inclination mode of wavenumber m is catalog mode 90 + m."""
+    tilt = [{'m': 1, 'amp_px': 0.2, 'node_deg': 5.0, 'pattern_speed_deg_per_day': 0.0}]
+    feature = {
+        'name': 'F',
+        'kind': 'edge',
+        'side': 'out',
+        'tau': 0.5,
+        'orbit': _orbit_px(50.0, inclination_modes=tilt),
+    }
+    entry = _scene_catalog([feature])['F']
+    assert entry.inner_data is not None
+    assert entry.inner_data[1].mode == 91
+
+
+def test_only_the_declared_semimajor_axis_uncertainty_is_published() -> None:
+    """The edge's fit residual is the declared sigma_a in km, and no other sigma is kept."""
+    feature = {
+        'name': 'F',
+        'kind': 'edge',
+        'side': 'out',
+        'tau': 0.5,
+        'orbit': _orbit_px(50.0),
+        'declared_orbit_sigma': {'sigma_a_px': 0.25, 'sigma_ae_px': 0.1},
+    }
+    entry = _scene_catalog([feature])['F']
+    assert entry.inner_data is not None
+    assert entry.inner_data[0].rms == 0.5
+
+
+def test_an_undeclared_uncertainty_publishes_no_residual() -> None:
+    """A feature that declares no sigma leaves the production default to apply."""
+    feature = {'name': 'F', 'kind': 'edge', 'side': 'out', 'tau': 0.5, 'orbit': _orbit_px(50.0)}
+    entry = _scene_catalog([feature])['F']
+    assert entry.inner_data is not None
+    assert entry.inner_data[0].rms is None
+
+
+@pytest.mark.parametrize('epoch_et', [0.5, -1.0e8, 3.0e8])
+def test_the_published_epoch_is_the_requested_instant(epoch_et: float) -> None:
+    """The epoch string carries enough digits that its ET is the requested ET."""
+    system = typed_ring_system({'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6})
+    configured = packaged_rings().ring_features['SATURN']
+    catalog = scene_ring_catalog(system, km_per_pixel=1.0, configured=configured, epoch_et=epoch_et)
+    assert utc_to_et(catalog.epoch) == pytest.approx(epoch_et, abs=1.0e-5)
+
+
+def test_the_published_catalog_keeps_the_configured_tuning_numbers() -> None:
+    """The fade widths and the smallest feature width are the navigator's, not the scene's."""
+    system = typed_ring_system({'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6})
+    configured = packaged_rings().ring_features['SATURN']
+    catalog = scene_ring_catalog(system, km_per_pixel=1.0, configured=configured, epoch_et=0.5)
+    assert (
+        catalog.fade_width_pix,
+        catalog.min_allowed_fade_width_pix,
+        catalog.min_feature_pixels,
+    ) == (
+        configured.fade_width_pix,
+        configured.min_allowed_fade_width_pix,
+        configured.min_feature_pixels,
+    )
+
+
+def _flat(modes: tuple[RingModeEntry, ...]) -> list[tuple[float, ...]]:
+    """An edge's mode entries as numbers in mode order, the phase taken modulo a turn."""
+    return sorted(
+        (
+            mode.mode,
+            mode.a or 0.0,
+            mode.ae or 0.0,
+            (mode.long_peri or 0.0) % 360.0,
+            mode.rate_peri or 0.0,
+            mode.amplitude or 0.0,
+            (mode.phase or 0.0) % 360.0,
+            mode.pattern_speed or 0.0,
+        )
+        for mode in modes
+    )
+
+
+def test_the_saturn_catalog_round_trips_through_the_scene_features(saturn: CatalogRings) -> None:
+    """Catalog to scene to catalog gives each feature's edges back, mode for mode."""
+    configured = packaged_rings().ring_features['SATURN']
+    system = typed_ring_system(
+        {
+            'geometry': {'opening_deg_obs': 30.0},
+            'range_km': 1.0e6,
+            'features': list(saturn.features),
+        }
+    )
+    again = scene_ring_catalog(
+        system, km_per_pixel=_KM_PER_PIXEL, configured=configured, epoch_et=saturn.ring_epoch
+    ).features
+    for key, source in configured.features.items():
+        if key.upper() not in again:
+            continue
+        entry = again[key.upper()]
+        sides = [data for data in (source.inner_data, source.outer_data) if data is not None]
+        back = [data for data in (entry.inner_data, entry.outer_data) if data is not None]
+        assert len(sides) == len(back)
+        for want, got in zip(sides, back, strict=True):
+            assert np.allclose(_flat(want), _flat(got), rtol=1.0e-9, atol=1.0e-9)

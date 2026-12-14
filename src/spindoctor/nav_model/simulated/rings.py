@@ -155,10 +155,16 @@ class NavModelRingsSimulated(NavModelRingsBase):
             config: Configuration passed to the constructed instances.
 
         Returns:
-            One ``NavModelRingsSimulated`` per navigable feature.
+            One ``NavModelRingsSimulated`` per navigable feature, or none when the
+            production ring model navigates the ring system
+            (:attr:`~spindoctor.obs.ObsSnapshotInst.has_oops_rings`).
         """
         nav_params = getattr(obs, 'nav_params', None)
         if not isinstance(nav_params, NavigatorScene) or nav_params.ring_system is None:
+            return []
+        if obs.has_oops_rings:
+            # The production ring model navigates this ring system, and a second model on
+            # the same ring plane would count each edge twice.
             return []
         ring_system = nav_params.ring_system
         out: list[NavModel] = []

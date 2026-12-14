@@ -6,7 +6,11 @@ Overview
 ========
 
 :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated` predicts the
-rings of a simulated frame. The SPICE-backed
+rings of a simulated frame whose ring system lacks a ring plane in oops: a ring system that
+leaves out its planet or its range, an edge-on one, one whose planet is not an ellipsoid body of the
+scene, or one with a navigable feature that carries an ``edge_wave``. A ring system that holds
+a ring plane is navigated by the production model, which reads the scene's navigable features
+as a ring catalog (see :doc:`dev_guide_simulator`). The SPICE-backed
 :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings` predicts a real frame's rings
 from a ring catalog and the spacecraft's pointing. A simulated frame has neither, so this
 model predicts from the scene's own ``ring_system`` block instead, as the information

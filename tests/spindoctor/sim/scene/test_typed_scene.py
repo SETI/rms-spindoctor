@@ -626,6 +626,11 @@ def test_a_ring_planet_that_meets_every_rule_is_accepted() -> None:
             'rotation_z is 180 minus the node angle, 160.0 (modulo 360); got 180.0',
         ),
         (
+            ('closest_planet',),
+            'JUPITER',
+            "closest_planet: must be the ring planet, 'RHEA', or be left out; got 'JUPITER'",
+        ),
+        (
             ('bodies', 0, 'limb_relief_rms'),
             0.02,
             'bodies[0].limb_relief_rms: the ring planet is drawn without limb relief, so '
@@ -663,6 +668,26 @@ def test_a_mesh_ring_planet_is_refused() -> None:
     del body['sub_observer_lat_deg']
     body['shape_model'] = 'polyhedral_mesh'
     message = 'probe: bodies[0].shape_model: the ring planet is drawn as an ellipsoid'
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        parse_scene(scene, source='probe')
+
+
+def test_a_closest_planet_that_is_the_ring_planet_is_accepted() -> None:
+    """A scene that states ``closest_planet`` as its ring planet, in any case, parses."""
+    scene = _ring_planet_scene()
+    scene['closest_planet'] = 'rhea'
+    assert parse_scene(scene, source='probe').closest_planet == 'rhea'
+
+
+def test_a_titan_that_is_a_mesh_is_refused() -> None:
+    """A body named TITAN is an ellipsoid, because the haze envelope extends from one radius."""
+    scene = _ring_planet_scene()
+    scene.pop('ring_system')
+    scene.pop('closest_planet', None)
+    body = scene['bodies'][0]
+    del body['sub_observer_lat_deg']
+    body.update(name='titan', shape_model='polyhedral_mesh')
+    message = 'probe: bodies[0].shape_model: is named TITAN, whose haze envelope extends'
     with pytest.raises(SimSceneValidationError, match=re.escape(message)):
         parse_scene(scene, source='probe')
 
