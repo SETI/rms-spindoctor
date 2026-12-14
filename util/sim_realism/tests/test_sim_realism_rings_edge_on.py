@@ -26,10 +26,18 @@ from util.sim_realism.sim_realism_rings_edge_on import (
     render_resolved,
     ring_feature_at,
     scene_line,
+    scene_sun,
     summarize_bins,
 )
 
+from spindoctor.sim.render.rings.shadows import (
+    ring_frame,
+    ring_sun,
+    sun_direction,
+    sun_for_ring_elevation,
+)
 from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayFloatType
 
 _PEAK = 0.5
@@ -40,6 +48,16 @@ _KM_PER_PX = 10.0
 _FWHM_PX = 2 * math.sqrt(2 * math.log(2)) * _SIGMA
 _Z_KM = _PEAK * _SIGMA * math.sqrt(2 * math.pi) * _KM_PER_PX
 _OFFSETS = np.arange(-60, 61, dtype=float)
+# The Sun's direction in the ring frame for the frame built by _frame: at the frame's
+# elevation and phase angle, on one of the two sides of the observer's plane.
+_SUN_ILLUMINATION_DEG, _SUN_PHASE_DEG = sun_for_ring_elevation(
+    opening_deg_obs=0.0054, opening_deg_sun=-18.75, node_deg=290.0, phase_angle_deg=112.8
+)
+_RING_SUN = ring_sun(
+    sun_direction(illumination_angle_deg=_SUN_ILLUMINATION_DEG, phase_angle_deg=_SUN_PHASE_DEG),
+    ring_frame(RingProjection(0.0054, 290.0)),
+)
+_SUN_RING = (_RING_SUN.x, _RING_SUN.y, _RING_SUN.z)
 
 
 def _gaussian(x: NDArrayFloatType, center: float = 0.0) -> NDArrayFloatType:
@@ -227,6 +245,7 @@ def _frame(
     radius_in_frame_km: tuple[float, float],
     filter_name: str | None = 'CL1+CL2',
     frame_id: str = 'N1517574799_1',
+    sun_ring: tuple[float, float, float] = _SUN_RING,
 ) -> RealFrame:
     """Return a real frame with the geometry of a distant NAC frame."""
     line = LineGeometry(
@@ -245,6 +264,7 @@ def _frame(
         km_per_px=24.0,
         obs_elev_deg=0.0054,
         sun_elev_deg=-18.75,
+        sun_ring=sun_ring,
         phase_deg=112.8,
         node_deg=290.0,
         saturn_uv=saturn_uv,
@@ -263,6 +283,29 @@ def test_build_scene_validates() -> None:
     """The scene is one that the renderer accepts."""
     scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
     assert validate_sim_params(scene)['instrument'] == 'coiss_calib_nac'
+
+
+def test_build_scene_gives_the_sun_the_real_direction() -> None:
+    """The scene's Sun has the real Sun's components along the ring frame's axes."""
+    frame = _frame(saturn_uv=(500.0, 500.0), radius_in_frame_km=(90000.0, 118000.0))
+    sun = scene_sun(build_scene(frame))
+    assert (sun.x, sun.y, sun.z) == pytest.approx(frame.sun_ring, abs=1e-9)
+
+
+def test_build_scene_keeps_the_real_suns_phase_angle() -> None:
+    """The scene's phase angle is the angle between the real Sun and the observer."""
+    frame = _frame(saturn_uv=(500.0, 500.0), radius_in_frame_km=(90000.0, 118000.0))
+    assert build_scene(frame)['sun']['phase_angle'] == pytest.approx(_SUN_PHASE_DEG, abs=1e-6)
+
+
+def test_build_scene_mirror_sun_has_another_longitude() -> None:
+    """The mirror image of the real Sun puts the Sun at another ring longitude."""
+    kept = _frame(saturn_uv=(500.0, 500.0), radius_in_frame_km=(90000.0, 118000.0))
+    x, y, z = kept.sun_ring
+    mirror = dataclasses.replace(kept, sun_ring=(x, -y, z))
+    assert scene_sun(build_scene(mirror)).longitude == pytest.approx(
+        -scene_sun(build_scene(kept)).longitude, abs=1e-9
+    )
 
 
 def test_build_scene_orbit_is_the_inner_edge() -> None:

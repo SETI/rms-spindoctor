@@ -10,7 +10,7 @@ The program reads each of the six frames of :data:`FRAME_IDS`, straightens the r
 and takes the median of its cross-line profile over bins along the line.  In each bin
 it fits the background from the profile's wings, then measures the peak, the FWHM, and
 ``Z`` of the net profile.  The tool then builds a scene with the frame's camera, range,
-plate scale, signed opening angle, Sun elevation, phase angle, and rings, renders it
+plate scale, signed opening angle, Sun direction, phase angle, and rings, renders it
 through the camera's optics without noise at the longest exposure that does not clip it
 (:func:`render_resolved`), and runs the same measurement on the
 rendered image.  The record holds both sets of numbers and the simulated-to-real ratios.
@@ -58,14 +58,7 @@ from util.sim_realism.sim_realism_report import require_code_provenance
 from spindoctor.obs.obs_inst_cassini_iss import ObsCassiniISS
 from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.rings.shadows import (
-    Spheroid,
-    planet_shadow_function,
-    ring_frame,
-    ring_sun,
-    sun_direction,
-    sun_for_ring_elevation,
-)
+from spindoctor.sim.render.rings.shadows import RingSun, ring_frame, ring_sun, sun_direction
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayFloatType
 
@@ -79,6 +72,7 @@ __all__ = [
     'profile_stats',
     'render_resolved',
     'ring_feature_at',
+    'scene_sun',
     'summarize_bins',
 ]
 
@@ -448,6 +442,9 @@ class RealFrame:
         km_per_px: The plate scale at that distance.
         obs_elev_deg: The observer's signed elevation above the ring plane.
         sun_elev_deg: The Sun's signed elevation above the ring plane.
+        sun_ring: The unit direction toward the Sun from Saturn, in the ring frame: the
+            components along the ascending node, along the in-plane direction at longitude 90
+            degrees, and along the ring pole.
         phase_deg: The phase angle at Saturn.
         node_deg: The sky position angle of the line of nodes.
         saturn_uv: The pixel of Saturn's center, which can lie far outside the frame.
@@ -467,6 +464,7 @@ class RealFrame:
     km_per_px: float
     obs_elev_deg: float
     sun_elev_deg: float
+    sun_ring: tuple[float, float, float]
     phase_deg: float
     node_deg: float
     saturn_uv: tuple[float, float]
@@ -503,18 +501,21 @@ def _find_calibrated(frame_id: str) -> str:
     raise FileNotFoundError(f'no calibrated product of {frame_id} under PDS3_HOLDINGS_DIR')
 
 
+def _pixel_of_direction(obs: Any, direction: NDArrayFloatType) -> NDArrayFloatType:
+    """Return the ``(u, v)`` pixel at which a J2000 direction from the camera appears."""
+    ra = math.atan2(direction[1], direction[0])
+    dec = math.asin(direction[2] / np.linalg.norm(direction))
+    return np.asarray(obs.uv_from_ra_and_dec(ra, dec).vals, float).ravel()
+
+
 def _line_of_nodes_deg(obs: Any, observer_unit: NDArrayFloatType, pole: NDArrayFloatType) -> float:
     """Return the sky position angle of the ring plane's line of nodes in a frame."""
     away = -(observer_unit - (observer_unit @ pole) * pole)
     node_axis = np.cross(away / np.linalg.norm(away), pole)
-
-    def pixel(d: NDArrayFloatType) -> NDArrayFloatType:
-        ra = math.atan2(d[1], d[0])
-        dec = math.asin(d[2] / np.linalg.norm(d))
-        return np.asarray(obs.uv_from_ra_and_dec(ra, dec).vals, float).ravel()
-
     step = 1e-3
-    du, dv = pixel(-observer_unit + step * node_axis) - pixel(-observer_unit - step * node_axis)
+    du, dv = _pixel_of_direction(obs, -observer_unit + step * node_axis) - _pixel_of_direction(
+        obs, -observer_unit - step * node_axis
+    )
     return math.degrees(math.atan2(-dv, du)) % 360
 
 
@@ -551,9 +552,19 @@ def read_real_frame(frame_id: str) -> RealFrame:
     km_per_px = range_km / focal
     unit = observer / range_km
     node = _line_of_nodes_deg(obs, unit, pole)
-
     in_plane = observer - (observer @ pole) * pole
     distance = float(np.linalg.norm(in_plane))
+    sun = np.asarray(
+        oops.Path.as_path('SUN').wrt(saturn, 'J2000').event_at_time(time).pos.vals, float
+    ).ravel()
+    sun_unit = sun / np.linalg.norm(sun)
+    node_axis = np.cross(-in_plane / np.linalg.norm(in_plane), pole)
+    sun_ring = (
+        float(sun_unit @ node_axis),
+        float(sun_unit @ np.cross(pole, node_axis)),
+        float(sun_unit @ pole),
+    )
+
     toward = -in_plane / distance
     across = np.cross(pole, toward)
     points = []
@@ -607,6 +618,7 @@ def read_real_frame(frame_id: str) -> RealFrame:
         km_per_px=km_per_px,
         obs_elev_deg=90 - math.degrees(float(np.asarray(emission.vals).ravel()[0])),
         sun_elev_deg=90 - math.degrees(float(np.asarray(incidence.vals).ravel()[0])),
+        sun_ring=sun_ring,
         phase_deg=math.degrees(float(np.asarray(phase.vals).ravel()[0])),
         node_deg=node,
         saturn_uv=(float(sat_uv[0]), float(sat_uv[1])),
@@ -616,57 +628,45 @@ def read_real_frame(frame_id: str) -> RealFrame:
     )
 
 
-def _sun_clear_of_shadow(
-    frame: RealFrame, illumination: float, phase: float, *, longitude: float
-) -> float:
-    """Return the Sun's illumination angle that leaves the line outside Saturn's shadow.
+def _scene_sun(frame: RealFrame) -> tuple[float, float]:
+    """Return the scene's Sun angles for the real Sun direction in the ring frame.
 
-    A Sun at an elevation and a phase angle has two directions, mirror images about the
-    observer's plane.  They put the Sun at different ring longitudes, so Saturn's shadow
-    lies in different places.  The real frames show the line lit, so the direction that
-    keeps the line's ring-plane points out of the shadow is the real one.  When both
-    directions keep the line lit, or both put it in shadow, the direction of
-    :func:`sun_for_ring_elevation` stays.
+    The scene states the Sun by its image-plane direction and its phase angle.  The real
+    Sun's components along the ring frame's axes give its direction in the scene's camera
+    frame, and so those two angles.  The Sun then has the real elevation above the ring
+    plane and the real longitude from the ascending node.
 
     Parameters:
         frame: The real frame.
-        illumination: The illumination angle of :func:`sun_for_ring_elevation`, in degrees.
-        phase: The phase angle that function returned, in degrees.
-        longitude: The ring longitude of the line's points, 0 or pi.
 
     Returns:
-        The illumination angle, in degrees.
+        ``(illumination_angle, phase_angle)`` in degrees, the angle in [0, 360).
     """
-    view = RingProjection(frame.obs_elev_deg, frame.node_deg)
-    shape = Spheroid(equatorial_radius=_SATURN_EQUATORIAL_KM, polar_radius=_SATURN_POLAR_KM)
-    low, high = frame.radius_in_frame_km
-    radii = np.linspace(max(low, _SATURN_EQUATORIAL_KM), max(high, _SATURN_EQUATORIAL_KM), 40)
-    mirror = (-illumination - 2.0 * frame.node_deg) % 360.0
-    for angle in (illumination, mirror):
-        sun = ring_sun(
-            sun_direction(illumination_angle_deg=angle, phase_angle_deg=phase), ring_frame(view)
-        )
-        field = planet_shadow_function(radii, np.full_like(radii, longitude), sun=sun, planet=shape)
-        if bool(np.all(field >= 0.0)):
-            return angle
-    return illumination
+    axes = ring_frame(RingProjection(frame.obs_elev_deg, frame.node_deg))
+    x, y, z = frame.sun_ring
+    p, q, w = (x * axes.node_axis[i] + y * axes.plane_axis[i] + z * axes.pole[i] for i in range(3))
+    return (
+        math.degrees(math.atan2(p, q)) % 360.0,
+        math.degrees(math.atan2(math.hypot(p, q), w)),
+    )
 
 
 def build_scene(frame: RealFrame) -> dict[str, Any]:
     """Build the scene that matches a real frame's camera, geometry, and rings.
 
     The scene has the frame's camera and exposure, range and plate scale, signed
-    opening angle, Sun elevation and phase angle, and the catalog rings that the
+    opening angle, the Sun's direction and phase angle, and the catalog rings that the
     predicted line crosses.  An orbit's ``a_px`` is the ring's inner edge.  Its
     ``width_px`` runs outward from there.  The detector's filter is the frame's own.  The
     camera's catalog gives the scene's signal scale for that filter.  Saturn is
     always drawn, with its published geometric albedo, because it lights the rings and its
     shadow falls on them.  The ring center is Saturn's when its disc reaches into the frame.
     Otherwise the ring center is placed so that the middle of the real line has the right radius,
-    because Saturn's pixel is not reliable far outside the frame.  The scene's pointing
-    is the prediction.  The F ring is dusty and has the thickness
-    :data:`F_RING_THICKNESS_KM`.  Every other ring leaves its thickness unset and takes
-    the renderer's default photometry.
+    because Saturn's pixel is not reliable far outside the frame.  The Sun's direction is
+    the real one, read from the frame.  A line that the real Sun puts partly in Saturn's
+    shadow is partly in shadow in the twin.  The scene's pointing is the prediction.  The
+    F ring is dusty and has the thickness :data:`F_RING_THICKNESS_KM`.  Every other ring
+    leaves its thickness unset and takes the renderer's default photometry.
 
     Parameters:
         frame: The real frame.
@@ -676,12 +676,7 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
     """
     nv, nu = frame.image.shape
     kpp = frame.km_per_px
-    illumination, phase = sun_for_ring_elevation(
-        opening_deg_obs=frame.obs_elev_deg,
-        opening_deg_sun=frame.sun_elev_deg,
-        node_deg=frame.node_deg,
-        phase_angle_deg=frame.phase_deg,
-    )
+    illumination, phase = _scene_sun(frame)
     center_u, center_v = frame.saturn_uv
     from_frame = math.hypot(center_u - nu / 2, center_v - nv / 2)
     saturn_in_view = from_frame < _SATURN_EQUATORIAL_KM / kpp + math.hypot(nu, nv) / 2
@@ -699,14 +694,6 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
         sign = 1.0 if toward_larger > 0 else -1.0
         center_u = anchor_u - sign * anchor_km / kpp * t[0]
         center_v = anchor_v - sign * anchor_km / kpp * t[1]
-    mid_s = 0.5 * (frame.line.s_range[0] + frame.line.s_range[1])
-    direction = frame.line.direction_uv
-    along = (frame.line.center_uv[0] + mid_s * direction[0] - center_u) * direction[0] + (
-        frame.line.center_uv[1] + mid_s * direction[1] - center_v
-    ) * direction[1]
-    illumination = _sun_clear_of_shadow(
-        frame, illumination, phase, longitude=0.0 if along > 0.0 else math.pi
-    )
     low, high = frame.radius_in_frame_km
     features = []
     for name, (center_km, width_km, tau) in RING_CATALOG.items():
@@ -766,13 +753,35 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
         'random_seed': 11,
         'exposure_sec': float(frame.obs.texp),
         'artifacts': {'instrument_defaults': ['optics']},
-        'sun': {'illumination_angle': illumination, 'phase_angle': phase},
+        'sun': {
+            'illumination_angle': illumination,
+            'phase_angle': phase,
+        },
         'bodies': bodies,
         'ring_system': rings,
     }
     if frame.filter_name is not None:
         scene['detector'] = {'filter': frame.filter_name}
     return scene
+
+
+def scene_sun(scene: dict[str, Any]) -> RingSun:
+    """Return the Sun's direction in the ring frame of a scene.
+
+    Parameters:
+        scene: A scene of :func:`build_scene`.
+
+    Returns:
+        The direction.  Its elevation is the scene's Sun elevation above the ring plane.
+    """
+    rings = scene['ring_system']['geometry']
+    view = RingProjection(float(rings['opening_deg_obs']), float(rings['node_deg']))
+    sun = scene['sun']
+    direction = sun_direction(
+        illumination_angle_deg=float(sun['illumination_angle']),
+        phase_angle_deg=float(sun['phase_angle']),
+    )
+    return ring_sun(direction, ring_frame(view))
 
 
 def scene_line(scene: dict[str, Any]) -> LineGeometry:
@@ -893,6 +902,9 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
                 'km_per_px': frame.km_per_px,
                 'obs_elev_deg': frame.obs_elev_deg,
                 'sun_elev_deg': frame.sun_elev_deg,
+                'sun_elev_scene_deg': scene_sun(scene).elevation_deg,
+                'sun_ring': frame.sun_ring,
+                'sun_phase_scene_deg': scene['sun']['phase_angle'],
                 'phase_deg': frame.phase_deg,
                 'node_deg': frame.node_deg,
                 'exposure_sec': float(frame.obs.texp),
