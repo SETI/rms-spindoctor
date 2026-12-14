@@ -105,7 +105,8 @@ DEFAULT_LIMB_RELIEF_CORR_DEG = 15.0
 DEFAULT_PHOTOMETRIC_LAW: PhotometricLaw = 'lunar_lambert'
 #: The Minnaert exponent when a body leaves ``minnaert_k`` out.
 DEFAULT_MINNAERT_K = 0.5
-#: The normal albedo of a body that leaves ``normal_albedo`` out: a white surface.
+#: The normal albedo of a body that leaves ``normal_albedo`` out and is not a row of the
+#: albedo table: a white surface.
 DEFAULT_NORMAL_ALBEDO = 1.0
 #: The opposition surge's width, in degrees of phase, when the block leaves it out.
 DEFAULT_SURGE_WIDTH_DEG = 6.0
@@ -579,7 +580,7 @@ class Body(IdealizedBody):
         "The surface's normal albedo: its I/F when lit and viewed head-on at zero phase, "
         "where every scattering law is 1, so it multiplies the law's value. The "
         "navigator's template is always shaded at unit brightness.",
-        default=DEFAULT_NORMAL_ALBEDO,
+        when_absent='the value derived from the albedo table for a body named in it, else 1',
         editor=EditorHint(minimum=0.001, maximum=2.0, decimals=3, step=0.01),
         label='Normal albedo',
     )

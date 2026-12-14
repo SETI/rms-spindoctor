@@ -3,7 +3,8 @@
 The surface renders as the normal albedo times the photometric law, which is 1 where
 the surface is lit and viewed head-on at zero phase.  The key scales an ellipsoid and
 a mesh body alike, leaves a haze layer's glow alone, and refuses a value that is not
-positive and one that is not finite.
+positive and one that is not finite.  A body named in the albedo table that leaves the key
+out takes the value derived from its published row, and a stated value overrides the row.
 """
 
 from typing import Any
@@ -12,6 +13,7 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
+from spindoctor.sim.render.bodies.photometry import derive_normal_albedo, zero_phase_disc_mean
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -114,3 +116,73 @@ def test_a_normal_albedo_above_one_brightens_the_surface() -> None:
     white, _ = _drawn(_ellipsoid())
     bright, _ = _drawn(_ellipsoid(normal_albedo=1.5))
     np.testing.assert_allclose(bright, 1.5 * white, rtol=1e-12, atol=0.0)
+
+
+def test_a_lambert_disc_has_a_zero_phase_mean_of_two_thirds() -> None:
+    """The mean of mu over the projected disc is 2/3, the hand value of 2 * integral(mu^2)."""
+    assert zero_phase_disc_mean('lambert') == pytest.approx(2.0 / 3.0, rel=1e-12)
+
+
+def test_a_lommel_seeliger_disc_has_a_zero_phase_mean_of_one() -> None:
+    """The Lommel-Seeliger law is 1 everywhere at zero phase, which gives a mean of 1."""
+    assert zero_phase_disc_mean('lommel_seeliger') == pytest.approx(1.0, rel=1e-12)
+
+
+def test_a_geometric_albedo_under_lambert_derives_one_and_a_half_times_larger() -> None:
+    """A geometric albedo of 0.4 under Lambert derives to a normal albedo of 0.6."""
+    assert derive_normal_albedo('geometric_albedo', 0.4, law='lambert') == pytest.approx(
+        0.6, rel=1e-12
+    )
+
+
+def test_a_geometric_albedo_under_the_default_law_derives_unchanged() -> None:
+    """The default lunar-Lambert law is Lommel-Seeliger at zero phase, which has a mean of 1."""
+    assert derive_normal_albedo('geometric_albedo', 0.95) == pytest.approx(0.95, rel=1e-12)
+
+
+def test_a_normal_albedo_derives_as_published() -> None:
+    """A published normal albedo is returned as it is, whatever the law."""
+    assert derive_normal_albedo('normal_albedo', 0.3, law='lambert') == 0.3
+
+
+def test_a_lambert_disc_drawn_with_the_derived_albedo_has_the_published_geometric_albedo() -> None:
+    """The drawn disc's mean at zero phase over a Lambert disc of the same size is the row."""
+    derived = derive_normal_albedo('geometric_albedo', 0.4, law='lambert')
+    image, _ = _drawn(
+        _ellipsoid(photometric_law='lambert', normal_albedo=derived), illumination=0.0, phase=0.0
+    )
+    assert image.sum() / (np.pi * 20.0**2) == pytest.approx(0.4, rel=0.02)
+
+
+def test_a_body_named_in_the_albedo_table_takes_its_derived_albedo() -> None:
+    """A body named RHEA that leaves the key out draws as one stating the table's 0.95."""
+    named, _ = _drawn(_ellipsoid(name='RHEA'))
+    stated, _ = _drawn(_ellipsoid(normal_albedo=0.95))
+    np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
+
+
+def test_the_table_name_is_read_without_regard_to_case() -> None:
+    """A body named rhea takes the same row as one named RHEA."""
+    lower, _ = _drawn(_ellipsoid(name='rhea'))
+    upper, _ = _drawn(_ellipsoid(name='RHEA'))
+    np.testing.assert_array_equal(lower, upper)
+
+
+def test_a_stated_normal_albedo_of_one_overrides_the_table() -> None:
+    """A body named RHEA that states 1.0 draws white."""
+    stated, _ = _drawn(_ellipsoid(name='RHEA', normal_albedo=1.0))
+    white, _ = _drawn(_ellipsoid())
+    np.testing.assert_array_equal(stated, white)
+
+
+def test_a_body_with_no_row_draws_white() -> None:
+    """A body named JANUS is not a row of the table and draws as an unnamed one."""
+    named, _ = _drawn(_ellipsoid(name='JANUS'))
+    white, _ = _drawn(_ellipsoid())
+    np.testing.assert_array_equal(named, white)
+
+
+def test_an_unknown_albedo_quantity_is_refused() -> None:
+    """A quantity other than the geometric and normal albedo raises with its name."""
+    with pytest.raises(ValueError, match="unknown albedo quantity 'bond_albedo'"):
+        derive_normal_albedo('bond_albedo', 0.3)

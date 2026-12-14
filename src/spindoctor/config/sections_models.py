@@ -16,6 +16,10 @@ Six top-level sections of the navigator configuration are parsed here:
   is optional; a key left out is read as None, and
   :func:`~spindoctor.nav_model.body_shape.load_body_shape` takes that value from the
   next tier, the body's built-in profile or the generic profile.
+- ``body_albedo`` (:class:`BodyAlbedoEntry`): the published surface albedo of each body
+  the simulator renders by name, keyed by the body's SPICE name in upper case.  Each entry
+  holds the published value with its quantity, wavelength, and citation.  No navigator
+  code reads it.
 - ``feature_emission`` (:class:`FeatureEmissionSection`): when the ring model emits one
   annulus in place of the edges it would trace.
 
@@ -48,7 +52,9 @@ from spindoctor.schema import (
 )
 
 __all__ = [
+    'AlbedoQuantity',
     'BodiesSection',
+    'BodyAlbedoEntry',
     'BodyShapeEntry',
     'FeatureEmissionSection',
     'ResidualBasis',
@@ -78,6 +84,36 @@ ShapeClass = Literal['regular', 'irregular', 'highly_irregular', 'unknown']
 #: How a body's ellipsoid residual was obtained: a published limb fit, the IAU table, or an
 #: estimate.
 ResidualBasis = Literal['limb_fit', 'iau_table', 'estimate']
+
+
+#: The kind of albedo a published value is: the geometric albedo at zero phase, or the
+#: normal albedo of the surface.
+AlbedoQuantity = Literal['geometric_albedo', 'normal_albedo']
+
+
+@dataclass(frozen=True)
+class BodyAlbedoEntry:
+    """One body's entry in the albedo table: a published value and where it came from.
+
+    Parameters:
+        quantity: What the published value is, ``geometric_albedo`` (the disc-integrated
+            brightness at zero phase relative to a Lambert disc of the same cross section)
+            or ``normal_albedo`` (the surface's I/F lit and viewed head-on at zero phase).
+        value: The published value.
+        band: The filter or band the value was measured in, as the source calls it.
+        source: The citation: authors, year, journal, and the table or passage the value
+            was read from.
+        wavelength_nm: The wavelength the source gives for the band, in nm.  A key left out
+            is read as None, for a source that states no wavelength.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    quantity: AlbedoQuantity
+    value: Positive
+    band: Str
+    source: Str
+    wavelength_nm: Positive | None = None
 
 
 @dataclass(frozen=True)

@@ -75,6 +75,7 @@ def _sphere(radius: float, phase_deg: float, **body: Any) -> dict[str, Any]:
             'center_v': _CENTER_V,
             'center_u': _CENTER_U,
             'photometric_law': 'lambert',
+            'normal_albedo': 1.0,
             **body,
         },
         sun={'illumination_angle': 30.0, 'phase_angle': phase_deg},
@@ -225,6 +226,7 @@ def test_a_clear_tall_atmosphere_does_not_unsample_a_tiny_body() -> None:
         'center_v': 400.0,
         'center_u': 400.0,
         'photometric_law': 'lambert',
+        'normal_albedo': 1.0,
     }
     clear = {'scale_height_px': 1000.0, 'tau_ref': 0.0}
     sun = {'illumination_angle': 30.0, 'phase_angle': 60.0}

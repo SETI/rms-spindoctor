@@ -21,9 +21,12 @@ rule.
 """
 
 from collections.abc import Iterable
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 from spindoctor.config import DEFAULT_CONFIG, Config
+
+if TYPE_CHECKING:
+    from spindoctor.config.sections_models import BodyAlbedoEntry
 
 T = TypeVar('T')
 
@@ -240,6 +243,25 @@ def default_limb_roughness_rms(name: str | None, config: Config | None = None) -
         return 0.0
     rough = float(entry.ellipsoid_rms_residual_km) / (sum(entry.radii_km) / 3.0)
     return min(rough, MAX_LIMB_ROUGHNESS_RMS)
+
+
+def body_albedo_row(name: str | None, config: Config | None = None) -> 'BodyAlbedoEntry | None':
+    """The albedo table's row for a body, or None when the body has none.
+
+    The row is looked up by the body's ``name`` key, compared without regard to case.
+    The renderer and the scene editor both read the table here, since the renderer
+    imports no configuration.
+
+    Parameters:
+        name: The body's ``name`` key, or None when the entry leaves it out.
+        config: The configuration to read; defaults to ``DEFAULT_CONFIG``.
+
+    Returns:
+        The published row of the ``sky.body_albedo`` table, or None.
+    """
+    if name is None:
+        return None
+    return (DEFAULT_CONFIG if config is None else config).sky.body_albedo.get(name.upper())
 
 
 # What each ring-plane length and angle key the sim editor's tooltips describe

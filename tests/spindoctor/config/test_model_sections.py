@@ -112,8 +112,23 @@ def test_a_satellite_name_not_in_upper_case_is_refused(nav_config_with: NavConfi
             'sky.bodies.geometric_albedo.titan',
         ),
         ({'sky': {'body_shape': {'titan': {'crater_scale_km': 0.3}}}}, 'sky.body_shape.titan'),
+        (
+            {
+                'sky': {
+                    'body_albedo': {
+                        'titan': {
+                            'quantity': 'geometric_albedo',
+                            'value': 0.2,
+                            'band': 'V',
+                            'source': 'test',
+                        }
+                    }
+                }
+            },
+            'sky.body_albedo.titan',
+        ),
     ],
-    ids=['geometric_albedo', 'body_shape'],
+    ids=['geometric_albedo', 'body_shape', 'body_albedo'],
 )
 def test_a_body_key_not_in_upper_case_is_refused(
     nav_config_with: NavConfigWith, override: dict[str, Any], at: str
@@ -181,3 +196,19 @@ def test_a_body_override_sets_one_key_and_keeps_the_packaged_rest(
     assert mimas.crater_scale_km == 0.7
     assert mimas.ellipsoid_rms_residual_km == packaged.ellipsoid_rms_residual_km
     assert mimas.radii_km == packaged.radii_km
+
+
+def test_every_packaged_albedo_row_cites_a_source_and_a_band() -> None:
+    """Each row of the packaged albedo table has a citation and a band."""
+    rows = Config().sky.body_albedo
+    assert rows
+    assert all(row.source and row.band for row in rows.values())
+
+
+def test_an_albedo_row_with_an_unknown_quantity_is_refused(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A quantity other than the geometric and normal albedo is refused."""
+    row = {'quantity': 'bond_albedo', 'value': 0.2, 'band': 'V', 'source': 'test'}
+    with pytest.raises(SchemaError, match=re.escape('sky.body_albedo.TITAN.quantity')):
+        nav_config_with({'sky': {'body_albedo': {'TITAN': row}}})

@@ -52,7 +52,13 @@ None of the laws has a night-side term, so the night side of the visible
 hemisphere renders black, as does the far hemisphere.
 
 :func:`scale_by_normal_albedo` scales a body's shaded surface by its normal albedo,
-the surface's I/F when lit and viewed head-on at zero phase, where every law is 1.
+the surface's I/F when lit and viewed head-on at zero phase, where every law is 1.  A body
+that leaves ``normal_albedo`` out and is named in the ``sky.body_albedo`` table takes the
+value :func:`table_normal_albedo` derives from its published row.  A geometric albedo is the
+disc's brightness at zero phase relative to a Lambert disc of the same cross section.  The
+normal albedo is therefore that value divided by the law's mean over the disc at zero
+phase, where ``mu0 = mu``.  The mean is 1 for Lommel-Seeliger and the default
+lunar-Lambert law, and 2/3 for Lambert.
 """
 
 import math
@@ -60,8 +66,9 @@ from typing import cast
 
 import numpy as np
 
-from spindoctor.sim.scene.fields import value_or
+from spindoctor.sim.scene.fields import body_albedo_row, value_or
 from spindoctor.sim.scene.truth_body import (
+    DEFAULT_MINNAERT_K,
     DEFAULT_NORMAL_ALBEDO,
     DEFAULT_PHOTOMETRIC_LAW,
     PHOTOMETRIC_LAWS,
@@ -73,11 +80,14 @@ from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'MINNAERT_CEILING',
+    'derive_normal_albedo',
     'incidence_cosines',
     'lunar_lambert_blend',
     'scale_by_normal_albedo',
     'shade_surface',
     'surge_factor',
+    'table_normal_albedo',
+    'zero_phase_disc_mean',
 ]
 
 MINNAERT_CEILING = 2.0
@@ -247,8 +257,88 @@ def lunar_lambert_blend(phase_angle: float) -> float:
     return float(min(1.0, max(0.0, blend)))
 
 
+def zero_phase_disc_mean(law: str, *, minnaert_k: float = DEFAULT_MINNAERT_K) -> float:
+    """The law's mean value over a sphere's projected disc at zero phase.
+
+    At zero phase the incidence and emission cosines are equal, ``mu0 = mu``, and the
+    projected disc's area element is ``2 * mu * dmu`` for ``mu`` from 0 to 1.  The mean
+    is the Gauss-Legendre quadrature of the law's own :func:`shade_surface` value over
+    that element.
+
+    Parameters:
+        law: One of :data:`~spindoctor.sim.scene.truth_body.PHOTOMETRIC_LAWS`.
+        minnaert_k: The Minnaert exponent, read by ``law='minnaert'`` only.
+
+    Returns:
+        The mean law value: 1 for Lommel-Seeliger and lunar-Lambert, 2/3 for Lambert.
+    """
+    nodes, weights = np.polynomial.legendre.leggauss(256)
+    mu = 0.5 * (nodes + 1.0)
+    shaded = shade_surface(mu, mu, law=law, phase_angle=0.0, minnaert_k=minnaert_k)
+    return float(np.sum(0.5 * weights * 2.0 * mu * shaded))
+
+
+def derive_normal_albedo(
+    quantity: str,
+    value: float,
+    *,
+    law: str = DEFAULT_PHOTOMETRIC_LAW,
+    minnaert_k: float = DEFAULT_MINNAERT_K,
+) -> float:
+    """The normal albedo a published albedo gives under a photometric law.
+
+    A normal albedo is returned as published.  A geometric albedo is divided by
+    :func:`zero_phase_disc_mean`, because the geometric albedo is the disc-integrated
+    zero-phase brightness relative to a Lambert disc whose I/F is 1.
+
+    Parameters:
+        quantity: ``geometric_albedo`` or ``normal_albedo``, as a row of the albedo table
+            gives it.
+        value: The published value.
+        law: The body's photometric law.
+        minnaert_k: The body's Minnaert exponent, read by ``law='minnaert'`` only.
+
+    Returns:
+        The normal albedo that renders the published brightness at zero phase.
+
+    Raises:
+        ValueError: On a quantity that is not one of the two.
+    """
+    if quantity == 'normal_albedo':
+        return float(value)
+    if quantity != 'geometric_albedo':
+        raise ValueError(
+            f'unknown albedo quantity {quantity!r}; expected geometric_albedo or normal_albedo'
+        )
+    return float(value / zero_phase_disc_mean(law, minnaert_k=minnaert_k))
+
+
+def table_normal_albedo(body: Body) -> float | None:
+    """The normal albedo the albedo table gives a body, or None when it is not a row of the table.
+
+    Parameters:
+        body: The body (its ``name``, ``photometric_law``, and ``minnaert_k`` are read).
+
+    Returns:
+        The derived normal albedo, or None when the body is unnamed or not in the table.
+    """
+    entry = body_albedo_row(body.name)
+    if entry is None:
+        return None
+    return derive_normal_albedo(
+        entry.quantity,
+        entry.value,
+        law=value_or(body.photometric_law, DEFAULT_PHOTOMETRIC_LAW),
+        minnaert_k=value_or(body.minnaert_k, DEFAULT_MINNAERT_K),
+    )
+
+
 def scale_by_normal_albedo(intensity: NDArrayFloatType, body: Body) -> NDArrayFloatType:
     """A body's shaded surface scaled by its normal albedo.
+
+    The normal albedo is the body's own ``normal_albedo``, or when the body leaves it out,
+    the value :func:`table_normal_albedo` derives from the albedo table, or 1 for a body
+    that is not a row of the table.
 
     Parameters:
         intensity: The surface as the photometric law shades it, 1 where the surface
@@ -257,9 +347,13 @@ def scale_by_normal_albedo(intensity: NDArrayFloatType, body: Body) -> NDArrayFl
 
     Returns:
         ``intensity`` itself when the normal albedo is 1, so a body that leaves the key
-        out renders bit for bit as an unscaled one; otherwise a new array.
+        out and is not a row of the table renders bit for bit as an unscaled one; otherwise
+        a new array.
     """
-    normal_albedo = value_or(body.normal_albedo, DEFAULT_NORMAL_ALBEDO)
+    normal_albedo = body.normal_albedo
+    if normal_albedo is None:
+        table_albedo = table_normal_albedo(body)
+        normal_albedo = DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo
     if normal_albedo == 1.0:
         return intensity
     return np.asarray(intensity * normal_albedo, dtype=np.float64)
