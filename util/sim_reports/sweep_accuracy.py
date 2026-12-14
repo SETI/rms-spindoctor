@@ -163,11 +163,16 @@ def _round_up(value: float, *, not_below: float) -> float:
     """Round ``value`` up to a multiple of :data:`ROUND_PX`, not below ``not_below``.
 
     The tolerance keeps a value on a multiple from rounding outward. It can also lift the
-    result below ``not_below``, which is then rounded up without the tolerance.
+    result below ``not_below``. The result is then rounded up without the tolerance and
+    moved to the next multiple while division rounding leaves it below ``not_below``.
     """
     rounded = round(math.ceil(value / ROUND_PX - _ROUND_TOLERANCE) * ROUND_PX, 3)
     if rounded < not_below:
-        rounded = round(math.ceil(not_below / ROUND_PX) * ROUND_PX, 3)
+        steps = math.ceil(not_below / ROUND_PX)
+        rounded = round(steps * ROUND_PX, 3)
+        while rounded < not_below:
+            steps += 1
+            rounded = round(steps * ROUND_PX, 3)
     return rounded
 
 
@@ -175,11 +180,16 @@ def _round_down(value: float, *, not_above: float) -> float:
     """Round ``value`` down to a multiple of :data:`ROUND_PX`, within ``[0, not_above]``.
 
     The tolerance keeps a value on a multiple from rounding outward. It can also lift the
-    result above ``not_above``, which is then rounded down without the tolerance.
+    result above ``not_above``. The result is then rounded down without the tolerance and
+    moved to the previous multiple while division rounding leaves it above ``not_above``.
     """
     rounded = round(math.floor(value / ROUND_PX + _ROUND_TOLERANCE) * ROUND_PX, 3)
     if rounded > not_above:
-        rounded = round(math.floor(not_above / ROUND_PX) * ROUND_PX, 3)
+        steps = math.floor(not_above / ROUND_PX)
+        rounded = round(steps * ROUND_PX, 3)
+        while rounded > not_above and steps > 0:
+            steps -= 1
+            rounded = round(steps * ROUND_PX, 3)
     return max(0.0, rounded)
 
 
