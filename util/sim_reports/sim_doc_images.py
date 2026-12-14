@@ -475,7 +475,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                 'planet': 'SATURN',
                 'range_km': 5600000.0,
                 'geometry': {
-                    'projection': 'perspective',
                     'center_v': 270.0,
                     'center_u': 250.0,
                     'opening_deg_obs': 20.0,
