@@ -3525,9 +3525,24 @@ navigator's predicted mesh shares.
 **Normal albedo.**  A body's ``normal_albedo`` (truth) sets how bright its surface
 is: its I/F when lit and viewed head-on at zero phase. The law is 1 there, so the
 surface renders as ``normal_albedo`` times the law, times the opposition surge and
-any texture. The default, 1, is a white surface. The key scales an ellipsoid and a
+any texture. The key scales an ellipsoid and a
 mesh body alike, and leaves a haze layer's glow as it is, since the haze is not the
-surface. It must be a positive, finite number. It is the body half of a radiometric
+surface. It must be a positive, finite number.
+
+A body that leaves the key out takes its value from the albedo table when its ``name``
+is a row of the table, compared without regard to case. A body that is not a row of the
+table is a white surface, a normal albedo of 1. A stated ``normal_albedo`` overrides
+the table, 1.0 included. A scene that wants a white Rhea states ``normal_albedo: 1.0``.
+Each row of the table holds a published value with its quantity, band, and citation
+(see :ref:`config-body-albedo-table`). Every row is a geometric albedo, the disc's
+brightness at zero phase relative to a Lambert disc of the same cross section. The
+renderer derives the normal albedo from it with the body's own law: the geometric
+albedo divided by the law's mean over the projected disc at zero phase, where
+``mu0 = mu``. That mean is the quadrature of the law's own shading function over the
+area element ``2 * mu * dmu``. It is 1 for Lommel-Seeliger and for the default
+lunar-Lambert law, because both are 1 everywhere on the disc at zero phase. It is 2/3 for
+Lambert. A Lambert disc of normal albedo 0.6 therefore has a geometric albedo of 0.4.
+A row that gives a normal albedo is used as published. It is the body half of a radiometric
 scale that stars, bodies, and rings will share. A camera's filter table, its reference
 Sun distance, and the scene's Sun distance are its other parts. A matched realism
 scene sets it from the real frame's disc (see :ref:`sim-realism-limb-peak`).
@@ -5222,8 +5237,8 @@ refuses them (see :ref:`sim-mesh-appearance`). The mesh renderer reads ``shading
 ``pose_scatter``, and an ellipsoid body refuses them. Both read the relief keys,
 ``normal_albedo``, and ``anti_aliasing``. A body that leaves ``photometric_law`` out
 shades with the lunar-Lambert law (see :ref:`sim-photometric-laws`), and its
-``normal_albedo``, 1 when left out, multiplies the law's value; the haze layer's glow
-does not take it.
+``normal_albedo``, 1 when left out of a body that is not a row of the albedo table,
+multiplies the law's value. The haze layer's glow does not take it.
 
 .. note::
 

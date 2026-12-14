@@ -755,6 +755,49 @@ blob row, with the regular moons' factors sitting near zero.  The sim-anchored c
 one system: a developer who revises a residual here should re-run that calibration
 (see ``util/calibration/README.md``).
 
+.. _config-body-albedo-table:
+
+Body-albedo table: sources
+--------------------------
+
+``sky.body_albedo`` (``config_145_sky_body_albedo.yaml``) holds one published albedo for
+each body that the simulator draws by name. The navigator does not read it. Each row is a
+:class:`~spindoctor.config.sections_models.BodyAlbedoEntry` with the quantity, the
+published value, the band, the wavelength when the source states one, and the citation.
+A simulated body whose ``name`` is a row and that leaves ``normal_albedo`` out takes the
+normal albedo derived from the row (see :ref:`sim-photometric-laws`). The values are read
+from the documents below and are never typed from memory. A body without a row stays
+white.
+
+The rows and their sources are as follows. Every value is a geometric albedo.
+
+- **Saturn**, 0.499 in V (0.549 um): Mallama, Krobusek, and Pavlov (2017, Icarus),
+  Table 7, with the wavelength from their Table 1.
+- **Mimas** 0.96, **Enceladus** 1.38, **Tethys** 1.23, **Dione** 1.00, and **Rhea** 0.95:
+  Verbiscer, French, Showalter, and Helfenstein (2007, Science 315, 815), measured with
+  the Hubble Space Telescope at true opposition. The values were read from Filacchione
+  et al. (2022, Icarus, section 4), which quotes them to two decimals. The text read
+  does not give the band.
+- **Pallene**, 0.47 at 611 nm: Thomas et al. (2013, Icarus 226, 999), Table 5, from the
+  phase curves of Hedman et al. (2010).
+- **Phoebe**, 0.0856 in V: Miller et al. (2011, Icarus 212, 819), read from the abstract.
+- **Io** 0.621452, **Europa** 0.660793, **Ganymede** 0.428328, and **Callisto**
+  0.182535, in the Cassini ISS CL1/GRN filters at 568 nm: Mayorga, Charbonneau, and
+  Thorngren (2020), Table 5, where each value is the constant term of the fitted phase
+  curve, the geometric albedo at zero phase.
+
+The following bodies have no row because none of the sources read covers them. Titan
+keeps its haze model, since the simulator draws the haze and not a surface. Janus,
+Epimetheus, Hyperion, and Iapetus are drawn white unless a scene states
+``normal_albedo``. A scene that gives a generic name to a moon, such as a body called
+``FAR`` or ``RUGGED``, is white as well, unless its comment identifies the moon and the
+scene states that moon's derived value.
+
+Each value is a published number at one wavelength and one geometry. A scene that renders
+at another phase angle follows the law. The opposition surge of a scene is
+normalized to 1 at zero phase. The geometric albedo is therefore reproduced only at zero
+phase.
+
 Anti-hallucination procedure
 ----------------------------
 
