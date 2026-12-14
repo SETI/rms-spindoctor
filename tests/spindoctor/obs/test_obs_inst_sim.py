@@ -1159,7 +1159,7 @@ def test_the_navigator_body_view_follows_the_scene_projection() -> None:
 
 
 def test_the_navigator_body_view_is_orthographic_when_the_scene_asks() -> None:
-    """A scene that asks for the orthographic drawing gives its bodies no view."""
+    """A scene that asks for the orthographic drawing leaves its bodies without a view."""
     scene = _body_scene()
     scene['camera_projection'] = 'orthographic'
     obs = ObsSim.from_file('sim://body_view_ortho', sim_params=scene)

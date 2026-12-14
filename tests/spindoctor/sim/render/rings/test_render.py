@@ -834,7 +834,7 @@ def test_planted_offset_translates_the_ring_system() -> None:
 
 
 def test_a_ranged_ring_system_forced_orthographic_is_drawn_as_one_without_a_range() -> None:
-    """An orthographic scene draws a ranged ring system as a system with no range is drawn.
+    """An orthographic scene draws a ranged ring system as a system without a range is drawn.
 
     A ranged system is drawn in perspective whenever the scene does not ask for the
     orthographic view, so forcing that view moves it.  The camera is near enough that the
