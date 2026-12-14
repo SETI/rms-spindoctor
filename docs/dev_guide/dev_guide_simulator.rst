@@ -351,7 +351,9 @@ applies where. The *channel* is structural:
   withheld body looks the same to navigator code as a body that was never planted,
   with one exception: a later unnamed body keeps the name of its scene position, so
   it is ``SIM-BODY-2`` behind a withheld first body where it would be ``SIM-BODY-1``
-  without it. The name matches the one the render's truth records.
+  without it. The name matches the one the render's truth records. A ring feature
+  behaves the same way: an unnamed feature behind a withheld one is ``RING-FEATURE-2``
+  where it would be ``RING-FEATURE-1`` without it.
   The view's types are frozen, and its top-level values are deep copies.
   Three values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as its ``binning`` field (1 when the scene sets
