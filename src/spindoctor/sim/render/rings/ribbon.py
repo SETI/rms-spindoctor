@@ -11,7 +11,7 @@ has the equivalent photometric thickness ``Z = H * A / 4 * P``. Poulet et al. (2
 The ribbon's material has the normal optical depth ``tau`` over its height ``H``. A line of
 sight that runs a length ``L`` through the annulus meets ``tau * L / H``. At each image position
 along the line, the rows within ``H / 2`` of a pixel's row form a window. The window meets the
-annulus's two arms, which lie at ``+/- sin B * sqrt(r**2 - x**2)``. The overlap of the window
+annulus's two arms. They lie at ``+/- sin B * sqrt(r**2 - x**2)``. The overlap of the window
 with an arm gives the chord. The pixel is a band of that depth over the rows that the window
 reaches. The band's photometry is the single-scattering closed form of
 :func:`~spindoctor.sim.render.rings.photometry.ring_reflection_factor` for the lit face, at the
@@ -21,7 +21,7 @@ whatever the sign of the Sun's elevation.
 
 The band is drawn from the feature's drawn orbit, taken at the longitude of each arm, and from
 its constant optical depth. Arcs, clumps, azimuthal structure, the planet's shadow, and the
-light of the planet are not drawn on it. A perspective view draws no ribbon.
+light of the planet are not drawn on it. A perspective view draws a plane in place of a ribbon.
 """
 
 import math
@@ -51,10 +51,10 @@ __all__ = [
 ]
 
 # The smallest sine of the opening angle that the ribbon's image rows are scaled by.  The two
-# arms of a plane seen exactly edge-on coincide at the line, which this value reproduces.
+# arms of a plane seen exactly edge-on coincide at the line. This value reproduces that.
 _MIN_SIN_B = 1.0e-9
 # The longitude iterations that place each arm.  The arm's radius depends on its longitude and
-# the longitude on its radius.  The orbit's radius varies by far less than itself, so two
+# the longitude on its radius.  The orbit's radius varies by far less than itself. Two
 # passes settle it.
 _LONGITUDE_PASSES = 2
 
@@ -101,7 +101,7 @@ def ribbon_heights(
 
     A ringlet that has a height is a ribbon while the far arm of the largest ring lies within
     one height of the ring plane, ``sin(B) * R <= H``.  That is twice the inclination that
-    the height gives the plane.  A perspective view draws no ribbon.
+    the height gives the plane.  A perspective view draws a plane in place of a ribbon.
 
     Parameters:
         ring_system: The scene's ring system.
@@ -131,8 +131,8 @@ def _overlap_integral(
     """The integral, up to ``t``, of the overlap of a moving window with a pixel's rows.
 
     The window, of half height ``half_window``, is centered on ``t``.  The pixel covers
-    ``center +/- half_pixel``.  The overlap's length is a trapezoid in ``t``, which is a sum of
-    four ramps, so its integral is a sum of four half squares.
+    ``center +/- half_pixel``.  The overlap's length is a trapezoid in ``t``. It is a sum of
+    four ramps. Its integral is a sum of four half squares.
 
     Parameters:
         t: The window centers.
@@ -189,8 +189,8 @@ def feature_ribbon(
     Parameters:
         feature: The ringlet.
         height_km: The ribbon's height, from :func:`ribbon_height_km`.
-        inclination: The sine of the least elevation of the feature's plane, which gives the
-            Sun's elevation when it is lower, as for the plane drawn at that elevation.
+        inclination: The sine of the least elevation of the feature's plane. A Sun lower than
+            it lights the ribbon as if it stood at it.
         shape: The render grid's shape.
         ring_system: The scene's ring system.
         center_v: The ring system's center v on the render grid.
@@ -274,8 +274,8 @@ def feature_ribbon(
         return None
     share = covered[painted]
     mean_overlap = area[painted] / share
-    # The line of sight's optical depth in the band is (tau / sin B) * overlap / height, which
-    # is the slab of normal depth tau seen at the viewing cosine sin B * height / overlap.
+    # The line of sight's optical depth in the band is (tau / sin B) * overlap / height.
+    # That is the slab of normal depth tau seen at the viewing cosine sin B * height / overlap.
     mu_eff = np.minimum(sin_b * height_px / mean_overlap, 1.0)
     tau_map = np.full_like(mu_eff, tau)
     albedo = float(declared_value(feature, 'albedo'))
