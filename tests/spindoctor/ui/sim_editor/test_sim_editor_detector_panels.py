@@ -246,7 +246,6 @@ _DETECTOR_BLOCK: dict[str, Any] = {
     'bias_dn': 18.5,
     'saturation_dn': 4090.0,
     'full_well_dn': 3000.0,
-    'signal_full_scale_frac': 0.25,
     'filter': 'CL1+GRN',
     'quantization': 'sqrt_lut',
     'downlink_table': 'table_12_to_8',
@@ -259,6 +258,17 @@ _COISS_NAC: dict[str, Any] = {
     'size_u': 64,
     'random_seed': 1,
 }
+
+
+# A camera whose entry states its own signal scale, so the scene may set the keys that a
+# filter table and a Sun distance set for a Cassini camera.
+_GOSSI: dict[str, Any] = {**_COISS_NAC, 'instrument': 'gossi'}
+_SCALE_KEYS = ('signal_full_scale_frac', 'exposure_ref_sec')
+
+
+def _scene_for(key: str) -> dict[str, Any]:
+    """A scene whose camera lets the scene set the detector key."""
+    return _GOSSI if key in _SCALE_KEYS else _COISS_NAC
 
 
 def _shown(model: Any, key: str) -> str:
@@ -364,7 +374,7 @@ def test_the_reference_exposure_is_grayed_out_on_the_vidicon_chain(model: Any) -
 
 def test_the_reference_exposure_is_available_on_the_ccd_chain(model: Any) -> None:
     """The CCD chain reads detector.exposure_ref_sec, so its row is available."""
-    model.apply_scene(_COISS_NAC)
+    model.apply_scene(_GOSSI)
     model._detector_panel.show_effective(model.sim_params)
     assert model._detector_panel.controls.rows['exposure_ref_sec'].unavailable is None
 
@@ -407,7 +417,7 @@ def _resolved_detector(scene: dict[str, Any]) -> dict[str, Any]:
 @pytest.mark.parametrize('key', _CHECKABLE_KEYS)
 def test_checking_a_detector_row_keeps_the_renderers_values(model: Any, key: str) -> None:
     """Checking a row writes the value used by the renderer, so the frame stays the same."""
-    model.apply_scene(_COISS_NAC)
+    model.apply_scene(_scene_for(key))
     before = _resolved_detector(model.sim_params)
     model._detector_panel.controls.rows[key].set_check.setChecked(True)
     assert key in model.sim_params['detector']
@@ -443,7 +453,7 @@ def test_checking_the_star_color_row_writes_its_effective_value(model: Any) -> N
 @pytest.mark.parametrize('end', ['minimum', 'maximum'])
 def test_a_detector_number_at_either_end_validates(model: Any, key: str, end: str) -> None:
     """A detector number set to its smallest or largest value is written and validates."""
-    model.apply_scene(_COISS_NAC)
+    model.apply_scene(_scene_for(key))
     row = model._detector_panel.controls.rows[key]
     row.set_check.setChecked(True)
     limit = getattr(row.editor, end)()
@@ -494,3 +504,12 @@ def test_an_accepted_scene_clears_the_refusal(model: Any) -> None:
     row.set_check.setChecked(False)
     model.display.update_image()
     assert model._detector_panel.refusal.isHidden()
+
+
+@pytest.mark.parametrize('key', ['exposure_ref_sec', 'signal_full_scale_frac'])
+def test_a_scale_row_is_grayed_out_on_a_camera_with_a_filter_table(model: Any, key: str) -> None:
+    """A Cassini camera's surface scale follows its filter table, so the scale rows are grayed."""
+    model.apply_scene(_COISS_NAC)
+    model._detector_panel.show_effective(model.sim_params)
+    row = model._detector_panel.controls.rows[key]
+    assert (row.set_check.isEnabled(), 'Sun distance' in row.label.toolTip()) == (False, True)

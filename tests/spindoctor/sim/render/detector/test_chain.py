@@ -7,17 +7,22 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import settings_for, typed_scene
+from tests.spindoctor.sim.scenes import nominal_exposure_sec, settings_for, typed_scene
 
-from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec
+from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec, resolve_surface_rate
+from spindoctor.sim.instruments.sun_distance import table_distance_au
 from spindoctor.sim.render.detector import apply_detector
 from spindoctor.sim.render.detector.chain import EXPOSURE_REF_READERS, NOISE_KEYS_READ
 from spindoctor.sim.render.stages import RenderGrid, SimFrame
 
-# coiss_nac catalog: nominal surface scale 55k e- per signal 1.0 over the 1 s
-# reference exposure, gain state 2 = 30 e-/DN, bias 20 DN.
+# coiss_nac catalog: the clear combination's surface rate at the table's mean Saturn
+# distance, collected over the nominal exposure, gain state 2 = 30 e-/DN, bias 17 DN.
 _NAC_GAIN = 30.0
-_NAC_SIGNAL_SCALE_E = 55.0e3
+_NAC_EXPOSURE_SEC = nominal_exposure_sec('coiss_nac')
+_NAC_SIGNAL_SCALE_E = (
+    resolve_surface_rate('coiss_nac', None, sun_distance_au=table_distance_au('SATURN').distance_au)
+    * _NAC_EXPOSURE_SEC
+)
 _NAC_BIAS = 17.0
 
 
@@ -30,10 +35,11 @@ def _run_detector(
     **extra: object,
 ) -> np.ndarray:
     """Run the detector stage over a flat signal field and return the DN image."""
-    params: dict[str, Any] = {'instrument': 'coiss_nac', 'random_seed': seed, 'exposure_sec': 1.0}
+    params: dict[str, Any] = {'instrument': 'coiss_nac', 'random_seed': seed}
     if noise is not None:
         params['noise'] = noise
     params.update(extra)
+    params['exposure_sec'] = nominal_exposure_sec(str(params['instrument']))
     frame = SimFrame(
         signal=np.full((size, size), signal_value, dtype=np.float64),
         point_e=np.zeros((size, size), dtype=np.float64),
@@ -48,19 +54,22 @@ def _run_detector(
 def test_signal_maps_to_dn_through_the_electron_chain() -> None:
     """A flat signal maps to signal * signal_full_scale_e / gain + bias DN, noise-free.
 
-    The light of each column collects for the 1 s exposure less the shutter offset.
+    The light of each column collects for the exposure less the shutter offset.
     """
     dn = _run_detector(0.5)
     offset = resolve_shutter_offset_sec('coiss_nac', size_u=160, binning=1)
     assert offset is not None
-    expected = np.round(0.5 * _NAC_SIGNAL_SCALE_E / _NAC_GAIN * (1.0 - offset) + _NAC_BIAS)
+    expected = np.round(
+        0.5 * _NAC_SIGNAL_SCALE_E / _NAC_GAIN * (1.0 - offset / _NAC_EXPOSURE_SEC) + _NAC_BIAS
+    )
     assert np.array_equal(dn, np.broadcast_to(expected, dn.shape))
 
 
 def test_floor_scene_adds_no_shot_noise() -> None:
     """With no noise block the detector converts to DN without stochastic noise."""
-    dn = _run_detector(0.3)
-    assert float(dn.std()) == 0.0
+    first = _run_detector(0.3, seed=1)
+    second = _run_detector(0.3, seed=2)
+    assert np.array_equal(first, second)
 
 
 def test_poisson_variance_tracks_electron_mean() -> None:
@@ -113,6 +122,8 @@ def test_read_noise_absent_is_zero_on_the_floor() -> None:
 
 # A calibrated camera of each chain, so the calibration residuals take effect.
 _CHAIN_CAMERAS = {'ccd': 'coiss_calib_nac', 'vidicon': 'vgiss_2_nac'}
+# A camera of each chain that states its own reference exposure, which the scene may set.
+_EXPOSURE_REF_CAMERAS = {'ccd': 'gossi', 'vidicon': 'vgiss_2_nac'}
 # A cosmic-ray rate every frame of the check below carries, so the keys that shape a
 # hit have hits to shape.
 _BASE_RATE = 0.01
@@ -159,7 +170,7 @@ def test_a_chain_reads_exactly_its_declared_noise_keys(chain: str, path: str) ->
 def test_a_chain_reads_the_reference_exposure_when_declared(chain: str) -> None:
     """Changing detector.exposure_ref_sec changes the frame exactly when the chain is
     declared to read it."""
-    camera = _CHAIN_CAMERAS[chain]
+    camera = _EXPOSURE_REF_CAMERAS[chain]
     base = _run_detector(0.3, size=64, instrument=camera)
     changed = _run_detector(0.3, size=64, instrument=camera, detector={'exposure_ref_sec': 0.37})
     assert (not np.array_equal(base, changed)) == (chain in EXPOSURE_REF_READERS)

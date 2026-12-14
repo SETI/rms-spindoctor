@@ -164,9 +164,14 @@ def test_the_star_scale_is_the_throughput_over_the_clear_throughput(
 # ---- The detector parameters ----
 
 
-def test_an_unnamed_filter_keeps_the_catalog_reference_exposure() -> None:
-    """A scene without a filter resolves the scale it always had."""
-    assert settings_for(_scene('coiss_nac')).detector.exposure_ref_sec == 1.0
+def test_an_unnamed_filter_takes_the_clear_surface_rate_of_the_catalog() -> None:
+    """A scene without a filter collects the clear combination's rate over one second."""
+    dp = settings_for(_scene('coiss_nac')).detector
+    mean = table_distance_au('SATURN').distance_au
+    assert dp.exposure_ref_sec == 1.0
+    assert dp.signal_full_scale_e == pytest.approx(
+        resolve_surface_rate('coiss_nac', None, sun_distance_au=mean)
+    )
 
 
 @pytest.mark.parametrize(
@@ -187,7 +192,9 @@ def test_a_filter_sets_the_calibrated_divisor_from_its_throughput(
     ).detector
     cal = calibration_map(dp, size_u=64)
     assert cal is not None
-    throughput = resolve_filter_throughput(instrument, filter_name)
+    throughput = resolve_surface_rate(
+        instrument, filter_name, sun_distance_au=table_distance_au('SATURN').distance_au
+    )
     offset = resolve_shutter_offset_sec(instrument, size_u=64, binning=binning)
     assert offset is not None
     expected = throughput / dp.gain_e_per_dn * (0.01 - offset) * binning**2
@@ -363,10 +370,19 @@ def test_a_clear_filter_star_matches_an_unnamed_filter_star() -> None:
 # unit I/F there, and its primary target is Saturn.
 _REFERENCE_AU = 9.0
 _SUN_CAMERA = FICTIONAL_CAMERA.replace(
+    '    signal_full_scale_e: 5000.0\n    exposure_ref_sec: 1.0\n', ''
+).replace(
     '    clear: CLEAR\n',
     f'    clear: CLEAR\n    reference_sun_distance_au: {_REFERENCE_AU}\n'
     '    default_sun_distance_body: SATURN\n',
 )
+
+
+@pytest.fixture
+def plain_camera(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A catalog whose fictional camera has a filter table without a reference Sun distance."""
+    directory = catalog_dir_with(tmp_path, {'fictional_cam.yaml': FICTIONAL_CAMERA})
+    monkeypatch.setattr(instrument_catalog, 'INSTRUMENT_CONFIG_DIR', directory)
 
 
 @pytest.fixture
@@ -398,10 +414,11 @@ def test_an_unnamed_filter_takes_the_clear_combination_surface_rate() -> None:
     assert rate == pytest.approx(2.0e4)
 
 
+@pytest.mark.usefixtures('plain_camera')
 def test_a_camera_without_a_reference_distance_refuses_a_surface_rate() -> None:
-    """The Cassini narrow angle camera lacks a reference Sun distance."""
-    with pytest.raises(ValueError, match="'coiss_nac' does not state a Sun distance"):
-        resolve_surface_rate('coiss_nac', None, sun_distance_au=9.0)
+    """A filter table without a reference Sun distance gives no surface rate."""
+    with pytest.raises(ValueError, match="'fictional_cam' does not state a Sun distance"):
+        resolve_surface_rate(FICTIONAL_CAMERA_NAME, None, sun_distance_au=9.0)
 
 
 @pytest.mark.usefixtures('sun_camera')
@@ -435,8 +452,8 @@ def test_a_scene_without_a_distance_takes_the_default_body_mean(
     monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: 1.0e6)
     mean = table_distance_au('SATURN').distance_au
     scene = _sun_scene()
-    expected = 5000.0 / resolve_surface_rate(FICTIONAL_CAMERA_NAME, None, sun_distance_au=mean)
-    assert settings_for(scene).detector.exposure_ref_sec == pytest.approx(expected)
+    expected = resolve_surface_rate(FICTIONAL_CAMERA_NAME, None, sun_distance_au=mean)
+    assert settings_for(scene).detector.signal_full_scale_e == pytest.approx(expected)
 
 
 @pytest.mark.usefixtures('sun_camera')
@@ -469,8 +486,8 @@ def test_a_stated_time_uses_the_spice_distance_without_a_warning(
     """A distance from SPICE at the scene's time replaces the table's mean."""
     monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: 18.0)
     scene = _sun_scene(time='2008-01-01T00:00:00')
-    expected = 5000.0 / resolve_surface_rate(FICTIONAL_CAMERA_NAME, None, sun_distance_au=18.0)
-    assert settings_for(scene).detector.exposure_ref_sec == pytest.approx(expected)
+    expected = resolve_surface_rate(FICTIONAL_CAMERA_NAME, None, sun_distance_au=18.0)
+    assert settings_for(scene).detector.signal_full_scale_e == pytest.approx(expected)
 
 
 @pytest.mark.usefixtures('sun_camera')
@@ -489,7 +506,8 @@ def test_a_non_positive_sun_distance_is_refused(distance: float) -> None:
         validate_sim_params(_sun_scene({'distance_au': distance}))
 
 
-@pytest.mark.parametrize('instrument', ['coiss_nac', 'generic'])
+@pytest.mark.usefixtures('plain_camera')
+@pytest.mark.parametrize('instrument', [FICTIONAL_CAMERA_NAME, 'generic'])
 @pytest.mark.parametrize('key', ['distance_au', 'distance_body'])
 def test_a_camera_without_a_reference_distance_refuses_a_sun_distance(
     instrument: str, key: str

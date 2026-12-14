@@ -19,6 +19,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.scenes import nominal_exposure_sec
 
 from spindoctor.nav_model.simulated.predicted_ring import create_predicted_ring_feature
 from spindoctor.sim.render.driver import render_scene
@@ -66,6 +67,7 @@ def _scene() -> dict[str, Any]:
         'size_v': _SIZE,
         'size_u': _SIZE,
         'random_seed': 5,
+        'exposure_sec': nominal_exposure_sec('coiss_nac'),
         'oversample': 3,
         'time': 86400.0 * 3,
         'ring_epoch': 0.0,

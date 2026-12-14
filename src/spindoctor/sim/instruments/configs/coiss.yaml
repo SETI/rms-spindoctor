@@ -190,16 +190,6 @@ coiss_nac:
     # up at the 4095 ADC clip in every readout mode instead; that pile-up needs at
     # least 123,000 e-.  The summed modes are under readout_modes below.
     full_well_e: 150.0e+3
-    # The nominal surface scale: the electrons a native pixel collects per second
-    # at I/F 1.0 in a scene that does not set a filter (a scene that sets one takes the
-    # filter's measured throughput).  It keeps the 0.5 x 110,000 e- it was derived
-    # from before the well was measured, so the measured well moves only where
-    # pixels clip.  How it relates to the clear-filter zero point the stars take
-    # is #1339.
-    signal_full_scale_e: 55.0e+3
-    # Estimated: a typical NAC science exposure, so a converted scene at this
-    # exposure keeps its brightness scale.
-    exposure_ref_sec: 1.0
     # Published gain states ~233/95/30/13 e-/DN; state 2 is the standard science
     # state of the Saturn tour.
     gain_e_per_dn_by_state: {0: 233.0, 1: 95.0, 2: 30.0, 3: 13.0}
@@ -252,7 +242,7 @@ coiss_nac:
     bias_ls8b_dn: {2: 12.0, 3: 49.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
-    # selects it; the CCD chain reads signal_full_scale_e.
+    # selects it.  The CCD chain takes its surface scale from the filter table.
     full_well_dn: 4095.0
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
@@ -442,6 +432,11 @@ coiss_nac:
       UV2+UV3: 6700.0
     # The combination the star zero point refers to: it is measured through it.
     clear: CL1+CL2
+    # The Sun distance, in AU, at which the throughputs above hold.  Fitted by the
+    # fit subcommand of util.star_photometry.cassini_iss_star_zero_points at commit
+    # 3b868239b: the median, over 519 stars on 53 NAC frames, of the distance implied
+    # by each star's calibrated and raw rates (fractional scatter 0.023, standard error 0.011 AU).
+    reference_sun_distance_au: 9.04
     # A scene that states no Sun distance takes Saturn's, the camera's primary target.
     default_sun_distance_body: SATURN
     # CISSCAL divides a polarizer frame by its clear combination's efficiency, so a
@@ -831,10 +826,6 @@ coiss_wac:
     # in every readout mode instead; that pile-up needs at least 111,000 e-, and
     # 113,000 e- clips this entry's 27.68 e-/DN over its 72 DN bias at 4095.
     full_well_e: 131.0e+3
-    # The nominal surface scale, as for the NAC: 0.5 x the 95,000 e- it was derived
-    # from before the well was measured (#1339 for how it relates to the stars).
-    signal_full_scale_e: 47.5e+3
-    exposure_ref_sec: 1.0
     # Gain states 1, 2, and 3.  State 0 (215 e-/DN, for 4x4 summed frames) is not
     # cataloged.  Published: the Cassini ISS Data User's Guide (Knowles), Table A.4
     # on page 151, updated from Porco et al. 2004 with West's in-flight gain ratios
@@ -873,7 +864,7 @@ coiss_wac:
     bias_dn: {1: 51.0, 2: 72.0, 3: 61.0}
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale and signal scale of the vidicon chain, for a scene that
-    # selects it; the CCD chain reads signal_full_scale_e.
+    # selects it.  The CCD chain takes its surface scale from the filter table.
     full_well_dn: 4095.0
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
@@ -962,6 +953,11 @@ coiss_wac:
       MT3+IRP90: 19400.0
     # The combination the star zero point refers to.
     clear: CL1+CL2
+    # The Sun distance, in AU, at which the throughputs above hold.  Fitted by the
+    # fit subcommand of util.star_photometry.cassini_iss_star_zero_points at commit
+    # 3b868239b: the median, over 303 stars on 25 WAC frames, of the distance implied
+    # by each star's calibrated and raw rates (fractional scatter 0.025, standard error 0.017 AU).
+    reference_sun_distance_au: 9.13
     # A scene that states no Sun distance takes Saturn's, the camera's primary target.
     default_sun_distance_body: SATURN
     # As for the narrow angle camera, with the polarizers in wheel 2.

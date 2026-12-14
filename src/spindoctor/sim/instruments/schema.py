@@ -882,6 +882,7 @@ class InstrumentEntry:
                 at='filters',
                 reads=('filters', _MODEL_PATH),
             )
+        self._check_surface_scale_keys(model)
         offset = ('detector', 'shutter_offset_sec')
         if self.detector.shutter_offset_sec is not None and self.native_frame_size_px is None:
             raise RuleError(
@@ -892,6 +893,31 @@ class InstrumentEntry:
             )
         self._check_filter_psf()
         self._check_mode_chains()
+
+    def _check_surface_scale_keys(self, model: str) -> None:
+        """Check that the detector states the surface-scale keys its filter table calls for.
+
+        Parameters:
+            model: The detector model, ``ccd`` or ``vidicon``.
+        """
+        scaled = self.filters is not None and self.filters.reference_sun_distance_au is not None
+        keys = ('exposure_ref_sec', 'signal_full_scale_e')
+        for key in keys:
+            stated = getattr(self.detector, key) is not None
+            if scaled and stated:
+                raise RuleError(
+                    f'the filter table and the Sun distance set the surface scale. The '
+                    f'detector leaves out {key}.',
+                    at=('detector', key),
+                    reads=(('detector', key), ('filters', 'reference_sun_distance_au')),
+                )
+            needed = key == 'exposure_ref_sec' or model == 'ccd'
+            if not scaled and needed and not stated:
+                raise RuleError(
+                    f'a detector without a reference Sun distance states {key}',
+                    at='detector',
+                    reads=(('filters', 'reference_sun_distance_au'), _MODEL_PATH),
+                )
 
     def _check_filter_psf(self) -> None:
         """Check the PSF's per-filter kernels and law against the filter table."""

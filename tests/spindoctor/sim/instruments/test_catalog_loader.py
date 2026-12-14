@@ -126,7 +126,7 @@ def test_a_rule_two_entries_break_by_inheriting_is_reported_once(tmp_path: Path)
 # shutter offset dropped.
 _AS_VIDICON = (
     'base: coiss_nac\nreadout_modes: {2: null, 4: null}\ndetector:\n  detector_model: vidicon\n'
-    '  shutter_offset_sec: null\n' + VIDICON_BLOCK
+    '  exposure_ref_sec: 1.0\n  shutter_offset_sec: null\n' + VIDICON_BLOCK
 )
 
 
@@ -190,6 +190,11 @@ _BASE = keyed(
             'base: base_cam\nartifact_modes: {offered: [missing_lines, bloom]}\n',
             'artifact_modes.unavailable_reasons.bloom',
         ),
+        ('base: coiss_nac\ndetector: {exposure_ref_sec: 1.0}\n', 'detector.exposure_ref_sec'),
+        (
+            'base: coiss_nac\ndetector: {signal_full_scale_e: 5.0e+4}\n',
+            'detector.signal_full_scale_e',
+        ),
     ],
     ids=[
         'dark-sky-ceiling',
@@ -205,6 +210,8 @@ _BASE = keyed(
         'clear-filter',
         'default-mode-not-offered',
         'unavailable-mode-offered',
+        'sun-scaled-exposure-ref',
+        'sun-scaled-signal-scale',
     ],
 )
 def test_the_entry_that_breaks_a_rule_with_its_base_is_the_one_reported(

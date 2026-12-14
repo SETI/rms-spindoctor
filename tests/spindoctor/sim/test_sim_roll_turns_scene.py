@@ -44,16 +44,16 @@ from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 96
 _CENTER = _SIZE / 2.0
-_DN_TOLERANCE = 1.0
+# The shutter offset varies along each line and spans a larger part of the short exposure
+# a Cassini camera needs. A rolled frame differs from the turned one by a DN or two.
+_DN_TOLERANCE = 3.0
 # How far inside each corner triangle a 45 degree roll uncovers the corner test reads.
 _CORNER_MARGIN_PX = 3.0
 
 
 def _scene(roll_deg: float, **blocks: Any) -> dict[str, Any]:
     """A noiseless square frame holding ``blocks``, rolled by ``roll_deg``."""
-    params = frame_scene(
-        size=_SIZE, seed=5, exposure_sec=1.0, noise=quiet_noise(), detector=zero_bias(), **blocks
-    )
+    params = frame_scene(size=_SIZE, seed=5, noise=quiet_noise(), detector=zero_bias(), **blocks)
     params['offset_rotation_deg'] = roll_deg
     return params
 

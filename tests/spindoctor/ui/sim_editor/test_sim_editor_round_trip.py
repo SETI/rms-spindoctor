@@ -102,8 +102,6 @@ _FULL_SCENE: dict[str, Any] = {
         'bias_dn': 18.0,
         'saturation_dn': 4000.0,
         'full_well_dn': 3900.0,
-        'signal_full_scale_frac': 0.6,
-        'exposure_ref_sec': 1.0,
         'quantization': 'exact',
         'missing_data_rate': 0.01,
         'star_color_mag_per_bv': 0.3,

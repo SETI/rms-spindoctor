@@ -30,6 +30,7 @@ from spindoctor.sim.instruments.resolvers import (
     cataloged_filters,
     default_downlink_table_name,
     downlink_table_names,
+    has_surface_scale,
     resolve_detector_defaults,
 )
 from spindoctor.sim.render.detector.chain import EXPOSURE_REF_READERS, NOISE_KEYS_READ
@@ -170,7 +171,8 @@ def detector_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     values: dict[str, Any] = {key: getattr(detector, key) for key in _SAME_NAME_DETECTOR_KEYS}
     if detector.detector_model == 'ccd':
         values['full_well_dn'] = detector.full_well_e / detector.gain_e_per_dn
-        values['signal_full_scale_frac'] = detector.signal_full_scale_e / detector.full_well_e
+        if not has_surface_scale(typed.instrument):
+            values['signal_full_scale_frac'] = detector.signal_full_scale_e / detector.full_well_e
     else:
         values['full_well_dn'] = detector.full_well_dn
         values['signal_full_scale_frac'] = detector.signal_full_scale_frac
@@ -211,6 +213,13 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
         reasons['exposure_ref_sec'] = (
             f'This scene renders through the {chain} detector chain, which ignores this key.'
         )
+    if has_surface_scale(typed.instrument):
+        scale_reason = (
+            "The camera's filter table and the scene's Sun distance set the surface scale. "
+            'Set the filter or the Sun distance instead.'
+        )
+        reasons['exposure_ref_sec'] = scale_reason
+        reasons['signal_full_scale_frac'] = scale_reason
     scene_detector = typed.detector
     if scene_detector is not None and scene_detector.filter is not None:
         reasons['exposure_ref_sec'] = (
