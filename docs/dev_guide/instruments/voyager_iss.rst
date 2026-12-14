@@ -525,8 +525,8 @@ entries without a library frame have no row.
   level above the floor is 7.3e-3 against 2.1e-2 I/F (W1/IQR 1.8), and the noise
   at signal is 3.0e-3 against 9.0e-3 I/F (W1/IQR 4.4). The realism match's star
   cutouts are its own, separate from the kernel fit's under PSF kernel below: the
-  real frame gives 6 (EE50 median 1.27 px), and its matched frame, which holds the
-  field's catalog stars, gives 4 (0.93 px). One frame pair leaves the PSF
+  real frame gives 6 (EE50 median 1.25 px), and its matched frame, which holds the
+  field's catalog stars, gives 5 (1.02 px). One frame pair leaves the PSF
   unconstrained. On the real frame the star-field fit locks at
   0.95 on 7 of 18 predicted stars, and on the matched frame at 0.95 on 9 of 14.
 

@@ -6945,9 +6945,17 @@ instrument, on seven figures of merit:
    number of frames that added sky samples on the real side and on the simulated
    side.  These counts set the support labels of the sky statistics.
 2. **Star PSF** -- star-cutout radial profiles and encircled-energy radii
-   (EE50/EE80) on cohorts that contain star frames.  Where a cohort has no
-   star frames, the limb profile of figure 3 is the only PSF evidence and
-   the summary says so.
+   (EE50/EE80) on cohorts that contain star frames.  Each star's center is
+   re-measured on both sides before its profile is taken: it is the
+   positive-weighted centroid of the unsmoothed cutout, after the sky median is
+   subtracted, in a 7 x 7 pixel box about the star's predicted place plus the
+   frame's offset.  The same function serves the real frame and its twin, so an
+   error in the real frame's offset does not widen only the real profile.  A star
+   whose centroid lies more than 2 px from that starting place is left out, as the
+   fit of a star's center in the star photometry tools may move it no farther.  The
+   peak test, the contaminant guard, the saturation test, and the flat-top test run
+   at the re-centered position.  For a cohort lacking star frames, the limb
+   profile of figure 3 is the only PSF evidence.  The summary states this.
 3. **Limb profiles** -- intensity profiles sampled along the outward normals
    of the navigator's predicted limb polylines (shifted onto the actual limb
    by each frame's operator-verified offset), reduced to 10-90% rise widths
