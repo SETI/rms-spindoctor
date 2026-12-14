@@ -240,13 +240,13 @@
   ],
   "ISSWA/SATURN": [
    {
-    "amplitude": 0.03909,
+    "amplitude": 0.05172,
     "amplitude_at_default": 0.02347,
-    "error": 0.01037,
+    "error": 0.01297,
     "error_at_default": 0.00343,
     "filter_name": "CB2+CL2",
     "n_frames": 5,
-    "spread": 0.01525
+    "spread": 0.02588
    },
    {
     "amplitude": null,
@@ -258,13 +258,13 @@
     "spread": null
    },
    {
-    "amplitude": 0.05441,
+    "amplitude": 0.06781,
     "amplitude_at_default": 0.0323,
-    "error": 0.0067,
+    "error": 0.0132,
     "error_at_default": 0.01062,
     "filter_name": "CL1+BL1",
     "n_frames": 4,
-    "spread": 0.01065
+    "spread": 0.02374
    },
    {
     "amplitude": null,
@@ -304,7 +304,7 @@
    }
   ]
  },
- "code_commit": "1f02e585f4d2ccf1182d307d7cf153b40023722a",
+ "code_commit": "1cffa1015a1726e6497b6ed70e55448a848dd854",
  "code_dirty": false,
  "frames": [
   {
@@ -8651,7 +8651,7 @@
    "wavenumber": 10.0
   },
   {
-   "amplitude": 0.05411,
+   "amplitude": 0.05446,
    "amplitude_at_default": 0.02347,
    "camera": "ISSWA",
    "filter": "CB2+CL2",
@@ -8664,14 +8664,14 @@
     0.22
    ],
    "peak": 0.608,
-   "phase_deg": 69.89,
-   "rms_residual": 0.04485,
+   "phase_deg": 96.62,
+   "rms_residual": 0.0403,
    "status": "ok",
    "target": "SATURN",
-   "wavenumber": 4.0
+   "wavenumber": 2.0
   },
   {
-   "amplitude": 0.04876,
+   "amplitude": 0.05172,
    "amplitude_at_default": 0.02166,
    "camera": "ISSWA",
    "filter": "CB2+CL2",
@@ -8684,11 +8684,11 @@
     1.61
    ],
    "peak": 0.643,
-   "phase_deg": 77.82,
-   "rms_residual": 0.04254,
+   "phase_deg": 106.3,
+   "rms_residual": 0.03776,
    "status": "ok",
    "target": "SATURN",
-   "wavenumber": 4.0
+   "wavenumber": 2.0
   },
   {
    "camera": "ISSWA",
@@ -8699,7 +8699,7 @@
    "target": "SATURN"
   },
   {
-   "amplitude": 0.02585,
+   "amplitude": 0.08871,
    "amplitude_at_default": 0.02487,
    "camera": "ISSWA",
    "filter": "CB2+CL2",
@@ -8712,11 +8712,11 @@
     2.08
    ],
    "peak": 0.504,
-   "phase_deg": -24.17,
-   "rms_residual": 0.04113,
+   "phase_deg": 53.34,
+   "rms_residual": 0.03479,
    "status": "ok",
    "target": "SATURN",
-   "wavenumber": 7.0
+   "wavenumber": 1.0
   },
   {
    "amplitude": 0.04863,
@@ -8831,7 +8831,7 @@
    "wavenumber": 7.0
   },
   {
-   "amplitude": 0.06618,
+   "amplitude": 0.07498,
    "amplitude_at_default": 0.02182,
    "camera": "ISSWA",
    "filter": "CL1+BL1",
@@ -8844,14 +8844,14 @@
     4.55
    ],
    "peak": 0.671,
-   "phase_deg": -108.56,
-   "rms_residual": 0.05535,
+   "phase_deg": -87.02,
+   "rms_residual": 0.03941,
    "status": "ok",
    "target": "SATURN",
-   "wavenumber": 4.0
+   "wavenumber": 2.0
   },
   {
-   "amplitude": 0.04326,
+   "amplitude": 0.1034,
    "amplitude_at_default": 0.01627,
    "camera": "ISSWA",
    "filter": "CL1+BL1",
@@ -8864,11 +8864,11 @@
     -1.4
    ],
    "peak": 0.614,
-   "phase_deg": -112.18,
-   "rms_residual": 0.05859,
+   "phase_deg": -76.65,
+   "rms_residual": 0.03796,
    "status": "ok",
    "target": "SATURN",
-   "wavenumber": 4.0
+   "wavenumber": 1.0
   },
   {
    "camera": "ISSWA",
@@ -11130,6 +11130,9 @@
  "reference_filter": "CL1+CL2",
  "thresholds": {
   "band_wavenumbers": [
+   1.0,
+   2.0,
+   3.0,
    4.0,
    5.0,
    6.0,
