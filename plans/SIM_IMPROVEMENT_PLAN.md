@@ -581,7 +581,7 @@ Those classes are eligible for retirement in Phase 7.
 | Issue | Subject |
 |---|---|
 | #904 | Validation scenes cover only small, clean, single-family Cassini NAC frames (the rest, beyond Phase 2b); waits on #1598 (production ring and Titan models on simulated frames) |
-| #905 | Per-instrument accuracy numbers (the rest, beyond Phase 1) |
+| #905 | **Done (PR #1628); the bands and asserts moved to #1635, the per-camera numbers to #903.** Per-instrument accuracy numbers (the rest, beyond Phase 1) |
 | #1634 | **Open, held by the operator (Priority 4 Useful).** Test whether 24 draws set reliable bands |
 | #377 | Dense, realistic ring scenes (the rest, beyond Phase 2b); waits on #1598 (production ring model on simulated frames) |
 | #1062 | **Done (PR #1528).** **Affects the test that holds #790.** Since the disc refinement work (#791, closed) landed, mesh seed 9 reproduces the shape-lock veto miss on 7 of 25 noise draws and on one of the five draws the population reads (comment of 2026-11-23); find a sturdier reproduction and hold it as a strict expected failure |
@@ -630,6 +630,7 @@ retired and retained library classes.
 | #1477 | **Open, in review (PR #1609).** A `galactic_latitude_deg` key in the `sky_counts` block, so a scene names its field's latitude and gets the fitted count law (#921) instead of copying `a` and `b` from the table by hand, with its editor control; PR #1609 is approved and queued once CI is green |
 | #1611 | **Done (PR #1619).** Mark the editor row that holds a refused value |
 | #1573 | **Open (Priority 3 Important); after #1606, #1607, and #1598 merge, so the sweeps run once.** Rerun the report sweeps on current main |
+| #1635 | **Open (Priority 3 Important); after #1573.** Assert the offset sweeps with measured bands |
 | #1542 | **Open, queued (Priority 4 Useful); starts when #1611 merges.** Editor controls for instrument_config, published_equals_truth, and expected techniques |
 | #1122 | **Open (Priority 5 Minor).** **Affects no scene; test scheduling.** With one Qt application per test session, the tests may not need `--dist=loadfile`; check on CI before dropping the rule |
 | #1342 | **Open, in review as PR #1627 (Priority 4 Useful).** An unnamed ring feature is named by its position in the scene's full feature list on the simulator side and in the navigable-only list on the navigator side, so a scene with unique names can give the navigator two ring models with one name |
