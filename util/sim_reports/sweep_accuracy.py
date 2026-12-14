@@ -210,15 +210,30 @@ def bounds_for_sweep(
     )
 
 
-def _format(value: float) -> str:
-    """Format an error in pixels to three significant figures."""
+def format_value(value: float) -> str:
+    """Format a value to three significant figures."""
     return f'{value:.3g}'
 
 
-def _table(title: str, header: list[str], rows: list[list[str]]) -> str:
-    """Return an RST list-table with the given title, header cells, and rows."""
-    widths = ' '.join(['30'] + ['12'] * (len(header) - 1))
-    lines = [f'.. list-table:: {title}', '   :header-rows: 1', f'   :widths: {widths}', '']
+def rst_table(
+    title: str, header: list[str], rows: list[list[str]], *, widths: list[int] | None = None
+) -> str:
+    """Return an RST list-table with the given title, header cells, and rows.
+
+    Parameters:
+        title: The table title.
+        header: The header cells.
+        rows: The body rows, each with one cell per header cell.
+        widths: The relative column widths. The default is a wide first column and narrow
+            columns after it.
+    """
+    column_widths = widths if widths is not None else [30] + [12] * (len(header) - 1)
+    lines = [
+        f'.. list-table:: {title}',
+        '   :header-rows: 1',
+        f'   :widths: {" ".join(str(w) for w in column_widths)}',
+        '',
+    ]
     for cells in [header, *rows]:
         lines.append(f'   * - {cells[0]}')
         lines.extend(f'     - {cell}' for cell in cells[1:])
@@ -234,12 +249,12 @@ def committed_table(record: SweepRecord) -> str:
             [
                 f'{sweep.technique} ({name})',
                 str(len(sweep.values)),
-                _format(min(present)),
-                _format(statistics.median(present)),
-                _format(max(present)),
+                format_value(min(present)),
+                format_value(statistics.median(present)),
+                format_value(max(present)),
             ]
         )
-    return _table(
+    return rst_table(
         'Recovery error (px) over the steps of the committed draw',
         ['Technique (sweep)', 'steps', 'min', 'median', 'max'],
         rows,
@@ -256,14 +271,14 @@ def draws_table(record: SweepRecord) -> str:
         rows.append(
             [
                 f'{sweep.technique} ({name})',
-                _format(min(medians)),
-                _format(max(medians)),
-                _format(min(worsts)),
-                _format(max(worsts)),
+                format_value(min(medians)),
+                format_value(max(medians)),
+                format_value(min(worsts)),
+                format_value(max(worsts)),
                 str(max(s.missing for s in stats)),
             ]
         )
-    return _table(
+    return rst_table(
         f'Median and largest error (px) over the steps, across {len(SWEEP_DRAWS)} draws',
         ['Technique (sweep)', 'median min', 'median max', 'largest min', 'largest max', 'missing'],
         rows,
@@ -285,7 +300,7 @@ def bounds_table(record: SweepRecord, *, margin_floor_px: float, two_sided: froz
                 str(bounds.missing_offsets),
             ]
         )
-    return _table(
+    return rst_table(
         f'Limits on the median and largest error (px), margin floor {margin_floor_px:g} px',
         ['Technique (sweep)', 'median', 'largest', 'missing'],
         rows,

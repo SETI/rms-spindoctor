@@ -94,7 +94,7 @@ def _navigate_draw(task: tuple[Path, int]) -> list[float | None]:
     return [row.offset_error_px for row in rows]
 
 
-def _git_state() -> tuple[str, bool]:
+def git_state() -> tuple[str, bool]:
     """Return the current commit and whether tracked files differ from it."""
     repo = Path(__file__).parents[2]
     commit = subprocess.run(
@@ -125,7 +125,7 @@ def measure_draws(sweep_paths: list[Path], *, workers: int) -> dict[str, Any]:
     tasks = [(spec.path, index) for spec in specs for index in range(len(SWEEP_DRAWS))]
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(_navigate_draw, tasks))
-    commit, dirty = _git_state()
+    commit, dirty = git_state()
     sweeps: dict[str, Any] = {}
     for position, spec in enumerate(specs):
         start = position * len(SWEEP_DRAWS)
