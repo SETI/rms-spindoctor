@@ -1,7 +1,7 @@
 """The pinhole view of a body: its limb, its surface, its decision, and its mesh.
 
 The sphere's limb and surface are checked against a ray cast written out here in camera
-coordinates, with no use of the module's own axes.  The decision between the two views
+coordinates, without the module's own axes.  The decision between the two views
 is checked against the exact gap between them over a grid of radii, focal lengths, and
 angles off the optical axis.
 """
@@ -113,7 +113,7 @@ def test_a_near_camera_draws_a_larger_outline() -> None:
 
 
 def test_the_view_is_refused_without_a_positive_focal_length() -> None:
-    """A camera with no distance does not exist."""
+    """A camera at zero distance does not exist."""
     with pytest.raises(ValueError, match='positive and finite'):
         BodyView(focal=0.0)
 
@@ -209,7 +209,7 @@ def test_the_safety_factor_decides_a_borderline_body() -> None:
 
 
 def test_a_coarser_anti_aliasing_raises_the_cutoff() -> None:
-    """Without supersampling the limb is placed to half a pixel, so fewer bodies switch."""
+    """Without supersampling the limb is placed to half a pixel.  Fewer bodies switch."""
     kwargs = {'reach_px': 89.0, 'offset_px': 0.0, 'focal_px': 16674.0}
     assert uses_perspective('auto', supersampling=4, **kwargs)
     assert not uses_perspective('auto', supersampling=1, **kwargs)

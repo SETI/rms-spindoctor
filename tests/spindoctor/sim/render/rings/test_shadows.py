@@ -162,8 +162,8 @@ def test_an_orthographic_planet_view_finds_the_surface_along_parallel_lines() ->
 def test_a_perspective_planet_view_meets_the_surface_where_the_drawn_body_is() -> None:
     """The planet's surface under a pixel is on the silhouette the body renderer draws.
 
-    The camera is 90 px from the planet and its center is well off the optical axis, so
-    the lines of sight over the planet differ plainly from parallel ones.  The body
+    The camera is 90 px from the planet and its center is well off the optical axis.  The
+    lines of sight over the planet then differ plainly from parallel ones.  The body
     renderer draws the same sphere through the same camera.
     """
     planet = Spheroid(equatorial_radius=40.0, polar_radius=40.0)

@@ -444,7 +444,7 @@ def ring_system_reach_px(
     """How far a ring system's farthest edge lies from its center, in ring-plane pixels.
 
     The reach of a feature is the apocenter of its orbit, or of its band's outer edge.
-    The orbit's modes and the layout's outward reach are left out, so the figure is the
+    The orbit's modes and the layout's outward reach are left out.  The figure is the
     radius of the farthest edge as the catalog states it.
 
     Parameters:

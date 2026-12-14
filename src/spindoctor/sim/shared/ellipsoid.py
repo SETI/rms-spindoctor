@@ -514,8 +514,8 @@ def _outline_distance_sq(
     """The squared normalized distance of each pixel from the outline's center.
 
     The projected outline is the ellipse ``(v_rot/a_outline)^2 + (u_rot/b)^2 = 1``.  The
-    second term is built in place a strip of rows at a time, which gives the same bits as
-    the plain expression with no grid-sized temporary.
+    second term is built in place a strip of rows at a time.  That gives the same bits as
+    the plain expression without a grid-sized temporary.
 
     Parameters:
         v_rot: Each pixel's coordinate along the rotated first axis, in pixels.
@@ -578,8 +578,8 @@ def project_ellipsoid(
         view: The pinhole camera that sees the body, in the ``size`` grid's pixels, or
             None for the orthographic view, which is the camera at an infinite
             distance.  A view replaces ``v_rot``, ``u_rot``, and ``ellipse_dist_sq``
-            with the coordinates :func:`view_sight` gives, so every reader of the
-            projection sees the surface the camera sees.
+            with the coordinates that :func:`view_sight` gives.  Every reader of the
+            projection then sees the surface that the camera sees.
 
     Returns:
         The :class:`EllipsoidProjection` on the supersampled grid.

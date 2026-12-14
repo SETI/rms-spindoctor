@@ -301,9 +301,9 @@ class HazeBox:
         illumination: The unit vector toward the light, ``(v, u, z)``.
         view: The pinhole camera that sees the body, or None for the orthographic view.
             With a view, ``v_rot``, ``u_rot``, and ``e2`` are the coordinates of
-            :func:`~spindoctor.sim.shared.body_view.view_sight`, so the squared radius of
-            a pixel is the squared closest approach of its line of sight to the body
-            center in the ellipsoid's normalized coordinates, which is 1 on the limb and
+            :func:`~spindoctor.sim.shared.body_view.view_sight`.  The squared radius of a
+            pixel is then the squared closest approach of its line of sight to the body
+            center in the ellipsoid's normalized coordinates.  It is 1 on the limb and
             ``e_outer**2`` on the halo's outer edge.
     """
 
@@ -384,8 +384,8 @@ class HazeBox:
             e_outer: The normalized ellipse radius of the halo's outer edge.
             illumination: The unit vector toward the light, ``(v, u, z)``.
             view: The pinhole camera that sees the body, or None.  The box then grows by
-                the radial stretch of the view and by the gap bound, so it still holds
-                every pixel whose ``e2`` is at most ``e_outer**2``.
+                the radial stretch of the view and by the gap bound.  It holds every
+                pixel whose ``e2`` is at most ``e_outer**2``.
 
         Returns:
             The box, or None when the outer band misses the grid.

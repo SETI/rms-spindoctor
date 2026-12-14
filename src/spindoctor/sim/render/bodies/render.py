@@ -557,7 +557,7 @@ def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
         grid: The render grid.
 
     Returns:
-        The semi-axes, the light's azimuth and the phase angle in radians, and the
+        The semi-axes, the light's azimuth and the phase angle in radians, the
         silhouette's anti-aliasing, and the view, as keywords of
         :func:`~spindoctor.sim.render.bodies.mesh.render_single_mesh_body`.
     """

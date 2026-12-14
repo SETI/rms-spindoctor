@@ -1,17 +1,17 @@
 """The pinhole view of a body that the simulator's perspective drawing shares.
 
-A real camera is a pinhole, so a body away from the optical axis has the outline and
-surface that its own line of sight gives, not those of a camera infinitely far away.  The
-ellipsoid, haze, and mesh renderers draw an off-axis body through one :class:`BodyView`,
-which holds the camera's focal length in pixels and the body's offset from the optical
-axis.  A body's semi-axes are stated in pixels at the body's own range, so the range
-cancels: the camera stands ``focal`` pixels from the body's center.
+A real camera is a pinhole.  A body away from the optical axis has the outline and
+surface that its own line of sight gives.  The ellipsoid, haze, and mesh renderers draw an
+off-axis body through one :class:`BodyView`.  The view holds the camera's focal length in
+pixels and the body's offset from the optical axis.  A body's semi-axes are stated in
+pixels at the body's own range.  The range cancels, so the camera stands ``focal`` pixels
+from the body's center.
 
 A scene's ``camera_projection`` chooses the view of every body and of the ring system.
 ``auto`` draws an object in perspective when the closed-form bound on how far the
 perspective view moves it, times a safety factor, reaches half of a fine pixel of its
 drawing (:func:`uses_perspective`).  Whether to draw in perspective is then a function of
-the scene's values alone, so a baseline needs no state of the machine that draws it.
+the scene's values alone.  A baseline needs no state of the machine that draws it.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ __all__ = [
     'view_sight',
 ]
 
-# Grid rows worked at a time, so a strip's temporaries stay small on a large grid.
+# Grid rows worked at a time.  A strip's temporaries stay small on a large grid.
 _STRIP_ROWS = 128
 
 #: The camera projection a scene asks for: perspective, orthographic, or the choice by size.
@@ -56,14 +56,14 @@ PERSPECTIVE_SAFETY_FACTOR = 1.6
 class BodyView:
     """The pinhole camera that sees a body.
 
-    A body's semi-axes are stated in pixels at the body's own range, so its camera stands
-    ``focal`` pixels from the body's center whatever the range is, and only the body's
-    offset from the optical axis matters.  The body is seen along the line of sight to
-    its center: the camera's image axes are carried onto the plane perpendicular to that
-    line, as the ring view carries the line of nodes.
+    A body's semi-axes are stated in pixels at the body's own range.  Its camera stands
+    ``focal`` pixels from the body's center whatever the range is.  Only the body's offset
+    from the optical axis matters.  The body is seen along the line of sight to its
+    center: the camera's image axes are carried onto the plane perpendicular to that line,
+    as the ring view carries the line of nodes.
 
     Parameters:
-        focal: The focal length in pixels, which is also the camera's distance from the
+        focal: The focal length in pixels.  It is also the camera's distance from the
             body's center in the body's pixels.
         axis_dv: The body center's v minus the optical axis's v, in pixels.
         axis_du: The body center's u minus the optical axis's u, in pixels.
@@ -99,8 +99,8 @@ def perspective_gap_bound_px(reach_px: float, *, offset_px: float, focal_px: flo
 
     The gap between the two views of a body of radius ``R`` at an angle ``theta`` from the
     optical axis is about ``R * (tan(theta)**2 + R / (2 * focal))``: the radial scale
-    grows as ``1 / cos(theta)**2`` off the axis, and the nearer parts of the surface
-    shift by ``R**2 / (2 * focal)``.
+    grows as ``1 / cos(theta)**2`` off the axis.  The nearer parts of the surface shift
+    by ``R**2 / (2 * focal)``.
 
     Parameters:
         reach_px: The body's largest reach from its center, in pixels.
@@ -138,8 +138,8 @@ def perspective_reach_px(reach_px: float, view: BodyView) -> float:
 def perspective_cutoff_px(supersampling: int) -> float:
     """The gap under which a perspective drawing cannot be told from an orthographic one.
 
-    A body is drawn on a grid supersampled along each axis by ``supersampling``, which
-    places its limb to half of a fine pixel.
+    A body is drawn on a grid supersampled along each axis by ``supersampling``.  That
+    grid places its limb to half of a fine pixel.
 
     Parameters:
         supersampling: The grid's pixels per pixel along each axis, from
@@ -163,8 +163,8 @@ def uses_perspective(
 
     ``perspective`` and ``orthographic`` decide it outright.  ``auto`` draws in
     perspective when :data:`PERSPECTIVE_SAFETY_FACTOR` times the closed-form gap bound
-    reaches :func:`perspective_cutoff_px`, so a drawing whose two views differ by less
-    than a subpixel stays orthographic.
+    reaches :func:`perspective_cutoff_px`.  A drawing whose two views differ by less than
+    a subpixel stays orthographic.
 
     Parameters:
         mode: The scene's camera projection.
@@ -188,9 +188,8 @@ def _view_axes(
     """The body's rotated frame in camera coordinates ``(u, v, k)``.
 
     The first and second axes are the in-plane rotation's image axes carried onto the
-    plane perpendicular to the line of sight to the body's center, and the third points
-    from the body to the camera.  The three are right-handed, as they are on the optical
-    axis.
+    plane perpendicular to the line of sight to the body's center.  The third points from
+    the body to the camera.  The three are right-handed, as they are on the optical axis.
 
     Parameters:
         view: The camera.
@@ -226,22 +225,22 @@ def view_sight(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """Where each pixel's line of sight meets the ellipsoid, as orthographic coordinates.
 
-    Each pixel's line leaves the camera, which stands ``view.focal`` pixels from the
+    Each pixel's line leaves the camera.  The camera stands ``view.focal`` pixels from the
     ellipsoid's center along the third axis of the rotated frame.  Where the line meets
-    the ellipsoid, the nearer point has rotated-frame coordinates ``(first, second)``,
-    and the orthographic line through them parallel to the third axis meets the
-    ellipsoid at the same point, because every point the camera sees faces the third
-    axis.  The coordinates returned are those ``(first, second)``, with the squared
-    normalized outline distance they give, so :func:`surface_unit_coords`,
-    :func:`surface_normals`, and the haze geometry read the perspective surface through
-    the functions that read an orthographic one.
+    the ellipsoid, the nearer point has rotated-frame coordinates ``(first, second)``.
+    The orthographic line through them, parallel to the third axis, meets the ellipsoid
+    at the same point, because every point the camera sees faces the third axis.  The
+    coordinates returned are those ``(first, second)``, with the squared normalized
+    outline distance that they give.  :func:`surface_unit_coords`,
+    :func:`surface_normals`, and the haze geometry then read the perspective surface
+    through the functions that read an orthographic one.
 
     A line that misses the ellipsoid takes the coordinates of its closest approach,
     scaled onto the outline in azimuth and out to the normalized distance of the closest
     approach.  The squared distance is then exactly the closest approach's squared
-    normalized distance, which is 1 on the perspective limb, so the limb is the
-    perspective one.  The focal length going to infinity gives the orthographic
-    coordinates.
+    normalized distance.  That distance is 1 on the perspective limb.  The limb is
+    therefore the perspective one.  The focal length going to infinity gives the
+    orthographic coordinates.
 
     Parameters:
         v_axis: Each row's v relative to the body center, before rotation, in pixels.
@@ -317,9 +316,9 @@ def view_project(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """Project points of the body's frame to pixel offsets from the body's center.
 
-    The frame is the one :func:`view_sight` uses with no in-plane rotation: the first
-    axis along ``v`` and the second along ``u`` where the body's center is on the
-    optical axis, and the third toward the camera.
+    The frame is the one :func:`view_sight` uses without an in-plane rotation: the first
+    axis lies along ``v`` and the second along ``u`` where the body's center is on the
+    optical axis.  The third points toward the camera.
 
     Parameters:
         view: The camera.

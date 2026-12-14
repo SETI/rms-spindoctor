@@ -377,7 +377,7 @@ def test_an_ellipsoid_long_along_the_line_of_sight_is_drawn_by_its_outline() -> 
                 'semi_c_px': 8.0 * scale,
             },
         )
-        # The large body is 3,200 px deep, which a perspective camera would foreshorten.
+        # The large body is 3,200 px deep.  A perspective camera would foreshorten it.
         scene['camera_projection'] = 'orthographic'
         return float(np.sum(_frame(scene).signal))
 

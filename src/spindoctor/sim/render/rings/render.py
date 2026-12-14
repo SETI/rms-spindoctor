@@ -953,7 +953,7 @@ def _shadow_caster(
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         frame: The ring frame, as the rings are drawn.
         projection: The view the rings are drawn in.  The planet's own view takes its
-            opening and node angles, and its camera from ``planet``.
+            opening and node angles from this view and its camera from ``planet``.
         sun: The Sun's direction in the ring frame.
         grid: The render grid.
         epoch: Ring epoch in TDB seconds.

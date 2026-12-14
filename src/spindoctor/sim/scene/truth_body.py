@@ -708,7 +708,7 @@ class LitBody(Body):
             phase_angle: The phase angle, in degrees.
 
         Returns:
-            The body, with every key of ``body`` and the two angles, and no view.
+            The body, with every key of ``body`` and the two angles, and with the view left out.
         """
         keys = {field.name: getattr(body, field.name) for field in fields(Body)}
         return cls(**keys, illumination_angle=illumination_angle, phase_angle=phase_angle)

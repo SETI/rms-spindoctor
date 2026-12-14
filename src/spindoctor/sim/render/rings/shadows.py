@@ -20,8 +20,8 @@ view only through where each pixel's line of sight meets the ring plane and the 
 A perspective view draws the rings along lines of sight from the camera, so the ring-plane
 point of a pixel is found along that line.  The body renderer draws the planet in the view
 the scene's camera projection gives it, in perspective or orthographically about its center,
-so its surface point under a pixel is found along the line that view draws, which puts the
-shadow on the surface that is drawn.
+so its surface point under a pixel is found along the line that view draws.  The shadow
+then falls on the surface that is drawn.
 
 **The planet's shadow on the rings.**  The planet, an oblate spheroid whose pole is the
 ring pole, blocks sunlight in an elliptic cylinder that runs away from the Sun.  Write a
@@ -417,9 +417,9 @@ def spheroid_sky_points(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
     """Return the planet's surface point under each pixel, as the body renderer draws it.
 
-    The body renderer draws the planet in its own view, which can differ from the view the
-    rings are drawn in.  Each pixel's line of sight follows that view: parallel to the
-    viewing axis of the ring frame at the planet's center for an orthographic view, and
+    The body renderer draws the planet in its own view.  That view can differ from the view
+    the rings are drawn in.  Each pixel's line of sight follows that view: parallel to the
+    viewing axis of the ring frame at the planet's center for an orthographic view, or
     from the camera for a perspective one.  The point is the line's nearer meeting with
     the spheroid.
 

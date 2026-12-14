@@ -240,7 +240,7 @@ def test_a_mesh_body_takes_the_scene_projection() -> None:
 
 
 def test_a_haze_body_reaches_the_cutoff_through_its_outer_edge() -> None:
-    """A thin haze shell enlarges the body's reach, so the bound counts its outer edge."""
+    """A thin haze shell enlarges the body's reach.  The bound counts its outer edge."""
     plain = _view_of(60.0, mode='auto', focal_px=40000.0, axis_dv=50.0)
     hazy = _view_of(
         60.0,
@@ -290,7 +290,8 @@ def test_the_haze_radius_is_the_exact_closest_approach_of_each_line_of_sight() -
 
     The line from the camera through a pixel passes the center of a sphere of radius R at
     a distance of ``focal * sin(angle)`` from it, where the angle is the one between the
-    line and the line to the center, so the halo's center and its limb are the exact ones.
+    line and the line to the center.  The halo's center and its limb are then the exact
+    ones.
     """
     radius, size = 20.0, 96  # pixels
     view = BodyView(150.0, 70.0, -30.0)
