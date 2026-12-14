@@ -8175,9 +8175,16 @@ band carries an asterisk.
 **Measured ratios.** The tables are the output of
 ``python -m util.sim_realism.sim_realism_rings_edge_on --table``, which reads the record.
 Each ratio is the simulated value over the real value of ``Z`` or of the peak. A frame marked
-"not measured" lacks a ratio. A held-out frame is not read when the predicted ring line does
-not cross the frame. A frame whose real line is too faint to profile is read, and its ratios
-are not measured.
+"not measured" lacks a ratio. A held-out frame is not read when the predicted ring line passes
+outside the frame, or crosses fewer than eight pixels of the main rings. The record's status
+gives the distance or the count. The geometry tables list the ring radii that the lines of
+sight in a field pass at their closest to Saturn. They do not show whether the line of the
+ring plane lies inside the field. The line of ``N1635792613_1``, ``N1652854202_1``, and
+``N1673422991_1`` lies 97, 94, and 81 pixels outside the frame. Those frames show a glow of
+stray light, a moon with a plume, and a cratered moon. Even the near rim of the ring
+ellipse lies outside each of them. The line of ``W1689173154_1`` crosses Saturn's disc
+and reaches the inner edge of the C ring only beyond the frame's edge. A frame whose real
+line is too faint to profile is read, and its ratios are not measured.
 
 **The six frames**
 
@@ -8266,8 +8273,8 @@ are not measured.
      - 0.792
      - 0.688
    * - ``W1689173154_1``
-     - 11
-     - lit
+     - not read
+     - not read
      - not measured
      - not measured
 
@@ -8275,7 +8282,7 @@ The band over the 4 measured held-out frames: Z ratio 0.0105 to 0.792, peak rati
 
 No measured held-out frame lies near phase 175 degrees. The two frames of the six at that
 phase are therefore outside the measured band, and the band does not describe them. The
-held-out frame nearest that phase was not read.
+held-out frame nearest that phase, ``N1635792613_1``, shows no ring line.
 
 The FOM 7 firewall
 ------------------
