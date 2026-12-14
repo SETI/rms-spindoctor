@@ -294,14 +294,14 @@ def test_build_scene_draws_saturn_only_when_it_is_in_view() -> None:
 
 
 def test_build_scene_keeps_a_near_ring_center() -> None:
-    """A Saturn center within reach of the frame is the ring center."""
-    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
-    assert scene['ring_system']['geometry']['center_u'] == 2500.0
+    """The center of a Saturn that is in view is the ring center."""
+    scene = build_scene(_frame(saturn_uv=(-500.0, -2200.0), radius_in_frame_km=(60000.0, 88000.0)))
+    assert scene['ring_system']['geometry']['center_u'] == -500.0
 
 
 def test_build_scene_anchors_a_far_ring_center_on_the_line() -> None:
-    """A far Saturn center is replaced by one that puts the anchor at its radius."""
-    scene = build_scene(_frame(saturn_uv=(-53000.0, 1300.0), radius_in_frame_km=(90900.0, 93800.0)))
+    """The center of a Saturn out of view is replaced by one that puts the anchor at its radius."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(90900.0, 93800.0)))
     line = scene_line(scene)
     s = (300.0 - line.center_uv[0]) / line.direction_uv[0]
     assert line.radius_of_s(s) == pytest.approx(91500.0, rel=1e-3)

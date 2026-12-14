@@ -109,9 +109,6 @@ _RADIUS_SCAN_KM = (60000.0, 141000.0, 200)
 # Saturn's equatorial and polar radii, in km, for a frame that has the planet in view.
 _SATURN_EQUATORIAL_KM = 60268.0
 _SATURN_POLAR_KM = 54364.0
-# Past this many pixels from the frame, the scene's linear km-per-pixel scale cannot
-# hold the real perspective.  The ring center is then placed from the line itself.
-_LINEAR_CENTER_LIMIT_PX = 10000.0
 
 # The calibrated release that the frames are read from.  The holdings carry three
 # calibrations of each frame.  They differ by several percent in I/F.
@@ -600,8 +597,11 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
     predicted line crosses.  An orbit's ``a_px`` is the ring's inner edge.  Its
     ``width_px`` runs outward from there.  The detector's filter is the frame's own.  The
     camera's catalog gives the scene's signal scale for that filter.  Saturn is drawn
-    when its disc reaches into the frame.  The scene's pointing is the prediction.  Its
-    thickness is left unset, and its ring photometry is the renderer's default.
+    when its disc reaches into the frame, and the ring center is then Saturn's.  Otherwise
+    the ring center is placed so that the middle of the real line has the right radius,
+    because Saturn's pixel is not reliable far outside the frame.  The scene's pointing
+    is the prediction.  Its thickness is left unset, and its ring photometry is the
+    renderer's default.
 
     Parameters:
         frame: The real frame.
@@ -619,9 +619,12 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
     )
     center_u, center_v = frame.saturn_uv
     from_frame = math.hypot(center_u - nu / 2, center_v - nv / 2)
-    if from_frame > _LINEAR_CENTER_LIMIT_PX:
-        # Saturn is too far for the linear scale to hold.  Put the ring center where
-        # the middle of the real line has the right radius.
+    saturn_in_view = from_frame < _SATURN_EQUATORIAL_KM / kpp + math.hypot(nu, nv) / 2
+    if not saturn_in_view:
+        # The camera's distortion model is not valid so far outside the frame, and
+        # the scene's scale is linear.  Put the ring center where the middle of the
+        # real line has the right radius, so that each ring falls where it does in the
+        # real frame.
         anchor_u, anchor_v, anchor_km, growing = frame.anchor
         node = math.radians(frame.node_deg)
         t = (math.cos(node), -math.sin(node))
@@ -631,7 +634,6 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
         sign = 1.0 if toward_larger > 0 else -1.0
         center_u = anchor_u - sign * anchor_km / kpp * t[0]
         center_v = anchor_v - sign * anchor_km / kpp * t[1]
-    saturn_in_view = from_frame < _SATURN_EQUATORIAL_KM / kpp + math.hypot(nu, nv) / 2
     low, high = frame.radius_in_frame_km
     features = []
     for name, (center_km, width_km, tau) in RING_CATALOG.items():
