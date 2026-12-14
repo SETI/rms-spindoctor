@@ -790,12 +790,13 @@ The sky power spectrum's distance fell from 0.29 in the 2026-11-07
 record.  A tile's spectrum now enters only when all four of its patches
 lie on dark sky, so light from a ring or a limb beside the tile stays out.
 
-Two caveats apply to every FOM 2/3 width above.  First, a registration
-asymmetry: real-side star cutouts and limb profiles are centered through
-the sidecar offset and catalog geometry, so operator-verified
-registration residuals inflate the real widths one-sidedly -- the
-matched sim frames are registered exactly by construction -- and part of
-the tuned PSF wing may absorb registration error rather than optics.
+Two caveats apply to every FOM 2/3 width above.  First, registration.
+Each star cutout, real or simulated, is re-centered on its own measured
+centroid before its profile is taken, so the star widths carry no
+registration error.  Real-side limb profiles are centered through
+the sidecar offset and catalog geometry.  Operator-verified registration
+residuals therefore inflate the real limb widths one-sidedly.  The
+matched sim frames are registered exactly by construction.
 Second, the absolute rise-width medians are estimator-specific (the
 10-90% estimator biases roughly +17% at the widest profiles and -6% at
 the narrowest); what makes the comparison fair is that both sides run
