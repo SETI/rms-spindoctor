@@ -196,6 +196,7 @@ def test_roll_turns_a_perspective_ring_pattern_a_quarter_turn() -> None:
     np.testing.assert_array_equal(rolled, np.rot90(unrolled, 1))
 
 
+@pytest.mark.usefixtures('single_scattering')
 def test_offset_moves_a_perspective_ring_pattern_as_a_whole() -> None:
     """A whole-pixel planted offset moves a perspective ring system's render unchanged.
 

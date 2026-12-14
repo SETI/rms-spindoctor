@@ -31,6 +31,7 @@ The ``A/4 * P`` factor of a linear cell is the tau-weighted mean at the cell's m
 which is exact unless features of different albedo or phase asymmetry overlap there.
 """
 
+import functools
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import cast
@@ -40,6 +41,7 @@ import numpy as np
 from spindoctor.sim.render.rings.clutter import propeller_radial_reach, propeller_tau_factor
 from spindoctor.sim.render.rings.curved import CANDIDATE_REACH_PX, CurvedPixels
 from spindoctor.sim.render.rings.photometry import (
+    ring_multiple_scattering,
     ring_reflection_factor,
     ring_reflection_mean,
     ring_transmission_mean,
@@ -171,6 +173,18 @@ class RingPhotometry:
     lit: bool
     phase_angle: float
 
+    @functools.cached_property
+    def multiple_mu(self) -> float:
+        """The one viewing cosine that the multiple-scattering table is read at.
+
+        It is the cosine itself orthographically, and the median of the map's positive
+        finite values in perspective.
+        """
+        if not isinstance(self.mu, np.ndarray):
+            return float(self.mu)
+        usable = self.mu[np.isfinite(self.mu) & (self.mu > 0.0)]
+        return float(np.median(usable)) if usable.size else 1.0
+
     def mu_at(self, pixels: NDArrayIntType) -> float | NDArrayFloatType:
         """The viewing cosine at render-grid pixels.
 
@@ -218,6 +232,7 @@ def accumulate_feature(
     sel: NDArrayBoolType | NDArrayIntType,
     phase_angle: float,
     brightness: NDArrayFloatType | None = None,
+    albedo_weighted: NDArrayFloatType | None = None,
 ) -> None:
     """Add one feature's tau to the composed tau and its photometry to the weights.
 
@@ -235,6 +250,8 @@ def accumulate_feature(
         brightness: The feature's brightness factor at the selected points, or None for a
             feature of uniform brightness.  It scales ``A/4 * P`` and leaves the optical
             depth alone.
+        albedo_weighted: The tau-weighted sum of the albedo ``A``, updated in place at
+            ``sel``, or None when the caller does not need it.
     """
     if item.layout.subtracts:
         tau[sel] -= contribution
@@ -246,6 +263,8 @@ def accumulate_feature(
     ap = albedo / 4.0 * phase
     positive = np.clip(contribution, 0.0, None)
     ap_weight[sel] += positive
+    if albedo_weighted is not None:
+        albedo_weighted[sel] += positive * albedo
     # Scaled in place once the weight has it; ap * positive, to the last bit.
     positive *= ap
     if brightness is not None:
@@ -467,13 +486,18 @@ def split_sloped_pixels(
 
 
 def integrate_linear_pixels(
-    linear: LinearPixels, ap: NDArrayFloatType, *, photometry: RingPhotometry
+    linear: LinearPixels,
+    ap: NDArrayFloatType,
+    albedo: NDArrayFloatType,
+    *,
+    photometry: RingPhotometry,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
     """Integrate pixels whose optical depth changes linearly along the footprint.
 
     Parameters:
         linear: The pixels, their center optical depth, and their slope.
         ap: Each pixel's ``A/4 * P`` factor at its center.
+        albedo: Each pixel's mean albedo at its center.
         photometry: The viewing geometry.
 
     Returns:
@@ -493,7 +517,16 @@ def integrate_linear_pixels(
             photometry.mu_at(linear.pixels[part]),
             photometry=photometry,
         )
-        emission[part] = covered * ap[part] * factor
+        # The multiple scattering is read at the pixel's center tau, as a mean over the
+        # footprint's covered part.
+        multiple = ring_multiple_scattering(
+            np.clip(linear.tau[part], 0.0, None),
+            albedo[part],
+            photometry.multiple_mu,
+            photometry.mu0,
+            lit=photometry.lit,
+        )
+        emission[part] = covered * (ap[part] * factor + multiple)
         pixel_transmission[part] = covered * transmission + (1.0 - covered)
         pixel_mask[part] = covered > 0.0
     return emission, pixel_transmission, pixel_mask
@@ -577,7 +610,7 @@ def _evaluate(
     photometry: RingPhotometry,
     epoch: float,
     time: float,
-) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """The unclipped composed tau and the photometric weights at a set of points.
 
     Each feature is tested against its radial bounds at the pixel center, as on the
@@ -587,6 +620,7 @@ def _evaluate(
     tau = np.zeros(r_point.shape, dtype=np.float64)
     ap_weighted = np.zeros(r_point.shape, dtype=np.float64)
     ap_weight = np.zeros(r_point.shape, dtype=np.float64)
+    albedo_weighted = np.zeros(r_point.shape, dtype=np.float64)
     by_radius = np.argsort(r_center, kind='stable')
     sorted_radius = r_center[by_radius]
     for item in placed:
@@ -620,12 +654,13 @@ def _evaluate(
                 if item.brightness is None
                 else item.brightness(r=r_center[sel], lam=lam_point[sel])
             ),
+            albedo_weighted=albedo_weighted,
         )
-    return tau, ap_weighted, ap_weight
+    return tau, ap_weighted, ap_weight, albedo_weighted
 
 
 def _ap(ap_weighted: NDArrayFloatType, ap_weight: NDArrayFloatType) -> NDArrayFloatType:
-    """The tau-weighted mean ``A/4 * P``, or 0 where nothing emits."""
+    """The tau-weighted mean of ``A/4 * P`` or of the albedo, or 0 where nothing emits."""
     result: NDArrayFloatType = np.divide(
         ap_weighted,
         ap_weight,
@@ -849,7 +884,7 @@ def _cell_integrals(
     r_center = grid.r.ravel()[pixel]
     r_point = r_center + offset * grid.radial_scale.ravel()[pixel]
     lam_point = grid.lam.ravel()[pixel]
-    signed, ap_weighted, ap_weight = _evaluate(
+    signed, ap_weighted, ap_weight, albedo_weighted = _evaluate(
         r_center, r_point, lam_point, placed, photometry=photometry, epoch=epoch, time=time
     )
     # The clipped tau the constant cells read, and the unclipped tau the linear cells
@@ -886,7 +921,16 @@ def _cell_integrals(
     # Each cell reads the viewing cosine at its pixel's center.
     mu_mid = photometry.mu_at(cell_pixels[constant])
     factor = ring_reflection_factor(tau_mid, mu_mid, photometry.mu0, lit=photometry.lit)
-    emission[constant] = length[constant] * (_ap(ap_weighted[at], ap_weight[at]) * factor)
+    multiple = ring_multiple_scattering(
+        tau_mid,
+        _ap(albedo_weighted[at], ap_weight[at]),
+        photometry.multiple_mu,
+        photometry.mu0,
+        lit=photometry.lit,
+    )
+    emission[constant] = length[constant] * (
+        _ap(ap_weighted[at], ap_weight[at]) * factor + multiple
+    )
     transmission[constant] = length[constant] * np.exp(-tau_mid / mu_mid)
     covered[constant] = length[constant] * (tau_mid > 0.0)
 
@@ -905,7 +949,18 @@ def _cell_integrals(
         0.5 * (ap_weight[at_q1] + ap_weight[at_q3]),
     )
     cell_length = length[linear]
-    emission[linear] = cell_length * fraction_covered * ap_mid * mean_factor
+    albedo_mid = _ap(
+        0.5 * (albedo_weighted[at_q1] + albedo_weighted[at_q3]),
+        0.5 * (ap_weight[at_q1] + ap_weight[at_q3]),
+    )
+    multiple_mid = ring_multiple_scattering(
+        np.clip(0.5 * (quarter + three_quarter), 0.0, None),
+        albedo_mid,
+        photometry.multiple_mu,
+        photometry.mu0,
+        lit=photometry.lit,
+    )
+    emission[linear] = cell_length * fraction_covered * (ap_mid * mean_factor + multiple_mid)
     transmission[linear] = cell_length * (
         fraction_covered * mean_transmission + (1.0 - fraction_covered)
     )

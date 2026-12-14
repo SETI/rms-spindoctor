@@ -48,6 +48,8 @@ from spindoctor.sim.shared.ring_projection import (
 )
 from spindoctor.support.types import NDArrayFloatType
 
+pytestmark = pytest.mark.usefixtures('single_scattering')
+
 
 def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
     """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""

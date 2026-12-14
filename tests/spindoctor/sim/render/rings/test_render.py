@@ -31,7 +31,10 @@ from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import placement as placement_module
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.curved import CURVATURE_TOLERANCE, find_curved_pixels
-from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.rings.photometry import (
+    ring_multiple_scattering,
+    ring_reflection_factor,
+)
 from spindoctor.sim.render.rings.planes import (
     PlaneInclinations,
     plane_groups,
@@ -285,6 +288,7 @@ def test_face_on_transmission_mixes_by_annulus_coverage() -> None:
     np.testing.assert_allclose(maps.transmission, expected, atol=1e-12)
 
 
+@pytest.mark.usefixtures('single_scattering')
 def test_face_on_emission_mixes_by_annulus_coverage() -> None:
     """A face-on pixel with band coverage ``c`` emits ``c`` of the full-tau emission."""
     tau, a_inner, a_outer = 1.7, 20.0, 28.0
@@ -306,6 +310,7 @@ def test_face_on_emission_mixes_by_annulus_coverage() -> None:
     np.testing.assert_allclose(maps.intensity, coverage * full, atol=1e-12)
 
 
+@pytest.mark.usefixtures('single_scattering')
 def test_default_photometry_matches_the_closed_form() -> None:
     """A feature without albedo/phase_g uses A = 0.5 and g = -0.3 exactly."""
     maps = render_ring_mapping(
@@ -329,6 +334,33 @@ def test_default_photometry_matches_the_closed_form() -> None:
     )
     # The band interior (full coverage) carries exactly the closed form.
     assert float(maps.intensity.max()) == pytest.approx(expected, rel=1e-9)
+
+
+def test_default_photometry_adds_multiple_scattering() -> None:
+    """The band's interior carries the single-scattering form plus multiple scattering."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(20.0, 8.0, 1.0)], b_obs=30.0),
+        opening_deg_sun=20.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    mu = math.sin(math.radians(30.0))
+    mu0 = math.sin(math.radians(20.0))
+    single = (
+        DEFAULT_RING_ALBEDO
+        / 4.0
+        * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, math.radians(10.0))
+        * mu0
+        / (mu0 + mu)
+        * (1.0 - math.exp(-(1.0 / mu0 + 1.0 / mu)))
+    )
+    multiple = ring_multiple_scattering(
+        np.array([1.0]), np.array([DEFAULT_RING_ALBEDO]), mu, mu0, lit=True
+    )[0]
+    assert float(maps.intensity.max()) == pytest.approx(single + multiple, rel=1e-9)
 
 
 def test_inclined_system_foreshortens_the_minor_axis() -> None:
@@ -655,6 +687,7 @@ def _phase_scene_maps(**feature: Any) -> RingSystemMaps:
     )
 
 
+@pytest.mark.usefixtures('single_scattering')
 def test_a_stated_phase_g_scatters_as_henyey_greenstein() -> None:
     """A feature that sets phase_g is brighter by the ratio of the two phase functions."""
     stated = float(np.max(_phase_scene_maps(phase_g=-0.3).intensity))
@@ -665,6 +698,7 @@ def test_a_stated_phase_g_scatters_as_henyey_greenstein() -> None:
     assert stated / default == pytest.approx(expected, rel=1e-9)
 
 
+@pytest.mark.usefixtures('single_scattering')
 def test_a_dusty_feature_scatters_by_the_g_ring_terms() -> None:
     """A dusty feature that leaves phase_g out is brighter by the ratio of the two functions."""
     dusty = float(np.max(_phase_scene_maps(dusty=True).intensity))
@@ -869,6 +903,7 @@ def _signal_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
     return frame.signal
 
 
+@pytest.mark.usefixtures('single_scattering')
 def test_near_arm_composites_in_front_far_arm_behind() -> None:
     """The pinned depth configuration composites against a co-ranged body.
 
@@ -1175,6 +1210,7 @@ def test_a_perspective_ringlet_transmits_along_each_pixels_own_slant_path() -> N
     )
 
 
+@pytest.mark.usefixtures('single_scattering')
 def test_a_perspective_ringlet_emits_at_each_pixels_own_viewing_cosine() -> None:
     """Inside a perspective ringlet each pixel emits the lit closed form at its own mu."""
     view = _slant_view()

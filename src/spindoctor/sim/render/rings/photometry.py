@@ -1,4 +1,4 @@
-"""Single-scattering photometry of the ring system, at a point and along a ramp.
+"""Single- and multiple-scattering photometry of the ring system, at a point and along a ramp.
 
 With ``mu`` the cosine of the angle between the line of sight and the ring plane's
 normal, ``mu0 = |sin B_sun|``, the observer on the lit face iff
@@ -19,18 +19,38 @@ closed form.  The means here take the stretch's smallest and largest tau and are
 for any slope, including a steep one where tau changes by hundreds across a pixel; a
 slope of zero gives the point value.
 
+**Multiple scattering.**  Light that scatters more than once adds to the single-scattering
+forms.  :func:`ring_multiple_scattering` computes it for isotropic scattering, as Poulet
+et al. (2000, Icarus 145, 147-165, Eqs. 5 and 6) do with Chandrasekhar's X and Y
+functions.  For a view along the plane (``mu -> 0``) they give the reflected multiple
+scattering ``I/F = (w0/4) (X(mu0) - 1)`` and the transmitted multiple scattering
+``I/F = (w0/4) (Y(mu0) - exp(-tau/mu0))``, with ``w0`` the single-scattering albedo.
+The function solves the same transfer problem through its source function ``J(t)``, which
+is ``J = (w0/4) exp(-t/mu0) + (w0/2) integral J(t') E1(|t - t'|) dt'`` over the layer.
+The light that has scattered more than once is the second part of ``J``, and the observer at
+cosine ``mu`` sees ``(1/mu) integral J_multiple(t) exp(-t/mu) dt`` of the near face
+(reflected) or of the far face (transmitted).  At ``mu -> 0`` that is ``J_multiple`` at the
+face, which is the pair of Poulet et al. terms.  Poulet et al. note that isotropic
+scattering slightly overestimates the multiple scattering of backscattering rings, and the
+term here is isotropic as well, so it does not follow the phase function.  The layer's
+albedo is the feature's ``albedo``.
+
 Orthographically every line of sight is parallel and ``mu = |sin B_obs|`` everywhere, so
 ``mu`` is one number.  In perspective each pixel's line of sight meets the plane at its
 own angle, so ``mu`` is an array with a value for each point, and the unlit forms take
 the limit at each point where ``mu`` comes within the tolerance of ``mu0``.
 """
 
+import functools
+
 import numpy as np
+from scipy.special import expn
 
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
+    'ring_multiple_scattering',
     'ring_reflection_factor',
     'ring_reflection_mean',
     'ring_scattering_factor',
@@ -40,6 +60,18 @@ __all__ = [
 # Below this |mu0 - mu| the unlit closed form is numerically indeterminate (0/0) and
 # the analytic limit replaces it.
 _UNLIT_MU_MATCH_TOL: float = 1e-6
+# The albedos, and the optical depths per decade, that the multiple-scattering table is
+# solved at.  Between them the table is interpolated linearly in the albedo and in the
+# logarithm of tau.  Below the table's smallest tau the term is scaled in proportion to tau,
+# and above its largest the term takes the largest tau's value.
+_ALBEDO_NODES = np.linspace(0.0, 1.0, 11)
+_TAU_PER_DECADE = 8
+_TAU_LOG_RANGE = (-4.0, 2.0)
+# The layer is divided into cells that are thinnest at its faces and grow outward by this
+# ratio.  The first cell is this fraction of mu0 (at most 1), which resolves the sunlit skin of
+# the layer and the source function at the face that the observer sees.
+_CELL_GROWTH = 1.25
+_FIRST_CELL_FRACTION = 0.002
 # Below this argument the series of _exp_minus_tail is used; four terms leave a
 # relative error under 2e-10 there.
 _SERIES_LIMIT: float = 1e-2
@@ -249,3 +281,116 @@ def ring_transmission_mean(
         The mean transmission of each stretch.
     """
     return _mean_exp(tau_lo, tau_hi - tau_lo, 1.0 / mu)
+
+
+def _cell_edges(tau: float, mu0: float) -> NDArrayFloatType:
+    """Return the edges of the cells that divide a layer of optical depth ``tau``.
+
+    The cells are thinnest at both faces and grow toward the middle.
+    """
+    first = _FIRST_CELL_FRACTION * min(mu0, 1.0)
+    half = 0.5 * tau
+    edges = [0.0]
+    width = first
+    while edges[-1] + width < half:
+        edges.append(edges[-1] + width)
+        width *= _CELL_GROWTH
+    edges.append(half)
+    left = np.array(edges)
+    return np.concatenate([left, tau - left[-2::-1]])
+
+
+def _multiple_scattering_row(
+    tau: float, mu0: float, mu: float, lit: bool, albedos: NDArrayFloatType
+) -> NDArrayFloatType:
+    """Return the multiple-scattering I/F of a layer of one optical depth, at each albedo.
+
+    The source function is solved on cells of constant value with the kernel ``E1`` integrated
+    over each cell, and the observer's integral of the multiple-scattering part of the source
+    is done with the exponential integrated over each cell.
+    """
+    edges = _cell_edges(tau, mu0)
+    low, high = edges[:-1], edges[1:]
+    mid = 0.5 * (low + high)
+    distance_low = np.abs(low[np.newaxis, :] - mid[:, np.newaxis])
+    distance_high = np.abs(high[np.newaxis, :] - mid[:, np.newaxis])
+    kernel = expn(2, np.minimum(distance_low, distance_high)) - expn(
+        2, np.maximum(distance_low, distance_high)
+    )
+    own = np.arange(mid.size)
+    kernel[own, own] = 2.0 - expn(2, mid - low) - expn(2, high - mid)
+    direct = 0.25 * mu0 * (np.exp(-low / mu0) - np.exp(-high / mu0)) / (high - low)
+    if lit:
+        weight = np.exp(-low / mu) - np.exp(-high / mu)
+    else:
+        weight = np.exp(-(tau - high) / mu) - np.exp(-(tau - low) / mu)
+    row = np.zeros(albedos.size)
+    for index, albedo in enumerate(albedos):
+        if albedo == 0.0:
+            continue
+        source = np.linalg.solve(np.eye(mid.size) - 0.5 * albedo * kernel, albedo * direct)
+        row[index] = float(weight @ (source - albedo * direct))
+    return row
+
+
+@functools.lru_cache(maxsize=16)
+def _multiple_scattering_table(mu0: float, mu: float, lit: bool) -> NDArrayFloatType:
+    """Return the multiple-scattering I/F over the table's optical depths and albedos."""
+    count = round((_TAU_LOG_RANGE[1] - _TAU_LOG_RANGE[0]) * _TAU_PER_DECADE) + 1
+    taus = 10.0 ** np.linspace(_TAU_LOG_RANGE[0], _TAU_LOG_RANGE[1], count)
+    table = np.array([_multiple_scattering_row(t, mu0, mu, lit, _ALBEDO_NODES) for t in taus])
+    table.setflags(write=False)
+    return table
+
+
+def ring_multiple_scattering(
+    tau: NDArrayFloatType,
+    albedo: NDArrayFloatType,
+    mu: float,
+    mu0: float,
+    *,
+    lit: bool,
+) -> NDArrayFloatType:
+    """The I/F of light that scattered more than once in the rings, for isotropic scattering.
+
+    The result is the part of the layer's brightness beyond the single-scattering forms of
+    :func:`ring_reflection_factor` times ``A/4 * P``.  It is the multiple scattering of Poulet et
+    al. (2000, Icarus 145, 147-165, Eqs. 5 and 6) at any viewing cosine: the light that the
+    observer sees leave the lit face (``lit``) or the far face of a layer of normal optical depth
+    ``tau`` and single-scattering albedo ``albedo``, lit by the Sun at cosine ``mu0``.  It is
+    interpolated from a table that is solved once for each ``mu0``, ``mu``, and face.
+
+    Parameters:
+        tau: Normal optical depth per point (non-negative).
+        albedo: The single-scattering albedo per point, in [0, 1].
+        mu: The viewing cosine, nonzero.  A perspective view, whose cosine differs from point to
+            point, is read at one representative value.
+        mu0: ``|sin B_sun|``; 0 gives 0.
+        lit: Whether the observer sees the lit face.
+
+    Returns:
+        The multiple-scattering I/F per point.
+    """
+    result = np.zeros_like(tau, dtype=np.float64)
+    active = (tau > 0.0) & (albedo > 0.0)
+    if mu0 <= 0.0 or not bool(np.any(active)):
+        return result
+    table = _multiple_scattering_table(float(mu0), float(mu), lit)
+    position = np.clip(
+        (np.log10(tau[active]) - _TAU_LOG_RANGE[0]) * _TAU_PER_DECADE, 0.0, table.shape[0] - 1.0
+    )
+    below = np.floor(np.minimum(position, table.shape[0] - 1.000001)).astype(int)
+    along = position - below
+    scale = (albedo[active].clip(0.0, 1.0)) * (_ALBEDO_NODES.size - 1)
+    column = np.floor(np.minimum(scale, _ALBEDO_NODES.size - 1.000001)).astype(int)
+    across = scale - column
+    value = (
+        (1.0 - along) * (1.0 - across) * table[below, column]
+        + along * (1.0 - across) * table[below + 1, column]
+        + (1.0 - along) * across * table[below, column + 1]
+        + along * across * table[below + 1, column + 1]
+    )
+    thin = tau[active] < 10.0 ** _TAU_LOG_RANGE[0]
+    value[thin] *= tau[active][thin] / 10.0 ** _TAU_LOG_RANGE[0]
+    result[active] = value
+    return result

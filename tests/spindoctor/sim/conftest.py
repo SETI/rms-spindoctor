@@ -7,8 +7,12 @@ Each fixture here hands its test a fresh scene the test may change freely.
 
 from typing import Any
 
+import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import body_scene, frame_scene
+
+from spindoctor.sim.render.rings import footprint, render
+from spindoctor.support.types import NDArrayFloatType
 
 
 @pytest.fixture
@@ -21,3 +25,21 @@ def empty_frame() -> dict[str, Any]:
 def lit_body_frame() -> dict[str, Any]:
     """The empty frame holding one fully lit spherical body of radius 10 at its center."""
     return body_scene()
+
+
+@pytest.fixture
+def single_scattering(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Draw the rings with single scattering only.
+
+    A test of the ring geometry or of the compositing compares the render with the
+    single-scattering closed forms.  The multiple-scattering term has its own tests in
+    ``test_photometry.py`` and in ``test_render.py``.
+    """
+
+    def none(
+        tau: NDArrayFloatType, albedo: NDArrayFloatType, mu: float, mu0: float, *, lit: bool
+    ) -> NDArrayFloatType:
+        return np.zeros_like(tau)
+
+    monkeypatch.setattr(render, 'ring_multiple_scattering', none)
+    monkeypatch.setattr(footprint, 'ring_multiple_scattering', none)

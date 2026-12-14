@@ -1,4 +1,4 @@
-"""The closed-form means of the ring photometry where optical depth changes linearly."""
+"""The ring photometry: closed-form means over a linear tau, and multiple scattering."""
 
 import math
 
@@ -6,6 +6,8 @@ import numpy as np
 import pytest
 
 from spindoctor.sim.render.rings.photometry import (
+    _multiple_scattering_row,
+    ring_multiple_scattering,
     ring_reflection_factor,
     ring_reflection_mean,
     ring_scattering_factor,
@@ -122,3 +124,83 @@ def test_scattering_factor_is_zero_for_light_in_the_ring_plane() -> None:
     tau = np.array([0.5, 0.5])
     factor = ring_scattering_factor(tau, 0.4, np.zeros(2), np.array([True, False]))
     assert factor.tolist() == [0.0, 0.0]
+
+
+def _h_function(mu0: float, albedo: float) -> float:
+    """Chandrasekhar's H function of isotropic scattering, from its integral equation."""
+    nodes, weights = np.polynomial.legendre.leggauss(64)
+    x, w = (nodes + 1.0) / 2.0, weights / 2.0
+    h = np.ones(x.size)
+    for _ in range(300):
+        h = 1.0 / (
+            math.sqrt(1.0 - albedo) + 0.5 * albedo * (w * x * h / (x[:, None] + x[None, :])).sum(1)
+        )
+    return float(1.0 / (math.sqrt(1.0 - albedo) + 0.5 * albedo * np.sum(w * x * h / (mu0 + x))))
+
+
+@pytest.mark.parametrize('mu0', [0.02, 0.3, 1.0])
+def test_multiple_scattering_of_a_thick_layer_matches_the_h_function(mu0: float) -> None:
+    """Viewed along the plane, a thick layer reflects (w0/4) (H(mu0) - 1) in multiple scattering."""
+    albedo = 0.5
+    solved = _multiple_scattering_row(60.0, mu0, 1e-4, True, np.array([albedo]))[0]
+    assert solved == pytest.approx(albedo / 4.0 * (_h_function(mu0, albedo) - 1.0), rel=0.02)
+
+
+def test_multiple_scattering_of_a_dark_layer_is_the_second_order_term() -> None:
+    """For a small albedo the reflected term is (w0^2/8) mu0 ln(1 + 1/mu0)."""
+    albedo, mu0 = 0.01, 0.3
+    solved = _multiple_scattering_row(60.0, mu0, 1e-4, True, np.array([albedo]))[0]
+    assert solved == pytest.approx(albedo**2 / 8.0 * mu0 * math.log(1.0 + 1.0 / mu0), rel=0.03)
+
+
+@pytest.mark.parametrize('lit', [True, False])
+def test_multiple_scattering_is_zero_for_a_black_layer(lit: bool) -> None:
+    """A layer of albedo 0 scatters nothing more than once."""
+    result = ring_multiple_scattering(_array(1.0), _array(0.0), 0.3, 0.4, lit=lit)
+    assert result.tolist() == [0.0]
+
+
+def test_multiple_scattering_is_zero_with_the_light_in_the_plane() -> None:
+    """Light at zero elevation lights nothing."""
+    result = ring_multiple_scattering(_array(1.0), _array(0.5), 0.3, 0.0, lit=True)
+    assert result.tolist() == [0.0]
+
+
+def test_multiple_scattering_is_zero_where_there_is_no_layer() -> None:
+    """A point of optical depth 0 has no multiple scattering."""
+    result = ring_multiple_scattering(_array(0.0), _array(0.5), 0.3, 0.4, lit=True)
+    assert result.tolist() == [0.0]
+
+
+def test_multiple_scattering_of_an_opaque_layer_does_not_reach_the_far_face() -> None:
+    """Nothing diffuses through an opaque layer to the face that the Sun does not light."""
+    result = ring_multiple_scattering(_array(60.0), _array(0.9), 0.3, 0.4, lit=False)
+    assert result[0] == pytest.approx(0.0, abs=1e-8)
+
+
+def test_multiple_scattering_of_a_translucent_layer_reaches_the_far_face() -> None:
+    """A layer of optical depth 1 transmits light that scattered more than once."""
+    result = ring_multiple_scattering(_array(1.0), _array(0.9), 0.3, 0.4, lit=False)
+    assert result[0] > 1e-3
+
+
+def test_multiple_scattering_stops_growing_in_an_opaque_layer() -> None:
+    """Past an optical depth of a few tens, the reflected term takes a limit."""
+    result = ring_multiple_scattering(_array(100.0), _array(0.5), 0.3, 0.4, lit=True)
+    thick = ring_multiple_scattering(_array(30.0), _array(0.5), 0.3, 0.4, lit=True)
+    assert result[0] == pytest.approx(thick[0], rel=1e-3)
+
+
+def test_multiple_scattering_interpolates_between_the_table_albedos() -> None:
+    """An albedo between two table nodes gives the layer solved at that albedo."""
+    direct = _multiple_scattering_row(2.0, 0.3, 0.2, True, np.array([0.55]))[0]
+    result = ring_multiple_scattering(_array(2.0), _array(0.55), 0.2, 0.3, lit=True)
+    assert result[0] == pytest.approx(direct, rel=0.02)
+
+
+def test_multiple_scattering_interpolates_between_the_table_depths() -> None:
+    """An optical depth between two table depths gives the layer solved at that depth."""
+    tau = 10.0**-0.3
+    direct = _multiple_scattering_row(tau, 0.3, 0.2, True, np.array([0.5]))[0]
+    result = ring_multiple_scattering(_array(tau), _array(0.5), 0.2, 0.3, lit=True)
+    assert result[0] == pytest.approx(direct, rel=0.02)

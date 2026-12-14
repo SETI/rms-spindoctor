@@ -132,7 +132,10 @@ from spindoctor.sim.render.rings.footprint import (
     integrate_linear_pixels,
     split_sloped_pixels,
 )
-from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.rings.photometry import (
+    ring_multiple_scattering,
+    ring_reflection_factor,
+)
 from spindoctor.sim.render.rings.placement import (
     RadialReach,
     feature_spokes_seed,
@@ -476,6 +479,7 @@ def _render_plane(
     tau_map = np.zeros(shape, dtype=np.float64)
     ap_weighted = np.zeros(shape, dtype=np.float64)
     ap_weight = np.zeros(shape, dtype=np.float64)
+    albedo_weighted = np.zeros(shape, dtype=np.float64)
     placed: list[PlacedFeature] = []
     slopes: SlopeMap | None = None
     # An inclination mode's height shows as a radial shift in the plane the pixels are
@@ -552,6 +556,7 @@ def _render_plane(
                 ap_weight=ap_weight[sub_v, sub_u],
                 sel=sel,
                 phase_angle=phase_angle,
+                albedo_weighted=albedo_weighted[sub_v, sub_u],
             )
             breakpoints = feature_breakpoint_radii(layout, bounds)
             band = feature_sloped_band(layout, bounds)
@@ -668,8 +673,14 @@ def _render_plane(
     ap_map = ap_weighted
     np.divide(ap_map, ap_weight, out=ap_map, where=emitting)
     np.copyto(ap_map, 0.0, where=~emitting)
+    photometry = RingPhotometry(mu=view_mu, mu0=mu0, lit=lit, phase_angle=phase_angle)
+    albedo_map = albedo_weighted
+    np.divide(albedo_map, ap_weight, out=albedo_map, where=emitting)
     intensity = ring_reflection_factor(tau_map, view_mu, mu0, lit=lit)
     intensity *= ap_map
+    # Light that scattered more than once is sunlight, so the planet's shadow takes it away
+    # with the single scattering.
+    intensity += ring_multiple_scattering(tau_map, albedo_map, photometry.multiple_mu, mu0, lit=lit)
     transmission: NDArrayFloatType = np.negative(tau_map)
     transmission /= view_mu
     np.exp(transmission, out=transmission)
@@ -681,11 +692,10 @@ def _render_plane(
     # because the emission levels off as tau grows (#891).  A pixel that a
     # ramp's band overlaps is integrated in closed form along its footprint:
     # directly here when nothing cuts or curves it, and by cells otherwise.
-    photometry = RingPhotometry(mu=view_mu, mu0=mu0, lit=lit, phase_angle=phase_angle)
     if split.linear.pixels.size:
         pixels = split.linear.pixels
         emission, linear_transmission, linear_mask = integrate_linear_pixels(
-            split.linear, ap_map.flat[pixels], photometry=photometry
+            split.linear, ap_map.flat[pixels], albedo_map.flat[pixels], photometry=photometry
         )
         intensity.flat[pixels] = emission
         transmission.flat[pixels] = linear_transmission

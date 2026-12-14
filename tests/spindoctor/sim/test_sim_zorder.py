@@ -34,6 +34,8 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.support.types import NDArrayFloatType
 
+pytestmark = pytest.mark.usefixtures('single_scattering')
+
 
 def _scene(ring_range_km: float | None) -> dict[str, Any]:
     """A body at 1e6 km overlapped by a face-on ring band at the given range.
