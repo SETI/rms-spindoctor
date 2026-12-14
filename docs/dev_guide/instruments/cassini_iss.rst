@@ -2077,7 +2077,7 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   library frame. It renders through that frame's CL1+IR3 filters at the frame's
   measured ring brightness, with a ring albedo of 0.90, and its ring DN falls
   within 2% of the raw frame's at the median and the 95th percentile. The edge fit
-  lands 3.3 to 3.6 px off along the nearly straight edges and reports a sigma near
+  lands 3.2 to 3.6 px off along the nearly straight edges and reports a sigma near
   0.1 px. With one uniform sheet in place of the profile it lands about 1.2 px off,
   so the profile carries most of the error.
 - ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 345 px
@@ -2087,15 +2087,14 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   The edges become nested hairpins about the ansa, and along their arms the
   rings' radial direction is squeezed to about a twentieth of its length. The
   Keeler gap, 3.7 px wide at the ansa, is under a pixel wide over most of its arc,
-  and fitting both of its edges puts the answer 0.91 to 0.99 px off at a sigma
+  and fitting both of its edges puts the answer 0.92 to 0.94 px off at a sigma
   under 0.06 px.
 - ``maxwell_hidden_eccentricity`` draws the Maxwell ringlet with its measured
   eccentricity while the navigator's orbit for it is circular. The fit follows the
-  drawn ringlet, about 5 px inward of the circular orbit, and ends 6.8 px off at a
+  drawn ringlet, about 5 px inward of the circular orbit, and ends 5.3 px off at a
   sigma under 0.1 px. The annulus correlation, pulled by the same ringlet, lands
-  8.95 px off without flagging it. The ensemble does not count the two answers as
-  disagreeing, so the frame is returned as a success at high confidence, 6.8 px
-  off.
+  5.7 px off and is flagged spurious. The frame is returned as a medium-confidence
+  success, 5.3 px off.
 - In ``b_ring_saturated_plateau`` a 12 s exposure saturates the B ring into a flat
   plateau beside the Huygens gap, with the Herschel and Russell gaps in the
   Cassini Division beyond it. The saturated edge pulls the answer 0.06 px farther
@@ -2103,7 +2102,7 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   reported sigma.
 - ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
   ring catalog in km, with every radial and inclination mode of its edges, and draws
-  it in perspective from 333,000 km. The edge fit lands 0.96 to 0.98 px off on all
+  it in perspective from 333,000 km. The edge fit lands 0.93 to 0.94 px off on all
   24 draws, along the direction in which these arcs determine the fit least, at a
   sigma near 0.2 px. The structure that the navigator
   is never told about moves the answer along that line: with the twist removed it

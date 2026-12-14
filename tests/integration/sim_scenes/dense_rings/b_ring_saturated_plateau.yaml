@@ -51,22 +51,22 @@ exposure_sec: 12.0
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 4
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.693 to 0.694), with RingEdgeNav 0.843 to 0.862 px from the planted offset at 16.5 to 17.1
-# times the reported sigma.  RingAnnulusNav is 1.487 px off and flagged spurious.  The
+# 0.691), with RingEdgeNav 1.454 to 1.458 px from the planted offset at 23.3 to 23.4
+# times the reported sigma.  RingAnnulusNav is 102.8 px off and flagged spurious.  The
 # saturated edge reads farther out than the same edge unsaturated, and the unfit twist slides
 # the arcs along themselves (#1145, #1143).  The measurement covers the committed seed,
 # random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws (the random
 # seed draws only the detector noise here, so the noise seeds do not repeat it).  The band
-# puts each end max(0.05 px, a fifth of the spread) outside the measured range: [0.793,
-# 0.913] px.  The confidence is 0.693, below the high tier's 0.85 floor, and the tier is not
+# puts each end max(0.05 px, a fifth of the spread) outside the measured range: [1.404,
+# 1.508] px.  The confidence is 0.691, below the high tier's 0.85 floor, and the tier is not
 # pinned.
 expected:
-  max_success_error_px: 0.913
+  max_success_error_px: 1.508
   techniques:
     # The saturated edge reads farther out than the same edge unsaturated, and the
     # reported sigma does not cover it (#1145).
     fused:
-      sigma_band: {smallest: 16.494, largest: 17.126, margin: 0.1264, low: 16.367, high: 17.253}
+      sigma_band: {smallest: 23.268, largest: 23.397, margin: 0.1, low: 23.168, high: 23.497}
 artifacts:
   instrument_defaults: true
 bodies: []

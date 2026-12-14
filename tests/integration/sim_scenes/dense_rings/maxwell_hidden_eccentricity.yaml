@@ -55,7 +55,7 @@ detector:
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 2
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.767).  RingEdgeNav answers 5.277 to 5.282 px from the planted offset at 141.9 to 142.1
+# 0.767).  RingEdgeNav answers 5.276 to 5.279 px from the planted offset at 142.0 to 142.2
 # times the reported sigma: it follows the ringlet, which is drawn eccentric while the
 # navigator's orbit is circular, and gives up the gap's correct edges, so the reported sigma
 # does not cover the error (#1144).  RingAnnulusNav answers 5.673 px off and is flagged
@@ -67,16 +67,16 @@ detector:
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 5.279
-  known_offset_error_tol_px: 0.057
+  known_offset_error_px: 5.2775
+  known_offset_error_tol_px: 0.0515
   techniques:
     # The edge fit follows a ringlet drawn eccentric while the navigator's orbit is
     # circular, 5.3 px off at 142 times the reported sigma (#1144).  The annulus
     # correlation, pulled by the same ringlet, lands 5.7 px off and is flagged spurious.
     fused:
-      sigma_band: {smallest: 141.878, largest: 142.095, margin: 0.1, low: 141.778, high: 142.195}
+      sigma_band: {smallest: 142.006, largest: 142.179, margin: 0.1, low: 141.906, high: 142.279}
     RingEdgeNav:
-      known_error: {smallest: 5.277, largest: 5.282, margin: 0.05, low: 5.227, high: 5.332}
+      known_error: {smallest: 5.276, largest: 5.279, margin: 0.05, low: 5.226, high: 5.329}
 artifacts:
   instrument_defaults: true
 bodies: []

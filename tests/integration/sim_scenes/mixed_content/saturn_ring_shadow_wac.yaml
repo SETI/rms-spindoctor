@@ -22,11 +22,11 @@ exposure_sec: 0.3
 # / 672 = 38.06.  The A ring is a_px 122,170 / 672 = 181.8 with width (136,775 -
 # 122,170) / 672 = 21.73.
 #
-# RingEdgeNav carries the fused answer and lands 0.08 to 0.26 px off over the 24 draws, 1.8 to
-# 7.5 of its reported sigmas, so the fused answer is held to a band on that measure. The
+# RingEdgeNav carries the fused answer and lands 0.07 to 0.25 px off over the 24 draws, 1.7 to
+# 7.4 of its reported sigmas, so the fused answer is held to a band on that measure. The
 # navigator's simulated ring model predicts the ring edges inside the shadow as well (#897).
-# BodyDiscCorrelateNav lands 0.20 px off, BodyLimbNav 0.31 to 0.33 px, and
-# RingAnnulusNav 0.01 to 0.03 px.  BodyBlobNav lands 7.66 to 7.68 px off at confidence 0 and
+# BodyDiscCorrelateNav lands 0.20 to 0.21 px off, BodyLimbNav 0.31 to 0.33 px, and
+# RingAnnulusNav 0.01 to 0.02 px.  BodyBlobNav lands 6.97 to 6.99 px off at confidence 0 and
 # does not flag it (#975).  The frame is a success on every draw, high-tier on 23 of the 24
 # draws (the committed seed, random_seed 101 to 1515, and noise_seed 2101 to 2808).  On
 # random_seed 808 the RingEdgeNav confidence takes the 0.84 cap and the fused frame is
@@ -84,7 +84,7 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.146, worst_px: 0.257, spread_px: 0.181, margin_px: 0.06}
-      sigma_band: {smallest: 1.804, largest: 7.516, margin: 1.142, low: 0.661, high: 8.659}
+      tolerance: {error_px: 0.147, worst_px: 0.248, spread_px: 0.174, margin_px: 0.05}
+      sigma_band: {smallest: 1.668, largest: 7.392, margin: 1.1448, low: 0.523, high: 8.537}
     BodyBlobNav:
-      known_error: {smallest: 7.655, largest: 7.677, margin: 0.05, low: 7.604, high: 7.728}
+      known_error: {smallest: 6.968, largest: 6.986, margin: 0.05, low: 6.918, high: 7.036}

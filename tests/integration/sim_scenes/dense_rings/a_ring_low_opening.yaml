@@ -31,7 +31,7 @@ exposure_sec: 1.0
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 10
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.699), 0.917 to 0.949 px from the planted offset at 19.8 to 20.6 times the reported
+# 0.699), 0.915 to 0.944 px from the planted offset at 19.8 to 20.5 times the reported
 # sigma, with RingEdgeNav the only technique in the consensus.  The Keeler gap is resolved
 # only near the ansa: at the ansa it is 3.7 px wide, but its arms are foreshortened on the
 # sky, so the fit uses two edges that the image does not resolve over most of their length
@@ -42,14 +42,14 @@ exposure_sec: 1.0
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.941
-  known_offset_error_tol_px: 0.094
+  known_offset_error_px: 0.9295
+  known_offset_error_tol_px: 0.0645
   techniques:
     # At a ring opening of 2.5 degrees the Keeler gap is resolved only near the ansa,
-    # and fitting its two edges puts the answer 0.92 to 0.95 px off at 19.8 to 20.6
+    # and fitting its two edges puts the answer 0.92 to 0.94 px off at 19.8 to 20.5
     # times the reported sigma (#1152).
     fused:
-      sigma_band: {smallest: 19.755, largest: 20.615, margin: 0.172, low: 19.583, high: 20.788}
+      sigma_band: {smallest: 19.782, largest: 20.465, margin: 0.1366, low: 19.645, high: 20.602}
 artifacts:
   instrument_defaults: true
 bodies: []

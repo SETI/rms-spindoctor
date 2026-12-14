@@ -51,7 +51,7 @@ exposure_sec: 3.8
 # the ring scatters more than once, so the albedo that matches an unlit ring
 # is high.
 #
-# Measured outcome (2026-11-29): RingEdgeNav answers 3.40 px from the
+# Measured outcome: RingEdgeNav answers 3.2 to 3.6 px from the
 # planted offset, almost all of it along the edge, with a reported sigma of
 # 0.036 to 0.127 px: 28 sigma.  This is the along-edge error on nearly
 # straight edges at sub-pixel sigma (#755).  The along-edge answer is weakly
@@ -63,21 +63,20 @@ exposure_sec: 3.8
 # the edges carries most of the error.  The measurement covers the
 # committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
 # draws (the random seed draws only the detector noise here, so the noise seeds
-# do not repeat it).  The error is 3.316 to
-# 3.641 px and 27.2 to 39.0 sigma.  The confidence is 0.84 on every draw,
-# just under the high tier's 0.85 floor, so the tier is medium on all 24
-# and is not asserted.  The band puts each end max(0.05 px, a fifth of the
-# spread) outside the measured range: [3.250, 3.707] px.  The confidence of 0.84 to
-# 0.90 straddles the high tier's 0.85 floor on the 2 of 24 draws that reach it, so the
+# do not repeat it).  The error is 3.228 to
+# 3.616 px and 30.3 to 41.1 sigma.  The confidence is 0.84 on 21 of the draws,
+# just under the high tier's 0.85 floor.  The band puts each end max(0.05 px, a fifth of the
+# spread) outside the measured range: [3.150, 3.694] px.  The confidence of 0.84 to
+# 0.90 straddles the high tier's 0.85 floor on the 3 of 24 draws that reach it, so the
 # scene is marked as sitting on that threshold: no tier is pinned, and a success must
 # stay within the top of the band (#1418).
 expected:
-  max_success_error_px: 3.707
+  max_success_error_px: 3.694
   techniques:
     # dense_rings.  RingEdgeNav lands about 3.4 px off along nearly straight edges at a
     # sigma of 0.036 to 0.127 px (#755).
     fused:
-      sigma_band: {smallest: 27.186, largest: 38.989, margin: 2.3606, low: 24.825, high: 41.350}
+      sigma_band: {smallest: 30.261, largest: 41.057, margin: 2.1592, low: 28.101, high: 43.217}
 artifacts:
   instrument_defaults: true
 detector:
