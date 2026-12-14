@@ -6186,6 +6186,20 @@ change alters rendered output:
   answer. If a regression is regenerated into the baselines, the truth check
   still fails.
 
+  The simulated recovery error of each camera is measured over its validation scenes.
+  ``python -m util.sim_reports.validation_accuracy record RECORD`` navigates every
+  validation scene on the 24 draws of ``SWEEP_DRAWS`` and writes the fused error, the
+  error in reported sigmas, the status, and the confidence tier of each scene and draw.
+  A full measurement navigates about 2,500 frames. It is run on demand and takes
+  hours. ``python -m util.sim_reports.validation_accuracy table RECORD`` reads the record
+  and prints one table per camera. A row holds one kind of content: star field, resolved
+  disc, ring, or other. It gives the scene count, the median and worst fused error, and the
+  median error in sigmas. Each statistic is printed beside the number of scenes behind
+  it, because most cameras have only a few scenes. A scene that is expected to fail or
+  that carries a known fused error is listed apart. The tables never compare cameras.
+  The figure is a simulated recovery error. It is stated as accuracy for a class only
+  after the transfer check shows that simulated error predicts real error for that class.
+
   A full-frame scene takes far longer to navigate than a small catalog scene,
   so each class of full-frame scenes has a test module of its own,
   ``test_sim_<class>.py``. These classes are listed in ``OWN_MODULE_CLASSES``
