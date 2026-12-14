@@ -75,7 +75,7 @@ from spindoctor.sim.render.stages import RadianceLayers, RenderGrid, SimFrame
 from spindoctor.sim.scene.declare import declared_value, set_mapping
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, default_body_range_km, value_or
 from spindoctor.sim.scene.truth import Scene
-from spindoctor.sim.scene.truth_body import LitBody
+from spindoctor.sim.scene.truth_body import DEFAULT_NORMAL_ALBEDO, LitBody
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.seeds import derive_effect_seed
@@ -503,7 +503,8 @@ def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
             shape = Spheroid(
                 equatorial_radius=grid.to_render(semi_b), polar_radius=grid.to_render(semi_a)
             )
-            return RingPlanet(name=name, shape=shape)
+            albedo = float(value_or(body.normal_albedo, DEFAULT_NORMAL_ALBEDO))
+            return RingPlanet(name=name, shape=shape, albedo=albedo)
     raise AssertionError(f'the scene rules require the ring planet {name!r} as a body')
 
 

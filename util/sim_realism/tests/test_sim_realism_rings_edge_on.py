@@ -291,11 +291,22 @@ def test_build_scene_leaves_the_filter_out_when_it_is_unknown() -> None:
     assert 'detector' not in build_scene(frame)
 
 
-def test_build_scene_draws_saturn_only_when_it_is_in_view() -> None:
-    """Saturn's disc is drawn for a center near the frame and not for a far one."""
+def test_build_scene_always_draws_saturn_at_the_ring_center() -> None:
+    """Saturn lights the rings, so the scene has it at the ring center, in view or not."""
     near = build_scene(_frame(saturn_uv=(-500.0, -2200.0), radius_in_frame_km=(60000.0, 88000.0)))
     far = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
-    assert [len(near['bodies']), len(far['bodies'])] == [1, 0]
+    for scene in (near, far):
+        body = scene['bodies'][0]
+        geometry = scene['ring_system']['geometry']
+        assert body['name'] == 'SATURN'
+        assert (body['center_v'], body['center_u']) == (geometry['center_v'], geometry['center_u'])
+        assert scene['ring_system']['planet'] == 'SATURN'
+
+
+def test_build_scene_gives_saturn_its_published_geometric_albedo() -> None:
+    """Saturn's normal albedo is the NASA fact sheet's geometric albedo, 0.499."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
+    assert scene['bodies'][0]['normal_albedo'] == 0.499
 
 
 def test_build_scene_keeps_a_near_ring_center() -> None:

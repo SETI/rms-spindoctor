@@ -18,6 +18,7 @@ from spindoctor.sim.render.rings.shadows import (
     planet_shadow_function,
     planet_shadow_lit_fraction,
     ring_frame,
+    ring_lit_share,
     ring_sun,
     spheroid_sky_points,
     sun_direction,
@@ -25,8 +26,10 @@ from spindoctor.sim.render.rings.shadows import (
 )
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
+    ring_plane_from_sky,
     ring_sight_rays,
 )
+from spindoctor.support.types import NDArrayFloatType
 
 # Saturn's equatorial and polar radii, in km.
 _SATURN_RE = 60268.0
@@ -184,7 +187,9 @@ def test_sun_behind_the_observer_stands_at_the_opening_angle_off_the_optical_axi
 
 def _band_planet() -> tuple[RingPlanet, dict[str, float]]:
     """A ringlet from 30 to 34 px of optical depth 0.5 around a 20 px sphere."""
-    return RingPlanet(name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0)), {
+    return RingPlanet(
+        name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=0.0
+    ), {
         'inner': 30.0,
         'outer': 34.0,
         'tau': 0.5,
@@ -443,3 +448,71 @@ def test_sun_in_the_plane_is_exact_for_face_on_and_tilted_rings(opening: float) 
     frame = ring_frame(RingProjection(opening, 0.0))
     sun = ring_sun(sun_direction(illumination_angle_deg=90.0, phase_angle_deg=90.0), frame)
     assert sun.z == 0.0
+
+
+class _StepField:
+    """A ring whose optical depth is 1 where the plane coordinate y is at least ``edge``."""
+
+    def __init__(self, edge: float) -> None:
+        self.edge = edge
+
+    def tau(self, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """Return the optical depth at ring-plane points."""
+        return np.where(r * np.sin(lam) >= self.edge, 1.0, 0.0)
+
+
+def test_ring_lit_share_keeps_all_the_ring_light_when_the_ring_lies_in_the_lit_half() -> None:
+    """A pixel whose ring material all lies outside the shadow is not dimmed again.
+
+    The Sun is in the ring plane along the node, so the shadow behind the planet ends at
+    y = 6, and the ring begins at that same line.  The pixel the line crosses is half in
+    shadow, but its ring material is all lit, so the product of the two coverages (one half
+    again) would dim it wrongly.
+    """
+    view = RingProjection(90.0, 0.0)
+    sun = RingSun(x=1.0, y=0.0, z=0.0)
+    planet = Spheroid(equatorial_radius=6.0, polar_radius=6.0)
+    dv, du = np.mgrid[-12:13, -12:13].astype(np.float64)
+    r, lam, _x, _y = ring_plane_from_sky(dv, du, projection=view)
+    lit = planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet)
+    share = ring_lit_share(
+        lit,
+        np.ones(lit.shape, dtype=np.bool_),
+        field=_StepField(6.0),  # type: ignore[arg-type]
+        center_v=12.5,
+        center_u=12.5,
+        projection=view,
+        sun=sun,
+        planet=planet,
+        mu=1.0,
+        mu0=0.5,
+        face_lit=True,
+    )
+    behind_planet = r * np.cos(lam) < -2.0
+    crossing = np.argmin(np.abs(r * np.sin(lam) - 6.0) + 10.0 * ~behind_planet)
+    assert 0.0 < lit.flat[crossing] < 0.9
+    assert share.flat[crossing] == pytest.approx(1.0, abs=1e-12)
+
+
+def test_ring_lit_share_leaves_a_uniform_pixel_at_its_lit_fraction() -> None:
+    """A pixel that ring material covers evenly keeps the shadow's own lit fraction."""
+    view = RingProjection(90.0, 0.0)
+    sun = RingSun(x=1.0, y=0.0, z=0.0)
+    planet = Spheroid(equatorial_radius=6.0, polar_radius=6.0)
+    dv, du = np.mgrid[-12:13, -12:13].astype(np.float64)
+    r, lam, _x, _y = ring_plane_from_sky(dv, du, projection=view)
+    lit = planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet)
+    share = ring_lit_share(
+        lit,
+        np.ones(lit.shape, dtype=np.bool_),
+        field=_StepField(-100.0),  # type: ignore[arg-type]
+        center_v=12.5,
+        center_u=12.5,
+        projection=view,
+        sun=sun,
+        planet=planet,
+        mu=1.0,
+        mu0=0.5,
+        face_lit=True,
+    )
+    assert share.tolist() == lit.tolist()

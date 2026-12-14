@@ -50,6 +50,7 @@ import numpy as np
 
 from spindoctor.sim.render.rings.clutter import propeller_tau_factor
 from spindoctor.sim.render.rings.footprint import PlacedFeature
+from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import (
     feature_boundaries,
     feature_breakpoint_radii,
@@ -58,7 +59,13 @@ from spindoctor.sim.render.rings.profiles import (
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_ring import RingMoonlet
 from spindoctor.sim.shared.lighting import illumination_vector
-from spindoctor.sim.shared.ring_projection import RingProjection, ring_sight_rays, ring_view_axes
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
+    ring_plane_from_sky,
+    ring_sight_rays,
+    ring_view_axes,
+)
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -73,6 +80,7 @@ __all__ = [
     'planet_shadow_function',
     'planet_shadow_lit_fraction',
     'ring_frame',
+    'ring_lit_share',
     'ring_plane_crossing',
     'ring_sun',
     'spheroid_sky_points',
@@ -88,6 +96,10 @@ Vec3 = tuple[float, float, float]
 # batch holds one radius per boundary per pixel, so a batch of this size keeps the
 # temporaries near 30 MB for a ring system of 500 boundaries.
 _FOOTPRINT_BATCH = 8192
+# The sub-pixel samples along each side of a pixel that the shadow and the ring emission are
+# integrated over together, and the pixels integrated at a time.
+_SHARE_SAMPLES = 8
+_SHARE_BATCH = 2048
 
 
 def _dot(a: Vec3, b: Vec3) -> float:
@@ -280,10 +292,14 @@ class RingPlanet:
     Parameters:
         name: The planet's upper-cased body name.
         shape: The planet's radii, in render-grid units.
+        albedo: The planet's normal albedo: its I/F when lit and viewed head-on at zero
+            phase.  The light it reflects onto the rings follows a Lambert law of this
+            albedo (see :mod:`spindoctor.sim.render.rings.planetshine`).
     """
 
     name: str
     shape: Spheroid
+    albedo: float
 
 
 def planet_shadow_function(
@@ -704,3 +720,72 @@ class RingShadowCaster:
         across_u = side_radius(dv, du + half) - side_radius(dv, du - half)
         length: NDArrayFloatType = stable_hypot(across_v, across_u)
         return length
+
+
+def ring_lit_share(
+    lit_fraction: NDArrayFloatType,
+    emitting: NDArrayBoolType,
+    *,
+    field: RingTauField,
+    center_v: float,
+    center_u: float,
+    projection: RingProjection,
+    sun: RingSun,
+    planet: Spheroid,
+    mu: float | NDArrayFloatType,
+    mu0: float,
+    face_lit: bool,
+) -> NDArrayFloatType:
+    """Return the share of each pixel's ring light that the planet's shadow leaves.
+
+    The pixel's shadow coverage and its ring coverage are not independent where the
+    shadow's edge and a ring edge cross the same pixel, so the product of the two shares
+    dims a pixel whose ring material all lies in the lit part.  A pixel that the shadow's
+    edge cuts is sampled on a grid of :data:`_SHARE_SAMPLES` points on a side.  Each sample
+    weighs by the light that the ring's optical depth there emits (the single-scattering
+    factor), and counts as lit outside the shadow.  The share is the weighted lit sum over
+    the weight.  A pixel whose samples all emit alike, or none of which emits, keeps the
+    shadow's own lit fraction.
+
+    Parameters:
+        lit_fraction: The fraction of each pixel outside the planet's shadow, from
+            :func:`planet_shadow_lit_fraction`.
+        emitting: Which pixels carry ring light.
+        field: The ring system's optical depth.
+        center_v: The ring center's v on the render grid.
+        center_u: The ring center's u on the render grid.
+        projection: The view on the render grid.
+        sun: The Sun's direction in the ring frame.
+        planet: The planet, in render-grid units.
+        mu: The viewing cosine, one value or one per pixel.
+        mu0: The sine of the Sun's elevation, the cosine that the light takes.
+        face_lit: Whether the observer sees the face that the Sun lights.
+
+    Returns:
+        The multiplier of each pixel's ring light.
+    """
+    share = lit_fraction.copy()
+    cut = np.argwhere(emitting & (lit_fraction > 0.0) & (lit_fraction < 1.0))
+    if cut.size == 0:
+        return share
+    side = (np.arange(_SHARE_SAMPLES) + 0.5) / _SHARE_SAMPLES - 0.5
+    offset_v, offset_u = (a.ravel() for a in np.meshgrid(side, side, indexing='ij'))
+    for start in range(0, cut.shape[0], _SHARE_BATCH):
+        rows = cut[start : start + _SHARE_BATCH]
+        dv = rows[:, :1] + PIXEL_CENTER_TO_CORNER_PX - center_v + offset_v
+        du = rows[:, 1:] + PIXEL_CENTER_TO_CORNER_PX - center_u + offset_u
+        r, lam, _x, _y = ring_plane_from_sky(dv, du, projection=projection)
+        tau = field.tau(r.ravel(), lam.ravel()).reshape(r.shape)
+        view = mu[rows[:, 0], rows[:, 1]][:, np.newaxis] if isinstance(mu, np.ndarray) else mu
+        weight = ring_reflection_factor(tau, np.broadcast_to(view, tau.shape), mu0, lit=face_lit)
+        with np.errstate(invalid='ignore'):
+            outside = planet_shadow_function(r, lam, sun=sun, planet=planet) >= 0.0
+        total = weight.sum(axis=1)
+        spread = weight.max(axis=1) - weight.min(axis=1)
+        varies = (total > 0.0) & (spread > 1e-3 * weight.max(axis=1))
+        weighted = np.divide(
+            (weight * outside).sum(axis=1), total, out=np.zeros_like(total), where=total > 0.0
+        )
+        keep = rows[varies]
+        share[keep[:, 0], keep[:, 1]] = weighted[varies]
+    return share

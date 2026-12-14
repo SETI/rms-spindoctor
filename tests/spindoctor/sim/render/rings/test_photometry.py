@@ -8,6 +8,7 @@ import pytest
 from spindoctor.sim.render.rings.photometry import (
     ring_reflection_factor,
     ring_reflection_mean,
+    ring_scattering_factor,
     ring_transmission_mean,
 )
 from spindoctor.support.types import NDArrayFloatType
@@ -102,3 +103,22 @@ def test_a_per_point_viewing_cosine_gives_each_stretch_its_own_mean(lit: bool) -
         for lo, hi, m in zip(tau_lo, tau_hi, _POINT_MU, strict=True)
     ]
     np.testing.assert_allclose(per_point, one_at_a_time, rtol=1e-12, atol=0.0)
+
+
+@pytest.mark.parametrize(
+    ('mu', 'mu0', 'lit'),
+    [(0.5, 0.3, True), (0.5, 0.3, False), (0.4, 0.4, False), (0.2, 0.9, True)],
+    ids=['lit', 'unlit', 'unlit-equal-cosines', 'lit-steep-light'],
+)
+def test_scattering_factor_matches_the_scalar_form(mu: float, mu0: float, lit: bool) -> None:
+    """The per-point form gives the closed form of a single light direction."""
+    tau = np.array([0.0, 0.05, 0.7, 4.0])
+    each = ring_scattering_factor(tau, mu, np.full(4, mu0), np.full(4, lit))
+    assert each == pytest.approx(ring_reflection_factor(tau, mu, mu0, lit=lit), rel=1e-12)
+
+
+def test_scattering_factor_is_zero_for_light_in_the_ring_plane() -> None:
+    """Light at zero elevation contributes zero, on either face."""
+    tau = np.array([0.5, 0.5])
+    factor = ring_scattering_factor(tau, 0.4, np.zeros(2), np.array([True, False]))
+    assert factor.tolist() == [0.0, 0.0]

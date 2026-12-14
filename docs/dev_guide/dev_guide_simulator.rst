@@ -4554,6 +4554,30 @@ the rings' emitted intensity by the lit fraction of each pixel and leaves the
 transmission as it is, so the rings hide the scene behind them as much inside
 the shadow as outside it.
 
+A pixel that the shadow's edge cuts gets the share of its ring light that lies outside the
+shadow. The renderer samples the pixel on an 8 by 8 grid and weighs each sample by the light
+that the ring's optical depth there emits. It takes the weighted sum of the samples outside
+the shadow over the weight. The product of the pixel's shadow coverage and its ring coverage
+would dim a pixel again where a ring edge and the shadow's edge run nearly parallel and all of
+the pixel's ring material lies in the lit part. A pixel whose samples all emit alike keeps the
+shadow's own lit fraction.
+
+The planet also lights the rings, whatever its position. The planet is a Lambert sphere of
+the normal albedo of its body, with the I/F that a body drawn with that albedo has head-on at
+zero phase. A ring point sees its disc, which is half above the ring plane and half below it.
+The renderer divides the disc into 48 elements of equal solid angle. The ray from the ring
+point through an element meets the sphere at a point whose incidence from the Sun gives the
+element's I/F. The element lights the ring like a Sun of strength ``I/F * dOmega / pi`` in
+the element's direction. The ring answers with the single-scattering forms of the Sun's
+light, reflected where the observer sees the face that the element lights and diffusely
+transmitted where the observer sees the other face. The phase function is the first feature's
+of the ring plane, evaluated at the angle between each element and the observer. The
+planet's light adds to the shadowed sunlight, so the face that the Sun does not light and the
+rings beside the planet's shadow gain it. A point in the planet's shadow does not, because no
+sunlit part of a sphere is in view from it. The rings' shadow on the planet and the light that
+the rings scatter back to the planet are left out. A body's own photometric law does not
+enter, and the surface is Lambert.
+
 The rings' shadow on the planet follows the ray from each visible surface point
 toward the Sun. A point on the far side of the ring plane from the Sun keeps
 ``exp(-tau / mu0)`` of its light, where ``tau`` is the optical depth where the

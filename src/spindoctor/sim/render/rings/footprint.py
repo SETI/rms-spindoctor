@@ -79,6 +79,7 @@ __all__ = [
     'SlopeMap',
     'SlopedSplit',
     'accumulate_feature',
+    'feature_phase',
     'integrate_footprints',
     'integrate_linear_pixels',
     'split_sloped_pixels',
@@ -185,6 +186,28 @@ class RingPhotometry:
         return self.mu
 
 
+def feature_phase(feature: RingFeatureEntry, phase_angle: float) -> float:
+    """Return a feature's phase function at a phase angle.
+
+    A feature that states ``phase_g`` scatters as Henyey-Greenstein.  One that leaves it
+    out and is dusty scatters by the G ring's three terms (Hedman and Stark 2015).  Any
+    other scatters as the main rings do, by the power law of Poulet et al. (2000).
+
+    Parameters:
+        feature: The ring feature.
+        phase_angle: The phase angle in radians.
+
+    Returns:
+        The phase function, with a mean of 1 over the sphere.
+    """
+    phase_g = feature.phase_g
+    if phase_g is not None:
+        return henyey_greenstein_phase(float(phase_g), phase_angle)
+    if bool(declared_value(feature, 'dusty')):
+        return multi_term_phase(G_RING_PHASE_TERMS, phase_angle)
+    return power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, phase_angle)
+
+
 def accumulate_feature(
     item: PlacedFeature,
     contribution: NDArrayFloatType,
@@ -219,16 +242,7 @@ def accumulate_feature(
     tau[sel] += contribution
     feature = item.feature
     albedo = float(declared_value(feature, 'albedo'))
-    # A feature that states ``phase_g`` scatters as Henyey-Greenstein.  One that leaves it
-    # out and is dusty scatters by the G ring's three terms (Hedman and Stark 2015).  Any
-    # other scatters as the main rings do, by the power law of Poulet et al. (2000).
-    phase_g = feature.phase_g
-    if phase_g is not None:
-        phase = henyey_greenstein_phase(float(phase_g), phase_angle)
-    elif bool(declared_value(feature, 'dusty')):
-        phase = multi_term_phase(G_RING_PHASE_TERMS, phase_angle)
-    else:
-        phase = power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, phase_angle)
+    phase = feature_phase(feature, phase_angle)
     ap = albedo / 4.0 * phase
     positive = np.clip(contribution, 0.0, None)
     ap_weight[sel] += positive

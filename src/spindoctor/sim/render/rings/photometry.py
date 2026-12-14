@@ -28,11 +28,12 @@ the limit at each point where ``mu`` comes within the tolerance of ``mu0``.
 import numpy as np
 
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'ring_reflection_factor',
     'ring_reflection_mean',
+    'ring_scattering_factor',
     'ring_transmission_mean',
 ]
 
@@ -102,6 +103,44 @@ def ring_reflection_factor(
     factor -= behind
     factor *= mu0 / (mu0 - mu)
     return ufunc_result(factor)
+
+
+def ring_scattering_factor(
+    tau: NDArrayFloatType,
+    mu: float | NDArrayFloatType,
+    mu0: NDArrayFloatType,
+    lit: NDArrayBoolType,
+) -> NDArrayFloatType:
+    """The single-scattering factor where each point has its own light direction and face.
+
+    This is the form of :func:`ring_reflection_factor` for light that comes from many
+    directions at once, as the light of an extended source does.  Each point has its own
+    ``mu0`` and its own lit or unlit face.  The factor is built in plain expressions,
+    since the points are few against a whole render grid.
+
+    Parameters:
+        tau: Normal optical depth per point (non-negative).
+        mu: The viewing cosine, nonzero: one value, or one per point.
+        mu0: The light's cosine from the ring pole per point, positive.
+        lit: Whether the observer sees the face that the light reaches, per point.
+
+    Returns:
+        The geometric factor per point.
+    """
+    # Light in the ring plane (mu0 of 0) contributes zero.
+    grazing = mu0 <= 0.0
+    mu0 = np.where(grazing, 1.0, mu0)
+    lit_form = mu0 / (mu0 + mu) * (1.0 - np.exp(-tau * (1.0 / mu0 + 1.0 / mu)))
+    gap = mu0 - mu
+    match = np.abs(gap) < _UNLIT_MU_MATCH_TOL
+    scaled = tau / mu
+    unlit_form = np.where(
+        match,
+        scaled * np.exp(-scaled),
+        (np.exp(-tau / mu0) - np.exp(-scaled)) * (mu0 / np.where(match, 1.0, gap)),
+    )
+    result: NDArrayFloatType = np.where(grazing, 0.0, np.where(lit, lit_form, unlit_form))
+    return result
 
 
 def _unlit_factor_per_point(

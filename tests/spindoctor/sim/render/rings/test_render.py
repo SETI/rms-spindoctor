@@ -753,7 +753,9 @@ def _edge_on_planet_maps() -> render_module.RingSystemMaps:
         node_deg=0.0,
         illumination_angle_deg=0.0,
         phase_angle_deg=30.0,
-        planet=RingPlanet(name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0)),
+        planet=RingPlanet(
+            name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=0.0
+        ),
     )
 
 
@@ -788,7 +790,7 @@ def _shadow_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
 
 
 _SHADOW_PLANET = RingPlanet(
-    name='SATURN', shape=Spheroid(equatorial_radius=12.0, polar_radius=11.0)
+    name='SATURN', shape=Spheroid(equatorial_radius=12.0, polar_radius=11.0), albedo=0.0
 )
 
 

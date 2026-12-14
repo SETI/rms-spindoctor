@@ -58,7 +58,15 @@ from util.sim_realism.sim_realism_report import require_code_provenance
 from spindoctor.obs.obs_inst_cassini_iss import ObsCassiniISS
 from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
+from spindoctor.sim.render.rings.shadows import (
+    Spheroid,
+    planet_shadow_function,
+    ring_frame,
+    ring_sun,
+    sun_direction,
+    sun_for_ring_elevation,
+)
+from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -113,17 +121,21 @@ _MIN_BIN_WIDTH_PX = 8
 
 # The ring-plane radii, in km, at which a frame's predicted line is sampled.
 _RADIUS_SCAN_KM = (60000.0, 141000.0, 200)
-# The exposure multipliers that a twin is rendered at, the largest first.  A calibrated
+# The exposure multipliers that a twin is rendered at, the smallest first.  A calibrated
 # frame is quantized to whole detector counts, and one count is a large step of I/F at
 # a short exposure.  A line fainter than half a count renders as the sky floor, so the
 # twin is rendered at the longest exposure that does not clip the line.  I/F does not
-# depend on the exposure.  A render whose brightest value is shared by this many pixels
-# is clipped.
-_EXPOSURE_SCALES = (4096.0, 512.0, 64.0, 8.0, 1.0)
-_CLIP_TIES = 8
+# depend on the exposure, so a render whose brightest value falls below this fraction of
+# the brightest value of a shorter exposure is clipped by the detector's full well.
+_EXPOSURE_SCALES = (1.0, 8.0, 64.0, 512.0, 4096.0)
+_CLIPPED_FRACTION = 0.8
 # Saturn's equatorial and polar radii, in km, for a frame that has the planet in view.
 _SATURN_EQUATORIAL_KM = 60268.0
 _SATURN_POLAR_KM = 54364.0
+# Saturn's geometric albedo, 0.499, from the NASA Planetary Fact Sheet (D. R. Williams,
+# https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html).  A disc that is flat at
+# zero phase has a normal albedo equal to its geometric albedo.
+_SATURN_GEOMETRIC_ALBEDO = 0.499
 
 # The calibrated release that the frames are read from.  The holdings carry three
 # calibrations of each frame.  They differ by several percent in I/F.
@@ -604,6 +616,42 @@ def read_real_frame(frame_id: str) -> RealFrame:
     )
 
 
+def _sun_clear_of_shadow(
+    frame: RealFrame, illumination: float, phase: float, *, longitude: float
+) -> float:
+    """Return the Sun's illumination angle that leaves the line outside Saturn's shadow.
+
+    A Sun at an elevation and a phase angle has two directions, mirror images about the
+    observer's plane.  They put the Sun at different ring longitudes, so Saturn's shadow
+    lies in different places.  The real frames show the line lit, so the direction that
+    keeps the line's ring-plane points out of the shadow is the real one.  When both
+    directions keep the line lit, or both put it in shadow, the direction of
+    :func:`sun_for_ring_elevation` stays.
+
+    Parameters:
+        frame: The real frame.
+        illumination: The illumination angle of :func:`sun_for_ring_elevation`, in degrees.
+        phase: The phase angle that function returned, in degrees.
+        longitude: The ring longitude of the line's points, 0 or pi.
+
+    Returns:
+        The illumination angle, in degrees.
+    """
+    view = RingProjection(frame.obs_elev_deg, frame.node_deg)
+    shape = Spheroid(equatorial_radius=_SATURN_EQUATORIAL_KM, polar_radius=_SATURN_POLAR_KM)
+    low, high = frame.radius_in_frame_km
+    radii = np.linspace(max(low, _SATURN_EQUATORIAL_KM), max(high, _SATURN_EQUATORIAL_KM), 40)
+    mirror = (-illumination - 2.0 * frame.node_deg) % 360.0
+    for angle in (illumination, mirror):
+        sun = ring_sun(
+            sun_direction(illumination_angle_deg=angle, phase_angle_deg=phase), ring_frame(view)
+        )
+        field = planet_shadow_function(radii, np.full_like(radii, longitude), sun=sun, planet=shape)
+        if bool(np.all(field >= 0.0)):
+            return angle
+    return illumination
+
+
 def build_scene(frame: RealFrame) -> dict[str, Any]:
     """Build the scene that matches a real frame's camera, geometry, and rings.
 
@@ -611,9 +659,10 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
     opening angle, Sun elevation and phase angle, and the catalog rings that the
     predicted line crosses.  An orbit's ``a_px`` is the ring's inner edge.  Its
     ``width_px`` runs outward from there.  The detector's filter is the frame's own.  The
-    camera's catalog gives the scene's signal scale for that filter.  Saturn is drawn
-    when its disc reaches into the frame, and the ring center is then Saturn's.  Otherwise
-    the ring center is placed so that the middle of the real line has the right radius,
+    camera's catalog gives the scene's signal scale for that filter.  Saturn is
+    always drawn, with its published geometric albedo, because it lights the rings and its
+    shadow falls on them.  The ring center is Saturn's when its disc reaches into the frame.
+    Otherwise the ring center is placed so that the middle of the real line has the right radius,
     because Saturn's pixel is not reliable far outside the frame.  The scene's pointing
     is the prediction.  The F ring is dusty and has the thickness
     :data:`F_RING_THICKNESS_KM`.  Every other ring leaves its thickness unset and takes
@@ -650,6 +699,14 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
         sign = 1.0 if toward_larger > 0 else -1.0
         center_u = anchor_u - sign * anchor_km / kpp * t[0]
         center_v = anchor_v - sign * anchor_km / kpp * t[1]
+    mid_s = 0.5 * (frame.line.s_range[0] + frame.line.s_range[1])
+    direction = frame.line.direction_uv
+    along = (frame.line.center_uv[0] + mid_s * direction[0] - center_u) * direction[0] + (
+        frame.line.center_uv[1] + mid_s * direction[1] - center_v
+    ) * direction[1]
+    illumination = _sun_clear_of_shadow(
+        frame, illumination, phase, longitude=0.0 if along > 0.0 else math.pi
+    )
     low, high = frame.radius_in_frame_km
     features = []
     for name, (center_km, width_km, tau) in RING_CATALOG.items():
@@ -683,22 +740,23 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
         },
         'features': features,
     }
-    bodies: list[dict[str, Any]] = []
-    if saturn_in_view:
-        rings['planet'] = 'SATURN'
-        bodies.append(
-            {
-                'name': 'SATURN',
-                'center_v': center_v,
-                'center_u': center_u,
-                'semi_a_px': _SATURN_POLAR_KM / kpp,
-                'semi_b_px': _SATURN_EQUATORIAL_KM / kpp,
-                'semi_c_px': _SATURN_EQUATORIAL_KM / kpp,
-                'sub_observer_lat_deg': frame.obs_elev_deg,
-                'rotation_z': (180 - frame.node_deg) % 360,
-                'range_km': frame.range_km,
-            }
-        )
+    # Saturn lights the rings and its shadow falls on them, whether or not its disc reaches
+    # into the frame.
+    rings['planet'] = 'SATURN'
+    bodies: list[dict[str, Any]] = [
+        {
+            'name': 'SATURN',
+            'center_v': center_v,
+            'center_u': center_u,
+            'semi_a_px': _SATURN_POLAR_KM / kpp,
+            'semi_b_px': _SATURN_EQUATORIAL_KM / kpp,
+            'semi_c_px': _SATURN_EQUATORIAL_KM / kpp,
+            'sub_observer_lat_deg': frame.obs_elev_deg,
+            'rotation_z': (180 - frame.node_deg) % 360,
+            'range_km': frame.range_km,
+            'normal_albedo': _SATURN_GEOMETRIC_ALBEDO,
+        }
+    ]
     scene: dict[str, Any] = {
         'schema_version': 2,
         'scene_name': f'rings_edge_on_{frame.frame_id.lower()}',
@@ -754,7 +812,7 @@ def _finite(value: Any) -> Any:
 
 
 def render_resolved(scene: dict[str, Any]) -> tuple[NDArrayFloatType, float]:
-    """Render a scene at the longest exposure that does not clip its brightest pixels.
+    """Render a scene at the longest exposure that does not clip its line.
 
     The detector quantizes to whole counts.  At the exposure of a bright frame one count
     can exceed the I/F of a faint ring line, which then renders as the sky floor.  The
@@ -767,16 +825,20 @@ def render_resolved(scene: dict[str, Any]) -> tuple[NDArrayFloatType, float]:
     Returns:
         The rendered I/F image and the factor that the exposure was multiplied by.
     """
-    image = np.empty((0, 0))
-    scale = 1.0
+    best = np.empty((0, 0))
+    best_scale = 1.0
+    brightest = 0.0
     for scale in _EXPOSURE_SCALES:
         longer = dict(scene)
         longer['exposure_sec'] = float(scene['exposure_sec']) * scale
         rendered, _meta = render_scene(longer)
         image = np.asarray(rendered, float)
-        if int(np.count_nonzero(image >= image.max())) < _CLIP_TIES:
+        top = float(image.max())
+        if top < _CLIPPED_FRACTION * brightest:
             break
-    return image, scale
+        best, best_scale = image, scale
+        brightest = max(brightest, top)
+    return best, best_scale
 
 
 def measure_frame(frame_id: str) -> dict[str, Any]:

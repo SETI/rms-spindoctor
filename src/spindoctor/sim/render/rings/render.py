@@ -141,6 +141,7 @@ from spindoctor.sim.render.rings.placement import (
     ring_shadow_caster,
 )
 from spindoctor.sim.render.rings.planes import plane_groups, ring_thickness_inclinations
+from spindoctor.sim.render.rings.planetshine import planetshine_intensity
 from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
     feature_boundaries,
@@ -152,8 +153,10 @@ from spindoctor.sim.render.rings.shadows import (
     RingPlanet,
     RingShadowCaster,
     RingSun,
+    RingTauField,
     planet_shadow_lit_fraction,
     ring_frame,
+    ring_lit_share,
     ring_sun,
     sun_direction,
 )
@@ -707,14 +710,35 @@ def _render_plane(
         transmission.flat[pixels] = pixel_transmission
         mask.flat[pixels] = pixel_mask
 
+    # The light that the planet reflects onto the rings, which the planet's shadow does not
+    # take away.
+    planetshine: NDArrayFloatType | None = None
+    if planet is not None and planet.albedo > 0.0:
+        planetshine = planetshine_intensity(
+            tau_map,
+            transmission,
+            r=r,
+            lam=lam,
+            mu=view_mu,
+            inclination=inclination,
+            sun=sun,
+            frame=ring_frame(projection),
+            planet=planet,
+            features=features,
+            observer_elevation_sign=math.copysign(1.0, b_obs),
+        )
+
     # Azimuthal structure (modulation, seeded spokes)
     # is albedo/illumination structure: it scales the emitted intensity and
     # leaves the optical depth -- and so the transmission -- untouched.
     azimuthal = ring_system.azimuthal
     if azimuthal is not None:
-        intensity *= azimuthal_intensity_factor(
+        azimuthal_factor = azimuthal_intensity_factor(
             azimuthal, r=r, lam=lam, grid=grid, spokes_seed=spokes_seed
         )
+        intensity *= azimuthal_factor
+        if planetshine is not None:
+            planetshine *= azimuthal_factor
 
     # Moonlet discs: opaque point-like bodies at the ring's depth.  Each
     # disc replaces the ring emission with its own, extinguishes the
@@ -744,7 +768,21 @@ def _render_plane(
     # The planet's shadow takes the sunlight from the rings and the moonlets in it,
     # and leaves their optical depth, and so the transmission, as it is.
     if planet is not None:
-        intensity *= planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet.shape)
+        intensity *= ring_lit_share(
+            planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet.shape),
+            intensity > 0.0,
+            field=RingTauField(tuple(placed), tuple(moonlets), grid, epoch, time),
+            center_v=center_v,
+            center_u=center_u,
+            projection=projection,
+            sun=sun,
+            planet=planet.shape,
+            mu=view_mu,
+            mu0=mu0,
+            face_lit=lit,
+        )
+        if planetshine is not None:
+            intensity += planetshine
 
     depth_km: NDArrayFloatType | None = None
     if range_km is not None:

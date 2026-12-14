@@ -1,0 +1,172 @@
+"""The light that the planet reflects onto its rings."""
+
+import numpy as np
+import pytest
+from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block, typed_ring_system
+
+from spindoctor.sim.render.rings.planetshine import planetshine_intensity
+from spindoctor.sim.render.rings.shadows import (
+    RingFrame,
+    RingPlanet,
+    RingSun,
+    Spheroid,
+)
+from spindoctor.sim.scene.truth_ring import RingFeatureEntry
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+
+_RADIUS = 1.0
+_FRAME = RingFrame(node_axis=(1.0, 0.0, 0.0), plane_axis=(0.0, 1.0, 0.0), pole=(0.0, 0.0, 1.0))
+_PLANET = RingPlanet(
+    name='P', shape=Spheroid(equatorial_radius=_RADIUS, polar_radius=_RADIUS), albedo=0.6
+)
+_RING_ALBEDO = 0.5
+
+
+def _feature() -> RingFeatureEntry:
+    """A ringlet that scatters isotropically, with the ring albedo."""
+    block = ring_system_block(
+        0.0,
+        0.0,
+        [
+            {
+                'kind': 'ringlet',
+                'tau': 1.0,
+                'width_px': 4.0,
+                'albedo': _RING_ALBEDO,
+                'phase_g': 0.0,
+                'orbit': {
+                    'a_px': 30.0,
+                    'ae_px': 0.0,
+                    'long_peri_deg': 0.0,
+                    'rate_peri_deg_per_day': 0.0,
+                },
+            }
+        ],
+    )
+    features = typed_ring_system(block).features
+    assert features is not None
+    return features[0]
+
+
+def _intensity(
+    radius: float, sun: RingSun, *, tau: float = 50.0, inclination: float = 0.3
+) -> float:
+    """The planetshine on one thick ring point at ``radius`` along the node, seen face-on."""
+    return float(
+        planetshine_intensity(
+            np.array([[tau]]),
+            np.array([[np.exp(-tau)]]),
+            r=np.array([[radius]]),
+            lam=np.array([[0.0]]),
+            mu=1.0,
+            inclination=inclination,
+            sun=sun,
+            frame=_FRAME,
+            planet=_PLANET,
+            features=[_feature()],
+            observer_elevation_sign=1.0,
+        )[0, 0]
+    )
+
+
+def test_a_distant_planet_lights_a_thick_ring_by_its_solid_angle() -> None:
+    """A planet far off is a small disc whose mean I/F is 2/3 of its normal albedo.
+
+    A Lambert sphere seen at zero phase averages 2/3 of its normal albedo over its disc.
+
+    The ring is thick, so only the lit face emits, and the plane is drawn at the elevation
+    0.3, above every element's elevation, so the factor is ``0.3 / (0.3 + 1)``.  The
+    intensity is the ring's ``A / 4`` times the disc's solid angle over pi, times the disc's
+    mean I/F, times that factor.
+    """
+    radius = 50.0
+    expected = _RING_ALBEDO / 4.0 * (_RADIUS / radius) ** 2 * 0.6 * (2.0 / 3.0) * 0.3 / 1.3
+    assert _intensity(radius, RingSun(x=1.0, y=0.0, z=0.0)) == pytest.approx(expected, rel=0.03)
+
+
+def test_a_planet_with_a_dark_visible_face_gives_zero() -> None:
+    """The ring point sees the planet's night side when the Sun is behind the planet."""
+    assert _intensity(50.0, RingSun(x=-1.0, y=0.0, z=0.0)) == 0.0
+
+
+def test_a_ring_point_inside_the_planet_gets_zero() -> None:
+    """A point inside the planet's radius is not drawn."""
+    assert _intensity(0.5, RingSun(x=1.0, y=0.0, z=0.0)) == 0.0
+
+
+def test_an_empty_point_gets_zero() -> None:
+    """A point without ring material has zero intensity."""
+    assert _intensity(50.0, RingSun(x=1.0, y=0.0, z=0.0), tau=0.0) == 0.0
+
+
+def _scene(albedo: float, *, sun_elevation_deg: float) -> tuple[NDArrayFloatType, NDArrayBoolType]:
+    """Render a thick ring seen from above at B = 60 around a planet.
+
+    Parameters:
+        albedo: The planet's normal albedo.
+        sun_elevation_deg: The Sun's elevation above the ring plane.
+
+    Returns:
+        The intensity and the ring mask.
+    """
+    block = ring_system_block(
+        48.0,
+        48.0,
+        [
+            {
+                'kind': 'ringlet',
+                'tau': 40.0,
+                'width_px': 16.0,
+                'orbit': {
+                    'a_px': 20.0,
+                    'ae_px': 0.0,
+                    'long_peri_deg': 0.0,
+                    'rate_peri_deg_per_day': 0.0,
+                },
+            }
+        ],
+        opening_deg_obs=60.0,
+    )
+    planet = RingPlanet(
+        name='P', shape=Spheroid(equatorial_radius=14.0, polar_radius=14.0), albedo=albedo
+    )
+    maps = render_ring_mapping(
+        (96, 96),
+        block,
+        opening_deg_sun=sun_elevation_deg,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=90.0,
+        phase_angle_deg=60.0,
+        planet=planet,
+    )
+    return maps.intensity, maps.mask
+
+
+def test_a_planet_lights_the_face_that_the_sun_leaves_dark() -> None:
+    """A thick ring seen from the face that the Sun does not light is dark without the planet."""
+    dark, mask = _scene(0.0, sun_elevation_deg=-20.0)
+    lit, _mask = _scene(0.6, sun_elevation_deg=-20.0)
+    assert float(dark[mask].max()) < 1e-12
+    assert float(lit[mask].max()) > 1e-4
+
+
+def test_the_planets_shadow_stays_dark_in_its_own_light() -> None:
+    """A point in the shadow sees only the planet's night side, which is dark.
+
+    The shadow is the set of points from which no sunlit part of the planet is in view, so
+    the planet's light cannot reach a point in it.
+    """
+    dark, mask = _scene(0.0, sun_elevation_deg=20.0)
+    lit, _mask = _scene(0.6, sun_elevation_deg=20.0)
+    shadowed = mask & (dark < 1e-12)
+    assert int(shadowed.sum()) > 0
+    assert float(lit[shadowed].max()) < 1e-9
+
+
+def test_a_planet_lights_the_rings_beside_its_shadow() -> None:
+    """Rings outside the shadow, where the planet's sunlit side is in view, gain its light."""
+    dark, mask = _scene(0.0, sun_elevation_deg=20.0)
+    lit, _mask = _scene(0.6, sun_elevation_deg=20.0)
+    assert float((lit - dark)[mask].max()) > 1e-4
