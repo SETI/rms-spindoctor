@@ -30,10 +30,18 @@ Usage::
 
     python -m util.sim_realism.sim_realism_rings_edge_on [--out RECORD.json]
 
+The program measures the six frames and then the held-out frames that
+:mod:`util.sim_realism.sim_realism_rings_edge_on_heldout` chose from the PDS3 geometry
+tables.  The held-out frames are not the six and lie in other observation sequences.  The
+record's ``band`` is the range of the simulated-to-real ratios of ``Z`` and of the peak over
+the held-out frames that gave a ratio.  The six frames are compared with it and not
+used to set it.
+
 The program writes ``util/sim_realism/realism_results/rings_edge_on.json`` unless
 ``--out`` gives another path.  It reads the calibrated frames from ``PDS3_HOLDINGS_DIR``
-and the SPICE kernels that the navigator uses.  It renders six scenes.  Run it from the
-root of a checkout.
+and the SPICE kernels that the navigator uses.  It renders one scene for each frame.  Run
+it from the root of a checkout.  With ``--table`` it prints the record as the tables of
+the developer guide and measures nothing.
 """
 
 from __future__ import annotations
@@ -54,6 +62,11 @@ from filecache import FCPath
 from oops.backplane import Backplane
 from scipy.ndimage import map_coordinates
 from util.sim_realism.sim_realism_report import require_code_provenance
+from util.sim_realism.sim_realism_rings_edge_on_heldout import (
+    held_out_band,
+    held_out_ids,
+    ratio_tables,
+)
 
 from spindoctor.obs.obs_inst_cassini_iss import ObsCassiniISS
 from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
@@ -921,22 +934,34 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
 
 
 def main() -> None:
-    """Measure the six frames and write the record."""
+    """Measure the six frames and the held-out frames, and write the record."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         '--out', type=Path, default=DEFAULT_RECORD, help='where to write the record'
     )
+    parser.add_argument(
+        '--table', action='store_true', help='print the record as developer-guide tables'
+    )
     args = parser.parse_args()
+    if args.table:
+        print(ratio_tables(json.loads(args.out.read_text())), end='')
+        return
     provenance = require_code_provenance()
-    frames = {}
-    for frame_id in FRAME_IDS:
-        frames[frame_id] = measure_frame(frame_id)
-        print(
-            frame_id,
-            frames[frame_id]['status'],
-            json.dumps(frames[frame_id]['sim_over_real']),
-            flush=True,
-        )
+    sets: dict[str, dict[str, Any]] = {'frames': {}, 'held_out_frames': {}}
+    for key, frame_ids in (('frames', FRAME_IDS), ('held_out_frames', held_out_ids())):
+        for frame_id in frame_ids:
+            try:
+                sets[key][frame_id] = measure_frame(frame_id)
+            except (FileNotFoundError, RuntimeError) as error:
+                # A frame whose product or ring line cannot be read is recorded as such and
+                # is left out of the band.
+                sets[key][frame_id] = {'status': f'not measured: {error}', 'sim_over_real': None}
+            print(
+                frame_id,
+                sets[key][frame_id]['status'],
+                json.dumps(sets[key][frame_id]['sim_over_real']),
+                flush=True,
+            )
     record = {
         'tool': 'util.sim_realism.sim_realism_rings_edge_on',
         'code_commit': provenance.commit,
@@ -945,7 +970,8 @@ def main() -> None:
             'peak': PEAK_WINDOW_PX,
             'wing': WING_PX,
         },
-        'frames': frames,
+        'band': _finite(held_out_band(sets['held_out_frames'])),
+        **sets,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + '\n')
