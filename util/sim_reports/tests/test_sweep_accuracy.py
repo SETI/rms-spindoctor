@@ -259,7 +259,7 @@ def test_measure_draws_refuses_a_checkout_that_changed(monkeypatch: pytest.Monke
 def test_measure_draws_refuses_tracked_contents_that_changed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A tracked file edited in an already dirty checkout makes the record mislabeled."""
+    """A tracked file edited in a dirty checkout makes the record mislabeled."""
     monkeypatch.setattr(sim_sweep_runner, '_navigate_draw', _fake_navigate)
     monkeypatch.setattr(sim_sweep_runner, 'git_state', lambda: ('a', True))
     digests = iter(['one', 'two'])
