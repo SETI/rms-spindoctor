@@ -293,6 +293,16 @@ class GeneralPanel(TopLevelPanel):
         super().show_effective(scene)
         self._show_field_of_view(scene)
 
+    def show_refused(self) -> None:
+        """Show each unset row as a refused scene leaves it, with the field of view cleared.
+
+        A field of view set by the scene stays as it is.  The label and an unset row
+        give up the field of view of the scene as it was before the refusal.
+        """
+        super().show_refused()
+        self.fov_row.show_refused()
+        self.fov_info.setText('')
+
 
 def build_general_panel(
     scene: Callable[[], dict[str, Any]], on_edit: Callable[[BlockPanel], None]
