@@ -238,7 +238,7 @@ def perspective_view(
         reach_px=grid.to_detector(reach),
         offset_px=grid.to_detector(math.hypot(axis_dv, axis_du)),
         focal_px=grid.to_detector(focal_px),
-        supersampling=supersampling_scale(anti_aliasing),
+        supersampling=max(supersampling_scale(anti_aliasing), grid.factor),
     ):
         return None
     return BodyView(focal_px, axis_dv, axis_du)

@@ -183,6 +183,7 @@ def _view_of(
     focal_px: float,
     axis_dv: float = 0.0,
     axis_du: float = 0.0,
+    factor: int = 1,
     **keys: object,
 ) -> BodyView | None:
     """The view :func:`perspective_view` gives a sphere of ``radius_px``."""
@@ -201,7 +202,7 @@ def _view_of(
         focal_px=focal_px,
         axis_dv=axis_dv,
         axis_du=axis_du,
-        grid=RenderGrid((128, 128)),
+        grid=RenderGrid((128, 128), factor),
     )
 
 
@@ -231,6 +232,14 @@ def test_the_cutoff_follows_the_bodys_anti_aliasing() -> None:
     kwargs = {'mode': 'auto', 'focal_px': 16674.0}
     assert _view_of(89.0, **kwargs) is not None  # type: ignore[arg-type]
     assert _view_of(89.0, anti_aliasing=0.0, **kwargs) is None  # type: ignore[arg-type]
+
+
+def test_the_cutoff_follows_the_render_grids_oversampling() -> None:
+    """A body on a finer render grid switches at the gap that grid can resolve."""
+    coarse = _view_of(89.0, mode='auto', focal_px=16674.0, anti_aliasing=0.0)
+    fine = _view_of(356.0, mode='auto', focal_px=66696.0, factor=4)
+    assert coarse is None
+    assert fine is not None
 
 
 def test_a_mesh_body_takes_the_scene_projection() -> None:
