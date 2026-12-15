@@ -389,7 +389,9 @@ def _navigator_ring_system(ring_system: RingSystem) -> IdealizedRingSystem:
     kind's idealized type (kind, shape, catalog orbit, tau, and the declared orbit
     uncertainty), never the photometric truth (albedo, phase_g) or the planted
     ``orbit_error`` -- the navigator knows the error bars, never the drawn error
-    values.
+    values.  An unnamed feature takes its name from its position in the scene's list,
+    so a feature that follows a withheld one gets the name of its scene position here,
+    as a body does.
 
     Parameters:
         ring_system: The typed ``ring_system`` block (renderer input).
@@ -397,14 +399,18 @@ def _navigator_ring_system(ring_system: RingSystem) -> IdealizedRingSystem:
     Returns:
         The block exposed as ``nav_params.ring_system``.
     """
-    features = cast(
-        tuple[IdealizedRingFeatureEntry, ...],
-        tuple(
-            _idealized_part(_IDEALIZED_FEATURE_TYPES[feature.kind], feature)
-            for feature in ring_system.features or ()
-            if feature.navigable is True
-        ),
-    )
+    views: list[IdealizedRingFeatureEntry] = []
+    for index, feature in enumerate(ring_system.features or ()):
+        if feature.navigable is not True:
+            continue
+        view = cast(
+            IdealizedRingFeatureEntry,
+            _idealized_part(_IDEALIZED_FEATURE_TYPES[feature.kind], feature),
+        )
+        if view.name is None and index != len(views):
+            view = dataclasses.replace(view, name=view.name_at(index))
+        views.append(view)
+    features = tuple(views)
     block = {
         item.name: copy.deepcopy(getattr(ring_system, item.name))
         for item in dataclasses.fields(IdealizedRingSystem)
