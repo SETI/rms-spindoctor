@@ -994,7 +994,6 @@ def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> 
                 'node_deg': 25.0,
             },
             'range_km': 300000.0,
-            'km_per_pixel': 500.0,
             'features': [
                 _ringlet(name='A'),
                 _ringlet(navigable=True),
