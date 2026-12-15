@@ -69,6 +69,8 @@ _RING_MIN_WIDTH_PX = 4.0
 # side of the anchor ringlet, along the ring radius, up to the optical depths below.
 _RING_WINDOW_FRACTION = 0.4
 _RING_TAUS = (2.0, 0.8, 0.3)
+# The gap, in pixels, between a ring_plus_body frame's body limb and the nearest ring edge.
+_RING_BODY_CLEARANCE_PX = 10.0
 # The opening angle and the ring longitude of the two ring geometries.  A shallow opening
 # at the ansa turns each edge into a hairpin.  A steep opening at the end of the minor axis
 # leaves each edge nearly straight.
@@ -354,7 +356,14 @@ def ring_scene(
         dvs, dus = ring_sky_from_plane(radii, lam, projection=view)
         dv_out, du_out = float(dvs[1] - dvs[0]), float(dus[1] - dus[0])
         step = math.hypot(dv_out, du_out)
-        offset = 150.0 * min(size_vu) / _DEFAULT_SCENE_SIZE
+        # The innermost selected edge lies this far inward of the anchor point, on the sky.
+        inner_reach_px = (radius_km - min(ringlet.inner_km for ringlet in near)) / km_per_px * step
+        # The rings keep clear of the body: the compositor refuses a ring system that
+        # overlaps a body that lacks a range.
+        offset = max(
+            150.0 * min(size_vu) / _DEFAULT_SCENE_SIZE,
+            max(40.0, float(diameter_px)) / 2.0 + inner_reach_px + _RING_BODY_CLEARANCE_PX,
+        )
         point = (
             frame_center[0] + offset * dv_out / step,
             frame_center[1] + offset * du_out / step,

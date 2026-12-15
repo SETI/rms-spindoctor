@@ -28,6 +28,7 @@ from util.sim_realism.sim_realism_scenes import (
 from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.bodies.photometry import shade_surface
+from spindoctor.sim.render.driver import render_scene
 
 _SIZE = 100
 _CENTER = 50.0
@@ -195,3 +196,12 @@ def test_the_subject_of_a_matched_ring_scene_leaves_out_the_ring_planet() -> Non
     assert 'SATURN' in [body['name'] for body in scene['bodies']]
     assert 'SATURN' not in names
     assert len(names) == 1
+
+
+def test_a_large_matched_body_renders_with_the_rings_clear_of_it() -> None:
+    """A 240 px body in a 512 px ring-plus-body frame renders because the rings stay clear of it."""
+    scene = matched_scene(
+        'N1', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(512, 512), diameter_px=240
+    )
+    image, _meta = render_scene(scene)
+    assert image.shape == (512, 512)
