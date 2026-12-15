@@ -451,6 +451,7 @@ gap affects, from the critique's population counts.
 | #1262 | **Closed, not planned: the 0.41 px is LORRI's real camera twist, which the simulator draws correctly.** Both LORRI star-field scenes navigate with a steady 0.41 px error |
 | #1554 | **Open, in progress (Priority 3 Important).** One radiometric scale: the remaining scenes (PR S), the scale, ring albedo, and Voyager (rest of #895) |
 | #1636 | **Open (Priority 4 Useful); after #1554.** Give bodies per-filter photometry from the filter survey |
+| #1639 | **Open, in review as PR #1642 (Priority 3 Important).** Move the body shape table under `sky.bodies` (the albedo table joins it as `sky.bodies.albedo` in #1554) |
 | #1527 | **Open, in review as PR #1632 (Priority 2 Essential).** Draw ellipsoid bodies in perspective in scenes that state a range; ellipsoid bodies only |
 | #1592 | **Open (Priority 2 Essential); closes into #1527 once #1606 merges.** Draw scenes that state a range in perspective |
 | #1570 | **Open, in progress (Priority 3 Important); the measurement tool is in review as PR #1630, and the ring photometry PR follows.** Edge-on ring brightness from real Cassini frames |
