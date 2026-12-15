@@ -649,49 +649,67 @@ def feature_ribbon(
         return None
     center = rows[near]
     along = p[near[1]] * math.cos(node) + q[near[0]] * math.sin(node)
-    inner_radius: NDArrayFloatType
-    outer_radius: NDArrayFloatType
-    arm_low: list[NDArrayFloatType] = []
-    arm_high: list[NDArrayFloatType] = []
-    for sign in (1.0, -1.0):
-        radius: NDArrayFloatType = np.full_like(along, 0.5 * (item.lo + item.hi))
-        for _ in range(_LONGITUDE_PASSES + 1):
-            cosine = np.clip(along / np.maximum(radius, 1.0e-12), -1.0, 1.0)
-            lam = np.arccos(cosine)
-            if sign < 0.0:
-                lam = 2.0 * math.pi - lam
-            bounds = feature_boundaries(
-                item.orbit, item.outer_orbit, lam, epoch=epoch, time=time, structure=item.structure
-            )
-            assert bounds.outer is not None
-            inner_radius, outer_radius = bounds.inner, bounds.outer
-            radius = inner_radius
-        far = np.sqrt(np.maximum(outer_radius**2 - along**2, 0.0))
-        near_edge = np.sqrt(np.maximum(inner_radius**2 - along**2, 0.0))
-        arm_low.append(sin_b * near_edge)
-        arm_high.append(sin_b * far)
     half_window = 0.5 * height_px
     half_pixel = 0.5
     # The arm at positive y lies at positive rows when the observer is north of the ring
     # plane and at negative rows when it is south.  Each arm keeps its own chord.
     north = 0 if projection.opening_deg_obs >= 0.0 else 1
-    a, b = arm_low[north], arm_high[north]
-    c, d = arm_low[1 - north], arm_high[1 - north]
-    # The overlap of the window with each arm, summed over the pixel's rows: one arm spans
-    # rows [a, b] and the other spans [-d, -c].
-    area = _overlap_integral(b, center, half_window, half_pixel)
-    area -= _overlap_integral(a, center, half_window, half_pixel)
-    area += _overlap_integral(-c, center, half_window, half_pixel)
-    area -= _overlap_integral(-d, center, half_window, half_pixel)
-    # The rows of the pixel that the band reaches: each arm's rows widened by the window.
-    pos_low, pos_high = a - half_window, b + half_window
-    neg_low, neg_high = -d - half_window, -c + half_window
-    covered = _span_in_pixel(pos_low, pos_high, center, half_pixel)
-    covered += _span_in_pixel(neg_low, neg_high, center, half_pixel)
-    covered -= _span_in_pixel(
-        np.maximum(pos_low, neg_low), np.minimum(pos_high, neg_high), center, half_pixel
-    )
-    covered = np.minimum(covered, 1.0)
+
+    def chord_maps(
+        along: NDArrayFloatType, center: NDArrayFloatType
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The window's overlap with the arms and the rows reached, at some positions."""
+        arm_low: list[NDArrayFloatType] = []
+        arm_high: list[NDArrayFloatType] = []
+        for sign in (1.0, -1.0):
+            radius: NDArrayFloatType = np.full_like(along, 0.5 * (item.lo + item.hi))
+            for _ in range(_LONGITUDE_PASSES + 1):
+                cosine = np.clip(along / np.maximum(radius, 1.0e-12), -1.0, 1.0)
+                lam = np.arccos(cosine)
+                if sign < 0.0:
+                    lam = 2.0 * math.pi - lam
+                bounds = feature_boundaries(
+                    item.orbit,
+                    item.outer_orbit,
+                    lam,
+                    epoch=epoch,
+                    time=time,
+                    structure=item.structure,
+                )
+                assert bounds.outer is not None
+                inner_radius, outer_radius = bounds.inner, bounds.outer
+                radius = inner_radius
+            far = np.sqrt(np.maximum(outer_radius**2 - along**2, 0.0))
+            near_edge = np.sqrt(np.maximum(inner_radius**2 - along**2, 0.0))
+            arm_low.append(sin_b * near_edge)
+            arm_high.append(sin_b * far)
+        a, b = arm_low[north], arm_high[north]
+        c, d = arm_low[1 - north], arm_high[1 - north]
+        # The overlap of the window with each arm, summed over the pixel's rows: one arm
+        # spans rows [a, b] and the other spans [-d, -c].
+        area = _overlap_integral(b, center, half_window, half_pixel)
+        area -= _overlap_integral(a, center, half_window, half_pixel)
+        area += _overlap_integral(-c, center, half_window, half_pixel)
+        area -= _overlap_integral(-d, center, half_window, half_pixel)
+        # The rows of the pixel that the band reaches: each arm's rows widened by the window.
+        pos_low, pos_high = a - half_window, b + half_window
+        neg_low, neg_high = -d - half_window, -c + half_window
+        covered = _span_in_pixel(pos_low, pos_high, center, half_pixel)
+        covered += _span_in_pixel(neg_low, neg_high, center, half_pixel)
+        covered -= _span_in_pixel(
+            np.maximum(pos_low, neg_low), np.minimum(pos_high, neg_high), center, half_pixel
+        )
+        return area, np.minimum(covered, 1.0)
+
+    area, covered = chord_maps(along, center)
+    # A pixel that straddles an ansa has no chord at its center when the ribbon's end lies
+    # within its half width.  Its chord is the mean over positions across the pixel.
+    missed = ~((covered > 0.0) & (area > 0.0))
+    if bool(np.any(missed)):
+        offsets = (np.arange(_SUBSAMPLES) + 0.5) / _SUBSAMPLES - 0.5
+        sums = [chord_maps(along[missed] + offset, center[missed]) for offset in offsets]
+        area[missed] = np.mean([m[0] for m in sums], axis=0)
+        covered[missed] = np.mean([m[1] for m in sums], axis=0)
     painted = (covered > 0.0) & (area > 0.0)
     if not bool(np.any(painted)):
         return None

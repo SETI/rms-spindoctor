@@ -673,9 +673,9 @@ def test_orthographic_ribbon_is_the_band_of_the_orthographic_renderer() -> None:
         node_deg=25.0,
         grid=RenderGrid((96, 96)),
     )
-    assert float(np.sum(maps.intensity)) == pytest.approx(112.72377896926787, rel=1e-12)
-    assert float(np.sum(maps.transmission)) == pytest.approx(8718.11018382461, rel=1e-12)
-    assert int(np.sum(maps.mask)) == 586
+    assert float(np.sum(maps.intensity)) == pytest.approx(112.9500255833337, rel=1e-12)
+    assert float(np.sum(maps.transmission)) == pytest.approx(8717.150362939174, rel=1e-12)
+    assert int(np.sum(maps.mask)) == 591
 
 
 def test_perspective_edge_on_ringlet_draws_a_band_of_its_height() -> None:
@@ -1832,3 +1832,21 @@ def test_a_ringlet_with_structure_or_a_gap_is_not_drawn_as_a_ribbon(
         grid=RenderGrid((96, 96)),
     )
     assert drawn == []
+
+
+def test_an_orthographic_ribbon_paints_the_pixel_that_its_end_reaches() -> None:
+    """A pixel whose near edge lies inside the ribbon's end is painted, though its center is not.
+
+    The ribbon's outer radius is 30.2 px.  The pixel spans 30.0 to 31.0 px along the major
+    axis, and its center at 30.5 px is outside the ribbon.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 0.4, 1.0)], b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(np.sum(1.0 - maps.transmission[:, 78])) > 0.0
