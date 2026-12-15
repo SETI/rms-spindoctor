@@ -8267,7 +8267,8 @@ shadow in the twin. The twin is rendered through the camera's optics without noi
 frame the tool straightens the line and measures the peak I/F across it, its full width at
 half maximum, and ``Z``, the cross-line integral of the I/F in km. It also records the range
 of ring-plane radii that the line covers and the ring that its brightest bin falls on. The
-record is ``util/sim_realism/realism_results/rings_edge_on.json``. It holds the real and
+medians of a real frame take only the bins within the main rings' radii, because the scan of
+the line starts inside the planet's disc. The record is ``util/sim_realism/realism_results/rings_edge_on.json``. It holds the real and
 simulated numbers for each frame and their ratios, with the commit that made it. A frame
 whose rendered line cannot be profiled is recorded with a status that identifies the
 line, along with its real numbers and geometry. The record leaves out the simulated summary
@@ -8315,12 +8316,11 @@ band carries an asterisk.
 
 **Measured ratios.** The tables are the output of
 ``python -m util.sim_realism.sim_realism_rings_edge_on --table``. That command reads the record.
-Each ratio is the simulated value over the real value of ``Z`` or of the peak. A frame marked
-"not measured" lacks a ratio. The record of the held-out search gives the reason for each
-candidate that is left out. The held-out frame ``N1652854416_1`` is the only one at a high ring
-phase angle, 156 degrees in the geometry tables. Its real line is too faint to profile, so
-its ratios are not measured. The phase column is the angle at the center of Saturn. It is
-129 degrees for that frame.
+Each ratio is the simulated value over the real value of ``Z`` or of the peak. An asterisk marks
+a ratio of the six frames that lies outside the band. The record of the held-out search gives
+the reason for each candidate that is left out. Four candidates are left out because none of the
+bins of their line gave a usable profile: three wide-angle frames at 114 degrees of ring phase and
+``N1652854416_1``, at 156 degrees. The phase column is the angle at the center of Saturn.
 
 **The six frames**
 
@@ -8335,33 +8335,33 @@ its ratios are not measured. The phase column is the angle at the center of Satu
    * - ``N1517518204_1``
      - 113
      - unlit
-     - 0.51
-     - 0.647
+     - 0.506
+     - 0.641
    * - ``N1517519449_1``
      - 113
      - unlit
      - 0.854
-     - 0.968*
+     - 0.967
    * - ``N1517573902_1``
      - 112
      - lit
-     - 0.418
-     - 0.494
+     - 0.417
+     - 0.493
    * - ``N1517574799_1``
      - 112
      - lit
-     - 0.415
-     - 0.451
+     - 0.375*
+     - 0.376*
    * - ``N1635781254_1``
      - 175
      - lit
-     - 0.0591
+     - 0.0591*
      - 0.0736*
    * - ``W1635782096_1``
      - 175
      - unlit
-     - 0.0828
-     - 0.274
+     - 0.101*
+     - 0.279*
 
 **The held-out frames**
 
@@ -8373,56 +8373,59 @@ its ratios are not measured. The phase column is the angle at the center of Satu
      - Face
      - Z ratio
      - Peak ratio
+   * - ``N1517620295_1``
+     - 111
+     - lit
+     - 0.725
+     - 0.717
    * - ``N1520963744_1``
      - 111
      - lit
-     - 0.363
-     - 0.704
-   * - ``N1652854416_1``
-     - 129
-     - unlit
-     - not measured
-     - not measured
-   * - ``W1517402228_1``
-     - 115
-     - unlit
-     - 0.0155
-     - 0.201
+     - 0.459
+     - 0.915
    * - ``W1517462085_1``
      - 114
      - unlit
-     - 0.451
-     - 0.429
+     - 0.386
+     - 0.383
    * - ``W1517670010_1``
      - 110
      - lit
-     - 0.301
-     - 0.282
+     - 1.13
+     - 0.888
+   * - ``W1517693050_1``
+     - 110
+     - lit
+     - 2.07
+     - 1.16
    * - ``W1517750531_1``
      - 109
      - lit
-     - 1.26
-     - 0.597
+     - 1.42
+     - 0.652
    * - ``W1517781251_1``
      - 109
      - lit
-     - 2.02
-     - 0.801
+     - 1.8
+     - 0.739
    * - ``W1517833331_1``
      - 108
      - lit
-     - 1.04
-     - 0.854
+     - 1.01
+     - 0.625
 
-The band over the 7 measured held-out frames: Z ratio 0.0155 to 2.02, peak ratio 0.201 to 0.854.
+The band over the 8 measured held-out frames: Z ratio 0.386 to 2.07, peak ratio 0.383 to 1.16. The band spans a factor of 5.4 in ``Z`` and of 3.0 in the peak.
 
-The six frames lie at 113 and 175 degrees of phase. The measured held-out frames lie between
-108 and 115 degrees. The band therefore describes the frames near 113 degrees. The two frames of
-the six at 175 degrees have ``Z`` ratios of 0.0591 and 0.0828. Both lie inside the ``Z`` band.
-Their peak ratios are 0.0736 and 0.274. The first lies below the band, as the asterisk marks.
-The second lies inside it. Two sequences have candidates above 160 degrees. One is the
-sequence of the six. The ring line of the other lies at least 97 pixels outside each of its
-frames.
+The four distant frames of the six lie at 112 and 113 degrees of phase, and the two others
+at 175 degrees. The held-out frames lie between 108 and 114 degrees. The band therefore
+describes frames near 112 degrees. Three of the six frames have both ratios inside it:
+``N1517518204_1``, ``N1517519449_1``, and ``N1517573902_1``. ``N1517574799_1`` lies just below
+it in both, at 0.375 for ``Z`` (the low end of the band is 0.386) and 0.376 for the peak
+(the low end is 0.383). The two frames at 175 degrees have ``Z`` ratios of 0.0591 and 0.101 and peak
+ratios of 0.0736 and 0.279. All four lie below the band. Two sequences have candidates above
+160 degrees of ring phase. One is the sequence of the six. In the other, the ring line lies
+83 to 108 pixels outside each of 8 frames, and it crosses 0 pixels of the main rings in the
+other 3. No measured frame tests the forward lobe at a high phase angle.
 
 .. _sim-realism-filter-survey:
 
