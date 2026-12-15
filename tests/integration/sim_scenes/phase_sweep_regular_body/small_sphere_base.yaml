@@ -7,7 +7,7 @@ random_seed: 7
 exposure_sec: 0.38
 # The scene is shot through CL1 + GRN for 0.38 s, the filter and exposure of a typical
 # full-resolution NAC frame of Rhea at about 76.4 km/px and phase 0 to 60 degrees: the
-# most common broadband combination and its median exposure among 46 real frames (Cassini
+# most common broadband combination and its median exposure among 23 real frames (Cassini
 # ISS index tables, gain state 2).
 detector:
   filter: CL1+GRN
