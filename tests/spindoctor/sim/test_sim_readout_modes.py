@@ -132,7 +132,9 @@ def test_a_gain_state_no_real_frame_used_unbinned_fails_validation() -> None:
     """NAC state 0 has no unbinned frame, so the refusal names the combination."""
     scene = _scene('coiss_nac')
     scene['detector'] = {'gain_state': 0}
-    with pytest.raises(SimSceneValidationError, match=r'gain state 0 at binning 1.*no real frame'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'gain state 0 at binning 1\. Real frames never used'
+    ):
         validate_sim_params(scene)
 
 
@@ -180,14 +182,14 @@ def test_an_unmeasured_ls8b_frame_with_a_bias_keeps_it() -> None:
 
 
 def _vidicon_scene() -> dict[str, Any]:
-    """A summed NAC scene that asks for the vidicon DN path."""
+    """A summed NAC scene that asks for the vidicon detector model."""
     scene = _scene('coiss_nac', 2)
     scene['detector']['detector_model'] = 'vidicon'
     return scene
 
 
 def test_a_binned_vidicon_scene_fails_validation() -> None:
-    """The vidicon DN path has no binned readout, so validation refuses the pair."""
+    """The vidicon detector model has no binned readout, so validation refuses the pair."""
     with pytest.raises(SimSceneValidationError, match=r'binning 2 .*vidicon'):
         validate_sim_params(_vidicon_scene())
 

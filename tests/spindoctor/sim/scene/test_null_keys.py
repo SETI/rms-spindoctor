@@ -15,7 +15,7 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.validate import validate_sim_params
 
-_LEAVE_OUT = 'is null; leave the key out to take its default'
+_LEAVE_OUT = 'is null. Leave the key out to take its default.'
 
 
 def test_a_null_top_level_number_is_refused() -> None:
@@ -52,7 +52,7 @@ def test_a_null_key_in_a_list_entry_is_refused() -> None:
 def test_a_null_list_entry_is_refused() -> None:
     """A null entry of a list is refused, and its path gives the entry's index."""
     scene = body_scene(body={'pose_euler_deg': [10.0, None, 5.0]})
-    message = 'bodies[0].pose_euler_deg[1] is null; give the list entry a value or remove it'
+    message = 'bodies[0].pose_euler_deg[1] is null. Give the list entry a value or remove it.'
     with pytest.raises(SimSceneValidationError, match=re.escape(message)):
         validate_sim_params(scene, source='probe')
 
@@ -68,7 +68,7 @@ def test_a_null_key_in_a_nav_override_is_refused() -> None:
 def test_a_null_inside_a_tuple_is_refused() -> None:
     """A null entry of a tuple is refused like one of a list, with the entry's path."""
     scene = body_scene(body={'pose_euler_deg': (10.0, None, 5.0)})
-    message = 'bodies[0].pose_euler_deg[1] is null; give the list entry a value or remove it'
+    message = 'bodies[0].pose_euler_deg[1] is null. Give the list entry a value or remove it.'
     with pytest.raises(SimSceneValidationError, match=re.escape(message)):
         validate_sim_params(scene, source='probe')
 

@@ -102,6 +102,7 @@ ramp's clipped fraction, the wave envelope's float64 underflow).  The bounding
 changes rendering cost with feature count, never the rendered values.
 """
 
+import functools
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -147,7 +148,7 @@ from spindoctor.sim.render.rings.shadows import (
     sun_direction,
 )
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.ring_drawn import drawn_orbit, max_drawn_radius
+from spindoctor.sim.scene.ring_drawn import drawn_feature, drawn_orbit, max_drawn_radius
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
     RingSystem,
@@ -699,14 +700,20 @@ def ring_thickness_inclination(
     reach = 0.0
     for feature in features:
 
-        def displaced(catalog: RingOrbit, feature: RingFeatureEntry = feature) -> RingOrbit:
+        def displaced(
+            catalog: RingOrbit, feature: RingFeatureEntry = feature, outer: bool = False
+        ) -> RingOrbit:
             """The catalog orbit with the feature's planted orbit error and kinks applied."""
-            return drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel)
+            return drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel, outer=outer)
 
         orbit = displaced(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel))
-        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+        layout = ring_feature_layout(drawn_feature(feature), scale=1.0, km_per_pixel=km_per_pixel)
         outer = band_outer_orbit(
-            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
+            drawn_feature(feature),
+            orbit,
+            layout,
+            km_per_pixel=km_per_pixel,
+            prepare=functools.partial(displaced, outer=True),
         )
         reach = max(reach, max_drawn_radius(orbit, epoch=epoch, time=time))
         if outer is not None:

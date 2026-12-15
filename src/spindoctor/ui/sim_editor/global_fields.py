@@ -44,7 +44,8 @@ from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.support.status_reason import NavStatusReason
 from spindoctor.ui.sim_editor.detector import PLATE_SCALE_KEY
 from spindoctor.ui.sim_editor.field_control import field_control
-from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ChoiceSource, FieldRow, TopLevelPanel
+from spindoctor.ui.sim_editor.field_row import FieldRow
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ChoiceSource, TopLevelPanel
 
 # The seed given by the editor to a new scene.
 NEW_SCENE_RANDOM_SEED = 42

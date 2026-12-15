@@ -654,9 +654,11 @@ to surface in the per-image JSON sidecar:
 - ``start_time`` / ``end_time`` / ``elapsed_time_sec`` — wall-clock timing for the model
   build.
 - ``body_name`` — upper-case SPICE body name.
-- ``sub_solar_lon_deg`` / ``sub_solar_lat_deg`` — sub-solar coordinates of the body at
-  midtime.
-- ``sub_observer_lon_deg`` / ``sub_observer_lat_deg`` — sub-observer coordinates.
+- ``sub_solar_lon_east_deg`` / ``sub_solar_lat_deg`` — sub-solar coordinates of the body
+  at midtime, with the longitude measured eastward, the same direction as the default
+  reprojection grid.
+- ``sub_observer_lon_east_deg`` / ``sub_observer_lat_deg`` — sub-observer coordinates,
+  with the longitude measured eastward.
 - ``phase_angle_deg`` — center-pixel phase angle.
 - ``bbox_area_px`` / ``size_ok`` — predicted bounding-box area and the
   ``min_bounding_box_area`` test result.
