@@ -468,10 +468,9 @@ def _perspective_ribbon(
         The ribbon's maps, or None when it covers zero pixels.
     """
     # A ribbon thinner than the spacing of a pixel's rays can fall between two rows of them.
-    # It is drawn that thick, with its optical depth scaled by the ratio of the heights, so
-    # each pixel's rays meet the same mass of material.
+    # Its rays are traced through a slab that thick.  The physical slab's share of the
+    # sampled height then sets how much of each ray's light meets material (see below).
     drawn_height = max(height_px, 1.0 / _SUBSAMPLES)
-    depth_share = height_px / drawn_height
     half_height = 0.5 * drawn_height
     tau = float(item.layout.tau)
     size_v, size_u = shape
@@ -544,16 +543,23 @@ def _perspective_ribbon(
             continue
         # A ray's path L through a slab of height H is the slab seen at the viewing cosine
         # H / L with the normal depth tau. A path shorter than H is a slab seen face-on with
-        # the depth tau * L / H.
+        # the depth tau * L / H.  Where the slab is thinner than the traced one, a ray that
+        # stays in the traced slab for a vertical extent e meets the physical slab with the
+        # probability (H + e) / D, for D the traced height, and then has the path L * H / e
+        # inside it when e exceeds H, and L otherwise.
         slant = path[inside]
-        mu_eff = np.minimum(drawn_height / slant, 1.0)
-        tau_map = tau * depth_share * np.minimum(slant / drawn_height, 1.0)
+        rise = np.abs(direction[2]) / np.sqrt(sum(component**2 for component in direction))
+        extent = (path * rise)[inside]
+        meets = np.minimum((height_px + extent) / drawn_height, 1.0)
+        physical = slant * np.minimum(height_px / np.maximum(extent, 1.0e-300), 1.0)
+        mu_eff = np.minimum(height_px / physical, 1.0)
+        tau_map = tau * np.minimum(physical / height_px, 1.0)
         ray_emission = np.zeros_like(path)
-        ray_emission[inside] = _band_emission(
+        ray_emission[inside] = meets * _band_emission(
             feature, tau_map, mu_eff, mu0=mu0, inclination=inclination, phase_angle=phase_angle
         )
         ray_transmission = np.ones_like(path)
-        ray_transmission[inside] = np.exp(-tau_map / mu_eff)
+        ray_transmission[inside] = 1.0 - meets * (1.0 - np.exp(-tau_map / mu_eff))
         hit = (batch_rows[painted], batch_cols[painted])
         intensity[hit] = ray_emission.mean(axis=1)[painted]
         transmission[hit] = ray_transmission.mean(axis=1)[painted]
@@ -734,10 +740,18 @@ def feature_ribbon(
         # The rows of the pixel that the band reaches: each arm's rows widened by the window.
         pos_low, pos_high = a - half_window, b + half_window
         neg_low, neg_high = -d - half_window, -c + half_window
-        covered = _span_in_pixel(pos_low, pos_high, center, half_pixel)
-        covered += _span_in_pixel(neg_low, neg_high, center, half_pixel)
-        covered -= _span_in_pixel(
-            np.maximum(pos_low, neg_low), np.minimum(pos_high, neg_high), center, half_pixel
+        # An arm with no chord at this position, where the line is beyond the ring's end or
+        # inside its inner edge, reaches no rows.  Only its window would be counted.
+        pos_has = b > a
+        neg_has = d > c
+        covered = np.where(pos_has, _span_in_pixel(pos_low, pos_high, center, half_pixel), 0.0)
+        covered += np.where(neg_has, _span_in_pixel(neg_low, neg_high, center, half_pixel), 0.0)
+        covered -= np.where(
+            pos_has & neg_has,
+            _span_in_pixel(
+                np.maximum(pos_low, neg_low), np.minimum(pos_high, neg_high), center, half_pixel
+            ),
+            0.0,
         )
         return area, np.minimum(covered, 1.0)
 

@@ -619,6 +619,36 @@ def test_a_perspective_ribbon_centered_on_a_pixel_row_still_paints_its_pixels() 
     assert bool(maps.mask.any())
 
 
+def _ribbon_opacity_in_column(thickness_km: float) -> float:
+    """The opacity summed over the rows of a column across a thin edge-on perspective ribbon."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [_ringlet(36.0, 12.0, 1.0e-4)], b_obs=0.0, thickness_km=thickness_km, range_km=1.0e6
+        ),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.5,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+        projection=RingProjection(0.0, 0.0, distance=_LONG_RANGE),
+    )
+    return float(np.sum(1.0 - maps.transmission[:, 84]))
+
+
+@pytest.mark.usefixtures('single_scattering')
+def test_a_ribbon_under_the_sampling_floor_keeps_the_optical_depth_along_its_chord() -> None:
+    """Along a chord, a ribbon half the sampled height has the opacity of one at the floor.
+
+    A ribbon 0.125 px tall and one 0.25 px tall, the sampling floor, are optically thin.  The
+    opacity summed across a column is the mass in the ribbon's path, ``tau * L``, for both.
+    """
+    assert _ribbon_opacity_in_column(0.125) == pytest.approx(
+        _ribbon_opacity_in_column(0.25), rel=0.05
+    )
+
+
 def test_a_perspective_ribbon_is_the_same_in_small_batches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1995,3 +2025,22 @@ def test_an_orthographic_ribbon_paints_the_pixel_that_its_end_reaches() -> None:
         grid=RenderGrid((96, 96)),
     )
     assert float(np.sum(1.0 - maps.transmission[:, 78])) > 0.0
+
+
+def test_an_orthographic_ribbon_end_counts_only_the_rays_that_have_a_chord() -> None:
+    """A pixel just beyond the ribbon's end, reached by one of its four rays, is partly covered.
+
+    The pixel center is 0.125 px past the ribbon's outer radius.  Only the ray 0.25 px nearer
+    the center crosses the ribbon.  The other three have no chord, and their window does not
+    cover the rows of the pixel, so the pixel is not nearly opaque.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(23.0, 2.0, 1.0)], b_obs=0.0, thickness_km=2.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.375,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(np.max(1.0 - maps.transmission[:, 73])) < 0.3
