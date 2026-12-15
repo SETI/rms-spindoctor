@@ -345,7 +345,7 @@ def place_mesh_body(
     )
     placed = place_single_body(
         image_shape,
-        scale_by_normal_albedo(body_render.intensity, body),
+        scale_by_normal_albedo(body_render.intensity, body, phase_angle=phase_angle, law='lambert'),
         body_render.coverage,
         center_v=center_v,
         center_u=center_u,

@@ -1032,7 +1032,9 @@ def _apply_body_atmosphere(
         The body's opaque intensity and its halo screen, or its scaled surface
         intensity and None for a body without an atmosphere.
     """
-    surface = scale_by_normal_albedo(ellipsoid_render.intensity, body)
+    surface = scale_by_normal_albedo(
+        ellipsoid_render.intensity, body, phase_angle=float(np.radians(body.phase_angle))
+    )
     if atmosphere_spec is None:
         return surface, None
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()

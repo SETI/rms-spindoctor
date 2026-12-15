@@ -13,10 +13,12 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
+from spindoctor.config.sections_models import AlbedoPhaseCurve
 from spindoctor.sim.render.bodies.photometry import shade_surface
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.fields import body_albedo_row
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_MINNAERT_K,
     DEFAULT_PHOTOMETRIC_LAW,
@@ -27,6 +29,7 @@ from spindoctor.sim.shared import albedo
 from spindoctor.sim.shared.albedo import (
     derive_geometric_albedo,
     derive_normal_albedo,
+    phase_curve_disc_reflectance,
     zero_phase_disc_mean,
 )
 from spindoctor.support.types import NDArrayFloatType
@@ -166,14 +169,14 @@ def test_a_lambert_disc_drawn_with_the_derived_albedo_has_the_published_geometri
 
 
 def test_a_body_named_in_the_albedo_table_takes_its_derived_albedo() -> None:
-    """A body named RHEA that leaves the key out draws as one stating the table's 0.95."""
-    named, _ = _drawn(_ellipsoid(name='RHEA'))
-    stated, _ = _drawn(_ellipsoid(normal_albedo=0.95))
+    """A body named PHOEBE, a row without a phase curve, draws as one stating the derived albedo."""
+    named, _ = _drawn(_ellipsoid(name='PHOEBE'))
+    stated, _ = _drawn(_ellipsoid(normal_albedo=0.0856))
     np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
 
 
 def test_the_table_name_is_read_without_regard_to_case() -> None:
-    """A body named rhea takes the same row as one named RHEA."""
+    """A body named rhea takes the same row as one named RHEA, phase curve included."""
     lower, _ = _drawn(_ellipsoid(name='rhea'))
     upper, _ = _drawn(_ellipsoid(name='RHEA'))
     np.testing.assert_array_equal(lower, upper)
@@ -191,6 +194,58 @@ def test_a_body_with_no_row_draws_white() -> None:
     named, _ = _drawn(_ellipsoid(name='JANUS'))
     white, _ = _drawn(_ellipsoid())
     np.testing.assert_array_equal(named, white)
+
+
+def _rhea_curve() -> AlbedoPhaseCurve:
+    """The albedo table's phase curve for RHEA."""
+    row = body_albedo_row('RHEA')
+    assert row is not None
+    assert row.phase_curve is not None
+    return row.phase_curve
+
+
+def _disc_reflectance(body: dict[str, Any], *, phase: float) -> float:
+    """The mean I/F of the drawn body over its projected disc."""
+    image, _ = _drawn(body, illumination=0.0, phase=phase)
+    return float(image.sum() / (np.pi * 20.0**2))
+
+
+@pytest.mark.parametrize('phase', [10.0, 30.0, 90.0], ids=['10deg', '30deg', '90deg'])
+def test_a_moon_with_a_phase_curve_draws_the_curve_disc_reflectance(phase: float) -> None:
+    """The drawn RHEA disc has the curve's disc-integrated reflectance at the scene's phase."""
+    curve = _rhea_curve()
+    expected = phase_curve_disc_reflectance(curve, np.radians(phase))
+    assert _disc_reflectance(_ellipsoid(name='RHEA'), phase=phase) == pytest.approx(
+        expected, rel=0.02
+    )
+
+
+def test_a_phase_below_the_fitted_range_holds_the_value_at_its_lower_end() -> None:
+    """A scene at 3 degrees draws RHEA at the curve's value at 10 degrees, the range's end."""
+    low = _disc_reflectance(_ellipsoid(name='RHEA'), phase=3.0)
+    edge = _disc_reflectance(_ellipsoid(name='RHEA'), phase=10.0)
+    assert low == pytest.approx(edge, rel=0.02)
+
+
+def test_a_phase_above_the_fitted_range_holds_the_value_at_its_upper_end() -> None:
+    """The curve's disc reflectance at 150 degrees is its value at 120 degrees, the range's end."""
+    curve = _rhea_curve()
+    held = phase_curve_disc_reflectance(curve, np.radians(150.0))
+    assert held == pytest.approx(phase_curve_disc_reflectance(curve, np.radians(120.0)), rel=1e-12)
+
+
+def test_a_stated_normal_albedo_overrides_the_phase_curve() -> None:
+    """A body named RHEA that states 0.5 draws as an unnamed body stating 0.5."""
+    stated, _ = _drawn(_ellipsoid(name='RHEA', normal_albedo=0.5))
+    unnamed, _ = _drawn(_ellipsoid(normal_albedo=0.5))
+    np.testing.assert_array_equal(stated, unnamed)
+
+
+def test_a_moon_with_a_phase_curve_darkens_with_phase() -> None:
+    """The disc reflectance of RHEA falls from 20 to 60 degrees, as the curve does."""
+    near = _disc_reflectance(_ellipsoid(name='RHEA'), phase=20.0)
+    far = _disc_reflectance(_ellipsoid(name='RHEA'), phase=60.0)
+    assert far < near
 
 
 def test_an_unknown_albedo_quantity_is_refused() -> None:
