@@ -209,7 +209,7 @@ def perspective_reach_of_ellipsoid_px(
         return WHOLE_GRID_PX
     image_u = view.focal * sight[:, 0] / sight[:, 2] - view.axis_du
     image_v = view.focal * sight[:, 1] / sight[:, 2] - view.axis_dv
-    reach = float(np.max(np.hypot(image_u, image_v)))
+    reach = float(np.max(stable_hypot(image_u, image_v)))
     return min(reach * 1.001 + 1.0, WHOLE_GRID_PX)
 
 
