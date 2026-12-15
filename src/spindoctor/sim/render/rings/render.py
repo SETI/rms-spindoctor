@@ -946,6 +946,7 @@ def _render_plane(
     # the disc, so each disc is evaluated only inside its sky bounding box
     # (outside it the compositing forms are the identity); the bounding
     # changes cost, never values.
+    moonlet_light = np.zeros(shape, dtype=np.float64) if moonlets and draws_moonlets else None
     for moonlet in moonlets if draws_moonlets else []:
         disc = moonlet_disc_coverage(
             moonlet,
@@ -959,17 +960,24 @@ def _render_plane(
             continue
         (sub_v, sub_u), coverage = disc
         amplitude = float(moonlet.amplitude)
-        intensity[sub_v, sub_u] = intensity[sub_v, sub_u] * (1.0 - coverage) + amplitude * coverage
+        assert moonlet_light is not None
+        intensity[sub_v, sub_u] *= 1.0 - coverage
+        moonlet_light[sub_v, sub_u] = (
+            moonlet_light[sub_v, sub_u] * (1.0 - coverage) + amplitude * coverage
+        )
         transmission[sub_v, sub_u] = transmission[sub_v, sub_u] * (1.0 - coverage)
         mask[sub_v, sub_u] |= coverage > 0.0
         if planetshine is not None:
             planetshine[sub_v, sub_u] *= 1.0 - coverage
 
     # The planet's shadow takes the sunlight from the rings and the moonlets in it,
-    # and leaves their optical depth, and so the transmission, as it is.
+    # and leaves their optical depth, and so the transmission, as it is.  The ring's light
+    # is weighed by the ring material where the shadow's edge cuts a pixel.  A moonlet's
+    # light takes the pixel's lit fraction, since the ring's material is not the moonlet.
     if planet is not None:
+        lit_fraction = planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet.shape)
         intensity *= ring_lit_share(
-            planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet.shape),
+            lit_fraction,
             intensity > 0.0,
             field=RingTauField(tuple(placed), tuple(moonlets), grid, epoch, time),
             center_v=center_v,
@@ -981,8 +989,12 @@ def _render_plane(
             mu0=mu0,
             face_lit=lit,
         )
-        if planetshine is not None:
-            intensity += planetshine
+        if moonlet_light is not None:
+            moonlet_light *= lit_fraction
+    if moonlet_light is not None:
+        intensity += moonlet_light
+    if planetshine is not None:
+        intensity += planetshine
 
     depth_km: NDArrayFloatType | None = None
     if range_km is not None:

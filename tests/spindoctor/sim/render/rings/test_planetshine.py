@@ -230,3 +230,35 @@ def test_the_planets_light_reaches_a_pixel_that_a_ring_edge_covers_beside_its_ce
     """A pixel whose center is outside the ring but whose footprint is partly inside is lit."""
     maps = _dark_face_maps([_band(34.25, 0.5)])
     assert float(maps[48, 90]) > 1e-5
+
+
+def test_a_moonlet_at_the_planets_shadow_edge_takes_the_pixels_lit_fraction() -> None:
+    """A moonlet's light is dimmed by the shadow's share of the pixel, not by the ring's.
+
+    The ring is faint and lies on both sides of the shadow's edge.  Weighing the moonlet
+    by the ring's optical depth along the edge leaves 39.854 in total.  The lit fraction
+    of the pixels leaves 39.675.
+    """
+    band = {
+        'kind': 'ringlet',
+        'tau': 0.3,
+        'width_px': 6.0,
+        'orbit': {'a_px': 20.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    moonlet = {'a_px': 20.0, 'lam_deg': 52.0, 'amplitude': 1.0, 'radius_px': 2.5}
+    block = ring_system_block(48.0, 48.0, [band], opening_deg_obs=60.0, moonlets=[moonlet])
+    planet = RingPlanet(
+        name='P', shape=Spheroid(equatorial_radius=14.0, polar_radius=14.0), albedo=0.0
+    )
+    maps = render_ring_mapping(
+        (96, 96),
+        block,
+        opening_deg_sun=20.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=90.0,
+        phase_angle_deg=60.0,
+        planet=planet,
+    )
+    assert float(maps.intensity.sum()) == pytest.approx(39.675, abs=5e-3)
