@@ -72,6 +72,10 @@ _TAU_LOG_RANGE = (-4.0, 2.0)
 # the layer and the source function at the face that the observer sees.
 _CELL_GROWTH = 1.25
 _FIRST_CELL_FRACTION = 0.002
+# The first cell is at least this many units of the double-precision spacing of tau wide.  A
+# thinner cell is lost when it is taken from tau to mirror the cells onto the far face, and
+# two edges coincide.
+_FIRST_CELL_MIN_SPACING = 16.0
 # Below this argument the series of _exp_minus_tail is used; four terms leave a
 # relative error under 2e-10 there.
 _SERIES_LIMIT: float = 1e-2
@@ -288,7 +292,9 @@ def _cell_edges(tau: float, mu0: float) -> NDArrayFloatType:
 
     The cells are thinnest at both faces and grow toward the middle.
     """
-    first = _FIRST_CELL_FRACTION * min(mu0, 1.0)
+    first = max(
+        _FIRST_CELL_FRACTION * min(mu0, 1.0), _FIRST_CELL_MIN_SPACING * float(np.spacing(tau))
+    )
     half = 0.5 * tau
     edges = [0.0]
     width = first

@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from spindoctor.sim.render.rings.photometry import (
+    _cell_edges,
     _multiple_scattering_row,
     ring_multiple_scattering,
     ring_reflection_factor,
@@ -189,6 +190,15 @@ def test_multiple_scattering_stops_growing_in_an_opaque_layer() -> None:
     result = ring_multiple_scattering(_array(100.0), _array(0.5), 0.3, 0.4, lit=True)
     thick = ring_multiple_scattering(_array(30.0), _array(0.5), 0.3, 0.4, lit=True)
     assert result[0] == pytest.approx(thick[0], rel=1e-3)
+
+
+@pytest.mark.parametrize('lit', [True, False], ids=['lit', 'unlit'])
+def test_multiple_scattering_stays_finite_when_the_sun_grazes_the_layer(lit: bool) -> None:
+    """A Sun at a cosine of 1e-15 gives cells of distinct edges and a finite result."""
+    edges = _cell_edges(1.0, 1e-15)
+    result = ring_multiple_scattering(_array(1.0), _array(0.5), 0.3, 1e-15, lit=lit)
+    assert bool(np.all(np.diff(edges) > 0.0))
+    assert bool(np.all(np.isfinite(result)))
 
 
 def test_multiple_scattering_interpolates_between_the_table_albedos() -> None:
