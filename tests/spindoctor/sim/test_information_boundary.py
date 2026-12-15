@@ -886,7 +886,7 @@ def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
 
 
 def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> None:
-    """An unnamed ring feature keeps the name of its scene position when an earlier one is withheld."""
+    """An unnamed ring feature keeps its scene position name when an earlier one is withheld."""
     orbit = {'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
     edge = {'kind': 'edge', 'side': 'out', 'tau': 0.5, 'navigable': True}
     scene = frame_scene(
