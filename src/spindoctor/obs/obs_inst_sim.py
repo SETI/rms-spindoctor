@@ -204,8 +204,8 @@ def build_oops_geometry(
         size_u: Frame width, in pixels.
         config: The configuration whose body-shape table gives a body's range when the scene
             states none; the default configuration when None.
-    The camera frame is a fixed turn of J2000 that points the boresight at
 
+    The camera frame is a fixed turn of J2000 that points the boresight at
     :data:`_CAMERA_RA_DEC_DEG`.  Every path, light, and body frame is placed in it, so the
     bodies sit where they would in a J2000 frame whose pole is the boresight, and the
     camera's sky position is that of an ordinary frame.
