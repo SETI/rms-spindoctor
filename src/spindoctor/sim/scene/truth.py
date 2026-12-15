@@ -224,8 +224,9 @@ class ExpectedTolerance:
 class ExpectedBand:
     """A known error's measured range over the draws and the band that holds it.
 
-    The values are in pixels for an offset error, and in sigmas for a band on the error
-    measured in units of the reported covariance.
+    The values are in pixels for an offset error, in sigmas for a band on the error
+    measured in units of the reported covariance, and in degrees for a band on the
+    camera-rotation error.
 
     Parameters:
         smallest: The smallest value measured over the draws.
@@ -300,6 +301,8 @@ class ExpectedTechnique:
         known_error: The band around a known wrong answer's error.
         sigma_band: The band on the fused error in sigmas, for a scene above the limit
             for a known reason.
+        rotation_band: The band on the fused camera-rotation error in degrees, for a
+            scene that plants a roll the fit recovers only in part.
         outliers: The measured draws left out of ``tolerance`` or ``known_error``, each
             held to a band of its own.
         spurious: Whether the technique flags its known wrong answer spurious.
@@ -325,6 +328,13 @@ class ExpectedTechnique:
         'covariance, for a scene that sits above the usual limit for a known reason. It '
         'applies to the ``fused`` entry.',
         when_absent='the usual limit',
+    )
+    rotation_band: ExpectedBand | None = optional(
+        'test',
+        'The band, in degrees, on the fused camera-rotation error, which is the fitted '
+        'rotation minus the planted ``offset_rotation_deg``, for a scene whose fit recovers '
+        'only part of its planted roll. It applies to the ``fused`` entry.',
+        when_absent='no rotation check',
     )
     outliers: tuple[ExpectedOutlier, ...] | None = optional(
         'test',
@@ -438,7 +448,8 @@ class Expected:
                 ``success`` status, a technique declares both a ``tolerance`` and a
                 ``known_error``, a technique sets ``spurious`` without a ``known_error``,
                 a ``sigma_band`` sits under a key other than
-                ``fused``, a technique lists outlier draws without a ``tolerance`` or a
+                ``fused``, a ``rotation_band`` sits under a key other than ``fused``, a
+                technique lists outlier draws without a ``tolerance`` or a
                 ``known_error``, or the block mixes a threshold-adjacent check with a
                 pinned outcome or lacks both.
         """
@@ -468,6 +479,13 @@ class Expected:
                     f'technique {technique!r} declares a sigma_band, which belongs to the '
                     'fused entry alone',
                     at=('techniques', technique, 'sigma_band'),
+                    reads=('techniques',),
+                )
+            if entry.rotation_band is not None and technique != 'fused':
+                raise RuleError(
+                    f'technique {technique!r} declares a rotation_band, which belongs to the '
+                    'fused entry alone',
+                    at=('techniques', technique, 'rotation_band'),
                     reads=('techniques',),
                 )
         limit = self.max_success_error_px

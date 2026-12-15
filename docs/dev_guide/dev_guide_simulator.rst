@@ -6212,8 +6212,8 @@ change alters rendered output:
   stay in ``sim_truth.py``. The
   block's ``techniques`` mapping has one entry per technique, keyed by the
   technique's name, or by ``fused`` for the fused answer. An entry holds a
-  ``tolerance``, a ``known_error`` band, or a ``sigma_band``, each with the
-  numbers it was measured from, and a ``#`` comment above the entry says why a
+  ``tolerance``, a ``known_error`` band, a ``sigma_band``, or a ``rotation_band``,
+  each with the numbers it was measured from, and a ``#`` comment above the entry says why a
   known error is wrong. The scene with a rank-1 result also holds
   ``rank1_normal_error`` in its ``expected`` block. ``sim_truth.py`` keeps the
   rules and the constants, and gathers the entries into its tables when it loads.
@@ -6225,6 +6225,12 @@ change alters rendered output:
   understood reason. Each of those is held to a band on the same measure,
   widened by 0.1 sigma or a fifth of its spread, whichever is larger, so a
   fix moves the scene out of its band.
+
+  A scene that plants a camera roll and recovers only part of it holds the fused
+  rotation error, in degrees, to a ``rotation_band``. The band runs from the
+  smallest error minus the margin to the largest error plus the margin, with a
+  margin of 0.01 degree or a fifth of the spread, whichever is larger, and each
+  end rounded outward to 0.001 degree.
 
   At an offset whose fractional part is 0 or 0.5, a disc or star error can
   vanish by symmetry. No validation scene plants such an offset on either

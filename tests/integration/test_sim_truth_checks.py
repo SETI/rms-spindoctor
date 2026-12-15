@@ -47,6 +47,7 @@ from tests.integration.sim_scene_checks import (
 from tests.integration.sim_truth import (
     FUSED,
     KNOWN_ERRORS,
+    ROTATION_BANDS,
     SIGMA_BANDS,
     TRUTH_TOLERANCES,
     OutlierDraw,
@@ -106,7 +107,9 @@ def test_every_validation_scene_has_a_truth_check() -> None:
 def test_every_truth_check_refers_to_a_validation_scene() -> None:
     """No tolerance or band outlives its scene or refers to a sweep scene."""
     checked = set(TRUTH_TOLERANCES) | set(KNOWN_ERRORS)
-    assert {name for name, _technique in checked} | set(SIGMA_BANDS) <= set(_SCENE_BY_NAME)
+    assert {name for name, _technique in checked} | set(SIGMA_BANDS) | set(ROTATION_BANDS) <= set(
+        _SCENE_BY_NAME
+    )
 
 
 def test_validation_offsets_are_not_whole_or_half_pixels() -> None:

@@ -85,6 +85,7 @@ def _technique_key(technique: str) -> str:
     """The key a scene's technique name has in every truth table."""
     return FUSED if technique == 'fused' else technique
 
+
 SEEDS_MEASURED = 16
 """The number of noise seeds each check covers: the committed seed and 15 others."""
 
@@ -200,6 +201,7 @@ def load_truth_tables(
     dict[tuple[str, str], KnownErrorBand],
     dict[str, KnownErrorBand],
     dict[str, KnownErrorBand],
+    dict[str, KnownErrorBand],
 ]:
     """Gather the truth tables from the ``expected`` blocks of the scenes under ``root``.
 
@@ -208,18 +210,20 @@ def load_truth_tables(
     :data:`FUSED`.  An entry's ``tolerance`` is a row of the first table, its
     ``known_error`` a row of the second, and its ``sigma_band`` a row of the third, keyed by
     the scene's name.  A scene's ``expected.rank1_normal_error`` is a row of the fourth,
+    keyed by the scene's name.  The fused entry's ``rotation_band`` is a row of the fifth,
     keyed by the scene's name.
 
     Parameters:
         root: The directory that holds the scene files.
 
     Returns:
-        The truth tolerances, the known errors, the sigma bands, and the rank-1 normal
-        errors, in that order.
+        The truth tolerances, the known errors, the sigma bands, the rank-1 normal
+        errors, and the rotation bands, in that order.
     """
     tolerances: dict[tuple[str, str], TruthTolerance] = {}
     known: dict[tuple[str, str], KnownErrorBand] = {}
     sigma: dict[str, KnownErrorBand] = {}
+    rotation: dict[str, KnownErrorBand] = {}
     rank1: dict[str, KnownErrorBand] = {}
     for path in iter_scene_paths(root):
         scene = load_sim_scene(path)
@@ -233,9 +237,11 @@ def load_truth_tables(
                 known[key] = _band(entry['known_error'])
             if 'sigma_band' in entry:
                 sigma[name] = _band(entry['sigma_band'])
+            if 'rotation_band' in entry:
+                rotation[name] = _band(entry['rotation_band'])
         if 'rank1_normal_error' in expected:
             rank1[name] = _band(expected['rank1_normal_error'])
-    return tolerances, known, sigma, rank1
+    return tolerances, known, sigma, rank1, rotation
 
 
 @dataclass(frozen=True)
@@ -328,11 +334,14 @@ def load_flagged_spurious(root: Path) -> frozenset[tuple[str, str]]:
 # ``sigma_band`` has the columns of a ``known_error`` in sigmas: the fused error in units
 # of the reported covariance, for the scenes that sit above SIGMA_MULTIPLE for a known
 # reason.  RANK1_NORMAL_ERROR is the band on the rank-1 flat-ring scene's error along the
-# one observable axis, the edge normal.
+# one observable axis, the edge normal.  A ``rotation_band`` has the columns of a
+# ``known_error`` in degrees: the fused camera-rotation error of a scene whose fit recovers
+# only part of its planted roll.  Its margin is max(0.01 deg, a fifth of the spread).
 TRUTH_TOLERANCES: dict[tuple[str, str], TruthTolerance]
 KNOWN_ERRORS: dict[tuple[str, str], KnownErrorBand]
 SIGMA_BANDS: dict[str, KnownErrorBand]
-TRUTH_TOLERANCES, KNOWN_ERRORS, SIGMA_BANDS, _RANK1_BANDS = load_truth_tables(
+ROTATION_BANDS: dict[str, KnownErrorBand]
+TRUTH_TOLERANCES, KNOWN_ERRORS, SIGMA_BANDS, _RANK1_BANDS, ROTATION_BANDS = load_truth_tables(
     Path(__file__).parent / 'sim_scenes'
 )
 RANK1_NORMAL_ERROR: KnownErrorBand = _RANK1_BANDS['planted_rank1_ring_flat']
@@ -353,6 +362,20 @@ OUTLIER_DRAWS: dict[tuple[str, str], tuple[OutlierDraw, ...]] = load_outlier_dra
 ROLL_WORST_ERROR_DEG = 0.001
 ROLL_MARGIN_DEG = 0.01
 ROLL_TOLERANCE_DEG = ROLL_WORST_ERROR_DEG + ROLL_MARGIN_DEG
+
+
+def rotation_error_deg(result: NavResult, scene: dict[str, Any]) -> float:
+    """Return the fused camera-rotation error, in degrees.
+
+    Parameters:
+        result: A fused result from a run that fits the camera rotation.
+        scene: The validated scene mapping, which holds the planted ``offset_rotation_deg``.
+
+    Returns:
+        The distance between the fitted rotation and the planted roll.
+    """
+    assert result.rotation_rad is not None
+    return abs(math.degrees(result.rotation_rad) - float(scene.get('offset_rotation_deg', 0.0)))
 
 
 def offset_error_px(offset_px: tuple[float, float], scene: dict[str, Any]) -> float:

@@ -241,6 +241,17 @@ def test_validate_sim_params_rejects_sigma_band_off_fused() -> None:
         validate_sim_params(params)
 
 
+def test_validate_sim_params_rejects_rotation_band_off_fused() -> None:
+    """A rotation band under a technique other than fused is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'BodyBlobNav': {'rotation_band': _BAND}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'BodyBlobNav.*fused entry alone'):
+        validate_sim_params(params)
+
+
 def test_validate_sim_params_accepts_outlier_draws() -> None:
     """A row may list outlier draws, each by one seed, beside its tolerance or band."""
     params = _sim_params()
