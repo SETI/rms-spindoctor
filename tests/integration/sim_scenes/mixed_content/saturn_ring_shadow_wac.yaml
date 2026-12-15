@@ -85,6 +85,6 @@ expected:
   techniques:
     fused:
       tolerance: {error_px: 0.148, worst_px: 0.248, spread_px: 0.174, margin_px: 0.05}
-      sigma_band: {smallest: 1.666, largest: 7.399, margin: 1.1466, low: 0.519, high: 8.546}
+      sigma_band: {smallest: 1.668, largest: 7.392, margin: 1.1448, low: 0.523, high: 8.537}
     BodyBlobNav:
       known_error: {smallest: 6.969, largest: 6.986, margin: 0.05, low: 6.919, high: 7.036}
