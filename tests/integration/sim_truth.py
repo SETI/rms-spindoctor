@@ -309,7 +309,7 @@ def load_flagged_spurious(root: Path) -> frozenset[tuple[str, str]]:
         expected = scene.get('expected') or {}
         for technique, entry in (expected.get('techniques') or {}).items():
             if entry.get('spurious'):
-                flagged.add((scene['scene_name'], FUSED if technique == 'fused' else technique))
+                flagged.add((scene['scene_name'], technique))
     return frozenset(flagged)
 
 

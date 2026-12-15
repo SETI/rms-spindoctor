@@ -437,6 +437,7 @@ class Expected:
                 partner, the known-error check lacks its error, its tolerance, or a
                 ``success`` status, a technique declares both a ``tolerance`` and a
                 ``known_error``, a technique sets ``spurious`` without a ``known_error``,
+                the ``fused`` entry sets ``spurious``,
                 a ``sigma_band`` sits under a key other than
                 ``fused``, a technique lists outlier draws without a ``tolerance`` or a
                 ``known_error``, or the block mixes a threshold-adjacent check with a
@@ -453,6 +454,13 @@ class Expected:
             if entry.spurious is not None and entry.known_error is None:
                 raise RuleError(
                     f'technique {technique!r} sets spurious without a known_error',
+                    at=('techniques', technique, 'spurious'),
+                    reads=('techniques',),
+                )
+            if entry.spurious is not None and technique == 'fused':
+                raise RuleError(
+                    'the fused entry cannot set spurious because a fused result has no such '
+                    'flag (set it on a technique)',
                     at=('techniques', technique, 'spurious'),
                     reads=('techniques',),
                 )

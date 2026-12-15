@@ -218,7 +218,7 @@ def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: Ou
 
     A draw's result holds the scene's expected status and confidence tier, since the
     scene's measured outcome is the same on every draw.  A single technique's answer must
-    also stay unflagged, as on the scene's own draw.  A scene with a
+    also carry its row's spurious flag, as on the scene's own draw.  A scene with a
     ``max_success_error_px`` limit holds the draw's fused answer to it.
 
     Parameters:
@@ -241,7 +241,10 @@ def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: Ou
         name = f'{scene["scene_name"]} ({outlier.label})'
         matches = [t for t in result.per_technique if t.technique_name == technique]
         assert matches, f'{name}: {technique} produced no technique result'
-        assert not matches[0].spurious, f'{name}: {technique} is flagged spurious'
+        flagged = (scene['scene_name'], technique) in FLAGGED_SPURIOUS
+        assert matches[0].spurious is flagged, (
+            f'{name}: {technique} spurious flag is {matches[0].spurious}, not {flagged}'
+        )
         offset = matches[0].offset_px
     assert_outlier_holds(offset, scene, technique, outlier)
 

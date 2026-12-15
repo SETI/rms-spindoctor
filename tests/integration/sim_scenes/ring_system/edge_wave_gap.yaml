@@ -76,10 +76,13 @@ offset_rotation_deg: 0.0
 # the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
 # distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws
 # only the detector noise).  The tolerance is the largest error plus max(0.05 px, a fifth of that
-# error): 1.14 px.
+# error): 1.14 px.  The band on the RingEdgeNav answer puts each end 0.05 px outside its
+# measured range: [50.429, 50.535] px.
 expected:
   status: success
   confidence_tier: medium
   techniques:
     fused:
       tolerance: {error_px: 0.95, worst_px: 0.95, spread_px: 0.0, margin_px: 0.19}
+    RingEdgeNav:
+      known_error: {smallest: 50.479, largest: 50.485, margin: 0.05, low: 50.429, high: 50.535}
