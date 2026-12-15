@@ -2560,7 +2560,8 @@ and its adversarial twin, ``two_moons``, the full-frame discs
 other thirteen:
 
 - ``orbit_error_ringlet`` plants a radial catalog error. The declared-sigma
-  covariance channel demotes its tier, but the bias survives.
+  covariance channel demotes its tier, but the bias survives: the frame is a
+  low-confidence success 3.09 to 3.12 px off, 1.7 to 2.1 times its reported sigma.
 - In ``relief_psf_stray_light``, the disc correlation lands on the maximum of its
   high-pass surface, 0.99 to 1.00 px off, pulled by the relief that the smooth
   template lacks and by the same template bias.
@@ -2695,7 +2696,8 @@ technique:
 - ``roll_ring_edges``: the A ring at 20 km/px, seen at a ring opening of 15 degrees, in
   a 1024 px frame centered on an ansa of the ring's middle radius. The ring center is
   6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
-  so the edge fit constrains both axes and the roll. The edge regime of the production
+  so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only in
+  part, at -0.086 to -0.056 degrees over the 24 draws. The edge regime of the production
   ring model, described under :ref:`sim-ring-catalog-scenes`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule

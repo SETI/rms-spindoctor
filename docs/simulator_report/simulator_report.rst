@@ -108,8 +108,8 @@ navigation costs ~35 s -- and sweep to the measured per-technique ceiling:
      - extfov margin
    * - RingEdgeNav
      - ``planted_offset_ring`` (A ring edges at 20 km/px)
-     - ~48 px
-     - extfov margin
+     - ~24 px
+     - edge overlap
    * - BodyLimbNav
      - ``planted_offset_limb`` (130 px sphere)
      - ~40 px
@@ -1233,8 +1233,8 @@ recovers the same offset as the full ensemble.
    * - ``planted_offset_ring``
      - RingEdgeNav
      - (1.43, -0.61) px
-     - (1.41, -0.63) px
-     - 0.03 px
+     - (1.34, -0.64) px
+     - 0.10 px
    * - ``planted_rotation_star_field``
      - StarFieldFromCatalogNav (roll)
      - (1.43, -0.61) px, 1.37 deg
@@ -1253,10 +1253,10 @@ Observations:
   phase bias the navigator's Lambert template. Every technique lands inside its
   check.
 * At this phase (2026-11-25 measurement) the mesh disc recovers exactly, the ring
-  edge to ~0.03 px, and the fused star field to ~0.04 px. On the ellipsoid bodies
+  edge to ~0.10 px, and the fused star field to ~0.04 px. On the ellipsoid bodies
   the template bias puts the disc 0.44 px and the limb 0.22 px toward the Sun, and
-  the blob centroid 0.27 px away from it. Each error varies by 0.02 px or less over
-  the noise seeds. At 120 deg phase the default law is Lambert's, and the crescent's
+  the blob centroid 0.27 px away from it. The ring edge's error varies by 0.21 px over
+  the noise seeds. Every other error varies by 0.02 px or less. At 120 deg phase the default law is Lambert's, and the crescent's
   blob centroid recovers to 0.01 px. The full ensemble on the limb scene fuses the
   limb fit with the disc correlation and lands 0.40 px off.
 * These are single-phase samples, so a given technique can sit above or below its
@@ -1798,7 +1798,7 @@ swept across the dense sub-pixel set and the wide range described under
 
    Recovered-offset error (log scale) vs planted sub-pixel offset, each technique
    pinned. The disc, blob, and star field sit at or below a few hundredths of a
-   pixel; the ring edge (~0.03 px) and the limb (~0.23 px) hold distance-transform
+   pixel; the ring edge (~0.17 px) and the limb (~0.23 px) hold distance-transform
    residuals.
 
 .. list-table:: Sub-pixel recovery error (px) over the dense fractional sweep
@@ -1851,7 +1851,7 @@ pixel; the distance-transform techniques carry a larger sub-pixel residual:
   dense fractional sweep, a steady error at every offset. A zero shift between identical
   frames recovers the disc exactly at ``(0, 0)``. That is a zero-shift baseline, the
   self-consistency floor (not accuracy); it does not bound recovery at other offsets.
-- **The ring edge holds a ~0.03 px residual** and **the limb a ~0.23 px residual**
+- **The ring edge holds a ~0.17 px residual** and **the limb a ~0.23 px residual**
   across the dense sweep. Both are distance-transform effects that vary with the
   sub-pixel phase. On a Lambert body the limb's is 0.22 px, and the Lambert
   template's pull toward the Sun on the sweep's lunar-Lambert body adds about
@@ -1885,7 +1885,7 @@ The wide-range sweep confirms each technique recovers across the navigable range
    the body across the full window via its coarse acquisition.
 
 The disc, ring, limb, and star recover with the same accuracy out to their
-ceilings (~48, ~48, ~40, ~20 px). The haze symmetry fit holds its 1.0 px recovery error
+ceilings (~48, ~24, ~40, ~20 px). The haze symmetry fit holds its 1.0 px recovery error
 flat out to a planted 45 px -- the extended-FOV search margin, not a limit of the
 method: the mirror-correlation scan searches the whole margin and the arc fit
 recenters once, so nothing degrades across the range. The **blob now holds across the navigable
@@ -2604,7 +2604,7 @@ Summary
   any offset -- whole, near-boundary, or arbitrary fraction -- to within 0.1 px. The disc and blob recover most tightly (~0.01 px) on the phase
   sweeps' Lambert bodies, and the disc's two offset sweeps carry a steady error of
   0.06 to 0.08 px. The limb holds a ~0.23 px residual on its lunar-Lambert sweep
-  body and the ring a ~0.03 px residual.
+  body and the ring a ~0.17 px residual.
 * The star field recovers a dim field to a median 0.0006 px and a bright field, whose
   stars all saturate, to a median 0.0013 px: a star whose core is cut flat at the
   converter limit is located by a fit of its unclipped pixels, with the clipped pixels as
