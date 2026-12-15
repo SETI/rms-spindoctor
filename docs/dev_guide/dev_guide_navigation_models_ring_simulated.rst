@@ -6,14 +6,15 @@ Overview
 ========
 
 :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated` predicts the
-rings of a simulated frame whose ring system lacks a ring plane in oops: a ring system that
-leaves out its planet or its range, an edge-on one, one whose planet is not an ellipsoid body of the
-scene, or one with a navigable feature that carries an ``edge_wave``. A ring system that holds
-a ring plane is navigated by the production model, which reads the scene's navigable features
-as a ring catalog (see :doc:`dev_guide_simulator`). The SPICE-backed
+rings of a simulated frame that the production ring model does not navigate. The production
+model navigates a frame when the scene registered a ring plane in oops and the configuration
+has a ring catalog for the ring planet, and it reads the scene's navigable features as
+that catalog (see :doc:`dev_guide_simulator`). The scene registers no ring plane when its
+ring system leaves out its planet or its range, is edge-on, or has a planet that is not an
+ellipsoid body of the scene. The SPICE-backed
 :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings` predicts a real frame's rings
-from a ring catalog and the spacecraft's pointing. A simulated frame has neither, so this
-model predicts from the scene's own ``ring_system`` block instead, as the information
+from a ring catalog and the spacecraft's pointing. For a frame that it does not navigate,
+this model predicts from the scene's own ``ring_system`` block instead, as the information
 boundary exposes it in ``obs.nav_params.ring_system``, an
 :class:`~spindoctor.sim.scene.idealized_ring.IdealizedRingSystem` (see
 :doc:`dev_guide_simulator`).
@@ -214,8 +215,9 @@ Source files: ``src/spindoctor/nav_model/simulated/rings.py`` holds
 The class derives from :class:`~spindoctor.nav_model.nav_model_rings_base.NavModelRingsBase`.
 It overrides :meth:`~spindoctor.nav_model.nav_model.NavModel.instances_for_obs` to return one
 instance per navigable feature of a simulated observation, named ``rings_sim:<feature
-name>``. Its ``inputs`` is ``'scene_view'``, so a simulated frame's ring models come
-from this class, and a real frame's from
+name>``. It returns none when the observation's ``has_oops_rings`` is true, because the
+production model navigates that frame and a second model on the same ring plane would count
+each edge twice. A real frame's ring models come from
 :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings`.
 
 Public methods (autodocumented at :doc:`/api_reference/api_nav_model`):
