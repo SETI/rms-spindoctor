@@ -802,6 +802,17 @@ class ObsSim(ObsSnapshotInst):
         # cataloged body's.  The observation holds that configuration, and the models
         # are built from it.
         config = scene_body_shape_config(config, nav_params)
+        # The configured annulus that hides Titan's haze is the real planet's main rings.  A
+        # scene's rings are the scene's own, so the annulus is the span of its navigable features.
+        # The catalog module reads the ring configuration types, whose import loads the
+        # navigation techniques and so this package: it cannot be imported at the top.
+        scene_ring = nav_params.ring_system
+        if geometry.ring is not None and scene_ring is not None:
+            from spindoctor.sim.scene.ring_catalog import scene_ring_occlusion_config
+
+            config = scene_ring_occlusion_config(
+                config, scene_ring, km_per_pixel=nav_params.ring_km_per_pixel()
+            )
 
         # A scene whose rings circle a planet reports that planet as the closest, as a real
         # frame of a planet's rings does.  A scene that states both agrees with itself.

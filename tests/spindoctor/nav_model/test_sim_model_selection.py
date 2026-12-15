@@ -388,6 +388,55 @@ def test_a_farther_ellipsoid_sibling_hides_none_of_a_simulated_titan() -> None:
     assert _titan_geometry_with(sibling).occluded_fraction == 0.0
 
 
+def _titan_behind_one_ringlet(*, titan_u: float, navigable: bool = True) -> Any:
+    """The haze geometry of a Titan beyond a scene whose rings are one ringlet of 180-220 px."""
+    scene = _shadow_scene()
+    scene['ring_system']['features'] = [
+        {
+            'name': 'R',
+            'kind': 'ringlet',
+            'tau': 0.5,
+            'width_px': 40.0,
+            'navigable': navigable,
+            'orbit': {
+                'a_px': 200.0,
+                'ae_px': 0.0,
+                'long_peri_deg': 0.0,
+                'rate_peri_deg_per_day': 0.0,
+            },
+        }
+    ]
+    scene['bodies'].append(
+        {
+            'name': 'TITAN',
+            'center_v': 270.0,
+            'center_u': titan_u,
+            'semi_a_px': 30.0,
+            'semi_b_px': 30.0,
+            'semi_c_px': 30.0,
+            'range_km': 8.0e6,
+        }
+    )
+    obs = ObsSim.from_file('sim://titan_ring', sim_params=scene)
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    return model.geometry_inputs
+
+
+def test_a_scene_ringlet_in_front_of_a_simulated_titan_hides_its_haze() -> None:
+    """A Titan seen through the scene's navigable ringlet is occluded."""
+    assert _titan_behind_one_ringlet(titan_u=450.0).occluded_fraction > 0.5
+
+
+def test_a_simulated_titan_outside_the_scenes_rings_is_not_occluded() -> None:
+    """The real Saturn annulus does not reach a Titan that the scene's rings do not cover."""
+    assert _titan_behind_one_ringlet(titan_u=395.0).occluded_fraction == 0.0
+
+
+def test_a_simulated_titan_is_not_occluded_when_the_scene_has_no_navigable_ring() -> None:
+    """A scene whose rings are all left out of the navigator's view leaves Titan whole."""
+    assert _titan_behind_one_ringlet(titan_u=450.0, navigable=False).occluded_fraction == 0.0
+
+
 def test_a_nearer_mesh_hides_part_of_a_simulated_titan() -> None:
     """A mesh in front of Titan counts toward the hidden share of its haze."""
     mesh = {**_body('MESH', 48.0), 'shape_model': 'polyhedral_mesh', 'range_km': 5.0e6}

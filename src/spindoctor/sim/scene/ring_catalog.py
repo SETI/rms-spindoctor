@@ -49,18 +49,23 @@ The function writes each feature as a ``RingFeatureEntry`` in km:
   its mode number plus 90.  The declared ``sigma_a`` of an edge becomes its ``rms``.  The
   other declared uncertainties do not belong in a catalog and are not published.
 
+:func:`scene_ring_occlusion_config` sets the navigation configuration's opaque ring annulus
+for Titan's haze to the span of the scene's navigable features.
+
 The module is distinct from the scene types because it reads the navigator
 configuration and writes scene mappings, and the scene types do only their own parsing.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
 from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.config.sections_rings import RingCatalog, RingFeatureEntry, RingModeEntry
+from spindoctor.schema import Layer
 from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
 from spindoctor.sim.shared.ring import RingOrbit, ring_length_px, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
@@ -72,6 +77,7 @@ __all__ = [
     'CatalogRings',
     'catalog_ring_features',
     'scene_ring_catalog',
+    'scene_ring_occlusion_config',
 ]
 
 #: The decimals of the seconds that the published catalog epoch is written with.  A
@@ -410,3 +416,50 @@ def scene_ring_catalog(
     return replace(
         configured, epoch=et_to_utc(epoch_et, digits=CATALOG_EPOCH_DIGITS), features=features
     )
+
+
+#: The annulus that no ring-plane intercept falls in: an inner radius of zero and an outer one
+#: too small to reach any intercept.  A scene without navigable ring features takes it.
+_NO_OCCLUSION_ANNULUS_KM = (0.0, 1.0e-6)
+
+
+def scene_ring_occlusion_config(
+    config: Config, ring: IdealizedRingSystem, *, km_per_pixel: float
+) -> Config:
+    """The configuration with the haze model's opaque ring annulus set to the scene's rings.
+
+    The configured annulus is the real planet's main rings.  A scene's rings are the
+    scene's own, so the annulus that hides Titan's haze is the span of the scene's
+    navigable features, from the least inner edge to the greatest outer edge, as the
+    configured one is the span of the real planet's main rings.  Each edge's extreme radii
+    are its semimajor axis less and plus its eccentricity times it.  A scene with no
+    navigable feature gets an annulus that no ring-plane intercept reaches.
+
+    Parameters:
+        config: The active configuration.
+        ring: The navigator's view of the scene's ring system.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+
+    Returns:
+        A new configuration made of ``config``'s overrides and a layer that sets
+        ``sky.titan.navigation.ring_occlusion_radii_km``.
+    """
+    inner = math.inf
+    outer = -math.inf
+    for index, feature in enumerate(ring.features or ()):
+        entry = _feature_entry(index, feature, km_per_pixel)
+        if entry is None:
+            continue
+        for data in (entry.inner_data, entry.outer_data):
+            if data:
+                base = data[0]
+                semimajor = base.a or 0.0
+                eccentric = base.ae or 0.0
+                inner = min(inner, semimajor - eccentric)
+                outer = max(outer, semimajor + eccentric)
+    annulus = (inner, outer) if inner < outer else _NO_OCCLUSION_ANNULUS_KM
+    layer = Layer(
+        {'sky': {'titan': {'navigation': {'ring_occlusion_radii_km': list(annulus)}}}},
+        'scene ring extent',
+    )
+    return Config(overrides=(*config._overrides, layer))
