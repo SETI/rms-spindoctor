@@ -795,7 +795,10 @@ Hyperion's row takes the geometric albedo 0.44 of Verbiscer et al. (2018), as a 
 source quotes it. The primary source was not read. Three published values disagree. The row is replaced
 when a primary source is read. Janus's row takes the geometric albedo 0.71 that a secondary
 source cites from Verbiscer et al. (2007), with the band not stated. Its primary source was not
-read either, and the row is replaced when one is read.
+read either, and the row is replaced when one is read. Janus's row also carries the phase curve
+of Mimas, the nearest of the five midsize moons in orbit, with every coefficient multiplied by
+0.71 / 0.96, the ratio of the two geometric albedos. The curve stands in for a Janus curve until
+the primary source of one is read.
 
 The following bodies have no row because none of the sources read covers them. Titan
 keeps its haze model, since the simulator draws the haze and not a surface. Epimetheus,

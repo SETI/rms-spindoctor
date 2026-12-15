@@ -248,6 +248,21 @@ def test_a_moon_with_a_phase_curve_darkens_with_phase() -> None:
     assert far < near
 
 
+def test_janus_curve_is_the_mimas_curve_scaled_to_the_janus_albedo() -> None:
+    """JANUS's curve at 30 degrees is MIMAS's times the ratio of the two geometric albedos."""
+    janus = body_albedo_row('JANUS')
+    mimas = body_albedo_row('MIMAS')
+    assert janus is not None
+    assert mimas is not None
+    assert janus.phase_curve is not None
+    assert mimas.phase_curve is not None
+    phase = np.radians(30.0)
+    ratio = phase_curve_disc_reflectance(janus.phase_curve, phase) / phase_curve_disc_reflectance(
+        mimas.phase_curve, phase
+    )
+    assert ratio == pytest.approx(janus.value / mimas.value, rel=1e-4)
+
+
 def test_an_unknown_albedo_quantity_is_refused() -> None:
     """A quantity other than the geometric and normal albedo raises with its name."""
     with pytest.raises(ValueError, match="unknown albedo quantity 'bond_albedo'"):
