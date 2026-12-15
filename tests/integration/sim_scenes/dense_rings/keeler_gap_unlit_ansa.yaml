@@ -75,6 +75,8 @@ expected:
   techniques:
     # dense_rings.  RingEdgeNav lands 1.6 px off.  The reported sigma does not cover the
     # error (#755).
+    RingEdgeNav:
+      known_error: {smallest: 1.607, largest: 1.615, margin: 0.05, low: 1.557, high: 1.665}
     fused:
       known_error: {smallest: 1.607, largest: 1.615, margin: 0.05, low: 1.557, high: 1.665}
       sigma_band: {smallest: 30.558, largest: 31.492, margin: 0.1868, low: 30.371, high: 31.679}
