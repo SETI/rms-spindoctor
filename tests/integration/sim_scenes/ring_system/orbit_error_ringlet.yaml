@@ -74,5 +74,5 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: low
-  known_offset_error_px: 3.0991
-  known_offset_error_tol_px: 0.05
+  known_offset_error_px: 3.103
+  known_offset_error_tol_px: 0.065

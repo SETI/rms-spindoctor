@@ -20,7 +20,8 @@ detector:
 # The ring center is 6,000 px from the boresight, where the roll moves it by 10 px.  An
 # ellipse turned about its own center is a different curve.  The roll is therefore observable
 # from the edges, because the ellipse's normals deviate from its radial direction across the
-# frame.  The fit recovers the roll only in part: it returns -0.071 deg for the planted -0.1.
+# frame.  The fit recovers the roll only in part: it returns -0.071 deg for the planted -0.1 on
+# the committed draw, and -0.086 to -0.056 deg over the 24 draws.
 # At 8 and 12 deg of opening the frame fails to navigate.  At 20 deg the roll is recovered
 # less well.  The planted offset (1.73, 2.21) px is recovered from the edges through
 # RingEdgeNav.
@@ -61,4 +62,7 @@ expected:
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.298, worst_px: 0.298, spread_px: 0.0, margin_px: 0.06}
+      tolerance: {error_px: 0.298, worst_px: 0.409, spread_px: 0.203, margin_px: 0.09}
+      # The roll is only partly recovered. The reported sigma does not cover the
+      # remaining error: it is 5.3 to 13.0 sigma over the draws.
+      sigma_band: {smallest: 5.342, largest: 12.975, margin: 1.5266, low: 3.815, high: 14.502}
