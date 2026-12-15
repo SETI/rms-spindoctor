@@ -70,11 +70,13 @@ exposure_sec: 3.8
 # draws.  The band puts each end max(0.05 px, a fifth of the spread) outside the measured
 # range: [1.557, 1.665] px for the error and [30.371, 31.679] for its measure in sigmas.
 expected:
-  max_success_error_px: 1.665
+  status: success
+  confidence_tier: medium
   techniques:
     # dense_rings.  RingEdgeNav lands 1.6 px off.  The reported sigma does not cover the
     # error (#755).
     fused:
+      known_error: {smallest: 1.607, largest: 1.615, margin: 0.05, low: 1.557, high: 1.665}
       sigma_band: {smallest: 30.558, largest: 31.492, margin: 0.1868, low: 30.371, high: 31.679}
 artifacts:
   instrument_defaults: true
