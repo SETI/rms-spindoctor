@@ -922,6 +922,28 @@ def test_plane_groups_merge_where_the_view_and_the_sun_clear_every_floor() -> No
     assert groups == [PlaneGroup(0.3, (0, 1, 2), True)]
 
 
+def test_plane_groups_merge_a_zero_and_a_positive_thickness_that_draw_alike() -> None:
+    """A thin feature and a zero-thickness one draw alike where the view and Sun are high."""
+    groups = plane_groups(
+        PlaneInclinations(features=(0.0, 1.0 / 68.0), system=0.0),
+        has_moonlets=False,
+        view_sine=math.sin(math.radians(60.0)),
+        sun_sine=math.sin(math.radians(30.0)),
+    )
+    assert groups == [PlaneGroup(1.0 / 68.0, (0, 1), False)]
+
+
+def test_plane_groups_keep_a_zero_thickness_feature_apart_at_the_edge_on_view() -> None:
+    """Seen exactly edge-on, a positive thickness is a visible rim and zero thickness is not."""
+    groups = plane_groups(
+        PlaneInclinations(features=(0.0, 1.0 / 68.0), system=0.0),
+        has_moonlets=False,
+        view_sine=0.0,
+        sun_sine=0.5,
+    )
+    assert len(groups) == 2
+
+
 def test_a_gap_is_taken_once_from_bands_of_different_thicknesses() -> None:
     """A gap crossing two coincident bands, face-on, takes its depth from their sum once."""
     maps = render_ring_mapping(
@@ -1733,7 +1755,11 @@ def test_a_perspective_pixel_whose_model_reaches_past_its_candidates_is_straight
 
 
 def _propeller_scene(*, propeller: dict[str, float] | None) -> RingSystemMaps:
-    """A thin ringlet under a moonlet, with a thick ringlet inside it, seen at 60 degrees."""
+    """A thin ringlet under a moonlet, with a thick ringlet inside it, seen at 60 degrees.
+
+    The Sun is 2 degrees above the plane, below the floor of the thicker ringlet and above
+    that of the thinner, so the two ringlets are drawn as two planes.
+    """
     moonlet: dict[str, Any] = {
         'a_px': 34.0,
         'lam_deg': 0.0,
@@ -1754,7 +1780,7 @@ def _propeller_scene(*, propeller: dict[str, float] | None) -> RingSystemMaps:
             moonlets=[moonlet],
         ),
         km_per_pixel=1.0,
-        opening_deg_sun=60.0,
+        opening_deg_sun=2.0,
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
@@ -1764,6 +1790,13 @@ def _propeller_scene(*, propeller: dict[str, float] | None) -> RingSystemMaps:
 
 def test_a_propeller_changes_the_optical_depth_of_a_thinner_plane() -> None:
     """A moonlet orbiting in a thin ringlet stirs it though a thicker plane draws the moonlet."""
+    groups = plane_groups(
+        PlaneInclinations(features=(8.0 / 76.0, 2.0 / 76.0), system=0.0),
+        has_moonlets=True,
+        view_sine=math.sin(math.radians(60.0)),
+        sun_sine=math.sin(math.radians(2.0)),
+    )
+    assert len(groups) == 2
     stirred = _propeller_scene(propeller={'length_deg': 40.0, 'width_px': 3.0, 'contrast': -0.9})
     bare = _propeller_scene(propeller=None)
     assert float(np.max(np.abs(stirred.transmission - bare.transmission))) > 0.1

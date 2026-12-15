@@ -75,7 +75,7 @@ def ring_thickness_inclinations(
     for feature in features:
 
         def displaced(
-            catalog: RingOrbit, feature: RingFeatureEntry = feature, outer: bool = False
+            catalog: RingOrbit, *, feature: RingFeatureEntry = feature, outer: bool = False
         ) -> RingOrbit:
             """The catalog orbit with the feature's planted orbit error and kinks applied."""
             return drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel, outer=outer)
@@ -151,7 +151,11 @@ def plane_groups(
 
     def angles(value: float) -> tuple[float, float, bool]:
         """The elevations of the view and the Sun that a plane of this inclination draws at."""
-        return max(view_sine, value), max(sun_sine, value), value > 0.0
+        # A plane of positive thickness takes the lit form when it is seen or lit exactly
+        # edge-on.  Where the view and the Sun are both off the plane, the form is the same
+        # for every inclination.
+        rim_lit = value > 0.0 and (view_sine == 0.0 or sun_sine == 0.0)
+        return max(view_sine, value), max(sun_sine, value), rim_lit
 
     merged: list[tuple[float, list[int]]] = []
     for value in sorted(set(inclinations.features), reverse=True):
