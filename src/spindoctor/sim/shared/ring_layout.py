@@ -443,10 +443,12 @@ def ring_system_reach_px(
 ) -> float:
     """How far a ring system's farthest edge lies from its center, in ring-plane pixels.
 
-    The reach of a feature is the farthest radius that its orbit, or its band's outer
-    edge, can take at any longitude and epoch.  It includes the eccentricity, the radial
-    modes, the kinks, the edge wave, and the height of the edge.  The layout's outward
-    reach is left out.
+    The reach of a feature is the farthest radius that its catalog orbit, or its band's
+    outer edge, can take at any longitude and epoch.  It includes the eccentricity, the
+    radial modes, the edge wave, and the height of the edge.  The drawn feature's planted
+    orbit error and kinks are not part of the catalog orbit, so the reach leaves them out.
+    The renderer and the navigator both read the catalog orbit, so both pick the same
+    projection.  The layout's outward reach is left out.
 
     Parameters:
         features: The ring system's features.
