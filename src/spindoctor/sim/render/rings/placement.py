@@ -13,6 +13,7 @@ factor, which scales the light, not the optical depth.
 
 import functools
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -23,6 +24,8 @@ from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
     FeatureClump,
     FeatureStructure,
+    feature_boundaries,
+    feature_tau,
 )
 from spindoctor.sim.render.rings.shadows import (
     RingFrame,
@@ -55,6 +58,7 @@ __all__ = [
     'feature_spokes_seed',
     'pixel_floor_radius',
     'place_feature',
+    'plane_depth_shares',
     'ring_shadow_caster',
 ]
 
@@ -180,6 +184,67 @@ def place_feature(
             )
         ),
     )
+
+
+def plane_depth_shares(
+    planes: list[list[PlacedFeature]], *, epoch: float, time: float
+) -> list[Callable[..., NDArrayFloatType]]:
+    """Divide a gap's optical depth among the planes that carry optical depth under it.
+
+    A gap takes its depth from the material it crosses, whatever plane that material is
+    drawn in.  Each plane gives up the share of the gap's depth that it holds of the
+    optical depth under the gap.  The shares add to 1.  The planes together give up the
+    gap's depth once.  At a point that none of the planes reach, each plane's share is 1.
+
+    Parameters:
+        planes: For each plane, the placed features that add optical depth (every kind
+            except a gap), placed without a margin.
+        epoch: Ring epoch in TDB seconds.
+        time: Scene time in TDB seconds.
+
+    Returns:
+        One function for each plane.  It takes ring-plane radii ``r`` and longitudes ``lam``
+        as keywords, in render-grid units and radians, and returns the plane's share at
+        each point.
+    """
+
+    def carried(
+        items: list[PlacedFeature], r: NDArrayFloatType, lam: NDArrayFloatType
+    ) -> NDArrayFloatType:
+        """The optical depth a plane's features add at each point, clipped at zero."""
+        total = np.zeros_like(r)
+        for item in items:
+            sel = (r >= item.lo) & (r <= item.hi)
+            if not bool(np.any(sel)):
+                continue
+            bounds = feature_boundaries(
+                item.orbit,
+                item.outer_orbit,
+                lam[sel],
+                epoch=epoch,
+                time=time,
+                structure=item.structure,
+            )
+            total[sel] += feature_tau(item.layout, r[sel], bounds)
+        clipped: NDArrayFloatType = np.clip(total, 0.0, None)
+        return clipped
+
+    def share_of(index: int) -> Callable[..., NDArrayFloatType]:
+        """The share function of one plane."""
+
+        def share(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+            """The plane's share of a gap's depth at each point."""
+            held = [carried(items, r, lam) for items in planes]
+            whole = np.zeros_like(r)
+            for part in held:
+                whole += part
+            result = np.ones_like(r)
+            np.divide(held[index], whole, out=result, where=whole > 0.0)
+            return result
+
+        return share
+
+    return [share_of(index) for index in range(len(planes))]
 
 
 def orbit_radial_bounds(orbit: RingOrbit) -> tuple[float, float]:

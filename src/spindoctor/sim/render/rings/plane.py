@@ -161,6 +161,7 @@ def render_plane(
     epoch: float,
     grid: RenderGrid,
     spokes_seed: int,
+    depth_share: Callable[..., NDArrayFloatType] | None = None,
 ) -> RingSystemMaps:
     """Render the features and moonlets that share one plane inclination.
 
@@ -186,6 +187,10 @@ def render_plane(
         epoch: Ring epoch in TDB seconds.
         grid: The render grid.
         spokes_seed: Seed for the azimuthal spoke field's realization.
+        depth_share: The fraction of a gap's optical depth that this plane gives up at
+            ring-plane radii and longitudes, or None to give up all of it.  A system of
+            several planes passes one so that a gap's depth comes off the material of the
+            planes once between them.
 
     Returns:
         The plane's maps, without a shadow caster.
@@ -293,6 +298,8 @@ def render_plane(
             margin=footprint_margin,
             spokes_seed=feature_spokes_seed(spokes_seed, index) if _draws_spokes(feature) else 0,
         )
+        if depth_share is not None and item.layout.subtracts:
+            item = replace(item, depth_share=depth_share)
         layout, orbit, outer_orbit, lo, hi = (
             item.layout,
             item.orbit,
@@ -343,6 +350,9 @@ def render_plane(
                 sel=sel,
                 phase_angle=phase_angle,
                 albedo_weighted=albedo_weighted[sub_v, sub_u],
+                depth_share=(
+                    None if item.depth_share is None else item.depth_share(r=r_sel, lam=lam_sel)
+                ),
             )
             if responses is not None and not layout.subtracts:
                 weight = np.clip(contribution, 0.0, None)

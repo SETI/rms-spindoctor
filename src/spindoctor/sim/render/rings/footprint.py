@@ -127,6 +127,10 @@ class PlacedFeature:
         brightness: The feature's brightness factor at ring-plane radii and longitudes
             (``r`` and ``lam``, in render-grid units and radians), or None for a feature
             of uniform brightness.
+        depth_share: For a gap drawn in a system of several planes, the fraction of the
+            gap's optical depth that this plane gives up at ring-plane radii and longitudes
+            (``r`` and ``lam``, in render-grid units and radians), or None to give up all
+            of it.
     """
 
     feature: RingFeatureEntry
@@ -137,6 +141,7 @@ class PlacedFeature:
     hi: float
     structure: FeatureStructure | None = None
     brightness: Callable[..., NDArrayFloatType] | None = None
+    depth_share: Callable[..., NDArrayFloatType] | None = None
 
 
 @dataclass(frozen=True)
@@ -239,11 +244,13 @@ def accumulate_feature(
     phase_angle: float,
     brightness: NDArrayFloatType | None = None,
     albedo_weighted: NDArrayFloatType | None = None,
+    depth_share: NDArrayFloatType | None = None,
 ) -> None:
     """Add one feature's tau to the composed tau and its photometry to the weights.
 
-    A gap's tau is subtracted.  Any other feature adds its tau, and its ``A/4 * P``
-    factor joins the tau-weighted mean over the positive contributions.
+    A gap's tau is subtracted, times the share of it that the plane gives up.  Any other
+    feature adds its tau, and its ``A/4 * P`` factor joins the tau-weighted mean over the
+    positive contributions.
 
     Parameters:
         item: The placed feature.
@@ -258,9 +265,11 @@ def accumulate_feature(
             depth alone.
         albedo_weighted: The tau-weighted sum of the albedo ``A``, updated in place at
             ``sel``, or None when the caller does not need it.
+        depth_share: For a gap, the fraction of its tau taken from this plane at the
+            selected points, or None for all of it.
     """
     if item.layout.subtracts:
-        tau[sel] -= contribution
+        tau[sel] -= contribution if depth_share is None else contribution * depth_share
         return
     tau[sel] += contribution
     feature = item.feature
@@ -661,6 +670,11 @@ def _evaluate(
                 else item.brightness(r=r_center[sel], lam=lam_point[sel])
             ),
             albedo_weighted=albedo_weighted,
+            depth_share=(
+                None
+                if item.depth_share is None
+                else item.depth_share(r=r_point[sel], lam=lam_point[sel])
+            ),
         )
     return tau, ap_weighted, ap_weight, albedo_weighted
 

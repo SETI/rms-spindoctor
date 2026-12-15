@@ -524,6 +524,8 @@ class RingTauField:
             )
             contribution = feature_tau(item.layout, r[sel], bounds)
             if item.layout.subtracts:
+                if item.depth_share is not None:
+                    contribution = contribution * item.depth_share(r=r[sel], lam=lam[sel])
                 total[sel] -= contribution
             else:
                 total[sel] += contribution

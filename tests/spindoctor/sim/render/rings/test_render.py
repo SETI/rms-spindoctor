@@ -945,6 +945,35 @@ def test_a_gap_is_taken_once_from_bands_of_different_thicknesses() -> None:
     assert float(maps.transmission[48, 78]) == pytest.approx(math.exp(-1.0), rel=1e-6)
 
 
+def test_a_gap_is_shared_among_planes_of_different_effective_geometry() -> None:
+    """A gap crossing two coincident bands in separate planes takes its depth once between them.
+
+    Seen at 2 degrees, the bands of 8 km and 4 km are drawn at the elevations 0.08 and 0.04,
+    which makes them two planes.  Each plane carries half the optical depth under the gap and
+    gives up half of the gap's depth.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [
+                _ringlet(30.0, 20.0, 0.1, thickness_km=8.0),
+                _ringlet(30.0, 20.0, 0.1, thickness_km=4.0),
+                _gap(30.0, 8.0, 0.1),
+            ],
+            b_obs=2.0,
+            range_km=1.0e6,
+        ),
+        km_per_pixel=1.0,
+        opening_deg_sun=2.0,
+        center_v=48.5,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    expected = math.exp(-0.05 / 0.08 - 0.05 / 0.04)
+    assert float(maps.transmission[48, 82]) == pytest.approx(expected, rel=1e-6)
+
+
 def test_plane_groups_of_a_system_without_features_is_one_plane() -> None:
     """A system without features is one plane at its own inclination, with its moonlets."""
     groups = plane_groups(

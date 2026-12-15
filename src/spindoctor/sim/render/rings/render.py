@@ -114,11 +114,15 @@ changes rendering cost with feature count, never the rendered values.
 """
 
 import math
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 import numpy as np
 
+from spindoctor.sim.render.rings.footprint import PlacedFeature
 from spindoctor.sim.render.rings.placement import (
+    place_feature,
+    plane_depth_shares,
     ring_shadow_caster,
 )
 from spindoctor.sim.render.rings.plane import (
@@ -127,7 +131,7 @@ from spindoctor.sim.render.rings.plane import (
     render_plane,
     ring_plane_grid,
 )
-from spindoctor.sim.render.rings.planes import plane_groups, ring_thickness_inclinations
+from spindoctor.sim.render.rings.planes import PlaneGroup, plane_groups, ring_thickness_inclinations
 from spindoctor.sim.render.rings.ribbon import (
     feature_ribbon,
     ribbon_heights,
@@ -141,6 +145,7 @@ from spindoctor.sim.render.rings.shadows import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_ring import (
+    RingFeatureEntry,
     RingSystem,
 )
 from spindoctor.sim.shared.ring_projection import (
@@ -248,7 +253,8 @@ def render_ring_system(
         km_per_pixel=km_per_pixel,
     )
     # A gap takes its optical depth from the material it crosses, whatever plane that is
-    # drawn in, so every plane receives the gaps of the others.
+    # drawn in, so every plane receives the gaps of the others.  Planes of a system that
+    # has several share each gap's depth (see plane_depth_shares).
     gaps = tuple(i for i, f in enumerate(all_features) if f.kind == 'gap' and i not in ribbons)
     planes: list[RingSystemMaps] = []
     groups = plane_groups(
@@ -257,7 +263,18 @@ def render_ring_system(
         view_sine=abs(math.sin(math.radians(projection.opening_deg_obs))),
         sun_sine=sun.mu0,
     )
-    for group in groups:
+    shares = _gap_depth_shares(
+        groups,
+        all_features,
+        skip=set(ribbons),
+        has_gaps=bool(gaps),
+        grid=grid,
+        km_per_pixel=km_per_pixel,
+        projection=projection,
+        epoch=epoch,
+        time=time,
+    )
+    for group, share in zip(groups, shares, strict=True):
         own = tuple(i for i in group.feature_indices if i not in ribbons)
         indices = own + tuple(i for i in gaps if i not in own)
         planes.append(
@@ -280,6 +297,7 @@ def render_ring_system(
                 epoch=epoch,
                 grid=grid,
                 spokes_seed=spokes_seed,
+                depth_share=share,
             )
         )
     for index, height_km in ribbons.items():
@@ -324,6 +342,59 @@ def render_ring_system(
             )
     merged = _merge_planes(planes)
     return replace(merged, shadow_caster=shadow_caster)
+
+
+def _gap_depth_shares(
+    groups: list[PlaneGroup],
+    features: Sequence[RingFeatureEntry],
+    *,
+    skip: set[int],
+    has_gaps: bool,
+    grid: RenderGrid,
+    km_per_pixel: float,
+    projection: RingProjection,
+    epoch: float,
+    time: float,
+) -> list[Callable[..., NDArrayFloatType] | None]:
+    """The share of a gap's depth that each plane gives up.
+
+    Parameters:
+        groups: The planes of the system.
+        features: The system's features.
+        skip: The positions of the features that are drawn as ribbons.
+        has_gaps: Whether any gap is drawn in a plane.
+        grid: The render grid.
+        km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
+        projection: The view on the render grid.
+        epoch: Ring epoch in TDB seconds.
+        time: Scene time in TDB seconds.
+
+    Returns:
+        One function for each plane (see :func:`plane_depth_shares`), or None for each plane
+        of a system that has one plane or no gap, where a plane gives up the whole depth.
+    """
+    if len(groups) < 2 or not has_gaps:
+        return [None] * len(groups)
+    carriers: list[list[PlacedFeature]] = []
+    for group in groups:
+        height_to_radius, height_per_radius = _floored_projection(
+            projection, group.inclination
+        ).height_shift()
+        carriers.append(
+            [
+                place_feature(
+                    features[i],
+                    grid=grid,
+                    km_per_pixel=km_per_pixel,
+                    height_to_radius=height_to_radius,
+                    height_per_radius=height_per_radius,
+                    margin=0.0,
+                )
+                for i in group.feature_indices
+                if i not in skip and features[i].kind != 'gap'
+            ]
+        )
+    return list(plane_depth_shares(carriers, epoch=epoch, time=time))
 
 
 def _merge_planes(planes: list[RingSystemMaps]) -> RingSystemMaps:

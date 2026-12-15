@@ -4436,7 +4436,10 @@ with an arc, clumps, or azimuthal modulation, a ringlet in a system with azimuth
 modulation, and a ringlet that a gap crosses are planes. The band has one optical depth and
 one brightness at every longitude, and a gap cannot lower its depth. Two coincident planes of
 different thickness are drawn as one plane where the view and the Sun are higher above the
-ring plane than both thicknesses, so that a gap takes its depth from their sum once. The band is
+ring plane than both thicknesses, so that a gap takes its depth from their sum once. Planes that
+stay separate share a gap's depth. At each point under the gap, a plane gives up the fraction of
+the gap's depth that equals its share of the optical depth there. The planes together give up
+the gap's depth once. The band is
 what the line of sight sees through a ribbon of that height. At each position along the line
 the line of sight crosses the annulus over a chord of length :math:`L`. The slab has the
 ringlet's normal optical depth over :math:`H`. The optical depth along the line of sight
