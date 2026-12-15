@@ -429,13 +429,21 @@ def main() -> None:
     parser.add_argument('--out', type=FCPath, default=DEFAULT_RECORD, help='where to write')
     args = parser.parse_args()
     # Imported here, since the tool imports this module and loads the SPICE and OOPS stack.
-    from util.sim_realism.sim_realism_rings_edge_on import FRAME_IDS, read_real_frame
+    from util.sim_realism.sim_realism_rings_edge_on import (
+        FRAME_IDS,
+        read_real_frame,
+        summarize_real_frame,
+    )
 
     def unusable(frame_id: str) -> str | None:
-        """Return why the edge-on tool cannot measure a frame, or None when it can."""
+        """Return why the edge-on tool cannot measure a frame, or None when it can.
+
+        A frame can be measured when its line geometry reads and its line gives a profile on
+        the main rings.
+        """
         try:
-            read_real_frame(frame_id)
-        except (FileNotFoundError, RuntimeError) as error:
+            summarize_real_frame(read_real_frame(frame_id))
+        except (FileNotFoundError, RuntimeError, ValueError) as error:
             return str(error)
         return None
 

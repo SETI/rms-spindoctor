@@ -1,5 +1,7 @@
 """The light that the planet reflects onto its rings."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block, typed_ring_system
@@ -184,7 +186,7 @@ def _band(a_px: float, albedo: float) -> dict[str, object]:
     }
 
 
-def _dark_face_maps(bands: list[dict[str, object]], **keys: object) -> NDArrayFloatType:
+def _dark_face_maps(bands: list[dict[str, object]], **keys: Any) -> NDArrayFloatType:
     """Render ``bands`` on the face that the Sun leaves dark, lit by a planet of albedo 0.6."""
     block = ring_system_block(48.0, 48.0, bands, opening_deg_obs=60.0, **keys)
     planet = RingPlanet(

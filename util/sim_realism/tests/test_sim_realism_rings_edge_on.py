@@ -15,22 +15,24 @@ import pytest
 import util.sim_realism.sim_realism_rings_edge_on as edge_on
 from util.sim_realism.sim_realism_rings_edge_on import (
     F_RING_THICKNESS_KM,
-    BinStats,
-    LineGeometry,
-    LineStats,
     RealFrame,
     _main_ring_extent_km,
     _px_on_main_rings,
     _px_outside_frame,
     build_scene,
     measure_frame,
-    measure_line,
     pinhole_uv,
-    profile_stats,
     render_resolved,
-    ring_feature_at,
     scene_line,
     scene_sun,
+)
+from util.sim_realism.sim_realism_rings_edge_on_profile import (
+    BinStats,
+    LineGeometry,
+    LineStats,
+    measure_line,
+    profile_stats,
+    ring_feature_at,
     summarize_bins,
 )
 
@@ -233,10 +235,19 @@ def test_summarize_bins_keeps_a_radius_range() -> None:
     assert summary.peak == pytest.approx(0.2)
 
 
-def test_summarize_bins_falls_back_when_the_range_holds_no_bin() -> None:
-    """A radius range that excludes every bin leaves every bin in the medians."""
-    summary = summarize_bins([_bin(100000.0, 0.1)], radius_range_km=(1.0, 2.0))
+def test_summarize_bins_refuses_a_range_that_holds_no_bin() -> None:
+    """A radius range that excludes every bin leaves nothing to take the medians of."""
+    with pytest.raises(ValueError, match='no bin of the line gave a usable profile'):
+        summarize_bins([_bin(100000.0, 0.1)], radius_range_km=(1.0, 2.0))
+
+
+def test_summarize_bins_on_the_main_rings_leaves_out_the_planets_disc() -> None:
+    """A bin at the scan's inner end, inside the planet, is not a ring profile."""
+    summary = summarize_bins(
+        [_bin(60000.0, 0.9), _bin(100000.0, 0.1)], radius_range_km=_main_ring_extent_km()
+    )
     assert summary.n_used == 1
+    assert summary.peak == pytest.approx(0.1)
 
 
 def test_summarize_bins_names_the_ring_of_the_brightest_bin() -> None:
@@ -640,6 +651,25 @@ def test_render_resolved_recovers_a_line_below_one_count(monkeypatch: pytest.Mon
     image, scale = render_resolved({'exposure_sec': 1.0})
     assert scale == 4096.0
     assert float(image.max()) == pytest.approx(true_peak, rel=1e-3)
+
+
+def test_render_resolved_does_not_read_one_count_of_rounding_as_clipping(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A line of 0.76 counts that rounds up to one is not clipped at the next exposure."""
+    monkeypatch.setattr(edge_on, 'render_scene', _quantizing_render(0.0065, 0.0085, 1e9))
+    image, scale = render_resolved({'exposure_sec': 1.0})
+    assert scale == 4096.0
+    assert float(image.max()) == pytest.approx(0.0065, rel=1e-3)
+
+
+def test_the_brightness_of_a_line_is_not_the_brightness_of_a_disc_beside_it() -> None:
+    """A disc far brighter than the line does not set the line's brightest value."""
+    image, geometry = _ridge_image(0.0)
+    line_top = edge_on._line_top(image, geometry)
+    image[:20, :20] = 100.0
+    assert float(image.max()) == 100.0
+    assert edge_on._line_top(image, geometry) == pytest.approx(line_top)
 
 
 def test_render_resolved_steps_down_from_a_clipped_exposure(
