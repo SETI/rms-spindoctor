@@ -91,11 +91,15 @@ from util.sim_realism.sim_realism_rings_edge_on_profile import (
 )
 
 from spindoctor.obs.obs_inst_cassini_iss import ObsCassiniISS
-from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
+from spindoctor.sim.instruments.resolvers import (
+    binning_for_frame_size,
+    canonical_filter,
+    cataloged_filters,
+)
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.shadows import RingSun, ring_frame, ring_sun, sun_direction
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'FRAME_IDS',
@@ -138,6 +142,8 @@ _RADIUS_SCAN_KM = (60000.0, 141000.0, 200)
 # the brightest value of the previous exposure is clipped by the detector's full well.
 _EXPOSURE_SCALES = (1.0, 8.0, 64.0, 512.0, 4096.0)
 _CLIPPED_FRACTION = 0.8
+# The shorter exposures that a line is rendered at when it clips at the frame's own exposure.
+_SHORTER_EXPOSURE_SCALES = (0.125, 0.015625, 0.001953125)
 # Saturn's equatorial and polar radii, in km, for a frame that has the planet in view.
 _SATURN_EQUATORIAL_KM = 60268.0
 _SATURN_POLAR_KM = 54364.0
@@ -321,6 +327,25 @@ def _line_of_nodes_deg(obs: Any, observer_unit: NDArrayFloatType, pole: NDArrayF
     return math.degrees(math.atan2(-dv, du)) % 360
 
 
+def _one_ansa(near: NDArrayBoolType, sides: NDArrayFloatType) -> NDArrayBoolType:
+    """Keep the points of the ansa that has more of them in the window.
+
+    The twin's line is one ansa, so the real line it is compared with is one ansa too.
+
+    Parameters:
+        near: Whether each point of the predicted line falls in the window about the frame.
+        sides: ``+1`` or ``-1`` for the ansa that each point belongs to.
+
+    Returns:
+        ``near``, with the points of the less populated ansa removed.
+    """
+    positive = int(np.count_nonzero(near & (sides > 0)))
+    negative = int(np.count_nonzero(near & (sides < 0)))
+    keep = sides > 0 if positive >= negative else sides < 0
+    result: NDArrayBoolType = near & keep
+    return result
+
+
 def read_real_frame(frame_id: str) -> RealFrame:
     """Read a calibrated frame and find its ring line from the frame's own geometry.
 
@@ -383,10 +408,13 @@ def read_real_frame(frame_id: str) -> RealFrame:
             d = target - observer
             ra, dec = math.atan2(d[1], d[0]), math.asin(d[2] / np.linalg.norm(d))
             u, v = np.asarray(obs.uv_from_ra_and_dec(ra, dec).vals, float).ravel()
-            points.append((u, v, radius))
+            points.append((u, v, radius, float(sign)))
     pts = np.array(points)
     reach = (pts[:, 0] >= 0) & (pts[:, 0] < nu) & (pts[:, 1] > -200) & (pts[:, 1] < nv + 200)
     near = (pts[:, 0] >= -80) & (pts[:, 0] < nu + 80) & (pts[:, 1] >= -80) & (pts[:, 1] < nv + 80)
+    near = _one_ansa(near, pts[:, 3])
+    if near.any():
+        reach &= pts[:, 3] == pts[near, 3][0]
     if reach.sum() < 2 or near.sum() < 2:
         outside = _px_outside_frame(
             [pts[: len(pts) // 2, :2], pts[len(pts) // 2 :, :2]], image.shape
@@ -578,9 +606,15 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
     }
     # The scene's plate scale is the real frame's.  The renderer takes the km per pixel of
     # the rings and of Saturn from the range and this scale.  Those values are the real frame's.
+    # A frame smaller than the camera's native frame is a binned readout.  The scene gives
+    # the scale per native pixel, and the renderer multiplies it by the binning.
+    instrument = str(scene['instrument'])
+    binning = binning_for_frame_size(instrument, (nv, nu))
     detector: dict[str, Any] = {
-        'sky_pixel_scale_arcsec': math.degrees(kpp / frame.range_km) * 3600.0
+        'sky_pixel_scale_arcsec': math.degrees(kpp / frame.range_km) * 3600.0 / binning
     }
+    if binning > 1:
+        detector['binning'] = binning
     if frame.filter_name is not None:
         detector['filter'] = frame.filter_name
     scene['detector'] = detector
@@ -626,7 +660,9 @@ def scene_line(scene: dict[str, Any], *, ansa_side: float = 0.0) -> LineGeometry
     """
     rings = scene['ring_system']
     geometry = rings['geometry']
-    rad_per_px = math.radians(float(scene['detector']['sky_pixel_scale_arcsec']) / 3600.0)
+    detector = scene['detector']
+    binning = int(detector.get('binning', 1))
+    rad_per_px = math.radians(float(detector['sky_pixel_scale_arcsec']) * binning / 3600.0)
     kpp = float(rings['range_km']) * rad_per_px
     shape = (int(scene['size_v']), int(scene['size_u']))
     node = math.radians(geometry['node_deg'])
@@ -720,7 +756,11 @@ def render_resolved(
             the brightest value of the whole image is used.
 
     Returns:
-        The rendered I/F image and the factor that the exposure was multiplied by.
+        The rendered I/F image and the factor that the exposure was multiplied by.  A line that
+        clips at the scene's own exposure is rendered at a shorter one.
+
+    Raises:
+        NoUsableProfileError: When the line clips at every exposure that was tried.
     """
     best = np.empty((0, 0))
     best_scale = 1.0
@@ -737,7 +777,45 @@ def render_resolved(
         best, best_scale = image, scale
         brightest = top
         step = _count_step(image)
+    if best_scale == _EXPOSURE_SCALES[0] and top < _CLIPPED_FRACTION * brightest - step:
+        return _render_shorter(scene, line, best, brightest)
     return best, best_scale
+
+
+def _render_shorter(
+    scene: dict[str, Any], line: LineGeometry | None, clipped: NDArrayFloatType, top: float
+) -> tuple[NDArrayFloatType, float]:
+    """Render a scene whose line clips at its own exposure at the shorter exposures.
+
+    A clipped line has a calibrated I/F below its true value, so a shorter exposure that
+    clips less shows a brighter line.  The longest exposure whose line is not darker than a
+    shorter one's by the clipped fraction is the one that does not clip.  The render at the
+    scene's own exposure is returned when it is not clipped.
+
+    Parameters:
+        scene: A scene of :func:`build_scene`.
+        line: The ring line's geometry.
+        clipped: The render at the scene's own exposure.
+        top: The line's brightest value in that render.
+
+    Returns:
+        The rendered I/F image and the factor that the exposure was multiplied by.
+
+    Raises:
+        NoUsableProfileError: When the line is brighter at every shorter exposure that was
+            tried.
+    """
+    best, best_scale = clipped, 1.0
+    for scale in _SHORTER_EXPOSURE_SCALES:
+        shorter = dict(scene)
+        shorter['exposure_sec'] = float(scene['exposure_sec']) * scale
+        rendered, _meta = render_scene(shorter)
+        image = np.asarray(rendered, float)
+        brighter = _line_top(image, line)
+        if top >= _CLIPPED_FRACTION * brighter - _count_step(image):
+            return best, best_scale
+        best, best_scale, top = image, scale, brighter
+    raise NoUsableProfileError('the line clips at every exposure that was tried')
 
 
 def summarize_real_frame(frame: RealFrame) -> LineSummary:
@@ -760,6 +838,11 @@ def summarize_real_frame(frame: RealFrame) -> LineSummary:
         min_snr=MIN_SNR,
         radius_range_km=main_ring_extent_km(),
     )
+
+
+def _ratio(numerator: float, denominator: float) -> float:
+    """Return the ratio, or NaN when the denominator is zero so that the frame is kept."""
+    return math.nan if denominator == 0.0 else numerator / denominator
 
 
 def measure_frame(frame_id: str) -> dict[str, Any]:
@@ -786,9 +869,7 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
     image, exposure_scale = render_resolved(scene, scene_line(scene, ansa_side=frame.ansa_side))
     sim_bins = measure_line(np.asarray(image, float), scene_line(scene, ansa_side=frame.ansa_side))
     try:
-        sim = summarize_bins(
-            sim_bins, radius_range_km=None if real is None else real.radius_range_km
-        )
+        sim = summarize_bins(sim_bins, like=real)
     except NoUsableProfileError:
         pass
     status = 'measured'
@@ -801,9 +882,9 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
     ratio = None
     if real is not None and sim is not None:
         ratio = {
-            'peak': sim.peak / real.peak,
-            'fwhm_km': sim.fwhm_km / real.fwhm_km,
-            'z_km': sim.z_km / real.z_km,
+            'peak': _ratio(sim.peak, real.peak),
+            'fwhm_km': _ratio(sim.fwhm_km, real.fwhm_km),
+            'z_km': _ratio(sim.z_km, real.z_km),
         }
     record: dict[str, Any] = _finite(
         {

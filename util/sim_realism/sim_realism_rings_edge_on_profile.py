@@ -16,6 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.ndimage import map_coordinates
 
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -87,7 +88,10 @@ class LineGeometry:
     """Where a ring line lies in a frame.
 
     Parameters:
-        center_uv: The pixel ``(u, v)`` that the along-line coordinate is counted from.
+        center_uv: The pixel ``(u, v)`` that the along-line coordinate is counted from, in
+            corner coordinates, where the center of array element ``(row, column)`` is at
+            ``(column + 0.5, row + 0.5)``.  The scene's ring center and the observation's
+            ``uv`` have this convention.
         direction_uv: The unit vector ``(u, v)`` along the line.
         s_range: The first and last along-line coordinate in the frame, in pixels.
         radius_of_s: The ring-plane radius in km at an along-line coordinate, or NaN.
@@ -134,6 +138,9 @@ class LineSummary:
         peak_feature_offset_km: The distance from that ring's edges, 0 inside the ring, or
             NaN when the radius is NaN.
         bins_by_feature: How many used bins fall nearest each catalog ring.
+        bin_radii_km: The radius of each used bin whose radius is known.
+        bin_step_km: The median spacing in radius between neighboring bins of the line that
+            gave a measurement, or NaN when fewer than two have a known radius.
     """
 
     n_bins: int
@@ -148,6 +155,8 @@ class LineSummary:
     peak_feature: str
     peak_feature_offset_km: float
     bins_by_feature: dict[str, int]
+    bin_radii_km: tuple[float, ...]
+    bin_step_km: float
 
 
 def ring_feature_at(radius_km: float) -> tuple[str, float]:
@@ -248,8 +257,9 @@ def _column(
 ) -> NDArrayFloatType:
     """Sample the image across the line at along-line coordinate ``s``."""
     (cu, cv), (tu, tv) = geometry.center_uv, geometry.direction_uv
-    pu = cu + s * tu + offsets_px * -tv
-    pv = cv + s * tv + offsets_px * tu
+    # The geometry is in corner coordinates and the array is indexed from the pixel centers.
+    pu = cu - PIXEL_CENTER_TO_CORNER_PX + s * tu + offsets_px * -tv
+    pv = cv - PIXEL_CENTER_TO_CORNER_PX + s * tv + offsets_px * tu
     ok = (pu >= 0) & (pu <= image.shape[1] - 1) & (pv >= 0) & (pv <= image.shape[0] - 1)
     out = np.full(offsets_px.shape, np.nan)
     out[ok] = map_coordinates(image, [pv[ok], pu[ok]], order=1)
@@ -286,7 +296,9 @@ def measure_line(image: NDArrayFloatType, geometry: LineGeometry) -> list[BinSta
             profile = np.nanmedian(columns, axis=0)
         stats = profile_stats(profile, offsets, geometry.km_per_px)
         if stats is not None:
-            radius = geometry.radius_of_s(float(start) + width / 2)
+            # The bin's columns are start to start + width - 1, so its middle is half a column
+            # nearer the start than start + width / 2.
+            radius = geometry.radius_of_s(float(start) + (width - 1) / 2)
             bins.append(BinStats(radius_km=radius, stats=stats))
     return bins
 
@@ -303,11 +315,20 @@ def main_ring_extent_km() -> tuple[float, float]:
     )
 
 
+def _bin_step_km(bins: list[BinStats]) -> float:
+    """Return the median spacing in radius between neighboring bins, or NaN when unknown."""
+    known = sorted(b.radius_km for b in bins if math.isfinite(b.radius_km))
+    if len(known) < 2:
+        return math.nan
+    return float(np.median(np.diff(known)))
+
+
 def summarize_bins(
     bins: list[BinStats],
     *,
     min_snr: float | None = None,
     radius_range_km: tuple[float, float] | None = None,
+    like: LineSummary | None = None,
 ) -> LineSummary:
     """Take the medians of the bins that count.
 
@@ -316,6 +337,9 @@ def summarize_bins(
         min_snr: When given, keep only the bins whose peak is this many times the
             wings' standard deviation, and whose radius is known.
         radius_range_km: When given, keep only the bins inside this radius range.
+        like: When given, keep only the bins whose radius is within half a bin step of a used
+            bin of this summary.  The two lines then take their medians over the same radial
+            intervals, and a bin that the other line dropped for its noise is not restored.
 
     Returns:
         The summary.  Its medians are NaN-aware.  A bin whose radius is unknown is removed
@@ -335,6 +359,13 @@ def summarize_bins(
         ]
     if radius_range_km is not None:
         used = [b for b in used if radius_range_km[0] <= b.radius_km <= radius_range_km[1]]
+    if like is not None:
+        reach = 0.5 * like.bin_step_km if math.isfinite(like.bin_step_km) else 0.0
+        used = [
+            b
+            for b in used
+            if any(abs(b.radius_km - radius) <= reach for radius in like.bin_radii_km)
+        ]
     if not used:
         raise NoUsableProfileError('no bin of the line gave a usable profile')
 
@@ -366,4 +397,6 @@ def summarize_bins(
         peak_feature=feature,
         peak_feature_offset_km=gap,
         bins_by_feature=tally,
+        bin_radii_km=tuple(radii),
+        bin_step_km=_bin_step_km(bins),
     )

@@ -16,6 +16,7 @@ import util.sim_realism.sim_realism_rings_edge_on as edge_on
 from util.sim_realism.sim_realism_rings_edge_on import (
     F_RING_THICKNESS_KM,
     RealFrame,
+    _one_ansa,
     _px_on_main_rings,
     _px_outside_frame,
     build_scene,
@@ -30,6 +31,7 @@ from util.sim_realism.sim_realism_rings_edge_on_profile import (
     LineGeometry,
     LineStats,
     NoUsableProfileError,
+    _column,
     main_ring_extent_km,
     measure_line,
     profile_stats,
@@ -165,6 +167,28 @@ def _ridge_image(angle_deg: float) -> tuple[NDArrayFloatType, LineGeometry]:
     return image, geometry
 
 
+def test_a_line_in_corner_coordinates_is_sampled_on_its_own_row() -> None:
+    """A one-row line centered at corner coordinate 40.5 is array row 40, not between rows."""
+    image = np.zeros((80, 80))
+    image[40, :] = 1.0
+    geometry = LineGeometry(
+        center_uv=(40.5, 40.5),
+        direction_uv=(1.0, 0.0),
+        s_range=(-20.0, 20.0),
+        radius_of_s=lambda s: 70000.0 + s * _KM_PER_PX,
+        km_per_px=_KM_PER_PX,
+    )
+    column = _column(image, geometry, 0.0, np.array([0.0]))
+    assert float(column[0]) == pytest.approx(1.0)
+
+
+def test_the_real_line_keeps_the_ansa_with_more_points_in_the_window() -> None:
+    """Where the window holds points of both ansae, only the more populated one is kept."""
+    near = np.array([True, True, True, True, True, False])
+    sides = np.array([1.0, 1.0, 1.0, -1.0, -1.0, -1.0])
+    assert _one_ansa(near, sides).tolist() == [True, True, True, False, False, False]
+
+
 def test_measure_line_on_a_straight_ridge_recovers_z() -> None:
     """Straightening a ridge along the rows gives its Z in every bin."""
     image, geometry = _ridge_image(0.0)
@@ -177,6 +201,19 @@ def test_measure_line_on_a_tilted_ridge_recovers_z() -> None:
     image, geometry = _ridge_image(20.0)
     bins = measure_line(image, geometry)
     assert bins[len(bins) // 2].stats.z_km == pytest.approx(_Z_KM, rel=0.03)
+
+
+def test_a_bins_radius_is_read_at_the_middle_of_its_columns() -> None:
+    """A bin of eight columns from 0 reads the radius at 3.5, the middle of columns 0 to 7."""
+    image, geometry = _ridge_image(0.0)
+    short = dataclasses.replace(geometry, s_range=(0.0, 7.0))
+    bins = measure_line(image, short)
+    assert bins[0].radius_km == pytest.approx(70000.0 + 3.5 * _KM_PER_PX)
+
+
+def test_a_ratio_over_a_zero_real_value_is_undefined_and_does_not_stop_the_record() -> None:
+    """A real profile whose integrated brightness is zero gives NaN, not ZeroDivisionError."""
+    assert math.isnan(edge_on._ratio(0.5, 0.0))
 
 
 def test_measure_line_keeps_a_single_complete_bin() -> None:
@@ -227,6 +264,17 @@ def test_summarize_bins_drops_faint_bins() -> None:
     """A bin whose peak is under the minimum multiple of its noise is left out."""
     bins = [_bin(100000.0, 0.1), _bin(101000.0, 0.2, noise=0.1), _bin(102000.0, 0.3)]
     assert summarize_bins(bins, min_snr=5.0).n_used == 2
+
+
+def test_summarize_bins_takes_the_radial_intervals_of_the_line_it_is_like() -> None:
+    """A perfect twin of a frame with noisy wings has the real peak, not the median of all bins."""
+    peaks = [0.1, 0.001, 0.001, 0.001, 0.1]
+    radii = [100000.0 + 1000.0 * i for i in range(5)]
+    real = summarize_bins([_bin(r, p) for r, p in zip(radii, peaks, strict=True)], min_snr=5.0)
+    sim = summarize_bins(
+        [_bin(r, p, noise=0.0) for r, p in zip(radii, peaks, strict=True)], like=real
+    )
+    assert sim.peak == pytest.approx(real.peak)
 
 
 def test_summarize_bins_keeps_a_radius_range() -> None:
@@ -462,6 +510,17 @@ def test_build_scene_gives_saturn_a_lambert_sphere_of_its_geometric_albedo() -> 
     assert geometric == pytest.approx(0.499, rel=1e-6)
 
 
+def test_build_scene_of_a_summed_frame_sets_the_binning_and_the_native_scale() -> None:
+    """A 512 px NAC frame is a 2 by 2 summed readout: the scene bins and scales per native pixel."""
+    frame = dataclasses.replace(
+        _frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)),
+        image=np.zeros((512, 512)),
+    )
+    scene = build_scene(frame)
+    assert scene['detector']['binning'] == 2
+    assert scene_line(scene).km_per_px == pytest.approx(frame.km_per_px)
+
+
 def test_build_scene_puts_the_ring_center_at_the_pinhole_center() -> None:
     """The ring center is the pinhole projection of Saturn, not the distorted prediction."""
     scene = build_scene(
@@ -618,7 +677,7 @@ def test_measure_frame_keeps_the_real_numbers_when_the_sim_line_is_empty(
     v, _u = np.mgrid[0:1024, 0:1024].astype(float)
     real_image = _BACKGROUND + _gaussian(v - 500.0) + rng.normal(0.0, 1e-4, (1024, 1024))
     line = LineGeometry(
-        center_uv=(500.0, 500.0),
+        center_uv=(500.5, 500.5),
         direction_uv=(1.0, 0.0),
         s_range=(0.0, 1023.0),
         radius_of_s=lambda s: 125000.0 + s,
@@ -688,6 +747,31 @@ def test_render_resolved_steps_down_from_a_clipped_exposure(
     monkeypatch.setattr(edge_on, 'render_scene', _quantizing_render(0.5, 1e-6, 100.0))
     _image, scale = render_resolved({'exposure_sec': 1.0})
     assert scale == 64.0
+
+
+def test_render_resolved_shortens_the_exposure_of_a_line_that_clips_at_its_own() -> None:
+    """A line that the frame's own exposure clips is rendered at a shorter one."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(edge_on, 'render_scene', _quantizing_render(0.5, 1e-6, 0.3))
+        image, scale = render_resolved({'exposure_sec': 1.0})
+    assert scale == 0.125
+    assert float(image.max()) == pytest.approx(0.5, rel=1e-3)
+
+
+def test_render_resolved_keeps_the_own_exposure_of_a_line_that_does_not_clip() -> None:
+    """A line that clips only at a longer exposure stays at the frame's own."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(edge_on, 'render_scene', _quantizing_render(0.5, 1e-6, 0.6))
+        _image, scale = render_resolved({'exposure_sec': 1.0})
+    assert scale == 1.0
+
+
+def test_render_resolved_reports_a_line_that_clips_at_every_exposure() -> None:
+    """A line that no tried exposure resolves is reported, not returned clipped."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(edge_on, 'render_scene', _quantizing_render(0.5, 1e-9, 1e-4))
+        with pytest.raises(NoUsableProfileError, match='clips at every exposure'):
+            render_resolved({'exposure_sec': 1.0})
 
 
 def test_a_bin_of_unknown_radius_is_removed_by_the_radius_range() -> None:
