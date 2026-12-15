@@ -799,9 +799,6 @@ def _paint_bright_stars(
     has to land on the pixels the star's light actually fell on.
     """
     queries: tuple[tuple[StarCatalogName, float, float], ...]
-    # The disc of a simulated star at the frame's edge is painted too, as the renderer draws
-    # it, so the scene's catalog is asked for positions alone.
-    position_only = obs.is_simulated
     if obs.is_simulated:
         # A simulated frame's stars are its scene's. A real catalog does not describe its sky.
         if 'sim' not in obs.star_catalog_names(config):
@@ -823,7 +820,9 @@ def _paint_bright_stars(
                 catalog_name=catalog_name,
                 mag_min=mag_min,
                 mag_max=mag_max,
-                position_only=position_only,
+                # A star at the frame's edge spills light onto the frame whether or not its
+                # PSF window fits the extfov. The mask needs every star's position.
+                position_only=True,
             )
         except Exception as exc:
             IMAGE_LOGGER.error('Titan: %s star query could not be evaluated: %s', catalog_name, exc)
