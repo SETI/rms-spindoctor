@@ -23,6 +23,7 @@ from pydantic import AfterValidator
 
 from spindoctor.schema import (
     SCHEMA_CONFIG,
+    Bool,
     Float,
     Int,
     NonNeg,
@@ -301,6 +302,7 @@ class ExpectedTechnique:
             for a known reason.
         outliers: The measured draws left out of ``tolerance`` or ``known_error``, each
             held to a band of its own.
+        spurious: Whether the technique flags its known wrong answer spurious.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -331,6 +333,13 @@ class ExpectedTechnique:
         'and each outlier draw is held to its own band, so a fix shows as a change. It '
         'needs a ``tolerance`` or a ``known_error``.',
         when_absent='every measured draw sets the band',
+    )
+    spurious: Bool | None = optional(
+        'test',
+        'Whether the technique flags its answer spurious, for a technique whose known wrong '
+        'answer the navigator refuses. It needs a ``known_error``, and the check then '
+        'asserts the flag where it otherwise asserts that the answer is unflagged.',
+        when_absent='the answer is unflagged',
     )
 
 
@@ -427,7 +436,8 @@ class Expected:
             RuleError: If a ``failed`` or ``conflicted`` status or tier lacks its
                 partner, the known-error check lacks its error, its tolerance, or a
                 ``success`` status, a technique declares both a ``tolerance`` and a
-                ``known_error``, a ``sigma_band`` sits under a key other than
+                ``known_error``, a technique sets ``spurious`` without a ``known_error``,
+                a ``sigma_band`` sits under a key other than
                 ``fused``, a technique lists outlier draws without a ``tolerance`` or a
                 ``known_error``, or the block mixes a threshold-adjacent check with a
                 pinned outcome or lacks both.
@@ -438,6 +448,12 @@ class Expected:
                     f'technique {technique!r} lists outlier draws without a tolerance or '
                     'known_error measured over the other draws',
                     at=('techniques', technique, 'outliers'),
+                    reads=('techniques',),
+                )
+            if entry.spurious is not None and entry.known_error is None:
+                raise RuleError(
+                    f'technique {technique!r} sets spurious without a known_error',
+                    at=('techniques', technique, 'spurious'),
                     reads=('techniques',),
                 )
             if entry.tolerance is not None and entry.known_error is not None:
@@ -743,25 +759,44 @@ def _angle_gap_deg(a_deg: float, b_deg: float) -> float:
 
 
 def _check_titan_shape(scene: Scene) -> None:
-    """Refuse a body named TITAN that is a polyhedral mesh.
+    """Refuse a body that the navigator sees as a TITAN polyhedral mesh.
 
     The navigator's haze model takes Titan's radius, its center, and its sunward axis from
     oops. Oops holds only ellipsoids. A mesh lacks a single radius for the haze
-    envelope to extend from.
+    envelope to extend from. The check reads each body as the navigator is given it, so
+    a ``nav_override`` that renames a body to TITAN or turns TITAN into a mesh counts.
 
     Parameters:
         scene: The scene.
 
     Raises:
-        RuleError: If a body named TITAN sets ``shape_model`` to ``polyhedral_mesh``.
+        RuleError: If a navigable body named TITAN, after its ``nav_override``, has
+            ``shape_model`` ``polyhedral_mesh``.
     """
     for index, body in enumerate(scene.bodies or ()):
-        if body.name_at(index).upper() == 'TITAN' and body.shape_model == 'polyhedral_mesh':
+        if body.navigable is False:
+            continue
+        override = body.nav_override
+        name = body.name_at(index)
+        shape_model = body.shape_model
+        shape_at: tuple[str | int, ...] = ('bodies', index, 'shape_model')
+        if override is not None:
+            if override.name is not None:
+                name = override.name
+            if override.shape_model is not None:
+                shape_model = override.shape_model
+                shape_at = ('bodies', index, 'nav_override', 'shape_model')
+        if name.upper() == 'TITAN' and shape_model == 'polyhedral_mesh':
             raise RuleError(
                 'is named TITAN, whose haze envelope extends from one radius. Titan is an '
                 'ellipsoid. A polyhedral mesh lacks such a radius',
-                at=('bodies', index, 'shape_model'),
-                reads=(('bodies', index, 'name'), ('bodies', index, 'shape_model')),
+                at=shape_at,
+                reads=(
+                    ('bodies', index, 'name'),
+                    ('bodies', index, 'shape_model'),
+                    ('bodies', index, 'nav_override', 'name'),
+                    ('bodies', index, 'nav_override', 'shape_model'),
+                ),
             )
 
 

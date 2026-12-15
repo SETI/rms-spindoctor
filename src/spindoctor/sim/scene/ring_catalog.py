@@ -55,13 +55,12 @@ configuration and writes scene mappings, and the scene types do only their own p
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
 from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.config.sections_rings import RingCatalog, RingFeatureEntry, RingModeEntry
-from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
 from spindoctor.sim.shared.ring import RingOrbit, ring_length_px, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
@@ -218,56 +217,6 @@ def _feature(
     return feature
 
 
-def add_ring_planet(
-    scene: dict[str, Any],
-    *,
-    planet: str = 'SATURN',
-    radius_px: float = 1.0,
-    body_keys: Mapping[str, Any] | None = None,
-) -> None:
-    """Give a scene mapping's ring system its planet and range, for features written in pixels.
-
-    A ring system circles a planet, which is an ellipsoid body at the ring center with its
-    pole on the ring pole.  The scene's frame sets the range: a ring-plane pixel is 1 km
-    there, so a feature written in pixels reads as the same number of kilometers.  The planet
-    is one pixel in radius unless the caller gives another radius, so the frame shows the
-    rings.  The function appends the body to ``bodies`` and writes ``planet`` and
-    ``range_km`` into ``ring_system``.
-
-    Parameters:
-        scene: The scene mapping, which has an ``instrument``, a ``ring_system`` with a
-            ``geometry`` that states its center and opening angle, and optionally a
-            ``detector`` with a ``binning`` and a ``sky_pixel_scale_arcsec``.
-        planet: The planet's name.
-        radius_px: The planet's radius in pixels, equatorial and polar.
-        body_keys: Further body keys, such as a photometric law, written into the planet.
-    """
-    ring_system = scene['ring_system']
-    geometry = ring_system['geometry']
-    detector = scene.get('detector', {})
-    rad_per_px = resolve_frame_rad_per_px(
-        scene['instrument'], detector.get('binning', 1), detector.get('sky_pixel_scale_arcsec')
-    )
-    range_km = 1.0 / rad_per_px
-    scene['bodies'] = [
-        *scene.get('bodies', []),
-        {
-            'name': planet,
-            'center_v': geometry['center_v'],
-            'center_u': geometry['center_u'],
-            'semi_a_px': radius_px,
-            'semi_b_px': radius_px,
-            'semi_c_px': radius_px,
-            'sub_observer_lat_deg': geometry['opening_deg_obs'],
-            'rotation_z': (180.0 - geometry.get('node_deg', 0.0)) % 360.0,
-            'range_km': range_km,
-            **(body_keys or {}),
-        },
-    ]
-    ring_system['planet'] = planet
-    ring_system['range_km'] = range_km
-
-
 def catalog_ring_features(
     planet: str,
     *,
@@ -404,10 +353,14 @@ def _feature_entry(
     for edge in layout.edges:
         if edge.widened:
             assert outer is not None
-            outer_sigma_km = sigma_km(outer_sigma)
-            entries = _edge_from_orbit(
-                outer, sigma_km(sigma) if outer_sigma_km is None else outer_sigma_km, km_per_pixel
-            )
+            # The outer block, when the scene declares one, speaks for the whole edge: an
+            # omitted semimajor-axis uncertainty in it is its declared default of zero.
+            if outer_sigma is None:
+                edge_sigma_km = sigma_km(sigma)
+            else:
+                declared_km = sigma_km(outer_sigma)
+                edge_sigma_km = 0.0 if declared_km is None else declared_km
+            entries = _edge_from_orbit(outer, edge_sigma_km, km_per_pixel)
         else:
             entries = _edge_from_orbit(orbit, sigma_km(sigma), km_per_pixel)
         # A lone boundary lies on the side that the feature's material lies away from.

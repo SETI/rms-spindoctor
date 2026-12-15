@@ -65,6 +65,12 @@ expected:
   status: failed
   status_reason: all_techniques_spurious
   confidence_tier: failed
+  techniques:
+    # dense_rings.  RingEdgeNav follows the eccentric ringlet and lands 5.67 px off.  It
+    # flags the answer spurious on every draw, which is what refuses the frame (#1144).
+    RingEdgeNav:
+      known_error: {smallest: 5.669, largest: 5.673, margin: 0.05, low: 5.619, high: 5.723}
+      spurious: true
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 30,134 px in equatorial radius.

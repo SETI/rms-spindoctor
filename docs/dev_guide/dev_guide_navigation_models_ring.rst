@@ -16,8 +16,8 @@ compress" path) when individual edges fall below the resolvability threshold.
 
 The orchestrator constructs one model instance per planet whose ring system overlaps the
 extfov. It reads its catalog through ``obs.ring_catalog``, which returns the configured catalog
-of a real frame. A simulated frame that holds a ring plane in oops returns the catalog of
-the scene's navigable features in km, with the configured catalog's tuning numbers, so the
+of a real frame. A simulated frame that holds a ring plane in oops, for a planet that the
+configuration has a ring catalog for, returns the catalog of the scene's navigable features in km, with the configured catalog's tuning numbers, so the
 same model navigates it. The model shares annotation helpers on
 :class:`~spindoctor.nav_model.nav_model_rings_base.NavModelRingsBase`.
 
