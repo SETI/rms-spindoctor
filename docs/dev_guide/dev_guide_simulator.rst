@@ -4345,9 +4345,11 @@ An orbit's ``inclination_modes`` are drawn on the image side only (see
 :ref:`sim-ring-system`). Both families above are idealized, but the navigator predicts only one of them. The
 catalog carries the m-modes. The navigator therefore predicts the same scalloped boundaries
 the renderer draws. The catalog leaves out an ``edge_wave``. Only the renderer draws it. The
-scene ``mmode_ringlet`` pins that the planted pointing offset is recovered through
-m-modes under inclined projection. The scene ``edge_wave_gap`` pins the recovery from edges
-that carry an edge wave the navigator does not model.
+scene ``mmode_ringlet`` is drawn at 250 km/px, where the ring model emits zero features.
+Its recorded answer comes from ``BodyBlobNav`` alone and does not test the m-modes. The
+scene ``edge_wave_gap`` fails with every technique skipped, so none runs on its edges.
+The edge wave does not cause that failure. The two gap edges are too short in radial
+extent to survive the gate on the annulus composite, with or without the wave.
 
 .. _sim-ring-orbit-error:
 
@@ -4485,12 +4487,13 @@ features:
 
 .. _sim-ring-catalog-scenes:
 
-The catalog scenes pin the intended outcome: ``spoked_sheet`` (120 dark
-spokes over the outer half of the B ring's width) and ``moonlet_propeller`` (an
-Encke-style non-navigable gap with a bright moonlet at its center, plus a propeller
-moonlet in the sheet) both
-recover the planted offset from the catalog edges alone, with the clutter
-present and unmodeled.
+The catalog scenes carry clutter that is present and unmodeled. ``spoked_sheet`` (120 dark
+spokes over the outer half of the B ring's width) recovers the planted offset from the
+catalog edges alone. ``moonlet_propeller`` (an Encke-style non-navigable gap with a
+bright moonlet at its center, plus a propeller moonlet in the sheet) returns an answer
+from the catalog edges alone, but the answer lands 2.910 px from the planted offset, at
+7.34 to 7.55 times its reported sigma. The cause of that error is not established. The
+scene holds the fused answer to a band on the error.
 
 The production ring model emits ring edges only below its per-planet km/px
 threshold, 25 km/px for Saturn (``kmpp_threshold`` in

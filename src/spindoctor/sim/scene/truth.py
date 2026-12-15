@@ -331,9 +331,10 @@ class ExpectedTechnique:
     )
     rotation_band: ExpectedBand | None = optional(
         'test',
-        'The band, in degrees, on the fused camera-rotation error (the fitted rotation '
-        'minus the planted ``offset_rotation_deg``) for a scene whose fit recovers '
-        'only part of its planted roll. It applies to the ``fused`` entry.',
+        'The band, in degrees, on the fused camera-rotation error, which is the absolute '
+        'difference between the fitted rotation and the planted ``offset_rotation_deg``, '
+        'for a scene whose fit recovers only part of its planted roll. It applies to the '
+        '``fused`` entry.',
         when_absent='no rotation check',
     )
     outliers: tuple[ExpectedOutlier, ...] | None = optional(

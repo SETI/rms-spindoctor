@@ -2508,8 +2508,10 @@ The wide-range sweep confirms each technique recovers across the navigable range
    ring, limb, blob, and star each recover to their ceilings; the blob now tracks
    the body across the full window via its coarse acquisition.
 
-The disc, ring, limb, and star recover with the same accuracy out to their
-ceilings (~48, ~24, ~40, ~20 px). The haze symmetry fit holds its 1.0 px recovery error
+The disc, limb, and star recover with the same accuracy out to their ceilings
+(~48, ~40, ~20 px). The ring edge recovers out to a ceiling of ~24 px and fails at every
+planted offset of 31 px and more. Inside that ceiling its error is not flat: it ranges from
+0.05 px to as much as 5.6 px. The haze symmetry fit holds its 1.0 px recovery error
 flat out to a planted 45 px -- the extended-FOV search margin, not a limit of the
 method: the mirror-correlation scan searches the whole margin and the arc fit
 recenters once, so nothing degrades across the range. The **blob now holds across the navigable
@@ -2881,10 +2883,10 @@ and the separability floor:
 
 The sweep recovers every planted roll from 0.5 to 2 deg, in both directions, to within
 0.001 deg. ``StarFieldFromCatalogNav`` is not flagged spurious at any of them. A
-small roll is not separable from a translation. A fitted roll below the configurable
-``rotation_separability_floor_deg`` (default 0.75 deg) is therefore reported with the
-rotation-unobservable sentinel variance and the
-``rotation_below_separability_floor`` diagnostics flag, never as a confident
+small roll is not separable from a translation by ``StarFieldFromCatalogNav``. A roll
+fitted by that technique below the configurable ``rotation_separability_floor_deg``
+(default 0.75 deg) is therefore reported with the rotation-unobservable sentinel variance
+and the ``rotation_below_separability_floor`` diagnostics flag, not as a confident
 near-zero value. The sweep does not plant a roll below 0.5 deg or above 2 deg. See
 :doc:`/dev_guide/dev_guide_techniques_star_field` and
 :doc:`/dev_guide/dev_guide_techniques_star_unique_match`.
@@ -3252,8 +3254,8 @@ Summary
   alone and the limb at 20 px to the blob at 12 px and 6 px. The 4 px body, below
   the blob's emission floor, fails cleanly.
 * The camera-roll sweep recovers every roll from 0.5 to 2 deg, in both directions,
-  to within 0.001 deg. A roll below the 0.75 deg separability floor is reported as
-  unobservable rather than as a confident near-zero value. The blob centroid's
+  to within 0.001 deg. ``StarFieldFromCatalogNav`` reports a roll that it fits below the
+  0.75 deg separability floor as unobservable rather than as a confident near-zero value. The blob centroid's
   small-body floor is the 5 px size below which the model emits no ``BODY_BLOB``
   feature, not a limit of the centroid algorithm.
   Navigation is unit-agnostic: a noise-free I/F frame recovers the planted
