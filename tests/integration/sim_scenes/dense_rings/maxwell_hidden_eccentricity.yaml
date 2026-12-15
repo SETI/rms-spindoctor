@@ -4,13 +4,12 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 31
-exposure_sec: 0.18
-# The scene is shot through CL1 + CL2 for 0.18 s, the filter of a typical NAC frame of the
-# lit face of Saturn's C ring and the 10th percentile of the exposures of its 580 real
-# frames (Cassini ISS index tables, gain state 2).  At the median, 0.56 s, the lit C ring
-# fills the well and 9% of the pixels sit at the 4095 DN ceiling, which defeats this scene's
-# purpose, so it takes a short exposure that real C ring frames use.  At 0.18 s the brightest
-# pixel is 1963 DN and 2 pixels are within 1% of it.
+exposure_sec: 0.56
+# The scene is shot through CL1 + CL2 for 0.56 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C ring, matched to the scene's
+# phase of 40 degrees, within a window of 0 to 100 degrees. Among 228 real frames in that
+# window (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is the most common
+# broadband combination and 0.56 s is its median exposure.
 detector:
   filter: CL1+CL2
 # The Maxwell gap and ringlet in the C ring at 2 km/px, lit, near the ansa,
