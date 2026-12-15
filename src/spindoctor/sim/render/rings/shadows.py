@@ -60,7 +60,12 @@ from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_ring import RingMoonlet
 from spindoctor.sim.shared.body_view import BodyView, view_axes
 from spindoctor.sim.shared.lighting import illumination_vector
-from spindoctor.sim.shared.ring_projection import RingProjection, ring_sight_rays, ring_view_axes
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
+    ring_camera_axes,
+    ring_sight_rays,
+    ring_view_axes,
+)
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -694,8 +699,9 @@ class RingShadowCaster:
         The planet is drawn in its own view, whose node angle can differ from the rings'
         off the optical axis (see :func:`planet_view_projection`).  Both frames lie in the
         same camera space at the planet's center, so a point keeps its camera-space position
-        and takes the coordinates along the rings' axes.  The two frames are the same when
-        the planet is drawn in the rings' view.
+        and takes the coordinates along the rings' axes.  The axes are those the two views'
+        sight rays use.  They depend on the planet's offset from the optical axis.  The two
+        frames are the same when the planet is drawn in the rings' view.
 
         Parameters:
             x: The points' components along the planet frame's node axis.
@@ -705,8 +711,8 @@ class RingShadowCaster:
         Returns:
             The components along the rings' node axis, plane axis, and pole.
         """
-        planet_axes = ring_view_axes(self.planet_projection)
-        ring_axes = ring_view_axes(self.projection)
+        planet_axes = ring_camera_axes(self.planet_projection)
+        ring_axes = ring_camera_axes(self.projection)
         if planet_axes == ring_axes:
             return x, y, z
         along = [

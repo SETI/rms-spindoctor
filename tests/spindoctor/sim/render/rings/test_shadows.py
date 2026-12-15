@@ -29,8 +29,8 @@ from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
+    ring_camera_axes,
     ring_sight_rays,
-    ring_view_axes,
 )
 
 # Saturn's equatorial and polar radii, in km.
@@ -376,8 +376,8 @@ def _crossing_radius_in_camera_space(
 ) -> tuple[np.ndarray, np.ndarray]:
     """The radius where each planet pixel's Sun ray crosses the ring plane, in camera space.
 
-    The surface point, the Sun, and the ring plane's pole are each turned into the camera's
-    ``(p, q, w)`` space through the axes of the frame they are stated in.  The crossing is
+    The surface point, the Sun, and the ring plane's pole are each turned into camera space
+    through the axes of the frame they are stated in.  The crossing is
     then found there, with no change of frame between the planet's and the rings'.
 
     Parameters:
@@ -391,8 +391,8 @@ def _crossing_radius_in_camera_space(
     x, y, z, _hit = spheroid_sky_points(
         dv, du, projection=caster.planet_projection, planet=caster.planet
     )
-    planet_axes = np.array(ring_view_axes(caster.planet_projection))
-    ring_axes = np.array(ring_view_axes(caster.projection))
+    planet_axes = np.array(ring_camera_axes(caster.planet_projection))
+    ring_axes = np.array(ring_camera_axes(caster.projection))
     point = np.stack([x, y, z], axis=-1) @ planet_axes
     sun = np.array([caster.sun.x, caster.sun.y, caster.sun.z]) @ ring_axes
     pole = ring_axes[2]
@@ -472,16 +472,26 @@ def test_the_planet_frame_is_turned_into_the_rings_frame_off_axis() -> None:
     caster, _view, _band = _perspective_band()
     point = (np.array([10.0]), np.array([-4.0]), np.array([7.0]))
     turned = np.stack(caster.to_ring_frame(*point), axis=-1)[0]
-    camera = np.array([10.0, -4.0, 7.0]) @ np.array(ring_view_axes(caster.planet_projection))
+    camera = np.array([10.0, -4.0, 7.0]) @ np.array(ring_camera_axes(caster.planet_projection))
     assert caster.planet_projection.node_deg != caster.projection.node_deg
-    assert np.array(ring_view_axes(caster.projection)) @ camera == pytest.approx(turned)
+    assert np.array(ring_camera_axes(caster.projection)) @ camera == pytest.approx(turned)
 
 
-def test_the_planet_frame_is_the_rings_frame_on_the_optical_axis() -> None:
+def test_the_planet_frame_is_the_rings_frame_when_the_planet_has_the_rings_view() -> None:
     """A planet drawn in the rings' own view needs no change of frame."""
+    caster, _view, _band = _perspective_band()
+    same = replace(caster, planet_projection=caster.projection)
+    x = np.array([1.0])
+    assert same.to_ring_frame(x, x, x)[0] is x
+
+
+def test_the_frame_of_an_orthographic_planet_is_turned_into_that_of_off_axis_rings() -> None:
+    """Off the optical axis, perspective rings lift the node, so an orthographic planet turns."""
     caster, _view, _band = _perspective_band(planet_in_perspective=False)
     x = np.array([1.0])
-    assert caster.to_ring_frame(x, x, x)[0] is x
+    turned = np.stack(caster.to_ring_frame(x, 0.0 * x, 0.0 * x), axis=-1)[0]
+    assert turned[0] < 1.0
+    assert float(np.linalg.norm(turned)) == pytest.approx(1.0)
 
 
 def test_planet_shadow_on_the_rings_in_perspective_leaves_every_pixel_finite() -> None:
@@ -616,12 +626,14 @@ def test_sun_in_the_plane_is_exact_for_face_on_and_tilted_rings(opening: float) 
 def test_an_orthographic_planet_under_perspective_rings_is_seen_along_parallel_lines() -> None:
     """The planet's lines of sight follow the planet's own view, not the rings' view.
 
-    The rings are drawn in perspective and the planet orthographically.  The caster's
-    transmission over the planet equals the one of a caster whose ring view is flat.
+    The rings are drawn in perspective and the planet orthographically.  Every pixel's line
+    over the planet has one direction, and the rings still shade the planet.
     """
-    caster, view, _band = _perspective_band(planet_in_perspective=False)
+    caster, _view, _band = _perspective_band(planet_in_perspective=False)
     dv, du = np.meshgrid(np.arange(-30.0, 30.0), np.arange(-30.0, 30.0), indexing='ij')
-    flat = replace(caster, projection=RingProjection(view.opening_deg_obs, view.node_deg))
     assert caster.projection.perspective
     assert not caster.planet_projection.perspective
-    np.testing.assert_array_equal(caster.transmission(dv, du), flat.transmission(dv, du))
+    _origin, direction = ring_sight_rays(dv, du, projection=caster.planet_projection)
+    for component in direction:
+        assert float(np.ptp(component)) == 0.0
+    assert float(caster.transmission(dv, du).min()) < 0.9
