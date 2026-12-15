@@ -20,6 +20,7 @@ import numpy as np
 import oops
 from filecache import FCPath
 from oops.body import Body
+from oops.constants import C as LIGHT_SPEED_KM_S
 from oops.frame import Cmatrix
 from oops.observation import Snapshot
 from oops.path import LinearPath
@@ -515,8 +516,9 @@ class ObsSim(ObsSnapshotInst):
         The catalog holds the navigator's view of the ring system alone. The planted
         orbit error never reaches it.  Its tuning numbers are the configured catalog's.  Its
         epoch is the one at which the production ring model finds the orbit at the scene's time
-        since its ring epoch. The model evaluates an orbit at the frame's midtime minus the
-        catalog epoch.
+        since its ring epoch. The model evaluates an orbit at the time light left the ring
+        plane, which is the frame's midtime less the light time over the ring system's range,
+        minus the catalog epoch.
 
         Parameters:
             planet: The planet's name.
@@ -541,11 +543,12 @@ class ObsSim(ObsSnapshotInst):
 
         time = self.nav_params.time
         epoch = self.nav_params.ring_epoch
+        light_time = float(scene_ring.range_km or 0.0) / LIGHT_SPEED_KM_S
         return scene_ring_catalog(
             scene_ring,
             km_per_pixel=self.nav_params.ring_km_per_pixel(),
             configured=base,
-            epoch_et=float(self.midtime) - (float(time or 0.0) - float(epoch or 0.0)),
+            epoch_et=float(self.midtime) - light_time - (float(time or 0.0) - float(epoch or 0.0)),
         )
 
     def ring_occlusion_annuli(

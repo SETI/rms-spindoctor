@@ -28,6 +28,7 @@ import numpy as np
 import pytest
 from oops import Meshgrid
 from oops.backplane import Backplane
+from oops.constants import C as LIGHT_SPEED_KM_S
 from oops.frame import Frame
 from oops.path import Path as OopsPath
 from starcat import Star
@@ -1253,20 +1254,23 @@ def test_a_planet_without_a_scene_ring_plane_has_no_scene_catalog() -> None:
 
 
 def test_the_scene_catalog_epoch_puts_the_frame_at_the_scene_time_since_its_ring_epoch() -> None:
-    """The model evaluates an orbit at the midtime minus the epoch fixed by the scene."""
+    """The model evaluates an orbit at the ring plane's light-departure time minus the epoch."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene.update(time=86400.0 * 40.0, ring_epoch=86400.0 * 10.0)
     obs = ObsSim.from_file('sim://epoch', sim_params=scene)
     catalog = obs.ring_catalog('SATURN', obs.config.sky.rings.ring_features)
     assert catalog is not None
-    assert obs.midtime - utc_to_et(catalog.epoch) == pytest.approx(86400.0 * 30.0, abs=1.0e-5)
+    light_time = 5.6e6 / LIGHT_SPEED_KM_S
+    departure = obs.midtime - light_time
+    assert departure - utc_to_et(catalog.epoch) == pytest.approx(86400.0 * 30.0, abs=1.0e-5)
 
 
 def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() -> None:
     """A production edge radius equals the scene's orbit radius to 0.05 px over the frame.
 
     The scene gives the navigable rings an eccentricity, a radial mode, and a time since
-    their epoch. The check reads the transcription of the orbit as well as its radius.
+    their epoch. The check reads the transcription of the orbit as well as its radius.  One
+    mode turns fast enough that the light time of the ring plane moves its phase.
     """
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene.update(time=86400.0 * 40.0, ring_epoch=86400.0 * 10.0)
@@ -1279,7 +1283,8 @@ def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() ->
                 'long_peri_deg': 30.0,
                 'rate_peri_deg_per_day': 0.8,
                 'modes': [
-                    {'m': 3, 'amp_px': 0.7, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 2.0}
+                    {'m': 3, 'amp_px': 0.7, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 2.0},
+                    {'m': 12, 'amp_px': 4.0, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 800.0},
                 ],
             }
     scene['ring_system'] = {**scene['ring_system'], 'features': features}
