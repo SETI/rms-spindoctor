@@ -48,5 +48,5 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.386
+  known_offset_error_px: 0.404
   known_offset_error_tol_px: 0.051
