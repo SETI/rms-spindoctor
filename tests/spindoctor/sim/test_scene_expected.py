@@ -263,6 +263,23 @@ def test_validate_sim_params_rejects_rotation_band_off_fused() -> None:
         validate_sim_params(params)
 
 
+@pytest.mark.parametrize(
+    ('status', 'reason'),
+    [('failed', 'no_feasible_techniques'), ('conflicted', 'conflicted_techniques')],
+)
+def test_validate_sim_params_rejects_rotation_band_on_non_success(status: str, reason: str) -> None:
+    """A fused rotation band beside a failed or conflicted status is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': status,
+        'status_reason': reason,
+        'confidence_tier': status,
+        'techniques': {'fused': {'rotation_band': _BAND}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'yields no camera rotation'):
+        validate_sim_params(params)
+
+
 def test_validate_sim_params_accepts_outlier_draws() -> None:
     """A row may list outlier draws, each by one seed, beside its tolerance or band."""
     params = _sim_params()

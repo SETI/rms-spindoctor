@@ -450,10 +450,10 @@ class Expected:
                 ``known_error``, a technique sets ``spurious`` without a ``known_error``,
                 the ``fused`` entry sets ``spurious``,
                 a ``sigma_band`` sits under a key other than
-                ``fused``, a ``rotation_band`` sits under a key other than ``fused``, a
-                technique lists outlier draws without a ``tolerance`` or a
-                ``known_error``, or the block mixes a threshold-adjacent check with a
-                pinned outcome or lacks both.
+                ``fused``, a ``rotation_band`` sits under a key other than ``fused`` or beside a
+                ``failed`` or ``conflicted`` status, a technique lists outlier draws without a
+                ``tolerance`` or a ``known_error``, or the block mixes a threshold-adjacent
+                check with a pinned outcome or lacks both.
         """
         for technique, entry in (self.techniques or {}).items():
             if entry.outliers and entry.tolerance is None and entry.known_error is None:
@@ -497,6 +497,18 @@ class Expected:
                     at=('techniques', technique, 'rotation_band'),
                     reads=('techniques',),
                 )
+        fused = (self.techniques or {}).get('fused')
+        if (
+            fused is not None
+            and fused.rotation_band is not None
+            and self.status in ('failed', 'conflicted')
+        ):
+            raise RuleError(
+                f'status {self.status!r} yields no camera rotation, so the fused entry '
+                'cannot hold a rotation_band (drop the band, or expect success)',
+                at=('techniques', 'fused', 'rotation_band'),
+                reads=('status', 'techniques'),
+            )
         limit = self.max_success_error_px
         if self.accurate_from_tier is not None and limit is None:
             raise RuleError(
