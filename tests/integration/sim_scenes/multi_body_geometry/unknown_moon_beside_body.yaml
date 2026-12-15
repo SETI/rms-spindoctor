@@ -30,6 +30,11 @@ bodies:
     semi_c_px: 20.0
     range_km: 700000.0
   - name: UNKNOWN
+    # UNKNOWN stands in for Dione, whose real frames set this scene's filter and exposure.
+    # The surface carries Dione's albedo: the 0.552552 that table_phase_curve_albedo
+    # gives a body named DIONE at this scene's 30 degree phase, from Dione's phase
+    # curve in the albedo table.
+    normal_albedo: 0.552552
     center_v: 60.0
     center_u: 90.0
     semi_a_px: 7.0

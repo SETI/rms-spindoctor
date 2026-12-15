@@ -39,6 +39,11 @@ detector:
 # does a fix that brings the error under 0.401 px.
 bodies:
   - name: FAR
+    # FAR stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.514093 that table_phase_curve_albedo
+    # gives a body named RHEA at this scene's 30 degree phase, from Rhea's phase
+    # curve in the albedo table.
+    normal_albedo: 0.514093
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 95.0
@@ -47,6 +52,11 @@ bodies:
     semi_c_px: 60.0
     range_km: 700000.0
   - name: NEAR
+    # NEAR stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.514093 that table_phase_curve_albedo
+    # gives a body named RHEA at this scene's 30 degree phase, from Rhea's phase
+    # curve in the albedo table.
+    normal_albedo: 0.514093
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 110.0
@@ -69,4 +79,4 @@ expected:
   known_offset_error_tol_px: 0.0505
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 6.051, largest: 6.139, margin: 0.05, low: 6.001, high: 6.189}
+      known_error: {smallest: 6.052, largest: 6.139, margin: 0.05, low: 6.002, high: 6.189}

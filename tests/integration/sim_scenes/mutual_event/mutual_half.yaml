@@ -36,6 +36,11 @@ detector:
 # outside, giving [0.251, 0.359] px.
 bodies:
   - name: FAR
+    # FAR stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.514093 that table_phase_curve_albedo
+    # gives a body named RHEA at this scene's 30 degree phase, from Rhea's phase
+    # curve in the albedo table.
+    normal_albedo: 0.514093
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 95.0
@@ -44,6 +49,11 @@ bodies:
     semi_c_px: 60.0
     range_km: 700000.0
   - name: NEAR
+    # NEAR stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.514093 that table_phase_curve_albedo
+    # gives a body named RHEA at this scene's 30 degree phase, from Rhea's phase
+    # curve in the albedo table.
+    normal_albedo: 0.514093
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 150.0
@@ -66,4 +76,4 @@ expected:
   known_offset_error_tol_px: 0.054
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 9.475, largest: 11.995, margin: 0.504, low: 8.971, high: 12.499}
+      known_error: {smallest: 8.821, largest: 11.818, margin: 0.599, low: 8.222, high: 12.417}

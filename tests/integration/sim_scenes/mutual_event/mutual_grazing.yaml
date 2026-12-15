@@ -20,7 +20,7 @@ detector:
 # draws below: FAR's LIMB_ARC drops the arc
 # hidden behind NEAR and reports visible_arc_fraction 0.74 of its lit limb
 # (reliability 0.74), so the fit never sees the interlocked arc, and the limb
-# fit lands 0.38 to 0.40 px from the planted offset.  The disc correlation lands
+# fit lands 0.38 to 0.41 px from the planted offset.  The disc correlation lands
 # 0.363 px off on every draw, the maximum of its high-pass refinement surface.
 # The composite disc template gives each limb pixel of the near body the share of
 # the far body's light left open by the near body, as the image does.  Both
@@ -31,10 +31,15 @@ detector:
 # Known error: over the committed seed, random_seed 101, 202, ..., 1515, and
 # noise_seed 2101 to 2808 the fused error runs 0.362 to 0.365 px (spread 0.004 px).
 # Each end of the band sits a margin of max(0.05 px, a fifth of the spread) = 0.05 px
-# outside, giving [0.311, 0.416] px.  test_sim_mutual_event (in the default suite) and
+# outside, giving [0.311, 0.415] px.  test_sim_mutual_event (in the default suite) and
 # test_sim_expected hold the fused answer to it.
 bodies:
   - name: FAR
+    # FAR stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.514093 that table_phase_curve_albedo
+    # gives a body named RHEA at this scene's 30 degree phase, from Rhea's phase
+    # curve in the albedo table.
+    normal_albedo: 0.514093
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 95.0
@@ -43,6 +48,11 @@ bodies:
     semi_c_px: 60.0
     range_km: 700000.0
   - name: NEAR
+    # NEAR stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.514093 that table_phase_curve_albedo
+    # gives a body named RHEA at this scene's 30 degree phase, from Rhea's phase
+    # curve in the albedo table.
+    normal_albedo: 0.514093
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 195.0
@@ -61,8 +71,8 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.3635
-  known_offset_error_tol_px: 0.0525
+  known_offset_error_px: 0.363
+  known_offset_error_tol_px: 0.052
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 1.812, largest: 2.006, margin: 0.05, low: 1.762, high: 2.056}
+      known_error: {smallest: 1.820, largest: 2.172, margin: 0.070, low: 1.750, high: 2.242}

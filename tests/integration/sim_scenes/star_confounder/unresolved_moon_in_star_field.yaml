@@ -17,6 +17,11 @@ optics:
     match_navigator: true
 bodies:
   - name: UNKNOWN
+    # UNKNOWN stands in for Pallene, whose real frames set this scene's filter and exposure.
+    # The surface carries Pallene's albedo: the 0.47 that table_normal_albedo gives
+    # a body named PALLENE, from Pallene's geometric albedo row in the albedo table
+    # (Pallene's row holds a geometric albedo only).
+    normal_albedo: 0.47
     center_v: 104.5
     center_u: 64.5
     semi_a_px: 0.4
