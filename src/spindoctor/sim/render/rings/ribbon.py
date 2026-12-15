@@ -44,6 +44,7 @@ from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingSystem
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_sight_rays
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
+from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -331,7 +332,7 @@ def _circle_span(
         finite = np.where(np.isfinite(t), t, 0.0)
         x, y = origin[0] + finite * direction[0], origin[1] + finite * direction[1]
         lam = np.mod(np.arctan2(y, x), 2.0 * math.pi)
-        return np.hypot(x, y) - radius_at(lam)
+        return stable_hypot(x, y) - radius_at(lam)
 
     # A vertical ray is inside the circle for every t or for none.  Its depth is the same
     # along it.
