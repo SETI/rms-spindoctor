@@ -36,6 +36,7 @@ from tests.integration.sim_scene_checks import (
     SCENES_ROOT,
     assert_fused_within_tolerance,
     assert_outlier_draw_holds,
+    assert_rotation_in_band,
     assert_technique_in_band,
     assert_within_sigma_multiple,
     fused_tolerance_paths,
@@ -74,6 +75,8 @@ _COMPONENT_CHECKED = frozenset({'planted_rank1_ring_flat'})
 _SUCCESS_PATHS = success_paths(_VALIDATION_PATHS)
 _SIGMA_CHECK_PATHS = sigma_check_paths(_NAVIGATED_PATHS)
 _SIGMA_CHECK_IDS = [p.stem for p in _SIGMA_CHECK_PATHS]
+_ROTATION_PATHS = [p for p in _NAVIGATED_PATHS if p.stem in ROTATION_BANDS]
+_ROTATION_IDS = [p.stem for p in _ROTATION_PATHS]
 _FUSED_CHECK_PATHS = fused_tolerance_paths(_NAVIGATED_PATHS)
 _FUSED_CHECK_IDS = [p.stem for p in _FUSED_CHECK_PATHS]
 _TECHNIQUE_BAND_KEYS = technique_band_keys(_NAVIGATED_PATHS)
@@ -179,3 +182,9 @@ def test_fused_error_is_within_the_sigma_multiple(path: Path) -> None:
     sigmas instead, so a fix leaves the band.
     """
     assert_within_sigma_multiple(load_sim_scene(path), _navigated(path.stem))
+
+
+@pytest.mark.parametrize('path', _ROTATION_PATHS, ids=_ROTATION_IDS)
+def test_fused_rotation_error_stays_in_its_band(path: Path) -> None:
+    """Each validation scene with a rotation band recovers its roll to within that band."""
+    assert_rotation_in_band(load_sim_scene(path), _navigated(path.stem))
