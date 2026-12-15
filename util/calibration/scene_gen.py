@@ -58,10 +58,20 @@ from __future__ import annotations
 
 import math
 import random
+import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
-from util.ring_frame import (
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+
+# The campaign scripts load this module by its path, so the repository root joins the
+# import path for the shared ring frame helpers.
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from util.ring_frame import (  # noqa: E402
     RingletEntry,
     add_saturn,
     catalog_ringlet,
@@ -71,8 +81,6 @@ from util.ring_frame import (
     ring_center_under,
     ring_epoch,
 )
-
-from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 
 # The body families draw every body truth axis the renderer carries for
 # the body's shape model: a regular-moon ellipsoid draws the photometric
