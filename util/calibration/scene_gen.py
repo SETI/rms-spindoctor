@@ -61,6 +61,7 @@ from collections.abc import Callable
 from typing import Any
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+from spindoctor.sim.scene.ring_catalog import add_ring_planet
 
 # The body families draw every body truth axis the renderer carries for
 # the body's shape model: a regular-moon ellipsoid draws the photometric
@@ -719,6 +720,7 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
         },
         'features': features,
     }
+    add_ring_planet(params)
     # The scene's Sun stands at the drawn elevation above the ring plane.
     illumination, phase = sun_for_ring_elevation(
         opening_deg_obs=b_obs, opening_deg_sun=b_sun, node_deg=node

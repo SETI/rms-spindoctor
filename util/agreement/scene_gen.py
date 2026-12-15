@@ -50,6 +50,8 @@ import random
 from collections.abc import Callable
 from typing import Any
 
+from spindoctor.sim.scene.ring_catalog import add_ring_planet
+
 FAMILIES = (
     'limb_disc',
     'limb_disc_psf',
@@ -249,6 +251,7 @@ def _gen_limb_disc_ring(
     h = rng.uniform(*_RING_H_RANGE)
     a = rng.uniform(*_RING_A_RANGE)
     params['ring_system'] = _ring_system(radial_deg, h, a, rng)
+    add_ring_planet(params)
     geometry = {
         'composition': 'limb_disc_ring',
         'ring_radial_deg': radial_deg,
@@ -357,6 +360,7 @@ def _gen_limb_ring_aniso(
             )
     a = rng.uniform(*_RING_A_RANGE)
     params['ring_system'] = _ring_system(radial_deg, h, a, rng)
+    add_ring_planet(params)
     geometry = {
         'composition': 'limb_ring_aniso',
         'ring_radial_deg': radial_deg,

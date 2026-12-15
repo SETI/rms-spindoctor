@@ -29,6 +29,7 @@ from typing import Any
 
 from spindoctor.sim.instruments.resolvers import binning_for_frame_size
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
+from spindoctor.sim.scene.ring_catalog import add_ring_planet
 from spindoctor.sim.scene.validate import validate_sim_params
 
 __all__ = [
@@ -325,23 +326,20 @@ def ring_scene(
         ],
     }
     if with_body:
-        semi_px = max(40.0, float(diameter_px)) / 2.0
-        scene['bodies'] = [
-            {
-                'name': 'REALISM_PLANET',
-                'center_v': center_v,
-                'center_u': center_u,
-                'semi_a_px': semi_px,
-                'semi_b_px': semi_px,
-                'semi_c_px': semi_px,
-                'photometric_law': MATCHED_BODY_LAW,
-            }
-        ]
+        # The central body is the ring system's planet.
+        add_ring_planet(
+            scene,
+            planet='REALISM_PLANET',
+            radius_px=max(40.0, float(diameter_px)) / 2.0,
+            body_keys={'photometric_law': MATCHED_BODY_LAW},
+        )
         scene['sun'] = {
             'illumination_angle': float(illumination_deg),
             'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
         }
         _set_normal_albedo(scene, normal_albedo)
+    else:
+        add_ring_planet(scene)
     scene['stars'] = _star_list(seed, 5, size_vu, vmag_bright=9.5, vmag_step=0.5)
     return scene
 
@@ -440,7 +438,9 @@ def matched_scene(
     else:
         scene = sky_scene(image_id, instrument, exposure_sec, size_vu)
     roughness = default_limb_roughness_rms(body_name)
-    if roughness > 0.0 and scene['bodies']:
+    # A ring-only frame holds only the one-pixel ring planet, whose limb is not roughened.
+    ring_only = scene_class in _RING_CLASSES and scene_class != 'ring_plus_body'
+    if roughness > 0.0 and scene['bodies'] and not ring_only:
         scene['bodies'][0]['limb_roughness_rms'] = roughness
     if filter_name is not None:
         scene.setdefault('detector', {})['filter'] = filter_name
