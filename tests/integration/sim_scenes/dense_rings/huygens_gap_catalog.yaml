@@ -51,7 +51,7 @@ ring_epoch: 252460865.184
 # band and its measure in sigmas to a band, each with a margin of max(0.05 px, a fifth of its
 # spread) for the error and max(0.1, a fifth of its spread) for the sigmas.  Each of the 7
 # draws of the upper group is held to a band of its own on its error.  The sigma check runs
-# the committed draw alone, so it holds the lower group's band.
+# the committed draw alone.  It holds the lower group's band.
 expected:
   status: success
   confidence_tier: medium

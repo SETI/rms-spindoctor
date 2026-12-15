@@ -250,7 +250,7 @@ def assert_within_sigma_multiple(scene: dict[str, Any], result: NavResult) -> No
     """
     name = scene['scene_name']
     if is_threshold_adjacent(scene) and result.status != 'success':
-        # A threshold-adjacent scene may fail or conflict, and the error of such a result
+        # A threshold-adjacent scene may fail or conflict.  The error of such a result
         # cannot be measured.  The scene's other checks decide whether that outcome is allowed.
         return
     assert result.offset_px is not None, f'{name}: navigation gave no offset'

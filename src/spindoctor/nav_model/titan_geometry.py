@@ -139,7 +139,7 @@ STAR_MASK_SIM_MIN_VMAG: float = -10.0
 """Bright end of the query that reads a simulated frame's scene stars for the mask.
 
 A scene star may be brighter than any catalog star, down to the scene schema's minimum
-magnitude of -10, so the query reaches that far.
+magnitude of -10. The query reaches that far.
 """
 
 
