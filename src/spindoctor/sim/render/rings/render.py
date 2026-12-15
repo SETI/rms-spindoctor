@@ -156,7 +156,11 @@ from spindoctor.sim.render.rings.profiles import (
     feature_sloped_band,
     feature_tau,
 )
-from spindoctor.sim.render.rings.ribbon import feature_ribbon, ribbon_heights
+from spindoctor.sim.render.rings.ribbon import (
+    feature_ribbon,
+    ribbon_heights,
+    ribbons_clear_of_gaps,
+)
 from spindoctor.sim.render.rings.shadows import (
     RingPlanet,
     RingShadowCaster,
@@ -307,12 +311,23 @@ def render_ring_system(
     )
     all_features = ring_system.features or ()
     all_moonlets = list(ring_system.moonlets or ())
-    ribbons = ribbon_heights(ring_system, inclinations.features)
+    ribbons = ribbons_clear_of_gaps(
+        ribbon_heights(ring_system, inclinations.features),
+        ring_system,
+        grid=grid,
+        km_per_pixel=km_per_pixel,
+    )
     # A gap takes its optical depth from the material it crosses, whatever plane that is
     # drawn in, so every plane receives the gaps of the others.
     gaps = tuple(i for i, f in enumerate(all_features) if f.kind == 'gap' and i not in ribbons)
     planes: list[RingSystemMaps] = []
-    for group in plane_groups(inclinations, has_moonlets=bool(all_moonlets)):
+    groups = plane_groups(
+        inclinations,
+        has_moonlets=bool(all_moonlets),
+        view_sine=abs(math.sin(math.radians(projection.opening_deg_obs))),
+        sun_sine=sun.mu0,
+    )
+    for group in groups:
         own = tuple(i for i in group.feature_indices if i not in ribbons)
         indices = own + tuple(i for i in gaps if i not in own)
         planes.append(

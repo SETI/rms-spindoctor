@@ -9,7 +9,8 @@ same ``R``.  Two features of one thickness therefore share one elevation.  A fea
 different thickness has its own.
 
 The renderer draws the features of each distinct elevation as one plane at that elevation.
-A thick feature such as the F ring does not widen a thin one such as the A ring.
+Where the view and the Sun are both higher than the thicknesses, the features of different
+thicknesses are drawn as one plane.  A thick feature such as the F ring does not widen a thin one such as the A ring.
 """
 
 import functools
@@ -117,28 +118,50 @@ class PlaneGroup:
     draws_moonlets: bool
 
 
-def plane_groups(inclinations: PlaneInclinations, *, has_moonlets: bool) -> list[PlaneGroup]:
+def plane_groups(
+    inclinations: PlaneInclinations,
+    *,
+    has_moonlets: bool,
+    view_sine: float,
+    sun_sine: float,
+) -> list[PlaneGroup]:
     """Group a system's features by the elevation they are drawn at.
 
-    The moonlets are drawn with the plane of the largest elevation, the one the system's
-    thickest feature has.  A system without features is one plane at the system's own
-    elevation.
+    The features of one thickness share a plane.  Features of different thicknesses also
+    share one where the view and the Sun are both at least as high above the ring plane
+    as every one of those thicknesses.  The floors then change nothing, so the planes are
+    drawn at the same angles, and one plane takes each gap's optical depth once.  The
+    group keeps the largest inclination of its members.  The moonlets are drawn with the
+    plane of the largest elevation, the one the system's thickest feature has.  A system
+    without features is one plane at the system's own elevation.
 
     Parameters:
         inclinations: The elevation of each feature and of the system.
         has_moonlets: Whether the system has any moonlet.
+        view_sine: The sine of the observer's elevation above the ring plane, as a
+            magnitude.
+        sun_sine: The sine of the Sun's elevation above the ring plane, as a magnitude.
 
     Returns:
         One group for each plane, the largest inclination first.
     """
     if not inclinations.features:
         return [PlaneGroup(inclinations.system, (), has_moonlets)]
-    distinct = sorted(set(inclinations.features), reverse=True)
+
+    def angles(value: float) -> tuple[float, float, bool]:
+        """The elevations of the view and the Sun that a plane of this inclination draws at."""
+        return max(view_sine, value), max(sun_sine, value), value > 0.0
+
+    merged: list[tuple[float, list[int]]] = []
+    for value in sorted(set(inclinations.features), reverse=True):
+        members = [i for i, f in enumerate(inclinations.features) if f == value]
+        for position, (largest, indices) in enumerate(merged):
+            if angles(value) == angles(largest):
+                merged[position] = (largest, sorted(indices + members))
+                break
+        else:
+            merged.append((value, members))
     return [
-        PlaneGroup(
-            value,
-            tuple(i for i, f in enumerate(inclinations.features) if f == value),
-            has_moonlets and value == distinct[0],
-        )
-        for value in distinct
+        PlaneGroup(value, tuple(indices), has_moonlets and position == 0)
+        for position, (value, indices) in enumerate(merged)
     ]

@@ -20,8 +20,9 @@ volume of dust from either side reaches the same material. The ribbon takes the 
 whatever the sign of the Sun's elevation.
 
 The band is drawn from the feature's drawn orbit, taken at the longitude of each arm, and from
-its constant optical depth. Arcs, clumps, azimuthal structure, the planet's shadow, and the
-light of the planet are not drawn on it.
+its constant optical depth. The planet's shadow and the light of the planet are not drawn on
+it. A ringlet with an arc, clumps, or azimuthal structure, and a ringlet that a gap crosses,
+is drawn as a plane.
 """
 
 import math
@@ -31,7 +32,7 @@ from typing import cast
 
 import numpy as np
 
-from spindoctor.sim.render.rings.footprint import PlacedFeature, RingPhotometry, feature_phase
+from spindoctor.sim.render.rings.footprint import PlacedFeature, feature_phase
 from spindoctor.sim.render.rings.photometry import (
     ring_multiple_scattering,
     ring_reflection_factor,
@@ -50,6 +51,7 @@ __all__ = [
     'feature_ribbon',
     'ribbon_height_km',
     'ribbon_heights',
+    'ribbons_clear_of_gaps',
 ]
 
 # The smallest sine of the opening angle that the ribbon's image rows are scaled by.  The two
@@ -61,6 +63,11 @@ _MIN_SIN_B = 1.0e-9
 _LONGITUDE_PASSES = 2
 # A direction component this small is zero: the ray runs parallel to the slab or is vertical.
 _PARALLEL_EPS = 1.0e-12
+# The viewing cosines at which the multiple-scattering table is read, equally spaced in their
+# logarithm from 0.02 (a slab seen along 1 in 50 of its height) to 1.  A ray takes the value
+# interpolated between the two nodes that bracket its own cosine.
+_MU_NODES = np.geomspace(0.02, 1.0, 8)
+_MU_LOG_STEP = math.log(_MU_NODES[1] / _MU_NODES[0])
 # A perspective ribbon's rays per pixel along each image axis.
 _SUBSAMPLES = 4
 # The candidate pixels that the fine pass of a perspective ribbon takes at a time.  Each
@@ -88,9 +95,10 @@ class RibbonMaps:
 def ribbon_height_km(feature: RingFeatureEntry, ring_system: RingSystem) -> float:
     """The vertical extent of a feature that is drawn as a ribbon, in km.
 
-    Only a ringlet is drawn as a ribbon.  A ringlet that fills an arc is drawn as a plane,
-    since the ribbon has the same optical depth at every longitude.  A ribbon's height is
-    its own ``thickness_km``, or the ring system's when it sets none.
+    Only a ringlet is drawn as a ribbon.  The ribbon has the same optical depth and
+    brightness at every longitude.  A ringlet that fills an arc, holds clumps, or has
+    azimuthal modulation of its own or of the system is therefore drawn as a plane.  A
+    ribbon's height is its own ``thickness_km``, or the ring system's when it sets none.
 
     Parameters:
         feature: The ring feature.
@@ -101,7 +109,12 @@ def ribbon_height_km(feature: RingFeatureEntry, ring_system: RingSystem) -> floa
     """
     if feature.kind != 'ringlet':
         return 0.0
-    if feature.structure is not None and feature.structure.has_arc:
+    structure = feature.structure
+    if structure is not None and (
+        structure.has_arc or structure.clumps or structure.azimuthal is not None
+    ):
+        return 0.0
+    if ring_system.azimuthal is not None:
         return 0.0
     if feature.thickness_km is None:
         return float(ring_system.thickness_km or 0.0)
@@ -132,6 +145,51 @@ def ribbon_heights(ring_system: RingSystem, inclinations: tuple[float, ...]) -> 
         for index, height in heights.items()
         if height > 0.0 and sin_obs <= 2.0 * inclinations[index]
     }
+
+
+def ribbons_clear_of_gaps(
+    ribbons: dict[int, float],
+    ring_system: RingSystem,
+    *,
+    grid: RenderGrid,
+    km_per_pixel: float,
+) -> dict[int, float]:
+    """The ribbons that no gap of the system overlaps.
+
+    A gap takes optical depth from the material it crosses.  The ribbon has one constant
+    depth that a gap cannot lower, so a ringlet whose radial band meets a gap is drawn as a
+    plane, where the gap is subtracted.
+
+    Parameters:
+        ribbons: The height of each ribbon, by the feature's position in the system's list.
+        ring_system: The scene's ring system.
+        grid: The render grid.
+        km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
+
+    Returns:
+        The ribbons whose radial bands no gap reaches.
+    """
+    features = ring_system.features or ()
+
+    def band(index: int) -> tuple[float, float]:
+        """The radial bounds of one feature on the render grid."""
+        placed = place_feature(
+            features[index],
+            grid=grid,
+            km_per_pixel=km_per_pixel,
+            height_to_radius=0.0,
+            height_per_radius=0.0,
+            margin=0.0,
+        )
+        return placed.lo, placed.hi
+
+    gap_bands = [band(i) for i, f in enumerate(features) if f.kind == 'gap']
+    kept: dict[int, float] = {}
+    for index, height in ribbons.items():
+        lo, hi = band(index)
+        if not any(g_lo < hi and lo < g_hi for g_lo, g_hi in gap_bands):
+            kept[index] = height
+    return kept
 
 
 def _overlap_integral(
@@ -419,7 +477,7 @@ def _perspective_ribbon(
     mask = np.zeros(shape, dtype=np.bool_)
     # The fine pass takes the candidate pixels a batch at a time.  That bounds the rays held
     # at once when the ribbon fills much of the frame.  Each batch reads the
-    # multiple-scattering table at its own median viewing cosine.
+    # multiple-scattering table by interpolation on each ray's own viewing cosine.
     for first in range(0, rows_hit.size, _FINE_BATCH):
         batch = slice(first, first + _FINE_BATCH)
         batch_rows, batch_cols = rows_hit[batch], cols_hit[batch]
@@ -486,10 +544,25 @@ def _band_emission(
     ap = albedo / 4.0 * feature_phase(feature, phase_angle)
     mu0_eff = max(mu0, inclination)
     emission: NDArrayFloatType = ring_reflection_factor(tau_map, mu_eff, mu0_eff, lit=True) * ap
-    photometry = RingPhotometry(mu=mu_eff, mu0=mu0_eff, lit=True, phase_angle=phase_angle)
-    emission += ring_multiple_scattering(
-        tau_map, np.full_like(mu_eff, albedo), photometry.multiple_mu, mu0_eff, lit=True
+    # The multiple-scattering table is read at fixed viewing cosines, and each ray takes the
+    # value interpolated in the logarithm of its own cosine.  A ray's value then does not
+    # depend on the other rays of its batch.
+    albedos = np.full_like(mu_eff, albedo)
+    tables = np.stack(
+        [
+            ring_multiple_scattering(tau_map, albedos, float(node), mu0_eff, lit=True)
+            for node in _MU_NODES
+        ]
     )
+    position = np.clip(
+        (np.log(np.clip(mu_eff, _MU_NODES[0], 1.0)) - math.log(_MU_NODES[0])) / _MU_LOG_STEP,
+        0.0,
+        _MU_NODES.size - 1.000001,
+    )
+    below = np.floor(position).astype(int)
+    along = position - below
+    ray = np.arange(mu_eff.size)
+    emission += (1.0 - along) * tables[below, ray] + along * tables[below + 1, ray]
     return emission
 
 

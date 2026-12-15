@@ -601,14 +601,14 @@ def test_a_perspective_ribbon_is_the_same_in_small_batches(
 ) -> None:
     """Taking the fine pass of the ribbon a few pixels at a time gives the same maps.
 
-    The multiple-scattering table is read at each batch's median viewing cosine.  At long
-    range that cosine is close to one value, and the maps agree to 1e-2.
+    Each ray reads the multiple-scattering table at its own viewing cosine, so the batch does
+    not change a ray's value.
     """
     whole = _edge_on_maps_in_view(6.0, b_obs=0.0, distance=_LONG_RANGE)
     monkeypatch.setattr(ribbon_module, '_FINE_BATCH', 7)
     batched = _edge_on_maps_in_view(6.0, b_obs=0.0, distance=_LONG_RANGE)
     assert bool(np.array_equal(whole.mask, batched.mask))
-    np.testing.assert_allclose(batched.intensity, whole.intensity, rtol=1e-2, atol=1e-12)
+    np.testing.assert_allclose(batched.intensity, whole.intensity, rtol=1e-12, atol=1e-15)
     np.testing.assert_allclose(batched.transmission, whole.transmission, rtol=1e-12)
 
 
@@ -653,7 +653,7 @@ def test_orthographic_ribbon_is_the_band_of_the_orthographic_renderer() -> None:
         node_deg=25.0,
         grid=RenderGrid((96, 96)),
     )
-    assert float(np.sum(maps.intensity)) == pytest.approx(112.89711706064594, rel=1e-12)
+    assert float(np.sum(maps.intensity)) == pytest.approx(112.72377896926787, rel=1e-12)
     assert float(np.sum(maps.transmission)) == pytest.approx(8718.11018382461, rel=1e-12)
     assert int(np.sum(maps.mask)) == 586
 
@@ -882,20 +882,61 @@ def test_a_gap_of_another_thickness_clears_the_sheet_it_crosses() -> None:
 def test_plane_groups_give_the_moonlets_to_the_thickest_plane() -> None:
     """Features group by inclination, thickest first.  The first group draws the moonlets."""
     groups = plane_groups(
-        PlaneInclinations(features=(0.1, 0.3, 0.1), system=0.0), has_moonlets=True
+        PlaneInclinations(features=(0.1, 0.3, 0.1), system=0.0),
+        has_moonlets=True,
+        view_sine=0.0,
+        sun_sine=0.0,
     )
     assert groups == [PlaneGroup(0.3, (1,), True), PlaneGroup(0.1, (0, 2), False)]
 
 
+def test_plane_groups_merge_where_the_view_and_the_sun_clear_every_floor() -> None:
+    """Features of different thicknesses share a plane that is drawn above all their floors."""
+    groups = plane_groups(
+        PlaneInclinations(features=(0.1, 0.3, 0.1), system=0.0),
+        has_moonlets=True,
+        view_sine=0.9,
+        sun_sine=0.9,
+    )
+    assert groups == [PlaneGroup(0.3, (0, 1, 2), True)]
+
+
+def test_a_gap_is_taken_once_from_bands_of_different_thicknesses() -> None:
+    """A gap crossing two coincident bands, face-on, takes its depth from their sum once."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [
+                _ringlet(30.0, 20.0, 1.0, thickness_km=4.0),
+                _ringlet(30.0, 20.0, 1.0, thickness_km=2.0),
+                _gap(30.0, 8.0, 1.0, thickness_km=2.0),
+            ],
+            b_obs=90.0,
+            range_km=1.0e6,
+        ),
+        km_per_pixel=1.0,
+        opening_deg_sun=90.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(maps.transmission[48, 78]) == pytest.approx(math.exp(-1.0), rel=1e-6)
+
+
 def test_plane_groups_of_a_system_without_features_is_one_plane() -> None:
     """A system without features is one plane at its own inclination, with its moonlets."""
-    groups = plane_groups(PlaneInclinations(features=(), system=0.2), has_moonlets=True)
+    groups = plane_groups(
+        PlaneInclinations(features=(), system=0.2), has_moonlets=True, view_sine=0.0, sun_sine=0.0
+    )
     assert groups == [PlaneGroup(0.2, (), True)]
 
 
 def test_plane_groups_of_a_system_without_features_or_moonlets_draws_none() -> None:
     """A system without features and without moonlets has one plane that draws no moonlet."""
-    groups = plane_groups(PlaneInclinations(features=(), system=0.2), has_moonlets=False)
+    groups = plane_groups(
+        PlaneInclinations(features=(), system=0.2), has_moonlets=False, view_sine=0.0, sun_sine=0.0
+    )
     assert groups == [PlaneGroup(0.2, (), False)]
 
 
@@ -1730,3 +1771,44 @@ def test_a_ringlet_that_fills_an_arc_is_not_drawn_as_a_ribbon() -> None:
     )
     whole = _edge_on_maps(6.0)
     assert float(np.sum(1.0 - full.transmission)) < 0.5 * float(np.sum(1.0 - whole.transmission))
+
+
+@pytest.mark.parametrize(
+    'features',
+    [
+        [
+            _ringlet(
+                30.0,
+                12.0,
+                1.0,
+                structure={'clumps': [{'lam_deg': 100.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}]},
+            )
+        ],
+        [_ringlet(30.0, 12.0, 1.0, structure={'azimuthal': {'modulation': {'amplitude': 0.3}}})],
+        [_ringlet(30.0, 12.0, 1.0), _gap(30.0, 12.0, 1.0)],
+    ],
+    ids=['clumps', 'azimuthal', 'gap'],
+)
+def test_a_ringlet_with_structure_or_a_gap_is_not_drawn_as_a_ribbon(
+    monkeypatch: pytest.MonkeyPatch, features: list[dict[str, Any]]
+) -> None:
+    """A ringlet whose clumps, modulation, or gap a ribbon cannot draw stays a plane."""
+    drawn: list[object] = []
+    original = render_module.feature_ribbon
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        """Record the call, then draw the ribbon."""
+        drawn.append(args)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(render_module, 'feature_ribbon', spy)
+    render_ring_mapping(
+        (96, 96),
+        _system(features, b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert drawn == []
