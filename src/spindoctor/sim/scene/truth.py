@@ -748,25 +748,44 @@ def _angle_gap_deg(a_deg: float, b_deg: float) -> float:
 
 
 def _check_titan_shape(scene: Scene) -> None:
-    """Refuse a body named TITAN that is a polyhedral mesh.
+    """Refuse a body that the navigator sees as a TITAN polyhedral mesh.
 
     The navigator's haze model takes Titan's radius, its center, and its sunward axis from
     oops. Oops holds only ellipsoids. A mesh lacks a single radius for the haze
-    envelope to extend from.
+    envelope to extend from. The check reads each body as the navigator is given it, so
+    a ``nav_override`` that renames a body to TITAN or turns TITAN into a mesh counts.
 
     Parameters:
         scene: The scene.
 
     Raises:
-        RuleError: If a body named TITAN sets ``shape_model`` to ``polyhedral_mesh``.
+        RuleError: If a navigable body named TITAN, after its ``nav_override``, has
+            ``shape_model`` ``polyhedral_mesh``.
     """
     for index, body in enumerate(scene.bodies or ()):
-        if body.name_at(index).upper() == 'TITAN' and body.shape_model == 'polyhedral_mesh':
+        if body.navigable is False:
+            continue
+        override = body.nav_override
+        name = body.name_at(index)
+        shape_model = body.shape_model
+        shape_at: tuple[str | int, ...] = ('bodies', index, 'shape_model')
+        if override is not None:
+            if override.name is not None:
+                name = override.name
+            if override.shape_model is not None:
+                shape_model = override.shape_model
+                shape_at = ('bodies', index, 'nav_override', 'shape_model')
+        if name.upper() == 'TITAN' and shape_model == 'polyhedral_mesh':
             raise RuleError(
                 'is named TITAN, whose haze envelope extends from one radius. Titan is an '
                 'ellipsoid. A polyhedral mesh lacks such a radius',
-                at=('bodies', index, 'shape_model'),
-                reads=(('bodies', index, 'name'), ('bodies', index, 'shape_model')),
+                at=shape_at,
+                reads=(
+                    ('bodies', index, 'name'),
+                    ('bodies', index, 'shape_model'),
+                    ('bodies', index, 'nav_override', 'name'),
+                    ('bodies', index, 'nav_override', 'shape_model'),
+                ),
             )
 
 
