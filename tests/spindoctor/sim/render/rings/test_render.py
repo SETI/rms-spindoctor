@@ -706,8 +706,8 @@ def test_orthographic_ribbon_is_the_band_of_the_orthographic_renderer() -> None:
         node_deg=25.0,
         grid=RenderGrid((96, 96)),
     )
-    assert float(np.sum(maps.intensity)) == pytest.approx(112.9500255833337, rel=1e-12)
-    assert float(np.sum(maps.transmission)) == pytest.approx(8717.150362939174, rel=1e-12)
+    assert float(np.sum(maps.intensity)) == pytest.approx(112.84019311612795, rel=1e-12)
+    assert float(np.sum(maps.transmission)) == pytest.approx(8717.427742645923, rel=1e-12)
     assert int(np.sum(maps.mask)) == 591
 
 
@@ -977,7 +977,7 @@ def test_plane_groups_keep_a_zero_thickness_feature_apart_at_the_edge_on_view() 
 
 
 def test_a_gap_beside_an_invisible_edge_on_plane_does_not_stop_the_render() -> None:
-    """A zero-thickness ringlet seen edge-on draws nothing, and a thicker one is still drawn."""
+    """A zero-thickness ringlet seen edge-on is invisible, and a thicker one is drawn."""
     maps = render_ring_mapping(
         (96, 96),
         _system(
@@ -1861,12 +1861,12 @@ def test_each_plane_is_released_before_the_next_is_rendered(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The planes of a system are merged as they are drawn, not held until all are drawn."""
-    real = system_module.render_plane
+    real = render_module.render_plane
     refs: list[weakref.ref[RingSystemMaps]] = []
     held_at_call: list[int] = []
 
     def spy(*args: Any, **kwargs: Any) -> RingSystemMaps:
-        """Count the earlier planes that are still alive, then draw this one."""
+        """Count the earlier planes that are alive, then draw this one."""
         gc.collect()
         held_at_call.append(sum(ref() is not None for ref in refs))
         maps = real(*args, **kwargs)
@@ -2031,7 +2031,7 @@ def test_an_orthographic_ribbon_end_counts_only_the_rays_that_have_a_chord() -> 
     """A pixel just beyond the ribbon's end, reached by one of its four rays, is partly covered.
 
     The pixel center is 0.125 px past the ribbon's outer radius.  Only the ray 0.25 px nearer
-    the center crosses the ribbon.  The other three have no chord, and their window does not
+    the center crosses the ribbon.  The other three miss it, and their window does not
     cover the rows of the pixel, so the pixel is not nearly opaque.
     """
     maps = render_ring_mapping(

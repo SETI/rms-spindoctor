@@ -748,8 +748,8 @@ def feature_ribbon(
         # The rows of the pixel that the band reaches: each arm's rows widened by the window.
         pos_low, pos_high = a - half_window, b + half_window
         neg_low, neg_high = -d - half_window, -c + half_window
-        # An arm with no chord at this position, where the line is beyond the ring's end or
-        # inside its inner edge, reaches no rows.  Only its window would be counted.
+        # An arm without a chord at this position, where the line is beyond the ring's end
+        # or inside its inner edge, reaches zero rows.  Only its window would be counted.
         pos_has = b > a
         neg_has = d > c
         covered = np.where(pos_has, _span_in_pixel(pos_low, pos_high, center, half_pixel), 0.0)

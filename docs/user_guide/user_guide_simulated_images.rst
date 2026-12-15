@@ -662,7 +662,7 @@ thickness of the ring plane. At a larger opening angle the ringlet draws as a li
 other feature. A ringlet limited to an arc, a ringlet with clumps or modulation, a ringlet
 that a gap crosses, and a ringlet that a moonlet's propeller crosses draw as a line at any
 opening angle. A line's width follows the feature's thickness and the largest radius that the
-system draws, not the radius of the feature itself. For a thickness of 4 km at 1 km per pixel
+system draws. A feature's own radius does not change it. For a thickness of 4 km at 1 km per pixel
 in a system that reaches radius 100, the line is about 2 pixels wide at radius 50. Real edge-on
 rings are brighter than the simulator draws them.
 

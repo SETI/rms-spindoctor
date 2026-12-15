@@ -42,7 +42,7 @@ from spindoctor.sim.scene.truth_ring import (
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
 )
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = ['render_ring_system']
 
@@ -269,8 +269,8 @@ def _gap_depth_shares(
     for group in groups:
         floored = _floored_projection(projection, group.inclination)
         if floored.opening_deg_obs == 0.0:
-            # A plane of no thickness seen exactly edge-on draws nothing, so it carries no
-            # share of a gap and has no height to turn into a radial shift.
+            # A plane of zero thickness seen exactly edge-on is invisible.  It carries a share
+            # of zero, and a height cannot be turned into a radial shift in that view.
             carriers.append([])
             continue
         height_to_radius, height_per_radius = floored.height_shift()
