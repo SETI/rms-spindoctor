@@ -1,8 +1,8 @@
 schema_version: 2
 scene_name: moonlet_propeller
 instrument: coiss_nac
-size_v: 220
-size_u: 220
+size_v: 1024
+size_u: 1024
 random_seed: 14
 exposure_sec: 0.38
 # The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
@@ -11,38 +11,45 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# The Encke gap and the A ring's outer ringlet at 20 km/px (range 3,333,333 km), viewed at
-# B = 15 deg from the ansa.  The cataloged Encke gap, 133,423 to 133,745 km (16 px), is cut from
-# the A ring and is not navigable: its two edges are strong distractors the navigator is not
+# The Encke gap and the A ring's outer ringlet in a 1,024 by 1,024 px frame at 3.7 km/px (range
+# 616,661 km), viewed at B = 15 deg from the ansa.  The frame is centered on ring longitude 0 and
+# spans about 6 deg of longitude.  The cataloged Encke gap, 133,423 to 133,745 km (87 px), is cut
+# from the A ring and is not navigable: its two edges are strong distractors the navigator is not
 # told about.  The Keeler gap's edge, at 136,485 km, is drawn and not navigable.  The A ring's
-# outer ringlet, 136,522 to 136,770 km (12 px), is the navigable feature.  A bright embedded
-# moonlet at the Encke gap's center, on the gap's middle radius, carries a propeller tau
-# disturbance of two partial-gap lobes straddling it.  It is drawn 1.5 px in radius so that it
-# resolves as the blob confounder the scene needs.  The planted offset must be recovered from
-# the ringlet's two catalog edges alone.  At the ansa the foreshortening bends the edges.  The
-# ring center lies 6,600 px off-frame.  The edges bend 13 px across the frame.  Their normals
-# turn through about 30 deg.  The two edges therefore constrain both axes.  The scale stays
-# below the 25 km/px at which the navigator routes the whole Saturn system to its annulus
-# composite.  The edges reach the edge fit as edges.  Saturn is the planet at the ring center.
-# It is 3,000 px in equatorial radius and lies outside the frame.
+# outer ringlet, 136,522 to 136,770 km (67 px), is the navigable feature.  A bright moonlet at
+# the Encke gap's center, 133,584 km, is drawn 3.8 px (14 km) in radius, the radius of Pan.  It
+# resolves as the blob confounder the scene needs.  The planted offset must be recovered from the
+# ringlet's two catalog edges alone.  At the ansa the foreshortening bends the edges.  The ring
+# center lies 36,000 px off-frame.  The edges bend 13 deg across the frame.  Their normals turn by
+# that angle.  The two edges therefore constrain both axes.  Saturn is the planet at the ring
+# center.  It is 16,289 px in equatorial radius and lies outside the frame.
+# A second moonlet, 134,900 km from Saturn, lies in the A ring's sheet 1,155 km outside the Encke
+# gap.  It carries the propeller: two partial-gap lobes that straddle it, the leading lobe
+# outward and the trailing lobe inward.  A propeller thins the optical depth where the ring has
+# material.  It shows in the sheet and does not show in the empty gap.  The lobes read as two
+# dark strokes about 110 px long.  Together they span 340 px along the frame, on either side of
+# the moonlet.
+# The propeller values are planted.  The lobes are 1.0 deg long (2,350 km) and 10 px (37 km)
+# wide.  They clear the sheet fully at their centers (contrast -1.0).  The catalog does not
+# list propellers.  Observed propeller lobes are a few km wide, far under a pixel at this scale.
 bodies:
 - name: SATURN
-  center_v: 110.0
-  center_u: -6642.7
-  semi_a_px: 2718.2
-  semi_b_px: 3013.4
-  semi_c_px: 3013.4
+  center_v: 512.0
+  center_u: -36000.812
+  semi_a_px: 14692.973
+  semi_b_px: 16288.649
+  semi_c_px: 16288.649
   sub_observer_lat_deg: 15.0
   rotation_z: 180.0
-  range_km: 3333333.0
+  range_km: 616661.105
 time: 255052865.184
 ring_epoch: 252460865.18392503
 ring_system:
   planet: SATURN
-  range_km: 3333333.0
+  range_km: 616661.105
   geometry:
-    center_v: 110.0
-    center_u: -6642.7
+    center_v: 512.0
+    center_u: -36000.812
     opening_deg_obs: 15.0
     node_deg: 0.0
   features:
@@ -132,14 +139,18 @@ ring_system:
       outer_orbit:
         sigma_a_km: 0.808255
   moonlets:
-  - a_px: 6679.2
-    lam_deg: 0.2144
-    radius_px: 1.5
+  - a_px: 36103.784
+    lam_deg: -0.5
+    radius_px: 3.8
+    amplitude: 0.5
+  - a_px: 36459.459
+    lam_deg: 0.0
+    radius_px: 2.5
     amplitude: 0.5
     propeller:
-      length_deg: 0.2316
-      width_px: 3.0
-      contrast: -0.7
+      length_deg: 1.0
+      width_px: 10.0
+      contrast: -1.0
 artifacts:
   instrument_defaults: [noise]
 offset_v: -0.8

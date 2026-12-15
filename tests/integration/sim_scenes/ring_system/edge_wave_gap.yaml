@@ -1,8 +1,8 @@
 schema_version: 2
 scene_name: edge_wave_gap
 instrument: coiss_nac
-size_v: 220
-size_u: 220
+size_v: 512
+size_u: 1024
 random_seed: 11
 exposure_sec: 0.38
 # The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
@@ -11,36 +11,46 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# The Keeler gap at the outer edge of the A ring at 2 km/px (range 333,333 km), viewed
-# inclined (B = 50, node 30).  The navigable gap runs from its cataloged inner edge, 136,485
-# km, to the cataloged inner edge of the A ring's outer ringlet, 136,522 km: 18.6 px wide.
-# The A ring fills inward from its outer edge, 136,770 km.  The gap's orbit carries a satellite
-# edge wave (amp_px 2, wavelength_px 10 of arc, edge_wave_damping_deg about 34.38, equal to
-# 0.6 rad, downstream of lam0_deg = 45).  The frame is centered at ring longitude 50 deg.
-# The ring center lies about 49,500 px off-frame.  The edges are therefore close to straight,
-# and RingEdgeNav constrains the offset mainly across them.  Saturn is the planet at the ring
-# center, 30,134 px in equatorial radius.  It lies far outside the frame.
+# The Keeler gap at the outer edge of the A ring, with its whole satellite edge wave in one frame:
+# 1,024 px wide and 512 px tall, at 2 km/px at the planet (range 333,330 km).  The view is
+# inclined (B = 50 deg, node 0) and centered on ring longitude 270 deg, on the near side of the
+# ring plane.  The near side lies 87,700 km closer to the camera than the planet.  The scale at
+# the gap is therefore 1.47 km/px.  The edges run along the frame's rows.  The ring center lies
+# 70,800 px above the frame.  The edges bend by under 2 px across it.  The gap runs from its
+# cataloged inner edge, 136,485 km, to the cataloged inner edge of the A ring's outer ringlet,
+# 136,522 km: about 22 px wide.  The A ring fills inward from its outer edge, 136,770 km.  That
+# outer edge lies about 145 px below the gap.  Saturn is the planet at the ring center, 30,134 px
+# in equatorial radius.  It lies far outside the frame.
+# The wave is launched at ring longitude 269.72 deg, 95 px from the frame's left side.  It runs
+# to the right.  Its radial amplitude is planted at 8 px (16 km), about 8 px in the frame.  The
+# wavelength is 12 px of arc (24 km), about 16 px in the frame.  Each of the 50 crests therefore
+# spans several pixels.  The damping length is 0.20 deg of longitude (476 km), about 310 px.
+# The amplitude falls to 1 px about 650 px downstream of the source and stays under 1 px to the
+# frame's right side.  The planted values stand in for the real ones.  The catalog does not
+# list edge waves.  A satellite wave in this gap is a few km (about 2 px at this scale).  A
+# wave damped over a large part of the ring's circumference, as a real one is, fills any frame
+# at constant amplitude.  The frame shows the whole train only with the planted damping.
 # The ring catalog holds the sharp edges.  The renderer draws the scalloped edges.  The
 # production ring model predicts the smooth ones.  The scene therefore tests the offset
 # recovered from edges that carry content the navigator is not told about.
 bodies:
 - name: SATURN
-  center_v: 46906.547
-  center_u: -15826.405
+  center_v: -70772.55
+  center_u: 512.0
   semi_a_px: 27182.027
   semi_b_px: 30134.03
   semi_c_px: 30134.03
   sub_observer_lat_deg: 50.0
-  rotation_z: 150.0
-  range_km: 333333.0
+  rotation_z: 180.0
+  range_km: 333330.327
 ring_system:
   planet: SATURN
-  range_km: 333333.0
+  range_km: 333330.327
   geometry:
-    center_v: 46906.547
-    center_u: -15826.405
+    center_v: -70772.55
+    center_u: 512.0
     opening_deg_obs: 50.0
-    node_deg: 30.0
+    node_deg: 0.0
   features:
   - name: SHEET
     kind: edge
@@ -60,10 +70,10 @@ ring_system:
       long_peri_deg: 0.0
       rate_peri_deg_per_day: 0.0
       edge_wave:
-        amp_px: 2.0
-        wavelength_px: 10.0
-        edge_wave_damping_deg: 34.37746770784939
-        lam0_deg: 45.0
+        amp_px: 8.0
+        wavelength_px: 12.0
+        edge_wave_damping_deg: 0.2
+        lam0_deg: 269.72
 artifacts:
   instrument_defaults: [noise]
 offset_v: 1.2

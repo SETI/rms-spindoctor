@@ -1,8 +1,8 @@
 schema_version: 2
 scene_name: mmode_ringlet
 instrument: coiss_nac
-size_v: 220
-size_u: 220
+size_v: 1024
+size_u: 1024
 random_seed: 12
 exposure_sec: 0.38
 # The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
@@ -11,44 +11,53 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# The Huygens gap at the B ring's outer edge, at 3 km/px (range 500,000 km), viewed inclined at
-# B = 65 deg with the node at 15 deg.  The frame is centered on ring longitude 343 deg, 117,750
-# km from Saturn, where the modes of the gap's inner edge displace it most.  The inner edge is
-# the B ring's outer edge, 117,569 km with the m = 2 to 6 modes of its catalog orbit (the
-# largest m = 2 terms are 38 and 32 km) at the scene's time, 30 days after the catalog epoch.
-# At this longitude and time the modes move the inner edge 62.9 km outward.  That is 21 px from
-# its circular orbit.  The eccentric term moves it 12.7 km further outward.  The outer edge,
-# 117,931 km, moves 3.8 km inward in all.  The gap is therefore 79 km (26 px) narrower than
-# its circular width.  The Huygens ringlet, 117,806 to 117,824 km with a 27.8 km eccentricity,
-# lies inside the gap.  It is a second navigable feature with two edges.  The mode terms are
-# catalog knowledge in the navigable orbits.  The navigator's prediction evaluates the radial
-# modes.  It leaves out the inclination terms, such as the Huygens gap's 0.44 km term, which
-# the image carries.  The two sides place the same edges to within those terms.  The planted
-# offset is therefore recoverable through the projection.  Saturn is the planet at the ring
-# center.  It lies 40,000 px away, outside the frame.
-# The lobes of the m = 2 shape are not visible in any frame.  The largest mode amplitude is
-# 1e-4 of the mode's wavelength.  A 1,000 px frame at 1 km/px bends an edge by under 1 px
-# across its width.  The mode shows as a displacement of the whole edge from its circle.  That
-# displacement grows as the pixel shrinks.  The scene tests that the navigator evaluates every
-# radial mode at the right longitude and time, since a mode-free edge lies 21 px from the drawn one.
+# The Huygens gap at the B ring's outer edge, with the whole edge in one 1,024 by 1,024 px frame
+# at 250 km/px (range 41,666,291 km), viewed inclined at B = 65 deg with the node at 15 deg.  The
+# ring center and Saturn lie at the frame's center.  The edge is a circle 470 px in radius,
+# 117,569 km from Saturn.  Every ring longitude is therefore in frame.  The m = 2 to 6 modes
+# show as lobes.  Saturn is the planet at the ring center, 241 px in equatorial radius.  The ring
+# sheet covers its upper half.  The lower half shows as the gray half disc.  The scene's time
+# is 30 days after the catalog epoch.
+# The inner edge of the Huygens gap is the B ring's outer edge, 117,569 km with the m = 2 to 6
+# modes of its catalog orbit.  The outer edge of the gap (117,931 km) and the Huygens ringlet
+# (117,806 to 117,824 km, with a 27.8 km eccentricity) keep their catalog modes.  At 250 km/px
+# the gap is 1.4 px wide and the ringlet is 0.07 px wide.  They are navigable features with
+# catalog edges.  They do not resolve.  The faint Cassini Division ringlet, 117,569 to
+# 122,050 km, is a concentric circle 18 px wide.  The lobed edge of the B ring crosses that
+# circle.  The circle gives the eye a reference for the modes.  The mode terms are catalog
+# knowledge in the navigable orbits.  The navigator's prediction evaluates the radial modes.
+# It leaves out the inclination terms, such as the Huygens gap's 0.44 km term.  The image
+# carries those.  The two sides place the same edges to within those terms.  The planted offset
+# is therefore recoverable through the projection.
+# The mode amplitudes are planted.  The real modes move the edge 0.6 px peak to peak at this
+# scale.  Their lobes are invisible in any frame.  The planted modes move it 32 px peak to
+# peak: 4,643 km (19 px) outward at longitude 345 deg and 3,319 km (13 px) inward at 255 deg,
+# with the eccentric term included.  The real and planted amplitudes, in km, are:
+# m = 2: 37.94 and 31.77 real, 1,517.6 and 1,270.8 planted (6.1 and 5.1 px, 40 times the real).
+# m = 3: 10.92 real, 1,000 planted (4 px).  m = 4: 7.24 real, 1,000 planted (4 px).
+# m = 5: 5.84 real, 1,000 planted (4 px).  m = 6: 2.93 real, 1,000 planted (4 px).
+# The m = 3 to 6 modes share one planted amplitude so that each one reads in the edge.  Their
+# pericenters and pattern speeds are the catalog values.  The scene tests that the navigator
+# evaluates every radial mode at the right longitude and time.  A mode-free edge lies up to
+# 19 px from the drawn one.
 bodies:
 - name: SATURN
-  center_v: 56.009
-  center_u: -40006.529
-  semi_a_px: 18121.333
-  semi_b_px: 20089.333
-  semi_c_px: 20089.333
+  center_v: 511.181
+  center_u: 511.386
+  semi_a_px: 217.456
+  semi_b_px: 241.072
+  semi_c_px: 241.072
   sub_observer_lat_deg: 65.0
   rotation_z: 165.0
-  range_km: 500000.0
+  range_km: 41666290.855
 time: 255052865.184
 ring_epoch: 252460865.184
 ring_system:
   planet: SATURN
-  range_km: 500000.0
+  range_km: 41666290.855
   geometry:
-    center_v: 56.009
-    center_u: -40006.529
+    center_v: 511.181
+    center_u: 511.386
     opening_deg_obs: 65.0
     node_deg: 15.0
   features:
@@ -73,27 +82,27 @@ ring_system:
       rate_peri_deg_per_day: 5.083
       modes:
       - m: 2
-        amp_km: 37.94
+        amp_km: 1517.6
         peri_deg: 117.29
         pattern_speed_deg_per_day: 382.07925
       - m: 2
-        amp_km: 31.77
+        amp_km: 1270.8
         peri_deg: 164.83
         pattern_speed_deg_per_day: 381.98729
       - m: 3
-        amp_km: 10.92
+        amp_km: 1000.0
         peri_deg: 22.06
         pattern_speed_deg_per_day: 507.70626
       - m: 4
-        amp_km: 7.24
+        amp_km: 1000.0
         peri_deg: 7.52
         pattern_speed_deg_per_day: 570.52601
       - m: 5
-        amp_km: 5.84
+        amp_km: 1000.0
         peri_deg: 66.45
         pattern_speed_deg_per_day: 608.2082
       - m: 6
-        amp_km: 2.93
+        amp_km: 1000.0
         peri_deg: 99.17
         pattern_speed_deg_per_day: 633.3236
   - name: HUYGENS_GAP
@@ -107,27 +116,27 @@ ring_system:
       rate_peri_deg_per_day: 5.083
       modes:
       - m: 2
-        amp_km: 37.94
+        amp_km: 1517.6
         peri_deg: 117.29
         pattern_speed_deg_per_day: 382.07925
       - m: 2
-        amp_km: 31.77
+        amp_km: 1270.8
         peri_deg: 164.83
         pattern_speed_deg_per_day: 381.98729
       - m: 3
-        amp_km: 10.92
+        amp_km: 1000.0
         peri_deg: 22.06
         pattern_speed_deg_per_day: 507.70626
       - m: 4
-        amp_km: 7.24
+        amp_km: 1000.0
         peri_deg: 7.52
         pattern_speed_deg_per_day: 570.52601
       - m: 5
-        amp_km: 5.84
+        amp_km: 1000.0
         peri_deg: 66.45
         pattern_speed_deg_per_day: 608.2082
       - m: 6
-        amp_km: 2.93
+        amp_km: 1000.0
         peri_deg: 99.17
         pattern_speed_deg_per_day: 633.3236
     outer_orbit:
