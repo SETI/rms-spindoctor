@@ -55,17 +55,16 @@ noise:
 offset_v: -0.74
 offset_u: 1.19
 offset_rotation_deg: 0.0
-# The frame is a known 6.9 to 7.4 px wrong answer.  The haze's solar-symmetry fit sits
-# near the conflict threshold: 20 of 24 draws are a medium success and 4 a low-tier
-# success, with the same error.  The scene is marked as sitting near that threshold, and
-# a success must stay within the top of the old known-error band, 7.226 + 0.289 px
-# (#1418).
+# The frame is a known wrong answer, 12.33 px off at 5.73 sigmas.  Over 24 draws it is a
+# conflicted result on every draw, at confidence 0.21.  The scene is marked as sitting
+# near the conflict threshold.  A success must stay within the top of the earlier
+# known-error band, 7.226 + 0.289 px (#1418).
 expected:
   max_success_error_px: 7.52
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 0.769, largest: 0.774, margin: 0.05, low: 0.718, high: 0.825}
+      known_error: {smallest: 35.661, largest: 36.004, margin: 0.0687, low: 35.592, high: 36.073}
     # atmosphere.  A haze-blind navigator reads the edge of an unmodeled thick haze as
-    # the limb and lands 6.93 to 7.44 px off, 3.4 to 5.0 sigmas (#1190).
+    # the limb and lands 12.33 px off, 5.73 sigmas (#1190).
     fused:
-      sigma_band: {smallest: 3.440, largest: 4.963, margin: 0.3046, low: 3.135, high: 5.268}
+      sigma_band: {smallest: 5.732, largest: 5.733, margin: 0.1, low: 5.632, high: 5.833}

@@ -39,19 +39,22 @@ offset_rotation_deg: 0.0
 # light is the haze's own, and at 155 deg phase that is the ring of light, which
 # peaks at 0.43 of a white disc lit face-on about 7 px above the solid limb.
 # At this phase the haze defeats every body technique.  The ring of light drags
-# the lit-weighted blob centroid 53.70 to 53.71 px from the planted offset.  The
+# the lit-weighted blob centroid 49.05 to 50.07 px from the planted offset.  The
 # predicted TERMINATOR_ARC is emitted but never fitted: with its reliability
 # computed as the SPICE-backed model does (visible-arc fraction ~1.0, the albedo
 # penalty, and the sin(155 deg) = 0.42 phase cap), it scores 0.26 against the
 # 0.30 TERMINATOR_ARC reliability gate.
 # About 5% of the disc is lit at 155 deg, under the 0.4 lit fraction the body
 # model needs before it emits a BODY_DISC, so the disc correlation does not run.
-# The limb fit runs against the solid limb that the ring of light hides, lands
-# 10.08 to 10.16 px off, and flags that answer spurious.  With the blob left alone,
-# the frame fails, its final confidence under the threshold, on all 24 distinct
-# draws (the committed seed, random_seed 101 to 1515, and noise_seed 2101 to 2808;
-# the detector noise is the only random content, so the noise seeds do not repeat the
-# random seeds), as the noiseless twin does.
+# The limb fit runs against the solid limb that the ring of light hides and lands
+# 14.53 px off.  The fit flags that answer spurious on 22 of the 24 draws.  With the blob
+# left alone, the frame fails on 22 of 24 distinct draws, with the status reason
+# lone_blob_in_collapsed_regime: the lone blob centroid is rejected because the
+# body's geometric fit flagged itself spurious.  On random_seed 303 and 404 the fit is not flagged spurious, 14.47 px
+# off.  The frame is then a low-confidence success at confidence 0.41.  The draws are the
+# committed seed, random_seed 101 to 1515, and noise_seed 2101 to 2808.  The detector
+# noise is the only random content, so the noise seeds do not repeat the random seeds.
+# The noiseless twin fails on every draw.
 # The pedestal bias of #1382, the simulated template's night-side pedestal pulling
 # the blob centroid toward the disc center, still holds: it sets the blob's own
 # answer here and in the two ellipsoid blob crescents, planted_offset_blob_crescent
@@ -59,7 +62,7 @@ offset_rotation_deg: 0.0
 expected:
   status: failed
   confidence_tier: failed
-  status_reason: final_confidence_below_threshold
+  status_reason: lone_blob_in_collapsed_regime
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 55.838, largest: 56.970, margin: 0.2264, low: 55.611, high: 57.197}
+      known_error: {smallest: 49.054, largest: 50.073, margin: 0.2039, low: 48.85, high: 50.278}

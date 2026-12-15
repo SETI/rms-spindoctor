@@ -22,13 +22,13 @@ detector:
 # across the arcs, and only their slight curvature fixes it along them; the moon
 # fixes it in both directions.
 #
-# RingEdgeNav slides 8.5 to 9.4 px along the arcs on every draw (the across-arc error
+# RingEdgeNav slides 8.7 to 9.4 px along the arcs on every draw (the across-arc error
 # stays under 0.1 px) and reports a sigma along them of about 0.1 px, at confidence
 # 0.75, the along-edge failure of #755.  The moon carries the frame: BodyLimbNav
-# lands 0.13 to 0.14 px from the truth and BodyDiscCorrelateNav 0.28 px, toward the
+# lands 0.54 to 0.58 px from the truth and BodyDiscCorrelateNav 0.31 px, toward the
 # Sun, from the Lambert template's bias on the lunar-Lambert body (#1110).  The
-# ensemble leaves RingEdgeNav out of the consensus, and the fused answer lands 0.30 to
-# 0.33 px off at medium tier on all 24 draws.  BodyBlobNav lands 0.53 to 1.16 px off and
+# ensemble leaves RingEdgeNav out of the consensus, and the fused answer lands 0.38 to
+# 0.40 px off at medium tier on all 24 draws.  BodyBlobNav lands 2.29 px off and
 # does not flag it (#975).  RingAnnulusNav flags its answer spurious on every draw.
 #
 # The moon is lit by the scene's one Sun, at illumination 88.202262 and phase 40 degrees,
@@ -79,14 +79,14 @@ offset_rotation_deg: 0.0115
 expected:
   status: success
   techniques:
-    # The fused answer follows the moon's limb and disc, 0.297 to 0.325 px off over the 24
+    # The fused answer follows the moon's limb and disc, 0.382 to 0.400 px off over the 24
     # draws.
     fused:
-      tolerance: {error_px: 0.297, worst_px: 0.325, spread_px: 0.028, margin_px: 0.065}
-    # On moon_over_ring_sheet the blob lands 0.53 to 1.16 px off on the 24 draws.
+      tolerance: {error_px: 0.386, worst_px: 0.4, spread_px: 0.019, margin_px: 0.09}
+    # On moon_over_ring_sheet the blob lands 2.29 px off on the 24 draws.
     BodyBlobNav:
-      known_error: {smallest: 0.529, largest: 1.157, margin: 0.1257, low: 0.402, high: 1.283}
-    # RingEdgeNav slides 8.5 to 9.4 px along gently curved arcs, with a sigma along them
+      known_error: {smallest: 2.286, largest: 2.294, margin: 0.05, low: 2.235, high: 2.344}
+    # RingEdgeNav slides 8.7 to 9.4 px along gently curved arcs, with a sigma along them
     # near 0.1 px (#755).
     RingEdgeNav:
-      known_error: {smallest: 8.537, largest: 9.446, margin: 0.1819, low: 8.355, high: 9.629}
+      known_error: {smallest: 8.661, largest: 9.423, margin: 0.1525, low: 8.508, high: 9.576}

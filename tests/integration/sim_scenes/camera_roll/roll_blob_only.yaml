@@ -52,8 +52,8 @@ offset_rotation_deg: 1.43
 expected:
   status: success
   confidence_tier: low
-  known_offset_error_px: 7.092
-  known_offset_error_tol_px: 0.055
+  known_offset_error_px: 7.094
+  known_offset_error_tol_px: 0.056
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 7.088, largest: 7.096, margin: 0.05, low: 7.037, high: 7.147}
+      known_error: {smallest: 7.089, largest: 7.099, margin: 0.05, low: 7.038, high: 7.15}

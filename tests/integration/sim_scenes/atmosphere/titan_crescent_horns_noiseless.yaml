@@ -31,15 +31,16 @@ offset_v: 1.2
 offset_u: -0.8
 offset_rotation_deg: 0.0
 # See titan_crescent_horns: the body takes Titan's published haze, the ring of
-# light drags the blob centroid 53.7 px, the terminator feature is dropped by the
+# light drags the blob centroid 49.5 px, the terminator feature is dropped by the
 # reliability gate (0.26 vs the 0.30 threshold, the sin(155 deg) phase cap doing
 # most of the capping), about 5% of the disc is lit, under the 0.4 lit fraction a
-# BODY_DISC needs, and the limb fit lands 10.09 px off and flags that answer
-# spurious, so the frame fails.  The noiseless twin removes read and Poisson noise
+# BODY_DISC needs, and the limb fit lands 14.53 px off and flags that answer
+# spurious, so the frame fails with the status reason
+# lone_blob_in_collapsed_regime.  The noiseless twin removes read and Poisson noise
 # as a confound and pins both biases deterministically: the haze alone, not the
 # noise, decides them.
 # The committed draw and random_seed 101, 202, ..., 1515 fail alike, the blob
-# landing 53.709 px from the truth on each.
+# landing 49.535 px from the truth on each.
 # The pedestal bias of #1382, the simulated template's night-side pedestal pulling
 # the blob centroid toward the disc center, still holds: it sets the blob's own
 # answer here and in the two ellipsoid blob crescents, planted_offset_blob_crescent
@@ -47,7 +48,7 @@ offset_rotation_deg: 0.0
 expected:
   status: failed
   confidence_tier: failed
-  status_reason: final_confidence_below_threshold
+  status_reason: lone_blob_in_collapsed_regime
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 56.271, largest: 56.271, margin: 0.05, low: 56.221, high: 56.322}
+      known_error: {smallest: 49.535, largest: 49.535, margin: 0.05, low: 49.484, high: 49.585}

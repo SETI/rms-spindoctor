@@ -46,9 +46,9 @@ offset_v: 1.73
 offset_u: 2.21
 offset_rotation_deg: -1.24
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  RingEdgeNav fits the roll within 0.03 deg and lands within 0.125 px;
-# RingAnnulusNav does not report an angle, is converted with that roll, and lands within 0.114 px.
-# The fused answer lands within 0.125 px at high confidence, 0.44 to 0.56 sigmas of its
+# 2101 to 2808).  RingEdgeNav fits the roll within 0.03 deg and lands within 0.116 px;
+# RingAnnulusNav does not report an angle, is converted with that roll, and lands within 0.098 px.
+# The fused answer lands within 0.116 px at high confidence, 0.48 to 0.52 sigmas of its
 # reported covariance.  A render with the roll applied by hand to the ring's center and
 # node matches this one pixel for pixel.  Each tolerance's margin is max(0.05 px, a fifth
 # of its largest error).
@@ -57,8 +57,8 @@ expected:
   confidence_tier: high
   techniques:
     fused:
-      tolerance: {error_px: 0.116, worst_px: 0.125, spread_px: 0.029, margin_px: 0.05}
+      tolerance: {error_px: 0.113, worst_px: 0.116, spread_px: 0.009, margin_px: 0.05}
     RingEdgeNav:
-      tolerance: {error_px: 0.116, worst_px: 0.125, spread_px: 0.029, margin_px: 0.05}
+      tolerance: {error_px: 0.113, worst_px: 0.116, spread_px: 0.009, margin_px: 0.05}
     RingAnnulusNav:
-      tolerance: {error_px: 0.092, worst_px: 0.114, spread_px: 0.043, margin_px: 0.05}
+      tolerance: {error_px: 0.091, worst_px: 0.098, spread_px: 0.013, margin_px: 0.05}

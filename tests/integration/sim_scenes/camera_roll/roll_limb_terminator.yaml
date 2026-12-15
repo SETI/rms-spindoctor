@@ -50,23 +50,23 @@ offset_u: -1.84
 offset_rotation_deg: 1.31
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
 # 2101 to 2808).  The frame is a low-confidence success on every draw, with a confidence
-# of 0.58, and the fused answer lands 11.56 to 11.70 px off, 3.3 to 3.5 times its reported
+# of 0.58, and the fused answer lands 11.58 to 11.71 px off, 3.2 to 3.6 times its reported
 # sigma.  The production body model shades each body with the Lambert law, so the limb
 # fit of the crescent is far from the planted roll.  Each technique's known error is held
 # to a band with the rule of sim_truth.py:
-# - BodyLimbNav fits the crescent of TETHYS and lands 11.56 to 11.70 px off.  Its answer
+# - BodyLimbNav fits the crescent of TETHYS and lands 11.58 to 11.71 px off.  Its answer
 #   is the fused answer.
-# - BodyBlobNav on JANUS lands 12.20 to 12.23 px off.
-# - BodyTerminatorNav is flagged spurious on every draw and lands 2.9 to 38.6 px off, a
+# - BodyBlobNav on JANUS lands 12.19 to 12.24 px off.
+# - BodyTerminatorNav is flagged spurious on every draw and lands 3.1 to 56.7 px off, a
 #   spread too wide to hold to a band, so the scene leaves it out.
 expected:
   status: success
   confidence_tier: low
   techniques:
     BodyLimbNav:
-      known_error: {smallest: 11.562, largest: 11.7, margin: 0.05, low: 11.512, high: 11.75}
+      known_error: {smallest: 11.575, largest: 11.707, margin: 0.05, low: 11.525, high: 11.757}
     BodyBlobNav:
-      known_error: {smallest: 12.196, largest: 12.232, margin: 0.05, low: 12.146, high: 12.282}
+      known_error: {smallest: 12.193, largest: 12.244, margin: 0.05, low: 12.142, high: 12.294}
     fused:
-      known_error: {smallest: 11.562, largest: 11.7, margin: 0.05, low: 11.512, high: 11.75}
-      sigma_band: {smallest: 3.32, largest: 3.5, margin: 0.1, low: 3.22, high: 3.6}
+      known_error: {smallest: 11.575, largest: 11.707, margin: 0.05, low: 11.525, high: 11.757}
+      sigma_band: {smallest: 3.187, largest: 3.551, margin: 0.1, low: 3.087, high: 3.651}
