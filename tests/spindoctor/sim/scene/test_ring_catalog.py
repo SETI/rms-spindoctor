@@ -458,7 +458,7 @@ def _eccentric_edge_modes(ae_px: float) -> tuple[RingModeEntry, ...]:
 
 
 def test_a_nearly_circular_edge_is_published_as_the_first_order_ellipse() -> None:
-    """An orbit whose conic differs from the ellipse by under 0.01 px adds no harmonic."""
+    """An orbit whose conic differs from the ellipse by under 0.01 px keeps the ellipse alone."""
     modes = _eccentric_edge_modes(0.5)
     assert [(mode.mode, mode.a, mode.ae) for mode in modes] == [(1, 100.0, 0.5)]
 
@@ -475,7 +475,7 @@ def test_an_eccentric_edge_is_published_as_the_conic_series() -> None:
 
 
 def test_an_even_harmonic_of_the_conic_is_turned_half_a_wave_and_follows_the_pericenter() -> None:
-    """The second harmonic's phase is the pericenter plus 90 degrees, and it turns at its rate."""
+    """The second harmonic takes the pericenter plus 90 degrees as phase and the rate as speed."""
     second = _eccentric_edge_modes(10.0)[1]
     assert (second.phase, second.pattern_speed) == (120.0, 2.0)
 
@@ -586,7 +586,7 @@ def test_the_saturn_catalog_round_trips_through_the_scene_features(saturn: Catal
         }
     )
     # At a scale where the catalog's most eccentric edge (the Maxwell ringlet) is within 0.01 px
-    # of its first-order ellipse, so that no edge is rewritten as a series of harmonics.
+    # of its first-order ellipse, where every edge keeps that ellipse.
     again = scene_ring_catalog(
         system, km_per_pixel=10.0, configured=configured, epoch_et=saturn.ring_epoch
     ).features

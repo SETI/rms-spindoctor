@@ -517,8 +517,8 @@ class ObsSim(ObsSnapshotInst):
         orbit error never reaches it.  Its tuning numbers are the configured catalog's.  Its
         epoch is the one at which the production ring model finds the orbit at the scene's time
         since its ring epoch. The model evaluates an orbit at the time light left the ring
-        plane, which is the frame's midtime less the light time over the ring system's range,
-        minus the catalog epoch.
+        plane (the frame's midtime less the light time over the ring system's range) minus
+        the catalog epoch.
 
         Parameters:
             planet: The planet's name.
@@ -805,8 +805,8 @@ class ObsSim(ObsSnapshotInst):
         # cataloged body's.  The observation holds that configuration, and the models
         # are built from it.
         config = scene_body_shape_config(config, nav_params)
-        # The configured annulus that hides Titan's haze is the real planet's main rings.  A
-        # scene's rings are the scene's own, so the annulus is the span of its navigable features.
+        # The configured annulus that hides Titan's haze is the real planet's main rings.  The
+        # annulus of a scene is the span of its navigable features, as its rings are its own.
         # The catalog module reads the ring configuration types, whose import loads the
         # navigation techniques and so this package: it cannot be imported at the top.
         scene_ring = nav_params.ring_system

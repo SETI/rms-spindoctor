@@ -1270,7 +1270,7 @@ def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() ->
 
     The scene gives the navigable rings an eccentricity, a radial mode, and a time since
     their epoch. The check reads the transcription of the orbit as well as its radius.  One
-    mode turns fast enough that the light time of the ring plane moves its phase, and the
+    mode turns fast enough that the light time of the ring plane moves its phase.  The
     eccentricity is large enough that the exact conic differs from the first-order ellipse
     by 0.7 px.
     """
