@@ -4,11 +4,12 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 11
-exposure_sec: 0.15
-# The scene is shot through CL1 + CL2 for 0.15 s, the filter and exposure of a typical
-# full-resolution NAC frame of Hyperion at about 4.5 km per pixel and phase 120 degrees:
-# the most common broadband combination and its median exposure among 79 real frames
-# (Cassini ISS PDS3 index tables, gain state 2).
+exposure_sec: 0.68
+# The scene is shot through CL1 + CL2 for 0.68 s, the filter and exposure of a typical
+# full-resolution NAC frame of Hyperion at about 4.5 km per pixel, matched to the scene's
+# phase of 120 degrees, within a window of 60 to 180 degrees. Among 87 real frames in that
+# window (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is the most common
+# broadband combination and 0.68 s is its median exposure.
 detector:
   filter: CL1+CL2
 # A high-phase (120 deg) crescent planted FAR from its predicted position

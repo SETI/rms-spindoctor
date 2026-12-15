@@ -4,13 +4,14 @@ instrument: coiss_calib_nac
 size_v: 220
 size_u: 220
 random_seed: 7
-exposure_sec: 0.18
-# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
-# full-resolution NAC frame of Rhea at about 17.0 km per pixel and phase 30 degrees: the
-# most common broadband combination and its median exposure among 399 real frames (Cassini
-# ISS PDS3 index tables, gain state 2).
+exposure_sec: 0.26
+# The scene is shot through CL1 + GRN for 0.26 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 17.0 km per pixel, matched to the scene's
+# phase of 30 degrees, within a window of 0 to 60 degrees. Among 33 real frames in that
+# window (Cassini ISS PDS3 index tables, gain state 2), CL1 + GRN is the most common
+# broadband combination and 0.26 s is its median exposure.
 detector:
-  filter: CL1+CL2
+  filter: CL1+GRN
 # The disc-correlation invariant on an I/F-calibrated instrument (coiss_calib_nac)
 # rather than a raw-DN one.  The calibrated_if render path runs the full DN
 # detector chain and then inverts the calibration transform, so the frame carries
