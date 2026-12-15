@@ -10,7 +10,9 @@ reveals the background; a star behind a tau = 2 ring at B = 30 attenuates
 by exp(-4)), and opaque-body star extinction.
 """
 
+import gc
 import math
+import weakref
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -944,6 +946,29 @@ def test_plane_groups_keep_a_zero_thickness_feature_apart_at_the_edge_on_view() 
     assert len(groups) == 2
 
 
+def test_a_gap_beside_an_invisible_edge_on_plane_does_not_stop_the_render() -> None:
+    """A zero-thickness ringlet seen edge-on draws nothing, and a thicker one is still drawn."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [
+                _ringlet(20.0, 6.0, 1.0, thickness_km=0.0),
+                _ringlet(34.0, 6.0, 1.0, thickness_km=2.0),
+                _gap(34.0, 2.0, 0.5),
+            ],
+            b_obs=0.0,
+            range_km=1.0e6,
+        ),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(np.max(maps.intensity)) > 0.0
+
+
 def test_a_gap_is_taken_once_from_bands_of_different_thicknesses() -> None:
     """A gap crossing two coincident bands, face-on, takes its depth from their sum once."""
     maps = render_ring_mapping(
@@ -1800,6 +1825,28 @@ def test_a_propeller_changes_the_optical_depth_of_a_thinner_plane() -> None:
     stirred = _propeller_scene(propeller={'length_deg': 40.0, 'width_px': 3.0, 'contrast': -0.9})
     bare = _propeller_scene(propeller=None)
     assert float(np.max(np.abs(stirred.transmission - bare.transmission))) > 0.1
+
+
+def test_each_plane_is_released_before_the_next_is_rendered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The planes of a system are merged as they are drawn, not held until all are drawn."""
+    real = system_module.render_plane
+    refs: list[weakref.ref[RingSystemMaps]] = []
+    held_at_call: list[int] = []
+
+    def spy(*args: Any, **kwargs: Any) -> RingSystemMaps:
+        """Count the earlier planes that are still alive, then draw this one."""
+        gc.collect()
+        held_at_call.append(sum(ref() is not None for ref in refs))
+        maps = real(*args, **kwargs)
+        refs.append(weakref.ref(maps))
+        return maps
+
+    monkeypatch.setattr(system_module, 'render_plane', spy)
+    _propeller_scene(propeller=None)
+    assert len(held_at_call) == 2
+    assert held_at_call[1] == 0
 
 
 def test_a_ribbon_has_a_depth_where_the_system_has_a_range() -> None:

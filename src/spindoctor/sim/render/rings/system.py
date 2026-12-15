@@ -147,7 +147,7 @@ def render_ring_system(
     # drawn in, so every plane receives the gaps of the others.  Planes of a system that
     # has several share each gap's depth (see plane_depth_shares).
     gaps = tuple(i for i, f in enumerate(all_features) if f.kind == 'gap' and i not in ribbons)
-    planes: list[RingSystemMaps] = []
+    merge = _PlaneMerge()
     groups = plane_groups(
         inclinations,
         has_moonlets=bool(all_moonlets),
@@ -168,7 +168,7 @@ def render_ring_system(
     for group, share in zip(groups, shares, strict=True):
         own = tuple(i for i in group.feature_indices if i not in ribbons)
         indices = own + tuple(i for i in gaps if i not in own)
-        planes.append(
+        merge.add(
             render_plane(
                 shape,
                 ring_system,
@@ -209,7 +209,7 @@ def render_ring_system(
             time=time,
         )
         if ribbon is not None:
-            planes.append(
+            merge.add(
                 RingSystemMaps(
                     intensity=ribbon.intensity,
                     transmission=ribbon.transmission,
@@ -231,8 +231,7 @@ def render_ring_system(
                     ),
                 )
             )
-    merged = _merge_planes(planes)
-    return replace(merged, shadow_caster=shadow_caster)
+    return replace(merge.result(), shadow_caster=shadow_caster)
 
 
 def _gap_depth_shares(
@@ -268,9 +267,13 @@ def _gap_depth_shares(
         return [None] * len(groups)
     carriers: list[list[PlacedFeature]] = []
     for group in groups:
-        height_to_radius, height_per_radius = _floored_projection(
-            projection, group.inclination
-        ).height_shift()
+        floored = _floored_projection(projection, group.inclination)
+        if floored.opening_deg_obs == 0.0:
+            # A plane of no thickness seen exactly edge-on draws nothing, so it carries no
+            # share of a gap and has no height to turn into a radial shift.
+            carriers.append([])
+            continue
+        height_to_radius, height_per_radius = floored.height_shift()
         carriers.append(
             [
                 place_feature(
@@ -288,47 +291,92 @@ def _gap_depth_shares(
     return list(plane_depth_shares(carriers, epoch=epoch, time=time))
 
 
-def _merge_planes(planes: list[RingSystemMaps]) -> RingSystemMaps:
-    """Composite the maps of ring planes drawn at different elevations.
+class _PlaneMerge:
+    """The running composite of ring planes, so a plane's maps are freed once it is added.
 
     The planes cover the same pixels where their lines of different width overlap.  The
     transmissions multiply.  The intensity is the opacity-weighted mean emission of all the
     planes times the opacity of the whole, ``sum(I) / sum(o) * (1 - prod(T))`` with
     ``o = 1 - T``.  It is the sum where only one plane covers a pixel and never exceeds
     the sum where several do.  The depth at each pixel is that of the most opaque plane.
+    """
+
+    def __init__(self) -> None:
+        """Start an empty composite."""
+        self._transmission: NDArrayFloatType | None = None
+        self._intensity: NDArrayFloatType | None = None
+        self._opacity_sum: NDArrayFloatType | None = None
+        self._mask: NDArrayBoolType | None = None
+        self._depth_km: NDArrayFloatType | None = None
+        self._winner: NDArrayFloatType | None = None
+
+    def add(self, plane: RingSystemMaps) -> None:
+        """Fold one plane's maps into the composite.
+
+        Parameters:
+            plane: The maps of one plane.
+        """
+        if self._transmission is None:
+            self._transmission = np.ones_like(plane.transmission)
+            self._intensity = np.zeros_like(plane.intensity)
+            self._opacity_sum = np.zeros_like(plane.transmission)
+            self._mask = np.zeros_like(plane.mask)
+        assert self._intensity is not None
+        assert self._opacity_sum is not None
+        assert self._mask is not None
+        self._transmission = self._transmission * plane.transmission
+        self._intensity = self._intensity + plane.intensity
+        self._opacity_sum += 1.0 - plane.transmission
+        self._mask = self._mask | plane.mask
+        if plane.depth_km is None:
+            return
+        if self._depth_km is None or self._winner is None:
+            self._depth_km = plane.depth_km.copy()
+            self._winner = plane.transmission.copy()
+            return
+        more_opaque = plane.transmission < self._winner
+        self._depth_km = np.where(more_opaque, plane.depth_km, self._depth_km)
+        self._winner = np.where(more_opaque, plane.transmission, self._winner)
+
+    def result(self) -> RingSystemMaps:
+        """The merged maps, without a shadow caster.
+
+        Returns:
+            The composite of every plane added, at least one.
+        """
+        assert self._transmission is not None
+        assert self._intensity is not None
+        assert self._opacity_sum is not None
+        assert self._mask is not None
+        covered = self._opacity_sum > 0.0
+        total = self._intensity.copy()
+        np.divide(
+            total * (1.0 - self._transmission),
+            self._opacity_sum,
+            out=self._intensity,
+            where=covered,
+        )
+        return RingSystemMaps(
+            intensity=self._intensity,
+            transmission=self._transmission,
+            mask=self._mask,
+            depth_km=self._depth_km,
+        )
+
+
+def _merge_planes(planes: list[RingSystemMaps]) -> RingSystemMaps:
+    """Composite the maps of ring planes drawn at different elevations.
 
     Parameters:
         planes: The maps of every plane, at least one.
 
     Returns:
-        The merged maps, without a shadow caster.
+        The merged maps, without a shadow caster (see :class:`_PlaneMerge`).
     """
-    transmission = np.ones_like(planes[0].transmission)
-    intensity = np.zeros_like(planes[0].intensity)
-    opacity_sum = np.zeros_like(transmission)
-    mask = np.zeros_like(planes[0].mask)
-    depth_km: NDArrayFloatType | None = None
-    winner = np.ones_like(transmission)
+    merge = _PlaneMerge()
     for plane in planes:
-        transmission = transmission * plane.transmission
-        intensity = intensity + plane.intensity
-        opacity_sum += 1.0 - plane.transmission
-        mask = mask | plane.mask
-        if plane.depth_km is None:
-            continue
-        if depth_km is None:
-            depth_km = plane.depth_km.copy()
-            winner = plane.transmission.copy()
-            continue
-        more_opaque = plane.transmission < winner
-        depth_km = np.where(more_opaque, plane.depth_km, depth_km)
-        winner = np.where(more_opaque, plane.transmission, winner)
-    covered = opacity_sum > 0.0
-    total = intensity.copy()
-    np.divide(total * (1.0 - transmission), opacity_sum, out=intensity, where=covered)
-    return RingSystemMaps(
-        intensity=intensity, transmission=transmission, mask=mask, depth_km=depth_km
-    )
+        merge.add(plane)
+    return merge.result()
 
 
 def _floored_projection(projection: RingProjection, inclination: float) -> RingProjection:
