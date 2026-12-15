@@ -596,6 +596,26 @@ def test_a_perspective_ribbon_between_two_probe_rows_still_paints_its_pixels() -
     assert bool(maps.mask.any())
 
 
+@pytest.mark.usefixtures('single_scattering')
+def test_a_perspective_ribbon_centered_on_a_pixel_row_still_paints_its_pixels() -> None:
+    """A ribbon 0.1 px tall centered on a pixel row lies 0.125 px from the nearest rays.
+
+    The pixel's rays straddle the ribbon, and it is still drawn.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, thickness_km=0.1, range_km=1.0e6),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.5,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+        projection=RingProjection(0.0, 0.0, distance=_LONG_RANGE),
+    )
+    assert bool(maps.mask.any())
+
+
 def test_a_perspective_ribbon_is_the_same_in_small_batches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
