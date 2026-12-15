@@ -7,7 +7,7 @@ random_seed: 51
 exposure_sec: 0.22
 # The scene is shot through CL1 + CL2 for 0.22 s, the filter and exposure of a typical
 # full-resolution NAC frame of the lit face of Saturn's B ring edge and Cassini Division:
-# the most common broadband combination and its median exposure among 412 real frames
+# the most common broadband combination and its median exposure among 206 real frames
 # (Cassini ISS index tables, gain state 2).
 detector:
   filter: CL1+CL2
