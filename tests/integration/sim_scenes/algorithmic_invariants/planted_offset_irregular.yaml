@@ -49,4 +49,4 @@ expected:
     # algorithmic_invariants, fused answer (disc and star scenes).  The ellipsoid disc
     # and limb scenes carry a known error instead (see KNOWN_ERRORS).
     fused:
-      tolerance: {error_px: 0.579, worst_px: 0.579, spread_px: 0.000, margin_px: 0.12}
+      tolerance: {error_px: 0.088, worst_px: 0.097, spread_px: 0.009, margin_px: 0.05}

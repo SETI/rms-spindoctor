@@ -43,28 +43,30 @@ offset_rotation_deg: 0.0
 # Known failure (#1382): the simulated body template carries the production
 # template's 0.05 pedestal on the silhouette, and the navigator's lit-weighted
 # blob centroid weights that template, so the predicted centroid is pulled toward
-# the disc center while the image's night side is black.  BodyBlobNav lands 7.3
+# the disc center while the image's night side is black.  BodyBlobNav lands 9.2
 # px off on every one of 24 draws (the committed seed, random_seed 101 to 1515,
 # and noise_seed 2101 to 2808).  Before the pedestal the same blob recovered the
 # planted offset to 0.02 px.
 #
 # Hyperion is a highly_irregular body, so the body model emits no limb, disc, or
 # terminator for it, as the SPICE-backed model does on a real frame, and the blob is
-# the frame's only feature.  The frame succeeds at medium tier on every draw, 7.3 px
-# off and 4.8 times its reported sigma.  When the disc ran beside the blob and was
+# the frame's only feature.  The frame succeeds at medium tier on every draw, 9.2 px
+# off and 6.1 times its reported sigma.  When the disc ran beside the blob and was
 # flagged spurious, the ensemble failed the frame as a lone blob in the collapsed
 # regime; that check does not fire on a lone blob without a spurious disc.
 #
-# Hyperion is drawn at an albedo of 1.0 here against its published geometric albedo of
-# 0.44.  These outcomes are the ones measured at an albedo of 1.0.
+# The noiseless render peaks at 2,581 DN, under the 4,095 DN full well.  On the ten real
+# Hyperion frames nearest in phase, the peaks run 560 to 4,086 DN and 0 to 15% of the lit
+# pixels clip.  Hyperion is drawn at its published geometric albedo of 0.44, with Rhea's
+# phase curve.
 expected:
   status: success
   confidence_tier: medium
   techniques:
     # The 120 deg crescents' blob is pulled toward the disc center by the template's
-    # pedestal (#1382).  The blob, and with it the frame, lands about 7.3 px off.
+    # pedestal (#1382).  The blob, and with it the frame, lands about 9.2 px off.
     BodyBlobNav:
-      known_error: {smallest: 7.256, largest: 7.257, margin: 0.05, low: 7.205, high: 7.308}
+      known_error: {smallest: 9.202, largest: 9.206, margin: 0.05, low: 9.152, high: 9.257}
     fused:
-      known_error: {smallest: 7.256, largest: 7.257, margin: 0.05, low: 7.205, high: 7.308}
-      sigma_band: {smallest: 4.827, largest: 4.828, margin: 0.1, low: 4.726, high: 4.928}
+      known_error: {smallest: 9.202, largest: 9.206, margin: 0.05, low: 9.152, high: 9.257}
+      sigma_band: {smallest: 6.121, largest: 6.124, margin: 0.1, low: 6.021, high: 6.224}
