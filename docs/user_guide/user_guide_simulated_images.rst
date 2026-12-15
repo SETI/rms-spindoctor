@@ -636,17 +636,16 @@ pixels.
 
 The ``geometry`` part of the section places the ring plane on the image: the ring
 center, the opening angle toward the camera (``opening_deg_obs``), the direction of the
-line of nodes (``node_deg``). A ring system that sets ``range_km`` is drawn as a camera at
-that range sees it: the near side of the rings looks larger than the far side, and
+line of nodes (``node_deg``). Every ring system is drawn as a camera at its ``range_km``
+sees it: the near side of the rings looks larger than the far side, and
 circular orbits of different radii are drawn as ellipses with different centers when
 the view is inclined and the whole orbit lies in front of the camera. Points of an
 orbit at or behind the camera's plane are not drawn, and a face-on view centered on the
 rings draws concentric circles. One pixel of the ring plane spans the range times
 the angle that one pixel of the frame spans, so the range also sets the size of the rings
-in kilometers per pixel. A ring system that leaves out ``range_km`` is drawn with every
-line of sight parallel, as from a camera very far away, and every circular orbit is drawn
-as an ellipse around the same center. Perspective matters most in a close view of a whole
-ring system, where the two views can place an edge tens of pixels apart.
+in kilometers per pixel. Every ring system states its planet, a body of the scene, and
+a ``range_km`` equal to the planet's. Perspective matters most in a close view of a whole ring system,
+where a view with every line of sight parallel would place an edge tens of pixels apart.
 
 The vertical thickness of the rings is a scene setting, ``thickness_km`` in the
 ``ring_system`` section. A single feature can set its own. A scene that leaves it out has

@@ -4,9 +4,11 @@ The image-side ring-system renderer (``spindoctor.sim.render.rings.render``)
 and the production ring model, which reads the scene's catalog through the
 observation, must place a feature
 edge at the same positions: the same true-anomaly convention,
-the same pericenter precession, the same m-mode and edge-wave forms, and
+the same pericenter precession, the same m-mode form, and
 the same pixel-center rasterization.  With shared conventions the planted
-scene error is the only error in a recovery measurement.
+scene error is the only error in a recovery measurement.  The one exception is an edge
+wave.  The scene's catalog leaves it out and the production model predicts the sharp
+edge, while the renderer draws the wave.
 
 The projection between the ring plane and the image lives in
 :mod:`spindoctor.sim.shared.ring_projection`, which also defines the ring-plane frame:
@@ -344,8 +346,10 @@ class RingOrbit:
     This is the shared parsed form of the idealized per-feature ``orbit``
     scene mapping: the image-side renderer draws through it (after applying
     its planted orbit error on its own side) and the navigator-side model
-    predicts through it unmodified, so both sides interpret the same catalog
-    values identically by construction.  The radial fields hold the scene's
+    predicts through the scene's catalog.  The catalog carries the base orbit and the
+    radial and inclination modes of the same block but not its ``edge_wave``.  Both sides
+    place an edge at the same position except for an edge wave. Only the renderer
+    draws it.  The radial fields hold the scene's
     ring-plane pixels (``a_px``, ``ae_px``), or render-grid pixels after
     :meth:`scaled`.
 
@@ -457,8 +461,9 @@ def ring_orbit(orbit: RingFeatureOrbit, *, km_per_pixel: float) -> RingOrbit:
     """Build a RingOrbit from a feature's typed ``orbit`` block.
 
     This is the single interpretation of the idealized orbit block, shared by
-    the image-side renderer and the navigator-side model so both sides apply
-    the same defaults to the same catalog values.  An optional key that the block
+    the image-side renderer and the scene's catalog writer so both sides apply
+    the same defaults to the same catalog values.  The catalog writer publishes the
+    orbit and its modes and leaves out the block's ``edge_wave``.  An optional key that the block
     leaves out takes its default, and a length given in km is turned into
     ring-plane pixels by the ring system's scale.
 

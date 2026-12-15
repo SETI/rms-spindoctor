@@ -7,8 +7,11 @@ viewable PNGs:
 * ``docs/dev_guide/_sim_images/`` -- illustrative scenes for the simulator
   developer-guide chapter (one per scene ingredient: ellipsoid vs mesh body,
   craters, crescent, rings, stars, multi-body, detector noise, stray light, and
-  a composite frame).  These are hand-built ``sim_params`` dicts chosen to show
-  one feature each.
+  a composite frame).  These are ``sim_params`` dicts chosen to show one feature each.
+  Most are built in this module.  The ring panels ``ring_edge_wave_gap``, ``ring_mmode``,
+  ``ring_spokes``, and ``ring_moonlet_propeller`` take their geometry from the catalog
+  scenes in ``tests/integration/sim_scenes/ring_system/``.  Edit those YAMLs to change the
+  geometry and ``_GUI_GALLERY`` to change a panel's export settings.
 
 * ``docs/simulator_report/_scene_images/`` -- the *actual* catalog scenes the
   sensitivity report discusses (rendered from their YAML), so a reader sees the
@@ -41,9 +44,10 @@ _REPORT_DIR = _DOCS / 'simulator_report' / '_scene_images'
 _COISS = 'coiss_nac'
 
 
-# Saturn face-on at 1,300 km/px, the scale of the report's ring image: the radii come from the
-# body-shape table (polar 54,364 km, equatorial 60,268 km) and the range from the NAC
-# plate scale.
+# Saturn face-on at 1,300 km/px, the scale of the developer guide's ring and composite
+# panels (the report's ring panel is the 20 km/px planted_offset_ring scene): the radii come
+# from the body-shape table (polar 54,364 km, equatorial 60,268 km) and the range from the
+# NAC plate scale.
 _SATURN_FACE_ON_RANGE_KM = 216666667.0
 _SATURN_FACE_ON: dict[str, Any] = {
     'name': 'SATURN',
