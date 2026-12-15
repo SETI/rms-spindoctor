@@ -19,7 +19,11 @@ from util.sim_realism.sim_realism_body import (
     disc_is_clipped,
     real_body,
 )
-from util.sim_realism.sim_realism_scenes import MATCHED_BODY_LAW, matched_scene
+from util.sim_realism.sim_realism_scenes import (
+    MATCHED_BODY_LAW,
+    matched_scene,
+    matched_subject_bodies,
+)
 
 from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
@@ -177,7 +181,17 @@ def test_a_matched_ring_scene_circles_saturn_inside_the_edge_regime(scene_class:
     """A matched ring scene's planet is Saturn, at a range whose scale is below the edge limit."""
     scene = matched_scene('N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256))
     ring = scene['ring_system']
-    km_per_px = ring['range_km'] * resolve_frame_rad_per_px(scene['instrument'], 1)
+    binning = scene.get('detector', {}).get('binning', 1)
+    km_per_px = ring['range_km'] * resolve_frame_rad_per_px(scene['instrument'], binning)
     assert ring['planet'] == 'SATURN'
     assert km_per_px < edge_scale_limit_km_per_px()
     assert scene['bodies'][-1]['name'] == 'SATURN'
+
+
+def test_the_subject_of_a_matched_ring_scene_leaves_out_the_ring_planet() -> None:
+    """A ring-plus-body scene's subject is its one body and not the planet the rings circle."""
+    scene = matched_scene('N1', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    names = [body['name'] for body in matched_subject_bodies(scene)]
+    assert 'SATURN' in [body['name'] for body in scene['bodies']]
+    assert 'SATURN' not in names
+    assert len(names) == 1

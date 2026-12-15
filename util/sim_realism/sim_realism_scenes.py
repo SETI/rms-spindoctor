@@ -263,6 +263,22 @@ def _set_normal_albedo(scene: dict[str, Any], normal_albedo: float | None) -> No
         scene['bodies'][0]['normal_albedo'] = float(normal_albedo)
 
 
+def matched_subject_bodies(scene: dict[str, Any]) -> list[dict[str, Any]]:
+    """The bodies of a matched scene that are its subject, without the ring planet.
+
+    The planet of a ring system sits outside a ring frame and is not the frame's subject.
+
+    Parameters:
+        scene: The matched scene.
+
+    Returns:
+        The scene's bodies other than the planet that its ring system circles, in scene
+        order.
+    """
+    ring_planet = (scene.get('ring_system') or {}).get('planet')
+    return [body for body in scene.get('bodies') or [] if body['name'] != ring_planet]
+
+
 def ring_scene(
     image_id: str,
     instrument: str,

@@ -59,6 +59,7 @@ from util.sim_realism.limb_peak import (
     fit_limb_peak_offset,
     gradient_peak_positions,
 )
+from util.sim_realism.sim_realism_scenes import matched_subject_bodies
 
 from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.support.constants import HALFPI, PIXEL_CENTER_TO_CORNER_PX
@@ -482,9 +483,7 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
         ValueError: If the scene does not hold exactly one body beside its ring planet, or
             that body is not a sphere.
     """
-    # The ring system's planet sits outside a ring frame and is not the matched body.
-    ring_planet = (scene.get('ring_system') or {}).get('planet')
-    bodies = [b for b in scene.get('bodies', []) if b['name'] != ring_planet]
+    bodies = matched_subject_bodies(scene)
     if len(bodies) != 1:
         raise ValueError(f'a matched limb scene holds one body, not {len(bodies)}')
     body = bodies[0]
