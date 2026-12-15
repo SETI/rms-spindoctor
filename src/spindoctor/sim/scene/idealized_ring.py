@@ -689,9 +689,11 @@ class IdealizedRingSystem:
         "The ring system's distance from the observer, in km. A system with a range is "
         'drawn in perspective, as a pinhole camera at that range sees it, and the range '
         "times the frame's angular pixel scale is the ring plane's km per ring-plane pixel. "
-        "A scene's ``spk_error`` moves the system in inverse proportion to the range. A "
-        "scene's ring system is required to state it, equal to the range of its planet.",
-        when_absent='the scene is refused, because the ring system stands at its planet',
+        "A scene's ``spk_error`` moves the system in inverse proportion to the range.",
+        when_absent=(
+            'the system is drawn orthographically in ring-plane pixels, at 1 km per pixel, '
+            'and may not overlap a body'
+        ),
         editor=EditorHint(minimum=0.01, maximum=1.0e12, decimals=1),
     )
     planet: Str | None = optional(
@@ -700,8 +702,8 @@ class IdealizedRingSystem:
         "rings, and the rings cast theirs on the planet, both from the scene's ``sun``. "
         'The planet is an ellipsoid body centered on the ring system at its range, with '
         'its equator in the ring plane and equal semi-axes ``semi_b_px`` and '
-        '``semi_c_px``. A scene is required to state it.',
-        when_absent='the scene is refused, because a ring system circles a planet',
+        '``semi_c_px``.',
+        when_absent='no planet: the rings cast no shadow, and receive none',
     )
 
     def __post_init__(self) -> None:
