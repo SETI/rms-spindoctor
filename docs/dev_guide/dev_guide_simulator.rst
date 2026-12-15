@@ -6288,9 +6288,13 @@ change alters rendered output:
   only eyes on the render can.
 
   The regeneration rule is enforced mechanically by
-  ``tests/integration/test_render_diffs.py`` (integration tier, run by CI): every
+  ``tests/integration/test_render_diffs.py`` and the ``test_render_diffs_<part>.py``
+  modules beside it (integration tier, run by CI): every
   catalog scene must have a committed ``current/`` PNG whose decoded pixels equal
-  a fresh render's exactly. Every scene class must have a committed sheet. No PNG
+  a fresh render's exactly. Each part module renders a share of the scene directories,
+  so that ``--dist=loadfile`` runs the shares on different workers, and
+  ``test_render_diffs.py`` checks that the shares hold every scene directory once.
+  Every scene class must have a committed sheet. No PNG
   may outlive its scene, and no sheet its class. The test compares decoded pixels, so
   a change in the PNG encoder doesn't fail it. When a render no longer matches, the
   failure lists the scene, how many of its pixels differ, and the largest
