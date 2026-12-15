@@ -24,7 +24,7 @@ Navigation renders each scene and runs the full ensemble, so the module is
 import functools
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -172,6 +172,24 @@ def test_a_flagged_technique_row_passes_on_its_outlier_draw(
     band = KnownErrorBand(smallest=0.5, largest=0.5, margin=0.1, low=0.4, high=0.6)
     outlier = OutlierDraw(seed_key='random_seed', seed=7, band=band)
     assert_outlier_draw_holds(scene, 'BodyBlobNav', outlier)
+
+
+def test_a_threshold_adjacent_scene_skips_the_rotation_band_on_a_failed_draw() -> None:
+    """A permitted failed draw of a threshold-adjacent scene fits no rotation and passes."""
+    scene: dict[str, Any] = {
+        'scene_name': 'probe',
+        'expected': {'status': 'success', 'max_success_error_px': 1.0},
+    }
+    result = SimpleNamespace(status='failed', rotation_rad=None)
+    assert_rotation_in_band(scene, cast(NavResult, result))
+
+
+def test_a_scene_without_a_threshold_needs_a_fitted_rotation() -> None:
+    """A scene that is not threshold-adjacent fails when navigation fits no rotation."""
+    scene: dict[str, Any] = {'scene_name': 'probe'}
+    result = SimpleNamespace(status='failed', rotation_rad=None)
+    with pytest.raises(AssertionError, match='fitted no camera rotation'):
+        assert_rotation_in_band(scene, cast(NavResult, result))
 
 
 @pytest.mark.parametrize('path', _SIGMA_CHECK_PATHS, ids=_SIGMA_CHECK_IDS)

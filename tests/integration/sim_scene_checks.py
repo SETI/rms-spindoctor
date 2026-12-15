@@ -279,6 +279,10 @@ def assert_within_sigma_multiple(scene: dict[str, Any], result: NavResult) -> No
 def assert_rotation_in_band(scene: dict[str, Any], result: NavResult) -> None:
     """Assert the fused camera-rotation error stays in the scene's rotation band."""
     name = scene['scene_name']
+    if is_threshold_adjacent(scene) and result.status != 'success':
+        # A threshold-adjacent scene may fail or conflict.  Such a result fits no rotation
+        # to measure.  The scene's other checks decide whether that outcome is allowed.
+        return
     assert result.rotation_rad is not None, f'{name}: navigation fitted no camera rotation'
     error = rotation_error_deg(result, scene)
     band = ROTATION_BANDS[name]
