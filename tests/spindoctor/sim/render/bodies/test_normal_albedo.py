@@ -263,6 +263,21 @@ def test_janus_curve_is_the_mimas_curve_scaled_to_the_janus_albedo() -> None:
     assert ratio == pytest.approx(janus.value / mimas.value, rel=1e-4)
 
 
+def test_hyperion_curve_is_the_rhea_curve_scaled_to_the_hyperion_albedo() -> None:
+    """HYPERION's curve at 118 degrees is RHEA's times the ratio of the two geometric albedos."""
+    hyperion = body_albedo_row('HYPERION')
+    rhea = body_albedo_row('RHEA')
+    assert hyperion is not None
+    assert rhea is not None
+    assert hyperion.phase_curve is not None
+    assert rhea.phase_curve is not None
+    phase = np.radians(118.0)
+    ratio = phase_curve_disc_reflectance(
+        hyperion.phase_curve, phase
+    ) / phase_curve_disc_reflectance(rhea.phase_curve, phase)
+    assert ratio == pytest.approx(hyperion.value / rhea.value, rel=1e-4)
+
+
 def test_an_unknown_albedo_quantity_is_refused() -> None:
     """A quantity other than the geometric and normal albedo raises with its name."""
     with pytest.raises(ValueError, match="unknown albedo quantity 'bond_albedo'"):
