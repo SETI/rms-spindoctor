@@ -645,9 +645,9 @@ def _render_plane(
     ap_weight = np.zeros(shape, dtype=np.float64)
     albedo_weighted = np.zeros(shape, dtype=np.float64)
     # The tau weight of each distinct albedo and phase law, for the planet's light.
-    responses: dict[_ResponseKey, tuple[RingFeatureEntry, NDArrayFloatType]] | None = (
-        {} if planet is not None and planet.albedo > 0.0 else None
-    )
+    responses: (
+        dict[_ResponseKey, tuple[RingFeatureEntry, NDArrayFloatType, NDArrayFloatType]] | None
+    ) = {} if planet is not None and planet.albedo > 0.0 else None
     placed: list[PlacedFeature] = []
     slopes: SlopeMap | None = None
     # An inclination mode's height shows as a radial shift in the plane the pixels are
@@ -735,8 +735,15 @@ def _render_plane(
                     feature.phase_g,
                     bool(declared_value(feature, 'dusty')),
                 )
-                weights = responses.setdefault(key, (feature, np.zeros(shape)))[1]
+                if key not in responses:
+                    responses[key] = (feature, np.zeros(shape), np.zeros(shape))
+                weights = responses[key][1]
                 weights[sub_v, sub_u][sel] += weight
+                # A pixel whose center lies outside every feature but whose footprint
+                # reaches one has no weight of its own.  It takes the shares of the features
+                # that reach it.
+                reach_view = responses[key][2][sub_v, sub_u]
+                reach_view[sel] = np.maximum(reach_view[sel], (contribution <= 0.0) * 1.0)
             breakpoints = feature_breakpoint_radii(layout, bounds)
             band = feature_sloped_band(layout, bounds)
             if not breakpoints and band is None:
@@ -915,10 +922,7 @@ def _render_plane(
             sun=sun,
             frame=ring_frame(projection),
             planet=planet,
-            responses=[
-                FeatureResponse(feature, np.divide(weights, ap_weight, where=emitting, out=weights))
-                for feature, weights in (responses or {}).values()
-            ],
+            responses=_response_shares(list((responses or {}).values()), ap_weight, emitting),
             observer_elevation_sign=math.copysign(1.0, b_obs),
         )
 
@@ -997,6 +1001,34 @@ def _render_plane(
         mask=mask,
         depth_km=depth_km,
     )
+
+
+def _response_shares(
+    parts: list[tuple[RingFeatureEntry, NDArrayFloatType, NDArrayFloatType]],
+    ap_weight: NDArrayFloatType,
+    emitting: NDArrayBoolType,
+) -> list[FeatureResponse]:
+    """Each part's share of a pixel's emission, for the planet's light.
+
+    Parameters:
+        parts: For each distinct albedo and phase law, a feature that has it, the sum of
+            the weights of the features that have it, and a map that is 1 where the
+            pixel lies beside one of them.
+        ap_weight: The sum of the weights of every feature at each pixel.
+        emitting: The pixels where that sum is positive.
+
+    Returns:
+        One response for each part.  Where a pixel has no weight of its own, its shares are
+        those of the parts that lie beside it.
+    """
+    beside = sum((reach for _f, _w, reach in parts), np.zeros_like(ap_weight))
+    shares = []
+    for feature, weights, reach in parts:
+        share = np.divide(weights, ap_weight, where=emitting, out=weights)
+        edge = ~emitting & (beside > 0.0)
+        share[edge] = reach[edge] / beside[edge]
+        shares.append(FeatureResponse(feature, share))
+    return shares
 
 
 def _draws_spokes(feature: RingFeatureEntry) -> bool:

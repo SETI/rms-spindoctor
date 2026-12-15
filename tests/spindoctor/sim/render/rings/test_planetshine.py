@@ -211,6 +211,8 @@ def test_the_planets_light_follows_the_albedo_of_each_band_not_the_first() -> No
     dark_last = _dark_face_maps([_band(34.0, 0.5), _band(20.0, 0.0)])
     assert float(dark_first.max()) > 1e-4
     assert bool(np.array_equal(dark_first, dark_last))
+    assert float(dark_first[48, 68]) == 0.0
+    assert float(dark_first[48, 82]) > 1e-5
 
 
 def test_an_opaque_moonlet_covers_the_planets_light_on_the_ring_under_it() -> None:
@@ -222,3 +224,9 @@ def test_an_opaque_moonlet_covers_the_planets_light_on_the_ring_under_it() -> No
     v, u = np.unravel_index(int(np.argmax(bare - covered)), bare.shape)
     assert float(bare[v, u]) > 1e-4
     assert float(covered[v, u]) < 1e-12
+
+
+def test_the_planets_light_reaches_a_pixel_that_a_ring_edge_covers_beside_its_center() -> None:
+    """A pixel whose center is outside the ring but whose footprint is partly inside is lit."""
+    maps = _dark_face_maps([_band(34.25, 0.5)])
+    assert float(maps[48, 90]) > 1e-5

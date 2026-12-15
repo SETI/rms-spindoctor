@@ -208,6 +208,13 @@ def test_multiple_scattering_interpolates_between_the_table_albedos() -> None:
     assert result[0] == pytest.approx(direct, rel=0.02)
 
 
+def test_multiple_scattering_of_a_small_albedo_follows_its_square() -> None:
+    """An albedo of 0.01 gives the layer solved at that albedo, to 10 percent."""
+    direct = _multiple_scattering_row(1.0, 0.5, 0.5, True, np.array([0.01]))[0]
+    result = ring_multiple_scattering(_array(1.0), _array(0.01), 0.5, 0.5, lit=True)
+    assert result[0] == pytest.approx(direct, rel=0.1)
+
+
 def test_multiple_scattering_interpolates_between_the_table_depths() -> None:
     """An optical depth between two table depths gives the layer solved at that depth."""
     tau = 10.0**-0.3

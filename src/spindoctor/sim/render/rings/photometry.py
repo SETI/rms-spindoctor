@@ -387,9 +387,14 @@ def ring_multiple_scattering(
     )
     below = np.floor(np.minimum(position, table.shape[0] - 1.000001)).astype(int)
     along = position - below
-    scale = (albedo[active].clip(0.0, 1.0)) * (_ALBEDO_NODES.size - 1)
+    single = albedo[active].clip(0.0, 1.0)
+    scale = single * (_ALBEDO_NODES.size - 1)
     column = np.floor(np.minimum(scale, _ALBEDO_NODES.size - 1.000001)).astype(int)
-    across = scale - column
+    # The light scattered more than once starts at the square of the albedo, so the table is
+    # interpolated in that square.  A small albedo then gives the square of its ratio to the
+    # first node and not the ratio itself.
+    squares = _ALBEDO_NODES**2
+    across = (single**2 - squares[column]) / (squares[column + 1] - squares[column])
     value = (
         (1.0 - along) * (1.0 - across) * table[below, column]
         + along * (1.0 - across) * table[below + 1, column]
