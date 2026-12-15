@@ -8,6 +8,7 @@ campaign's ``scene_gen`` module.
 from __future__ import annotations
 
 import importlib.util
+import math
 import random
 from pathlib import Path
 from types import ModuleType
@@ -19,6 +20,7 @@ from util.ring_frame import (
     catalog_ringlets,
     edge_scale_limit_km_per_px,
     planet_hides_ring_point,
+    ring_center_under,
 )
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
@@ -238,12 +240,13 @@ def _ring_scenes(count: int) -> list[dict[str, Any]]:
 
 
 def test_ring_scenes_circle_saturn_at_a_scale_inside_the_edge_regime() -> None:
-    """Every ring scene's planet is Saturn, at a range whose scale is below the edge limit."""
+    """Every ring scene circles Saturn at a scale below the edge limit once foreshortened."""
     for scene in _ring_scenes(_MANY):
         ring = scene['ring_system']
         km_per_px = ring['range_km'] * resolve_frame_rad_per_px(scene['instrument'], 1)
+        opening = math.radians(ring['geometry']['opening_deg_obs'])
         assert ring['planet'] == 'SATURN'
-        assert km_per_px < edge_scale_limit_km_per_px()
+        assert km_per_px / math.sin(opening) < edge_scale_limit_km_per_px()
 
 
 def test_ring_scene_features_are_catalog_ringlets() -> None:
@@ -262,25 +265,84 @@ def test_ring_scene_features_are_catalog_ringlets() -> None:
             assert drawn in edges
 
 
+_DISC_CENTER = (110.0, 110.0)
+
+
 def test_saturn_hides_the_far_side_of_the_rings_at_a_shallow_opening() -> None:
-    """A C ring point on the far side, seen at 12 degrees, lies inside Saturn's disc."""
-    assert planet_hides_ring_point(80000.0, 90.0, opening_deg_obs=12.0)
+    """A far-side point at the planet's center, seen at 12 degrees, lies inside Saturn's disc."""
+    assert planet_hides_ring_point(
+        _DISC_CENTER,
+        _DISC_CENTER,
+        lon_deg=90.0,
+        km_per_px=100.0,
+        opening_deg_obs=12.0,
+        node_deg=0.0,
+    )
 
 
 def test_saturn_does_not_hide_the_near_side_of_the_rings() -> None:
-    """The same radius on the near side is in front of the disc."""
-    assert not planet_hides_ring_point(80000.0, 270.0, opening_deg_obs=12.0)
+    """The same image position on the near side is in front of the disc."""
+    assert not planet_hides_ring_point(
+        _DISC_CENTER,
+        _DISC_CENTER,
+        lon_deg=270.0,
+        km_per_px=100.0,
+        opening_deg_obs=12.0,
+        node_deg=0.0,
+    )
 
 
 def test_saturn_does_not_hide_the_ansa() -> None:
     """A point at the ansa lies beyond the disc's equatorial radius."""
-    assert not planet_hides_ring_point(80000.0, 0.0, opening_deg_obs=12.0)
+    assert not planet_hides_ring_point(
+        (110.0, 110.0 + 700.0),
+        _DISC_CENTER,
+        lon_deg=0.0,
+        km_per_px=100.0,
+        opening_deg_obs=12.0,
+        node_deg=0.0,
+    )
 
 
 def test_a_margin_grows_the_disc_that_hides_a_ring_point() -> None:
     """A far-side point just outside the disc is hidden once the margin reaches it."""
-    assert not planet_hides_ring_point(140000.0, 90.0, opening_deg_obs=60.0)
-    assert planet_hides_ring_point(140000.0, 90.0, opening_deg_obs=60.0, margin_km=70000.0)
+    point = (110.0 + 650.0, 110.0)
+    kwargs: dict[str, Any] = {
+        'lon_deg': 90.0,
+        'km_per_px': 100.0,
+        'opening_deg_obs': 60.0,
+        'node_deg': 0.0,
+    }
+    assert not planet_hides_ring_point(point, _DISC_CENTER, **kwargs)
+    assert planet_hides_ring_point(point, _DISC_CENTER, margin_px=100.0, **kwargs)
+
+
+def test_saturn_hides_a_ring_point_that_only_the_perspective_view_covers() -> None:
+    """At 1.05 km/px and 12.5 degrees, longitude 38 puts the Titan ringlet behind Saturn.
+
+    A view with parallel lines of sight puts the disc clear of the frame.  The perspective
+    view that renders the scene puts the planet over the frame center.
+    """
+    ringlet = next(entry for entry in catalog_ringlets() if entry.key == 'titan_ringlet')
+    frame_center = (110.0, 110.0)
+    center = ring_center_under(
+        frame_center,
+        frame_center,
+        radius_km=ringlet.mid_km,
+        lon_deg=38.0,
+        km_per_px=1.05,
+        rad_per_px=resolve_frame_rad_per_px('coiss_nac', 1),
+        opening_deg_obs=12.5,
+        node_deg=0.0,
+    )
+    assert planet_hides_ring_point(
+        frame_center,
+        center,
+        lon_deg=38.0,
+        km_per_px=1.05,
+        opening_deg_obs=12.5,
+        node_deg=0.0,
+    )
 
 
 def test_a_planted_orbit_error_is_declared_on_both_edges() -> None:
