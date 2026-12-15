@@ -32,8 +32,9 @@ from typing import cast
 
 import numpy as np
 
-from spindoctor.sim.render.rings.footprint import PlacedFeature, feature_phase
+from spindoctor.sim.render.rings.footprint import PlacedFeature
 from spindoctor.sim.render.rings.photometry import (
+    feature_phase,
     ring_multiple_scattering,
     ring_reflection_factor,
 )

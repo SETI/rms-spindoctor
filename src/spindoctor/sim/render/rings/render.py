@@ -131,7 +131,6 @@ from spindoctor.sim.render.rings.curved import CANDIDATE_REACH_PX, find_curved_p
 from spindoctor.sim.render.rings.footprint import (
     PlacedFeature,
     RingGrid,
-    RingPhotometry,
     SlopeMap,
     accumulate_feature,
     integrate_footprints,
@@ -139,6 +138,7 @@ from spindoctor.sim.render.rings.footprint import (
     split_sloped_pixels,
 )
 from spindoctor.sim.render.rings.photometry import (
+    RingPhotometry,
     ring_multiple_scattering,
     ring_reflection_factor,
 )

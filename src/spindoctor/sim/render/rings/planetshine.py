@@ -42,8 +42,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from spindoctor.sim.render.rings.footprint import feature_phase
-from spindoctor.sim.render.rings.photometry import ring_scattering_factor
+from spindoctor.sim.render.rings.photometry import feature_phase, ring_scattering_factor
 from spindoctor.sim.render.rings.shadows import RingFrame, RingPlanet, RingSun
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry

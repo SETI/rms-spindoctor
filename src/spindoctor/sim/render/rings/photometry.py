@@ -42,14 +42,25 @@ the limit at each point where ``mu`` comes within the tolerance of ``mu0``.
 """
 
 import functools
+from dataclasses import dataclass
 
 import numpy as np
 from scipy.special import expn
 
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.truth_ring import DEFAULT_RING_PHASE_POWER_INDEX, RingFeatureEntry
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
-from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+from spindoctor.sim.shared.lighting import (
+    G_RING_PHASE_TERMS,
+    henyey_greenstein_phase,
+    multi_term_phase,
+    power_law_phase,
+)
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
+    'RingPhotometry',
+    'feature_phase',
     'ring_multiple_scattering',
     'ring_reflection_factor',
     'ring_reflection_mean',
@@ -405,3 +416,77 @@ def ring_multiple_scattering(
     value[thin] *= tau[active][thin] / 10.0 ** _TAU_LOG_RANGE[0]
     result[active] = value
     return result
+
+
+@dataclass(frozen=True)
+class RingPhotometry:
+    """The viewing geometry the single-scattering closed forms read.
+
+    Parameters:
+        mu: The cosine of the angle between the line of sight and the ring plane's
+            normal: ``|sin B_obs|`` for an orthographic view, or a render-grid map with
+            each pixel's own value for a perspective one.  A footprint reads its pixel
+            center's value.
+        mu0: ``|sin B_sun|``.
+        lit: Whether the observer sees the lit face.
+        phase_angle: The phase angle in radians.
+        reference_mu: The one viewing cosine that the multiple-scattering table is read at,
+            or None to read the median of the map.  A render passes the cosine at the ring
+            center.  It is the same for any part of the plane that the grid covers.
+    """
+
+    mu: float | NDArrayFloatType
+    mu0: float
+    lit: bool
+    phase_angle: float
+    reference_mu: float | None = None
+
+    @functools.cached_property
+    def multiple_mu(self) -> float:
+        """The one viewing cosine that the multiple-scattering table is read at.
+
+        Orthographically it is the cosine itself.  In perspective it is ``reference_mu``
+        when that is given.  Otherwise it is the median of the map's positive finite values.
+        """
+        if self.reference_mu is not None:
+            return float(self.reference_mu)
+        if not isinstance(self.mu, np.ndarray):
+            return float(self.mu)
+        usable = self.mu[np.isfinite(self.mu) & (self.mu > 0.0)]
+        return float(np.median(usable)) if usable.size else 1.0
+
+    def mu_at(self, pixels: NDArrayIntType) -> float | NDArrayFloatType:
+        """The viewing cosine at render-grid pixels.
+
+        Parameters:
+            pixels: Flat render-grid indices.
+
+        Returns:
+            The one orthographic value, or each pixel's value from the map.
+        """
+        if isinstance(self.mu, np.ndarray):
+            values: NDArrayFloatType = self.mu.ravel()[pixels]
+            return values
+        return self.mu
+
+
+def feature_phase(feature: RingFeatureEntry, phase_angle: float) -> float:
+    """Return a feature's phase function at a phase angle.
+
+    A feature that states ``phase_g`` scatters as Henyey-Greenstein.  One that leaves it
+    out and is dusty scatters by the G ring's three terms (Hedman and Stark 2015).  Any
+    other scatters as the main rings do, by the power law of Poulet et al. (2000).
+
+    Parameters:
+        feature: The ring feature.
+        phase_angle: The phase angle in radians.
+
+    Returns:
+        The phase function, with a mean of 1 over the sphere.
+    """
+    phase_g = feature.phase_g
+    if phase_g is not None:
+        return henyey_greenstein_phase(float(phase_g), phase_angle)
+    if bool(declared_value(feature, 'dusty')):
+        return multi_term_phase(G_RING_PHASE_TERMS, phase_angle)
+    return power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, phase_angle)
