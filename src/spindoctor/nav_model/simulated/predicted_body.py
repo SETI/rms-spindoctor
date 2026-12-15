@@ -56,7 +56,6 @@ __all__ = [
     'predicted_coverage',
     'predicted_reach_px',
     'predicted_silhouette',
-    'predicted_silhouette_bbox',
     'render_predicted_body',
 ]
 
@@ -282,38 +281,3 @@ def predicted_coverage(
         :func:`predicted_silhouette`.
     """
     return _coverage_on_frame(nav_body, data_shape_vu, margin_vu)
-
-
-def predicted_silhouette_bbox(
-    nav_body: IdealizedBody,
-    data_shape_vu: tuple[int, int],
-    *,
-    margin_vu: tuple[int, int],
-) -> tuple[int, int, int, int] | None:
-    """Return the bounding box of a body's predicted silhouette on the extended frame.
-
-    The silhouette is drawn on the frame extended by the margins, so the cost is set
-    by the frame and not by the body, and the box bounds exactly the part of the body
-    that falls on the extended frame.  Where a body runs past the extended frame,
-    the box stops at its edge and bounds only the part inside it.
-
-    Parameters:
-        nav_body: The body's entry in the navigator view.
-        data_shape_vu: ``(rows, columns)`` of the frame, which places a body that
-            states no center.
-        margin_vu: ``(margin_v, margin_u)`` added to the frame on each side.
-
-    Returns:
-        ``(v_min, v_max, u_min, u_max)``, the inclusive pixel-index bounds in frame
-        coordinates (from ``-margin`` to ``size + margin - 1``), or None when the body
-        covers no pixel of the extended frame.
-    """
-    vs, us = np.nonzero(predicted_silhouette(nav_body, data_shape_vu, margin_vu=margin_vu))
-    if vs.size == 0:
-        return None
-    return (
-        int(vs.min()) - margin_vu[0],
-        int(vs.max()) - margin_vu[0],
-        int(us.min()) - margin_vu[1],
-        int(us.max()) - margin_vu[1],
-    )
