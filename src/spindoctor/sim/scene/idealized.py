@@ -502,8 +502,6 @@ class IdealizedBody:
         camera_projection: CameraProjection | None,
         frame_shape_vu: tuple[int, int],
         rad_per_px: float,
-        *,
-        oversample: int = 1,
     ) -> BodyView | None:
         """The pinhole camera that sees the body, or None for the orthographic view.
 
@@ -519,8 +517,6 @@ class IdealizedBody:
             camera_projection: The scene's ``camera_projection``, or None for ``auto``.
             frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
             rad_per_px: The angle one frame pixel spans, in radians, or 0 when unknown.
-            oversample: The render's oversampling factor.  The renderer's cutoff follows the
-                finer of the body's own supersampling and this factor.
 
         Returns:
             The view, in frame pixels, or None for the orthographic view and for an unknown
@@ -541,7 +537,7 @@ class IdealizedBody:
             reach_px=reach,
             offset_px=math.hypot(axis_dv, axis_du),
             focal_px=focal,
-            supersampling=max(supersampling_scale(1.0), oversample),
+            supersampling=supersampling_scale(1.0),
         ):
             return None
         return BodyView(focal, axis_dv, axis_du)
@@ -948,9 +944,6 @@ class NavigatorScene(IdealizedScene):
         sky_pixel_scale_arcsec: The scene's plate scale per native pixel, or None.
         gain_state: The commanded gain state, or None for the camera's default state.
         filter: The filter combination, or None when the scene leaves it out.
-        oversample: The render's explicit oversampling factor, or None when the scene sets none.
-        ring_system_reach_px: How far the whole ring system's farthest catalog edge lies
-            from its center, in ring-plane pixels, or None for a scene without a ring system.
     """
 
     binning: PositiveInt = required(
@@ -971,19 +964,6 @@ class NavigatorScene(IdealizedScene):
         'idealized',
         "The filter combination, from the scene's ``detector.filter``.",
         when_absent="none; the star limit takes the clear filter's offset of 0",
-    )
-    oversample: PositiveInt | None = optional(
-        'idealized',
-        "The render's oversampling factor, from the scene's ``oversample``. The projection "
-        "rule's cutoff follows it, so the navigator's choice matches the renderer's.",
-        when_absent='no explicit factor',
-    )
-    ring_system_reach_px: NonNeg | None = optional(
-        'idealized',
-        "How far the whole ring system's farthest catalog edge lies from its center, in "
-        'ring-plane pixels, with the features that are not navigable included. The '
-        "projection rule reads the whole system's reach, as the renderer does.",
-        when_absent="the reach of the system's navigable features",
     )
 
     def readout(self) -> FrameReadout:

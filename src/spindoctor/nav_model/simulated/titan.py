@@ -50,7 +50,6 @@ from spindoctor.nav_model.titan_geometry import (
     paint_disc,
 )
 from spindoctor.obs import ObsSnapshotInst
-from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized import IdealizedBody, IdealizedStar, NavigatorScene, SceneSun
 from spindoctor.sim.shared.body_view import CameraProjection
 from spindoctor.sim.shared.stars import DEFAULT_VMAG
@@ -132,7 +131,6 @@ class NavModelTitanSimulated(NavModelTitan):
         sun: The scene's Sun, from ``obs.nav_params.sun``, which lights the body.
         rad_per_px: The angle one frame pixel spans, in radians.
         km_per_pixel: The km one pixel spans at the body.
-        oversample: The render's oversampling factor, which the ``auto`` rule's cutoff follows.
         camera_projection: The scene's ``camera_projection``, or None for ``auto``.  Together
             with the plate scale it gives the view in which each sibling is predicted.
         stars: The stars of the same navigator view; those
@@ -155,14 +153,12 @@ class NavModelTitanSimulated(NavModelTitan):
         km_per_pixel: float,
         sun: SceneSun | None = None,
         camera_projection: CameraProjection | None = None,
-        oversample: int = 1,
         config: Config | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
         self._body_params = body_params
         self._rad_per_px = rad_per_px
         self._camera_projection = camera_projection
-        self._oversample = oversample
         self._km_per_pixel = km_per_pixel
         self._sun = sun
         self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])
@@ -212,7 +208,6 @@ class NavModelTitanSimulated(NavModelTitan):
                     rad_per_px=nav_params.rad_per_px(),
                     km_per_pixel=nav_params.body_km_per_pixel(index, config),
                     camera_projection=nav_params.camera_projection,
-                    oversample=value_or(nav_params.oversample, 1),
                     config=config,
                 )
             )
@@ -375,12 +370,7 @@ class NavModelTitanSimulated(NavModelTitan):
                 and sibling_range is not None
                 and float(sibling_range) < float(own_range)
             )
-            view = sibling.perspective_view(
-                self._camera_projection,
-                data_shape,
-                self._rad_per_px,
-                oversample=self._oversample,
-            )
+            view = sibling.perspective_view(self._camera_projection, data_shape, self._rad_per_px)
             if nearer:
                 occluder_ext |= predicted_silhouette(
                     sibling, data_shape, margin_vu=margin_vu, view=view

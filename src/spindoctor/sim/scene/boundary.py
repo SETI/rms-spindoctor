@@ -36,17 +36,15 @@ from spindoctor.sim.scene.idealized import (
     IdealizedStar,
     NavigatorScene,
     body_range_km,
-    ring_km_per_pixel,
 )
 from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeature,
     IdealizedRingFeatureEntry,
     IdealizedRingSystem,
 )
-from spindoctor.sim.scene.truth import Scene, Star, scene_readout
+from spindoctor.sim.scene.truth import Scene, Star
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingSystem
-from spindoctor.sim.shared.ring_layout import ring_system_reach_px
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from _typeshed import DataclassInstance
@@ -237,11 +235,6 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     frozen, and each top-level value is a deep copy, so navigator-side code cannot
     mutate the renderer's scene.
 
-    Two values that the projection rule reads cross as well: the render's explicit
-    oversampling factor, and the reach of the whole ring system.  The renderer picks a
-    body's or the ring system's projection from them, and the navigator picks it by the same
-    rule.
-
     Four values from the truth-side ``detector`` block cross: the readout binning (1
     when the scene sets none), the plate scale (None when the scene sets none), the gain
     state, and the filter.  A real frame's label
@@ -272,17 +265,6 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     # canonical form, so that is what the navigator receives.
     raw_filter = None if detector is None else detector.filter
     filter_name = None if raw_filter is None else '+'.join(canonical_filter_elements(raw_filter))
-    # The renderer picks one projection for the whole ring system from the reach of its
-    # farthest edge, the features that are not navigable included.  The navigator is told
-    # that reach and not the features.
-    whole_system_reach = (
-        None
-        if scene.ring_system is None
-        else ring_system_reach_px(
-            scene.ring_system.features or (),
-            km_per_pixel=ring_km_per_pixel(scene, scene_readout(scene)),
-        )
-    )
     view = NavigatorScene(
         **top_level,
         bodies=_navigator_bodies(scene.bodies or ()),
@@ -298,8 +280,6 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
         sky_pixel_scale_arcsec=plate_scale,
         gain_state=gain_state,
         filter=filter_name,
-        oversample=scene.oversample,
-        ring_system_reach_px=whole_system_reach,
     )
     return _with_shifted_ranges(view, scene.bodies or ())
 

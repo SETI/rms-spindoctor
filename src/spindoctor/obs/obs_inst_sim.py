@@ -50,7 +50,6 @@ from spindoctor.sim.instruments.navigator_link import (
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import build_nav_params
-from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized import (
     DEFAULT_EXPOSURE_SEC,
     IdealizedBody,
@@ -570,7 +569,6 @@ class ObsSim(ObsSnapshotInst):
             self.nav_params.camera_projection,
             (int(self.data_shape_v), int(self.data_shape_u)),
             self.nav_params.rad_per_px(),
-            oversample=value_or(self.nav_params.oversample, 1),
         )
 
     def body_range_km(self, body_name: str, oops_range_km: float) -> float:
