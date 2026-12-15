@@ -41,7 +41,7 @@ _REPORT_DIR = _DOCS / 'simulator_report' / '_scene_images'
 _COISS = 'coiss_nac'
 
 
-# Saturn face-on at 1,300 km/px, as in the planted_offset_ring scene: the radii come from the
+# Saturn face-on at 1,300 km/px, the scale of the report's ring image: the radii come from the
 # body-shape table (polar 54,364 km, equatorial 60,268 km) and the range from the NAC
 # plate scale.
 _SATURN_FACE_ON_RANGE_KM = 216666667.0

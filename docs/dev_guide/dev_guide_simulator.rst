@@ -2603,8 +2603,8 @@ and ``known_offset_error_tol_px``, which set a band around the known error. The
 band covers the fused error measured over 16 noise seeds: the scene's own seed
 and 15 more. Each end of the band sits outside the measured range by a margin of
 0.05 px or a fifth of the spread, whichever is larger. On
-``orbit_error_ringlet`` the error is 1.633 to 1.636 px over the 16 seeds, so the
-band runs from 1.583 to 1.686 px. The assertion fails in *both* directions. A
+``orbit_error_ringlet`` the scene's ``known_offset_error_px`` and
+``known_offset_error_tol_px`` hold that band. The assertion fails in *both* directions. A
 regression that worsens the error fails. A genuine fix that shrinks the error
 also fails loudly, which prompts a deliberate re-measurement of the known error,
 or retirement of the check, instead of a silent behavior change. The success the
@@ -2692,8 +2692,11 @@ technique:
   large moon that runs off the frame edge, whose lit crescent feeds ``BodyLimbNav`` and
   whose terminator feeds ``BodyTerminatorNav``, both lit by one Sun at 90 degrees
   phase.
-- ``roll_ring_edges``: an inclined ringlet whose two edges are ellipses, so the edge
-  fit constrains both axes and the roll.
+- ``roll_ring_edges``: the A ring at 20 km/px, seen at a ring opening of 15 degrees, in
+  a 1024 px frame centered on an ansa of the ring's middle radius. The ring center is
+  6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
+  so the edge fit constrains both axes and the roll. The edge regime of the production
+  ring model, described under :ref:`sim-ring-catalog-scenes`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
   allows, so the production body model emits the limb and, beside it, the disc. The disc
@@ -4313,6 +4316,8 @@ wave-perturbed boundaries the renderer draws, and the catalog scenes
 ``mmode_ringlet`` and ``edge_wave_gap`` pin that the planted pointing offset
 is recovered through m-modes and edge waves under inclined projection.
 
+.. _sim-ring-orbit-error:
+
 Planted orbit error and the navigable subset
 --------------------------------------------
 
@@ -4330,12 +4335,12 @@ in quadrature to its reported covariance along the fit's radial direction
 (see :doc:`dev_guide_techniques_ring_edge`).
 
 The measured behavior on this axis stays deliberately uncomfortable, and the
-``orbit_error_ringlet`` scene pins it: a navigable ringlet rendered 2.5 px
-outward of its catalog orbit navigates to a success that is 1.63 px wrong on
-every noise draw measured. A uniform radial misplacement has no
-exact translational equivalent. The robust edge fit therefore down-weights one
-arc, locks onto one side of the annulus, and absorbs the ephemeris error into
-the recovered offset. The declared sigma widens the covariance enough to keep
+``orbit_error_ringlet`` scene pins it. The scene draws the outer A ring and the
+Encke gap at 20 km/px, in a 512 px frame centered on an ansa of the Encke gap, with every
+orbit rendered 60 km (3 px) outward of its catalog orbit. At an ansa a radial
+displacement of the edges is nearly a translation along the line of nodes. The robust
+edge fit therefore locks onto a translation and absorbs the ephemeris error into the
+recovered offset. The declared sigma widens the covariance enough to keep
 the fused result out of the high tier, but it cannot remove the bias. The
 scene's known-error check (``known_offset_error_px``) keeps that bias in view.
 
@@ -4445,11 +4450,35 @@ features:
   sitting exactly on the navigable features; the propeller adds the paired
   edge disturbance around it.
 
-The catalog scenes pin the intended outcome: ``spoked_sheet`` (six dark
-spokes crossing a navigable band) and ``moonlet_propeller`` (an Encke-style
-non-navigable gap plus a bright propeller moonlet at its center) both
+.. _sim-ring-catalog-scenes:
+
+The catalog scenes pin the intended outcome: ``spoked_sheet`` (120 dark
+spokes over the outer half of the B ring's width) and ``moonlet_propeller`` (an
+Encke-style non-navigable gap plus a bright propeller moonlet at its center) both
 recover the planted offset from the catalog edges alone, with the clutter
 present and unmodeled.
+
+The production ring model emits ring edges only below its per-planet km/px
+threshold, 25 km/px for Saturn (``kmpp_threshold`` in
+``config_310_navigation_feature_emission.yaml``, described in
+:doc:`dev_guide_techniques_ring_edge`). At or above that threshold it emits one annulus
+and no edges. A scene that tests the edge fit must therefore be drawn finer than the
+threshold. Four ring scenes are drawn at 20 km/px, each in a view centered on an ansa of
+the ring:
+
+- ``planted_offset_ring``: the A ring's outer edge and the Encke gap, in a 512 px frame
+  at a ring opening of 12 degrees. The three edges are nested hairpins whose normals turn
+  through more than 90 degrees across the frame. The edge fit therefore constrains both
+  axes. The planted offset is recovered from the edges alone.
+- ``orbit_error_ringlet``: the same geometry at a ring opening of 15 degrees, with the
+  catalog error described under :ref:`sim-ring-orbit-error`.
+- ``spoked_sheet``: a 512 px frame at a ring opening of 12 degrees whose ansa view
+  holds the B ring's outer edge at 280 px and the A ring's inner edge at 504 px, across
+  the empty Cassini Division. The spokes are truth-side clutter inside the B ring.
+- ``roll_ring_edges``: described with the camera-roll scenes.
+
+Each scene's comment gives the geometry. Every radius in it is read from the ring
+catalog.
 
 .. _sim-ring-structure:
 

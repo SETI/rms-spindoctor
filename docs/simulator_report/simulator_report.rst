@@ -107,7 +107,7 @@ navigation costs ~35 s -- and sweep to the measured per-technique ceiling:
      - ~48 px
      - extfov margin
    * - RingEdgeNav
-     - ``planted_offset_ring`` (ringlet)
+     - ``planted_offset_ring`` (A ring edges at 20 km/px)
      - ~48 px
      - extfov margin
    * - BodyLimbNav
