@@ -70,6 +70,7 @@ dev = [
   "pytest",
   "pytest-cov",
   "pytest-profiling",
+  "pytest-split",
   "pytest-timeout",
   "pytest-xdist",
   "ruff",
