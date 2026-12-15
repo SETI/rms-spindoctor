@@ -164,8 +164,8 @@ def _is_ellipsoid(body: IdealizedBody) -> bool:
 def _semi_axes_ab_px(body: IdealizedBody) -> tuple[float, float]:
     """The body's semi-axes a and b in pixels, with the defaults oops is given.
 
-    Semi-axis a defaults to 1 pixel and semi-axis b to semi-axis a.  Both the ellipsoid
-    registered in oops and the haze radius read their axes here, so the two agree.
+    Semi-axis a defaults to 1 pixel and semi-axis b to semi-axis a.  The ellipsoid
+    registered in oops and the haze radius read their axes here and agree.
     """
     semi_a = float(body.semi_a_px or 1.0)
     return semi_a, float(body.semi_b_px or semi_a)

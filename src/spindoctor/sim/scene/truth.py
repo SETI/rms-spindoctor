@@ -331,8 +331,8 @@ class ExpectedTechnique:
     )
     rotation_band: ExpectedBand | None = optional(
         'test',
-        'The band, in degrees, on the fused camera-rotation error, which is the fitted '
-        'rotation minus the planted ``offset_rotation_deg``, for a scene whose fit recovers '
+        'The band, in degrees, on the fused camera-rotation error (the fitted rotation '
+        'minus the planted ``offset_rotation_deg``) for a scene whose fit recovers '
         'only part of its planted roll. It applies to the ``fused`` entry.',
         when_absent='no rotation check',
     )
@@ -483,7 +483,7 @@ class Expected:
                 )
             if entry.rotation_band is not None and technique != 'fused':
                 raise RuleError(
-                    f'technique {technique!r} declares a rotation_band, which belongs to the '
+                    f'technique {technique!r} declares a rotation_band, a band of the '
                     'fused entry alone',
                     at=('techniques', technique, 'rotation_band'),
                     reads=('techniques',),

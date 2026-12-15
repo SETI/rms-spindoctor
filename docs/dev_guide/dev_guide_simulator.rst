@@ -6228,9 +6228,9 @@ change alters rendered output:
 
   A scene that plants a camera roll and recovers only part of it holds the fused
   rotation error, in degrees, to a ``rotation_band``. The band runs from the
-  smallest error minus the margin to the largest error plus the margin, with a
-  margin of 0.01 degree or a fifth of the spread, whichever is larger, and each
-  end rounded outward to 0.001 degree.
+  smallest error minus the margin to the largest error plus the margin. The margin
+  is 0.01 degree or a fifth of the spread, whichever is larger. Each end is
+  rounded outward to 0.001 degree.
 
   At an offset whose fractional part is 0 or 0.5, a disc or star error can
   vanish by symmetry. No validation scene plants such an offset on either
