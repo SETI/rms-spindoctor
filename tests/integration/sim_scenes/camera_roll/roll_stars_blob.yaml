@@ -27,7 +27,6 @@ bodies:
     semi_a_px: 5.5
     semi_b_px: 5.5
     semi_c_px: 5.5
-    normal_albedo: 0.6
     range_km: 400000.0
 sun:
   illumination_angle: 300.0

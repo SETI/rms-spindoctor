@@ -6,12 +6,12 @@ size_u: 1024
 random_seed: 7
 exposure_sec: 0.09
 # The scene is shot through CL1 + CL2 for 0.09 s. The brightest body of the scene sets the
-# choice of filter and exposure, and that body is TETHYS (albedo 1.23, against 0.71 for
-# JANUS). The choice is the filter and exposure of a typical full-resolution NAC frame of
-# Tethys at about 2.7 km per pixel, matched to the scene's phase of 90 degrees. The window
-# is a factor of 4 in pixel scale and 30 to 150 degrees in phase. Among 196 real frames in
-# that window (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is the most common
-# broadband combination and 0.09 s is its median exposure.
+# choice of filter and exposure, and that body is TETHYS, the brighter of the two under the
+# albedo table at the scene's phase. The choice is the filter and exposure of a typical
+# full-resolution NAC frame of Tethys at about 2.7 km per pixel, matched to the scene's
+# phase of 90 degrees. The window is a factor of 4 in pixel scale and 30 to 150 degrees in
+# phase. Among 196 real frames in that window (Cassini ISS PDS3 index tables, gain state
+# 2), CL1 + CL2 is the most common broadband combination and 0.09 s is its median exposure.
 # A planted roll on two moons far from the boresight, for the edge fits.  Both moons are
 # lit by the scene's one Sun, at illumination 90 and phase 90 degrees, so the light comes
 # from the right of the frame.  That Sun was chosen by navigating the scene under four
@@ -34,7 +34,6 @@ bodies:
     semi_b_px: 145.0
     semi_c_px: 132.1
     rotation_z: 25.0
-    normal_albedo: 0.71
     range_km: 117000.0
   - name: TETHYS
     center_v: 700.0
@@ -42,7 +41,6 @@ bodies:
     semi_a_px: 198.6
     semi_b_px: 203.2
     semi_c_px: 199.4
-    normal_albedo: 1.23
     range_km: 440000.0
 sun:
   illumination_angle: 90.0

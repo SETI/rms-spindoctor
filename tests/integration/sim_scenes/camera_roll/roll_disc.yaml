@@ -36,7 +36,6 @@ bodies:
     semi_b_px: 50.8
     semi_c_px: 46.2
     rotation_z: -30.0
-    normal_albedo: 0.3
     range_km: 333330.0
 sun:
   illumination_angle: 60.0
