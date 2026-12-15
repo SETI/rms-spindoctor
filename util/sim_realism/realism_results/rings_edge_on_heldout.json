@@ -2,20 +2,6 @@
   "candidates": 91,
   "held_out": [
     {
-      "clock": 1517402228,
-      "edge_on_radius_km": [
-        1.361,
-        167000.132
-      ],
-      "frame_id": "W1517402228_1",
-      "lit": false,
-      "max_abs_obs_elev_deg": 0.062,
-      "obs_elev_deg": 0.031,
-      "phase_deg": 114.068,
-      "sun_elev_deg": -9.036999999999999,
-      "volume": "COISS_2020"
-    },
-    {
       "clock": 1517462085,
       "edge_on_radius_km": [
         31548.906,
@@ -30,6 +16,20 @@
       "volume": "COISS_2020"
     },
     {
+      "clock": 1517620295,
+      "edge_on_radius_km": [
+        94752.454,
+        128277.807
+      ],
+      "frame_id": "N1517620295_1",
+      "lit": true,
+      "max_abs_obs_elev_deg": 0.018,
+      "obs_elev_deg": -0.009,
+      "phase_deg": 112.6935,
+      "sun_elev_deg": -8.3145,
+      "volume": "COISS_2020"
+    },
+    {
       "clock": 1517670010,
       "edge_on_radius_km": [
         0.153,
@@ -41,6 +41,20 @@
       "obs_elev_deg": -0.0375,
       "phase_deg": 109.8615,
       "sun_elev_deg": -19.505000000000003,
+      "volume": "COISS_2020"
+    },
+    {
+      "clock": 1517693050,
+      "edge_on_radius_km": [
+        1.455,
+        174633.505
+      ],
+      "frame_id": "W1517693050_1",
+      "lit": true,
+      "max_abs_obs_elev_deg": 0.043,
+      "obs_elev_deg": -0.026,
+      "phase_deg": 109.506,
+      "sun_elev_deg": -14.6785,
       "volume": "COISS_2020"
     },
     {
@@ -98,34 +112,25 @@
       "phase_deg": 112.38499999999999,
       "sun_elev_deg": -9.461,
       "volume": "COISS_2021"
-    },
-    {
-      "clock": 1652854416,
-      "edge_on_radius_km": [
-        116017.084,
-        117444.791
-      ],
-      "frame_id": "N1652854416_1",
-      "lit": false,
-      "max_abs_obs_elev_deg": 0.058,
-      "obs_elev_deg": -0.029500000000000002,
-      "phase_deg": 156.398,
-      "sun_elev_deg": 2.5969999999999995,
-      "volume": "COISS_2062"
     }
   ],
   "held_out_size": 8,
   "high_phase_deg": 160.0,
   "left_out": [
     {
+      "frame_id": "W1517402228_1",
+      "phase_deg": 114.068,
+      "reason": "no bin of the line gave a usable profile"
+    },
+    {
       "frame_id": "W1517409908_1",
       "phase_deg": 113.949,
-      "reason": "the 8 chosen frames spread the phase angles more widely"
+      "reason": "no bin of the line gave a usable profile"
     },
     {
       "frame_id": "W1517417588_1",
       "phase_deg": 113.80799999999999,
-      "reason": "the 8 chosen frames spread the phase angles more widely"
+      "reason": "no bin of the line gave a usable profile"
     },
     {
       "frame_id": "N1517460199_1",
@@ -203,11 +208,6 @@
       "reason": "its sequence holds or lies within an hour of the six frames"
     },
     {
-      "frame_id": "N1517620295_1",
-      "phase_deg": 112.6935,
-      "reason": "the 8 chosen frames spread the phase angles more widely"
-    },
-    {
       "frame_id": "N1517620328_1",
       "phase_deg": 112.6935,
       "reason": "N1517620295_1 lies nearer the plane in its sequence"
@@ -245,11 +245,6 @@
     {
       "frame_id": "W1517685370_1",
       "phase_deg": 109.6285,
-      "reason": "the 8 chosen frames spread the phase angles more widely"
-    },
-    {
-      "frame_id": "W1517693050_1",
-      "phase_deg": 109.506,
       "reason": "the 8 chosen frames spread the phase angles more widely"
     },
     {
@@ -411,6 +406,11 @@
       "frame_id": "N1652854309_1",
       "phase_deg": 156.268,
       "reason": "N1652854309_1: the ring line crosses 0 px of the main rings (radii 74500 to 140240 km) in the frame"
+    },
+    {
+      "frame_id": "N1652854416_1",
+      "phase_deg": 156.398,
+      "reason": "no bin of the line gave a usable profile"
     },
     {
       "frame_id": "N1673422528_1",
