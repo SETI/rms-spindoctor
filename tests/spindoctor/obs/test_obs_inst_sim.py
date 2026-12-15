@@ -35,6 +35,7 @@ from starcat import Star
 from spindoctor.config import IMAGE_LOGGER
 from spindoctor.config.logging_config import LogLevels, set_log_levels
 from spindoctor.nav_model.rings.ring_feature import RingFeature
+from spindoctor.nav_model.rings.ring_render_context import RingsRenderContext
 from spindoctor.nav_model.stars.conflicts import _check_one_star
 from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
 from spindoctor.nav_model.stars.smeared_psf import compute_smear_vector_px
@@ -1294,6 +1295,15 @@ def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() ->
     longitude = bp.ring_longitude(key)
     ring_system = obs.nav_params.ring_system
     assert ring_system is not None
+    context = RingsRenderContext(
+        obs=obs,
+        ring_target=key,
+        epoch=epoch,
+        resolutions=np.ones((1, 1)),
+        fade_width_pix=1.0,
+        all_edge_radii=(),
+        logger=IMAGE_LOGGER,
+    )
     worst = 0.0
     for index, scene_feature in enumerate(ring_system.features or ()):
         entry = RingFeature.from_entry(
@@ -1306,14 +1316,7 @@ def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() ->
         for edge, expected in ((entry.inner_edge, orbit), (entry.outer_edge, outer)):
             assert edge is not None
             assert expected is not None
-            shifted = bp.ring_radius(key)
-            for info in edge.parsed_modes_for_backplane():
-                keyed = bp.standardize_backplane_key(shifted)
-                if len(info) == 5:
-                    mode, a, ae, peri, rate = info
-                    shifted = bp.radial_mode(keyed, mode, epoch, ae, peri, rate, a0=a)
-                else:
-                    shifted = bp.radial_mode(keyed, info[0], epoch, info[1], info[2], info[3])
+            shifted = entry._compute_edge_radii(context, edge)
             edge_km = edge.base_orbit.a + radius.vals - shifted.vals
             drawn_km = km * compute_orbit_radii(
                 longitude.vals,

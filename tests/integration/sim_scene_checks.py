@@ -25,6 +25,7 @@ class module and the shared modules apply the same checks the same way.
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 from pathlib import Path
 from typing import Any
@@ -193,7 +194,7 @@ def assert_technique_in_band(scene: dict[str, Any], result: NavResult, technique
 def assert_technique_within_tolerance(
     scene: dict[str, Any], result: NavResult, technique: str
 ) -> None:
-    """Assert one technique's accurate answer stays unflagged and within its tolerance."""
+    """Assert one technique's accurate answer carries its row's flag and meets its tolerance."""
     _assert_technique_matches_truth(scene, result, technique)
 
 
@@ -217,9 +218,10 @@ def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: Ou
     """Navigate one named outlier draw and assert its answer keeps the band recorded for it.
 
     A draw's result holds the scene's expected status and confidence tier, since the
-    scene's measured outcome is the same on every draw.  A single technique's answer must
-    also carry its row's spurious flag, as on the scene's own draw.  A scene with a
-    ``max_success_error_px`` limit holds the draw's fused answer to it.
+    scene's measured outcome is the same on every draw.  The scene's known-error band is
+    the committed draw's, so the draw is held to its own recorded band instead.  A single
+    technique's answer must also carry its row's spurious flag, as on the scene's own draw.
+    A scene with a ``max_success_error_px`` limit holds the draw's fused answer to it.
 
     Parameters:
         scene: The validated scene mapping.
@@ -232,7 +234,9 @@ def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: Ou
         planted = (float(scene.get('offset_v', 0.0)), float(scene.get('offset_u', 0.0)))
         assert_result_matches_expected(
             scene_name=f'{scene["scene_name"]} ({outlier.label})',
-            expected=expected,
+            expected=dataclasses.replace(
+                expected, known_offset_error_px=None, known_offset_error_tol_px=None
+            ),
             result=result,
             planted_offset_vu=planted,
         )
@@ -373,7 +377,7 @@ def scene_class_tests(module_file: str) -> type[object]:
             def test_known_technique_error_stays_in_its_band(
                 self, name: str, technique: str
             ) -> None:
-                """Each known wrong answer of one technique stays unflagged and in its band."""
+                """Each known wrong answer of one technique has its flag and stays in its band."""
                 scene = load_sim_scene(by_name[name])
                 assert_technique_in_band(scene, navigated(name), technique)
 
@@ -387,7 +391,7 @@ def scene_class_tests(module_file: str) -> type[object]:
             def test_technique_answer_is_within_its_truth_tolerance(
                 self, name: str, technique: str
             ) -> None:
-                """Each accurate answer of one technique stays unflagged and in its tolerance."""
+                """Each accurate answer of one technique has its flag and meets its tolerance."""
                 scene = load_sim_scene(by_name[name])
                 assert_technique_within_tolerance(scene, navigated(name), technique)
 

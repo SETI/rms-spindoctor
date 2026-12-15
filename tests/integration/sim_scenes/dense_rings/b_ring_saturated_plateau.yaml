@@ -58,9 +58,14 @@ exposure_sec: 12.0
 # 1515, and noise_seed 2101 to 2808: 24 distinct draws (the noise seeds do not repeat the random
 # seeds, because the random seed draws only the detector noise).  The band puts each end
 # max(0.05 px, a fifth of the spread) outside the measured range: [0.618, 0.726] px.  The
-# confidence is 0.693, below the high tier's 0.85 floor, and the tier is not pinned.
+# scene states it as 0.672 px with a tolerance of 0.054 px.  The confidence is 0.693 to 0.694 on every draw, between
+# the medium tier's 0.35 floor and the high tier's 0.85 floor.  The scene pins the success
+# and the medium tier.
 expected:
-  max_success_error_px: 0.726
+  status: success
+  confidence_tier: medium
+  known_offset_error_px: 0.672
+  known_offset_error_tol_px: 0.054
   techniques:
     # The saturated edge reads farther out than the same edge unsaturated, and the
     # reported sigma does not cover it (#1145).
