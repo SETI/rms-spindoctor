@@ -164,6 +164,10 @@ relative to ``sim/render/``):
        perturbed orbits, projected through the shared opening-angle
        geometry, lit by the single-scattering closed forms, and composited
        as a transmission screen (see :ref:`sim-ring-system`).
+   * - ``rings/plane.py``
+     - Renders one ring plane: the features and moonlets that share an inclination,
+       drawn into the per-pixel intensity, transmission, and depth maps that
+       ``rings/render.py`` composites.
    * - ``radiance/stars.py`` / ``radiance/sky.py``
      - The catalog-star renderer with the point-mass deposit, and the background
        sky field.

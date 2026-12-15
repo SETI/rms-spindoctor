@@ -27,7 +27,7 @@ import numpy as np
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.placement import BodyCoverage, UncoveredFraction
 from spindoctor.sim.render.bodies.render import render_single_body
-from spindoctor.sim.render.rings.render import RingSystemMaps
+from spindoctor.sim.render.rings.plane import RingSystemMaps
 from spindoctor.sim.render.rings.shadows import RingShadowCaster
 from spindoctor.sim.render.roll import Pointing
 from spindoctor.sim.render.stages import SimFrame

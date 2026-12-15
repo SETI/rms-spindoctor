@@ -68,7 +68,8 @@ from spindoctor.sim.render.radiance.compositing import (
 )
 from spindoctor.sim.render.radiance.sky import faint_sky_cutoff_mag, render_sky_counts
 from spindoctor.sim.render.radiance.stars import render_stars
-from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
+from spindoctor.sim.render.rings.plane import RingSystemMaps
+from spindoctor.sim.render.rings.render import render_ring_system
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid
 from spindoctor.sim.render.roll import Pointing, roll_body, scene_pointing
 from spindoctor.sim.render.stages import RadianceLayers, RenderGrid, SimFrame
