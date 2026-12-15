@@ -58,7 +58,6 @@ __all__ = [
     'predicted_silhouette',
     'predicted_silhouette_bbox',
     'render_predicted_body',
-    'silhouette_bounds',
 ]
 
 
@@ -309,25 +308,7 @@ def predicted_silhouette_bbox(
         coordinates (from ``-margin`` to ``size + margin - 1``), or None when the body
         covers no pixel of the extended frame.
     """
-    return silhouette_bounds(
-        predicted_silhouette(nav_body, data_shape_vu, margin_vu=margin_vu), margin_vu=margin_vu
-    )
-
-
-def silhouette_bounds(
-    silhouette: NDArrayBoolType, *, margin_vu: tuple[int, int]
-) -> tuple[int, int, int, int] | None:
-    """Return the bounding box of a silhouette drawn on the extended frame.
-
-    Parameters:
-        silhouette: The mask that :func:`predicted_silhouette` returns for the extended frame.
-        margin_vu: ``(margin_v, margin_u)`` the silhouette was drawn with.
-
-    Returns:
-        ``(v_min, v_max, u_min, u_max)``, the inclusive pixel-index bounds in frame
-        coordinates, or None when the silhouette covers no pixel.
-    """
-    vs, us = np.nonzero(silhouette)
+    vs, us = np.nonzero(predicted_silhouette(nav_body, data_shape_vu, margin_vu=margin_vu))
     if vs.size == 0:
         return None
     return (

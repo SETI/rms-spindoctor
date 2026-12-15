@@ -188,20 +188,6 @@ def _band(raw: dict[str, Any]) -> KnownErrorBand:
     )
 
 
-def _technique_key(scene_name: str, technique: str) -> tuple[str, str]:
-    """The key of a scene's technique row: the scene's name and the row's technique.
-
-    Parameters:
-        scene_name: The scene's ``scene_name``.
-        technique: The technique as the scene's ``expected`` block spells it, where
-            ``fused`` is the fused answer.
-
-    Returns:
-        The ``(scene name, technique)`` key, with ``fused`` read as ``FUSED``.
-    """
-    return (scene_name, FUSED if technique == 'fused' else technique)
-
-
 def load_truth_tables(
     root: Path,
 ) -> tuple[
@@ -235,7 +221,7 @@ def load_truth_tables(
         name = scene['scene_name']
         expected = scene.get('expected') or {}
         for technique, entry in (expected.get('techniques') or {}).items():
-            key = _technique_key(name, technique)
+            key = (name, FUSED if technique == 'fused' else technique)
             if 'tolerance' in entry:
                 tolerances[key] = _tolerance(entry['tolerance'])
             if 'known_error' in entry:
@@ -302,7 +288,7 @@ def load_outlier_draws(root: Path) -> dict[tuple[str, str], tuple[OutlierDraw, .
                 for raw in entry.get('outliers') or ()
             )
             if draws:
-                key = _technique_key(scene['scene_name'], technique)
+                key = (scene['scene_name'], FUSED if technique == 'fused' else technique)
                 outliers[key] = draws
     return outliers
 
@@ -323,7 +309,7 @@ def load_flagged_spurious(root: Path) -> frozenset[tuple[str, str]]:
         expected = scene.get('expected') or {}
         for technique, entry in (expected.get('techniques') or {}).items():
             if entry.get('spurious'):
-                flagged.add(_technique_key(scene['scene_name'], technique))
+                flagged.add((scene['scene_name'], FUSED if technique == 'fused' else technique))
     return frozenset(flagged)
 
 

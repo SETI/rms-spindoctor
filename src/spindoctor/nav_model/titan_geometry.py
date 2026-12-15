@@ -110,7 +110,6 @@ from spindoctor.nav_model.nav_model_body import (
 )
 from spindoctor.nav_model.simulated.predicted_body import (
     predicted_silhouette,
-    silhouette_bounds,
 )
 from spindoctor.nav_model.stars.catalog import stars_in_extfov
 from spindoctor.obs import ObsSnapshotInst
@@ -1049,13 +1048,10 @@ def _contaminant_mask(
         silhouette = predicted_silhouette(mesh, data_shape, margin_vu=margin_vu)
         if mesh.range_km is not None and mesh.range_km < subject_range_km:
             occluder_ext |= silhouette
-        mesh_box = silhouette_bounds(silhouette, margin_vu=margin_vu)
-        if mesh_box is not None:
-            box_v_min, box_v_max, box_u_min, box_u_max = mesh_box
-            contaminant_ext[
-                box_v_min + margin_vu[0] : box_v_max + margin_vu[0] + 1,
-                box_u_min + margin_vu[1] : box_u_max + margin_vu[1] + 1,
-            ] = True
+        # The silhouette is drawn on the extended frame, so its pixel indices are the mask's.
+        rows, cols = np.nonzero(silhouette)
+        if rows.size:
+            contaminant_ext[rows.min() : rows.max() + 1, cols.min() : cols.max() + 1] = True
     contaminant_ext |= occluder_ext
     _paint_sibling_bboxes(contaminant_ext, siblings, margin_vu)
     _paint_bright_stars(
