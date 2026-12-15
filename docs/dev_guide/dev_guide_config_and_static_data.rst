@@ -801,10 +801,10 @@ of Mimas, the nearest of the five midsize moons in orbit, with every coefficient
 the primary source of one is read.
 
 The following bodies have no row because none of the sources read covers them. Titan
-keeps its haze model, since the simulator draws the haze and not a surface. Epimetheus,
-and Iapetus are drawn white unless a scene states ``normal_albedo``. A scene that gives a generic name to a moon, such as a body called
-``FAR`` or ``RUGGED``, is white as well, unless its comment identifies the moon and the
-scene states that moon's derived value.
+keeps its haze model, since the simulator draws the haze and not a surface. Epimetheus and
+Iapetus are drawn white unless a scene states ``normal_albedo``. A scene that gives a generic
+name to a moon, such as a body called ``FAR`` or ``RUGGED``, is white as well, unless its
+comment identifies the moon and the scene states that moon's derived value.
 
 A row without a phase curve is a published number at one wavelength and one geometry. A
 scene that renders such a body at another phase angle follows the law. The opposition surge
