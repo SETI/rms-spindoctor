@@ -791,12 +791,20 @@ The rows and their sources are as follows. Every value is a geometric albedo.
   Thorngren (2020), Table 5, where each value is the constant term of the fitted phase
   curve, the geometric albedo at zero phase.
 
+Hyperion's row takes the geometric albedo 0.44 of Verbiscer et al. (2018), as a secondary
+source quotes it. The primary source was not read. Three published values disagree. The row is replaced
+when a primary source is read. Janus's row takes the geometric albedo 0.71 that a secondary
+source cites from Verbiscer et al. (2007), with the band not stated. Its primary source was not
+read either, and the row is replaced when one is read. Janus's row also carries the phase curve
+of Mimas, the nearest of the five midsize moons in orbit, with every coefficient multiplied by
+0.71 / 0.96, the ratio of the two geometric albedos. The curve stands in for a Janus curve until
+the primary source of one is read.
+
 The following bodies have no row because none of the sources read covers them. Titan
-keeps its haze model, since the simulator draws the haze and not a surface. Janus,
-Epimetheus, Hyperion, and Iapetus are drawn white unless a scene states
-``normal_albedo``. A scene that gives a generic name to a moon, such as a body called
-``FAR`` or ``RUGGED``, is white as well, unless its comment identifies the moon and the
-scene states that moon's derived value.
+keeps its haze model, since the simulator draws the haze and not a surface. Epimetheus and
+Iapetus are drawn white unless a scene states ``normal_albedo``. A scene that gives a generic
+name to a moon, such as a body called ``FAR`` or ``RUGGED``, is white as well, unless its
+comment identifies the moon and the scene states that moon's derived value.
 
 A row without a phase curve is a published number at one wavelength and one geometry. A
 scene that renders such a body at another phase angle follows the law. The opposition surge
