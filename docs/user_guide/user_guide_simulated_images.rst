@@ -641,9 +641,9 @@ scene that leaves either out is refused. The system is drawn as a camera at that
 it: the near side of the rings looks larger than the far side, and circular orbits of
 different radii are drawn as ellipses with different centers when the view is inclined and
 the whole orbit lies in front of the camera. Points of an orbit at or behind the camera's
-plane are not drawn, and a face-on view centered on the rings draws concentric circles. One pixel of the ring plane spans the range times
-the angle that one pixel of the frame spans, so the range also sets the size of the rings
-in kilometers per pixel. Perspective matters most in a close view of a whole ring system,
+plane are not drawn, and a face-on view centered on the rings draws concentric circles.
+One pixel of the ring plane spans the range times the angle that one pixel of the frame
+spans, so the range also sets the size of the rings in kilometers per pixel. Perspective matters most in a close view of a whole ring system,
 where an edge lies tens of pixels from where a view with parallel lines of sight would put it.
 
 The vertical thickness of the rings is a scene setting, ``thickness_km`` in the
@@ -738,9 +738,10 @@ the frame's angle per pixel. A body away from the center then has a different ph
 ``phase_angle`` 0 in the ``sun`` section, a body near the edge of the frame has a small
 nonzero phase angle, at most the half field of view.
 
-Every ring system sets ``planet`` to the planet's body name. The planet casts its shadow across the rings, and the
-rings cast theirs on the planet. The planet must sit where the rings put it, and a scene
-that breaks one of these rules is refused with a message that states the rule:
+Every ring system sets ``planet`` to the planet's body name. The planet casts its shadow
+across the rings, and the rings cast theirs on the planet. The planet must sit where the
+rings put it, and a scene that breaks one of these rules is refused with a message that
+states the rule:
 
 * The planet is drawn as an ellipsoid with no limb relief, centered on the ring system,
   at the ring system's ``range_km``.

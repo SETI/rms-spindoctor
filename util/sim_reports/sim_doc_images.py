@@ -593,7 +593,7 @@ Each image uses `spindoctor.sim.png_export.render_scene_png`, which stretches de
 counts to visible grayscale with a percentile clip plus a per-image gamma (dim
 features such as a crescent or a faint star field use a higher gamma). The scene
 definitions live in `_GUI_GALLERY` in the generator. Edit there to change a
-panel's export settings or a hand-built scene, and edit the catalog scene YAML to change
+panel's export settings or a hand-built scene. Edit the catalog scene YAML to change
 the geometry of a ring panel.
 """
 

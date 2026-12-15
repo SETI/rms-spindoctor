@@ -688,8 +688,8 @@ class IdealizedRingSystem:
         'idealized',
         "The ring system's distance from the observer, in km, which is also the range of "
         'its planet. The system is drawn in perspective, as a pinhole camera at that range '
-        'sees it, and the range '
-        "times the frame's angular pixel scale is the ring plane's km per ring-plane pixel. "
+        "sees it. The range times the frame's angular pixel scale is the ring plane's km per "
+        'ring-plane pixel. '
         "A scene's ``spk_error`` moves the system in inverse proportion to the range.",
         when_absent='the scene is refused: every ring system states its range',
         editor=EditorHint(minimum=0.01, maximum=1.0e12, decimals=1),
