@@ -102,6 +102,22 @@ jobs once sat at 99% until GitHub canceled them. The CI test job sets
 only when the variable is unset, so a local run that sets it to ``xcb`` keeps
 that, and its Qt tests need a display server.
 
+**CI splits the suite into four shards by recorded durations.** The file
+``.test_durations`` at the repository root holds the run time of each test. Stale
+or missing entries make the shards uneven, but each test runs in exactly
+one shard. Refresh the file after adding or removing many tests, with the same
+selection that CI uses:
+
+.. code-block:: bash
+
+   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 \
+     pytest -n 4 --dist=loadfile \
+     -m "(not integration or sim_integration) and not postgres" \
+     --store-durations --durations-path .test_durations --clean-durations
+
+A pull request runs Python 3.11 only. The merge queue, pushes to ``main``, the
+weekly run, and a manual run use 3.11 through 3.14.
+
 **The suite opens no results index it was not handed.** An index URL resolves
 from an argument, then from the ``deployment.environment.results_index_db`` configuration
 variable, then from ``NAV_RESULTS_INDEX_DB``. A test of what a program does

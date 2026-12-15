@@ -129,6 +129,19 @@ pytest -m sim_integration # only the simulator integration tests
 `scripts/run-all-checks.sh -i` (or `--integration`) does the same for
 the all-checks runner.
 
+CI splits the suite into four shards, using the test durations recorded in
+`.test_durations`. A pull request runs the shards on Python 3.11, the oldest
+supported version. The merge queue, pushes to `main`, and the weekly run use
+Python 3.11, 3.12, 3.13, and 3.14, so a failure that depends on the Python
+version appears in the merge queue. After adding or removing many tests,
+refresh the recorded durations with the CI test selection:
+
+```bash
+pytest -n 4 --dist=loadfile \
+  -m "(not integration or sim_integration) and not postgres" \
+  --store-durations --durations-path .test_durations --clean-durations
+```
+
 For more verbose output:
 
 ```bash
