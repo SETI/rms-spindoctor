@@ -150,7 +150,8 @@ jobs:
           # are integration-only, because they need a quiet host.
           # Without a path argument, pytest collects the testpaths of pyproject.toml: tests/ and util/
           python -m pytest --cov --cov-report=xml -n 4 --dist=loadfile \
-            -m "(not integration or sim_integration) and not postgres"
+            -m "(not integration or sim_integration) and not postgres" \
+            --splits 4 --group ${{ matrix.shard }} --durations-path .test_durations
 
       # When the render currency check fails, the fresh renders it compared
       # against show what CI produced, for review or to diff locally: each stale
