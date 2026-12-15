@@ -613,6 +613,14 @@ class ObsSim(ObsSnapshotInst):
         found = cast(dict[str, Any], super().inventory(list(given.values()), *args, **kwargs))
         return {name: found[body_id] for name, body_id in given.items() if body_id in found}
 
+    def unregistered_bodies(self) -> list[IdealizedBody]:
+        """The scene's mesh bodies, whether or not they state a range.
+
+        Returns:
+            The mesh bodies, in scene order.
+        """
+        return [body for body in self.nav_params.bodies or () if not _is_ellipsoid(body)]
+
     def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
         """The scene's mesh bodies whose stated range is under the subject's.
 
@@ -627,10 +635,8 @@ class ObsSim(ObsSnapshotInst):
         """
         return [
             body
-            for body in self.nav_params.bodies or ()
-            if not _is_ellipsoid(body)
-            and body.range_km is not None
-            and body.range_km < subject_range_km
+            for body in self.unregistered_bodies()
+            if body.range_km is not None and body.range_km < subject_range_km
         ]
 
     def body_range_km(self, body_name: str, oops_range_km: float) -> float:

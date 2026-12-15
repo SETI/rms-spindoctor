@@ -322,12 +322,14 @@ def test_a_simulated_titan_masks_the_stars_of_its_scene_and_opens_no_real_catalo
     """The bright-star mask of a simulated frame queries the scene's catalog alone, to -10."""
     asked: list[str] = []
     bright_bounds: list[float] = []
+    position_only: list[bool] = []
 
     def _stars(
         obs: Any, config: Any, *, catalog_name: str, mag_min: float, **kwargs: Any
     ) -> list[Any]:
         asked.append(catalog_name)
         bright_bounds.append(mag_min)
+        position_only.append(bool(kwargs.get('position_only')))
         return []
 
     scene = load_sim_scene(_SCENES / 'atmosphere' / 'titan_haze.yaml')
@@ -338,6 +340,7 @@ def test_a_simulated_titan_masks_the_stars_of_its_scene_and_opens_no_real_catalo
     model.create_model()
     assert asked == ['sim']
     assert bright_bounds == [STAR_MASK_SIM_MIN_VMAG]
+    assert position_only == [True]
 
 
 def _titan_geometry_with(sibling: dict[str, Any]) -> Any:

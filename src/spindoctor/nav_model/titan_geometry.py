@@ -799,6 +799,9 @@ def _paint_bright_stars(
     has to land on the pixels the star's light actually fell on.
     """
     queries: tuple[tuple[StarCatalogName, float, float], ...]
+    # The disc of a simulated star at the frame's edge is painted too, as the renderer draws
+    # it, so the scene's catalog is asked for positions alone.
+    position_only = obs.is_simulated
     if obs.is_simulated:
         # A simulated frame's stars are its scene's. A real catalog does not describe its sky.
         if 'sim' not in obs.star_catalog_names(config):
@@ -815,7 +818,12 @@ def _paint_bright_stars(
             continue
         try:
             stars = stars_in_extfov(
-                obs, config, catalog_name=catalog_name, mag_min=mag_min, mag_max=mag_max
+                obs,
+                config,
+                catalog_name=catalog_name,
+                mag_min=mag_min,
+                mag_max=mag_max,
+                position_only=position_only,
             )
         except Exception as exc:
             IMAGE_LOGGER.error('Titan: %s star query could not be evaluated: %s', catalog_name, exc)
@@ -1040,13 +1048,13 @@ def _contaminant_mask(
             if local is not None:
                 _embed_local(occluder_ext, local, clipped_bbox, margin_vu)
     # A mesh body is not in oops, so a nearer one hides Titan through its predicted outline
-    # instead of the backplane depth test.  Every mesh body that states a range, nearer or
-    # not, joins the mask as an oops body's box does.  The part of one behind Titan that
-    # shows is as much a contaminant as an oops body's.  A mesh body's range is a scene
-    # range.  Titan's oops range is converted to that unit before the two are compared.
+    # instead of the backplane depth test.  Every mesh body joins the mask as an oops body's
+    # box does, whether or not it states a range, and nearer or not.  The part of one behind
+    # Titan that shows is as much a contaminant as an oops body's.  A mesh body's range is a
+    # scene range.  Titan's oops range is converted to that unit before the two are compared.
     data_shape = (int(obs.data_shape_v), int(obs.data_shape_u))
     scene_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
-    for mesh in obs.nearer_unregistered_bodies(math.inf):
+    for mesh in obs.unregistered_bodies():
         silhouette = predicted_silhouette(mesh, data_shape, margin_vu=margin_vu)
         if mesh.range_km is not None and mesh.range_km < scene_range_km:
             occluder_ext |= silhouette

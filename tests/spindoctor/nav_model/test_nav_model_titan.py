@@ -1169,7 +1169,7 @@ def test_nearer_moon_also_enters_the_contaminant_mask(
 
 def _plant_meshes(
     monkeypatch: pytest.MonkeyPatch,
-    mesh_ranges_km: list[float],
+    mesh_ranges_km: list[float | None],
     titan_scene_range_km: float,
     *,
     box_vu: tuple[int, int, int, int] = (55, 65, 95, 105),
@@ -1178,15 +1178,15 @@ def _plant_meshes(
 
     Parameters:
         monkeypatch: The pytest fixture that restores the observation class.
-        mesh_ranges_km: The scene range of each mesh body.
+        mesh_ranges_km: The scene range of each mesh body, or None for one that states none.
         titan_scene_range_km: The scene range of Titan, a different number from its oops range.
         box_vu: The rows and columns, first and last, of every mesh body's silhouette in the
             frame.
     """
     meshes = [SimpleNamespace(range_km=range_km) for range_km in mesh_ranges_km]
 
-    def nearer(self: FakeObs, subject_range_km: float) -> list[Any]:
-        return [mesh for mesh in meshes if mesh.range_km < subject_range_km]
+    def all_meshes(self: FakeObs) -> list[Any]:
+        return meshes
 
     def silhouette(mesh: Any, shape: tuple[int, int], *, margin_vu: tuple[int, int]) -> Any:
         drawn = np.zeros((shape[0] + 2 * margin_vu[0], shape[1] + 2 * margin_vu[1]), dtype=bool)
@@ -1197,7 +1197,7 @@ def _plant_meshes(
         ] = True
         return drawn
 
-    monkeypatch.setattr(FakeObs, 'nearer_unregistered_bodies', nearer)
+    monkeypatch.setattr(FakeObs, 'unregistered_bodies', all_meshes)
     monkeypatch.setattr(
         FakeObs, 'body_range_km', lambda self, name, oops_range_km: titan_scene_range_km
     )
@@ -1225,6 +1225,21 @@ def test_farther_mesh_body_enters_the_contaminant_mask_only(
     scene.occluder_center_vu = None
     scene.ring_radius_at_u = None
     _plant_meshes(monkeypatch, [3.0e6], 7.0e5)
+    obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
+    geometry = _geometry(obs, _titan_only_config(nav_config_with))
+    assert geometry.contaminant_mask is not None
+    assert bool(geometry.contaminant_mask[70, 110]) is True
+    assert geometry.occluded_fraction == 0.0
+
+
+def test_mesh_body_without_a_range_enters_the_contaminant_mask_only(
+    scene: type[_SceneBackplane], nav_config_with: NavConfigWith, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A mesh body that states no range is masked and does not count as occlusion."""
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = None
+    scene.ring_radius_at_u = None
+    _plant_meshes(monkeypatch, [None], 7.0e5)
     obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
     geometry = _geometry(obs, _titan_only_config(nav_config_with))
     assert geometry.contaminant_mask is not None
@@ -1301,6 +1316,7 @@ def _install_star_catalog(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeStar
         mag_min: float,
         mag_max: float,
         radec_movement: Any = None,
+        position_only: bool = False,
     ) -> list[_FakeStar]:
         return [s for s in stars if mag_min <= s.vmag < mag_max]
 
@@ -1348,6 +1364,7 @@ def _record_star_queries(
         mag_min: float,
         mag_max: float,
         radec_movement: Any = None,
+        position_only: bool = False,
     ) -> list[_FakeStar]:
         queried.append((catalog_name, mag_min, mag_max))
         return []

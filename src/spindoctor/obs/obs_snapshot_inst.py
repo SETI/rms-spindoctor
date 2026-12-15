@@ -301,6 +301,14 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return oops_range_km
 
+    def unregistered_bodies(self) -> list[IdealizedBody]:
+        """Every body that oops does not hold, whatever its range.
+
+        Returns:
+            An empty list, for a real frame, whose bodies are all in oops.
+        """
+        return []
+
     def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
         """The bodies that oops does not hold and that sit in front of a body.
 
