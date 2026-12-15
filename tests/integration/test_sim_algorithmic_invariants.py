@@ -25,7 +25,7 @@ Scenes split into three kinds:
   and jitters across processes under parallel BLAS load, so the *tolerance*
   assertion is made blob-only rather than on the full ensemble.  The two ellipsoid
   crescent scenes declare a failed frame in their ``expected`` blocks: the blob
-  alone lands about 9.3 px off, held to a band in
+  alone lands about 9.2 px off, held to a band in
   :mod:`tests.integration.sim_truth`, and the ensemble declines the frame.
 * **Star scenes** (``planted_offset_star*``) carry no body or rings, so the
   ``STAR`` features ``NavModelStarsSimulated`` emits are the only signal and the
@@ -287,7 +287,7 @@ def test_blob_alone_recovers_planted_offset(path: Path) -> None:
     """BodyBlobNav alone meets each blob scene's truth check.
 
     The full ellipsoid disc's centroid is accurate and is held to a tolerance.  The
-    120 deg crescents and the mesh crescent land 7.3 and 17.1 to 17.6 px off, because
+    120 deg crescents and the mesh crescent land 9.2 and 20.9 px off, because
     the template's pedestal pulls the predicted centroid toward the disc center, so
     they are held to bands around their known errors.
 
