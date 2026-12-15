@@ -24,6 +24,7 @@ from spindoctor.sim.render.bodies.atmosphere import (
     HaloScreen,
     apply_atmosphere,
     atmosphere_spec_from_block,
+    halo_bounding_radius,
     halo_reach,
 )
 from spindoctor.sim.render.bodies.ellipsoid import (
@@ -204,10 +205,11 @@ def perspective_view(
     body in perspective when the closed-form bound on the gap between the two views, times
     the safety factor, reaches half of a fine pixel of the body's drawing (see
     :func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The bound's reach is the
-    body's largest extent: its semi-axes, its haze layer's outer edge, or its mesh's
-    farthest vertex.  The fine pixel is the default anti-aliasing supersample of the
-    detector grid, or the render grid's own pixel when the render grid is finer.  The
-    body's own anti-aliasing setting does not enter.  The navigator's view of the body
+    body's largest extent: its semi-axes, its haze layer's outer edge along every
+    axis, depth included, or its mesh's farthest vertex.  The fine pixel is the default
+    anti-aliasing supersample of the detector grid, or the render grid's own pixel when
+    the render grid is finer.  The body's own anti-aliasing setting does not enter.  The
+    navigator's view of the body
     (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.perspective_view`) chooses the
     same projection.
 
@@ -231,6 +233,7 @@ def perspective_view(
     else:
         atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
         if atmosphere_spec is not None:
+            phase_angle = float(np.radians(body.phase_angle))
             reach = max(
                 reach,
                 *halo_reach(

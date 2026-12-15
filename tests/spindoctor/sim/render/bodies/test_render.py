@@ -260,6 +260,26 @@ def test_a_haze_body_reaches_the_cutoff_through_its_outer_edge() -> None:
     assert (plain is None) != (hazy is None)
 
 
+def test_a_haze_body_reaches_the_cutoff_through_the_depth_of_its_outer_edge() -> None:
+    """The haze's outer edge reaches 99.6 px along the line of sight, and 49.8 px across it.
+
+    The body is 39 px wide and 78 px deep.  At focal length 50000 and 50 px off the axis,
+    the ``auto`` rule draws it in perspective by the depth of the haze.  The image-plane
+    reach of the haze alone leaves it orthographic.
+    """
+    body = {'semi_c_px': 78.0, 'atmosphere': {'scale_height_px': 1.0, 'tau_ref': 0.5, 'g': 0.3}}
+    deep = lit_body({'name': 'b', 'semi_a_px': 39.0, 'semi_b_px': 39.0, **body})
+    view = body_render.perspective_view(
+        deep,
+        mode='auto',
+        focal_px=50000.0,
+        axis_dv=50.0,
+        axis_du=0.0,
+        grid=RenderGrid((128, 128)),
+    )
+    assert view == BodyView(50000.0, 50.0, 0.0)
+
+
 def _drawn_area(view: BodyView | None) -> int:
     """The pixels a lit sphere covers when it is drawn through ``view``."""
     img = np.zeros((128, 128))
