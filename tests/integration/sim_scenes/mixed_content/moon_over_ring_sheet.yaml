@@ -4,7 +4,15 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 7
-exposure_sec: 1.0
+exposure_sec: 0.12
+# The scene is shot through CL1 + CL2 for 0.12 s, the filter and exposure of a typical
+# full-resolution NAC frame of Mimas at about 5.8 km per pixel, matched to the scene's
+# phase of 40 degrees. The window is a factor of 2 in pixel scale and 10 to 70 degrees in
+# phase. Among 194 real frames in that window (Cassini ISS PDS3 index tables, gain state
+# 2), CL1 + CL2 is the most common broadband combination and 0.12 s is its median
+# exposure.
+detector:
+  filter: CL1+CL2
 # A moon in front of a ring sheet on a full Cassini NAC frame, modeled on the image
 # library's ring_plus_body frames (moons 50 to 90 px across over a ring sheet with a
 # gap, such as Pan in the Encke gap or Mimas over the Huygens region).  The sheet's

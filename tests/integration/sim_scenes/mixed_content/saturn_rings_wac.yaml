@@ -4,7 +4,15 @@ instrument: coiss_wac
 size_v: 512
 size_u: 512
 random_seed: 7
-exposure_sec: 0.3
+exposure_sec: 0.01
+# The scene is shot through CL1 + GRN for 0.01 s, the filter and exposure of a typical WAC
+# frame, read out summed 2 by 2, of the lit face of the whole ring system, matched to the
+# scene's ring opening of 20 degrees, Sun elevation of 18 degrees (the Sun and the
+# observer on the same side of the ring plane), and phase of 30 degrees. The windows are
+# plus or minus 180 degrees in phase, 24 degrees in each ring angle, and a factor of 8 in
+# pixel scale. The frames show the ring system from inside 92,000 km to beyond 137,000 km.
+# Among 77 real frames in those windows (Cassini ISS PDS3 index tables, gain state 2), CL1
+# + GRN is the most common broadband combination and 0.01 s is its median exposure.
 # A whole-system frame on the Cassini WAC read out summed 2 by 2 (SUM2): Saturn 179 px
 # across, flattened to its real 0.902 polar ratio, with its C, B, and A rings at their
 # real radii relative to the planet, seen at a 20 degree opening.  The planet hides
@@ -42,6 +50,7 @@ exposure_sec: 0.3
 artifacts:
   instrument_defaults: true
 detector:
+  filter: CL1+GRN
   binning: 2
 bodies:
   - name: SATURN
