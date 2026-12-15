@@ -61,6 +61,7 @@ the photometric-law, surface-texture, crater, and atmosphere keys on mesh
 bodies rather than letting them silently not render.
 """
 
+import math
 from dataclasses import KW_ONLY, dataclass, replace
 from fractions import Fraction
 from typing import Any, cast
@@ -906,7 +907,8 @@ def _crater_layout(
     the area of a crater of the largest radius, between 0 and 1000.  The pixels are
     those of the detector grid, or of the crater plane when the grid holds only part
     of the body.  A body turned by a planted roll counts and draws among the pixels
-    of the unrolled body's plane inside the unrolled body.
+    of the unrolled body's plane inside the unrolled body.  A perspective body's camera
+    offset is turned back with it.
 
     Parameters:
         grid: The detector-grid geometry the craters are carved on.
@@ -923,6 +925,17 @@ def _crater_layout(
     draw_grid = grid
     if spec.crater_turn != 0.0:
         rows, cols = grid.ellipse_dist_sq.shape
+        view = grid.view
+        if view is not None:
+            # The roll turned the body's offset from the optical axis about the boresight.
+            # The unrolled body sits at the unturned offset.
+            cos_turn = math.cos(spec.crater_turn)
+            sin_turn = math.sin(spec.crater_turn)
+            view = BodyView(
+                view.focal,
+                cos_turn * view.axis_dv + sin_turn * view.axis_du,
+                -sin_turn * view.axis_dv + cos_turn * view.axis_du,
+            )
         draw_grid = project_ellipsoid(
             (rows, cols),
             grid.center,
@@ -931,7 +944,7 @@ def _crater_layout(
             semi_c_px=grid.semi_c,
             rotation_z=spec.rotation_z + spec.crater_turn,
             sub_observer_lat=spec.sub_observer_lat,
-            view=grid.view,
+            view=view,
         )
         plane = plane or CraterPlane(shape=(rows, cols), origin=(0, 0))
     if plane is None:

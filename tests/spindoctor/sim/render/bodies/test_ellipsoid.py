@@ -478,6 +478,49 @@ def test_the_emission_cosine_follows_each_pixels_ray_in_perspective() -> None:
     assert emission[row, col] < normals[2][row, col]
 
 
+def _perspective_crater_count(turn: float, *, offset_vu: tuple[float, float]) -> int:
+    """The crater count of a sphere of radius 30 at focal length 90 turned by a roll.
+
+    The body sits ``offset_vu`` off the optical axis before the roll.  The roll turns that
+    offset about the boresight as it turns the body.
+
+    Parameters:
+        turn: The planted roll, in radians.
+        offset_vu: The unrolled body's offset from the optical axis, in pixels.
+
+    Returns:
+        The number of crater sites.
+    """
+    size, radius = 128, 30.0
+    cos_turn, sin_turn = math.cos(turn), math.sin(turn)
+    view = BodyView(
+        90.0,
+        cos_turn * offset_vu[0] - sin_turn * offset_vu[1],
+        sin_turn * offset_vu[0] + cos_turn * offset_vu[1],
+    )
+    spec = EllipsoidBodySpec(
+        semi_a_px=radius,
+        semi_b_px=radius,
+        semi_c_px=radius,
+        crater_fill=1.0,
+        crater_max_radius=0.25,
+        crater_seed=1,
+        view=view,
+        rotation_z=-turn,
+        crater_turn=turn,
+    )
+    grid = project_ellipsoid(
+        (size, size),
+        (size / 2.0, size / 2.0),
+        radius,
+        semi_b_px=radius,
+        semi_c_px=radius,
+        rotation_z=-turn,
+        view=view,
+    )
+    return ellipsoid._crater_layout(grid, spec, None).count
+
+
 def test_a_rolled_perspective_body_keeps_its_crater_count() -> None:
     """A roll rotates the same crater realization.  The perspective outline sets the count.
 
@@ -485,29 +528,17 @@ def test_a_rolled_perspective_body_keeps_its_crater_count() -> None:
     inside the orthographic outline.  The same sphere turned by a roll draws among the
     sites of the unrolled body.
     """
-    size, radius = 128, 30.0
-    view = BodyView(90.0)
-    kwargs: dict[str, Any] = {
-        'semi_a_px': radius,
-        'semi_b_px': radius,
-        'semi_c_px': radius,
-        'crater_fill': 1.0,
-        'crater_max_radius': 0.25,
-        'crater_seed': 1,
-        'view': view,
-    }
+    assert _perspective_crater_count(0.0, offset_vu=(0.0, 0.0)) == 56
+    assert _perspective_crater_count(math.radians(30.0), offset_vu=(0.0, 0.0)) == 56
 
-    def count(turn: float) -> int:
-        spec = EllipsoidBodySpec(rotation_z=-turn, crater_turn=turn, **kwargs)
-        grid = project_ellipsoid(
-            (size, size),
-            (size / 2.0, size / 2.0),
-            radius,
-            semi_b_px=radius,
-            semi_c_px=radius,
-            rotation_z=-turn,
-            view=view,
-        )
-        return ellipsoid._crater_layout(grid, spec, None).count
 
-    assert count(math.radians(30.0)) == count(0.0)
+def test_an_off_axis_rolled_perspective_body_counts_in_the_unrolled_view() -> None:
+    """The roll turns the camera offset with the body, so the unrolled layout turns it back.
+
+    The sphere stands 40 px off the optical axis, where the perspective outline is not
+    circular.  The count of the rolled body is the count of the unrolled one.
+    """
+    offset = (40.0, 15.0)
+    unrolled = _perspective_crater_count(0.0, offset_vu=offset)
+    assert _perspective_crater_count(math.radians(30.0), offset_vu=offset) == unrolled
+    assert _perspective_crater_count(math.radians(-110.0), offset_vu=offset) == unrolled
