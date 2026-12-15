@@ -80,12 +80,18 @@ from spindoctor.sim.scene.truth_body import (
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 from spindoctor.sim.shared.body_view import (
+    WHOLE_GRID_PX,
     BodyView,
     CameraProjection,
+    perspective_reach_of_ellipsoid_px,
     perspective_reach_px,
     uses_perspective,
 )
-from spindoctor.sim.shared.ellipsoid import outline_half_extents, supersampling_scale
+from spindoctor.sim.shared.ellipsoid import (
+    EllipsoidGeometry,
+    outline_half_extents,
+    supersampling_scale,
+)
 from spindoctor.sim.shared.mesh import mesh_projected_reach_px
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -933,7 +939,9 @@ def _ellipsoid_reach(
     The outline is the ellipse the shared projection draws (see
     :func:`~spindoctor.sim.shared.ellipsoid.outline_half_extents`).  Relief can lift
     the limb by the field's largest height, and a haze layer reaches out to its outer
-    edge.
+    edge.  In perspective the bounding sphere gives the reach, except where it reaches the
+    camera.  Then the body's own tangent cone gives it
+    (:func:`~spindoctor.sim.shared.body_view.perspective_reach_of_ellipsoid_px`).
 
     Parameters:
         body: The body, scaled to the render grid.
@@ -970,6 +978,21 @@ def _ellipsoid_reach(
         reach_v = reach_u = perspective_reach_px(
             lift * max(semi_a_px, semi_b_px, semi_c_px), body.view
         )
+        if reach_v >= WHOLE_GRID_PX:
+            # A flat body wider than the camera's distance has a bounding sphere that
+            # reaches the camera, though the camera is outside the body.
+            reach_v = reach_u = perspective_reach_of_ellipsoid_px(
+                EllipsoidGeometry(
+                    lift * semi_a_px,
+                    lift * semi_b_px,
+                    lift * semi_c_px,
+                    math.cos(sub_observer_lat),
+                    math.sin(sub_observer_lat),
+                ),
+                body.view,
+                cos_rz=math.cos(rotation_z),
+                sin_rz=math.sin(rotation_z),
+            )
     if atmosphere_spec is not None:
         halo_v, halo_u = halo_reach(
             atmosphere_spec,

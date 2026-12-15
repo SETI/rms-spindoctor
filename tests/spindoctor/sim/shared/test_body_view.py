@@ -18,12 +18,17 @@ from spindoctor.sim.shared.body_view import (
     BodyView,
     perspective_cutoff_px,
     perspective_gap_bound_px,
+    perspective_reach_of_ellipsoid_px,
     perspective_reach_px,
     uses_perspective,
     view_axis_depth,
     view_project,
 )
-from spindoctor.sim.shared.ellipsoid import EllipsoidProjection, project_ellipsoid
+from spindoctor.sim.shared.ellipsoid import (
+    EllipsoidGeometry,
+    EllipsoidProjection,
+    project_ellipsoid,
+)
 from spindoctor.sim.shared.mesh import (
     _rasterize_faces,
     make_irregular_mesh,
@@ -250,6 +255,51 @@ def test_the_reach_of_a_body_containing_the_camera_is_the_whole_grid() -> None:
 def test_the_reach_of_a_cone_past_the_horizon_is_the_whole_grid() -> None:
     """The image of a cone of sight that reaches 90 degrees off the axis is unbounded."""
     assert perspective_reach_px(500.0, BodyView(1000.0, 2000.0, 0.0)) == WHOLE_GRID_PX
+
+
+def _projected_ellipsoid_reach_px(semi: tuple[float, float, float], view: BodyView) -> float:
+    """The farthest image of an unrotated ellipsoid's surface from its center's image."""
+    theta = np.linspace(0.0, np.pi, 721)
+    phi = np.linspace(0.0, 2.0 * np.pi, 721)
+    grid_t, grid_p = np.meshgrid(theta, phi)
+    dv, du = view_project(
+        view,
+        semi[0] * np.sin(grid_t) * np.cos(grid_p),
+        semi[1] * np.sin(grid_t) * np.sin(grid_p),
+        semi[2] * np.cos(grid_t),
+    )
+    return float(np.max(np.hypot(dv, du)))
+
+
+@pytest.mark.parametrize('offset', [(0.0, 0.0), (900.0, -700.0)])
+def test_the_reach_of_a_flat_body_wider_than_the_camera_distance_is_bounded(
+    offset: tuple[float, float],
+) -> None:
+    """A disc of semi-axes 10000, 10000, and 100 at focal length 8337 has a bounded image.
+
+    Its bounding sphere reaches the camera, though the camera stands 8337 px above a body
+    100 px thick.  The reach holds every sampled surface point and exceeds the farthest by under
+    a tenth of a percent and a pixel and a half.
+    """
+    view = BodyView(8337.0, *offset)
+    assert perspective_reach_px(10000.0, view) == WHOLE_GRID_PX
+    reach = perspective_reach_of_ellipsoid_px(
+        EllipsoidGeometry(10000.0, 10000.0, 100.0, 1.0, 0.0), view, cos_rz=1.0, sin_rz=0.0
+    )
+    farthest = _projected_ellipsoid_reach_px((10000.0, 10000.0, 100.0), view)
+    assert reach >= farthest
+    assert reach < farthest * 1.002 + 1.5
+
+
+def test_the_reach_of_a_camera_inside_the_ellipsoid_is_the_whole_grid() -> None:
+    """A camera that stands inside the ellipsoid sees an unbounded image."""
+    reach = perspective_reach_of_ellipsoid_px(
+        EllipsoidGeometry(10000.0, 10000.0, 100.0, 1.0, 0.0),
+        BodyView(50.0),
+        cos_rz=1.0,
+        sin_rz=0.0,
+    )
+    assert reach == WHOLE_GRID_PX
 
 
 # The grid of the measured gap: radii, focal lengths, and angles off the axis.  Its ends are the

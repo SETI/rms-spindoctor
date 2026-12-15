@@ -478,6 +478,26 @@ def test_a_small_mesh_in_perspective_sizes_its_box_by_the_projected_reach() -> N
     assert reach > flat + 1.0
 
 
+def test_a_flat_perspective_ellipsoid_wider_than_the_camera_distance_has_a_finite_reach() -> None:
+    """A disc of semi-axes 10000, 10000, and 100 at focal length 8337 reaches about 10000 px.
+
+    Its crater plane is sized from this reach, so a sentinel reach would enumerate a plane
+    of two billion columns.
+    """
+    raw = {
+        'name': 'B',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 10000.0,
+        'semi_b_px': 10000.0,
+        'semi_c_px': 100.0,
+    }
+    body = replace(lit_body(raw), view=BodyView(8337.0))
+    reach_v, reach_u = render_module._ellipsoid_reach(body, None, relief_seed=0)
+    assert reach_v == reach_u
+    assert 10000.0 < reach_v < 10100.0
+
+
 def test_a_thin_mesh_seen_face_on_spreads_its_light_over_its_outline() -> None:
     """A mesh 6 px across and 0.001 px deep is not a point mass: its light fills its disc."""
     image = np.zeros((_SIZE, _SIZE))

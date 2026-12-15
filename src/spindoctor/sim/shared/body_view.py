@@ -36,6 +36,7 @@ __all__ = [
     'perspective_cutoff_px',
     'perspective_gap_bound_px',
     'perspective_outline_px',
+    'perspective_reach_of_ellipsoid_px',
     'perspective_reach_px',
     'uses_perspective',
     'view_axes',
@@ -44,6 +45,9 @@ __all__ = [
     'view_sight',
     'view_sight_points',
 ]
+
+# The azimuths at which the cone of sight about an ellipsoid is sampled.
+_CONE_SAMPLES = 720
 
 #: A reach that no grid is larger than, for a body whose outline the camera does not bound.
 WHOLE_GRID_PX = 1.0e9
@@ -150,6 +154,63 @@ def perspective_reach_px(bound_px: float, view: BodyView) -> float:
     if top >= 0.5 * math.pi:
         return WHOLE_GRID_PX
     return min(view.focal * (math.tan(top) - math.tan(theta)), WHOLE_GRID_PX)
+
+
+def perspective_reach_of_ellipsoid_px(
+    geometry: EllipsoidGeometry, view: BodyView, *, cos_rz: float, sin_rz: float
+) -> float:
+    """How far an ellipsoid's image reaches from its center's image in the perspective view.
+
+    The bounding sphere of :func:`perspective_reach_px` reaches the camera for a flat body
+    wider than the camera's distance, though the camera lies far outside the body itself.
+    In the ellipsoid's own axes, scaled by its semi-axes, the body is a unit ball and the
+    camera stands at a distance ``d`` from its center.  The lines of sight that touch the
+    ball form a cone of half angle ``asin(1 / d)`` about the line to the center.  The
+    reach is the farthest image, from the center's image, of the lines on that cone's
+    surface, sampled all around, plus a margin of a pixel and a thousandth of the reach
+    for the gaps between the samples.
+
+    Parameters:
+        geometry: The ellipsoid's shape and orientation, in pixels.
+        view: The camera.
+        cos_rz: Cosine of the in-plane rotation.
+        sin_rz: Sine of the in-plane rotation.
+
+    Returns:
+        A reach that holds the body's image, in pixels.  A camera inside the ellipsoid, or a
+        cone that reaches 90 degrees off the optical axis, leaves the image unbounded, and
+        the reach is then :data:`WHOLE_GRID_PX`.
+    """
+    e1, e2, toward = view_axes(view, cos_rz, sin_rz)
+    semi = np.array([geometry.semi_a, geometry.semi_b, geometry.semi_c])
+    cam_x, cam_y, cam_z = geometry.to_body(0.0, 0.0, view.focal)
+    camera = np.array([cam_x, cam_y, cam_z]) / semi
+    distance = float(np.linalg.norm(camera))
+    if distance <= 1.0:
+        return WHOLE_GRID_PX
+    center = -camera / distance
+    half_angle = math.asin(1.0 / distance)
+    helper = np.array([1.0, 0.0, 0.0]) if abs(center[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+    first = np.cross(center, helper)
+    first /= np.linalg.norm(first)
+    second = np.cross(center, first)
+    azimuth = np.linspace(0.0, 2.0 * math.pi, _CONE_SAMPLES, endpoint=False)
+    rim = math.cos(half_angle) * center + math.sin(half_angle) * (
+        np.cos(azimuth)[:, np.newaxis] * first + np.sin(azimuth)[:, np.newaxis] * second
+    )
+    body = rim * semi
+    along_first, along_second, along_toward = geometry.to_view(body[:, 0], body[:, 1], body[:, 2])
+    sight = (
+        along_first[:, np.newaxis] * np.array(e1)
+        + along_second[:, np.newaxis] * np.array(e2)
+        + along_toward[:, np.newaxis] * np.array(toward)
+    )
+    if bool(np.any(sight[:, 2] <= 0.0)):
+        return WHOLE_GRID_PX
+    image_u = view.focal * sight[:, 0] / sight[:, 2] - view.axis_du
+    image_v = view.focal * sight[:, 1] / sight[:, 2] - view.axis_dv
+    reach = float(np.max(np.hypot(image_u, image_v)))
+    return min(reach * 1.001 + 1.0, WHOLE_GRID_PX)
 
 
 def perspective_outline_px(semi_axes_px: tuple[float, float, float], view: BodyView) -> float:
