@@ -699,7 +699,7 @@ def render_resolved(
     calibrated I/F does not depend on the exposure.  A longer exposure resolves the
     line without changing it.  A longer exposure clips the line when its brightest value
     falls below that fraction of the previous exposure's by more than the previous
-    exposure's count step, which a rounding of the line to whole counts can account for.
+    exposure's count step.  A rounding of the line to whole counts accounts for one step.
 
     Parameters:
         scene: A scene of :func:`build_scene`.

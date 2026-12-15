@@ -679,8 +679,8 @@ def _ap(ap_weighted: NDArrayFloatType, ap_weight: NDArrayFloatType) -> NDArrayFl
 def _covered_mean_tau(tau_start: NDArrayFloatType, tau_end: NDArrayFloatType) -> NDArrayFloatType:
     """The mean optical depth over the part of a linear cell where it is above zero.
 
-    The multiple-scattering term is read at this depth, so a cell that a ramp only partly
-    covers keeps the term of its covered part.
+    The multiple-scattering term is read at this depth.  A cell that a ramp only partly
+    covers then keeps the term of its covered part.
 
     Parameters:
         tau_start: The optical depth at the start of each cell.

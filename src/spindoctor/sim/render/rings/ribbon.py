@@ -64,7 +64,7 @@ _PARALLEL_EPS = 1.0e-12
 # A perspective ribbon's rays per pixel along each image axis.
 _SUBSAMPLES = 4
 # The candidate pixels that the fine pass of a perspective ribbon takes at a time.  Each
-# carries _SUBSAMPLES squared rays, so a batch holds about a million rays.
+# carries _SUBSAMPLES squared rays.  A batch holds about a million rays.
 _FINE_BATCH = 65536
 # The grid rows that the coarse test of a perspective ribbon takes at a time.
 _STRIP_ROWS = 128
@@ -88,9 +88,9 @@ class RibbonMaps:
 def ribbon_height_km(feature: RingFeatureEntry, ring_system: RingSystem) -> float:
     """The vertical extent of a feature that is drawn as a ribbon, in km.
 
-    Only a ringlet is drawn as a ribbon, and one that fills an arc is drawn as a plane, since
-    the ribbon has the same optical depth at every longitude.  A ribbon's height is its own
-    ``thickness_km``, or the ring system's when it sets none.
+    Only a ringlet is drawn as a ribbon.  A ringlet that fills an arc is drawn as a plane,
+    since the ribbon has the same optical depth at every longitude.  A ribbon's height is
+    its own ``thickness_km``, or the ring system's when it sets none.
 
     Parameters:
         feature: The ring feature.
@@ -417,9 +417,9 @@ def _perspective_ribbon(
     intensity = np.zeros(shape, dtype=np.float64)
     transmission = np.ones(shape, dtype=np.float64)
     mask = np.zeros(shape, dtype=np.bool_)
-    # The fine pass takes the candidate pixels a batch at a time, which bounds the rays held
-    # at once when the ribbon fills much of the frame.  A batch reads the multiple-scattering
-    # table at its own median viewing cosine.
+    # The fine pass takes the candidate pixels a batch at a time.  That bounds the rays held
+    # at once when the ribbon fills much of the frame.  Each batch reads the
+    # multiple-scattering table at its own median viewing cosine.
     for first in range(0, rows_hit.size, _FINE_BATCH):
         batch = slice(first, first + _FINE_BATCH)
         batch_rows, batch_cols = rows_hit[batch], cols_hit[batch]

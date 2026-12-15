@@ -1,8 +1,9 @@
 """The profile of a ring line across its width, measured in a frame.
 
 The edge-on tool measures the real frame and its rendered twin by the same code.  This
-module holds that code, which depends on neither OOPS nor the renderer: the statistics of
-one cross-line profile, the bins along a line, and the medians of the bins that count.
+module holds that code.  It does not depend on OOPS or on the renderer.  It holds the
+statistics of one cross-line profile, the bins along a line, and the medians of the bins
+that count.
 """
 
 from __future__ import annotations

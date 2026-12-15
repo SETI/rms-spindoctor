@@ -436,8 +436,8 @@ def _floored_projection(projection: RingProjection, inclination: float) -> RingP
         inclination: The sine of the least elevation the plane is drawn at.
 
     Returns:
-        The view itself where its opening angle is at least the elevation, and otherwise
-        the view at the elevation with the sign of the opening angle.
+        The view itself where its opening angle is at least the elevation.  Where it is
+        less, the view at the elevation with the sign of the opening angle.
     """
     b_obs = projection.opening_deg_obs
     if abs(math.sin(math.radians(b_obs))) >= inclination:

@@ -601,8 +601,8 @@ def test_a_perspective_ribbon_is_the_same_in_small_batches(
 ) -> None:
     """Taking the fine pass of the ribbon a few pixels at a time gives the same maps.
 
-    The multiple-scattering table is read at each batch's median viewing cosine, which is
-    close to one value at long range, and the maps agree to 1e-2.
+    The multiple-scattering table is read at each batch's median viewing cosine.  At long
+    range that cosine is close to one value, and the maps agree to 1e-2.
     """
     whole = _edge_on_maps_in_view(6.0, b_obs=0.0, distance=_LONG_RANGE)
     monkeypatch.setattr(ribbon_module, '_FINE_BATCH', 7)
@@ -856,7 +856,7 @@ def _gap_scene(
 def test_a_gap_clears_the_sheet_it_crosses_in_one_plane() -> None:
     """At an opening above the ribbon limit, a gap of equal depth leaves its pixels clear.
 
-    The sheet and the gap share the system's thickness, so they are one plane and the gap's
+    The sheet and the gap share the system's thickness.  They are one plane, and the gap's
     depth comes off the sheet's.  The pixels outside the gap keep the sheet's depth.
     """
     maps = _gap_scene(_ringlet(30.0, 20.0, 1.0), _gap(30.0, 8.0, 1.0), b_obs=30.0, thickness_km=2.0)
@@ -1661,10 +1661,10 @@ def test_a_ribbon_has_a_depth_where_the_system_has_a_range() -> None:
 
 
 def test_a_ribbon_thinner_than_its_height_along_the_line_of_sight_is_translucent() -> None:
-    """A ringlet 0.01 px wide and 6 px tall has a line of sight of 0.02 px, so it is clear.
+    """A ringlet 0.01 px wide and 6 px tall has a line of sight of 0.02 px and is clear.
 
-    The optical depth along it is the normal depth times 0.02 / 6, so a covered row
-    transmits 0.997 and the column's summed opacity is about 0.02 px.
+    The optical depth along it is the normal depth times 0.02 / 6.  A covered row
+    transmits 0.997, and the column's summed opacity is about 0.02 px.
     """
     maps = render_ring_mapping(
         (96, 96),

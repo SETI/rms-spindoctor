@@ -100,8 +100,8 @@ _FOOTPRINT_BATCH = 8192
 # integrated over together, and the pixels integrated at a time.
 _SHARE_SAMPLES = 8
 _SHARE_BATCH = 2048
-# The relative spread of the samples' weights below which they emit alike, and the pixel keeps
-# the shadow's own lit fraction.
+# The relative spread of the samples' weights below which they emit alike.  The pixel then
+# keeps the shadow's own lit fraction.
 _SHARE_VARIATION_MIN = 1.0e-3
 
 
