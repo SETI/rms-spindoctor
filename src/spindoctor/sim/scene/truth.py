@@ -459,8 +459,8 @@ class Expected:
                 )
             if entry.spurious is not None and technique == 'fused':
                 raise RuleError(
-                    'the fused entry sets spurious, which a fused result does not carry '
-                    '(set it on a technique)',
+                    'the fused entry cannot set spurious because a fused result has no such '
+                    'flag (set it on a technique)',
                     at=('techniques', technique, 'spurious'),
                     reads=('techniques',),
                 )

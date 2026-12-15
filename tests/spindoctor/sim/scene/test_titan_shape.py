@@ -1,7 +1,7 @@
 """A body that the navigator reads as TITAN may not be a polyhedral mesh.
 
-The navigator's haze model takes Titan's radius from oops, which holds ellipsoids alone.
-The check reads each body as the navigator is given it, so a ``nav_override`` that renames
+The navigator's haze model takes Titan's radius from oops. Oops holds ellipsoids alone.
+The check reads each body as the navigator is given it: a ``nav_override`` that renames
 a body or changes its shape counts.
 """
 

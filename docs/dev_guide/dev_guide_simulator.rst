@@ -16,10 +16,10 @@ single-variable sensitivity sweeps, and the sensitivity report
 (:doc:`/simulator_report/simulator_report`).
 
 Its results are reproducibility and self-consistency results, measured mostly on
-the Cassini NAC. On a simulated frame the production star model navigates the scene's stars, and the
+the Cassini NAC. On a simulated frame the production star model navigates the scene's stars. The
 production body, ring, and haze models navigate whatever the scene registers in oops.
-Simulated counterparts that share the renderer's geometry navigate the rest, which is
-the mesh bodies and a ring system that has no ring plane. A body shades as the
+Simulated counterparts that share the renderer's geometry navigate the rest: the mesh
+bodies and a ring system that has no ring plane. A body shades as the
 navigator's Lambert template does only when its scene states
 ``photometric_law: lambert``. The default law is lunar-Lambert, and below about 104
 degrees phase it differs from the template, so there a recovery also measures the
@@ -6750,10 +6750,10 @@ Which model navigates a simulated frame follows from what the scene states:
   center, and its sunward axis from oops, and masks the stars of the scene's catalog. A
   navigable body that is named ``TITAN`` after its ``nav_override`` and is a polyhedral mesh
   after that override is refused when the scene loads. The check reads the shape the
-  navigator is given, which a ``nav_override`` can change from the rendered shape, and it
-  skips a body marked ``navigable: false``.
+  navigator is given. A ``nav_override`` can change that shape from the rendered shape.
+  A body marked ``navigable: false`` is skipped.
 - A ring system whose ``planet`` is an ellipsoid body that the navigator is given (a body
-  marked ``navigable: false`` is not), which states its ``range_km``, and whose opening
+  marked ``navigable: false`` is not), that states its ``range_km``, and whose opening
   angle is not zero, holds a ring plane in oops. Its
   navigable features are published as the ring catalog of the planet, in km, and
   ``NavModelRings`` navigates them: it hides the ring edges behind the planet and in its

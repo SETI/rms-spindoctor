@@ -1175,7 +1175,7 @@ def _plant_meshes(
     Parameters:
         monkeypatch: The pytest fixture that restores the observation class.
         mesh_ranges_km: The scene range of each mesh body.
-        titan_scene_range_km: The scene range of Titan, which differs from its oops range.
+        titan_scene_range_km: The scene range of Titan, a different number from its oops range.
 
     Returns:
         The list that collects the subject range of every ``nearer_unregistered_bodies`` call.
