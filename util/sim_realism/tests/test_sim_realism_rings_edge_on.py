@@ -16,7 +16,6 @@ import util.sim_realism.sim_realism_rings_edge_on as edge_on
 from util.sim_realism.sim_realism_rings_edge_on import (
     F_RING_THICKNESS_KM,
     RealFrame,
-    _main_ring_extent_km,
     _px_on_main_rings,
     _px_outside_frame,
     build_scene,
@@ -30,6 +29,8 @@ from util.sim_realism.sim_realism_rings_edge_on_profile import (
     BinStats,
     LineGeometry,
     LineStats,
+    NoUsableProfileError,
+    main_ring_extent_km,
     measure_line,
     profile_stats,
     ring_feature_at,
@@ -237,14 +238,14 @@ def test_summarize_bins_keeps_a_radius_range() -> None:
 
 def test_summarize_bins_refuses_a_range_that_holds_no_bin() -> None:
     """A radius range that excludes every bin leaves nothing to take the medians of."""
-    with pytest.raises(ValueError, match='no bin of the line gave a usable profile'):
+    with pytest.raises(NoUsableProfileError, match='no bin of the line gave a usable profile'):
         summarize_bins([_bin(100000.0, 0.1)], radius_range_km=(1.0, 2.0))
 
 
 def test_summarize_bins_on_the_main_rings_leaves_out_the_planets_disc() -> None:
     """A bin at the scan's inner end, inside the planet, is not a ring profile."""
     summary = summarize_bins(
-        [_bin(60000.0, 0.9), _bin(100000.0, 0.1)], radius_range_km=_main_ring_extent_km()
+        [_bin(60000.0, 0.9), _bin(100000.0, 0.1)], radius_range_km=main_ring_extent_km()
     )
     assert summary.n_used == 1
     assert summary.peak == pytest.approx(0.1)
@@ -289,13 +290,13 @@ def test_summarize_bins_keeps_a_bin_with_zero_wing_noise() -> None:
 
 def test_summarize_bins_refuses_an_empty_line() -> None:
     """A line without a usable bin raises."""
-    with pytest.raises(ValueError, match='no bin of the line'):
+    with pytest.raises(NoUsableProfileError, match='no bin of the line'):
         summarize_bins([])
 
 
 def test_main_ring_extent_runs_from_the_c_ring_to_the_f_ring() -> None:
     """The main rings run from the C ring's inner edge to the F ring's outer edge."""
-    assert _main_ring_extent_km() == pytest.approx((74500.0, 140240.0))
+    assert main_ring_extent_km() == pytest.approx((74500.0, 140240.0))
 
 
 def test_px_outside_frame_measures_the_gap_to_the_frame() -> None:
@@ -635,6 +636,7 @@ def _quantizing_render(true_line: float, count_step_at_unit_exposure: float, cli
     """Return a stand-in for the renderer that quantizes and clips like the detector."""
 
     def render(scene: dict[str, Any]) -> tuple[NDArrayFloatType, dict[str, Any]]:
+        """Return the quantized and clipped image of the scene, and no metadata."""
         step = count_step_at_unit_exposure / float(scene['exposure_sec'])
         image = true_line * np.linspace(0.5, 1.0, 256).reshape(16, 16)
         image = np.rint(image / step) * step
@@ -679,3 +681,9 @@ def test_render_resolved_steps_down_from_a_clipped_exposure(
     monkeypatch.setattr(edge_on, 'render_scene', _quantizing_render(0.5, 1e-6, 100.0))
     _image, scale = render_resolved({'exposure_sec': 1.0})
     assert scale == 64.0
+
+
+def test_a_bin_of_unknown_radius_is_removed_by_the_radius_range() -> None:
+    """A bin whose radius is NaN lies in no radius range, so the range leaves none."""
+    with pytest.raises(NoUsableProfileError, match='no bin of the line'):
+        summarize_bins([_bin(math.nan, 0.9)], radius_range_km=main_ring_extent_km())

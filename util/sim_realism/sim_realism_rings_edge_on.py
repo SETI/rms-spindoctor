@@ -83,7 +83,9 @@ from util.sim_realism.sim_realism_rings_edge_on_profile import (
     WING_PX,
     LineGeometry,
     LineSummary,
+    NoUsableProfileError,
     chord,
+    main_ring_extent_km,
     measure_line,
     summarize_bins,
 )
@@ -97,9 +99,16 @@ from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'FRAME_IDS',
+    'F_RING_THICKNESS_KM',
+    'RealFrame',
+    'build_scene',
+    'measure_frame',
     'pinhole_uv',
+    'read_real_frame',
     'render_resolved',
+    'scene_line',
     'scene_sun',
+    'summarize_real_frame',
 ]
 
 # The six frames measured first, the observer within 0.006 degrees of the ring plane.
@@ -248,17 +257,9 @@ def _px_outside_frame(branches: list[NDArrayFloatType], shape: tuple[int, int]) 
     return best
 
 
-def _main_ring_extent_km() -> tuple[float, float]:
-    """Return the smallest inner and the largest outer edge radius of :data:`RING_CATALOG`."""
-    return (
-        min(center - width / 2 for center, width, _ in RING_CATALOG.values()),
-        max(center + width / 2 for center, width, _ in RING_CATALOG.values()),
-    )
-
-
 def _px_on_main_rings(s_range: tuple[float, float], radius_of_s: Callable[[float], float]) -> int:
     """Count the whole along-line coordinates whose radius lies in the main rings."""
-    low, high = _main_ring_extent_km()
+    low, high = main_ring_extent_km()
     return sum(
         1
         for s in range(int(s_range[0]), int(s_range[1]) + 1)
@@ -327,6 +328,8 @@ def read_real_frame(frame_id: str) -> RealFrame:
         The frame and its geometry.
 
     Raises:
+        FileNotFoundError: When the frame's calibrated image is not in the holdings.
+        KeyError: When ``PDS3_HOLDINGS_DIR`` is not set.
         RuntimeError: When fewer than two points of the predicted line fall in the frame, or
             when the line crosses fewer than :data:`MIN_BIN_WIDTH_PX` pixels of the main
             rings.  The message gives the reason.
@@ -396,11 +399,12 @@ def read_real_frame(frame_id: str) -> RealFrame:
     s_range = chord(center, unit_dir, (nv, nu))
 
     def radius_of_s(s: float) -> float:
+        """Return the ring radius at an along-line coordinate, or NaN outside the line."""
         if not along[0] <= s <= along[-1]:
             return math.nan
         return float(np.interp(s, along, radii))
 
-    ring_low, ring_high = _main_ring_extent_km()
+    ring_low, ring_high = main_ring_extent_km()
     on_rings = _px_on_main_rings(s_range, radius_of_s)
     if on_rings < MIN_BIN_WIDTH_PX:
         raise RuntimeError(
@@ -632,6 +636,7 @@ def scene_line(scene: dict[str, Any], *, ansa_side: float = 0.0) -> LineGeometry
     )
 
     def radius_of_s(s: float) -> float:
+        """Return the ring radius at an along-line coordinate."""
         radius, _lam, _x, _y = ring_plane_from_sky(
             np.asarray(s * direction[1]), np.asarray(s * direction[0]), projection=view
         )
@@ -741,12 +746,12 @@ def summarize_real_frame(frame: RealFrame) -> LineSummary:
         The summary.
 
     Raises:
-        ValueError: When no bin on the main rings gives a usable profile.
+        NoUsableProfileError: When no bin on the main rings gives a usable profile.
     """
     return summarize_bins(
         measure_line(frame.image, frame.line),
         min_snr=MIN_SNR,
-        radius_range_km=_main_ring_extent_km(),
+        radius_range_km=main_ring_extent_km(),
     )
 
 
@@ -768,16 +773,16 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
     sim: LineSummary | None = None
     try:
         real = summarize_real_frame(frame)
-    except ValueError:
+    except NoUsableProfileError:
         pass
     scene = build_scene(frame)
     image, exposure_scale = render_resolved(scene, scene_line(scene, ansa_side=frame.ansa_side))
+    sim_bins = measure_line(np.asarray(image, float), scene_line(scene, ansa_side=frame.ansa_side))
     try:
         sim = summarize_bins(
-            measure_line(np.asarray(image, float), scene_line(scene, ansa_side=frame.ansa_side)),
-            radius_range_km=None if real is None else real.radius_range_km,
+            sim_bins, radius_range_km=None if real is None else real.radius_range_km
         )
-    except ValueError:
+    except NoUsableProfileError:
         pass
     status = 'measured'
     if real is None and sim is None:

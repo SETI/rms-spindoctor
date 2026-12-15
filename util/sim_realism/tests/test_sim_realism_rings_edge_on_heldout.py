@@ -62,6 +62,11 @@ def _row(
 def _candidate(
     clock: int, *, phase: float = 100.0, obs: float = 0.01, sun: float = -20.0
 ) -> Candidate:
+    """Return a candidate at this clock count.
+
+    The defaults are a phase angle of 100, an observer elevation of 0.01, and a Sun elevation
+    of -20, all in degrees.
+    """
     return Candidate(
         frame_id=f'N{clock}_1',
         volume='COISS_2001',
@@ -128,6 +133,7 @@ def test_sequences_split_at_a_gap() -> None:
 
 
 def _id(clock: int) -> str:
+    """Return the image ID of the frame with this clock count."""
     return f'N{clock}_1'
 
 
@@ -140,12 +146,14 @@ def _refuse(*frame_ids: str) -> Callable[[str], str | None]:
     """Return a check that refuses the given frames with a reason."""
 
     def check(frame_id: str) -> str | None:
+        """Return the reason for a refused frame, or None for any other."""
         return 'the line is outside the frame' if frame_id in frame_ids else None
 
     return check
 
 
 def _clocks(frames: list[Candidate]) -> list[int]:
+    """Return the clock count of each frame."""
     return [c.clock for c in frames]
 
 
@@ -231,6 +239,7 @@ def test_held_out_gives_the_reason_for_a_frame_that_spreads_less() -> None:
 
 
 def _entry(z: float, peak: float) -> dict[str, Any]:
+    """Return a frame's record entry with these simulated-to-real ratios."""
     return {'sim_over_real': {'z_km': z, 'peak': peak}}
 
 
@@ -252,6 +261,7 @@ def test_band_of_no_measured_frame_has_no_range() -> None:
 
 
 def _record() -> dict[str, Any]:
+    """Return a record with one held-out frame, one of the six frames, and the band of the first."""
     geometry = {'phase_deg': 112.8, 'obs_elev_deg': 0.005, 'sun_elev_deg': -18.7}
     held = {'H1': {'geometry': geometry, **_entry(0.1, 0.4)}}
     six = {'S1': {'geometry': geometry, **_entry(0.5, 0.4)}}

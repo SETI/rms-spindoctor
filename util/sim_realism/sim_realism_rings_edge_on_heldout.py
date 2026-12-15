@@ -48,6 +48,10 @@ from pathlib import Path
 from typing import Any
 
 from filecache import FCPath
+from util.sim_realism.sim_realism_rings_edge_on_profile import (
+    NoUsableProfileError,
+    main_ring_extent_km,
+)
 
 __all__ = [
     'Candidate',
@@ -69,7 +73,7 @@ MAX_ELEVATION_DEG = 0.1
 # The radii, in km, that the edge-on ring radii of a frame must overlap: the inner edge of the
 # C ring and the F ring's core, from RING_CATALOG of the edge-on tool.  A frame that looks at
 # the ring plane far from the main rings lacks a line to measure.
-MAIN_RING_KM = (74500.0, 140240.0)
+MAIN_RING_KM = main_ring_extent_km()
 # Frames whose clock counts differ by less than this many seconds belong to one sequence.
 SEQUENCE_GAP_S = 3600
 # The number of held-out frames to choose.
@@ -188,6 +192,7 @@ def parse_table(volume: str, label: str, table: str, excluded: Sequence[str]) ->
     for line in table.splitlines():
 
         def field(name: str, row: str = line) -> str:
+            """Return the text of one column of the table row."""
             start, width = layout[name]
             return row[start : start + width]
 
@@ -395,6 +400,7 @@ def ratio_tables(record: dict[str, Any]) -> str:
     band = record['band']
 
     def row(frame_id: str, entry: dict[str, Any]) -> str:
+        """Return the table row of one frame."""
         geometry, ratio = entry.get('geometry'), entry['sim_over_real']
         if geometry is None:
             columns = [f'``{frame_id}``', 'not read', 'not read', 'not measured', 'not measured']
@@ -443,7 +449,7 @@ def main() -> None:
         """
         try:
             summarize_real_frame(read_real_frame(frame_id))
-        except (FileNotFoundError, RuntimeError, ValueError) as error:
+        except (FileNotFoundError, RuntimeError, NoUsableProfileError) as error:
             return str(error)
         return None
 

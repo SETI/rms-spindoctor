@@ -28,7 +28,9 @@ __all__ = [
     'LineGeometry',
     'LineStats',
     'LineSummary',
+    'NoUsableProfileError',
     'chord',
+    'main_ring_extent_km',
     'measure_line',
     'profile_stats',
     'ring_feature_at',
@@ -289,6 +291,18 @@ def measure_line(image: NDArrayFloatType, geometry: LineGeometry) -> list[BinSta
     return bins
 
 
+class NoUsableProfileError(ValueError):
+    """No bin of a line gave a usable profile."""
+
+
+def main_ring_extent_km() -> tuple[float, float]:
+    """Return the smallest inner and the largest outer edge radius of :data:`RING_CATALOG`."""
+    return (
+        min(center - width / 2 for center, width, _ in RING_CATALOG.values()),
+        max(center + width / 2 for center, width, _ in RING_CATALOG.values()),
+    )
+
+
 def summarize_bins(
     bins: list[BinStats],
     *,
@@ -304,11 +318,11 @@ def summarize_bins(
         radius_range_km: When given, keep only the bins inside this radius range.
 
     Returns:
-        The summary.  Its medians are NaN-aware.  A bin whose radius is unknown stays in
-        the medians unless ``min_snr`` is given.
+        The summary.  Its medians are NaN-aware.  A bin whose radius is unknown is removed
+        when ``min_snr`` or ``radius_range_km`` is given and stays in the medians otherwise.
 
     Raises:
-        ValueError: When no bin is left.
+        NoUsableProfileError: When no bin is left.
     """
     used = bins
     if min_snr is not None:
@@ -322,9 +336,10 @@ def summarize_bins(
     if radius_range_km is not None:
         used = [b for b in used if radius_range_km[0] <= b.radius_km <= radius_range_km[1]]
     if not used:
-        raise ValueError('no bin of the line gave a usable profile')
+        raise NoUsableProfileError('no bin of the line gave a usable profile')
 
     def median(values: list[float]) -> float:
+        """Return the NaN-aware median."""
         return float(np.nanmedian(values))
 
     radii = [b.radius_km for b in used if math.isfinite(b.radius_km)]
