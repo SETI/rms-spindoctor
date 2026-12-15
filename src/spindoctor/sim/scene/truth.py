@@ -23,6 +23,7 @@ from pydantic import AfterValidator
 
 from spindoctor.schema import (
     SCHEMA_CONFIG,
+    Bool,
     Float,
     Int,
     NonNeg,
@@ -301,6 +302,7 @@ class ExpectedTechnique:
             for a known reason.
         outliers: The measured draws left out of ``tolerance`` or ``known_error``, each
             held to a band of its own.
+        spurious: Whether the technique flags its known wrong answer spurious.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -331,6 +333,13 @@ class ExpectedTechnique:
         'and each outlier draw is held to its own band, so a fix shows as a change. It '
         'needs a ``tolerance`` or a ``known_error``.',
         when_absent='every measured draw sets the band',
+    )
+    spurious: Bool | None = optional(
+        'test',
+        'Whether the technique flags its answer spurious, for a technique whose known wrong '
+        'answer the navigator refuses. It needs a ``known_error``, and the check then '
+        'asserts the flag where it otherwise asserts that the answer is unflagged.',
+        when_absent='the answer is unflagged',
     )
 
 
@@ -427,7 +436,8 @@ class Expected:
             RuleError: If a ``failed`` or ``conflicted`` status or tier lacks its
                 partner, the known-error check lacks its error, its tolerance, or a
                 ``success`` status, a technique declares both a ``tolerance`` and a
-                ``known_error``, a ``sigma_band`` sits under a key other than
+                ``known_error``, a technique sets ``spurious`` without a ``known_error``,
+                a ``sigma_band`` sits under a key other than
                 ``fused``, a technique lists outlier draws without a ``tolerance`` or a
                 ``known_error``, or the block mixes a threshold-adjacent check with a
                 pinned outcome or lacks both.
@@ -438,6 +448,12 @@ class Expected:
                     f'technique {technique!r} lists outlier draws without a tolerance or '
                     'known_error measured over the other draws',
                     at=('techniques', technique, 'outliers'),
+                    reads=('techniques',),
+                )
+            if entry.spurious is not None and entry.known_error is None:
+                raise RuleError(
+                    f'technique {technique!r} sets spurious without a known_error',
+                    at=('techniques', technique, 'spurious'),
                     reads=('techniques',),
                 )
             if entry.tolerance is not None and entry.known_error is not None:

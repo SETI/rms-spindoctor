@@ -293,6 +293,26 @@ def load_outlier_draws(root: Path) -> dict[tuple[str, str], tuple[OutlierDraw, .
     return outliers
 
 
+def load_flagged_spurious(root: Path) -> frozenset[tuple[str, str]]:
+    """Gather the technique rows that the scenes under ``root`` mark ``spurious``.
+
+    Parameters:
+        root: The directory that holds the scene files.
+
+    Returns:
+        The ``(scene name, technique)`` keys of the rows whose known wrong answer the
+        navigator flags spurious.
+    """
+    flagged: set[tuple[str, str]] = set()
+    for path in iter_scene_paths(root):
+        scene = load_sim_scene(path)
+        expected = scene.get('expected') or {}
+        for technique, entry in (expected.get('techniques') or {}).items():
+            if entry.get('spurious'):
+                flagged.add((scene['scene_name'], FUSED if technique == 'fused' else technique))
+    return frozenset(flagged)
+
+
 # Columns of a ``tolerance``: the error on the committed seed, the worst error over the
 # seeds, the spread over the seeds, and the margin, all in pixels; the tolerance is worst
 # plus margin.  Columns of a ``known_error``: the smallest and largest error over the
@@ -311,6 +331,11 @@ TRUTH_TOLERANCES, KNOWN_ERRORS, SIGMA_BANDS, _RANK1_BANDS = load_truth_tables(
     Path(__file__).parent / 'sim_scenes'
 )
 RANK1_NORMAL_ERROR: KnownErrorBand = _RANK1_BANDS['planted_rank1_ring_flat']
+# FLAGGED_SPURIOUS holds the technique rows whose known wrong answer the navigator flags
+# spurious, so that the check asserts the flag in place of its absence.
+FLAGGED_SPURIOUS: frozenset[tuple[str, str]] = load_flagged_spurious(
+    Path(__file__).parent / 'sim_scenes'
+)
 # OUTLIER_DRAWS holds each row's named outlier draws.  The row's tolerance or band was
 # measured over the other draws; each outlier draw has a band of its own, with the columns
 # of a ``known_error`` measured on that one draw.

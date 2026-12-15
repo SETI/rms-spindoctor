@@ -46,6 +46,7 @@ from tests.integration.sim_expected import (
     navigate_scene,
 )
 from tests.integration.sim_truth import (
+    FLAGGED_SPURIOUS,
     FUSED,
     KNOWN_ERRORS,
     OUTLIER_DRAWS,
@@ -173,16 +174,19 @@ def assert_expected_outcome(scene: dict[str, Any], result: NavResult) -> None:
 def _assert_technique_matches_truth(
     scene: dict[str, Any], result: NavResult, technique: str
 ) -> None:
-    """Assert one technique's answer stays unflagged and passes its truth check."""
+    """Assert one technique's answer passes its truth check and carries its row's flag."""
     name = scene['scene_name']
     matches = [t for t in result.per_technique if t.technique_name == technique]
     assert matches, f'{name}: {technique} produced no technique result'
-    assert not matches[0].spurious, f'{name}: {technique} is flagged spurious'
+    if (name, technique) in FLAGGED_SPURIOUS:
+        assert matches[0].spurious, f'{name}: {technique} is not flagged spurious'
+    else:
+        assert not matches[0].spurious, f'{name}: {technique} is flagged spurious'
     assert_matches_truth(matches[0].offset_px, scene, technique)
 
 
 def assert_technique_in_band(scene: dict[str, Any], result: NavResult, technique: str) -> None:
-    """Assert one technique's known wrong answer stays unflagged and inside its band."""
+    """Assert one technique's known wrong answer stays in its band with its row's flag."""
     _assert_technique_matches_truth(scene, result, technique)
 
 
@@ -212,8 +216,10 @@ def outlier_draw_ids(cases: list[tuple[str, str, OutlierDraw]]) -> list[str]:
 def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: OutlierDraw) -> None:
     """Navigate one named outlier draw and assert its answer keeps the band recorded for it.
 
-    A single technique's answer must also stay unflagged, as on the scene's own draw.  A
-    scene with a ``max_success_error_px`` limit holds the draw's fused answer to it.
+    A draw's result holds the scene's expected status and confidence tier, since the
+    scene's measured outcome is the same on every draw.  A single technique's answer must
+    also stay unflagged, as on the scene's own draw.  A scene with a
+    ``max_success_error_px`` limit holds the draw's fused answer to it.
 
     Parameters:
         scene: The validated scene mapping.
@@ -222,9 +228,7 @@ def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: Ou
     """
     result = navigate_scene(outlier.draw(scene))
     expected = expected_from_scene(scene)
-    if expected is not None and expected.max_success_error_px is not None:
-        # A scene on the conflict threshold holds every draw's fused answer to the
-        # limit: conflicted is valid, and a success must land within it.
+    if expected is not None:
         planted = (float(scene.get('offset_v', 0.0)), float(scene.get('offset_u', 0.0)))
         assert_result_matches_expected(
             scene_name=f'{scene["scene_name"]} ({outlier.label})',
