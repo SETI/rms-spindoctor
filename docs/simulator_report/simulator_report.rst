@@ -1600,12 +1600,11 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
   0.95 on 7 of 18 predicted stars real and 9 of 14 simulated, but there the
   simulated inliers sit farther from their predictions (0.83 px against
   0.39 px).
-- The Cassini ring pair separates on residual texture: ``RingEdgeNav``
-  reports 0.71 on the real frame versus 0.94 on its matched render.
-  The real frame's ring structure the renderer does not model leaves a
-  ~28 px mean per-edge DT residual (the matched render fits to ~1.3 px),
-  and the ring-vocabulary calibration prices that residual, so the sim
-  errs optimistic on ring-scene sharpness.
+- The Cassini ring pair agrees on residual size.  ``RingEdgeNav`` reports 0.71
+  on the real frame and 0.75 on its matched render.  Both fits leave a large
+  mean per-edge DT residual, ~28 px real and ~25 px simulated, so the render
+  reproduces the poor fit of this frame.  The simulated fit uses six edges and
+  the real one uses three, so the two residuals come from different edge sets.
 - Both limb pairs succeed on both sides, and on both the simulated fit is
   the tighter.  On the NAC pair (0.67 real vs 0.80 sim) the DT RMS is 0.48
   px simulated against 0.97 px real, and the simulated fit stops at its
@@ -2463,8 +2462,9 @@ swept across the dense sub-pixel set and the wide range described under
      - 0.994
 
 The wide sweep gives a median of 0.050 px for the disc (0.047 to 0.062 px), 0.009 px
-for the blob (0.006 to 0.010 px), 0.27 px for the ring edge (0.05 to 5.6 px, with the
-fit failing at offsets of 31 px and more), 0.36 px for the limb (0.28 to 0.47 px),
+for the blob (0.006 to 0.010 px), 0.17 px for the ring edge over its seven successful
+steps (0.05 to 0.45 px; the fit fails at offsets of 31 px and more),
+0.36 px for the limb (0.28 to 0.47 px),
 and 0.98 px for the haze symmetry fit (0.93 to 1.02 px).
 The limb sweep's body shades with the lunar-Lambert law, which the
 navigator's Lambert template does not match (see the invariant table above).
@@ -2511,7 +2511,9 @@ The wide-range sweep confirms each technique recovers across the navigable range
 The disc, limb, and star recover with the same accuracy out to their ceilings
 (~48, ~40, ~20 px). The ring edge recovers out to a ceiling of ~24 px and fails at every
 planted offset of 31 px and more. Inside that ceiling its error is not flat: it ranges from
-0.05 px to as much as 5.6 px. The haze symmetry fit holds its 1.0 px recovery error
+0.05 px to 0.45 px. The failed step at 31.6 px keeps a 5.6 px error in the pinned
+technique's offset, with zero fused confidence, and is not a recovery. The haze
+symmetry fit holds its 1.0 px recovery error
 flat out to a planted 45 px -- the extended-FOV search margin, not a limit of the
 method: the mirror-correlation scan searches the whole margin and the arc fit
 recenters once, so nothing degrades across the range. The **blob now holds across the navigable
