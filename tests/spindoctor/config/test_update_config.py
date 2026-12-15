@@ -78,6 +78,25 @@ def test_a_nested_mapping_given_as_a_list_is_refused_before_a_later_layer_merges
         load_nav_config(overrides=overrides)
 
 
+def test_a_scalar_for_a_gain_table_that_allows_one_is_accepted() -> None:
+    """A min_detectable_dn entry is one DN or a table by gain state, so a scalar parses."""
+    nac: dict[str, object] = {'star_photometry': {'min_detectable_dn': {'FULL': 10.0}}}
+    overrides = [Layer({'instruments': {'cassini_iss': {'nac': nac}}}, label='user')]
+    config = load_nav_config(overrides=overrides)
+    block = config.camera_block('cassini_iss', 'nac')
+    assert block.star_photometry is not None
+    assert block.star_photometry.min_detectable_dn['FULL'] == 10.0
+
+
+def test_a_pair_for_a_margin_that_allows_one_is_accepted() -> None:
+    """An extfov_margin_vu is a pair or a table by image height, so a pair parses."""
+    nac: dict[str, object] = {'extfov_margin_vu': [100, 100]}
+    overrides = [Layer({'instruments': {'cassini_iss': {'nac': nac}}}, label='user')]
+    config = load_nav_config(overrides=overrides)
+    block = config.camera_block('cassini_iss', 'nac')
+    assert tuple(block.extfov_margin_vu) == (100, 100)
+
+
 def test_a_section_at_its_ungrouped_path_is_refused(tmp_path: Path) -> None:
     """A section belongs under its group, so the same section at the top is unknown."""
     user_path = tmp_path / 'user_config.yaml'

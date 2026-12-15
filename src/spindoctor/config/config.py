@@ -20,6 +20,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import typing
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -90,31 +91,88 @@ def _configure_techniques(nav_config: NavConfig) -> None:
         technique.tuning = block.technique_tuning()
 
 
-def _replaced_sections(
-    packaged: Mapping[Any, Any], override: Mapping[Any, Any], label: str, prefix: str
-) -> list[Issue]:
-    """Return an issue for each key of an override that replaces a packaged mapping.
+def _child_type(node: Any, key: str) -> Any:
+    """Return the schema type that a mapping of type ``node`` gives to ``key``, or ``None``.
 
-    The search descends into each key that both give as a mapping. A mapping at any depth
-    is protected.
+    A node that is a dataclass gives the type of its field named ``key``.  A node that is
+    a ``dict`` type gives its value type.  Any other node, such as a union or a sequence,
+    gives ``None``.
+
+    Parameters:
+        node: A schema type.
+        key: A key of the configuration at that node.
+
+    Returns:
+        The type of the value at ``key``, or ``None`` if the schema does not say.
+    """
+    node = _bare_type(node)
+    if dataclasses.is_dataclass(node) and isinstance(node, type):
+        hints = typing.get_type_hints(node, include_extras=True)
+        return hints.get(key)
+    if typing.get_origin(node) is dict:
+        return typing.get_args(node)[1]
+    return None
+
+
+def _bare_type(node: Any) -> Any:
+    """Return ``node`` without its ``Annotated`` wrapper.
+
+    Parameters:
+        node: A schema type.
+
+    Returns:
+        The type that ``node`` annotates, or ``node`` itself.
+    """
+    while typing.get_origin(node) is typing.Annotated:
+        node = typing.get_args(node)[0]
+    return node
+
+
+def _requires_mapping(node: Any) -> bool:
+    """Tell whether the schema type ``node`` accepts a mapping and nothing else.
+
+    Parameters:
+        node: A schema type.
+
+    Returns:
+        True for a dataclass or a ``dict`` type, False for a union, a sequence, a scalar,
+        or ``None``.
+    """
+    node = _bare_type(node)
+    is_dataclass = dataclasses.is_dataclass(node) and isinstance(node, type)
+    return is_dataclass or typing.get_origin(node) is dict
+
+
+def _replaced_sections(
+    packaged: Mapping[Any, Any], override: Mapping[Any, Any], schema: Any, label: str, prefix: str
+) -> list[Issue]:
+    """Return an issue for each key of an override that replaces a mapping with a non-mapping.
+
+    The search descends into each key that both give as a mapping.  Only a node whose
+    schema type accepts a mapping and nothing else is protected: a field typed as a union
+    with a scalar or a sequence, such as a margin given as a pair or as a table, accepts
+    the non-mapping and is left to the parse.
 
     Parameters:
         packaged: The packaged mapping at this level, merged.
         override: The override's mapping at the same level.
+        schema: The schema type of this level.
         label: The override's label.
         prefix: The dotted key path of this level, ending in a dot; empty at the top.
 
     Returns:
-        One issue for each key that the packaged mapping gives as a mapping and the
-        override gives as anything else but a null.
+        One issue for each key that the packaged mapping gives as a mapping, that the
+        schema requires as a mapping, and that the override gives as anything else but a
+        null.
     """
     issues: list[Issue] = []
     for key, value in override.items():
         packaged_value = packaged.get(key)
-        if value is None or not isinstance(packaged_value, dict):
+        child = _child_type(schema, key)
+        if value is None or not isinstance(packaged_value, dict) or not _requires_mapping(child):
             continue
         if isinstance(value, Mapping):
-            issues += _replaced_sections(packaged_value, value, label, f'{prefix}{key}.')
+            issues += _replaced_sections(packaged_value, value, child, label, f'{prefix}{key}.')
         else:
             issues.append(
                 Issue(
@@ -127,26 +185,26 @@ def _replaced_sections(
     return issues
 
 
-def _refuse_replaced_sections(packaged: Mapping[Any, Any], layer: Layer) -> None:
+def _refuse_replaced_sections(packaged: Mapping[Any, Any], layer: Layer, schema: Any) -> None:
     """Refuse an override that gives a mapping of the packaged configuration as anything else.
 
-    A group, a section of a group, and any mapping nested in a section all count, at any
-    depth: the packaged configuration gives each as a mapping.  The merge would let a
-    scalar or a list replace one whole, which would leave a camera section to be refused as
-    an unknown key rather than as a value of the wrong type, and would let a later layer
-    merge over the replacement and drop the packaged entries.  A key that the packaged
-    configuration gives as a list or a scalar is not checked here.  A null is left to the
-    merge, which refuses every null.
+    A group, a section of a group, and any nested mapping that the schema requires all
+    count, at any depth.  The merge would let a scalar or a list replace one whole, which
+    would leave a camera section to be refused as an unknown key rather than as a value of
+    the wrong type, and would let a later layer merge over the replacement and drop the
+    packaged entries.  A key that the schema allows as a scalar or a sequence as well is
+    not checked here.  A null is left to the merge, which refuses every null.
 
     Parameters:
         packaged: The packaged configuration, merged.
         layer: An override to be merged over it.
+        schema: The type that the configuration is parsed into.
 
     Raises:
         SchemaError: If the override gives a mapping as something else, with one line for
             each, which gives the override's label and the key path.
     """
-    issues = _replaced_sections(packaged, layer.data, layer.label, '')
+    issues = _replaced_sections(packaged, layer.data, schema, layer.label, '')
     if issues:
         raise SchemaError(issues)
 
@@ -185,12 +243,13 @@ def load_nav_config(
     packaged = [read_layer(path) for path in sorted(_PACKAGED_CONFIG_DIR.glob('*.yaml'))]
     layers = [*(read_layer(Path(path), label=str(path)) for path in paths), *overrides]
     base = merge(packaged, nulls=NullPolicy.REFUSE)
-    for layer in layers:
-        _refuse_replaced_sections(base.data, layer)
-    merged = merge([*packaged, *layers], nulls=NullPolicy.REFUSE)
     known_cameras = frozenset(
         name for name, _ in camera_sections(base.data.get('instruments', {}), known=frozenset())
     )
+    base_type = _nav_config_type(base.data, known_cameras)
+    for layer in layers:
+        _refuse_replaced_sections(base.data, layer, base_type)
+    merged = merge([*packaged, *layers], nulls=NullPolicy.REFUSE)
     nav_config_type = _nav_config_type(merged.data, known_cameras)
     source = layers[-1].label if layers else _PACKAGED_LABEL
     return parse(nav_config_type, merged.data, source=source, origins=merged.origins)
