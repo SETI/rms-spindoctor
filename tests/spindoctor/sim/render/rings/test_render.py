@@ -1814,7 +1814,7 @@ def test_a_ringlet_with_structure_or_a_gap_is_not_drawn_as_a_ribbon(
 ) -> None:
     """A ringlet whose clumps, modulation, or gap a ribbon cannot draw stays a plane."""
     drawn: list[object] = []
-    original = render_module.feature_ribbon
+    original = ribbon_module.feature_ribbon
 
     def spy(*args: Any, **kwargs: Any) -> Any:
         """Record the call, then draw the ribbon."""
