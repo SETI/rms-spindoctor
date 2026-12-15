@@ -11,7 +11,7 @@ sweep_name: ring_orbit_error
 # the error bar the navigator is entitled to (see the scene's own note).
 base_scene: ring_system/orbit_error_ringlet.yaml
 parameters:
+  - ring_system.features.0.orbit_error.delta_a_km
   - ring_system.features.1.orbit_error.delta_a_km
-  - ring_system.features.2.orbit_error.delta_a_km
-values: [0.0, 650.0, 1300.0, 2600.0, 3900.0, 5200.0]
+values: [0.0, 10.0, 20.0, 40.0, 60.0, 80.0]
 technique: RingEdgeNav

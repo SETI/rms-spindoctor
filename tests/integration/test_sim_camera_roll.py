@@ -1,8 +1,9 @@
 """Guard scenes that plant a camera roll and fit it, one scene per kind of content.
 
 Each scene in ``sim_scenes/camera_roll/`` turns the camera about its boresight by a
-degree or so and asks the navigator to fit that roll.  The content sits 300 px or more
-from the boresight, so an offset stated about any other point misses by several pixels.
+tenth of a degree to a degree and asks the navigator to fit that roll.  The content sits
+300 px or more from the boresight, so an offset stated about any other point misses by
+several pixels.
 One scene each covers a lit limb and a terminator, a ring with edges in two
 directions, a body disc, a body with only a blob, a sparse star field, and stars with a
 small body whose technique does not measure the roll.  Each technique's answer is

@@ -1,8 +1,8 @@
 schema_version: 2
 scene_name: orbit_error_ringlet
 instrument: coiss_nac
-size_v: 220
-size_u: 220
+size_v: 512
+size_u: 512
 random_seed: 15
 exposure_sec: 0.38
 # The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
@@ -11,92 +11,68 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# The planted-ephemeris-error axis on a whole-system face-on frame at 1,300 km/px (range
-# 216,666,667 km), centered, with Saturn 46.4 px in equatorial radius at the center.  The B
-# ring, from 91,980 to 117,569 km (70.7 to 90.4 px), and the A ring, from 122,050 to 136,770 km
-# (93.9 to 105.2 px), are the navigable ringlets.  Each rendered orbit is displaced 3,250 km
-# (2.5 px) outward of the catalog orbit the navigator predicts from (delta_a_km, a truth key).
-# The declared sigma_a_km is the same 3,250 km.  The C ring is drawn at its real radii and is
-# not navigable.  The planted error is far larger than any catalog uncertainty.  Those stay
-# under about 10 km.
-# A uniform radial misplacement is not exactly a translation.  The correlation of a
-# closed annulus locks onto a translation and absorbs the ephemeris error into the recovered
-# offset instead of the residuals.  RingAnnulusNav answers 2.8 px from the planted offset on
-# this frame, at a reported sigma of 3.5 px.  Both ring techniques consume the declared
-# sigma_a error bar.  The declared radial uncertainty is added to each technique's reported
-# covariance through the translation such a displacement is absorbed into: RingEdgeNav from
-# its fit vertices, RingAnnulusNav from the same edge normals painted into its composite
-# template.  On a CLOSED ringlet the linearized absorption is near zero for both.  A uniform
-# radial error dilates a full ring rather than translating it.  The nonlinear acquisition can
-# lock onto a translation anyway.  The term is therefore reported isotropically.
-# The hazard is read on the ring technique's own result.  The fused answer cannot show it in
-# any physical frame.  A single closed ringlet has two edges.  The annulus reliability of two
-# edges (0.28) is below the reliability threshold (0.30).  A lone ringlet does not reach a
-# technique.  Two ringlets reach the threshold.  Saturn's limb is in every frame that holds a closed
-# ring, since the planet sits at the ring center.  The orbit error does not move the limb.
-# The body techniques join the fused answer and anchor it.  The scene tests that the annulus answer is
-# flagged spurious with its error bar.  The absorbed error is then not fused as a confident
-# translation.
+# The planted-ephemeris-error axis on the frame of planted_offset_ring: the outer A ring at 20
+# km/px (range 3,333,304 km), a 512 px frame centered on the ansa of the Encke gap, at a ring
+# opening of 15 deg with the Sun behind the camera.  The A ring's outer edge and the Encke
+# gap, whose edges are 16 px apart, are the navigable features.  Each rendered orbit is
+# displaced 60 km (3 px) outward of the catalog orbit that the navigator predicts from
+# (delta_a_km, a truth key).  The declared sigma_a_km is the same 60 km.  The planted error is
+# far larger than any catalog uncertainty.  Those stay under about 10 km.  Saturn is at the
+# ring center and 3,013 px in equatorial radius.  Its limb lies outside the frame.
+# At the ansa a radial displacement of the edges is nearly a translation along the line of
+# nodes.  The ring-edge fit therefore locks onto a translation and absorbs the ephemeris error
+# into the recovered offset instead of the residuals.  The hazard is read on the ring technique's
+# own result.  RingEdgeNav answers about 3 px from the planted offset.  The scene tests
+# that the fused answer carries an error bar that covers this error.  The absorbed error is
+# then not reported as a confident translation.
 bodies:
 - name: SATURN
-  center_v: 110.0
-  center_u: 110.0
-  semi_a_px: 41.818
-  semi_b_px: 46.36
-  semi_c_px: 46.36
-  sub_observer_lat_deg: 90.0
+  center_v: 256.0
+  center_u: -6499.2
+  semi_a_px: 2718.2
+  semi_b_px: 3013.4
+  semi_c_px: 3013.4
+  sub_observer_lat_deg: 15.0
   rotation_z: 180.0
-  range_km: 216666667.0
+  range_km: 3333304.0
 ring_system:
   planet: SATURN
-  range_km: 216666667.0
+  range_km: 3333304.0
   geometry:
-    center_v: 110.0
-    center_u: 110.0
-    opening_deg_obs: 90.0
+    center_v: 256.0
+    center_u: -6499.2
+    opening_deg_obs: 15.0
     node_deg: 0.0
   features:
-  - name: C_RING
-    kind: ringlet
-    tau: 0.1
-    navigable: false
-    width_km: 17490.0
-    orbit:
-      a_km: 74490.0
-  - name: B_RING
-    kind: ringlet
-    tau: 2.0
-    navigable: true
-    width_km: 25589.41
-    orbit:
-      a_km: 91980.0
-    orbit_error:
-      delta_a_km: 3250.0
-    declared_orbit_sigma:
-      sigma_a_km: 3250.0
   - name: A_RING
     kind: ringlet
-    tau: 1.0
+    tau: 2.0
     navigable: true
     width_km: 14720.013
     orbit:
       a_km: 122050.077
     orbit_error:
-      delta_a_km: 3250.0
+      delta_a_km: 60.0
     declared_orbit_sigma:
-      sigma_a_km: 3250.0
-#
-# Measured outcome: conflicted on every draw (confidence 0.243).  RingAnnulusNav answers
-# 2.771 to 2.774 px from the planted offset and is flagged spurious on every draw.
-# BodyLimbNav lands 0.140 px off, BodyDiscCorrelateNav 0.685 px, and BodyBlobNav 61.223 to
-# 61.224 px, none flagged spurious.  RingEdgeNav gives no result.  The measurement covers
-# the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
-# distinct draws.
-expected:
-  status: conflicted
-  confidence_tier: conflicted
+      sigma_a_km: 60.0
+  - name: ENCKE
+    kind: gap
+    tau: 2.0
+    navigable: true
+    width_km: 321.6
+    orbit:
+      a_km: 133423.238
+    orbit_error:
+      delta_a_km: 60.0
+    declared_orbit_sigma:
+      sigma_a_km: 60.0
 artifacts:
   instrument_defaults: [noise]
 offset_v: 1.13
 offset_u: -1.37
 offset_rotation_deg: 0.0
+expected:
+  status: success
+  confidence_tier: low
+  known_offset_error_px: 3.0991
+  known_offset_error_tol_px: 0.05

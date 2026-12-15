@@ -853,13 +853,6 @@ def test_differential_smear_degrades_at_long_trail() -> None:
         assert rows[-1].offset_error_px > rows[0].offset_error_px + _SMEAR_MIN_DRIFT_PX
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        'RingEdgeNav emits no edges at the 1,300 km/px of the physical frame, so the pinned '
-        'sweep fails at every step.'
-    ),
-)
 def test_ring_orbit_error_floor_recovers() -> None:
     """With no radial orbit error the ring edge recovers the planted offset.
 
@@ -872,13 +865,6 @@ def test_ring_orbit_error_floor_recovers() -> None:
     assert rows[0].offset_error_px < _RECOVERY_TOLERANCE_PX
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        'RingEdgeNav emits no edges at the 1,300 km/px of the physical frame, so the pinned '
-        'sweep fails at every step.'
-    ),
-)
 def test_ring_orbit_error_absorbs_into_offset() -> None:
     """A radial ring-orbit error is absorbed into the recovered offset.
 

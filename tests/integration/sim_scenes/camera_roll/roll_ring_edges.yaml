@@ -11,61 +11,38 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# A planted roll on the A ring of a whole-system frame at 550 km/px (range 91,666,667 km), 311
-# px from the boresight.  The A ring's cataloged inner edge, 122,050 km, and outer edge, 136,770
-# km, are ellipses with semimajor axes of 221.9 and 248.7 px.  The ring center, where the
-# planet sits, is 311 px from the boresight, where the roll moves it by 6.7 px.  Saturn is 109.6
-# px in equatorial radius.  The C and B rings are drawn at their real radii and are not
-# navigable.  Seen at 28 deg, the A ring's two edges are ellipses whose normals point every
-# way.  RingEdgeNav therefore constrains both axes and the roll (a rank-2 fit).  An ellipse
-# turned about its own center is a different curve, so the roll is observable.  The Sun stands 20 deg
-# above the ring plane at an 8 deg phase angle, the smallest phase angle that reaches a 20 deg
-# elevation from a 28 deg view.  At this Sun Saturn's shadow falls on the far side of the A ring
-# only, over about 40 degrees of ring longitude at the ring's middle radius.  The near side
-# stays lit.  The production ring model hides the edge points that lie in shadow.  The
-# ring-edge fit runs on the rest.  Saturn's limb is also in the frame.
-# The planted offset (1.73, 2.21) px and roll (-1.24 deg) move the A ring's edge points by 5 to 15
-# px.  The roll turns the frame about its center.  A point 548 px from it moves 11.9 px.  The
-# translation adds up to 2.8 px.  The oops radius at a drawn edge point differs from the
-# catalog radius by up to 12,000 km.  That is 11 px of shift, not 22 px.  The ring is
-# foreshortened at 28 deg.  One pixel of shift near the minor axis changes the radius by about
-# 1,050 km.  The nominal 550 km/px gives about half that.
+# A planted roll on the A ring at 20 km/px (range 3,333,304 km), seen at a ring opening of 15 deg
+# with the Sun behind the camera, in a 1024 px frame centered on the ansa at the ring's middle
+# radius.  The A ring's cataloged inner and outer edges, 122,050.077 and 136,770.09 km, are at
+# 6,103 and 6,839 px from the ring center.  They cross the frame as two nested hairpins about a
+# line of nodes turned 20 deg from the frame's u axis.  Saturn is at the ring center, 3,013 px in
+# equatorial radius (60,268 km, from the body-shape table).  Its limb lies outside the frame.
+# The ring center is 6,000 px from the boresight, where the roll moves it by 10 px.  An
+# ellipse turned about its own center is a different curve.  The roll is therefore observable
+# from the edges, because the ellipse's normals deviate from its radial direction across the
+# frame.  The fit recovers the roll only in part: it returns -0.071 deg for the planted -0.1.
+# At 8 and 12 deg of opening the frame fails to navigate.  At 20 deg the roll is recovered
+# less well.  The planted offset (1.73, 2.21) px is recovered from the edges through
+# RingEdgeNav.
 bodies:
 - name: SATURN
-  center_v: 290.0
-  center_u: 730.0
-  semi_a_px: 98.844
-  semi_b_px: 109.578
-  semi_c_px: 109.578
-  sub_observer_lat_deg: 28.0
+  center_v: 2725.0
+  center_u: -5568.4
+  semi_a_px: 2718.2
+  semi_b_px: 3013.4
+  semi_c_px: 3013.4
+  sub_observer_lat_deg: 15.0
   rotation_z: 160.0
-  range_km: 91666667.0
-sun:
-  illumination_angle: 160.0
-  phase_angle: 8.0
+  range_km: 3333304.0
 ring_system:
   planet: SATURN
-  range_km: 91666667.0
+  range_km: 3333304.0
   geometry:
-    center_v: 290.0
-    center_u: 730.0
-    opening_deg_obs: 28.0
+    center_v: 2725.0
+    center_u: -5568.4
+    opening_deg_obs: 15.0
     node_deg: 20.0
   features:
-  - name: C_RING
-    kind: ringlet
-    tau: 0.1
-    navigable: false
-    width_km: 17490.0
-    orbit:
-      a_km: 74490.0
-  - name: B_RING
-    kind: ringlet
-    tau: 2.0
-    navigable: false
-    width_km: 25589.41
-    orbit:
-      a_km: 91980.0
   - name: A_RING
     kind: ringlet
     tau: 1.0
@@ -78,16 +55,10 @@ artifacts:
 fit_camera_rotation: true
 offset_v: 1.73
 offset_u: 2.21
-offset_rotation_deg: -1.24
-# Measured outcome: the frame is conflicted on 15 draws and a low-tier success on 9
-# (confidence 0.4).  The low-tier successes lie 96.853 to 104.188 px from the planted
-# offset at 17.7 to 19.0 times the reported sigma, and carry BodyBlobNav's answer.  No draw
-# reaches medium tier.  BodyDiscCorrelateNav is flagged spurious on every draw and
-# BodyLimbNav on 9.  No ring technique returns a result.  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
-# draws.  The scene is marked as sitting on the conflict threshold: the tier is not pinned,
-# and a success at medium tier or above must stay within the high end of the error band,
-# max(0.05 px, a fifth of the spread) outside the measured range: 123.663 px.
+offset_rotation_deg: -0.1
 expected:
-  max_success_error_px: 123.663
-  accurate_from_tier: medium
+  status: success
+  confidence_tier: medium
+  techniques:
+    fused:
+      tolerance: {error_px: 0.298, worst_px: 0.298, spread_px: 0.0, margin_px: 0.06}

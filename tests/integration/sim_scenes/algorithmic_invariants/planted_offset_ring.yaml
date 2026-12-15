@@ -1,8 +1,8 @@
 schema_version: 2
 scene_name: planted_offset_ring
 instrument: coiss_nac
-size_v: 220
-size_u: 220
+size_v: 512
+size_u: 512
 random_seed: 7
 exposure_sec: 0.38
 # The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
@@ -11,56 +11,39 @@ exposure_sec: 0.38
 # tables, gain state 2).
 detector:
   filter: CL1+CL2
-# Saturn and its rings face-on (B = 90) in one NAC frame at 1,300 km/px (range 216,666,667 km).
-# The planet is centered and 46.4 px in equatorial radius (60,268 km, from the body-shape
-# table).  The rings stand at their real radii.  The C ring runs from 74,490 to 91,980 km and
-# the B ring from 91,980 to 117,569 km, both drawn and not navigable.  The A ring runs from
-# the cataloged inner edge, 122,050 km, to the outer edge of the cataloged outer ringlet,
-# 136,770 km.  The Cassini Division between the B and A rings is empty.  The C and B ring
-# bounds are the annuli of the star model's ring_occlusion_radii_km.  The others are read
-# from the ring catalog.  No radius is typed.
-# The A ring is the navigable ringlet.  It is the broadest ringlet with both edges in the
-# catalog.  Its two edges are whole circles 93.9 and 105.2 px in radius, 11.3 px apart.  The
-# planted offset is recovered from these two curved arcs in both axes through the production
-# ring model.  Saturn's limb is also in the frame, so the body techniques join the fused
-# answer.  tau = 2 renders the A ring at an I/F near 0.16 through the single-scattering
-# photometry (the closed-form saturation limit for the default albedo is ~0.166), which
-# through CL1+CL2 for 0.38 s reads about 3,000 DN, far above the 0.4 DN read noise.  Saturn's
-# disc reads at the 4,095 DN ceiling.  The fused ensemble outcome is pinned by the scene
-# baseline.
+# The outer A ring at 20 km/px (range 3,333,304 km over the NAC's plate scale of 6.00005 urad
+# per pixel), seen at a ring opening of 12 deg with the Sun behind the camera, in a 512 px
+# frame centered on the ansa of the Encke gap.  The A ring's cataloged inner and outer edges
+# are at 122,050.077 and 136,770.09 km.  The frame holds only the outer edge, at 339 px.  The
+# Encke gap runs from 133,423.238 to 133,744.838 km, 16 px wide.  Every radius is read from the
+# ring catalog.  Saturn is the ring system's planet, at the ring center and 3,013 px in
+# equatorial radius (60,268 km, from the body-shape table).  Its limb lies outside the frame.
+# Only ring edges carry the planted offset.
+# At 20 km/px the production ring model is below the 25 km/px of its annulus route and emits
+# ring edges.  An edge's radius of curvature on the sky at the ansa is a sin^2(B), 296 px for
+# the A ring's outer edge.  The three edges are nested hairpins whose normals turn through
+# more than 90 deg across the frame.  RingEdgeNav therefore constrains both axes.  The planted offset
+# is recovered from these edges alone.  tau = 2 makes the A ring opaque.  Its brightness
+# does not depend on the opening.
 bodies:
 - name: SATURN
-  center_v: 110.0
-  center_u: 110.0
-  semi_a_px: 41.818
-  semi_b_px: 46.36
-  semi_c_px: 46.36
-  sub_observer_lat_deg: 90.0
+  center_v: 256.0
+  center_u: -6499.2
+  semi_a_px: 2718.2
+  semi_b_px: 3013.4
+  semi_c_px: 3013.4
+  sub_observer_lat_deg: 12.0
   rotation_z: 180.0
-  range_km: 216666667.0
+  range_km: 3333304.0
 ring_system:
   planet: SATURN
-  range_km: 216666667.0
+  range_km: 3333304.0
   geometry:
-    center_v: 110.0
-    center_u: 110.0
-    opening_deg_obs: 90.0
+    center_v: 256.0
+    center_u: -6499.2
+    opening_deg_obs: 12.0
     node_deg: 0.0
   features:
-  - name: C_RING
-    kind: ringlet
-    tau: 0.1
-    navigable: false
-    width_km: 17490.0
-    orbit:
-      a_km: 74490.0
-  - name: B_RING
-    kind: ringlet
-    tau: 2.0
-    navigable: false
-    width_km: 25589.41
-    orbit:
-      a_km: 91980.0
   - name: A_RING
     kind: ringlet
     tau: 2.0
@@ -68,18 +51,21 @@ ring_system:
     width_km: 14720.013
     orbit:
       a_km: 122050.077
+  - name: ENCKE
+    kind: gap
+    tau: 2.0
+    navigable: true
+    width_km: 321.6
+    orbit:
+      a_km: 133423.238
 artifacts:
   instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
-# Measured outcome: conflicted on every draw (confidence 0.223 to 0.233).  At 1,300 km/px
-# the production ring model emits one annulus feature and no edges, and the reliability
-# gate drops the annulus on the committed draw.  No ring technique returns a result on any
-# draw.  BodyDiscCorrelateNav lands 0.567 to 0.673 px from the planted offset, BodyBlobNav
-# 60.570 to 60.572 px, and BodyLimbNav 0.483 px, flagged spurious on every draw.  The
-# measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
-# 2101 to 2808: 24 distinct draws.
 expected:
-  status: conflicted
-  confidence_tier: conflicted
+  status: success
+  confidence_tier: high
+  techniques:
+    RingEdgeNav:
+      tolerance: {error_px: 0.159, worst_px: 0.159, spread_px: 0.0, margin_px: 0.05}
