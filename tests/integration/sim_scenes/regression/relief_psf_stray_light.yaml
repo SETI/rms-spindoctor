@@ -51,6 +51,10 @@ detector:
 # lies depends on the relief drawn (#1050).
 bodies:
   - name: RUGGED
+    # RUGGED stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.498807 that table_phase_curve_albedo gives a body
+    # named RHEA at this scene's 35 degree phase, from Rhea's phase curve in the albedo table.
+    normal_albedo: 0.498807
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 128.0

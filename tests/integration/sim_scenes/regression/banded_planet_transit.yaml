@@ -27,6 +27,10 @@ detector:
 # a Lambert surface it landed within 0.09 px.
 bodies:
   - name: JOVIAN
+    # JOVIAN stands in for Saturn, whose real frames set this scene's filter and exposure.
+    # The surface carries Saturn's albedo: the 0.499 that table_normal_albedo gives a body named
+    # SATURN, from Saturn's geometric albedo row in the albedo table (Saturn has no phase curve).
+    normal_albedo: 0.499
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 128.0
