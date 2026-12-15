@@ -142,9 +142,16 @@ _CLIPPED_FRACTION = 0.8
 _SATURN_EQUATORIAL_KM = 60268.0
 _SATURN_POLAR_KM = 54364.0
 # Saturn's geometric albedo, 0.499, from the NASA Planetary Fact Sheet (D. R. Williams,
-# https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html).  A disc that is flat at
-# zero phase has a normal albedo equal to its geometric albedo.
+# https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html).
 _SATURN_GEOMETRIC_ALBEDO = 0.499
+# The planet's light on the rings follows a Lambert sphere, I/F = A * cos(incidence).  At
+# zero phase the view cosine equals the incidence cosine mu, and the projected area of the
+# disc is 2 pi R^2 mu dmu, so the disc's flux relative to a flat white disc is
+# 2 A * integral of mu^2 dmu from 0 to 1, which is 2 A / 3.  The geometric albedo of a
+# Lambert sphere is therefore p = 2 A / 3 (Tatum and Fairbairn, Planetary Photometry,
+# Chapter 2), and the coefficient that gives Saturn its published value is 3 p / 2.
+_LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO = 1.5
+_SATURN_LAMBERT_ALBEDO = _LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO * _SATURN_GEOMETRIC_ALBEDO
 
 # The calibrated release that the frames are read from.  The holdings carry three
 # calibrations of each frame.  They differ by several percent in I/F.
@@ -550,7 +557,7 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
             'sub_observer_lat_deg': frame.obs_elev_deg,
             'rotation_z': (180 - frame.node_deg) % 360,
             'range_km': frame.range_km,
-            'normal_albedo': _SATURN_GEOMETRIC_ALBEDO,
+            'normal_albedo': _SATURN_LAMBERT_ALBEDO,
         }
     ]
     scene: dict[str, Any] = {

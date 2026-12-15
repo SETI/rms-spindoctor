@@ -8308,8 +8308,10 @@ to the six frames.
   :math:`n = 1.8`. The twin's F ring is dusty and scatters by the three-term fit of Hedman
   and Stark (2015, ApJ 811, 67) to the G ring (:ref:`the ring phase function <sim-ring-phase>`).
 - Light from the planet. Poulet et al. (section III.2.1) identify it as the dominant light of
-  the unlit face. The planet is a Lambert sphere. The twin gives Saturn the geometric albedo
-  0.499 of the NASA Planetary Fact Sheet.
+  the unlit face. The planet is a Lambert sphere, whose geometric albedo is two thirds of its
+  Lambert coefficient (Tatum and Fairbairn, *Planetary Photometry*, Chapter 2). The twin gives
+  Saturn the coefficient 0.7485, which is 1.5 times the geometric albedo 0.499 of the NASA
+  Planetary Fact Sheet.
 - Multiple scattering, isotropic, from Poulet et al. (Eqs. 5 and 6) (:ref:`the multiple scattering <sim-ring-multiple>`).
 
 **Held-out frames and the band.** The terms are fixed from published values. Their agreement
