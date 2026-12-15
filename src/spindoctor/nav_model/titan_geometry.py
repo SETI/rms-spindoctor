@@ -118,6 +118,7 @@ from spindoctor.support.types import NDArrayBoolType
 __all__ = [
     'OCCLUDER_STRIP_ROWS',
     'STAR_MASK_PHOTOMETRY_SPLIT_VMAG',
+    'STAR_MASK_SIM_MIN_VMAG',
     'STAR_MASK_YBSC_MIN_VMAG',
     'NonFiniteInventoryError',
     'TitanGeometryInputs',
@@ -132,6 +133,13 @@ STAR_MASK_YBSC_MIN_VMAG: float = -2.0
 
 Brighter than any catalog star, so the query is bounded rather than
 truncating the brightest sources the mask most needs.
+"""
+
+STAR_MASK_SIM_MIN_VMAG: float = -10.0
+"""Bright end of the query that reads a simulated frame's scene stars for the mask.
+
+A scene star may be brighter than any catalog star, down to the scene schema's minimum
+magnitude of -10, so the query reaches that far.
 """
 
 
@@ -797,7 +805,7 @@ def _paint_bright_stars(
     queries: tuple[tuple[StarCatalogName, float, float], ...]
     if 'sim' in catalogs:
         # A simulated frame's stars are its scene's. A real catalog does not describe its sky.
-        queries = (('sim', STAR_MASK_YBSC_MIN_VMAG, vmag_limit),)
+        queries = (('sim', STAR_MASK_SIM_MIN_VMAG, vmag_limit),)
     else:
         queries = (
             ('ybsc', STAR_MASK_YBSC_MIN_VMAG, STAR_MASK_PHOTOMETRY_SPLIT_VMAG),

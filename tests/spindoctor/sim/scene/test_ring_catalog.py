@@ -536,10 +536,11 @@ def test_the_saturn_catalog_round_trips_through_the_scene_features(saturn: Catal
     again = scene_ring_catalog(
         system, km_per_pixel=_KM_PER_PIXEL, configured=configured, epoch_et=saturn.ring_epoch
     ).features
-    for key, source in configured.features.items():
-        if key.upper() not in again:
-            continue
-        entry = again[key.upper()]
+    written = [name.upper() for name in (feature['name'] for feature in saturn.features) if name]
+    assert set(written) <= set(again)
+    for key in written:
+        source = configured.features[key.lower()]
+        entry = again[key]
         sides = [data for data in (source.inner_data, source.outer_data) if data is not None]
         back = [data for data in (entry.inner_data, entry.outer_data) if data is not None]
         assert len(sides) == len(back)

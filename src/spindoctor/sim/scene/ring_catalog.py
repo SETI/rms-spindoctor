@@ -353,8 +353,9 @@ def _feature_entry(
     for edge in layout.edges:
         if edge.widened:
             assert outer is not None
+            outer_sigma_km = sigma_km(outer_sigma)
             entries = _edge_from_orbit(
-                outer, sigma_km(outer_sigma) or sigma_km(sigma), km_per_pixel
+                outer, sigma_km(sigma) if outer_sigma_km is None else outer_sigma_km, km_per_pixel
             )
         else:
             entries = _edge_from_orbit(orbit, sigma_km(sigma), km_per_pixel)

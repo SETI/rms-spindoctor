@@ -154,7 +154,7 @@ class OopsSeam:
 
     def ring_catalog(self, planet: str, configured: Mapping[str, Any]) -> Any:
         """The configured catalog of the planet, as for a real frame."""
-        return configured.get(planet)
+        return configured.get(planet.upper())
 
     def oops_ring_key(self, planet: str) -> str | None:
         """The planet's ring plane name, as for a real frame."""
