@@ -427,7 +427,12 @@ def _perspective_ribbon(
     Returns:
         The ribbon's maps, or None when it covers zero pixels.
     """
-    half_height = 0.5 * height_px
+    # A ribbon thinner than the spacing of a pixel's rays can fall between two rows of them.
+    # It is drawn that thick, with its optical depth scaled by the ratio of the heights, so
+    # each pixel's rays meet the same mass of material.
+    drawn_height = max(height_px, 1.0 / _SUBSAMPLES)
+    depth_share = height_px / drawn_height
+    half_height = 0.5 * drawn_height
     tau = float(item.layout.tau)
     size_v, size_u = shape
     v_centers = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v
@@ -501,8 +506,8 @@ def _perspective_ribbon(
         # H / L with the normal depth tau. A path shorter than H is a slab seen face-on with
         # the depth tau * L / H.
         slant = path[inside]
-        mu_eff = np.minimum(height_px / slant, 1.0)
-        tau_map = tau * np.minimum(slant / height_px, 1.0)
+        mu_eff = np.minimum(drawn_height / slant, 1.0)
+        tau_map = tau * depth_share * np.minimum(slant / drawn_height, 1.0)
         ray_emission = np.zeros_like(path)
         ray_emission[inside] = _band_emission(
             feature, tau_map, mu_eff, mu0=mu0, inclination=inclination, phase_angle=phase_angle
