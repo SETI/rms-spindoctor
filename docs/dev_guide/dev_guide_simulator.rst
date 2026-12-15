@@ -4487,7 +4487,8 @@ features:
 
 The catalog scenes pin the intended outcome: ``spoked_sheet`` (120 dark
 spokes over the outer half of the B ring's width) and ``moonlet_propeller`` (an
-Encke-style non-navigable gap plus a bright propeller moonlet at its center) both
+Encke-style non-navigable gap with a bright moonlet at its center, plus a propeller
+moonlet in the sheet) both
 recover the planted offset from the catalog edges alone, with the clutter
 present and unmodeled.
 
@@ -4829,17 +4830,19 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :width: 45%
    :align: center
 
-   An inclined ring system (B = 50 deg, rotated node): a gap carved into a
-   sheet, its edges scalloped by a satellite edge wave downstream of the
-   perturbing moon's longitude.
+   An inclined ring system (B = 50 deg): a gap carved into a sheet, its edges
+   scalloped by a satellite edge wave. The wave starts near the left side of the frame
+   at the perturbing moon's longitude and damps to under a pixel before the right side.
+   Its amplitude and damping length are planted so that the frame holds the whole wave.
 
 .. figure:: _sim_images/ring_mmode.png
    :width: 45%
    :align: center
 
-   A resonantly forced m = 2 ringlet under inclined projection -- the
-   two-lobed outer-B-ring edge shape, part of the catalog orbit both sides
-   evaluate.
+   The B ring's outer edge under inclined projection, with the whole ring in the frame.
+   The m = 2 to 6 modes of the catalog orbit are planted far above their real amplitudes
+   so that the lobes read by eye against the circular, concentric Cassini Division
+   ringlet. Both sides evaluate the same modes.
 
 .. figure:: _sim_images/ring_spokes.png
    :width: 45%
@@ -4852,8 +4855,9 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :width: 45%
    :align: center
 
-   A bright moonlet with a propeller tau disturbance at the center of a
-   non-navigable gap -- a blob/star confounder sitting exactly on the ring.
+   A bright moonlet at the center of a non-navigable gap, a blob and star confounder
+   that sits on the ring, and a second moonlet in the sheet whose propeller carves
+   two partial-gap lobes. The lobes show only where the sheet has material.
 
 .. figure:: _sim_images/ring_planet_shadows.png
    :width: 45%
