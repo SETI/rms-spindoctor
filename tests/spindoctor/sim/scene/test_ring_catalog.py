@@ -443,6 +443,43 @@ def test_a_widened_edge_keeps_the_orbit_modes() -> None:
     assert entry.outer_data[1:] == entry.inner_data[1:]
 
 
+def _eccentric_edge_modes(ae_px: float) -> tuple[RingModeEntry, ...]:
+    """The inner edge's modes for a ringlet of a 100 px semimajor axis and the given ae."""
+    feature = {
+        'name': 'F',
+        'kind': 'ringlet',
+        'tau': 0.5,
+        'width_px': 5.0,
+        'orbit': _orbit_px(100.0, ae_px=ae_px, long_peri_deg=30.0, rate_peri_deg_per_day=2.0),
+    }
+    entry = _scene_catalog([feature], km_per_pixel=1.0)['F']
+    assert entry.inner_data is not None
+    return entry.inner_data
+
+
+def test_a_nearly_circular_edge_is_published_as_the_first_order_ellipse() -> None:
+    """An orbit whose conic differs from the ellipse by under 0.01 px adds no harmonic."""
+    modes = _eccentric_edge_modes(0.5)
+    assert [(mode.mode, mode.a, mode.ae) for mode in modes] == [(1, 100.0, 0.5)]
+
+
+def test_an_eccentric_edge_is_published_as_the_conic_series() -> None:
+    """The exact conic of a = 100 px, ae = 10 px has its mean, first harmonic, and a second."""
+    modes = _eccentric_edge_modes(10.0)
+    root = math.sqrt(1.0 - 0.01)
+    beta = (1.0 - root) / 0.1
+    assert modes[0].a == pytest.approx(100.0 * root, rel=1.0e-12)
+    assert modes[0].ae == pytest.approx(200.0 * root * beta, rel=1.0e-12)
+    assert modes[1].mode == 2
+    assert modes[1].amplitude == pytest.approx(200.0 * root * beta**2, rel=1.0e-12)
+
+
+def test_an_even_harmonic_of_the_conic_is_turned_half_a_wave_and_follows_the_pericenter() -> None:
+    """The second harmonic's phase is the pericenter plus 90 degrees, and it turns at its rate."""
+    second = _eccentric_edge_modes(10.0)[1]
+    assert (second.phase, second.pattern_speed) == (120.0, 2.0)
+
+
 def test_an_inclination_mode_is_published_above_the_radial_modes() -> None:
     """An inclination mode of wavenumber m is catalog mode 90 + m."""
     tilt = [{'m': 1, 'amp_px': 0.2, 'node_deg': 5.0, 'pattern_speed_deg_per_day': 0.0}]
@@ -548,8 +585,10 @@ def test_the_saturn_catalog_round_trips_through_the_scene_features(saturn: Catal
             'features': list(saturn.features),
         }
     )
+    # At a scale where the catalog's most eccentric edge (the Maxwell ringlet) is within 0.01 px
+    # of its first-order ellipse, so that no edge is rewritten as a series of harmonics.
     again = scene_ring_catalog(
-        system, km_per_pixel=_KM_PER_PIXEL, configured=configured, epoch_et=saturn.ring_epoch
+        system, km_per_pixel=10.0, configured=configured, epoch_et=saturn.ring_epoch
     ).features
     written = [name.upper() for name in (feature['name'] for feature in saturn.features) if name]
     assert set(written) <= set(again)

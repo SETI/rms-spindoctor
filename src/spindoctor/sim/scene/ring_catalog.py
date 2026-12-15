@@ -49,6 +49,12 @@ The function writes each feature as a ``RingFeatureEntry`` in km:
   its mode number plus 90.  The declared ``sigma_a`` of an edge becomes its ``rms``.  The
   other declared uncertainties do not belong in a catalog and are not published.
 
+The scene's renderer draws a base orbit as the exact conic of its ``a`` and ``ae``, and the
+production mode is the first-order ellipse of them.  An edge whose conic differs from that
+ellipse by 0.01 px or more is written as the conic's Fourier series: a base mode of the
+conic's mean radius and first harmonic, and a higher-mode entry for each harmonic of 0.001 px
+or more, which turns with the pericenter.
+
 :func:`scene_ring_occlusion_config` sets the navigation configuration's opaque ring annulus
 for Titan's haze to the span of the scene's navigable features.
 
@@ -88,6 +94,15 @@ CATALOG_EPOCH_DIGITS = 6
 #: A catalog mode number above this is an inclination mode, whose wavenumber is the mode
 #: number minus this offset.
 INCLINATION_MODE_OFFSET = 90
+
+
+#: The radial deviation, in ring-plane pixels, of an orbit's exact conic from the first-order
+#: ellipse that the production mode draws.  An edge that deviates less is written as that
+#: first-order mode; one that deviates more is written as the conic's Fourier series.
+CONIC_SERIES_THRESHOLD_PX = 0.01
+
+#: The amplitude, in ring-plane pixels, below which a harmonic of the conic is dropped.
+CONIC_HARMONIC_FLOOR_PX = 1.0e-3
 
 
 @dataclass(frozen=True)
@@ -280,6 +295,39 @@ def catalog_ring_features(
     return CatalogRings(ring_epoch=utc_to_et(catalog.epoch), features=tuple(features))
 
 
+def _conic_terms(orbit: RingOrbit) -> tuple[float, float, tuple[tuple[int, float], ...]]:
+    """The base mode of an orbit and the harmonics that carry its exact conic.
+
+    The scene's renderer draws the mode-1 orbit as the conic ``a (1 - e^2) / (1 + e cos f)``
+    for the longitude ``f`` from the pericenter, whereas the production mode is the first
+    order ellipse ``a - ae cos f``.  The conic is a Fourier series in ``f``: its mean is
+    ``a sqrt(1 - e^2)``, and its m-th harmonic has the amplitude ``2 a sqrt(1 - e^2) beta^m``
+    with ``beta = (1 - sqrt(1 - e^2)) / e``.  An orbit whose conic differs from the first
+    order ellipse by less than :data:`CONIC_SERIES_THRESHOLD_PX` keeps the ellipse.
+
+    Parameters:
+        orbit: The edge's orbit, its radial fields in ring-plane pixels.
+
+    Returns:
+        The base mode's semimajor axis and eccentricity times it, and each further
+        harmonic's number and amplitude, all radial values in ring-plane pixels.
+    """
+    ecc = abs(orbit.ae / orbit.a) if orbit.a else 0.0
+    if orbit.a * ecc * ecc < CONIC_SERIES_THRESHOLD_PX:
+        return orbit.a, orbit.ae, ()
+    root = math.sqrt(1.0 - ecc * ecc)
+    beta = (1.0 - root) / ecc
+    harmonics: list[tuple[int, float]] = []
+    number = 2
+    while True:
+        amp = 2.0 * orbit.a * root * beta**number
+        if amp < CONIC_HARMONIC_FLOOR_PX:
+            break
+        harmonics.append((number, amp))
+        number += 1
+    return orbit.a * root, 2.0 * orbit.a * root * beta, tuple(harmonics)
+
+
 def _edge_from_orbit(
     orbit: RingOrbit, sigma_km: float | None, km_per_pixel: float
 ) -> tuple[RingModeEntry, ...]:
@@ -293,16 +341,29 @@ def _edge_from_orbit(
     Returns:
         The base orbit, then each radial mode, then each inclination mode.
     """
+    mean_a, first_ae, harmonics = _conic_terms(orbit)
     entries = [
         RingModeEntry(
             mode=1,
-            a=orbit.a * km_per_pixel,
+            a=mean_a * km_per_pixel,
             rms=sigma_km,
-            ae=orbit.ae * km_per_pixel,
+            ae=first_ae * km_per_pixel,
             long_peri=orbit.long_peri,
             rate_peri=orbit.rate_peri,
         )
     ]
+    for harmonic, amp in harmonics:
+        # The conic's harmonics turn with the pericenter.  An even one is the pericenter's
+        # cosine with its sign flipped, which the mode form removes by a half turn of the
+        # harmonic.
+        entries.append(
+            RingModeEntry(
+                mode=harmonic,
+                amplitude=amp * km_per_pixel,
+                phase=orbit.long_peri + (180.0 / harmonic if harmonic % 2 == 0 else 0.0),
+                pattern_speed=orbit.rate_peri,
+            )
+        )
     for radial in orbit.modes:
         entries.append(
             RingModeEntry(
