@@ -479,10 +479,12 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
         A :data:`SilhouetteOffsets` for the frame; it ignores the model's name.
 
     Raises:
-        ValueError: If the scene does not hold exactly one body, or its body is not a
-            sphere.
+        ValueError: If the scene does not hold exactly one body beside its ring planet, or
+            that body is not a sphere.
     """
-    bodies = scene.get('bodies', [])
+    # The ring system's planet sits outside a ring frame and is not the matched body.
+    ring_planet = (scene.get('ring_system') or {}).get('planet')
+    bodies = [b for b in scene.get('bodies', []) if b['name'] != ring_planet]
     if len(bodies) != 1:
         raise ValueError(f'a matched limb scene holds one body, not {len(bodies)}')
     body = bodies[0]
