@@ -257,7 +257,7 @@ _MISMATCH_AXES = [
         'jitter_star_steps', 'second pointing position offset (px)', 'Pointing steps (stars)', True
     ),
     _MismatchAxis(
-        'ring_orbit_error', 'planted ring radial error (px)', 'Ring ephemeris (edge)', True
+        'ring_orbit_error', 'planted ring radial error (km)', 'Ring ephemeris (edge)', True
     ),
     _MismatchAxis('atmosphere_haze', 'haze reference optical depth', 'Atmosphere (limb)', True),
     _MismatchAxis('atmosphere_haze_albedo', 'haze albedo', 'Haze brightness (limb)', False),
