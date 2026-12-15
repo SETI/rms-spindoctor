@@ -448,7 +448,8 @@ Sharing code is fine; sharing information is not
 ------------------------------------------------
 
 Both sides deliberately call the same geometry helpers and the same idealized types --
-:mod:`spindoctor.sim.shared.ellipsoid`, :mod:`spindoctor.sim.shared.lighting`,
+:mod:`spindoctor.sim.shared.albedo`, :mod:`spindoctor.sim.shared.ellipsoid`,
+:mod:`spindoctor.sim.shared.lighting`,
 :mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`,
 :mod:`spindoctor.sim.shared.ring_layout`, :mod:`spindoctor.sim.shared.ring_projection`,
 and :mod:`spindoctor.sim.shared.stars`.
@@ -3538,7 +3539,8 @@ the table, 1.0 included. A scene that wants a white Rhea states ``normal_albedo:
 Each row of the table holds a published value with its quantity, band, and citation
 (see :ref:`config-body-albedo-table`). Every row is a geometric albedo, the disc's
 brightness at zero phase relative to a Lambert disc of the same cross section. The
-renderer derives the normal albedo from it with the body's own law: the geometric
+renderer derives the normal albedo from it
+(:func:`~spindoctor.sim.shared.albedo.derive_normal_albedo`) with the body's own law: the geometric
 albedo divided by the law's mean over the projected disc at zero phase, where
 ``mu0 = mu``. That mean is the quadrature of the law's own shading function over the
 area element ``2 * mu * dmu``. It is 1 for Lommel-Seeliger and for the default

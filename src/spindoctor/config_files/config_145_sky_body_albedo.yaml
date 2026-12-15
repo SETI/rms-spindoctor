@@ -1,4 +1,4 @@
-# Published surface albedo of each body the simulator renders by name.  Schema (the
+# Published surface albedo of each body, in sky.bodies.albedo.  Schema (the
 # type is BodyAlbedoEntry, in spindoctor/config/sections_models.py):
 #
 #   <BODY_NAME>:                     # the body's SPICE name in upper case
@@ -13,89 +13,94 @@
 # spindoctor.sim.render.bodies.photometry.table_normal_albedo).  A scene that states
 # normal_albedo, 1.0 included, overrides the row.  A body that is not a row stays white.
 #
+# The navigator's body model reads the same rows when sky.bodies.use_albedo is true.  It
+# scales a body's brightness by the geometric albedo of its row.  That is the published
+# value for a geometric_albedo row, and the value derived by the same law for a
+# normal_albedo row (spindoctor.sim.shared.albedo.derive_geometric_albedo).  A body that
+# is not a row is not scaled.
+#
 # Every value was read from the document named in its source during the session that
 # populated the table.  The five Verbiscer et al. values were read through a later paper
-# that quotes them, and Phoebe's from the published abstract.  The navigator does not
-# read this table.  Its own rounded albedos are in config_130_sky_bodies.yaml
-# (sky.bodies.geometric_albedo).
+# that quotes them, and Phoebe's from the published abstract.
 #
 # Bodies without a row, because none of the sources read covers them: Titan (the
 # simulator draws its haze, not a surface), Janus, Epimetheus, Hyperion, and Iapetus
 # (both terrains).
 
 sky:
-  body_albedo:
-    SATURN:
-      quantity: geometric_albedo
-      value: 0.499
-      band: V (Johnson-Cousins)
-      wavelength_nm: 549
-      source: 'Mallama, Krobusek, and Pavlov 2017, Icarus (arXiv:1609.05048), Table 7 (geometric albedos), V column; effective wavelength 0.549 um from their Table 1'
-    # The five midsize moons: Verbiscer, French, Showalter, and Helfenstein 2007, Science
-    # 315, 815, HST at true opposition.  The values were read from Filacchione et al. 2022
-    # (arXiv:2111.15541, Icarus, section 4), which quotes them to two decimals as the
-    # geometric albedo p.  The text read does not give the band or wavelength.
-    MIMAS:
-      quantity: geometric_albedo
-      value: 0.96
-      band: visible (band not stated in the text read)
-      source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
-    ENCELADUS:
-      quantity: geometric_albedo
-      value: 1.38
-      band: visible (band not stated in the text read)
-      source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
-    TETHYS:
-      quantity: geometric_albedo
-      value: 1.23
-      band: visible (band not stated in the text read)
-      source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
-    DIONE:
-      quantity: geometric_albedo
-      value: 1.00
-      band: visible (band not stated in the text read)
-      source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
-    RHEA:
-      quantity: geometric_albedo
-      value: 0.95
-      band: visible (band not stated in the text read)
-      source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
-    PALLENE:
-      quantity: geometric_albedo
-      value: 0.47
-      band: Cassini ISS NAC CL1-CL2
-      wavelength_nm: 611
-      source: 'Thomas et al. 2013, Icarus 226, 999, Table 5 (geometric albedo, 611 nm, from the phase curves of Hedman et al. 2010; quoted uncertainty 0.11)'
-    PHOEBE:
-      quantity: geometric_albedo
-      value: 0.0856
-      band: V
-      source: 'Miller, Verbiscer, Chanover, Holtzman, and Helfenstein 2011, Icarus 212, 819, abstract (V-band geometric albedo 0.0856 +- 0.0023, from the 2005 opposition)'
-    # The four Galilean moons: Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467),
-    # Table 5.  Each constant term is the fitted phase curve at zero phase, which they
-    # define as the geometric albedo.  Cassini ISS CL1/GRN, effective wavelength 568 nm
-    # for the wide-angle camera (569 nm for the narrow-angle camera, their Table 2).
-    IO:
-      quantity: geometric_albedo
-      value: 0.621452
-      band: Cassini ISS CL1/GRN
-      wavelength_nm: 568
-      source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
-    EUROPA:
-      quantity: geometric_albedo
-      value: 0.660793
-      band: Cassini ISS CL1/GRN
-      wavelength_nm: 568
-      source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
-    GANYMEDE:
-      quantity: geometric_albedo
-      value: 0.428328
-      band: Cassini ISS CL1/GRN
-      wavelength_nm: 568
-      source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
-    CALLISTO:
-      quantity: geometric_albedo
-      value: 0.182535
-      band: Cassini ISS CL1/GRN
-      wavelength_nm: 568
-      source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
+  bodies:
+    albedo:
+      SATURN:
+        quantity: geometric_albedo
+        value: 0.499
+        band: V (Johnson-Cousins)
+        wavelength_nm: 549
+        source: 'Mallama, Krobusek, and Pavlov 2017, Icarus (arXiv:1609.05048), Table 7 (geometric albedos), V column; effective wavelength 0.549 um from their Table 1'
+      # The five midsize moons: Verbiscer, French, Showalter, and Helfenstein 2007, Science
+      # 315, 815, HST at true opposition.  The values were read from Filacchione et al. 2022
+      # (arXiv:2111.15541, Icarus, section 4), which quotes them to two decimals as the
+      # geometric albedo p.  The text read does not give the band or wavelength.
+      MIMAS:
+        quantity: geometric_albedo
+        value: 0.96
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+      ENCELADUS:
+        quantity: geometric_albedo
+        value: 1.38
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+      TETHYS:
+        quantity: geometric_albedo
+        value: 1.23
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+      DIONE:
+        quantity: geometric_albedo
+        value: 1.00
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+      RHEA:
+        quantity: geometric_albedo
+        value: 0.95
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+      PALLENE:
+        quantity: geometric_albedo
+        value: 0.47
+        band: Cassini ISS NAC CL1-CL2
+        wavelength_nm: 611
+        source: 'Thomas et al. 2013, Icarus 226, 999, Table 5 (geometric albedo, 611 nm, from the phase curves of Hedman et al. 2010; quoted uncertainty 0.11)'
+      PHOEBE:
+        quantity: geometric_albedo
+        value: 0.0856
+        band: V
+        source: 'Miller, Verbiscer, Chanover, Holtzman, and Helfenstein 2011, Icarus 212, 819, abstract (V-band geometric albedo 0.0856 +- 0.0023, from the 2005 opposition)'
+      # The four Galilean moons: Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467),
+      # Table 5.  Each constant term is the fitted phase curve at zero phase, which they
+      # define as the geometric albedo.  Cassini ISS CL1/GRN, effective wavelength 568 nm
+      # for the wide-angle camera (569 nm for the narrow-angle camera, their Table 2).
+      IO:
+        quantity: geometric_albedo
+        value: 0.621452
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
+      EUROPA:
+        quantity: geometric_albedo
+        value: 0.660793
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
+      GANYMEDE:
+        quantity: geometric_albedo
+        value: 0.428328
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
+      CALLISTO:
+        quantity: geometric_albedo
+        value: 0.182535
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'

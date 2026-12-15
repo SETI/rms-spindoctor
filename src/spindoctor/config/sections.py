@@ -31,7 +31,6 @@ from spindoctor.config.logging_keys import LoggingSection
 from spindoctor.config.sections_camera import CameraBlock, camera_sections
 from spindoctor.config.sections_models import (
     BodiesSection,
-    BodyAlbedoEntry,
     BodyShapeEntry,
     FeatureEmissionSection,
     StarsSection,
@@ -131,7 +130,6 @@ class SkyGroup:
         satellites: Each planet's satellites, keyed by the planet's SPICE name.
         bodies: The ``bodies`` section.
         body_shape: The body-shape table, keyed by each body's SPICE name.
-        body_albedo: The albedo table, keyed by each body's SPICE name.
         rings: The ``rings`` section, with each planet's ring catalog.
         titan: The ``titan`` section.
         stars: The ``stars`` section.
@@ -143,7 +141,6 @@ class SkyGroup:
     satellites: dict[Str, tuple[Str, ...]]
     bodies: BodiesSection
     body_shape: dict[Str, BodyShapeEntry]
-    body_albedo: dict[Str, BodyAlbedoEntry]
     rings: RingsSection
     titan: TitanSection
     stars: StarsSection
@@ -258,15 +255,14 @@ class NavConfig:
     """The navigator configuration, parsed: one field for each top-level group or section.
 
     Each field is named as the files write it, so the key path of a problem found while
-    parsing starts at the group's name, as in ``sky.bodies.geometric_albedo``.  The whole
+    parsing starts at the group's name, as in ``sky.bodies.albedo``.  The whole
     merged configuration is parsed into it, so a top-level key that is not a field is
     refused as an unknown key.
 
     A mapping keyed by planet must name only planets of ``sky.planets``, as SPICE spells
     them, so a key in lower case or misspelled is refused rather than left unread.  A
-    mapping keyed by body, ``sky.bodies.geometric_albedo``, ``sky.body_shape``, or
-    ``sky.body_albedo``, must
-    spell each body in upper case, for the same reason.
+    mapping keyed by body, ``sky.bodies.albedo`` or ``sky.body_shape``, must spell each
+    body in upper case, for the same reason.
 
     The ``instruments``, ``navigation``, and ``products`` groups are declared here by base
     types, which leave out what the registries and the camera files add, so this class is
@@ -300,9 +296,8 @@ class NavConfig:
         """
         sky = self.sky
         keyed_by_body: tuple[tuple[tuple[str, ...], Iterable[str]], ...] = (
-            (('sky', 'bodies', 'geometric_albedo'), sky.bodies.geometric_albedo),
+            (('sky', 'bodies', 'albedo'), sky.bodies.albedo),
             (('sky', 'body_shape'), sky.body_shape),
-            (('sky', 'body_albedo'), sky.body_albedo),
         )
         for at, bodies in keyed_by_body:
             for body in bodies:

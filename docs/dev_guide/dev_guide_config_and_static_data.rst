@@ -142,7 +142,7 @@ a field is refused as an unknown key, with the file that set it. The matching
   :doc:`dev_guide_orchestrator_ensemble`) and ``reliability_gate`` (a
   :class:`~spindoctor.feature.reliability.FeatureReliabilityGate`).
 - ``sky.bodies`` — :class:`~spindoctor.config.sections_models.BodiesSection`. A key of
-  ``geometric_albedo`` is a body's SPICE name and must be in upper case.
+  ``albedo`` is a body's SPICE name and must be in upper case.
 - ``sky.stars`` — :class:`~spindoctor.config.sections_models.StarsSection`. An opaque ring
   annulus in ``ring_occlusion_radii_km`` must have its inner radius below its outer
   radius.
@@ -219,7 +219,7 @@ misspelled or in lower case, so such a key is refused at load. That rule reads t
 sections, so :class:`~spindoctor.config.sections.NavConfig` checks it. The message
 gives the key and the file that last set either it or ``sky.planets``.
 
-Two mappings are keyed by body: ``sky.bodies.geometric_albedo`` and ``body_shape``. For the
+Two mappings are keyed by body: ``sky.bodies.albedo`` and ``body_shape``. For the
 same reason, each of their keys must be in upper case, as SPICE spells it, and the loader
 refuses a key that is not. One rule in :class:`~spindoctor.config.sections.NavConfig`
 checks both mappings, so both give the same message.
@@ -760,8 +760,12 @@ one system: a developer who revises a residual here should re-run that calibrati
 Body-albedo table: sources
 --------------------------
 
-``sky.body_albedo`` (``config_145_sky_body_albedo.yaml``) holds one published albedo for
-each body that the simulator draws by name. The navigator does not read it. Each row is a
+``sky.bodies.albedo`` (``config_145_sky_body_albedo.yaml``) holds one published albedo for
+each body that the simulator draws by name. The navigator's body model reads the same rows
+when ``sky.bodies.use_albedo`` is true. It scales a body by the geometric albedo of its row.
+That is the published value for a geometric albedo, and the value derived by the photometric
+law (see :ref:`sim-photometric-laws`) for a normal albedo. A body without a row is not
+scaled. Each row is a
 :class:`~spindoctor.config.sections_models.BodyAlbedoEntry` with the quantity, the
 published value, the band, the wavelength when the source states one, and the citation.
 A simulated body whose ``name`` is a row and that leaves ``normal_albedo`` out takes the

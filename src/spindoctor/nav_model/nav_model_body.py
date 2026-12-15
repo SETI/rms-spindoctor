@@ -86,6 +86,7 @@ from spindoctor.nav_model.simulated.predicted_body import predicted_coverage
 from spindoctor.nav_model.stars.predicted_snr import psf_sigma_px
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_snapshot_inst import OopsBodyKey
+from spindoctor.sim.shared.albedo import derive_geometric_albedo
 from spindoctor.support.constants import HALFPI, PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.image import filter_downsample, shift_array
 from spindoctor.support.memory import release_transient_memory
@@ -1099,9 +1100,9 @@ class NavModelBody(NavModelBodyBase):
                 # A flat disc, averaged over each pixel like the Lambert law
                 # above, so a limb pixel holds the share of it the body covers.
                 local_model = coverage_local.copy()
-            if body_config.use_albedo and body_name in body_config.geometric_albedo:
-                albedo = body_config.geometric_albedo[body_name]
-                local_model = local_model * albedo
+            if body_config.use_albedo and body_name in body_config.albedo:
+                row = body_config.albedo[body_name]
+                local_model = local_model * derive_geometric_albedo(row.quantity, row.value)
 
         # Promote to extfov-shaped arrays.
         ext_v0 = v_min + obs.extfov_margin_v

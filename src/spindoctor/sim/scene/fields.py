@@ -240,11 +240,11 @@ def body_albedo_row(name: str | None, config: Config | None = None) -> 'BodyAlbe
         config: The configuration to read; defaults to ``DEFAULT_CONFIG``.
 
     Returns:
-        The published row of the ``sky.body_albedo`` table, or None.
+        The published row of the ``sky.bodies.albedo`` table, or None.
     """
     if name is None:
         return None
-    return (DEFAULT_CONFIG if config is None else config).sky.body_albedo.get(name.upper())
+    return (DEFAULT_CONFIG if config is None else config).sky.bodies.albedo.get(name.upper())
 
 
 # What each ring-plane length and angle key the sim editor's tooltips describe

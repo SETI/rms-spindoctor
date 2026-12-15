@@ -3,7 +3,10 @@
 Six top-level sections of the navigator configuration are parsed here:
 
 - ``bodies`` (:class:`BodiesSection`): how a body is rendered, when it emits a blob,
-  and how its label is placed.
+  and how its label is placed.  Its ``albedo`` table (:class:`BodyAlbedoEntry`) holds the
+  published surface albedo of each body, keyed by the body's SPICE name in upper case.
+  Each entry holds the published value with its quantity, wavelength, and citation.  The
+  simulator and the navigator's body model read the one table.
 - ``stars`` (:class:`StarsSection`): which catalogs the star model reads, how it
   reduces them, and which stars it marks as hidden by a body or a ring.
 - ``titan`` (:class:`TitanSection`): the haze envelope of a body whose atmosphere hides
@@ -16,16 +19,12 @@ Six top-level sections of the navigator configuration are parsed here:
   is optional; a key left out is read as None, and
   :func:`~spindoctor.nav_model.body_shape.load_body_shape` takes that value from the
   next tier, the body's built-in profile or the generic profile.
-- ``body_albedo`` (:class:`BodyAlbedoEntry`): the published surface albedo of each body
-  the simulator renders by name, keyed by the body's SPICE name in upper case.  Each entry
-  holds the published value with its quantity, wavelength, and citation.  No navigator
-  code reads it.
 - ``feature_emission`` (:class:`FeatureEmissionSection`): when the ring model emits one
   annulus in place of the edges it would trace.
 
 A mapping keyed by planet must name only planets of the ``planets`` section.  That rule
 reads two sections, so :class:`~spindoctor.config.sections.NavConfig` checks it.  It
-also checks that each key of ``sky.bodies.geometric_albedo`` is in upper case, under the
+also checks that each key of ``sky.bodies.albedo`` is in upper case, under the
 rule it applies to the ``body_shape`` section.
 
 Every field without a default is a key whose value lives in the packaged YAML only.
@@ -182,10 +181,11 @@ class BodiesSection:
         oversample_maximum: The largest oversampling factor along each axis.
         blob_max_overflow_fraction: The largest share of a body's silhouette that may
             fall outside the sensor for the body to emit a blob.
-        geometric_albedo: Each body's geometric albedo, keyed by SPICE name in upper
-            case; the model of a body left out is not scaled.
+        albedo: The published albedo of each body, keyed by SPICE name in upper case.
+            The body model of a body left out is not scaled.
         use_lambert: Whether the body model is shaded by Lambert's law.
-        use_albedo: Whether the body model is scaled by ``geometric_albedo``.
+        use_albedo: Whether the body model is scaled by the body's geometric albedo, taken
+            from ``albedo``.
         label_mask_enlarge: The distance, in pixels, around a body that a label of
             another feature avoids.
         label_limb_color: The color of the body outline in the overlay.
@@ -209,7 +209,7 @@ class BodiesSection:
     oversample_edge_limit: PositiveInt
     oversample_maximum: PositiveInt
     blob_max_overflow_fraction: Unit
-    geometric_albedo: dict[Str, NonNeg]
+    albedo: dict[Str, BodyAlbedoEntry]
     use_lambert: Bool
     use_albedo: Bool
     label_mask_enlarge: PositiveInt
