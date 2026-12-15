@@ -1,6 +1,6 @@
 """Shared ring-edge geometry for the simulator's two sides.
 
-The image-side ring-system renderer (``spindoctor.sim.render.rings.render``)
+The image-side ring-system renderer (``spindoctor.sim.render.rings.system``)
 and the navigator-side predicted-ring renderer
 (``spindoctor.nav_model.simulated.predicted_ring`` plus
 ``spindoctor.nav_model.simulated.rings``) must place a feature
