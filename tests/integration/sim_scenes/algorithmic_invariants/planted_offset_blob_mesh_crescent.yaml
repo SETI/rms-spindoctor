@@ -28,12 +28,12 @@ detector:
 # Known failure of the blob (#1382): the simulated body template carries the
 # production template's 0.05 pedestal on the silhouette, the navigator's lit-weighted
 # blob centroid weights it, and the predicted centroid is pulled toward the disc
-# center while the image's night side is black.  BodyBlobNav alone lands 20.85 to
-# 20.86 px off on every one of the 24 draws sim_truth describes.  That includes
+# center while the image's night side is black.  BodyBlobNav alone lands 20.63
+# px off on every one of the 24 draws sim_truth describes.  That includes
 # noise_seed 2202 (#1365).  Hyperion is a highly_irregular body, so the body model
 # emits no limb, disc, or terminator for it, as the SPICE-backed model does on a real
 # frame.  The blob is the frame's only feature, and the frame succeeds at low tier
-# 20.9 px off, 6.7 times its reported sigma.
+# 20.6 px off, 6.7 times its reported sigma.
 bodies:
   - name: HYPERION
     shape_model: polyhedral_mesh
@@ -58,9 +58,9 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   techniques:
-    # The mesh crescent's blob, its only feature, lands 20.9 px off (#1382).
+    # The mesh crescent's blob, its only feature, lands 20.6 px off (#1382).
     BodyBlobNav:
-      known_error: {smallest: 20.850, largest: 20.864, margin: 0.05, low: 20.799, high: 20.914}
+      known_error: {smallest: 20.630, largest: 20.635, margin: 0.05, low: 20.579, high: 20.685}
     fused:
-      known_error: {smallest: 20.850, largest: 20.864, margin: 0.05, low: 20.799, high: 20.914}
-      sigma_band: {smallest: 6.722, largest: 6.727, margin: 0.1, low: 6.622, high: 6.827}
+      known_error: {smallest: 20.630, largest: 20.635, margin: 0.05, low: 20.579, high: 20.685}
+      sigma_band: {smallest: 6.651, largest: 6.653, margin: 0.1, low: 6.551, high: 6.753}

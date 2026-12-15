@@ -31,31 +31,33 @@ detector:
 # run nearly along the line of nodes, the ring's radial direction squeezed
 # by sin(B) across them.  The frame spans ring longitudes -44 to +40 deg,
 # and most of it is sky.  The faint F ring brightens at this opening,
-# because a ring's slant optical depth grows as 1/sin(B).  The 1 s exposure
-# puts the A ring at about 640 DN.  The planted twist, +0.0115 deg, is the
+# because a ring's slant optical depth grows as 1/sin(B).  The 0.38 s exposure
+# fills the A ring to the 4095 DN full well.  The planted twist, +0.0115 deg, is the
 # NAC's measured twist, with roll fitting off as the camera ships.
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 10
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.699), 0.917 to 0.949 px from the planted offset at 19.8 to 20.6 times the reported
-# sigma, with RingEdgeNav the only technique in the consensus.  The Keeler gap is resolved
-# only near the ansa: at the ansa it is 3.7 px wide, but its arms are foreshortened on the
-# sky, so the fit uses two edges that the image does not resolve over most of their length
-# (#1152).  The measurement covers the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 2101 to 2808: 24 distinct draws (the random seed draws only the detector
-# noise here, so the noise seeds do not repeat it).  The band puts each end
-# max(0.05 px, a fifth of the spread) outside the measured range.
+# 0.701).  The fused answer lies 0.189 to 0.199 px from the planted offset at 4.8 to 5.0
+# times the reported sigma.  RingEdgeNav is the only technique in the consensus.  The 0.38
+# s exposure fills the A ring to the 4095 DN full well.  That plateau covers 12% of the
+# pixels.  The Keeler gap is resolved only near the ansa: at the ansa it is 3.7 px wide,
+# but its arms are foreshortened on the sky.  The fit therefore uses two edges that the
+# image does not resolve over most of their length (#1152).  The measurement covers the
+# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
+# distinct draws. The random seed draws only the detector noise here.  The noise seeds
+# therefore do not repeat it.  The band puts each end max(0.05 px, a fifth of the spread)
+# outside the measured range.
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.941
-  known_offset_error_tol_px: 0.094
+  known_offset_error_px: 0.194
+  known_offset_error_tol_px: 0.056
   techniques:
     # At a ring opening of 2.5 degrees the Keeler gap is resolved only near the ansa,
-    # and fitting its two edges puts the answer 0.92 to 0.95 px off at 19.8 to 20.6
+    # and fitting its two edges puts the answer 0.19 to 0.20 px off at 4.8 to 5.0
     # times the reported sigma (#1152).
     fused:
-      sigma_band: {smallest: 19.755, largest: 20.615, margin: 0.172, low: 19.583, high: 20.788}
+      sigma_band: {smallest: 4.820, largest: 5.000, margin: 0.1, low: 4.720, high: 5.100}
 artifacts:
   instrument_defaults: true
 bodies: []

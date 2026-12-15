@@ -40,24 +40,17 @@ ring_epoch: 252460865.184
 # The planted twist, +0.0115 deg, is the NAC's measured twist, with roll fitting off as
 # the camera ships.
 #
-# Measured outcome over 24 draws: success at medium confidence 0.78 on every draw.
-# The fused answer, which is RingEdgeNav's, lies 0.929 to 0.986 px from the planted
-# offset, at 8.3 to 14.9 times the reported covariance (the draws fall in two groups,
-# 8.3 to 8.8 and 14.0 to 14.9).  Every miss lies along one line in the image (dv
-# +0.62 to +0.66 px, du +0.69 to +0.73 px), the direction in which these gently curved
-# arcs determine the fit least, and the reported sigma does not cover it.
-# RingAnnulusNav is 18.1 px off at confidence 0.  Structure that the navigator is never
-# told about moves the answer along that line by pixels.  On the committed draw, with
-# the planted twist removed, the answer lands 2.62 px off on the other side of the
-# planted offset; with the ringlets' inclination modes removed (they are drawn on the
-# image side only, because the production ring model leaves them out) it lands 4.27 px
-# off on the same side; and with both removed it lands 5.18 px off on the other side,
-# each at a reported sigma within 0.01 px of the committed one.  Turning the frame by
-# the twist slides an edge of this radius about 12 px along itself (the twist angle
-# times 59,000 px).  The measurement covers the committed seed, random_seed 101, 202, ...,
-# 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The fused error is held to its
-# band, max(0.05 px, a fifth of the spread) outside the measured range, and its measure in
-# sigmas to a band with a margin of max(0.1, a fifth of its spread).
+# Measured outcome over 24 draws: success at medium confidence 0.77 on every draw.  The
+# fused answer is RingEdgeNav's.  It lies 0.930 to 0.986 px from the planted offset, at
+# 8.3 to 14.9 times the reported covariance (the draws fall in two groups, 8.3 to 8.6 and
+# 14.1 to 14.9).  The reported sigma does not cover the miss.  RingAnnulusNav is 18.1 px
+# off and flagged spurious.  Structure that the navigator is never told about moves the
+# answer along the edges by pixels.  Turning the frame by the twist slides an edge of this
+# radius about 12 px along itself (the twist angle times 59,000 px).  The measurement
+# covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808:
+# 24 distinct draws.  The fused error is held to a band that sits max(0.05 px, a fifth of
+# the spread) outside the measured range.  Its measure in sigmas is held to a band with a
+# margin of max(0.1, a fifth of its spread).
 expected:
   status: success
   confidence_tier: medium
@@ -67,7 +60,7 @@ expected:
     # The edge fit lands 0.93 to 0.99 px off along the edges, which the reported sigma does
     # not cover (#1502).
     fused:
-      sigma_band: {smallest: 8.306, largest: 14.943, margin: 1.328, low: 6.978, high: 16.271}
+      sigma_band: {smallest: 8.310, largest: 14.912, margin: 1.3205, low: 6.989, high: 16.233}
 artifacts:
   instrument_defaults: true
 bodies: []

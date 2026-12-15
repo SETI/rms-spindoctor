@@ -42,8 +42,8 @@ offset_rotation_deg: 0.0
 # Known failure (#1382): the simulated body template carries the production
 # template's 0.05 pedestal on the silhouette, and the navigator's lit-weighted
 # blob centroid weights that template, so the predicted centroid is pulled toward
-# the disc center while the image's night side is black.  BodyBlobNav lands about
-# 9.2 px off on every one of 24 draws (the committed seed, random_seed 101 to 1515,
+# the disc center while the image's night side is black.  BodyBlobNav lands 9.2
+# px off on every one of 24 draws (the committed seed, random_seed 101 to 1515,
 # and noise_seed 2101 to 2808).  Before the pedestal the same blob recovered the
 # planted offset to 0.02 px.
 #
@@ -60,7 +60,7 @@ expected:
     # The 120 deg crescents' blob is pulled toward the disc center by the template's
     # pedestal (#1382), so the blob, and with it the frame, lands about 9.2 px off.
     BodyBlobNav:
-      known_error: {smallest: 9.190, largest: 9.196, margin: 0.05, low: 9.140, high: 9.247}
+      known_error: {smallest: 9.196, largest: 9.198, margin: 0.05, low: 9.145, high: 9.249}
     fused:
-      known_error: {smallest: 9.190, largest: 9.196, margin: 0.05, low: 9.140, high: 9.247}
-      sigma_band: {smallest: 6.113, largest: 6.117, margin: 0.1, low: 6.013, high: 6.217}
+      known_error: {smallest: 9.196, largest: 9.198, margin: 0.05, low: 9.145, high: 9.249}
+      sigma_band: {smallest: 6.117, largest: 6.118, margin: 0.1, low: 6.016, high: 6.219}

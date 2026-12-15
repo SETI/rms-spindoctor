@@ -10,7 +10,7 @@ exposure_sec: 0.18
 # frames (Cassini ISS index tables, gain state 2).  At the median, 0.56 s, the lit C ring
 # fills the well and 9% of the pixels sit at the 4095 DN ceiling, which defeats this scene's
 # purpose, so it takes a short exposure that real C ring frames use.  At 0.18 s the brightest
-# pixel is 2094 DN and 0.2% of the pixels are within 1% of it.
+# pixel is 1963 DN and 2 pixels are within 1% of it.
 detector:
   filter: CL1+CL2
 # The Maxwell gap and ringlet in the C ring at 2 km/px, lit, near the ansa,
@@ -43,10 +43,8 @@ detector:
 #   it, 88,701.89 to 88,719.24 km (tau 0.3, illustrative), whose edges
 #   cross 179 to 261 px arcs in the frame's corner.  They are drawn but not
 #   known to the navigator.  The ringlet's outer edge sits 1.9 px inside
-#   the gap's outer edge.  With both navigable, the frame with the ringlet
-#   drawn circular and the twist removed lands 0.68 px off at 12 sigma
-#   instead of 0.09 px, a separate failure (#1152) that would mix with the
-#   hidden eccentricity this scene holds.
+#   the gap's outer edge.  Making both navigable would add a separate failure
+#   (#1152) that would mix with the hidden eccentricity this scene holds.
 #
 # Geometry: B = +14 deg to the observer and +20 deg to the Sun (the lit
 # face), phase 40 deg, frame longitudes -3.3 to +3.0 deg, so the edges are
@@ -55,28 +53,29 @@ detector:
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 2
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.767).  RingEdgeNav answers 5.277 to 5.282 px from the planted offset at 141.9 to 142.1
-# times the reported sigma: it follows the ringlet, which is drawn eccentric while the
-# navigator's orbit is circular, and gives up the gap's correct edges, so the reported sigma
-# does not cover the error (#1144).  RingAnnulusNav answers 5.673 px off and is flagged
-# spurious on every draw, so the fused answer is RingEdgeNav's.  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
-# draws (the random seed draws only the detector noise here, so the noise seeds do not
-# repeat it).  Each band's ends sit outside the measured range by max(0.05 px, a fifth of
-# the spread) for an error, and by max(0.1, a fifth of the spread) for the sigma multiple.
+# 0.767).  RingEdgeNav answers 5.278 to 5.282 px from the planted offset at 141.8 to 142.1
+# times the reported sigma.  It follows the ringlet, which is drawn eccentric while the
+# navigator's orbit is circular.  It gives up the gap's correct edges.  The reported sigma
+# therefore does not cover the error (#1144).  RingAnnulusNav answers 5.673 px off and is
+# flagged spurious on every draw.  The fused answer is therefore RingEdgeNav's.  The
+# measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
+# 2101 to 2808: 24 distinct draws. The random seed draws only the detector noise here.
+# The noise seeds therefore do not repeat it.  Each band's ends sit outside the measured
+# range by max(0.05 px, a fifth of the spread) for an error.  For the sigma multiple they
+# sit outside it by max(0.1, a fifth of the spread).
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 5.279
-  known_offset_error_tol_px: 0.057
+  known_offset_error_px: 5.280
+  known_offset_error_tol_px: 0.053
   techniques:
     # The edge fit follows a ringlet drawn eccentric while the navigator's orbit is
     # circular, 5.3 px off at 142 times the reported sigma (#1144).  The annulus
     # correlation, pulled by the same ringlet, lands 5.7 px off and is flagged spurious.
     fused:
-      sigma_band: {smallest: 141.878, largest: 142.095, margin: 0.1, low: 141.778, high: 142.195}
+      sigma_band: {smallest: 141.848, largest: 142.113, margin: 0.1, low: 141.747, high: 142.214}
     RingEdgeNav:
-      known_error: {smallest: 5.277, largest: 5.282, margin: 0.05, low: 5.227, high: 5.332}
+      known_error: {smallest: 5.278, largest: 5.282, margin: 0.05, low: 5.227, high: 5.333}
 artifacts:
   instrument_defaults: true
 bodies: []
