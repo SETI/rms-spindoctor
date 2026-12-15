@@ -48,6 +48,7 @@ from spindoctor.nav_model.simulated.predicted_body import (
     render_predicted_body,
 )
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene, SceneSun
 from spindoctor.sim.shared.body_view import BodyView, CameraProjection
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX, containing_pixel
@@ -147,6 +148,8 @@ class NavModelBodySimulated(NavModelBodyBase):
         camera_projection: The scene's ``camera_projection``, or None for ``auto``.  Together
             with the plate scale it gives the view in which the body is predicted, and the
             view of each sibling that hides it.
+        oversample: The render's oversampling factor, which the ``auto`` rule's cutoff
+            follows.
         sibling_bodies: The OTHER bodies of the same navigator view (from the same
             ``nav_params.bodies`` this body came from).  A sibling with an explicitly nearer
             ``range_km`` occludes this body's predicted limb / terminator
@@ -170,11 +173,13 @@ class NavModelBodySimulated(NavModelBodyBase):
         rad_per_px: float = 0.0,
         km_per_pixel: float = 0.0,
         camera_projection: CameraProjection | None = None,
+        oversample: int = 1,
     ) -> None:
         super().__init__(name, obs, config=config)
         self._sun = sun
         self._rad_per_px = rad_per_px
         self._camera_projection = camera_projection
+        self._oversample = oversample
         self._km_per_pixel = km_per_pixel
         self._body_name = body_name.upper()
         self._nav_body = nav_body
@@ -255,6 +260,7 @@ class NavModelBodySimulated(NavModelBodyBase):
                     rad_per_px=nav_params.rad_per_px(),
                     km_per_pixel=nav_params.body_km_per_pixel(index, config),
                     camera_projection=nav_params.camera_projection,
+                    oversample=value_or(nav_params.oversample, 1),
                 )
             )
         return out
@@ -273,6 +279,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             self._camera_projection,
             (int(self.obs.data_shape_v), int(self.obs.data_shape_u)),
             self._rad_per_px,
+            oversample=self._oversample,
         )
 
     def create_model(self) -> None:

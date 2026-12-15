@@ -279,6 +279,24 @@ def test_auto_gives_a_view_to_a_body_the_renderer_draws_in_perspective() -> None
     assert view is not None
 
 
+def test_the_renders_oversampling_moves_the_auto_cutoff() -> None:
+    """A body centered on the axis at reach 10 px and focal 1000 px has a gap bound of 0.08 px.
+
+    The cutoff is 0.125 px at supersampling 4 and 0.0625 px at 8, so only the finer render
+    draws the body in perspective.
+    """
+    body = _mesh_body(
+        shape_model='ellipsoid',
+        center_v=150.0,
+        center_u=150.0,
+        semi_a_px=10.0,
+        semi_b_px=10.0,
+        semi_c_px=10.0,
+    )
+    assert body.perspective_view('auto', (300, 300), 1.0e-3) is None
+    assert body.perspective_view('auto', (300, 300), 1.0e-3, oversample=8) is not None
+
+
 def test_an_unknown_pixel_scale_gives_no_view() -> None:
     """A body without a pixel scale is predicted orthographically, whatever the scene asks."""
     body = _mesh_body()

@@ -38,6 +38,7 @@ from spindoctor.nav_model.simulated.predicted_ring import (
     create_predicted_ring_feature,
 )
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized import NavigatorScene
 from spindoctor.sim.scene.idealized_ring import (
     DEFAULT_RING_KM_PER_PIXEL,
@@ -147,6 +148,19 @@ class NavModelRingsSimulated(NavModelRingsBase):
         self._camera_projection: CameraProjection | None = (
             nav_params.camera_projection if isinstance(nav_params, NavigatorScene) else None
         )
+        # The renderer picks the projection from the whole system's reach and the render's
+        # oversampling.  The navigator view states both.
+        self._oversample: int = (
+            value_or(nav_params.oversample, 1) if isinstance(nav_params, NavigatorScene) else 1
+        )
+        whole_reach = (
+            nav_params.ring_system_reach_px if isinstance(nav_params, NavigatorScene) else None
+        )
+        self._system_reach_px: float = (
+            ring_system_reach_px(ring_system.features or (), km_per_pixel=self._km_per_pixel)
+            if whole_reach is None
+            else float(whole_reach)
+        )
         self._rad_per_px: float = (
             nav_params.rad_per_px() if isinstance(nav_params, NavigatorScene) else 0.0
         )
@@ -204,7 +218,8 @@ class NavModelRingsSimulated(NavModelRingsBase):
         """Whether the scene's projection rule draws the ring system in perspective.
 
         The rule is the renderer's: the scene's ``camera_projection``.  For ``auto`` it uses the
-        reach of the whole ring system's farthest edge.
+        reach of the whole ring system's farthest edge, as the navigator view states it, and
+        the render's oversampling factor.
 
         Parameters:
             axis_dv: The system center's v minus the optical axis's v, in pixels.
@@ -217,12 +232,10 @@ class NavModelRingsSimulated(NavModelRingsBase):
             return True
         return uses_perspective(
             'auto' if self._camera_projection is None else self._camera_projection,
-            reach_px=ring_system_reach_px(
-                self._ring_system.features or (), km_per_pixel=self._km_per_pixel
-            ),
+            reach_px=self._system_reach_px,
             offset_px=math.hypot(axis_dv, axis_du),
             focal_px=1.0 / self._rad_per_px,
-            supersampling=supersampling_scale(1.0),
+            supersampling=max(supersampling_scale(1.0), self._oversample),
         )
 
     def _render(self) -> None:

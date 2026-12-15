@@ -7,6 +7,7 @@ tests cover that both feature kinds are emitted and that the edge polyline
 carries outward radial unit normals.
 """
 
+import math
 from typing import Any, cast
 
 import numpy as np
@@ -571,3 +572,81 @@ def test_a_ranged_ring_system_follows_the_scenes_projection(
         'rings', obs, 'SATURN', _typed_feature(_feature_params()), _typed_system(system)
     )
     assert model._in_perspective(0.0, 0.0) is expected
+
+
+def _auto_ranged_model(
+    radii: tuple[float, float], *, oversample: int | None = None
+) -> NavModelRingsSimulated:
+    """The model of the inner ringlet of a ranged ``auto`` system whose outer one is hidden.
+
+    The ringlets are one pixel wide.  Only the first is navigable.
+    """
+    features = [
+        {
+            **_feature_params(),
+            'name': name,
+            'width_px': 1.0,
+            'navigable': index == 0,
+            'orbit': {**_feature_params()['orbit'], 'a_px': radius},
+        }
+        for index, (name, radius) in enumerate(zip(('INNER', 'OUTER'), radii, strict=True))
+    ]
+    sim_params: dict[str, Any] = {
+        'size_v': _SIZE,
+        'size_u': _SIZE,
+        'instrument': 'coiss_nac',
+        'random_seed': 1,
+        'ring_system': {**_ring_system(), 'features': features, 'range_km': 1.0e6},
+        'camera_projection': 'auto',
+    }
+    if oversample is not None:
+        sim_params['oversample'] = oversample
+    obs = ObsSim.from_file('/tmp/ring_sim.json', sim_params=sim_params)
+    nav = obs.nav_params
+    assert nav.ring_system is not None
+    assert nav.ring_system.features is not None
+    return NavModelRingsSimulated(
+        'rings', obs, 'INNER', nav.ring_system.features[0], nav.ring_system
+    )
+
+
+def test_a_hidden_outer_ringlet_sets_the_projection_the_renderer_picks() -> None:
+    """The renderer picks one projection from the whole system's reach, hidden features included.
+
+    The outer ringlet reaches a radius at which the gap bound passes the cutoff, and the
+    navigable inner one reaches only a fifth of it.  The navigator picks perspective too.
+    """
+    focal = (
+        1.0
+        / ObsSim.from_file(
+            '/tmp/ring_sim.json',
+            sim_params={
+                'size_v': _SIZE,
+                'size_u': _SIZE,
+                'instrument': 'coiss_nac',
+                'random_seed': 1,
+            },
+        ).nav_params.rad_per_px()
+    )
+    outer = math.sqrt(0.2 * focal)
+    assert _auto_ranged_model((0.2 * outer, outer))._in_perspective(0.0, 0.0) is True
+
+
+def test_the_renders_oversampling_moves_the_projection_cutoff() -> None:
+    """A gap that passes the cutoff of oversample 8 and fails that of oversample 4 follows it."""
+    focal = (
+        1.0
+        / ObsSim.from_file(
+            '/tmp/ring_sim.json',
+            sim_params={
+                'size_v': _SIZE,
+                'size_u': _SIZE,
+                'instrument': 'coiss_nac',
+                'random_seed': 1,
+            },
+        ).nav_params.rad_per_px()
+    )
+    # The gap bound is 1.6 * reach**2 / (2 * focal), which is 0.1 px here.
+    reach = math.sqrt(0.125 * focal)
+    assert _auto_ranged_model((reach - 1.0, reach - 1.0))._in_perspective(0.0, 0.0) is False
+    assert _auto_ranged_model((reach - 1.0, reach - 1.0), oversample=8)._in_perspective(0.0, 0.0)
