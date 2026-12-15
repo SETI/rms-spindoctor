@@ -161,6 +161,19 @@ def _is_ellipsoid(body: IdealizedBody) -> bool:
     return body.shape_model in (None, 'ellipsoid')
 
 
+def _semi_axes_px(body: IdealizedBody) -> tuple[float, float, float]:
+    """The body's three semi-axes in pixels, with the defaults that the scene leaves to oops.
+
+    A missing semi-axis a is one pixel.  A missing b follows a.  A missing c is the
+    smaller of the two.  The ellipsoid registered in oops and the haze radius read them
+    here.  The two therefore agree.
+    """
+    semi_a = float(body.semi_a_px or 1.0)
+    semi_b = float(body.semi_b_px or semi_a)
+    semi_c = float(body.semi_c_px if body.semi_c_px is not None else min(semi_a, semi_b))
+    return semi_a, semi_b, semi_c
+
+
 def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
     """The body's pole, semi-axis b, and semi-axis c as unit vectors in the camera frame.
 
@@ -271,9 +284,7 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
         frame_id = f'SIM{number}_FRAME{index}'
         Cmatrix(np.array([axis_c, -axis_b, pole]), camera_id, frame_id=frame_id)
         angular = scale * distance
-        semi_a = float(body.semi_a_px or 1.0)
-        semi_b = float(body.semi_b_px or semi_a)
-        semi_c = float(body.semi_c_px if body.semi_c_px is not None else min(semi_a, semi_b))
+        semi_a, semi_b, semi_c = _semi_axes_px(body)
         oops_body = Body(body_id, body_id, frame_id)  # type: ignore[no-untyped-call]
         oops_body.apply_surface(  # type: ignore[no-untyped-call]
             Ellipsoid(body_id, frame_id, (semi_c * angular, semi_b * angular, semi_a * angular)),
@@ -469,8 +480,7 @@ class ObsSim(ObsSnapshotInst):
         names = self._oops_names[body_name.upper()]
         for index, body in enumerate(self.nav_params.bodies or ()):
             if body.name_at(index).upper() == body_name.upper():
-                semi_a = float(body.semi_a_px or 1.0)
-                semi_b = float(body.semi_b_px or semi_a)
+                semi_a, semi_b, _semi_c = _semi_axes_px(body)
                 return 0.5 * (semi_a + semi_b) * names.scene_range_km * self.nav_params.rad_per_px()
         raise KeyError(body_name)
 
@@ -620,7 +630,8 @@ class ObsSim(ObsSnapshotInst):
         ellipsoid.
 
         Parameters:
-            subject_range_km: The scene range of the body that they hide.
+            subject_range_km: The scene range of the body that they hide.  An infinite
+                range asks for every mesh body that states a range.
 
         Returns:
             The mesh bodies in front of it, in scene order.
