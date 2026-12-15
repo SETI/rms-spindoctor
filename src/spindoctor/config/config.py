@@ -95,6 +95,9 @@ def _replaced_sections(
 ) -> list[Issue]:
     """Return an issue for each key of an override that replaces a packaged mapping.
 
+    The search descends into each key that both give as a mapping, so a mapping at any
+    depth is protected.
+
     Parameters:
         packaged: The packaged mapping at this level, merged.
         override: The override's mapping at the same level.
@@ -105,43 +108,45 @@ def _replaced_sections(
         One issue for each key that the packaged mapping gives as a mapping and the
         override gives as anything else but a null.
     """
-    return [
-        Issue(
-            label,
-            f'{prefix}{key}',
-            f'expected a mapping, since {prefix}{key} is a section of the configuration; '
-            f'got {describe_value(value)}',
-        )
-        for key, value in override.items()
-        if value is not None
-        and isinstance(packaged.get(key), dict)
-        and not isinstance(value, Mapping)
-    ]
+    issues: list[Issue] = []
+    for key, value in override.items():
+        packaged_value = packaged.get(key)
+        if value is None or not isinstance(packaged_value, dict):
+            continue
+        if isinstance(value, Mapping):
+            issues += _replaced_sections(packaged_value, value, label, f'{prefix}{key}.')
+        else:
+            issues.append(
+                Issue(
+                    label,
+                    f'{prefix}{key}',
+                    f'expected a mapping, since {prefix}{key} is a section of the '
+                    f'configuration; got {describe_value(value)}',
+                )
+            )
+    return issues
 
 
 def _refuse_replaced_sections(packaged: Mapping[Any, Any], layer: Layer) -> None:
-    """Refuse an override that gives a group or a section as anything but a mapping.
+    """Refuse an override that gives a mapping of the packaged configuration as anything else.
 
-    A group is a top-level key of :data:`CONFIG_GROUPS`, and a section is a key of a
-    group whose value in the packaged configuration is a mapping.  The merge would let a
-    scalar or a list replace it whole, which would leave a camera section to be refused as
-    an unknown key rather than as a value of the wrong type.  A null is left to the merge,
-    which refuses every null.
+    A group, a section of a group, and any mapping nested in a section all count, at any
+    depth: the packaged configuration gives each as a mapping.  The merge would let a
+    scalar or a list replace one whole, which would leave a camera section to be refused as
+    an unknown key rather than as a value of the wrong type, and would let a later layer
+    merge over the replacement and drop the packaged entries.  A key that the packaged
+    configuration gives as a list or a scalar is not checked here.  A null is left to the
+    merge, which refuses every null.
 
     Parameters:
         packaged: The packaged configuration, merged.
         layer: An override to be merged over it.
 
     Raises:
-        SchemaError: If the override gives a group or a section as something else, with
-            one line for each, which gives the override's label and the key path.
+        SchemaError: If the override gives a mapping as something else, with one line for
+            each, which gives the override's label and the key path.
     """
     issues = _replaced_sections(packaged, layer.data, layer.label, '')
-    for group in CONFIG_GROUPS:
-        packaged_group = packaged.get(group)
-        override_group = layer.data.get(group)
-        if isinstance(packaged_group, dict) and isinstance(override_group, Mapping):
-            issues += _replaced_sections(packaged_group, override_group, layer.label, f'{group}.')
     if issues:
         raise SchemaError(issues)
 

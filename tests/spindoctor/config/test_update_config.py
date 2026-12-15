@@ -16,6 +16,7 @@ import pytest
 from spindoctor.config import Config, load_nav_config
 from spindoctor.nav_technique import RingEdgeNav
 from spindoctor.nav_technique.confidence_config import shipped_techniques
+from spindoctor.schema.layers import Layer
 
 
 def test_update_config_preserves_sibling_defaults(tmp_path: Path) -> None:
@@ -64,6 +65,17 @@ def test_a_section_of_a_group_given_as_a_scalar_is_refused(tmp_path: Path) -> No
     expected = f'{user_path}: deployment.environment: expected a mapping'
     with pytest.raises(ValueError, match=re.escape(expected)):
         Config().update_config(user_path)
+
+
+def test_a_nested_mapping_given_as_a_list_is_refused_before_a_later_layer_merges() -> None:
+    """A list over the body-shape table is refused, so a later layer cannot drop the catalog."""
+    overrides = [
+        Layer({'sky': {'bodies': {'shape': []}}}, label='first'),
+        Layer({'sky': {'bodies': {'shape': {'MIMAS': {'crater_scale_km': 0.7}}}}}, label='second'),
+    ]
+    expected = 'first: sky.bodies.shape: expected a mapping'
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        load_nav_config(overrides=overrides)
 
 
 def test_a_section_at_its_ungrouped_path_is_refused(tmp_path: Path) -> None:
