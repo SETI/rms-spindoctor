@@ -79,20 +79,15 @@ artifacts:
 offset_v: 1.2
 offset_u: -0.9
 offset_rotation_deg: 0.0
-# Measured outcome: success at medium tier on every draw (confidence 0.662 to 0.668).
-# RingEdgeNav answers 50.479 to 50.485 px from the planted offset and is not flagged
-# spurious.  The fused answer lands 0.950 px from the planted offset at 0.05 to 0.06 times
-# the reported sigma.  Its covariance is wide in that direction.  The measurement covers
-# the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
-# distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws
-# only the detector noise).  The tolerance is the largest error plus max(0.05 px, a fifth of that
-# error): 1.14 px.  The band on the RingEdgeNav answer puts each end 0.05 px outside its
-# measured range: [50.429, 50.535] px.
+# Measured outcome: failed on every one of 24 draws, with status_reason all_features_gated.
+# The draws are the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to
+# 2808.  Every technique is skipped.  The two gap edges each span 2.0 px of radial extent in the
+# frame, under the 5 px limit that sends a curved edge into the annulus composite.  The
+# composite holds two constituents.  Its reliability is near 0.08, under the 0.30 floor of
+# RING_ANNULUS.  The gate drops it.  The wave is not the trigger.  The extent is
+# the same 2.0 px with the wave amplitude set to 0.  The wave's 8 px displacement of the
+# published sharp edge therefore does not reach a technique.
 expected:
-  status: success
-  confidence_tier: medium
-  techniques:
-    fused:
-      tolerance: {error_px: 0.95, worst_px: 0.95, spread_px: 0.0, margin_px: 0.19}
-    RingEdgeNav:
-      known_error: {smallest: 50.479, largest: 50.485, margin: 0.05, low: 50.429, high: 50.535}
+  status: failed
+  confidence_tier: failed
+  status_reason: all_features_gated
