@@ -226,8 +226,8 @@ def phase_curve_disc_reflectance(curve: 'AlbedoPhaseCurve', phase_angle: float) 
 
     Pixel I/F is the disk function times the phase function ``a0 + a1 g + a2 g**2`` (the
     curve's polynomial, with ``g`` in degrees).  The disc's reflectance is the phase
-    function times the disk function's mean over the projected disc, which is a mean I/F
-    over the disc, the quantity a geometric albedo gives at zero phase.  A phase outside
+    function times the disk function's mean over the projected disc.  That is a mean I/F
+    over the disc, as a geometric albedo is at zero phase.  A phase outside
     the range that the curve's fit covers takes the value at the nearest end of the range.
 
     Parameters:

@@ -26,7 +26,7 @@
 #
 # A simulated body whose row has a phase_curve that leaves out normal_albedo takes its
 # brightness at the scene's phase from the curve: the disc's mean I/F is the curve's value
-# there (see spindoctor.sim.shared.albedo.phase_curve_disc_reflectance), and the law spreads
+# there (see spindoctor.sim.shared.albedo.phase_curve_disc_reflectance).  The law spreads
 # it over the disc.  A phase outside phase_min_deg to phase_max_deg takes the value at the
 # nearest end of the range.  The navigator reads only quantity and value.
 #
@@ -47,8 +47,7 @@
 #
 # The five midsize moons carry the curve of Filacchione et al. 2022, Tables .2 to .6, at
 # 549 nm.  The fit covers 10 to 120 degrees of phase (sections 3 and 4) and does not model
-# the opposition surge.  Every other row has no curve and keeps the law at one normal albedo
-# at every phase.
+# the opposition surge.  Every other row keeps the law at one normal albedo at every phase.
 #
 # Bodies without a row, because none of the sources read covers them: Titan (the
 # simulator draws its haze, not a surface), Janus, Epimetheus, Hyperion, and Iapetus
