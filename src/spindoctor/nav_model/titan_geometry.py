@@ -108,6 +108,10 @@ from spindoctor.nav_model.nav_model_body import (
     bodies_in_extfov,
     occluder_mask_for_body,
 )
+from spindoctor.nav_model.simulated.predicted_body import (
+    predicted_silhouette,
+    predicted_silhouette_bbox,
+)
 from spindoctor.nav_model.stars.catalog import stars_in_extfov
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_snapshot_inst import StarCatalogName
@@ -798,15 +802,14 @@ def _paint_bright_stars(
     half pixel comes off and the extfov margins go on before painting: the disc
     has to land on the pixels the star's light actually fell on.
     """
-    catalogs = obs.star_catalog_names(config)
-    if not catalogs:
-        # An empty list of catalogs leaves the mask without a star to paint.
-        return
     queries: tuple[tuple[StarCatalogName, float, float], ...]
-    if 'sim' in catalogs:
+    if obs.is_simulated:
         # A simulated frame's stars are its scene's. A real catalog does not describe its sky.
+        if 'sim' not in obs.star_catalog_names(config):
+            return
         queries = (('sim', STAR_MASK_SIM_MIN_VMAG, vmag_limit),)
     else:
+        # The mask reads the two photometry catalogs whatever the star model's list holds.
         queries = (
             ('ybsc', STAR_MASK_YBSC_MIN_VMAG, STAR_MASK_PHOTOMETRY_SPLIT_VMAG),
             ('tycho2', STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
@@ -943,15 +946,13 @@ def _striped_occlusion(
         except Exception as exc:
             IMAGE_LOGGER.error('Titan: mask-box backplane could not be evaluated: %s', exc)
             raise
-        # The sibling ranges stay body names, and Titan goes through oops_key, because this
-        # path runs only on a real frame, where a body's name is its oops key: NavModelTitan
-        # takes its inputs from SPICE, so it never applies to a simulated frame, whose
-        # oops bodies are the scene's ellipsoids and never include Titan.
+        # Each sibling and Titan go through oops_key: a real frame's key is the body's
+        # name, and a simulated frame's is the light and body its scene registered.
         body = occluder_mask_for_body(
             strip_bp,
             obs.oops_key(TITAN_BODY_NAME),
             obs.oops_surface_key(TITAN_BODY_NAME),
-            sibling_ranges,
+            [(obs.oops_key(name), range_km) for name, range_km in sibling_ranges],
             subject_range_km,
             oversample_v=1,
             oversample_u=1,
@@ -1046,6 +1047,18 @@ def _contaminant_mask(
         for local in (body_local, ring_local):
             if local is not None:
                 _embed_local(occluder_ext, local, clipped_bbox, margin_vu)
+    # A mesh body is not in oops, so a nearer one hides Titan through its predicted outline
+    # instead of the backplane depth test, and its box joins the mask as an oops body's does.
+    data_shape = (int(obs.data_shape_v), int(obs.data_shape_u))
+    for mesh in obs.nearer_unregistered_bodies(subject_range_km):
+        occluder_ext |= predicted_silhouette(mesh, data_shape, margin_vu=margin_vu)
+        mesh_box = predicted_silhouette_bbox(mesh, data_shape, margin_vu=margin_vu)
+        if mesh_box is not None:
+            box_v_min, box_v_max, box_u_min, box_u_max = mesh_box
+            contaminant_ext[
+                box_v_min + margin_vu[0] : box_v_max + margin_vu[0] + 1,
+                box_u_min + margin_vu[1] : box_u_max + margin_vu[1] + 1,
+            ] = True
     contaminant_ext |= occluder_ext
     _paint_sibling_bboxes(contaminant_ext, siblings, margin_vu)
     _paint_bright_stars(

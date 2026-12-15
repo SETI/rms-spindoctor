@@ -1309,6 +1309,28 @@ def test_star_mask_queries_exactly_the_photometry_catalogs(
     assert queried == [('ybsc', -2.0, 6.5), ('tycho2', 6.5, 8.0)]
 
 
+def test_star_mask_ignores_an_empty_star_catalog_list(
+    scene: type[_SceneBackplane], monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
+) -> None:
+    """A real frame's mask reads both photometry catalogs when the star model lists none."""
+    queried: list[str] = []
+
+    def _record(obs: Any, config: Any, *, catalog_name: str, **kwargs: Any) -> list[_FakeStar]:
+        queried.append(catalog_name)
+        return []
+
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = None
+    scene.ring_radius_at_u = None
+    monkeypatch.setattr(geometry_module, 'stars_in_extfov', _record)
+    obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
+    config = nav_config_with(
+        {'sky': {'satellites': {'SATURN': ['TITAN']}, 'stars': {'catalogs': []}}}
+    )
+    _geometry(obs, config)
+    assert queried == ['ybsc', 'tycho2']
+
+
 def test_star_mask_never_queries_ucac4(
     scene: type[_SceneBackplane], monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
 ) -> None:
