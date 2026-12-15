@@ -201,8 +201,21 @@ _FULL_SCENE: dict[str, Any] = {
                 'detached_px': 8.0,
             },
         },
+        # The planet that the ring system circles, at the ring center and range.
+        {
+            'name': 'SATURN',
+            'center_v': 64.0,
+            'center_u': 64.0,
+            'semi_a_px': 10.0,
+            'semi_b_px': 10.0,
+            'semi_c_px': 10.0,
+            'sub_observer_lat_deg': 35.0,
+            'rotation_z': 160.0,
+            'range_km': 2000.0,
+        },
     ],
     'ring_system': {
+        'planet': 'SATURN',
         'geometry': {
             'center_v': 64.0,
             'center_u': 64.0,
@@ -369,6 +382,22 @@ def test_full_inventory_edit_is_the_only_change(
     assert resaved['stars'] == original['stars']
 
 
+def _state_the_ring_planet(model: Any) -> None:
+    """Author the planet of the ring system the way an operator does.
+
+    The ring system takes the first body as its planet and the body's range as its range,
+    and the body takes the ring pole as its pole.
+    """
+    for key, value in (('sub_observer_lat_deg', 90.0), ('rotation_z', 180.0)):
+        row = model.object_tabs.body_panels[0].rows()[key]
+        row.set_check.setChecked(True)
+        row.editor.setValue(value)
+    rows = model.object_tabs.ring_system_panel.controls.all_rows()
+    set_row(rows['planet'])
+    rows['range_km'].set_check.setChecked(True)
+    rows['range_km'].editor.setValue(float(model.sim_params['bodies'][0]['range_km']))
+
+
 def test_gui_authored_scene_save_load_idempotent(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
@@ -378,6 +407,7 @@ def test_gui_authored_scene_save_load_idempotent(
     model.sim_params['size_u'] = 128
     model.object_tabs.add_body()
     model.object_tabs.add_ring()
+    _state_the_ring_planet(model)
     model.object_tabs.add_star()
 
     file1 = tmp_path / 'gui1.yaml'
@@ -429,10 +459,12 @@ def test_ring_spk_error_scene_authors_and_validates(
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
+    model.object_tabs.add_body()
     model.object_tabs.add_ring()
-    range_km = model.object_tabs.ring_system_panel.controls.rows['range_km']
-    range_km.set_check.setChecked(True)
-    range_km.editor.setValue(2.0e6)
+    body_range = model.object_tabs.body_panels[0].rows()['range_km']
+    body_range.set_check.setChecked(True)
+    body_range.editor.setValue(2.0e6)
+    _state_the_ring_planet(model)
     assert model.sim_params['ring_system']['range_km'] == 2.0e6
     reference = model._spk_error_panel.controls.rows['reference_range_km']
     reference.set_check.setChecked(True)

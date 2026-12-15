@@ -83,6 +83,8 @@ def test_load_ring_system_block_round_trips(
 ) -> None:
     """Loading a ring_system block carries it into the data model verbatim."""
     ring_system = {
+        'planet': 'SATURN',
+        'range_km': 1000.0,
         'geometry': {
             'center_v': 64.0,
             'center_u': 64.0,
@@ -100,7 +102,18 @@ def test_load_ring_system_block_round_trips(
             }
         ],
     }
-    _load_scene_with(monkeypatch, model, tmp_path, {'ring_system': ring_system})
+    planet = {
+        'name': 'SATURN',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 1.0,
+        'semi_b_px': 1.0,
+        'semi_c_px': 1.0,
+        'sub_observer_lat_deg': 90.0,
+        'rotation_z': 180.0,
+        'range_km': 1000.0,
+    }
+    _load_scene_with(monkeypatch, model, tmp_path, {'ring_system': ring_system, 'bodies': [planet]})
     assert model.sim_params['ring_system'] == ring_system
 
 
