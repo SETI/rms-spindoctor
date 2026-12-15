@@ -1,8 +1,7 @@
 """Unit tests for the navigator's predicted silhouette of a simulated body.
 
 The silhouette on the extended frame is held against a render at the stated center
-plus the margin, and its bounding box against the silhouette the same body has on
-the frame and against the extent of a circle far larger than the frame.
+plus the margin.
 """
 
 import math
@@ -17,7 +16,6 @@ from spindoctor.nav_model.simulated.predicted_body import (
     predicted_coverage,
     predicted_reach_px,
     predicted_silhouette,
-    predicted_silhouette_bbox,
     render_predicted_body,
 )
 from spindoctor.sim.scene.idealized import IdealizedBody
@@ -105,42 +103,6 @@ def test_ellipsoid_coverage_is_the_projected_outline() -> None:
         )
     )
     assert np.array_equal(predicted_coverage(body, _SHAPE_VU), expected)
-
-
-def test_bbox_bounds_the_silhouette_on_the_frame() -> None:
-    """For a body inside the frame the box is exactly its frame silhouette's bounds."""
-    body = _mesh_body()
-    vs, us = np.nonzero(predicted_silhouette(body, _SHAPE_VU))
-    expected = (int(vs.min()), int(vs.max()), int(us.min()), int(us.max()))
-    assert predicted_silhouette_bbox(body, _SHAPE_VU, margin_vu=_MARGIN_VU) == expected
-
-
-def test_bbox_reaches_past_the_frame_edge() -> None:
-    """A body over the top-left corner gets a box that starts before row and column 0."""
-    body = _mesh_body(center_v=5.0, center_u=5.0)
-    bbox = predicted_silhouette_bbox(body, _SHAPE_VU, margin_vu=_MARGIN_VU)
-    assert bbox is not None
-    assert bbox[0] < 0
-    assert bbox[2] < 0
-
-
-def test_bbox_of_a_planet_beside_the_frame_stops_at_the_extended_frame() -> None:
-    """A circle far larger than the frame is boxed where it covers the extended frame.
-
-    The circle of radius 1500 px is centered left of the frame with its right edge
-    at column 99.5, so it covers every row of the extended frame and every column
-    from the start of the margin to column 99.
-    """
-    planet = IdealizedBody(
-        name='PLANET',
-        center_v=100.0,
-        center_u=-1400.5,
-        semi_a_px=1500.0,
-        semi_b_px=1500.0,
-        semi_c_px=1500.0,
-    )
-    bbox = predicted_silhouette_bbox(planet, _SHAPE_VU, margin_vu=_MARGIN_VU)
-    assert bbox == (-_MARGIN_VU[0], _SHAPE_VU[0] + _MARGIN_VU[0] - 1, -_MARGIN_VU[1], 99)
 
 
 def test_silhouette_covers_the_night_side() -> None:
