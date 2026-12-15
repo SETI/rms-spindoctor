@@ -36,9 +36,11 @@ simulated one for its meshes. The haze model applies on the same condition, so a
 Titan is navigated by the production haze model.
 
 The ring model applies to any observation that holds a ring plane in oops
-(``obs.has_oops_rings``), which a real frame does and a simulated frame does when its ring
-system states its planet and its range and the configuration has a ring catalog for the
-planet. A simulated frame that lacks a ring plane in oops is navigated by the simulated
+(``obs.has_oops_rings``), which a real frame does. A simulated frame does when its scene
+registered a ring plane in oops, because its ring system states its planet and its range and
+is not edge-on, and the configuration has a ring catalog for that planet. A simulated frame
+whose ``has_oops_rings`` is false, whether because its scene registered no ring plane or
+because the configuration has no catalog for its planet, is navigated by the simulated
 ring model. A feature with an ``edge_wave`` is predicted as its sharp edge.
 
 Every concrete subclass sets ``inputs`` in its own class body; if it doesn't, defining
@@ -76,7 +78,7 @@ Registered concrete models, grouped by feature family:
   planet whose ring system is configured and visible, on a simulated frame too when its scene
   states the planet and the range) and
   :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated`
-  (simulated-image variant for a ring system that lacks a ring plane in oops).
+  (simulated-image variant for a ring system that the production model does not navigate).
 
 Shared annotation helpers live on
 :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase` (body silhouette

@@ -267,8 +267,10 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
        the entries of each stage.
 
 **The navigator side** predicts what the scene *should* look like, standing in
-for the SPICE-backed models that predict a real frame; those production models
-never run on a simulated frame. Its predictions share the renderer's geometry,
+for the SPICE-backed models that predict a real frame. The production star model runs on a
+simulated frame and reads the scene's stars, and the production body, ring, and haze models
+run on it wherever the scene registers what they read in oops. The simulated models predict
+the rest. Its predictions share the renderer's geometry,
 point-spread function, ring projection, and star flux. Its body template shades with
 the Lambert law, and a body's shading matches it only when the scene states
 ``photometric_law: lambert``, since the default law is lunar-Lambert (see
@@ -537,8 +539,9 @@ not depend on the renderer being realistic: the information boundary
 planted offset. A planted-truth recovery, an algorithmic-invariant test, or a
 regression pin is therefore an exact statement about the techniques navigating
 against the simulated models: if a change breaks a baseline, the techniques,
-those models, or the rendered scene changed behavior. It says nothing about the production body,
-ring, and star models, which never run on a simulated frame. Within that
+those models, or the rendered scene changed behavior. It does not measure how the production body,
+ring, and star models fare on a real frame, because a simulated frame gives them the scene's
+oops geometry in place of SPICE kernels. Within that
 scope, this is the axis on which the simulator's word is final.
 
 **Precision is unconditional too, and is labeled as such.** The sweep curves
@@ -4308,11 +4311,12 @@ otherwise. The base is the mode-1 precessing ellipse (``a_px``, ``ae_px``,
   it".
 
 An orbit's ``inclination_modes`` are drawn on the image side only (see
-:ref:`sim-ring-system`). Both families above are idealized: the navigator predicts
+:ref:`sim-ring-system`). Both families above are idealized. The simulated ring model predicts
 the same scalloped,
-wave-perturbed boundaries the renderer draws, and the catalog scenes
-``mmode_ringlet`` and ``edge_wave_gap`` pin that the planted pointing offset
-is recovered through m-modes and edge waves under inclined projection.
+wave-perturbed boundaries the renderer draws. The production ring model, which navigates a
+scene that registers a ring plane in oops, predicts the boundaries without the edge wave.
+The catalog scenes ``mmode_ringlet`` and ``edge_wave_gap`` pin that the planted pointing
+offset is recovered through m-modes and edge waves under inclined projection.
 
 Planted orbit error and the navigable subset
 --------------------------------------------
@@ -4571,11 +4575,9 @@ light from behind them, and the line stays bright when the observer is in the pl
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
-the lit face of the rings. Over 24 draws it is a success every time, high-tier on 19
-of them. RingEdgeNav, which carries the fused answer, lands 0.10 to 0.28 px off. The
-same frame without the ring planet lands 0.01 to 0.08 px off: the shadow's edges
-cross the ring edges. The navigator's production ring model leaves out the ring
-edges inside the shadow.
+the lit face of the rings. Over 24 draws it is a success at medium tier every time, and
+the fused answer lands 0.427 to 0.453 px off. The navigator's production ring model
+leaves out the ring edges inside the shadow.
 
 .. _sim-dense-rings:
 
@@ -6185,7 +6187,9 @@ change alters rendered output:
   technique's name, or by ``fused`` for the fused answer. An entry holds a
   ``tolerance``, a ``known_error`` band, or a ``sigma_band``, each with the
   numbers it was measured from, and a ``#`` comment above the entry says why a
-  known error is wrong. The scene with a rank-1 result also holds
+  known error is wrong. A ``known_error`` entry for a technique whose answer the
+  navigator flags spurious also sets ``spurious: true``, and the check then asserts
+  the flag. The scene with a rank-1 result also holds
   ``rank1_normal_error`` in its ``expected`` block. ``sim_truth.py`` keeps the
   rules and the constants, and gathers the entries into its tables when it loads.
 
@@ -6734,7 +6738,8 @@ oops. From there the same techniques run and produce the same ``NavResult``.
 
 Which model navigates a simulated frame follows from what the scene states:
 
-- A body that oops draws, which is every ellipsoid, is navigated by ``NavModelBody``.
+- A body that oops draws, which is every ellipsoid except ``TITAN``, is navigated by
+  ``NavModelBody``.
   A polyhedral mesh is navigated by ``NavModelBodySimulated``, because oops does not hold
   it.
 - A body named ``TITAN`` is navigated by ``NavModelTitan``, which reads its radius, its
@@ -6746,11 +6751,13 @@ Which model navigates a simulated frame follows from what the scene states:
   ``NavModelRings`` navigates them: it hides the ring edges behind the planet and in its
   shadow, scores each feature by its visible arc, and runs the four-pass filter. A ring
   system that lacks a ring plane, because it leaves out its planet or its range or has an edge-on
-  opening angle, is navigated by ``NavModelRingsSimulated``. Both models never claim one ring
+  opening angle, or whose planet has no ring catalog in the configuration, is navigated by
+  ``NavModelRingsSimulated``. Both models never claim one ring
   system.
 
-A ramp, a wave, and a feature whose orbit carries an ``edge_wave`` are published as the one
-sharp edge they have. The production ring model predicts that edge without the wave, and the
+A ramp and a wave are published as the one sharp edge they have. A gap or a ringlet
+whose orbit carries an ``edge_wave`` is published as its inner and outer edges, each without
+the wave. The production ring model predicts those edges without the wave, and the
 renderer draws the wave. The scene therefore tests the offset recovered from edges that carry
 content the navigator does not model. The linear end of a ramp and the damped train of a
 wave are in the image alone, as they are on a real frame. The

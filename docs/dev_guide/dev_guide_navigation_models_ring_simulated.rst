@@ -11,7 +11,8 @@ model navigates a frame when the scene registered a ring plane in oops and the c
 has a ring catalog for the ring planet. It reads the scene's navigable features as
 that catalog (see :doc:`dev_guide_simulator`). The scene registers no ring plane when its
 ring system leaves out its planet or its range, is edge-on, or has a planet that is not an
-ellipsoid body of the scene. The SPICE-backed
+ellipsoid body of the scene. A scene that registers a ring plane for a planet without a
+configured ring catalog is navigated by this model too. The SPICE-backed
 :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings` predicts a real frame's rings
 from a ring catalog and the spacecraft's pointing. For a frame that it does not navigate,
 this model predicts from the scene's own ``ring_system`` block instead, as the information
