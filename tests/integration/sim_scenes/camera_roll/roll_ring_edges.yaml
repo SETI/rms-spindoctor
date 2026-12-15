@@ -63,8 +63,10 @@ expected:
   techniques:
     fused:
       tolerance: {error_px: 0.298, worst_px: 0.409, spread_px: 0.203, margin_px: 0.09}
-      # The roll is only partly recovered. The reported sigma does not cover the
-      # remaining error: it is 5.3 to 13.0 sigma over the draws.
+      # The tolerance and the sigma band are both translational: they measure the fused
+      # offset in pixels and do not check the fitted roll. The roll is only partly
+      # recovered. The reported sigma does not cover the remaining error: it is 5.3 to
+      # 13.0 sigma over the draws.
       sigma_band: {smallest: 5.342, largest: 12.975, margin: 1.5266, low: 3.815, high: 14.502}
       # The fitted roll lies 0.0138 to 0.0439 deg from the planted -0.1 over the 24 draws.
       # The band is the range plus the 0.01 deg margin (a fifth of the 0.0301 deg spread

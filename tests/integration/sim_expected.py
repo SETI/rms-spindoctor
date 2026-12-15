@@ -25,7 +25,7 @@ The machinery asserts two distinct patterns:
 - **Known-error checks.**  A scene can produce a confidently wrong offset the
   ensemble cannot remove.  ``orbit_error_ringlet`` is the one in the catalog:
   its planted radial catalog error is absorbed into a ring lock, and the fused
-  result is a low-tier success whose error ``known_offset_error_px`` holds.  The
+  result is a low-tier success held to the band around ``known_offset_error_px``.  The
   ``status: success`` such a scene asserts is NOT an endorsement -- it is a documented hazard held
   in view.  For those scenes ``known_offset_error_px``
   states the measured fused error magnitude and ``known_offset_error_tol_px``

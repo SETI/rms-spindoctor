@@ -18,8 +18,8 @@ single-variable sensitivity sweeps, and the sensitivity report
 Its results are reproducibility and self-consistency results, measured mostly on
 the Cassini NAC. On a simulated frame the production star model navigates the scene's stars. The
 production body, ring, and haze models navigate whatever the scene registers in oops.
-Simulated counterparts that share the renderer's geometry navigate the rest: the mesh
-bodies and a ring system that has no ring plane. A body shades as the
+The simulated body model shares the renderer's geometry and navigates the mesh
+bodies. An edge-on ring system does not supply ring features. A body shades as the
 navigator's Lambert template does only when its scene states
 ``photometric_law: lambert``. The default law is lunar-Lambert, and below about 104
 degrees phase it differs from the template, so there a recovery also measures the
@@ -609,7 +609,7 @@ Three things, each impossible with real frames alone:
   the method's assumption does not describe.
 - **Failure modes real data cannot isolate become provable.** The worked
   example is the planted-radial-error family: ``orbit_error_ringlet`` plants a
-  2.5 px radial catalog error. The fused result is a success that is 1.63 px
+  3 px radial catalog error. The fused result is a success that is 3.1 px
   wrong. On a real frame this is indistinguishable from a good lock -- only a
   frame whose truth is known by construction can *prove* the ensemble absorbs
   this error into the offset, and keep proving it (the known-error check in
@@ -2689,8 +2689,9 @@ Camera-roll scenes
 A technique that fits a camera roll states its shift about the boresight, so two
 techniques that see the same roll report the same shift. The ``camera_roll`` scene
 class (``tests/integration/sim_scenes/camera_roll/``) checks that on full-size frames.
-Each scene plants a roll of 1.2 to 1.4 degrees, well inside the camera's limit, turns
-roll fitting on, and puts its content about 300 px or more from the boresight. At that
+Each scene except ``roll_ring_edges`` plants a roll of 1.18 to 1.43 degrees in magnitude,
+well inside the camera's limit. Each turns roll fitting on and puts its content about
+300 px or more from the boresight, apart from the stars of ``roll_stars_blob``. At that
 distance a roll of 1.3 degrees moves a feature by about 7 px, so a shift stated about
 the wrong point misses by several pixels. Each scene feeds a different kind of
 technique:
@@ -4341,11 +4342,12 @@ otherwise. The base is the mode-1 precessing ellipse (``a_px``, ``ae_px``,
   it".
 
 An orbit's ``inclination_modes`` are drawn on the image side only (see
-:ref:`sim-ring-system`). Both families above are idealized: the navigator predicts
-the same scalloped,
-wave-perturbed boundaries the renderer draws, and the catalog scenes
-``mmode_ringlet`` and ``edge_wave_gap`` pin that the planted pointing offset
-is recovered through m-modes and edge waves under inclined projection.
+:ref:`sim-ring-system`). Both families above are idealized, but the navigator predicts only one of them. The
+catalog carries the m-modes. The navigator therefore predicts the same scalloped boundaries
+the renderer draws. The catalog leaves out an ``edge_wave``. Only the renderer draws it. The
+scene ``mmode_ringlet`` pins that the planted pointing offset is recovered through
+m-modes under inclined projection. The scene ``edge_wave_gap`` pins the recovery from edges
+that carry an edge wave the navigator does not model.
 
 .. _sim-ring-orbit-error:
 
@@ -4518,7 +4520,7 @@ Structure around a single feature
 
 A feature's ``structure`` block varies that one feature around the ring. The block is
 truth. The renderer draws it, the boundary filter drops it along with the feature's other
-truth keys, and the navigator's ring models, simulated and production, see only the
+truth keys, and the navigator's ring model sees only the
 catalog orbit. Longitudes are in degrees from the ascending node, in the same ring-plane
 frame as the modes and moonlets.
 
@@ -4979,8 +4981,9 @@ navigator then has to reconcile those answers. Reconciling answers from differen
 kinds of content is the main job of the step that combines the techniques'
 results.
 
-A complete YAML scene -- a noisy Cassini NAC frame with one irregular mesh body, a
-ring, a couple of stars, and a planted offset the navigator must recover -- reads:
+A complete YAML scene reads as follows. It is a noisy Cassini NAC frame with the A ring
+of Saturn, the ring system's planet, a couple of stars, and a planted offset that the
+navigator must recover:
 
 .. code-block:: yaml
 
@@ -4992,34 +4995,33 @@ ring, a couple of stars, and a planted offset the navigator must recover -- read
    random_seed: 42
    exposure_sec: 1.0
    bodies:
-     - name: HYPERION
-       shape_model: polyhedral_mesh
-       mesh_lumpiness: 0.4
-       mesh_seed: 3
-       mesh_n_lat: 64
-       mesh_n_lon: 128
-       pose_euler_deg: [10.0, 35.0, 0.0]
+     - name: SATURN
        center_v: 110.0
-       center_u: 110.0
-       semi_a_px: 75.0
-       semi_b_px: 55.0
-       semi_c_px: 47.5
+       center_u: -6688.0
+       semi_a_px: 2718.2
+       semi_b_px: 3013.4
+       semi_c_px: 3013.4
+       sub_observer_lat_deg: 12.0
+       rotation_z: 180.0
+       range_km: 3333304.0
    sun:
      illumination_angle: 25.0
      phase_angle: 40.0
    ring_system:
+     planet: SATURN
+     range_km: 3333304.0
      geometry:
        center_v: 110.0
-       center_u: 110.0
-       opening_deg_obs: 90.0
+       center_u: -6688.0
+       opening_deg_obs: 12.0
        node_deg: 0.0
      features:
-       - name: RINGLET
+       - name: A_RING
          kind: ringlet
-         tau: 1.2
-         width_px: 8.0
+         tau: 2.0
+         width_km: 14720.013
          navigable: true
-         orbit: {a_px: 90.0, ae_px: 6.0}
+         orbit: {a_km: 122050.077}
    sky_counts: {density_factor: 40.0}
    stars:
      - {name: S1, v: 30.0, u: 60.0, vmag: 6.0}
@@ -5058,10 +5060,11 @@ cell, and a scene author never applies it.
 that rule. A star, a lit body, a Titan with its haze, and a face-on ringlet, each
 stated at ``(60.5, 60.5)``, must render centered on array pixel ``(60, 60)``. Each
 simulated navigation model must also predict its object on that pixel: the body's
-``BODY_DISC`` and ``BODY_BLOB`` centers, the Titan limb center, and the ring
-annulus center, all pixel centric in the extended FOV. The body disc and ring
-annulus templates must be painted there too: each template's centroid, placed at
-its bounding box, lands on the rendered centroid.
+``BODY_DISC`` and ``BODY_BLOB`` centers and the Titan limb center, all pixel
+centric in the extended FOV. The production ring model reports the frame center for
+its annulus. The ringlet is therefore checked only through its painted template. The body disc
+and ring annulus templates must be painted on that pixel: each template's centroid,
+placed at its bounding box, lands on the rendered centroid.
 
 The scene's displacements need no conversion: the planted ``offset_v`` /
 ``offset_u``, the ``star_smear`` vector, a planted
@@ -5351,7 +5354,8 @@ edges land in projected positions by construction.
 A ring system with ``range_km`` is drawn in perspective: a pinhole camera at that range, with
 its optical axis through the frame center and a focal length of ``1 / rad_per_px`` pixels,
 where ``rad_per_px`` is the frame's angular pixel scale, equal to ``km_per_pixel / range_km``
-for the system's km per pixel. A ring system without ``range_km`` is drawn orthographically:
+for the system's km per pixel. A loaded scene always gives its ring system a ``range_km``, equal to the range of its planet.
+The projection class also draws an orthographic view:
 every line of sight is parallel, as from a camera infinitely far away, with one center, one
 opening angle, and one scale for the whole frame, and ``|B| = 90`` draws sky-plane circles.
 B is the
@@ -6830,8 +6834,9 @@ Which model navigates a simulated frame follows from what the scene states:
   whose planet has no ring catalog in the configuration. The other techniques decide the
   offset there.
 
-A ramp, a wave, and a feature whose orbit carries an ``edge_wave`` are published as the one
-sharp edge they have. The production ring model predicts that edge without the wave, and the
+A ramp and a wave are published as the one sharp edge they have. A gap or ringlet whose
+orbit carries an ``edge_wave`` is published with both of its edges, each without the wave.
+The production ring model predicts those edges without the wave. The
 renderer draws the wave. The scene therefore tests the offset recovered from edges that carry
 content the navigator does not model. The linear end of a ramp and the damped train of a
 wave are in the image alone, as they are on a real frame. The

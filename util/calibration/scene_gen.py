@@ -711,7 +711,9 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
         b_obs = rng.uniform(12.0, 80.0)
         b_sun = min(90.0, max(5.0, b_obs + rng.uniform(-15.0, 15.0)))
         node = rng.uniform(0.0, 360.0)
-    limit = edge_scale_limit_km_per_px()
+    # A pixel spans up to km_per_px / sin(B) of ring plane across the line of nodes.  The
+    # production gate reads that footprint.  The scale limit shrinks with the opening.
+    limit = edge_scale_limit_km_per_px() * math.sin(math.radians(b_obs))
     low_px, high_px = _RING_WIDTH_PX
     ringlets = catalog_ringlets()
     fits = [
@@ -749,24 +751,32 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
         )
     radius_km = anchor.mid_km + rng.uniform(-1.0, 1.0) * _RING_ANCHOR_OFFSET_PX * km_per_px
     # The frame, with its half diagonal as margin, lies clear of Saturn's disc where the
-    # rings pass behind it.  The frame then shows its ring edges.
-    half_diagonal_km = 0.5 * math.hypot(size, size) * km_per_px
-    lon_deg = rng.uniform(0.0, 360.0)
-    while planet_hides_ring_point(
-        radius_km, lon_deg, opening_deg_obs=b_obs, margin_km=half_diagonal_km
-    ):
-        lon_deg = rng.uniform(0.0, 360.0)
+    # rings pass behind it.  The disc is tested where the perspective solve puts the ring
+    # center.  The frame then shows its ring edges.
     frame_center = (size / 2, size / 2)
-    center = ring_center_under(
-        frame_center,
-        frame_center,
-        radius_km=radius_km,
-        lon_deg=lon_deg,
-        km_per_px=km_per_px,
-        rad_per_px=frame_rad_per_px(params),
-        opening_deg_obs=b_obs,
-        node_deg=node,
-    )
+    half_diagonal_px = 0.5 * math.hypot(size, size)
+    while True:
+        lon_deg = rng.uniform(0.0, 360.0)
+        center = ring_center_under(
+            frame_center,
+            frame_center,
+            radius_km=radius_km,
+            lon_deg=lon_deg,
+            km_per_px=km_per_px,
+            rad_per_px=frame_rad_per_px(params),
+            opening_deg_obs=b_obs,
+            node_deg=node,
+        )
+        if not planet_hides_ring_point(
+            frame_center,
+            center,
+            lon_deg=lon_deg,
+            km_per_px=km_per_px,
+            opening_deg_obs=b_obs,
+            node_deg=node,
+            margin_px=half_diagonal_px,
+        ):
+            break
     params['ring_system'] = {
         'geometry': {'opening_deg_obs': b_obs, 'node_deg': node},
         'features': features,

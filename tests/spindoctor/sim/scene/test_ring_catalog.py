@@ -607,6 +607,10 @@ def _drawn_edge_radii_km(features: list[dict[str, Any]]) -> list[tuple[str, floa
 
     Returns:
         One pair for each feature's inner edge and one for its outer edge, when it has one.
+
+    Raises:
+        ValueError: If a band lacks both a width in km and an outer orbit.  A width in
+            ring-plane pixels does not give a radius to check.
     """
     drawn: list[tuple[str, float]] = []
     for feature in features:
@@ -615,7 +619,9 @@ def _drawn_edge_radii_km(features: list[dict[str, Any]]) -> list[tuple[str, floa
         drawn.append((name, inner))
         if 'outer_orbit' in feature:
             drawn.append((name, float(feature['outer_orbit']['a_km'])))
-        elif feature['kind'] != 'edge' and 'width_km' in feature:
+        elif feature['kind'] != 'edge':
+            if 'width_km' not in feature:
+                raise ValueError(f'{name} needs width_km or outer_orbit to check its outer edge')
             drawn.append((name, inner + float(feature['width_km'])))
     return drawn
 
@@ -633,3 +639,10 @@ def test_every_ring_scene_edge_is_at_a_catalog_or_annulus_radius(scene_path: str
         if float(np.min(np.abs(known - radius))) > _SCENE_RADIUS_TOLERANCE_KM
     ]
     assert off == []
+
+
+def test_a_band_with_a_pixel_width_is_refused_by_the_edge_check() -> None:
+    """A band whose width is in ring-plane pixels is refused by the edge check."""
+    band = {'name': 'A_RING', 'kind': 'ringlet', 'width_px': 1000.0, 'orbit': {'a_km': 122050.077}}
+    with pytest.raises(ValueError, match='A_RING needs width_km or outer_orbit'):
+        _drawn_edge_radii_km([band])

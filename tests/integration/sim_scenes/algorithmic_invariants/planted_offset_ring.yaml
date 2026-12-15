@@ -13,7 +13,7 @@ detector:
   filter: CL1+CL2
 # The outer A ring at 20 km/px (range 3,333,304 km over the NAC's plate scale of 6.00005 urad
 # per pixel), seen at a ring opening of 12 deg with the Sun behind the camera, in a 512 px
-# frame centered on the ansa of the Encke gap.  The A ring's cataloged inner and outer edges
+# frame spanning the Encke gap and the outer A ring edge.  The A ring's cataloged inner and outer edges
 # are at 122,050.077 and 136,770.09 km.  The frame holds only the outer edge, at 339 px.  The
 # Encke gap runs from 133,423.238 to 133,744.838 km, 16 px wide.  Every radius is read from the
 # ring catalog.  Saturn is the ring system's planet, at the ring center and 3,013 px in

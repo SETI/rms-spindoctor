@@ -163,38 +163,48 @@ def catalog_ringlet(ringlet: RingletEntry, *, tau: float, navigable: bool) -> di
 
 
 def planet_hides_ring_point(
-    radius_km: float,
-    lon_deg: float,
+    point_vu: tuple[float, float],
+    center_vu: tuple[float, float],
     *,
+    lon_deg: float,
+    km_per_px: float,
     opening_deg_obs: float,
-    margin_km: float = 0.0,
+    node_deg: float,
+    margin_px: float = 0.0,
 ) -> bool:
-    """Whether Saturn's disc covers a ring-plane point on the far side of the rings.
+    """Whether Saturn's disc covers a far-side ring point at its place in the image.
 
-    The disc is the silhouette of the body-shape table's Saturn.  Its major semi-axis is
-    the equatorial radius, along the line of nodes.  Its minor semi-axis follows from the
-    polar radius and the ring opening angle.  Both grow by ``margin_km``.  A point on the
-    near side of the ring plane lies in front of the disc and is never hidden.
+    The disc is the silhouette of the body-shape table's Saturn, drawn about the ring
+    center as the scene's planet is.  Its major semi-axis is the equatorial radius, along
+    the line of nodes.  Its minor semi-axis follows from the polar radius and the ring
+    opening angle.  Both grow by ``margin_px``.  The point's image position is the one found
+    by the perspective solve of :func:`ring_center_under`.  A point on the near side of the
+    ring plane lies in front of the disc and is never hidden.
 
     Parameters:
-        radius_km: The point's ring-plane radius, in km.
+        point_vu: The image position ``(v, u)`` of the ring-plane point.
+        center_vu: The image position ``(v, u)`` of the ring center and the planet.
         lon_deg: The point's ring-plane longitude from the ascending node, in degrees.
+        km_per_px: The ring-plane scale at the planet, in km per pixel.
         opening_deg_obs: The observer's ring opening angle, in degrees.
-        margin_km: How far past the disc's limb a point must lie to count as clear.
+        node_deg: The image position angle of the line of nodes, in degrees.
+        margin_px: How far past the disc's limb a point must lie to count as clear.
 
     Returns:
         True when the point lies on the far side and inside the disc grown by the margin.
     """
+    if math.sin(math.radians(lon_deg)) <= 0.0:
+        return False
     radii_km = DEFAULT_CONFIG.sky.body_shape[PLANET].radii_km
     assert radii_km is not None  # the packaged table states it for Saturn
     equatorial, _, polar = radii_km
-    sin_b = math.sin(math.radians(opening_deg_obs))
-    lam = math.radians(lon_deg)
-    if math.sin(lam) <= 0.0:
-        return False
-    minor_km = math.hypot(polar * math.cos(math.radians(opening_deg_obs)), equatorial * sin_b)
-    along_node = radius_km * math.cos(lam) / (equatorial + margin_km)
-    across_node = radius_km * math.sin(lam) * sin_b / (minor_km + margin_km)
+    opening = math.radians(opening_deg_obs)
+    minor_km = math.hypot(polar * math.cos(opening), equatorial * math.sin(opening))
+    node = math.radians(node_deg)
+    dv = point_vu[0] - center_vu[0]
+    du = point_vu[1] - center_vu[1]
+    along_node = (-dv * math.sin(node) + du * math.cos(node)) / (equatorial / km_per_px + margin_px)
+    across_node = (dv * math.cos(node) + du * math.sin(node)) / (minor_km / km_per_px + margin_px)
     return along_node * along_node + across_node * across_node < 1.0
 
 

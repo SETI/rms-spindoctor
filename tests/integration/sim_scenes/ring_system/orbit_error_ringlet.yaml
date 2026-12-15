@@ -12,7 +12,7 @@ exposure_sec: 0.38
 detector:
   filter: CL1+CL2
 # The planted-ephemeris-error axis on the frame of planted_offset_ring: the outer A ring at 20
-# km/px (range 3,333,304 km), a 512 px frame centered on the ansa of the Encke gap, at a ring
+# km/px (range 3,333,304 km), a 512 px frame spanning the Encke gap and the outer A ring edge, at a ring
 # opening of 15 deg with the Sun behind the camera.  The A ring's outer edge and the Encke
 # gap, whose edges are 16 px apart, are the navigable features.  Each rendered orbit is
 # displaced 60 km (3 px) outward of the catalog orbit that the navigator predicts from

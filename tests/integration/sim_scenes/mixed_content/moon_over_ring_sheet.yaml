@@ -65,7 +65,10 @@ ring_system:
     side: in
     tau: 1.5
     albedo: 0.9
-    navigable: true
+    # The B ring's outer edge is also the inner edge of the Huygens gap below.  The gap
+    # publishes that boundary. The fit counts the boundary once because this feature is not
+    # navigable.
+    navigable: false
     orbit:
       a_km: 117569.41
       ae_km: 22.89
