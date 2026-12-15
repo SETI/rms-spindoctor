@@ -243,7 +243,15 @@ def perspective_view(
                     semi_c=semi_c_px,
                     rotation_z=float(np.radians(value_or(body.rotation_z, 0.0))),
                     sub_observer_lat=float(np.radians(value_or(body.sub_observer_lat_deg, 0.0))),
-                    phase_angle=float(np.radians(body.phase_angle)),
+                    phase_angle=phase_angle,
+                ),
+                # The halo's depth counts too, as the solid body's does.
+                halo_bounding_radius(
+                    atmosphere_spec,
+                    semi_a=semi_a_px,
+                    semi_b=semi_b_px,
+                    semi_c=semi_c_px,
+                    phase_angle=phase_angle,
                 ),
             )
     if not uses_perspective(
@@ -483,10 +491,17 @@ def render_single_body(
     center_v = (size_v / 2.0 if body.center_v is None else body.center_v) + shift_v
     center_u = (size_u / 2.0 if body.center_u is None else body.center_u) + shift_u
 
-    if is_small_body(body):
-        reach_px, body_reach_px = _small_body_reach(
+    small_reach = (
+        _small_body_reach(
             body, body_streams_seed=body_streams_seed, body_index=body_index, grid=grid
         )
+        if is_small_body(body)
+        else None
+    )
+    # A body whose perspective image the camera does not bound lacks a box to be drawn on.
+    # It is drawn as a large body is, on the part of its image held by the frame.
+    if small_reach is not None and max(small_reach) < WHOLE_GRID_PX:
+        reach_px, body_reach_px = small_reach
         placed = place_supersampled(
             body,
             shortest_semi_axis_px=_small_body_shortest_semi_axis(

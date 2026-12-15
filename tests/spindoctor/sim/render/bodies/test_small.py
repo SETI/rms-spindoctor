@@ -498,6 +498,34 @@ def test_a_flat_perspective_ellipsoid_wider_than_the_camera_distance_has_a_finit
     assert 10000.0 < reach_v < 10100.0
 
 
+@pytest.mark.parametrize('keys', [{}, {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.0}])
+def test_a_small_body_whose_perspective_image_is_unbounded_is_drawn_on_the_frame(
+    keys: dict[str, Any],
+) -> None:
+    """A radius-7 body 10 px from the camera and 20 px off the axis has an unbounded image.
+
+    Its cone of sight crosses the horizon, so its reach is the whole-grid marker.  The body
+    is drawn as a large one is, on the part of its image held by the frame.  A fine box of
+    the marker's size is not allocated.
+
+    Parameters:
+        keys: The body keys that choose an ellipsoid or a mesh.
+    """
+    image = np.zeros((128, 128))
+    body = replace(lit_body(disc_body(64.0, 64.0, 7.0, **keys)), view=BodyView(10.0, 20.0, 0.0))
+    mask, _info = render_single_body(
+        image,
+        body,
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=1,
+        grid=RenderGrid(image.shape),
+        psf_sigma=0.0,
+    )
+    assert mask.any()
+    assert float(image.sum()) > 0.0
+
+
 def test_a_thin_mesh_seen_face_on_spreads_its_light_over_its_outline() -> None:
     """A mesh 6 px across and 0.001 px deep is not a point mass: its light fills its disc."""
     image = np.zeros((_SIZE, _SIZE))
