@@ -319,7 +319,10 @@ def test_a_simulated_titan_radius_is_the_mean_of_its_image_plane_semi_axes() -> 
 def test_a_simulated_titan_masks_the_stars_of_its_scene_and_opens_no_real_catalog(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The bright-star mask of a simulated frame queries the scene's catalog alone, to -10."""
+    """The bright-star mask of a simulated frame queries the scene's catalog alone.
+
+    The query has an unbounded bright end.
+    """
     asked: list[str] = []
     bright_bounds: list[float] = []
     position_only: list[bool] = []

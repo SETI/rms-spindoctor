@@ -112,6 +112,7 @@ from spindoctor.nav_model.simulated.predicted_body import (
     predicted_silhouette,
 )
 from spindoctor.nav_model.stars.catalog import stars_in_extfov
+from spindoctor.nav_model.stars.predicted_snr import star_camera_mag
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_snapshot_inst import StarCatalogName
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -810,6 +811,7 @@ def _paint_bright_stars(
             ('ybsc', STAR_MASK_YBSC_MIN_VMAG, STAR_MASK_PHOTOMETRY_SPLIT_VMAG),
             ('tycho2', STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
         )
+    color_term = obs.star_color_term()
     for catalog_name, mag_min, mag_max in queries:
         if mag_max <= mag_min:
             continue
@@ -828,6 +830,10 @@ def _paint_bright_stars(
             IMAGE_LOGGER.error('Titan: %s star query could not be evaluated: %s', catalog_name, exc)
             raise
         for star in stars:
+            # The catalog query keeps a star brighter than its saturation reference limit
+            # whatever its camera magnitude, so the mask's own limit is applied here.
+            if star_camera_mag(star, color_term) > mag_max:
+                continue
             paint_disc(
                 mask,
                 (

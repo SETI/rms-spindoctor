@@ -1303,6 +1303,8 @@ class _FakeStar:
         self.v = v
         self.u = u
         self.vmag = vmag
+        self.johnson_mag_v = vmag
+        self.johnson_mag_b = vmag
 
 
 def _install_star_catalog(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeStar]) -> None:
@@ -1319,6 +1321,15 @@ def _install_star_catalog(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeStar
         position_only: bool = False,
     ) -> list[_FakeStar]:
         return [s for s in stars if mag_min <= s.vmag < mag_max]
+
+    monkeypatch.setattr(geometry_module, 'stars_in_extfov', _fake_query)
+
+
+def _install_saturation_catalog(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeStar]) -> None:
+    """Serve every star in ``stars`` whatever its magnitude, as the saturation reference does."""
+
+    def _fake_query(obs: Any, config: Any, *, catalog_name: str, **kwargs: Any) -> list[_FakeStar]:
+        return list(stars)
 
     monkeypatch.setattr(geometry_module, 'stars_in_extfov', _fake_query)
 
@@ -1345,6 +1356,19 @@ def test_faint_star_is_left_unmasked(
     scene.occluder_center_vu = None
     scene.ring_radius_at_u = None
     _install_star_catalog(monkeypatch, [_FakeStar(v=60.0, u=95.0, vmag=9.0)])
+    obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
+    geometry = _geometry(obs, _titan_only_config(nav_config_with))
+    assert geometry.contaminant_mask is None
+
+
+def test_star_kept_by_the_saturation_reference_is_not_masked_past_the_limit(
+    scene: type[_SceneBackplane], monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
+) -> None:
+    """A star the catalog query returns but that is fainter than the mask limit is left unmasked."""
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = None
+    scene.ring_radius_at_u = None
+    _install_saturation_catalog(monkeypatch, [_FakeStar(v=60.0, u=95.0, vmag=8.2)])
     obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
     geometry = _geometry(obs, _titan_only_config(nav_config_with))
     assert geometry.contaminant_mask is None

@@ -1134,8 +1134,9 @@ in the frame. That is why a model name can carry the subject it was built for:
        SpinDoctor carries a catalog of ring edges for that planet. Only Saturn's
        catalog is populated, so ``rings:SATURN`` is the name you will see.
    * - ``titan:TITAN``
-     - The haze envelope of a body whose atmosphere hides its surface, created
-       whenever Titan is in the extended field of view, on a simulated image too. On a
+     - The haze envelope of a body whose atmosphere hides its surface. It is created
+       when Titan is in the extended field of view and is one of the bodies the
+       configuration lists as candidates for the frame, on a simulated image too. On a
        simulated image, the scene must also tell the navigator about Titan.
 
 Two conveniences apply to model patterns. The part after the colon is capitalized for you,
