@@ -60,13 +60,14 @@ detector:
 # navigator's orbit is circular.  It gives up the gap's correct edges.  The reported sigma
 # therefore does not cover the error (#1144).  RingAnnulusNav answers 4.389 px off and is
 # flagged spurious on every draw.  The fused answer is therefore RingEdgeNav's.  The
-# exposure leaves the C ring unsaturated.  At an exposure that clips the C ring sheet, the
-# clipped plateau hides the edge that the eccentric ringlet pulls and the answer moves to
-# 2.79 px.  The measurement covers the committed seed, random_seed 101, 202, ..., 1515,
-# and noise_seed 2101 to 2808: 24 distinct draws.  The random seed draws only the detector
-# noise here.  The noise seeds therefore do not repeat it.  Each band's ends sit outside
-# the measured range by max(0.05 px, a fifth of the spread) for an error.  For the sigma
-# multiple they sit outside it by max(0.1, a fifth of the spread).
+# render clips 5.2% of the frame at the 4095 DN full well, against 0.03% to 0.17% on five
+# real frames at 0.46 s.  At 0.56 s the clip covers 88% of the lit pixels, hides the edge
+# that the eccentric ringlet pulls, and moves the answer to 2.79 px.  The measurement
+# covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808:
+# 24 distinct draws.  The random seed draws only the detector noise here.  The noise seeds
+# therefore do not repeat it.  Each band's ends sit outside the measured range by max(0.05
+# px, a fifth of the spread) for an error.  For the sigma multiple they sit outside it by
+# max(0.1, a fifth of the spread).
 expected:
   status: success
   confidence_tier: medium
