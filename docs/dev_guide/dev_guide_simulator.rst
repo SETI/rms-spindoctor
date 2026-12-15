@@ -4439,8 +4439,9 @@ band is optically thick, the cross-line integral of the brightness is
 Eqs. 10 to 13). The ring's own ellipse gives only :math:`Z = \sin B \, w \, A / 4 \cdot P`,
 about a thousand times less for the 21 km F ring. A ribbon replaces the plane of its
 feature. The planet's shadow, the light of the planet, arcs, clumps, and azimuthal structure are not
-drawn on the band. A perspective view draws a plane in place of a ribbon. A feature without a
-thickness, and any feature at a larger opening angle, is drawn as a plane.
+drawn on the band. A perspective view draws the ribbon from the ray through each pixel, where the plane is
+projected. A feature without a thickness, and any feature at a larger opening angle, is
+drawn as a plane.
 
 What navigation sees: an edge-on line constrains one direction, across the line, and
 says nothing about the position along it. The navigator's simulated ring model reads

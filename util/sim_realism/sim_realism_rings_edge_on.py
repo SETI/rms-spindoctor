@@ -32,8 +32,8 @@ measures.  A feature is named by the nearest of the five catalog rings of
 The measurement uses fixed windows in pixels.  The peak is the largest value within
 :data:`PEAK_WINDOW_PX` of the line's predicted position.  The background is the median of
 the samples from :data:`PEAK_WINDOW_PX` to :data:`WING_PX` away from the peak.  ``Z`` sums
-the net profile within :data:`PEAK_WINDOW_PX` of the peak.  These windows follow the
-earlier one-off measurement of the same six frames.
+the net profile within :data:`PEAK_WINDOW_PX` of the peak.  The windows are fixed in
+pixels so that the real and the simulated frame of each pair are measured the same way.
 
 Usage::
 
@@ -100,7 +100,7 @@ __all__ = [
     'summarize_bins',
 ]
 
-# The six frames of the issue, the observer within 0.006 degrees of the ring plane.
+# The six frames measured first, the observer within 0.006 degrees of the ring plane.
 # Four are distant NAC frames at phase 112 to 113, one is a close NAC frame at phase
 # 175, and one is a WAC frame at phase 175.
 FRAME_IDS = (

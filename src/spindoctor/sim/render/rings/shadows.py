@@ -100,6 +100,9 @@ _FOOTPRINT_BATCH = 8192
 # integrated over together, and the pixels integrated at a time.
 _SHARE_SAMPLES = 8
 _SHARE_BATCH = 2048
+# The relative spread of the samples' weights below which they emit alike, and the pixel keeps
+# the shadow's own lit fraction.
+_SHARE_VARIATION_MIN = 1.0e-3
 
 
 def _dot(a: Vec3, b: Vec3) -> float:
@@ -740,12 +743,13 @@ def ring_lit_share(
 
     The pixel's shadow coverage and its ring coverage are not independent where the
     shadow's edge and a ring edge cross the same pixel.  The product of the two shares
-    therefore dims a pixel whose ring material all lies in the lit part.  A pixel that the shadow's
-    edge cuts is sampled on a grid of :data:`_SHARE_SAMPLES` points on a side.  Each sample
-    weighs by the light that the ring's optical depth there emits (the single-scattering
-    factor), and counts as lit outside the shadow.  The share is the weighted lit sum over
-    the weight.  A pixel whose samples all emit alike, or none of which emits, keeps the
-    shadow's own lit fraction.
+    therefore dims a pixel whose ring material all lies in the lit part.  A pixel that
+    the shadow's edge cuts is sampled on a grid of :data:`_SHARE_SAMPLES` points on a side.
+    Each sample weighs by the light that the ring's optical depth there emits (the
+    single-scattering factor), and counts as lit outside the shadow.  The share is the
+    weighted lit sum over the weight.  A pixel whose samples all emit alike, or none of
+    which emits, keeps the shadow's own lit fraction.  Samples emit alike when their
+    weights differ by less than :data:`_SHARE_VARIATION_MIN` of the largest.
 
     Parameters:
         lit_fraction: The fraction of each pixel outside the planet's shadow, from
@@ -782,7 +786,7 @@ def ring_lit_share(
             outside = planet_shadow_function(r, lam, sun=sun, planet=planet) >= 0.0
         total = weight.sum(axis=1)
         spread = weight.max(axis=1) - weight.min(axis=1)
-        varies = (total > 0.0) & (spread > 1e-3 * weight.max(axis=1))
+        varies = (total > 0.0) & (spread > _SHARE_VARIATION_MIN * weight.max(axis=1))
         weighted = np.divide(
             (weight * outside).sum(axis=1), total, out=np.zeros_like(total), where=total > 0.0
         )

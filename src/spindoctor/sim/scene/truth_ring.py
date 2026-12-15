@@ -488,7 +488,10 @@ class RingFeature(IdealizedRingFeature):
         'truth',
         "The feature's Henyey-Greenstein asymmetry, strictly between -1 and 1: negative "
         'backscatters and positive forward-scatters, as dust does.',
-        when_absent="the main rings' power-law phase function, with index 1.8",
+        when_absent=(
+            "the G ring's three-term phase function for a dusty feature, and the main rings' "
+            'power-law phase function, with index 1.8, for any other'
+        ),
     )
     dusty: Bool | None = optional(
         'truth',
