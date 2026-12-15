@@ -34,7 +34,7 @@ from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
 
 _SIZE = 96
 _CENTER = 48.5
-# The committed ring scene plants its orbit error on the second feature, the B ring.
+# The committed ring scene plants its orbit error on the second feature, the ENCKE gap.
 _PLANTED = 1
 _SCENES = Path(__file__).resolve().parents[2] / 'integration' / 'sim_scenes'
 
@@ -511,7 +511,7 @@ def test_a_committed_scene_renders_the_same_with_empty_hidden_blocks() -> None:
     """A feature with empty error blocks takes the path of a feature without them.
 
     The committed ring scene is rendered as it is and again with an empty ``shape_error``
-    and empty ``extra_modes`` on its ringlet.
+    and empty ``extra_modes`` on its planted feature, the ENCKE gap.
     """
     scene = load_sim_scene(_SCENES / 'ring_system' / 'orbit_error_ringlet.yaml')
     plain, _ = render_scene(validate_sim_params(copy.deepcopy(scene)))

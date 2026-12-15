@@ -107,7 +107,7 @@ def with_ring_planet(scene: dict[str, Any]) -> dict[str, Any]:
     A ring system states the planet it circles and its range, and the planet is an
     ellipsoid body at the ring center with its pole on the ring pole.  A test that reads only
     the rings gets a planet one pixel in radius, which a frame hardly shows.  A range left out
-    is the one that makes a ring-plane pixel 1 km.
+    is the one that makes a ring-plane pixel 1 km at the scene's binning and plate scale.
 
     Parameters:
         scene: The scene mapping, which has an ``instrument``, a size, and a ``ring_system``
@@ -123,7 +123,10 @@ def with_ring_planet(scene: dict[str, Any]) -> dict[str, Any]:
     if not {'instrument', 'size_v', 'size_u'} <= scene.keys() or 'geometry' not in ring:
         return scene
     geometry = ring['geometry']
-    rad_per_px = resolve_frame_rad_per_px(scene['instrument'], 1)
+    detector = scene.get('detector') or {}
+    rad_per_px = resolve_frame_rad_per_px(
+        scene['instrument'], detector.get('binning', 1), detector.get('sky_pixel_scale_arcsec')
+    )
     range_km = ring.get('range_km', 1.0 / rad_per_px)
     center_v = geometry.get('center_v', scene['size_v'] / 2)
     center_u = geometry.get('center_u', scene['size_u'] / 2)

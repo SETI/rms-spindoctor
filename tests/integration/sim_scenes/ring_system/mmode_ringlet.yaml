@@ -21,14 +21,16 @@ detector:
 # 117,931 km, moves 3.8 km inward in all.  The gap is therefore 79 km (26 px) narrower than
 # its circular width.  The Huygens ringlet, 117,806 to 117,824 km with a 27.8 km eccentricity,
 # lies inside the gap.  It is a second navigable feature with two edges.  The mode terms are
-# catalog knowledge in the navigable orbits.  Both sides place the same edges.  The planted
-# offset is therefore recoverable through the projection.  Saturn is the planet at the ring center.  It
-# lies 40,000 px away, outside the frame.
+# catalog knowledge in the navigable orbits.  The navigator's prediction evaluates the radial
+# modes.  It leaves out the inclination terms, such as the Huygens gap's 0.44 km term, which
+# the image carries.  The two sides place the same edges to within those terms.  The planted
+# offset is therefore recoverable through the projection.  Saturn is the planet at the ring
+# center.  It lies 40,000 px away, outside the frame.
 # The lobes of the m = 2 shape are not visible in any frame.  The largest mode amplitude is
 # 1e-4 of the mode's wavelength.  A 1,000 px frame at 1 km/px bends an edge by under 1 px
 # across its width.  The mode shows as a displacement of the whole edge from its circle.  That
 # displacement grows as the pixel shrinks.  The scene tests that the navigator evaluates every
-# mode at the right longitude and time, since a mode-free edge lies 21 px from the drawn one.
+# radial mode at the right longitude and time, since a mode-free edge lies 21 px from the drawn one.
 bodies:
 - name: SATURN
   center_v: 56.009

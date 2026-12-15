@@ -85,7 +85,7 @@ from util.sim_realism.sim_realism_limb_peak import (
     pair_limb_peaks,
     real_silhouette_offsets,
 )
-from util.sim_realism.sim_realism_scenes import STAR_CLASSES, matched_scene
+from util.sim_realism.sim_realism_scenes import STAR_CLASSES, matched_scene, matched_subject_bodies
 from util.sim_realism.sim_realism_sky import SkyPair, code_step_model, pair_sky, twins_have_sky
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
@@ -505,9 +505,7 @@ def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates
         if not record.limb_emitted:
             # The real frame has no limb of this body, so neither does its twin.
             features = [f for f in features if not isinstance(f.geometry, LimbPolyline)]
-        # The ring system's planet sits outside a ring frame and is not the frame's subject.
-        ring_planet = (scene.get('ring_system') or {}).get('planet')
-        bodies = [b for b in scene.get('bodies') or [] if b['name'] != ring_planet]
+        bodies = matched_subject_bodies(scene)
         body_model = twin_body_model(model_metadata, bodies[0]['name']) if bodies else None
         # The twin's limb peak is measured over the directions the real fit kept, and its
         # widths near the directions of the real widths.

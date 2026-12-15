@@ -110,7 +110,6 @@ from spindoctor.nav_model.nav_model_body import (
 )
 from spindoctor.nav_model.simulated.predicted_body import (
     predicted_silhouette,
-    predicted_silhouette_bbox,
 )
 from spindoctor.nav_model.stars.catalog import stars_in_extfov
 from spindoctor.obs import ObsSnapshotInst
@@ -139,11 +138,11 @@ Brighter than any catalog star, so the query is bounded rather than
 truncating the brightest sources the mask most needs.
 """
 
-STAR_MASK_SIM_MIN_VMAG: float = -10.0
+STAR_MASK_SIM_MIN_VMAG: float = -math.inf
 """Bright end of the query that reads a simulated frame's scene stars for the mask.
 
-A scene star may be brighter than any catalog star, down to the scene schema's minimum
-magnitude of -10. The query reaches that far.
+A scene star may be brighter than any catalog star. The scene schema leaves its
+magnitude unbounded below. The query is unbounded on the bright side.
 """
 
 
@@ -1041,17 +1040,18 @@ def _contaminant_mask(
             if local is not None:
                 _embed_local(occluder_ext, local, clipped_bbox, margin_vu)
     # A mesh body is not in oops, so a nearer one hides Titan through its predicted outline
-    # instead of the backplane depth test, and its box joins the mask as an oops body's does.
+    # instead of the backplane depth test.  Every mesh body that states a range, nearer or
+    # not, joins the mask as an oops body's box does.  The part of one behind Titan that
+    # shows is as much a contaminant as an oops body's.
     data_shape = (int(obs.data_shape_v), int(obs.data_shape_u))
-    for mesh in obs.nearer_unregistered_bodies(subject_range_km):
-        occluder_ext |= predicted_silhouette(mesh, data_shape, margin_vu=margin_vu)
-        mesh_box = predicted_silhouette_bbox(mesh, data_shape, margin_vu=margin_vu)
-        if mesh_box is not None:
-            box_v_min, box_v_max, box_u_min, box_u_max = mesh_box
-            contaminant_ext[
-                box_v_min + margin_vu[0] : box_v_max + margin_vu[0] + 1,
-                box_u_min + margin_vu[1] : box_u_max + margin_vu[1] + 1,
-            ] = True
+    for mesh in obs.nearer_unregistered_bodies(math.inf):
+        silhouette = predicted_silhouette(mesh, data_shape, margin_vu=margin_vu)
+        if mesh.range_km is not None and mesh.range_km < subject_range_km:
+            occluder_ext |= silhouette
+        # The silhouette is drawn on the extended frame, so its pixel indices are the mask's.
+        rows, cols = np.nonzero(silhouette)
+        if rows.size:
+            contaminant_ext[rows.min() : rows.max() + 1, cols.min() : cols.max() + 1] = True
     contaminant_ext |= occluder_ext
     _paint_sibling_bboxes(contaminant_ext, siblings, margin_vu)
     _paint_bright_stars(

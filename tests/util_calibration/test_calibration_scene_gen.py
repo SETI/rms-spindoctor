@@ -15,7 +15,11 @@ from typing import Any
 
 import numpy as np
 import pytest
-from util.ring_frame import catalog_ringlets, edge_scale_limit_km_per_px
+from util.ring_frame import (
+    catalog_ringlets,
+    edge_scale_limit_km_per_px,
+    planet_hides_ring_point,
+)
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.fields import MESH_UNSUPPORTED_KEYS
@@ -29,6 +33,8 @@ _PHOTOMETRIC_KEYS = frozenset(
 )
 # Enough draws that a fraction of 0.15 or more is present on any seeded run.
 _MANY = 150
+# The generator offsets a ring anchor by up to 30 px.  The projection adds 1 px of margin.
+_ANCHOR_TOLERANCE_PX = 31.0
 
 
 def _load_scene_gen() -> ModuleType:
@@ -256,6 +262,40 @@ def test_ring_scene_features_are_catalog_ringlets() -> None:
             assert drawn in edges
 
 
+def test_saturn_hides_the_far_side_of_the_rings_at_a_shallow_opening() -> None:
+    """A C ring point on the far side, seen at 12 degrees, lies inside Saturn's disc."""
+    assert planet_hides_ring_point(80000.0, 90.0, opening_deg_obs=12.0)
+
+
+def test_saturn_does_not_hide_the_near_side_of_the_rings() -> None:
+    """The same radius on the near side is in front of the disc."""
+    assert not planet_hides_ring_point(80000.0, 270.0, opening_deg_obs=12.0)
+
+
+def test_saturn_does_not_hide_the_ansa() -> None:
+    """A point at the ansa lies beyond the disc's equatorial radius."""
+    assert not planet_hides_ring_point(80000.0, 0.0, opening_deg_obs=12.0)
+
+
+def test_a_margin_grows_the_disc_that_hides_a_ring_point() -> None:
+    """A far-side point just outside the disc is hidden once the margin reaches it."""
+    assert not planet_hides_ring_point(140000.0, 90.0, opening_deg_obs=60.0)
+    assert planet_hides_ring_point(140000.0, 90.0, opening_deg_obs=60.0, margin_km=70000.0)
+
+
+def test_a_planted_orbit_error_is_declared_on_both_edges() -> None:
+    """The error bar of a feature-wide orbit error is the same on its inner and outer edge."""
+    planted = [
+        feature['declared_orbit_sigma']
+        for scene in _ring_scenes(_MANY)
+        for feature in scene['ring_system']['features']
+        if 'orbit_error' in feature
+    ]
+    assert planted
+    for sigma in planted:
+        assert sigma['outer_orbit']['sigma_a_km'] == sigma['sigma_a_km']
+
+
 def test_the_frame_center_lies_on_the_navigable_ringlet() -> None:
     """The ring-plane point under the frame center is within 31 px of the first ringlet."""
     for scene in _ring_scenes(40):
@@ -278,4 +318,4 @@ def test_the_frame_center_lies_on_the_navigable_ringlet() -> None:
         )
         feature = ring['features'][0]
         mid_km = 0.5 * (feature['orbit']['a_km'] + feature['outer_orbit']['a_km'])
-        assert abs(float(radius_px) - mid_km / km_per_px) < 31.0
+        assert abs(float(radius_px) - mid_km / km_per_px) < _ANCHOR_TOLERANCE_PX

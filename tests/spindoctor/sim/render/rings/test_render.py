@@ -28,7 +28,7 @@ from tests.spindoctor.sim.scenes import (
     with_ring_planet,
 )
 
-from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import placement as placement_module
 from spindoctor.sim.render.rings import render as render_module
@@ -824,10 +824,11 @@ def test_star_clear_of_the_body_is_untouched() -> None:
 def test_ring_system_over_body_requires_the_body_range() -> None:
     """Depth ordering against a body needs the body's own range_km."""
     ring_system = _system([_ringlet(20.0, 4.0, 1.0)], b_obs=30.0)
-    body = _body_at_center(1.0e6)
-    del body['range_km']
+    # The disc sits on the ringlet's right-hand arm and clear of the planet.  Only the
+    # ring system and the disc overlap.
+    body = disc_body(48.0, 68.0, 4.0, name='DISC')
     scene = _scene(bodies=[body], ring_system=ring_system)
-    with pytest.raises(SimSceneValidationError, match=r"'DISC' and 'SATURN' overlap"):
+    with pytest.raises(SimSceneValidationError, match=r"ring_system and body 'DISC' overlap"):
         render_scene(scene)
 
 
@@ -891,16 +892,24 @@ def _ring_planet_scene(*, smear: bool) -> dict[str, Any]:
     return _scene(**scene)
 
 
-def test_the_ring_planet_scene_carries_the_rings_shadow() -> None:
-    """The rings darken the planet's disc: it differs from the planet drawn without rings."""
+def test_the_ring_planet_scene_carries_the_rings_shadow(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The rings darken the planet's disc: the same scene without the shadow caster is brighter."""
     scene = _ring_planet_scene(smear=False)
     shadowed, _ = render_scene(scene)
-    unshadowed, _ = render_scene(
-        {key: value for key, value in scene.items() if key != 'ring_system'}
+    monkeypatch.setattr(
+        'spindoctor.sim.render.radiance.compositing._ring_shadow_on',
+        lambda composite, placed: None,
     )
+    clear_render_caches()
+    try:
+        unshadowed, _ = render_scene(scene)
+    finally:
+        monkeypatch.undo()
+        clear_render_caches()
     rows, cols = np.mgrid[:96, :96]
     disc = np.hypot(rows - 47.5, cols - 47.5) < 14.0
-    assert float(np.max(np.abs(shadowed - unshadowed)[disc])) > 0.0
+    assert float(np.max((unshadowed - shadowed)[disc])) > 0.0
+    assert float(np.min((unshadowed - shadowed)[disc])) >= 0.0
 
 
 def test_differential_smear_layers_keep_the_rings_shadow_on_the_planet() -> None:

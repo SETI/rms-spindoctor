@@ -294,6 +294,17 @@ def test_the_production_haze_model_reads_the_scene_titan_from_oops() -> None:
     assert geometry.r_solid_px == pytest.approx(0.5 * (body.semi_a_px + body.semi_b_px), rel=1.0e-9)
 
 
+def test_the_production_haze_model_reads_the_scene_titan_center_from_oops() -> None:
+    """The haze center is the scene center, as a pixel center on the extended frame."""
+    scene = load_sim_scene(_SCENES / 'atmosphere' / 'titan_haze.yaml')
+    scene['bodies'][0].update(center_v=150.0, center_u=200.0)
+    obs = ObsSim.from_file('sim://titan_off_center', sim_params=scene)
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    center_vu = model.geometry_inputs.predicted_center_vu
+    assert center_vu[0] == pytest.approx(150.0 - 0.5 + obs.extfov_margin_v, abs=1.0e-6)
+    assert center_vu[1] == pytest.approx(200.0 - 0.5 + obs.extfov_margin_u, abs=1.0e-6)
+
+
 def test_a_simulated_titan_radius_is_the_mean_of_its_image_plane_semi_axes() -> None:
     """A Titan whose semi-axes differ has the radius the haze model's circular fit uses."""
     titan = {**_titan_body(), 'semi_a_px': 30.0, 'semi_b_px': 20.0, 'semi_c_px': 20.0}
@@ -305,7 +316,7 @@ def test_a_simulated_titan_radius_is_the_mean_of_its_image_plane_semi_axes() -> 
 def test_a_simulated_titan_masks_the_stars_of_its_scene_and_opens_no_real_catalog(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The bright-star mask of a simulated frame queries the scene's catalog alone, to -10."""
+    """The bright-star mask of a simulated frame queries the scene's catalog alone."""
     asked: list[str] = []
     bright_bounds: list[float] = []
 
@@ -324,6 +335,7 @@ def test_a_simulated_titan_masks_the_stars_of_its_scene_and_opens_no_real_catalo
     model.create_model()
     assert asked == ['sim']
     assert bright_bounds == [STAR_MASK_SIM_MIN_VMAG]
+    assert bright_bounds[0] < -11.0
 
 
 def _titan_geometry_with(sibling: dict[str, Any]) -> Any:
@@ -363,3 +375,11 @@ def test_a_farther_mesh_hides_none_of_a_simulated_titan() -> None:
     """A mesh behind Titan hides nothing of the haze."""
     mesh = {**_body('MESH', 48.0), 'shape_model': 'polyhedral_mesh', 'range_km': 5.0e7}
     assert _titan_geometry_with(mesh).occluded_fraction == 0.0
+
+
+def test_a_mesh_behind_a_simulated_titan_is_masked_without_hiding_it() -> None:
+    """A mesh behind Titan joins the contaminant mask and hides none of the haze."""
+    mesh = {**_body('MESH', 70.0), 'shape_model': 'polyhedral_mesh', 'range_km': 5.0e7}
+    geometry = _titan_geometry_with(mesh)
+    assert geometry.contaminant_mask is not None
+    assert geometry.occluded_fraction == 0.0
