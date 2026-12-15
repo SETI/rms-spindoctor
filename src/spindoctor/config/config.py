@@ -95,8 +95,8 @@ def _replaced_sections(
 ) -> list[Issue]:
     """Return an issue for each key of an override that replaces a packaged mapping.
 
-    The search descends into each key that both give as a mapping, so a mapping at any
-    depth is protected.
+    The search descends into each key that both give as a mapping. A mapping at any depth
+    is protected.
 
     Parameters:
         packaged: The packaged mapping at this level, merged.
