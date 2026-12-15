@@ -13,11 +13,22 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
-from spindoctor.sim.render.bodies.photometry import derive_normal_albedo, zero_phase_disc_mean
+from spindoctor.sim.render.bodies.photometry import shade_surface
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.truth_body import (
+    DEFAULT_MINNAERT_K,
+    DEFAULT_PHOTOMETRIC_LAW,
+    PHOTOMETRIC_LAWS,
+)
 from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.shared import albedo
+from spindoctor.sim.shared.albedo import (
+    derive_geometric_albedo,
+    derive_normal_albedo,
+    zero_phase_disc_mean,
+)
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 64
@@ -186,3 +197,43 @@ def test_an_unknown_albedo_quantity_is_refused() -> None:
     """A quantity other than the geometric and normal albedo raises with its name."""
     with pytest.raises(ValueError, match="unknown albedo quantity 'bond_albedo'"):
         derive_normal_albedo('bond_albedo', 0.3)
+
+
+def test_a_normal_albedo_under_lambert_derives_two_thirds_as_large_a_geometric_albedo() -> None:
+    """A normal albedo of 0.9 under Lambert derives to a geometric albedo of 0.6."""
+    assert derive_geometric_albedo('normal_albedo', 0.9, law='lambert') == pytest.approx(
+        0.6, rel=1e-12
+    )
+
+
+def test_a_geometric_albedo_derives_as_published_for_the_geometric_albedo() -> None:
+    """A published geometric albedo is returned as it is, whatever the law."""
+    assert derive_geometric_albedo('geometric_albedo', 0.3, law='lambert') == 0.3
+
+
+def test_an_unknown_quantity_is_refused_for_the_geometric_albedo() -> None:
+    """A quantity other than the geometric and normal albedo raises with its name."""
+    with pytest.raises(ValueError, match="unknown albedo quantity 'bond_albedo'"):
+        derive_geometric_albedo('bond_albedo', 0.3)
+
+
+def test_an_unknown_law_is_refused_by_the_disc_mean() -> None:
+    """A law that is not one of the four raises with its name."""
+    with pytest.raises(ValueError, match="unknown photometric law 'hapke'"):
+        zero_phase_disc_mean('hapke')
+
+
+@pytest.mark.parametrize('law', sorted(PHOTOMETRIC_LAWS))
+def test_the_disc_mean_matches_the_renderers_law_at_zero_phase(law: str) -> None:
+    """The mean over the disc equals the quadrature of the renderer's own shading."""
+    nodes, weights = np.polynomial.legendre.leggauss(256)
+    mu = 0.5 * (nodes + 1.0)
+    shaded = shade_surface(mu, mu, law=law, minnaert_k=0.3)
+    expected = float(np.sum(0.5 * weights * 2.0 * mu * shaded))
+    assert zero_phase_disc_mean(law, minnaert_k=0.3) == pytest.approx(expected, rel=1e-12)
+
+
+def test_the_shared_defaults_equal_the_scene_defaults() -> None:
+    """The law and the Minnaert exponent a conversion defaults to are the scene's."""
+    assert albedo.DEFAULT_PHOTOMETRIC_LAW == DEFAULT_PHOTOMETRIC_LAW
+    assert albedo.DEFAULT_MINNAERT_K == DEFAULT_MINNAERT_K

@@ -30,7 +30,7 @@ surface normal's z component.  Forms:
 - ``minnaert``: ``I = mu0**k * mu**(k - 1)``; k = 1 is Lambert, k = 0.5
   is the classic limb-brightened lunar value.  The disc-center
   normalization holds.  Below k = 1 the law grows without bound toward the
-  limb, so its value is capped at :data:`MINNAERT_CEILING`, the
+  limb, so its value is capped at :data:`~spindoctor.sim.shared.albedo.MINNAERT_CEILING`, the
   Lommel-Seeliger law's own ceiling.  Without the cap the brightest limb
   pixel would depend on the pixel size rather than on the surface.
 - ``lunar_lambert``: ``I = 2 * L(alpha) * mu0 / (mu0 + mu)
@@ -53,7 +53,7 @@ hemisphere renders black, as does the far hemisphere.
 
 :func:`scale_by_normal_albedo` scales a body's shaded surface by its normal albedo,
 the surface's I/F when lit and viewed head-on at zero phase, where every law is 1.  A body
-that leaves ``normal_albedo`` out and is named in the ``sky.body_albedo`` table takes the
+that leaves ``normal_albedo`` out and is named in the ``sky.bodies.albedo`` table takes the
 value :func:`table_normal_albedo` derives from its published row.  A geometric albedo is the
 disc's brightness at zero phase relative to a Lambert disc of the same cross section.  The
 normal albedo is therefore that value divided by the law's mean over the disc at zero
@@ -74,24 +74,19 @@ from spindoctor.sim.scene.truth_body import (
     PHOTOMETRIC_LAWS,
     Body,
 )
+from spindoctor.sim.shared.albedo import MINNAERT_CEILING, derive_normal_albedo
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
-    'MINNAERT_CEILING',
-    'derive_normal_albedo',
     'incidence_cosines',
     'lunar_lambert_blend',
     'scale_by_normal_albedo',
     'shade_surface',
     'surge_factor',
     'table_normal_albedo',
-    'zero_phase_disc_mean',
 ]
-
-MINNAERT_CEILING = 2.0
-"""The largest value the Minnaert law takes: the Lommel-Seeliger law's limb value."""
 
 # McEwen (1991) lunar-Lambert blend coefficients (phase in degrees).
 _LL_A = -0.019
@@ -255,62 +250,6 @@ def lunar_lambert_blend(phase_angle: float) -> float:
     alpha_deg = abs(math.degrees(phase_angle))
     blend = 1.0 + _LL_A * alpha_deg + _LL_B * alpha_deg**2 + _LL_C * alpha_deg**3
     return float(min(1.0, max(0.0, blend)))
-
-
-def zero_phase_disc_mean(law: str, *, minnaert_k: float = DEFAULT_MINNAERT_K) -> float:
-    """The law's mean value over a sphere's projected disc at zero phase.
-
-    At zero phase the incidence and emission cosines are equal, ``mu0 = mu``, and the
-    projected disc's area element is ``2 * mu * dmu`` for ``mu`` from 0 to 1.  The mean
-    is the Gauss-Legendre quadrature of the law's own :func:`shade_surface` value over
-    that element.
-
-    Parameters:
-        law: One of :data:`~spindoctor.sim.scene.truth_body.PHOTOMETRIC_LAWS`.
-        minnaert_k: The Minnaert exponent, read by ``law='minnaert'`` only.
-
-    Returns:
-        The mean law value: 1 for Lommel-Seeliger and lunar-Lambert, 2/3 for Lambert.
-    """
-    nodes, weights = np.polynomial.legendre.leggauss(256)
-    mu = 0.5 * (nodes + 1.0)
-    shaded = shade_surface(mu, mu, law=law, phase_angle=0.0, minnaert_k=minnaert_k)
-    return float(np.sum(0.5 * weights * 2.0 * mu * shaded))
-
-
-def derive_normal_albedo(
-    quantity: str,
-    value: float,
-    *,
-    law: str = DEFAULT_PHOTOMETRIC_LAW,
-    minnaert_k: float = DEFAULT_MINNAERT_K,
-) -> float:
-    """The normal albedo a published albedo gives under a photometric law.
-
-    A normal albedo is returned as published.  A geometric albedo is divided by
-    :func:`zero_phase_disc_mean`, because the geometric albedo is the disc-integrated
-    zero-phase brightness relative to a Lambert disc whose I/F is 1.
-
-    Parameters:
-        quantity: ``geometric_albedo`` or ``normal_albedo``, as a row of the albedo table
-            gives it.
-        value: The published value.
-        law: The body's photometric law.
-        minnaert_k: The body's Minnaert exponent, read by ``law='minnaert'`` only.
-
-    Returns:
-        The normal albedo that renders the published brightness at zero phase.
-
-    Raises:
-        ValueError: On a quantity that is not one of the two.
-    """
-    if quantity == 'normal_albedo':
-        return float(value)
-    if quantity != 'geometric_albedo':
-        raise ValueError(
-            f'unknown albedo quantity {quantity!r}; expected geometric_albedo or normal_albedo'
-        )
-    return float(value / zero_phase_disc_mean(law, minnaert_k=minnaert_k))
 
 
 def table_normal_albedo(body: Body) -> float | None:
