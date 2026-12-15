@@ -186,7 +186,7 @@ def _make_obs(
         data_shape: Sensor-area ``(rows, cols)`` shape.
         margin: Extfov margin applied to both axes.
         phase_deg: Center phase angle reported by the geometry backplane.
-        sub_solar_lonlat_deg: ``(lon, lat)`` reported for the sub-solar point.
+        sub_solar_lonlat_deg: ``(west lon, lat)`` reported for the sub-solar point.
         sub_observer_lonlat_deg: ``(lon, lat)`` reported for the sub-observer
             point.
     """
@@ -550,7 +550,7 @@ def test_nonsquare_fov_places_body_correctly(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_metadata_geometry_entries(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The documented geometry metadata entries reflect the backplane values."""
+    """The geometry metadata records sub-point longitudes east, latitudes as given."""
     model, _obs = _make_model(
         monkeypatch,
         _SphereSpec((50.0, 50.0), 20.0),
@@ -561,9 +561,9 @@ def test_metadata_geometry_entries(monkeypatch: pytest.MonkeyPatch) -> None:
     model.create_model()
     meta = model.metadata
     assert meta['body_name'] == _BODY
-    assert meta['sub_solar_lon_deg'] == pytest.approx(11.0)
+    assert meta['sub_solar_lon_east_deg'] == pytest.approx(360.0 - 11.0)
     assert meta['sub_solar_lat_deg'] == pytest.approx(22.0)
-    assert meta['sub_observer_lon_deg'] == pytest.approx(33.0)
+    assert meta['sub_observer_lon_east_deg'] == pytest.approx(360.0 - 33.0)
     assert meta['sub_observer_lat_deg'] == pytest.approx(44.0)
     assert meta['phase_angle_deg'] == pytest.approx(45.0)
 
