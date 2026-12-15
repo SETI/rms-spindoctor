@@ -1,4 +1,4 @@
-"""Tests for the shadows between a ring system and its planet."""
+"""Tests for the shadows between a ring system and its planet, and for a Sun in the ring plane."""
 
 import math
 from dataclasses import replace
@@ -6,8 +6,12 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block
+from tests.spindoctor.sim.scenes import (
+    render_ring_mapping,
+    ring_system_block,
+)
 
+from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings import shadows as shadows_module
 from spindoctor.sim.render.rings.shadows import (
     RingPlanet,
@@ -24,6 +28,7 @@ from spindoctor.sim.render.rings.shadows import (
     sun_direction,
     sun_for_ring_elevation,
 )
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_plane_from_sky,
@@ -36,6 +41,18 @@ _SATURN_RE = 60268.0
 _SATURN_RP = 54364.0
 _SPHERE = Spheroid(equatorial_radius=_SATURN_RE, polar_radius=_SATURN_RE)
 _OBLATE = Spheroid(equatorial_radius=_SATURN_RE, polar_radius=_SATURN_RP)
+_SHADOW_PLANET = RingPlanet(
+    name='SATURN', shape=Spheroid(equatorial_radius=12.0, polar_radius=11.0), albedo=0.0
+)
+# A ramp whose optical depth rises from 0 at radius 10 to 2 at radius 40, where it
+# steps back to 0.
+_GRAZING_RAMP: dict[str, Any] = {
+    'kind': 'ramp',
+    'tau': 2.0,
+    'width_px': 30.0,
+    'side': 'out',
+    'orbit': {'a_px': 10.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+}
 
 
 def _in_plane_sun(longitude: float) -> RingSun:
@@ -516,3 +533,186 @@ def test_ring_lit_share_leaves_a_uniform_pixel_at_its_lit_fraction() -> None:
         face_lit=True,
     )
     assert share.tolist() == lit.tolist()
+
+
+def _grazing_maps(opening_deg_sun: float = 0.0) -> render_module.RingSystemMaps:
+    """A ringlet of optical depth 2 and thickness 0.1 at B = 45, the Sun in the plane by default."""
+    return render_ring_mapping(
+        (64, 64),
+        _system([_ringlet(20.0, 8.0, 2.0)], b_obs=45.0, thickness_km=0.1),
+        opening_deg_sun=opening_deg_sun,
+        center_v=32.0,
+        center_u=32.0,
+        node_deg=0.0,
+        grid=RenderGrid((64, 64)),
+    )
+
+
+def test_sun_in_the_ring_plane_draws_a_nearly_invisible_plane() -> None:
+    """With the Sun in the ring plane, the rings emit under 1/100 of what they do at 20 degrees."""
+    in_plane = float(np.max(_grazing_maps().intensity))
+    lit = float(np.max(_grazing_maps(20.0).intensity))
+    assert in_plane < 1.0e-2 * lit
+
+
+def test_sun_in_the_ring_plane_still_draws_the_rings() -> None:
+    """With the Sun in the ring plane, the rings are lit by their rim, not erased."""
+    assert float(np.max(_grazing_maps().intensity)) > 0.0
+
+
+def test_sun_in_the_ring_plane_leaves_the_rings_dimming_the_background() -> None:
+    """With the Sun in the ring plane, a star behind the ringlet keeps exp(-2 / sin 45)."""
+    transmission = _grazing_maps().transmission
+    expected = math.exp(-2.0 / math.sin(math.radians(45.0)))
+    assert float(np.min(transmission)) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize('distance', [None, 60.0], ids=['orthographic', 'perspective'])
+@pytest.mark.parametrize('kind', ['ringlet', 'ramp'])
+def test_sun_in_the_ring_plane_around_a_planet_renders_finite_dark_rings(
+    kind: str, distance: float | None
+) -> None:
+    """A planet's rings lit edge-on emit almost nothing, stay finite, and dim the background.
+
+    The Sun at illumination 180 and phase 30 lies in the plane of rings seen from 30
+    degrees, and the perspective view's horizon pixels have an infinite radius.
+    """
+    feature = _ringlet(20.0, 8.0, 2.0) if kind == 'ringlet' else _GRAZING_RAMP
+    projection = RingProjection(30.0, 0.0, distance=distance)
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([feature]),
+        center_v=48.0,
+        center_u=48.0,
+        projection=projection,
+        illumination_angle_deg=180.0,
+        phase_angle_deg=30.0,
+        planet=_SHADOW_PLANET,
+    )
+    assert bool(np.all(np.isfinite(maps.intensity)))
+    assert bool(np.all(np.isfinite(maps.transmission)))
+    assert float(np.max(maps.intensity)) < 1.0e-2
+    assert float(np.min(maps.transmission)) < 0.1
+
+
+def _edge_on_planet_maps() -> render_module.RingSystemMaps:
+    """A ringlet from 30 to 34 px seen edge-on around a 20 px sphere, the Sun 30 deg
+    above the ring plane."""
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 4.0, 1.0)], b_obs=0.0),
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=0.0,
+        phase_angle_deg=30.0,
+        planet=RingPlanet(
+            name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=0.0
+        ),
+    )
+
+
+def test_edge_on_rings_still_shadow_their_planet() -> None:
+    """Rings seen exactly edge-on still take sunlight from part of the planet's face.
+
+    The Sun stands above the ring plane, toward the top of the frame, so a point on the
+    southern face sends its ray up through the ringlet.
+    """
+    caster = _edge_on_planet_maps().shadow_caster
+    assert caster is not None
+    dv, du = np.mgrid[-20:21, -20:21].astype(np.float64)
+    assert float(np.min(caster.transmission(dv, du))) < 0.5
+
+
+def _shadow_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
+    """A ringlet from radius 20 to 36 at B = 30, lit from +u at phase 60 degrees.
+
+    The Sun stands 14.5 degrees above the ring plane, at ring longitude -26.6 degrees,
+    so the anti-Sun direction is ring longitude 153.4 degrees.
+    """
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(20.0, 16.0, 1.0)], b_obs=30.0),
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=90.0,
+        phase_angle_deg=60.0,
+        planet=planet,
+    )
+
+
+def test_the_planet_shadow_darkens_the_rings_on_the_anti_sun_side() -> None:
+    """A ring pixel on the anti-Sun line, well inside the shadow, receives no sunlight.
+
+    At radius 28 and ring longitude 153.4 degrees the pixel lies at (dv, du) = (-6.3, -25.0)
+    from the center, 12 px from the shadow's edges on either side.
+    """
+    lit = _shadow_maps(None)
+    shadowed = _shadow_maps(_SHADOW_PLANET)
+    assert float(lit.intensity[41, 22]) > 0.0
+    assert float(shadowed.intensity[41, 22]) == 0.0
+
+
+def test_the_planet_shadow_leaves_the_sunward_side_lit() -> None:
+    """A ring pixel on the Sun line, on the side of the planet facing the Sun, keeps its
+    brightness."""
+    lit = _shadow_maps(None)
+    shadowed = _shadow_maps(_SHADOW_PLANET)
+    assert float(shadowed.intensity[54, 73]) == float(lit.intensity[54, 73])
+
+
+def test_the_planet_shadow_leaves_the_transmission_alone() -> None:
+    """The shadow takes sunlight and leaves the optical depth as it is, so the rings hide
+    the scene behind them as much inside the shadow as outside it."""
+    lit = _shadow_maps(None)
+    shadowed = _shadow_maps(_SHADOW_PLANET)
+    np.testing.assert_array_equal(shadowed.transmission, lit.transmission)
+
+
+def _moonlet_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
+    """A moonlet and no ring features, on the anti-Sun line of :func:`_shadow_maps`."""
+    moonlet = {'a_px': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
+    return render_ring_mapping(
+        (96, 96),
+        _system([], b_obs=30.0, moonlets=[moonlet]),
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=90.0,
+        phase_angle_deg=60.0,
+        planet=planet,
+    )
+
+
+def test_a_moonlet_only_system_casts_no_shadow_on_its_planet() -> None:
+    """A planet with moonlets and no ring features gets no shadow from its rings."""
+    assert _moonlet_maps(_SHADOW_PLANET).shadow_caster is None
+
+
+def test_the_planet_shadow_darkens_a_moonlet_in_it() -> None:
+    """A moonlet in the planet's shadow, in a system of no features, receives no sunlight."""
+    assert float(np.max(_moonlet_maps(None).intensity)) > 0.0
+    assert float(np.max(_moonlet_maps(_SHADOW_PLANET).intensity)) == 0.0
+
+
+def _system(
+    features: list[dict[str, Any]],
+    *,
+    b_obs: float = 30.0,
+    node: float = 0.0,
+    **extra: Any,
+) -> dict[str, Any]:
+    """A ring_system mapping centered for a 96x96 frame."""
+    return ring_system_block(48.0, 48.0, features, opening_deg_obs=b_obs, node_deg=node, **extra)
+
+
+def _ringlet(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]:
+    feature: dict[str, Any] = {
+        'kind': 'ringlet',
+        'tau': tau,
+        'width_px': width,
+        'orbit': {'a_px': a, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    feature.update(extra)
+    return feature

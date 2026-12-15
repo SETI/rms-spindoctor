@@ -1,10 +1,22 @@
-"""The ring photometry: closed-form means over a linear tau, and multiple scattering."""
+"""The ring photometry: closed-form means over a linear tau, and multiple scattering.
+
+Also the lit and unlit closed forms, the phase function of a feature, and the brightness and
+translucency of an edge-on band or ribbon.
+"""
 
 import math
+from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.scenes import (
+    render_ring_mapping,
+    ring_system_block,
+)
 
+from spindoctor.sim.render.rings import render as render_module
+from spindoctor.sim.render.rings import ribbon as ribbon_module
+from spindoctor.sim.render.rings import system as system_module
 from spindoctor.sim.render.rings.photometry import (
     _cell_edges,
     _multiple_scattering_row,
@@ -13,6 +25,16 @@ from spindoctor.sim.render.rings.photometry import (
     ring_reflection_mean,
     ring_scattering_factor,
     ring_transmission_mean,
+)
+from spindoctor.sim.render.rings.render import RingSystemMaps
+from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_POWER_INDEX
+from spindoctor.sim.shared.lighting import (
+    G_RING_PHASE_TERMS,
+    henyey_greenstein_phase,
+    multi_term_phase,
+    power_law_phase,
 )
 from spindoctor.support.types import NDArrayFloatType
 
@@ -221,3 +243,420 @@ def test_multiple_scattering_interpolates_between_the_table_depths() -> None:
     direct = _multiple_scattering_row(tau, 0.3, 0.2, True, np.array([0.5]))[0]
     result = ring_multiple_scattering(_array(tau), _array(0.5), 0.2, 0.3, lit=True)
     assert result[0] == pytest.approx(direct, rel=0.02)
+
+
+def _tau_array(*values: float) -> NDArrayFloatType:
+    return np.asarray(values, dtype=np.float64)
+
+
+def test_lit_closed_form() -> None:
+    """The lit form as written: mu0/(mu0+mu) * (1 - exp(-tau*(1/mu0 + 1/mu)))."""
+    tau, mu, mu0 = 1.0, 0.5, 0.3
+    factor = ring_reflection_factor(_tau_array(tau), mu, mu0, lit=True)
+    expected = mu0 / (mu0 + mu) * (1.0 - math.exp(-tau * (1.0 / mu0 + 1.0 / mu)))
+    assert factor[0] == pytest.approx(expected, rel=1e-12)
+
+
+def test_unlit_closed_form() -> None:
+    """The unlit form as written: mu0/(mu0-mu) * (exp(-tau/mu0) - exp(-tau/mu))."""
+    tau, mu, mu0 = 0.5, 0.5, 0.3
+    factor = ring_reflection_factor(_tau_array(tau), mu, mu0, lit=False)
+    expected = mu0 / (mu0 - mu) * (math.exp(-tau / mu0) - math.exp(-tau / mu))
+    assert factor[0] == pytest.approx(expected, rel=1e-12)
+
+
+def test_unlit_limit_form_at_matched_mu() -> None:
+    """|mu0 - mu| < 1e-6 takes the analytic limit (tau/mu) * exp(-tau/mu)."""
+    tau, mu = 0.8, 0.5
+    factor = ring_reflection_factor(_tau_array(tau), mu, mu, lit=False)
+    assert factor[0] == pytest.approx((tau / mu) * math.exp(-tau / mu), rel=1e-12)
+
+
+def test_unlit_limit_is_continuous_with_the_closed_form() -> None:
+    """Just outside the tolerance the closed form approaches the limit."""
+    tau, mu = 0.8, 0.5
+    limit = ring_reflection_factor(_tau_array(tau), mu, mu, lit=False)
+    near = ring_reflection_factor(_tau_array(tau), mu, mu + 2.0e-6, lit=False)
+    assert near[0] == pytest.approx(limit[0], rel=1e-4)
+
+
+def test_unlit_side_inverts_with_tau() -> None:
+    """The dark-side inversion: high tau is darker than moderate tau."""
+    mu, mu0 = 0.5, 0.3
+    moderate = ring_reflection_factor(_tau_array(0.5), mu, mu0, lit=False)
+    opaque = ring_reflection_factor(_tau_array(4.0), mu, mu0, lit=False)
+    assert opaque[0] < moderate[0]
+
+
+@pytest.mark.usefixtures('single_scattering')
+def test_default_photometry_matches_the_closed_form() -> None:
+    """A feature without albedo or phase_g uses A = 0.5 and the main rings' power law."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(20.0, 8.0, 1.0)], b_obs=30.0),
+        opening_deg_sun=20.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    mu = math.sin(math.radians(30.0))
+    mu0 = math.sin(math.radians(20.0))
+    expected = (
+        DEFAULT_RING_ALBEDO
+        / 4.0
+        * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, math.radians(10.0))
+        * mu0
+        / (mu0 + mu)
+        * (1.0 - math.exp(-(1.0 / mu0 + 1.0 / mu)))
+    )
+    # The band interior (full coverage) carries exactly the closed form.
+    assert float(maps.intensity.max()) == pytest.approx(expected, rel=1e-9)
+
+
+def test_default_photometry_adds_multiple_scattering() -> None:
+    """The band's interior carries the single-scattering form plus multiple scattering."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(20.0, 8.0, 1.0)], b_obs=30.0),
+        opening_deg_sun=20.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    mu = math.sin(math.radians(30.0))
+    mu0 = math.sin(math.radians(20.0))
+    single = (
+        DEFAULT_RING_ALBEDO
+        / 4.0
+        * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, math.radians(10.0))
+        * mu0
+        / (mu0 + mu)
+        * (1.0 - math.exp(-(1.0 / mu0 + 1.0 / mu)))
+    )
+    multiple = ring_multiple_scattering(
+        np.array([1.0]), np.array([DEFAULT_RING_ALBEDO]), mu, mu0, lit=True
+    )[0]
+    assert float(maps.intensity.max()) == pytest.approx(single + multiple, rel=1e-9)
+
+
+def _phase_scene_maps(**feature: Any) -> RingSystemMaps:
+    """A ringlet of optical depth 1 at B = 30 and phase 0, with ``feature``'s extra keys."""
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0, **feature)], b_obs=30.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+
+
+@pytest.mark.usefixtures('single_scattering')
+def test_a_stated_phase_g_scatters_as_henyey_greenstein() -> None:
+    """A feature that sets phase_g is brighter by the ratio of the two phase functions."""
+    stated = float(np.max(_phase_scene_maps(phase_g=-0.3).intensity))
+    default = float(np.max(_phase_scene_maps().intensity))
+    expected = henyey_greenstein_phase(-0.3, 0.0) / power_law_phase(
+        DEFAULT_RING_PHASE_POWER_INDEX, 0.0
+    )
+    assert stated / default == pytest.approx(expected, rel=1e-9)
+
+
+@pytest.mark.usefixtures('single_scattering')
+def test_a_dusty_feature_scatters_by_the_g_ring_terms() -> None:
+    """A dusty feature that leaves phase_g out is brighter by the ratio of the two functions."""
+    dusty = float(np.max(_phase_scene_maps(dusty=True).intensity))
+    default = float(np.max(_phase_scene_maps().intensity))
+    expected = multi_term_phase(G_RING_PHASE_TERMS, 0.0) / power_law_phase(
+        DEFAULT_RING_PHASE_POWER_INDEX, 0.0
+    )
+    assert dusty / default == pytest.approx(expected, rel=1e-9)
+
+
+def test_a_stated_phase_g_overrides_the_dusty_phase_function() -> None:
+    """A dusty feature that sets phase_g scatters as the one Henyey-Greenstein term."""
+    both = float(np.max(_phase_scene_maps(dusty=True, phase_g=-0.3).intensity))
+    stated = float(np.max(_phase_scene_maps(phase_g=-0.3).intensity))
+    assert both == pytest.approx(stated, rel=1e-12)
+
+
+@pytest.mark.usefixtures('single_scattering')
+def test_edge_on_band_brightness_is_the_ringlets_own_photometry() -> None:
+    """The band's summed brightness is its height times the single-scattering form.
+
+    At column 84 the line of sight runs 2 * sqrt(42^2 - 36^2) px through the ringlet. The slab
+    of height 6 px is seen at the viewing cosine height / length. The Sun is 30 degrees above
+    the plane. The ringlet takes the main rings' power-law phase function.
+    """
+    illumination, phase = sun_for_ring_elevation(
+        opening_deg_obs=0.0, opening_deg_sun=30.0, node_deg=0.0
+    )
+    length = 2.0 * math.sqrt(42.0**2 - 36.0**2)
+    factor = ring_reflection_factor(
+        np.array([1.0]), 6.0 / length, math.sin(math.radians(30.0)), lit=True
+    )
+    ap = 0.5 / 4.0 * power_law_phase(DEFAULT_RING_PHASE_POWER_INDEX, math.radians(phase))
+    summed = float(np.sum(_edge_on_maps(6.0).intensity[:, 84]))
+    assert illumination is not None
+    assert summed == pytest.approx(6.0 * float(factor[0]) * ap, rel=2e-2)
+
+
+def test_edge_on_line_thinner_than_a_pixel_emits_light() -> None:
+    """A plane 0.1 px thick, seen edge-on, is lit where it covers pixels."""
+    assert float(np.max(_edge_on_maps(0.1).intensity)) > 0.0
+
+
+def _system(
+    features: list[dict[str, Any]],
+    *,
+    b_obs: float = 30.0,
+    node: float = 0.0,
+    **extra: Any,
+) -> dict[str, Any]:
+    """A ring_system mapping centered for a 96x96 frame."""
+    return ring_system_block(48.0, 48.0, features, opening_deg_obs=b_obs, node_deg=node, **extra)
+
+
+def _ringlet(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]:
+    feature: dict[str, Any] = {
+        'kind': 'ringlet',
+        'tau': tau,
+        'width_px': width,
+        'orbit': {'a_px': a, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    feature.update(extra)
+    return feature
+
+
+def _gap(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]:
+    """A gap that takes ``tau`` from the material it crosses."""
+    feature = _ringlet(a, width, tau, **extra)
+    feature['kind'] = 'gap'
+    return feature
+
+
+def test_a_ribbon_has_a_depth_where_the_system_has_a_range() -> None:
+    """A system of one ribbon gives the depth of every pixel, finite where the ribbon covers."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, thickness_km=6.0, range_km=1.0e6),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert maps.depth_km is not None
+    assert bool(maps.mask.any())
+    assert bool(np.all(np.isfinite(maps.depth_km[maps.mask])))
+
+
+def test_a_ribbon_thinner_than_its_height_along_the_line_of_sight_is_translucent() -> None:
+    """A ringlet 0.01 px wide and 6 px tall has a line of sight of 0.02 px and is clear.
+
+    The optical depth along it is the normal depth times 0.02 / 6.  A covered row
+    transmits 0.997, and the column's summed opacity is about 0.02 px.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 0.01, 1.0)], b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert _band_height(maps, 48) == pytest.approx(0.02, rel=0.2)
+
+
+@pytest.mark.parametrize('b_obs', [3.0, -3.0], ids=['north', 'south'])
+def test_an_eccentric_ribbon_has_the_chord_of_each_arm_on_its_own_side(b_obs: float) -> None:
+    """Pericenter at 90 degrees puts the ringlet 22 px out on one arm and 38 px on the other.
+
+    The far arm reaches farther from the center row.  It lies below the center row for a
+    view from the north and above it for a view from the south.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [
+                _ringlet(
+                    30.0,
+                    4.0,
+                    1.0,
+                    orbit={
+                        'a_px': 30.0,
+                        'ae_px': 8.0,
+                        'long_peri_deg': 90.0,
+                        'rate_peri_deg_per_day': 0.0,
+                    },
+                )
+            ],
+            b_obs=b_obs,
+            thickness_km=6.0,
+        ),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    opacity = 1.0 - maps.transmission[:, 48]
+    above, below = float(np.sum(opacity[:48])), float(np.sum(opacity[48:]))
+    assert math.copysign(1.0, below - above) == math.copysign(1.0, b_obs)
+    assert abs(below - above) > 0.3
+
+
+def test_a_ringlet_that_fills_an_arc_is_not_drawn_as_a_ribbon() -> None:
+    """A thick edge-on ringlet limited to an arc leaves the rest of its circle clear."""
+    arc = {'lon_start_deg': 80.0, 'lon_end_deg': 100.0}
+    full = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0, structure=arc)], b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    whole = _edge_on_maps(6.0)
+    assert float(np.sum(1.0 - full.transmission)) < 0.5 * float(np.sum(1.0 - whole.transmission))
+
+
+@pytest.mark.parametrize(
+    'features',
+    [
+        [
+            _ringlet(
+                30.0,
+                12.0,
+                1.0,
+                structure={'clumps': [{'lam_deg': 100.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}]},
+            )
+        ],
+        [_ringlet(30.0, 12.0, 1.0, structure={'azimuthal': {'modulation': {'amplitude': 0.3}}})],
+        [_ringlet(30.0, 12.0, 1.0), _gap(30.0, 12.0, 1.0)],
+    ],
+    ids=['clumps', 'azimuthal', 'gap'],
+)
+def test_a_ringlet_with_structure_or_a_gap_is_not_drawn_as_a_ribbon(
+    monkeypatch: pytest.MonkeyPatch, features: list[dict[str, Any]]
+) -> None:
+    """A ringlet whose clumps, modulation, or gap a ribbon cannot draw stays a plane."""
+    drawn: list[object] = []
+    original = ribbon_module.feature_ribbon
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        """Record the call, then draw the ribbon."""
+        drawn.append(args)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(system_module, 'feature_ribbon', spy)
+    render_ring_mapping(
+        (96, 96),
+        _system(features, b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert drawn == []
+
+
+def test_an_orthographic_ribbon_paints_the_pixel_that_its_end_reaches() -> None:
+    """A pixel whose near edge lies inside the ribbon's end is painted, though its center is not.
+
+    The ribbon's outer radius is 30.2 px.  The pixel spans 30.0 to 31.0 px along the major
+    axis, and its center at 30.5 px is outside the ribbon.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 0.4, 1.0)], b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(np.sum(1.0 - maps.transmission[:, 78])) > 0.0
+
+
+def test_an_orthographic_ribbon_end_counts_only_the_rays_that_have_a_chord() -> None:
+    """A pixel just beyond the ribbon's end, reached by one of its four rays, is partly covered.
+
+    The pixel center is 0.125 px past the ribbon's outer radius.  Only the ray 0.25 px nearer
+    the center crosses the ribbon.  The other three miss it, and their window does not
+    cover the rows of the pixel, so the pixel is not nearly opaque.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(23.0, 2.0, 1.0)], b_obs=0.0, thickness_km=2.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.375,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(np.max(1.0 - maps.transmission[:, 73])) < 0.3
+
+
+def test_a_ray_inside_only_the_eccentric_boundary_has_a_span() -> None:
+    """A ray that passes outside the mean circle still crosses where the boundary bulges.
+
+    The boundary's radius is ``10 + 4 cos(lam)``.  A ray along x at y = 10.5 misses the
+    circle of the mean radius 10 and is inside the boundary where it bulges, near x = 5.
+    """
+
+    def radius_at(lam: NDArrayFloatType) -> NDArrayFloatType:
+        return np.asarray(10.0 + 4.0 * np.cos(lam))
+
+    zero = np.zeros(1)
+    start, end = ribbon_module._circle_span(
+        (np.array([-50.0]), np.array([10.5]), zero),
+        (np.array([1.0]), zero, zero),
+        radius_at=radius_at,
+        radius_range=(6.0, 14.0),
+    )
+    assert float(start[0]) < float(end[0])
+    for t in (float(start[0]), float(end[0])):
+        lam = np.mod(np.arctan2(10.5, -50.0 + t), 2.0 * math.pi)
+        assert math.hypot(-50.0 + t, 10.5) == pytest.approx(float(radius_at(lam)), abs=1e-6)
+
+
+def test_a_ray_beside_the_eccentric_boundary_misses_it() -> None:
+    """A ray along x at y = 15 lies beyond the widest radius 14 and has an empty span."""
+    zero = np.zeros(1)
+    start, end = ribbon_module._circle_span(
+        (np.array([-50.0]), np.array([15.0]), zero),
+        (np.array([1.0]), zero, zero),
+        radius_at=lambda lam: np.asarray(10.0 + 4.0 * np.cos(lam)),
+        radius_range=(6.0, 14.0),
+    )
+    assert float(start[0]) > float(end[0])
+
+
+def _edge_on_maps(thickness_km: float | None) -> render_module.RingSystemMaps:
+    """A ringlet from 30 to 42 px seen exactly edge-on, with the Sun 30 degrees above it.
+
+    A thickness of None leaves ``thickness_km`` out of the scene.
+    """
+    extra = {} if thickness_km is None else {'thickness_km': thickness_km}
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, **extra),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+
+
+def _band_height(maps: render_module.RingSystemMaps, column: int) -> float:
+    """The opacity of a column summed over its rows: the height of the band it crosses."""
+    return float(np.sum(1.0 - maps.transmission[:, column]))
