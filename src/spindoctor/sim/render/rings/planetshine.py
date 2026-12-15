@@ -5,13 +5,13 @@ source seen from the rings.  On the face of the rings turned away from the Sun, 
 planet, that light can outweigh the sunlight that diffuses through the rings.  Inside
 the planet's shadow it is the only light that the rings have.
 
-**The source.**  The planet is a sphere of its equatorial radius ``R``, centered on the
-ring plane's origin.  A ring point at radius ``r`` sees the planet as a disc of angular
-radius ``asin(R / r)``, centered on the direction to the planet's center.  That
-direction lies in the ring plane.  The disc is half above the plane and half below it.  The
-planet lights the north face from its northern half and the south face from its southern half.  The
-disc is divided into :data:`N_ELEMENTS` elements of equal solid angle.  The ray from the
-ring point through an element meets the sphere at a surface point whose normal ``n``
+**The source.** The planet is a sphere of its equatorial radius ``R``, centered on the
+ring plane's origin. A ring point at radius ``r`` sees the planet as a disc of angular
+radius ``asin(R / r)``, centered on the direction to the planet's center. That direction
+lies in the ring plane. The disc is half above the plane and half below it. The planet
+lights the north face from its northern half and the south face from its southern half.
+The disc is divided into :data:`N_ELEMENTS` elements of equal solid angle. The ray from
+the ring point through an element meets the sphere at a surface point whose normal ``n``
 gives the Sun's incidence there, ``mu0_p = n . sun`` where positive.  The surface is a
 Lambert surface of the planet's normal albedo ``A``.  The element has the I/F
 ``A * mu0_p``.  A planet's night side is dark.  A point in the planet's shadow is
@@ -25,8 +25,9 @@ responds to it by the single-scattering forms of the Sun's light
 (:func:`~spindoctor.sim.render.rings.photometry.ring_scattering_factor`), reflected
 where the observer sees the face that the element lights and diffusely transmitted where
 the observer sees the other.  The phase angle of each element is the angle between its
-direction and the direction to the observer.  The phase function is the first
-feature's of the plane, tabulated over phase.
+direction and the direction to the observer.  The phase function of
+a pixel is the mean of its features' phase functions, weighted by the share of the
+pixel's optical depth that each supplies, and tabulated over phase.
 
 The planet's shape is a sphere here and its own shadow on the ring is not involved, since
 the planet's lit disc is what lights the ring.  The rings' shadow on the planet and the
@@ -36,6 +37,7 @@ is Lambert, where a body drawn in an image follows the photometric law of its ow
 """
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -48,6 +50,7 @@ from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'N_ELEMENTS',
+    'FeatureResponse',
     'planetshine_intensity',
 ]
 
@@ -61,6 +64,20 @@ _PHASE_GRID = np.linspace(0.0, math.pi, 1441)
 _GOLDEN_ANGLE = math.pi * (3.0 - math.sqrt(5.0))
 
 
+@dataclass(frozen=True)
+class FeatureResponse:
+    """The share of each pixel's optical depth that one albedo and phase law supplies.
+
+    Parameters:
+        feature: A feature that has the albedo and the phase law.
+        weight: At each pixel, the feature's share of the pixel's emission, the sum of the
+            shares of every feature that has the same albedo and phase law.
+    """
+
+    feature: RingFeatureEntry
+    weight: NDArrayFloatType
+
+
 def planetshine_intensity(
     tau: NDArrayFloatType,
     transmission: NDArrayFloatType,
@@ -72,7 +89,7 @@ def planetshine_intensity(
     sun: RingSun,
     frame: RingFrame,
     planet: RingPlanet,
-    features: list[RingFeatureEntry],
+    responses: list[FeatureResponse],
     observer_elevation_sign: float,
 ) -> NDArrayFloatType:
     """Return the intensity that the light of the planet gives each ring pixel.
@@ -92,7 +109,8 @@ def planetshine_intensity(
         sun: The Sun's direction in the ring frame.
         frame: The ring frame that gives the direction to the observer.
         planet: The planet, in the unit of ``r``.
-        features: The plane's features, whose first sets the albedo and the phase function.
+        responses: The albedo and phase law of each part of the plane, with the share of
+            each pixel that the part supplies.  A pixel's response is the sum of the parts'.
         observer_elevation_sign: 1 where the observer is north of the ring plane and -1
             where it is south.
 
@@ -108,9 +126,14 @@ def planetshine_intensity(
     pixels = np.flatnonzero((effective > 0.0) & np.isfinite(r) & (r > radius))
     if pixels.size == 0:
         return result
-    first = features[0]
-    albedo_over_4 = float(declared_value(first, 'albedo')) / 4.0
-    table = np.array([feature_phase(first, float(angle)) for angle in _PHASE_GRID])
+    laws = [
+        (
+            float(declared_value(response.feature, 'albedo')) / 4.0,
+            np.array([feature_phase(response.feature, float(angle)) for angle in _PHASE_GRID]),
+            response.weight,
+        )
+        for response in responses
+    ]
     observer = frame.to_ring((0.0, 0.0, 1.0))
     fraction = (np.arange(N_ELEMENTS) + 0.5) / N_ELEMENTS
     turn = np.arange(N_ELEMENTS) * _GOLDEN_ANGLE
@@ -144,11 +167,20 @@ def planetshine_intensity(
         # Each element lights the rings like a Sun of the strength I/F * dOmega / pi.
         strength = 2.0 * (1.0 - cos_edge)[:, np.newaxis] / N_ELEMENTS * surface
         cos_phase = np.clip(dir_x * observer[0] + dir_y * observer[1] + dir_z * observer[2], -1, 1)
-        phase = np.interp(np.arccos(cos_phase), _PHASE_GRID, table)
+        angle = np.arccos(cos_phase)
+        # The ring's response at each element: the albedo and phase of the features at this
+        # pixel, weighted by their shares of it.
+        phase = np.zeros_like(angle)
+        for albedo_over_4, table, weight in laws:
+            phase += (
+                albedo_over_4
+                * weight.flat[chosen][:, np.newaxis]
+                * np.interp(angle, _PHASE_GRID, table)
+            )
         elevation = np.abs(dir_z)
         cosine = np.maximum(elevation, inclination)
         lit = (np.sign(dir_z) == observer_elevation_sign) | (elevation < inclination)
         view = mu_array.flat[chosen][:, np.newaxis]
         factor = ring_scattering_factor(effective.flat[chosen][:, np.newaxis], view, cosine, lit)
-        result.flat[chosen] = albedo_over_4 * np.sum(strength * phase * factor, axis=1)
+        result.flat[chosen] = np.sum(strength * phase * factor, axis=1)
     return result

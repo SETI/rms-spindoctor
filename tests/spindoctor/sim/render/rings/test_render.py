@@ -37,6 +37,7 @@ from spindoctor.sim.render.rings.photometry import (
     ring_reflection_factor,
 )
 from spindoctor.sim.render.rings.planes import (
+    PlaneGroup,
     PlaneInclinations,
     plane_groups,
     ring_thickness_inclinations,
@@ -313,7 +314,7 @@ def test_face_on_emission_mixes_by_annulus_coverage() -> None:
 
 @pytest.mark.usefixtures('single_scattering')
 def test_default_photometry_matches_the_closed_form() -> None:
-    """A feature without albedo/phase_g uses A = 0.5 and g = -0.3 exactly."""
+    """A feature without albedo or phase_g uses A = 0.5 and the main rings' power law."""
     maps = render_ring_mapping(
         (96, 96),
         _system([_ringlet(20.0, 8.0, 1.0)], b_obs=30.0),
@@ -401,15 +402,6 @@ def _edge_on_maps(thickness_km: float | None) -> render_module.RingSystemMaps:
 def _band_height(maps: render_module.RingSystemMaps, column: int) -> float:
     """The opacity of a column summed over its rows: the height of the band it crosses."""
     return float(np.sum(1.0 - maps.transmission[:, column]))
-
-
-def test_edge_on_ringlet_draws_a_band_of_its_height() -> None:
-    """A ringlet seen exactly edge-on, 6 px tall, is an opaque band 6 px high where it is crossed.
-
-    Column 84 is 36 px from the ring center, inside the ringlet's 30 to 42 px band, where the
-    line of sight runs 43 px through it and the optical depth along it is 7.
-    """
-    assert _band_height(_edge_on_maps(6.0), 84) == pytest.approx(6.0, rel=2e-2)
 
 
 def test_edge_on_band_follows_the_planted_orbit_error() -> None:
@@ -506,8 +498,9 @@ def test_edge_on_line_is_centered_on_the_ring_center() -> None:
 def test_edge_on_band_height_is_the_height_at_any_size(height_px: float) -> None:
     """A band's opacity, summed across it, is its height whether it is thinner than a pixel or not.
 
-    The ringlet's optical depth along the line of sight at column 84 is 7. The band is opaque
-    there. Its summed opacity is its height.
+    Column 84 is 36 px from the ring center, inside the ringlet's 30 to 42 px band, where the
+    line of sight runs 43 px through it and the optical depth along it is 7. The band is
+    opaque there. Its summed opacity is its height.
     """
     assert _band_height(_edge_on_maps(height_px), 84) == pytest.approx(height_px, rel=2e-2)
 
@@ -778,7 +771,7 @@ def test_a_thick_feature_draws_its_own_thickness() -> None:
     assert thick > thin
 
 
-def test_features_of_one_thickness_draw_as_one_plane() -> None:
+def test_a_ringlet_without_a_thickness_inherits_the_systems() -> None:
     """Two ringlets of one thickness render as they do with that thickness on the system."""
     own = _two_thickness_maps(2.0, 2.0)
     shared = render_ring_mapping(
@@ -800,18 +793,73 @@ def test_features_of_one_thickness_draw_as_one_plane() -> None:
     assert bool(np.array_equal(own.transmission, shared.transmission))
 
 
+def _gap(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]:
+    """A gap that takes ``tau`` from the material it crosses."""
+    feature = _ringlet(a, width, tau, **extra)
+    feature['kind'] = 'gap'
+    return feature
+
+
+def _gap_scene(
+    sheet: dict[str, Any], gap: dict[str, Any], *, b_obs: float, **system: Any
+) -> RingSystemMaps:
+    """A sheet 20 to 40 px from the center with a gap across its middle, seen at ``b_obs``."""
+    return render_ring_mapping(
+        (96, 96),
+        _system([sheet, gap], b_obs=b_obs, range_km=1.0e6, **system),
+        km_per_pixel=1.0,
+        opening_deg_sun=b_obs,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+
+
+def test_a_gap_clears_the_sheet_it_crosses_in_one_plane() -> None:
+    """At an opening above the ribbon limit, a gap of equal depth leaves its pixels clear.
+
+    The sheet and the gap share the system's thickness, so they are one plane and the gap's
+    depth comes off the sheet's.  The pixels outside the gap keep the sheet's depth.
+    """
+    maps = _gap_scene(_ringlet(30.0, 20.0, 1.0), _gap(30.0, 8.0, 1.0), b_obs=30.0, thickness_km=2.0)
+    assert float(maps.transmission[48, 78]) == pytest.approx(1.0, abs=1e-9)
+    assert float(maps.transmission[48, 86]) == pytest.approx(math.exp(-2.0), rel=1e-6)
+
+
+def test_a_gap_of_another_thickness_clears_the_sheet_it_crosses() -> None:
+    """A gap without thickness clears a sheet that has one, face-on.
+
+    The two are drawn in different planes.  The gap takes its depth from the sheet's material
+    all the same.
+    """
+    maps = _gap_scene(
+        _ringlet(30.0, 20.0, 1.0, thickness_km=2.0),
+        _gap(30.0, 8.0, 1.0, thickness_km=0.0),
+        b_obs=90.0,
+    )
+    assert float(maps.transmission[48, 78]) == pytest.approx(1.0, abs=1e-9)
+    assert float(maps.transmission[48, 86]) == pytest.approx(math.exp(-1.0), rel=1e-6)
+
+
 def test_plane_groups_give_the_moonlets_to_the_thickest_plane() -> None:
     """Features group by inclination, thickest first.  The first group draws the moonlets."""
     groups = plane_groups(
         PlaneInclinations(features=(0.1, 0.3, 0.1), system=0.0), has_moonlets=True
     )
-    assert groups == [(0.3, (1,), True), (0.1, (0, 2), False)]
+    assert groups == [PlaneGroup(0.3, (1,), True), PlaneGroup(0.1, (0, 2), False)]
 
 
 def test_plane_groups_of_a_system_without_features_is_one_plane() -> None:
     """A system without features is one plane at its own inclination, with its moonlets."""
     groups = plane_groups(PlaneInclinations(features=(), system=0.2), has_moonlets=True)
-    assert groups == [(0.2, (), True)]
+    assert groups == [PlaneGroup(0.2, (), True)]
+
+
+def test_plane_groups_of_a_system_without_features_or_moonlets_draws_none() -> None:
+    """A system without features and without moonlets has one plane that draws no moonlet."""
+    groups = plane_groups(PlaneInclinations(features=(), system=0.2), has_moonlets=False)
+    assert groups == [PlaneGroup(0.2, (), False)]
 
 
 def _plane_maps(intensity: float, transmission: float, depth: float) -> RingSystemMaps:
@@ -826,7 +874,7 @@ def _plane_maps(intensity: float, transmission: float, depth: float) -> RingSyst
 
 def test_merging_with_an_empty_plane_keeps_the_other_plane() -> None:
     """A plane with a transmission of 1 leaves the other plane's intensity and depth as they are."""
-    merged = render_module._merge_planes(_plane_maps(0.2, 0.5, 7.0), _plane_maps(0.0, 1.0, 9.0))
+    merged = render_module._merge_planes([_plane_maps(0.2, 0.5, 7.0), _plane_maps(0.0, 1.0, 9.0)])
     assert float(merged.intensity[0, 0]) == pytest.approx(0.2)
     assert float(merged.transmission[0, 0]) == pytest.approx(0.5)
     assert merged.depth_km is not None
@@ -835,9 +883,26 @@ def test_merging_with_an_empty_plane_keeps_the_other_plane() -> None:
 
 def test_merging_two_planes_multiplies_transmission_and_stays_under_the_sum() -> None:
     """Two covering planes multiply their transmissions and emit less than the sum."""
-    merged = render_module._merge_planes(_plane_maps(0.2, 0.5, 7.0), _plane_maps(0.1, 0.5, 9.0))
+    merged = render_module._merge_planes([_plane_maps(0.2, 0.5, 7.0), _plane_maps(0.1, 0.5, 9.0)])
     assert float(merged.transmission[0, 0]) == pytest.approx(0.25)
     assert float(merged.intensity[0, 0]) == pytest.approx(0.3 * 0.75 / 1.0)
+
+
+@pytest.mark.parametrize('bright_first', [True, False], ids=['bright-first', 'bright-last'])
+def test_merging_three_planes_does_not_depend_on_their_order(bright_first: bool) -> None:
+    """Three planes of transmission 0.5, one emitting 0.6, give 0.6 * (1 - 0.125) / 1.5."""
+    planes = [_plane_maps(0.6, 0.5, 1.0), _plane_maps(0.0, 0.5, 2.0), _plane_maps(0.0, 0.5, 3.0)]
+    merged = render_module._merge_planes(planes if bright_first else planes[::-1])
+    assert float(merged.intensity[0, 0]) == pytest.approx(0.35)
+
+
+def test_merged_depth_is_that_of_the_most_opaque_single_plane() -> None:
+    """Of transmissions 0.6, 0.6, and 0.5, the third is the most opaque plane."""
+    merged = render_module._merge_planes(
+        [_plane_maps(0.1, 0.6, 1.0), _plane_maps(0.1, 0.6, 2.0), _plane_maps(0.1, 0.5, 3.0)]
+    )
+    assert merged.depth_km is not None
+    assert float(merged.depth_km[0, 0]) == 3.0
 
 
 def _phase_scene_maps(**feature: Any) -> RingSystemMaps:
@@ -1502,3 +1567,73 @@ def test_a_perspective_pixel_whose_model_reaches_past_its_candidates_is_straight
         exact_radius=render_module._exact_radius_of(center, center, view),
     )
     assert 12 not in curved.pixels
+
+
+def _propeller_scene(*, propeller: dict[str, float] | None) -> RingSystemMaps:
+    """A thin ringlet under a moonlet, with a thick ringlet inside it, seen at 60 degrees."""
+    moonlet: dict[str, Any] = {
+        'a_px': 34.0,
+        'lam_deg': 0.0,
+        'amplitude': 0.0,
+        'radius_px': 0.5,
+    }
+    if propeller is not None:
+        moonlet['propeller'] = propeller
+    return render_ring_mapping(
+        (96, 96),
+        _system(
+            [
+                _ringlet(20.0, 4.0, 1.0, thickness_km=8.0),
+                _ringlet(34.0, 8.0, 1.0, thickness_km=2.0),
+            ],
+            b_obs=60.0,
+            range_km=1.0e6,
+            moonlets=[moonlet],
+        ),
+        km_per_pixel=1.0,
+        opening_deg_sun=60.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+
+
+def test_a_propeller_changes_the_optical_depth_of_a_thinner_plane() -> None:
+    """A moonlet orbiting in a thin ringlet stirs it though a thicker plane draws the moonlet."""
+    stirred = _propeller_scene(propeller={'length_deg': 40.0, 'width_px': 3.0, 'contrast': -0.9})
+    bare = _propeller_scene(propeller=None)
+    assert float(np.max(np.abs(stirred.transmission - bare.transmission))) > 0.1
+
+
+def test_a_ribbon_has_a_depth_where_the_system_has_a_range() -> None:
+    """A system of one ribbon gives the depth of every pixel, finite where the ribbon covers."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, thickness_km=6.0, range_km=1.0e6),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert maps.depth_km is not None
+    assert bool(maps.mask.any())
+    assert bool(np.all(np.isfinite(maps.depth_km[maps.mask])))
+
+
+def test_a_ringlet_that_fills_an_arc_is_not_drawn_as_a_ribbon() -> None:
+    """A thick edge-on ringlet limited to an arc leaves the rest of its circle clear."""
+    arc = {'lon_start_deg': 80.0, 'lon_end_deg': 100.0}
+    full = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0, structure=arc)], b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    whole = _edge_on_maps(6.0)
+    assert float(np.sum(1.0 - full.transmission)) < 0.5 * float(np.sum(1.0 - whole.transmission))

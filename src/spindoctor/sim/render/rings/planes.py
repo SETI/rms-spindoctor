@@ -21,6 +21,7 @@ from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
 
 __all__ = [
+    'PlaneGroup',
     'PlaneInclinations',
     'plane_groups',
     'ring_thickness_inclinations',
@@ -101,9 +102,22 @@ def ring_thickness_inclinations(
     )
 
 
-def plane_groups(
-    inclinations: PlaneInclinations, *, has_moonlets: bool
-) -> list[tuple[float, tuple[int, ...], bool]]:
+@dataclass(frozen=True)
+class PlaneGroup:
+    """The features drawn together as one plane.
+
+    Parameters:
+        inclination: The sine of the least elevation the plane is drawn at.
+        feature_indices: The position in the system's list of each feature of the plane.
+        draws_moonlets: Whether the plane draws the system's moonlets.
+    """
+
+    inclination: float
+    feature_indices: tuple[int, ...]
+    draws_moonlets: bool
+
+
+def plane_groups(inclinations: PlaneInclinations, *, has_moonlets: bool) -> list[PlaneGroup]:
     """Group a system's features by the elevation they are drawn at.
 
     The moonlets are drawn with the plane of the largest elevation, the one the system's
@@ -115,14 +129,13 @@ def plane_groups(
         has_moonlets: Whether the system has any moonlet.
 
     Returns:
-        One ``(inclination, feature indices, draws moonlets)`` triple for each plane, the
-        largest inclination first.
+        One group for each plane, the largest inclination first.
     """
     if not inclinations.features:
-        return [(inclinations.system, (), True)]
+        return [PlaneGroup(inclinations.system, (), has_moonlets)]
     distinct = sorted(set(inclinations.features), reverse=True)
     return [
-        (
+        PlaneGroup(
             value,
             tuple(i for i, f in enumerate(inclinations.features) if f == value),
             has_moonlets and value == distinct[0],

@@ -148,7 +148,7 @@ from spindoctor.sim.render.rings.placement import (
     ring_shadow_caster,
 )
 from spindoctor.sim.render.rings.planes import plane_groups, ring_thickness_inclinations
-from spindoctor.sim.render.rings.planetshine import planetshine_intensity
+from spindoctor.sim.render.rings.planetshine import FeatureResponse, planetshine_intensity
 from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
     feature_boundaries,
@@ -169,6 +169,7 @@ from spindoctor.sim.render.rings.shadows import (
     sun_direction,
 )
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
     RingMoonlet,
@@ -307,32 +308,35 @@ def render_ring_system(
     all_features = ring_system.features or ()
     all_moonlets = list(ring_system.moonlets or ())
     ribbons = ribbon_heights(ring_system, inclinations.features)
-    merged: RingSystemMaps | None = None
-    for inclination, indices, with_moonlets in plane_groups(
-        inclinations, has_moonlets=bool(all_moonlets)
-    ):
-        indices = tuple(i for i in indices if i not in ribbons)
-        maps = _render_plane(
-            shape,
-            ring_system,
-            features=[all_features[i] for i in indices],
-            feature_indices=indices,
-            moonlets=all_moonlets if with_moonlets else [],
-            inclination=inclination,
-            center_v=center_v,
-            center_u=center_u,
-            projection=projection,
-            sun=sun,
-            phase_angle_deg=phase_angle_deg,
-            planet=planet,
-            km_per_pixel=km_per_pixel,
-            time=time,
-            epoch=epoch,
-            grid=grid,
-            spokes_seed=spokes_seed,
+    # A gap takes its optical depth from the material it crosses, whatever plane that is
+    # drawn in, so every plane receives the gaps of the others.
+    gaps = tuple(i for i, f in enumerate(all_features) if f.kind == 'gap' and i not in ribbons)
+    planes: list[RingSystemMaps] = []
+    for group in plane_groups(inclinations, has_moonlets=bool(all_moonlets)):
+        own = tuple(i for i in group.feature_indices if i not in ribbons)
+        indices = own + tuple(i for i in gaps if i not in own)
+        planes.append(
+            _render_plane(
+                shape,
+                ring_system,
+                features=[all_features[i] for i in indices],
+                feature_indices=indices,
+                moonlets=all_moonlets,
+                draws_moonlets=group.draws_moonlets,
+                inclination=group.inclination,
+                center_v=center_v,
+                center_u=center_u,
+                projection=projection,
+                sun=sun,
+                phase_angle_deg=phase_angle_deg,
+                planet=planet,
+                km_per_pixel=km_per_pixel,
+                time=time,
+                epoch=epoch,
+                grid=grid,
+                spokes_seed=spokes_seed,
+            )
         )
-        merged = maps if merged is None else _merge_planes(merged, maps)
-    assert merged is not None
     for index, height_km in ribbons.items():
         ribbon = feature_ribbon(
             all_features[index],
@@ -351,53 +355,157 @@ def render_ring_system(
             time=time,
         )
         if ribbon is not None:
-            merged = _merge_planes(
-                merged,
+            planes.append(
                 RingSystemMaps(
                     intensity=ribbon.intensity,
                     transmission=ribbon.transmission,
                     mask=ribbon.mask,
-                    depth_km=None,
-                ),
+                    depth_km=(
+                        None
+                        if ring_system.range_km is None
+                        else _plane_depth_km(
+                            shape,
+                            center_v=center_v,
+                            center_u=center_u,
+                            projection=_floored_projection(
+                                projection, inclinations.features[index]
+                            ),
+                            grid=grid,
+                            km_per_pixel=km_per_pixel,
+                            range_km=float(ring_system.range_km),
+                        )
+                    ),
+                )
             )
+    merged = _merge_planes(planes)
     return replace(merged, shadow_caster=shadow_caster)
 
 
-def _merge_planes(first: RingSystemMaps, second: RingSystemMaps) -> RingSystemMaps:
-    """Composite the maps of two ring planes drawn at different elevations.
+# The albedo, the Henyey-Greenstein asymmetry, and the dusty flag that set a feature's phase law.
+_ResponseKey = tuple[float, float | None, bool]
+
+
+def _merge_planes(planes: list[RingSystemMaps]) -> RingSystemMaps:
+    """Composite the maps of ring planes drawn at different elevations.
 
     The planes cover the same pixels where their lines of different width overlap.  The
-    transmissions multiply.  The intensity is the opacity-weighted mean emission of the two
-    planes times the opacity of the pair, ``(I1 + I2) / (o1 + o2) * (1 - T1 * T2)`` with
+    transmissions multiply.  The intensity is the opacity-weighted mean emission of all the
+    planes times the opacity of the whole, ``sum(I) / sum(o) * (1 - prod(T))`` with
     ``o = 1 - T``.  It is the sum where only one plane covers a pixel and never exceeds
-    the sum where both do.  The depth is that of the more opaque plane.
+    the sum where several do.  The depth at each pixel is that of the most opaque plane.
 
     Parameters:
-        first: The maps composited so far.
-        second: The maps of the next plane.
+        planes: The maps of every plane, at least one.
 
     Returns:
         The merged maps, without a shadow caster.
     """
-    opacity_sum = (1.0 - first.transmission) + (1.0 - second.transmission)
-    transmission = first.transmission * second.transmission
-    total = first.intensity + second.intensity
+    transmission = np.ones_like(planes[0].transmission)
+    intensity = np.zeros_like(planes[0].intensity)
+    opacity_sum = np.zeros_like(transmission)
+    mask = np.zeros_like(planes[0].mask)
+    depth_km: NDArrayFloatType | None = None
+    winner = np.ones_like(transmission)
+    for plane in planes:
+        transmission = transmission * plane.transmission
+        intensity = intensity + plane.intensity
+        opacity_sum += 1.0 - plane.transmission
+        mask = mask | plane.mask
+        if plane.depth_km is None:
+            continue
+        if depth_km is None:
+            depth_km = plane.depth_km.copy()
+            winner = plane.transmission.copy()
+            continue
+        more_opaque = plane.transmission < winner
+        depth_km = np.where(more_opaque, plane.depth_km, depth_km)
+        winner = np.where(more_opaque, plane.transmission, winner)
     covered = opacity_sum > 0.0
-    intensity = total.copy()
+    total = intensity.copy()
     np.divide(total * (1.0 - transmission), opacity_sum, out=intensity, where=covered)
-    depth_km = first.depth_km
-    if first.depth_km is None:
-        depth_km = second.depth_km
-    elif second.depth_km is not None:
-        depth_km = np.where(
-            second.transmission < first.transmission, second.depth_km, first.depth_km
-        )
     return RingSystemMaps(
-        intensity=intensity,
-        transmission=transmission,
-        mask=first.mask | second.mask,
-        depth_km=depth_km,
+        intensity=intensity, transmission=transmission, mask=mask, depth_km=depth_km
     )
+
+
+def _floored_projection(projection: RingProjection, inclination: float) -> RingProjection:
+    """The view with its opening angle raised to the least elevation of a plane.
+
+    Parameters:
+        projection: The view on the render grid.
+        inclination: The sine of the least elevation the plane is drawn at.
+
+    Returns:
+        The view itself where its opening angle is at least the elevation, and otherwise
+        the view at the elevation with the sign of the opening angle.
+    """
+    b_obs = projection.opening_deg_obs
+    if abs(math.sin(math.radians(b_obs))) >= inclination:
+        return projection
+    return replace(
+        projection, opening_deg_obs=math.copysign(math.degrees(math.asin(inclination)), b_obs)
+    )
+
+
+def _plane_depth_km(
+    shape: tuple[int, int],
+    *,
+    center_v: float,
+    center_u: float,
+    projection: RingProjection,
+    grid: RenderGrid,
+    km_per_pixel: float,
+    range_km: float,
+) -> NDArrayFloatType:
+    """The depth of the ring plane at each pixel, in km, for a system with a range.
+
+    Parameters:
+        shape: The render-grid shape.
+        center_v: Ring-system center v on the render grid.
+        center_u: Ring-system center u on the render grid.
+        projection: The view the plane is drawn in.
+        grid: The render grid.
+        km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
+        range_km: The range of the ring system's center.
+
+    Returns:
+        The depth of each pixel.
+    """
+    _r, _lam, _scale, xy = _ring_plane_grid(
+        shape, center_v=center_v, center_u=center_u, projection=projection, with_xy=True
+    )
+    assert xy is not None
+    return _depth_from_xy(
+        xy, projection=projection, grid=grid, km_per_pixel=km_per_pixel, range_km=range_km
+    )
+
+
+def _depth_from_xy(
+    xy: tuple[NDArrayFloatType, NDArrayFloatType],
+    *,
+    projection: RingProjection,
+    grid: RenderGrid,
+    km_per_pixel: float,
+    range_km: float,
+) -> NDArrayFloatType:
+    """The depth of the ring plane at the in-plane coordinates of each pixel, in km.
+
+    The line-of-sight offset is positive toward the observer on the render grid.  The grid
+    returns it to detector pixels before the km scale.
+
+    Parameters:
+        xy: The in-plane x and y coordinates of each pixel.
+        projection: The view the plane is drawn in.
+        grid: The render grid.
+        km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
+        range_km: The range of the ring system's center.
+
+    Returns:
+        The depth of each pixel.
+    """
+    dlos_km = grid.to_detector(ring_los_depth(xy[0], xy[1], projection=projection)) * km_per_pixel
+    result: NDArrayFloatType = range_km - dlos_km
+    return result
 
 
 def _render_plane(
@@ -407,6 +515,7 @@ def _render_plane(
     features: list[RingFeatureEntry],
     feature_indices: tuple[int, ...],
     moonlets: list[RingMoonlet],
+    draws_moonlets: bool,
     inclination: float,
     center_v: float,
     center_u: float,
@@ -429,7 +538,9 @@ def _render_plane(
         features: The plane's features.
         feature_indices: The position of each feature in the system's list.  It seeds the
             feature's spoke field.
-        moonlets: The moonlets drawn with the plane.
+        moonlets: The system's moonlets.  Each one's propeller changes the optical depth of
+            every plane it reaches.
+        draws_moonlets: Whether the plane draws the moonlets' discs.
         inclination: The sine of the least elevation the plane is drawn at.
         center_v: Ring-system center v on the render grid.
         center_u: Ring-system center u on the render grid.
@@ -455,7 +566,7 @@ def _render_plane(
         mask=np.zeros(shape, dtype=np.bool_),
         depth_km=None,
     )
-    if not features and not moonlets:
+    if not features and not (moonlets and draws_moonlets):
         return zero_maps
 
     # The vertical thickness keeps the plane from being thinner than a line: its
@@ -518,6 +629,10 @@ def _render_plane(
     ap_weighted = np.zeros(shape, dtype=np.float64)
     ap_weight = np.zeros(shape, dtype=np.float64)
     albedo_weighted = np.zeros(shape, dtype=np.float64)
+    # The tau weight of each distinct albedo and phase law, for the planet's light.
+    responses: dict[_ResponseKey, tuple[RingFeatureEntry, NDArrayFloatType]] | None = (
+        {} if planet is not None and planet.albedo > 0.0 else None
+    )
     placed: list[PlacedFeature] = []
     slopes: SlopeMap | None = None
     # An inclination mode's height shows as a radial shift in the plane the pixels are
@@ -583,12 +698,12 @@ def _render_plane(
             bounds = feature_boundaries(
                 orbit, outer_orbit, lam_sel, epoch=epoch, time=time, structure=item.structure
             )
+            contribution = feature_tau(layout, r_sel, bounds)
+            brightness = None if item.brightness is None else item.brightness(r=r_sel, lam=lam_sel)
             accumulate_feature(
                 item,
-                feature_tau(layout, r_sel, bounds),
-                brightness=(
-                    None if item.brightness is None else item.brightness(r=r_sel, lam=lam_sel)
-                ),
+                contribution,
+                brightness=brightness,
                 tau=tau_map[sub_v, sub_u],
                 ap_weighted=ap_weighted[sub_v, sub_u],
                 ap_weight=ap_weight[sub_v, sub_u],
@@ -596,6 +711,17 @@ def _render_plane(
                 phase_angle=phase_angle,
                 albedo_weighted=albedo_weighted[sub_v, sub_u],
             )
+            if responses is not None and not layout.subtracts:
+                weight = np.clip(contribution, 0.0, None)
+                if brightness is not None:
+                    weight *= brightness
+                key = (
+                    float(declared_value(feature, 'albedo')),
+                    feature.phase_g,
+                    bool(declared_value(feature, 'dusty')),
+                )
+                weights = responses.setdefault(key, (feature, np.zeros(shape)))[1]
+                weights[sub_v, sub_u][sel] += weight
             breakpoints = feature_breakpoint_radii(layout, bounds)
             band = feature_sloped_band(layout, bounds)
             if not breakpoints and band is None:
@@ -774,7 +900,10 @@ def _render_plane(
             sun=sun,
             frame=ring_frame(projection),
             planet=planet,
-            features=features,
+            responses=[
+                FeatureResponse(feature, np.divide(weights, ap_weight, where=emitting, out=weights))
+                for feature, weights in (responses or {}).values()
+            ],
             observer_elevation_sign=math.copysign(1.0, b_obs),
         )
 
@@ -798,7 +927,7 @@ def _render_plane(
     # the disc, so each disc is evaluated only inside its sky bounding box
     # (outside it the compositing forms are the identity); the bounding
     # changes cost, never values.
-    for moonlet in moonlets:
+    for moonlet in moonlets if draws_moonlets else []:
         disc = moonlet_disc_coverage(
             moonlet,
             shape,
@@ -814,6 +943,8 @@ def _render_plane(
         intensity[sub_v, sub_u] = intensity[sub_v, sub_u] * (1.0 - coverage) + amplitude * coverage
         transmission[sub_v, sub_u] = transmission[sub_v, sub_u] * (1.0 - coverage)
         mask[sub_v, sub_u] |= coverage > 0.0
+        if planetshine is not None:
+            planetshine[sub_v, sub_u] *= 1.0 - coverage
 
     # The planet's shadow takes the sunlight from the rings and the moonlets in it,
     # and leaves their optical depth, and so the transmission, as it is.
@@ -837,12 +968,13 @@ def _render_plane(
     depth_km: NDArrayFloatType | None = None
     if range_km is not None:
         assert xy is not None
-        # dlos is positive toward the observer on the render grid; the grid
-        # returns it to detector pixels before the km scale.
-        dlos_km = (
-            grid.to_detector(ring_los_depth(xy[0], xy[1], projection=projection)) * km_per_pixel
+        depth_km = _depth_from_xy(
+            xy,
+            projection=projection,
+            grid=grid,
+            km_per_pixel=km_per_pixel,
+            range_km=float(range_km),
         )
-        depth_km = float(range_km) - dlos_km
 
     return RingSystemMaps(
         intensity=intensity,

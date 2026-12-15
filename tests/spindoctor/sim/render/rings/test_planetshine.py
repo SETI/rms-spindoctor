@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block, typed_ring_system
 
-from spindoctor.sim.render.rings.planetshine import planetshine_intensity
+from spindoctor.sim.render.rings.planetshine import FeatureResponse, planetshine_intensity
 from spindoctor.sim.render.rings.shadows import (
     RingFrame,
     RingPlanet,
@@ -63,7 +63,7 @@ def _intensity(
             sun=sun,
             frame=_FRAME,
             planet=_PLANET,
-            features=[_feature()],
+            responses=[FeatureResponse(_feature(), np.array([[1.0]]))],
             observer_elevation_sign=1.0,
         )[0, 0]
     )
@@ -170,3 +170,53 @@ def test_a_planet_lights_the_rings_beside_its_shadow() -> None:
     dark, mask = _scene(0.0, sun_elevation_deg=20.0)
     lit, _mask = _scene(0.6, sun_elevation_deg=20.0)
     assert float((lit - dark)[mask].max()) > 1e-4
+
+
+def _band(a_px: float, albedo: float) -> dict[str, object]:
+    """A thick ringlet of one albedo, 8 px wide, at ``a_px``."""
+    return {
+        'kind': 'ringlet',
+        'tau': 40.0,
+        'width_px': 8.0,
+        'albedo': albedo,
+        'phase_g': 0.0,
+        'orbit': {'a_px': a_px, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+
+
+def _dark_face_maps(bands: list[dict[str, object]], **keys: object) -> NDArrayFloatType:
+    """Render ``bands`` on the face that the Sun leaves dark, lit by a planet of albedo 0.6."""
+    block = ring_system_block(48.0, 48.0, bands, opening_deg_obs=60.0, **keys)
+    planet = RingPlanet(
+        name='P', shape=Spheroid(equatorial_radius=14.0, polar_radius=14.0), albedo=0.6
+    )
+    return render_ring_mapping(
+        (96, 96),
+        block,
+        opening_deg_sun=-20.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=90.0,
+        phase_angle_deg=60.0,
+        planet=planet,
+    ).intensity
+
+
+def test_the_planets_light_follows_the_albedo_of_each_band_not_the_first() -> None:
+    """Two bands of one plane take the planet's light by their own albedos, in any order."""
+    dark_first = _dark_face_maps([_band(20.0, 0.0), _band(34.0, 0.5)])
+    dark_last = _dark_face_maps([_band(34.0, 0.5), _band(20.0, 0.0)])
+    assert float(dark_first.max()) > 1e-4
+    assert bool(np.array_equal(dark_first, dark_last))
+
+
+def test_an_opaque_moonlet_covers_the_planets_light_on_the_ring_under_it() -> None:
+    """A moonlet of amplitude 0 darkens the ring under it, planetshine included."""
+    bands = [_band(20.0, 0.5)]
+    moonlet = {'a_px': 20.0, 'lam_deg': 270.0, 'amplitude': 0.0, 'radius_px': 3.0}
+    bare = _dark_face_maps(bands)
+    covered = _dark_face_maps(bands, moonlets=[moonlet])
+    v, u = np.unravel_index(int(np.argmax(bare - covered)), bare.shape)
+    assert float(bare[v, u]) > 1e-4
+    assert float(covered[v, u]) < 1e-12

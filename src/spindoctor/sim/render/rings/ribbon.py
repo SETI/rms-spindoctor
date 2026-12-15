@@ -87,8 +87,9 @@ class RibbonMaps:
 def ribbon_height_km(feature: RingFeatureEntry, ring_system: RingSystem) -> float:
     """The vertical extent of a feature that is drawn as a ribbon, in km.
 
-    Only a ringlet is drawn as a ribbon.  Its height is its own ``thickness_km``, or the ring
-    system's when it sets none.
+    Only a ringlet is drawn as a ribbon, and one that fills an arc is drawn as a plane, since
+    the ribbon has the same optical depth at every longitude.  A ribbon's height is its own
+    ``thickness_km``, or the ring system's when it sets none.
 
     Parameters:
         feature: The ring feature.
@@ -98,6 +99,8 @@ def ribbon_height_km(feature: RingFeatureEntry, ring_system: RingSystem) -> floa
         The height, or 0 for a feature that is not drawn as a ribbon.
     """
     if feature.kind != 'ringlet':
+        return 0.0
+    if feature.structure is not None and feature.structure.has_arc:
         return 0.0
     if feature.thickness_km is None:
         return float(ring_system.thickness_km or 0.0)
