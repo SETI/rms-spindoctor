@@ -15,10 +15,12 @@ import pytest
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model import NavModel, build_models_for_obs
 from spindoctor.nav_model.nav_model_body import NavModelBody
+from spindoctor.nav_model.nav_model_rings import NavModelRings
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_model.titan_geometry import STAR_MASK_SIM_MIN_VMAG
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.io import load_sim_scene
 
 
@@ -388,24 +390,10 @@ def test_a_farther_ellipsoid_sibling_hides_none_of_a_simulated_titan() -> None:
     assert _titan_geometry_with(sibling).occluded_fraction == 0.0
 
 
-def _titan_behind_one_ringlet(*, titan_u: float, navigable: bool = True) -> Any:
-    """The haze geometry of a Titan beyond a scene whose rings are one ringlet of 180-220 px."""
+def _titan_behind_features(features: list[dict[str, Any]], *, titan_u: float) -> Any:
+    """The haze geometry of a Titan beyond a scene whose rings are the given features."""
     scene = _shadow_scene()
-    scene['ring_system']['features'] = [
-        {
-            'name': 'R',
-            'kind': 'ringlet',
-            'tau': 0.5,
-            'width_px': 40.0,
-            'navigable': navigable,
-            'orbit': {
-                'a_px': 200.0,
-                'ae_px': 0.0,
-                'long_peri_deg': 0.0,
-                'rate_peri_deg_per_day': 0.0,
-            },
-        }
-    ]
+    scene['ring_system']['features'] = features
     scene['bodies'].append(
         {
             'name': 'TITAN',
@@ -422,6 +410,32 @@ def _titan_behind_one_ringlet(*, titan_u: float, navigable: bool = True) -> Any:
     return model.geometry_inputs
 
 
+def _titan_behind_one_ringlet(*, titan_u: float, navigable: bool = True) -> Any:
+    """The haze geometry of a Titan beyond a scene whose rings are one ringlet of 180-220 px."""
+    ringlet = {
+        'name': 'R',
+        'kind': 'ringlet',
+        'tau': 0.5,
+        'width_px': 40.0,
+        'navigable': navigable,
+        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    return _titan_behind_features([ringlet], titan_u=titan_u)
+
+
+def _titan_behind_one_edge(*, titan_u: float, side: str) -> Any:
+    """The haze geometry of a Titan beyond a scene whose rings are one edge at 200 px."""
+    edge = {
+        'name': 'E',
+        'kind': 'edge',
+        'side': side,
+        'tau': 0.5,
+        'navigable': True,
+        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    return _titan_behind_features([edge], titan_u=titan_u)
+
+
 def test_a_scene_ringlet_in_front_of_a_simulated_titan_hides_its_haze() -> None:
     """A Titan seen through the scene's navigable ringlet is occluded."""
     assert _titan_behind_one_ringlet(titan_u=450.0).occluded_fraction > 0.5
@@ -435,6 +449,65 @@ def test_a_simulated_titan_outside_the_scenes_rings_is_not_occluded() -> None:
 def test_a_simulated_titan_is_not_occluded_when_the_scene_has_no_navigable_ring() -> None:
     """A scene whose rings are all left out of the navigator's view leaves Titan whole."""
     assert _titan_behind_one_ringlet(titan_u=450.0, navigable=False).occluded_fraction == 0.0
+
+
+def test_an_eccentric_edge_that_reaches_the_frame_only_at_its_pericenter_is_modeled() -> None:
+    """An edge whose semimajor axis lies beyond the frame still draws where its orbit enters.
+
+    The ring system is centered 98 px left of a 96 px frame.  The edge is 100 px out with a
+    20 px eccentricity.  Only the pericenter side of the orbit lies in the frame.
+    """
+    scene = _shadow_scene()
+    rad_per_px = resolve_frame_rad_per_px(scene['instrument'], int(scene['detector']['binning']))
+    range_km = 1000.0 / rad_per_px
+    scene.update(size_v=96, size_u=96)
+    scene.pop('offset_v')
+    scene.pop('offset_u')
+    scene['ring_system']['range_km'] = range_km
+    scene['ring_system']['geometry'].update(center_v=48.0, center_u=-98.0, opening_deg_obs=90.0)
+    scene['ring_system']['features'] = [
+        {
+            'name': 'E',
+            'kind': 'edge',
+            'side': 'out',
+            'tau': 1.0,
+            'navigable': True,
+            'orbit': {
+                'a_px': 100.0,
+                'ae_px': 20.0,
+                'long_peri_deg': 120.0,
+                'rate_peri_deg_per_day': 0.0,
+            },
+        }
+    ]
+    scene['bodies'][0].update(
+        center_v=48.0,
+        center_u=-98.0,
+        semi_a_px=20.0,
+        semi_b_px=20.0,
+        semi_c_px=20.0,
+        sub_observer_lat_deg=90.0,
+        range_km=range_km,
+    )
+    obs = ObsSim.from_file('sim://pericenter', sim_params=scene, extfov_margin_vu=(0, 0))
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelRings)]
+    model.create_model()
+    assert len(model._render_results) == 1
+
+
+def test_an_inward_edge_sheet_hides_a_simulated_titan_inside_the_edge() -> None:
+    """A Titan inside an edge whose sheet fills inward is seen through the sheet."""
+    assert _titan_behind_one_edge(titan_u=410.0, side='in').occluded_fraction > 0.5
+
+
+def test_an_inward_edge_sheet_leaves_a_simulated_titan_outside_the_edge_whole() -> None:
+    """A Titan outside an edge whose sheet fills inward is not seen through the sheet."""
+    assert _titan_behind_one_edge(titan_u=490.0, side='in').occluded_fraction == 0.0
+
+
+def test_an_outward_edge_sheet_hides_a_simulated_titan_outside_the_edge() -> None:
+    """A Titan outside an edge whose sheet fills outward is seen through the sheet."""
+    assert _titan_behind_one_edge(titan_u=490.0, side='out').occluded_fraction > 0.5
 
 
 def test_a_nearer_mesh_hides_part_of_a_simulated_titan() -> None:

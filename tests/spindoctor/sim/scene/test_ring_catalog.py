@@ -340,7 +340,11 @@ def test_an_outer_edge_without_a_fit_residual_takes_the_configured_default() -> 
 
 
 def _scene_catalog(
-    features: list[dict[str, Any]], *, km_per_pixel: float = 2.0, epoch_et: float = 0.5
+    features: list[dict[str, Any]],
+    *,
+    km_per_pixel: float = 2.0,
+    epoch_et: float = 0.5,
+    elapsed_days: float = 0.0,
 ) -> dict[str, RingFeatureEntry]:
     """The catalog features written from scene features, over the packaged Saturn catalog."""
     system = typed_ring_system(
@@ -352,7 +356,11 @@ def _scene_catalog(
     )
     configured = packaged_rings().ring_features['SATURN']
     return scene_ring_catalog(
-        system, km_per_pixel=km_per_pixel, configured=configured, epoch_et=epoch_et
+        system,
+        km_per_pixel=km_per_pixel,
+        configured=configured,
+        epoch_et=epoch_et,
+        elapsed_days=elapsed_days,
     ).features
 
 
@@ -463,21 +471,58 @@ def test_a_nearly_circular_edge_is_published_as_the_first_order_ellipse() -> Non
     assert [(mode.mode, mode.a, mode.ae) for mode in modes] == [(1, 100.0, 0.5)]
 
 
+def test_an_eccentric_edge_keeps_its_semimajor_axis_as_the_base_radius() -> None:
+    """The base mode's radius is the scene's semimajor axis, by which the model filters edges."""
+    assert _eccentric_edge_modes(10.0)[0].a == 100.0
+
+
 def test_an_eccentric_edge_is_published_as_the_conic_series() -> None:
-    """The exact conic of a = 100 px, ae = 10 px has its mean, first harmonic, and a second."""
+    """The conic of a = 100 px, ae = 10 px has a first harmonic, a breathing mode, and a second."""
     modes = _eccentric_edge_modes(10.0)
     root = math.sqrt(1.0 - 0.01)
     beta = (1.0 - root) / 0.1
-    assert modes[0].a == pytest.approx(100.0 * root, rel=1.0e-12)
     assert modes[0].ae == pytest.approx(200.0 * root * beta, rel=1.0e-12)
-    assert modes[1].mode == 2
-    assert modes[1].amplitude == pytest.approx(200.0 * root * beta**2, rel=1.0e-12)
+    assert modes[1].mode == 0
+    assert modes[1].amplitude == pytest.approx(100.0 * (1.0 - root))
+    assert modes[2].mode == 2
+    assert modes[2].amplitude == pytest.approx(200.0 * root * beta**2, rel=1.0e-12)
 
 
 def test_an_even_harmonic_of_the_conic_is_turned_half_a_wave_and_follows_the_pericenter() -> None:
-    """The second harmonic takes the pericenter plus 90 degrees as phase and the rate as speed."""
-    second = _eccentric_edge_modes(10.0)[1]
-    assert (second.phase, second.pattern_speed) == (120.0, 2.0)
+    """The second harmonic's phase is the pericenter plus 90 degrees."""
+    second = _eccentric_edge_modes(10.0)[2]
+    assert second.phase == 120.0
+
+
+def test_the_published_phases_are_the_scenes_at_its_time_and_every_rate_is_zero() -> None:
+    """Each phase advances by its rate times the days since the ring epoch.  Each rate is zero."""
+    tilt = [{'m': 1, 'amp_px': 0.2, 'node_deg': 5.0, 'pattern_speed_deg_per_day': 3.0}]
+    radial = [{'m': 4, 'amp_px': 0.5, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 100.0}]
+    feature = {
+        'name': 'F',
+        'kind': 'ringlet',
+        'tau': 0.5,
+        'width_px': 5.0,
+        'orbit': _orbit_px(
+            100.0,
+            ae_px=0.5,
+            long_peri_deg=30.0,
+            rate_peri_deg_per_day=2.0,
+            modes=radial,
+            inclination_modes=tilt,
+        ),
+    }
+    entry = _scene_catalog([feature], km_per_pixel=1.0, elapsed_days=10.0)['F']
+    assert entry.inner_data is not None
+    base, radial_mode, tilt_mode = entry.inner_data
+    assert base.long_peri == 50.0
+    assert radial_mode.phase == 1020.0
+    assert tilt_mode.phase == 35.0
+    assert [(mode.rate_peri, mode.pattern_speed) for mode in entry.inner_data] == [
+        (0.0, None),
+        (None, 0.0),
+        (None, 0.0),
+    ]
 
 
 def test_an_inclination_mode_is_published_above_the_radial_modes() -> None:
@@ -538,7 +583,9 @@ def test_the_published_epoch_is_the_requested_instant(epoch_et: float) -> None:
     """The epoch string carries enough digits that its ET is the requested ET."""
     system = typed_ring_system({'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6})
     configured = packaged_rings().ring_features['SATURN']
-    catalog = scene_ring_catalog(system, km_per_pixel=1.0, configured=configured, epoch_et=epoch_et)
+    catalog = scene_ring_catalog(
+        system, km_per_pixel=1.0, configured=configured, epoch_et=epoch_et, elapsed_days=0.0
+    )
     assert utc_to_et(catalog.epoch) == pytest.approx(epoch_et, abs=1.0e-5)
 
 
@@ -546,7 +593,9 @@ def test_the_published_catalog_keeps_the_configured_tuning_numbers() -> None:
     """The fade widths and the smallest feature width are the navigator's, not the scene's."""
     system = typed_ring_system({'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6})
     configured = packaged_rings().ring_features['SATURN']
-    catalog = scene_ring_catalog(system, km_per_pixel=1.0, configured=configured, epoch_et=0.5)
+    catalog = scene_ring_catalog(
+        system, km_per_pixel=1.0, configured=configured, epoch_et=0.5, elapsed_days=0.0
+    )
     assert (
         catalog.fade_width_pix,
         catalog.min_allowed_fade_width_pix,
@@ -559,17 +608,18 @@ def test_the_published_catalog_keeps_the_configured_tuning_numbers() -> None:
 
 
 def _flat(modes: tuple[RingModeEntry, ...]) -> list[tuple[float, ...]]:
-    """An edge's mode entries as numbers in mode order, the phase taken modulo a turn."""
+    """An edge's mode entries as numbers in mode order, the phase taken modulo a turn.
+
+    The pattern rates are left out, as the published catalog freezes them.
+    """
     return sorted(
         (
             mode.mode,
             mode.a or 0.0,
             mode.ae or 0.0,
             (mode.long_peri or 0.0) % 360.0,
-            mode.rate_peri or 0.0,
             mode.amplitude or 0.0,
             (mode.phase or 0.0) % 360.0,
-            mode.pattern_speed or 0.0,
         )
         for mode in modes
     )
@@ -588,7 +638,11 @@ def test_the_saturn_catalog_round_trips_through_the_scene_features(saturn: Catal
     # At a scale where the catalog's most eccentric edge (the Maxwell ringlet) is within 0.01 px
     # of its first-order ellipse, where every edge keeps that ellipse.
     again = scene_ring_catalog(
-        system, km_per_pixel=10.0, configured=configured, epoch_et=saturn.ring_epoch
+        system,
+        km_per_pixel=10.0,
+        configured=configured,
+        epoch_et=saturn.ring_epoch,
+        elapsed_days=0.0,
     ).features
     written = [name.upper() for name in (feature['name'] for feature in saturn.features) if name]
     assert set(written) <= set(again)

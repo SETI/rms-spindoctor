@@ -28,7 +28,6 @@ import numpy as np
 import pytest
 from oops import Meshgrid
 from oops.backplane import Backplane
-from oops.constants import C as LIGHT_SPEED_KM_S
 from oops.frame import Frame
 from oops.path import Path as OopsPath
 from starcat import Star
@@ -1253,16 +1252,40 @@ def test_a_planet_without_a_scene_ring_plane_has_no_scene_catalog() -> None:
     assert obs.ring_catalog('JUPITER', obs.config.sky.rings.ring_features) is None
 
 
-def test_the_scene_catalog_epoch_puts_the_frame_at_the_scene_time_since_its_ring_epoch() -> None:
-    """The model evaluates an orbit at the ring plane's light-departure time minus the epoch."""
+def test_a_ring_with_a_large_eccentricity_gets_an_annulus_of_its_true_extent() -> None:
+    """A B ring whose ae is 120 px at a = 136.9 px loads and spans its conic.
+
+    The conic's inner edge reaches a (1 - e) = 16.9 px.  Its outer edge, widened by 38.06 px,
+    reaches 174.96 + 120 = 294.96 px.  The published Fourier mean would put the inner radius
+    below zero.
+    """
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    features = [dict(f) for f in scene['ring_system']['features']]
+    for feature in features:
+        if feature['name'] == 'B_RING':
+            feature['orbit'] = {**feature['orbit'], 'ae_px': 120.0}
+    scene['ring_system'] = {**scene['ring_system'], 'features': features}
+    obs = ObsSim.from_file('sim://eccentric', sim_params=scene)
+    inner_km, outer_km = obs.config.sky.titan.navigation.ring_occlusion_radii_km
+    km = obs.nav_params.ring_km_per_pixel()
+    assert inner_km == pytest.approx(16.9 * km, rel=1.0e-3)
+    assert outer_km == pytest.approx(294.96 * km, rel=1.0e-3)
+
+
+def test_the_scene_catalog_holds_each_phase_at_the_scenes_time_and_a_zero_rate() -> None:
+    """The catalog's pericenter is the scene's at its time since the ring epoch, at a zero rate."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene.update(time=86400.0 * 40.0, ring_epoch=86400.0 * 10.0)
+    features = [dict(f) for f in scene['ring_system']['features']]
+    for feature in features:
+        feature['orbit'] = {**feature['orbit'], 'long_peri_deg': 5.0, 'rate_peri_deg_per_day': 2.0}
+    scene['ring_system'] = {**scene['ring_system'], 'features': features}
     obs = ObsSim.from_file('sim://epoch', sim_params=scene)
     catalog = obs.ring_catalog('SATURN', obs.config.sky.rings.ring_features)
     assert catalog is not None
-    light_time = 5.6e6 / LIGHT_SPEED_KM_S
-    departure = obs.midtime - light_time
-    assert departure - utc_to_et(catalog.epoch) == pytest.approx(86400.0 * 30.0, abs=1.0e-5)
+    inner = catalog.features['B_RING'].inner_data
+    assert inner is not None
+    assert (inner[0].long_peri, inner[0].rate_peri) == (65.0, 0.0)
 
 
 def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() -> None:
@@ -1270,7 +1293,7 @@ def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() ->
 
     The scene gives the navigable rings an eccentricity, a radial mode, and a time since
     their epoch. The check reads the transcription of the orbit as well as its radius.  One
-    mode turns fast enough that the light time of the ring plane moves its phase.  The
+    mode turns fast enough that the light time to each pixel moves its phase by 0.1 px.  The
     eccentricity is large enough that the exact conic differs from the first-order ellipse
     by 0.7 px.
     """
@@ -1286,7 +1309,12 @@ def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() ->
                 'rate_peri_deg_per_day': 0.8,
                 'modes': [
                     {'m': 3, 'amp_px': 0.7, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 2.0},
-                    {'m': 12, 'amp_px': 4.0, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 800.0},
+                    {
+                        'm': 60,
+                        'amp_px': 12.0,
+                        'peri_deg': 20.0,
+                        'pattern_speed_deg_per_day': 2000.0,
+                    },
                 ],
             }
     scene['ring_system'] = {**scene['ring_system'], 'features': features}

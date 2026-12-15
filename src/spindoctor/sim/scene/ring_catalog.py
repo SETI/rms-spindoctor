@@ -51,12 +51,18 @@ The function writes each feature as a ``RingFeatureEntry`` in km:
 
 The scene's renderer draws a base orbit as the exact conic of its ``a`` and ``ae``.  The
 production mode is their first-order ellipse.  An edge whose conic differs from that ellipse
-by 0.01 px or more is written as the conic's Fourier series: a base mode of the conic's mean
-radius and first harmonic, then a higher-mode entry for each harmonic of 0.001 px or more.
-Each harmonic turns with the pericenter.
+by 0.01 px or more is written as the conic's Fourier series.  The base mode keeps the
+semimajor axis and carries the first harmonic.  A breathing mode lowers the mean to the
+conic's.  A higher-mode entry follows for each harmonic of 0.001 px or more.  Each harmonic
+turns with the pericenter.
+
+The production model evaluates each pixel at the time light left it, and the scene's renderer
+evaluates every longitude at the scene's time.  Each published phase is therefore the scene's
+at its time since the ring epoch, and each published rate is zero.
 
 :func:`scene_ring_occlusion_config` sets the navigation configuration's opaque ring annulus
-for Titan's haze to the span of the scene's navigable features.
+for Titan's haze to the span of the scene's navigable features.  The span comes from the
+scene's own orbits and from the side that a one-sided edge fills.
 
 The module is distinct from the scene types because it reads the navigator
 configuration and writes scene mappings, and the scene types do only their own parsing.
@@ -295,26 +301,32 @@ def catalog_ring_features(
     return CatalogRings(ring_epoch=utc_to_et(catalog.epoch), features=tuple(features))
 
 
-def _conic_terms(orbit: RingOrbit) -> tuple[float, float, tuple[tuple[int, float], ...]]:
-    """The base mode of an orbit and the harmonics that carry its exact conic.
+def _conic_terms(
+    orbit: RingOrbit,
+) -> tuple[float, float, float, tuple[tuple[int, float], ...]]:
+    """The base mode of an orbit and the terms that carry its exact conic.
 
     The scene's renderer draws the mode-1 orbit as the conic ``a (1 - e^2) / (1 + e cos f)``
     for the longitude ``f`` from the pericenter, whereas the production mode is the first
     order ellipse ``a - ae cos f``.  The conic is a Fourier series in ``f``.  Its mean is
     ``a sqrt(1 - e^2)``.  Its m-th harmonic has the amplitude ``2 a sqrt(1 - e^2) beta^m``
-    with ``beta = (1 - sqrt(1 - e^2)) / e``.  An orbit whose conic differs from the first
-    order ellipse by less than :data:`CONIC_SERIES_THRESHOLD_PX` keeps the ellipse.
+    with ``beta = (1 - sqrt(1 - e^2)) / e``.  The base mode keeps the semimajor axis, as a
+    catalog's does.  The production model filters a feature's edges by their semimajor
+    axes.  A breathing mode (m = 0) takes the mean down to the series' mean.  An orbit whose
+    conic differs from the first order ellipse by less than :data:`CONIC_SERIES_THRESHOLD_PX`
+    keeps the ellipse.
 
     Parameters:
         orbit: The edge's orbit, its radial fields in ring-plane pixels.
 
     Returns:
-        The base mode's semimajor axis, its eccentricity times it, then each further
-        harmonic's number and amplitude, all radial values in ring-plane pixels.
+        The base mode's semimajor axis, its eccentricity times it, the amplitude of the
+        breathing mode that lowers the mean, then each further harmonic's number and
+        amplitude, all radial values in ring-plane pixels.
     """
     ecc = abs(orbit.ae / orbit.a) if orbit.a else 0.0
     if orbit.a * ecc * ecc < CONIC_SERIES_THRESHOLD_PX:
-        return orbit.a, orbit.ae, ()
+        return orbit.a, orbit.ae, 0.0, ()
     root = math.sqrt(1.0 - ecc * ecc)
     beta = (1.0 - root) / ecc
     harmonics: list[tuple[int, float]] = []
@@ -325,33 +337,45 @@ def _conic_terms(orbit: RingOrbit) -> tuple[float, float, tuple[tuple[int, float
             break
         harmonics.append((number, amp))
         number += 1
-    return orbit.a * root, 2.0 * orbit.a * root * beta, tuple(harmonics)
+    return orbit.a, 2.0 * orbit.a * root * beta, orbit.a * (1.0 - root), tuple(harmonics)
 
 
 def _edge_from_orbit(
-    orbit: RingOrbit, sigma_km: float | None, km_per_pixel: float
+    orbit: RingOrbit, sigma_km: float | None, km_per_pixel: float, elapsed_days: float
 ) -> tuple[RingModeEntry, ...]:
-    """Write one edge's orbit as catalog mode entries in km.
+    """Write one edge's orbit as catalog mode entries in km, at the scene's time.
+
+    The production model evaluates each mode at the time light left the point it
+    shows.  That time differs from one pixel to the next.  The scene's renderer evaluates
+    every longitude at the scene's time.  Each phase is therefore advanced to the scene's
+    time here.  Every rate is written as zero.
 
     Parameters:
         orbit: The edge's orbit, its radial fields in ring-plane pixels.
         sigma_km: The declared uncertainty of the semimajor axis in km, or None.
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+        elapsed_days: The days from the scene's ring epoch to its time.
 
     Returns:
-        The base orbit, then each radial mode, then each inclination mode.
+        The base orbit, then the breathing and harmonic modes of its conic, then each
+        radial mode, then each inclination mode.
     """
-    mean_a, first_ae, harmonics = _conic_terms(orbit)
+    base_a, first_ae, breathing, harmonics = _conic_terms(orbit)
+    peri = orbit.long_peri + orbit.rate_peri * elapsed_days
     entries = [
         RingModeEntry(
             mode=1,
-            a=mean_a * km_per_pixel,
+            a=base_a * km_per_pixel,
             rms=sigma_km,
             ae=first_ae * km_per_pixel,
-            long_peri=orbit.long_peri,
-            rate_peri=orbit.rate_peri,
+            long_peri=peri,
+            rate_peri=0.0,
         )
     ]
+    if breathing:
+        entries.append(
+            RingModeEntry(mode=0, amplitude=breathing * km_per_pixel, phase=0.0, pattern_speed=0.0)
+        )
     for harmonic, amp in harmonics:
         # The conic's harmonics turn with the pericenter.  An even one is the pericenter's
         # cosine with its sign flipped.  A half turn of the harmonic removes the flip in the
@@ -360,8 +384,8 @@ def _edge_from_orbit(
             RingModeEntry(
                 mode=harmonic,
                 amplitude=amp * km_per_pixel,
-                phase=orbit.long_peri + (180.0 / harmonic if harmonic % 2 == 0 else 0.0),
-                pattern_speed=orbit.rate_peri,
+                phase=peri + (180.0 / harmonic if harmonic % 2 == 0 else 0.0),
+                pattern_speed=0.0,
             )
         )
     for radial in orbit.modes:
@@ -369,8 +393,8 @@ def _edge_from_orbit(
             RingModeEntry(
                 mode=radial.m,
                 amplitude=radial.amp * km_per_pixel,
-                phase=radial.peri,
-                pattern_speed=radial.speed,
+                phase=radial.peri + radial.speed * elapsed_days,
+                pattern_speed=0.0,
             )
         )
     for tilt in orbit.inclination_modes:
@@ -378,15 +402,15 @@ def _edge_from_orbit(
             RingModeEntry(
                 mode=tilt.m + INCLINATION_MODE_OFFSET,
                 amplitude=tilt.amp * km_per_pixel,
-                phase=tilt.node,
-                pattern_speed=tilt.speed,
+                phase=tilt.node + tilt.speed * elapsed_days,
+                pattern_speed=0.0,
             )
         )
     return tuple(entries)
 
 
 def _feature_entry(
-    index: int, feature: IdealizedRingFeatureEntry, km_per_pixel: float
+    index: int, feature: IdealizedRingFeatureEntry, km_per_pixel: float, elapsed_days: float
 ) -> RingFeatureEntry | None:
     """Write one navigable scene feature as a catalog feature.
 
@@ -394,6 +418,7 @@ def _feature_entry(
         index: The feature's position in the ring system's list.
         feature: The feature, from the navigator's view.
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+        elapsed_days: The days from the scene's ring epoch to its time.
 
     Returns:
         The catalog feature, or None for a feature that lacks a boundary to fit.
@@ -427,9 +452,9 @@ def _feature_entry(
             else:
                 declared_km = sigma_km(outer_sigma)
                 edge_sigma_km = 0.0 if declared_km is None else declared_km
-            entries = _edge_from_orbit(outer, edge_sigma_km, km_per_pixel)
+            entries = _edge_from_orbit(outer, edge_sigma_km, km_per_pixel, elapsed_days)
         else:
-            entries = _edge_from_orbit(orbit, sigma_km(sigma), km_per_pixel)
+            entries = _edge_from_orbit(orbit, sigma_km(sigma), km_per_pixel, elapsed_days)
         # A lone boundary lies on the side that the feature's material lies away from.
         fills_inward = layout.side == 'in'
         is_outer = edge.edge_type == 'outer' or (edge.edge_type == 'edge' and fills_inward)
@@ -451,27 +476,30 @@ def scene_ring_catalog(
     km_per_pixel: float,
     configured: RingCatalog,
     epoch_et: float,
+    elapsed_days: float,
 ) -> RingCatalog:
     """Write the navigator's view of a scene's ring system as a ring catalog in km.
 
     The catalog's tuning numbers (the fade widths and the smallest feature width) are the
     configured catalog's, which is the navigator's own.  Only the features and the
-    epoch are the scene's.
+    epoch are the scene's.  Every pattern rate is zero.  Each phase is the scene's at its
+    time.  The production model then finds the orbit at the scene's time at whatever instant
+    it evaluates a pixel.
 
     Parameters:
         ring: The ring system of the navigator's view, whose features are the navigable ones.
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
         configured: The configured catalog of the ring system's planet.
-        epoch_et: The epoch of the catalog's orbits, in TDB seconds.  The production model
-            evaluates an orbit at its observation's midtime minus this epoch. The caller
-            gives the midtime minus the scene's time since its ring epoch.
+        epoch_et: The catalog's epoch, in TDB seconds.  The orbits do not turn from it.
+        elapsed_days: The days from the scene's ring epoch to its time, by which each phase
+            is advanced.
 
     Returns:
         The catalog.
     """
     features: dict[str, RingFeatureEntry] = {}
     for index, feature in enumerate(ring.features or ()):
-        entry = _feature_entry(index, feature, km_per_pixel)
+        entry = _feature_entry(index, feature, km_per_pixel, elapsed_days)
         if entry is not None:
             features[feature.name_at(index).upper()] = entry
     return replace(
@@ -483,6 +511,60 @@ def scene_ring_catalog(
 #: too small to reach any intercept.  A scene without navigable ring features takes it.
 _NO_OCCLUSION_ANNULUS_KM = (0.0, 1.0e-6)
 
+#: The outer radius, in km, of a sheet that fills outward of its edge.  The configuration takes
+#: finite radii alone.  Every ring-plane intercept of a frame lies inside this radius.
+_UNBOUNDED_OUTER_KM = 1.0e15
+
+
+def _radius_range_px(orbit: RingOrbit) -> tuple[float, float]:
+    """The least and greatest radius that an orbit reaches, in ring-plane pixels.
+
+    The renderer draws the mode-1 orbit as a conic whose extreme radii are ``a (1 - e)`` and
+    ``a (1 + e)``.  Each radial mode can add its amplitude to either.
+
+    Parameters:
+        orbit: The edge's orbit, its radial fields in ring-plane pixels.
+
+    Returns:
+        The least radius, not below zero, and the greatest radius.
+    """
+    ecc = abs(orbit.ae / orbit.a) if orbit.a else 0.0
+    swing = sum(abs(mode.amp) for mode in orbit.modes)
+    return max(0.0, orbit.a * (1.0 - ecc) - swing), orbit.a * (1.0 + ecc) + swing
+
+
+def _material_range_px(
+    feature: IdealizedRingFeatureEntry, km_per_pixel: float
+) -> tuple[float, float] | None:
+    """The least and greatest radius of a feature's material, in ring-plane pixels.
+
+    The range runs from the least radius of the feature's inner boundary to the greatest
+    radius of its outer boundary, taken from the scene's own orbits.  A feature that fills
+    inward of its boundary reaches the planet.  A feature that fills outward reaches
+    infinity.
+
+    Parameters:
+        feature: The feature, from the navigator's view.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+
+    Returns:
+        The range, or None for a feature that lacks a boundary to fit.
+    """
+    layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+    if not layout.edges:
+        return None
+    orbit = ring_orbit(feature.orbit, km_per_pixel=km_per_pixel)
+    outer = band_outer_orbit(
+        feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda widened: widened
+    )
+    ranges = [
+        _radius_range_px(outer if edge.widened and outer is not None else orbit)
+        for edge in layout.edges
+    ]
+    inner = 0.0 if math.isinf(layout.inward_reach) else min(low for low, _ in ranges)
+    reach = math.inf if math.isinf(layout.outward_reach) else max(high for _, high in ranges)
+    return inner, reach
+
 
 def scene_ring_occlusion_config(
     config: Config, ring: IdealizedRingSystem, *, km_per_pixel: float
@@ -492,9 +574,11 @@ def scene_ring_occlusion_config(
     The configured annulus is the real planet's main rings.  A scene's rings are the
     scene's own.  The annulus that hides Titan's haze is the span of the scene's navigable
     features, from the least inner edge to the greatest outer edge, as the configured one is
-    the span of the real planet's main rings.  Each edge's extreme radii are its semimajor
-    axis less and plus its eccentricity times it.  A scene whose features are all left out of
-    the navigator's view gets an annulus that no ring-plane intercept reaches.
+    the span of the real planet's main rings.  The span is taken from the scene's orbits
+    before they are written as catalog modes.  An eccentric edge then reaches its true extreme
+    radii.  A one-sided edge reaches the planet or infinity on the side it fills.  A scene
+    whose features are all left out of the navigator's view gets an annulus that no
+    ring-plane intercept reaches.
 
     Parameters:
         config: The active configuration.
@@ -507,17 +591,12 @@ def scene_ring_occlusion_config(
     """
     inner = math.inf
     outer = -math.inf
-    for index, feature in enumerate(ring.features or ()):
-        entry = _feature_entry(index, feature, km_per_pixel)
-        if entry is None:
+    for feature in ring.features or ():
+        material = _material_range_px(feature, km_per_pixel)
+        if material is None:
             continue
-        for data in (entry.inner_data, entry.outer_data):
-            if data:
-                base = data[0]
-                semimajor = base.a or 0.0
-                eccentric = base.ae or 0.0
-                inner = min(inner, semimajor - eccentric)
-                outer = max(outer, semimajor + eccentric)
+        inner = min(inner, material[0] * km_per_pixel)
+        outer = max(outer, min(material[1] * km_per_pixel, _UNBOUNDED_OUTER_KM))
     annulus = (inner, outer) if inner < outer else _NO_OCCLUSION_ANNULUS_KM
     layer = Layer(
         {'sky': {'titan': {'navigation': {'ring_occlusion_radii_km': list(annulus)}}}},

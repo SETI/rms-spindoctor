@@ -20,7 +20,6 @@ import numpy as np
 import oops
 from filecache import FCPath
 from oops.body import Body
-from oops.constants import C as LIGHT_SPEED_KM_S
 from oops.frame import Cmatrix
 from oops.observation import Snapshot
 from oops.path import LinearPath
@@ -125,6 +124,10 @@ def _camera_matrix() -> NDArrayAnyType:
     )
     axis_u = np.array([-math.sin(ra), math.cos(ra), 0.0])
     return np.array([axis_u, np.cross(boresight, axis_u), boresight])
+
+
+_SECONDS_PER_DAY = 86400.0
+"""The seconds in a day, by which the scene's ring time becomes days of a pattern rate."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -514,11 +517,10 @@ class ObsSim(ObsSnapshotInst):
         """The ring catalog of the scene's navigable features, read as a real catalog is.
 
         The catalog holds the navigator's view of the ring system alone. The planted
-        orbit error never reaches it.  Its tuning numbers are the configured catalog's.  Its
-        epoch is the one at which the production ring model finds the orbit at the scene's time
-        since its ring epoch. The model evaluates an orbit at the time light left the ring
-        plane (the frame's midtime less the light time over the ring system's range) minus
-        the catalog epoch.
+        orbit error never reaches it.  Its tuning numbers are the configured catalog's.  The
+        scene draws every longitude at its own time, whereas the production model evaluates
+        each pixel at the time light left that pixel.  The catalog therefore holds each phase
+        at the scene's time since its ring epoch and every pattern rate as zero.
 
         Parameters:
             planet: The planet's name.
@@ -543,12 +545,12 @@ class ObsSim(ObsSnapshotInst):
 
         time = self.nav_params.time
         epoch = self.nav_params.ring_epoch
-        light_time = float(scene_ring.range_km or 0.0) / LIGHT_SPEED_KM_S
         return scene_ring_catalog(
             scene_ring,
             km_per_pixel=self.nav_params.ring_km_per_pixel(),
             configured=base,
-            epoch_et=float(self.midtime) - light_time - (float(time or 0.0) - float(epoch or 0.0)),
+            epoch_et=float(self.midtime),
+            elapsed_days=(float(time or 0.0) - float(epoch or 0.0)) / _SECONDS_PER_DAY,
         )
 
     def ring_occlusion_annuli(
