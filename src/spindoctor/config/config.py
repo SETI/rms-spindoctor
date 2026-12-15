@@ -129,7 +129,7 @@ def _bare_type(node: Any) -> Any:
 
 
 def _requires_mapping(node: Any) -> bool:
-    """Tell whether the schema type ``node`` accepts a mapping and nothing else.
+    """Tell whether the schema type ``node`` requires a mapping.
 
     Parameters:
         node: A schema type.
@@ -149,7 +149,7 @@ def _replaced_sections(
     """Return an issue for each key of an override that replaces a mapping with a non-mapping.
 
     The search descends into each key that both give as a mapping.  Only a node whose
-    schema type accepts a mapping and nothing else is protected: a field typed as a union
+    schema type requires a mapping is protected: a field typed as a union
     with a scalar or a sequence, such as a margin given as a pair or as a table, accepts
     the non-mapping and is left to the parse.
 
