@@ -493,8 +493,9 @@ class ObsSim(ObsSnapshotInst):
     def has_oops_rings(self) -> bool:
         """True when the production ring model navigates this scene's ring system.
 
-        That is when the scene registered a ring plane in oops, the configuration has a ring
-        catalog for the ring planet.  A feature with an ``edge_wave`` or a ramp is published as
+        That is when all three conditions hold: the scene registered a ring plane in oops, the
+        scene has a closest planet, and the configuration has a ring catalog for the ring
+        planet.  Otherwise this is False.  A feature with an ``edge_wave`` or a ramp is published as
         its sharp edge, and the renderer draws the wave or the ramp.
         """
         ring = self._oops_ring

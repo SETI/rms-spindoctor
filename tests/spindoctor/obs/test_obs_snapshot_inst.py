@@ -277,6 +277,13 @@ def test_a_real_frame_reads_its_ring_catalog_from_the_configuration() -> None:
     assert catalog is configured['SATURN']
 
 
+def test_a_real_frame_finds_the_ring_catalog_of_a_lower_case_planet() -> None:
+    """The planet's name is read in any case, as the configuration keys it in upper case."""
+    configured = DEFAULT_CONFIG.sky.rings.ring_features
+    catalog = ObsSnapshotInst.ring_catalog(_real_frame(), 'saturn', configured)
+    assert catalog is configured['SATURN']
+
+
 def test_a_real_frame_has_no_ring_catalog_for_a_planet_the_configuration_lacks() -> None:
     """A planet that the configuration lacks a catalog for has none on a real frame either."""
     configured = DEFAULT_CONFIG.sky.rings.ring_features

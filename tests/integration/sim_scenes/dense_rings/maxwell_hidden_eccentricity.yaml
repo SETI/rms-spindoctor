@@ -63,6 +63,7 @@ detector:
 # detector noise).
 expected:
   status: failed
+  status_reason: all_techniques_spurious
   confidence_tier: failed
 artifacts:
   instrument_defaults: true

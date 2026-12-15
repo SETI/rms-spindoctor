@@ -246,7 +246,7 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         Returns:
             The configured catalog of the planet, or None when the configuration has none.
         """
-        return configured.get(planet)
+        return configured.get(planet.upper())
 
     def ring_occlusion_annuli(
         self, planet: str, configured: Mapping[str, Sequence[tuple[float, float]]]

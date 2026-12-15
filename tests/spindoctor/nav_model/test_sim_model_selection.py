@@ -17,6 +17,7 @@ from spindoctor.nav_model import NavModel, build_models_for_obs
 from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
+from spindoctor.nav_model.titan_geometry import STAR_MASK_SIM_MIN_VMAG
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.scene.io import load_sim_scene
 
@@ -304,11 +305,15 @@ def test_a_simulated_titan_radius_is_the_mean_of_its_image_plane_semi_axes() -> 
 def test_a_simulated_titan_masks_the_stars_of_its_scene_and_opens_no_real_catalog(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The bright-star mask of a simulated frame queries the scene's catalog alone."""
+    """The bright-star mask of a simulated frame queries the scene's catalog alone, to -10."""
     asked: list[str] = []
+    bright_bounds: list[float] = []
 
-    def _stars(obs: Any, config: Any, *, catalog_name: str, **kwargs: Any) -> list[Any]:
+    def _stars(
+        obs: Any, config: Any, *, catalog_name: str, mag_min: float, **kwargs: Any
+    ) -> list[Any]:
         asked.append(catalog_name)
+        bright_bounds.append(mag_min)
         return []
 
     scene = load_sim_scene(_SCENES / 'atmosphere' / 'titan_haze.yaml')
@@ -318,3 +323,4 @@ def test_a_simulated_titan_masks_the_stars_of_its_scene_and_opens_no_real_catalo
     (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
     model.create_model()
     assert asked == ['sim']
+    assert bright_bounds == [STAR_MASK_SIM_MIN_VMAG]
