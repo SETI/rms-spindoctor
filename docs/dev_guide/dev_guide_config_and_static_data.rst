@@ -798,7 +798,9 @@ source cites from Verbiscer et al. (2007), with the band not stated. Its primary
 read either, and the row is replaced when one is read. Janus's row also carries the phase curve
 of Mimas, the nearest of the five midsize moons in orbit, with every coefficient multiplied by
 0.71 / 0.96, the ratio of the two geometric albedos. The curve stands in for a Janus curve until
-the primary source of one is read.
+the primary source of one is read. Hyperion's row carries the phase
+curve of Rhea, the nearest of the five midsize moons in orbit, with every coefficient multiplied
+by 0.44 / 0.95, as a stand-in until the primary source of a Hyperion curve is read.
 
 The following bodies have no row because none of the sources read covers them. Titan
 keeps its haze model, since the simulator draws the haze and not a surface. Epimetheus and
