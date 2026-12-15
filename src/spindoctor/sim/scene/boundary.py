@@ -389,8 +389,9 @@ def _navigator_ring_system(ring_system: RingSystem) -> IdealizedRingSystem:
     kind's idealized type (kind, shape, catalog orbit, tau, and the declared orbit
     uncertainty), never the photometric truth (albedo, phase_g) or the planted
     ``orbit_error`` -- the navigator knows the error bars, never the drawn error
-    values.  An unnamed feature that follows a withheld one keeps the name of its scene
-    position, the name the renderer records.
+    values.  An unnamed feature takes its name from its position in the scene's list,
+    so a feature that follows a withheld one gets the name of its scene position here,
+    as a body does.
 
     Parameters:
         ring_system: The typed ``ring_system`` block (renderer input).

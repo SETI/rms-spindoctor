@@ -86,9 +86,6 @@ def _technique_key(technique: str) -> str:
     return FUSED if technique == 'fused' else technique
 
 
-SEEDS_MEASURED = 16
-"""The number of noise seeds each check covers: the committed seed and 15 others."""
-
 SIGMA_MULTIPLE = 3.0
 """The largest fused error a validation scene may show, in sigmas of its covariance."""
 
