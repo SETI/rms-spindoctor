@@ -13,8 +13,15 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import body_scene, disc_body, star_entry, typed_scene
+from tests.spindoctor.sim.scenes import (
+    body_scene,
+    disc_body,
+    lit_body,
+    star_entry,
+    typed_scene,
+)
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.bodies import mesh as body_mesh
 from spindoctor.sim.render.bodies import render as render_module
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
@@ -68,11 +75,10 @@ def _sphere(radius: float, phase_deg: float, **body: Any) -> dict[str, Any]:
         body={
             'center_v': _CENTER_V,
             'center_u': _CENTER_U,
-            'phase_angle': phase_deg,
-            'illumination_angle': 30.0,
             'photometric_law': 'lambert',
             **body,
         },
+        sun={'illumination_angle': 30.0, 'phase_angle': phase_deg},
     )
 
 
@@ -190,7 +196,7 @@ def test_a_body_too_small_for_the_capped_fine_grid_is_a_point_mass_at_its_center
 def test_a_small_body_covers_its_projected_area() -> None:
     """The coverage of a body 1.5 px across sums to its projected area."""
     image = np.zeros((_SIZE, _SIZE))
-    body = parse_body(disc_body(_CENTER_V, _CENTER_U, 0.75))
+    body = lit_body(disc_body(_CENTER_V, _CENTER_U, 0.75))
     _mask, info = render_single_body(
         image, body, 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(image.shape)
     )
@@ -219,13 +225,12 @@ def test_a_clear_tall_atmosphere_does_not_unsample_a_tiny_body() -> None:
     body = {
         'center_v': 400.0,
         'center_u': 400.0,
-        'phase_angle': 60.0,
-        'illumination_angle': 30.0,
         'photometric_law': 'lambert',
     }
     clear = {'scale_height_px': 1000.0, 'tau_ref': 0.0}
+    sun = {'illumination_angle': 30.0, 'phase_angle': 60.0}
     frames = [
-        _frame(body_scene(0.05, size=size, body={**body, **extra}))
+        _frame(body_scene(0.05, size=size, body={**body, **extra}, sun=sun))
         for extra in ({}, {'atmosphere': clear})
     ]
     plain, hazy = (float(np.sum(f.signal)) / f.grid.factor**2 for f in frames)
@@ -273,11 +278,10 @@ def _hazy_frame(size_u: int, center_u: float) -> SimFrame:
             body={
                 'center_v': _CENTER_V,
                 'center_u': center_u,
-                'phase_angle': 30.0,
-                'illumination_angle': 30.0,
                 'photometric_law': 'lambert',
                 'atmosphere': {'scale_height_px': 2.0, 'tau_ref': 1.0},
             },
+            sun={'illumination_angle': 30.0, 'phase_angle': 30.0},
         )
     )
 
@@ -324,6 +328,12 @@ def test_a_small_cratered_body_keeps_its_surface_when_it_moves() -> None:
 
     Lambert shading at a 60 degree phase makes the craters change the body's light, so
     the comparison sees where the craters are.
+
+    The body takes the range at which its table radius spans 1.2 px, so a move of the
+    center is a move of the ray to it. The view ray turns by up to the move times the
+    frame's angle per pixel, here 0.2 px in each axis, and the Lambert light changes by
+    at most ``tan(i)`` times that turn, with ``i`` the 30 degree illumination angle.
+    That bound, about 1e-6, is the comparison's tolerance beside the 1e-9 of rounding.
     """
 
     def light(center: float, *, crater_fill: float) -> float:
@@ -334,18 +344,19 @@ def test_a_small_cratered_body_keeps_its_surface_when_it_moves() -> None:
             body={
                 'center_v': center,
                 'center_u': center,
-                'phase_angle': 60.0,
-                'illumination_angle': 30.0,
                 'photometric_law': 'lambert',
                 'crater_fill': crater_fill,
                 'crater_max_radius': 0.25,
             },
+            sun={'illumination_angle': 30.0, 'phase_angle': 60.0},
         )
         return float(np.sum(_frame(scene).signal))
 
     cratered = light(15.7, crater_fill=0.5)
     assert cratered != pytest.approx(light(15.7, crater_fill=0.0), rel=1e-3)
-    assert light(15.9, crater_fill=0.5) == pytest.approx(cratered, rel=1e-9)
+    turn = math.hypot(0.2, 0.2) * resolve_frame_rad_per_px('coiss_nac', 1)
+    tolerance = math.tan(math.radians(30.0)) * turn + 1e-9
+    assert light(15.9, crater_fill=0.5) == pytest.approx(cratered, rel=tolerance)
 
 
 def test_an_ellipsoid_long_along_the_line_of_sight_is_drawn_by_its_outline() -> None:
@@ -363,8 +374,6 @@ def test_an_ellipsoid_long_along_the_line_of_sight_is_drawn_by_its_outline() -> 
             body={
                 'center_v': size / 2.0 - 0.63,
                 'center_u': size / 2.0 + 0.81,
-                'phase_angle': 0.0,
-                'illumination_angle': 0.0,
                 'photometric_law': 'lambert',
                 'semi_c_px': 8.0 * scale,
             },
@@ -399,7 +408,8 @@ def test_small_mesh_drawings_stay_out_of_the_cache_of_frame_shapes() -> None:
         scene = body_scene(
             0.3,
             size=_SIZE,
-            body={'phase_angle': phase_deg, 'shape_model': 'polyhedral_mesh'},
+            body={'shape_model': 'polyhedral_mesh'},
+            sun={'illumination_angle': 0.0, 'phase_angle': phase_deg},
         )
         _frame(scene)
     assert body_mesh._render_mesh_shape_cached.cache_info().currsize == 0
@@ -412,7 +422,7 @@ def test_a_thin_small_body_covers_its_projected_area() -> None:
     entry['semi_a_px'] = 7.9
     _mask, info = render_single_body(
         image,
-        parse_body(entry),
+        lit_body(entry),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
@@ -457,11 +467,10 @@ def test_a_thin_mesh_seen_face_on_spreads_its_light_over_its_outline() -> None:
         'semi_b_px': 3.0,
         'semi_c_px': 0.001,
         'shape_model': 'polyhedral_mesh',
-        'phase_angle': 0.0,
     }
     _mask, info = render_single_body(
         image,
-        parse_body(params),
+        lit_body(params),
         0.0,
         shift_u=0.0,
         body_streams_seed=1,
@@ -496,11 +505,10 @@ def test_a_fine_box_at_factor_one_keeps_the_rasterizers_working_grid_within_the_
             body={
                 'center_v': 512.37,
                 'center_u': 512.81,
-                'phase_angle': 30.0,
-                'illumination_angle': 30.0,
                 'photometric_law': 'lambert',
                 'atmosphere': {'scale_height_px': 100.0, 'tau_ref': 1.0},
             },
+            sun={'illumination_angle': 30.0, 'phase_angle': 30.0},
         )
     )
     assert work
@@ -521,7 +529,7 @@ def _ring_shadowed_flux_ratio(monkeypatch: pytest.MonkeyPatch, *, supersampled: 
     fluxes = []
     for caster in (None, _HalfShadow()):
         image = np.zeros((_SIZE, _SIZE))
-        body = parse_body(disc_body(_SIZE / 2, _SIZE / 2, 6.0))
+        body = lit_body(disc_body(_SIZE / 2, _SIZE / 2, 6.0))
         render_single_body(
             image,
             body,

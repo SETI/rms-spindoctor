@@ -21,7 +21,14 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, stage_frame, star_entry
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    lit_body,
+    ring_view_mu,
+    stage_frame,
+    star_entry,
+)
 
 from spindoctor.sim.render.bodies.atmosphere import (
     AtmosphereSpec,
@@ -35,7 +42,7 @@ from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
-from spindoctor.sim.scene.validate import parse_body, validate_sim_params
+from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
@@ -70,15 +77,13 @@ def _render_haze_body(
         _CENTER,
         _RADIUS,
         name='HAZE',
-        illumination_angle=illumination_deg,
-        phase_angle=phase_deg,
         anti_aliasing=1.0,
     )
     if atmosphere is not None:
         body_params['atmosphere'] = atmosphere
     render_single_body(
         img,
-        parse_body(body_params),
+        lit_body(body_params, illumination_angle=illumination_deg, phase_angle=phase_deg),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
@@ -611,9 +616,7 @@ _C_SPEC = AtmosphereSpec(scale_height_px=5.0, tau_ref=2.0, g=0.6)
 
 def _compose_body(*, atmosphere: bool = True, **extra: Any) -> dict[str, Any]:
     """The compositing scenes' centered atmospheric body entry."""
-    body = disc_body(
-        _C_CENTER, _C_CENTER, _C_RADIUS, name='TITAN', illumination_angle=0.0, phase_angle=0.0
-    )
+    body = disc_body(_C_CENTER, _C_CENTER, _C_RADIUS, name='TITAN')
     if atmosphere:
         body['atmosphere'] = {
             'scale_height_px': _C_SPEC.scale_height_px,
@@ -652,7 +655,7 @@ def test_body_mask_covers_only_the_solid_silhouette() -> None:
     img = np.zeros((_C_SIZE, _C_SIZE), dtype=np.float64)
     mask, body_info = render_single_body(
         img,
-        parse_body(_compose_body()),
+        lit_body(_compose_body()),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
@@ -753,11 +756,12 @@ def test_overlapping_halos_without_ranges_are_ambiguous() -> None:
     two screens' compositing order (each attenuates the other) would still be
     ordered by the positional defaults.
     """
-    left = _compose_body(center_v=5.0, center_u=5.0)
+    left = _compose_body(name='TITAN1', center_v=5.0, center_u=5.0)
     right = _compose_body(name='TITAN2', center_v=91.0, center_u=91.0)
-    # The message names the bodies in render (far-to-near) order: the second
-    # body's positional default range is larger, so it renders first.
-    with pytest.raises(SimSceneValidationError, match="halos of bodies 'TITAN2' and 'TITAN'"):
+    # Both names are absent from the body-shape table, so each takes the positional default range.
+    # The message lists the bodies in render (far-to-near) order: the second body's default
+    # range is larger, so it renders first.
+    with pytest.raises(SimSceneValidationError, match="halos of bodies 'TITAN2' and 'TITAN1'"):
         _compose_scene(bodies=[left, right])
 
 
@@ -777,7 +781,6 @@ def _compose_ring_system(range_km: float | None) -> dict[str, Any]:
     }
     if range_km is not None:
         system['range_km'] = range_km
-        system['km_per_pixel'] = 1000.0
     return system
 
 
@@ -806,8 +809,16 @@ def test_ring_in_front_screens_the_halo() -> None:
     both = _compose_scene(bodies=[body], ring_system=_compose_ring_system(5.0e5)).signal
     ring_only = _compose_scene(ring_system=_compose_ring_system(5.0e5)).signal
     body_only = _compose_scene(bodies=[body]).signal
-    # Full-coverage mid-band pixel: the ring transmits exp(-tau/mu) = exp(-2).
-    transmission = math.exp(-1.0 / math.sin(math.radians(30.0)))
+    # Full-coverage mid-band pixel: the ring transmits exp(-tau/mu). The ring is drawn in
+    # perspective, so mu is that of the pixel's ray, within 1e-5 of sin 30 degrees.
+    mu = ring_view_mu(
+        _RING_PIXEL[0] + 0.5,
+        _RING_PIXEL[1] + 0.5,
+        center_v=_C_SIZE / 2.0,
+        center_u=_C_SIZE / 2.0,
+        opening_deg_obs=30.0,
+    )
+    transmission = math.exp(-1.0 / mu)
     expected = ring_only[_RING_PIXEL] + transmission * body_only[_RING_PIXEL]
     assert float(both[_RING_PIXEL]) == pytest.approx(float(expected), rel=1e-9)
 

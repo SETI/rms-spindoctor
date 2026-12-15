@@ -50,9 +50,9 @@ def test_the_narrow_angle_wing_is_its_fit_to_real_stars() -> None:
     assert wing.r_outer == pytest.approx(_NAC_FIT_R_OUTER_PX, abs=_NAC_FIT_R_OUTER_ERR_PX)
 
 
-# The wide angle kernel fitted to the stacked profile of 120 real stars on 39 CL1+CL2 frames,
-# with the bootstrap errors of each value (#883).
-_WAC_FIT = {'sigma': (0.842, 0.032), 'w': (0.563, 0.107), 'r0': (1.369, 0.209), 'n': (4.196, 0.127)}
+# The wide angle kernel fitted to the stacked profile of 418 real stars on 206 CL1+CL2 frames,
+# with the formal errors of each value (#1489).
+_WAC_FIT = {'sigma': (0.882, 0.038), 'w': (0.602, 0.076), 'r0': (1.211, 0.136), 'n': (3.998, 0.095)}
 
 
 @pytest.mark.parametrize('name', ['coiss_wac', 'coiss_calib_wac'])

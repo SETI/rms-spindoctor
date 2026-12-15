@@ -1,7 +1,7 @@
 """Tests of the realism match's limb gradient-peak statistic.
 
 The tests build their frames and scenes in memory.  Nothing here reads holdings or the
-committed record, and CI does not run the file.
+committed record, and CI runs the file.
 """
 
 from __future__ import annotations

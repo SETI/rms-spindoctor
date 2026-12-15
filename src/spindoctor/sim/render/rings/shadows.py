@@ -496,7 +496,12 @@ class RingTauField:
             if not bool(np.any(sel)):
                 continue
             bounds = feature_boundaries(
-                item.orbit, item.outer_orbit, lam[sel], epoch=self.epoch, time=self.time
+                item.orbit,
+                item.outer_orbit,
+                lam[sel],
+                epoch=self.epoch,
+                time=self.time,
+                structure=item.structure,
             )
             contribution = feature_tau(item.layout, r[sel], bounds)
             if item.layout.subtracts:
@@ -523,7 +528,12 @@ class RingTauField:
         radii: list[NDArrayFloatType] = []
         for item in self.placed:
             bounds = feature_boundaries(
-                item.orbit, item.outer_orbit, lam, epoch=self.epoch, time=self.time
+                item.orbit,
+                item.outer_orbit,
+                lam,
+                epoch=self.epoch,
+                time=self.time,
+                structure=item.structure,
             )
             radii.extend(feature_breakpoint_radii(item.layout, bounds))
         return radii

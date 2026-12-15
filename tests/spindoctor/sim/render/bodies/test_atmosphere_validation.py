@@ -18,7 +18,7 @@ _RADIUS = 15.0
 
 def _compose_body() -> dict[str, Any]:
     """A centered atmospheric body with an explicit haze column."""
-    body = disc_body(_CENTER, _CENTER, _RADIUS, name='TITAN', illumination_angle=0.0)
+    body = disc_body(_CENTER, _CENTER, _RADIUS, name='TITAN')
     body['atmosphere'] = {'scale_height_px': 5.0, 'tau_ref': 2.0, 'g': 0.6}
     return body
 
@@ -174,7 +174,9 @@ def test_a_titan_haze_with_just_over_a_quarter_of_its_light_outside_is_refused(
 
 def test_a_titan_haze_on_a_camera_without_passbands_is_refused() -> None:
     """Titan's haze depends on wavelength, so a camera without passbands is refused."""
-    with pytest.raises(SimSceneValidationError, match="'vgiss_1_nac' has no passband table"):
+    with pytest.raises(
+        SimSceneValidationError, match="The camera 'vgiss_1_nac' does not list a passband table"
+    ):
         validate_sim_params(_titan_model_scene(instrument='vgiss_1_nac'))
 
 

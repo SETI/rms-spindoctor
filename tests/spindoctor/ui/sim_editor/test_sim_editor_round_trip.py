@@ -40,7 +40,8 @@ from spindoctor.sim.scene.declare import scene_key, typed_blocks
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.scene_panel import EntryList, FieldRow
+from spindoctor.ui.sim_editor.block_controls import EntryList
+from spindoctor.ui.sim_editor.field_row import FieldRow
 
 # A v2 scene exercising the full current key inventory: every top-level key,
 # and every per-object idealized and truth key across two bodies (one per
@@ -134,10 +135,7 @@ _FULL_SCENE: dict[str, Any] = {
             'semi_a_px': 30.0,
             'semi_b_px': 25.0,
             'semi_c_px': 22.5,
-            'illumination_angle': 45.0,
-            'phase_angle': 30.0,
             'range_km': 1000.0,
-            'km_per_pixel': 5.0,
             'mesh_lumpiness': 0.4,
             'mesh_n_lat': 20,
             'mesh_n_lon': 40,
@@ -164,8 +162,6 @@ _FULL_SCENE: dict[str, Any] = {
             'semi_c_px': 16.0,
             'rotation_z': 12.0,
             'sub_observer_lat_deg': 8.0,
-            'illumination_angle': 60.0,
-            'phase_angle': 35.0,
             'range_km': 3000.0,
             'crater_fill': 1.5,
             'crater_min_radius': 0.05,
@@ -214,7 +210,6 @@ _FULL_SCENE: dict[str, Any] = {
             'node_deg': 20.0,
         },
         'range_km': 2000.0,
-        'km_per_pixel': 100.0,
         'features': [
             {
                 'name': 'RingA',
@@ -680,7 +675,9 @@ def _type_key_paths(cls: type, prefix: str = '') -> set[str]:
 
 
 #: The scene keys without an editor control, each with the reason; the developer guide
-#: lists the same keys.  A key listed here covers every key under it.
+#: lists the same keys.  A key listed here covers every key under it.  The key
+#: ``detector.sky_pixel_scale_arcsec`` is not listed: the Frame panel's field of view row
+#: edits it, and the Detector panel leaves it to that row.
 _KEYS_WITHOUT_CONTROLS = {
     # Overrides of the camera's published values, set in YAML only.
     'instrument_config': 'set in YAML only',

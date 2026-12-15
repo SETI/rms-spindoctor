@@ -57,7 +57,7 @@ def _scene(
 
 def _body(**overrides: Any) -> dict[str, Any]:
     """A full-phase sphere filling half the frame."""
-    body = disc_body(32.0, 32.0, 16.0, name='MIMAS', illumination_angle=0.0, phase_angle=0.0)
+    body = disc_body(32.0, 32.0, 16.0, name='MIMAS')
     body.update(overrides)
     return body
 

@@ -105,7 +105,7 @@ def success_paths(paths: list[Path]) -> list[Path]:
 
 
 def fused_tolerance_paths(paths: list[Path]) -> list[Path]:
-    """Return the scenes among ``paths`` whose fused answer has a truth tolerance.
+    """Return the scenes among ``paths`` whose fused answer has a truth tolerance or band.
 
     ``algorithmic_invariants`` scenes are left out: ``test_sim_algorithmic_invariants``
     checks them in the default suite.
@@ -114,7 +114,7 @@ def fused_tolerance_paths(paths: list[Path]) -> list[Path]:
         p
         for p in success_paths(paths)
         if scene_class_for_path(p) != 'algorithmic_invariants'
-        and (p.stem, FUSED) in TRUTH_TOLERANCES
+        and ((p.stem, FUSED) in TRUTH_TOLERANCES or (p.stem, FUSED) in KNOWN_ERRORS)
     ]
 
 

@@ -21,12 +21,15 @@ from tests.spindoctor.sim.scenes import (
     frame_scene,
     render_ring_mapping,
     ring_system_block,
+    ring_view_mu,
     stage_frame,
     star_entry,
+    typed_ring_system,
 )
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
+from spindoctor.sim.render.rings import placement as placement_module
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.curved import CURVATURE_TOLERANCE, find_curved_pixels
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
@@ -165,7 +168,9 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
         shape, system, center_v=center_v, center_u=center_u, projection=view, grid=RenderGrid(shape)
     )
 
-    monkeypatch.setattr(render_module, '_feature_radial_bounds', lambda *_a, **_k: (0.0, math.inf))
+    monkeypatch.setattr(
+        placement_module, 'feature_radial_bounds', lambda *_a, **_k: (0.0, math.inf)
+    )
     monkeypatch.setattr(
         render_module._RadialReach,
         'box',
@@ -233,7 +238,7 @@ def test_radial_bounds_take_in_a_perspective_height_shift() -> None:
         height_per_radius=q,
     )
     radii = compute_orbit_radii(np.linspace(0.0, 2.0 * math.pi, 3601), orbit, epoch=0.0, time=0.0)
-    lo, hi = render_module._orbit_radial_bounds(orbit)
+    lo, hi = placement_module.orbit_radial_bounds(orbit)
     assert float(np.max(radii)) <= hi
     assert lo <= float(np.min(radii))
 
@@ -492,6 +497,40 @@ def test_opening_angle_inside_the_thickness_limit_draws_the_edge_on_line() -> No
     assert float(np.max(np.abs(tilted.intensity - edge_on.intensity))) < 1e-3
 
 
+def _thickness_limit(structure: dict[str, Any] | None) -> float:
+    """The edge-on thickness limit of a 20 to 24 px ringlet carrying ``structure``."""
+    feature = _ringlet(20.0, 4.0, 1.0)
+    if structure is not None:
+        feature['structure'] = structure
+    system = typed_ring_system(_system([feature], b_obs=0.0, thickness_km=6.0))
+    return render_module.ring_thickness_inclination(system, km_per_pixel=1.0)
+
+
+def test_an_outward_kink_raises_the_edge_on_radius_the_thickness_limit_reads() -> None:
+    """A 10 px outward kink reaches 34 px, so the limit is the plain one times 24 / 34."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 10.0}
+    plain = _thickness_limit(None)
+    kinked = _thickness_limit({'kinks': [kink]})
+    assert kinked == pytest.approx(plain * 24.0 / 34.0, rel=1e-12)
+
+
+def test_an_inward_kink_leaves_the_edge_on_thickness_limit_unchanged() -> None:
+    """A kink that moves the edges inward leaves the outermost reach at 24 px."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -3.0}
+    assert _thickness_limit({'kinks': [kink]}) == _thickness_limit(None)
+
+
+def test_two_narrow_kinks_at_opposite_longitudes_read_the_largest_radius_not_the_sum() -> None:
+    """Kinks of 10 px at 0 and 180 degrees reach 34 px, not the sum of 44 px."""
+    kinks = [
+        {'lam_deg': 0.0, 'fwhm_deg': 5.0, 'amp_px': 10.0},
+        {'lam_deg': 180.0, 'fwhm_deg': 5.0, 'amp_px': 10.0},
+    ]
+    plain = _thickness_limit(None)
+    kinked = _thickness_limit({'kinks': kinks})
+    assert kinked == pytest.approx(plain * 24.0 / 34.0, rel=1e-12)
+
+
 def _grazing_maps(opening_deg_sun: float = 0.0) -> render_module.RingSystemMaps:
     """A ringlet of optical depth 2 and thickness 0.1 at B = 45, the Sun in the plane by default."""
     return render_ring_mapping(
@@ -667,9 +706,7 @@ def _scene(**extra: Any) -> dict[str, Any]:
 
 
 def _body_at_center(range_km: float) -> dict[str, Any]:
-    return disc_body(
-        48.0, 48.0, 15.0, name='DISC', illumination_angle=0.0, phase_angle=0.0, range_km=range_km
-    )
+    return disc_body(48.0, 48.0, 15.0, name='DISC', range_km=range_km)
 
 
 def _signal_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
@@ -685,17 +722,18 @@ def test_near_arm_composites_in_front_far_arm_behind() -> None:
     B = 30, node = 0: the near arm (positive dv) crosses in front of a body
     at the ring center's range, the far arm (negative dv) passes behind it.
     """
-    ring_system = _system(
-        [_ringlet(18.0, 10.0, 1.0)], b_obs=30.0, range_km=1.0e6, km_per_pixel=1000.0
-    )
+    ring_system = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=30.0, range_km=1.0e6)
     img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system))
     body_img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)]))
     # At du ~ 0 the band spans ring-plane radii 18-28, which project to
     # |dv| in 9-14 at B = 30; probe one full-coverage pixel inside each arm
     # (pixel row 59 sits at dv = +11.5, ring radius ~23, mid-band).
     near_v, far_v = 59, 37
-    mu = math.sin(math.radians(30.0))
-    factor = mu / (mu + mu) * (1.0 - math.exp(-1.0 * (2.0 / mu)))
+    # The ring is drawn in perspective: the Sun's cosine is sin B, the viewing cosine is
+    # that of the pixel's ray.
+    mu0 = math.sin(math.radians(30.0))
+    mu = ring_view_mu(near_v + 0.5, 48.5, center_v=48.0, center_u=48.0, opening_deg_obs=30.0)
+    factor = mu0 / (mu0 + mu) * (1.0 - math.exp(-1.0 * (1.0 / mu0 + 1.0 / mu)))
     intensity = (
         DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0) * factor
     )
@@ -748,7 +786,6 @@ def test_gap_reveals_the_body_behind_the_sheet() -> None:
         [_ringlet(5.0, 35.0, 2.0), dict(_ringlet(18.0, 10.0, 2.0), kind='gap')],
         b_obs=30.0,
         range_km=9.0e5,
-        km_per_pixel=1000.0,
     )
     img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system))
     body_img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)]))
@@ -809,9 +846,7 @@ def test_oversampled_interior_matches_detector_grid_render() -> None:
 
 def test_differential_smear_layers_recompose_the_ring_system_exactly() -> None:
     """Zero-vector per-class smear reproduces the composite (exact layers)."""
-    ring_system = _system(
-        [_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, range_km=9.0e5, km_per_pixel=1000.0
-    )
+    ring_system = _system([_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, range_km=1.666639e08)
     common: dict[str, Any] = {
         'bodies': [_body_at_center(1.0e6)],
         'stars': [star_entry(10.5, 80.5, 6.0)],
@@ -834,13 +869,11 @@ def _ring_planet_scene(*, planet: bool, smear: bool) -> dict[str, Any]:
         48.0,
         15.0,
         name='SATURN',
-        illumination_angle=illumination,
-        phase_angle=phase,
         range_km=1.0e6,
         sub_observer_lat_deg=30.0,
         rotation_z=180.0,
     )
-    keys: dict[str, Any] = {'range_km': 1.0e6, 'km_per_pixel': 1000.0}
+    keys: dict[str, Any] = {'range_km': 1.0e6}
     if planet:
         keys['planet'] = 'SATURN'
     scene: dict[str, Any] = {

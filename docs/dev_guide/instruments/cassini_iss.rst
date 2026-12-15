@@ -716,10 +716,12 @@ drops out.
 
 Two TABLE skies below the ceiling are nearly flat, with sky sigmas of 2.3e-5 and
 4.4e-6 I/F. Their matched frames' sky sigmas come out about 5 and 3 times as
-large. The TABLE frames' sky noise and sky level are an open question, and these
-two frames are part of it.
+large. The TABLE frames' sky noise remains an open question, and these two frames
+are part of it. The comparison leaves the TABLE frames' sky level out: it comes only
+from patches that survive the uniformity test, and on a TABLE frame those are
+content-bright fields carrying scattered light that the matched frames do not draw.
 
-.. The TABLE sky noise and offset are tracked in issue 977.
+.. The TABLE sky noise is tracked in issue 977.
 
 **Shutter offset.** The shutter blades travel along the lines, so each pixel's exposure
 falls short of the commanded one by an offset that depends on its sample. CISSCAL's
@@ -964,16 +966,97 @@ fix gives, so the pointing error does not widen it. The fitted center is itself 
 estimate from noisy pixels. The wing is stronger than the cohort-fitted kernel's wing, which is
 too weak beyond 4 pixels.
 
-``coiss_wac`` is ``{sigma_v: 0.842, sigma_u: 0.842, w: 0.563, wing: {form: moffat, r0: 1.369,
-n: 4.196}}``, fitted by the same program (``fit --camera WAC --min-snr 60``) to the stacked
-profile of 120 stars on 39 full-resolution ``CL1+CL2`` sky frames. The bootstrap errors are
-0.032, 0.107, 0.209, and 0.127, and the fit's chi-square is 1.46 per point, where the
-kernel it replaced gives 48 on the same stars. Measured about their own centers, the
-stars give encircled-energy radii of 1.054 +- 0.007 and 1.88 pixels at 50% and 80%, and
-the kernel 1.012 and 1.78. The stars at the camera's own cut, a signal-to-noise ratio of
-200 or more (60 stars on 36 frames), fit to ``{sigma 0.853, w 0.557, r0 1.334, n 4.152}``.
-The kernel it replaced, ``{sigma 1.05, w 0.12, r0 3.0, n 4.0}``, was tuned on the cohort's
-two wide angle star frames and nine usable cutouts and was 10% too wide.
+``coiss_wac`` is ``{sigma_v: 0.882, sigma_u: 0.882, w: 0.602, wing: {form: moffat, r0: 1.211,
+n: 3.998}}``, fitted by the same program (``fit --camera WAC --min-snr 60``) to the stacked
+profile of 418 stars on 206 full-resolution ``CL1+CL2`` sky frames. The formal errors are
+0.038, 0.076, 0.136, and 0.095, and the fit's chi-square is 10.1 per point. The kernel fitted
+to the first 120 of these stars, ``{sigma 0.842, w 0.563, r0 1.369, n 4.196}``, gives 16.6 on
+the 418. Measured about their own centers, the stars give encircled-energy radii of
+1.042 +- 0.005 and 1.835 pixels at 50% and 80%, and the kernel 1.014 and 1.806. The stars
+at the camera's own cut, a signal-to-noise ratio of 200 or more (270 stars on 188 frames),
+fit to ``{sigma 0.883, w 0.606, r0 1.206, n 4.009}``. The stars hold 1.0389 +- 0.0004
+times as much light within 8 pixels as within 4 pixels, and the kernel 1.0400.
+
+The wing form is the one that follows the stars. A power-law wing, flat inside
+``r_inner`` and falling as r^-index out to ``r_outer``, was fitted to the same stack from
+eight starting kernels. Each start ends on the bounds of the fit, at ``w`` 0.9 and an
+``r_outer`` of 32 pixels, with ``sigma`` 1.11, index 3.71, and ``r_inner`` 1.09. Its
+chi-square is 11.24 per point, against 10.06 for the Moffat wing. The stars do not
+constrain its ``r_outer`` (the fit's error is 50 pixels). The power law therefore does not describe
+these stars better than the Moffat wing. The slope of the stacked rings alone from 4 to
+16 pixels is 3.59 +- 0.06, where the Moffat wing falls as r^-3.90 over the whole profile.
+
+The same two wing forms were fitted to the stars of each wide angle filter that has its own
+fit. The power law gives the lower chi-square per point at 9 of the 13 filters and the
+higher at 4: ``CL1+BL1``, ``CL1+CL2``, ``IR3+CL2``, and ``CL1+VIO``. Of the 9, ``IR2+IR1``
+shows the largest difference, 60.46 per point for the Moffat wing against 12.51. At the
+other 8 the two forms are within 0.5 per point of each other, except at ``IR2+CL2``, where
+they are 1.3 apart. Every wide angle filter
+uses the Moffat wing, because the wing form is chosen from the camera's clear-filter
+stars, where the power law has no interior best fit (``w`` and ``r_outer`` sit on their
+bounds) and the Moffat wing scores 10.06 per point against 11.24 on 418 stars. The
+``CL1+CL2`` row is the 418 star fit; the other rows are the fits of the filter table
+below.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Filter
+     - Stars
+     - Chi-square per point, Moffat wing
+     - Chi-square per point, power-law wing
+   * - ``CL1+BL1``
+     - 64
+     - 1.25
+     - 10.51
+   * - ``CL1+GRN``
+     - 78
+     - 1.92
+     - 1.83
+   * - ``CL1+CL2``
+     - 418
+     - 10.06
+     - 11.24
+   * - ``CL1+RED``
+     - 78
+     - 1.31
+     - 1.19
+   * - ``CL1+HAL``
+     - 153
+     - 2.21
+     - 1.97
+   * - ``MT2+CL2``
+     - 78
+     - 3.65
+     - 3.43
+   * - ``CL1+IR1``
+     - 63
+     - 1.85
+     - 1.39
+   * - ``CB2+CL2``
+     - 150
+     - 2.66
+     - 2.57
+   * - ``IR2+IR1``
+     - 160
+     - 60.46
+     - 12.51
+   * - ``IR2+CL2``
+     - 196
+     - 6.21
+     - 4.94
+   * - ``MT3+CL2``
+     - 72
+     - 2.18
+     - 1.89
+   * - ``IR3+CL2``
+     - 71
+     - 1.08
+     - 1.67
+   * - ``CL1+VIO``
+     - 64
+     - 11.32
+     - 25.13
 
 The wide angle wing has been measured by the same program, run with
 ``--camera WAC``, on 270 stars on 188 of the 344 full-resolution ``CL1+CL2`` sky
@@ -1010,7 +1093,7 @@ below it.
 
    * - Measure
      - Real stars
-     - Earlier ``coiss_wac`` kernel
+     - Cohort-tuned ``coiss_wac`` kernel
      - Best kernel of the same form
    * - Light within 8 px over light within 4 px
      - 1.0384 +- 0.0004
@@ -1037,7 +1120,7 @@ below it.
      - 380
      - 11.2
 
-The earlier ``coiss_wac`` kernel's core was too broad: it held less light within 1 pixel than the
+The cohort-tuned ``coiss_wac`` kernel's core was too broad: it held less light within 1 pixel than the
 stars (0.323 against 0.412), puts 42% more light than the stars do at 2 to 3 pixels, and 19% to 30% less at 4 to 6 pixels. From 6 to 16 pixels its rings
 lie within 4% to 18% of the stars', and beyond 16 pixels they fall below them. The best
 kernel of the simulator's form is ``{sigma 0.88, w 0.61, r0 1.21, n 4.01}``, with
@@ -1052,8 +1135,8 @@ same ones: those used, and those measured at a signal-to-noise ratio of 30 or mo
 meet the clean-star rule given for the NAC. Measured about their
 own centers, the stars give encircled-energy radii of 1.03 and 1.80 pixels at 50% and
 80% through the realism match's estimator, against 1.15 and 1.93 for the
-earlier kernel. The best kernel of the simulator's form on those stars lies close to the
-refit above, which fits the stars at a signal-to-noise ratio of 60 or more.
+cohort-tuned kernel. The best kernel of the simulator's form on those stars lies close to the
+kernel above, which fits the stars at a signal-to-noise ratio of 60 or more.
 
 Both raw entries state a kernel truncation window (``psf.truncation_px``) of 32
 detector pixels rather than the generic 16, because the documented wings run
@@ -1257,9 +1340,9 @@ Each filter therefore takes its own measured kernel, and no kernel is interpolat
      - fit, r0 at its lower limit
    * - ``CL1+CL2``
      - 634
-     - 120, 39
-     - 1.054 +- 0.007
-     - 0.842, 0.563, 1.369, 4.196
+     - 418, 206
+     - 1.042 +- 0.005
+     - 0.882, 0.602, 1.211, 3.998
      - fit; the camera's kernel
    * - ``CL1+RED``
      - 647
@@ -1319,13 +1402,13 @@ Each filter therefore takes its own measured kernel, and no kernel is interpolat
      - 938
      - 50, 39
      - 0.863 +- 0.035
-     - 0.611, 0.563, 1.369, 4.196
+     - 0.624, 0.602, 1.211, 3.998
      - measured width, clear wing
    * - ``IR4+CL2``
      - 1002
      - 48, 38
      - 0.835 +- 0.012
-     - 0.570, 0.563, 1.369, 4.196
+     - 0.580, 0.602, 1.211, 3.998
      - measured width, clear wing
    * - ``IR5+CL2``
      - 1034
@@ -1791,6 +1874,48 @@ remains gives too imprecise an offset, so the realism match leaves it out.
 come from the cohort's calibrated Cassini frames of Saturn's moons, 26 narrow angle and
 one wide angle, of Rhea (see :ref:`sim-realism-law-study`). The choice of the default
 body law rests on these frames (see :ref:`sim-photometric-laws`).
+
+.. _coiss-filter-survey-frames:
+
+**Selecting frames for the filter survey.** The survey (see
+:ref:`sim-realism-filter-survey`) reads the summary tables and the PDS3 index of each COISS
+volume of the PDS3 holdings. These are volumes 1001 to 1009 of ``COISS_1xxx`` and 2001 to
+2116 of ``COISS_2xxx``. It keeps the full-frame products of the filters that the camera's
+catalog lists. A moon frame shows Mimas, Enceladus, Tethys, Dione, Rhea, or Iapetus at least
+100 px across, at a phase angle of 10 to 140 degrees. A planet frame shows Saturn or Jupiter
+with a disc radius of 150 to 600 px, at a phase angle under 80 degrees. For each camera and
+filter, at most 6 moon frames are kept, taking the moons in turn and spreading phase over
+the picks. For each camera, filter, and planet, at most 6 planet frames are kept, at the
+times nearest to evenly spaced times from the first frame to the last. The cohort's
+calibrated frames are added to the moon frames. A cohort frame that the selection also took
+as a planet frame is measured as a planet frame. Its verified pointing is kept for
+comparison.
+
+**Filters in the filter survey.** The filter survey (see :ref:`sim-realism-filter-survey`, with its
+results in the :ref:`simulator report <sim-realism-filter-results>`) measured calibrated frames of
+both cameras, chosen from the holdings and from the cohort, with the pointing found from each frame.
+Its reference filter is ``CL1+CL2``.
+
+*Narrow angle.* Of 270 moon frames, 171 gave a measurement (140 discs on 135 frames, counting the
+cohort's). The discs' exponents scatter by 0.064 about the fitted model. They rise by 0.0032 per
+degree of phase. Of 38 filters, 32 had 3 or more frames and 2 or more bodies. Each of these has an
+exponent offset from ``CL1+CL2``. 26 of them have an error. The offsets run from -0.047
+(``P60+MT2``) to +0.080 (``P0+UV3``). None lies beyond 3 errors of zero. Of 254 Saturn and Jupiter
+frames, 104 gave a measurement. The fit selects a best wavenumber for each frame. The best
+wavenumbers of the Saturn frames are 3 to 8. The median amplitude of a filter's frames, each taken
+at its own best wavenumber, is 0.041 to 0.395 over 12 filters measured on 3 or more frames. For the
+Jupiter frames the best wavenumbers are 10 to 15 and the median amplitudes 0.044 to 0.140 over 7
+filters. The record gives each filter's values.
+
+*Wide angle.* Of 63 moon frames, 49 gave a measurement (32 discs on 32 frames). The discs' exponents
+scatter by 0.056 about the fitted model and rise by 0.0024 per degree of phase. Of 13 filters, 6 had
+3 or more frames and 2 or more bodies. Their offsets from ``CL1+CL2`` run from -0.048 to +0.039,
+with an error of 0.054 for 1 of the 6. Of 168 Saturn frames, 40 gave a measurement. The best
+wavenumbers of those frames are 1 to 17. The median amplitude of a filter's frames, each taken at
+its own best wavenumber, is 0.033 to 0.217 over 7 filters measured on 3 or more frames. Of the 40
+frames, 13 fit best at a wavenumber of 1 (a north-south trend) or 2 (a pole-to-equator trend). In
+all, 13 fit best at 1 to 4. For frames whose best wavenumber is 1 to 4, read the amplitude with the
+falloff error of the band fit in the :ref:`simulator report <sim-realism-filter-band-limit>`.
 
 **Iapetus in the photometric-law study.** The study measures Iapetus over a cap inside
 each of its two terrains (see :ref:`sim-realism-law-study`). Of the cohort's three

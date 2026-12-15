@@ -204,10 +204,10 @@ out.
                                      and the ring system
   ring_system      (mapping, opt)    the optical-depth ring system: a shared
                                      geometry block (center_v/u, opening_deg_obs,
-                                     node_deg, projection), optional range_km /
-                                     km_per_pixel (per-pixel depth ordering
-                                     against bodies, and the camera's distance
-                                     in a perspective view) and planet (the body
+                                     node_deg), optional range_km (per-pixel
+                                     depth ordering against bodies; a system
+                                     with a range is drawn in perspective from
+                                     that distance) and planet (the body
                                      the rings circle, which casts and receives
                                      shadows),
                                      a features list, and truth-side azimuthal
@@ -249,7 +249,10 @@ out.
   sky_counts       (mapping, opt)    background-sky star field: a (intercept),
                                      b (slope) of log10 N(<m) = a + b*m per
                                      square degree, density_factor multiplier,
-                                     diffuse_e_per_px flat floor
+                                     diffuse_e_per_px flat floor,
+                                     galactic_latitude_deg (0-90) in place of
+                                     a and b (it cannot be combined with
+                                     either a or b)
   expected         (mapping, opt)    the scene's expected navigation outcome
                                      (status success|failed|conflicted,
                                      optional confidence_tier, left out to
@@ -407,10 +410,14 @@ Every body key is optional.  The geometry keys are what the navigator knows:
                        sqrt((a cos lat)^2 + (c sin lat)^2), and latitude
                        bands curve across the disc.
   range_km             the distance from the observer, in km; a nearer body
-                       is drawn in front (default the body's list position
-                       plus 1)
-  km_per_pixel         the physical scale at the body, in km per image
-                       pixel, which only the navigator reads
+                       is drawn in front.  The range times the frame's
+                       angular pixel scale is the body's km per pixel.  A
+                       named body without one takes the range at which the
+                       mean of the body-shape table's radii spans the
+                       mean of the body's semi-axes in pixels.  Any
+                       other body takes the range at which one pixel spans
+                       10 km times 1 + 0.001 n, where n counts from 0
+                       along the full list of bodies.
   mesh_lumpiness       (polyhedral_mesh) the relief amplitude, a number: the
                        non-ellipsoidal relief's RMS is mesh_lumpiness / 8 of
                        the radius (0 to 1, default 0.3)
@@ -560,18 +567,17 @@ ring plane, measured in detector pixels.  It may run radially (a_px, width_px)
 or along the orbit (the edge wave's wavelength_px).  In an orthographic view it
 projects to that many image pixels along the line of nodes and is foreshortened by
 sin(B) across it, so on a face-on ring (opening angle 90) it is a plain image
-distance.  A perspective view scales it by the camera's distance to that point, so
-the lengths vary across the frame.  The one
+distance.  A perspective view (a ring system with a range) scales it by the camera's
+distance to that point, so the lengths vary across the frame.  The one
 exception is a moonlet's radius_px, the radius of its disc in image pixels: the
 disc is drawn on the sky, so it isn't foreshortened.  Every angle is in
 degrees and carries _deg in its name.  Every longitude is measured in the ring
 plane from the ascending node.
 
   sun                   illumination_angle, phase_angle
-  ring_system           planet, range_km, km_per_pixel
+  ring_system           planet, range_km
   geometry              center_v, center_u (pixel corners), opening_deg_obs,
-                        node_deg, projection (orthographic, the default, or
-                        perspective, which needs range_km and km_per_pixel)
+                        node_deg
   features[]            width_px, side, wavelength_px,
                         density_wave_damping_px, fwhm_px, fwhm_km, profile
                         (the shape keys; see the
@@ -594,12 +600,54 @@ plane from the ascending node.
   orbit.edge_wave       amp_px, wavelength_px (an arc length along the orbit),
                         edge_wave_damping_deg (at most 360/pi, about
                         114.59), lam0_deg (the launch longitude)
-  orbit_error           delta_a_px, delta_ae_px, delta_long_peri_deg
+  orbit_error           delta_a_px, delta_ae_px, delta_long_peri_deg,
+                        extra_modes, edge_wave
+  orbit_error.extra_modes[]
+                        m, amp_px (amp_km on a km orbit), peri_deg,
+                        pattern_speed_deg_per_day; modes drawn in addition to
+                        the orbit's own, on every edge of a band
+  orbit_error.edge_wave amp_px, wavelength_px, edge_wave_damping_deg (at most
+                        360/pi), lam0_deg; the edge wave drawn in place of the
+                        orbit's own, on every edge of a band
+  shape_error           delta_tau, delta_width_px (delta_width_km), delta_fwhm_px
+                        (delta_fwhm_km), profile_errors; a ringlet, gap, or ramp
+                        that sets a width takes delta_width (a band with an
+                        outer_orbit moves that orbit), a Gaussian envelope
+                        takes delta_fwhm, and a tabulated envelope takes
+                        profile_errors; delta_tau is for every kind
+  shape_error.profile_errors[]
+                        delta_offset_px (delta_offset_km), delta_level; one
+                        entry per sample of the envelope's profile, in order
   declared_orbit_sigma  sigma_a_px, sigma_ae_px, sigma_long_peri_deg
   azimuthal.modulation  amplitude, m (an integer of at least 1, default 1),
                         brightness_peak_longitude_deg (the longitude of a
                         brightness peak)
   azimuthal.spokes      count, r_inner_px, r_outer_px, contrast, width_deg
+  structure             lon_start_deg, lon_end_deg (an arc, prograde from the
+                        start to the end, spanning more than 0 and fewer
+                        than 360 degrees), lon_taper_deg (a raised-cosine ramp at each
+                        end), and the lists below; a ringlet, envelope,
+                        or ramp takes all of it, a gap takes all but azimuthal,
+                        and an edge or a wave takes only kinks, kink_population, and azimuthal
+  structure.clumps[]    lam_deg, fwhm_deg, tau_gain (at least -1; the feature's
+                        optical depth is multiplied by one plus the gain times
+                        the clump's Gaussian)
+  structure.kinks[]     lam_deg, fwhm_deg, amp_px (amp_km on a km orbit); a
+                        Gaussian radial displacement of the feature's edges
+  structure.clump_population
+                        count, fwhm_deg [low, high], tau_gain [low, high] (each
+                        at least -1), lon_range_deg [start, end] (optional,
+                        default the whole ring; [0, 360] is the whole ring);
+                        count clumps drawn uniformly from the ranges, seeded
+                        by random_seed and the feature's position, and added
+                        after the listed clumps; the same feature kinds as
+                        clumps
+  structure.kink_population
+                        count, fwhm_deg [low, high], amp_px [low, high]
+                        (amp_km on a km orbit), lon_range_deg (optional); drawn
+                        like clump_population and added after the listed kinks
+  structure.azimuthal   the azimuthal.modulation and azimuthal.spokes blocks
+                        above, applied to this feature's light alone
   moonlets[]            a_px, lam_deg, radius_px (in image pixels), amplitude,
                         and a propeller {length_deg, width_px, contrast}
 
@@ -615,9 +663,10 @@ outward of its launch radius.  An edge wave's envelope decays in longitude,
 over degrees downstream of its launch longitude.
 
 Each catalog length has a km twin of its _px key (a_km, ae_km, amp_km,
-width_km, delta_a_km, delta_ae_km, sigma_a_km, and sigma_ae_km), and a block
-sets at most one key of each pair.  The ring system's km_per_pixel turns km into
-ring-plane pixels, so a system with a length in km sets km_per_pixel and
+width_km, delta_a_km, delta_ae_km, delta_width_km, delta_fwhm_km,
+delta_offset_km, sigma_a_km, and sigma_ae_km), and a block
+sets at most one key of each pair.  The ring system's range times the frame's angular
+pixel scale turns km into ring-plane pixels, so a system with a length in km sets
 range_km.  An orbit's radial lengths take the unit of its semimajor axis, and
 so does its orbit_error; an edge wave's amp_px and wavelength_px stay in
 ring-plane pixels on either kind of orbit.  A band's outer_orbit takes every key of orbit, in the

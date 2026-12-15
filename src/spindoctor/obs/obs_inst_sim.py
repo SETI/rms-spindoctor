@@ -35,9 +35,8 @@ from spindoctor.obs.obs_snapshot_inst import (
 from spindoctor.obs.sim_oops_ring import (
     OopsRingNames,
     register_ring_system,
-    ring_camera_distance_px,
     ring_frame_rotation,
-    supported_ring_system,
+    ring_system_of,
 )
 from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
 from spindoctor.schema import parse
@@ -51,7 +50,6 @@ from spindoctor.sim.instruments.navigator_link import (
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import build_nav_params
-from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized import (
     DEFAULT_EXPOSURE_SEC,
     IdealizedBody,
@@ -91,22 +89,6 @@ class SimTruth:
 
 _OBSERVATION_COUNTER = itertools.count(1)
 """Numbers each observation's oops names; oops keeps its registries for the whole run."""
-
-_MAX_ANGULAR_SCALE = 1.0e-5
-"""The largest angle one pixel spans, in radians.  A scene is orthographic, so its bodies
-sit far enough away for perspective to leave the limb unmoved at this scale."""
-
-_DEFAULT_KM_PER_PIXEL = 10.0
-"""The scale at a body, in km per pixel, for a scene whose bodies state none and name none
-that the body-shape table lists.
-
-An unnamed body, or a named one without a table entry, has no size in kilometers to take
-a scale from, so one fixed scale stands in.  The navigator drops a limb whose shape
-residual is over 3 px.  A body the shape table does not list has a residual of 2 km, so
-at a scale of 1 km per pixel a resolved body loses its limb for a reason that has
-nothing to do with the scene.  At 10 km per pixel the residual is a fraction of a pixel
-and a body of 60 px stands for one 600 km across.
-"""
 
 _REFERENCE_SPEED_KM_S = 1.0e-6
 """The speed every oops path of a scene shares.  oops divides by an event's speed when it
@@ -168,7 +150,7 @@ class OopsBodyNames:
     body: str
     light: str
     scene_range_km: float
-    """The body's range as the scene states it, before the frame's distance stretch."""
+    """The body's range, at which oops holds it."""
 
 
 def _is_ellipsoid(body: IdealizedBody) -> bool:
@@ -194,72 +176,27 @@ def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
     return turn @ pole, turn @ axis_b, turn @ axis_c
 
 
-def _body_range_km(body: IdealizedBody, index: int) -> float:
-    """The published range of a body, or its position counting from 1."""
-    return float(body.range_km) if body.range_km is not None else float(index + 1)
-
-
-def _body_km_per_pixel(body: IdealizedBody, index: int, config: Config) -> float | None:
-    """The scale at a body in km per pixel, from the scene or from the body-shape table.
-
-    A body that publishes ``km_per_pixel`` has it.  Otherwise a named body that the
-    body-shape table lists with radii has the table's polar radius (its third, ``c``), in
-    km, over the scene's ``semi_a_px``, in pixels.  The two are the same axis: oops
-    registers the body in a frame whose z axis is the pole and gives that axis
-    ``semi_a_px``, so a body drawn at its table size sits at the scale that size implies,
-    oblate or not.  An unnamed body, or a named one the table lacks, has none.
-
-    Parameters:
-        body: The body's entry in the navigator's view.
-        index: The entry's position in the scene's ``bodies`` list.
-        config: The configuration whose body-shape table is read.
-
-    Returns:
-        The scale in km per pixel, or None when the scene and the table give none.
-    """
-    if body.km_per_pixel is not None and body.km_per_pixel > 0.0:
-        return float(body.km_per_pixel)
-    if body.name is None:
-        return None
-    entry = config.sky.body_shape.get(body.name_at(index).upper())
-    if entry is None or entry.radii_km is None or not body.semi_a_px:
-        return None
-    return float(entry.radii_km[2]) / float(body.semi_a_px)
-
-
-def build_oops_geometry(
-    nav_params: NavigatorScene, size_v: int, size_u: int, config: Config
-) -> OopsGeometry:
+def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) -> OopsGeometry:
     """Registers a camera, an observer, and each ellipsoid body with its light, in oops.
 
-    Every value comes from the navigator's view of the scene.  A body's light is the
-    scene Sun's, or the body's own stated angles (see
-    :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.lit_by`).  One angular scale holds
-    for the frame.  The first body with a scale in km per pixel fixes it, the scene's own
-    or the body-shape table's (see :func:`_body_km_per_pixel`): the body's range is its
-    distance and the frame's scale is the angle that spans that scale at that distance.
-    A scene whose bodies have none gets the default scale.
-    A scene whose ranges are only a nearest-first order is moved out until the frame's
-    scale is small enough that its bodies are far from the observer, which leaves the
-    order unchanged.  Each body then spans its semi-axes in pixels times that angle.  A
-    body with a scale of its own sits at the distance where one pixel spans that scale,
-    so each body keeps the scale that the scene gives it, except that the planet carrying a
-    ring system takes the ring system's ``km_per_pixel``, so its center and the ring center
-    coincide.  A body without a scale sits at its range.  A scene with a ring system moves
-    the camera out to the distance that ``ring_camera_distance_px`` gives, which sets the
-    frame's angular scale and with it every body's distance; a ring system with a
-    perspective projection takes its own focal length.  A ring system whose frame needs a
-    camera past the largest distance that oops can place is left out (see
-    ``supported_ring_system``), and the frame keeps the simulated ring model.  The planet
-    that carries the ring sits at its distance from the camera along the line of sight
-    through its pixel, as the ring center does, and has its pole turned with the ring pole;
-    every other body sits at its depth along the pixel's unnormalized ray.
+    Every value comes from the navigator's view of the scene.  Each body's light comes
+    from the scene Sun, through
+    :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light_angles`.  One angular scale
+    holds for the frame, the one that
+    :meth:`~spindoctor.sim.scene.idealized.NavigatorScene.rad_per_px` gives, and each body
+    sits at the range that
+    :meth:`~spindoctor.sim.scene.idealized.NavigatorScene.body_range_km` gives, so its
+    semi-axes in pixels span the scale's angle each.  A scene with a ring system that
+    :func:`~spindoctor.obs.sim_oops_ring.ring_system_of` returns registers its ring plane
+    at the ring system's range, along the line of sight through the ring center.  The
+    planet that carries the ring sits at its own range along the line of sight through its
+    pixel, as the ring center does, and has its pole turned with the ring pole; every
+    other body sits at its depth along the pixel's unnormalized ray.
 
     Parameters:
         nav_params: The navigator's view of the scene.
         size_v: Frame height, in pixels.
         size_u: Frame width, in pixels.
-        config: The configuration whose body-shape table gives a named body its scale.
 
     The camera frame is a fixed turn of J2000 that points the boresight at
     :data:`_CAMERA_RA_DEC_DEG`.  Every path, light, and body frame is placed in it, so the
@@ -273,56 +210,9 @@ def build_oops_geometry(
     number = next(_OBSERVATION_COUNTER)
     bodies = list(nav_params.bodies or ())
     ellipsoids = [(i, b) for i, b in enumerate(bodies) if _is_ellipsoid(b)]
-    ring = supported_ring_system(nav_params, size_v, size_u)
-
-    def scale_of(index: int, body: IdealizedBody) -> float | None:
-        # The planet that carries a ring system shares the ring system's scale, so the two
-        # centers sit at one distance; every other body keeps the scale that it states or that the
-        # body-shape table gives it.
-        if (
-            ring is not None
-            and ring.km_per_pixel is not None
-            and body.name_at(index).upper() == str(ring.planet).upper()
-        ):
-            return float(ring.km_per_pixel)
-        return _body_km_per_pixel(body, index, config)
-
-    reference_range = _body_range_km(ellipsoids[0][1], ellipsoids[0][0]) if ellipsoids else 1.0
-    reference_km_per_pixel = _DEFAULT_KM_PER_PIXEL
-    has_reference = False
-    for index, body in ellipsoids:
-        body_scale = scale_of(index, body)
-        if body_scale is not None:
-            reference_range = _body_range_km(body, index)
-            reference_km_per_pixel = body_scale
-            has_reference = True
-            break
-    max_scale = _MAX_ANGULAR_SCALE
-    if ring is not None:
-        assert ring.range_km is not None
-        assert ring.km_per_pixel is not None
-        # By default the renderer's ring view is orthographic and oops's camera is a pinhole,
-        # which agree only from far away, so the camera sits far enough out for the ring edges
-        # to match and never nearer than a frame without rings puts it.
-        # A perspective system sits at its own focal length.
-        max_scale = min(max_scale, 1.0 / max(1.0, ring_camera_distance_px(ring, size_v, size_u)))
-        if ring.geometry.projection == 'perspective':
-            max_scale = float('inf')
-            reference_range = float(ring.range_km)
-            reference_km_per_pixel = float(ring.km_per_pixel)
-        elif not has_reference:
-            reference_range = float(ring.range_km)
-            reference_km_per_pixel = float(ring.km_per_pixel)
-    stretch = max(1.0, reference_km_per_pixel / (reference_range * max_scale))
-    scale = reference_km_per_pixel / (reference_range * stretch)
-    # A body with a scale of its own sits where one pixel spans that scale; the others sit
-    # at their range, stretched like the reference body's.
-    distances: dict[int, float] = {}
-    for index, body in ellipsoids:
-        body_scale = scale_of(index, body)
-        distances[index] = (
-            _body_range_km(body, index) * stretch if body_scale is None else body_scale / scale
-        )
+    ring = ring_system_of(nav_params)
+    scale = nav_params.rad_per_px()
+    distances = {index: nav_params.body_range_km(index) for index, _ in ellipsoids}
     fov = oops.fov.FlatFOV((scale, scale), (size_u, size_v))
 
     velocity = (_REFERENCE_SPEED_KM_S, 0.0, 0.0)
@@ -351,13 +241,13 @@ def build_oops_geometry(
         body_id = f'SIM{number}_BODY{index}'
         light_id = f'SIM{number}_LIGHT{index}'
         LinearPath((tuple(position), velocity), 0.0, 'SSB', frame=camera_id, path_id=body_id)
-        lit = body.lit_by(nav_params.sun, (size_v, size_u))
+        illumination, phase = body.light_angles(nav_params.sun, (size_v, size_u), scale)
         # oops finds the phase angle against the body's own tilted line to the observer,
-        # which body.lit_by has already allowed for, so the direction is turned back to the
+        # which body.light_angles has applied, so the direction is turned back to the
         # camera frame here.
         light_v, light_u, light_z = camera_frame_light(
-            float(value_or(lit.illumination_angle, 0.0)),
-            float(value_or(lit.phase_angle, 0.0)),
+            illumination,
+            phase,
             offset_v_px=center_v - size_v / 2.0,
             offset_u_px=center_u - size_u / 2.0,
             rad_per_px=scale,
@@ -386,9 +276,7 @@ def build_oops_geometry(
             Ellipsoid(body_id, frame_id, (semi_c * angular, semi_b * angular, semi_a * angular)),
             max(semi_a, semi_b, semi_c) * angular,
         )
-        names[name.upper()] = OopsBodyNames(
-            body=body_id, light=light_id, scene_range_km=_body_range_km(body, index)
-        )
+        names[name.upper()] = OopsBodyNames(body=body_id, light=light_id, scene_range_km=distance)
         oops_bodies[name.upper()] = oops_body
     ring_names = (
         None
@@ -663,10 +551,7 @@ class ObsSim(ObsSnapshotInst):
         ]
 
     def body_range_km(self, body_name: str, oops_range_km: float) -> float:
-        """The body's range as the scene states it, the unit a mesh body's range is in.
-
-        Oops holds each ellipsoid body at its range times the frame's stretch, so the
-        inventory's range is not comparable with a mesh body's.
+        """The range of the body that oops holds, the unit a mesh body's range is in.
 
         Parameters:
             body_name: The body's name as the navigation models know it.
@@ -809,7 +694,7 @@ class ObsSim(ObsSnapshotInst):
 
         # The frame's geometry is built in oops from the navigator's view alone, so the
         # production body model reads it as it reads a real frame's.
-        geometry = build_oops_geometry(nav_params, size_v, size_u, config)
+        geometry = build_oops_geometry(nav_params, size_v, size_u)
         snapshot = Snapshot(
             axes=('v', 'u'),
             cadence=oops.cadence.SnapCadence(0.0, 1.0),

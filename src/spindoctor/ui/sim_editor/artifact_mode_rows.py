@@ -2,7 +2,7 @@
 
 Each mode of the artifact-mode registry gets a :class:`ModePanel`: a group whose check
 box says whether the scene sets the mode, holding one generated row per parameter
-(:class:`~spindoctor.ui.sim_editor.scene_panel.BlockControls` over the mode's
+(:class:`~spindoctor.ui.sim_editor.block_controls.BlockControls` over the mode's
 parameter type, :attr:`~spindoctor.sim.artifact_modes.params.ArtifactMode.params_type`).
 A registered mode therefore gets a panel with each parameter's range, choices, meaning,
 and unset value read from the registry.  Checking the group writes an empty map for the
@@ -29,7 +29,8 @@ from typing import Any
 from PyQt6.QtWidgets import QGroupBox, QVBoxLayout
 
 from spindoctor.sim.artifact_modes.params import ArtifactMode
-from spindoctor.ui.sim_editor.scene_panel import BlockControls
+from spindoctor.ui.sim_editor.block_controls import BlockControls
+from spindoctor.ui.sim_editor.field_control import describe_key
 
 __all__ = ['ModePanel']
 
@@ -51,7 +52,7 @@ class ModePanel:
         self.group.setCheckable(True)
         self.group.setChecked(False)
         #: The generated rows of the mode's parameters.
-        self.controls = BlockControls(mode.params_type)
+        self.controls = BlockControls(mode.params_type, prefix=f'artifacts.{mode.name}.')
         QVBoxLayout(self.group).addWidget(self.controls)
         # Why the scene cannot use the mode, or None when it can.
         self._reason: str | None = None
@@ -127,13 +128,13 @@ class ModePanel:
         if self._camera_default:
             title += ' (camera default)'
         self.group.setTitle(title)
-        tip = f'{self.mode.name}: {self.mode.summary}'
-        tip += f'\n\n{self.mode.activation}: {self.mode.activation_semantics}.'
+        tip = describe_key(self.mode.label, f'artifacts.{self.mode.name}', self.mode.summary)
+        tip += f'\n\nActivation key {self.mode.activation}: {self.mode.activation_semantics}.'
         if self._camera_default:
             tip += (
-                '\n\nThe camera detector artifacts turn this mode on. Each key set here '
-                f"replaces the camera's value for that key, and {self.mode.activation} 0 "
-                'turns the mode off.'
+                "\n\nThe camera's detector artifacts group turns this mode on. Each key you "
+                "set here replaces the camera's value for that key. Setting "
+                f'{self.mode.activation} to 0 turns the mode off.'
             )
         if self._reason is not None:
             tip = f'{self._reason}\n\n{tip}'

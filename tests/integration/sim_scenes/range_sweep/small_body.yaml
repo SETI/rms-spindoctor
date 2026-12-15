@@ -19,7 +19,7 @@ bodies:
     semi_a_px: 4.0
     semi_b_px: 4.0
     semi_c_px: 4.0
-    range_km: 1500000.0
+    range_km: 10500000.0
 sun:
   illumination_angle: 20.0
   phase_angle: 35.0

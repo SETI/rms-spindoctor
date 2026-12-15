@@ -38,11 +38,10 @@ def _disc(instrument: str, **extra: Any) -> dict[str, Any]:
                 64.0,
                 43.0,
                 name='RHEA',
-                illumination_angle=18.0,
-                phase_angle=30.0,
                 photometric_law='lambert',
             )
         ],
+        sun={'illumination_angle': 18.0, 'phase_angle': 30.0},
     )
     scene.update(extra)
     return scene

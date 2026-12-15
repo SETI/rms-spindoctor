@@ -31,8 +31,10 @@ except (ImportError, OSError) as exc:
 
 
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
+from spindoctor.sim.scene.truth_sky import sky_counts_law
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
+from spindoctor.ui.sim_editor.body import body_ranges_km
 
 # Two bodies, an ellipsoid and a mesh, that set few keys and leave every sub-block
 # empty.  Each body sets its axes so that it is drawn.  The mesh body sets a center
@@ -129,24 +131,56 @@ _APART_BODY: dict[str, Any] = {
 }
 
 
-def test_an_added_body_skips_an_unset_bodys_default_range(qapp: QApplication) -> None:
-    """A body added beside one whose range is unset takes a range the other doesn't use."""
-    scene = {**_FRAME_300_BY_400, 'random_seed': 42, 'bodies': [_UNSET_RANGE_BODY]}
-    validate_sim_params(copy.deepcopy(scene), source='unset range scene')
+def test_an_added_body_skips_a_bodys_range(qapp: QApplication) -> None:
+    """A body added beside one whose range is 1 km takes the next whole range."""
+    scene = {**_FRAME_300_BY_400, 'random_seed': 42, 'bodies': [{**_APART_BODY, 'range_km': 1.0}]}
+    validate_sim_params(copy.deepcopy(scene), source='ranged scene')
     model = _loaded(scene)
     model.object_tabs.add_body()
     assert model.sim_params['bodies'][1]['range_km'] == 2.0
 
 
 def test_an_unset_range_counts_toward_the_duplicate_warning(qapp: QApplication) -> None:
-    """A body whose unset range defaults to another body's range raises the warning."""
+    """A body whose unset range resolves to another body's range raises the warning."""
+    unset_scene = {**_FRAME_300_BY_400, 'random_seed': 42, 'bodies': [_UNSET_RANGE_BODY]}
+    resolved = body_ranges_km(unset_scene)[0]
     scene = {
-        **_FRAME_300_BY_400,
-        'random_seed': 42,
-        'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY, 'range_km': 1.0}],
+        **unset_scene,
+        'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY, 'range_km': resolved}],
     }
     validate_sim_params(copy.deepcopy(scene), source='duplicate range scene')
     assert _loaded(scene).object_tabs.warning_label.text() == 'Warning: duplicate body ranges'
+
+
+def test_unresolved_ranges_do_not_raise_the_duplicate_warning(qapp: QApplication) -> None:
+    """Two bodies without ranges in a refused scene are not duplicates of each other."""
+    scene = {
+        **_FRAME_300_BY_400,
+        'random_seed': 42,
+        'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY}],
+    }
+    model = _loaded(scene)
+    model.sim_params['size_u'] = MIN_FRAME_SIZE_PX - 1
+    model.object_tabs.rebuild()
+    assert model.object_tabs.warning_label.text() == ''
+
+
+def test_a_new_plate_scale_reorders_the_body_tabs(qapp: QApplication) -> None:
+    """The tabs stay nearest-first when an edit of the plate scale moves a body's range."""
+    scene = {
+        **_FRAME_300_BY_400,
+        'random_seed': 42,
+        'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY, 'range_km': 1.5e6}],
+    }
+    model = _loaded(scene)
+    tabs = model.object_tabs
+    first = tabs.tab_widget.tabText(tabs.tab_index('body', 0))
+    assert tabs.tab_index('body', 1) < tabs.tab_index('body', 0)
+    row = model._general_panel.fov_row
+    row.set_check.setChecked(True)
+    row.editor.setValue(0.5)
+    assert tabs.tab_widget.tabText(tabs.tab_index('body', 0)) == first
+    assert tabs.tab_index('body', 0) < tabs.tab_index('body', 1)
 
 
 def test_adding_a_ring_to_a_ring_system_without_features(qapp: QApplication) -> None:
@@ -174,3 +208,27 @@ def test_size_controls_stop_at_the_minimum_frame_size(qapp: QApplication) -> Non
     rows = model._general_panel.controls.all_rows()
     assert rows['size_v'].editor.minimum() == MIN_FRAME_SIZE_PX
     assert rows['size_u'].editor.minimum() == MIN_FRAME_SIZE_PX
+
+
+def test_a_galactic_latitude_loads_and_stays_in_the_scene(qapp: QApplication) -> None:
+    """A scene that sets galactic_latitude_deg loads, shows it, and leaves a and b unset."""
+    scene = {
+        **_FRAME_300_BY_400,
+        'random_seed': 42,
+        'sky_counts': {'galactic_latitude_deg': 45.0},
+    }
+    model = _loaded(scene)
+    rows = model._sky_counts_panel.controls.all_rows()
+    assert rows['galactic_latitude_deg'].value() == 45.0
+    assert model.sim_params == scene
+
+
+def test_a_galactic_latitude_shows_its_law_in_the_unset_a_and_b(qapp: QApplication) -> None:
+    """With a latitude set, the unset a and b controls show the law at that latitude."""
+    model = _loaded(
+        {**_FRAME_300_BY_400, 'random_seed': 42, 'sky_counts': {'galactic_latitude_deg': 45.0}}
+    )
+    rows = model._sky_counts_panel.controls.all_rows()
+    a, b = sky_counts_law(45.0)
+    assert rows['a']._shown_value() == pytest.approx(a, abs=0.01)
+    assert rows['b']._shown_value() == pytest.approx(b, abs=0.01)

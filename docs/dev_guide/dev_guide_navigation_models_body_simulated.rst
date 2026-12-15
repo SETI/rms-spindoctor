@@ -69,14 +69,21 @@ navigates a real frame. This model builds only for the bodies that the observati
 in oops, which are the polyhedral meshes that oops cannot draw. The observation answers that
 question through ``is_in_oops``, and the model does not repeat the shape test.
 
-The observation also fixes the pixel scale of the synthetic oops frame, from the first ellipsoid
-body of the navigator's view that has one. A body that publishes ``km_per_pixel`` has that
-value. Otherwise a named body that the body-shape table lists has the table's radius over its
-first semi-axis in pixels. A scene whose ellipsoid bodies do not provide a scale by those rules
-has 10 km per pixel. Each ellipsoid body that has a scale of its own sits at the distance where
-one pixel spans it, so its resolution is the scale that the scene gives it. A mesh body is not in
-oops, so one that is nearer than an ellipsoid body hides that body through its predicted
-outline: the production model drops the pixels and limb vertices that the mesh covers.
+The observation gives the synthetic oops frame one angular pixel scale: the instrument's plate
+scale times the binning, with the scene's ``detector.sky_pixel_scale_arcsec`` replacing the
+plate scale when the scene sets it. The navigator's view carries the plate scale and the
+binning, as a real frame's label states them. Each ellipsoid body sits at its ``range_km``
+along the ray through its pixel. Its km per pixel is then its range times the angular scale in
+radians per pixel. That scale is the plate scale in arcseconds per native pixel, times the binning,
+converted to radians.
+A named body that leaves out its range takes the range at which the body-shape table's
+mean radius spans the mean of its semi-axes in pixels. Any other body without a range sits at
+the range where one pixel spans 10 km, times ``1 + 0.001 n``, where n counts from 0 along the
+scene's full list of bodies. A body listed after a body with its own range therefore spans
+slightly more than 10 km per pixel, and a body that follows a withheld body keeps the range of
+its scene position, which the navigator's view states. A mesh body is not in oops, so one that is nearer than an ellipsoid body
+hides that body through its predicted outline: the production model drops the pixels and
+limb vertices that the mesh covers.
 
 A scene whose ``ring_system`` sets its ``planet`` and its ``range_km``, and is not
 edge-on, also has a ring plane in oops. The planet is the scene's ellipsoid body of that name,
@@ -84,8 +91,8 @@ whose pole the scene's validation puts on the ring pole. The observation gives t
 ``ring_body`` that holds a ``RingPlane`` on a path at the ring center, in a frame whose pole and
 ascending node come from the published ``geometry`` (``opening_deg_obs`` and ``node_deg``).
 These are the axes of :mod:`spindoctor.sim.shared.ring_projection`. The ring center sits at
-``km_per_pixel`` over the frame's angular scale, so oops reads ring radii in km, and the ring
-system's Sun is the scene's one Sun. oops registers the plane as ``'<planet body>:RING'``, a
+the ring system's ``range_km`` along the line of sight, so oops reads ring radii in km, and the
+ring system's Sun is the scene's one Sun. oops registers the plane as ``'<planet body>:RING'``, a
 name that differs from the string a real frame uses. The observation gives it through
 :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.oops_ring_key`, as it gives a body's
 key through ``oops_key``: a real frame returns ``'<planet>:ring'``, a simulated frame returns
@@ -97,46 +104,17 @@ for the planet's opaque annuli through
 frame answers from the configured table of the real planet's rings and a simulated frame
 answers with an empty set, because that table describes the real planet's rings and not the
 scene's. The planet that carries a ring system sits at the
-ring system's ``km_per_pixel``, not the body-shape table's, so its center and the ring center
-coincide; every other body keeps its own scale.
+ring system's ``range_km``, so its center and the ring center coincide; every other body sits
+at its own range.
 
-By default the ring renderer draws an orthographic view: every sight line is parallel, so a
-ring's drawn size and shape do not depend on how far away it is. A ring system that sets
-``projection: perspective`` is drawn in perspective instead, as described below. oops models a
-pinhole camera: every sight line passes through one point, so the nearer parts of the ring
-plane look larger and the projected ring differs slightly from the orthographic drawing. The
-difference shrinks as the camera moves away. It matters because the navigator predicts the
-rings from oops: wherever the radius oops reads at a pixel differs from the radius the renderer
-drew there, the prediction is off by that much before the navigator measures anything, and the
-simulator would count that error against the navigator.
-
-The observation therefore places the oops camera at a distance D, in pixels, far enough that
-the radius read by oops at each pixel matches the renderer's to 0.01 px. For a plane open by
-an angle B, a ring-plane radius of r pixels lands about ``r**2 * sin(B) * cos(B) / D`` pixels
-from the renderer's. The observation starts D at ``100 * r_max**2 * sin(B) * cos(B)``, with
-``r_max`` the largest ring-plane radius reached by any corner of the frame, which holds every
-edge within 0.01 px when the ring center is on the frame's optical axis. A ring center off the
-axis adds an error of order ``r**2 * offset / D**2``, and a face-on plane, whose opening term
-is zero, has only this error. So the observation also measures the error on a grid across the
-frame (the difference in radius divided by the renderer's radial gradient), and when it is over
-0.01 px it doubles D until it is within 0.01 px, then bisects to the smallest D that is within
-it. A face-on ring centered at ``(-5000, 256)`` on a 512 by 512 frame needs ``8.7e5`` pixels,
-and its edges end 0.009 px off. D is never below ``1e5`` pixels, the distance used for a frame
-without rings.
-
-Above ``1e10`` pixels, double-precision positions are good to only about ``1e-5`` px, so a frame
-that needs a farther camera cannot meet the 0.01 px tolerance. The observation does not
-register a ring plane for it, logs one line giving the distance that the frame needs and the
-``1e10`` limit, and answers None from ``oops_ring_key``, so the frame keeps the simulated ring
-model. A ring center far off the frame needs such a distance, because ``r_max`` grows with the
-offset. The frame's angular scale and the distance of every body follow from D, so a farther
-camera moves every body of the frame. On ``saturn_ring_shadow_wac`` D is 2.2e7 pixels, and the
-SATURN limb altitude moves by a median of 0.002 px relative to the same frame with the camera
-at ``1e5`` pixels.
-
-A ring system with ``projection: perspective`` is drawn by a pinhole camera in the renderer
-too, so the two drawings agree without a distant camera: oops uses the renderer's own focal
-length, ``range_km`` over ``km_per_pixel``, and matches the renderer's map to rounding.
+A ring system with a ``range_km`` is drawn in perspective by a pinhole camera in the renderer,
+and oops models the same camera. Its focal length is the reciprocal of the frame's angular
+scale in pixels, which is the ring's range over its km per pixel. The two drawings agree to
+rounding, so the radius oops reads at a pixel is the radius the renderer drew there. That
+agreement matters because the navigator predicts the rings from oops: a difference between
+the two radii would be a prediction error before the navigator measures anything, and the
+simulator would count it against the navigator. A ring system without a ``range_km`` is drawn
+orthographically in ring-plane pixels and is not in oops.
 
 The planet that carries the ring system sits at its distance from the camera along the line of
 sight through its pixel. The ring center sits on that same line,
@@ -216,7 +194,6 @@ Its fields:
 - ``name`` — body label used in metadata and the summary PNG.
 - ``center_v``, ``center_u`` — the body center, in pixel-corner coordinates (see
   :ref:`coordinate-systems`).
-- ``range_km`` — subject distance in km (defaults to ``+inf``).
 - ``semi_a_px``, ``semi_b_px``, ``semi_c_px`` — the three semi-axes of the ellipsoid in
   pixels, each half its width along that axis. ``semi_c_px`` defaults to
   ``min(semi_a_px, semi_b_px)``
@@ -227,17 +204,16 @@ Its fields:
 - ``sub_observer_lat_deg`` — latitude of the point on the body directly below the
   observer (degrees). Positive tips the north pole, the end of semi-axis a on +v
   before ``rotation_z`` turns it, toward the observer.
-- ``illumination_angle`` — degrees.
-- ``phase_angle`` — degrees.
 - ``shape_model`` — ``ellipsoid`` (default) or ``polyhedral_mesh`` for an irregular body;
   a mesh reads ``mesh_lumpiness``, ``mesh_seed``, and ``pose_euler_deg`` (see
   :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`).
-- ``km_per_pixel`` — optional physical scale at the limb. When the scene leaves it out,
-  a body listed in the navigator's body-shape table with ``radii_km`` takes the mean of
-  its radii over the mean of its three semi-axes in pixels: the scene draws that body at
-  a size of its own choosing, and the scale follows the drawn size. Any other body lacks a physical size, and its scale is 0. The scale
-  feeds the limb emission rule and the blob's phase-irregularity factor, which is 0 for a
-  body without a physical size.
+- ``range_km`` — the body's distance. Its km per pixel is the range times the frame's angular
+  scale. When the scene leaves it out, a body listed in the navigator's body-shape table with
+  ``radii_km`` takes the range at which the mean of the table's radii spans the mean of its semi-axes in
+  pixels: the scene draws that body at a size of its own choosing, and the range follows the
+  drawn size. Any other body takes the range at which one pixel spans 10 km times
+  ``1 + 0.001 n``, where n counts from 0 along the scene's full list of bodies. The km per
+  pixel feeds the limb emission rule and the blob's phase-irregularity factor.
 
 A scene's ``nav_override`` for the body is overlaid onto these fields by the
 information-boundary filter before this model sees it, separating the render geometry
@@ -263,10 +239,8 @@ rule, built from its functions and constants in :mod:`~spindoctor.nav_model.nav_
   :data:`~spindoctor.nav_model.nav_model_body.LIMB_ARC_MIN_VERTICES` vertices once the
   vertices hidden behind a nearer sibling are dropped.
 - The limb uncertainty, the body's ``ellipsoid_rms_residual_km`` divided by its scale at
-  the limb (see ``km_per_pixel`` above), must be at most
-  :data:`~spindoctor.nav_model.nav_model_body.LIMB_ARC_MAX_UNCERTAINTY_PX`. A body without
-  a physical size takes an uncertainty of 0, because its residual in km cannot be put in
-  pixels, and the vertex floor alone decides.
+  the limb (the range times the angular scale), must be at most
+  :data:`~spindoctor.nav_model.nav_model_body.LIMB_ARC_MAX_UNCERTAINTY_PX`.
 
 The diameter enters the rule only through the first test, which asks whether a
 ``highly_irregular`` body is resolved. Past that test the rule ignores the body's diameter

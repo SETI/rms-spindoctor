@@ -408,3 +408,23 @@ def test_schema_error_survives_pickling() -> None:
     """A SchemaError rebuilt from a pickle keeps its message."""
     error = SchemaError([Issue('a.yaml', 'x', 'bad')])
     assert str(pickle.loads(pickle.dumps(error))) == 'a.yaml: x: bad'
+
+
+def test_a_rule_issue_carries_the_keys_the_rule_reads() -> None:
+    """The issue of a rule that compares keys lists each key it reads, as dotted paths."""
+    issue = parse_error(Ruled, {'names': ['a', 'b'], 'rows': {1: 0.0}}).issues[0]
+    assert issue.path == 'rows.1'
+    assert issue.reads == ('rows.1', 'names')
+
+
+def test_an_issue_without_a_rule_reads_nothing_and_prints_unchanged() -> None:
+    """A problem found by the schema types alone has empty reads, and prints as a line."""
+    issue = parse_error(Aliases, {'int_': 'a'}).issues[0]
+    assert issue.reads == ()
+    assert str(issue) == "test.yaml: int_: expected an integer, got str 'a'"
+
+
+def test_an_unknown_keys_issue_keeps_each_key_path() -> None:
+    """An unknown keys line groups the keys under their mapping.  The issue keeps each path."""
+    raw = {**OUTER, 'inner': {'low': 0.0, 'high': 1.0, 'mid': 0.5, 'avg': 0.5}}
+    assert parse_error(Outer, raw).issues[0].reads == ('inner.mid', 'inner.avg')
