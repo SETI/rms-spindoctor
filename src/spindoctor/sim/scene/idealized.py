@@ -531,7 +531,7 @@ class IdealizedBody:
         semi_axes_px = self.semi_axes_px()
         reach = max(semi_axes_px)
         if self.effective_shape_model() == 'polyhedral_mesh':
-            reach = mesh_projected_reach_px(semi_axes_px, self.mesh_spec())
+            reach = mesh_projected_reach_px(semi_axes_px, self.mesh_spec(), include_depth=True)
         if not uses_perspective(
             'auto' if camera_projection is None else camera_projection,
             reach_px=reach,

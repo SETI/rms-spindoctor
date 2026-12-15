@@ -23,6 +23,7 @@ from scipy import ndimage
 
 from spindoctor.sim.render.bodies.craters import CraterSite
 from spindoctor.sim.render.bodies.relief import ReliefField
+from spindoctor.sim.shared.body_view import perspective_reach_px, view_sight_points
 from spindoctor.sim.shared.ellipsoid import EllipsoidProjection
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
@@ -53,6 +54,8 @@ _DAY_NIGHT_MARGIN_CELLS = 3
 # Detector cells kept around the silhouette when a body is cropped to its box; one
 # cell covers the bilinear interpolation's reach and one more the outline's.
 _BOX_MARGIN_CELLS = 2
+# Rows of a plane tested at a time where the body is in perspective.
+_VIEW_STRIP_ROWS = 64
 # The factor by which the points two neighboring detector cells see on the relief
 # surface may lie farther apart than the points they would see on the smooth
 # surface before the pair is shaded on the working grid.
@@ -106,10 +109,24 @@ def crater_plane_site(
     center_v = detector_grid.center[0] + plane.origin[0]
     center_u = detector_grid.center[1] + plane.origin[1]
 
+    view = detector_grid.view
+
     def dist_sq(rows: NDArrayFloatType, cols: NDArrayFloatType) -> NDArrayFloatType:
         """The squared normalized ellipse distance of plane pixels by row and column."""
         v = (rows + PIXEL_CENTER_TO_CORNER_PX) - center_v
         u = (cols + PIXEL_CENTER_TO_CORNER_PX) - center_u
+        if view is not None:
+            return np.asarray(
+                view_sight_points(
+                    v,
+                    u,
+                    view=view,
+                    geometry=detector_grid.geometry,
+                    cos_rz=detector_grid.cos_rz,
+                    sin_rz=detector_grid.sin_rz,
+                )[2],
+                dtype=np.float64,
+            )
         v_rot = v * detector_grid.cos_rz - u * detector_grid.sin_rz
         u_rot = v * detector_grid.sin_rz + u * detector_grid.cos_rz
         return np.asarray(
@@ -121,6 +138,15 @@ def crater_plane_site(
         """Whether each flat plane index lies inside the body."""
         rows, cols = np.divmod(indices, n_cols)
         return np.asarray(dist_sq(rows.astype(np.float64), cols.astype(np.float64)) < 1.0)
+
+    if view is not None:
+        reach = perspective_reach_px(
+            max(detector_grid.semi_a, detector_grid.semi_b, detector_grid.semi_c), view
+        )
+        count = _count_inside_in_view(
+            plane.shape, dist_sq, center=(center_v, center_u), reach=reach
+        )
+        return CraterSite(shape=plane.shape, inside=inside, origin=plane.origin), count
 
     # Along one row the squared distance is the quadratic a u**2 + b u + c in u.  With
     # finite semi-axes, a is always positive.
@@ -138,6 +164,41 @@ def crater_plane_site(
         center_u=center_u,
     )
     return CraterSite(shape=plane.shape, inside=inside, origin=plane.origin), count
+
+
+def _count_inside_in_view(
+    shape: tuple[int, int],
+    dist_sq: Callable[[NDArrayFloatType, NDArrayFloatType], NDArrayFloatType],
+    *,
+    center: tuple[float, float],
+    reach: float,
+) -> int:
+    """Count a plane's pixels inside the body's perspective outline.
+
+    The perspective outline is not the orthographic ellipse.  The row quadratic does
+    not hold.  Every pixel in the box that holds the outline is tested, a strip of rows
+    at a time.
+
+    Parameters:
+        shape: The plane's rows and columns.
+        dist_sq: The squared normalized outline distance by row and column.
+        center: The body center's row and column on the plane, in pixel corner coordinates.
+        reach: How far the outline reaches from the center, in pixels.
+
+    Returns:
+        The number of plane pixels strictly inside the outline.
+    """
+    n_rows, n_cols = shape
+    row_lo = max(0, math.floor(center[0] - reach) - 1)
+    row_hi = min(n_rows, math.ceil(center[0] + reach) + 1)
+    col_lo = max(0, math.floor(center[1] - reach) - 1)
+    col_hi = min(n_cols, math.ceil(center[1] + reach) + 1)
+    cols = np.arange(col_lo, col_hi, dtype=np.float64)[np.newaxis, :]
+    count = 0
+    for start in range(row_lo, row_hi, _VIEW_STRIP_ROWS):
+        rows = np.arange(start, min(start + _VIEW_STRIP_ROWS, row_hi), dtype=np.float64)
+        count += int(np.count_nonzero(dist_sq(rows[:, np.newaxis], cols) < 1.0))
+    return count
 
 
 def _count_inside_by_rows(

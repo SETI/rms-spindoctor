@@ -7,21 +7,28 @@ angles off the optical axis.
 """
 
 import math
+from typing import Any
 
 import numpy as np
 import pytest
 
 from spindoctor.sim.shared.body_view import (
     PERSPECTIVE_SAFETY_FACTOR,
+    WHOLE_GRID_PX,
     BodyView,
     perspective_cutoff_px,
     perspective_gap_bound_px,
     perspective_reach_px,
     uses_perspective,
+    view_axis_depth,
     view_project,
 )
 from spindoctor.sim.shared.ellipsoid import EllipsoidProjection, project_ellipsoid
-from spindoctor.sim.shared.mesh import make_irregular_mesh, render_polyhedral_body
+from spindoctor.sim.shared.mesh import (
+    _rasterize_faces,
+    make_irregular_mesh,
+    render_polyhedral_body,
+)
 
 _SIZE = 160
 _CENTER = (_SIZE / 2.0, _SIZE / 2.0)
@@ -201,14 +208,48 @@ def test_the_cutoff_is_half_a_fine_pixel() -> None:
     assert perspective_cutoff_px(4) == pytest.approx(0.125)
 
 
-def test_a_body_that_reaches_far_from_the_axis_gets_a_wider_reach() -> None:
-    """The reach is the radial stretch plus twice the gap bound.
+def _projected_reach_px(radius: float, view: BodyView) -> float:
+    """The farthest image of a sphere's surface from the image of its center."""
+    theta = np.linspace(0.0, np.pi, 721)
+    phi = np.linspace(0.0, 2.0 * np.pi, 721)
+    grid_t, grid_p = np.meshgrid(theta, phi)
+    dv, du = view_project(
+        view,
+        radius * np.sin(grid_t) * np.cos(grid_p),
+        radius * np.sin(grid_t) * np.sin(grid_p),
+        radius * np.cos(grid_t),
+    )
+    return float(np.max(np.hypot(dv, du)))
 
-    The stretch is 100 * 1.16 * 1.01 = 117.16 and the gap bound is
-    100 * (0.16 + 100 / 2000) = 21.
-    """
-    reach = perspective_reach_px(100.0, BodyView(1000.0, 400.0, 0.0))
-    assert reach == pytest.approx(117.16 + 42.0, rel=1e-12)
+
+def test_the_reach_of_a_body_near_the_camera_is_the_projected_sphere() -> None:
+    """A sphere of radius 950 at focal length 1000 projects to f * R / sqrt(f**2 - R**2)."""
+    reach = perspective_reach_px(950.0, BodyView(1000.0))
+    assert reach == pytest.approx(1000.0 * 950.0 / math.sqrt(1000.0**2 - 950.0**2), rel=1e-12)
+
+
+def test_the_reach_holds_every_projected_point_of_an_off_axis_sphere() -> None:
+    """The reach of a sphere 300 px off the axis is at least its farthest projected point."""
+    view = BodyView(1000.0, 300.0, 200.0)
+    assert perspective_reach_px(300.0, view) >= _projected_reach_px(300.0, view)
+
+
+def test_the_reach_is_tight_for_an_off_axis_sphere() -> None:
+    """The reach exceeds the farthest sampled projected point by under a tenth of a percent."""
+    view = BodyView(1000.0, 300.0, 200.0)
+    assert perspective_reach_px(300.0, view) == pytest.approx(
+        _projected_reach_px(300.0, view), rel=1e-3
+    )
+
+
+def test_the_reach_of_a_body_containing_the_camera_is_the_whole_grid() -> None:
+    """The image of a bounding sphere that reaches the camera is unbounded."""
+    assert perspective_reach_px(1000.0, BodyView(1000.0)) == WHOLE_GRID_PX
+
+
+def test_the_reach_of_a_cone_past_the_horizon_is_the_whole_grid() -> None:
+    """The image of a cone of sight that reaches 90 degrees off the axis is unbounded."""
+    assert perspective_reach_px(500.0, BodyView(1000.0, 2000.0, 0.0)) == WHOLE_GRID_PX
 
 
 # The grid of the measured gap: radii, focal lengths, and angles off the axis.  Its ends are the
@@ -328,3 +369,38 @@ def test_a_mesh_in_a_very_distant_view_is_the_orthographic_mesh() -> None:
     plain = render_polyhedral_body(**common)  # type: ignore[arg-type]
     far = render_polyhedral_body(**common, view=BodyView(1.0e12, 80.0, 40.0))  # type: ignore[arg-type]
     assert float(np.max(np.abs(plain.coverage - far.coverage))) == 0.0
+
+
+def test_the_rasterizer_weights_depth_by_the_cameras_distance() -> None:
+    """A face's depth at a pixel is the one along that pixel's ray, not the screen-linear one.
+
+    The face has vertices ``(u, v, toward)`` of ``(-20, -20, 0)``, ``(20, -20, 0)``, and
+    ``(0, 10, 45)`` for a camera at 90 px.  Screen-linear weights give depth 15 at its
+    projected centroid.  The ray's plane depth is 22.5.  The face then lies in front of a
+    flat face at depth 20 covering the same pixel.
+    """
+    view = BodyView(90.0)
+    toward = np.array([0.0, 0.0, 45.0, 20.0, 20.0, 20.0])
+    first = np.array([-20.0, -20.0, 10.0, -300.0, -300.0, 600.0])
+    second = np.array([-20.0, 20.0, 0.0, -300.0, 600.0, 0.0])
+    dv, du = view_project(view, first, second, toward)
+    # Vertex 2 has first = 10, second = 0 (v = 10, u = 0).
+    faces = np.array([[0, 1, 2], [3, 4, 5]])
+    px = 32.0 + du
+    py = 32.0 + dv
+    inverse_depth = 1.0 / view_axis_depth(view, first, second, toward)
+    kwargs: dict[str, Any] = {
+        'px': px,
+        'py': py,
+        'depth': toward,
+        'faces': faces,
+        'face_intensity': np.array([0.5, 0.5]),
+        'vertex_intensity': None,
+        'grid_size': (64, 64),
+        'origin': (0, 0),
+    }
+    centroid_row, centroid_col = int(32 + np.mean(dv[:3])), int(32 + np.mean(du[:3]))
+    affine, _ = _rasterize_faces(**kwargs)
+    correct, _ = _rasterize_faces(inverse_depth=inverse_depth, **kwargs)
+    assert affine[centroid_row, centroid_col] == pytest.approx(20.0)
+    assert correct[centroid_row, centroid_col] > 21.0

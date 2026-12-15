@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, cast
 
 import numpy as np
 
@@ -38,6 +38,7 @@ __all__ = [
     'perspective_outline_px',
     'perspective_reach_px',
     'uses_perspective',
+    'view_axis_depth',
     'view_project',
     'view_sight',
     'view_sight_points',
@@ -120,25 +121,34 @@ def perspective_gap_bound_px(reach_px: float, *, offset_px: float, focal_px: flo
     return reach_px * (tan_sq + reach_px / (2.0 * focal_px))
 
 
-def perspective_reach_px(reach_px: float, view: BodyView) -> float:
-    """How far a body reaches from its center in the perspective view, at most.
+def perspective_reach_px(bound_px: float, view: BodyView) -> float:
+    """How far a body reaches from its center's image in the perspective view, at most.
 
-    The view stretches the radial scale by ``1 / cos(theta)**2`` at an angle ``theta``
-    off the optical axis and by about ``1 + (R / focal)**2`` for a body of radius ``R``.
-    The gap bound, twice over, covers the shift of the body's image off its center.
+    The body lies inside its bounding sphere of radius ``R``.  The camera stands ``focal``
+    pixels from the body's center.  Every line of sight that touches the body lies
+    within an angle ``asin(R / focal)`` of the line to the center.  The line to the center
+    is ``theta`` off the optical axis, where ``tan(theta)`` is the center's offset over
+    the focal length.  The farthest image of the body from the center's image is then
+    ``focal * (tan(theta + alpha) - tan(theta))``.
 
     Parameters:
-        reach_px: The body's reach from its center in the orthographic view, in pixels.
+        bound_px: The radius of a sphere about the body's center that holds the whole body,
+            its depth included, in pixels.
         view: The camera.
 
     Returns:
-        A reach that holds the body's image, in pixels.
+        A reach that holds the body's image, in pixels.  A body whose bounding sphere
+        reaches the camera, or whose cone of sight reaches 90 degrees off the optical axis,
+        is unbounded in the image.  The reach is then :data:`WHOLE_GRID_PX`.
     """
-    offset = math.hypot(view.axis_dv, view.axis_du)
-    stretch = (1.0 + (offset / view.focal) ** 2) * (1.0 + (reach_px / view.focal) ** 2)
-    return reach_px * stretch + 2.0 * perspective_gap_bound_px(
-        reach_px, offset_px=offset, focal_px=view.focal
-    )
+    ratio = bound_px / view.focal
+    if ratio >= 1.0:
+        return WHOLE_GRID_PX
+    theta = math.atan2(math.hypot(view.axis_dv, view.axis_du), view.focal)
+    top = theta + math.asin(ratio)
+    if top >= 0.5 * math.pi:
+        return WHOLE_GRID_PX
+    return min(view.focal * (math.tan(top) - math.tan(theta)), WHOLE_GRID_PX)
 
 
 def perspective_outline_px(semi_axes_px: tuple[float, float, float], view: BodyView) -> float:
@@ -439,4 +449,31 @@ def view_project(
     return (
         view.focal * cam_v / cam_k - view.axis_dv,
         view.focal * cam_u / cam_k - view.axis_du,
+    )
+
+
+def view_axis_depth(
+    view: BodyView,
+    first: NDArrayFloatType,
+    second: NDArrayFloatType,
+    toward: NDArrayFloatType,
+) -> NDArrayFloatType:
+    """The distance of points of the body's frame from the camera, along the optical axis.
+
+    A pinhole camera's perspective-correct interpolation across a triangle weights each
+    vertex by the reciprocal of this distance.
+
+    Parameters:
+        view: The camera.
+        first: The points' coordinates along the first axis, in pixels.
+        second: The coordinates along the second axis.
+        toward: The coordinates toward the camera.
+
+    Returns:
+        Each point's coordinate along the camera's optical axis, in pixels.
+    """
+    e1, e2, third = _view_axes(view, 1.0, 0.0)
+    return cast(
+        NDArrayFloatType,
+        -third[2] * view.focal + first * e1[2] + second * e2[2] + toward * third[2],
     )

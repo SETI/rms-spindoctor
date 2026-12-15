@@ -63,7 +63,7 @@ bodies rather than letting them silently not render.
 
 from dataclasses import KW_ONLY, dataclass, replace
 from fractions import Fraction
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -98,6 +98,7 @@ from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
+    ellipsoid_camera_directions,
     ellipsoid_image_normals,
     project_ellipsoid,
     supersampling_scale,
@@ -561,6 +562,31 @@ def _crater_slopes(
     )
 
 
+def _emission_cosines(
+    grid: EllipsoidProjection,
+    normals: tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+) -> NDArrayFloatType:
+    """The emission cosine per pixel: the normal's component toward each pixel's camera.
+
+    The orthographic view looks along ``z``.  The cosine is then ``normal_z`` itself.  A
+    pinhole camera looks at each surface point along its own line.
+
+    Parameters:
+        grid: The geometry the normals are on.
+        normals: The unit normals ``(v, u, z)`` per pixel.
+
+    Returns:
+        The emission cosines.  In the orthographic view this is the ``z`` array itself.
+    """
+    directions = ellipsoid_camera_directions(grid)
+    if directions is None:
+        return normals[2]
+    return cast(
+        NDArrayFloatType,
+        normals[0] * directions[0] + normals[1] * directions[1] + normals[2] * directions[2],
+    )
+
+
 def _apply_law(
     cos_i: NDArrayFloatType, normal_z: NDArrayFloatType, spec: EllipsoidBodySpec
 ) -> NDArrayFloatType:
@@ -575,7 +601,8 @@ def _apply_law(
 
     Parameters:
         cos_i: Incidence cosine per pixel (negative on the night side).
-        normal_z: The normal's toward-observer component per pixel.  It is clamped in
+        normal_z: The emission cosine per pixel: the normal's component toward the
+            observer, or toward the camera at the pixel's surface point.  It is clamped in
             place, which saves a working-grid array; the callers read it no further.
         spec: The body spec (law, Minnaert exponent, and surge are read).
 
@@ -655,7 +682,7 @@ def _shade_disc(
         # A cast shadow is night: the law renders it black like the far side of
         # the terminator.
         np.copyto(cos_i, -1.0, where=shadowed)
-    intensity = _apply_law(cos_i, normal_z, spec)
+    intensity = _apply_law(cos_i, _emission_cosines(grid, (normal_v, normal_u, normal_z)), spec)
     factor = _texture_factor(grid, spec, scale=scale)
     return _apply_surface_textures(intensity, grid, spec, field, factor=factor, scale=scale)
 
@@ -752,7 +779,9 @@ def _shade_disc_with_detector_detail(
     )
     if band_shadowed is not None:
         np.copyto(cos_i, -1.0, where=band_shadowed)
-    intensity = _apply_law(cos_i, normal_z, spec)
+    intensity = _apply_law(
+        cos_i, _emission_cosines(work_grid, (normal_v, normal_u, normal_z)), spec
+    )
     # The texture factor is cheap to evaluate, and its spots and storms have sharp
     # edges, so it is evaluated on the working grid, where a sampled edge cannot
     # move the light.
@@ -902,6 +931,7 @@ def _crater_layout(
             semi_c_px=grid.semi_c,
             rotation_z=spec.rotation_z + spec.crater_turn,
             sub_observer_lat=spec.sub_observer_lat,
+            view=grid.view,
         )
         plane = plane or CraterPlane(shape=(rows, cols), origin=(0, 0))
     if plane is None:

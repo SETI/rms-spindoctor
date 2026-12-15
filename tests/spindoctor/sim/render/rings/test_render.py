@@ -40,7 +40,12 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
-from spindoctor.sim.shared.ring import RingInclinationMode, RingOrbit, compute_orbit_radii
+from spindoctor.sim.shared.ring import (
+    RingInclinationMode,
+    RingOrbit,
+    compute_orbit_radii,
+    orbit_radial_bounds,
+)
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_plane_from_sky,
@@ -238,7 +243,7 @@ def test_radial_bounds_take_in_a_perspective_height_shift() -> None:
         height_per_radius=q,
     )
     radii = compute_orbit_radii(np.linspace(0.0, 2.0 * math.pi, 3601), orbit, epoch=0.0, time=0.0)
-    lo, hi = placement_module.orbit_radial_bounds(orbit)
+    lo, hi = orbit_radial_bounds(orbit)
     assert float(np.max(radii)) <= hi
     assert lo <= float(np.min(radii))
 

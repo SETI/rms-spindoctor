@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
-from spindoctor.sim.shared.ring import RingOrbit, ring_length_px, ring_orbit
+from spindoctor.sim.shared.ring import RingOrbit, orbit_radial_bounds, ring_length_px, ring_orbit
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.sim.scene.idealized_ring import (
@@ -443,16 +443,17 @@ def ring_system_reach_px(
 ) -> float:
     """How far a ring system's farthest edge lies from its center, in ring-plane pixels.
 
-    The reach of a feature is the apocenter of its orbit, or of its band's outer edge.
-    The orbit's modes and the layout's outward reach are left out.  The figure is the
-    radius of the farthest edge as the catalog states it.
+    The reach of a feature is the farthest radius that its orbit, or its band's outer
+    edge, can take at any longitude and epoch.  It includes the eccentricity, the radial
+    modes, the kinks, the edge wave, and the height of the edge.  The layout's outward
+    reach is left out.
 
     Parameters:
         features: The ring system's features.
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
-        The largest apocenter, or 0 for a system without a feature.
+        The largest radius, or 0 for a system without a feature.
     """
     reach = 0.0
     for feature in features:
@@ -463,5 +464,5 @@ def ring_system_reach_px(
         )
         for edge in (orbit, outer):
             if edge is not None:
-                reach = max(reach, edge.a + edge.ae)
+                reach = max(reach, orbit_radial_bounds(edge)[1])
     return reach

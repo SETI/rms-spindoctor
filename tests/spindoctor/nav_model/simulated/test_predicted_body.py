@@ -288,10 +288,32 @@ def test_an_unknown_pixel_scale_gives_no_view() -> None:
 def test_the_canvas_of_a_perspective_body_is_larger() -> None:
     """A body seen from a near camera needs a larger canvas to hold its whole silhouette.
 
-    The body's reach is 45 px.  Its stretch in the view is 45 * 1.16 * 1.2025 = 62.77 px
-    and twice its gap bound is 2 * 45 * (0.16 + 45 / 200) = 34.65 px.  The canvas is
-    twice the sum, rounded up, plus 16 px.  The orthographic canvas is 2 * 45 + 16 px.
+    The body's reach is 45 px.  Its bounding sphere subtends the angle asin(0.45) at the
+    camera.  The body's center is atan(0.4) off the optical axis.  The farthest image is
+    100 * (tan(atan(0.4) + asin(0.45)) - 0.4) = 73.03 px from the center's image.  The canvas
+    is twice that, rounded up, plus 16 px.  The orthographic canvas is 2 * 45 + 16 px.
     """
     body = _mesh_body()
     assert predicted_canvas_px(body) == 106
-    assert predicted_canvas_px(body, BodyView(100.0, 40.0, 0.0)) == 211
+    assert predicted_canvas_px(body, BodyView(100.0, 40.0, 0.0)) == 163
+
+
+def test_a_mesh_body_that_is_long_along_the_line_of_sight_is_drawn_in_perspective() -> None:
+    """The auto rule counts a mesh's depth.  A needle 900 px deep at focal 1000 is perspective."""
+    body = _mesh_body(
+        mesh_lumpiness=0.0,
+        center_v=150.0,
+        center_u=150.0,
+        semi_a_px=1.0,
+        semi_b_px=1.0,
+        semi_c_px=900.0,
+    )
+    assert body.perspective_view('auto', (300, 300), 1.0e-3) is not None
+
+
+def test_the_reach_of_a_mesh_near_the_camera_holds_every_projected_vertex() -> None:
+    """A smooth mesh sphere of radius 99 at focal length 100 projects out to 701.24 px."""
+    body = _mesh_body(
+        mesh_lumpiness=0.0, mesh_n_lat=128, semi_a_px=99.0, semi_b_px=99.0, semi_c_px=99.0
+    )
+    assert predicted_reach_px(body, BodyView(100.0)) >= 701.2377

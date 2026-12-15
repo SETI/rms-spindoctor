@@ -33,6 +33,7 @@ from spindoctor.support.types import NDArrayFloatType
 __all__ = [
     'EllipsoidGeometry',
     'EllipsoidProjection',
+    'ellipsoid_camera_directions',
     'ellipsoid_coverage',
     'ellipsoid_image_normals',
     'lambert_from_normals',
@@ -91,6 +92,8 @@ class EllipsoidProjection:
         ellipse_dist_sq: The squared normalized ellipse distance of each pixel,
             ``(v_rot / semi_a_outline)**2 + (u_rot / semi_b)**2``, which is 1 on the
             limb.
+        view: The pinhole camera that sees the body, in this grid's pixels, or None for
+            the orthographic view.
     """
 
     aa_scale: int
@@ -108,6 +111,7 @@ class EllipsoidProjection:
     v_rot: NDArrayFloatType
     u_rot: NDArrayFloatType
     ellipse_dist_sq: NDArrayFloatType
+    view: BodyView | None = None
 
     def crop(self, rows: slice, cols: slice) -> 'EllipsoidProjection':
         """The part of the projection inside a box on its grid.
@@ -639,7 +643,38 @@ def project_ellipsoid(
         v_rot=v_rot,
         u_rot=u_rot,
         ellipse_dist_sq=ellipse_dist_sq,
+        view=None if view is None else view.scaled(aa_scale),
     )
+
+
+def ellipsoid_camera_directions(
+    projection: EllipsoidProjection,
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType] | None:
+    """Unit directions from each pixel's surface point toward the camera.
+
+    A pinhole camera sees each surface point along its own line.  The emission cosine of
+    a point is its normal's dot product with this direction.  The orthographic view has
+    the one direction ``(0, 0, 1)``.  Its emission cosine is the normal's ``z``.
+
+    Parameters:
+        projection: The ellipsoid's projection onto the grid.
+
+    Returns:
+        The ``(v, u, z)`` components in image coordinates, or None for the orthographic
+        view.
+    """
+    view = projection.view
+    if view is None:
+        return None
+    x, y, z = projection.surface_unit_coords()
+    first, second, toward = projection.geometry.to_view(
+        x * projection.semi_a, y * projection.semi_b, z * projection.semi_c
+    )
+    point_v = first * projection.cos_rz + second * projection.sin_rz
+    point_u = -first * projection.sin_rz + second * projection.cos_rz
+    away_z = view.focal - toward
+    length = np.maximum(np.sqrt(point_v**2 + point_u**2 + away_z**2), 1e-12)
+    return -point_v / length, -point_u / length, away_z / length
 
 
 def ellipsoid_image_normals(

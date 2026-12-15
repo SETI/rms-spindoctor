@@ -541,3 +541,33 @@ def test_an_outer_edge_takes_its_own_declared_uncertainty(
     assert [float(g.sigma_orbit_radial_px) for g in edges if isinstance(g, RingEdgePolyline)] == (
         pytest.approx([envelope] * len(edges), rel=1e-3)
     )
+
+
+@pytest.mark.parametrize(
+    ('projection', 'expected'),
+    [('auto', False), ('perspective', True), ('orthographic', False)],
+)
+def test_a_ranged_ring_system_follows_the_scenes_projection(
+    projection: str, expected: bool
+) -> None:
+    """The navigator predicts a ranged system as the renderer draws it, by the scene's rule.
+
+    A face-on ringlet 85 px out, seen by a narrow-angle camera, differs by far less than a
+    subpixel between the two views.  The ``auto`` rule predicts it orthographically.
+    """
+    system = {**_ring_system(), 'range_km': 1.0e6}
+    obs = ObsSim.from_file(
+        '/tmp/ring_sim.json',
+        sim_params={
+            'size_v': _SIZE,
+            'size_u': _SIZE,
+            'instrument': 'coiss_nac',
+            'random_seed': 1,
+            'ring_system': system,
+            'camera_projection': projection,
+        },
+    )
+    model = NavModelRingsSimulated(
+        'rings', obs, 'SATURN', _typed_feature(_feature_params()), _typed_system(system)
+    )
+    assert model._in_perspective(0.0, 0.0) is expected

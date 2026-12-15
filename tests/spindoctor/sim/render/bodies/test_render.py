@@ -18,7 +18,7 @@ from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
-from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.body_view import BodyView, view_sight_points
 from spindoctor.sim.shared.ellipsoid import EllipsoidGeometry
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayFloatType
@@ -227,17 +227,16 @@ def test_an_explicit_orthographic_overrides_a_body_auto_draws_in_perspective() -
     assert _view_of(89.0, mode='orthographic', focal_px=8337.0, axis_dv=100.0) is None
 
 
-def test_the_cutoff_follows_the_bodys_anti_aliasing() -> None:
-    """A body drawn without supersampling needs a larger gap to switch to perspective."""
+def test_the_cutoff_ignores_the_bodys_own_anti_aliasing() -> None:
+    """A body without supersampling switches at the gap the navigator's view uses."""
     kwargs = {'mode': 'auto', 'focal_px': 16674.0}
-    assert _view_of(89.0, **kwargs) is not None  # type: ignore[arg-type]
-    assert _view_of(89.0, anti_aliasing=0.0, **kwargs) is None  # type: ignore[arg-type]
+    assert _view_of(89.0, anti_aliasing=0.0, **kwargs) is not None  # type: ignore[arg-type]
 
 
 def test_the_cutoff_follows_the_render_grids_oversampling() -> None:
     """A body on a finer render grid switches at the gap that grid can resolve."""
-    coarse = _view_of(89.0, mode='auto', focal_px=16674.0, anti_aliasing=0.0)
-    fine = _view_of(356.0, mode='auto', focal_px=66696.0, factor=4)
+    coarse = _view_of(89.0, mode='auto', focal_px=66696.0)
+    fine = _view_of(712.0, mode='auto', focal_px=533568.0, factor=8)
     assert coarse is None
     assert fine is not None
 
@@ -376,7 +375,7 @@ def test_the_scaled_body_cosines_come_from_the_exact_line_of_sight_surface() -> 
     hits = miss_sq < scaled_radius**2
     nearer = along - np.sqrt(np.maximum(scaled_radius**2 - miss_sq, 0.0))
     normal = (rays * nearer[:, None] - center) / scaled_radius
-    exact = -(normal @ sight)
+    exact = -np.sum(normal * rays, axis=-1)
     emission, _incidence = box.incidence(pixels, scale)
     assert bool(np.any(hits))
     np.testing.assert_allclose(emission[hits], exact[hits], atol=1e-9)
@@ -434,3 +433,39 @@ def test_the_scene_projection_orthographic_moves_the_wide_angle_body() -> None:
     orthographic, _ = render_scene(_wac_scene('orthographic'), source='test')
     perspective, _ = render_scene(_wac_scene('perspective'), source='test')
     assert not np.array_equal(orthographic, perspective)
+
+
+def test_the_perspective_limb_normal_tilts_toward_the_camera() -> None:
+    """A sphere of radius 20 seen from 150 px has a limb incidence of 20 / 150 for light on z.
+
+    The limb is where the lines of sight touch the sphere.  The normal there makes an
+    angle with the camera's direction whose cosine is the radius over the distance.
+    """
+    radius, focal = 20.0, 150.0
+    view = BodyView(focal)
+    geometry = EllipsoidGeometry(radius, radius, radius, 1.0, 0.0)
+    limb_px = focal * radius / math.sqrt(focal**2 - radius**2)
+    v_px = np.array([limb_px, 0.0])
+    u_px = np.array([0.0, limb_px])
+    v_rot, u_rot, e2 = view_sight_points(
+        v_px, u_px, view=view, geometry=geometry, cos_rz=1.0, sin_rz=0.0
+    )
+    kwargs: dict[str, Any] = {'geometry': geometry, 'cos_rz': 1.0, 'sin_rz': 0.0, 'view': view}
+    toward = haze_geometry.limb_incidence(
+        v_px, u_px, v_rot, u_rot, e2, illum_v=0.0, illum_u=0.0, illum_z=1.0, **kwargs
+    )
+    along = haze_geometry.limb_incidence(
+        v_px, u_px, v_rot, u_rot, e2, illum_v=1.0, illum_u=0.0, illum_z=0.0, **kwargs
+    )
+    np.testing.assert_allclose(toward, radius / focal, atol=1e-9)
+    assert along[0] == pytest.approx(math.sqrt(1.0 - (radius / focal) ** 2), abs=1e-9)
+
+
+def test_an_ellipsoid_reach_includes_its_depth_axis_in_perspective() -> None:
+    """A body of axes (100, 100, 900) at focal length 1000 reaches 229.4 px, not 111 px."""
+    body = replace(
+        lit_body({'name': 'b', 'semi_a_px': 100.0, 'semi_b_px': 100.0, 'semi_c_px': 900.0}),
+        view=BodyView(1000.0),
+    )
+    reach_v, reach_u = body_render._ellipsoid_reach(body, None, relief_seed=0)
+    assert min(reach_v, reach_u) >= 229.416

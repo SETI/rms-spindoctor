@@ -45,7 +45,10 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingSystem,
 )
 from spindoctor.sim.scene.idealized_ring_orbit import RingEdgeSigma
+from spindoctor.sim.shared.body_view import CameraProjection, uses_perspective
+from spindoctor.sim.shared.ellipsoid import supersampling_scale
 from spindoctor.sim.shared.ring import ring_length_px
+from spindoctor.sim.shared.ring_layout import ring_system_reach_px
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
@@ -141,6 +144,12 @@ class NavModelRingsSimulated(NavModelRingsBase):
             if isinstance(nav_params, NavigatorScene)
             else float(DEFAULT_RING_KM_PER_PIXEL)
         )
+        self._camera_projection: CameraProjection | None = (
+            nav_params.camera_projection if isinstance(nav_params, NavigatorScene) else None
+        )
+        self._rad_per_px: float = (
+            nav_params.rad_per_px() if isinstance(nav_params, NavigatorScene) else 0.0
+        )
         self._bbox_extfov_vu: tuple[int, int, int, int] = (0, 0, 0, 0)
 
     @classmethod
@@ -191,6 +200,31 @@ class NavModelRingsSimulated(NavModelRingsBase):
         self._metadata['end_time'] = end_time.isoformat()
         self._metadata['elapsed_time_sec'] = (end_time - start_time).total_seconds()
 
+    def _in_perspective(self, axis_dv: float, axis_du: float) -> bool:
+        """Whether the scene's projection rule draws the ring system in perspective.
+
+        The rule is the renderer's: the scene's ``camera_projection``.  For ``auto`` it uses the
+        reach of the whole ring system's farthest edge.
+
+        Parameters:
+            axis_dv: The system center's v minus the optical axis's v, in pixels.
+            axis_du: The system center's u minus the optical axis's u, in pixels.
+
+        Returns:
+            True for a perspective prediction.
+        """
+        if self._rad_per_px <= 0.0:
+            return True
+        return uses_perspective(
+            'auto' if self._camera_projection is None else self._camera_projection,
+            reach_px=ring_system_reach_px(
+                self._ring_system.features or (), km_per_pixel=self._km_per_pixel
+            ),
+            offset_px=math.hypot(axis_dv, axis_du),
+            focal_px=1.0 / self._rad_per_px,
+            supersampling=supersampling_scale(1.0),
+        )
+
     def _render(self) -> None:
         """Predict the feature on the extended FOV grid."""
         obs = self.obs
@@ -203,15 +237,18 @@ class NavModelRingsSimulated(NavModelRingsBase):
         opening_deg_obs = float(geometry.opening_deg_obs)
         node_deg = float(0.0 if geometry.node_deg is None else geometry.node_deg)
         projection = RingProjection(opening_deg_obs, node_deg)
-        if self._ring_system.range_km is not None:
-            # A system with a range is seen by a pinhole camera at that range, its optical
-            # axis through the frame center.
+        axis_dv = center_v - data_size_v / 2.0
+        axis_du = center_u - data_size_u / 2.0
+        if self._ring_system.range_km is not None and self._in_perspective(axis_dv, axis_du):
+            # A system with a range that the scene's projection rule draws in perspective is
+            # seen by a pinhole camera at that range, its optical axis through the frame
+            # center.
             projection = RingProjection(
                 opening_deg_obs,
                 node_deg,
                 distance=self._subject_range_km / self._km_per_pixel,
-                axis_dv=center_v - data_size_v / 2.0,
-                axis_du=center_u - data_size_u / 2.0,
+                axis_dv=axis_dv,
+                axis_du=axis_du,
             )
         center_v += ext_margin_v
         center_u += ext_margin_u

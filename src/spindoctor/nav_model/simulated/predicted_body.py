@@ -123,7 +123,12 @@ def predicted_reach_px(nav_body: IdealizedBody, view: BodyView | None = None) ->
     semi_axes_px = nav_body.semi_axes_px()
     reach = 1.5 * max(semi_axes_px)
     if nav_body.effective_shape_model() == 'polyhedral_mesh':
-        reach = max(reach, mesh_projected_reach_px(semi_axes_px, nav_body.mesh_spec()))
+        reach = max(
+            reach,
+            mesh_projected_reach_px(
+                semi_axes_px, nav_body.mesh_spec(), include_depth=view is not None
+            ),
+        )
     if view is not None:
         reach = perspective_reach_px(reach, view)
     return reach

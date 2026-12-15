@@ -243,7 +243,9 @@ def _band_caster(
     return maps.shadow_caster, band
 
 
-def _perspective_band(**keys: Any) -> tuple[RingShadowCaster, RingProjection, dict[str, float]]:
+def _perspective_band(
+    *, planet_in_perspective: bool = True, **keys: Any
+) -> tuple[RingShadowCaster, RingProjection, dict[str, float]]:
     """Render a wide band around the planet in a perspective view and return its caster.
 
     The camera is 90 px from the ring center, which sits 12 px right of and 6 px below the
@@ -251,7 +253,7 @@ def _perspective_band(**keys: Any) -> tuple[RingShadowCaster, RingProjection, di
     ones.
     """
     planet, _ = _band_planet()
-    planet = replace(planet, view=BodyView(90.0, 6.0, -12.0))
+    planet = replace(planet, view=BodyView(90.0, 6.0, -12.0) if planet_in_perspective else None)
     band = {'inner': 28.0, 'outer': 46.0, 'tau': 0.5}
     view = RingProjection(35.0, 20.0, distance=90.0, axis_dv=6.0, axis_du=-12.0)
     feature = {
@@ -468,3 +470,17 @@ def test_sun_in_the_plane_is_exact_for_face_on_and_tilted_rings(opening: float) 
     frame = ring_frame(RingProjection(opening, 0.0))
     sun = ring_sun(sun_direction(illumination_angle_deg=90.0, phase_angle_deg=90.0), frame)
     assert sun.z == 0.0
+
+
+def test_an_orthographic_planet_under_perspective_rings_is_seen_along_parallel_lines() -> None:
+    """The planet's lines of sight follow the planet's own view, not the rings' view.
+
+    The rings are drawn in perspective and the planet orthographically.  The caster's
+    transmission over the planet equals the one of a caster whose ring view is flat.
+    """
+    caster, view, _band = _perspective_band(planet_in_perspective=False)
+    dv, du = np.meshgrid(np.arange(-30.0, 30.0), np.arange(-30.0, 30.0), indexing='ij')
+    flat = replace(caster, projection=RingProjection(view.opening_deg_obs, view.node_deg))
+    assert caster.projection.perspective
+    assert not caster.planet_projection.perspective
+    np.testing.assert_array_equal(caster.transmission(dv, du), flat.transmission(dv, du))

@@ -199,8 +199,11 @@ def perspective_view(
     the safety factor, reaches half of a fine pixel of the body's drawing (see
     :func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The bound's reach is the
     body's largest extent: its semi-axes, its haze layer's outer edge, or its mesh's
-    farthest vertex.  The drawing's fine pixel is the anti-aliasing supersample of the
-    detector grid, or the render grid's own pixel when the render grid is finer.
+    farthest vertex.  The fine pixel is the default anti-aliasing supersample of the
+    detector grid, or the render grid's own pixel when the render grid is finer.  The
+    body's own anti-aliasing setting does not enter.  The navigator's view of the body
+    (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.perspective_view`) chooses the
+    same projection.
 
     Parameters:
         body: The body, lit and on the render grid.
@@ -216,7 +219,9 @@ def perspective_view(
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     reach = max(semi_a_px, semi_b_px, semi_c_px)
     if body.shape_model == 'polyhedral_mesh':
-        reach = mesh_projected_reach_px((semi_a_px, semi_b_px, semi_c_px), body.mesh_spec())
+        reach = mesh_projected_reach_px(
+            (semi_a_px, semi_b_px, semi_c_px), body.mesh_spec(), include_depth=True
+        )
     else:
         atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
         if atmosphere_spec is not None:
@@ -232,13 +237,12 @@ def perspective_view(
                     phase_angle=float(np.radians(body.phase_angle)),
                 ),
             )
-    anti_aliasing = value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING) if grid.factor == 1 else 0.0
     if not uses_perspective(
         mode,
         reach_px=grid.to_detector(reach),
         offset_px=grid.to_detector(math.hypot(axis_dv, axis_du)),
         focal_px=grid.to_detector(focal_px),
-        supersampling=max(supersampling_scale(anti_aliasing), grid.factor),
+        supersampling=max(supersampling_scale(DEFAULT_ANTI_ALIASING), grid.factor),
     ):
         return None
     return BodyView(focal_px, axis_dv, axis_du)
@@ -958,6 +962,11 @@ def _ellipsoid_reach(
     )
     reach_v = lift * half_v
     reach_u = lift * half_u
+    if body.view is not None:
+        # The camera sees the depth axis too.  The bound is the body's bounding sphere.
+        reach_v = reach_u = perspective_reach_px(
+            lift * max(semi_a_px, semi_b_px, semi_c_px), body.view
+        )
     if atmosphere_spec is not None:
         halo_v, halo_u = halo_reach(
             atmosphere_spec,
@@ -971,9 +980,6 @@ def _ellipsoid_reach(
         )
         reach_v = max(reach_v, halo_v)
         reach_u = max(reach_u, halo_u)
-    if body.view is not None:
-        reach_v = perspective_reach_px(reach_v, body.view)
-        reach_u = perspective_reach_px(reach_u, body.view)
     return reach_v, reach_u
 
 

@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from spindoctor.sim.shared.body_view import BodyView, view_project
+from spindoctor.sim.shared.body_view import BodyView, view_axis_depth, view_project
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.sim.shared.spherical_harmonics import (
     degree_mean_square,
@@ -298,6 +298,7 @@ def _rasterize_faces(
     vertex_intensity: NDArrayFloatType | None,
     grid_size: tuple[int, int],
     origin: tuple[int, int],
+    inverse_depth: NDArrayFloatType | None = None,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """Z-buffer and shade a list of projected triangles.
 
@@ -326,6 +327,11 @@ def _rasterize_faces(
         grid_size: ``(height, width)`` of the grid.
         origin: ``(row, column)`` of the grid pixel whose top-left corner is the
             origin of ``px`` and ``py``.
+        inverse_depth: ``(N,)`` reciprocal of each vertex's distance along the camera's
+            optical axis, for a perspective view, or None for an orthographic one.  A
+            pinhole camera interpolates depth and shade across a face with the weights
+            ``w_i * q_i / sum(w_j * q_j)``.  Each weight is scaled by its vertex's
+            ``q``.  None keeps the screen-space weights.
 
     Returns:
         The ``(height, width)`` depth buffer (``-inf`` where no face covers a pixel)
@@ -360,6 +366,10 @@ def _rasterize_faces(
     x0, x1, x2 = x0[keep], x1[keep], x2[keep]
     y0, y1, y2 = y0[keep], y1[keep], y2[keep]
     d0, d1, d2 = ds[keep, 0], ds[keep, 1], ds[keep, 2]
+    q0 = q1 = q2 = None
+    if inverse_depth is not None:
+        qs = inverse_depth[faces[keep]]
+        q0, q1, q2 = qs[:, 0], qs[:, 1], qs[:, 2]
     area = area[keep]
     e0x, e0y = x1 - x0, y1 - y0
     e1x, e1y = x2 - x1, y2 - y1
@@ -431,6 +441,14 @@ def _rasterize_faces(
         cand_row, w0, w1, w2 = cand_row[sel], w0[sel], w1[sel], w2[sel]
         cand_face = row_face[cand_row]
         cand_pix = row_pix0[cand_row] + cand_u[sel]
+        if q0 is not None and q1 is not None and q2 is not None:
+            # Weight w0 belongs to the third vertex.  Weight w1 belongs to the first vertex.
+            # Weight w2 belongs to the second vertex.
+            w0 = w0 * q2[cand_face]
+            w1 = w1 * q0[cand_face]
+            w2 = w2 * q1[cand_face]
+            total = w0 + w1 + w2
+            w0, w1, w2 = w0 / total, w1 / total, w2 / total
         cand_depth = w0 * d2[cand_face] + w1 * d0[cand_face] + w2 * d1[cand_face]
 
         # A candidate must beat what the earlier batches left at its pixel; within the
@@ -540,11 +558,16 @@ def render_polyhedral_body(
     # pixels on a canvas of any size.
     origin_v = math.floor(center[0] * aa_scale)
     origin_u = math.floor(center[1] * aa_scale)
+    inverse_depth: NDArrayFloatType | None = None
     if view is None:
         vertex_du, vertex_dv = verts_cam[:, 0], verts_cam[:, 1]
     else:
+        scaled_view = view.scaled(aa_scale)
         vertex_dv, vertex_du = view_project(
-            view.scaled(aa_scale), verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2]
+            scaled_view, verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2]
+        )
+        inverse_depth = 1.0 / view_axis_depth(
+            scaled_view, verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2]
         )
     px = (center[1] * aa_scale - origin_u) + vertex_du
     py = (center[0] * aa_scale - origin_v) + vertex_dv
@@ -592,6 +615,7 @@ def render_polyhedral_body(
         vertex_intensity=vertex_intensity,
         grid_size=(height, width),
         origin=(origin_v, origin_u),
+        inverse_depth=inverse_depth,
     )
 
     covered = np.isfinite(z_buffer)
@@ -608,6 +632,7 @@ def render_polyhedral_body(
             vertex_intensity=vertex_angle,
             grid_size=(height, width),
             origin=(origin_v, origin_u),
+            inverse_depth=inverse_depth,
         )
         angle_sum = angle.reshape(size_v, aa_scale, size_u, aa_scale).sum(axis=(1, 3))
         count = covered.reshape(size_v, aa_scale, size_u, aa_scale).sum(axis=(1, 3))
@@ -650,7 +675,9 @@ class MeshBodySpec:
     detail_octaves: int = 0
 
 
-def mesh_projected_reach_px(semi_axes_px: tuple[float, float, float], spec: MeshBodySpec) -> float:
+def mesh_projected_reach_px(
+    semi_axes_px: tuple[float, float, float], spec: MeshBodySpec, *, include_depth: bool = False
+) -> float:
     """Return how far a mesh body reaches from its center in the image plane.
 
     The farthest projected vertex, in pixels, of the mesh built from ``spec`` and
@@ -661,9 +688,14 @@ def mesh_projected_reach_px(semi_axes_px: tuple[float, float, float], spec: Mesh
     Parameters:
         semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
         spec: The mesh shape and pose.
+        include_depth: True to measure each vertex's distance from the center in space,
+            its depth along the line of sight included.  A perspective view moves a vertex
+            by its depth.  A body that is long along the line of sight reaches farther
+            than its image-plane reach says.
 
     Returns:
-        The largest image-plane distance of any vertex from the body center.
+        The largest distance of any vertex from the body center, in the image plane or
+        in space.
     """
     mesh = make_irregular_mesh(
         n_lat=spec.n_lat,
@@ -676,7 +708,10 @@ def mesh_projected_reach_px(semi_axes_px: tuple[float, float, float], spec: Mesh
     verts_cam = stable_matmul3(
         mesh.vertices * np.array([semi_b, semi_a, semi_c]), _rotation_matrix(spec.pose_euler_deg).T
     )
-    return float(np.max(stable_hypot(verts_cam[:, 0], verts_cam[:, 1])))
+    reach = stable_hypot(verts_cam[:, 0], verts_cam[:, 1])
+    if include_depth:
+        reach = stable_hypot(reach, verts_cam[:, 2])
+    return float(np.max(reach))
 
 
 def render_mesh_body_image(

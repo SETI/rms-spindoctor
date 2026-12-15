@@ -1,5 +1,6 @@
 """The shared radial layout of the ring feature kinds."""
 
+import pytest
 from tests.spindoctor.sim.scenes import (
     ring_system_block,
     typed_ring_feature,
@@ -9,7 +10,11 @@ from tests.spindoctor.sim.scenes import (
 
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.idealized_ring import RING_FEATURE_KINDS
-from spindoctor.sim.shared.ring_layout import RING_LAYOUT_KINDS, ring_feature_layout
+from spindoctor.sim.shared.ring_layout import (
+    RING_LAYOUT_KINDS,
+    ring_feature_layout,
+    ring_system_reach_px,
+)
 
 
 def test_every_ring_feature_kind_has_a_layout() -> None:
@@ -58,3 +63,26 @@ def test_both_sides_read_the_same_layout() -> None:
     assert navigator_view.features is not None
     rendered = ring_feature_layout(scene.ring_system.features[0], scale=1.0, km_per_pixel=1.0)
     assert ring_feature_layout(navigator_view.features[0], scale=1.0, km_per_pixel=1.0) == rendered
+
+
+def test_the_system_reach_includes_the_radial_modes() -> None:
+    """An m = 2 mode of amplitude 20 px moves the outer edge of a ringlet at 90 px to 111 px."""
+    system = typed_ring_system(
+        {
+            'geometry': {'opening_deg_obs': 90.0},
+            'features': [
+                {
+                    'kind': 'ringlet',
+                    'tau': 1.0,
+                    'width_px': 1.0,
+                    'orbit': {
+                        'a_px': 90.0,
+                        'modes': [{'m': 2, 'amp_px': 20.0, 'peri_deg': 0.0}],
+                    },
+                }
+            ],
+            'range_km': 1.0e6,
+        }
+    )
+    assert system.features is not None
+    assert ring_system_reach_px(system.features, km_per_pixel=1.0) == pytest.approx(111.0)
