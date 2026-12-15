@@ -51,6 +51,8 @@ from spindoctor.schema import (
 )
 
 __all__ = [
+    'AlbedoPhaseCurve',
+    'AlbedoPhaseCurveForm',
     'AlbedoQuantity',
     'BodiesSection',
     'BodyAlbedoEntry',
@@ -89,6 +91,56 @@ ResidualBasis = Literal['limb_fit', 'iau_table', 'estimate']
 #: normal albedo of the surface.
 AlbedoQuantity = Literal['geometric_albedo', 'normal_albedo']
 
+#: The form of a published phase curve.  ``quadratic_akimov`` is the form of Filacchione et
+#: al. 2022: pixel I/F is the Akimov disk function times ``a0 + a1 g + a2 g**2``, with the
+#: phase ``g`` in degrees.
+AlbedoPhaseCurveForm = Literal['quadratic_akimov']
+
+
+@dataclass(frozen=True)
+class AlbedoPhaseCurve:
+    """A published phase curve: how a body's brightness falls with phase angle.
+
+    Parameters:
+        form: The curve's functional form (see :data:`AlbedoPhaseCurveForm`).
+        a0: The constant term, the equigonal albedo at zero phase.
+        a1: The linear term, per degree of phase.
+        a2: The quadratic term, per square degree of phase.
+        sigma_a0: The source's uncertainty of ``a0``.
+        sigma_a1: The source's uncertainty of ``a1``.
+        sigma_a2: The source's uncertainty of ``a2``.
+        band: The filter or band the curve was fitted in, as the source calls it.
+        wavelength_nm: The wavelength of that band, in nm.
+        phase_min_deg: The smallest phase, in degrees, that the fit covers.
+        phase_max_deg: The largest phase, in degrees, that the fit covers.
+        source: The citation: authors, year, journal, and the table the values were read
+            from.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    form: AlbedoPhaseCurveForm
+    a0: Positive
+    a1: Float
+    a2: Float
+    sigma_a0: NonNeg
+    sigma_a1: NonNeg
+    sigma_a2: NonNeg
+    band: Str
+    wavelength_nm: Positive
+    phase_min_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    phase_max_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    source: Str
+
+    def __post_init__(self) -> None:
+        """Refuse a phase range whose smallest phase is not below its largest."""
+        if self.phase_min_deg >= self.phase_max_deg:
+            raise RuleError(
+                f'the smallest phase ({self.phase_min_deg} deg) must be below the largest '
+                f'({self.phase_max_deg} deg)',
+                at=('phase_min_deg',),
+            )
+
 
 @dataclass(frozen=True)
 class BodyAlbedoEntry:
@@ -104,6 +156,9 @@ class BodyAlbedoEntry:
             was read from.
         wavelength_nm: The wavelength the source gives for the band, in nm.  A key left out
             is read as None, for a source that does not state a wavelength.
+        phase_curve: The body's published phase curve, or None for a body that has none.
+            A simulated body with a curve takes its disc-integrated brightness at the
+            scene's phase from it.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -113,6 +168,7 @@ class BodyAlbedoEntry:
     band: Str
     source: Str
     wavelength_nm: Positive | None = None
+    phase_curve: AlbedoPhaseCurve | None = None
 
 
 @dataclass(frozen=True)

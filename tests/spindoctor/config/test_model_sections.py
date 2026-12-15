@@ -203,6 +203,69 @@ def test_every_packaged_albedo_row_cites_a_source_and_a_band() -> None:
     assert all(row.source and row.band for row in rows.values())
 
 
+_CURVE = {
+    'form': 'quadratic_akimov',
+    'a0': 0.6,
+    'a1': -0.003,
+    'a2': -4e-6,
+    'sigma_a0': 0.05,
+    'sigma_a1': 0.001,
+    'sigma_a2': 8e-6,
+    'band': 'VIMS-VIS',
+    'wavelength_nm': 549,
+    'phase_min_deg': 10,
+    'phase_max_deg': 120,
+    'source': 'test',
+}
+
+
+def _row_with_curve(**curve: Any) -> dict[str, Any]:
+    """An albedo row whose phase curve is the test curve with ``curve`` applied."""
+    row = {'quantity': 'geometric_albedo', 'value': 0.9, 'band': 'V', 'source': 'test'}
+    return {**row, 'phase_curve': {**_CURVE, **curve}}
+
+
+def test_the_five_midsize_moons_carry_a_phase_curve() -> None:
+    """Mimas, Enceladus, Tethys, Dione, and Rhea each have a phase curve over 10 to 120 deg."""
+    rows = Config().sky.bodies.albedo
+    names = ['MIMAS', 'ENCELADUS', 'TETHYS', 'DIONE', 'RHEA']
+    curves = [rows[name].phase_curve for name in names]
+    assert all(curve is not None for curve in curves)
+    assert {(c.phase_min_deg, c.phase_max_deg) for c in curves if c} == {(10.0, 120.0)}
+
+
+def test_a_phase_curve_is_read_from_a_user_file(nav_config_with: NavConfigWith) -> None:
+    """A row with a well-formed phase curve parses, and its coefficients are read."""
+    config = nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': _row_with_curve()}}}})
+    curve = config.sky.bodies.albedo['TITAN'].phase_curve
+    assert curve is not None
+    assert curve.a1 == -0.003
+
+
+def test_a_phase_curve_of_an_unknown_form_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A form other than the known one is refused, with the key's path."""
+    with pytest.raises(SchemaError, match=re.escape('sky.bodies.albedo.TITAN.phase_curve.form')):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': _row_with_curve(form='hapke')}}}})
+
+
+def test_a_phase_curve_missing_a_parameter_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A curve that leaves out a2 is refused, with the key's path."""
+    row = _row_with_curve()
+    del row['phase_curve']['a2']
+    with pytest.raises(
+        SchemaError,
+        match=re.escape("sky.bodies.albedo.TITAN.phase_curve: missing required keys: ['a2']"),
+    ):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_a_phase_curve_with_an_inverted_range_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A range whose smallest phase is not below its largest is refused."""
+    row = _row_with_curve(phase_min_deg=120, phase_max_deg=10)
+    with pytest.raises(SchemaError, match='the smallest phase'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
 def test_an_albedo_row_with_an_unknown_quantity_is_refused(
     nav_config_with: NavConfigWith,
 ) -> None:

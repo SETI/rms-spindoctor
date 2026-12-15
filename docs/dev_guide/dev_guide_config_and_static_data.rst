@@ -767,7 +767,8 @@ That is the published value for a geometric albedo, and the value derived by the
 law (see :ref:`sim-photometric-laws`) for a normal albedo. A body without a row is not
 scaled. Each row is a
 :class:`~spindoctor.config.sections_models.BodyAlbedoEntry` with the quantity, the
-published value, the band, the wavelength when the source states one, and the citation.
+published value, the band, the wavelength when the source states one, the citation, and
+an optional phase curve (see below).
 A simulated body whose ``name`` is a row and that leaves ``normal_albedo`` out takes the
 normal albedo derived from the row (see :ref:`sim-photometric-laws`). The values are read
 from the documents below and are never typed from memory. A body without a row stays
@@ -797,10 +798,28 @@ Epimetheus, Hyperion, and Iapetus are drawn white unless a scene states
 ``FAR`` or ``RUGGED``, is white as well, unless its comment identifies the moon and the
 scene states that moon's derived value.
 
-Each value is a published number at one wavelength and one geometry. A scene that renders
-at another phase angle follows the law. The opposition surge of a scene is
-normalized to 1 at zero phase. The geometric albedo is therefore reproduced only at zero
-phase.
+A row without a phase curve is a published number at one wavelength and one geometry. A
+scene that renders such a body at another phase angle follows the law. The opposition surge
+of a scene is normalized to 1 at zero phase. The geometric albedo is therefore reproduced
+only at zero phase.
+
+**Phase curves.** A row may carry a ``phase_curve`` block, a
+:class:`~spindoctor.config.sections_models.AlbedoPhaseCurve`. Its keys are the form, the
+coefficients ``a0``, ``a1``, and ``a2`` with the source's uncertainty of each, the band, the
+wavelength, the smallest and largest phase the fit covers, and the citation. The one form,
+``quadratic_akimov``, is that of Filacchione et al. (2022, Icarus, section 4, equations 3
+to 8): a pixel's I/F is the Akimov disk function times ``a0 + a1 g + a2 g**2``, with the
+phase ``g`` in degrees. A load refuses a form that is not known, a key left out, and a
+range whose smallest phase is not below its largest, with the file and the path in the
+message. The navigator does not read the block.
+
+Mimas, Enceladus, Tethys, Dione, and Rhea carry the curve from Tables .2 to .6 of
+Filacchione et al. (2022), the 549 nm row of each, measured by the VIMS visible channel.
+The paper fits phases from 10 to 120 degrees and does not model the opposition surge. The
+text of its section 4 gives the Mimas albedo at 549 nm as 0.63. Its Table .2 gives
+0.649537. The block carries the table's coefficients. The paper's per-pixel fit is not
+disc-integrated: the simulator forms the disc's mean I/F from the curve (see
+:ref:`the simulator guide <sim-phase-curves>`).
 
 Anti-hallucination procedure
 ----------------------------

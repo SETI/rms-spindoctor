@@ -12,9 +12,16 @@ convert through the functions here.  The module imports nothing from the simulat
 either side of the information boundary may import it.
 """
 
+import math
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from spindoctor.support.types import NDArrayFloatType
+
+if TYPE_CHECKING:
+    # Imported for the annotation only: the configuration package imports the simulator.
+    from spindoctor.config.sections_models import AlbedoPhaseCurve
 
 __all__ = [
     'DEFAULT_MINNAERT_K',
@@ -22,6 +29,8 @@ __all__ = [
     'MINNAERT_CEILING',
     'derive_geometric_albedo',
     'derive_normal_albedo',
+    'disc_nodes',
+    'phase_curve_disc_reflectance',
     'zero_phase_disc_mean',
 ]
 
@@ -159,3 +168,75 @@ def derive_geometric_albedo(
     if quantity == 'geometric_albedo':
         return float(value)
     return float(value * zero_phase_disc_mean(law, minnaert_k=minnaert_k))
+
+
+def disc_nodes(
+    phase_angle: float, *, radial: int = 128, azimuthal: int = 512
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+    """Quadrature nodes over a sphere's projected disc, with the sunlit cosines at a phase.
+
+    The disc is the unit circle seen orthographically, with the observer on the z axis and
+    the Sun in the x-z plane at the phase angle from the observer.  A node is a point of the
+    visible hemisphere, weighted by its share of the disc's area.
+
+    Parameters:
+        phase_angle: The phase angle, in radians.
+        radial: The number of Gauss-Legendre nodes in the emission cosine.
+        azimuthal: The number of equally spaced azimuths.
+
+    Returns:
+        The nodes' x coordinates on the disc, their emission cosines ``mu``, their incidence
+        cosines ``mu0`` (negative on the night side), and their weights, which sum to 1.
+    """
+    nodes, weights = np.polynomial.legendre.leggauss(radial)
+    mu = 0.5 * (nodes + 1.0)
+    azimuth = (np.arange(azimuthal) + 0.5) * (2.0 * math.pi / azimuthal)
+    radius = np.sqrt(1.0 - mu * mu)
+    x = radius[:, None] * np.cos(azimuth)[None, :]
+    mu_grid = np.broadcast_to(mu[:, None], x.shape)
+    cos_incidence = x * math.sin(phase_angle) + mu_grid * math.cos(phase_angle)
+    area = np.broadcast_to((weights * mu)[:, None] / azimuthal, x.shape)
+    return x.ravel(), np.array(mu_grid).ravel(), cos_incidence.ravel(), np.array(area).ravel()
+
+
+def _akimov_disc_mean(phase_angle: float) -> float:
+    """The mean over a sphere's projected disc of the Akimov disk function.
+
+    The function is Filacchione et al. 2022, equations 4 to 6, evaluated where the surface
+    is sunlit and taken as 0 on the night side.
+
+    Parameters:
+        phase_angle: The phase angle, in radians, in (0, pi).
+
+    Returns:
+        The area-weighted mean of the disk function over the projected disc.
+    """
+    x, mu, cos_incidence, weight = disc_nodes(phase_angle)
+    lit = cos_incidence > 0.0
+    gamma = np.arctan(x / mu)
+    cos_beta = np.sqrt(x * x + mu * mu)
+    exponent = phase_angle / (math.pi - phase_angle)
+    angle = math.pi / (math.pi - phase_angle) * (gamma - 0.5 * phase_angle)
+    disk = math.cos(0.5 * phase_angle) * np.cos(angle) * cos_beta**exponent / np.cos(gamma)
+    return float(np.sum(weight * np.where(lit, np.maximum(disk, 0.0), 0.0)))
+
+
+def phase_curve_disc_reflectance(curve: 'AlbedoPhaseCurve', phase_angle: float) -> float:
+    """The disc-integrated reflectance a published phase curve gives at a phase.
+
+    Pixel I/F is the disk function times the phase function ``a0 + a1 g + a2 g**2`` (the
+    curve's polynomial, with ``g`` in degrees).  The disc's reflectance is the phase
+    function times the disk function's mean over the projected disc.  That is a mean I/F
+    over the disc, as a geometric albedo is at zero phase.  A phase outside
+    the range that the curve's fit covers takes the value at the nearest end of the range.
+
+    Parameters:
+        curve: The body's published phase curve.
+        phase_angle: The scene's phase angle, in radians.
+
+    Returns:
+        The mean I/F over the projected disc.
+    """
+    g_deg = min(max(abs(math.degrees(phase_angle)), curve.phase_min_deg), curve.phase_max_deg)
+    function = curve.a0 + curve.a1 * g_deg + curve.a2 * g_deg**2
+    return function * _akimov_disc_mean(math.radians(g_deg))
