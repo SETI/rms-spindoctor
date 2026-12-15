@@ -414,8 +414,9 @@ bodies block
 ------------
 
 Every key that ``config_130_sky_bodies.yaml`` sets under ``bodies`` is listed below, with the
-class that reads it. The section also holds two tables keyed by body, ``bodies.shape`` and
-``bodies.geometric_albedo``, which other files set. They are described in
+class that reads it. The section also holds two tables keyed by body. The albedo table,
+``bodies.geometric_albedo``, is one of those keys and is set in that file. The shape table,
+``bodies.shape``, is set in ``config_140_sky_body_shape.yaml``. Both tables are described in
 :doc:`dev_guide_config_and_static_data`. Several keys are read by classes other than
 :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`. The section is parsed at load
 into :class:`~spindoctor.config.sections_models.BodiesSection`. Its fields give each key's
