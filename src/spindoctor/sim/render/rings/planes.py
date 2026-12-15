@@ -10,7 +10,8 @@ different thickness has its own.
 
 The renderer draws the features of each distinct elevation as one plane at that elevation.
 Where the view and the Sun are both higher than the thicknesses, the features of different
-thicknesses are drawn as one plane.  A thick feature such as the F ring does not widen a thin one such as the A ring.
+thicknesses are drawn as one plane.  Otherwise a thick feature such as the F ring does not
+widen a thin one such as the A ring.
 """
 
 import functools
