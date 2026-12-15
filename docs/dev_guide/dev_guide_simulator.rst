@@ -2586,8 +2586,7 @@ other thirteen:
 - In ``keeler_gap_unlit_ansa``, the edge fit slides along nearly straight edges.
 - In ``a_ring_edge_f_ring``, the unfit camera twist slides the curved edges along
   themselves.
-- In ``b_ring_saturated_plateau``, the saturated edge reads farther out than the
-  same edge unsaturated, and the twist slides the edges along themselves.
+- In ``b_ring_saturated_plateau``, the twist slides the edges along themselves.
 - In ``a_ring_low_opening``, the fit uses both edges of a narrow gap that the
   image resolves only near the ansa.
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so

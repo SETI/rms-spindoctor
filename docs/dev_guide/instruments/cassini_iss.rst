@@ -2141,11 +2141,10 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   8.95 px off without flagging it. The ensemble does not count the two answers as
   disagreeing, so the frame is returned as a success at high confidence, 6.8 px
   off.
-- In ``b_ring_saturated_plateau`` a 12 s exposure saturates the B ring into a flat
-  plateau beside the Huygens gap, with the Herschel and Russell gaps in the
-  Cassini Division beyond it. The saturated edge pulls the answer 0.06 px farther
-  out across the edges than the same frame unsaturated, which is five times the
-  reported sigma.
+- In ``b_ring_saturated_plateau`` a 2 s exposure through CL1 and CL2 saturates the B ring
+  into a flat plateau beside the Huygens gap, with the Herschel and Russell gaps in the
+  Cassini Division beyond it. The exposure is the median of the real frames of these
+  edges whose B ring reads the saturation level. In the frame, 77% of the pixels read it.
 - ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
   ring catalog in km, with every radial and inclination mode of its edges, and draws
   it in perspective from 333,000 km. The edge fit lands 0.96 to 0.98 px off on all

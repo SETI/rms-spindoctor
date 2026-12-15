@@ -4,7 +4,15 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 37
-exposure_sec: 12.0
+exposure_sec: 2.0
+# The scene is shot through CL1 + CL2 for 2.0 s, the filter and exposure of the real
+# full-resolution NAC frames of Saturn's lit face that span the B ring's outer edge and
+# the Cassini Division and read a saturated B ring.  Of 1298 such frames (gain state 2,
+# Cassini ISS PDS3 index tables, numbered volumes only), 66 have at least 1% of their
+# pixels at the saturation level, read from the frames' pixels.  Of those, 65 are CL1 + CL2,
+# the most common broadband combination.  Their median exposure is 2.0 s.
+detector:
+  filter: CL1+CL2
 # The B ring's outer edge, the Huygens gap, and the inner Cassini Division
 # at 4 km/px, lit, near the ansa, in a long exposure that saturates the B
 # ring into a flat plateau, the way an exposure set for the faint Cassini
@@ -40,26 +48,23 @@ exposure_sec: 12.0
 # illustrative, not measured.
 #
 # Geometry: B = +15 deg to the observer and +24 deg to the Sun (the lit
-# face), phase 30 deg, so the edges are curved arcs.  The 12 s exposure
-# drives 94% of the pixels to the 4095 DN full well.  The camera's column
+# face), phase 30 deg, so the edges are curved arcs.  The 2.0 s exposure
+# drives 77% of the pixels to the 4095 DN full well.  The camera's column
 # bloom (4 px) spills the excess along columns, which here run along the
 # edges.
 # The planted twist, +0.0115 deg, is the NAC's measured twist, with roll
 # fitting off as the camera ships.
 #
-# Measured outcome: the frame is drawn in perspective at the range of the real frame, 4
-# km/px over the NAC's plate scale.  At the 12 s exposure 94% of the pixels sit at the
-# 4095 DN full well.  The B ring, the Cassini Division, and the sky between the arcs all
-# read the ceiling.  The image classifier calls the frame fully overexposed.  Navigation
-# fails on every draw with the status reason image_overexposed.  The scene therefore pins
-# a failed status.  The Division reads the ceiling too.  That removes the contrast between
-# a saturated B ring and an unsaturated Division that the scene is built on.  The
-# measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
-# 2101 to 2808: 24 distinct draws.
+# Measured outcome of the committed draw: the frame is drawn in perspective at the range of
+# the real frame, 4 km/px over the NAC's plate scale.  The B ring reads the 4095 DN ceiling
+# while the Cassini Division and the sky between the arcs read below it.  The image
+# classifier does not call the frame overexposed.  Navigation succeeds at medium tier
+# (confidence 0.688), with RingEdgeNav 4.177 px from the planted offset.  RingAnnulusNav is
+# 1.803 px off and flagged spurious.  The 24-draw band (committed seed, random_seed 101,
+# 202, ..., 1515, and noise_seed 2101 to 2808) comes from the measurement run after this
+# regeneration.
 expected:
-  status: failed
-  confidence_tier: failed
-  status_reason: image_overexposed
+  status: success
 artifacts:
   instrument_defaults: true
 bodies: []
