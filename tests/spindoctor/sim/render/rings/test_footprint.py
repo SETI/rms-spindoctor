@@ -23,7 +23,7 @@ from spindoctor.sim.render.rings.footprint import (
     SlopeMap,
     split_sloped_pixels,
 )
-from spindoctor.sim.render.rings.render import render_ring_system
+from spindoctor.sim.render.rings.system import render_ring_system
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.scene.truth_ring import RingSystem

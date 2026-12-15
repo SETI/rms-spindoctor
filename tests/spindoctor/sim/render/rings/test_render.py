@@ -30,21 +30,21 @@ from tests.spindoctor.sim.scenes import (
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import placement as placement_module
-from spindoctor.sim.render.rings import plane as plane_module
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings import ribbon as ribbon_module
+from spindoctor.sim.render.rings import system as system_module
 from spindoctor.sim.render.rings.curved import find_curved_pixels
 from spindoctor.sim.render.rings.photometry import (
     ring_multiple_scattering,
     ring_reflection_factor,
 )
-from spindoctor.sim.render.rings.plane import RingSystemMaps
 from spindoctor.sim.render.rings.planes import (
     PlaneGroup,
     PlaneInclinations,
     plane_groups,
     ring_thickness_inclinations,
 )
+from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid, sun_for_ring_elevation
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -384,7 +384,7 @@ def test_inclined_system_foreshortens_the_minor_axis() -> None:
     assert half_v == pytest.approx(26.0 * math.sin(math.radians(30.0)), abs=1.0)
 
 
-def _edge_on_maps(thickness_km: float | None) -> plane_module.RingSystemMaps:
+def _edge_on_maps(thickness_km: float | None) -> render_module.RingSystemMaps:
     """A ringlet from 30 to 42 px seen exactly edge-on, with the Sun 30 degrees above it.
 
     A thickness of None leaves ``thickness_km`` out of the scene.
@@ -401,7 +401,7 @@ def _edge_on_maps(thickness_km: float | None) -> plane_module.RingSystemMaps:
     )
 
 
-def _band_height(maps: plane_module.RingSystemMaps, column: int) -> float:
+def _band_height(maps: render_module.RingSystemMaps, column: int) -> float:
     """The opacity of a column summed over its rows: the height of the band it crosses."""
     return float(np.sum(1.0 - maps.transmission[:, column]))
 
@@ -552,7 +552,7 @@ def test_a_tilted_view_far_above_the_band_draws_the_plane() -> None:
 
 def _edge_on_maps_in_view(
     thickness_km: float | None, *, b_obs: float, distance: float | None
-) -> plane_module.RingSystemMaps:
+) -> render_module.RingSystemMaps:
     """The edge-on ringlet of :func:`_edge_on_maps` at an opening angle, in a chosen view.
 
     A distance of None is the orthographic view.
@@ -1037,7 +1037,7 @@ def _plane_maps(intensity: float, transmission: float, depth: float) -> RingSyst
 
 def test_merging_with_an_empty_plane_keeps_the_other_plane() -> None:
     """A plane with a transmission of 1 leaves the other plane's intensity and depth as they are."""
-    merged = render_module._merge_planes([_plane_maps(0.2, 0.5, 7.0), _plane_maps(0.0, 1.0, 9.0)])
+    merged = system_module._merge_planes([_plane_maps(0.2, 0.5, 7.0), _plane_maps(0.0, 1.0, 9.0)])
     assert float(merged.intensity[0, 0]) == pytest.approx(0.2)
     assert float(merged.transmission[0, 0]) == pytest.approx(0.5)
     assert merged.depth_km is not None
@@ -1046,7 +1046,7 @@ def test_merging_with_an_empty_plane_keeps_the_other_plane() -> None:
 
 def test_merging_two_planes_multiplies_transmission_and_stays_under_the_sum() -> None:
     """Two covering planes multiply their transmissions and emit less than the sum."""
-    merged = render_module._merge_planes([_plane_maps(0.2, 0.5, 7.0), _plane_maps(0.1, 0.5, 9.0)])
+    merged = system_module._merge_planes([_plane_maps(0.2, 0.5, 7.0), _plane_maps(0.1, 0.5, 9.0)])
     assert float(merged.transmission[0, 0]) == pytest.approx(0.25)
     assert float(merged.intensity[0, 0]) == pytest.approx(0.3 * 0.75 / 1.0)
 
@@ -1055,13 +1055,13 @@ def test_merging_two_planes_multiplies_transmission_and_stays_under_the_sum() ->
 def test_merging_three_planes_does_not_depend_on_their_order(bright_first: bool) -> None:
     """Three planes of transmission 0.5, one emitting 0.6, give 0.6 * (1 - 0.125) / 1.5."""
     planes = [_plane_maps(0.6, 0.5, 1.0), _plane_maps(0.0, 0.5, 2.0), _plane_maps(0.0, 0.5, 3.0)]
-    merged = render_module._merge_planes(planes if bright_first else planes[::-1])
+    merged = system_module._merge_planes(planes if bright_first else planes[::-1])
     assert float(merged.intensity[0, 0]) == pytest.approx(0.35)
 
 
 def test_merged_depth_is_that_of_the_most_opaque_single_plane() -> None:
     """Of transmissions 0.6, 0.6, and 0.5, the third is the most opaque plane."""
-    merged = render_module._merge_planes(
+    merged = system_module._merge_planes(
         [_plane_maps(0.1, 0.6, 1.0), _plane_maps(0.1, 0.6, 2.0), _plane_maps(0.1, 0.5, 3.0)]
     )
     assert merged.depth_km is not None
@@ -1110,7 +1110,7 @@ def test_a_stated_phase_g_overrides_the_dusty_phase_function() -> None:
     assert both == pytest.approx(stated, rel=1e-12)
 
 
-def _grazing_maps(opening_deg_sun: float = 0.0) -> plane_module.RingSystemMaps:
+def _grazing_maps(opening_deg_sun: float = 0.0) -> render_module.RingSystemMaps:
     """A ringlet of optical depth 2 and thickness 0.1 at B = 45, the Sun in the plane by default."""
     return render_ring_mapping(
         (64, 64),
@@ -1170,7 +1170,7 @@ def test_sun_in_the_ring_plane_around_a_planet_renders_finite_dark_rings(
     assert float(np.min(maps.transmission)) < 0.1
 
 
-def _edge_on_planet_maps() -> plane_module.RingSystemMaps:
+def _edge_on_planet_maps() -> render_module.RingSystemMaps:
     """A ringlet from 30 to 34 px seen edge-on around a 20 px sphere, the Sun 30 deg
     above the ring plane."""
     return render_ring_mapping(
@@ -1199,7 +1199,7 @@ def test_edge_on_rings_still_shadow_their_planet() -> None:
     assert float(np.min(caster.transmission(dv, du))) < 0.5
 
 
-def _shadow_maps(planet: RingPlanet | None) -> plane_module.RingSystemMaps:
+def _shadow_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
     """A ringlet from radius 20 to 36 at B = 30, lit from +u at phase 60 degrees.
 
     The Sun stands 14.5 degrees above the ring plane, at ring longitude -26.6 degrees,
@@ -1250,7 +1250,7 @@ def test_the_planet_shadow_leaves_the_transmission_alone() -> None:
     np.testing.assert_array_equal(shadowed.transmission, lit.transmission)
 
 
-def _moonlet_maps(planet: RingPlanet | None) -> plane_module.RingSystemMaps:
+def _moonlet_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
     """A moonlet and no ring features, on the anti-Sun line of :func:`_shadow_maps`."""
     moonlet = {'a_px': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
     return render_ring_mapping(
@@ -1719,7 +1719,7 @@ def test_a_perspective_pixel_whose_model_reaches_past_its_candidates_is_straight
     """
     view = RingProjection(30.0, 60.0, distance=4.0)
     center = 1.5
-    r, _lam, scale, _xy = plane_module.ring_plane_grid(
+    r, _lam, scale, _xy = render_module._ring_plane_grid(
         (5, 5), center_v=center, center_u=center, projection=view, with_xy=False
     )
     curved = find_curved_pixels(
@@ -1727,7 +1727,7 @@ def test_a_perspective_pixel_whose_model_reaches_past_its_candidates_is_straight
         scale,
         np.array([12]),
         np.array([np.inf]),
-        exact_radius=plane_module._exact_radius_of(center, center, view),
+        exact_radius=render_module._exact_radius_of(center, center, view),
     )
     assert 12 not in curved.pixels
 
@@ -1886,7 +1886,7 @@ def test_a_ringlet_with_structure_or_a_gap_is_not_drawn_as_a_ribbon(
         drawn.append(args)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(render_module, 'feature_ribbon', spy)
+    monkeypatch.setattr(system_module, 'feature_ribbon', spy)
     render_ring_mapping(
         (96, 96),
         _system(features, b_obs=0.0, thickness_km=6.0),

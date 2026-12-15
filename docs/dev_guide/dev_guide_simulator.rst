@@ -160,14 +160,14 @@ relative to ``sim/render/``):
      - Groups the lit pixels of a render-grid plane into clusters, so that the
        distortion warp and the PSF blur process each cluster on its own crop.
    * - ``rings/render.py``
-     - The optical-depth ring-system renderer: radial tau features on
+     - The optical-depth ring-plane renderer: radial tau features on
        perturbed orbits, projected through the shared opening-angle
-       geometry, lit by the single-scattering closed forms, and composited
-       as a transmission screen (see :ref:`sim-ring-system`).
-   * - ``rings/plane.py``
-     - Renders one ring plane: the features and moonlets that share an inclination,
-       drawn into the per-pixel intensity, transmission, and depth maps that
-       ``rings/render.py`` composites.
+       geometry and lit by the single-scattering closed forms, drawn into
+       the per-pixel intensity, transmission, and depth maps of one plane.
+   * - ``rings/system.py``
+     - The ring-system renderer: groups the features into planes, draws the
+       ribbons, shares each gap's depth among the planes, and composites the
+       planes as a transmission screen (see :ref:`sim-ring-system`).
    * - ``radiance/stars.py`` / ``radiance/sky.py``
      - The catalog-star renderer with the point-mass deposit, and the background
        sky field.
@@ -4154,7 +4154,7 @@ The ring renderer
 =================
 
 The whole ring system of a scene is one ``ring_system`` block drawn by one
-renderer (``rings/render.py``): a list of radial optical-depth features
+renderer (``rings/system.py`` and ``rings/render.py``): a list of radial optical-depth features
 composed into a single tau map in ring-plane coordinates, projected through
 the shared opening-angle geometry, lit by the single-scattering closed forms,
 and composited over the body stack as a per-pixel transmission screen. The

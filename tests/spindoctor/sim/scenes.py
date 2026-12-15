@@ -23,9 +23,9 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_frame_rad_per_px,
 )
 from spindoctor.sim.render.feature_loci import FeatureLoci
-from spindoctor.sim.render.rings.plane import RingSystemMaps
-from spindoctor.sim.render.rings.render import render_ring_system
+from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
+from spindoctor.sim.render.rings.system import render_ring_system
 from spindoctor.sim.render.settings import RenderSettings, resolve_render_settings
 from spindoctor.sim.render.stages import RenderGrid, SimFrame, new_sim_frame
 from spindoctor.sim.render.telemetry.loss import TelemetryContext

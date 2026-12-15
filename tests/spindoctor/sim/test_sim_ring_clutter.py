@@ -25,7 +25,7 @@ from tests.spindoctor.sim.scenes import (
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.placement import feature_structure
-from spindoctor.sim.render.rings.plane import RingSystemMaps
+from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.scene.declare import set_mapping
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.ring_drawn import drawn_orbit

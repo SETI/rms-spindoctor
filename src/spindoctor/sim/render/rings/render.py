@@ -1,6 +1,8 @@
-"""Image-side optical-depth ring-system renderer.
+"""Image-side optical-depth ring-plane renderer.
 
-Draws the ``ring_system`` scene block: radial tau features (ringlets, gaps,
+Draws the ``ring_system`` scene block's features that share one plane.  The planes of a
+system are composed by :func:`~spindoctor.sim.render.rings.system.render_ring_system`.  The
+features are radial tau features (ringlets, gaps,
 one-sided edges, ramps, and damped density-wave trains) on mode-1 eccentric
 precessing orbits with optional modes and satellite edge waves,
 projected through the shared view
@@ -114,352 +116,138 @@ changes rendering cost with feature count, never the rendered values.
 """
 
 import math
-from collections.abc import Callable, Sequence
-from dataclasses import replace
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 
 import numpy as np
 
-from spindoctor.sim.render.rings.footprint import PlacedFeature
+from spindoctor.sim.render.rings.clutter import (
+    azimuthal_intensity_factor,
+    moonlet_disc_coverage,
+    propeller_radial_reach,
+    propeller_tau_factor,
+)
+from spindoctor.sim.render.rings.curved import CANDIDATE_REACH_PX, find_curved_pixels
+from spindoctor.sim.render.rings.footprint import (
+    PlacedFeature,
+    RingGrid,
+    RingPhotometry,
+    SlopeMap,
+    accumulate_feature,
+    integrate_footprints,
+    integrate_linear_pixels,
+    split_sloped_pixels,
+)
+from spindoctor.sim.render.rings.photometry import (
+    ring_multiple_scattering,
+    ring_reflection_factor,
+)
 from spindoctor.sim.render.rings.placement import (
+    RadialReach,
+    feature_spokes_seed,
+    pixel_floor_radius,
     place_feature,
-    plane_depth_shares,
-    ring_shadow_caster,
 )
-from spindoctor.sim.render.rings.plane import (
-    RingSystemMaps,
-    depth_from_xy,
-    render_plane,
-    ring_plane_grid,
-)
-from spindoctor.sim.render.rings.planes import PlaneGroup, plane_groups, ring_thickness_inclinations
-from spindoctor.sim.render.rings.ribbon import (
-    feature_ribbon,
-    ribbon_heights,
-    ribbons_clear_of_gaps,
+from spindoctor.sim.render.rings.planetshine import FeatureResponse, planetshine_intensity
+from spindoctor.sim.render.rings.profiles import (
+    FOOTPRINT_HALF_WIDTH_PX,
+    feature_boundaries,
+    feature_breakpoint_radii,
+    feature_sloped_band,
+    feature_tau,
 )
 from spindoctor.sim.render.rings.shadows import (
     RingPlanet,
+    RingShadowCaster,
+    RingSun,
+    RingTauField,
+    planet_shadow_lit_fraction,
     ring_frame,
-    ring_sun,
-    sun_direction,
+    ring_lit_share,
 )
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
+    RingMoonlet,
     RingSystem,
 )
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
+    ring_los_depth,
+    ring_plane_from_sky,
+    ring_radial_scale,
+    ring_view_cosine,
 )
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
-__all__ = ['render_ring_system']
+__all__ = [
+    'RingSystemMaps',
+    'plane_depth_km',
+    'render_plane',
+]
 
 
-def render_ring_system(
-    shape: tuple[int, int],
-    ring_system: RingSystem,
-    *,
-    center_v: float,
-    center_u: float,
-    projection: RingProjection,
-    illumination_angle_deg: float = 0.0,
-    phase_angle_deg: float = 0.0,
-    planet: RingPlanet | None = None,
-    km_per_pixel: float = 1.0,
-    time: float = 0.0,
-    epoch: float = 0.0,
-    grid: RenderGrid,
-    spokes_seed: int = 0,
-) -> RingSystemMaps:
-    """Render a ring system's per-pixel intensity/transmission/depth maps.
-
-    The caller resolves the sky placement (planted offset, spacecraft-
-    ephemeris parallax, camera roll -- a roll rotates the projected pattern,
-    which is exactly the node angle plus the roll angle) and passes the final
-    center and the view, in render pixels; orbit radii and widths are detector-pixel
-    scene values converted to render pixels here, through the grid.
+@dataclass(frozen=True)
+class RingSystemMaps:
+    """Per-pixel maps of a rendered ring system on the render grid.
 
     Parameters:
-        shape: The shape of the planes drawn into, the render grid's frame plus any
-            margin.
-        ring_system: The scene's typed ``ring_system`` block.
-        center_v: Ring-system center v on the render grid (offset applied).
-        center_u: Ring-system center u on the render grid (offset applied).
-        projection: The view on the render grid, its opening angle the geometry's
-            and its node angle including the camera roll.
-        illumination_angle_deg: The image-plane direction of the scene's sunlight,
-            in degrees, with the camera roll applied, as it is to a body's.
-        phase_angle_deg: The scene Sun's phase angle, in degrees.
-        planet: The planet the rings circle, in render-grid units, or None.
-        km_per_pixel: The ring plane's scale, in km per ring-plane pixel: the system's
-            range times the frame's angular pixel scale, or 1 for a system without a range.
-        time: Scene time in TDB seconds (mode-1 pericenter precession).
-        epoch: Ring epoch in TDB seconds.
-        grid: The render grid.  Radii and widths convert to render pixels through
-            it, and the depth map converts back through it, so ``depth_km`` is the
-            same on every grid.  A pixel footprint is one
-            render-grid pixel, so the box downsample to the detector
-            integrates each boundary over exactly one detector pixel.
-        spokes_seed: Seed for the azimuthal spoke field's realization
-            (derived by the caller from the scene seed via the
-            'scene_radiance/ring_system/spokes' stream).
-
-    Returns:
-        The rendered :class:`RingSystemMaps`.
-
-    Raises:
-        ValueError: If a feature holds a clump or kink population.  The caller
-            passes the system returned by
-            :func:`~spindoctor.sim.scene.truth_ring.drawn_ring_system`, whose populations
-            are drawn into entries.
+        intensity: Emitted ring brightness ``I`` per pixel (normalized signal
+            units).
+        transmission: The fraction of background light (bodies behind the
+            ring, stars, sky) that passes through each pixel: ``exp(-tau/mu)``,
+            averaged over the pieces of a pixel that a feature boundary cuts.
+        mask: Pixels where the system carries any optical depth.
+        depth_km: Observer distance ``range_km - dlos_km`` per pixel, or None
+            when the scene gives the system no ``range_km`` (the system then
+            has no depth relation to bodies; overlap is a scene error).
+        shadow_caster: What the planet's renderer needs to cast the rings' shadow
+            on it, or None unless the system has a planet and features and the Sun
+            stands off the ring plane.
     """
-    for index, feature in enumerate(ring_system.features or ()):
-        structure = feature.structure
-        if structure is not None and (
-            structure.clump_population is not None or structure.kink_population is not None
-        ):
-            raise ValueError(
-                f'features[{index}] holds a clump or kink population, which the renderer cannot '
-                'draw; call drawn_ring_system first and render the ring system it returns'
-            )
-    frame = ring_frame(projection)
-    sun = ring_sun(
-        sun_direction(
-            illumination_angle_deg=illumination_angle_deg, phase_angle_deg=phase_angle_deg
-        ),
-        frame,
-    )
-    shadow_caster = ring_shadow_caster(
-        ring_system,
-        planet=planet,
-        km_per_pixel=km_per_pixel,
-        frame=frame,
-        projection=projection,
-        sun=sun,
-        grid=grid,
-        epoch=epoch,
-        time=time,
-    )
-    inclinations = ring_thickness_inclinations(
-        ring_system, km_per_pixel=km_per_pixel, epoch=epoch, time=time
-    )
-    all_features = ring_system.features or ()
-    all_moonlets = list(ring_system.moonlets or ())
-    ribbons = ribbons_clear_of_gaps(
-        ribbon_heights(ring_system, inclinations.features),
-        ring_system,
-        grid=grid,
-        km_per_pixel=km_per_pixel,
-    )
-    # A gap takes its optical depth from the material it crosses, whatever plane that is
-    # drawn in, so every plane receives the gaps of the others.  Planes of a system that
-    # has several share each gap's depth (see plane_depth_shares).
-    gaps = tuple(i for i, f in enumerate(all_features) if f.kind == 'gap' and i not in ribbons)
-    planes: list[RingSystemMaps] = []
-    groups = plane_groups(
-        inclinations,
-        has_moonlets=bool(all_moonlets),
-        view_sine=abs(math.sin(math.radians(projection.opening_deg_obs))),
-        sun_sine=sun.mu0,
-    )
-    shares = _gap_depth_shares(
-        groups,
-        all_features,
-        skip=set(ribbons),
-        has_gaps=bool(gaps),
-        grid=grid,
-        km_per_pixel=km_per_pixel,
-        projection=projection,
-        epoch=epoch,
-        time=time,
-    )
-    for group, share in zip(groups, shares, strict=True):
-        own = tuple(i for i in group.feature_indices if i not in ribbons)
-        indices = own + tuple(i for i in gaps if i not in own)
-        planes.append(
-            render_plane(
-                shape,
-                ring_system,
-                features=[all_features[i] for i in indices],
-                feature_indices=indices,
-                moonlets=all_moonlets,
-                draws_moonlets=group.draws_moonlets,
-                inclination=group.inclination,
-                center_v=center_v,
-                center_u=center_u,
-                projection=projection,
-                sun=sun,
-                phase_angle_deg=phase_angle_deg,
-                planet=planet,
-                km_per_pixel=km_per_pixel,
-                time=time,
-                epoch=epoch,
-                grid=grid,
-                spokes_seed=spokes_seed,
-                depth_share=share,
-            )
-        )
-    for index, height_km in ribbons.items():
-        ribbon = feature_ribbon(
-            all_features[index],
-            height_km=height_km,
-            inclination=inclinations.features[index],
-            shape=shape,
-            ring_system=ring_system,
-            center_v=center_v,
-            center_u=center_u,
-            projection=projection,
-            mu0=sun.mu0,
-            phase_angle=math.radians(phase_angle_deg),
-            grid=grid,
-            km_per_pixel=km_per_pixel,
-            epoch=epoch,
-            time=time,
-        )
-        if ribbon is not None:
-            planes.append(
-                RingSystemMaps(
-                    intensity=ribbon.intensity,
-                    transmission=ribbon.transmission,
-                    mask=ribbon.mask,
-                    depth_km=(
-                        None
-                        if ring_system.range_km is None
-                        else _plane_depth_km(
-                            shape,
-                            center_v=center_v,
-                            center_u=center_u,
-                            projection=_floored_projection(
-                                projection, inclinations.features[index]
-                            ),
-                            grid=grid,
-                            km_per_pixel=km_per_pixel,
-                            range_km=float(ring_system.range_km),
-                        )
-                    ),
-                )
-            )
-    merged = _merge_planes(planes)
-    return replace(merged, shadow_caster=shadow_caster)
+
+    intensity: NDArrayFloatType
+    transmission: NDArrayFloatType
+    mask: NDArrayBoolType
+    depth_km: NDArrayFloatType | None
+    shadow_caster: RingShadowCaster | None = None
 
 
-def _gap_depth_shares(
-    groups: list[PlaneGroup],
-    features: Sequence[RingFeatureEntry],
+# The albedo, the Henyey-Greenstein asymmetry, and the dusty flag that set a feature's phase law.
+_ResponseKey = tuple[float, float | None, bool]
+
+
+def _depth_from_xy(
+    xy: tuple[NDArrayFloatType, NDArrayFloatType],
     *,
-    skip: set[int],
-    has_gaps: bool,
+    projection: RingProjection,
     grid: RenderGrid,
     km_per_pixel: float,
-    projection: RingProjection,
-    epoch: float,
-    time: float,
-) -> list[Callable[..., NDArrayFloatType] | None]:
-    """The share of a gap's depth that each plane gives up.
+    range_km: float,
+) -> NDArrayFloatType:
+    """The depth of the ring plane at the in-plane coordinates of each pixel, in km.
+
+    The line-of-sight offset is positive toward the observer on the render grid.  The grid
+    returns it to detector pixels before the km scale.
 
     Parameters:
-        groups: The planes of the system.
-        features: The system's features.
-        skip: The positions of the features that are drawn as ribbons.
-        has_gaps: Whether any gap is drawn in a plane.
+        xy: The in-plane x and y coordinates of each pixel.
+        projection: The view the plane is drawn in.
         grid: The render grid.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
-        projection: The view on the render grid.
-        epoch: Ring epoch in TDB seconds.
-        time: Scene time in TDB seconds.
+        range_km: The range of the ring system's center.
 
     Returns:
-        One function for each plane (see :func:`plane_depth_shares`), or None for each plane
-        of a system that has one plane or no gap, where a plane gives up the whole depth.
+        The depth of each pixel.
     """
-    if len(groups) < 2 or not has_gaps:
-        return [None] * len(groups)
-    carriers: list[list[PlacedFeature]] = []
-    for group in groups:
-        height_to_radius, height_per_radius = _floored_projection(
-            projection, group.inclination
-        ).height_shift()
-        carriers.append(
-            [
-                place_feature(
-                    features[i],
-                    grid=grid,
-                    km_per_pixel=km_per_pixel,
-                    height_to_radius=height_to_radius,
-                    height_per_radius=height_per_radius,
-                    margin=0.0,
-                )
-                for i in group.feature_indices
-                if i not in skip and features[i].kind != 'gap'
-            ]
-        )
-    return list(plane_depth_shares(carriers, epoch=epoch, time=time))
+    dlos_km = grid.to_detector(ring_los_depth(xy[0], xy[1], projection=projection)) * km_per_pixel
+    result: NDArrayFloatType = range_km - dlos_km
+    return result
 
 
-def _merge_planes(planes: list[RingSystemMaps]) -> RingSystemMaps:
-    """Composite the maps of ring planes drawn at different elevations.
-
-    The planes cover the same pixels where their lines of different width overlap.  The
-    transmissions multiply.  The intensity is the opacity-weighted mean emission of all the
-    planes times the opacity of the whole, ``sum(I) / sum(o) * (1 - prod(T))`` with
-    ``o = 1 - T``.  It is the sum where only one plane covers a pixel and never exceeds
-    the sum where several do.  The depth at each pixel is that of the most opaque plane.
-
-    Parameters:
-        planes: The maps of every plane, at least one.
-
-    Returns:
-        The merged maps, without a shadow caster.
-    """
-    transmission = np.ones_like(planes[0].transmission)
-    intensity = np.zeros_like(planes[0].intensity)
-    opacity_sum = np.zeros_like(transmission)
-    mask = np.zeros_like(planes[0].mask)
-    depth_km: NDArrayFloatType | None = None
-    winner = np.ones_like(transmission)
-    for plane in planes:
-        transmission = transmission * plane.transmission
-        intensity = intensity + plane.intensity
-        opacity_sum += 1.0 - plane.transmission
-        mask = mask | plane.mask
-        if plane.depth_km is None:
-            continue
-        if depth_km is None:
-            depth_km = plane.depth_km.copy()
-            winner = plane.transmission.copy()
-            continue
-        more_opaque = plane.transmission < winner
-        depth_km = np.where(more_opaque, plane.depth_km, depth_km)
-        winner = np.where(more_opaque, plane.transmission, winner)
-    covered = opacity_sum > 0.0
-    total = intensity.copy()
-    np.divide(total * (1.0 - transmission), opacity_sum, out=intensity, where=covered)
-    return RingSystemMaps(
-        intensity=intensity, transmission=transmission, mask=mask, depth_km=depth_km
-    )
-
-
-def _floored_projection(projection: RingProjection, inclination: float) -> RingProjection:
-    """The view with its opening angle raised to the least elevation of a plane.
-
-    Parameters:
-        projection: The view on the render grid.
-        inclination: The sine of the least elevation the plane is drawn at.
-
-    Returns:
-        The view itself where its opening angle is at least the elevation.  Where it is
-        less, the view at the elevation with the sign of the opening angle.
-    """
-    b_obs = projection.opening_deg_obs
-    if abs(math.sin(math.radians(b_obs))) >= inclination:
-        return projection
-    return replace(
-        projection, opening_deg_obs=math.copysign(math.degrees(math.asin(inclination)), b_obs)
-    )
-
-
-def _plane_depth_km(
+def plane_depth_km(
     shape: tuple[int, int],
     *,
     center_v: float,
@@ -483,10 +271,690 @@ def _plane_depth_km(
     Returns:
         The depth of each pixel.
     """
-    _r, _lam, _scale, xy = ring_plane_grid(
+    _r, _lam, _scale, xy = _ring_plane_grid(
         shape, center_v=center_v, center_u=center_u, projection=projection, with_xy=True
     )
     assert xy is not None
-    return depth_from_xy(
+    return _depth_from_xy(
         xy, projection=projection, grid=grid, km_per_pixel=km_per_pixel, range_km=range_km
     )
+
+
+def render_plane(
+    shape: tuple[int, int],
+    ring_system: RingSystem,
+    *,
+    features: list[RingFeatureEntry],
+    feature_indices: tuple[int, ...],
+    moonlets: list[RingMoonlet],
+    draws_moonlets: bool,
+    inclination: float,
+    center_v: float,
+    center_u: float,
+    projection: RingProjection,
+    sun: RingSun,
+    phase_angle_deg: float,
+    planet: RingPlanet | None,
+    km_per_pixel: float,
+    time: float,
+    epoch: float,
+    grid: RenderGrid,
+    spokes_seed: int,
+    depth_share: Callable[..., NDArrayFloatType] | None = None,
+) -> RingSystemMaps:
+    """Render the features and moonlets that share one plane inclination.
+
+    Parameters:
+        shape: The shape of the planes drawn into.
+        ring_system: The scene's typed ``ring_system`` block, for its geometry, range,
+            scale, and azimuthal structure.
+        features: The plane's features.
+        feature_indices: The position of each feature in the system's list.  It seeds the
+            feature's spoke field.
+        moonlets: The system's moonlets.  Each one's propeller changes the optical depth of
+            every plane it reaches.
+        draws_moonlets: Whether the plane draws the moonlets' discs.
+        inclination: The sine of the least elevation the plane is drawn at.
+        center_v: Ring-system center v on the render grid.
+        center_u: Ring-system center u on the render grid.
+        projection: The view on the render grid.
+        sun: The Sun's direction in the ring frame.
+        phase_angle_deg: The scene Sun's phase angle, in degrees.
+        planet: The planet the rings circle, or None.
+        km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
+        time: Scene time in TDB seconds.
+        epoch: Ring epoch in TDB seconds.
+        grid: The render grid.
+        spokes_seed: Seed for the azimuthal spoke field's realization.
+        depth_share: The fraction of a gap's optical depth that this plane gives up at
+            ring-plane radii and longitudes, or None to give up all of it.  A system of
+            several planes passes one so that a gap's depth comes off the material of the
+            planes once between them.
+
+    Returns:
+        The plane's maps, without a shadow caster.
+    """
+    size_u = shape[1]
+    geometry = ring_system.geometry
+    b_obs = float(geometry.opening_deg_obs)
+    zero_maps = RingSystemMaps(
+        intensity=np.zeros(shape, dtype=np.float64),
+        transmission=np.ones(shape, dtype=np.float64),
+        mask=np.zeros(shape, dtype=np.bool_),
+        depth_km=None,
+    )
+    if not features and not (moonlets and draws_moonlets):
+        return zero_maps
+
+    # The vertical thickness keeps the plane from being thinner than a line: its
+    # inclination is the least elevation, of the observer and of the Sun, the plane is
+    # drawn at (see ring_thickness_inclinations).
+    edge_on = b_obs == 0.0
+    if abs(math.sin(math.radians(b_obs))) < inclination:
+        b_obs = math.copysign(math.degrees(math.asin(inclination)), b_obs)
+        projection = replace(projection, opening_deg_obs=b_obs)
+    # A plane of thickness 0 seen exactly edge-on is a curve of zero width and is invisible.
+    # Its rings shadow their planet.
+    if b_obs == 0.0:
+        return zero_maps
+    mu = abs(math.sin(math.radians(b_obs)))
+    # With no thickness and the Sun in the plane, mu0 is 0 and the rings emit nothing.
+    mu0 = max(sun.mu0, inclination)
+    # A plane seen or lit exactly edge-on shows its lit rim, so it takes the lit form.
+    lit = (b_obs > 0.0) == (sun.z > 0.0)
+    if inclination > 0.0:
+        lit = lit or edge_on or sun.z == 0.0
+    phase_angle = math.radians(phase_angle_deg)
+
+    range_km = ring_system.range_km
+    r, lam, radial_scale, xy = _ring_plane_grid(
+        shape,
+        center_v=center_v,
+        center_u=center_u,
+        projection=projection,
+        with_xy=range_km is not None or projection.perspective,
+    )
+    reach = RadialReach.of(r)
+    # The viewing cosine the slant path through the ring reads: one value
+    # orthographically, and each pixel's own in perspective, where every line of sight
+    # crosses the plane at its own angle.
+    view_mu: float | NDArrayFloatType = mu
+    if projection.perspective:
+        assert xy is not None
+        view_mu = ring_view_cosine(xy[0], xy[1], projection=projection)
+
+    # Compose the radial tau profile at each pixel center: emitting kinds add
+    # their tau, gaps subtract (tau suppression), a wave's negative lobes
+    # subtract, and the sum clips at zero.  The emission's A/4 * P factor is
+    # the tau-weighted mean over the positive contributions, so a single
+    # feature reproduces its closed form exactly.  Each feature is evaluated
+    # only inside its radial annulus (see the module docstring): outside it
+    # every contribution is exactly 0.0, so the bounding is a pure
+    # optimization.  The same pass collects every boundary that falls inside a
+    # pixel footprint and every pixel that a ramp's band overlaps; those pixels
+    # are integrated across their footprints afterwards.
+    #
+    # A footprint reaches FOOTPRINT_HALF_WIDTH_PX * radial_scale ring-plane
+    # units from its pixel center.  Orthographically radial_scale <= 1/|sin B|
+    # everywhere; in perspective the bound is the largest scale on the grid.  This
+    # margin, twice the strict bound for safety, keeps the bounding exact.
+    if projection.perspective:
+        footprint_margin = 2.0 * FOOTPRINT_HALF_WIDTH_PX * float(np.max(radial_scale))
+    else:
+        footprint_margin = 2.0 * FOOTPRINT_HALF_WIDTH_PX / mu
+    tau_map = np.zeros(shape, dtype=np.float64)
+    ap_weighted = np.zeros(shape, dtype=np.float64)
+    ap_weight = np.zeros(shape, dtype=np.float64)
+    albedo_weighted = np.zeros(shape, dtype=np.float64)
+    # The tau weight of each distinct albedo and phase law, for the planet's light.
+    responses: (
+        dict[_ResponseKey, tuple[RingFeatureEntry, NDArrayFloatType, NDArrayFloatType]] | None
+    ) = {} if planet is not None and planet.albedo > 0.0 else None
+    placed: list[PlacedFeature] = []
+    slopes: SlopeMap | None = None
+    # An inclination mode's height shows as a radial shift in the plane the pixels are
+    # mapped to: height * cot(B) * sin(lam) orthographically, plus a term in the radius
+    # in perspective (RingProjection.height_shift).  The image side draws it; the
+    # navigator side predicts without it, as the production ring model does.
+    height_to_radius, height_per_radius = projection.height_shift()
+
+    # Every boundary that a pixel's square can reach: the pixel, the boundary's offset
+    # from its center in footprints, and whether the view allows it a footprint.  The
+    # straight footprint reaches only the boundaries within half a footprint, but a
+    # pixel whose radius curves across its square reaches others, which is known once
+    # every boundary has been seen.
+    reached_pixels: list[NDArrayIntType] = []
+    reached_offsets: list[NDArrayFloatType] = []
+    reached_allowed: list[NDArrayBoolType] = []
+    reached_widths: list[NDArrayFloatType] = []
+    for index, feature in zip(feature_indices, features, strict=True):
+        item = place_feature(
+            feature,
+            grid=grid,
+            km_per_pixel=km_per_pixel,
+            height_to_radius=height_to_radius,
+            height_per_radius=height_per_radius,
+            margin=footprint_margin,
+            spokes_seed=feature_spokes_seed(spokes_seed, index) if _draws_spokes(feature) else 0,
+        )
+        if depth_share is not None and item.layout.subtracts:
+            item = replace(item, depth_share=depth_share)
+        layout, orbit, outer_orbit, lo, hi = (
+            item.layout,
+            item.orbit,
+            item.outer_orbit,
+            item.lo,
+            item.hi,
+        )
+        placed.append(item)
+        slices = reach.box(hi)
+        if slices is None:
+            continue
+        box_v, sub_u = slices
+        # The box is evaluated a strip of rows at a time, which keeps each strip's
+        # temporaries small (see _GRID_STRIP_ROWS).  Every pixel is evaluated on its
+        # own, so the maps and the set of boundary crossings are the same as from one
+        # pass over the box; the crossings are sorted by pixel and offset before use.
+        for strip_start in range(box_v.start, box_v.stop, _GRID_STRIP_ROWS):
+            sub_v = slice(strip_start, min(strip_start + _GRID_STRIP_ROWS, box_v.stop))
+            r_sub = r[sub_v, sub_u]
+            sel = (r_sub >= lo) & (r_sub <= hi)
+            if projection.perspective:
+                # A pixel above the horizon sees past the ring plane; its radius is
+                # infinite, which an outward edge's unbounded band would take in.
+                sel &= np.isfinite(r_sub)
+            else:
+                # The footprint margin lets a pixel whose center lies beyond the feature
+                # take part, since its footprint may reach in.  Along a nearly edge-on
+                # plane the margin is far wider than the plane, and the footprint reaches
+                # the feature only if the pixel itself lies within the feature's radius.
+                floor = pixel_floor_radius(sub_v, sub_u, center_v, center_u)
+                sel &= floor <= hi - footprint_margin
+            if not bool(np.any(sel)):
+                continue
+            r_sel = r_sub[sel]
+            lam_sel = lam[sub_v, sub_u][sel]
+            bounds = feature_boundaries(
+                orbit, outer_orbit, lam_sel, epoch=epoch, time=time, structure=item.structure
+            )
+            contribution = feature_tau(layout, r_sel, bounds)
+            brightness = None if item.brightness is None else item.brightness(r=r_sel, lam=lam_sel)
+            accumulate_feature(
+                item,
+                contribution,
+                brightness=brightness,
+                tau=tau_map[sub_v, sub_u],
+                ap_weighted=ap_weighted[sub_v, sub_u],
+                ap_weight=ap_weight[sub_v, sub_u],
+                sel=sel,
+                phase_angle=phase_angle,
+                albedo_weighted=albedo_weighted[sub_v, sub_u],
+                depth_share=(
+                    None if item.depth_share is None else item.depth_share(r=r_sel, lam=lam_sel)
+                ),
+            )
+            if responses is not None and not layout.subtracts:
+                weight = np.clip(contribution, 0.0, None)
+                if brightness is not None:
+                    weight *= brightness
+                key = (
+                    float(declared_value(feature, 'albedo')),
+                    feature.phase_g,
+                    bool(declared_value(feature, 'dusty')),
+                )
+                if key not in responses:
+                    responses[key] = (feature, np.zeros(shape), np.zeros(shape))
+                weights = responses[key][1]
+                weights[sub_v, sub_u][sel] += weight
+                # A pixel whose center lies outside every feature but whose footprint
+                # reaches one has no weight of its own.  It takes the shares of the features
+                # that reach it.
+                reach_view = responses[key][2][sub_v, sub_u]
+                reach_view[sel] = np.maximum(reach_view[sel], (contribution <= 0.0) * 1.0)
+            breakpoints = feature_breakpoint_radii(layout, bounds)
+            band = feature_sloped_band(layout, bounds)
+            if not breakpoints and band is None:
+                # A density wave has neither, and it reaches over most of the frame.
+                continue
+            scale_sel = radial_scale[sub_v, sub_u][sel]
+            box = _BoxIndex(sel=sel, sub_v=sub_v, sub_u=sub_u, size_u=size_u)
+            # The width of the feature, which its boundaries' coverage is measured against.
+            if bounds.outer is not None:
+                feature_width = bounds.outer - bounds.inner
+            else:
+                feature_width = np.full(
+                    r_sel.shape, np.inf if layout.width is None else layout.width
+                )
+            for r_break in breakpoints:
+                offset = (r_break - r_sel) / scale_sel
+                near = (offset > -CANDIDATE_REACH_PX) & (r_break - r_sel < footprint_margin)
+                allowed = np.ones(near.shape, dtype=np.bool_)
+                if projection.perspective:
+                    # The scale is the slope of the radius at the pixel center.  Where
+                    # the footprint reaches past the ring center the radius is not
+                    # linear across it, and the slope cannot tell where a boundary
+                    # lies; those pixels lie beside the horizon, far from the rings.  A
+                    # footprint whose half reaches at most the camera's distance or one
+                    # ring-plane pixel is not one of them.
+                    half_reach = FOOTPRINT_HALF_WIDTH_PX * scale_sel
+                    assert projection.distance is not None
+                    allowed = half_reach <= np.maximum(r_sel, max(projection.distance, 1.0))
+                if bool(np.any(near)):
+                    reached_pixels.append(box.flat(near))
+                    reached_offsets.append(offset[near])
+                    reached_allowed.append(allowed[near])
+                    reached_widths.append(feature_width[near])
+            if band is not None:
+                # A ramp's optical depth changes across every pixel its band overlaps,
+                # so each such pixel is integrated along its footprint.
+                if slopes is None:
+                    slopes = SlopeMap.empty(shape)
+                slopes.add(
+                    band,
+                    r=r_sel,
+                    radial_scale=scale_sel,
+                    sel=sel,
+                    sub_v=sub_v,
+                    sub_u=sub_u,
+                    flat_of=box.flat,
+                    margin=footprint_margin,
+                )
+    # A pixel whose radius curves across its square too much for a straight footprint is
+    # integrated over its square, and its footprint reaches the boundaries and ramp
+    # bands the square does.
+    kept = [] if slopes is None else slopes.pending
+    curved = find_curved_pixels(
+        r,
+        radial_scale,
+        _concat_int(reached_pixels + [b.pixels for b in kept]),
+        _concat_float(reached_widths + [b.width for b in kept]),
+        exact_radius=_exact_radius_of(center_v, center_u, projection),
+    )
+    if slopes is not None:
+        slopes.resolve(curved)
+    pixels_reached = _concat_int(reached_pixels)
+    offsets_reached = _concat_float(reached_offsets)
+    span_start, span_end = curved.span(pixels_reached)
+    inside = (offsets_reached > span_start) & (offsets_reached < span_end)
+    inside &= np.concatenate(reached_allowed) if reached_allowed else inside
+    all_crossings = pixels_reached[inside]
+    crossing_offsets = offsets_reached[inside]
+    ring_grid = RingGrid(r=r, lam=lam, radial_scale=radial_scale)
+    split = split_sloped_pixels(
+        slopes,
+        all_crossings,
+        placed,
+        moonlets,
+        grid=ring_grid,
+        unclipped_tau=tau_map,
+        render_grid=grid,
+        curved=curved,
+        epoch=epoch,
+        time=time,
+    )
+    np.clip(tau_map, 0.0, None, out=tau_map)
+
+    # Propeller lobes are local density disturbances, so they modify the
+    # composed tau before the photometry evaluates it.  Like the radial
+    # features, each propeller is evaluated only inside its radial annulus:
+    # beyond the Gaussian-underflow reach both lobes are bitwise 0.0, the
+    # factor is exactly 1.0, and multiplying by it is the identity, so the
+    # bounding changes cost, never values.
+    for moonlet in moonlets:
+        propeller = moonlet.propeller
+        if propeller is None:
+            continue
+        a_m, extent = propeller_radial_reach(moonlet, propeller, grid=grid)
+        slices = reach.box(a_m + extent)
+        if slices is None:
+            continue
+        sub_v, sub_u = slices
+        r_sub = r[sub_v, sub_u]
+        sel = (r_sub >= a_m - extent) & (r_sub <= a_m + extent)
+        if not bool(np.any(sel)):
+            continue
+        factor = propeller_tau_factor(
+            moonlet, propeller, r=r_sub[sel], lam=lam[sub_v, sub_u][sel], grid=grid
+        )
+        tau_view = tau_map[sub_v, sub_u]
+        tau_view[sel] = tau_view[sel] * factor
+
+    # The grid-sized maps below are built in place: a fresh grid-sized temporary costs
+    # more than the arithmetic in it.  Each step is the IEEE operation of the plain
+    # expression, so the maps are unchanged to the last bit.
+    emitting = ap_weight > 0.0
+    ap_map = ap_weighted
+    np.divide(ap_map, ap_weight, out=ap_map, where=emitting)
+    np.copyto(ap_map, 0.0, where=~emitting)
+    photometry = RingPhotometry(
+        mu=view_mu, mu0=mu0, lit=lit, phase_angle=phase_angle, reference_mu=mu
+    )
+    albedo_map = albedo_weighted
+    np.divide(albedo_map, ap_weight, out=albedo_map, where=emitting)
+    intensity = ring_reflection_factor(tau_map, view_mu, mu0, lit=lit)
+    intensity *= ap_map
+    # Light that scattered more than once is sunlight.  The planet's shadow takes it away with
+    # the single scattering.
+    intensity += ring_multiple_scattering(tau_map, albedo_map, photometry.multiple_mu, mu0, lit=lit)
+    transmission: NDArrayFloatType = np.negative(tau_map)
+    transmission /= view_mu
+    np.exp(transmission, out=transmission)
+    mask: NDArrayBoolType = tau_map > 0.0
+
+    # Pixels that a boundary cuts are integrated across it: the emission and
+    # transmission of each piece of the footprint, each at its own full tau,
+    # averaged by length.  Mixing tau instead would brighten the pixel,
+    # because the emission levels off as tau grows (#891).  A pixel that a
+    # ramp's band overlaps is integrated in closed form along its footprint:
+    # directly here when nothing cuts or curves it, and by cells otherwise.
+    if split.linear.pixels.size:
+        pixels = split.linear.pixels
+        emission, linear_transmission, linear_mask = integrate_linear_pixels(
+            split.linear, ap_map.flat[pixels], albedo_map.flat[pixels], photometry=photometry
+        )
+        intensity.flat[pixels] = emission
+        transmission.flat[pixels] = linear_transmission
+        mask.flat[pixels] = linear_mask
+    if all_crossings.size or split.cell_pixels.size:
+        pixels, pixel_emission, pixel_transmission, pixel_mask = integrate_footprints(
+            all_crossings,
+            crossing_offsets,
+            split.cell_pixels,
+            split.curved_pixels,
+            split.curved_cells,
+            placed=placed,
+            moonlets=moonlets,
+            grid=ring_grid,
+            photometry=photometry,
+            render_grid=grid,
+            squares=curved,
+            epoch=epoch,
+            time=time,
+        )
+        intensity.flat[pixels] = pixel_emission
+        transmission.flat[pixels] = pixel_transmission
+        mask.flat[pixels] = pixel_mask
+
+    # The light that the planet reflects onto the rings.  The planet's shadow does not
+    # take it away.
+    planetshine: NDArrayFloatType | None = None
+    if planet is not None and planet.albedo > 0.0:
+        planetshine = planetshine_intensity(
+            tau_map,
+            transmission,
+            r=r,
+            lam=lam,
+            mu=view_mu,
+            inclination=inclination,
+            sun=sun,
+            frame=ring_frame(projection),
+            planet=planet,
+            responses=_response_shares(list((responses or {}).values()), ap_weight, emitting),
+            observer_elevation_sign=math.copysign(1.0, b_obs),
+        )
+
+    # Azimuthal structure (modulation, seeded spokes)
+    # is albedo/illumination structure: it scales the emitted intensity and
+    # leaves the optical depth -- and so the transmission -- untouched.
+    azimuthal = ring_system.azimuthal
+    if azimuthal is not None:
+        azimuthal_factor = azimuthal_intensity_factor(
+            azimuthal, r=r, lam=lam, grid=grid, spokes_seed=spokes_seed
+        )
+        intensity *= azimuthal_factor
+        if planetshine is not None:
+            planetshine *= azimuthal_factor
+
+    # Moonlet discs: opaque point-like bodies at the ring's depth.  Each
+    # disc replaces the ring emission with its own, extinguishes the
+    # background through the transmission screen, and joins the composited
+    # mask so a moonlet sitting in an empty gap still composites.  The
+    # coverage is exactly 0.0 beyond half a render-grid pixel outside
+    # the disc, so each disc is evaluated only inside its sky bounding box
+    # (outside it the compositing forms are the identity); the bounding
+    # changes cost, never values.
+    moonlet_light = np.zeros(shape, dtype=np.float64) if moonlets and draws_moonlets else None
+    for moonlet in moonlets if draws_moonlets else []:
+        disc = moonlet_disc_coverage(
+            moonlet,
+            shape,
+            center_v=center_v,
+            center_u=center_u,
+            projection=projection,
+            grid=grid,
+        )
+        if disc is None:
+            continue
+        (sub_v, sub_u), coverage = disc
+        amplitude = float(moonlet.amplitude)
+        assert moonlet_light is not None
+        intensity[sub_v, sub_u] *= 1.0 - coverage
+        moonlet_light[sub_v, sub_u] = (
+            moonlet_light[sub_v, sub_u] * (1.0 - coverage) + amplitude * coverage
+        )
+        transmission[sub_v, sub_u] = transmission[sub_v, sub_u] * (1.0 - coverage)
+        mask[sub_v, sub_u] |= coverage > 0.0
+        if planetshine is not None:
+            planetshine[sub_v, sub_u] *= 1.0 - coverage
+
+    # The planet's shadow takes the sunlight from the rings and the moonlets in it,
+    # and leaves their optical depth, and so the transmission, as it is.  The ring's light
+    # is weighed by the ring material where the shadow's edge cuts a pixel.  A moonlet's
+    # light takes the pixel's lit fraction, since the ring's material is not the moonlet.
+    if planet is not None:
+        lit_fraction = planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet.shape)
+        intensity *= ring_lit_share(
+            lit_fraction,
+            intensity > 0.0,
+            field=RingTauField(tuple(placed), tuple(moonlets), grid, epoch, time),
+            center_v=center_v,
+            center_u=center_u,
+            projection=projection,
+            sun=sun,
+            planet=planet.shape,
+            mu=view_mu,
+            mu0=mu0,
+            face_lit=lit,
+        )
+        if moonlet_light is not None:
+            moonlet_light *= lit_fraction
+    if moonlet_light is not None:
+        intensity += moonlet_light
+    if planetshine is not None:
+        intensity += planetshine
+
+    depth_km: NDArrayFloatType | None = None
+    if range_km is not None:
+        assert xy is not None
+        depth_km = _depth_from_xy(
+            xy,
+            projection=projection,
+            grid=grid,
+            km_per_pixel=km_per_pixel,
+            range_km=float(range_km),
+        )
+
+    return RingSystemMaps(
+        intensity=intensity,
+        transmission=transmission,
+        mask=mask,
+        depth_km=depth_km,
+    )
+
+
+def _response_shares(
+    parts: list[tuple[RingFeatureEntry, NDArrayFloatType, NDArrayFloatType]],
+    ap_weight: NDArrayFloatType,
+    emitting: NDArrayBoolType,
+) -> list[FeatureResponse]:
+    """Each part's share of a pixel's emission, for the planet's light.
+
+    Parameters:
+        parts: For each distinct albedo and phase law, a feature that has it, the sum of
+            the weights of the features that have it, and a map that is 1 where the
+            pixel lies beside one of them.
+        ap_weight: The sum of the weights of every feature at each pixel.
+        emitting: The pixels where that sum is positive.
+
+    Returns:
+        One response for each part.  Where a pixel has no weight of its own, its shares are
+        those of the parts that lie beside it.
+    """
+    beside = sum((reach for _f, _w, reach in parts), np.zeros_like(ap_weight))
+    shares = []
+    for feature, weights, reach in parts:
+        share = np.divide(weights, ap_weight, where=emitting, out=weights)
+        edge = ~emitting & (beside > 0.0)
+        share[edge] = reach[edge] / beside[edge]
+        shares.append(FeatureResponse(feature, share))
+    return shares
+
+
+def _draws_spokes(feature: RingFeatureEntry) -> bool:
+    """Whether a feature's structure has a spoke field, drawn from a seed."""
+    structure = feature.structure
+    return (
+        structure is not None
+        and structure.azimuthal is not None
+        and (structure.azimuthal.spokes is not None)
+    )
+
+
+# Grid rows mapped to the ring plane at a time.  A strip's temporaries stay a few
+# megabytes on a 4,000-pixel-wide render grid, where whole-grid temporaries
+# would each cost a fresh allocation larger than its arithmetic.
+_GRID_STRIP_ROWS = 256
+
+
+def _exact_radius_of(
+    center_v: float, center_u: float, projection: RingProjection
+) -> Callable[[NDArrayFloatType, NDArrayFloatType], NDArrayFloatType] | None:
+    """The true ring-plane radius at grid positions, for a view that needs it.
+
+    Parameters:
+        center_v: Ring-system center v on the render grid.
+        center_u: Ring-system center u on the render grid.
+        projection: The view on the render grid.
+
+    Returns:
+        A function from ``(v, u)`` positions in pixel-center indices to the radius there
+        through the shared inverse projection, for a perspective view; None for an
+        orthographic one, whose neighbor model is exact.
+    """
+    if not projection.perspective:
+        return None
+
+    def radius_at(v: NDArrayFloatType, u: NDArrayFloatType) -> NDArrayFloatType:
+        r, _lam, _x, _y = ring_plane_from_sky(
+            v + PIXEL_CENTER_TO_CORNER_PX - center_v,
+            u + PIXEL_CENTER_TO_CORNER_PX - center_u,
+            projection=projection,
+        )
+        return r
+
+    return radius_at
+
+
+def _ring_plane_grid(
+    shape: tuple[int, int],
+    *,
+    center_v: float,
+    center_u: float,
+    projection: RingProjection,
+    with_xy: bool,
+) -> tuple[
+    NDArrayFloatType,
+    NDArrayFloatType,
+    NDArrayFloatType,
+    tuple[NDArrayFloatType, NDArrayFloatType] | None,
+]:
+    """Map every render-grid pixel center to the ring plane.
+
+    Pixel centers relative to the projected ring center are mapped back to the ring
+    plane through the shared inverse projection.  The grid starts as array rows and
+    columns and the projection works in the geometry layer's pixel corner
+    coordinates, where the scene states its center, so the half pixel goes on here.
+    The grid is mapped a strip of rows at a time; each pixel is computed on its own,
+    so the strips give the same bits as one pass over the whole grid.
+
+    Parameters:
+        shape: The render-grid shape.
+        center_v: Ring-system center v on the render grid.
+        center_u: Ring-system center u on the render grid.
+        projection: The view on the render grid.
+        with_xy: Whether to return the in-plane x and y coordinates, which the
+            line-of-sight depth reads.
+
+    Returns:
+        The ring-plane radius, the longitude, the radial scale (the ring-plane
+        radial distance per image pixel: dividing by it converts a radial distance to
+        image pixels, so a pixel footprint spans one render-grid pixel whatever the
+        foreshortening direction), and the x and y coordinates or None, each per
+        pixel.
+    """
+    size_v, size_u = shape
+    v_coords = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX
+    u_coords = np.arange(size_u, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX
+    # A column and a row, which the projection broadcasts to the strip.
+    dv = (v_coords - center_v)[:, np.newaxis]
+    du = (u_coords - center_u)[np.newaxis, :]
+    r = np.empty(shape, dtype=np.float64)
+    lam = np.empty(shape, dtype=np.float64)
+    radial_scale = np.empty(shape, dtype=np.float64)
+    xy = (np.empty(shape, dtype=np.float64), np.empty(shape, dtype=np.float64)) if with_xy else None
+    for start in range(0, size_v, _GRID_STRIP_ROWS):
+        rows = slice(start, min(start + _GRID_STRIP_ROWS, size_v))
+        r_rows, lam_rows, x_rows, y_rows = ring_plane_from_sky(dv[rows], du, projection=projection)
+        r[rows] = r_rows
+        lam[rows] = lam_rows
+        radial_scale[rows] = ring_radial_scale(r_rows, x_rows, y_rows, projection=projection)
+        if xy is not None:
+            xy[0][rows] = x_rows
+            xy[1][rows] = y_rows
+    return r, lam, radial_scale, xy
+
+
+@dataclass
+class _BoxIndex:
+    """Converts selections inside one feature's bounding box to flat grid indices.
+
+    Parameters:
+        sel: The feature's selected pixels within its box.
+        sub_v: The box's row slice.
+        sub_u: The box's column slice.
+        size_u: The render grid's width.
+    """
+
+    sel: NDArrayBoolType
+    sub_v: slice
+    sub_u: slice
+    size_u: int
+    _selected: NDArrayIntType | None = None
+
+    def flat(self, mask: NDArrayBoolType) -> NDArrayIntType:
+        """Return the flat grid index of each selected pixel where ``mask`` is True.
+
+        Parameters:
+            mask: One entry per selected pixel, in selection order.
+
+        Returns:
+            The flat indices into the render grid.
+        """
+        if self._selected is None:
+            self._selected = np.flatnonzero(self.sel)
+        local = self._selected[mask]
+        box_width = self.sub_u.stop - self.sub_u.start
+        rows = self.sub_v.start + local // box_width
+        cols = self.sub_u.start + local % box_width
+        flat: NDArrayIntType = rows * self.size_u + cols
+        return flat
+
+
+def _concat_int(parts: list[NDArrayIntType]) -> NDArrayIntType:
+    """Concatenate index arrays, or return an empty one."""
+    return np.concatenate(parts) if parts else np.zeros(0, dtype=np.int64)
+
+
+def _concat_float(parts: list[NDArrayFloatType]) -> NDArrayFloatType:
+    """Concatenate float arrays, or return an empty one."""
+    return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float64)
