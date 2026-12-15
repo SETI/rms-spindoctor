@@ -90,7 +90,19 @@ from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
 
-__all__ = ['compose_scene_radiance', 'sky_star_faint_cutoff_mag']
+__all__ = [
+    'LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO',
+    'compose_scene_radiance',
+    'sky_star_faint_cutoff_mag',
+]
+
+# A Lambert sphere has I/F = A * cos(incidence).  At zero phase the view cosine equals the
+# incidence cosine mu.  The projected area of the disc is 2 pi R^2 mu dmu.  The disc's
+# flux relative to a flat white disc is 2 A times the integral of mu^2 dmu from 0 to 1,
+# which is 2 A / 3.  The geometric albedo is therefore p = 2 A / 3 (Tatum and Fairbairn,
+# Planetary Photometry, Chapter 2).  The coefficient A of a planet with geometric
+# albedo p is 3 p / 2.
+LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO = 1.5
 
 
 @dataclass(frozen=True)
@@ -476,6 +488,11 @@ def _place_ring_system(
 def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
     """Return the ring system's planet, in render-grid units.
 
+    The scene planets follow the lunar-Lambert law, whose normal albedo is the geometric
+    albedo.  The planet's light on the rings follows a Lambert sphere, whose geometric
+    albedo is two thirds of its Lambert coefficient.  The planet's coefficient is therefore
+    :data:`LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO` times the body's normal albedo.
+
     The scene's rules put the planet at the ring system's center, with its pole on the
     ring pole and a circular equator, so its polar semi-axis ``semi_a_px`` and its
     equatorial semi-axis ``semi_b_px`` give it whole.
@@ -497,8 +514,12 @@ def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
             shape = Spheroid(
                 equatorial_radius=grid.to_render(semi_b), polar_radius=grid.to_render(semi_a)
             )
-            albedo = float(value_or(body.normal_albedo, DEFAULT_NORMAL_ALBEDO))
-            return RingPlanet(name=name, shape=shape, albedo=albedo)
+            geometric_albedo = float(value_or(body.normal_albedo, DEFAULT_NORMAL_ALBEDO))
+            return RingPlanet(
+                name=name,
+                shape=shape,
+                albedo=LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO * geometric_albedo,
+            )
     raise AssertionError(f'the scene rules require the ring planet {name!r} as a body')
 
 

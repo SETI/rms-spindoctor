@@ -13,7 +13,8 @@ lights the north face from its northern half and the south face from its souther
 The disc is divided into :data:`N_ELEMENTS` elements of equal solid angle. The ray from
 the ring point through an element meets the sphere at a surface point whose normal ``n``
 gives the Sun's incidence there, ``mu0_p = n . sun`` where positive.  The surface is a
-Lambert surface of the planet's normal albedo ``A``.  The element has the I/F
+Lambert surface of the planet's Lambert coefficient ``A``
+(:attr:`~spindoctor.sim.render.rings.shadows.RingPlanet.albedo`).  The element has the I/F
 ``A * mu0_p``.  A planet's night side is dark.  A point in the planet's shadow is
 a point from which no sunlit part of a sphere is in view.  The shadow stays dark in this
 light.  The rings beside the shadow and the rings on the face that the Sun does not light

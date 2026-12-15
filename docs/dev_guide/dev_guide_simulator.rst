@@ -4620,9 +4620,11 @@ would dim a pixel again where a ring edge and the shadow's edge run nearly paral
 the pixel's ring material lies in the lit part. A pixel whose samples all emit alike keeps the
 shadow's own lit fraction.
 
-The planet also lights the rings, whatever its position. The planet is a Lambert sphere of
-the normal albedo of its body, with the I/F that a body drawn with that albedo has head-on at
-zero phase. A ring point sees its disc. Half of the disc is above the ring plane and half is below it.
+The planet also lights the rings, whatever its position. The planet is a Lambert sphere
+with I/F equal to a coefficient times the cosine of the Sun's incidence. The geometric albedo
+of such a sphere is two thirds of the coefficient. Under the default lunar-Lambert law the
+body's normal albedo is its geometric albedo. The coefficient is therefore 1.5 times the
+normal albedo of the body. A ring point sees its disc. Half of the disc is above the ring plane and half is below it.
 The renderer divides the disc into 48 elements of equal solid angle. The ray from the ring
 point through an element meets the sphere at a point whose incidence from the Sun gives the
 element's I/F. The element lights the ring like a Sun of strength ``I/F * dOmega / pi`` in
@@ -8308,10 +8310,11 @@ to the six frames.
   :math:`n = 1.8`. The twin's F ring is dusty and scatters by the three-term fit of Hedman
   and Stark (2015, ApJ 811, 67) to the G ring (:ref:`the ring phase function <sim-ring-phase>`).
 - Light from the planet. Poulet et al. (section III.2.1) identify it as the dominant light of
-  the unlit face. The planet is a Lambert sphere, whose geometric albedo is two thirds of its
-  Lambert coefficient (Tatum and Fairbairn, *Planetary Photometry*, Chapter 2). The twin gives
-  Saturn the coefficient 0.7485, which is 1.5 times the geometric albedo 0.499 of the NASA
-  Planetary Fact Sheet.
+  the unlit face. The twin gives Saturn the NASA Planetary Fact Sheet geometric albedo 0.499
+  as its normal albedo. The render lights the rings with a Lambert sphere, whose geometric
+  albedo is two thirds of its Lambert coefficient (Tatum and Fairbairn, *Planetary
+  Photometry*, Chapter 2). It uses the coefficient 0.7485, 1.5 times the normal albedo. The
+  drawn disc keeps the normal albedo 0.499.
 - Multiple scattering, isotropic, from Poulet et al. (Eqs. 5 and 6) (:ref:`the multiple scattering <sim-ring-multiple>`).
 
 **Held-out frames and the band.** The terms are fixed from published values. Their agreement

@@ -497,17 +497,13 @@ def test_build_scene_always_draws_saturn_at_the_ring_center() -> None:
         assert scene['ring_system']['planet'] == 'SATURN'
 
 
-def test_build_scene_gives_saturn_a_lambert_sphere_of_its_geometric_albedo() -> None:
-    """The Lambert coefficient reproduces the fact sheet's geometric albedo, 0.499.
+def test_build_scene_gives_saturn_its_geometric_albedo() -> None:
+    """Saturn's normal albedo is the fact sheet's geometric albedo, 0.499.
 
-    A Lambert sphere lit and viewed head-on has I/F = A * mu at the disc point of cosine mu.
-    The disc's flux relative to a flat white disc is the integral of 2 * A * mu * mu dmu.
+    The render turns it into the Lambert coefficient of the planet's light on the rings.
     """
     scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
-    coefficient = scene['bodies'][0]['normal_albedo']
-    mu = (np.arange(100000) + 0.5) / 100000
-    geometric = float(np.sum(2.0 * coefficient * mu * mu) / 100000)
-    assert geometric == pytest.approx(0.499, rel=1e-6)
+    assert scene['bodies'][0]['normal_albedo'] == pytest.approx(0.499)
 
 
 def test_build_scene_of_a_summed_frame_sets_the_binning_and_the_native_scale() -> None:

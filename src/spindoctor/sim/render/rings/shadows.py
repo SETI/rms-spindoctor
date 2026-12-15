@@ -295,9 +295,12 @@ class RingPlanet:
     Parameters:
         name: The planet's upper-cased body name.
         shape: The planet's radii, in render-grid units.
-        albedo: The planet's normal albedo: its I/F when lit and viewed head-on at zero
-            phase.  The light it reflects onto the rings follows a Lambert law of this
-            albedo (see :mod:`spindoctor.sim.render.rings.planetshine`).
+        albedo: The Lambert coefficient ``A`` of the planet.  The planet reflects light onto
+            the rings as a Lambert sphere with I/F = ``A`` times the cosine of the Sun's
+            incidence (see :mod:`spindoctor.sim.render.rings.planetshine`).  Such a sphere
+            has the geometric albedo ``2 A / 3``.  The scene planets follow the
+            lunar-Lambert law, whose normal albedo is the geometric albedo.  The
+            coefficient of a scene planet is therefore 1.5 times its normal albedo.
     """
 
     name: str

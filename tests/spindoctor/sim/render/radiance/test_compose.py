@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import (
+    body_scene,
     disc_body,
     frame_scene,
     ring_system_block,
@@ -19,9 +20,13 @@ from tests.spindoctor.sim.scenes import (
     star_entry,
 )
 
-from spindoctor.sim.render.radiance.compose import compose_scene_radiance
-from spindoctor.sim.render.stages import SimFrame
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.render.radiance.compose import (
+    LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO,
+    _ring_planet,
+    compose_scene_radiance,
+)
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
 _SIZE = 64
 # The near body's right limb crosses the middle of pixel (32, 32), at u = 32.5.  Its
@@ -165,3 +170,48 @@ def test_the_bodies_and_rings_layers_sum_to_the_composite() -> None:
     layers = frame.layers
     assert layers is not None
     np.testing.assert_allclose(layers.bodies + layers.rings, frame.signal, atol=1e-12)
+
+
+def _ring_planet_of_albedo(normal_albedo: float) -> float:
+    """Return the Lambert coefficient that the render gives a ring planet of this albedo."""
+    scene = body_scene(
+        body={
+            'range_km': 1.0e6,
+            'sub_observer_lat_deg': 30.0,
+            'rotation_z': 160.0,
+            'normal_albedo': normal_albedo,
+        }
+    )
+    scene['sun'] = {'illumination_angle': 70.0, 'phase_angle': 40.0}
+    ringlet = {'name': 'R', 'kind': 'ringlet', 'tau': 1.0, 'width_px': 4.0, 'orbit': {'a_px': 20.0}}
+    scene['ring_system'] = ring_system_block(
+        32.0,
+        32.0,
+        [ringlet],
+        opening_deg_obs=30.0,
+        node_deg=20.0,
+        planet='RHEA',
+        range_km=1.0e6,
+    )
+    planet = _ring_planet(parse_scene(scene, source='probe'), RenderGrid((_SIZE, _SIZE)))
+    assert planet is not None
+    return planet.albedo
+
+
+def test_the_ring_planet_coefficient_is_one_and_a_half_times_the_normal_albedo() -> None:
+    """The Lambert coefficient of the ring planet is 3/2 of the body's geometric albedo."""
+    assert _ring_planet_of_albedo(0.4) == pytest.approx(0.6)
+
+
+def test_a_lambert_sphere_of_the_ring_planet_coefficient_has_the_geometric_albedo() -> None:
+    """Quadrature of the zero-phase disc of I/F = A * mu returns the body's albedo."""
+    coefficient = _ring_planet_of_albedo(0.4)
+    steps = 200000
+    mu = (np.arange(steps) + 0.5) / steps
+    geometric = float(np.sum(2.0 * coefficient * mu * mu) / steps)
+    assert geometric == pytest.approx(0.4, rel=1e-6)
+
+
+def test_the_lambert_coefficient_factor_is_three_halves() -> None:
+    """The factor from a geometric albedo to a Lambert coefficient is 3/2."""
+    assert LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO == 1.5
