@@ -1,8 +1,8 @@
 {
-  "confidence": 0.99,
+  "confidence": 0.8110025900898289,
   "confidence_rank": "medium",
-  "offset_du_px": -0.48677600172774266,
-  "offset_dv_px": 1.0550894273104823,
+  "offset_du_px": -0.35262683117378096,
+  "offset_dv_px": 0.6536629937680156,
   "scene_name": "planted_offset_disc",
   "status": "success"
 }
