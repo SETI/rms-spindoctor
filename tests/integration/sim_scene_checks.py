@@ -104,6 +104,20 @@ def success_paths(paths: list[Path]) -> list[Path]:
     return [p for p in paths if expects_success(load_sim_scene(p))]
 
 
+def sigma_check_paths(paths: list[Path]) -> list[Path]:
+    """Return the scenes among ``paths`` that the sigma check applies to.
+
+    These are the scenes expected to succeed and the threshold-adjacent scenes that declare a
+    sigma band.  The check holds a threshold-adjacent scene only on a draw that succeeds.
+    """
+    return [
+        p
+        for p in paths
+        if expects_success(load_sim_scene(p))
+        or (is_threshold_adjacent(load_sim_scene(p)) and p.stem in SIGMA_BANDS)
+    ]
+
+
 def fused_tolerance_paths(paths: list[Path]) -> list[Path]:
     """Return the scenes among ``paths`` whose fused answer has a truth tolerance or band.
 
@@ -235,6 +249,10 @@ def assert_within_sigma_multiple(scene: dict[str, Any], result: NavResult) -> No
     sigmas instead, so a fix leaves the band.
     """
     name = scene['scene_name']
+    if is_threshold_adjacent(scene) and result.status != 'success':
+        # A threshold-adjacent scene may fail or conflict, and the error of such a result
+        # cannot be measured.  The scene's other checks decide whether that outcome is allowed.
+        return
     assert result.offset_px is not None, f'{name}: navigation gave no offset'
     sigmas = error_in_sigmas(result, scene)
     if name in SIGMA_BANDS:
@@ -313,7 +331,7 @@ def scene_class_tests(module_file: str) -> type[object]:
     by_name = {p.stem: p for p in paths}
     fused = fused_tolerance_paths(paths)
     expected = expected_block_paths(paths)
-    sigma = success_paths(paths)
+    sigma = sigma_check_paths(paths)
     bands = technique_band_keys(paths)
     technique_tolerances = technique_tolerance_keys(paths)
     outliers = outlier_draw_cases(paths)

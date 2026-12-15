@@ -40,6 +40,7 @@ from tests.integration.sim_scene_checks import (
     has_own_module,
     outlier_draw_cases,
     outlier_draw_ids,
+    sigma_check_paths,
     success_paths,
     technique_band_keys,
 )
@@ -66,7 +67,7 @@ _WHOLE_PIXEL_SUBJECTS = frozenset({'disc_subpixel_offset'})
 _COMPONENT_CHECKED = frozenset({'planted_rank1_ring_flat'})
 
 _SUCCESS_PATHS = success_paths(_VALIDATION_PATHS)
-_SIGMA_CHECK_PATHS = success_paths(_NAVIGATED_PATHS)
+_SIGMA_CHECK_PATHS = sigma_check_paths(_NAVIGATED_PATHS)
 _SIGMA_CHECK_IDS = [p.stem for p in _SIGMA_CHECK_PATHS]
 _FUSED_CHECK_PATHS = fused_tolerance_paths(_NAVIGATED_PATHS)
 _FUSED_CHECK_IDS = [p.stem for p in _FUSED_CHECK_PATHS]
