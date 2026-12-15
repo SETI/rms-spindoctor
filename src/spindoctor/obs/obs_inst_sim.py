@@ -161,6 +161,16 @@ def _is_ellipsoid(body: IdealizedBody) -> bool:
     return body.shape_model in (None, 'ellipsoid')
 
 
+def _semi_axes_ab_px(body: IdealizedBody) -> tuple[float, float]:
+    """The body's semi-axes a and b in pixels, with the defaults oops is given.
+
+    Semi-axis a defaults to 1 pixel and semi-axis b to semi-axis a.  Both the ellipsoid
+    registered in oops and the haze radius read their axes here, so the two agree.
+    """
+    semi_a = float(body.semi_a_px or 1.0)
+    return semi_a, float(body.semi_b_px or semi_a)
+
+
 def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
     """The body's pole, semi-axis b, and semi-axis c as unit vectors in the camera frame.
 
@@ -271,8 +281,7 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
         frame_id = f'SIM{number}_FRAME{index}'
         Cmatrix(np.array([axis_c, -axis_b, pole]), camera_id, frame_id=frame_id)
         angular = scale * distance
-        semi_a = float(body.semi_a_px or 1.0)
-        semi_b = float(body.semi_b_px or semi_a)
+        semi_a, semi_b = _semi_axes_ab_px(body)
         semi_c = float(body.semi_c_px if body.semi_c_px is not None else min(semi_a, semi_b))
         oops_body = Body(body_id, body_id, frame_id)  # type: ignore[no-untyped-call]
         oops_body.apply_surface(  # type: ignore[no-untyped-call]
@@ -469,8 +478,7 @@ class ObsSim(ObsSnapshotInst):
         names = self._oops_names[body_name.upper()]
         for index, body in enumerate(self.nav_params.bodies or ()):
             if body.name_at(index).upper() == body_name.upper():
-                semi_a = float(body.semi_a_px or 1.0)
-                semi_b = float(body.semi_b_px or semi_a)
+                semi_a, semi_b = _semi_axes_ab_px(body)
                 return 0.5 * (semi_a + semi_b) * names.scene_range_km * self.nav_params.rad_per_px()
         raise KeyError(body_name)
 

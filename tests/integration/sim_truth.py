@@ -80,6 +80,11 @@ from spindoctor.sim.scene.io import iter_scene_paths, load_sim_scene, scene_clas
 FUSED = '*'
 """The technique key for the orchestrator's fused answer."""
 
+
+def _technique_key(technique: str) -> str:
+    """The key a scene's technique name has in every truth table."""
+    return FUSED if technique == 'fused' else technique
+
 SEEDS_MEASURED = 16
 """The number of noise seeds each check covers: the committed seed and 15 others."""
 
@@ -221,7 +226,7 @@ def load_truth_tables(
         name = scene['scene_name']
         expected = scene.get('expected') or {}
         for technique, entry in (expected.get('techniques') or {}).items():
-            key = (name, FUSED if technique == 'fused' else technique)
+            key = (name, _technique_key(technique))
             if 'tolerance' in entry:
                 tolerances[key] = _tolerance(entry['tolerance'])
             if 'known_error' in entry:
@@ -288,7 +293,7 @@ def load_outlier_draws(root: Path) -> dict[tuple[str, str], tuple[OutlierDraw, .
                 for raw in entry.get('outliers') or ()
             )
             if draws:
-                key = (scene['scene_name'], FUSED if technique == 'fused' else technique)
+                key = (scene['scene_name'], _technique_key(technique))
                 outliers[key] = draws
     return outliers
 
@@ -309,7 +314,7 @@ def load_flagged_spurious(root: Path) -> frozenset[tuple[str, str]]:
         expected = scene.get('expected') or {}
         for technique, entry in (expected.get('techniques') or {}).items():
             if entry.get('spurious'):
-                flagged.add((scene['scene_name'], FUSED if technique == 'fused' else technique))
+                flagged.add((scene['scene_name'], _technique_key(technique)))
     return frozenset(flagged)
 
 
