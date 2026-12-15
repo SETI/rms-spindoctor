@@ -505,7 +505,9 @@ def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates
         if not record.limb_emitted:
             # The real frame has no limb of this body, so neither does its twin.
             features = [f for f in features if not isinstance(f.geometry, LimbPolyline)]
-        bodies = scene.get('bodies') or []
+        # The ring system's planet sits outside a ring frame and is not the frame's subject.
+        ring_planet = (scene.get('ring_system') or {}).get('planet')
+        bodies = [b for b in scene.get('bodies') or [] if b['name'] != ring_planet]
         body_model = twin_body_model(model_metadata, bodies[0]['name']) if bodies else None
         # The twin's limb peak is measured over the directions the real fit kept, and its
         # widths near the directions of the real widths.
