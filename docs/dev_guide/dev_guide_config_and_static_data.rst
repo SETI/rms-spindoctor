@@ -791,10 +791,13 @@ The rows and their sources are as follows. Every value is a geometric albedo.
   Thorngren (2020), Table 5, where each value is the constant term of the fitted phase
   curve, the geometric albedo at zero phase.
 
+Hyperion's row takes the geometric albedo 0.44 of Verbiscer et al. (2018), as a secondary
+source quotes it. The primary source was not read. Three published values disagree. The row is replaced
+when a primary source is read.
+
 The following bodies have no row because none of the sources read covers them. Titan
 keeps its haze model, since the simulator draws the haze and not a surface. Janus,
-Epimetheus, Hyperion, and Iapetus are drawn white unless a scene states
-``normal_albedo``. A scene that gives a generic name to a moon, such as a body called
+Epimetheus, and Iapetus are drawn white unless a scene states ``normal_albedo``. A scene that gives a generic name to a moon, such as a body called
 ``FAR`` or ``RUGGED``, is white as well, unless its comment identifies the moon and the
 scene states that moon's derived value.
 

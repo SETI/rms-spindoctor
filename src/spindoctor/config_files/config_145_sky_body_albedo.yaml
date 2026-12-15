@@ -42,16 +42,18 @@
 # is not a row is not scaled.
 #
 # Every value was read from the document named in its source during the session that
-# populated the table.  The five Verbiscer et al. values were read through a later paper
-# that quotes them, and Phoebe's from the published abstract.
+# populated the table, with one exception.  The five Verbiscer et al. values were read
+# through a later paper that quotes them, and Phoebe's from the published abstract.
+# Hyperion's row was taken from a secondary source that quotes Verbiscer et al. 2018.  The
+# primary source was not read (operator choice 2026-12-15, #1652).
 #
 # The five midsize moons carry the curve of Filacchione et al. 2022, Tables .2 to .6, at
 # 549 nm.  The fit covers 10 to 120 degrees of phase (sections 3 and 4) and does not model
 # the opposition surge.  Every other row keeps the law at one normal albedo at every phase.
 #
 # Bodies without a row, because none of the sources read covers them: Titan (the
-# simulator draws its haze, not a surface), Janus, Epimetheus, Hyperion, and Iapetus
-# (both terrains).
+# simulator draws its haze, not a surface), Janus, Epimetheus, and Iapetus (both
+# terrains).
 
 sky:
   bodies:
@@ -162,6 +164,16 @@ sky:
         band: Cassini ISS NAC CL1-CL2
         wavelength_nm: 611
         source: 'Thomas et al. 2013, Icarus 226, 999, Table 5 (geometric albedo, 611 nm, from the phase curves of Hedman et al. 2010; quoted uncertainty 0.11)'
+      # Hyperion: three published values disagree (Verbiscer et al. 2018, geometric albedo
+      # 0.44 +- 0.13; Thomas and Veverka 1985, normal reflectance 0.21 in the clear filter;
+      # Tholen and Zellner 1983, geometric albedo 0.19 to 0.25).  None was read.  The row
+      # takes the Verbiscer et al. value, the same group as the five midsize moons, until a
+      # primary source is read (#1652).
+      HYPERION:
+        quantity: geometric_albedo
+        value: 0.44
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, French, Showalter, and Helfenstein 2018, in Enceladus and the Icy Moons of Saturn (University of Arizona Press), as quoted by a secondary source; quoted uncertainty 0.13; primary source not read'
       PHOEBE:
         quantity: geometric_albedo
         value: 0.0856
