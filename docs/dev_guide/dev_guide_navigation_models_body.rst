@@ -490,7 +490,7 @@ Body-shape catalog
 --------------------
 
 ``src/spindoctor/config_files/config_140_sky_body_shape.yaml`` carries the per-body
-:class:`~spindoctor.nav_model.body_shape.BodyShape` overrides under a ``body_shape`` mapping keyed by
+:class:`~spindoctor.nav_model.body_shape.BodyShape` overrides under the ``sky.bodies.shape`` mapping keyed by
 upper-case SPICE body name. The loader parses each entry into a
 :class:`~spindoctor.config.sections_models.BodyShapeEntry`. An entry may set any
 subset of ``ellipsoid_rms_residual_km``, ``crater_scale_km``, ``albedo_variation``,
