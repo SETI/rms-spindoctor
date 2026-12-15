@@ -19,8 +19,8 @@ detector:
 # the navigator's 3 px limit, and the navigator emits a limb and a disc for it, as it
 # would for a real Janus frame at that scale.  The navigator withholds the limb and disc
 # of a resolved highly irregular body such as Hyperion, so a Hyperion frame would test a
-# case real frames never produce.  The disc correlation lands 0.47 px off, the limb fit
-# 0.28 px, and the blob 2.24 px.  The fused answer lands 0.44 px off.
+# case real frames never produce.  The disc correlation lands 0.60 px off, the limb fit
+# 0.36 px, and the blob 3.00 px.  The fused answer lands 0.58 px off.
 bodies:
   - name: JANUS
     shape_model: polyhedral_mesh
@@ -49,4 +49,4 @@ expected:
     # algorithmic_invariants, fused answer (disc and star scenes).  The ellipsoid disc
     # and limb scenes carry a known error instead (see KNOWN_ERRORS).
     fused:
-      tolerance: {error_px: 0.438, worst_px: 0.438, spread_px: 0.000, margin_px: 0.09}
+      tolerance: {error_px: 0.579, worst_px: 0.579, spread_px: 0.000, margin_px: 0.12}

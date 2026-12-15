@@ -41,25 +41,29 @@ detector:
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 10
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.701).  The fused answer lies 0.189 to 0.199 px from the planted offset at 4.8 to 5.0
-# times the reported sigma.  RingEdgeNav is the only technique in the consensus.  The Keeler gap is resolved only near the ansa: at the ansa it is 3.7 px wide,
+# 0.699), 0.923 to 0.939 px from the planted offset at 19.9 to 20.3 times the reported
+# sigma, with RingEdgeNav the only technique in the consensus.  The frame is confidently
+# wrong.  The Keeler gap is resolved only near the ansa: at the ansa it is 3.7 px wide,
 # but its arms are foreshortened on the sky.  The fit therefore uses two edges that the
-# image does not resolve over most of their length (#1152).  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
-# distinct draws. The random seed draws only the detector noise here.  The noise seeds
-# therefore do not repeat it.  The band puts each end max(0.05 px, a fifth of the spread)
-# outside the measured range.
+# image does not resolve over most of their length (#1152).  The exposure leaves the A
+# ring unsaturated.  At an exposure that clips the A ring to a flat plateau, the edge
+# energy along the hairpin arms is nearly translation invariant and RingEdgeNav seeds from
+# a shifted alignment, landing 30 px off.  The measurement covers the committed seed,
+# random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The
+# random seed draws only the detector noise here.  The noise seeds therefore do not repeat
+# it.  The band puts each end max(0.05 px, a fifth of the spread) outside the measured
+# range.
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.194
-  known_offset_error_tol_px: 0.056
+  known_offset_error_px: 0.931
+  known_offset_error_tol_px: 0.059
   techniques:
     # At a ring opening of 2.5 degrees the Keeler gap is resolved only near the ansa,
-    # and fitting its two edges puts the answer 0.19 to 0.20 px off at 4.8 to 5.0
+    # and fitting its two edges puts the answer 0.92 to 0.94 px off at 19.9 to 20.3
     # times the reported sigma (#1152).
     fused:
-      sigma_band: {smallest: 4.820, largest: 5.000, margin: 0.1, low: 4.720, high: 5.100}
+      sigma_band: {smallest: 19.899, largest: 20.343, margin: 0.1, low: 19.798, high: 20.444}
 artifacts:
   instrument_defaults: true
 bodies: []

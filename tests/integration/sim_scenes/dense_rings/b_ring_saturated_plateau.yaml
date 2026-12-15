@@ -55,16 +55,26 @@ detector:
 # The planted twist, +0.0115 deg, is the NAC's measured twist, with roll
 # fitting off as the camera ships.
 #
-# Measured outcome of the committed draw: the frame is drawn in perspective at the range of
-# the real frame, 4 km/px over the NAC's plate scale.  The B ring reads the 4095 DN ceiling
-# while the Cassini Division and the sky between the arcs read below it.  The image
-# classifier does not call the frame overexposed.  Navigation succeeds at medium tier
-# (confidence 0.688), with RingEdgeNav 4.177 px from the planted offset.  RingAnnulusNav is
-# 1.803 px off and flagged spurious.  The 24-draw band (committed seed, random_seed 101,
-# 202, ..., 1515, and noise_seed 2101 to 2808) comes from the measurement run after this
-# regeneration.
+# Measured outcome: the frame is drawn in perspective at the range of the real frame, 4
+# km/px over the NAC's plate scale.  The B ring reads the 4095 DN ceiling while the
+# Cassini Division and the sky between the arcs read below it.  The image classifier does
+# not call the frame overexposed.  It succeeds at medium tier on every draw (confidence
+# 0.688), with RingEdgeNav 4.177 to 4.197 px from the planted offset at 70.8 to 74.5 times
+# the reported sigma, the only technique in the consensus.  The frame is confidently
+# wrong.  RingAnnulusNav is 1.803 px off and flagged spurious on every draw.  The scene
+# keeps its purpose, a plateau at the full well.  The measurement does not isolate the
+# cause of the 4 px miss.  The measurement covers the committed seed, random_seed 101,
+# 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.
 expected:
   status: success
+  confidence_tier: medium
+  known_offset_error_px: 4.187
+  known_offset_error_tol_px: 0.061
+  techniques:
+    # The edge fit lands 4.2 px off at 71 to 74 times the reported sigma on a
+    # plateau at the full well.
+    fused:
+      sigma_band: {smallest: 70.752, largest: 74.460, margin: 0.7416, low: 70.010, high: 75.202}
 artifacts:
   instrument_defaults: true
 bodies: []

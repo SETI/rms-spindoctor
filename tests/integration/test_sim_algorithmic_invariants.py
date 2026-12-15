@@ -286,11 +286,10 @@ def test_blob_scene_navigates_via_blob_alone(path: Path) -> None:
 def test_blob_alone_recovers_planted_offset(path: Path) -> None:
     """BodyBlobNav alone meets each blob scene's truth check.
 
-    The full ellipsoid disc shades lunar-Lambert at 30 deg phase, so its centroid
-    carries a known error from the navigator's Lambert template and is held to a band
-    around it.  The 120 deg crescents and the mesh crescent land 9.3 and 20.9 px off,
-    because the template's pedestal pulls the predicted centroid toward the disc
-    center, so they are held to bands too.
+    The full ellipsoid disc's centroid is accurate and is held to a tolerance.  The
+    120 deg crescents and the mesh crescent land 7.3 and 17.1 to 17.6 px off, because
+    the template's pedestal pulls the predicted centroid toward the disc center, so
+    they are held to bands around their known errors.
 
     Guards the BODY_BLOB feature emission, the background-pedestal subtraction,
     and the sky-noise threshold; without the latter two the thresholded observed

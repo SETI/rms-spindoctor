@@ -55,29 +55,31 @@ detector:
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 2
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.767).  RingEdgeNav answers 5.278 to 5.282 px from the planted offset at 141.8 to 142.1
+# 0.767).  RingEdgeNav answers 5.274 to 5.275 px from the planted offset at 141.8 to 141.9
 # times the reported sigma.  It follows the ringlet, which is drawn eccentric while the
 # navigator's orbit is circular.  It gives up the gap's correct edges.  The reported sigma
-# therefore does not cover the error (#1144).  RingAnnulusNav answers 5.673 px off and is
+# therefore does not cover the error (#1144).  RingAnnulusNav answers 4.389 px off and is
 # flagged spurious on every draw.  The fused answer is therefore RingEdgeNav's.  The
-# measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
-# 2101 to 2808: 24 distinct draws. The random seed draws only the detector noise here.
-# The noise seeds therefore do not repeat it.  Each band's ends sit outside the measured
-# range by max(0.05 px, a fifth of the spread) for an error.  For the sigma multiple they
-# sit outside it by max(0.1, a fifth of the spread).
+# exposure leaves the C ring unsaturated.  At an exposure that clips the C ring sheet, the
+# clipped plateau hides the edge that the eccentric ringlet pulls and the answer moves to
+# 2.79 px.  The measurement covers the committed seed, random_seed 101, 202, ..., 1515,
+# and noise_seed 2101 to 2808: 24 distinct draws.  The random seed draws only the detector
+# noise here.  The noise seeds therefore do not repeat it.  Each band's ends sit outside
+# the measured range by max(0.05 px, a fifth of the spread) for an error.  For the sigma
+# multiple they sit outside it by max(0.1, a fifth of the spread).
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 5.280
-  known_offset_error_tol_px: 0.053
+  known_offset_error_px: 5.274
+  known_offset_error_tol_px: 0.051
   techniques:
     # The edge fit follows a ringlet drawn eccentric while the navigator's orbit is
     # circular, 5.3 px off at 142 times the reported sigma (#1144).  The annulus
-    # correlation, pulled by the same ringlet, lands 5.7 px off and is flagged spurious.
+    # correlation, pulled by the same ringlet, lands 4.4 px off and is flagged spurious.
     fused:
-      sigma_band: {smallest: 141.848, largest: 142.113, margin: 0.1, low: 141.747, high: 142.214}
+      sigma_band: {smallest: 141.842, largest: 141.914, margin: 0.1, low: 141.741, high: 142.015}
     RingEdgeNav:
-      known_error: {smallest: 5.278, largest: 5.282, margin: 0.05, low: 5.227, high: 5.333}
+      known_error: {smallest: 5.274, largest: 5.275, margin: 0.05, low: 5.223, high: 5.325}
 artifacts:
   instrument_defaults: true
 bodies: []

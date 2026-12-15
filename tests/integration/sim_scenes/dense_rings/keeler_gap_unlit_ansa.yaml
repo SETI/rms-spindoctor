@@ -55,25 +55,24 @@ exposure_sec: 0.56
 # light the ring scatters more than once, so the albedo that matches an unlit ring is
 # high.
 #
-# Measured outcome: RingEdgeNav answers 3.490 to 3.659 px from the planted offset, almost
-# all of it along the edge, at 31.4 to 39.7 times the reported sigma.  This is the
+# Measured outcome: RingEdgeNav answers 3.338 to 3.531 px from the planted offset, almost
+# all of it along the edge, at 26.8 to 32.5 times the reported sigma.  This is the
 # along-edge error on nearly straight edges at sub-pixel sigma (#755).  The along-edge
 # answer is weakly determined.  The twist therefore does not simply slide it.  The
 # measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
-# 2101 to 2808: 24 distinct draws. The random seed draws only the detector noise here.
+# 2101 to 2808: 24 distinct draws.  The random seed draws only the detector noise here.
 # The noise seeds therefore do not repeat it.  The band puts each end max(0.05 px, a fifth
-# of the spread) outside the measured range: [3.440, 3.709] px.  The confidence is 0.84 to
-# 0.90 over the draws and straddles the high tier's 0.85 floor: 8 of the 24 draws reach
-# the high tier and the other 16 stay at medium.  The scene is marked as sitting on that
-# threshold.  The tier is not pinned.  A success must stay within the top of the band
-# (#1418).
+# of the spread) outside the measured range: [3.287, 3.581] px.  All 24 draws succeed at
+# medium tier with a confidence of 0.84, 0.01 below the high tier's 0.85 floor.  The scene
+# is marked as sitting on that threshold.  The tier is not pinned.  A success must stay
+# within the top of the band (#1418).
 expected:
-  max_success_error_px: 3.709
+  max_success_error_px: 3.581
   techniques:
-    # dense_rings.  RingEdgeNav lands about 3.5 to 3.7 px off along nearly straight edges at a
-    # sigma of 31.4 to 39.7 times its reported value (#755).
+    # dense_rings.  RingEdgeNav lands about 3.3 to 3.5 px off along nearly straight edges at a
+    # sigma of 26.8 to 32.5 times its reported value (#755).
     fused:
-      sigma_band: {smallest: 31.429, largest: 39.739, margin: 1.662, low: 29.767, high: 41.401}
+      sigma_band: {smallest: 26.802, largest: 32.542, margin: 1.148, low: 25.653, high: 33.690}
 artifacts:
   instrument_defaults: true
 detector:

@@ -82,26 +82,25 @@ exposure_sec: 1.2
 #
 # Planted offset, and the camera's twist, are those of a_ring_edge_f_ring.
 #
-# Measured outcome (2026-12-11): conflicted on every draw, with the reason
-# conflicted_techniques and a fused confidence of 0.1995.  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
-# distinct draws.  The two star techniques agree.  StarFieldFromCatalogNav lands 0.011 to
-# 0.025 px from the planted offset.  StarUniqueMatchNav lands 0.051 to 0.084 px.
-# RingEdgeNav answers 16.6 to 29.4 px from the planted offset.  It is not flagged
-# spurious.  The ensemble excludes it from the consensus.  The strands and the envelope
-# are edgeless.  The catalog does not hold them.  The fit locks onto the core alone, a
-# ringlet that fixes the offset only across the ring.  The frame does not constrain the
-# reading along the ring (on the committed draw the 25 px lie along the ring).
-# RingAnnulusNav and StarRefineNav are flagged spurious on every draw (15.4 to 18.4 and
-# 30.3 px off).  The conflict is therefore the navigator's own: a confident ring answer
-# that the stars contradict.  The fused offset takes the star answer, 0.011 to 0.025 px
-# (0.04 to 0.09 sigma) from the planted offset.  The status stays conflicted.
+# Measured outcome: conflicted on every draw, with the reason conflicted_techniques and a
+# fused confidence of 0.1995.  The measurement covers the committed seed, random_seed 101,
+# 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The two star techniques
+# agree: StarFieldFromCatalogNav lands 0.010 to 0.031 px from the planted offset and
+# StarUniqueMatchNav lands 0.053 to 0.097 px.  RingEdgeNav answers 10.1 to 28.0 px from
+# the planted offset and is not flagged spurious.  The ensemble excludes it from the
+# consensus.  The strands and the envelope are edgeless.  The catalog does not hold them.
+# The fit locks onto the core alone, a ringlet that fixes the offset only across the ring.
+# The frame does not constrain the reading along the ring.  RingAnnulusNav and
+# StarRefineNav are flagged spurious on every draw (17.4 to 18.4 and 30.3 px off).  The
+# conflict is therefore the navigator's own: a confident ring answer that the stars
+# contradict.  The fused offset takes the star answer, 0.010 to 0.031 px (0.03 to 0.10
+# sigma) from the planted offset, but the status stays conflicted.
 #
 # expected band: the status and tier are pinned, because the outcome is the same on all 24
 # draws.  The schema allows a known-error check on a success only.  A conflicted result
-# therefore has none.  The spreads above stand as the record.  Each end of the fused-error
-# band would sit max(0.05 px, a fifth of the spread) outside the measured range, 0.0144 px
-# wide: 0 to 0.076 px.
+# therefore has none.  The spreads above stand as the record.  Each end of the
+# fused-error band would sit max(0.05 px, a fifth of the spread) outside the measured
+# range, 0.0211 px wide: 0 to 0.082 px.
 expected:
   status: conflicted
   confidence_tier: conflicted
