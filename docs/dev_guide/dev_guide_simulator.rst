@@ -4350,6 +4350,9 @@ Its recorded answer comes from ``BodyBlobNav`` alone and does not test the m-mod
 scene ``edge_wave_gap`` fails with every technique skipped, so none runs on its edges.
 The edge wave does not cause that failure. The two gap edges are too short in radial
 extent to survive the gate on the annulus composite, with or without the wave.
+The close-up scenes ``mmode_ringlet_closeup`` and ``edge_wave_gap_closeup`` are
+regression fixtures of the same planted features in a 220 px frame, where the edge fit
+runs. They test the radial modes and the scalloped edges.
 
 .. _sim-ring-orbit-error:
 
