@@ -1,8 +1,8 @@
 {
-  "confidence": 0.7005963988277502,
+  "confidence": 0.7466954173849665,
   "confidence_rank": "medium",
-  "offset_du_px": -18.183491173634646,
-  "offset_dv_px": -24.676755459930035,
+  "offset_du_px": 11.630488179132486,
+  "offset_dv_px": -22.793727223073724,
   "scene_name": "a_ring_low_opening",
   "status": "success"
 }
