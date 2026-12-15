@@ -357,7 +357,7 @@ def test_a_nearer_ellipsoid_sibling_hides_part_of_a_simulated_titan() -> None:
 
 
 def test_a_farther_ellipsoid_sibling_hides_none_of_a_simulated_titan() -> None:
-    """A sibling behind Titan hides nothing of the haze."""
+    """A sibling behind Titan hides none of the haze."""
     sibling = {**_body('RHEA', 48.0), 'range_km': 5.0e7}
     assert _titan_geometry_with(sibling).occluded_fraction == 0.0
 
@@ -377,6 +377,6 @@ def test_a_nearer_mesh_enters_the_contaminant_mask_of_a_simulated_titan() -> Non
 
 
 def test_a_farther_mesh_hides_none_of_a_simulated_titan() -> None:
-    """A mesh behind Titan hides nothing of the haze."""
+    """A mesh behind Titan hides none of the haze."""
     mesh = {**_body('MESH', 48.0), 'shape_model': 'polyhedral_mesh', 'range_km': 5.0e7}
     assert _titan_geometry_with(mesh).occluded_fraction == 0.0
