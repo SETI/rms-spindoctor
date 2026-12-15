@@ -404,7 +404,7 @@ Configuration
 The model's runtime knobs are split across two YAML files: the rendering / extraction
 parameters live under ``bodies`` in ``src/spindoctor/config_files/config_130_sky_bodies.yaml`` (consumed
 by the model itself plus its annotation helpers and the reprojection pipeline); per-body
-shape, albedo, and SPK-residual values live under ``body_shape`` in
+shape, albedo, and SPK-residual values live under ``bodies.shape`` in
 ``src/spindoctor/config_files/config_140_sky_body_shape.yaml`` (consumed via the
 :func:`~spindoctor.nav_model.body_shape.load_body_shape` lookup chain). Module-level Python
 constants in :mod:`spindoctor.nav_model.nav_model_body` set the emission-gate thresholds that are
@@ -622,7 +622,7 @@ covariance and emission gates:
   logs and reviewer-facing diagnostics.
 
 The public entry point is :func:`~spindoctor.nav_model.body_shape.load_body_shape`,
-which reads the body's entry from the configuration's ``body_shape`` section, overlays
+which reads the body's entry from the configuration's ``sky.bodies.shape`` table, overlays
 the keys it sets onto the hard-coded baseline, and returns the merged
 :class:`~spindoctor.nav_model.body_shape.BodyShape`. Priority order:
 

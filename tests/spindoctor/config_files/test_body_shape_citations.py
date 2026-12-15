@@ -51,9 +51,9 @@ def _load_raw_yaml() -> dict[str, Any]:
     yaml = YAML(typ='safe')
     with open(_BODY_SHAPE_PATH, encoding='utf-8') as f:
         loaded = yaml.load(f) or {}
-    body_shape = (loaded.get('sky') or {}).get('body_shape')
-    assert isinstance(body_shape, dict), 'config_140_sky_body_shape.yaml must hold sky.body_shape'
-    return body_shape
+    shape = ((loaded.get('sky') or {}).get('bodies') or {}).get('shape')
+    assert isinstance(shape, dict), 'config_140_sky_body_shape.yaml must hold sky.bodies.shape'
+    return shape
 
 
 def test_every_body_has_sources_mapping() -> None:
@@ -114,12 +114,12 @@ def test_packaged_body_shape_section_parses() -> None:
     An entry refuses a key its type does not declare, so the table parses only because
     the loader drops every ``_sources`` block first.
     """
-    assert sorted(Config().sky.body_shape) == sorted(_load_raw_yaml())
+    assert sorted(Config().sky.bodies.shape) == sorted(_load_raw_yaml())
 
 
 def test_an_unknown_residual_basis_is_refused(nav_config_with: NavConfigWith) -> None:
     """A residual basis outside the three classes is refused, with its path in the message."""
-    override = {'sky': {'body_shape': {'MIMAS': {'ellipsoid_rms_residual_basis': 'guess'}}}}
-    expected = f'{TEST_OVERRIDE_LABEL}: sky.body_shape.MIMAS.ellipsoid_rms_residual_basis'
+    override = {'sky': {'bodies': {'shape': {'MIMAS': {'ellipsoid_rms_residual_basis': 'guess'}}}}}
+    expected = f'{TEST_OVERRIDE_LABEL}: sky.bodies.shape.MIMAS.ellipsoid_rms_residual_basis'
     with pytest.raises(SchemaError, match=re.escape(expected)):
         nav_config_with(override)

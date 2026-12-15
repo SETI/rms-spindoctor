@@ -75,6 +75,17 @@ def test_a_section_at_its_ungrouped_path_is_refused(tmp_path: Path) -> None:
         Config().update_config(user_path)
 
 
+def test_the_old_body_shape_path_is_refused_naming_the_file(tmp_path: Path) -> None:
+    """The body-shape table is read at sky.bodies.shape, so its old path is unknown."""
+    user_path = tmp_path / 'user_config.yaml'
+    user_path.write_text(
+        'sky:\n  body_shape:\n    MIMAS:\n      crater_scale_km: 0.7\n', encoding='utf-8'
+    )
+    expected = f"{user_path}: sky: unknown keys: ['body_shape']"
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        Config().update_config(user_path)
+
+
 def test_an_override_refused_by_a_typed_section_changes_nothing(tmp_path: Path) -> None:
     """A typed section refusing an override keeps the config, its overrides, and tuning."""
     config = Config()

@@ -142,7 +142,11 @@ a field is refused as an unknown key, with the file that set it. The matching
   :doc:`dev_guide_orchestrator_ensemble`) and ``reliability_gate`` (a
   :class:`~spindoctor.feature.reliability.FeatureReliabilityGate`).
 - ``sky.bodies`` — :class:`~spindoctor.config.sections_models.BodiesSection`. A key of
-  ``geometric_albedo`` is a body's SPICE name and must be in upper case.
+  ``geometric_albedo`` is a body's SPICE name and must be in upper case. Its ``shape``
+  key is the body-shape table: one
+  :class:`~spindoctor.config.sections_models.BodyShapeEntry` per body, keyed by the
+  body's SPICE name. Every key of an entry is optional, and a key that the entry leaves
+  out takes its value from the next tier (see :ref:`static-data-citations`).
 - ``sky.stars`` — :class:`~spindoctor.config.sections_models.StarsSection`. An opaque ring
   annulus in ``ring_occlusion_radii_km`` must have its inner radius below its outer
   radius.
@@ -177,10 +181,6 @@ a field is refused as an unknown key, with the file that set it. The matching
   lists each as a commented-out line. The schema does not decide whether the command line, this section,
   or an environment variable wins. Each reader applies its own order, and the helpers in
   :mod:`spindoctor.config.config_helper` define the usual one.
-- ``sky.body_shape`` — the body-shape table: one
-  :class:`~spindoctor.config.sections_models.BodyShapeEntry` per body, keyed by the
-  body's SPICE name. Every key of an entry is optional, and a key that the entry leaves
-  out takes its value from the next tier (see :ref:`static-data-citations`).
 - ``deployment.logging`` — :class:`~spindoctor.config.logging_keys.LoggingSection`, holding the
   levels and terminal settings of the two loggers, with each program's overrides under
   ``programs`` as a :class:`~spindoctor.config.logging_keys.ProgramLogging`. Its
@@ -219,7 +219,7 @@ misspelled or in lower case, so such a key is refused at load. That rule reads t
 sections, so :class:`~spindoctor.config.sections.NavConfig` checks it. The message
 gives the key and the file that last set either it or ``sky.planets``.
 
-Two mappings are keyed by body: ``sky.bodies.geometric_albedo`` and ``body_shape``. For the
+Two mappings are keyed by body: ``sky.bodies.geometric_albedo`` and ``sky.bodies.shape``. For the
 same reason, each of their keys must be in upper case, as SPICE spells it, and the loader
 refuses a key that is not. One rule in :class:`~spindoctor.config.sections.NavConfig`
 checks both mappings, so both give the same message.
@@ -438,9 +438,8 @@ computes:
   :class:`~spindoctor.nav_model.nav_model.NavModel`'s inventory query, by the star
   model's body conflicts, and by the backplanes.
 - ``bodies`` — body rendering parameters, described in
-  :doc:`dev_guide_navigation_models_body`.
-- ``body_shape`` — static per-body shape catalog (see :ref:`static-data-citations`
-  below).
+  :doc:`dev_guide_navigation_models_body`, and the static per-body shape catalog under
+  ``bodies.shape`` (see :ref:`static-data-citations` below).
 - ``rings`` — ring-model parameters (planet shadow removal, fade widths) and each
   planet's ring catalog under ``ring_features``, described in
   :doc:`dev_guide_navigation_models_ring`.
@@ -629,7 +628,7 @@ already calibrated.
 Static-data files
 -----------------
 
-- ``config_140_sky_body_shape.yaml`` populates ``config.body_shape`` — per-body
+- ``config_140_sky_body_shape.yaml`` populates ``config.sky.bodies.shape`` — per-body
   radii, ellipsoid residuals, albedo, crater scale; consumed by
   :func:`~spindoctor.nav_model.body_shape.load_body_shape` and from there by every
   body :class:`~spindoctor.nav_technique.nav_technique.NavTechnique`'s covariance
@@ -662,7 +661,7 @@ Schema
 ------
 
 Each body block in ``config_140_sky_body_shape.yaml`` sits in the
-``sky.body_shape`` mapping; each entry is keyed by upper-case SPICE body name and
+``sky.bodies.shape`` mapping; each entry is keyed by upper-case SPICE body name and
 carries an optional sibling ``_sources`` mapping. The loader drops it (see
 :ref:`config-merge`), so the citation lives in the file for human review only.
 
@@ -676,20 +675,21 @@ and a body name that is not in upper case.
 .. code-block:: yaml
 
     sky:
-      body_shape:
-        MIMAS:
-          radii_km: [207.8, 196.7, 190.6]
-          ellipsoid_rms_residual_km: 0.74
-          ellipsoid_rms_residual_basis: limb_fit
-          crater_scale_km: 1.0
-          albedo_variation: 0.06
-          shape_class_hint: regular
-          _sources:
-            radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas
-                       2010, Icarus 208); PDF fetched in-session 2026-07-10'
-            ellipsoid_rms_residual_km: '...'
-            albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
-            # ... and so on for every numeric field.
+      bodies:
+        shape:
+          MIMAS:
+            radii_km: [207.8, 196.7, 190.6]
+            ellipsoid_rms_residual_km: 0.74
+            ellipsoid_rms_residual_basis: limb_fit
+            crater_scale_km: 1.0
+            albedo_variation: 0.06
+            shape_class_hint: regular
+            _sources:
+              radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas
+                         2010, Icarus 208); PDF fetched in-session 2026-07-10'
+              ellipsoid_rms_residual_km: '...'
+              albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
+              # ... and so on for every numeric field.
 
 Body-shape table: sources
 -------------------------

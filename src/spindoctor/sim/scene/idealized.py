@@ -813,7 +813,7 @@ def body_range_km(
     ):
         return float(ring.range_km)
     rad_per_px = frame_rad_per_px(scene, readout)
-    table = (DEFAULT_CONFIG if config is None else config).sky.body_shape
+    table = (DEFAULT_CONFIG if config is None else config).sky.bodies.shape
     entry = None if body.name is None else table.get(body.name.upper())
     if (
         entry is not None
