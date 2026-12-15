@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.spindoctor.sim.scenes import with_ring_planet
+from tests.spindoctor.sim.scenes import ring_system_block, with_ring_planet
 
 from spindoctor.sim.scene.boundary import (
     _OBJECT_BLOCKS,
@@ -762,6 +762,20 @@ def test_validate_sim_params_accepts_ring_system() -> None:
     """The minimal ring_system block validates."""
     params = _ring_system_params()
     assert validate_sim_params(params) is params
+
+
+def test_the_default_ring_range_follows_the_scenes_binning() -> None:
+    """A ring range left out makes a ring-plane pixel 1 km at the scene's binning."""
+    scene = {
+        'instrument': 'coiss_nac',
+        'size_v': 64,
+        'size_u': 64,
+        'random_seed': 0,
+        'ring_system': ring_system_block(32.0, 32.0, []),
+    }
+    unbinned = with_ring_planet(scene)['ring_system']['range_km']
+    binned = with_ring_planet({**scene, 'detector': {'binning': 2}})['ring_system']['range_km']
+    assert binned == pytest.approx(0.5 * unbinned, rel=1.0e-12)
 
 
 def test_a_ring_system_without_a_planet_is_refused() -> None:
