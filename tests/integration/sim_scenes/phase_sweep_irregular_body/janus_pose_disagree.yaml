@@ -5,7 +5,15 @@ size_v: 220
 size_u: 220
 random_seed: 42
 time: '2010-01-01T00:00:00'
-exposure_sec: 1.0
+exposure_sec: 0.18
+# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
+# full-resolution NAC frame of Janus at about 1.3 km per pixel, matched to the scene's
+# phase of 30 degrees. The windows are 0 to 90 degrees in phase and a factor of 4 either
+# way in pixel scale. Among 47 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.18 s is
+# its median exposure.
+detector:
+  filter: CL1+CL2
 # The pose-disagreement fixture's base: mesh rendered at the true pose, predicted
 # at a pose the navigator can be made to disagree with.  At the base the predicted pose equals
 # the rendered pose (nav_override.pose_euler_deg matches the body pose), so the
