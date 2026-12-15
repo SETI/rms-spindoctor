@@ -89,12 +89,20 @@ def check_body_names_unique(bodies: tuple[Body, ...], *, source: str) -> None:
             effective = name.upper()
             if effective in seen:
                 side = 'navigator-side ' if navigator_side else ''
-                raise SimSceneValidationError(
-                    f'{source}: bodies[{seen[effective]}] and bodies[{index}] share the '
-                    f'{side}effective name {effective!r} (names are case-insensitive and an '
-                    f'unnamed body defaults to its positional SIM-BODY-<n> name); '
-                    f'name-keyed truth records would collide, so give each body a '
-                    f'unique name'
+                raise SimSceneValidationError.for_key(
+                    source,
+                    f'bodies[{seen[effective]}] and bodies[{index}] share the '
+                    f'{side}effective name {effective!r}. Names are case-insensitive. '
+                    f'An unnamed body takes the name SIM-BODY-<n>, where <n> is its position. '
+                    f'Truth records are keyed by name. A shared name makes two records collide. '
+                    f'Give each body a unique name.',
+                    at=f'bodies[{index}].name',
+                    reads=[
+                        f'bodies[{seen[effective]}].name',
+                        f'bodies[{index}].name',
+                        f'bodies[{seen[effective]}].nav_override.name',
+                        f'bodies[{index}].nav_override.name',
+                    ],
                 )
             seen[effective] = index
 
@@ -121,9 +129,17 @@ def check_shape_attributes_named(bodies: tuple[Body, ...], *, source: str) -> No
             own = getattr(body, key)
             overridden = None if override is None else getattr(override, key)
             if (own is not None or overridden is not None) and not named:
-                raise SimSceneValidationError(
-                    f'{source}: bodies[{index}].{key}: the navigator keys body-shape '
-                    f'attributes by the body name, so give the body a name'
+                raise SimSceneValidationError.for_key(
+                    source,
+                    f'bodies[{index}].{key}: the navigator looks up body-shape '
+                    f'attributes by the body name. Give the body a name.',
+                    at=f'bodies[{index}].{key}',
+                    reads=[
+                        f'bodies[{index}].{key}',
+                        f'bodies[{index}].nav_override.{key}',
+                        f'bodies[{index}].name',
+                        f'bodies[{index}].nav_override.name',
+                    ],
                 )
 
 
@@ -174,17 +190,20 @@ def check_model_atmosphere_filters(scene: Scene, *, source: str) -> None:
             filter, or too much of its light falls outside the modeled span.
     """
     hazy = [
-        body
-        for body in scene.bodies or ()
+        f'bodies[{index}].atmosphere.haze_model'
+        for index, body in enumerate(scene.bodies or ())
         if body.atmosphere is not None and body.atmosphere.haze_model is not None
     ]
     if not hazy:
         return
     instrument = scene.instrument
     if not has_passbands(instrument):
-        raise SimSceneValidationError(
-            f"{source}: Titan's haze depends on wavelength, and sim instrument "
-            f'{instrument!r} has no passband table'
+        raise SimSceneValidationError.for_key(
+            source,
+            f"Titan's haze depends on wavelength. "
+            f'The camera {instrument!r} does not list a passband table.',
+            at=hazy[0],
+            reads=[*hazy, 'instrument'],
         )
     detector_filter = None if scene.detector is None else scene.detector.filter
     passband = solar_weighted_passband(instrument, detector_filter)
@@ -193,22 +212,32 @@ def check_model_atmosphere_filters(scene: Scene, *, source: str) -> None:
         element.startswith(_METHANE_FILTER_PREFIXES) for element in passband.filter_name.split('+')
     )
     if in_methane:
-        raise SimSceneValidationError(
-            f"{source}: Titan's haze is not modeled in methane-band or methane-window "
-            f'filters, whose light methane absorbs or lets through to the surface; '
-            f'the scene uses {passband.filter_name!r}'
+        raise SimSceneValidationError.for_key(
+            source,
+            f"Titan's haze is not modeled in methane-band or methane-window "
+            f'filters. Methane absorbs the light of a methane-band filter. '
+            f'The light of a methane-window filter reaches the surface. '
+            f'The scene uses {passband.filter_name!r}.',
+            at='detector.filter',
+            reads=['detector.filter', 'instrument', *hazy],
         )
     in_bands = methane_band_fraction(passband)
     if in_bands > MAX_METHANE_BAND_FRACTION:
-        raise SimSceneValidationError(
-            f"{source}: Titan's haze is not modeled where methane absorbs, and "
+        raise SimSceneValidationError.for_key(
+            source,
+            f"Titan's haze is not modeled where methane absorbs. "
             f'{in_bands:.0%} of the light of {passband.filter_name!r} falls in the cores of '
-            f'the methane bands'
+            f'the methane bands.',
+            at='detector.filter',
+            reads=['detector.filter', 'instrument', *hazy],
         )
     outside = uncovered_fraction(passband)
     if outside > MAX_UNCOVERED_FRACTION:
         low, high = TITAN_HAZE_SPAN_NM
-        raise SimSceneValidationError(
-            f"{source}: Titan's haze is modeled from {low:g} to {high:g} nm, and "
-            f'{outside:.0%} of the light of {passband.filter_name!r} lies outside that span'
+        raise SimSceneValidationError.for_key(
+            source,
+            f"Titan's haze is modeled from {low:g} to {high:g} nm. "
+            f'{outside:.0%} of the light of {passband.filter_name!r} lies outside that span.',
+            at='detector.filter',
+            reads=['detector.filter', 'instrument', *hazy],
         )

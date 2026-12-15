@@ -45,6 +45,7 @@ behind every stacking decision, lives in the sibling
 """
 
 import dataclasses
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -55,7 +56,6 @@ from spindoctor.sim.instruments.resolvers import (
     filter_star_flux_scale,
     resolve_detector_defaults,
     resolve_integration_sec,
-    resolve_sky_pixel_scale_arcsec,
     resolve_star_flux_zero_point,
 )
 from spindoctor.sim.render.bodies.render import resolve_scene_body, scaled_body
@@ -73,8 +73,14 @@ from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid
 from spindoctor.sim.render.roll import Pointing, roll_body, scene_pointing
 from spindoctor.sim.render.stages import RadianceLayers, RenderGrid, SimFrame
 from spindoctor.sim.scene.declare import declared_value, set_mapping
-from spindoctor.sim.scene.fields import DEFAULT_BINNING, default_body_range_km, value_or
-from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.fields import value_or
+from spindoctor.sim.scene.idealized import (
+    body_km_per_pixel,
+    body_range_km,
+    frame_rad_per_px,
+    ring_km_per_pixel,
+)
+from spindoctor.sim.scene.truth import Scene, scene_binning, scene_readout
 from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_ring import drawn_ring_system
@@ -141,20 +147,6 @@ def _scene_filter(scene: Scene) -> str | None:
     if scene.detector is None or scene.detector.filter is None:
         return None
     return str(scene.detector.filter)
-
-
-def _scene_binning(scene: Scene) -> int:
-    """The scene's readout binning.
-
-    Parameters:
-        scene: The typed scene.
-
-    Returns:
-        The stated ``detector.binning``, else the unbinned readout.
-    """
-    if scene.detector is None or scene.detector.binning is None:
-        return DEFAULT_BINNING
-    return int(scene.detector.binning)
 
 
 def _star_zero_point(scene: Scene) -> tuple[float, str]:
@@ -348,6 +340,7 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
     grid = frame.grid
     filter_name = _scene_filter(scene)
     placed: list[PlacedBody] = []
+    readout = scene_readout(scene)
     for body_number, scene_body in enumerate(scene.bodies or ()):
         body = resolve_scene_body(
             scene_body
@@ -356,11 +349,12 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
             index=body_number,
             instrument=scene.instrument,
             filter_name=filter_name,
+            km_per_pixel=body_km_per_pixel(scene, body_number, readout),
         )
         truth_params = set_mapping(body)
-        # The positional default range is applied once here, so every name-keyed
-        # consumer (render order, masks, inventory) sees the same identity.
-        range_km = default_body_range_km(body_number) if body.range_km is None else body.range_km
+        # The range the scene states or the frame's scale gives is applied once here, so
+        # every name-keyed consumer (render order, masks, inventory) sees the same identity.
+        range_km = body_range_km(scene, body_number, readout)
         truth_params['range_km'] = range_km
         # Whether the navigator was told about the body, so a test sees what was planted.
         truth_params['navigable'] = bool(declared_value(body, 'navigable'))
@@ -375,7 +369,7 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
         truth_params['center_u'] = render_cu + pointing.shift_u
         # The Sun lights the body; the roll turns its in-plane direction with the frame.
         sun_illumination, lit_phase = scene_body.light_angles(
-            scene.sun, (scene.size_v, scene.size_u)
+            scene.sun, (scene.size_v, scene.size_u), frame_rad_per_px(scene, readout)
         )
         lit_illumination = sun_illumination - pointing.roll_deg
         truth_params['illumination_angle'] = lit_illumination
@@ -448,16 +442,14 @@ def _place_ring_system(
     illumination_deg = 0.0 if sun is None else float(declared_value(sun, 'illumination_angle'))
     phase_deg = 0.0 if sun is None else float(declared_value(sun, 'phase_angle'))
     projection = RingProjection(float(geometry.opening_deg_obs), node_deg)
-    if geometry.projection == 'perspective':
-        assert range_km is not None
+    readout = scene_readout(scene)
+    if range_km is not None:
         grid = frame.grid
         turned_v, turned_u = pointing.place(stated_v, stated_u, range_km=None)
         projection = RingProjection(
             float(geometry.opening_deg_obs),
             node_deg,
-            distance=grid.to_render(
-                float(range_km) / float(declared_value(ring_system, 'km_per_pixel'))
-            ),
+            distance=grid.to_render(1.0 / frame_rad_per_px(scene, readout)),
             axis_dv=turned_v - grid.to_render(pointing.center_v),
             axis_du=turned_u - grid.to_render(pointing.center_u),
         )
@@ -472,6 +464,7 @@ def _place_ring_system(
         illumination_angle_deg=illumination_deg - pointing.roll_deg,
         phase_angle_deg=phase_deg,
         planet=_ring_planet(scene, frame.grid),
+        km_per_pixel=ring_km_per_pixel(scene, readout),
         time=float(declared_value(scene, 'time')),
         epoch=float(declared_value(scene, 'ring_epoch')),
         grid=frame.grid,
@@ -586,13 +579,34 @@ def _record_truth(
     )
 
 
+def _orbit_error_truth(error: Any) -> dict[str, Any]:
+    """A feature's planted orbit error as a plain mapping that serializes to JSON.
+
+    Parameters:
+        error: The feature's orbit error block.
+
+    Returns:
+        Each field that is set, with the extra modes and the edge wave as mappings.
+    """
+    plain = {
+        item.name: getattr(error, item.name)
+        for item in dataclasses.fields(error)
+        if getattr(error, item.name) is not None
+    }
+    for key in ('extra_modes', 'edge_wave'):
+        if key in plain:
+            plain[key] = set_mapping(error)[key]
+    return plain
+
+
 def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
     """The ring-system feature truth: each feature's identity, navigability, and error.
 
     The per-feature applied orbit error is the planted ephemeris misplacement the
     navigator must absorb, recorded for the recovery harnesses.  The structure is the
     feature's planted arc, clumps, kinks, and brightness variation.  The clumps and kinks
-    include every one drawn from a population.
+    include every one drawn from a population.  The orbit error's extra modes and edge wave
+    and the shape error are recorded as plain mappings.
 
     Parameters:
         scene: The typed scene.
@@ -611,14 +625,9 @@ def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
                 'name': feature.name,
                 'kind': feature.kind,
                 'navigable': bool(declared_value(feature, 'navigable')),
-                'orbit_error': (
-                    {}
-                    if error is None
-                    else {
-                        item.name: getattr(error, item.name)
-                        for item in dataclasses.fields(error)
-                        if getattr(error, item.name) is not None
-                    }
+                'orbit_error': {} if error is None else _orbit_error_truth(error),
+                'shape_error': (
+                    {} if feature.shape_error is None else set_mapping(feature.shape_error)
                 ),
                 'structure': {} if feature.structure is None else set_mapping(feature.structure),
             }
@@ -704,7 +713,7 @@ def sky_star_faint_cutoff_mag(scene: Scene, *, psf_sigma: float) -> float:
     """
     instrument = scene.instrument
     zero_point, domain = _star_zero_point(scene)
-    binning = _scene_binning(scene)
+    binning = scene_binning(scene)
     return faint_sky_cutoff_mag(
         zero_point=zero_point,
         exposure_sec=resolve_integration_sec(scene),
@@ -745,7 +754,6 @@ def _render_sky(
     sky = scene.sky_counts
     if sky is None:
         return
-    instrument = scene.instrument
     zero_point, _ = _star_zero_point(scene)
     integration_sec = resolve_integration_sec(scene)
     cutoff = sky_star_faint_cutoff_mag(scene, psf_sigma=psf_sigma)
@@ -757,7 +765,7 @@ def _render_sky(
         b=law_b,
         density_factor=float(declared_value(sky, 'density_factor')),
         # A binned frame pixel spans binning native pixels on a side.
-        pixel_scale_arcsec=resolve_sky_pixel_scale_arcsec(instrument) * _scene_binning(scene),
+        pixel_scale_arcsec=math.degrees(frame_rad_per_px(scene, scene_readout(scene))) * 3600.0,
         faint_cutoff_mag=cutoff,
         zero_point=zero_point,
         exposure_sec=integration_sec,

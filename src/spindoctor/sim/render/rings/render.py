@@ -102,6 +102,7 @@ ramp's clipped fraction, the wave envelope's float64 underflow).  The bounding
 changes rendering cost with feature count, never the rendered values.
 """
 
+import functools
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -146,8 +147,7 @@ from spindoctor.sim.render.rings.shadows import (
     sun_direction,
 )
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.ring_drawn import drawn_orbit, max_drawn_radius
+from spindoctor.sim.scene.ring_drawn import drawn_feature, drawn_orbit, max_drawn_radius
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
     RingSystem,
@@ -210,6 +210,7 @@ def render_ring_system(
     illumination_angle_deg: float = 0.0,
     phase_angle_deg: float = 0.0,
     planet: RingPlanet | None = None,
+    km_per_pixel: float = 1.0,
     time: float = 0.0,
     epoch: float = 0.0,
     grid: RenderGrid,
@@ -235,6 +236,8 @@ def render_ring_system(
             in degrees, with the camera roll applied, as it is to a body's.
         phase_angle_deg: The scene Sun's phase angle, in degrees.
         planet: The planet the rings circle, in render-grid units, or None.
+        km_per_pixel: The ring plane's scale, in km per ring-plane pixel: the system's
+            range times the frame's angular pixel scale, or 1 for a system without a range.
         time: Scene time in TDB seconds (mode-1 pericenter precession).
         epoch: Ring epoch in TDB seconds.
         grid: The render grid.  Radii and widths convert to render pixels through
@@ -277,6 +280,7 @@ def render_ring_system(
     shadow_caster = _shadow_caster(
         ring_system,
         planet=planet,
+        km_per_pixel=km_per_pixel,
         frame=frame,
         projection=projection,
         sun=sun,
@@ -299,7 +303,6 @@ def render_ring_system(
     # The vertical thickness keeps the plane from being thinner than a line: its
     # inclination is the least elevation, of the observer and of the Sun, the plane is
     # drawn at (see ring_thickness_inclination).
-    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
     inclination = ring_thickness_inclination(
         ring_system, km_per_pixel=km_per_pixel, epoch=epoch, time=time
     )
@@ -696,14 +699,20 @@ def ring_thickness_inclination(
     reach = 0.0
     for feature in features:
 
-        def displaced(catalog: RingOrbit, feature: RingFeatureEntry = feature) -> RingOrbit:
+        def displaced(
+            catalog: RingOrbit, feature: RingFeatureEntry = feature, outer: bool = False
+        ) -> RingOrbit:
             """The catalog orbit with the feature's planted orbit error and kinks applied."""
-            return drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel)
+            return drawn_orbit(catalog, feature, km_per_pixel=km_per_pixel, outer=outer)
 
         orbit = displaced(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel))
-        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+        layout = ring_feature_layout(drawn_feature(feature), scale=1.0, km_per_pixel=km_per_pixel)
         outer = band_outer_orbit(
-            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=displaced
+            drawn_feature(feature),
+            orbit,
+            layout,
+            km_per_pixel=km_per_pixel,
+            prepare=functools.partial(displaced, outer=True),
         )
         reach = max(reach, max_drawn_radius(orbit, epoch=epoch, time=time))
         if outer is not None:
@@ -932,6 +941,7 @@ def _shadow_caster(
     ring_system: RingSystem,
     *,
     planet: RingPlanet | None,
+    km_per_pixel: float,
     frame: RingFrame,
     projection: RingProjection,
     sun: RingSun,
@@ -947,6 +957,7 @@ def _shadow_caster(
     Parameters:
         ring_system: The scene's typed ``ring_system`` block.
         planet: The planet the rings circle, in render-grid units, or None.
+        km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         frame: The ring frame, as the rings are drawn.
         projection: The view the planet's lines of sight follow.
         sun: The Sun's direction in the ring frame.
@@ -961,7 +972,6 @@ def _shadow_caster(
     features = ring_system.features or ()
     if planet is None or not features or sun.mu0 == 0.0:
         return None
-    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
     placed = tuple(
         place_feature(
             feature,

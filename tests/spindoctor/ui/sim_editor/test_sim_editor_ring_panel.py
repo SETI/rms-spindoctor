@@ -163,21 +163,6 @@ def test_an_unset_center_shows_the_frame_center(model: Any) -> None:
     assert row.editor.value() == pytest.approx(70.0)
 
 
-def test_the_projection_row_offers_both_projections(model: Any) -> None:
-    """The ring system's projection row is a choice of the two projections."""
-    _loaded(model, _FULL_RING_SYSTEM)
-    combo = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.projection'].editor
-    assert [combo.itemText(i) for i in range(combo.count())] == ['orthographic', 'perspective']
-
-
-def test_an_unset_projection_shows_orthographic(model: Any) -> None:
-    """The ring system's unset projection shows the orthographic default."""
-    _loaded(model, _FULL_RING_SYSTEM)
-    model.display.update_image()
-    row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.projection']
-    assert row._shown_value() == 'orthographic'
-
-
 def test_a_shape_key_the_kind_does_not_take_is_grayed_out(model: Any) -> None:
     """An edge feature's width row is grayed out, with the kinds that take it."""
     _loaded(model, _FULL_RING_SYSTEM)
@@ -304,6 +289,84 @@ def test_an_optional_nested_ring_block_can_be_removed(model: Any) -> None:
     modulation = azimuthal.nested['modulation']
     modulation.parentWidget().findChild(QPushButton).click()
     assert 'modulation' not in model.sim_params['ring_system']['azimuthal']
+
+
+def _hidden_shape_ring_system() -> dict[str, Any]:
+    """A ringlet with a hidden mode, edge wave, and width, and an envelope with profile errors."""
+    return {
+        'geometry': {'opening_deg_obs': 30.0},
+        'features': [
+            {
+                'name': 'Band',
+                'kind': 'ringlet',
+                'tau': 1.0,
+                'width_px': 6.0,
+                'orbit': {'a_px': 30.0},
+                'orbit_error': {
+                    'extra_modes': [{'m': 7, 'amp_px': 1.5, 'peri_deg': 20.0}],
+                    'edge_wave': {
+                        'amp_px': 0.5,
+                        'wavelength_px': 9.0,
+                        'edge_wave_damping_deg': 40.0,
+                    },
+                },
+                'shape_error': {'delta_tau': 0.2, 'delta_width_px': 1.0},
+            },
+            {
+                'name': 'Haze',
+                'kind': 'envelope',
+                'tau': 0.5,
+                'orbit': {'a_px': 60.0},
+                'profile': [
+                    {'offset_px': -4.0, 'level': 0.0},
+                    {'offset_px': 0.0, 'level': 1.0},
+                ],
+                'shape_error': {
+                    'profile_errors': [{'delta_offset_px': -0.5}, {'delta_level': 0.1}]
+                },
+            },
+        ],
+    }
+
+
+def test_a_loaded_hidden_shape_saves_as_loaded(model: Any) -> None:
+    """Loading a hidden mode, edge wave, width, and profile error and saving writes them back."""
+    ring_system = _hidden_shape_ring_system()
+    _loaded(model, ring_system)
+    for panel in model.object_tabs.ring_panels:
+        panel.save(model.sim_params)
+    assert model.sim_params['ring_system'] == ring_system
+
+
+def test_the_hidden_shape_keys_have_generated_controls(model: Any) -> None:
+    """The Errors page generates a control for every hidden-shape key, and none is an exception."""
+    _loaded(model, _hidden_shape_ring_system())
+    controls = [group for panel in model.object_tabs.ring_panels for _, group in panel.groups]
+    assert [key for group in controls for key in group.exceptions] == []
+
+
+def test_the_width_error_row_is_on_the_errors_page(model: Any) -> None:
+    """The width error has a row among the feature's rows."""
+    panel = _loaded(model, _hidden_shape_ring_system())
+    errors = next(group for keys, group in panel.groups if 'shape_error' in keys)
+    assert 'shape_error.delta_width_px' in errors.all_rows()
+
+
+def test_profile_errors_are_added_and_edited_per_sample(model: Any) -> None:
+    """Two added profile errors are saved in order, each against its own profile sample."""
+    ring_system = _hidden_shape_ring_system()
+    del ring_system['features'][1]['shape_error']
+    model.apply_scene({**_FRAME, 'ring_system': ring_system})
+    panel = model.object_tabs.ring_panels[1]
+    errors = next(group for keys, group in panel.groups if 'shape_error' in keys)
+    entries = errors.nested['shape_error'].lists['profile_errors']
+    entries.add_button.click()
+    entries.add_button.click()
+    for entry, value in zip(entries.entry_controls, (-0.5, 0.25), strict=True):
+        _set(entry.rows['delta_offset_px'], value)
+    panel.save(model.sim_params)
+    saved = model.sim_params['ring_system']['features'][1]['shape_error']
+    assert saved == {'profile_errors': [{'delta_offset_px': -0.5}, {'delta_offset_px': 0.25}]}
 
 
 def _populated_ring_system() -> dict[str, Any]:
@@ -503,3 +566,39 @@ def test_a_refusal_blanks_an_unset_feature_row(model: Any) -> None:
     assert panel.rows()['name'].editor.text() != ''
     panel.show_refusal(SimSceneValidationError('scene: ring_system.features[1].tau: refused'))
     assert panel.rows()['name'].editor.text() == ''
+
+
+def test_the_ring_systems_range_shows_the_scale_and_outermost_radius(model: Any) -> None:
+    """A feature given in pixels shows its radius in km at the range's scale."""
+    _loaded(
+        model,
+        {
+            'range_km': 1e6,
+            'geometry': {'opening_deg_obs': 30.0},
+            'features': _FULL_RING_SYSTEM['features'],
+        },
+    )
+    # The generic frame spans 1 arcsec per pixel, so 1e6 km gives 4.848 km per pixel, and
+    # the outermost feature at 50 pixels is 242.4 km out.
+    assert model.object_tabs.ring_system_panel.range_info.text() == (
+        '4.848 km per pixel; outermost feature at 50 px (242.41 km)'
+    )
+
+
+def test_a_refusal_clears_the_ring_systems_range_info(model: Any) -> None:
+    """The scale and radius beside the range are cleared while the scene is refused."""
+    feature = {'kind': 'edge', 'tau': 0.5, 'orbit': {'a_px': 50.0}}
+    _loaded(model, {'range_km': 1e6, 'geometry': {'opening_deg_obs': 30.0}, 'features': [feature]})
+    panel = model.object_tabs.ring_system_panel
+    assert panel.range_info.text() != ''
+    panel.show_refusal(SimSceneValidationError('scene: ring_system.range_km: refused'))
+    assert panel.range_info.text() == ''
+
+
+def test_a_feature_given_in_km_shows_its_radius_in_pixels(model: Any) -> None:
+    """A feature given in km shows its radius converted to pixels."""
+    feature = {'kind': 'edge', 'tau': 0.5, 'orbit': {'a_km': 484.814}}
+    _loaded(model, {'range_km': 1e6, 'geometry': {'opening_deg_obs': 30.0}, 'features': [feature]})
+    assert model.object_tabs.ring_system_panel.range_info.text() == (
+        '4.848 km per pixel; outermost feature at 100 px (484.81 km)'
+    )

@@ -9,6 +9,7 @@ prediction (the navigator predicts catalog positions), and that
 non-navigable features produce no model at all.
 """
 
+import math
 from typing import Any, cast
 
 import numpy as np
@@ -21,7 +22,8 @@ from spindoctor.feature.geometry import RingEdgePolyline
 from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.boundary import build_nav_params
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_plane_from_sky,
@@ -50,7 +52,8 @@ def _scene(feature: dict[str, Any], *, perspective: bool = False, **extra: Any) 
 
     A perspective scene moves the system's center 25 px off the optical axis and sees it
     from 400 ring-plane pixels away, where a 45 px band's near side is drawn about a
-    quarter wider than its far side.
+    quarter wider than its far side. The plate scale is set to 1/400 radian per pixel and
+    the range is 400 km, which gives 1 km per ring-plane pixel.
     """
     ring_system = ring_system_block(
         _CENTER - 15.0 if perspective else _CENTER,
@@ -58,10 +61,13 @@ def _scene(feature: dict[str, Any], *, perspective: bool = False, **extra: Any) 
         [feature],
         opening_deg_obs=35.0,
         node_deg=25.0,
-        **({'range_km': 400.0, 'km_per_pixel': 1.0} if perspective else {}),
+        **({'range_km': 400.0} if perspective else {}),
     )
     if perspective:
-        ring_system['geometry']['projection'] = 'perspective'
+        extra['detector'] = {
+            **extra.get('detector', {}),
+            'sky_pixel_scale_arcsec': math.degrees(1.0 / 400.0) * 3600.0,
+        }
     scene = frame_scene(
         instrument='coiss_calib_nac',
         size=_SIZE,
@@ -261,6 +267,68 @@ def test_structure_never_reaches_the_prediction() -> None:
     np.testing.assert_array_equal(planted_edges['inner'], clean_edges['inner'])
     np.testing.assert_array_equal(planted_edges['outer'], clean_edges['outer'])
     assert not np.array_equal(np.asarray(planted.data), np.asarray(clean.data))
+
+
+def _hidden_shape_keys() -> dict[str, Any]:
+    """A hidden m = 7 mode and edge wave, a hidden width, and a hidden optical depth."""
+    return {
+        'orbit_error': {
+            'extra_modes': [{'m': 7, 'amp_px': 2.0, 'peri_deg': 20.0}],
+            'edge_wave': {'amp_px': 1.0, 'wavelength_px': 8.0, 'edge_wave_damping_deg': 50.0},
+        },
+        'shape_error': {'delta_width_px': 3.0, 'delta_tau': 0.5},
+    }
+
+
+def test_a_hidden_m7_mode_changes_the_image() -> None:
+    """A planted m = 7 mode draws a different frame from the scene without it."""
+    clean = _obs(_scene(_ringlet()))
+    planted = _obs(_scene(_ringlet(orbit_error=_hidden_shape_keys()['orbit_error'])))
+    assert not np.array_equal(np.asarray(planted.data), np.asarray(clean.data))
+
+
+def test_a_hidden_m7_mode_leaves_the_navigator_view_as_it_is() -> None:
+    """The navigator's view of a scene is the same with and without the planted mode."""
+    mode = {'extra_modes': [{'m': 7, 'amp_px': 2.0, 'peri_deg': 20.0}]}
+    clean = parse_scene(_scene(_ringlet()))
+    planted = parse_scene(_scene(_ringlet(orbit_error=mode)))
+    assert build_nav_params(planted) == build_nav_params(clean)
+
+
+def test_hidden_shapes_never_reach_the_navigator_view() -> None:
+    """A hidden mode, edge wave, width, and optical depth leave the view as it is."""
+    clean = parse_scene(_scene(_ringlet()))
+    planted = parse_scene(_scene(_ringlet(**_hidden_shape_keys())))
+    assert build_nav_params(planted) == build_nav_params(clean)
+
+
+def test_hidden_shapes_never_reach_the_prediction() -> None:
+    """The predicted edges are byte-identical with and without the hidden shapes."""
+    clean = _edge_vertices_data(_obs(_scene(_ringlet())))
+    planted = _edge_vertices_data(_obs(_scene(_ringlet(**_hidden_shape_keys()))))
+    np.testing.assert_array_equal(planted['inner'], clean['inner'])
+    np.testing.assert_array_equal(planted['outer'], clean['outer'])
+
+
+def test_a_hidden_profile_error_leaves_the_navigator_view_as_it_is() -> None:
+    """The navigator's view of a tabulated envelope keeps the catalog's samples."""
+    envelope = {
+        'name': 'ENV',
+        'kind': 'envelope',
+        'tau': 1.0,
+        'navigable': True,
+        'orbit': {'a_px': 45.0},
+        'profile': [
+            {'offset_px': -4.0, 'level': 0.0},
+            {'offset_px': 0.0, 'level': 1.0},
+            {'offset_px': 4.0, 'level': 0.0},
+        ],
+    }
+    errors = [{}, {'delta_level': 0.2}, {'delta_offset_px': 1.0}]
+    planted = {**envelope, 'shape_error': {'profile_errors': errors}}
+    assert build_nav_params(parse_scene(_scene(planted))) == build_nav_params(
+        parse_scene(_scene(envelope))
+    )
 
 
 def test_non_navigable_feature_builds_no_model() -> None:

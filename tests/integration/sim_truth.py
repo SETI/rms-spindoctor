@@ -80,9 +80,6 @@ from spindoctor.sim.scene.io import iter_scene_paths, load_sim_scene, scene_clas
 FUSED = '*'
 """The technique key for the orchestrator's fused answer."""
 
-SEEDS_MEASURED = 16
-"""The number of noise seeds each check covers: the committed seed and 15 others."""
-
 SIGMA_MULTIPLE = 3.0
 """The largest fused error a validation scene may show, in sigmas of its covariance."""
 

@@ -1,5 +1,5 @@
 {
-  "code_commit": "931d2e254c933e2dd8d47488dd460b73684bd0c8",
+  "code_commit": "f9a1f93aa857d3b7052d94270ea5bd669d5a14c9",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -40,14 +40,14 @@
           "w1_normalized": 0.0491295
         },
         "star_profile": {
-          "n_real_curves": 13,
-          "n_real_frames": 13,
+          "n_real_curves": 12,
+          "n_real_frames": 12,
           "n_sim_curves": 14,
           "n_sim_frames": 14,
           "real_iqr": 0.5,
           "support": "supported",
-          "w1": 0.0694972,
-          "w1_normalized": 0.138994
+          "w1": 0.0494985,
+          "w1_normalized": 0.098997
         }
       },
       "disc_profiles": {
@@ -501,28 +501,28 @@
           "w1_normalized": 1.16194
         },
         "star_ee50": {
-          "n_real": 58,
-          "n_real_frames": 13,
+          "n_real": 57,
+          "n_real_frames": 12,
           "n_sim": 45,
           "n_sim_frames": 14,
-          "real_iqr": 0.461224,
-          "real_median": 0.865834,
-          "sim_median": 0.821168,
+          "real_iqr": 0.405785,
+          "real_median": 0.802699,
+          "sim_median": 0.840323,
           "support": "supported",
-          "w1": 0.4013,
-          "w1_normalized": 0.870076
+          "w1": 0.354904,
+          "w1_normalized": 0.874609
         },
         "star_ee80": {
-          "n_real": 58,
-          "n_real_frames": 13,
+          "n_real": 57,
+          "n_real_frames": 12,
           "n_sim": 45,
           "n_sim_frames": 14,
-          "real_iqr": 2.58121,
-          "real_median": 1.66843,
-          "sim_median": 1.72471,
+          "real_iqr": 1.69741,
+          "real_median": 1.65822,
+          "sim_median": 1.87665,
           "support": "supported",
-          "w1": 0.578993,
-          "w1_normalized": 0.224311
+          "w1": 0.597518,
+          "w1_normalized": 0.352016
         }
       },
       "fom7_rows": [
@@ -787,7 +787,7 @@
       "fom_frames": {
         "real": {
           "fom1_noise": 48,
-          "fom2_psf": 13,
+          "fom2_psf": 12,
           "fom3_limb": 21,
           "fom4_ring": 10,
           "fom5_dynrange": 58,
@@ -1981,8 +1981,8 @@
           "n_sim_frames": 2,
           "real_iqr": 1.0,
           "support": "limited",
-          "w1": 0.228942,
-          "w1_normalized": 0.228942
+          "w1": 0.103649,
+          "w1_normalized": 0.103649
         }
       },
       "disc_profiles": {
@@ -2202,28 +2202,28 @@
           "w1_normalized": 0.588346
         },
         "star_ee50": {
-          "n_real": 10,
+          "n_real": 9,
           "n_real_frames": 2,
           "n_sim": 10,
           "n_sim_frames": 2,
-          "real_iqr": 0.500019,
-          "real_median": 1.31177,
-          "sim_median": 1.06862,
+          "real_iqr": 0.317865,
+          "real_median": 1.03129,
+          "sim_median": 1.07215,
           "support": "limited",
-          "w1": 0.288157,
-          "w1_normalized": 0.576293
+          "w1": 0.147637,
+          "w1_normalized": 0.464466
         },
         "star_ee80": {
-          "n_real": 10,
+          "n_real": 9,
           "n_real_frames": 2,
           "n_sim": 10,
           "n_sim_frames": 2,
-          "real_iqr": 0.40061,
-          "real_median": 2.08044,
-          "sim_median": 1.97592,
+          "real_iqr": 0.332646,
+          "real_median": 1.73177,
+          "sim_median": 1.97544,
           "support": "limited",
-          "w1": 0.22733,
-          "w1_normalized": 0.567459
+          "w1": 0.23145,
+          "w1_normalized": 0.695784
         }
       },
       "fom7_rows": [
@@ -2895,8 +2895,8 @@
           "n_sim_frames": 2,
           "real_iqr": 0.5,
           "support": "limited",
-          "w1": 0.180494,
-          "w1_normalized": 0.360988
+          "w1": 0.175981,
+          "w1_normalized": 0.351962
         }
       },
       "disc_profiles": {},
@@ -3014,24 +3014,24 @@
           "n_real_frames": 2,
           "n_sim": 16,
           "n_sim_frames": 2,
-          "real_iqr": 0.163909,
-          "real_median": 0.5869,
-          "sim_median": 0.371489,
+          "real_iqr": 0.078514,
+          "real_median": 0.565389,
+          "sim_median": 0.400963,
           "support": "limited",
-          "w1": 0.266214,
-          "w1_normalized": 1.62416
+          "w1": 0.215797,
+          "w1_normalized": 2.74851
         },
         "star_ee80": {
           "n_real": 16,
           "n_real_frames": 2,
           "n_sim": 16,
           "n_sim_frames": 2,
-          "real_iqr": 0.31865,
-          "real_median": 1.2307,
-          "sim_median": 0.650061,
+          "real_iqr": 1.01292,
+          "real_median": 1.14077,
+          "sim_median": 0.653511,
           "support": "limited",
-          "w1": 0.621458,
-          "w1_normalized": 1.95028
+          "w1": 0.68632,
+          "w1_normalized": 0.677564
         }
       },
       "fom7_rows": [
@@ -3436,8 +3436,8 @@
           "n_sim_frames": 1,
           "real_iqr": 1.0,
           "support": "unsupported",
-          "w1": 0.139384,
-          "w1_normalized": 0.139384
+          "w1": 0.189886,
+          "w1_normalized": 0.189886
         }
       },
       "disc_profiles": {},
@@ -3539,25 +3539,25 @@
           "w1_normalized": 2.68962
         },
         "star_ee50": {
-          "n_real": 5,
+          "n_real": 6,
           "n_real_frames": 1,
           "n_sim": 5,
           "n_sim_frames": 1,
           "real_iqr": null,
-          "real_median": 1.24423,
-          "sim_median": 1.04874,
+          "real_median": 1.2523,
+          "sim_median": 1.02213,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
         },
         "star_ee80": {
-          "n_real": 5,
+          "n_real": 6,
           "n_real_frames": 1,
           "n_sim": 5,
           "n_sim_frames": 1,
           "real_iqr": null,
-          "real_median": 2.08342,
-          "sim_median": 1.73535,
+          "real_median": 2.20438,
+          "sim_median": 1.68995,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -6404,5 +6404,5 @@
       }
     }
   },
-  "runtime_sec": 2627.7
+  "runtime_sec": 2605.6
 }

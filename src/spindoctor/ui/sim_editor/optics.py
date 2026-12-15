@@ -29,7 +29,8 @@ from spindoctor.sim.scene.truth_optics import (
     Optics,
 )
 from spindoctor.sim.scene.validate import parse_scene
-from spindoctor.ui.sim_editor.scene_panel import UNKNOWN, BlockPanel, TopLevelPanel
+from spindoctor.ui.sim_editor.field_row import UNKNOWN
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel
 
 __all__ = [
     'build_optics_panel',
@@ -59,7 +60,7 @@ def optics_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
 
     The PSF and the distortion are the ones applied by the render: the scene's own,
     the navigator-matched PSF, or the camera's.  The PSF keys are
-    :data:`~spindoctor.ui.sim_editor.scene_panel.UNKNOWN` while the render does not apply
+    :data:`~spindoctor.ui.sim_editor.field_row.UNKNOWN` while the render does not apply
     a PSF, and the wing's ``r0`` and ``n`` have a value only while that PSF's wing is a
     Moffat wing, the form of a scene's own kernel.  An unset center is the frame center,
     in pixel-corner coordinates.
@@ -97,34 +98,44 @@ def optics_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     return values
 
 
-def optics_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
+def optics_unused_keys(scene: Mapping[str, Any]) -> dict[str, str] | None:
     """The ``optics`` keys that the scene's other keys leave unread, each with the reason.
 
     Parameters:
         scene: A scene mapping.
 
     Returns:
-        The reason for each key path; empty when validation refuses the scene.
+        The reason for each key path, or None when the ``optics`` block cannot be read.
+        Another rule's refusal of the scene does not matter.
     """
-    try:
-        optics = parse_scene(scene).optics
-    except SimSceneValidationError:
-        return {}
+    optics = scene.get('optics')
+    if optics is None:
+        optics = {}
+    if not isinstance(optics, Mapping):
+        return None
+    psf = optics.get('psf')
+    if psf is None:
+        psf = {}
+    stray = optics.get('stray_light')
+    if stray is None:
+        stray = {}
+    if not isinstance(psf, Mapping) or not isinstance(stray, Mapping):
+        return None
+    model = stray.get('model', DEFAULT_STRAY_LIGHT_MODEL)
+    if model not in ('linear', 'radial'):
+        return None
     reasons: dict[str, str] = {}
-    psf = optics.psf if optics is not None else None
-    if psf is not None and psf.match_navigator:
+    if psf.get('match_navigator') is True:
         for key in PSF_KERNEL_KEYS:
-            reasons[f'psf.{key}'] = "The navigator's PSF replaces the explicit kernel."
-    stray = optics.stray_light if optics is not None else None
-    model = DEFAULT_STRAY_LIGHT_MODEL if stray is None else declared_value(stray, 'model')
+            reasons[f'psf.{key}'] = "The scene uses the navigator's PSF in place of this kernel."
     if model == 'linear':
         for key in _CENTER_KEYS:
             reasons[f'stray_light.{key}'] = (
-                'Only the radial model reads this key, and this stray light is linear.'
+                'Only the radial model reads this key. This stray light is linear.'
             )
     else:
         reasons['stray_light.direction_deg'] = (
-            'Only the linear model reads this key, and this stray light is radial.'
+            'Only the linear model reads this key. This stray light is radial.'
         )
     return reasons
 

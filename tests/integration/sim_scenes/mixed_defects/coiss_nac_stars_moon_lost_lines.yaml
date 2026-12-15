@@ -135,7 +135,7 @@ offset_rotation_deg: 0.0115
 # The scene is marked as sitting on the high tier's 0.85 floor, and a success must stay
 # within the fused truth tolerance, 0.361 + 0.08 px (#1418).
 expected:
-  max_success_error_px: 0.441
+  max_success_error_px: 0.334
   techniques:
     # mixed_defects.  The seed also places the lost lines and blocks, so the 16 seeds
     # cover 16 placements of the damage; every noise_seed draw also lies inside each

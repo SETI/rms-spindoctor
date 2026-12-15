@@ -22,7 +22,17 @@ from typing import Annotated
 
 from pydantic import AfterValidator
 
-from spindoctor.schema import SCHEMA_CONFIG, Bool, Float, Int, NonNeg, PositiveInt, RuleError, Str
+from spindoctor.schema import (
+    SCHEMA_CONFIG,
+    Bool,
+    Float,
+    Int,
+    NonNeg,
+    Positive,
+    PositiveInt,
+    RuleError,
+    Str,
+)
 from spindoctor.sim.artifact_modes.params import DetectorModel, QuantizationMode
 from spindoctor.sim.instruments.schema_detector import (
     BiasDn,
@@ -214,6 +224,7 @@ class DetectorOverride:
     Parameters:
         gain_state: The electron chain's gain state.
         binning: The readout mode's binning.
+        sky_pixel_scale_arcsec: The plate scale, in arcsec per native pixel.
         detector_model: The chain the frame is rendered through.
         bias_dn: The bias pedestal.
         saturation_dn: The ADC ceiling.
@@ -244,6 +255,16 @@ class DetectorOverride:
         "detector value the navigator's view carries, as its top-level ``binning``, "
         "because a real frame's label states its readout mode.",
         default=DEFAULT_BINNING,
+    )
+    sky_pixel_scale_arcsec: Positive | None = optional(
+        'truth',
+        "The plate scale, in arcsec per native pixel, replacing the camera's. A binned "
+        "frame pixel spans the binning times this angle on a side. It sets the frame's "
+        "angular scale for the stars, the bodies, and the rings, and the navigator's view "
+        'carries it, as its top-level ``sky_pixel_scale_arcsec``, because a real '
+        "camera's plate scale is known.",
+        when_absent="the camera's value",
+        label='Plate scale (arcsec/px)',
     )
     detector_model: DetectorModel | None = optional(
         'truth',
@@ -329,8 +350,8 @@ class DetectorOverride:
         """Refuse settings the detector chain cannot honor together."""
         if self.detector_model == 'vidicon' and self.binning not in (None, 1):
             raise RuleError(
-                f'binning {self.binning} is not supported with detector_model vidicon; the '
-                'vidicon DN path has no binned readout',
+                f'binning {self.binning} is not supported with detector_model vidicon. '
+                'The vidicon detector model does not read out binned frames.',
                 at='binning',
                 reads=('binning', 'detector_model'),
             )
@@ -338,14 +359,14 @@ class DetectorOverride:
             return
         if self.exposure_ref_sec is not None:
             raise RuleError(
-                'filter and exposure_ref_sec both set the signal scale; set one of them',
+                'filter and exposure_ref_sec both set the signal scale. Set only one of them.',
                 at='filter',
                 reads=('filter', 'exposure_ref_sec'),
             )
         if self.detector_model == 'vidicon':
             raise RuleError(
-                'filter sets the CCD signal scale; the vidicon DN path has no reference '
-                'exposure for it to set',
+                'filter sets the CCD signal scale. The vidicon detector model does not use a '
+                'reference exposure.',
                 at='filter',
                 reads=('filter', 'detector_model'),
             )
