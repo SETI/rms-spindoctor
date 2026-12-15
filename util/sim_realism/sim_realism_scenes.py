@@ -24,13 +24,26 @@ frame's catalog stars, placed where they appear in the real frame (see
 
 from __future__ import annotations
 
+import math
+import random
 import zlib
 from typing import Any
 
+import numpy as np
+from util.ring_frame import (
+    add_saturn,
+    catalog_ringlet,
+    catalog_ringlets,
+    edge_scale_limit_km_per_px,
+    frame_rad_per_px,
+    ring_center_under,
+    ring_epoch,
+)
+
 from spindoctor.sim.instruments.resolvers import binning_for_frame_size
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
-from spindoctor.sim.scene.ring_catalog import add_ring_planet
 from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_sky_from_plane
 
 __all__ = [
     'MATCHED_BODY_LAW',
@@ -42,9 +55,25 @@ __all__ = [
     'star_field_scene',
 ]
 
-# The frame size the ring scene's geometry is laid out for; a matched ring
-# scene scales it to the real frame's size.
+# The frame size that the ring scene's body offset is laid out for.  A matched ring scene
+# scales it to the real frame's size.
 _DEFAULT_SCENE_SIZE = 512
+
+# The finest scale a matched ring frame samples (km/px).  The coarsest is the scale below
+# which the production ring model draws per-edge features.
+_RING_SCALE_FLOOR_KM_PER_PX = 10.0
+# A ringlet is a ring feature when it is at least this wide in the frame (px).  A narrower
+# one is a hairline that the frame's edge statistics do not measure.
+_RING_MIN_WIDTH_PX = 4.0
+# The ring features are the catalog ringlets within this fraction of the frame's smaller
+# side of the anchor ringlet, along the ring radius, up to the optical depths below.
+_RING_WINDOW_FRACTION = 0.4
+_RING_TAUS = (2.0, 0.8, 0.3)
+# The opening angle and the ring longitude of the two ring geometries.  A shallow opening
+# at the ansa turns each edge into a hairpin.  A steep opening at the end of the minor axis
+# leaves each edge nearly straight.
+_RING_CURVED_VIEW = (12.0, 0.0)
+_RING_FLAT_VIEW = (65.0, 90.0)
 
 # Scene classes mapped to matched content builders (sidecar primary tags).  A star
 # class's twin holds its real frame's catalog stars.
@@ -247,15 +276,19 @@ def ring_scene(
     normal_albedo: float | None = None,
     illumination_deg: float = 0.0,
 ) -> dict[str, Any]:
-    """A matched ring frame: three sharp-edged features around an annulus.
+    """A matched ring frame: up to three sharp-edged catalog ringlets around Saturn.
 
     Parameters:
-        image_id: The matched real frame's image_id (drives the seed).
+        image_id: The matched real frame's image_id (drives the seed, the scale, and
+            the ringlets).
         instrument: Sim instrument name.
         exposure_sec: The real frame's exposure.
-        curved: True for an open (curved-edge) geometry, False for a
-            shallow opening whose edges cross the frame nearly straight.
-        with_body: Add a central body (the ring_plus_body class).
+        size_vu: The real frame's (v, u) shape.
+        curved: True for a shallow opening at the ansa, where each edge is a hairpin.  False
+            for a steep opening at the end of the minor axis, where the edges cross the
+            frame nearly straight.
+        with_body: Add a body at the frame center, with the rings off to one side of it
+            (the ring_plus_body class).
         diameter_px: The real body's predicted apparent diameter for the
             ``with_body`` case.  The cohort's ring_plus_body frames carry
             small moons at every phase, and a fixed-size body would place
@@ -270,76 +303,75 @@ def ring_scene(
     """
     seed = _seed_for(image_id)
     scene = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
-    opening = 65.0 if curved else 12.0
-    # Ring radii and widths scale with the frame so edge coverage matches
-    # the real frame's, keeping per-frame profile counts comparable.
-    scale = min(size_vu) / _DEFAULT_SCENE_SIZE
-    center_v = size_vu[0] / 2.0
-    center_u = size_vu[1] / 2.0
+    rng = random.Random(seed)
+    opening, lon_deg = _RING_CURVED_VIEW if curved else _RING_FLAT_VIEW
+    km_per_px = rng.uniform(_RING_SCALE_FLOOR_KM_PER_PX, edge_scale_limit_km_per_px())
+    # The ring features are the catalog ringlets nearest a drawn anchor ringlet.
+    ringlets = [
+        ringlet
+        for ringlet in catalog_ringlets()
+        if ringlet.width_km >= _RING_MIN_WIDTH_PX * km_per_px
+    ]
+    anchor = rng.choice(ringlets)
+    window_km = _RING_WINDOW_FRACTION * min(size_vu) * km_per_px
+    near = sorted(
+        (ringlet for ringlet in ringlets if abs(ringlet.mid_km - anchor.mid_km) <= window_km),
+        key=lambda ringlet: abs(ringlet.mid_km - anchor.mid_km),
+    )[: len(_RING_TAUS)]
     scene['ring_system'] = {
-        'geometry': {
-            'center_v': center_v,
-            'center_u': center_u,
-            'opening_deg_obs': opening,
-            'node_deg': 0.0,
-        },
+        'geometry': {'opening_deg_obs': opening, 'node_deg': 0.0},
         'features': [
-            {
-                'name': 'REALISM_RING_A',
-                'kind': 'ringlet',
-                'tau': 2.0,
-                'width_px': round(30.0 * scale, 1),
-                'navigable': True,
-                'orbit': {
-                    'a_px': round(150.0 * scale, 1),
-                    'ae_px': 0.0,
-                    'long_peri_deg': 0.0,
-                    'rate_peri_deg_per_day': 0.0,
-                },
-            },
-            {
-                'name': 'REALISM_RING_B',
-                'kind': 'ringlet',
-                'tau': 0.8,
-                'width_px': round(18.0 * scale, 1),
-                'navigable': True,
-                'orbit': {
-                    'a_px': round(205.0 * scale, 1),
-                    'ae_px': 0.0,
-                    'long_peri_deg': 0.0,
-                    'rate_peri_deg_per_day': 0.0,
-                },
-            },
-            {
-                'name': 'REALISM_GAP',
-                'kind': 'gap',
-                'tau': 0.05,
-                'width_px': round(12.0 * scale, 1),
-                'navigable': True,
-                'orbit': {
-                    'a_px': round(160.0 * scale, 1),
-                    'ae_px': 0.0,
-                    'long_peri_deg': 0.0,
-                    'rate_peri_deg_per_day': 0.0,
-                },
-            },
+            catalog_ringlet(ringlet, tau=tau, navigable=True)
+            for ringlet, tau in zip(near, _RING_TAUS, strict=False)
         ],
     }
+    scene['time'] = scene['ring_epoch'] = ring_epoch()
+    frame_center = (size_vu[0] / 2.0, size_vu[1] / 2.0)
+    radius_km = float(np.mean([ringlet.mid_km for ringlet in near]))
+    point: tuple[float, float] = frame_center
     if with_body:
-        # The central body is the ring system's planet.
-        add_ring_planet(
-            scene,
-            planet='REALISM_PLANET',
-            radius_px=max(40.0, float(diameter_px)) / 2.0,
-            body_keys={'photometric_law': MATCHED_BODY_LAW},
+        # The body sits at the frame center and the rings lie off to the side of it, along
+        # the direction in which the ring radius grows on the sky.
+        view = RingProjection(opening, 0.0)
+        lam = np.asarray(math.radians(lon_deg))
+        radii = np.asarray([radius_km, radius_km + km_per_px])
+        dvs, dus = ring_sky_from_plane(radii, lam, projection=view)
+        dv_out, du_out = float(dvs[1] - dvs[0]), float(dus[1] - dus[0])
+        step = math.hypot(dv_out, du_out)
+        offset = 150.0 * min(size_vu) / _DEFAULT_SCENE_SIZE
+        point = (
+            frame_center[0] + offset * dv_out / step,
+            frame_center[1] + offset * du_out / step,
         )
+    center = ring_center_under(
+        point,
+        frame_center,
+        radius_km=radius_km,
+        lon_deg=lon_deg,
+        km_per_px=km_per_px,
+        rad_per_px=frame_rad_per_px(scene),
+        opening_deg_obs=opening,
+        node_deg=0.0,
+    )
+    if with_body:
+        semi_px = max(40.0, float(diameter_px)) / 2.0
+        scene['bodies'] = [
+            {
+                'name': 'REALISM_BODY',
+                'center_v': frame_center[0],
+                'center_u': frame_center[1],
+                'semi_a_px': semi_px,
+                'semi_b_px': semi_px,
+                'semi_c_px': semi_px,
+                'photometric_law': MATCHED_BODY_LAW,
+            }
+        ]
         scene['sun'] = {
             'illumination_angle': float(illumination_deg),
             'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
         }
         _set_normal_albedo(scene, normal_albedo)
-    else:
-        add_ring_planet(scene)
+    add_saturn(scene, center, km_per_px=km_per_px, opening_deg_obs=opening, node_deg=0.0)
     scene['stars'] = _star_list(seed, 5, size_vu, vmag_bright=9.5, vmag_step=0.5)
     return scene
 
@@ -438,7 +470,7 @@ def matched_scene(
     else:
         scene = sky_scene(image_id, instrument, exposure_sec, size_vu)
     roughness = default_limb_roughness_rms(body_name)
-    # A ring-only frame holds only the one-pixel ring planet, whose limb is not roughened.
+    # A ring-only frame holds only Saturn, whose limb is not roughened.
     ring_only = scene_class in _RING_CLASSES and scene_class != 'ring_plus_body'
     if roughness > 0.0 and scene['bodies'] and not ring_only:
         scene['bodies'][0]['limb_roughness_rms'] = roughness

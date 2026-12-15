@@ -54,6 +54,7 @@ HERE = Path(__file__).parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / 'src'))
+sys.path.insert(0, str(REPO))
 
 from scene_gen import FAMILIES, generate_scenes  # noqa: E402
 

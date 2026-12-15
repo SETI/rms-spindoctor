@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 import pytest
 import scipy.ndimage
+from util.ring_frame import edge_scale_limit_km_per_px
 from util.sim_realism.sim_realism_body import (
     EDGE_CLEARANCE_PX,
     disc_is_clipped,
@@ -21,6 +22,7 @@ from util.sim_realism.sim_realism_body import (
 from util.sim_realism.sim_realism_scenes import MATCHED_BODY_LAW, matched_scene
 
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.bodies.photometry import shade_surface
 
 _SIZE = 100
@@ -168,3 +170,14 @@ def test_a_matched_body_takes_the_measured_normal_albedo(scene_class: str) -> No
         'N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256), normal_albedo=0.37
     )
     assert scene['bodies'][0]['normal_albedo'] == 0.37
+
+
+@pytest.mark.parametrize('scene_class', ['ring_only_flat', 'ring_only_curved', 'ring_plus_body'])
+def test_a_matched_ring_scene_circles_saturn_inside_the_edge_regime(scene_class: str) -> None:
+    """A matched ring scene's planet is Saturn, at a range whose scale is below the edge limit."""
+    scene = matched_scene('N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    ring = scene['ring_system']
+    km_per_px = ring['range_km'] * resolve_frame_rad_per_px(scene['instrument'], 1)
+    assert ring['planet'] == 'SATURN'
+    assert km_per_px < edge_scale_limit_km_per_px()
+    assert scene['bodies'][-1]['name'] == 'SATURN'
