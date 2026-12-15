@@ -102,8 +102,9 @@ The two-sided architecture
 The simulator is split into two sides that exchange information through exactly
 one channel. Understanding this split comes before everything else in this
 chapter, because a change that quietly bridges it destroys the property the
-simulator exists to provide: that a recovery measurement's only error is the
-error the scene planted.
+simulator exists to provide: that a recovery error, the recovered offset minus the
+planted offset, comes only from the techniques and from the mismatches and noise that the
+scene declares.
 
 **The image side** renders the frame the navigator is given, reading the *full*
 scene -- including every planted error, noise knob, and contaminant. It lives in
@@ -455,8 +456,8 @@ Both sides deliberately call the same geometry helpers and the same idealized ty
 and :mod:`spindoctor.sim.shared.stars`.
 This is not a boundary leak; it is what makes the measurement clean. With
 shared conventions (the coordinate systems, the sign of ``dv``, edge
-rasterization, record defaults) the planted error is the *only* error in a recovery
-measurement. Independent implementations would each carry their own
+rasterization, record defaults) the recovery error is free of convention differences
+between the two sides. Independent implementations would each carry their own
 conventions, and any delta between them would land as an unknown systematic
 inside the measured error -- contaminating the truth reference every simulator
 result rests on. For the same reason both sides derive the light direction in one
@@ -536,11 +537,12 @@ The four axes
 -------------
 
 **Verification is unconditional, within the simulated models.** Every
-simulated frame carries a planted offset the navigator cannot see, so a
-recovery measurement's error is the planted error plus any mismatch between what the
-renderer draws and what the model predicts, such as the edge wave that the renderer
-draws and the production ring model omits. This
-does not depend on the renderer being realistic: the information boundary
+simulated frame carries a planted offset the navigator cannot see. A
+recovery error is the recovered offset minus the planted offset. A technique that recovers
+the planted offset exactly has a recovery error of zero, whatever the offset. The error is
+nonzero when noise perturbs the fit or when the renderer draws something that the model
+predicts differently, such as an edge wave that the renderer draws but the production ring
+model omits. This does not depend on the renderer being realistic: the information boundary
 (:ref:`sim-information-boundary`) guarantees the navigator cannot read the
 planted offset. A planted-truth recovery, an algorithmic-invariant test, or a
 regression pin is therefore an exact statement about the techniques navigating
