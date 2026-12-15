@@ -1048,10 +1048,14 @@ def _contaminant_mask(
             if local is not None:
                 _embed_local(occluder_ext, local, clipped_bbox, margin_vu)
     # A mesh body is not in oops, so a nearer one hides Titan through its predicted outline
-    # instead of the backplane depth test, and its box joins the mask as an oops body's does.
+    # instead of the backplane depth test.  Every mesh body adds its box to the mask, as every
+    # oops sibling does, whatever its range.  Ranges of mesh bodies are scene ranges, so
+    # Titan's oops range is converted to that unit before they are compared.
     data_shape = (int(obs.data_shape_v), int(obs.data_shape_u))
-    for mesh in obs.nearer_unregistered_bodies(subject_range_km):
+    scene_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
+    for mesh in obs.nearer_unregistered_bodies(scene_range_km):
         occluder_ext |= predicted_silhouette(mesh, data_shape, margin_vu=margin_vu)
+    for mesh in obs.nearer_unregistered_bodies(float('inf')):
         mesh_box = predicted_silhouette_bbox(mesh, data_shape, margin_vu=margin_vu)
         if mesh_box is not None:
             box_v_min, box_v_max, box_u_min, box_u_max = mesh_box
