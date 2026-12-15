@@ -526,7 +526,7 @@ def integrate_linear_pixels(
         # The multiple scattering is read at the pixel's center tau, as a mean over the
         # footprint's covered part.
         multiple = ring_multiple_scattering(
-            np.clip(linear.tau[part], 0.0, None),
+            _covered_mean_tau(linear.tau[part] - half, linear.tau[part] + half),
             albedo[part],
             photometry.multiple_mu,
             photometry.mu0,
@@ -674,6 +674,26 @@ def _ap(ap_weighted: NDArrayFloatType, ap_weight: NDArrayFloatType) -> NDArrayFl
         where=ap_weight > 0.0,
     )
     return result
+
+
+def _covered_mean_tau(tau_start: NDArrayFloatType, tau_end: NDArrayFloatType) -> NDArrayFloatType:
+    """The mean optical depth over the part of a linear cell where it is above zero.
+
+    The multiple-scattering term is read at this depth, so a cell that a ramp only partly
+    covers keeps the term of its covered part.
+
+    Parameters:
+        tau_start: The optical depth at the start of each cell.
+        tau_end: The optical depth at the end of each cell.
+
+    Returns:
+        The mean of the positive part of the line, taken over the covered part.  It is 0 for
+        a cell that is not covered.
+    """
+    low = np.minimum(tau_start, tau_end)
+    high = np.maximum(np.maximum(tau_start, tau_end), 0.0)
+    mean: NDArrayFloatType = np.where(low >= 0.0, 0.5 * (low + high), 0.5 * high)
+    return mean
 
 
 def _linear_cell_means(
@@ -960,7 +980,7 @@ def _cell_integrals(
         0.5 * (ap_weight[at_q1] + ap_weight[at_q3]),
     )
     multiple_mid = ring_multiple_scattering(
-        np.clip(0.5 * (quarter + three_quarter), 0.0, None),
+        _covered_mean_tau(tau_start, tau_end),
         albedo_mid,
         photometry.multiple_mu,
         photometry.mu0,

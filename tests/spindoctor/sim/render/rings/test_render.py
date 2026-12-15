@@ -31,6 +31,7 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import placement as placement_module
 from spindoctor.sim.render.rings import render as render_module
+from spindoctor.sim.render.rings import ribbon as ribbon_module
 from spindoctor.sim.render.rings.curved import find_curved_pixels
 from spindoctor.sim.render.rings.photometry import (
     ring_multiple_scattering,
@@ -575,6 +576,42 @@ _LONG_RANGE = 1.0e5
 
 
 @pytest.mark.usefixtures('single_scattering')
+def test_a_perspective_ribbon_between_two_probe_rows_still_paints_its_pixels() -> None:
+    """A ribbon 0.1 px tall whose center is 0.375 px from a pixel center is crossed by a ray.
+
+    No ray through the pixel center, or one pixel beside it, meets the ribbon.  The ray of the
+    pixel's sample grid at 0.375 px does.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, thickness_km=0.1, range_km=1.0e6),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.125,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+        projection=RingProjection(0.0, 0.0, distance=_LONG_RANGE),
+    )
+    assert bool(maps.mask.any())
+
+
+def test_a_perspective_ribbon_is_the_same_in_small_batches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Taking the fine pass of the ribbon a few pixels at a time gives the same maps.
+
+    The multiple-scattering table is read at each batch's median viewing cosine, which is
+    close to one value at long range, and the maps agree to 1e-2.
+    """
+    whole = _edge_on_maps_in_view(6.0, b_obs=0.0, distance=_LONG_RANGE)
+    monkeypatch.setattr(ribbon_module, '_FINE_BATCH', 7)
+    batched = _edge_on_maps_in_view(6.0, b_obs=0.0, distance=_LONG_RANGE)
+    assert bool(np.array_equal(whole.mask, batched.mask))
+    np.testing.assert_allclose(batched.intensity, whole.intensity, rtol=1e-2, atol=1e-12)
+    np.testing.assert_allclose(batched.transmission, whole.transmission, rtol=1e-12)
+
+
 def test_perspective_ribbon_at_long_range_equals_the_orthographic_band() -> None:
     """From 1e5 px the perspective band matches the orthographic band to 1e-2 in a column."""
     ortho = _edge_on_maps_in_view(6.0, b_obs=0.0, distance=None)
@@ -588,8 +625,8 @@ def test_perspective_ribbon_at_long_range_equals_the_orthographic_band() -> None
 def test_orthographic_ribbon_is_the_band_of_the_orthographic_renderer() -> None:
     """An eccentric ringlet 6 px tall, seen edge-on at 25 degrees of node, sums to fixed totals.
 
-    The totals were taken from the orthographic band as drawn before the perspective ribbon
-    shared its photometry. The band reproduces them to rounding.
+    The totals are those of the band, in which a chord shorter than the ribbon's height is
+    translucent in proportion to its length.
     """
     maps = render_ring_mapping(
         (96, 96),
@@ -616,8 +653,8 @@ def test_orthographic_ribbon_is_the_band_of_the_orthographic_renderer() -> None:
         node_deg=25.0,
         grid=RenderGrid((96, 96)),
     )
-    assert float(np.sum(maps.intensity)) == pytest.approx(112.96205977139476, rel=1e-12)
-    assert float(np.sum(maps.transmission)) == pytest.approx(8717.992041340322, rel=1e-12)
+    assert float(np.sum(maps.intensity)) == pytest.approx(112.89711706064594, rel=1e-12)
+    assert float(np.sum(maps.transmission)) == pytest.approx(8718.11018382461, rel=1e-12)
     assert int(np.sum(maps.mask)) == 586
 
 
@@ -1621,6 +1658,62 @@ def test_a_ribbon_has_a_depth_where_the_system_has_a_range() -> None:
     assert maps.depth_km is not None
     assert bool(maps.mask.any())
     assert bool(np.all(np.isfinite(maps.depth_km[maps.mask])))
+
+
+def test_a_ribbon_thinner_than_its_height_along_the_line_of_sight_is_translucent() -> None:
+    """A ringlet 0.01 px wide and 6 px tall has a line of sight of 0.02 px, so it is clear.
+
+    The optical depth along it is the normal depth times 0.02 / 6, so a covered row
+    transmits 0.997 and the column's summed opacity is about 0.02 px.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 0.01, 1.0)], b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert _band_height(maps, 48) == pytest.approx(0.02, rel=0.2)
+
+
+@pytest.mark.parametrize('b_obs', [3.0, -3.0], ids=['north', 'south'])
+def test_an_eccentric_ribbon_has_the_chord_of_each_arm_on_its_own_side(b_obs: float) -> None:
+    """Pericenter at 90 degrees puts the ringlet 22 px out on one arm and 38 px on the other.
+
+    The far arm reaches farther from the center row.  It lies below the center row for a
+    view from the north and above it for a view from the south.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [
+                _ringlet(
+                    30.0,
+                    4.0,
+                    1.0,
+                    orbit={
+                        'a_px': 30.0,
+                        'ae_px': 8.0,
+                        'long_peri_deg': 90.0,
+                        'rate_peri_deg_per_day': 0.0,
+                    },
+                )
+            ],
+            b_obs=b_obs,
+            thickness_km=6.0,
+        ),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    opacity = 1.0 - maps.transmission[:, 48]
+    above, below = float(np.sum(opacity[:48])), float(np.sum(opacity[48:]))
+    assert math.copysign(1.0, below - above) == math.copysign(1.0, b_obs)
+    assert abs(below - above) > 0.3
 
 
 def test_a_ringlet_that_fills_an_arc_is_not_drawn_as_a_ribbon() -> None:

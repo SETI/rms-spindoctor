@@ -293,3 +293,16 @@ def test_a_narrow_feature_makes_a_slightly_curved_pixel_curved() -> None:
     narrow = find_curved_pixels(radius, scale, np.array([12]), np.array([0.1]))
     assert wide.pixels.size == 0
     assert narrow.pixels.tolist() == [12]
+
+
+@pytest.mark.parametrize(
+    ('start', 'end', 'expected'),
+    [(-0.75, 0.25, 0.125), (0.25, -0.75, 0.125), (0.2, 0.6, 0.4), (-1.0, -0.5, 0.0)],
+    ids=['rising-ramp', 'falling-ramp', 'covered-cell', 'empty-cell'],
+)
+def test_the_multiple_scattering_depth_is_the_mean_of_the_covered_part(
+    start: float, end: float, expected: float
+) -> None:
+    """A ramp that only partly covers a cell reads the term at the covered part's mean depth."""
+    mean = footprint_module._covered_mean_tau(np.array([start]), np.array([end]))
+    assert float(mean[0]) == pytest.approx(expected)

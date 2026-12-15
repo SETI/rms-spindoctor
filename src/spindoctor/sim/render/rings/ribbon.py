@@ -63,8 +63,9 @@ _LONGITUDE_PASSES = 2
 _PARALLEL_EPS = 1.0e-12
 # A perspective ribbon's rays per pixel along each image axis.
 _SUBSAMPLES = 4
-# The offsets, in pixels, of the rays that decide which pixels a perspective ribbon reaches.
-_PROBE_OFFSETS = (-1.0, 0.0, 1.0)
+# The candidate pixels that the fine pass of a perspective ribbon takes at a time.  Each
+# carries _SUBSAMPLES squared rays, so a batch holds about a million rays.
+_FINE_BATCH = 65536
 # The grid rows that the coarse test of a perspective ribbon takes at a time.
 _STRIP_ROWS = 128
 
@@ -348,8 +349,8 @@ def _perspective_ribbon(
     A pixel's rays are those through a grid of points over the pixel. Each ray's path
     through the slab and the annulus gives its optical depth ``tau * L / H`` and its slab
     viewing cosine ``H / L``. The pixel's emission and transmission are the means over its
-    rays. A coarse test over the whole grid keeps the work on the pixels that a ray near
-    the pixel's center, or one pixel beside it, passes through the ribbon.
+    rays. A coarse test over the whole grid keeps the work on the pixels that any of those
+    rays can cross when the ribbon has its widest bounds.
 
     Parameters:
         feature: The ringlet.
@@ -386,11 +387,15 @@ def _perspective_ribbon(
         """The widest boundary the ringlet's orbit reaches, for the coarse test."""
         return np.full_like(lam, item.hi if outer else item.lo)
 
-    probes = [(dv, du) for dv in _PROBE_OFFSETS for du in _PROBE_OFFSETS]
+    steps = (np.arange(_SUBSAMPLES) + 0.5) / _SUBSAMPLES - 0.5
+    sub_v = np.repeat(steps, _SUBSAMPLES)
+    sub_u = np.tile(steps, _SUBSAMPLES)
+    # The coarse test sends the rays of the fine pass through the ribbon's widest bounds, so
+    # a pixel is kept whenever any of its rays can cross the ribbon.
     candidates = np.zeros(shape, dtype=np.bool_)
     for start in range(0, size_v, _STRIP_ROWS):
         rows = slice(start, min(start + _STRIP_ROWS, size_v))
-        for probe_v, probe_u in probes:
+        for probe_v, probe_u in zip(sub_v, sub_u, strict=True):
             origin, direction = ring_sight_rays(
                 (v_centers[rows] + probe_v)[:, np.newaxis],
                 (u_centers + probe_u)[np.newaxis, :],
@@ -409,44 +414,49 @@ def _perspective_ribbon(
     rows_hit, cols_hit = np.nonzero(candidates)
     if rows_hit.size == 0:
         return None
-    steps = (np.arange(_SUBSAMPLES) + 0.5) / _SUBSAMPLES - 0.5
-    sub_v = np.repeat(steps, _SUBSAMPLES)
-    sub_u = np.tile(steps, _SUBSAMPLES)
-    dv = v_centers[rows_hit][:, np.newaxis] + sub_v[np.newaxis, :]
-    du = u_centers[cols_hit][:, np.newaxis] + sub_u[np.newaxis, :]
-    origin, direction = ring_sight_rays(dv, du, projection=projection)
-    path = _annulus_path(
-        origin,
-        direction,
-        half_height=half_height,
-        inner_at=lambda lam: bounds_at(lam)[0],
-        outer_at=lambda lam: bounds_at(lam)[1],
-        radii0=(0.5 * (item.lo + item.hi), 0.5 * (item.lo + item.hi)),
-        passes=_LONGITUDE_PASSES,
-    )
-    inside = path > 0.0
-    covered = inside.mean(axis=1)
-    painted = covered > 0.0
-    if not bool(np.any(painted)):
-        return None
-    # A ray's path L through a slab of height H is the slab seen at the viewing cosine H / L
-    # with the normal depth tau. A path shorter than H is a slab seen face-on with the
-    # depth tau * L / H.
-    slant = path[inside]
-    mu_eff = np.minimum(height_px / slant, 1.0)
-    tau_map = tau * np.minimum(slant / height_px, 1.0)
-    ray_emission = np.zeros_like(path)
-    ray_emission[inside] = _band_emission(
-        feature, tau_map, mu_eff, mu0=mu0, inclination=inclination, phase_angle=phase_angle
-    )
-    ray_transmission = np.ones_like(path)
-    ray_transmission[inside] = np.exp(-tau_map / mu_eff)
     intensity = np.zeros(shape, dtype=np.float64)
     transmission = np.ones(shape, dtype=np.float64)
     mask = np.zeros(shape, dtype=np.bool_)
-    intensity[rows_hit[painted], cols_hit[painted]] = ray_emission.mean(axis=1)[painted]
-    transmission[rows_hit[painted], cols_hit[painted]] = ray_transmission.mean(axis=1)[painted]
-    mask[rows_hit[painted], cols_hit[painted]] = True
+    # The fine pass takes the candidate pixels a batch at a time, which bounds the rays held
+    # at once when the ribbon fills much of the frame.  A batch reads the multiple-scattering
+    # table at its own median viewing cosine.
+    for first in range(0, rows_hit.size, _FINE_BATCH):
+        batch = slice(first, first + _FINE_BATCH)
+        batch_rows, batch_cols = rows_hit[batch], cols_hit[batch]
+        dv = v_centers[batch_rows][:, np.newaxis] + sub_v[np.newaxis, :]
+        du = u_centers[batch_cols][:, np.newaxis] + sub_u[np.newaxis, :]
+        origin, direction = ring_sight_rays(dv, du, projection=projection)
+        path = _annulus_path(
+            origin,
+            direction,
+            half_height=half_height,
+            inner_at=lambda lam: bounds_at(lam)[0],
+            outer_at=lambda lam: bounds_at(lam)[1],
+            radii0=(0.5 * (item.lo + item.hi), 0.5 * (item.lo + item.hi)),
+            passes=_LONGITUDE_PASSES,
+        )
+        inside = path > 0.0
+        painted = inside.any(axis=1)
+        if not bool(np.any(painted)):
+            continue
+        # A ray's path L through a slab of height H is the slab seen at the viewing cosine
+        # H / L with the normal depth tau. A path shorter than H is a slab seen face-on with
+        # the depth tau * L / H.
+        slant = path[inside]
+        mu_eff = np.minimum(height_px / slant, 1.0)
+        tau_map = tau * np.minimum(slant / height_px, 1.0)
+        ray_emission = np.zeros_like(path)
+        ray_emission[inside] = _band_emission(
+            feature, tau_map, mu_eff, mu0=mu0, inclination=inclination, phase_angle=phase_angle
+        )
+        ray_transmission = np.ones_like(path)
+        ray_transmission[inside] = np.exp(-tau_map / mu_eff)
+        hit = (batch_rows[painted], batch_cols[painted])
+        intensity[hit] = ray_emission.mean(axis=1)[painted]
+        transmission[hit] = ray_transmission.mean(axis=1)[painted]
+        mask[hit] = True
+    if not bool(mask.any()):
+        return None
     return RibbonMaps(intensity=intensity, transmission=transmission, mask=mask)
 
 
@@ -584,16 +594,20 @@ def feature_ribbon(
         arm_high.append(sin_b * far)
     half_window = 0.5 * height_px
     half_pixel = 0.5
-    a, b = arm_low[0], arm_high[0]
-    # The overlap of the window with each arm, summed over the pixel's rows: the positive arm
-    # spans rows [a, b] and the negative arm spans [-b, -a].
+    # The arm at positive y lies at positive rows when the observer is north of the ring
+    # plane and at negative rows when it is south.  Each arm keeps its own chord.
+    north = 0 if projection.opening_deg_obs >= 0.0 else 1
+    a, b = arm_low[north], arm_high[north]
+    c, d = arm_low[1 - north], arm_high[1 - north]
+    # The overlap of the window with each arm, summed over the pixel's rows: one arm spans
+    # rows [a, b] and the other spans [-d, -c].
     area = _overlap_integral(b, center, half_window, half_pixel)
     area -= _overlap_integral(a, center, half_window, half_pixel)
-    area += _overlap_integral(-a, center, half_window, half_pixel)
-    area -= _overlap_integral(-b, center, half_window, half_pixel)
+    area += _overlap_integral(-c, center, half_window, half_pixel)
+    area -= _overlap_integral(-d, center, half_window, half_pixel)
     # The rows of the pixel that the band reaches: each arm's rows widened by the window.
     pos_low, pos_high = a - half_window, b + half_window
-    neg_low, neg_high = -b - half_window, -a + half_window
+    neg_low, neg_high = -d - half_window, -c + half_window
     covered = _span_in_pixel(pos_low, pos_high, center, half_pixel)
     covered += _span_in_pixel(neg_low, neg_high, center, half_pixel)
     covered -= _span_in_pixel(
@@ -607,12 +621,14 @@ def feature_ribbon(
     mean_overlap = area[painted] / share
     # The line of sight's optical depth in the band is (tau / sin B) * overlap / height.
     # That is the slab of normal depth tau seen at the viewing cosine sin B * height / overlap.
+    # A chord shorter than the height is the slab seen face-on with the depth tau * L / H,
+    # as in the perspective ribbon.
     mu_eff = np.minimum(sin_b * height_px / mean_overlap, 1.0)
-    tau_map = np.full_like(mu_eff, tau)
+    tau_map = tau * np.minimum(mean_overlap / (sin_b * height_px), 1.0)
     emission = _band_emission(
         feature, tau_map, mu_eff, mu0=mu0, inclination=inclination, phase_angle=phase_angle
     )
-    band_transmission = np.exp(-tau / mu_eff)
+    band_transmission = np.exp(-tau_map / mu_eff)
     intensity = np.zeros(shape, dtype=np.float64)
     transmission = np.ones(shape, dtype=np.float64)
     mask = np.zeros(shape, dtype=np.bool_)
