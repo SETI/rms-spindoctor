@@ -2698,7 +2698,7 @@ technique:
   6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
   so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only in
   part, at -0.086 to -0.056 degrees over the 24 draws. The edge regime of the production
-  ring model, described under :ref:`sim-ring-catalog-scenes`, applies at 20 km/px.
+  ring model, described under :ref:`the ring catalog scenes <sim-ring-catalog-scenes>`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
   allows, so the production body model emits the limb and, beside it, the disc. The disc
