@@ -137,7 +137,7 @@ class RealBody:
         return None if self.disc_clipped else self.model
 
 
-def offset_backplane(obs: Any, offset_vu: tuple[float, float]) -> Backplane:
+def offset_backplane(obs: Any, offset_vu: tuple[float, float], *, pad_px: int = 0) -> Backplane:
     """A backplane of the frame's geometry at each image pixel's center, offset applied.
 
     A body the geometry predicts at ``(v, u)`` lies in the image at ``(v + dv, u + du)``,
@@ -147,12 +147,17 @@ def offset_backplane(obs: Any, offset_vu: tuple[float, float]) -> Backplane:
     Parameters:
         obs: The real observation.
         offset_vu: The frame's verified offset ``(dv, du)``.
+        pad_px: Pixels added on every side of the image.  The backplane then covers the
+            sky around the frame, and its pixel ``(v, u)`` is the frame's
+            ``(v - pad_px, u - pad_px)``.
 
     Returns:
-        A backplane in the image's shape.
+        A backplane in the image's shape, grown by ``pad_px`` on every side.
     """
     rows, cols = np.shape(obs.data)
-    image_v, image_u = np.indices((rows, cols), dtype=np.float64)
+    image_v, image_u = np.indices((rows + 2 * pad_px, cols + 2 * pad_px), dtype=np.float64)
+    image_v -= pad_px
+    image_u -= pad_px
     uv = np.stack(
         [
             image_u + PIXEL_CENTER_TO_CORNER_PX - offset_vu[1],

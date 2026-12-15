@@ -350,7 +350,9 @@ applies where. The *channel* is structural:
   withheld body looks the same to navigator code as a body that was never planted,
   with one exception: a later unnamed body keeps the name of its scene position, so
   it is ``SIM-BODY-2`` behind a withheld first body where it would be ``SIM-BODY-1``
-  without it. The name matches the one the render's truth records.
+  without it. The name matches the one the render's truth records. A ring feature
+  behaves the same way: an unnamed feature behind a withheld one is ``RING-FEATURE-2``
+  where it would be ``RING-FEATURE-1`` without it.
   The view's types are frozen, and its top-level values are deep copies.
   Three values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as its ``binning`` field (1 when the scene sets
@@ -2793,6 +2795,29 @@ each with ``noise_seed`` set, so only the detector noise changes between them. E
 population bound was measured over 25 draws and holds for every choice of 5 of them.
 The population of irregular shapes is asserted the same way, in
 ``test_sim_irregularity_population``.
+
+The raw offset sweeps (the fine and wide sweep of each technique) are measured on 24
+draws: the scene's own draw, ``random_seed`` at 101, 202, ..., 1515, and ``noise_seed`` at
+2101, 2202, ..., 2808. These are the draws of the truth checks in
+``tests/integration/sim_truth.py``, held in ``SWEEP_DRAWS`` of the sweep harness. The
+``noise_seed`` range does not overlap the ``random_seed`` values. Each draw is a
+distinct frame. ``python -m util.sim_reports.sim_sweep_runner --draws RECORD`` navigates
+every raw offset sweep on every draw and writes the error at each step. A measurement of
+all 24 draws navigates about 5,000 frames. It is run on demand and not by the test
+suite.
+
+``python -m util.sim_reports.sweep_accuracy RECORD`` reads that record and takes two
+statistics for each sweep and draw: the median and the largest error over the steps on
+which the technique gave an offset. A step without an offset is counted. The script
+prints the committed draw's error, the range of each statistic over the draws, and the
+limit each statistic would be held to. The margin outside the measured range is the
+larger of a floor and a fifth of the largest value, or for a band a fifth of the spread.
+The floor and the choice between an upper limit and a band are arguments the script
+requires. A sweep spec may hold an ``expected:`` block with the ``median`` and ``worst``
+bounds and the ``missing_offsets`` count. Each bound lists the committed-draw value, the
+smallest and largest values over the draws, the spread, the margin, ``high``, and for a
+band ``low``. The loader refuses an unknown or missing key and a limit that lies inside
+the measured range.
 
 A *model-mismatch* sweep uses this harness to characterize one render-vs-navigate
 disagreement. Each but ``atmosphere_haze_albedo`` starts from a
@@ -6214,6 +6239,20 @@ change alters rendered output:
   answer. If a regression is regenerated into the baselines, the truth check
   still fails.
 
+  The simulated recovery error of each camera is measured over its validation scenes.
+  ``python -m util.sim_reports.validation_accuracy record RECORD`` navigates every
+  validation scene on the 24 draws of ``SWEEP_DRAWS`` and writes the fused error, the
+  error in reported sigmas, the status, and the confidence tier of each scene and draw.
+  A full measurement navigates about 2,500 frames. It is run on demand and takes
+  hours. ``python -m util.sim_reports.validation_accuracy table RECORD`` reads the record
+  and prints one table per camera. A row holds one kind of content: star field, resolved
+  disc, ring, or other. It gives the scene count, the median and worst fused error, and the
+  median error in sigmas. Each statistic is printed beside the number of scenes behind
+  it, because most cameras have only a few scenes. A scene that is expected to fail or
+  that carries a known fused error is listed apart. The tables never compare cameras.
+  The figure is a simulated recovery error. It is stated as accuracy for a class only
+  after the transfer check shows that simulated error predicts real error for that class.
+
   A full-frame scene takes far longer to navigate than a small catalog scene,
   so each class of full-frame scenes has a test module of its own,
   ``test_sim_<class>.py``. These classes are listed in ``OWN_MODULE_CLASSES``
@@ -8107,6 +8146,94 @@ default's +0.01 px, and Lambert's -0.54 px.
 The JSON summary's ``law_study`` block holds every disc's fits and twins, the moons left
 out with their reasons, and the statistics by phase bin, body, and limb bin.  The
 simulator report shows the figures.
+
+.. _sim-realism-filter-survey:
+
+The filter survey
+-----------------
+
+A scene may set a camera filter. A real body looks different through each filter.
+The survey measures two things in every filter of the simulator's catalog: how the
+fitted Minnaert exponent of a moon's disc changes, and how strongly the latitude bands
+of Saturn and Jupiter show. It measures them on calibrated frames. The simulator is not
+altered by it. The arithmetic is in ``util/sim_realism/filter_photometry.py``. The frames,
+the pointing, and the record are in ``util/sim_realism/sim_realism_filter_survey.py``.
+The survey is run apart from the realism match. The library's cohort holds too few frames
+of most filters to split the exponents by filter. It does not hold a frame of either giant planet.
+
+**Which frames.**  The ``select`` step reads the summary tables and the PDS3 index of each
+volume of the holdings and writes ``filter_photometry_frames.json``. It keeps at most 6
+moon frames for each camera and filter. It keeps at most 6 planet frames for each camera,
+filter, and planet. The moon frames are spread over the moons in turn and over phase. A moon
+with one slot takes the frame that adds the most phase coverage. The planet frames sit at
+the times nearest to evenly spaced times from the first frame of the group to the last.
+A long stretch with few frames counts as much as a dense one. The cohort's calibrated
+frames are added to the moon frames. A frame of the cohort replaces the same frame chosen
+from the holdings. A cohort frame that is a planet frame is not a second job. Its verified
+pointing goes onto the planet entry. The thresholds for a Cassini frame are in
+:ref:`the Cassini ISS chapter <coiss-filter-survey-frames>`.
+
+**Pointing.**  A frame outside the library lacks verified pointing. The kernels' pointing
+is off by tens of pixels. The survey correlates the gradient magnitude of the frame with
+that of the predicted silhouette's lit limb, over shifts of up to 150 px. It measures the
+frame at the shift of the peak. The model covers the sky for 150 px around the frame, so
+that a limb just outside the frame is shifted into it. A moon whose predicted box reaches
+the frame within that distance counts as in view. The silhouette is that of the moon
+the selection chose, or of the planet. A cohort frame's silhouette is that of its largest
+moon inside the frame. A frame whose peak correlation is under
+0.5 is not measured. The cohort's frames have verified offsets. The record gives how
+far the correlation lands from each. A frame whose pointing is found but whose discs fail
+the selection keeps its offset and peak in the record. It does not enter the exponent fit.
+
+**Limb darkening.**  A moon frame goes through the law study's own disc selection and Minnaert fit
+(``collect_real_discs``). The clearance from the limb and the terminator, the hidden-pixel rules,
+and the clipping test are the law study's. The fitted exponents are then modeled as a body's level,
+plus one slope in phase shared by every body, plus an offset for each filter from the reference
+filter ``CL1+CL2``. A body without a disc in the reference filter cannot be told from the offsets
+of the filters it is seen through. It is left out of the model and listed in the record. The
+narrow-angle and wide-angle cameras are fitted apart.
+
+**Band contrast.**  The simulator draws bands as ``1 + A cos(w * lat + phi)`` times the body's
+shading, with ``lat`` the squashed latitude. The survey fits that form to the planet's lit pixels.
+The shading is a quadratic polynomial in the cosines of incidence and emission. This approximates the
+separation of limb darkening from the bands. At a low wavenumber, limb darkening that the quadratic
+does not follow can enter the band amplitude (see :ref:`the band-fit limit in the simulator report <sim-realism-filter-band-limit>`). The fit
+solves the shading and the band factor together. It is repeated
+for each integer wavenumber ``w`` from 1 to 24. The wavenumbers 1 and 2 are a north-south trend and
+a pole-to-equator trend. A trial is skipped when its solver did not converge or when its band
+factor is not positive at every counted pixel. The renderer clamps a negative factor to zero, so
+such a fit does not describe a texture that the simulator draws. A frame whose trials are all
+invalid gets a failure status. The record keeps the wavenumber with the smallest residual and the
+amplitude at that wavenumber. It also keeps the amplitude with ``w`` held at 8, the value used when
+a scene leaves the wavenumber out. That amplitude is absent when the trial at 8 was skipped. The
+pixels counted are clear of the limb by 6 px, have both cosines at least 0.25, and lie outside the
+pixels covered or shadowed by the main rings of Saturn. A frame whose counted pixels span under 40
+degrees of latitude is left out.
+
+**Errors and thresholds.**  The unit of independence is the frame. The discs of one frame
+share a filter, an exposure, and a pointing. A filter-offset error is the standard deviation
+of the estimates from 1000 attempted resamples of the frames, drawn with replacement. A
+resample does not give an estimate for a filter when it leaves out the filter's frames or leaves the
+model undetermined. The error is absent when fewer than 90 percent of the resamples gave an
+estimate or fewer than 2 did. A filter that meets the frame and body thresholds can
+therefore have an offset without an error. A filter needs at least 3 independent frames to
+be given an error. Two frames leave one degree of freedom for the frame-to-frame scatter.
+An exponent offset also needs at least 2 bodies, so that it is not one body's. A filter
+below a threshold has its frames counted in the record and no value.
+
+**Running.**  Both steps need the holdings variables of a real navigation run:
+
+.. code-block:: bash
+
+   /seti/newnav/capped-run.sh python -m util.sim_realism.sim_realism_filter_survey select
+   /seti/newnav/capped-run.sh python -m util.sim_realism.sim_realism_filter_survey measure
+
+The ``measure`` step runs 3 worker processes and rewrites
+``util/sim_realism/realism_results/filter_photometry.json``, which records the commit it
+ran on. A run with ``--limit`` measures part of the frames and needs a ``--results-dir``
+of its own. A run in which every frame fails leaves the record as it is. It writes the
+frames' diagnostics to ``filter_photometry_failures.json``. The arithmetic's unit tests
+build discs with a known exponent and a known band amplitude. They need no holdings.
 
 The FOM 7 firewall
 ------------------

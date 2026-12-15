@@ -885,32 +885,6 @@ def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
     assert [body.name for body in view.bodies or ()] == ['SIM-BODY-2']
 
 
-def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> None:
-    """An unnamed ring feature keeps its scene position name when an earlier one is withheld."""
-    orbit = {'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
-    edge = {'kind': 'edge', 'side': 'out', 'tau': 0.5, 'navigable': True}
-    scene = frame_scene(
-        ring_system={
-            'geometry': {
-                'center_v': 12.0,
-                'center_u': 12.0,
-                'opening_deg_obs': 30.0,
-                'node_deg': 25.0,
-            },
-            'range_km': 300000.0,
-            'features': [
-                {**edge, 'name': 'H', 'navigable': False, 'orbit': {**orbit, 'a_px': 30.0}},
-                {**edge, 'orbit': {**orbit, 'a_px': 50.0}},
-                {**edge, 'name': 'RING-FEATURE-1', 'orbit': {**orbit, 'a_px': 80.0}},
-            ],
-        }
-    )
-    ring_system = _nav(scene).ring_system
-    assert ring_system is not None
-    names = [feature.name_at(index) for index, feature in enumerate(ring_system.features or ())]
-    assert names == ['RING-FEATURE-2', 'RING-FEATURE-1']
-
-
 def test_a_default_range_ignores_a_withheld_body_before_it() -> None:
     """A body without a range keeps the default range of its scene position."""
     body = {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0}
@@ -989,3 +963,47 @@ def test_the_navigator_view_cannot_be_changed() -> None:
     body: IdealizedBody = (_nav(_truth_exercising_scene()).bodies or ())[0]
     with pytest.raises(dataclasses.FrozenInstanceError, match='semi_a_px'):
         body.semi_a_px = 999.0  # type: ignore[misc]
+
+
+def _ringlet(**keys: Any) -> dict[str, Any]:
+    """A small ringlet entry in the corner of the frame, with ``keys`` added.
+
+    Parameters:
+        **keys: Further feature keys, such as ``name`` or ``navigable``.
+
+    Returns:
+        The feature mapping.
+    """
+    return {
+        'kind': 'ringlet',
+        'tau': 1.0,
+        'width_px': 3.0,
+        'orbit': {'a_px': 4.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        **keys,
+    }
+
+
+def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> None:
+    """An unnamed ring feature keeps the name of its scene position behind a withheld one."""
+    scene = frame_scene(
+        ring_system={
+            'geometry': {
+                'center_v': 12.0,
+                'center_u': 12.0,
+                'opening_deg_obs': 30.0,
+                'node_deg': 25.0,
+            },
+            'range_km': 300000.0,
+            'features': [
+                _ringlet(name='A'),
+                _ringlet(navigable=True),
+                _ringlet(navigable=True, name='RING-FEATURE-1'),
+            ],
+        }
+    )
+    ring_system = _nav(scene).ring_system
+    assert ring_system is not None
+    assert [feature.name for feature in ring_system.features or ()] == [
+        'RING-FEATURE-2',
+        'RING-FEATURE-1',
+    ]
