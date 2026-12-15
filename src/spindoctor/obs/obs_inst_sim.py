@@ -798,6 +798,10 @@ class ObsSim(ObsSnapshotInst):
         closest_planet = sim_params.get('closest_planet')
         if closest_planet is None and geometry.ring is not None:
             closest_planet = geometry.ring.planet
+        # A real frame reports the planet's upper-cased SPICE name, by which the
+        # configuration keys its per-planet settings.
+        if closest_planet is not None:
+            closest_planet = closest_planet.upper()
         new_obs = ObsSim(
             snapshot,
             config=config,
