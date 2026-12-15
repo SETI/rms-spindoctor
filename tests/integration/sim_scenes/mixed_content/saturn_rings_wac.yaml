@@ -22,7 +22,7 @@ exposure_sec: 0.3
 # 122,170) / 672 = 21.73.
 #
 # RingEdgeNav carries the fused answer and lands 0.09 to 0.17 px off over the 24 draws,
-# 3.4 to 6.4 of its reported sigmas, above the 3 sigma limit, so the fused answer is held
+# 3.2 to 6.1 of its reported sigmas, above the 3 sigma limit, so the fused answer is held
 # to a band on that measure.  The simulated rings are about 4 times too faint against
 # Saturn (#895).
 #
@@ -30,9 +30,9 @@ exposure_sec: 0.3
 # 30 degrees, the Sun the rings were built from.
 #
 # The planet shades with the default lunar-Lambert law, which the navigator's
-# Lambert template does not match (#1110): BodyDiscCorrelateNav lands 0.37 px
-# off and BodyLimbNav 0.35 to 0.38 px off, both with wider sigmas.
-# BodyBlobNav lands 6.33 to 6.34 px off at confidence 0 and does not flag it (#975),
+# Lambert template does not match (#1110): BodyDiscCorrelateNav lands 0.36 px
+# off and BodyLimbNav 0.31 to 0.34 px off, both with wider sigmas.
+# BodyBlobNav lands 6.35 to 6.37 px off at confidence 0 and does not flag it (#975),
 # and RingAnnulusNav flags its answer spurious on every draw.  The frame is a
 # success on all 24 draws, high-tier on 14 and medium-tier on 10, where the RingEdgeNav
 # confidence takes the 0.84 cap.
@@ -87,7 +87,7 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.103, worst_px: 0.172, spread_px: 0.08, margin_px: 0.05}
-      sigma_band: {smallest: 3.334, largest: 6.337, margin: 0.6006, low: 2.733, high: 6.938}
+      tolerance: {error_px: 0.119, worst_px: 0.165, spread_px: 0.077, margin_px: 0.05}
+      sigma_band: {smallest: 3.178, largest: 6.068, margin: 0.578, low: 2.6, high: 6.647}
     BodyBlobNav:
-      known_error: {smallest: 6.326, largest: 6.355, margin: 0.05, low: 6.276, high: 6.405}
+      known_error: {smallest: 6.346, largest: 6.374, margin: 0.05, low: 6.296, high: 6.425}

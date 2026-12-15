@@ -47,7 +47,7 @@ offset_v: 0.0
 offset_u: 0.0
 offset_rotation_deg: 0.0
 # The haze's own edge is the only light, and the scene sits on the conflict threshold:
-# 13 of 24 draws are a low-tier success and 11 conflicted, all 0.33 to 0.38 px off.  The
+# 14 of 24 draws are a low-tier success and 10 conflicted, all 0.33 to 0.38 px off.  The
 # scene is marked as sitting on that threshold, and a success must stay within 0.5 px
 # (#1418).
 expected:
