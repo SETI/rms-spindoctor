@@ -686,6 +686,40 @@ class RingShadowCaster:
     planet: Spheroid
     field: RingTauField
 
+    def to_ring_frame(
+        self, x: NDArrayFloatType, y: NDArrayFloatType, z: NDArrayFloatType
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+        """Turn points from the planet's frame into the frame the rings and the Sun are in.
+
+        The planet is drawn in its own view, whose node angle can differ from the rings'
+        off the optical axis (see :func:`planet_view_projection`).  Both frames lie in the
+        same camera space at the planet's center, so a point keeps its camera-space position
+        and takes the coordinates along the rings' axes.  The two frames are the same when
+        the planet is drawn in the rings' view.
+
+        Parameters:
+            x: The points' components along the planet frame's node axis.
+            y: The components along its plane axis.
+            z: The components along its pole.
+
+        Returns:
+            The components along the rings' node axis, plane axis, and pole.
+        """
+        planet_axes = ring_view_axes(self.planet_projection)
+        ring_axes = ring_view_axes(self.projection)
+        if planet_axes == ring_axes:
+            return x, y, z
+        along = [
+            sum(a * b for a, b in zip(ring, planet, strict=True))
+            for ring in ring_axes
+            for planet in planet_axes
+        ]
+        return (
+            along[0] * x + along[1] * y + along[2] * z,
+            along[3] * x + along[4] * y + along[5] * z,
+            along[6] * x + along[7] * y + along[8] * z,
+        )
+
     def transmission(
         self, dv: NDArrayFloatType, du: NDArrayFloatType, *, width: float = 1.0
     ) -> NDArrayFloatType:
@@ -710,7 +744,7 @@ class RingShadowCaster:
         x, y, z, hit = spheroid_sky_points(
             dv, du, projection=self.planet_projection, planet=self.planet
         )
-        r, lam, crosses = ring_plane_crossing(x, y, z, sun=self.sun)
+        r, lam, crosses = ring_plane_crossing(*self.to_ring_frame(x, y, z), sun=self.sun)
         shaded = hit & crosses
         if not bool(np.any(shaded)):
             return result
@@ -753,7 +787,7 @@ class RingShadowCaster:
             x, y, z, _ = spheroid_sky_points(
                 side_dv, side_du, projection=self.planet_projection, planet=self.planet
             )
-            r, _, crosses = ring_plane_crossing(x, y, z, sun=self.sun)
+            r, _, crosses = ring_plane_crossing(*self.to_ring_frame(x, y, z), sun=self.sun)
             side: NDArrayFloatType = np.where(crosses, r, r_center)
             return side
 

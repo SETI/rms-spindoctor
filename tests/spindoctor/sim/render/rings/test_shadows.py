@@ -19,6 +19,7 @@ from spindoctor.sim.render.rings.shadows import (
     planet_shadow_lit_fraction,
     planet_view_projection,
     ring_frame,
+    ring_plane_crossing,
     ring_sun,
     spheroid_sky_points,
     sun_direction,
@@ -29,6 +30,7 @@ from spindoctor.sim.shared.ellipsoid import project_ellipsoid
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_sight_rays,
+    ring_view_axes,
 )
 
 # Saturn's equatorial and polar radii, in km.
@@ -369,19 +371,117 @@ def test_a_fine_pixel_takes_the_shadow_edge_over_its_own_width() -> None:
     assert blended(quarter) * 3 < blended(full)
 
 
+def _crossing_radius_in_camera_space(
+    caster: RingShadowCaster, dv: np.ndarray, du: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """The radius where each planet pixel's Sun ray crosses the ring plane, in camera space.
+
+    The surface point, the Sun, and the ring plane's pole are each turned into the camera's
+    ``(p, q, w)`` space through the axes of the frame they are stated in.  The crossing is
+    then found there, with no change of frame between the planet's and the rings'.
+
+    Parameters:
+        caster: The shadow caster.
+        dv: Pixel offsets from the planet's center along ``v``.
+        du: The same pixels' offsets along ``u``.
+
+    Returns:
+        The crossing radius and whether the pixel's ray crosses the plane toward the Sun.
+    """
+    x, y, z, _hit = spheroid_sky_points(
+        dv, du, projection=caster.planet_projection, planet=caster.planet
+    )
+    planet_axes = np.array(ring_view_axes(caster.planet_projection))
+    ring_axes = np.array(ring_view_axes(caster.projection))
+    point = np.stack([x, y, z], axis=-1) @ planet_axes
+    sun = np.array([caster.sun.x, caster.sun.y, caster.sun.z]) @ ring_axes
+    pole = ring_axes[2]
+    height = point @ pole
+    toward = sun @ pole
+    crosses = height * toward < 0.0
+    cross = point + (-height / toward)[..., np.newaxis] * sun
+    in_plane = cross - (cross @ pole)[..., np.newaxis] * pole
+    return np.linalg.norm(in_plane, axis=-1), crosses
+
+
+def _far_off_axis_caster() -> tuple[RingShadowCaster, dict[str, float]]:
+    """The caster of a planet 30 px below and 45 px left of the optical axis at focal length 90.
+
+    The planet's node angle there is 23.5 degrees, and the rings' is 20.
+    """
+    caster, _view, band = _perspective_band()
+    planet, _ = _band_planet()
+    planet = replace(
+        planet,
+        view=BodyView(90.0, 30.0, -45.0),
+        rotation_z_deg=160.0,
+        sub_observer_lat_deg=35.0,
+    )
+    rings = RingProjection(35.0, 20.0, distance=90.0, axis_dv=30.0, axis_du=-45.0)
+    return (
+        replace(
+            caster, projection=rings, planet_projection=planet_view_projection(planet, rings=rings)
+        ),
+        band,
+    )
+
+
 def test_rings_shadow_lands_on_the_drawn_planet_in_perspective() -> None:
     """The shadow on an off-axis planet is the one cast on the surface the renderer draws.
 
-    The planet is drawn as an orthographic sphere about its center, so its shadowed pixels
-    are those of the same rings seen in the orthographic view, however far the camera is
-    off axis.
+    The planet's surface points are in its own view's frame, whose node angle differs from
+    the rings' off the optical axis.  The radius where each pixel's Sun ray crosses the
+    ring plane, found in camera space with no change of frame, decides whether the pixel is
+    dimmed.  Pixels clear of the band's edges are dimmed to ``exp(-tau / mu0)`` or not at all.
     """
-    caster, view, _band = _perspective_band()
+    caster, band = _far_off_axis_caster()
     dv, du = np.meshgrid(np.arange(-30.0, 30.0), np.arange(-30.0, 30.0), indexing='ij')
-    flat = replace(caster, projection=RingProjection(view.opening_deg_obs, view.node_deg))
     shadow = caster.transmission(dv, du)
-    assert float(np.min(shadow)) < 0.9
-    np.testing.assert_array_equal(shadow, flat.transmission(dv, du))
+    # A pixel counts when its center and the middles of its four sides cross on one side of
+    # the band's edges and its footprint is short, so that the pixel does not blend them.
+    radii, crossings = zip(
+        *(
+            _crossing_radius_in_camera_space(caster, dv + step_v, du + step_u)
+            for step_v, step_u in ((0, 0), (0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5))
+        ),
+        strict=True,
+    )
+    low, high = np.min(radii, axis=0), np.max(radii, axis=0)
+    crosses = np.all(crossings, axis=0) & (high - low < 2.0)
+    hit = spheroid_sky_points(dv, du, projection=caster.planet_projection, planet=caster.planet)[3]
+    inside = hit & crosses & (low > band['inner'] + 1.0) & (high < band['outer'] - 1.0)
+    outside = hit & crosses & ((high < band['inner'] - 1.0) | (low > band['outer'] + 1.0))
+    assert inside.sum() > 20
+    assert outside.sum() > 20
+    # Without the change of frame, some of these pixels would cross the plane at the other
+    # side of an edge.
+    x, y, z, _ = spheroid_sky_points(
+        dv, du, projection=caster.planet_projection, planet=caster.planet
+    )
+    unturned, _, _ = ring_plane_crossing(x, y, z, sun=caster.sun)
+    moved = hit & crosses & (radii[0] > band['inner'] + 0.5) & (radii[0] < band['outer'] - 0.5)
+    moved &= (unturned < band['inner']) | (unturned > band['outer'])
+    assert moved.sum() > 10
+    assert float(np.mean(shadow[moved] < 0.9)) > 0.9
+    np.testing.assert_allclose(shadow[inside], math.exp(-band['tau'] / caster.sun.mu0), rtol=1e-6)
+    np.testing.assert_array_equal(shadow[outside], 1.0)
+
+
+def test_the_planet_frame_is_turned_into_the_rings_frame_off_axis() -> None:
+    """Off the optical axis the planet's node angle differs, and a point keeps its position."""
+    caster, _view, _band = _perspective_band()
+    point = (np.array([10.0]), np.array([-4.0]), np.array([7.0]))
+    turned = np.stack(caster.to_ring_frame(*point), axis=-1)[0]
+    camera = np.array([10.0, -4.0, 7.0]) @ np.array(ring_view_axes(caster.planet_projection))
+    assert caster.planet_projection.node_deg != caster.projection.node_deg
+    assert np.array(ring_view_axes(caster.projection)) @ camera == pytest.approx(turned)
+
+
+def test_the_planet_frame_is_the_rings_frame_on_the_optical_axis() -> None:
+    """A planet drawn in the rings' own view needs no change of frame."""
+    caster, _view, _band = _perspective_band(planet_in_perspective=False)
+    x = np.array([1.0])
+    assert caster.to_ring_frame(x, x, x)[0] is x
 
 
 def test_planet_shadow_on_the_rings_in_perspective_leaves_every_pixel_finite() -> None:
