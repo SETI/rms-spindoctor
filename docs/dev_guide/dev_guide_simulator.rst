@@ -4385,8 +4385,9 @@ Vertical thickness and edge-on views
 Each feature has a vertical thickness, ``thickness_km``, which the system's own
 ``thickness_km`` supplies when the feature sets none. The renderer turns the thickness of
 each feature into its inclination: the sine of the least elevation above the ring plane
-that the feature is drawn at. It is ``thickness / (2 R)``, with ``R`` the largest ``a + ae``
-of any feature's orbit or its band's outer orbit. At that elevation an ellipse of radius
+that the feature is drawn at. It is ``thickness / (2 R)``, with ``R`` the largest radius, over
+longitude, that any feature's drawn orbit or its band's outer orbit reaches. The drawn orbit
+has its planted orbit error, modes, edge wave, and kinks applied, at the scene's time. At that elevation an ellipse of radius
 ``R`` has a minor axis as wide as the thickness. Every feature converts at the same ``R``.
 Features of one thickness therefore share one inclination. The thickness is a scene setting. A
 sweep can vary it. A feature of thickness 0 has an inclination of 0. So does every
@@ -4426,7 +4427,12 @@ including where the two lines cross.
 A ringlet that has a thickness is drawn as a ribbon while the observer is close to the
 ring plane. The test is :math:`|\sin B| \le 2 \, \text{inclination}`. It is
 equivalent to :math:`R |\sin B| \le H`: the far arm of the largest ring lies within one height of the
-ring plane. The ringlet is then a band of its height :math:`H` and not a plane. The band is
+ring plane. The ringlet is then a band of its height :math:`H` and not a plane. A ringlet
+with an arc, clumps, or azimuthal modulation, a ringlet in a system with azimuthal
+modulation, and a ringlet that a gap crosses are planes. The band has one optical depth and
+one brightness at every longitude, and a gap cannot lower its depth. Two coincident planes of
+different thickness are drawn as one plane where the view and the Sun are higher above the
+ring plane than both thicknesses, so that a gap takes its depth from their sum once. The band is
 what the line of sight sees through a ribbon of that height. At each position along the line
 the line of sight crosses the annulus over a chord of length :math:`L`. The slab has the
 ringlet's normal optical depth over :math:`H`. The optical depth along the line of sight
@@ -4615,8 +4621,10 @@ point through an element meets the sphere at a point whose incidence from the Su
 element's I/F. The element lights the ring like a Sun of strength ``I/F * dOmega / pi`` in
 the element's direction. The ring answers with the single-scattering forms of the Sun's
 light, reflected where the observer sees the face that the element lights and diffusely
-transmitted where the observer sees the other face. The phase function is the first feature's
-of the ring plane, evaluated at the angle between each element and the observer. The
+transmitted where the observer sees the other face. The phase function and albedo of each
+pixel are the means of the features there, weighted by their shares of the pixel's emission,
+evaluated at the angle between each element and the observer. A pixel whose center lies
+outside every feature takes the shares of the features that reach its footprint. The
 planet's light adds to the shadowed sunlight. The face that the Sun does not light and the
 rings beside the planet's shadow gain it. A point in the planet's shadow does not, because no
 sunlit part of a sphere is in view from it. The rings' shadow on the planet and the light that
