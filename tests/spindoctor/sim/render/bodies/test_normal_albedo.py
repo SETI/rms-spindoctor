@@ -190,8 +190,8 @@ def test_a_stated_normal_albedo_of_one_overrides_the_table() -> None:
 
 
 def test_a_body_with_no_row_draws_white() -> None:
-    """A body named JANUS is not a row of the table and draws as an unnamed one."""
-    named, _ = _drawn(_ellipsoid(name='JANUS'))
+    """A body named EPIMETHEUS is not a row of the table and draws as an unnamed one."""
+    named, _ = _drawn(_ellipsoid(name='EPIMETHEUS'))
     white, _ = _drawn(_ellipsoid())
     np.testing.assert_array_equal(named, white)
 
