@@ -74,7 +74,7 @@ def test_a_section_at_its_ungrouped_path_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match=re.escape(expected)):
         Config().update_config(user_path)
 
-
+    """Reject sky.body_shape and identify the override file in the error."""
 def test_the_old_body_shape_path_is_refused_naming_the_file(tmp_path: Path) -> None:
     """The body-shape table is read at sky.bodies.shape, so its old path is unknown."""
     user_path = tmp_path / 'user_config.yaml'
