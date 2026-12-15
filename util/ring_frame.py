@@ -42,6 +42,7 @@ __all__ = [
     'catalog_ringlets',
     'edge_scale_limit_km_per_px',
     'frame_rad_per_px',
+    'planet_hides_ring_point',
     'ring_center_under',
     'ring_epoch',
 ]
@@ -159,6 +160,42 @@ def catalog_ringlet(ringlet: RingletEntry, *, tau: float, navigable: bool) -> di
         if feature['name'] == ringlet.key.upper():
             return dict(feature)
     raise KeyError(f'the catalog result lacks the feature {ringlet.key!r}')
+
+
+def planet_hides_ring_point(
+    radius_km: float,
+    lon_deg: float,
+    *,
+    opening_deg_obs: float,
+    margin_km: float = 0.0,
+) -> bool:
+    """Whether Saturn's disc covers a ring-plane point on the far side of the rings.
+
+    The disc is the silhouette of the body-shape table's Saturn.  Its major semi-axis is
+    the equatorial radius, along the line of nodes.  Its minor semi-axis follows from the
+    polar radius and the ring opening angle.  Both grow by ``margin_km``.  A point on the
+    near side of the ring plane lies in front of the disc and is never hidden.
+
+    Parameters:
+        radius_km: The point's ring-plane radius, in km.
+        lon_deg: The point's ring-plane longitude from the ascending node, in degrees.
+        opening_deg_obs: The observer's ring opening angle, in degrees.
+        margin_km: How far past the disc's limb a point must lie to count as clear.
+
+    Returns:
+        True when the point lies on the far side and inside the disc grown by the margin.
+    """
+    radii_km = DEFAULT_CONFIG.sky.body_shape[PLANET].radii_km
+    assert radii_km is not None  # the packaged table states it for Saturn
+    equatorial, _, polar = radii_km
+    sin_b = math.sin(math.radians(opening_deg_obs))
+    lam = math.radians(lon_deg)
+    if math.sin(lam) <= 0.0:
+        return False
+    minor_km = math.hypot(polar * math.cos(math.radians(opening_deg_obs)), equatorial * sin_b)
+    along_node = radius_km * math.cos(lam) / (equatorial + margin_km)
+    across_node = radius_km * math.sin(lam) * sin_b / (minor_km + margin_km)
+    return along_node * along_node + across_node * across_node < 1.0
 
 
 def ring_center_under(

@@ -78,6 +78,7 @@ from util.ring_frame import (  # noqa: E402
     catalog_ringlets,
     edge_scale_limit_km_per_px,
     frame_rad_per_px,
+    planet_hides_ring_point,
     ring_center_under,
     ring_epoch,
 )
@@ -557,10 +558,12 @@ def gen_blob(rng: random.Random) -> dict[str, Any]:
 
 
 # Controlled fractions of the ring family drawing the renderer's ring
-# truth / orbit vocabulary.  The orbit-shape draws (eccentricity, m-modes,
-# edge waves) are CATALOG knowledge -- both sides place the same perturbed
-# edges, so they vary geometric complexity without planting a model error
-# -- while the orbit-error slice is a render-side truth draw the navigator
+# truth / orbit vocabulary.  The eccentricity and m-mode draws are CATALOG
+# knowledge -- both sides place the same perturbed edges.  They vary the
+# geometric complexity without planting a model error.  The renderer alone
+# draws the edge wave.  The catalog publishes the sharp edge.  The production
+# prediction omits the wave.  The navigator is not told about it.
+# The orbit-error slice is a render-side truth draw the navigator
 # must absorb (the ring analog of the body ephemeris-error axis) and the
 # distractor slice adds structure the navigator is never told about.  The
 # error/distractor slices stay minority draws so the clean label class
@@ -589,7 +592,9 @@ def _ring_feature(
       mode at 0.5-4 px amplitude (B-ring-outer-edge-class shapes).
     - edge-wave slice: amplitude 0.5-2.5 px, arc wavelength 6-20 px,
       damping drawn uniformly in 0.3-1.5 rad and written in degrees (about
-      17.2-85.9 deg, inside the schema's 360/pi deg wrap-seam cap).
+      17.2-85.9 deg, inside the schema's 360/pi deg wrap-seam cap).  Both
+      edges draw the wave.  The catalog publishes the sharp edges.  The
+      production prediction omits the wave.
     - orbit-error slice (navigable features only): a planted render-side
       radial displacement of 0.5-3 px, either sign -- the
       published-ephemeris error scale for well-tracked ring features --
@@ -651,7 +656,9 @@ def _ring_feature(
             orbit_error['delta_long_peri_deg'] = rng.uniform(5.0, 25.0) * rng.choice((-1.0, 1.0))
             declared_sigma['sigma_long_peri_deg'] = rng.uniform(5.0, 25.0)
         feature['orbit_error'] = orbit_error
+        # The renderer displaces both edges.  Both declare the uncertainty.
         feature['declared_orbit_sigma'].update(declared_sigma)
+        feature['declared_orbit_sigma'].setdefault('outer_orbit', {}).update(declared_sigma)
     return feature
 
 
@@ -741,7 +748,14 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
             _ring_feature(rng, ringlet=distractors[0], km_per_px=km_per_px, navigable=False)
         )
     radius_km = anchor.mid_km + rng.uniform(-1.0, 1.0) * _RING_ANCHOR_OFFSET_PX * km_per_px
+    # The frame, with its half diagonal as margin, lies clear of Saturn's disc where the
+    # rings pass behind it.  The frame then shows its ring edges.
+    half_diagonal_km = 0.5 * math.hypot(size, size) * km_per_px
     lon_deg = rng.uniform(0.0, 360.0)
+    while planet_hides_ring_point(
+        radius_km, lon_deg, opening_deg_obs=b_obs, margin_km=half_diagonal_km
+    ):
+        lon_deg = rng.uniform(0.0, 360.0)
     frame_center = (size / 2, size / 2)
     center = ring_center_under(
         frame_center,
