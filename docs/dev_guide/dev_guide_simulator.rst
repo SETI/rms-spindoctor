@@ -5195,12 +5195,18 @@ anti-aliasing. A ring system without ``range_km`` is always drawn orthographical
 ring-plane pixels. A scene that asks for ``orthographic`` draws a ring system with
 ``range_km`` orthographically as well.
 
-The navigator's predicted outline of a simulated body is drawn through the same view.
-The observation supplies the focal length from the frame's plate scale, as a real frame
-does. The body's entry in the navigator's view applies the same ``auto`` rule. The mesh
-body model, the occluders of other bodies, and the haze model's contaminant boxes all
-take that view. The navigator's view omits a body's atmosphere. The ``auto`` rule in that
-view counts the body alone.
+The navigator's predicted outline of a simulated mesh body is drawn through the same
+view. The observation supplies the focal length from the frame's plate scale, as a real
+frame does. The body's entry in the navigator's view applies the same ``auto`` rule. The
+mesh body model, the occluders of other bodies, and the haze model's contaminant boxes
+all take that view. The navigator's view omits a body's atmosphere. The ``auto`` rule in
+that view counts the body alone.
+
+An ellipsoid is the exception. The observation holds an ellipsoid in the oops model of
+the scene. Oops sees it as a pinhole camera does, whatever the scene's
+``camera_projection`` is. A scene that asks for ``orthographic`` draws the ellipsoid
+orthographically. The navigator's outline of that ellipsoid then differs from the drawing
+by the gap between the two views.
 
 .. _sim-body-params:
 
