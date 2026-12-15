@@ -36,8 +36,10 @@ class PlaneInclinations:
 
     Parameters:
         features: One value for each feature of the system, in order.
-        system: The value for the system's own ``thickness_km``.  A moonlet and a
-            system without a feature take it.
+        system: The value for the system's own ``thickness_km``.  A system without a
+            feature takes it.  Where the system has features, the moonlets are drawn with
+            the plane of its thickest feature, whatever this value is (see
+            :func:`plane_groups`).
     """
 
     features: tuple[float, ...]

@@ -2044,3 +2044,34 @@ def test_an_orthographic_ribbon_end_counts_only_the_rays_that_have_a_chord() -> 
         grid=RenderGrid((96, 96)),
     )
     assert float(np.max(1.0 - maps.transmission[:, 73])) < 0.3
+
+
+def _edge_on_propeller_ringlet(*, propeller: dict[str, float] | None) -> RingSystemMaps:
+    """A thick ringlet seen edge-on, which is a ribbon, with a moonlet inside its band."""
+    moonlet: dict[str, Any] = {'a_px': 34.0, 'lam_deg': 0.0, 'amplitude': 0.0, 'radius_px': 0.5}
+    if propeller is not None:
+        moonlet['propeller'] = propeller
+    return render_ring_mapping(
+        (96, 96),
+        _system(
+            [_ringlet(34.0, 8.0, 1.0, thickness_km=4.0)],
+            b_obs=0.0,
+            range_km=1.0e6,
+            moonlets=[moonlet],
+        ),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+
+
+def test_a_ringlet_crossed_by_a_propeller_is_drawn_as_a_plane_that_shows_it() -> None:
+    """A propeller in a thick ringlet's band changes its optical depth, which a ribbon cannot."""
+    stirred = _edge_on_propeller_ringlet(
+        propeller={'length_deg': 40.0, 'width_px': 3.0, 'contrast': -0.9}
+    )
+    bare = _edge_on_propeller_ringlet(propeller=None)
+    assert float(np.max(np.abs(stirred.transmission - bare.transmission))) > 0.05

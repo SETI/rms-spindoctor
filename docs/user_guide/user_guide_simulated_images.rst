@@ -656,9 +656,14 @@ seen, or lit, nearly edge-on. Seen exactly edge-on, with
 thinner than a pixel still brightens the pixels it crosses, in proportion to the part of
 each pixel it covers. With the Sun exactly in the ring plane and the observer above it,
 the rings are drawn nearly invisible; when the observer is in the plane too, the line
-stays bright. A ringlet with a thickness draws a band as tall as that thickness. A ringlet limited to an
-arc, a ringlet with clumps or modulation, and a ringlet that a gap crosses draw a line like any
-other feature. Any other feature draws a line whose width follows its thickness at the radius where it lies. Real edge-on
+stays bright. A ringlet with a thickness draws a band as tall as that thickness when the
+opening angle is small enough that the far side of the system's largest ring lies within one
+thickness of the ring plane. At a larger opening angle the ringlet draws as a line, like any
+other feature. A ringlet limited to an arc, a ringlet with clumps or modulation, a ringlet
+that a gap crosses, and a ringlet that a moonlet's propeller crosses draw as a line at any
+opening angle. A line's width follows the feature's thickness and the largest radius that the
+system draws, not the radius of the feature itself. For a thickness of 4 km at 1 km per pixel
+in a system that reaches radius 100, the line is about 2 pixels wide at radius 50. Real edge-on
 rings are brighter than the simulator draws them.
 
 .. code-block:: yaml
