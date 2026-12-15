@@ -7,8 +7,8 @@ random_seed: 7
 exposure_sec: 1.0
 # Four navigable stars and a moon the navigator does not know about.  The moon,
 # 0.8 px across and set navigable: false, is drawn as a point source through the
-# PSF, a little brighter than the faintest star N1 and 5.7 px from it, so it
-# looks like an uncataloged star beside a catalog one.  Over the 24 draws that
+# PSF, 5.7 px from the faintest star N1. At Pallene's albedo its peak is 2079 DN against
+# 230 DN for N1. It looks like an uncataloged star beside a catalog one.  Over the 24 draws that
 # sim_truth.py describes, every technique keeps to the stars: the fused error
 # stays within 0.001 to 0.009 px, and the moon moves the committed draw's answer
 # by about 0.001 px against the same frame without it.
