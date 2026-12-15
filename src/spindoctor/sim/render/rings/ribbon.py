@@ -61,6 +61,11 @@ _MIN_SIN_B = 1.0e-9
 # the longitude on its radius.  The orbit's radius varies by far less than itself. Two
 # passes settle it.
 _LONGITUDE_PASSES = 2
+# The points along a ray, between its crossings of the boundary's widest circle, that the
+# search for the point deepest inside an eccentric boundary samples.
+_PIVOT_SAMPLES = 9
+# The halvings of the bracket around each end of a ray's span inside an eccentric boundary.
+_BISECTIONS = 26
 # A direction component this small is zero: the ray runs parallel to the slab or is vertical.
 _PARALLEL_EPS = 1.0e-12
 # The viewing cosines at which the multiple-scattering table is read, equally spaced in their
@@ -296,35 +301,69 @@ def _circle_span(
     direction: Sequence[NDArrayFloatType],
     *,
     radius_at: Callable[[NDArrayFloatType], NDArrayFloatType],
-    radius0: float,
-    passes: int,
+    radius_range: tuple[float, float],
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-    """The span of each ray's parameter inside the circle drawn by a feature's boundary.
+    """The span of each ray's parameter inside the curve drawn by a feature's boundary.
 
-    The boundary's radius depends on the longitude. The longitude of a crossing depends on
-    its radius. Each crossing is placed with its own radius. Each pass takes that radius at
-    the longitude of the crossing from the pass before.
+    The boundary's radius depends on the longitude.  A ray is inside the boundary where its
+    distance from the ring center is at most the radius at its longitude.  The circle of the
+    boundary's largest radius holds the whole span.  The search takes the point of the
+    ray within that circle where the ray is deepest inside the boundary, then bisects each
+    end of the span between that point and the circle.  A ray that is nowhere inside the
+    boundary misses it, however close its track passes to a circle of the mean radius.
 
     Parameters:
         origin: The rays' origins in the ring frame.
         direction: The rays' directions.
         radius_at: The boundary's radius at each longitude.
-        radius0: The radius that the first pass places the crossings with.
-        passes: The refinements of the radius after the first placement.
+        radius_range: The smallest and the largest radius the boundary reaches.
 
     Returns:
-        ``(start, end)``, with ``start > end`` for a ray that misses the circle.
+        ``(start, end)``, with ``start > end`` for a ray that misses the boundary.
     """
-    near_radius = np.full(np.shape(origin[0]), radius0)
-    far_radius = near_radius
-    for index in range(passes + 1):
-        near, _, near_hit = _circle_crossings(origin, direction, near_radius)
-        _, far, far_hit = _circle_crossings(origin, direction, far_radius)
-        if index < passes:
-            near_radius = radius_at(_longitude(origin, direction, near))
-            far_radius = radius_at(_longitude(origin, direction, far))
-    hit = near_hit & far_hit
-    return np.where(hit, near, np.inf), np.where(hit, far, -np.inf)
+    low, high = radius_range
+    near, far, hit = _circle_crossings(origin, direction, np.full(np.shape(origin[0]), high))
+    if low == high:
+        return np.where(hit, near, np.inf), np.where(hit, far, -np.inf)
+
+    def depth(t: NDArrayFloatType) -> NDArrayFloatType:
+        """The ray's distance from the ring center less the boundary's radius, at ``t``."""
+        finite = np.where(np.isfinite(t), t, 0.0)
+        x, y = origin[0] + finite * direction[0], origin[1] + finite * direction[1]
+        lam = np.mod(np.arctan2(y, x), 2.0 * math.pi)
+        return np.hypot(x, y) - radius_at(lam)
+
+    # A vertical ray is inside the circle for every t or for none.  Its depth is the same
+    # along it.
+    vertical = ~np.isfinite(near) | ~np.isfinite(far)
+    lo_end = np.where(vertical, 0.0, near)
+    hi_end = np.where(vertical, 0.0, far)
+    best_t, best_depth = lo_end, depth(lo_end)
+    for fraction in np.linspace(0.0, 1.0, _PIVOT_SAMPLES)[1:]:
+        t = lo_end + fraction * (hi_end - lo_end)
+        candidate = depth(t)
+        deeper = candidate < best_depth
+        best_t, best_depth = np.where(deeper, t, best_t), np.where(deeper, candidate, best_depth)
+    inside = hit & (best_depth <= 0.0)
+    outer_near, outer_far = lo_end, hi_end
+    inner_near, inner_far = best_t, best_t
+    for _ in range(_BISECTIONS):
+        # Each bisection keeps one point outside the boundary and one inside it.
+        mid = 0.5 * (outer_near + inner_near)
+        is_inside = depth(mid) <= 0.0
+        outer_near, inner_near = (
+            np.where(is_inside, outer_near, mid),
+            np.where(is_inside, mid, inner_near),
+        )
+        mid = 0.5 * (outer_far + inner_far)
+        is_inside = depth(mid) <= 0.0
+        outer_far, inner_far = (
+            np.where(is_inside, outer_far, mid),
+            np.where(is_inside, mid, inner_far),
+        )
+    start = np.where(vertical, -np.inf, inner_near)
+    end = np.where(vertical, np.inf, inner_far)
+    return np.where(inside, start, np.inf), np.where(inside, end, -np.inf)
 
 
 def _longitude(
@@ -357,8 +396,8 @@ def _annulus_path(
     half_height: float,
     inner_at: Callable[[NDArrayFloatType], NDArrayFloatType],
     outer_at: Callable[[NDArrayFloatType], NDArrayFloatType],
-    radii0: tuple[float, float],
-    passes: int,
+    inner_range: tuple[float, float],
+    outer_range: tuple[float, float],
 ) -> NDArrayFloatType:
     """The length of each ray inside the slab ``|z| <= half_height`` and the annulus.
 
@@ -372,15 +411,15 @@ def _annulus_path(
         half_height: Half the slab's height.
         inner_at: The inner boundary's radius at each longitude.
         outer_at: The outer boundary's radius at each longitude.
-        radii0: The inner and outer radii that the first pass places the crossings with.
-        passes: The refinements of the radii after the first placement.
+        inner_range: The smallest and the largest radius of the inner boundary.
+        outer_range: The smallest and the largest radius of the outer boundary.
 
     Returns:
         The path length of each ray.
     """
     slab = _slab_span(origin, direction, half_height)
-    outer = _circle_span(origin, direction, radius_at=outer_at, radius0=radii0[1], passes=passes)
-    inner = _circle_span(origin, direction, radius_at=inner_at, radius0=radii0[0], passes=passes)
+    outer = _circle_span(origin, direction, radius_at=outer_at, radius_range=outer_range)
+    inner = _circle_span(origin, direction, radius_at=inner_at, radius_range=inner_range)
     through = _span_overlap(slab, outer) - _span_overlap(slab, inner)
     length = np.sqrt(sum(component**2 for component in direction))
     path: NDArrayFloatType = np.maximum(through, 0.0) * length
@@ -470,8 +509,8 @@ def _perspective_ribbon(
                 half_height=half_height,
                 inner_at=lambda lam: widest(lam, outer=False),
                 outer_at=lambda lam: widest(lam, outer=True),
-                radii0=(item.lo, item.hi),
-                passes=0,
+                inner_range=(item.lo, item.lo),
+                outer_range=(item.hi, item.hi),
             )
             candidates[rows] |= path > 0.0
     rows_hit, cols_hit = np.nonzero(candidates)
@@ -495,8 +534,8 @@ def _perspective_ribbon(
             half_height=half_height,
             inner_at=lambda lam: bounds_at(lam)[0],
             outer_at=lambda lam: bounds_at(lam)[1],
-            radii0=(0.5 * (item.lo + item.hi), 0.5 * (item.lo + item.hi)),
-            passes=_LONGITUDE_PASSES,
+            inner_range=(item.lo, item.hi),
+            outer_range=(item.lo, item.hi),
         )
         inside = path > 0.0
         painted = inside.any(axis=1)

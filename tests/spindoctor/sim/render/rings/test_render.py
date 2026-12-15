@@ -974,6 +974,41 @@ def test_a_gap_is_shared_among_planes_of_different_effective_geometry() -> None:
     assert float(maps.transmission[48, 82]) == pytest.approx(expected, rel=1e-6)
 
 
+def test_a_ray_inside_only_the_eccentric_boundary_has_a_span() -> None:
+    """A ray that passes outside the mean circle still crosses where the boundary bulges.
+
+    The boundary's radius is ``10 + 4 cos(lam)``.  A ray along x at y = 10.5 misses the
+    circle of the mean radius 10 and is inside the boundary where it bulges, near x = 5.
+    """
+
+    def radius_at(lam: NDArrayFloatType) -> NDArrayFloatType:
+        return np.asarray(10.0 + 4.0 * np.cos(lam))
+
+    zero = np.zeros(1)
+    start, end = ribbon_module._circle_span(
+        (np.array([-50.0]), np.array([10.5]), zero),
+        (np.array([1.0]), zero, zero),
+        radius_at=radius_at,
+        radius_range=(6.0, 14.0),
+    )
+    assert float(start[0]) < float(end[0])
+    for t in (float(start[0]), float(end[0])):
+        lam = np.mod(np.arctan2(10.5, -50.0 + t), 2.0 * math.pi)
+        assert math.hypot(-50.0 + t, 10.5) == pytest.approx(float(radius_at(lam)), abs=1e-6)
+
+
+def test_a_ray_beside_the_eccentric_boundary_misses_it() -> None:
+    """A ray along x at y = 15 lies beyond the widest radius 14 and has an empty span."""
+    zero = np.zeros(1)
+    start, end = ribbon_module._circle_span(
+        (np.array([-50.0]), np.array([15.0]), zero),
+        (np.array([1.0]), zero, zero),
+        radius_at=lambda lam: np.asarray(10.0 + 4.0 * np.cos(lam)),
+        radius_range=(6.0, 14.0),
+    )
+    assert float(start[0]) > float(end[0])
+
+
 def test_plane_groups_of_a_system_without_features_is_one_plane() -> None:
     """A system without features is one plane at its own inclination, with its moonlets."""
     groups = plane_groups(
