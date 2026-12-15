@@ -218,6 +218,29 @@ def test_a_sim_titan_without_a_range_takes_its_scale_from_the_body_shape_table()
     assert model.geometry_inputs.km_per_px == pytest.approx(sum(radii) / 3.0 / 50.0, rel=1e-3)
 
 
+def test_a_sim_titan_without_a_range_takes_its_scale_from_the_supplied_config(
+    nav_config_with: Any,
+) -> None:
+    """The haze model's scale and the oops range of an omitted-range Titan read the config."""
+    config = _config_with_radii(nav_config_with, 'TITAN', [100.0, 100.0, 100.0])
+    titan = {**_titan_body(), 'semi_a_px': 60.0, 'semi_b_px': 60.0, 'semi_c_px': 60.0}
+    del titan['range_km']
+    obs = ObsSim.from_file(
+        '/tmp/sel.json',
+        config=config,
+        sim_params={
+            'size_v': 96,
+            'size_u': 96,
+            'instrument': 'coiss_nac',
+            'random_seed': 1,
+            'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
+            'bodies': [titan],
+        },
+    )
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    assert model.geometry_inputs.km_per_px == pytest.approx(100.0 / 60.0, rel=1.0e-3)
+
+
 _SCENES = Path(__file__).parents[2] / 'integration' / 'sim_scenes'
 
 

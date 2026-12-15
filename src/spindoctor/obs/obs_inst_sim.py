@@ -179,7 +179,9 @@ def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
     return turn @ pole, turn @ axis_b, turn @ axis_c
 
 
-def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) -> OopsGeometry:
+def build_oops_geometry(
+    nav_params: NavigatorScene, size_v: int, size_u: int, config: Config | None = None
+) -> OopsGeometry:
     """Registers a camera, an observer, and each ellipsoid body with its light, in oops.
 
     Every value comes from the navigator's view of the scene.  Each body's light comes
@@ -201,6 +203,8 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
         size_v: Frame height, in pixels.
         size_u: Frame width, in pixels.
 
+        config: The configuration whose body-shape table gives a body's range when the scene
+            states none; the default configuration when None.
     The camera frame is a fixed turn of J2000 that points the boresight at
     :data:`_CAMERA_RA_DEC_DEG`.  Every path, light, and body frame is placed in it, so the
     bodies sit where they would in a J2000 frame whose pole is the boresight, and the
@@ -215,7 +219,7 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
     ellipsoids = [(i, b) for i, b in enumerate(bodies) if _is_ellipsoid(b)]
     ring = ring_system_of(nav_params)
     scale = nav_params.rad_per_px()
-    distances = {index: nav_params.body_range_km(index) for index, _ in ellipsoids}
+    distances = {index: nav_params.body_range_km(index, config) for index, _ in ellipsoids}
     fov = oops.fov.FlatFOV((scale, scale), (size_u, size_v))
 
     velocity = (_REFERENCE_SPEED_KM_S, 0.0, 0.0)
@@ -783,7 +787,7 @@ class ObsSim(ObsSnapshotInst):
 
         # The frame's geometry is built in oops from the navigator's view alone, so the
         # production body model reads it as it reads a real frame's.
-        geometry = build_oops_geometry(nav_params, size_v, size_u)
+        geometry = build_oops_geometry(nav_params, size_v, size_u, config)
         snapshot = Snapshot(
             axes=('v', 'u'),
             cadence=oops.cadence.SnapCadence(0.0, 1.0),
