@@ -131,7 +131,7 @@ def test_fused_offset_is_within_its_truth_tolerance(path: Path) -> None:
 
 @pytest.mark.parametrize(('name', 'technique'), _TECHNIQUE_BAND_KEYS, ids=_TECHNIQUE_BAND_IDS)
 def test_known_technique_error_stays_in_its_band(name: str, technique: str) -> None:
-    """Each known wrong answer of one technique stays unflagged and inside its band."""
+    """Each known wrong answer of one technique stays in its band with its row's flag."""
     scene = load_sim_scene(_SCENE_BY_NAME[name])
     assert_technique_in_band(scene, _navigated(name), technique)
 

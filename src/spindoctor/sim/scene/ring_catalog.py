@@ -353,10 +353,14 @@ def _feature_entry(
     for edge in layout.edges:
         if edge.widened:
             assert outer is not None
-            outer_sigma_km = sigma_km(outer_sigma)
-            entries = _edge_from_orbit(
-                outer, sigma_km(sigma) if outer_sigma_km is None else outer_sigma_km, km_per_pixel
-            )
+            # The outer block, when the scene declares one, speaks for the whole edge: an
+            # omitted semimajor-axis uncertainty in it is its declared default of zero.
+            if outer_sigma is None:
+                edge_sigma_km = sigma_km(sigma)
+            else:
+                declared_km = sigma_km(outer_sigma)
+                edge_sigma_km = 0.0 if declared_km is None else declared_km
+            entries = _edge_from_orbit(outer, edge_sigma_km, km_per_pixel)
         else:
             entries = _edge_from_orbit(orbit, sigma_km(sigma), km_per_pixel)
         # A lone boundary lies on the side that the feature's material lies away from.

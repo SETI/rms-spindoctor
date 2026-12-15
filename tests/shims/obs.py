@@ -132,6 +132,7 @@ class OopsSeam:
     """
 
     closest_planet: str | None
+    is_simulated: bool = False
 
     has_oops_bodies: bool = True
 

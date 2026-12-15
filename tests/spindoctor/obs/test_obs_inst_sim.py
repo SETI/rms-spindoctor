@@ -1167,6 +1167,14 @@ def test_a_ring_scene_reports_its_ring_planet_as_the_closest_planet() -> None:
     assert obs.closest_planet == 'SATURN'
 
 
+def test_a_stated_closest_planet_is_reported_upper_cased() -> None:
+    """A scene that states its closest planet in lower case reports the SPICE name."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['closest_planet'] = 'saturn'
+    obs = ObsSim.from_file('sim://closest_lower', sim_params=scene)
+    assert obs.closest_planet == 'SATURN'
+
+
 def test_a_scene_without_a_ring_system_reports_no_closest_planet() -> None:
     """A scene of bodies alone leaves out its closest planet and reports None."""
     obs = ObsSim.from_file('sim://no_closest', sim_params=_body_scene())

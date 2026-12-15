@@ -474,6 +474,21 @@ def test_only_the_declared_semimajor_axis_uncertainty_is_published() -> None:
     assert entry.inner_data[0].rms == 0.5
 
 
+def test_an_outer_block_without_a_semimajor_axis_uncertainty_publishes_zero() -> None:
+    """An outer block that omits its sigma_a speaks for the outer edge with the default zero."""
+    feature = {
+        'name': 'F',
+        'kind': 'gap',
+        'width_px': 5.0,
+        'tau': 0.5,
+        'orbit': _orbit_px(50.0),
+        'declared_orbit_sigma': {'sigma_a_px': 1.0, 'outer_orbit': {'sigma_ae_px': 0.2}},
+    }
+    entry = _scene_catalog([feature])['F']
+    assert entry.outer_data is not None
+    assert entry.outer_data[0].rms == 0.0
+
+
 def test_an_undeclared_uncertainty_publishes_no_residual() -> None:
     """A feature that declares no sigma leaves the production default to apply."""
     feature = {'name': 'F', 'kind': 'edge', 'side': 'out', 'tau': 0.5, 'orbit': _orbit_px(50.0)}

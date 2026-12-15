@@ -6773,8 +6773,9 @@ Which model navigates a simulated frame follows from what the scene states:
   not zero holds a ring plane in oops. Its navigable features are published as the ring
   catalog of the planet, in km, and ``NavModelRings`` navigates them: it hides the ring
   edges behind the planet and in its shadow, scores each feature by its visible arc, and
-  runs the four-pass filter. An edge-on ring system lacks a ring plane, so the ring model does
-  not run on it and the other techniques decide the offset.
+  runs the four-pass filter. An edge-on ring system lacks a ring plane. The ring model does
+  not run on it, or on a ring system whose planet has no ring catalog in the configuration.
+  The other techniques decide the offset there.
 
 A ramp, a wave, and a feature whose orbit carries an ``edge_wave`` are published as the one
 sharp edge they have. The production ring model predicts that edge without the wave, and the

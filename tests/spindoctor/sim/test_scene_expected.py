@@ -165,6 +165,29 @@ def test_validate_sim_params_accepts_technique_bands() -> None:
     assert validate_sim_params(params) is params
 
 
+def test_validate_sim_params_accepts_a_spurious_known_error() -> None:
+    """A technique whose known wrong answer is flagged spurious validates."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'BodyBlobNav': {'known_error': _BAND, 'spurious': True}},
+    }
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_spurious_without_a_known_error() -> None:
+    """A spurious flag without a known-error band is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'BodyBlobNav': {'spurious': True}},
+    }
+    with pytest.raises(
+        SimSceneValidationError, match=r'BodyBlobNav.*spurious without a known_error'
+    ):
+        validate_sim_params(params)
+
+
 def test_validate_sim_params_rejects_unknown_band_key() -> None:
     """A key a band does not declare is refused."""
     params = _sim_params()
