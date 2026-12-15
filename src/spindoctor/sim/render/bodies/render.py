@@ -850,7 +850,8 @@ def _small_body_reach(
     An ellipsoid's drawing reaches as far as its outline, its relief, and its halo do,
     and its outline as far as the outline and the relief do.  A mesh body has no halo,
     so both reaches are those of its mesh's farthest vertex, its lumps and relief
-    included (:func:`~spindoctor.sim.render.bodies.mesh.mesh_body_reach`).
+    included (:func:`~spindoctor.sim.render.bodies.mesh.mesh_body_reach`).  A body seen in
+    perspective reaches as far as the camera's view of that radius does.
 
     Parameters:
         body: The body, on the render grid.
@@ -869,6 +870,8 @@ def _small_body_reach(
             body_streams_seed=body_streams_seed,
             body_index=body_index,
         )
+        if body.view is not None:
+            reach = perspective_reach_px(reach, body.view)
         return reach, reach
     seeds = _surface_seeds(body, body_streams_seed=body_streams_seed, body_index=body_index)
     atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)

@@ -9,6 +9,7 @@ image as a star at the same place.
 """
 
 import math
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -48,6 +49,7 @@ from spindoctor.sim.render.optics.stage import apply_optics
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import RenderGrid, SimFrame, new_sim_frame
+from spindoctor.sim.shared.body_view import BodyView, perspective_reach_px
 from spindoctor.sim.shared.ellipsoid import supersampling_scale
 
 _SIZE = 32
@@ -455,6 +457,25 @@ def test_a_lumpy_small_mesh_body_is_drawn_whole() -> None:
         return float(np.sum(_frame(scene).signal))
 
     assert light(1.0, _SIZE) == pytest.approx(light(10.0, 5 * _SIZE) / 100.0, rel=5e-3)
+
+
+def test_a_small_mesh_in_perspective_sizes_its_box_by_the_projected_reach() -> None:
+    """A smooth mesh sphere of radius 7 at focal length 8337 and offset 4168 reaches 8.75 px.
+
+    The box that holds the drawing is sized from this reach, which is larger than the
+    radius the orthographic drawing reaches.
+    """
+    raw = disc_body(64.0, 64.0, 7.0, shape_model='polyhedral_mesh', mesh_lumpiness=0.0)
+    body = replace(lit_body(raw), view=BodyView(8337.0, 4168.0, 0.0))
+    reach, body_reach = render_module._small_body_reach(
+        body, body_streams_seed=1, body_index=0, grid=RenderGrid((128, 128), 1)
+    )
+    flat, _ = render_module._small_body_reach(
+        lit_body(raw), body_streams_seed=1, body_index=0, grid=RenderGrid((128, 128), 1)
+    )
+    assert reach == pytest.approx(perspective_reach_px(flat, BodyView(8337.0, 4168.0, 0.0)))
+    assert body_reach == pytest.approx(reach)
+    assert reach > flat + 1.0
 
 
 def test_a_thin_mesh_seen_face_on_spreads_its_light_over_its_outline() -> None:
