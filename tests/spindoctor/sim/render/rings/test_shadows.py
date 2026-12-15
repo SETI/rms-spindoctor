@@ -17,6 +17,7 @@ from spindoctor.sim.render.rings.shadows import (
     footprint_sun_transmission,
     planet_shadow_function,
     planet_shadow_lit_fraction,
+    planet_view_projection,
     ring_frame,
     ring_sun,
     spheroid_sky_points,
@@ -187,6 +188,41 @@ def test_the_caster_looks_at_the_planet_through_the_planets_own_view() -> None:
     assert caster.planet_projection.perspective
 
 
+def test_the_caster_meets_an_oblate_planet_off_axis_where_the_body_renderer_draws_it() -> None:
+    """An oblate planet far off the optical axis has the silhouette the body renderer draws.
+
+    The body renderer lifts the planet's pole onto the plane across its line of sight, and
+    a ring view lifts the line of nodes.  With the planet 224 px off the axis of a 1000 px
+    camera, a pole tilted 20 degrees toward the observer and a 45 degree node, the two
+    differ off the axis.  The planet's view must follow the body's orientation.
+    """
+    size = 801
+    view = BodyView(1000.0, 100.0, 200.0)
+    planet = RingPlanet(
+        name='P',
+        shape=Spheroid(equatorial_radius=300.0, polar_radius=200.0),
+        view=view,
+        rotation_z_deg=135.0,
+        sub_observer_lat_deg=20.0,
+    )
+    drawn = project_ellipsoid(
+        (size, size),
+        (size / 2, size / 2),
+        200.0,
+        semi_b_px=300.0,
+        semi_c_px=300.0,
+        rotation_z=math.radians(135.0),
+        sub_observer_lat=math.radians(20.0),
+        view=view,
+    )
+    dv, du = np.meshgrid(
+        np.arange(size) + 0.5 - size / 2, np.arange(size) + 0.5 - size / 2, indexing='ij'
+    )
+    projection = planet_view_projection(planet, rings=RingProjection(20.0, 45.0))
+    _, _, _, hit = spheroid_sky_points(dv, du, projection=projection, planet=planet.shape)
+    assert int(np.count_nonzero(hit != (drawn.ellipse_dist_sq < 1.0))) == 0
+
+
 def test_the_caster_looks_at_an_orthographic_planet_along_parallel_lines() -> None:
     """A planet drawn orthographically is seen along parallel lines, whatever the rings' view."""
     caster, _ = _band_caster(opening_deg_obs=30.0, illumination=0.0, phase=40.0)
@@ -253,7 +289,12 @@ def _perspective_band(
     ones.
     """
     planet, _ = _band_planet()
-    planet = replace(planet, view=BodyView(90.0, 6.0, -12.0) if planet_in_perspective else None)
+    planet = replace(
+        planet,
+        view=BodyView(90.0, 6.0, -12.0) if planet_in_perspective else None,
+        rotation_z_deg=160.0,
+        sub_observer_lat_deg=35.0,
+    )
     band = {'inner': 28.0, 'outer': 46.0, 'tau': 0.5}
     view = RingProjection(35.0, 20.0, distance=90.0, axis_dv=6.0, axis_du=-12.0)
     feature = {

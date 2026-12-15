@@ -38,6 +38,7 @@ __all__ = [
     'perspective_outline_px',
     'perspective_reach_px',
     'uses_perspective',
+    'view_axes',
     'view_axis_depth',
     'view_project',
     'view_sight',
@@ -222,7 +223,7 @@ def uses_perspective(
     return PERSPECTIVE_SAFETY_FACTOR * bound >= perspective_cutoff_px(supersampling)
 
 
-def _view_axes(
+def view_axes(
     view: BodyView, cos_rz: float, sin_rz: float
 ) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
     """The body's rotated frame in camera coordinates ``(u, v, k)``.
@@ -378,7 +379,7 @@ def _sight_block(
     Returns:
         ``(v_rot, u_rot, ellipse_dist_sq)`` of the block, as :func:`view_sight` returns.
     """
-    e1, e2, toward = _view_axes(view, cos_rz, sin_rz)
+    e1, e2, toward = view_axes(view, cos_rz, sin_rz)
     semi = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
     semi_a_outline = (
         geometry.semi_a
@@ -442,7 +443,7 @@ def view_project(
     Returns:
         ``(dv, du)``: where each point lands, relative to the body's center in the image.
     """
-    e1, e2, third = _view_axes(view, 1.0, 0.0)
+    e1, e2, third = view_axes(view, 1.0, 0.0)
     cam_u = -third[0] * view.focal + first * e1[0] + second * e2[0] + toward * third[0]
     cam_v = -third[1] * view.focal + first * e1[1] + second * e2[1] + toward * third[1]
     cam_k = -third[2] * view.focal + first * e1[2] + second * e2[2] + toward * third[2]
@@ -472,7 +473,7 @@ def view_axis_depth(
     Returns:
         Each point's coordinate along the camera's optical axis, in pixels.
     """
-    e1, e2, third = _view_axes(view, 1.0, 0.0)
+    e1, e2, third = view_axes(view, 1.0, 0.0)
     return cast(
         NDArrayFloatType,
         -third[2] * view.focal + first * e1[2] + second * e2[2] + toward * third[2],

@@ -58,7 +58,7 @@ from spindoctor.sim.render.rings.profiles import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_ring import RingMoonlet
-from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.body_view import BodyView, view_axes
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_sight_rays, ring_view_axes
 from spindoctor.support.stable_math import stable_hypot
@@ -74,6 +74,7 @@ __all__ = [
     'footprint_sun_transmission',
     'planet_shadow_function',
     'planet_shadow_lit_fraction',
+    'planet_view_projection',
     'ring_frame',
     'ring_plane_crossing',
     'ring_sun',
@@ -284,11 +285,58 @@ class RingPlanet:
         shape: The planet's radii, in render-grid units.
         view: The pinhole camera that sees the planet, in render-grid pixels, or None when
             the planet is drawn orthographically.
+        rotation_z_deg: The in-plane rotation the planet is drawn with, in degrees, roll
+            included.  It is read only when ``view`` is given.
+        sub_observer_lat_deg: The planet's sub-observer latitude, in degrees.  It is read
+            only when ``view`` is given.
     """
 
     name: str
     shape: Spheroid
     view: BodyView | None = None
+    rotation_z_deg: float = 0.0
+    sub_observer_lat_deg: float = 0.0
+
+
+def planet_view_projection(planet: RingPlanet, *, rings: RingProjection) -> RingProjection:
+    """Return the view in which the body renderer draws the planet, as a ring view.
+
+    The body renderer lifts the planet's pole direction in the image onto the plane
+    perpendicular to the line of sight to the planet's center.  A ring view lifts the
+    direction of the line of nodes instead.  The two agree on the optical axis and differ
+    off it.  This view takes the opening angle from the planet's sub-observer latitude.
+    Its node angle is the one whose lifted line of nodes is perpendicular to the lifted
+    pole, so its pole is the pole the body renderer draws.
+
+    Parameters:
+        planet: The planet.
+        rings: The view the rings are drawn in.  An orthographic planet has the view of
+            the rings, since there the two lifts are the same.
+
+    Returns:
+        The view of the planet.
+    """
+    view = planet.view
+    if view is None:
+        return RingProjection(rings.opening_deg_obs, rings.node_deg)
+    rotation = math.radians(planet.rotation_z_deg)
+    pole, _, toward = view_axes(view, math.cos(rotation), math.sin(rotation))
+    sight = (-toward[0], -toward[1], -toward[2])
+    nodes = (
+        sight[1] * pole[2] - sight[2] * pole[1],
+        sight[2] * pole[0] - sight[0] * pole[2],
+        sight[0] * pole[1] - sight[1] * pole[0],
+    )
+    # The image direction whose lift is the line of nodes lies in the (u, v) plane.
+    along_u = nodes[0] - nodes[2] * sight[0] / sight[2]
+    along_v = nodes[1] - nodes[2] * sight[1] / sight[2]
+    return RingProjection(
+        planet.sub_observer_lat_deg,
+        math.degrees(math.atan2(-along_v, along_u)),
+        distance=view.focal,
+        axis_dv=view.axis_dv,
+        axis_du=view.axis_du,
+    )
 
 
 def planet_shadow_function(

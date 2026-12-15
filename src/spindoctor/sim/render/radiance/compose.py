@@ -503,7 +503,7 @@ def _place_ring_system(
         projection=projection,
         illumination_angle_deg=illumination_deg - pointing.roll_deg,
         phase_angle_deg=phase_deg,
-        planet=_ring_planet(scene, frame.grid, bodies),
+        planet=_ring_planet(scene, frame.grid, bodies, roll_deg=pointing.roll_deg),
         km_per_pixel=ring_km_per_pixel(scene, readout),
         time=float(declared_value(scene, 'time')),
         epoch=float(declared_value(scene, 'ring_epoch')),
@@ -512,7 +512,9 @@ def _place_ring_system(
     )
 
 
-def _ring_planet(scene: Scene, grid: RenderGrid, bodies: list[PlacedBody]) -> RingPlanet | None:
+def _ring_planet(
+    scene: Scene, grid: RenderGrid, bodies: list[PlacedBody], *, roll_deg: float
+) -> RingPlanet | None:
     """Return the ring system's planet, in render-grid units.
 
     The scene's rules put the planet at the ring system's center, with its pole on the
@@ -523,6 +525,7 @@ def _ring_planet(scene: Scene, grid: RenderGrid, bodies: list[PlacedBody]) -> Ri
         scene: The scene.
         grid: The render grid.
         bodies: The placed bodies, whose view the planet takes.
+        roll_deg: The render's roll, which turns the planet's drawn rotation.
 
     Returns:
         The planet, or None unless the ring system gives one.
@@ -538,7 +541,13 @@ def _ring_planet(scene: Scene, grid: RenderGrid, bodies: list[PlacedBody]) -> Ri
                 equatorial_radius=grid.to_render(semi_b), polar_radius=grid.to_render(semi_a)
             )
             placed = next(item for item in bodies if item.index == index)
-            return RingPlanet(name=name, shape=shape, view=placed.body.view)
+            return RingPlanet(
+                name=name,
+                shape=shape,
+                view=placed.body.view,
+                rotation_z_deg=float(declared_value(body, 'rotation_z')) - roll_deg,
+                sub_observer_lat_deg=float(declared_value(body, 'sub_observer_lat_deg')),
+            )
     raise AssertionError(f'the scene rules require the ring planet {name!r} as a body')
 
 
