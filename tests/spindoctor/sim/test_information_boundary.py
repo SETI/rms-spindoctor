@@ -885,6 +885,34 @@ def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
     assert [body.name for body in view.bodies or ()] == ['SIM-BODY-2']
 
 
+def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> None:
+    """An unnamed ring feature keeps its scene position name when an earlier one is withheld."""
+    orbit = {'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
+    edge = {'kind': 'edge', 'side': 'out', 'tau': 0.5, 'navigable': True}
+    scene = with_ring_planet(
+        frame_scene(
+            ring_system={
+                'geometry': {
+                    'center_v': 12.0,
+                    'center_u': 12.0,
+                    'opening_deg_obs': 30.0,
+                    'node_deg': 25.0,
+                },
+                'range_km': 300000.0,
+                'features': [
+                    {**edge, 'name': 'H', 'navigable': False, 'orbit': {**orbit, 'a_px': 30.0}},
+                    {**edge, 'orbit': {**orbit, 'a_px': 50.0}},
+                    {**edge, 'name': 'RING-FEATURE-1', 'orbit': {**orbit, 'a_px': 80.0}},
+                ],
+            }
+        )
+    )
+    ring_system = _nav(scene).ring_system
+    assert ring_system is not None
+    names = [feature.name_at(index) for index, feature in enumerate(ring_system.features or ())]
+    assert names == ['RING-FEATURE-2', 'RING-FEATURE-1']
+
+
 def test_a_default_range_ignores_a_withheld_body_before_it() -> None:
     """A body without a range keeps the default range of its scene position."""
     body = {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0}

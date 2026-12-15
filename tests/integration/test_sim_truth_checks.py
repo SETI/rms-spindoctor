@@ -23,11 +23,14 @@ Navigation renders each scene and runs the full ensemble, so the module is
 
 import functools
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from spindoctor.nav_orchestrator.nav_result import NavResult
 from spindoctor.sim.scene.io import load_sim_scene, scene_class_for_path
+from tests.integration import sim_scene_checks
 from tests.integration.sim_expected import navigate_scene
 from tests.integration.sim_scene_checks import (
     SCENES_ROOT,
@@ -50,6 +53,7 @@ from tests.integration.sim_truth import (
     ROTATION_BANDS,
     SIGMA_BANDS,
     TRUTH_TOLERANCES,
+    KnownErrorBand,
     OutlierDraw,
     validation_scene_paths,
 )
@@ -151,6 +155,20 @@ def test_named_outlier_draw_keeps_its_recorded_error(
     change on the draw itself, such as a fix that brings it back to the rest.
     """
     assert_outlier_draw_holds(load_sim_scene(_SCENE_BY_NAME[name]), technique, outlier)
+
+
+def test_a_flagged_technique_row_passes_on_its_outlier_draw(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An outlier draw of a row declared spurious passes when the technique flags it."""
+    row = SimpleNamespace(technique_name='BodyBlobNav', spurious=True, offset_px=(0.5, 0.0))
+    result = SimpleNamespace(per_technique=[row], offset_px=(0.5, 0.0))
+    monkeypatch.setattr(sim_scene_checks, 'navigate_scene', lambda scene: result)
+    monkeypatch.setattr(sim_scene_checks, 'FLAGGED_SPURIOUS', frozenset({('probe', 'BodyBlobNav')}))
+    scene: dict[str, Any] = {'scene_name': 'probe'}
+    band = KnownErrorBand(smallest=0.5, largest=0.5, margin=0.1, low=0.4, high=0.6)
+    outlier = OutlierDraw(seed_key='random_seed', seed=7, band=band)
+    assert_outlier_draw_holds(scene, 'BodyBlobNav', outlier)
 
 
 @pytest.mark.parametrize('path', _SIGMA_CHECK_PATHS, ids=_SIGMA_CHECK_IDS)

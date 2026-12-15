@@ -1042,11 +1042,13 @@ def _contaminant_mask(
     # A mesh body is not in oops, so a nearer one hides Titan through its predicted outline
     # instead of the backplane depth test.  Every mesh body that states a range, nearer or
     # not, joins the mask as an oops body's box does.  The part of one behind Titan that
-    # shows is as much a contaminant as an oops body's.
+    # shows is as much a contaminant as an oops body's.  A mesh body's range is a scene
+    # range.  Titan's oops range is converted to that unit before the two are compared.
     data_shape = (int(obs.data_shape_v), int(obs.data_shape_u))
+    scene_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
     for mesh in obs.nearer_unregistered_bodies(math.inf):
         silhouette = predicted_silhouette(mesh, data_shape, margin_vu=margin_vu)
-        if mesh.range_km is not None and mesh.range_km < subject_range_km:
+        if mesh.range_km is not None and mesh.range_km < scene_range_km:
             occluder_ext |= silhouette
         # The silhouette is drawn on the extended frame, so its pixel indices are the mask's.
         rows, cols = np.nonzero(silhouette)

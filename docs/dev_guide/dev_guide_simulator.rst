@@ -16,8 +16,10 @@ single-variable sensitivity sweeps, and the sensitivity report
 (:doc:`/simulator_report/simulator_report`).
 
 Its results are reproducibility and self-consistency results, measured mostly on
-the Cassini NAC. On a simulated frame the navigator's body, ring, and star models
-are simulated counterparts that share the renderer's geometry. A body shades as the
+the Cassini NAC. On a simulated frame the production star model navigates the scene's stars. The
+production body, ring, and haze models navigate whatever the scene registers in oops.
+Simulated counterparts that share the renderer's geometry navigate the rest: the mesh
+bodies and a ring system that has no ring plane. A body shades as the
 navigator's Lambert template does only when its scene states
 ``photometric_law: lambert``. The default law is lunar-Lambert, and below about 104
 degrees phase it differs from the template, so there a recovery also measures the
@@ -529,8 +531,10 @@ The four axes
 
 **Verification is unconditional, within the simulated models.** Every
 simulated frame carries a planted offset the navigator cannot see, so a
-recovery measurement's only error is the error the scene planted. This does
-not depend on the renderer being realistic: the information boundary
+recovery measurement's error is the planted error plus any mismatch between what the
+renderer draws and what the model predicts, such as the edge wave that the renderer
+draws and the production ring model omits. This
+does not depend on the renderer being realistic: the information boundary
 (:ref:`sim-information-boundary`) guarantees the navigator cannot read the
 planted offset. A planted-truth recovery, an algorithmic-invariant test, or a
 regression pin is therefore an exact statement about the techniques navigating
@@ -6773,15 +6777,19 @@ Which model navigates a simulated frame follows from what the scene states:
   it.
 - A body named ``TITAN`` is navigated by ``NavModelTitan``, which reads its radius, its
   center, and its sunward axis from oops, and masks the stars of the scene's catalog. A
-  ``TITAN`` that is a polyhedral mesh is refused when the scene loads.
-- Every ring system states its ``planet``, which is one of the scene's ellipsoid bodies,
-  and its ``range_km``. The scene is refused otherwise. A ring system whose opening angle is
-  not zero holds a ring plane in oops. Its navigable features are published as the ring
-  catalog of the planet, in km, and ``NavModelRings`` navigates them: it hides the ring
-  edges behind the planet and in its shadow, scores each feature by its visible arc, and
-  runs the four-pass filter. An edge-on ring system lacks a ring plane. The ring model does
-  not run on it, or on a ring system whose planet has no ring catalog in the configuration.
-  The other techniques decide the offset there.
+  navigable body that is named ``TITAN`` after its ``nav_override`` and is a polyhedral mesh
+  after that override is refused when the scene loads. The check reads the shape the
+  navigator is given. A ``nav_override`` can change that shape from the rendered shape.
+  A body marked ``navigable: false`` is skipped.
+- Every ring system states its ``planet``, which is an ellipsoid body that the navigator is
+  given (a body marked ``navigable: false`` is not), and its ``range_km``. The scene is
+  refused otherwise. A ring system whose opening angle is not zero holds a ring plane in
+  oops. Its navigable features are published as the ring catalog of the planet, in km, and
+  ``NavModelRings`` navigates them: it hides the ring edges behind the planet and in its
+  shadow, scores each feature by its visible arc, and runs the four-pass filter. An edge-on
+  ring system lacks a ring plane. The ring model does not run on it, or on a ring system
+  whose planet has no ring catalog in the configuration. The other techniques decide the
+  offset there.
 
 A ramp, a wave, and a feature whose orbit carries an ``edge_wave`` are published as the one
 sharp edge they have. The production ring model predicts that edge without the wave, and the
@@ -6790,8 +6798,10 @@ content the navigator does not model. The linear end of a ramp and the damped tr
 wave are in the image alone, as they are on a real frame. The
 declared uncertainty of an edge is its ``sigma_a``, published as the edge's fit residual.
 The other declared uncertainties do not belong in a ring catalog and are not published.
-A feature that declares none takes the configured default uncertainty of the production
-model.
+A feature that does not declare ``sigma_a`` has zero per-vertex uncertainty. The
+configured default, ``sky.rings.default_orbit_radial_sigma_km``, applies only to the
+whole-edge orbit term of each edge with zero RMS. If one edge declares ``sigma_a``, the
+feature's per-vertex uncertainty is the larger of its edges' RMS values.
 
 The observation's oops geometry is a synthetic camera. Its frame is a fixed turn of J2000
 whose boresight points at right ascension 180 degrees and declination +10 degrees, off the
