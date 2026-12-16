@@ -385,6 +385,21 @@ def test_a_simulated_titan_narrower_than_a_pixel_has_degenerate_geometry() -> No
     assert model.geometry_inputs.axis_degenerate
 
 
+def test_a_simulated_titan_seen_pole_on_is_degenerate_by_its_projected_axes() -> None:
+    """A thin ellipsoid whose short axis lies along the line of sight is not degenerate."""
+    titan = _titan_body(semi_a_px=0.2, semi_b_px=25.0, semi_c_px=25.0, sub_observer_lat_deg=90.0)
+    obs = _sim_obs([titan])
+    assert obs.oops_radius_km('TITAN') > 1.0 * obs.nav_params.body_km_per_pixel(0)
+
+
+def test_a_simulated_titan_with_a_thin_axis_toward_the_observer_is_degenerate() -> None:
+    """The semi-axis c projects into the image at a 90 degree sub-observer latitude."""
+    titan = _titan_body(semi_a_px=25.0, semi_b_px=25.0, semi_c_px=0.2, sub_observer_lat_deg=90.0)
+    obs = _sim_obs([titan])
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    assert model.geometry_inputs.axis_degenerate
+
+
 def test_a_nearer_ellipsoid_sibling_hides_part_of_a_simulated_titan() -> None:
     """A sibling in front of Titan is looked up by its scene key and hides part of the haze."""
     sibling = {**_body('RHEA', 48.0), 'range_km': 5.0e6}

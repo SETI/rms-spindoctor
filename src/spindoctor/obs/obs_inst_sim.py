@@ -462,10 +462,12 @@ class ObsSim(ObsSnapshotInst):
 
         The haze model fits one circular radius. That radius is the mean of the body's
         two image-plane semi-axes at the body's km per pixel.  The radius that oops holds
-        for the body is the longest semi-axis.  A body whose narrower semi-axis is under one
-        pixel falls between pixel centers, so the mean radius would promise a surface sample
-        that the body does not have.  Such a body reports its narrower semi-axis, which the
-        navigator reads as narrower than its sampling stride.
+        for the body is the longest semi-axis.  A body whose narrower projected semi-axis is
+        under one pixel falls between pixel centers, so the mean radius would promise a
+        surface sample that the body does not have.  The projection follows the sub-observer
+        latitude.  Such a body reports its narrower projected semi-axis, which the navigator
+        reads as narrower than its sampling stride.  The ring planet's turn toward
+        the ring center is not part of that projection.
 
         Parameters:
             body_name: The body's name as the navigation models know it.
@@ -482,9 +484,15 @@ class ObsSim(ObsSnapshotInst):
             if body.name_at(index).upper() == body_name.upper():
                 semi_a = float(body.semi_a_px or 1.0)
                 semi_b = float(body.semi_b_px or semi_a)
+                semi_c = float(
+                    body.semi_c_px if body.semi_c_px is not None else min(semi_a, semi_b)
+                )
                 radius_px = 0.5 * (semi_a + semi_b)
-                if min(semi_a, semi_b) < 1.0:
-                    radius_px = min(semi_a, semi_b)
+                pole, axis_b, axis_c = _body_axes(body)
+                reach = np.array([semi_a * pole, semi_b * axis_b, semi_c * axis_c])
+                narrow_px = float(np.linalg.svd(reach[:, :2], compute_uv=False).min())
+                if narrow_px < 1.0:
+                    radius_px = narrow_px
                 return radius_px * names.scene_range_km * self.nav_params.rad_per_px()
         raise KeyError(body_name)
 
