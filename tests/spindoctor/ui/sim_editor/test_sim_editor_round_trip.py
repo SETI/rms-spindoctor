@@ -38,8 +38,8 @@ from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
 from spindoctor.sim.scene.boundary import TOP_LEVEL_KEYS
 from spindoctor.sim.scene.declare import scene_key, typed_blocks
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
-from spindoctor.support.time import utc_to_et
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.support.time import utc_to_et
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.block_controls import EntryList
 from spindoctor.ui.sim_editor.field_row import FieldRow
@@ -753,7 +753,14 @@ def test_iso_time_loads_as_tdb_and_saves_as_authored(
     """A scene time written as an ISO string loads, shows TDB seconds, and saves as written."""
     src = tmp_path / 'iso.yaml'
     save_sim_scene(
-        {'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, 'random_seed': 1, key: '2010-01-01T00:00:00'}, src
+        {
+            'instrument': 'coiss_nac',
+            'size_v': 64,
+            'size_u': 64,
+            'random_seed': 1,
+            key: '2010-01-01T00:00:00',
+        },
+        src,
     )
     monkeypatch.setattr(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))

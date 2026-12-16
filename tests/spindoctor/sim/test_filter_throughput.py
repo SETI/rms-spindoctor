@@ -569,7 +569,7 @@ def test_a_sun_scaled_camera_refuses_a_scene_signal_scale(key: str) -> None:
 @pytest.mark.usefixtures('sun_camera')
 @pytest.mark.parametrize('key', ['distance_au', 'distance_body'])
 def test_a_vidicon_override_refuses_a_sun_distance(key: str) -> None:
-    """A vidicon chain reads no Sun-scaled rate, so a Sun distance cannot change its image."""
+    """A vidicon chain reads no Sun-scaled rate and ignores a Sun distance, which is refused."""
     sun = {key: 9.0 if key == 'distance_au' else 'SATURN'}
     scene = _sun_scene(sun, detector={'detector_model': 'vidicon'})
     with pytest.raises(SimSceneValidationError, match=f'sun.{key} is refused'):

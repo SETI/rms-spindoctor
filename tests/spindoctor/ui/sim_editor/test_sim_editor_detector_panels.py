@@ -386,7 +386,7 @@ def test_the_reference_exposure_is_available_on_the_ccd_chain(model: Any) -> Non
 
 
 def test_the_signal_fraction_is_used_on_a_vidicon_override_of_a_cassini_camera() -> None:
-    """A vidicon chain scales its signal by the fraction, so the row is not grayed out."""
+    """A vidicon chain scales its signal by the fraction, which leaves the row available."""
     scene = {**_COISS_NAC, 'detector': {'detector_model': 'vidicon'}}
     assert 'signal_full_scale_frac' not in detector_unused_keys(scene)
 

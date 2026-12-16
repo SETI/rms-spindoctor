@@ -832,7 +832,7 @@ def has_surface_scale(instrument: str | None, *, detector_model: str | None = No
     Returns:
         True when the camera's filter table states a reference Sun distance and the frame
         renders with the CCD chain.  False for a camera whose surface scale is its
-        detector's unitless pair, and for a frame that overrides the chain with another.
+        detector's unitless pair or a frame that overrides the chain with another.
 
     Raises:
         ValueError: If the instrument is not in the catalog.
