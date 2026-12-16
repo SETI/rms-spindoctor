@@ -6,9 +6,9 @@ size_u: 1024
 random_seed: 7
 exposure_sec: 0.22
 # The scene is shot through CL1 + CL2 for 0.22 s, the filter and exposure of a typical
-# full-resolution NAC frame of Janus at about 2.4 km per pixel, matched to the scene's
+# full-resolution NAC frame of Janus at about 2.0 km per pixel, matched to the scene's
 # phase of 30 degrees. The window is a factor of 4 in pixel scale and 0 to 90 degrees in
-# phase. Among 370 real frames in that window (Cassini ISS PDS3 index tables, gain state
+# phase. Among 245 real frames in that window (Cassini ISS PDS3 index tables, gain state
 # 2), CL1 + CL2 is the most common broadband combination and 0.22 s is its median
 # exposure.
 detector:
