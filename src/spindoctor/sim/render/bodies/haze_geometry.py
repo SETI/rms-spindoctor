@@ -196,6 +196,7 @@ def limb_incidence(
     illum_u: float,
     illum_z: float = 0.0,
     view: BodyView | None = None,
+    scale: float | NDArrayFloatType = 1.0,
 ) -> NDArrayFloatType:
     """The incidence cosine of the limb point at each pixel's azimuth on the outline.
 
@@ -211,7 +212,8 @@ def limb_incidence(
     In a perspective view the limb is where the lines of sight touch the body.  The
     normal there tilts toward the camera.  In the coordinates where the ellipsoid is the
     unit sphere, the camera stands ``D`` from the center.  The limb normal makes the
-    angle ``acos(1 / D)`` with the camera's direction.  Its azimuth is that of the
+    angle ``acos(scale / D)`` with the camera's direction, where ``scale`` is the size of
+    the layer relative to the body (1 for the body itself).  Its azimuth is that of the
     orthographic limb normal.  The normal's component toward the camera then enters the
     incidence through ``illum_z``.
 
@@ -229,6 +231,9 @@ def limb_incidence(
         illum_z: Z component of the unit illumination direction.  It matters only with
             a view.
         view: The pinhole camera that sees the body, or None for the orthographic view.
+        scale: The size of the layer whose limb it is, relative to the body, one value or one
+            per pixel.  It matters only with a view, where scaling a body changes the
+            tilt of its limb normal toward the camera.
 
     Returns:
         The incidence cosine per pixel, negative where the limb faces away from the
@@ -244,6 +249,7 @@ def limb_incidence(
             cos_rz=cos_rz,
             sin_rz=sin_rz,
             illumination=(illum_v, illum_u, illum_z),
+            scale=scale,
         )
     if geometry.semi_a == geometry.semi_b == geometry.semi_c:
         rho = np.maximum(stable_hypot(v_ctr, u_ctr), 1e-9)
@@ -266,6 +272,7 @@ def _perspective_limb_incidence(
     cos_rz: float,
     sin_rz: float,
     illumination: tuple[float, float, float],
+    scale: float | NDArrayFloatType = 1.0,
 ) -> NDArrayFloatType:
     """The incidence cosine of the perspective limb at each pixel's azimuth.
 
@@ -278,6 +285,7 @@ def _perspective_limb_incidence(
         cos_rz: Cosine of the in-plane rotation.
         sin_rz: Sine of the in-plane rotation.
         illumination: The unit illumination direction, ``(v, u, z)``.
+        scale: The size of the layer relative to the body, one value or one per pixel.
 
     Returns:
         The incidence cosine per pixel.
@@ -296,8 +304,8 @@ def _perspective_limb_incidence(
     toward_camera = camera / distance
     across = rim - np.sum(rim * toward_camera, axis=-1, keepdims=True) * toward_camera
     across /= np.maximum(np.linalg.norm(across, axis=-1, keepdims=True), 1e-12)
-    cos_tilt = min(1.0 / distance, 1.0)
-    normal = cos_tilt * toward_camera + math.sqrt(1.0 - cos_tilt**2) * across
+    cos_tilt = np.minimum(np.asarray(scale, dtype=np.float64) / distance, 1.0)[..., np.newaxis]
+    normal = cos_tilt * toward_camera + np.sqrt(1.0 - cos_tilt**2) * across
     normal = normal / semi
     normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
     first, second, toward = geometry.to_view(normal[..., 0], normal[..., 1], normal[..., 2])
@@ -604,8 +612,24 @@ class HazeBox:
         scaled_sight = None
         if self.view is not None and not (np.ndim(scale) == 0 and scale == 1.0):
             # In perspective the scaled body's point under a pixel is not the body's point
-            # divided by the scale.  The line of sight meets the scaled body itself.
+            # divided by the scale.  The line of sight meets the scaled body itself.  The
+            # limb normal of the scaled body tilts toward the camera by its own angle.
             v_px, u_px = self.centered(pixels)
+            limb_mu0 = limb_incidence(
+                v_px,
+                u_px,
+                v_rot_px,
+                u_rot_px,
+                e2_px,
+                geometry=self.geometry,
+                cos_rz=self.cos_rz,
+                sin_rz=self.sin_rz,
+                illum_v=self.illumination[0],
+                illum_u=self.illumination[1],
+                illum_z=self.illumination[2],
+                view=self.view,
+                scale=scale,
+            )
             scaled_sight = view_sight_points(
                 v_px,
                 u_px,

@@ -481,6 +481,39 @@ def test_the_perspective_limb_normal_tilts_toward_the_camera() -> None:
     assert along[0] == pytest.approx(math.sqrt(1.0 - (radius / focal) ** 2), abs=1e-9)
 
 
+def test_the_perspective_limb_normal_of_a_scaled_layer_tilts_by_its_own_angle() -> None:
+    """A layer 1.25 times a radius-40 sphere, seen from 100 px, has a limb incidence of 0.5.
+
+    The layer is a sphere of radius 50.  Its limb normal makes an angle with the camera's
+    direction whose cosine is 50 / 100, where the body's own limb gives 40 / 100.
+    """
+    radius, focal, scale = 40.0, 100.0, 1.25
+    view = BodyView(focal)
+    geometry = EllipsoidGeometry(radius, radius, radius, 1.0, 0.0)
+    limb_px = focal * scale * radius / math.sqrt(focal**2 - (scale * radius) ** 2)
+    v_px = np.array([limb_px])
+    u_px = np.array([0.0])
+    v_rot, u_rot, e2 = view_sight_points(
+        v_px, u_px, view=view, geometry=geometry, cos_rz=1.0, sin_rz=0.0
+    )
+    incidence = haze_geometry.limb_incidence(
+        v_px,
+        u_px,
+        v_rot,
+        u_rot,
+        e2,
+        geometry=geometry,
+        cos_rz=1.0,
+        sin_rz=0.0,
+        illum_v=0.0,
+        illum_u=0.0,
+        illum_z=1.0,
+        view=view,
+        scale=scale,
+    )
+    assert incidence[0] == pytest.approx(0.5, abs=1e-9)
+
+
 def test_an_ellipsoid_reach_includes_its_depth_axis_in_perspective() -> None:
     """A body of axes (100, 100, 900) at focal length 1000 reaches 229.4 px, not 111 px."""
     body = replace(
