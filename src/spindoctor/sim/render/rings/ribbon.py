@@ -213,13 +213,7 @@ def ribbons_clear_of_gaps(
         placed = place(index)
         return placed.lo, placed.hi
 
-    # A gap or a wave whose drawn optical depth is zero leaves the material as it is.
-    gap_bands = []
-    for i, f in enumerate(features):
-        if f.kind in ('gap', 'wave'):
-            placed = place(i)
-            if float(placed.layout.tau) != 0.0:
-                gap_bands.append((placed.lo, placed.hi))
+    gap_bands = [band(i) for i, f in enumerate(features) if f.kind in ('gap', 'wave')]
     # A propeller's lobes reach their offset plus the width of the Gaussian tails.
     for moonlet in ring_system.moonlets or ():
         if moonlet.propeller is not None:
