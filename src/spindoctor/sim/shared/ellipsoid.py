@@ -23,7 +23,7 @@ from typing import TypeVar, cast
 
 import numpy as np
 
-from spindoctor.sim.shared.body_view import BodyView, view_sight
+from spindoctor.sim.shared.body_view import BodyView, sight_turn, view_sight
 from spindoctor.sim.shared.inplace import result_array
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -679,15 +679,16 @@ def ellipsoid_camera_directions(
     view = projection.view
     if view is None:
         return None
-    x, y, z = projection.surface_unit_coords()
-    first, second, toward = projection.geometry.to_view(
-        x * projection.semi_a, y * projection.semi_b, z * projection.semi_c
-    )
-    point_v = first * projection.cos_rz + second * projection.sin_rz
-    point_u = -first * projection.sin_rz + second * projection.cos_rz
-    away_z = view.focal - toward
-    length = np.maximum(np.sqrt(point_v**2 + point_u**2 + away_z**2), 1e-12)
-    return -point_v / length, -point_u / length, away_z / length
+    # The direction toward the camera is the reverse of the pixel's line of sight, whatever
+    # surface the line meets.  Raised terrain beyond the smooth limb is seen along it too.
+    turn = sight_turn(view.axis_du, view.axis_dv, view.focal)
+    du_f = (projection.u_coords + view.axis_du) / view.focal
+    dv_f = (projection.v_coords + view.axis_dv) / view.focal
+    along_v = turn[0, 1] * du_f + turn[1, 1] * dv_f + turn[2, 1]
+    along_u = turn[0, 0] * du_f + turn[1, 0] * dv_f + turn[2, 0]
+    toward = turn[0, 2] * du_f + turn[1, 2] * dv_f + turn[2, 2]
+    length = np.sqrt(along_v**2 + along_u**2 + toward**2)
+    return -along_v / length, -along_u / length, toward / length
 
 
 def ellipsoid_image_normals(

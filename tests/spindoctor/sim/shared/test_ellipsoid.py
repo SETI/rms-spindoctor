@@ -16,8 +16,10 @@ import math
 import numpy as np
 import pytest
 
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
+    ellipsoid_camera_directions,
     ellipsoid_coverage,
     ellipsoid_image_normals,
     project_ellipsoid,
@@ -301,3 +303,33 @@ def test_coverage_is_the_share_of_subpixels_inside_the_limb() -> None:
         (32, 32), (16.0, 16.5), 10.0, semi_b_px=10.0, semi_c_px=10.0, anti_aliasing=1.0
     )
     assert float(ellipsoid_coverage(projection)[16, 26]) == 0.5
+
+
+def test_a_camera_direction_follows_the_pixels_line_of_sight_off_the_body() -> None:
+    """A pixel's camera direction leans from the sight line to the center as its ray does.
+
+    The direction toward the camera is the reverse of the pixel's own ray.  Its component
+    along the line of sight to the body's center is the cosine of the angle between the two
+    rays.  That holds beyond the smooth limb as well, where raised terrain can be seen.
+    """
+    focal, axis_dv, axis_du = 80.0, 30.0, -20.0
+    projection = project_ellipsoid(
+        (96, 96),
+        (48.0, 48.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(focal, axis_dv, axis_du),
+    )
+    directions = ellipsoid_camera_directions(projection)
+    assert directions is not None
+    ray_v = projection.v_coords + axis_dv
+    ray_u = projection.u_coords + axis_du
+    ray_length = np.sqrt(ray_v**2 + ray_u**2 + focal**2)
+    sight_length = math.sqrt(axis_dv**2 + axis_du**2 + focal**2)
+    expected = (ray_v * axis_dv + ray_u * axis_du + focal**2) / ray_length / sight_length
+    outside = projection.ellipse_dist_sq > 1.0
+    assert bool(outside.any())
+    np.testing.assert_allclose(directions[2], expected, rtol=0.0, atol=1e-12)
+    length = np.sqrt(directions[0] ** 2 + directions[1] ** 2 + directions[2] ** 2)
+    np.testing.assert_allclose(length, 1.0, rtol=0.0, atol=1e-12)
