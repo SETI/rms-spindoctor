@@ -309,6 +309,70 @@ def test_a_band_removed_by_a_gap_takes_no_share_of_the_planetshine_beside_it() -
     assert float(np.abs(beside - alone).max()) == 0.0
 
 
+def test_a_gap_that_clears_a_pixels_center_leaves_the_light_of_the_rest_of_its_footprint() -> None:
+    """A pixel whose center a gap clears is lit by the band that the rest of the footprint covers.
+
+    The band reaches from 34.25 px to 50.25 px and a gap of equal depth clears everything
+    from 42.25 px out.  The pixel at 42 px has the gap at its center and the band in the
+    footprint beyond.
+    """
+    band = dict(_band(34.25, 0.5), width_px=16.0)
+    gap = dict(_band(42.25, 0.5), kind='gap')
+    assert float(_dark_face_maps([band, gap])[48, 90]) > 1e-5
+
+
+def test_a_narrow_bright_band_that_a_gap_removes_leaves_no_light_beside_a_dark_band() -> None:
+    """A band 0.15 px wide inside a pixel's footprint weighs only its own width.
+
+    The gap has the narrow band's radius and width.  The dark band starts at 42.25 px, so
+    the pixels at its inner edge hold only its material.
+    """
+    narrow = dict(_band(42.1, 0.5), width_px=0.15)
+    gap = dict(narrow, kind='gap')
+    dark = _band(42.25, 0.0)
+    alone = _dark_face_maps([dark])
+    beside = _dark_face_maps([narrow, gap, dark])
+    assert float(np.abs(beside - alone).max()) == 0.0
+
+
+def test_a_planet_that_emits_no_light_skips_the_footprint_bookkeeping(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without planetshine, no feature's covered footprint and no gap's span is built."""
+    built: list[str] = []
+    real_span = render_module._GapSpan
+    real_cover = render_module._covered_part
+
+    def span(*args: Any) -> Any:
+        """Record a gap's span, then build it."""
+        built.append('span')
+        return real_span(*args)
+
+    def cover(*args: Any) -> Any:
+        """Record a covered part, then compute it."""
+        built.append('cover')
+        return real_cover(*args)
+
+    monkeypatch.setattr(render_module, '_GapSpan', span)
+    monkeypatch.setattr(render_module, '_covered_part', cover)
+    bands = [_band(34.25, 0.5), dict(_band(38.0, 0.5), kind='gap')]
+    block = ring_system_block(48.0, 48.0, bands, opening_deg_obs=60.0)
+    render_ring_mapping(
+        (96, 96),
+        block,
+        opening_deg_sun=-20.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=90.0,
+        phase_angle_deg=60.0,
+    )
+    assert built == []
+    _dark_face_maps(bands)
+    assert 'span' in built
+    assert 'cover' in built
+
+
 def test_a_band_away_from_its_arc_does_not_share_the_edge_planetshine() -> None:
     """A black band whose arc lies at other longitudes takes no share of the bright band's edge."""
     bright = _band(34.25, 0.5)

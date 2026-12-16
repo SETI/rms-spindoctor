@@ -152,6 +152,7 @@ from spindoctor.sim.render.rings.placement import (
 from spindoctor.sim.render.rings.planetshine import FeatureResponse, planetshine_intensity
 from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
+    FeatureBoundaries,
     feature_boundaries,
     feature_breakpoint_radii,
     feature_sloped_band,
@@ -273,8 +274,9 @@ class _ResponseParts:
         held: For each batch, which pixels have the feature's own material at their center.
             The material that a gap takes from the pixel's center takes the same share of
             those weights.
-        reach: For each batch, the part of the footprint that the feature covers at the
-            pixels it only reaches.
+        reach_weights: For each batch, the weight that the feature has over the part of the
+            footprint that it covers.
+        reach: For each batch, the part of the footprint that the feature covers.
     """
 
     feature: RingFeatureEntry
@@ -283,6 +285,7 @@ class _ResponseParts:
     weights: list[NDArrayFloatType] = field(default_factory=list)
     lit_weights: list[NDArrayFloatType] = field(default_factory=list)
     held: list[NDArrayBoolType] = field(default_factory=list)
+    reach_weights: list[NDArrayFloatType] = field(default_factory=list)
     reach: list[_Reach] = field(default_factory=list)
 
 
@@ -474,17 +477,18 @@ def render_plane(
     else:
         footprint_margin = 2.0 * FOOTPRINT_HALF_WIDTH_PX / mu
     tau_map = np.zeros(shape, dtype=np.float64)
-    # The optical depth that the features supply before any gap takes some away.
-    tau_supplied = np.zeros(shape, dtype=np.float64)
-    # The radial extent and the optical depth of each gap, where it can overlap a footprint.
-    gaps_taken: list[_GapSpan] = []
     ap_weighted = np.zeros(shape, dtype=np.float64)
     ap_weight = np.zeros(shape, dtype=np.float64)
     albedo_weighted = np.zeros(shape, dtype=np.float64)
-    # The tau weight of each distinct albedo and phase law, for the planet's light.
+    # The tau weight of each distinct albedo and phase law, for the planet's light.  A planet
+    # of zero albedo has none, and the bookkeeping that the weights need is skipped.
     responses: dict[_ResponseKey, _ResponseParts] | None = (
         {} if planet is not None and planet.albedo > 0.0 else None
     )
+    # The optical depth that the features supply before any gap takes some away.
+    tau_supplied = None if responses is None else np.zeros(shape, dtype=np.float64)
+    # The radial extent and the optical depth of each gap, where it can overlap a footprint.
+    gaps_taken: list[_GapSpan] = []
     placed: list[PlacedFeature] = []
     slopes: SlopeMap | None = None
     # An inclination mode's height shows as a radial shift in the plane the pixels are
@@ -578,67 +582,61 @@ def render_plane(
                 cuts = [*breakpoints, *item.depth_share.edge_radii(lam_sel)]
             scale_sel = radial_scale[sub_v, sub_u][sel]
             box = _BoxIndex(sel=sel, sub_v=sub_v, sub_u=sub_u, size_u=size_u)
-            everywhere = box.flat(np.ones(r_sel.shape, dtype=np.bool_))
-            if not layout.subtracts:
-                tau_supplied.flat[everywhere] += np.clip(contribution, 0.0, None)
-            # A pixel whose center lies outside a feature but whose footprint reaches the
-            # feature's boundary weighs the feature by its optical depth over the part of the
-            # footprint beyond the boundary, so that a feature that covers most of the
-            # footprint is not outvoted by one that holds only the center.
-            reach_tau = np.zeros(r_sel.shape)
-            half_footprint = FOOTPRINT_HALF_WIDTH_PX * scale_sel
-            covered_from = np.zeros(r_sel.shape)
-            covered_to = np.zeros(r_sel.shape)
-            if float(layout.tau) > 0.0:
-                covered = np.zeros(r_sel.shape)
-                for r_break in breakpoints:
-                    gap = np.abs(r_break - r_sel)
-                    share = np.clip(0.5 - gap / (2.0 * half_footprint), 0.0, None)
-                    # The footprint's part beyond the nearest boundary is the one covered.
-                    nearer = share > covered
-                    above = r_break > r_sel
-                    covered_from = np.where(
-                        nearer, np.where(above, r_break, r_sel - half_footprint), covered_from
+            if responses is not None and tau_supplied is not None:
+                everywhere = box.flat(np.ones(r_sel.shape, dtype=np.bool_))
+                if not layout.subtracts:
+                    tau_supplied.flat[everywhere] += np.clip(contribution, 0.0, None)
+                half_footprint = FOOTPRINT_HALF_WIDTH_PX * scale_sel
+                if layout.subtracts and bounds.outer is not None and float(layout.tau) > 0.0:
+                    # A gap takes its optical depth from the part of a footprint that it
+                    # overlaps.
+                    gap_tau = float(layout.tau) * (1.0 if bounds.weight is None else bounds.weight)
+                    gaps_taken.append(
+                        _GapSpan(
+                            everywhere,
+                            bounds.inner,
+                            bounds.outer,
+                            np.broadcast_to(gap_tau, r_sel.shape),
+                        )
                     )
-                    covered_to = np.where(
-                        nearer, np.where(above, r_sel + half_footprint, r_break), covered_to
+                if not layout.subtracts:
+                    weight = np.clip(contribution, 0.0, None)
+                    held = weight > 0.0
+                    # The part of the footprint that the feature covers.  A pixel whose
+                    # center lies outside the feature but whose footprint reaches it weighs
+                    # the feature by its optical depth over that part, so that a feature that
+                    # covers most of the footprint is not outvoted by one that holds only the
+                    # center.  A pixel whose center a gap clears weighs the part that the gap
+                    # leaves.
+                    covered_from, covered_to = _covered_part(
+                        contribution, r_sel, half_footprint, bounds, breakpoints
                     )
-                    covered = np.maximum(covered, share)
-                reach_tau = float(layout.tau) * covered
-                if bounds.weight is not None:
-                    reach_tau = reach_tau * bounds.weight
-            if layout.subtracts and bounds.outer is not None and float(layout.tau) > 0.0:
-                # A gap takes its optical depth from the part of a footprint that it overlaps.
-                gap_tau = float(layout.tau) * (1.0 if bounds.weight is None else bounds.weight)
-                gaps_taken.append(
-                    _GapSpan(
-                        everywhere,
-                        bounds.inner,
-                        bounds.outer,
-                        np.broadcast_to(gap_tau, r_sel.shape),
+                    reach_tau = np.zeros(r_sel.shape)
+                    if float(layout.tau) > 0.0:
+                        reach_tau = (
+                            float(layout.tau) * (covered_to - covered_from) / (2.0 * half_footprint)
+                        )
+                        if bounds.weight is not None:
+                            reach_tau = reach_tau * bounds.weight
+                    key = (
+                        float(declared_value(feature, 'albedo')),
+                        feature.phase_g,
+                        bool(declared_value(feature, 'dusty')),
+                        feature_inclination,
                     )
-                )
-            if responses is not None and not layout.subtracts:
-                weight = np.clip(contribution, 0.0, None)
-                held = weight > 0.0
-                key = (
-                    float(declared_value(feature, 'albedo')),
-                    feature.phase_g,
-                    bool(declared_value(feature, 'dusty')),
-                    feature_inclination,
-                )
-                weight = np.where(held, weight, reach_tau)
-                keep = weight > 0.0
-                parts = responses.setdefault(key, _ResponseParts(feature, feature_inclination))
-                parts.pixels.append(box.flat(keep))
-                parts.weights.append(weight[keep])
-                parts.held.append(held[keep])
-                parts.lit_weights.append(
-                    (weight if brightness is None else weight * brightness)[keep]
-                )
-                parts.reach.append(
-                    _Reach(covered_from[keep], covered_to[keep], 2.0 * half_footprint[keep])
-                )
+                    weight = np.where(held, weight, reach_tau)
+                    keep = weight > 0.0
+                    parts = responses.setdefault(key, _ResponseParts(feature, feature_inclination))
+                    parts.pixels.append(box.flat(keep))
+                    parts.weights.append(weight[keep])
+                    parts.held.append(held[keep])
+                    parts.lit_weights.append(
+                        (weight if brightness is None else weight * brightness)[keep]
+                    )
+                    parts.reach_weights.append(reach_tau[keep])
+                    parts.reach.append(
+                        _Reach(covered_from[keep], covered_to[keep], 2.0 * half_footprint[keep])
+                    )
             band = feature_sloped_band(layout, bounds)
             if not cuts and band is None:
                 # A density wave has neither, and it reaches over most of the frame.
@@ -719,9 +717,11 @@ def render_plane(
     )
     np.clip(tau_map, 0.0, None, out=tau_map)
     # The share of the material at a pixel's center that no gap has taken away.
-    surviving = np.divide(tau_map, tau_supplied, out=np.ones(shape), where=tau_supplied > 0.0).clip(
-        0.0, 1.0
-    )
+    surviving = None
+    if tau_supplied is not None:
+        surviving = np.divide(
+            tau_map, tau_supplied, out=np.ones(shape), where=tau_supplied > 0.0
+        ).clip(0.0, 1.0)
 
     # Propeller lobes are local density disturbances, so they modify the
     # composed tau before the photometry evaluates it.  Like the radial
@@ -817,7 +817,11 @@ def render_plane(
             sun=sun,
             frame=ring_frame(projection),
             planet=planet,
-            responses=_response_shares(list((responses or {}).values()), surviving, gaps_taken),
+            responses=(
+                []
+                if surviving is None
+                else _response_shares(list((responses or {}).values()), surviving, gaps_taken)
+            ),
             observer_elevation_sign=math.copysign(1.0, b_obs),
             camera=_camera_position(projection),
         )
@@ -920,6 +924,58 @@ def render_plane(
 _ROUNDING = 1.0e-12
 
 
+def _covered_part(
+    contribution: NDArrayFloatType,
+    r: NDArrayFloatType,
+    half: NDArrayFloatType,
+    bounds: FeatureBoundaries,
+    breakpoints: list[NDArrayFloatType],
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The radii between which a feature covers a pixel's footprint.
+
+    A band covers the footprint between its two boundaries.  A feature with one boundary
+    covers the footprint on the side of the boundary that holds the pixel's center, or on the
+    other side where the center is outside the feature, as far as the footprint reaches.
+
+    Parameters:
+        contribution: The feature's optical depth at each pixel's center.
+        r: The radius of each pixel's center.
+        half: Half the radial length of each pixel's footprint.
+        bounds: The feature's orbit radii at each pixel's longitude.
+        breakpoints: The radii where the feature's optical depth steps or bends.
+
+    Returns:
+        The smallest and largest radius of the covered part, which are equal where the
+        feature covers none of it.
+    """
+    if bounds.outer is not None:
+        start = np.maximum(bounds.inner, r - half)
+        stop = np.minimum(bounds.outer, r + half)
+        return start, np.maximum(stop, start)
+    start = np.zeros(r.shape)
+    stop = np.zeros(r.shape)
+    best = np.zeros(r.shape)
+    held = contribution > 0.0
+    for r_break in breakpoints:
+        above = r_break > r
+        low = np.where(
+            above,
+            np.where(held, r - half, r_break),
+            np.where(held, np.maximum(r_break, r - half), r - half),
+        )
+        high = np.where(
+            above,
+            np.where(held, np.minimum(r_break, r + half), r + half),
+            np.where(held, r + half, r_break),
+        )
+        share = np.clip(high - low, 0.0, None)
+        nearer = share > best
+        start = np.where(nearer, low, start)
+        stop = np.where(nearer, high, stop)
+        best = np.maximum(best, share)
+    return start, stop
+
+
 def _taken_by_gaps(pixels: NDArrayIntType, reach: _Reach, gaps: list[_GapSpan]) -> NDArrayFloatType:
     """The optical depth that the gaps take from the covered part of each footprint.
 
@@ -985,7 +1041,15 @@ def _response_shares(
         left = np.clip(1.0 - taken / raw, 0.0, 1.0)
         # A gap that covers all of the covered part leaves the rounding of the two lengths.
         left = np.where(left < _ROUNDING, 0.0, left)
-        keep = np.where(np.concatenate(part.held), surviving.flat[flat], left)
+        # A pixel whose center a gap clears keeps what the gap leaves of the part of the footprint
+        # that the feature covers.
+        held = np.concatenate(part.held)
+        center = surviving.flat[flat]
+        cleared = np.clip(
+            (np.concatenate(part.reach_weights) - taken) / np.where(raw > 0.0, raw, 1.0), 0.0, 1.0
+        )
+        cleared = np.where(cleared < _ROUNDING, 0.0, cleared)
+        keep = np.where(held, np.where(center < _ROUNDING, cleared, center), left)
         weights = np.zeros(pixels.size)
         np.add.at(weights, inverse, np.concatenate(part.weights) * keep)
         lit = np.zeros(pixels.size)
