@@ -793,6 +793,7 @@ def render_plane(
             mu=view_mu,
             mu0=mu0,
             face_lit=lit,
+            phase_angle=phase_angle,
         )
         if moonlet_light is not None:
             moonlet_light *= lit_fraction

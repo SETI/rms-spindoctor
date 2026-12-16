@@ -470,12 +470,19 @@ def test_sun_in_the_plane_is_exact_for_face_on_and_tilted_rings(opening: float) 
 class _StepField:
     """A ring whose optical depth is 1 where the plane coordinate y is at least ``edge``."""
 
-    def __init__(self, edge: float) -> None:
+    def __init__(self, edge: float, *, dark_below: float = -np.inf) -> None:
         self.edge = edge
+        self.dark_below = dark_below
 
     def tau(self, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
         """Return the optical depth at ring-plane points."""
         return np.where(r * np.sin(lam) >= self.edge, 1.0, 0.0)
+
+    def mean_ap(
+        self, r: NDArrayFloatType, lam: NDArrayFloatType, *, phase_angle: float
+    ) -> NDArrayFloatType:
+        """Return the mean ``A/4 * P``, 0 where the plane coordinate y is below ``dark_below``."""
+        return np.where(r * np.sin(lam) >= self.dark_below, 1.0, 0.0)
 
 
 def test_ring_lit_share_keeps_all_the_ring_light_when_the_ring_lies_in_the_lit_half() -> None:
@@ -504,6 +511,40 @@ def test_ring_lit_share_keeps_all_the_ring_light_when_the_ring_lies_in_the_lit_h
         mu=1.0,
         mu0=0.5,
         face_lit=True,
+        phase_angle=0.0,
+    )
+    behind_planet = r * np.cos(lam) < -2.0
+    crossing = np.argmin(np.abs(r * np.sin(lam) - 6.0) + 10.0 * ~behind_planet)
+    assert 0.0 < lit.flat[crossing] < 0.9
+    assert share.flat[crossing] == pytest.approx(1.0, abs=1e-12)
+
+
+def test_ring_lit_share_weighs_a_pixel_by_the_light_each_feature_emits() -> None:
+    """A black feature in the shadow does not dim a bright feature outside it.
+
+    The optical depth is 1 everywhere.  Below the line y = 6 the feature is black.  Above it
+    the feature is bright, and the shadow of the planet ends at the same line.  The pixel
+    the line crosses holds bright material only in the lit part, so it keeps all its light.
+    """
+    view = RingProjection(90.0, 0.0)
+    sun = RingSun(x=1.0, y=0.0, z=0.0)
+    planet = Spheroid(equatorial_radius=6.0, polar_radius=6.0)
+    dv, du = np.mgrid[-12:13, -12:13].astype(np.float64)
+    r, lam, _x, _y = ring_plane_from_sky(dv, du, projection=view)
+    lit = planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet)
+    share = ring_lit_share(
+        lit,
+        np.ones(lit.shape, dtype=np.bool_),
+        field=_StepField(-100.0, dark_below=6.0),  # type: ignore[arg-type]
+        center_v=12.5,
+        center_u=12.5,
+        projection=view,
+        sun=sun,
+        planet=planet,
+        mu=1.0,
+        mu0=0.5,
+        face_lit=True,
+        phase_angle=0.0,
     )
     behind_planet = r * np.cos(lam) < -2.0
     crossing = np.argmin(np.abs(r * np.sin(lam) - 6.0) + 10.0 * ~behind_planet)
@@ -531,6 +572,7 @@ def test_ring_lit_share_leaves_a_uniform_pixel_at_its_lit_fraction() -> None:
         mu=1.0,
         mu0=0.5,
         face_lit=True,
+        phase_angle=0.0,
     )
     assert share.tolist() == lit.tolist()
 

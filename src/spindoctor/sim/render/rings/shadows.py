@@ -44,12 +44,13 @@ ring plane: the height of an inclination mode is left out of the ray's crossing.
 """
 
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
 
 from spindoctor.sim.render.rings.clutter import propeller_tau_factor
-from spindoctor.sim.render.rings.footprint import PlacedFeature
+from spindoctor.sim.render.rings.footprint import PlacedFeature, accumulate_feature
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import (
     feature_boundaries,
@@ -513,19 +514,7 @@ class RingTauField:
             The optical depth at each point.
         """
         total = np.zeros_like(r)
-        for item in self.placed:
-            sel = (r >= item.lo) & (r <= item.hi)
-            if not bool(np.any(sel)):
-                continue
-            bounds = feature_boundaries(
-                item.orbit,
-                item.outer_orbit,
-                lam[sel],
-                epoch=self.epoch,
-                time=self.time,
-                structure=item.structure,
-            )
-            contribution = feature_tau(item.layout, r[sel], bounds)
+        for item, sel, contribution in self._contributions(r, lam):
             if item.layout.subtracts:
                 if item.depth_share is not None:
                     contribution = contribution * item.depth_share(r=r[sel], lam=lam[sel])
@@ -538,6 +527,73 @@ class RingTauField:
             if propeller is not None:
                 clipped *= propeller_tau_factor(moonlet, propeller, r=r, lam=lam, grid=self.grid)
         return clipped
+
+    def _contributions(
+        self, r: NDArrayFloatType, lam: NDArrayFloatType
+    ) -> Iterator[tuple[PlacedFeature, NDArrayBoolType, NDArrayFloatType]]:
+        """Yield each placed feature's optical depth at the points its radial range holds.
+
+        Parameters:
+            r: One-dimensional ring-plane radii, in render-grid units.
+            lam: The points' longitudes from the ascending node, in radians.
+
+        Returns:
+            For each feature that holds a point, the feature, the mask of the points it holds,
+            and its optical depth at them.
+        """
+        for item in self.placed:
+            sel = (r >= item.lo) & (r <= item.hi)
+            if not bool(np.any(sel)):
+                continue
+            bounds = feature_boundaries(
+                item.orbit,
+                item.outer_orbit,
+                lam[sel],
+                epoch=self.epoch,
+                time=self.time,
+                structure=item.structure,
+            )
+            yield item, sel, feature_tau(item.layout, r[sel], bounds)
+
+    def mean_ap(
+        self, r: NDArrayFloatType, lam: NDArrayFloatType, *, phase_angle: float
+    ) -> NDArrayFloatType:
+        """Return the mean of ``A/4 * P`` over the optical depth at ring-plane points.
+
+        The mean is the one that the rendered rings take: each feature's albedo and phase
+        factor, scaled by its brightness, weighted by its positive optical depth.
+
+        Parameters:
+            r: One-dimensional ring-plane radii, in render-grid units.
+            lam: The points' longitudes from the ascending node, in radians.
+            phase_angle: The phase angle in radians.
+
+        Returns:
+            The mean at each point, 0 where no feature has optical depth.
+        """
+        tau = np.zeros_like(r)
+        ap_weighted = np.zeros_like(r)
+        ap_weight = np.zeros_like(r)
+        for item, sel, contribution in self._contributions(r, lam):
+            accumulate_feature(
+                item,
+                contribution,
+                tau=tau,
+                ap_weighted=ap_weighted,
+                ap_weight=ap_weight,
+                sel=sel,
+                phase_angle=phase_angle,
+                brightness=None
+                if item.brightness is None
+                else item.brightness(r=r[sel], lam=lam[sel]),
+                depth_share=None
+                if item.depth_share is None
+                else item.depth_share(r=r[sel], lam=lam[sel]),
+            )
+        mean: NDArrayFloatType = np.divide(
+            ap_weighted, ap_weight, out=np.zeros_like(r), where=ap_weight > 0.0
+        )
+        return mean
 
     def breakpoints(self, lam: NDArrayFloatType) -> list[NDArrayFloatType]:
         """Return the radii where the optical depth steps or bends, at longitudes ``lam``.
@@ -743,6 +799,7 @@ def ring_lit_share(
     mu: float | NDArrayFloatType,
     mu0: float,
     face_lit: bool,
+    phase_angle: float,
 ) -> NDArrayFloatType:
     """Return the share of each pixel's ring light that the planet's shadow leaves.
 
@@ -750,8 +807,9 @@ def ring_lit_share(
     shadow's edge and a ring edge cross the same pixel.  The product of the two shares
     therefore dims a pixel whose ring material all lies in the lit part.  A pixel that
     the shadow's edge cuts is sampled on a grid of :data:`_SHARE_SAMPLES` points on a side.
-    Each sample weighs by the light that the ring's optical depth there emits (the
-    single-scattering factor), and counts as lit outside the shadow.  The share is the
+    Each sample weighs by the light that the ring there emits, the single-scattering factor
+    of its optical depth times the albedo and phase factor of the features that supply it,
+    and counts as lit outside the shadow.  The share is the
     weighted lit sum over the weight.  A pixel whose samples all emit alike, or none of
     which emits, keeps the shadow's own lit fraction.  Samples emit alike when their
     weights differ by less than :data:`_SHARE_VARIATION_MIN` of the largest.
@@ -769,6 +827,7 @@ def ring_lit_share(
         mu: The viewing cosine, one value or one per pixel.
         mu0: The sine of the Sun's elevation, the cosine that the light takes.
         face_lit: Whether the observer sees the face that the Sun lights.
+        phase_angle: The phase angle in radians.
 
     Returns:
         The multiplier of each pixel's ring light.
@@ -786,7 +845,10 @@ def ring_lit_share(
         r, lam, _x, _y = ring_plane_from_sky(dv, du, projection=projection)
         tau = field.tau(r.ravel(), lam.ravel()).reshape(r.shape)
         view = mu[rows[:, 0], rows[:, 1]][:, np.newaxis] if isinstance(mu, np.ndarray) else mu
-        weight = ring_reflection_factor(tau, np.broadcast_to(view, tau.shape), mu0, lit=face_lit)
+        ap = field.mean_ap(r.ravel(), lam.ravel(), phase_angle=phase_angle).reshape(r.shape)
+        weight = (
+            ring_reflection_factor(tau, np.broadcast_to(view, tau.shape), mu0, lit=face_lit) * ap
+        )
         with np.errstate(invalid='ignore'):
             outside = planet_shadow_function(r, lam, sun=sun, planet=planet) >= 0.0
         total = weight.sum(axis=1)
