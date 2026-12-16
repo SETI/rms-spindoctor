@@ -16,6 +16,7 @@ from tests.spindoctor.nav_model.simulated.body_fixtures import SIZE, body_featur
 from tests.spindoctor.nav_model.simulated.test_body import _body_params, _ideal, _mesh_params
 
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
+from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.shared.body_view import BodyView
 
 # ---------------------------------------------------------------------------
@@ -266,12 +267,19 @@ def test_an_arc_of_a_body_wider_than_the_canvas_cap_is_counted_on_a_downscaled_r
     body = _body_params(**dict(_LUMPY, semi_a_px=4000.0, semi_b_px=4000.0, semi_c_px=4000.0))
     model = _overflow_model(body)
     assert model._arc_inputs is not None
-    calls: list[tuple[tuple[int, int] | None, float, float]] = []
+    calls: list[tuple[tuple[int, int] | None, float | None, float]] = []
 
-    def render(phase: float, **kwargs: Any) -> PredictedBody:
-        params = kwargs['params']
-        calls.append((kwargs['size'], params.semi_a_px, kwargs['view_scale']))
-        size = kwargs['size']
+    def render(
+        phase_angle_rad: float,
+        *,
+        size: tuple[int, int] | None = None,
+        center: tuple[float, float] | None = None,
+        params: IdealizedBody | None = None,
+        view_scale: float = 1.0,
+    ) -> PredictedBody:
+        assert params is not None
+        assert size is not None
+        calls.append((size, params.semi_a_px, view_scale))
         edge = np.zeros(size, dtype=bool)
         edge[0, :10] = True
         zeros = np.zeros(size)
@@ -281,6 +289,7 @@ def test_an_arc_of_a_body_wider_than_the_canvas_cap_is_counted_on_a_downscaled_r
     fraction = _visible_arc_fraction(inputs, 5, edge_mask=lambda full: full.silhouette)
     ((size, semi_a, view_scale),) = calls
     assert size is not None
+    assert semi_a is not None
     assert max(size) <= _ARC_CANVAS_MAX_PX
     assert semi_a * (1.0 / view_scale) == pytest.approx(4000.0)
     # The edge has 10 pixels on the downscaled canvas, so the whole edge has 10 times the factor.
