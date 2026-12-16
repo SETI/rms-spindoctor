@@ -46,7 +46,10 @@ bodies:
     semi_c_px: 50.1
     nav_override:
       pose_euler_deg: [10.0, 35.0, 0.0]
+# The stated distance keeps the render independent of the SPICE kernels that are loaded.
+# It is the committed table mean for Saturn.
 sun:
+  distance_au: 9.5778
   illumination_angle: 25.0
   phase_angle: 30.0
 offset_v: 1.43

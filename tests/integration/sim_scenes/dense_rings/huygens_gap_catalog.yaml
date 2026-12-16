@@ -71,7 +71,10 @@ expected:
 artifacts:
   instrument_defaults: true
 bodies: []
+# The stated distance keeps the render independent of the SPICE kernels that are loaded.
+# It is the committed table mean for Saturn.
 sun:
+  distance_au: 9.5778
   illumination_angle: 86.921925
   phase_angle: 40.0
 ring_system:

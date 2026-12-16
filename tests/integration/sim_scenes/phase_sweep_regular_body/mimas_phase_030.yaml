@@ -14,7 +14,10 @@ bodies:
     semi_a_px: 40.0
     semi_b_px: 40.0
     semi_c_px: 40.0
+# The stated distance keeps the render independent of the SPICE kernels that are loaded.
+# It is the committed table mean for Saturn.
 sun:
+  distance_au: 9.5778
   illumination_angle: 20.0
   phase_angle: 30.0
 artifacts:

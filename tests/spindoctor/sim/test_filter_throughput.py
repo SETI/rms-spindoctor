@@ -30,6 +30,8 @@ from tests.spindoctor.sim.scenes import (
     zero_bias,
 )
 
+from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.schema import SchemaError
 from spindoctor.sim.instruments import catalog as instrument_catalog
 from spindoctor.sim.instruments import sun_distance
 from spindoctor.sim.instruments.passbands import PASSBAND_DIR
@@ -37,7 +39,9 @@ from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
     canonical_filter,
     cataloged_filters,
+    default_sun_distance_body,
     filter_star_flux_scale,
+    has_surface_scale,
     resolve_calibration_polarizer_factor,
     resolve_filter_throughput,
     resolve_shutter_offset_sec,
@@ -521,6 +525,64 @@ def test_an_empty_distance_body_is_refused() -> None:
     """An empty body name does not fall back to the camera's default body."""
     with pytest.raises(SimSceneValidationError, match=r'sun.distance_body.*empty'):
         validate_sim_params(_sun_scene({'distance_body': ''}))
+
+
+@pytest.mark.parametrize('key', ['exposure_ref_sec', 'signal_full_scale_e'])
+def test_a_readout_mode_cannot_state_a_surface_scale_key(tmp_path: Path, key: str) -> None:
+    """A Sun-scaled camera refuses a readout mode that restates a surface-scale key."""
+    text = _SUN_CAMERA.replace(
+        '    2: {read_noise_e: 4.0}\n', f'    2: {{read_noise_e: 4.0, {key}: 2.0}}\n'
+    )
+    assert text != _SUN_CAMERA
+    with pytest.raises(SchemaError, match=rf'readout_modes.*{key}'):
+        instrument_catalog.load_instrument_catalog(
+            config_dir=catalog_dir_with(tmp_path, {'fictional_cam.yaml': text})
+        )
+
+
+@pytest.fixture
+def misspelled_default_camera(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A catalog whose fictional camera's default Sun-distance body lacks a table row."""
+    text = _SUN_CAMERA.replace(
+        'default_sun_distance_body: SATURN', 'default_sun_distance_body: SATRN'
+    )
+    directory = catalog_dir_with(tmp_path, {'fictional_cam.yaml': text})
+    monkeypatch.setattr(instrument_catalog, 'INSTRUMENT_CONFIG_DIR', directory)
+
+
+@pytest.mark.usefixtures('misspelled_default_camera')
+def test_a_default_distance_body_without_a_row_is_refused_at_validation() -> None:
+    """A scene without a body fails validation when the camera's default lacks a row."""
+    with pytest.raises(
+        SimSceneValidationError, match=r"sun.distance_body.*lacks a row for 'SATRN'"
+    ):
+        validate_sim_params(_sun_scene())
+
+
+def test_every_body_in_the_albedo_table_has_a_distance_row() -> None:
+    """A body the albedo table lists takes the Sun distance of its planet from the table."""
+    for name in DEFAULT_CONFIG.sky.bodies.albedo:
+        table_distance_au(name)
+
+
+def test_a_timed_regression_scene_states_its_sun_distance() -> None:
+    """A committed scene with a time states sun.distance_au, which the loaded kernels cannot change."""
+    scenes = Path(__file__).resolve().parents[1] / 'integration' / 'sim_scenes'
+    timed = []
+    for path in sorted(scenes.rglob('*.yaml')):
+        lines = path.read_text().splitlines()
+        if any(line.startswith('time:') for line in lines) and not any(
+            line.startswith('  distance_au:') for line in lines
+        ):
+            timed.append(path.name)
+    assert timed == []
+
+
+def test_every_shipped_default_distance_body_has_a_table_row() -> None:
+    """Each camera's default Sun-distance body resolves through the committed table."""
+    for name in instrument_catalog.sim_instrument_names():
+        if has_surface_scale(name):
+            table_distance_au(default_sun_distance_body(name))
 
 
 @pytest.mark.usefixtures('sun_camera')
