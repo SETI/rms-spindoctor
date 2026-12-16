@@ -316,6 +316,33 @@ def _disc_mean_of_law(
     return float(np.sum(weight * shaded))
 
 
+#: The largest reach, in pixels, of a drawing that a disc mean is taken over, and the
+#: thinnest semi-axis, in pixels, it is drawn with when the body allows that.
+_DISC_MEAN_MAX_REACH_PX = 512.0
+_DISC_MEAN_FULL_REACH_PX = 256.0
+_DISC_MEAN_MIN_AXIS_PX = 4.0
+
+
+def disc_mean_scale(semi_axes_px: tuple[float, float, float], reach: float) -> float:
+    """The factor that sizes the drawing a body's disc mean is taken over.
+
+    A body is drawn at its own size, so a thin crescent is sampled as the render samples
+    it, up to a reach of 256 px, and is drawn smaller beyond that.  A body whose thinnest
+    semi-axis is under 4 px (a small body drawn by its outline) is drawn larger, up to a
+    reach of 512 px, so that its silhouette covers whole pixels.
+
+    Parameters:
+        semi_axes_px: The envelope's semi-axes in pixels.
+        reach: The farthest the body's drawing extends from its center, in pixels.
+
+    Returns:
+        The factor to multiply the semi-axes and the reach by.
+    """
+    scale = min(1.0, _DISC_MEAN_FULL_REACH_PX / reach)
+    scale = max(scale, _DISC_MEAN_MIN_AXIS_PX / min(semi_axes_px))
+    return min(scale, _DISC_MEAN_MAX_REACH_PX / reach)
+
+
 def table_phase_curve_albedo(
     body: Body,
     *,
@@ -330,8 +357,9 @@ def table_phase_curve_albedo(
     (:func:`~spindoctor.sim.shared.albedo.phase_curve_disc_reflectance`) divided by the mean
     over the projected disc of the body's law at that phase, surge included, so the disc as
     rendered has the curve's reflectance.  A fully backlit disc (180 degrees of phase) is
-    dark and its mean is 0, and a mean of 0 cannot divide the curve's reflectance.  The caller
-    uses the albedo derived from the table's value.
+    dark, and a smooth shading of it can hold small interpolated intensities that the
+    division would amplify, so the phase decides before any mean is taken.  The caller uses
+    the albedo derived from the table's value.
 
     Parameters:
         body: The body (its name, law, and surge are read).
@@ -343,10 +371,10 @@ def table_phase_curve_albedo(
 
     Returns:
         The normal albedo, or None when the body is not a row of the table, its row has
-        no phase curve, or its disc is dark.
+        no phase curve, the disc is fully backlit, or its disc is dark.
     """
     entry = body_albedo_row(body.name)
-    if entry is None or entry.phase_curve is None:
+    if entry is None or entry.phase_curve is None or phase_angle >= math.pi:
         return None
     surge = body.opposition_surge
     mean = (

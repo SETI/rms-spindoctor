@@ -73,6 +73,23 @@ def _drawn(
     return image, info
 
 
+def _drawn_in(
+    body: dict[str, Any], *, size: int, illumination: float, phase: float
+) -> NDArrayFloatType:
+    """The body drawn alone into a black square frame of a given size."""
+    clear_ellipsoid_shape_caches()
+    image = np.zeros((size, size))
+    render_single_body(
+        image,
+        lit_body(body, illumination_angle=illumination, phase_angle=phase),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(image.shape),
+    )
+    return image
+
+
 def _refusal(value: Any) -> str:
     """The validator's message for a body whose normal albedo is ``value``."""
     scene = frame_scene(size=_SIZE, bodies=[_ellipsoid(normal_albedo=value)])
@@ -263,6 +280,45 @@ def test_a_mesh_moon_draws_the_curve_disc_reflectance() -> None:
     covered = _drawn(_mesh(name='RHEA', normal_albedo=1.0), illumination=0.0, phase=30.0)[0]
     area = float(np.count_nonzero(covered))
     assert float(image.sum() / area) == pytest.approx(expected, rel=0.05)
+
+
+def test_a_mesh_moon_has_the_same_brightness_in_a_frame_that_crops_it() -> None:
+    """A 90 px mesh RHEA at 60 degrees of phase has one center brightness in two frames."""
+    centers = []
+    for size in (64, 256):
+        body = disc_body(
+            size / 2.0,
+            size / 2.0,
+            90.0,
+            name='RHEA',
+            shape_model='polyhedral_mesh',
+            mesh_lumpiness=0.3,
+        )
+        image = _drawn_in(body, size=size, illumination=0.0, phase=60.0)
+        centers.append(image[size // 2, size // 2])
+    assert centers[0] == pytest.approx(centers[1], rel=1e-3)
+
+
+@pytest.mark.parametrize('shading', ['flat', 'gouraud'])
+def test_a_mesh_moon_drawn_fully_backlit_is_not_amplified(shading: str) -> None:
+    """RHEA at 180 degrees of phase draws at most the faint leak of the shading itself."""
+    image, _ = _drawn(_mesh(name='RHEA', shading=shading), illumination=0.0, phase=180.0)
+    assert float(image.max()) < 0.05
+
+
+@pytest.mark.parametrize(
+    ('axes', 'phase'),
+    [((20.0, 10.0, 20.0), 177.0), ((20.0, 19.8, 20.0), 178.0)],
+    ids=['thin-triaxial', 'thin-sphere'],
+)
+def test_a_thin_crescent_draws_the_curve_disc_reflectance(
+    axes: tuple[float, float, float], phase: float
+) -> None:
+    """A crescent too thin for a coarse drawing has the curve's mean over its disc."""
+    body = _ellipsoid(name='RHEA', semi_b_px=axes[1], semi_c_px=axes[2])
+    image, _ = _drawn(body, illumination=0.0, phase=phase)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(phase))
+    assert float(image.sum() / (np.pi * axes[0] * axes[1])) == pytest.approx(expected, rel=0.05)
 
 
 def test_a_stated_normal_albedo_overrides_the_phase_curve() -> None:
