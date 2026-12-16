@@ -237,5 +237,10 @@ def test_the_sweep_module_loads_without_the_truth_catalog() -> None:
         'import sys, tests.integration.sim_sweep; '
         'print("tests.integration.sim_truth" in sys.modules)'
     )
-    done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=True)
+    # The autouse fixtures move the working directory to a temporary one. The subprocess
+    # does not inherit pytest's sys.path: run it from the checkout's root.
+    repo_root = Path(__file__).parents[3]
+    done = subprocess.run(
+        [sys.executable, '-c', code], capture_output=True, text=True, check=True, cwd=repo_root
+    )
     assert done.stdout.strip() == 'False'
