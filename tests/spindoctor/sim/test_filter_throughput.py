@@ -607,7 +607,7 @@ def _stub_oops(monkeypatch: pytest.MonkeyPatch, km: float) -> None:
     """Install an oops whose every body is ``km`` kilometers from the Sun."""
     event = types.SimpleNamespace(pos=_StubVector(km))
     path = types.SimpleNamespace(event_at_time=lambda time_tdb: event)
-    path.wrt = lambda origin: path  # type: ignore[attr-defined]
+    path.wrt = lambda origin: path
     path_class = types.SimpleNamespace(as_waypoint=lambda body: path)
     stub = types.SimpleNamespace(path=types.SimpleNamespace(Path=path_class))
     monkeypatch.setitem(sys.modules, 'oops', stub)
