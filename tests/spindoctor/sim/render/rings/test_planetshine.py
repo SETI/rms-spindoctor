@@ -252,6 +252,20 @@ def test_a_zero_optical_depth_band_beside_a_ring_does_not_share_its_edge_planets
     assert float(beside[48, 90]) == pytest.approx(float(alone[48, 90]), rel=1e-9)
 
 
+def test_a_band_removed_by_a_gap_takes_no_share_of_the_planetshine_beside_it() -> None:
+    """A dark band beside a bright band that a gap removes stays dark.
+
+    The gap has the bright band's radius and width, so no material of the bright band is left.
+    The pixels at the dark band's inner edge hold only the dark band's material.
+    """
+    bright = _band(34.25, 0.5)
+    gap = dict(_band(34.25, 0.5), kind='gap')
+    dark = _band(42.25, 0.0)
+    alone = _dark_face_maps([dark])
+    beside = _dark_face_maps([bright, gap, dark])
+    assert float(np.abs(beside - alone).max()) == 0.0
+
+
 def test_a_band_away_from_its_arc_does_not_share_the_edge_planetshine() -> None:
     """A black band whose arc lies at other longitudes takes no share of the bright band's edge."""
     bright = _band(34.25, 0.5)

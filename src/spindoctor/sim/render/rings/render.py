@@ -236,6 +236,9 @@ class _ResponseParts:
             lies outside a feature but whose footprint reaches its boundary takes the weight
             the feature has over the covered part of the footprint.
         lit_weights: The weights of each batch scaled by the features' brightness.
+        held: For each batch, which pixels have the feature's own material at their center.
+            The material that a gap takes from the pixel's center takes the same share of
+            those weights.
     """
 
     feature: RingFeatureEntry
@@ -243,6 +246,7 @@ class _ResponseParts:
     pixels: list[NDArrayIntType] = field(default_factory=list)
     weights: list[NDArrayFloatType] = field(default_factory=list)
     lit_weights: list[NDArrayFloatType] = field(default_factory=list)
+    held: list[NDArrayBoolType] = field(default_factory=list)
 
 
 def _depth_from_xy(
@@ -433,6 +437,10 @@ def render_plane(
     else:
         footprint_margin = 2.0 * FOOTPRINT_HALF_WIDTH_PX / mu
     tau_map = np.zeros(shape, dtype=np.float64)
+    # The optical depth that the features supply before any gap takes some away.
+    tau_supplied = np.zeros(shape, dtype=np.float64)
+    # The optical depth that the gaps take, over the part of a footprint beyond a boundary.
+    tau_taken_near = np.zeros(shape, dtype=np.float64)
     ap_weighted = np.zeros(shape, dtype=np.float64)
     ap_weight = np.zeros(shape, dtype=np.float64)
     albedo_weighted = np.zeros(shape, dtype=np.float64)
@@ -528,34 +536,42 @@ def render_plane(
             breakpoints = feature_breakpoint_radii(layout, bounds)
             scale_sel = radial_scale[sub_v, sub_u][sel]
             box = _BoxIndex(sel=sel, sub_v=sub_v, sub_u=sub_u, size_u=size_u)
+            everywhere = box.flat(np.ones(r_sel.shape, dtype=np.bool_))
+            if not layout.subtracts:
+                tau_supplied.flat[everywhere] += np.clip(contribution, 0.0, None)
+            # A pixel whose center lies outside a feature but whose footprint reaches the
+            # feature's boundary weighs the feature by its optical depth over the part of the
+            # footprint beyond the boundary, so that a feature that covers most of the
+            # footprint is not outvoted by one that holds only the center.
+            reach_tau = np.zeros(r_sel.shape)
+            if float(layout.tau) > 0.0:
+                half_footprint = FOOTPRINT_HALF_WIDTH_PX * scale_sel
+                covered = np.zeros(r_sel.shape)
+                for r_break in breakpoints:
+                    gap = np.abs(r_break - r_sel)
+                    covered = np.maximum(
+                        covered, np.clip(0.5 - gap / (2.0 * half_footprint), 0.0, None)
+                    )
+                reach_tau = float(layout.tau) * covered
+                if bounds.weight is not None:
+                    reach_tau = reach_tau * bounds.weight
+            if layout.subtracts:
+                tau_taken_near.flat[everywhere] += reach_tau
             if responses is not None and not layout.subtracts:
                 weight = np.clip(contribution, 0.0, None)
+                held = weight > 0.0
                 key = (
                     float(declared_value(feature, 'albedo')),
                     feature.phase_g,
                     bool(declared_value(feature, 'dusty')),
                     feature_inclination,
                 )
-                # A pixel whose center lies outside a feature but whose footprint reaches
-                # the feature's boundary weighs the feature by its optical depth over the part
-                # of the footprint beyond the boundary, so that a feature that covers most of
-                # the footprint is not outvoted by one that holds only the center.
-                if float(layout.tau) > 0.0:
-                    half_footprint = FOOTPRINT_HALF_WIDTH_PX * scale_sel
-                    covered = np.zeros(r_sel.shape)
-                    for r_break in breakpoints:
-                        gap = np.abs(r_break - r_sel)
-                        covered = np.maximum(
-                            covered, np.clip(0.5 - gap / (2.0 * half_footprint), 0.0, None)
-                        )
-                    local_tau = float(layout.tau) * covered
-                    if bounds.weight is not None:
-                        local_tau = local_tau * bounds.weight
-                    weight = np.where(weight > 0.0, weight, local_tau)
+                weight = np.where(held, weight, reach_tau)
                 keep = weight > 0.0
                 parts = responses.setdefault(key, _ResponseParts(feature, feature_inclination))
                 parts.pixels.append(box.flat(keep))
                 parts.weights.append(weight[keep])
+                parts.held.append(held[keep])
                 parts.lit_weights.append(
                     (weight if brightness is None else weight * brightness)[keep]
                 )
@@ -638,6 +654,10 @@ def render_plane(
         time=time,
     )
     np.clip(tau_map, 0.0, None, out=tau_map)
+    # The share of the material at a pixel's center that no gap has taken away.
+    surviving = np.divide(tau_map, tau_supplied, out=np.ones(shape), where=tau_supplied > 0.0).clip(
+        0.0, 1.0
+    )
 
     # Propeller lobes are local density disturbances, so they modify the
     # composed tau before the photometry evaluates it.  Like the radial
@@ -733,7 +753,7 @@ def render_plane(
             sun=sun,
             frame=ring_frame(projection),
             planet=planet,
-            responses=_response_shares(list((responses or {}).values())),
+            responses=_response_shares(list((responses or {}).values()), surviving, tau_taken_near),
             observer_elevation_sign=math.copysign(1.0, b_obs),
         )
 
@@ -831,7 +851,9 @@ def render_plane(
     )
 
 
-def _response_shares(parts: list[_ResponseParts]) -> list[FeatureResponse]:
+def _response_shares(
+    parts: list[_ResponseParts], surviving: NDArrayFloatType, taken_near: NDArrayFloatType
+) -> list[FeatureResponse]:
     """Each part's share of a pixel's emission, for the planet's light.
 
     A part stores only the pixels that it weighs, so the storage follows the pixels that the
@@ -840,6 +862,11 @@ def _response_shares(parts: list[_ResponseParts]) -> list[FeatureResponse]:
     Parameters:
         parts: For each distinct albedo and phase law, a feature that has it, the pixels
             that its features weigh, and their weights.
+        surviving: At each pixel, the share of the material at its center that no gap takes
+            away.  A weight that comes from material at the center is scaled by it.
+        taken_near: At each pixel, the optical depth that the gaps take over the part of the
+            footprint beyond a boundary.  A weight that comes from the footprint's reach is
+            reduced by it.
 
     Returns:
         One response for each part.  A pixel's shares are the weights of the parts at the
@@ -852,10 +879,17 @@ def _response_shares(parts: list[_ResponseParts]) -> list[FeatureResponse]:
         if not part.pixels:
             continue
         pixels, inverse = np.unique(np.concatenate(part.pixels), return_inverse=True)
+        # A gap that takes the material at a pixel's center takes the same share of each
+        # feature's weight there.  A gap that takes the part of the footprint beyond a boundary
+        # takes its optical depth from the weight that the footprint's reach gave.
+        flat = np.concatenate(part.pixels)
+        raw = np.concatenate(part.weights)
+        left = np.clip(1.0 - taken_near.flat[flat] / raw, 0.0, 1.0)
+        keep = np.where(np.concatenate(part.held), surviving.flat[flat], left)
         weights = np.zeros(pixels.size)
-        np.add.at(weights, inverse, np.concatenate(part.weights))
+        np.add.at(weights, inverse, np.concatenate(part.weights) * keep)
         lit = np.zeros(pixels.size)
-        np.add.at(lit, inverse, np.concatenate(part.lit_weights))
+        np.add.at(lit, inverse, np.concatenate(part.lit_weights) * keep)
         merged.append((part.feature, part.inclination, pixels, weights, lit))
     if not merged:
         return []
@@ -863,10 +897,17 @@ def _response_shares(parts: list[_ResponseParts]) -> list[FeatureResponse]:
     total = np.zeros(every.size)
     for _f, _i, pixels, weights, _lit in merged:
         total[np.searchsorted(every, pixels)] += weights
+
     # The brightness of a feature scales its light and leaves the share of the pixel's optical
     # depth that it supplies, as it does in the light of the Sun.
+    # A pixel whose every weight a gap has taken away has no share to give.
+    def share(pixels: NDArrayIntType, lit: NDArrayFloatType) -> NDArrayFloatType:
+        """A part's light over the pixels' total weight, 0 where the total is 0."""
+        whole = total[np.searchsorted(every, pixels)]
+        return np.divide(lit, whole, out=np.zeros_like(lit), where=whole > 0.0)
+
     return [
-        FeatureResponse(feature, inclination, pixels, lit / total[np.searchsorted(every, pixels)])
+        FeatureResponse(feature, inclination, pixels, share(pixels, lit))
         for feature, inclination, pixels, _weights, lit in merged
     ]
 
