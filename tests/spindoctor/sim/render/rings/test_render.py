@@ -857,6 +857,24 @@ def test_a_ranged_ring_system_forced_orthographic_is_drawn_as_one_without_a_rang
     assert not np.array_equal(orthographic, perspective)
 
 
+def test_a_ranged_system_of_one_moonlet_is_drawn_in_perspective_under_auto() -> None:
+    """A moonlet far from the center moves the camera projection of a ranged system.
+
+    The system holds a moonlet at radius 60 and no feature.  The camera is near enough that
+    the moonlet lands in different pixels in the two views, so the automatic choice must
+    read the moonlet's radius as the system's reach.
+    """
+    near = {'sky_pixel_scale_arcsec': 2000.0}
+    moonlet = {'a_px': 40.0, 'lam_deg': 90.0, 'amplitude': 1.0}
+    system = _system([], b_obs=30.0, moonlets=[moonlet], range_km=1.0e6)
+
+    def drawn(mode: str) -> NDArrayFloatType:
+        return render_scene(_scene(ring_system=system, detector=near, camera_projection=mode))[0]
+
+    np.testing.assert_array_equal(drawn('auto'), drawn('perspective'))
+    assert not np.array_equal(drawn('auto'), drawn('orthographic'))
+
+
 def test_the_auto_cutoff_of_a_ring_system_follows_the_render_grid() -> None:
     """A finer render grid places an edge more finely and switches the same ring system.
 

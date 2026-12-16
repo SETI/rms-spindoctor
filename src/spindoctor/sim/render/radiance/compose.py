@@ -475,11 +475,16 @@ def _place_ring_system(
     focal_det = 1.0 / frame_rad_per_px(scene, readout)
     mode = declared_value(scene, 'camera_projection')
     # A system without a range is drawn in ring-plane pixels, orthographically.  A system
-    # with a range takes the rule of the bodies, with its farthest edge as its reach.
+    # with a range takes the rule of the bodies, with its farthest edge or moonlet as its
+    # reach.
+    moonlet_reach_px = max((float(m.a_px) for m in ring_system.moonlets or ()), default=0.0)
     in_perspective = range_km is not None and uses_perspective(
         mode,
-        reach_px=ring_system_reach_px(
-            ring_system.features or (), km_per_pixel=ring_km_per_pixel(scene, readout)
+        reach_px=max(
+            ring_system_reach_px(
+                ring_system.features or (), km_per_pixel=ring_km_per_pixel(scene, readout)
+            ),
+            moonlet_reach_px,
         ),
         offset_px=grid.to_detector(math.hypot(axis_dv, axis_du)),
         focal_px=focal_det,
