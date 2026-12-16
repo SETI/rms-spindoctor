@@ -34,6 +34,7 @@ __all__ = [
     'WHOLE_GRID_PX',
     'BodyView',
     'CameraProjection',
+    'camera_inside_ellipsoid',
     'perspective_cutoff_px',
     'perspective_extents_of_ellipsoid_px',
     'perspective_gap_bound_px',
@@ -648,6 +649,27 @@ def view_sight_points(
 
 # The squared normalized distance given to a pixel whose line of sight points away from the body.
 _BEHIND_CAMERA_MISS_SQ = 1.0e12
+
+
+def camera_inside_ellipsoid(view: BodyView, geometry: EllipsoidGeometry) -> bool:
+    """Whether the camera stands inside the ellipsoid or on its surface.
+
+    A line of sight from a camera inside the ellipsoid leaves it through the far side, so
+    the surface that the sight functions find on the camera's near side lies behind the
+    ray.  The renderer refuses such a view.
+
+    Parameters:
+        view: The camera.
+        geometry: The ellipsoid's shape and orientation, in the view's pixels.
+
+    Returns:
+        True when the camera's distance from the center is at most the ellipsoid's radius
+        toward the camera.
+    """
+    cam_x, cam_y, cam_z = geometry.to_body(0.0, 0.0, view.focal)
+    return (cam_x / geometry.semi_a) ** 2 + (cam_y / geometry.semi_b) ** 2 + (
+        cam_z / geometry.semi_c
+    ) ** 2 <= 1.0
 
 
 def view_sight_directions(

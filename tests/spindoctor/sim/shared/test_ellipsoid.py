@@ -333,3 +333,31 @@ def test_a_camera_direction_follows_the_pixels_line_of_sight_off_the_body() -> N
     np.testing.assert_allclose(directions[2], expected, rtol=0.0, atol=1e-12)
     length = np.sqrt(directions[0] ** 2 + directions[1] ** 2 + directions[2] ** 2)
     np.testing.assert_allclose(length, 1.0, rtol=0.0, atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    ('focal', 'refused'),
+    [pytest.param(10.0, True, id='inside'), pytest.param(13.0, False, id='outside')],
+)
+def test_a_camera_inside_the_ellipsoid_is_refused(focal: float, refused: bool) -> None:
+    """A radius-12 sphere is refused from 10 px away and drawn from 13 px away.
+
+    From inside, a pixel's ray leaves the sphere through the far side, so the surface the
+    sight functions find on the near side lies behind the ray.
+
+    Parameters:
+        focal: The camera's distance from the sphere's center, in pixels.
+        refused: Whether the projection raises.
+    """
+
+    def project() -> None:
+        """Project the sphere seen from the camera."""
+        project_ellipsoid(
+            (8, 8), (4.0, 4.0), 12.0, semi_b_px=12.0, semi_c_px=12.0, view=BodyView(focal)
+        )
+
+    if refused:
+        with pytest.raises(ValueError, match='camera stands inside the ellipsoid'):
+            project()
+    else:
+        project()

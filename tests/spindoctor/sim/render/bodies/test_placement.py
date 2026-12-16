@@ -362,7 +362,6 @@ def test_crater_plane_counts_a_pixel_on_the_limb_of_a_long_thin_outline() -> Non
         pytest.param((30.0, 24.0, 18.0), 90.0, (40.0, -25.0), 1.1, 0.5, id='off_axis'),
         pytest.param((40.0, 38.0, 0.8), 150.0, (60.0, 30.0), 2.3, -0.9, id='flat'),
         pytest.param((60.0, 5.0, 3.0), 300.0, (-80.0, 10.0), 0.4, 0.2, id='elongated'),
-        pytest.param((50.0, 50.0, 50.0), 40.0, (20.0, 0.0), 0.0, 0.0, id='camera_inside'),
         pytest.param((7.0, 7.0, 7.0), 10.0, (20.0, 0.0), 0.0, 0.0, id='cone_crosses_horizon'),
     ],
 )

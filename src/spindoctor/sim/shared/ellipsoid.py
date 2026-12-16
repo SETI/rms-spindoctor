@@ -23,7 +23,12 @@ from typing import TypeVar, cast
 
 import numpy as np
 
-from spindoctor.sim.shared.body_view import BodyView, sight_turn, view_sight
+from spindoctor.sim.shared.body_view import (
+    BodyView,
+    camera_inside_ellipsoid,
+    sight_turn,
+    view_sight,
+)
 from spindoctor.sim.shared.inplace import result_array
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -594,10 +599,14 @@ def project_ellipsoid(
             None for the orthographic view, the camera at an infinite
             distance.  A view replaces ``v_rot``, ``u_rot``, and ``ellipse_dist_sq``
             with the coordinates that :func:`view_sight` gives.  Every reader of the
-            projection then sees the surface that the camera sees.
+            projection then sees the surface that the camera sees.  A camera inside
+            the body is refused.
 
     Returns:
         The :class:`EllipsoidProjection` on the supersampled grid.
+
+    Raises:
+        ValueError: The camera stands inside the ellipsoid.
     """
     size_v, size_u = size
     aa_scale = supersampling_scale(anti_aliasing)
@@ -625,11 +634,18 @@ def project_ellipsoid(
     cos_lat = float(np.cos(sub_observer_lat))
     sin_lat = float(np.sin(sub_observer_lat))
     if view is not None:
+        geometry = EllipsoidGeometry(semi_a, semi_b, semi_c, cos_lat, sin_lat)
+        if camera_inside_ellipsoid(view.scaled(aa_scale), geometry):
+            raise ValueError(
+                f'the camera stands inside the ellipsoid: a focal length of {view.focal:g} px '
+                f'does not exceed the radius toward the camera of semi-axes '
+                f'({semi_a_px:g}, {semi_b_px:g}, {semi_c_px:g}) px'
+            )
         v_rot, u_rot, ellipse_dist_sq, limb_dist_sq = view_sight(
             v_axis,
             u_axis,
             view=view.scaled(aa_scale),
-            geometry=EllipsoidGeometry(semi_a, semi_b, semi_c, cos_lat, sin_lat),
+            geometry=geometry,
             cos_rz=cos_rz,
             sin_rz=sin_rz,
         )
