@@ -497,10 +497,13 @@ def _perspective_ribbon(
         The ribbon's maps, or None when it covers zero pixels.
     """
     # A ribbon thinner than the spacing of a pixel's rays can fall between two rows of them.
-    # Its rays are traced through a slab that thick.  The physical slab's share of the
-    # sampled height then sets how much of each ray's light meets material (see below).
-    drawn_height = max(height_px, 1.0 / _SUBSAMPLES)
-    half_height = 0.5 * drawn_height
+    # Its rays are traced through a slab wide enough to reach it from the nearest rows.  The
+    # share of each ray's cell that the physical slab covers sets how much of the ray's
+    # light meets material (see below).
+    spacing = 1.0 / _SUBSAMPLES
+    # A ray whose slab-center offset is within half the spacing plus half the physical height
+    # can cover part of the ribbon, so a ribbon thinner than the spacing is traced that wide.
+    half_height = 0.5 * (height_px + spacing) if height_px < spacing else 0.5 * height_px
     tau = float(item.layout.tau)
     size_v, size_u = shape
     v_centers = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v
@@ -577,12 +580,25 @@ def _perspective_ribbon(
         # H / L with the normal depth tau. A path shorter than H is a slab seen face-on with
         # the depth tau * L / H.  Where the slab is thinner than the traced one, a ray that
         # stays in the traced slab for a vertical extent e meets the physical slab with the
-        # probability (H + e) / D, for D the traced height, and then has the path L * H / e
-        # inside it when e exceeds H, and L otherwise.
+        # share of its cell of the sample spacing S that the slab, grown by e, overlaps, and then
+        # has the path L * H / e inside it when e exceeds H, and L otherwise.
         slant = path[inside]
         rise = np.abs(direction[2]) / np.sqrt(sum(component**2 for component in direction))
         extent = (path * rise)[inside]
-        meets = np.minimum((height_px + extent) / drawn_height, 1.0)
+        if height_px < spacing:
+            # Each ray stands for a cell of the sample spacing in height.  The ribbon, grown
+            # by the ray's own vertical extent, covers the share of that cell it overlaps,
+            # which sums to the physical height whatever the ribbon's offset from the rows.
+            ray_length = np.sqrt(sum(component**2 for component in direction))
+            t_mid = (front + 0.5 * path) / ray_length
+            offset = np.broadcast_to(origin[2] + direction[2] * t_mid, path.shape)[inside]
+            reach = 0.5 * (height_px + extent)
+            overlap = np.minimum(offset + 0.5 * spacing, reach) - np.maximum(
+                offset - 0.5 * spacing, -reach
+            )
+            meets = np.clip(overlap / spacing, 0.0, 1.0)
+        else:
+            meets = np.ones_like(extent)
         physical = slant * np.minimum(height_px / np.maximum(extent, 1.0e-300), 1.0)
         mu_eff = np.minimum(height_px / physical, 1.0)
         tau_map = tau * np.minimum(physical / height_px, 1.0)

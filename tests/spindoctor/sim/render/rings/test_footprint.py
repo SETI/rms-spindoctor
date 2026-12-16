@@ -892,6 +892,22 @@ def test_a_ribbon_under_the_sampling_floor_keeps_the_optical_depth_along_its_cho
     )
 
 
+@pytest.mark.usefixtures('single_scattering')
+def test_a_thin_ribbon_between_two_sample_rows_keeps_its_height_in_perspective() -> None:
+    """A ribbon 0.1 px tall centered between two sampled rows has its orthographic opacity.
+
+    The rows of a pixel's samples are 0.25 px apart and both neighbors of the ribbon meet it.
+    Each stands for part of the cell, so the column's opacity and light are those of the
+    orthographic ribbon and not twice them.
+    """
+    ortho = _edge_on_maps_in_view(0.1, b_obs=0.0, distance=None)
+    persp = _edge_on_maps_in_view(0.1, b_obs=0.0, distance=_LONG_RANGE)
+    assert _band_height(persp, 84) == pytest.approx(_band_height(ortho, 84), rel=1e-2)
+    assert float(np.sum(persp.intensity[:, 84])) == pytest.approx(
+        float(np.sum(ortho.intensity[:, 84])), rel=1e-2
+    )
+
+
 def test_a_perspective_ribbon_is_the_same_in_small_batches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
