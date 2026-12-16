@@ -34,6 +34,7 @@ import numpy as np
 import oops
 import oops.hosts.cassini.iss as cassini_iss
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.support.time import utc_to_et
 
@@ -51,7 +52,7 @@ WINDOWS: dict[str, tuple[str, str, str]] = {
     'PLUTO': ('2015-07-14', '2015-07-15', 'the New Horizons flyby day'),
 }
 
-# The moons that take a planet's row.
+# Moons that take a planet's row beyond those of the satellite config.
 SATELLITES: dict[str, tuple[str, ...]] = {
     'SATURN': (
         'MIMAS',
@@ -105,6 +106,15 @@ def loaded_spk_names() -> list[str]:
     )
 
 
+def satellites() -> dict[str, list[str]]:
+    """The moons of each planet with a window: those of the satellite config and the extras."""
+    configured = DEFAULT_CONFIG.sky.satellites
+    return {
+        planet: sorted({*configured.get(planet, ()), *extras})
+        for planet, extras in SATELLITES.items()
+    }
+
+
 def build() -> dict[str, Any]:
     """The table: one row per body whose ephemeris is loaded, and the moons of each planet."""
     cassini_iss.initialize()
@@ -127,7 +137,7 @@ def build() -> dict[str, Any]:
         )
     return {
         'rows': rows,
-        'satellites': {planet: list(names) for planet, names in SATELLITES.items()},
+        'satellites': satellites(),
         'spk_kernels': loaded_spk_names(),
     }
 
