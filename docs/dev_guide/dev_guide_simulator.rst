@@ -4632,8 +4632,8 @@ shadow's own lit fraction.
 
 A ring system seen within a few pixels of edge-on, with a projected minor axis under four render
 pixels, lies in a thin band about its line of nodes. A pixel that holds the band spans thousands
-of ring-plane pixels across the rings, so neither the radial footprint nor the 8 by 8 grid
-places the band's light by where the rings are. The pixels within the band's width of the line
+of ring-plane pixels across the rings, so the radial footprint and the 8 by 8 grid place the
+band's light by the pixel grid and not by where the rings are. The pixels within the band's width of the line
 of nodes, and within the rings' reach along it, are integrated over 96 by 8 points of the part of
 each pixel that lies within 1.5 times the minor axis of the line. Each point has its own optical
 depth, viewing cosine, and shadow, and the pixel's shadow share is then the mean itself. The

@@ -1013,8 +1013,8 @@ def sliver_half_width(minor_axis_px: float) -> float:
 
     A ring system whose projected minor axis is a fraction of a pixel puts all of its light
     in a sliver of each pixel that holds it, while the pixel spans thousands of ring-plane
-    pixels across the ring.  Neither the radial footprint nor a few samples of the pixel
-    follow such a sliver as it moves across the pixel grid.
+    pixels across the ring.  The radial footprint and a few samples of the pixel place such a
+    sliver by the pixel grid as it moves across it.
 
     Parameters:
         minor_axis_px: The half minor axis of the system's outermost ring, in render pixels.
