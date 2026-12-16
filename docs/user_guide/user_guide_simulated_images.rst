@@ -659,7 +659,18 @@ than the simulator draws them.
 
 .. code-block:: yaml
 
+   # The planet sits at the frame center with its pole on the ring pole.
+   bodies:
+     - name: SATURN
+       semi_a_px: 18.0
+       semi_b_px: 20.0
+       semi_c_px: 20.0
+       sub_observer_lat_deg: 50.0
+       rotation_z: 150.0
+       range_km: 1666650.0
    ring_system:
+     planet: SATURN
+     range_km: 1666650.0
      geometry: {opening_deg_obs: 50.0, node_deg: 30.0}
      features:
        - name: SHEET
@@ -704,10 +715,18 @@ halo leaves the navigator without an edge to fit, whether or not it is marked
 
 .. code-block:: yaml
 
+   bodies:
+     - name: SATURN
+       semi_a_px: 18.0
+       semi_b_px: 20.0
+       semi_c_px: 20.0
+       sub_observer_lat_deg: 18.0
+       rotation_z: 186.0
+       range_km: 1666650.0
    ring_system:
+     planet: SATURN
      # On a Cassini narrow-angle frame this range gives 10 km per pixel.
      range_km: 1666650.0
-     # The planet follows here, as in the planet example below.
      geometry: {opening_deg_obs: 18.0, node_deg: -6.0}
      features:
        - name: HALO
