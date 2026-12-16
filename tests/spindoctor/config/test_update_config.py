@@ -102,6 +102,18 @@ def test_a_mapping_type_given_as_a_list_is_refused() -> None:
         load_nav_config(overrides=overrides)
 
 
+def test_a_union_of_mappings_given_as_a_list_is_refused() -> None:
+    """A list over the source-image filter is refused, since both of its kinds are tables."""
+    block = {'kind': 'ISOTROPIC_GAUSSIAN', 'enabled': True, 'sigma_px': 1.0}
+    overrides = [
+        Layer({'instruments': {'sim': {'source_image_filter': []}}}, label='first'),
+        Layer({'instruments': {'sim': {'source_image_filter': block}}}, label='second'),
+    ]
+    expected = 'first: instruments.sim.source_image_filter: expected a mapping'
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        load_nav_config(overrides=overrides)
+
+
 def test_a_scalar_for_a_gain_table_that_allows_one_is_accepted() -> None:
     """A min_detectable_dn entry is one DN or a table by gain state, so a scalar parses."""
     nac: dict[str, object] = {'star_photometry': {'min_detectable_dn': {'FULL': 10.0}}}

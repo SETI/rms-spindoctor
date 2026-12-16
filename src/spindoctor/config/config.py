@@ -149,11 +149,16 @@ def _requires_mapping(node: Any) -> bool:
 
     Returns:
         True for a dataclass, a ``dict`` type, or a ``Mapping`` type, optionally with a
-        null, False for a union of several types, a sequence, a scalar, or ``None``.
+        null, or a union all of whose alternatives require a mapping.  False for a union with
+        a scalar or sequence alternative, a sequence, a scalar, or ``None``.
     """
     node = _bare_type(node)
+    origin = typing.get_origin(node)
+    if origin is typing.Union or origin is types.UnionType:
+        members = [arg for arg in typing.get_args(node) if arg is not type(None)]
+        return all(_requires_mapping(member) for member in members)
     is_dataclass = dataclasses.is_dataclass(node) and isinstance(node, type)
-    return is_dataclass or typing.get_origin(node) in _MAPPING_ORIGINS
+    return is_dataclass or origin in _MAPPING_ORIGINS
 
 
 def _replaced_sections(
