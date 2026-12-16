@@ -44,7 +44,7 @@ from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps, instrument_default_groups
 from spindoctor.sim.scene.truth_detector import QUANTIZATION_READERS, DetectorOverride
 
-__all__ = ['EIGHT_BIT_QUANTIZATIONS', 'check_scene_camera']
+__all__ = ['EIGHT_BIT_QUANTIZATIONS', 'check_distance_body', 'check_scene_camera']
 
 #: The quantization modes that downlink 8-bit words.  The lossless compressor's pair
 #: budget was measured on 12-bit frames only, so compression truncation refuses these.
@@ -125,7 +125,7 @@ def _check_surface_scale_keys(
                     at=f'detector.{key}',
                     reads=[f'detector.{key}', *reads],
                 )
-        _check_distance_body(scene, source=source)
+        check_distance_body(scene, source=source)
         return
     sun = scene.sun
     for key in ('distance_au', 'distance_body'):
@@ -139,7 +139,7 @@ def _check_surface_scale_keys(
             )
 
 
-def _check_distance_body(scene: Scene, *, source: str) -> None:
+def check_distance_body(scene: Scene, *, source: str) -> None:
     """Refuse a ``sun.distance_body`` whose heliocentric distance cannot be found.
 
     The distance comes from SPICE at the scene's ``time`` when oops has the body, and from

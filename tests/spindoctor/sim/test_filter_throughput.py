@@ -8,6 +8,8 @@ through any filter.  A scene without a filter keeps its catalog scale, and a
 filter the camera does not catalog is refused at validation and at render.
 """
 
+import sys
+import types
 from pathlib import Path
 from typing import Any
 
@@ -45,7 +47,7 @@ from spindoctor.sim.instruments.sun_distance import SunDistanceTableWarning, tab
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import validate_scene, validate_sim_params
 from spindoctor.support.time import utc_to_et
 
 _NAC_CLEAR = resolve_filter_throughput('coiss_nac', 'CL1+CL2')
@@ -526,6 +528,59 @@ def test_a_distance_body_that_spice_resolves_is_accepted(monkeypatch: pytest.Mon
     """A body that the table lacks passes when SPICE gives its distance at the scene's time."""
     monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: 5.0)
     validate_sim_params(_sun_scene({'distance_body': 'VULCAN'}, time='2008-01-01T00:00:00'))
+
+
+class _StubVector:
+    """A position vector whose norm is a fixed number of kilometers."""
+
+    def __init__(self, km: float) -> None:
+        self.vals = km
+
+    def norm(self) -> '_StubVector':
+        """The vector's norm."""
+        return self
+
+
+def _stub_oops(monkeypatch: pytest.MonkeyPatch, km: float) -> None:
+    """Install an oops whose every body is ``km`` kilometers from the Sun."""
+    event = types.SimpleNamespace(pos=_StubVector(km))
+    path = types.SimpleNamespace(event_at_time=lambda time_tdb: event)
+    path.wrt = lambda origin: path  # type: ignore[attr-defined]
+    path_class = types.SimpleNamespace(as_waypoint=lambda body: path)
+    stub = types.SimpleNamespace(path=types.SimpleNamespace(Path=path_class))
+    monkeypatch.setitem(sys.modules, 'oops', stub)
+
+
+@pytest.mark.parametrize('km', [0.0, float('nan'), -1.0])
+def test_a_spice_distance_that_is_not_positive_is_not_a_distance(
+    monkeypatch: pytest.MonkeyPatch, km: float
+) -> None:
+    """A zero, negative, or NaN distance from oops is treated as no distance."""
+    _stub_oops(monkeypatch, km)
+    assert sun_distance._spice_distance_au('SUN', 0.0) is None
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_the_sun_as_the_distance_body_is_refused_at_its_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The Sun is zero AU from itself, so a timed scene that selects it fails validation."""
+    _stub_oops(monkeypatch, 0.0)
+    with pytest.raises(SimSceneValidationError, match=r"sun.distance_body.*lacks a row for 'SUN'"):
+        validate_sim_params(_sun_scene({'distance_body': 'SUN'}, time='2008-01-01T00:00:00'))
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_a_cached_scene_is_checked_against_the_kernels_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A scene accepted while SPICE resolves its body is refused once SPICE does not."""
+    scene = _sun_scene({'distance_body': 'VULCAN'}, time='2008-01-01T00:00:00')
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: 5.0)
+    validate_scene(scene)
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: None)
+    with pytest.raises(SimSceneValidationError, match=r'sun.distance_body.*lacks a row'):
+        validate_scene(scene)
 
 
 @pytest.mark.usefixtures('sun_camera')
