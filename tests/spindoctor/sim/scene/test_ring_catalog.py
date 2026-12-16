@@ -12,7 +12,7 @@ import pytest
 from tests.packaged_sections import config_with_rings, packaged_rings, ring_catalog
 from tests.spindoctor.sim.scenes import render_ring_mapping, typed_ring_system
 
-from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.config.sections_rings import RingFeatureEntry, RingModeEntry
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.ring_catalog import (
@@ -687,6 +687,28 @@ def _occlusion_annulus_km(feature: dict[str, Any]) -> tuple[float, float]:
     config = scene_ring_occlusion_config(DEFAULT_CONFIG, system, km_per_pixel=1.0)
     radii = config.sky.titan.navigation.ring_occlusion_radii_km
     return radii[0], radii[1]
+
+
+def test_the_occlusion_configuration_keeps_the_override_files_of_its_source(
+    tmp_path: Path,
+) -> None:
+    """The scene's configuration reports the user override files applied to the original."""
+    first = tmp_path / 'first.yaml'
+    second = tmp_path / 'second.yaml'
+    first.write_text(
+        'navigation:\n  orchestrator:\n    ensemble:\n      min_confidence: 0.1\n', encoding='utf-8'
+    )
+    second.write_text(
+        'navigation:\n  orchestrator:\n    ensemble:\n      min_confidence: 0.1\n', encoding='utf-8'
+    )
+    source = Config()
+    source.update_config(first)
+    source.update_config(second)
+    system = typed_ring_system(
+        {'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6, 'features': []}
+    )
+    config = scene_ring_occlusion_config(source, system, km_per_pixel=1.0)
+    assert config.override_paths == (str(first), str(second))
 
 
 def test_a_circular_outward_ramp_hides_titan_across_its_width() -> None:
