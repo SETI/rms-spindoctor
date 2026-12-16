@@ -926,7 +926,11 @@ class InstrumentEntry:
                 raise RuleError(
                     f'a detector without a reference Sun distance states {key}',
                     at='detector',
-                    reads=(('filters', 'reference_sun_distance_au'), _MODEL_PATH),
+                    reads=(
+                        ('detector', key),
+                        ('filters', 'reference_sun_distance_au'),
+                        _MODEL_PATH,
+                    ),
                 )
 
     def _check_filter_psf(self) -> None:

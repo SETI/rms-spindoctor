@@ -46,11 +46,11 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.sim.render.bodies.photometry import effective_normal_albedo
-from spindoctor.sim.render.bodies.render import (
+from spindoctor.sim.render.bodies.photometry import (
     DiscMeanNotReproducibleError,
-    ellipsoid_body_disc_mean,
+    effective_normal_albedo,
 )
+from spindoctor.sim.render.bodies.render import ellipsoid_body_disc_mean
 from spindoctor.sim.render.radiance.compose import place_scene_body
 from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.settings import resolve_render_settings
@@ -168,12 +168,6 @@ _ELLIPSOID_REASON = 'An ellipsoid body does not use this key.'
 _NAME_PATHS = ('name', 'nav_override.name')
 
 
-#: The farthest, in pixels of the grid a body is shaded on, that the drawing behind a
-#: displayed normal albedo may reach.  A larger body leaves the value out, since the drawing
-#: would hold the panel for more than a fraction of a second on every change of phase.
-_NORMAL_ALBEDO_MAX_WORKING_REACH_PX = 256.0
-
-
 def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
     """The normal albedo the render uses for a body, from the scene's Sun on the body.
 
@@ -187,8 +181,8 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
     Returns:
         The body's own normal albedo, or the value the render derives from the albedo table
         for the scene's phase and the body's disc, or None when the render derives it from
-        a drawing that the editor cannot reproduce (a mesh body, a small body, a body whose
-        canvas follows its position, or a drawing too large to take in a panel refresh).
+        a drawing that the editor cannot reproduce (a mesh body, a small body, a body with limb
+        relief, or a body whose canvas follows its position).
     """
     grid = resolve_render_settings(scene, preview=False).grid
     pointing = scene_pointing(scene, grid)
@@ -203,7 +197,7 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
             grid=grid,
             shift_v=pointing.shift_v,
             shift_u=pointing.shift_u,
-            max_working_reach_px=_NORMAL_ALBEDO_MAX_WORKING_REACH_PX,
+            interactive=True,
         )
 
     try:

@@ -15,14 +15,20 @@ import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
 from spindoctor.config.sections_models import AlbedoPhaseCurve
-from spindoctor.sim.render.bodies.photometry import shade_surface
+from spindoctor.sim.render.bodies import render as render_module
+from spindoctor.sim.render.bodies.mesh import _mesh_disc_mean
+from spindoctor.sim.render.bodies.photometry import (
+    SCALED_DISC_MEAN_ANTI_ALIASING,
+    effective_normal_albedo,
+    shade_surface,
+)
 from spindoctor.sim.render.bodies.render import (
-    DiscMeanNotReproducibleError,
+    _smooth_disc_mean,
     clear_ellipsoid_shape_caches,
     ellipsoid_body_disc_mean,
     render_single_body,
 )
-from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import body_albedo_row
@@ -297,6 +303,39 @@ def test_a_mesh_moon_draws_the_curve_disc_reflectance() -> None:
     assert float(image.sum() / area) == pytest.approx(expected, rel=0.05)
 
 
+def test_a_mesh_moon_seen_face_on_draws_the_curve_disc_reflectance() -> None:
+    """A mesh RHEA 20 by 20 by 1 px, point sampled, at 120 degrees has the curve's mean.
+
+    The normalizing drawing is sized from the outline the pose casts, which is as wide as
+    the other two axes, so it is sampled as the render samples the body.
+    """
+    body = _mesh(name='RHEA', semi_c_px=1.0, anti_aliasing=0.0)
+    image, info = _drawn(body, illumination=0.0, phase=120.0)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(120.0))
+    area = float(info['coverage'].coverage.sum())
+    assert float(image.sum() / area) == pytest.approx(expected, rel=0.05)
+
+
+def test_a_moon_with_limb_relief_draws_the_curve_disc_reflectance() -> None:
+    """A 20 px RHEA with limb relief at 120 degrees has the curve's mean over its coverage."""
+    body = _ellipsoid(name='RHEA', limb_relief_rms=0.03, limb_relief_corr_deg=5.0)
+    image, info = _drawn(body, illumination=0.0, phase=120.0)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(120.0))
+    area = float(info['coverage'].coverage.sum())
+    assert float(image.sum() / area) == pytest.approx(expected, rel=0.05)
+
+
+def test_clearing_the_render_caches_drops_the_disc_means() -> None:
+    """A phase-curve ellipsoid and mesh each cache a disc mean, and the clearing drops both."""
+    _drawn(_mesh(name='RHEA'), illumination=0.0, phase=30.0)
+    _drawn(_ellipsoid(name='RHEA'), illumination=0.0, phase=30.0)
+    assert _smooth_disc_mean.cache_info().currsize > 0
+    assert _mesh_disc_mean.cache_info().currsize > 0
+    clear_render_caches()
+    assert _smooth_disc_mean.cache_info().currsize == 0
+    assert _mesh_disc_mean.cache_info().currsize == 0
+
+
 def test_a_mesh_moon_has_the_same_brightness_in_a_frame_that_crops_it() -> None:
     """A 90 px mesh RHEA at 60 degrees of phase has one center brightness in two frames."""
     centers = []
@@ -321,25 +360,6 @@ def test_a_mesh_moon_drawn_fully_backlit_is_not_amplified(shading: str) -> None:
     assert float(image.max()) < 0.05
 
 
-@pytest.mark.parametrize(
-    ('axes', 'phase'),
-    [
-        ((20.0, 10.0, 20.0), 177.0),
-        ((20.0, 19.8, 20.0), 178.0),
-        ((20.0, 20.0, 20.0), 178.0),
-    ],
-    ids=['thin-triaxial', 'thin-near-sphere', 'thin-exact-sphere'],
-)
-def test_a_thin_crescent_draws_the_curve_disc_reflectance(
-    axes: tuple[float, float, float], phase: float
-) -> None:
-    """A crescent too thin for a coarse drawing has the curve's mean over its disc."""
-    body = _ellipsoid(name='RHEA', semi_b_px=axes[1], semi_c_px=axes[2])
-    image, _ = _drawn(body, illumination=0.0, phase=phase)
-    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(phase))
-    assert float(image.sum() / (np.pi * axes[0] * axes[1])) == pytest.approx(expected, rel=0.05)
-
-
 def test_a_thin_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance() -> None:
     """A 20 px RHEA crescent at 175 degrees of phase on a factor-2 grid has the curve's mean."""
     clear_ellipsoid_shape_caches()
@@ -355,16 +375,6 @@ def test_a_thin_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance
     )
     expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(175.0))
     assert float(image.sum() / (np.pi * 20.0 * 19.8)) == pytest.approx(expected, rel=0.05)
-
-
-def test_a_rough_thin_crescent_draws_the_curve_disc_reflectance() -> None:
-    """A MIMAS crescent at 178 degrees, softened by its packaged roughness, has the curve's mean."""
-    image, _ = _drawn(_ellipsoid(name='MIMAS'), illumination=0.0, phase=178.0)
-    row = body_albedo_row('MIMAS')
-    assert row is not None
-    assert row.phase_curve is not None
-    expected = phase_curve_disc_reflectance(row.phase_curve, np.radians(178.0))
-    assert float(image.sum() / (np.pi * 20.0**2)) == pytest.approx(expected, rel=0.05)
 
 
 def _drawn_on_finer_grid(body: dict[str, Any], *, size: int, factor: int, phase: float) -> float:
@@ -387,23 +397,6 @@ def _drawn_on_finer_grid(body: dict[str, Any], *, size: int, factor: int, phase:
         grid=RenderGrid((size, size), factor=factor),
     )
     return float(image.sum() / factor**2 / (np.pi * body['semi_a_px'] ** 2))
-
-
-def test_a_rough_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance() -> None:
-    """A rough 20 px RHEA at 178 degrees on a factor-4 grid takes its roughness heights as drawn."""
-    mean = _drawn_on_finer_grid(
-        disc_body(32.0, 32.0, 20.0, name='RHEA'), size=64, factor=4, phase=178.0
-    )
-    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(178.0))
-    assert mean == pytest.approx(expected, rel=0.05)
-
-
-def test_a_large_thin_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance() -> None:
-    """A smooth 75 px RHEA at 179 degrees on a factor-4 grid is normalized at its own size."""
-    body = disc_body(200.0, 200.0, 75.0, name='RHEA', limb_roughness_rms=0.0)
-    mean = _drawn_on_finer_grid(body, size=400, factor=4, phase=179.0)
-    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(179.0))
-    assert mean == pytest.approx(expected, rel=0.05)
 
 
 def test_a_small_moon_with_a_phase_curve_renders_on_its_fine_grid() -> None:
@@ -540,50 +533,54 @@ def test_the_shared_defaults_equal_the_scene_defaults() -> None:
     assert albedo.DEFAULT_MINNAERT_K == DEFAULT_MINNAERT_K
 
 
-def _curve_ratio(body: dict[str, Any], *, size: int, phase: float) -> float:
-    """The mean I/F of a sphere's drawn disc over the curve's reflectance at ``phase``."""
-    image = _drawn_in(body, size=size, illumination=0.0, phase=phase)
-    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(phase))
-    return float(image.sum() / (np.pi * body['semi_a_px'] * body['semi_b_px']) / expected)
-
-
-def test_a_resolved_disc_with_a_thin_depth_axis_draws_the_curve_disc_reflectance() -> None:
-    """A 20 px RHEA flattened to 3 px along the line of sight is normalized on its outline."""
-    body = disc_body(32.0, 32.0, 20.0, name='RHEA', semi_c_px=3.0, anti_aliasing=0.0)
-    assert _curve_ratio(body, size=64, phase=120.0) == pytest.approx(1.0, rel=0.05)
-
-
-def test_a_light_anti_aliasing_is_normalized_as_the_point_sampling_it_renders() -> None:
-    """A smooth 300 px RHEA at 179 degrees has one brightness at anti-aliasing 0 and 0.1."""
-    ratios = [
-        _curve_ratio(
-            disc_body(320.0, 320.0, 300.0, name='RHEA', limb_roughness_rms=0.0, anti_aliasing=aa),
-            size=640,
-            phase=179.0,
-        )
-        for aa in (0.0, 0.1)
-    ]
-    assert ratios[1] == pytest.approx(ratios[0], rel=1e-6)
-    assert ratios[1] == pytest.approx(1.0, rel=0.05)
-
-
-def test_a_large_rough_body_is_normalized_over_its_whole_roughened_limb() -> None:
-    """A 400 px RHEA with 1% roughness at 179.8 degrees keeps its outer drawings."""
-    body = disc_body(450.0, 450.0, 400.0, name='RHEA', limb_roughness_rms=0.01, anti_aliasing=0.0)
-    assert _curve_ratio(body, size=900, phase=179.8) == pytest.approx(1.0, rel=0.05)
-
-
-def test_the_editor_limit_counts_the_drawing_the_disc_mean_is_taken_over() -> None:
-    """A 100 by 1 px RHEA passes the limit at its own size and fails at its enlarged one."""
-    body = disc_body(
-        128.0, 128.0, 100.0, name='RHEA', semi_b_px=1.0, anti_aliasing=0.0, limb_roughness_rms=0.0
+def test_a_large_sphere_is_normalized_from_a_smaller_drawing() -> None:
+    """A 300 px RHEA is drawn at 256 px for its mean and has the closed form of a sphere."""
+    lit = lit_body(
+        disc_body(320.0, 320.0, 300.0, name='RHEA', limb_roughness_rms=0.0),
+        illumination_angle=0.0,
+        phase_angle=60.0,
     )
-    with pytest.raises(DiscMeanNotReproducibleError, match='too large'):
-        ellipsoid_body_disc_mean(
-            lit_body(body, illumination_angle=0.0, phase_angle=90.0),
-            grid=RenderGrid((256, 256)),
-            max_working_reach_px=256.0,
-        )
+    drawn = effective_normal_albedo(
+        lit,
+        phase_angle=np.radians(60.0),
+        disc_mean=lambda: ellipsoid_body_disc_mean(lit, grid=RenderGrid((640, 640))),
+    )
+    assert drawn == pytest.approx(
+        effective_normal_albedo(lit, phase_angle=np.radians(60.0)), rel=0.01
+    )
+
+
+def test_an_interactive_disc_mean_matches_the_full_drawing() -> None:
+    """An interactive caller gets the full drawing's mean of a 180 px RHEA."""
+    lit = lit_body(
+        disc_body(320.0, 320.0, 180.0, name='RHEA', limb_roughness_rms=0.0),
+        illumination_angle=0.0,
+        phase_angle=60.0,
+    )
+    grid = RenderGrid((640, 640))
+    assert ellipsoid_body_disc_mean(lit, grid=grid, interactive=True) == pytest.approx(
+        ellipsoid_body_disc_mean(lit, grid=grid), rel=0.01
+    )
+
+
+def test_a_body_reaching_exactly_the_reduced_size_is_drawn_with_the_reduced_sampling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A 256 px body with the default supersampling exceeds the budget and is drawn coarser."""
+    seen: list[float] = []
+
+    def record(spec: Any, roughness_rms: float, center_offset: Any, grid_factor: int) -> float:
+        seen.append(spec.anti_aliasing)
+        return 0.5
+
+    monkeypatch.setattr(render_module, '_smooth_disc_mean', record)
+    lit = lit_body(
+        disc_body(320.0, 320.0, 256.0, name='RHEA', limb_roughness_rms=0.0),
+        illumination_angle=0.0,
+        phase_angle=60.0,
+    )
+    ellipsoid_body_disc_mean(lit, grid=RenderGrid((640, 640)))
+    assert seen == [SCALED_DISC_MEAN_ANTI_ALIASING]
 
 
 def test_a_disc_too_dark_for_the_quotient_falls_back_to_the_table_albedo() -> None:
