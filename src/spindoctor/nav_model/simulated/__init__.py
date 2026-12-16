@@ -15,8 +15,6 @@ Modules:
         The body model's limb and terminator arcs.
     ``rings``
         ``NavModelRingsSimulated``, one model per navigable ring feature.
-    ``titan``
-        ``NavModelTitanSimulated``, the haze-envelope model.
     ``predicted_body``
         The predicted body image and silhouette the body and haze models draw.
     ``predicted_ring``

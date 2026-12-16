@@ -15,10 +15,14 @@ emits either a :data:`~spindoctor.feature.feature_type.NavFeatureType.RING_EDGE`
 compress" path) when individual edges fall below the resolvability threshold.
 
 The orchestrator constructs one model instance per planet whose ring system overlaps the
-extfov. A simulated-image sibling
+extfov. It reads its catalog through ``obs.ring_catalog``, which returns the configured catalog
+of a real frame. A simulated frame that holds a ring plane in oops, for a planet that the
+configuration has a ring catalog for, returns the catalog of the scene's navigable features
+in km, with the configured catalog's tuning numbers, so the production model navigates it. A simulated-image sibling
 (:class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated`) renders rings
-from operator-supplied parameters instead of the catalog; both classes share annotation
-helpers on :class:`~spindoctor.nav_model.nav_model_rings_base.NavModelRingsBase`.
+from operator-supplied parameters for a ring system that the production model does not navigate. Both
+classes share annotation helpers on
+:class:`~spindoctor.nav_model.nav_model_rings_base.NavModelRingsBase`.
 
 Theory
 ======

@@ -32,12 +32,20 @@ it has to check what kind of observation it was given. The body model does: it a
 any observation that holds bodies in oops, the body registry of the OOPS geometry library.
 A real camera does, and so does a simulated frame whose ellipsoid bodies the observation registered there. A
 simulated frame therefore gets the production body model for its ellipsoids and the
-simulated one for its meshes.
+simulated one for its meshes. The haze model applies on the same condition, so a simulated
+Titan is navigated by the production haze model.
+
+The ring model applies to any observation that holds a ring plane in oops
+(``obs.has_oops_rings``), which a real frame does. A simulated frame does when its scene
+registered a ring plane in oops, because its ring system states its planet and its range and
+is not edge-on, and the configuration has a ring catalog for that planet. A simulated frame
+whose ``has_oops_rings`` is false, whether because its scene registered no ring plane or
+because the configuration has no catalog for its planet, is navigated by the simulated
+ring model. A feature with an ``edge_wave`` is predicted as its sharp edge.
 
 Every concrete subclass sets ``inputs`` in its own class body; if it doesn't, defining
-the class raises ``TypeError``. One of the simulated models subclasses a real one
-(:class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated`). Without this
-rule, one that left ``inputs`` out would quietly inherit its parent's ``'spice'``.
+the class raises ``TypeError``. Without this rule, a subclass that left ``inputs`` out
+would quietly inherit its parent's ``'spice'``.
 The production star model overrides the rule too: it applies to any observation that
 names a star catalog (``obs.star_catalog_names``), which a real frame does by its
 configuration and a simulated frame does when its scene has stars.
@@ -64,14 +72,13 @@ Registered concrete models, grouped by feature family:
   :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
   (simulated-image GUI variant). Titan is a body too, but its surface is hidden by haze, so
   :class:`~spindoctor.nav_model.nav_model_titan.NavModelTitan` emits a haze-envelope feature
-  instead of shape features, and
-  :class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated` is its
-  simulated-image sibling.
+  instead of shape features. A simulated Titan is navigated by the same model.
 - **Rings** (:doc:`dev_guide_navigation_models_rings`) —
   :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings` (catalog-driven; one instance per
-  planet whose ring system is configured and visible) and
+  planet whose ring system is configured and visible, on a simulated frame too when its scene
+  states the planet and the range) and
   :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated`
-  (simulated-image GUI variant).
+  (simulated-image variant for a ring system that the production model does not navigate).
 
 Shared annotation helpers live on
 :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase` (body silhouette

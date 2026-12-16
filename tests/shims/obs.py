@@ -132,6 +132,7 @@ class OopsSeam:
     """
 
     closest_planet: str | None
+    is_simulated: bool = False
 
     has_oops_bodies: bool = True
 
@@ -142,6 +143,19 @@ class OopsSeam:
     def oops_surface_key(self, body_name: str) -> str:
         """The body's name, as for a real frame."""
         return body_name
+
+    def oops_radius_km(self, body_name: str) -> float:
+        """The registered radius of the body in oops, as for a real frame."""
+        return ObsSnapshotInst.oops_radius_km(cast(Any, self), body_name)
+
+    @property
+    def has_oops_rings(self) -> bool:
+        """True, as for a real frame."""
+        return True
+
+    def ring_catalog(self, planet: str, configured: Mapping[str, Any]) -> Any:
+        """The configured catalog of the planet, as for a real frame."""
+        return configured.get(planet.upper())
 
     def oops_ring_key(self, planet: str) -> str | None:
         """The planet's ring plane name, as for a real frame."""
@@ -164,6 +178,10 @@ class OopsSeam:
     def body_range_km(self, body_name: str, oops_range_km: float) -> float:
         """The oops range, as for a real frame."""
         return oops_range_km
+
+    def unregistered_bodies(self) -> list[Any]:
+        """No bodies, as for a real frame."""
+        return []
 
     def nearer_unregistered_bodies(self, subject_range_km: float) -> list[Any]:
         """No bodies, as for a real frame."""

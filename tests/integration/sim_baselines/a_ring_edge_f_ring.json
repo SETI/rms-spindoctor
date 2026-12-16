@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8447275563868546,
+  "confidence": 0.84,
   "confidence_rank": "medium",
-  "offset_du_px": -12.479603475445986,
-  "offset_dv_px": 27.969543186694896,
+  "offset_du_px": -12.233590324919001,
+  "offset_dv_px": 27.038168969466177,
   "scene_name": "a_ring_edge_f_ring",
   "status": "success"
 }

@@ -27,6 +27,7 @@ import dataclasses
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, TypeVar, cast, get_args, get_type_hints
 
+from spindoctor.config import Config
 from spindoctor.sim.instruments.schema import canonical_filter_elements
 from spindoctor.sim.scene.declare import Boundary, declaration_of, typed_blocks
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
@@ -218,7 +219,7 @@ def _assert_boundary_classification_complete() -> None:
 _assert_boundary_classification_complete()
 
 
-def build_nav_params(scene: Scene) -> NavigatorScene:
+def build_nav_params(scene: Scene, *, config: Config | None = None) -> NavigatorScene:
     """Build the navigator view of a scene.
 
     This is the information boundary (the independence guarantee of the
@@ -246,6 +247,8 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
 
     Parameters:
         scene: The typed scene (the renderer's input).
+        config: The configuration whose body-shape table gives an omitted range.
+            The default configuration when None.
 
     Returns:
         The navigator view exposed as ``obs.nav_params``.
@@ -281,10 +284,12 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
         gain_state=gain_state,
         filter=filter_name,
     )
-    return _with_shifted_ranges(view, scene.bodies or ())
+    return _with_shifted_ranges(view, scene.bodies or (), config)
 
 
-def _with_shifted_ranges(view: NavigatorScene, bodies: Sequence[Body]) -> NavigatorScene:
+def _with_shifted_ranges(
+    view: NavigatorScene, bodies: Sequence[Body], config: Config | None
+) -> NavigatorScene:
     """The view, with each shifted body's range stated when it leaves its range out.
 
     A body without a range sits where its position in the full ``bodies`` list puts it.
@@ -294,6 +299,8 @@ def _with_shifted_ranges(view: NavigatorScene, bodies: Sequence[Body]) -> Naviga
     Parameters:
         view: The navigator view, with each withheld body left out.
         bodies: The typed bodies, in scene order.
+        config: The configuration whose body-shape table gives a range.
+            The default configuration when None.
 
     Returns:
         ``view``, or a copy with the ranges of the shifted bodies stated.
@@ -310,7 +317,7 @@ def _with_shifted_ranges(view: NavigatorScene, bodies: Sequence[Body]) -> Naviga
     for position, index in shifted:
         listed[position] = dataclasses.replace(
             listed[position],
-            range_km=body_range_km(view, position, view.readout(), order=index),
+            range_km=body_range_km(view, position, view.readout(), config, order=index),
         )
     return dataclasses.replace(view, bodies=tuple(listed))
 

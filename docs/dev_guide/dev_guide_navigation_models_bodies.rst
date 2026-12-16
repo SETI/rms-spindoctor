@@ -18,8 +18,8 @@ Registered concrete subclasses:
 - :class:`~spindoctor.nav_model.nav_model_titan.NavModelTitan` — Titan is a body, but its opaque
   haze hides the surface, so it emits a haze-envelope
   :data:`~spindoctor.feature.feature_type.NavFeatureType.TITAN_LIMB` feature instead of shape
-  features. Documented at :doc:`dev_guide_navigation_models_titan`; its simulated-image sibling
-  is :class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated`.
+  features. Documented at :doc:`dev_guide_navigation_models_titan`. A simulated Titan is navigated by
+  the same model.
 
 Per-body shape, albedo, and SPK-residual quantities consumed by the covariance and emission
 gates live in :mod:`spindoctor.nav_model.body_shape`. The runtime lookup
@@ -34,4 +34,3 @@ gates live in :mod:`spindoctor.nav_model.body_shape`. The runtime lookup
    dev_guide_navigation_models_body
    dev_guide_navigation_models_body_simulated
    dev_guide_navigation_models_titan
-   dev_guide_navigation_models_titan_simulated

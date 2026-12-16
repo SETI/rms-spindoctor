@@ -49,6 +49,7 @@ def _find_stars_in_one_catalog(
     catalog_mag_min: float,
     catalog_mag_max: float,
     radec_movement: tuple[float, float] | None,
+    position_only: bool = False,
 ) -> list[MutableStar]:
     """Pull stars from a single catalog inside the (ra, dec, mag) box.
 
@@ -80,6 +81,8 @@ def _find_stars_in_one_catalog(
             the per-exposure pointing motion in radians; passed through
             to the FOV projection so smear-affected stars near the edge
             are correctly culled.
+        position_only: True when the caller needs only where each star lies, so that no
+            star is dropped for a PSF window that spills off the extfov.
 
     Returns:
         List of mutable star records with all derived fields set.
@@ -207,7 +210,9 @@ def _find_stars_in_one_catalog(
         fixed.append(star)
         # A YBSC or Tycho-2 star outside the camera's range is never drawn, so it is a
         # reference only, and a reference needs only its position.
-        reference_only.append(catalog_name in REFERENCE_CATALOGS and not in_range)
+        reference_only.append(
+            position_only or (catalog_name in REFERENCE_CATALOGS and not in_range)
+        )
 
     return _project_stars_to_fov(
         obs=obs,
@@ -365,6 +370,7 @@ def stars_in_extfov(
     mag_max: float,
     catalog_window: tuple[float, float] | None = None,
     radec_movement: tuple[float, float] | None = None,
+    position_only: bool = False,
 ) -> list[MutableStar]:
     """Return all stars from one catalog that lie inside the extfov.
 
@@ -388,6 +394,9 @@ def stars_in_extfov(
             default it is the camera magnitude window widened at both ends by
             :func:`catalog_query_margin`.
         radec_movement: Optional half-exposure ``(dra, ddec)`` shift.
+        position_only: True for a caller that needs only where each star lies, such as a
+            mask of the stars.  A star is then kept whatever its PSF window does at the
+            frame's edge.
 
     Returns:
         Stars inside the extfov.  Each star fits its PSF window inside the extfov, except
@@ -412,4 +421,5 @@ def stars_in_extfov(
         catalog_mag_min=catalog_mag_min,
         catalog_mag_max=catalog_mag_max,
         radec_movement=radec_movement,
+        position_only=position_only,
     )

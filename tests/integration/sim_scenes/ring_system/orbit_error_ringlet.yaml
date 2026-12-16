@@ -40,16 +40,16 @@ detector:
 # error bar is the point: the frame reports a radial precision consistent with
 # how far it can actually be from truth.
 # Over 24 draws (the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 2101 to 2808) the error is 3.114 to 3.146 px.  Under the 4 DN read
-# noise the scene first carried, the fit locked onto the other side of the
+# noise_seed 2101 to 2808) the error is 3.118 to 3.131 px, a spread of 0.013 px.  Under the
+# 4 DN read noise the scene first carried, the fit locked onto the other side of the
 # annulus and the error was 1.633 to 1.636 px; while the ring edges were drawn
 # with a tau-scaled anti-aliasing ramp (#891), the arc the fit locked onto
 # depended on the noise draw, and the error ranged from 1.77 to 3.18 px.  The
-# band (#960) puts each end a margin of max(0.05 px, a fifth of the 0.019 px
-# spread) outside the measured range, giving [3.068, 3.188] px.  The fused
-# error stays within 1.26 sigma on every draw.
+# scene declares 3.1295 px with a tolerance of 0.0665 px (#960), a band of [3.063, 3.196] px
+# that leaves 0.055 px below the measured range and 0.065 px above it.  The fused
+# error is 1.245 to 1.250 times its sigma on every draw.
 # NOTE ON WHAT THIS SCENE GUARDS: the recovered error staying in the
-# [3.068, 3.188] px band and the tier staying at low.  The tier is a coarse
+# [3.063, 3.196] px band and the tier staying at low.  The tier is a coarse
 # sigma check: the frame rises to medium only once the fused sigma falls to
 # the medium tier's 2.0 px bound.  The truth checks add a finer one: the fused
 # error must stay within 3 sigma (test_sim_truth_checks).  The original

@@ -133,7 +133,7 @@ INSTRUMENT_FOR: dict[tuple[str, str | None, str], str] = realism_cohort_instrume
 _STAR_MODELS = ['stars']
 _BODY_MODELS = ['body:*', 'body_sim:*']
 _RING_MODELS = ['rings:*', 'rings_sim:*']
-_TITAN_MODELS = ['titan:*', 'titan_sim:*']
+_TITAN_MODELS = ['titan:*']
 MODELS_FOR_CLASS: dict[str, list[str]] = {
     'star_dominated': _STAR_MODELS,
     'stars_plus_body': _STAR_MODELS,

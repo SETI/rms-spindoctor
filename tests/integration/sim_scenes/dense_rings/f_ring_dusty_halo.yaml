@@ -17,9 +17,10 @@ exposure_sec: 0.22
 # second is used) share a Sun elevation: incidence 63.3 deg, so the Sun stands 26.7 deg
 # above the ring plane, the phase is 154.2 and 157.9 deg (156 deg here), and the observer
 # stands 51.4 and 47.7 deg below the plane (49.5 deg here, mu 0.76), the unlit face.  Their
-# radial resolution is 2.81 and 2.47 km/px (2.6 here), which at mu 0.76 is 1.977 sky km/px,
-# so a_px of this file is the radius in km over 1.977.  The core runs across the frame with
-# the nominal core radius, 140,220 km, 270 px from the top edge before the planted offset:
+# radial resolution is 2.81 and 2.47 km/px (2.6 here), which at mu 0.76 is 1.977 sky km/px.
+# That is the frame's projected scale.  The orbit and the widths of this file are in km.  The
+# core runs across the frame at the file's orbit radius, 140,209.6624 km, about 270 px from
+# the top edge before the planted offset:
 # 700 km of the outer side and 1,960 km of the inner side are in view, which holds the
 # envelope's 0.1 percent level (about 1,500 km inside, 700 km outside).  The numbers below
 # are measured on those two frames: each was split into eight longitude chunks whose median
@@ -73,36 +74,39 @@ exposure_sec: 0.22
 #
 # Planted offset, and the camera's twist, are those of a_ring_edge_f_ring.
 #
-# Measured outcome (2026-12-11): conflicted on every draw, with the reason
-# conflicted_techniques and a fused confidence of 0.1995.  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
-# draws.  The two star techniques agree and 13 of the 14 stars are matched on every draw:
-# StarFieldFromCatalogNav lands 0.010 to 0.025 px from the planted offset at confidence 0.95,
-# and StarUniqueMatchNav lands 0.051 to 0.088 px at confidence 0.80.  RingEdgeNav answers
-# 16.6 to 29.4 px from the planted offset at confidence 0.750 to 0.751, not flagged spurious,
-# and the ensemble excludes it from the consensus.  The fit has no edge to take on the
-# strands or the envelope, which the catalog does not hold, so it locks onto the core alone,
-# a ringlet that only fixes the offset across the ring, and the reading along the ring is not
-# constrained by the frame (on the committed draw the 25 px lie along the ring).  RingAnnulusNav
-# and StarRefineNav are flagged spurious on every draw (15.4 to 18.4 and 30.3 px off).  The
-# conflict is therefore the navigator's own: a confident ring answer that the stars
-# contradict.  The fused offset takes the star answer, 0.0097 to 0.0251 px (0.032 to 0.086 sigma) from the planted
-# offset, but the status stays conflicted.
+# Saturn is the ring system's planet, at the ring center and 21,407 px in equatorial radius.
+# The camera is 469,233 km from its center, the distance at which the radial scale at the
+# frame center is 2.6 km/px.  The ring center is at row 47,211, below the frame.  Saturn's limb
+# lies far outside it.  Saturn's shadow, cast at the Sun's 26.7 deg elevation, ends about
+# 120,000 km from its center, short of the core at 140,209.6624 km.  No shadow falls in the frame.
 #
-# expected band: the status and tier are pinned, because the outcome is the same on all 24
-# draws.  A conflicted result carries no known-error check (the schema allows that check on a
-# success only), so the spreads above stand as the record.  Each end of the fused-error band
-# would sit max(0.05 px, a fifth of the spread) outside the measured range, 0.0154 px wide:
-# 0 to 0.075 px.
+# Measured outcome: success at high tier on every draw (confidence 0.95).  The technique
+# results are the three star techniques.  StarFieldFromCatalogNav lands 0.007 to 0.019 px
+# from the planted offset, StarUniqueMatchNav 0.050 to 0.087 px, and StarRefineNav 0.122 to
+# 0.163 px.  The fused answer lands 0.007 to 0.019 px off at 0.02 to 0.06 times the reported
+# sigma.  The measurement covers the committed seed, random_seed 101, 202, ..., 1515, and
+# noise_seed 2101 to 2808: 24 distinct draws.  The tolerance is the largest error plus
+# max(0.05 px, a fifth of that error): 0.069 px.
 expected:
-  status: conflicted
-  confidence_tier: conflicted
-  status_reason: conflicted_techniques
+  status: success
+  confidence_tier: high
+  techniques:
+    fused:
+      tolerance: {error_px: 0.011, worst_px: 0.019, spread_px: 0.012, margin_px: 0.05}
 detector:
   filter: CL1+CL2
 artifacts:
   instrument_defaults: true
-bodies: []
+bodies:
+- name: SATURN
+  center_v: 47210.805
+  center_u: 512.0
+  semi_a_px: 19309.526
+  semi_b_px: 21406.565
+  semi_c_px: 21406.565
+  sub_observer_lat_deg: -49.5
+  rotation_z: 180.0
+  range_km: 469233.0
 stars:
   - {name: S01, v: 730.04, u: 913.92, vmag: 7.68}
   - {name: S02, v: 917.91, u: 741.23, vmag: 7.89}
@@ -122,18 +126,58 @@ sun:
   illumination_angle: 158.24846
   phase_angle: 156.0
 ring_system:
+  planet: SATURN
+  range_km: 469233.0
   geometry:
-    center_v: 54173.14
+    center_v: 47210.805
     center_u: 512.0
     opening_deg_obs: -49.5
     node_deg: 0.0
   features:
-    - {name: F_RING_CORE, kind: ringlet, tau: 0.3308, width_px: 6.474, albedo: 0.9, phase_g: 0.35, navigable: true, orbit: {a_px: 70920.416}}
-    - {kind: envelope, tau: 0.00886, fwhm_px: 12.645, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 70875.096}}
-    - {kind: envelope, tau: 0.00747, fwhm_px: 6.677, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 70963.612}}
-    - {kind: envelope, tau: 0.01075, fwhm_px: 59.584, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 70936.956}}
-    - {kind: envelope, tau: 0.00382, fwhm_px: 182.089, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 70832.609}}
-    - {kind: envelope, tau: 0.00051, fwhm_px: 687.892, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 70662.305}}
+  - name: F_RING_CORE
+    kind: ringlet
+    tau: 0.3308
+    width_km: 12.7991
+    albedo: 0.9
+    phase_g: 0.35
+    navigable: true
+    orbit:
+      a_km: 140209.6624
+  - kind: envelope
+    tau: 0.00886
+    fwhm_km: 24.9992
+    albedo: 0.9
+    phase_g: 0.6
+    orbit:
+      a_km: 140120.0648
+  - kind: envelope
+    tau: 0.00747
+    fwhm_km: 13.2004
+    albedo: 0.9
+    phase_g: 0.6
+    orbit:
+      a_km: 140295.0609
+  - kind: envelope
+    tau: 0.01075
+    fwhm_km: 117.7976
+    albedo: 0.9
+    phase_g: 0.6
+    orbit:
+      a_km: 140242.362
+  - kind: envelope
+    tau: 0.00382
+    fwhm_km: 359.99
+    albedo: 0.9
+    phase_g: 0.6
+    orbit:
+      a_km: 140036.068
+  - kind: envelope
+    tau: 0.00051
+    fwhm_km: 1359.9625
+    albedo: 0.9
+    phase_g: 0.6
+    orbit:
+      a_km: 139699.377
 offset_v: 27.63
 offset_u: -12.41
 offset_rotation_deg: 0.0115
