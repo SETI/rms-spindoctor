@@ -3,9 +3,13 @@
 Each body's drawing is cached at the reference center until the cache is cleared.
 """
 
+from dataclasses import replace
+
 import numpy as np
+from tests.spindoctor.sim.scenes import lit_body
 
 from spindoctor.sim.render.bodies import mesh as body_mesh
+from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.body_view import BodyView
@@ -44,6 +48,30 @@ def test_clear_mesh_shape_caches_empties_the_shape_cache() -> None:
     assert body_mesh._render_mesh_shape_cached.cache_info().currsize > 0
     body_mesh.clear_mesh_shape_caches()
     assert body_mesh._render_mesh_shape_cached.cache_info().currsize == 0
+
+
+def test_a_thin_mesh_seen_in_perspective_is_drawn_on_its_fine_grid() -> None:
+    """A needle-shaped mesh whose bounding sphere reaches the camera is drawn on its fine grid."""
+    img = np.zeros((32, 32))
+    body = replace(
+        lit_body(
+            {
+                'name': 'needle',
+                'shape_model': 'polyhedral_mesh',
+                'center_v': 16.0,
+                'center_u': 16.0,
+                'semi_a_px': 0.05,
+                'semi_b_px': 6.0,
+                'semi_c_px': 0.05,
+                'mesh_lumpiness': 0.0,
+            }
+        ),
+        view=BodyView(5.0),
+    )
+    mask, _ = body_render.render_single_body(
+        img, body, 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
+    )
+    assert int(np.sum(mask)) > 0
 
 
 def test_a_perspective_mesh_inventory_holds_its_projected_extent() -> None:

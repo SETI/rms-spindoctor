@@ -36,6 +36,7 @@ from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane
 from spindoctor.sim.render.bodies.mesh import (
     mesh_body_outline_shortest,
     mesh_body_perspective_extents,
+    mesh_body_perspective_reach,
     mesh_body_reach,
     place_mesh_body,
     render_single_mesh_body,
@@ -925,8 +926,9 @@ def _small_body_reach(
     An ellipsoid's drawing reaches as far as its outline, its relief, and its halo do,
     and its outline as far as the outline and the relief do.  A mesh body has no halo,
     so both reaches are those of its mesh's farthest vertex, its lumps and relief
-    included (:func:`~spindoctor.sim.render.bodies.mesh.mesh_body_reach`).  A body seen in
-    perspective reaches as far as the camera's view of that radius does.
+    included (:func:`~spindoctor.sim.render.bodies.mesh.mesh_body_reach`).  A mesh body seen
+    in perspective reaches as far as its farthest projected vertex does
+    (:func:`~spindoctor.sim.render.bodies.mesh.mesh_body_perspective_reach`).
 
     Parameters:
         body: The body, on the render grid.
@@ -939,14 +941,21 @@ def _small_body_reach(
         its halo included, and of the outline alone, in render pixels.
     """
     if body.shape_model == 'polyhedral_mesh':
-        reach = mesh_body_reach(
-            body,
-            semi_axes_px=body.semi_axes_px(),
-            body_streams_seed=body_streams_seed,
-            body_index=body_index,
-        )
-        if body.view is not None:
-            reach = perspective_reach_px(reach, body.view)
+        if body.view is None:
+            reach = mesh_body_reach(
+                body,
+                semi_axes_px=body.semi_axes_px(),
+                body_streams_seed=body_streams_seed,
+                body_index=body_index,
+            )
+        else:
+            reach = mesh_body_perspective_reach(
+                body,
+                semi_axes_px=body.semi_axes_px(),
+                view=body.view,
+                body_streams_seed=body_streams_seed,
+                body_index=body_index,
+            )
         return reach, reach
     seeds = _surface_seeds(body, body_streams_seed=body_streams_seed, body_index=body_index)
     atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)

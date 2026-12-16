@@ -49,7 +49,12 @@ from spindoctor.sim.scene.truth_body import (
     Body,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
-from spindoctor.sim.shared.body_view import UNBOUNDED_EXTENTS_PX, BodyView, perspective_reach_px
+from spindoctor.sim.shared.body_view import (
+    UNBOUNDED_EXTENTS_PX,
+    WHOLE_GRID_PX,
+    BodyView,
+    perspective_reach_px,
+)
 from spindoctor.sim.shared.mesh import (
     Mesh,
     MeshBodyRender,
@@ -65,6 +70,7 @@ __all__ = [
     'clear_mesh_shape_caches',
     'mesh_body_outline_shortest',
     'mesh_body_perspective_extents',
+    'mesh_body_perspective_reach',
     'mesh_body_reach',
     'place_mesh_body',
     'render_single_mesh_body',
@@ -461,6 +467,41 @@ def mesh_body_perspective_extents(
     )
     extents = mesh_perspective_extents_px(semi_axes_px, streams.mesh, view, mesh)
     return UNBOUNDED_EXTENTS_PX if extents is None else extents
+
+
+def mesh_body_perspective_reach(
+    body: Body,
+    *,
+    semi_axes_px: tuple[float, float, float],
+    view: BodyView,
+    body_streams_seed: int,
+    body_index: int,
+) -> float:
+    """How far a mesh body's drawing reaches from its center's image in the perspective view.
+
+    The reach is that of the farthest projected vertex that :func:`render_single_mesh_body`
+    draws.  It is tighter than the reach of the bounding sphere that holds the mesh.
+
+    Parameters:
+        body: The body.
+        semi_axes_px: The semi-axes a, b, and c of the body's ellipsoidal envelope, in
+            render pixels.
+        view: The camera, in render pixels.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: Stable index of this body in the scene's body list.
+
+    Returns:
+        The reach, in render pixels, or :data:`~spindoctor.sim.shared.body_view.WHOLE_GRID_PX`
+        when a vertex is at or behind the camera's near plane.
+    """
+    extents = mesh_body_perspective_extents(
+        body,
+        semi_axes_px=semi_axes_px,
+        view=view,
+        body_streams_seed=body_streams_seed,
+        body_index=body_index,
+    )
+    return min(max(abs(edge) for edge in extents), WHOLE_GRID_PX)
 
 
 def mesh_body_outline_shortest(
