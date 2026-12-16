@@ -36,7 +36,6 @@ import numpy as np
 from spindoctor.sim.shared.body_view import (
     WHOLE_GRID_PX,
     BodyView,
-    minor_semi_axis_px,
     view_axis_depth,
     view_project,
 )
@@ -1008,32 +1007,6 @@ def mesh_perspective_extents_px(
         float(np.min(image_u)),
         float(np.max(image_u)),
     )
-
-
-def mesh_perspective_minor_semi_axis_px(
-    semi_axes_px: tuple[float, float, float],
-    spec: MeshBodySpec,
-    view: BodyView,
-    mesh: Mesh | None = None,
-) -> float:
-    """Return half the narrowest width of a mesh body's image in the perspective view.
-
-    Parameters:
-        semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
-        spec: The mesh shape and pose.
-        view: The camera, in the same pixels as ``semi_axes_px``.
-        mesh: The unit mesh to project, for a body whose relief reshaped it, or None for
-            the mesh that ``spec`` builds.
-
-    Returns:
-        Half the narrowest width of the hull of the projected vertices, in pixels, or
-        :data:`~spindoctor.sim.shared.body_view.WHOLE_GRID_PX` when a vertex is at or behind
-        the camera's plane.
-    """
-    images = _mesh_vertex_images(semi_axes_px, spec, view, mesh)
-    if images is None:
-        return WHOLE_GRID_PX
-    return minor_semi_axis_px(images[0], images[1])
 
 
 def render_mesh_body_image(

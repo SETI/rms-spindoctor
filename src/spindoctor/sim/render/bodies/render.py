@@ -36,7 +36,6 @@ from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane
 from spindoctor.sim.render.bodies.mesh import (
     mesh_body_outline_shortest,
     mesh_body_perspective_extents,
-    mesh_body_perspective_minor_semi_axis,
     mesh_body_perspective_reach,
     mesh_body_reach,
     place_mesh_body,
@@ -90,7 +89,6 @@ from spindoctor.sim.shared.body_view import (
     BodyView,
     CameraProjection,
     perspective_extents_of_ellipsoid_px,
-    perspective_minor_semi_axis_of_ellipsoid_px,
     perspective_reach_of_ellipsoid_px,
     perspective_reach_px,
     uses_perspective,
@@ -898,14 +896,11 @@ def _ring_shadowed(
 def _small_body_shortest_semi_axis(
     body: LitBody, *, body_streams_seed: int, body_index: int
 ) -> float | None:
-    """The shortest semi-axis of a small body's outline on the image, or None.
+    """The shortest semi-axis of a small mesh body's posed outline, or None.
 
     A mesh's third axis is its depth at zero pose, not its shortest outline axis, so the
-    posed envelope says how resolved the body is.  An ellipsoid seen in orthographic
-    projection has its outline in its own fields, so it returns None.  A body seen in
-    perspective can be much wider than its own semi-axes, as a needle pointing at the camera
-    is, so half the narrowest width of its posed outline, at the body's rotation, says how
-    resolved it is.  A body that the camera does not bound is as resolved as the whole grid.
+    posed envelope says how resolved the body is.  An ellipsoid's outline is known from its
+    own fields, so it returns None.
 
     Parameters:
         body: The body, on the render grid.
@@ -915,30 +910,6 @@ def _small_body_shortest_semi_axis(
     Returns:
         The shortest semi-axis in render pixels, or None to take it from the body.
     """
-    if body.view is not None:
-        if body.shape_model == 'polyhedral_mesh':
-            return mesh_body_perspective_minor_semi_axis(
-                body,
-                semi_axes_px=body.semi_axes_px(),
-                view=body.view,
-                body_streams_seed=body_streams_seed,
-                body_index=body_index,
-            )
-        semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
-        sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
-        rotation_z = math.radians(value_or(body.rotation_z, 0.0))
-        return perspective_minor_semi_axis_of_ellipsoid_px(
-            EllipsoidGeometry(
-                semi_a_px,
-                semi_b_px,
-                semi_c_px,
-                math.cos(sub_observer_lat),
-                math.sin(sub_observer_lat),
-            ),
-            body.view,
-            cos_rz=math.cos(rotation_z),
-            sin_rz=math.sin(rotation_z),
-        )
     if body.shape_model == 'polyhedral_mesh':
         return mesh_body_outline_shortest(
             body,

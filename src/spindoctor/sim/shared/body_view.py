@@ -70,10 +70,6 @@ UNBOUNDED_EXTENTS_PX = (-WHOLE_GRID_PX, WHOLE_GRID_PX, -WHOLE_GRID_PX, WHOLE_GRI
 # Grid rows worked at a time.  A strip's temporaries stay small on a large grid.
 _STRIP_ROWS = 128
 
-# Hull edges measured at a time for the narrowest width, so the working arrays hold at most
-# this many rows by the hull's vertex count.
-_MINOR_AXIS_BATCH = 64
-
 #: The camera projection a scene asks for: perspective, orthographic, or the choice by size.
 CameraProjection = Literal['auto', 'perspective', 'orthographic']
 
@@ -352,80 +348,6 @@ def perspective_extents_of_ellipsoid_px(
         float(np.min(image_u)),
         float(np.max(image_u)),
     )
-
-
-def minor_semi_axis_px(image_v: NDArrayFloatType, image_u: NDArrayFloatType) -> float:
-    """Half the narrowest width of a set of image points, over every direction.
-
-    The narrowest width of a convex hull lies across one of its edges, so the width is
-    found there exactly.  A body's outline can be much narrower than its bounding box,
-    as a thin body at 45 degrees is.
-
-    Parameters:
-        image_v: The rows of the points, in pixels.
-        image_u: The columns of the points, in pixels.
-
-    Returns:
-        Half the narrowest width of the points' hull, in pixels.  A single point or a
-        line of points has zero.
-    """
-    points = np.unique(np.column_stack([image_u, image_v]), axis=0)
-    if len(points) < 3:
-        return 0.0
-
-    def half_hull(ordered: NDArrayFloatType) -> list[NDArrayFloatType]:
-        """The lower chain of the hull of points sorted by column then row."""
-        chain: list[NDArrayFloatType] = []
-        for point in ordered:
-            while len(chain) >= 2:
-                a, b = chain[-2], chain[-1]
-                if (b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0]) > 0.0:
-                    break
-                chain.pop()
-            chain.append(point)
-        return chain
-
-    lower = half_hull(points)
-    upper = half_hull(points[::-1])
-    hull = np.array(lower[:-1] + upper[:-1])
-    if len(hull) < 3:
-        return 0.0
-    edges = np.roll(hull, -1, axis=0) - hull
-    lengths = stable_hypot(edges[:, 0], edges[:, 1])
-    # The widths of the edges are found a batch of edges at a time, so the working arrays
-    # stay a fixed size however many vertices the hull has.
-    narrowest = math.inf
-    for start in range(0, len(hull), _MINOR_AXIS_BATCH):
-        batch = slice(start, start + _MINOR_AXIS_BATCH)
-        offsets = hull[np.newaxis, :, :] - hull[batch, np.newaxis, :]
-        distance = np.abs(
-            edges[batch, 0, np.newaxis] * offsets[:, :, 1]
-            - edges[batch, 1, np.newaxis] * offsets[:, :, 0]
-        )
-        widths = np.max(distance, axis=1) / np.maximum(lengths[batch], np.finfo(float).tiny)
-        narrowest = min(narrowest, float(np.min(widths)))
-    return 0.5 * narrowest
-
-
-def perspective_minor_semi_axis_of_ellipsoid_px(
-    geometry: EllipsoidGeometry, view: BodyView, *, cos_rz: float, sin_rz: float
-) -> float:
-    """Half the narrowest width of an ellipsoid's silhouette in the perspective view.
-
-    Parameters:
-        geometry: The ellipsoid's shape and orientation, in pixels.
-        view: The camera.
-        cos_rz: Cosine of the in-plane rotation.
-        sin_rz: Sine of the in-plane rotation.
-
-    Returns:
-        The silhouette's half narrowest width in pixels, or :data:`WHOLE_GRID_PX` when the
-        image is unbounded.
-    """
-    limb = _ellipsoid_limb_image(geometry, view, cos_rz=cos_rz, sin_rz=sin_rz)
-    if limb is None:
-        return WHOLE_GRID_PX
-    return minor_semi_axis_px(limb[0], limb[1])
 
 
 def perspective_outline_px(semi_axes_px: tuple[float, float, float], view: BodyView) -> float:
