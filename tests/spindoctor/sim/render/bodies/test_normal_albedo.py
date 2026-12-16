@@ -411,7 +411,11 @@ def _drawn_on_finer_grid(body: dict[str, Any], *, size: int, factor: int, phase:
 
 
 def test_a_small_moon_with_a_phase_curve_renders_on_its_fine_grid() -> None:
-    """A 4 px ENCELADUS drawn on a fine grid of its own takes its disc mean on that grid."""
+    """A 4 px ENCELADUS with a phase curve renders through a whole scene.
+
+    A smoke test of the scene path for a body small enough to take a fine grid of its own.
+    The disc mean the curve gives is checked by the tests that draw the body directly.
+    """
     scene = frame_scene(
         size=128,
         bodies=[disc_body(64.0, 64.0, 4.0, name='ENCELADUS', range_km=1.05e7)],
