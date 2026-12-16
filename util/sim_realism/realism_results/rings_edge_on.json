@@ -11,7 +11,7 @@
       2.192
     ]
   },
-  "code_commit": "59453820ce4e39c9ab11f40c2270acacb2a54d1a",
+  "code_commit": "e8b91086b4e39dfa6f99b76494e63515c74c3169",
   "code_dirty": false,
   "frames": {
     "N1517518204_1": {
@@ -592,22 +592,6 @@
       },
       "real": {
         "bin_radii_km": [
-          90810.0,
-          90890.0,
-          90980.0,
-          91060.0,
-          91140.0,
-          91220.0,
-          91310.0,
-          91390.0,
-          91470.0,
-          91560.0,
-          91640.0,
-          91720.0,
-          91810.0,
-          91890.0,
-          91970.0,
-          92050.0,
           92880.0,
           92970.0,
           93050.0,
@@ -626,23 +610,22 @@
         ],
         "bin_step_km": 82.93,
         "bins_by_feature": {
-          "B_RING": 15,
-          "C_RING": 16
+          "B_RING": 15
         },
-        "fwhm_km": 21.92,
-        "fwhm_px": 6.515,
+        "fwhm_km": 21.93,
+        "fwhm_px": 6.518,
         "n_bins": 40,
-        "n_used": 31,
+        "n_used": 15,
         "offset_px": -6.0,
-        "peak": 1.273,
-        "peak_feature": "C_RING",
+        "peak": 1.248,
+        "peak_feature": "B_RING",
         "peak_feature_offset_km": 0.0,
-        "peak_radius_km": 90810.0,
+        "peak_radius_km": 92970.0,
         "radius_range_km": [
-          90810.0,
+          92880.0,
           94040.0
         ],
-        "z_km": 47.21
+        "z_km": 45.76
       },
       "sim": {
         "bin_radii_km": [
@@ -682,9 +665,9 @@
       },
       "sim_exposure_scale": 64.0,
       "sim_over_real": {
-        "fwhm_km": 1.438,
-        "peak": 0.07606,
-        "z_km": 0.05942
+        "fwhm_km": 1.437,
+        "peak": 0.07755,
+        "z_km": 0.06131
       },
       "status": "measured"
     },
@@ -1063,12 +1046,12 @@
         "bins_by_feature": {
           "C_RING": 13
         },
-        "fwhm_km": 42.7,
-        "fwhm_px": 2.729,
+        "fwhm_km": 42.71,
+        "fwhm_px": 2.73,
         "n_bins": 40,
         "n_used": 13,
         "offset_px": 0.0,
-        "peak": 0.08227,
+        "peak": 0.08235,
         "peak_feature": "C_RING",
         "peak_feature_offset_km": 0.0,
         "peak_radius_km": 75050.0,
@@ -1076,13 +1059,13 @@
           74660.0,
           79350.0
         ],
-        "z_km": 3.912
+        "z_km": 3.917
       },
       "sim_exposure_scale": 1.0,
       "sim_over_real": {
-        "fwhm_km": 0.4087,
-        "peak": 1.16,
-        "z_km": 0.5247
+        "fwhm_km": 0.4088,
+        "peak": 1.161,
+        "z_km": 0.5254
       },
       "status": "measured"
     },

@@ -8377,8 +8377,8 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
    * - ``N1635781254_1``
      - 175
      - lit
-     - 0.0594*
-     - 0.0761*
+     - 0.0613*
+     - 0.0775*
    * - ``W1635782096_1``
      - 175
      - unlit
@@ -8444,7 +8444,7 @@ describes frames near 112 degrees. Two of the six frames have both ratios inside
 ``N1517518204_1`` and ``N1517519449_1``. ``N1517573902_1`` has a peak ratio inside the band and a
 ``Z`` ratio of 0.407, below the start of the band at 0.466. ``N1517574799_1`` lies below
 it in both, at 0.371 for ``Z`` and 0.401 for the peak (the band starts at 0.47). The two frames
-at 175 degrees have ``Z`` ratios of 0.0594 and 0.102 and peak ratios of 0.0761 and 0.306. Each
+at 175 degrees have ``Z`` ratios of 0.0613 and 0.102 and peak ratios of 0.0775 and 0.306. Each
 lies below the band in both quantities. Two sequences have candidates above
 160 degrees of ring phase. One is the sequence of the six. In the other, the ring line lies
 83 to 108 pixels outside each of 8 frames, and it crosses 0 pixels of the main rings in the
