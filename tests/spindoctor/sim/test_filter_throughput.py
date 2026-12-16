@@ -457,6 +457,20 @@ def test_a_scene_without_a_distance_takes_the_default_body_mean(
 
 
 @pytest.mark.usefixtures('sun_camera')
+def test_a_render_follows_the_spice_distance_that_becomes_available(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A timed scene rendered before SPICE has the body is re-rendered once SPICE has it."""
+    scene = _sun_scene(time='2008-01-01T00:00:00', bodies=[_body()])
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: None)
+    with pytest.warns(SunDistanceTableWarning):
+        before, _ = render_scene(scene)
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: 18.0)
+    after, _ = render_scene(scene)
+    assert not np.array_equal(before, after)
+
+
+@pytest.mark.usefixtures('sun_camera')
 def test_a_moon_takes_its_planets_distance() -> None:
     """Titan lacks a row of its own and takes Saturn's."""
     assert table_distance_au('titan') == table_distance_au('SATURN')
@@ -488,6 +502,30 @@ def test_a_stated_time_uses_the_spice_distance_without_a_warning(
     scene = _sun_scene(time='2008-01-01T00:00:00')
     expected = resolve_surface_rate(FICTIONAL_CAMERA_NAME, None, sun_distance_au=18.0)
     assert settings_for(scene).detector.signal_full_scale_e == pytest.approx(expected)
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_an_unresolvable_distance_body_is_refused_at_its_key() -> None:
+    """A body that has no table row and no SPICE distance fails validation at the key."""
+    with pytest.raises(
+        SimSceneValidationError, match=r"sun.distance_body.*lacks a row for 'VULCAN'"
+    ) as caught:
+        validate_sim_params(_sun_scene({'distance_body': 'VULCAN'}))
+    assert caught.value.issues[0].path == 'sun.distance_body'
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_an_empty_distance_body_is_refused() -> None:
+    """An empty body name does not fall back to the camera's default body."""
+    with pytest.raises(SimSceneValidationError, match=r'sun.distance_body.*empty'):
+        validate_sim_params(_sun_scene({'distance_body': ''}))
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_a_distance_body_that_spice_resolves_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A body that the table lacks passes when SPICE gives its distance at the scene's time."""
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: 5.0)
+    validate_sim_params(_sun_scene({'distance_body': 'VULCAN'}, time='2008-01-01T00:00:00'))
 
 
 @pytest.mark.usefixtures('sun_camera')
@@ -526,6 +564,36 @@ def test_a_sun_scaled_camera_refuses_a_scene_signal_scale(key: str) -> None:
     scene = _sun_scene(detector={key: 1.0})
     with pytest.raises(SimSceneValidationError, match=f'detector.{key} is refused'):
         validate_sim_params(scene)
+
+
+@pytest.mark.usefixtures('sun_camera')
+@pytest.mark.parametrize('key', ['distance_au', 'distance_body'])
+def test_a_vidicon_override_refuses_a_sun_distance(key: str) -> None:
+    """A vidicon chain reads no Sun-scaled rate and ignores a Sun distance, which is refused."""
+    sun = {key: 9.0 if key == 'distance_au' else 'SATURN'}
+    scene = _sun_scene(sun, detector={'detector_model': 'vidicon'})
+    with pytest.raises(SimSceneValidationError, match=f'sun.{key} is refused'):
+        validate_sim_params(scene)
+
+
+@pytest.mark.usefixtures('sun_camera')
+@pytest.mark.parametrize('key', ['exposure_ref_sec', 'signal_full_scale_frac'])
+def test_a_surface_scale_refusal_marks_the_key_and_the_reader_keys(key: str) -> None:
+    """The refusal's issue points at the detector key and the keys that decide the scale."""
+    scene = _sun_scene(detector={key: 1.0})
+    with pytest.raises(SimSceneValidationError) as caught:
+        validate_sim_params(scene)
+    issue = caught.value.issues[0]
+    assert issue.path == f'detector.{key}'
+    assert 'detector.detector_model' in issue.reads
+    assert 'instrument' in issue.reads
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_a_vidicon_override_takes_a_signal_fraction() -> None:
+    """The vidicon chain scales its signal by the fraction, which the scene may set."""
+    scene = _sun_scene(detector={'detector_model': 'vidicon', 'signal_full_scale_frac': 0.5})
+    validate_sim_params(scene)
 
 
 @pytest.mark.parametrize('key', ['time', 'ring_epoch'])

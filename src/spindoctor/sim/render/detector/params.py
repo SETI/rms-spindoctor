@@ -452,18 +452,19 @@ def _resolve_detector_modes(
     return modes
 
 
-def _scene_sun_distance_au(scene: Scene) -> float | None:
-    """The scene's Sun distance, in AU, or None for a camera with no Sun-scaled surface.
+def _scene_sun_distance_au(scene: Scene, detector_model: str) -> float | None:
+    """The scene's Sun distance, in AU, or None for a frame with no Sun-scaled surface.
 
     Parameters:
         scene: The typed scene.
+        detector_model: The detector model that the frame renders with.
 
     Returns:
         The distance that :func:`~spindoctor.sim.instruments.sun_distance.resolve_sun_distance_au`
-        resolves from the scene's ``sun`` block and ``time``, for a camera whose filter
-        table states a reference Sun distance.
+        resolves from the scene's ``sun`` block and ``time``, for a CCD frame of a camera
+        whose filter table states a reference Sun distance.
     """
-    if not has_surface_scale(scene.instrument):
+    if not has_surface_scale(scene.instrument, detector_model=detector_model):
         return None
     sun = scene.sun
     return resolve_sun_distance_au(
@@ -512,7 +513,9 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         detector_defaults,
         instrument=instrument,
         binning=binning,
-        sun_distance_au=_scene_sun_distance_au(scene),
+        sun_distance_au=_scene_sun_distance_au(
+            scene, str(value_or(detector_block.detector_model, detector_defaults.detector_model))
+        ),
     )
     noise = _resolve_noise(
         scene.noise or Noise(),
@@ -666,8 +669,11 @@ def _resolve_signal_chain(
             signal_full_scale_e = signal_full_scale_frac * full_well_e
         else:
             signal_full_scale_e = entry_scale_e
+        # A camera with a Sun-scaled surface leaves out the reference exposure.  Only a
+        # vidicon override of that camera reaches here, and the vidicon chain ignores it.
         entry_ref_sec = detector_defaults.exposure_ref_sec
-        assert entry_ref_sec is not None
+        if entry_ref_sec is None:
+            entry_ref_sec = 1.0
         exposure_ref_sec = float(value_or(detector_block.exposure_ref_sec, entry_ref_sec))
         if detector_block.filter is not None:
             exposure_ref_sec = signal_full_scale_e / resolve_filter_throughput(

@@ -38,6 +38,7 @@ from functools import lru_cache
 from typing import Any
 
 from spindoctor.schema import parse
+from spindoctor.sim.instruments.sun_distance import render_cache_distance_au
 from spindoctor.sim.render.bodies.mesh import clear_mesh_shape_caches
 from spindoctor.sim.render.bodies.relief import clear_relief_caches
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches
@@ -82,8 +83,14 @@ def _render_scene_cached(
     *,
     ignore_offset: bool,
     preview: bool,
+    spice_sun_distance_au: float | None,
 ) -> tuple[NDArrayFloatType, dict[str, Any]]:
-    """Render a scene from its sorted-key JSON through the pipeline, cached."""
+    """Render a scene from its sorted-key JSON through the pipeline, cached.
+
+    The argument ``spice_sun_distance_au`` keys the cache on the Sun distance that SPICE
+    gives when the scene renders, because the render resolves it from the loaded kernels.
+    The body does not use the argument.
+    """
     sim_params = json.loads(sim_params_json)
     if ignore_offset:
         # The editor's display: render the unshifted, unrolled geometry.
@@ -176,7 +183,10 @@ def _render(
             sort_keys=True,
         )
     cached_img, cached_meta = _render_scene_cached(
-        render_key, ignore_offset=ignore_offset, preview=preview
+        render_key,
+        ignore_offset=ignore_offset,
+        preview=preview,
+        spice_sun_distance_au=render_cache_distance_au(sim_params),
     )
     # Return copies to avoid cache modification
     # Use deepcopy for meta to fully isolate nested mutable structures
