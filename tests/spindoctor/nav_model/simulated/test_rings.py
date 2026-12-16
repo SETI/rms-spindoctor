@@ -15,12 +15,14 @@ import pytest
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.composition import compose_template_features
 from spindoctor.feature.geometry import RingEdgePolyline
+from spindoctor.nav_model.simulated import rings as rings_module
 from spindoctor.nav_model.simulated.predicted_ring import create_predicted_ring_feature
 from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.schema import parse
 from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
+from spindoctor.sim.shared import ring_layout
 from spindoctor.sim.shared.ring_projection import RingProjection
 
 _SIZE = 220
@@ -665,3 +667,58 @@ def test_the_predicted_ring_covers_the_pixels_of_the_view_the_scene_asks_for(
     np.testing.assert_array_equal(
         _predicted_mask(model), _reference_mask(model, perspective=perspective)
     )
+
+
+def test_the_system_reach_is_computed_once_for_every_feature_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Building the models of a two-feature system evaluates the system's reach once."""
+    calls: list[int] = []
+    real = ring_layout.ring_system_reach_px
+
+    def counting(*args: Any, **kwargs: Any) -> float:
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(rings_module, 'ring_system_reach_px', counting)
+    second = {**_feature_params(), 'name': 'OTHER'}
+    system = {**_ring_system(), 'range_km': 1.0e6, 'features': [_feature_params(), second]}
+    obs = ObsSim.from_file(
+        '/tmp/ring_sim.json',
+        sim_params={
+            'size_v': _SIZE,
+            'size_u': _SIZE,
+            'instrument': 'coiss_nac',
+            'random_seed': 1,
+            'ring_system': system,
+            'camera_projection': 'auto',
+        },
+    )
+    models = NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    assert len(models) == 2
+    assert len(calls) == 1
+
+
+def test_an_explicit_projection_never_evaluates_the_system_reach(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A scene that asks for perspective decides the projection without the reach."""
+
+    def refuse(*args: Any, **kwargs: Any) -> float:
+        raise AssertionError('the reach was evaluated')
+
+    monkeypatch.setattr(rings_module, 'ring_system_reach_px', refuse)
+    system = {**_ring_system(), 'range_km': 1.0e6}
+    obs = ObsSim.from_file(
+        '/tmp/ring_sim.json',
+        sim_params={
+            'size_v': _SIZE,
+            'size_u': _SIZE,
+            'instrument': 'coiss_nac',
+            'random_seed': 1,
+            'ring_system': system,
+            'camera_projection': 'perspective',
+        },
+    )
+    models = NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    assert cast(NavModelRingsSimulated, models[0])._in_perspective(0.0, 0.0) is True

@@ -87,6 +87,28 @@ def _ring_edge_is_straight(vertices_vu: NDArrayFloatType) -> bool:
     return bool(float(np.max(np.abs(deviations))) <= _RING_EDGE_FLAT_CURVATURE_PX)
 
 
+def _system_reach_px(
+    ring_system: IdealizedRingSystem, km_per_pixel: float, rad_per_px: float
+) -> float:
+    """The reach of a ring system's farthest edge, in pixels, as the renderer reads it.
+
+    Parameters:
+        ring_system: The navigator view's ``ring_system`` block.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+        rad_per_px: The frame's pixel scale, in radians.
+
+    Returns:
+        The largest radius of any feature, infinite for a sheet with an unbounded profile.
+    """
+    return ring_system_reach_px(
+        ring_system.features or (),
+        km_per_pixel=km_per_pixel,
+        height_shift=ring_height_shift(
+            float(ring_system.geometry.opening_deg_obs), 1.0 / rad_per_px
+        ),
+    )
+
+
 class NavModelRingsSimulated(NavModelRingsBase):
     """Ring NavModel predicted from a scene's idealized ring_system view.
 
@@ -111,6 +133,7 @@ class NavModelRingsSimulated(NavModelRingsBase):
         feature_params: IdealizedRingFeatureEntry,
         ring_system: IdealizedRingSystem,
         *,
+        reach_px: float | None = None,
         config: Config | None = None,
     ) -> None:
         """Bind one navigable scene feature to a model instance.
@@ -121,10 +144,13 @@ class NavModelRingsSimulated(NavModelRingsBase):
             feature_name: The feature's name, upper-cased for labels.
             feature_params: The feature, from ``nav_params.ring_system.features``.
             ring_system: The navigator view's ``ring_system`` block.
+            reach_px: The ring system's reach, in pixels, when the caller has computed it for
+                the whole system; ``None`` computes it when the projection rule needs it.
             config: Optional ``Config`` override; ``None`` uses
                 ``DEFAULT_CONFIG``.
         """
         super().__init__(name, obs, config=config)
+        self._reach_px = reach_px
         self._feature_name = feature_name.upper()
         self._feature_params = feature_params
         self._ring_system = ring_system
@@ -170,6 +196,16 @@ class NavModelRingsSimulated(NavModelRingsBase):
         if not isinstance(nav_params, NavigatorScene) or nav_params.ring_system is None:
             return []
         ring_system = nav_params.ring_system
+        # The reach of the whole system is one value for every feature's model.  Only the
+        # ``auto`` rule reads it.
+        reach_px: float | None = None
+        rad_per_px = nav_params.rad_per_px()
+        if (
+            nav_params.camera_projection in (None, 'auto')
+            and ring_system.range_km is not None
+            and rad_per_px > 0.0
+        ):
+            reach_px = _system_reach_px(ring_system, nav_params.ring_km_per_pixel(), rad_per_px)
         out: list[NavModel] = []
         for index, feature in enumerate(ring_system.features or ()):
             feature_name = feature.name_at(index)
@@ -180,6 +216,7 @@ class NavModelRingsSimulated(NavModelRingsBase):
                     feature_name,
                     feature,
                     ring_system,
+                    reach_px=reach_px,
                     config=config,
                 )
             )
@@ -215,15 +252,17 @@ class NavModelRingsSimulated(NavModelRingsBase):
         """
         if self._rad_per_px <= 0.0:
             return True
+        mode = 'auto' if self._camera_projection is None else self._camera_projection
+        reach_px = 0.0
+        if mode == 'auto':
+            reach_px = (
+                self._reach_px
+                if self._reach_px is not None
+                else _system_reach_px(self._ring_system, self._km_per_pixel, self._rad_per_px)
+            )
         return uses_perspective(
-            'auto' if self._camera_projection is None else self._camera_projection,
-            reach_px=ring_system_reach_px(
-                self._ring_system.features or (),
-                km_per_pixel=self._km_per_pixel,
-                height_shift=ring_height_shift(
-                    float(self._ring_system.geometry.opening_deg_obs), 1.0 / self._rad_per_px
-                ),
-            ),
+            mode,
+            reach_px=reach_px,
             offset_px=math.hypot(axis_dv, axis_du),
             focal_px=1.0 / self._rad_per_px,
             supersampling=supersampling_scale(1.0),
