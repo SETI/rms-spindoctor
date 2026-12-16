@@ -534,14 +534,17 @@ class ReferenceDistanceFit:
         reference_sun_distance_au: The fitted reference Sun distance, in AU.
         fractional_scatter: The robust scatter of one star's implied distance, as a
             fraction of the fitted value.
-        standard_error_au: The standard error of the fitted distance, in AU.
+        standard_error_au: The standard error of the fitted distance, in AU, from
+            resampling whole frames.
         n_stars: The stars fitted.
+        n_frames: The frames those stars lie on.
     """
 
     reference_sun_distance_au: float
     fractional_scatter: float
     standard_error_au: float
     n_stars: int
+    n_frames: int
 
 
 @dataclass
@@ -963,6 +966,10 @@ def fit_camera(
     return fit, selected.rows
 
 
+#: The frame resamplings behind the standard error of the reference Sun distance.
+N_DISTANCE_BOOTSTRAP = 1000
+
+
 def fit_reference_sun_distance(rows: list[dict[str, Any]]) -> ReferenceDistanceFit | None:
     """Fit the Sun distance at which the throughput table holds, from the stars' two rates.
 
@@ -971,8 +978,10 @@ def fit_reference_sun_distance(rows: list[dict[str, Any]]) -> ReferenceDistanceF
     Sun distance at which the table's throughput gives a surface of I/F 1.0 the
     rate the sunlight does.  Each star gives ``d_ref`` as ``d`` over the square root of
     the ratio of its two rates.  The fit is the median over the stars, with the median
-    absolute deviation as the scatter.  It absorbs any constant offset between the
-    aperture photometry and the table, so it is an effective distance.
+    absolute deviation as the scatter.  The standard error resamples whole frames, because
+    the stars of a frame share its Sun distance, gain, exposure, and calibration errors.
+    The fit absorbs any constant offset between the aperture photometry and the table, so
+    it is an effective distance.
 
     Parameters:
         rows: The fitting rows from :func:`star_rows`.
@@ -980,22 +989,33 @@ def fit_reference_sun_distance(rows: list[dict[str, Any]]) -> ReferenceDistanceF
     Returns:
         The fit, or None with fewer than ``MIN_DISTANCE_FIT_STARS`` stars.
     """
-    implied = np.array(
-        [
-            row['sun_distance_au'] / math.sqrt(row['rate_cal'] / row['rate'])
-            for row in rows
-            if row.get('rate', 0.0) > 0.0 and row.get('rate_cal', 0.0) > 0.0
-        ]
-    )
+    by_frame: dict[str, list[float]] = defaultdict(list)
+    for row in rows:
+        if row.get('rate', 0.0) > 0.0 and row.get('rate_cal', 0.0) > 0.0:
+            by_frame[str(row['image_id'])].append(
+                row['sun_distance_au'] / math.sqrt(row['rate_cal'] / row['rate'])
+            )
+    implied = np.array([value for frame in sorted(by_frame) for value in by_frame[frame]])
     if implied.size < MIN_DISTANCE_FIT_STARS:
         return None
     center = float(np.median(implied))
     scatter = 1.4826 * float(np.median(np.abs(implied - center)))
+    frames = [np.array(by_frame[frame]) for frame in sorted(by_frame)]
+    rng = np.random.default_rng(130)
+    medians = [
+        float(
+            np.median(
+                np.concatenate([frames[k] for k in rng.integers(0, len(frames), len(frames))])
+            )
+        )
+        for _ in range(N_DISTANCE_BOOTSTRAP)
+    ]
     return ReferenceDistanceFit(
         reference_sun_distance_au=center,
         fractional_scatter=scatter / center,
-        standard_error_au=1.2533 * scatter / math.sqrt(implied.size),
+        standard_error_au=float(np.std(medians)),
         n_stars=int(implied.size),
+        n_frames=len(frames),
     )
 
 
