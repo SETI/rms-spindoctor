@@ -43,7 +43,6 @@ from spindoctor.sim.render.bodies.supersample import (
     POINT_MASS_FLOOR_SEMI_AXIS_PX,
     _fine_layout,
     _open_halo_means,
-    fits_fine_grid,
     place_supersampled,
 )
 from spindoctor.sim.render.optics.stage import apply_optics
@@ -608,27 +607,20 @@ def test_a_small_mesh_across_the_camera_plane_is_refused() -> None:
         )
 
 
-@pytest.mark.parametrize('keys', [{}, {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.0}])
-def test_a_small_body_whose_perspective_image_is_finite_but_huge_is_drawn_on_the_frame(
-    keys: dict[str, Any],
-) -> None:
-    """A radius-7 body 10 px from the camera and 10.2 px off the axis reaches thousands of px.
-
-    Its image is bounded, but a fine box that holds it would be too large to draw.
-    The body is drawn on the part of its image held by the frame instead.
-
-    Parameters:
-        keys: The body keys that choose an ellipsoid or a mesh.
-    """
+def test_a_small_body_whose_perspective_image_is_huge_is_refused() -> None:
+    """A radius-7 body 10 px from the camera and 10.2 px off the axis is refused."""
     image = np.zeros((128, 128))
-    grid = RenderGrid(image.shape)
-    body = replace(lit_body(disc_body(64.0, 64.0, 7.0, **keys)), view=BodyView(10.0, 10.2, 0.0))
-    reach = render_module._small_body_reach(body, body_streams_seed=1, body_index=0, grid=grid)
-    assert not fits_fine_grid(max(reach))
-    mask, _info = render_single_body(
-        image, body, 0.0, shift_u=0.0, body_streams_seed=1, grid=grid, psf_sigma=0.0
-    )
-    assert mask.any()
+    body = replace(lit_body(disc_body(64.0, 64.0, 7.0)), view=BodyView(10.0, 10.2, 0.0))
+    with pytest.raises(ValueError, match='too close to the camera'):
+        render_single_body(
+            image,
+            body,
+            0.0,
+            shift_u=0.0,
+            body_streams_seed=1,
+            grid=RenderGrid(image.shape),
+            psf_sigma=0.0,
+        )
 
 
 def test_a_haze_the_camera_does_not_bound_keeps_the_solid_bodys_coverage() -> None:

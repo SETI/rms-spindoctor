@@ -53,8 +53,8 @@ from spindoctor.sim.render.bodies.placement import (
 )
 from spindoctor.sim.render.bodies.relief import synthesize_relief_field
 from spindoctor.sim.render.bodies.supersample import (
+    FINE_GRID_MAX_PIXELS,
     budgeted_anti_aliasing,
-    fits_fine_grid,
     is_small_body,
     place_supersampled,
 )
@@ -497,15 +497,13 @@ def render_single_body(
         if is_small_body(body)
         else None
     )
+    if small_reach is not None and WHOLE_GRID_PX > small_reach[1] > 0.5 * FINE_GRID_MAX_PIXELS**0.5:
+        raise ValueError('a small body seen in perspective is too close to the camera to draw')
     # A body whose perspective image is not bounded by the camera lacks a box to be drawn on.
-    # One whose image is too wide for a box lacks one as well.  Each is drawn as a large body
-    # is, on the part of its image held by the frame.  A halo that the camera does not bound
-    # leaves the solid body's bounded box to be drawn on its own fine grid.
-    if (
-        small_reach is not None
-        and small_reach[1] < WHOLE_GRID_PX
-        and fits_fine_grid(small_reach[1])
-    ):
+    # It is drawn as a large body is, on the part of its image held by the frame.  A halo that
+    # the camera does not bound leaves the solid body's bounded box to be drawn on its own
+    # fine grid.
+    if small_reach is not None and small_reach[1] < WHOLE_GRID_PX:
         reach_px, body_reach_px = small_reach
         placed = place_supersampled(
             body,
