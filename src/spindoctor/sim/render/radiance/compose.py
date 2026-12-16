@@ -465,7 +465,7 @@ def _place_ring_system(
         phase_angle_deg=phase_deg,
         planet=_ring_planet(scene, frame.grid),
         km_per_pixel=ring_km_per_pixel(scene, readout),
-        time=float(declared_value(scene, 'time')),
+        time=value_or(scene.time_tdb, 0.0),
         epoch=float(declared_value(scene, 'ring_epoch')),
         grid=frame.grid,
         spokes_seed=spokes_seed,

@@ -189,6 +189,14 @@ def test_validate_sim_params_accepts_body_relief_and_photometry_keys() -> None:
     assert validate_sim_params(params) is params
 
 
+def test_validate_sim_params_rejects_a_minnaert_exponent_above_the_physical_range() -> None:
+    """An exponent beyond the editor's maximum is refused at load."""
+    params = _sim_params()
+    params['bodies'][0]['minnaert_k'] = 1.0e8
+    with pytest.raises(SimSceneValidationError, match=r'a number in \(0, 2\]'):
+        validate_sim_params(params)
+
+
 def test_validate_sim_params_rejects_negative_limb_relief_rms() -> None:
     """A negative relief RMS fails validation."""
     params = _sim_params()

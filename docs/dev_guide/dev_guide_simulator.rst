@@ -450,7 +450,8 @@ Sharing code is fine; sharing information is not
 ------------------------------------------------
 
 Both sides deliberately call the same geometry helpers and the same idealized types --
-:mod:`spindoctor.sim.shared.ellipsoid`, :mod:`spindoctor.sim.shared.lighting`,
+:mod:`spindoctor.sim.shared.albedo`, :mod:`spindoctor.sim.shared.ellipsoid`,
+:mod:`spindoctor.sim.shared.lighting`,
 :mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`,
 :mod:`spindoctor.sim.shared.ring_layout`, :mod:`spindoctor.sim.shared.ring_projection`,
 and :mod:`spindoctor.sim.shared.stars`.
@@ -1287,7 +1288,10 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
    limb-brightened law or a bright albedo spot can carry it above 1, and the full
    well in step 4 saturates it as a real camera does. A scene that sets a filter (see
    :ref:`sim-detector-block`) sets ``exposure_ref_sec`` from the filter's
-   measured throughput, so a signal of 1.0 collects that filter's electrons.
+   measured throughput, so a signal of 1.0 collects that filter's electrons. A camera
+   whose filter table states a reference Sun distance does not state a reference exposure.
+   A signal of 1.0 deposits the table's rate at the scene's Sun distance over one
+   second, with the clear combination when the scene sets no filter.
 2. **Point sources.** The point-source plane (``frame.point_e``) carries the
    stars: for a CCD it is electrons, added after the intensive conversion and
    before Poisson so it never passes through the signal scale; for the Voyager
@@ -1900,7 +1904,8 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - The detector chain. The ``noise`` and ``cosmic_rays`` groups turn its noise on;
        the rest applies to every frame. Every entry states
-       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``,
+       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec`` (left out by a
+       camera whose filter table states a reference Sun distance),
        ``bias_dn`` (one value, or a value for each gain state that a real frame used;
        a camera with a table may add ``bias_ls8b_dn``, the table of the 8LSB frames),
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
@@ -1910,7 +1915,8 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``cosmic_ray_events_per_pixel_per_sec``. ``full_well_dn`` is the DN full scale of
        the vidicon chain. A ``ccd`` entry also
        states the electron chain (``full_well_e``, ``signal_full_scale_e``, the charge
-       a signal of 1.0 deposits in a native pixel over the reference exposure,
+       a signal of 1.0 deposits in a native pixel over the reference exposure, left out
+       by a camera whose filter table states a reference Sun distance,
        ``gain_e_per_dn_by_state``,
        ``default_gain_state``, ``read_noise_e``, and ``dark_current_e_per_sec``); a
        ``vidicon`` entry states the ``vidicon`` read-noise sub-map, which only a vidicon
@@ -3547,11 +3553,27 @@ navigator's predicted mesh shares.
 **Normal albedo.**  A body's ``normal_albedo`` (truth) sets how bright its surface
 is: its I/F when lit and viewed head-on at zero phase. The law is 1 there, so the
 surface renders as ``normal_albedo`` times the law, times the opposition surge and
-any texture. The default, 1, is a white surface. The key scales an ellipsoid and a
+any texture. The key scales an ellipsoid and a
 mesh body alike, and leaves a haze layer's glow as it is, since the haze is not the
-surface. It must be a positive, finite number. It is the body half of a radiometric
-scale that stars, bodies, and rings will share. A Sun distance and measured star zero
-points are its other parts, and they are not yet in the schema. A matched realism
+surface. It must be a positive, finite number.
+
+A body that leaves the key out takes its value from the albedo table when its ``name``
+is a row of the table, compared without regard to case. A body that is not a row of the
+table is a white surface, a normal albedo of 1. A stated ``normal_albedo`` overrides
+the table, 1.0 included. A scene that wants a white Rhea states ``normal_albedo: 1.0``.
+Each row of the table holds a published value with its quantity, band, and citation
+(see :ref:`config-body-albedo-table`). Every row is a geometric albedo, the disc's
+brightness at zero phase relative to a Lambert disc of the same cross section. The
+renderer derives the normal albedo from it
+(:func:`~spindoctor.sim.shared.albedo.derive_normal_albedo`) with the body's own law: the geometric
+albedo divided by the law's mean over the projected disc at zero phase, where
+``mu0 = mu``. That mean is the quadrature of the law's own shading function over the
+area element ``2 * mu * dmu``. It is 1 for Lommel-Seeliger and for the default
+lunar-Lambert law, because both are 1 everywhere on the disc at zero phase. It is 2/3 for
+Lambert. A Lambert disc of normal albedo 0.6 therefore has a geometric albedo of 0.4.
+A row that gives a normal albedo is used as published. It is the body half of a radiometric
+scale that stars, bodies, and rings will share. A camera's filter table, its reference
+Sun distance, and the scene's Sun distance are its other parts. A matched realism
 scene sets it from the real frame's disc (see :ref:`sim-realism-limb-peak`).
 
 No law is capped at 1. The body stages carry the brightness uncapped to the
@@ -5249,8 +5271,8 @@ refuses them (see :ref:`sim-mesh-appearance`). The mesh renderer reads ``shading
 ``pose_scatter``, and an ellipsoid body refuses them. Both read the relief keys,
 ``normal_albedo``, and ``anti_aliasing``. A body that leaves ``photometric_law`` out
 shades with the lunar-Lambert law (see :ref:`sim-photometric-laws`), and its
-``normal_albedo``, 1 when left out, multiplies the law's value; the haze layer's glow
-does not take it.
+``normal_albedo``, 1 when left out of a body that is not a row of the albedo table,
+multiplies the law's value. The haze layer's glow does not take it.
 
 .. note::
 
@@ -5928,9 +5950,17 @@ Cassini ISS chapter <coiss-filter-throughputs>`). Setting a filter on a camera w
 one the table doesn't list, is a validation error, and so is setting ``filter``
 together with ``exposure_ref_sec``.
 
-A scene that doesn't name a filter keeps the nominal scale its instrument entry
-declares (``signal_full_scale_e``). For the NAC that is 55,000 e-/s per I/F, close to
-its IR3 and HAL filters; for the WAC it is 47,500, close to its MT3 filter. The filter
+A camera whose filter table states ``reference_sun_distance_au`` takes its surface rate
+from that table and the scene's Sun distance. The rate is the filter's table value times
+the square of the ratio of the reference distance to the scene's Sun distance. A scene
+that doesn't name a filter takes the clear combination. The Cassini cameras state 9.04 AU
+for the NAC and 9.13 AU for the WAC. Each is the median distance, over the stars of the
+star zero point fit, at which the table's rate for a surface agrees with the stars'
+calibrated rates (see :ref:`the Cassini ISS chapter <coiss-filter-throughputs>`). A
+scene sets its Sun distance with ``sun.distance_au`` or ``sun.distance_body``. A scene
+that leaves out both takes the camera's default body, Saturn for Cassini. A camera without a
+reference distance keeps the nominal scale its instrument entry declares
+(``signal_full_scale_e``). The filter
 also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: the
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
 haze whose block sets its own keys does not depend on the filter, and neither do body

@@ -392,6 +392,12 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
         base = members[0]
     base, extras = _split_annotated(base)
     extras = outer + extras
+    if typing.get_origin(base) in (typing.Union, types.UnionType):
+        # A time is a number or an ISO date-time string, and the editor edits its number.
+        kinds = [_split_annotated(member)[0] for member in typing.get_args(base)]
+        if set(kinds) == {float, str}:
+            base, more = _split_annotated(typing.get_args(base)[kinds.index(float)])
+            extras += more
     if typing.get_origin(base) is Literal:
         return FieldControl(key, 'choice', declared, label, choices=typing.get_args(base))
     choices = _choice_values(extras)

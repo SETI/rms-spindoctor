@@ -48,7 +48,7 @@ from util.sim_realism.sim_realism_laws_report import (
 from spindoctor.sim.render.bodies.photometry import shade_surface
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
-_FRAME = StudyFrame('N0000000000_1_CALIB', 'coiss_calib_nac', (0.0, 0.0), 0.1, (256, 256))
+_FRAME = StudyFrame('N0000000000_1_CALIB', 'coiss_calib_nac', (0.0, 0.0), 0.01, (256, 256))
 _EMPTY = np.zeros(1)
 _COMPARED = (DEFAULT_LAW, 'lambert')
 
@@ -290,17 +290,18 @@ def test_a_lambert_twin_fits_the_exponent_one(lambert_twin: TwinDisc) -> None:
 
 @pytest.fixture(scope='module')
 def bright_twin() -> TwinDisc:
-    """The Lambert twin of a disc of albedo 3, which fills the camera past its ceiling.
+    """The Lambert twin of a disc of albedo 5, which fills the camera past its ceiling.
 
     The real frame measured a limb gradient peak in the twin's limb bin.
     """
-    disc = _sphere_disc('lambert', albedo=3.0)
+    disc = _sphere_disc('lambert', albedo=5.0)
     disc.limb_peak = ('limb_peak_p0_r1', 0.0)
     return _twins_of(disc, ('lambert',), minnaert_k=0.6, limb_peak=True)['lambert']
 
 
 def test_a_twin_leaves_its_pixels_at_the_ceiling_out_of_its_fit(bright_twin: TwinDisc) -> None:
     """Without its clipped pixels, a Lambert twin past its ceiling still fits k near 1."""
+    assert bright_twin.clipped_px > 0
     assert bright_twin.k == pytest.approx(1.0, abs=0.03)
 
 

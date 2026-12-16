@@ -24,6 +24,7 @@ from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
     cataloged_binnings,
     downlink_table_names,
+    has_surface_scale,
     instrument_default_modes,
     mode_available,
     mode_unavailable_message,
@@ -33,6 +34,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_shutter_offset_sec,
 )
 from spindoctor.sim.instruments.schema_detector import Detector
+from spindoctor.sim.instruments.sun_distance import resolve_sun_distance_au
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import DEFAULT_BINNING
 from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
@@ -40,7 +42,7 @@ from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps, instrument_default_groups
 from spindoctor.sim.scene.truth_detector import QUANTIZATION_READERS, DetectorOverride
 
-__all__ = ['EIGHT_BIT_QUANTIZATIONS', 'check_scene_camera']
+__all__ = ['EIGHT_BIT_QUANTIZATIONS', 'check_distance_body', 'check_scene_camera']
 
 #: The quantization modes that downlink 8-bit words.  The lossless compressor's pair
 #: budget was measured on 12-bit frames only, so compression truncation refuses these.
@@ -82,8 +84,102 @@ def check_scene_camera(scene: Scene, *, source: str) -> None:
     _check_quantization_keys_used(detector, defaults, source=source)
     _check_downlink_table_ceiling(detector, defaults, instrument=instrument, source=source)
     _check_exposure_outlasts_shutter_offset(scene, detector, defaults, source=source)
+    _check_surface_scale_keys(scene, detector, defaults, source=source)
     if scene.artifacts is not None:
         _check_artifacts(scene, detector, defaults, source=source)
+
+
+def _check_surface_scale_keys(
+    scene: Scene, detector: DetectorOverride, defaults: Detector, *, source: str
+) -> None:
+    """Refuse the scale and Sun-distance keys that a frame's surface scale does not take.
+
+    A frame whose camera's filter table states a reference Sun distance, and whose
+    detector chain is the CCD chain, sets its surface scale from that table, the filter,
+    and the scene's Sun distance.  A scene cannot state the reference exposure or the
+    signal fraction.  A frame without that scale, because its camera lacks a reference
+    distance or its scene selects the vidicon chain, lacks a Sun-scaled surface.  A scene
+    cannot state a Sun distance for it.
+
+    Parameters:
+        scene: The typed scene.
+        detector: The scene's ``detector`` block, or an empty one.
+        defaults: The camera's detector values in the selected readout mode.
+        source: The label that begins each error message.
+
+    Raises:
+        SimSceneValidationError: On the first such key.
+    """
+    model = detector.detector_model or defaults.detector_model
+    reads = ['instrument', 'detector.detector_model']
+    if has_surface_scale(scene.instrument, detector_model=model):
+        for key in ('exposure_ref_sec', 'signal_full_scale_frac'):
+            if getattr(detector, key) is not None:
+                raise SimSceneValidationError.for_key(
+                    source,
+                    f'detector.{key} is refused on instrument {scene.instrument!r}, '
+                    f'whose surface scale follows its filter table and the Sun distance. Set '
+                    f'detector.filter and sun.distance_au or sun.distance_body instead.',
+                    at=f'detector.{key}',
+                    reads=[f'detector.{key}', *reads],
+                )
+        check_distance_body(scene, source=source)
+        return
+    sun = scene.sun
+    for key in ('distance_au', 'distance_body'):
+        if sun is not None and getattr(sun, key) is not None:
+            raise SimSceneValidationError.for_key(
+                source,
+                f'sun.{key} is refused on instrument {scene.instrument!r} with the {model} '
+                f'detector model, whose surface scale does not follow the Sun distance',
+                at=f'sun.{key}',
+                reads=[f'sun.{key}', *reads],
+            )
+
+
+def check_distance_body(scene: Scene, *, source: str) -> None:
+    """Refuse a Sun-distance body whose heliocentric distance cannot be found.
+
+    The body is the scene's ``sun.distance_body``, else the camera's default body.  The
+    distance comes from SPICE at the scene's ``time`` when oops has the body. Otherwise it
+    comes from the committed table.
+
+    Parameters:
+        scene: The typed scene.  A scene without a body is checked only when its
+            camera has a Sun-scaled surface.
+        source: The label that begins each error message.
+
+    Raises:
+        SimSceneValidationError: If the body is empty, or has neither a SPICE distance nor
+            a row in the table.
+    """
+    sun = scene.sun
+    if sun is not None and sun.distance_au is not None:
+        return
+    distance_body = None if sun is None else sun.distance_body
+    model = None if scene.detector is None else scene.detector.detector_model
+    if distance_body is None and not has_surface_scale(scene.instrument, detector_model=model):
+        return
+    reads = ['sun.distance_body', 'sun.distance_au', 'time', 'instrument']
+    if distance_body is not None and not distance_body.strip():
+        raise SimSceneValidationError.for_key(
+            source,
+            'sun.distance_body is empty. Give a SPICE body name, or leave the key out.',
+            at='sun.distance_body',
+            reads=reads,
+        )
+    try:
+        resolve_sun_distance_au(
+            scene.instrument,
+            distance_au=None,
+            distance_body=distance_body,
+            time_tdb=scene.time_tdb,
+            warn=False,
+        )
+    except ValueError as error:
+        raise SimSceneValidationError.for_key(
+            source, f'sun.distance_body: {error}', at='sun.distance_body', reads=reads
+        ) from error
 
 
 def _check_artifacts(

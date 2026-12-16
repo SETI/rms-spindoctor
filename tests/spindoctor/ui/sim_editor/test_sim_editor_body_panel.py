@@ -160,6 +160,39 @@ def test_an_unset_roughness_shows_the_named_bodys(model: Any) -> None:
     assert shown == pytest.approx(default_limb_roughness_rms('MIMAS'), abs=1e-5)
 
 
+@pytest.mark.parametrize(('name', 'expected'), [('RHEA', 0.95), (None, 1.0)])
+def test_an_unset_normal_albedo_shows_the_rendered_value(
+    model: Any, name: str | None, expected: float
+) -> None:
+    """An unset normal albedo shows the table's value for a named body, else 1."""
+    body: dict[str, Any] = {'semi_a_px': 20.0, 'semi_b_px': 15.0}
+    if name is not None:
+        body['name'] = name
+    panel = _loaded(model, body)
+    shown = panel.rows()['normal_albedo']._shown_value()
+    assert shown == pytest.approx(expected, abs=1e-3)
+
+
+@pytest.mark.parametrize(
+    ('law', 'minnaert_k', 'expected'),
+    [('lambert', 0.5, 2.07), ('minnaert', 2.0, 3.45)],
+)
+def test_an_unset_normal_albedo_above_two_is_shown(
+    model: Any, law: str, minnaert_k: float, expected: float
+) -> None:
+    """A table-derived albedo above two is within the row's range, so the row shows it."""
+    body: dict[str, Any] = {
+        'name': 'ENCELADUS',
+        'semi_a_px': 20.0,
+        'semi_b_px': 15.0,
+        'photometric_law': law,
+        'minnaert_k': minnaert_k,
+    }
+    panel = _loaded(model, body)
+    shown = panel.rows()['normal_albedo']._shown_value()
+    assert shown == pytest.approx(expected, abs=1e-2)
+
+
 @pytest.mark.parametrize(
     ('body', 'path'),
     [

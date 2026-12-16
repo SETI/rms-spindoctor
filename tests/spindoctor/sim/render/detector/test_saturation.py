@@ -164,7 +164,7 @@ def _overexposed_disc_clip(instrument: str, gain_state: int, binning: int) -> tu
         size=32,
         exposure_sec=1.0,
         noise=quiet_noise(),
-        detector={'gain_state': gain_state, 'binning': binning, 'signal_full_scale_frac': 50.0},
+        detector={'gain_state': gain_state, 'binning': binning},
         bodies=[disc_body(16.0, 16.0, 10.0)],
     )
     image, _meta = render_scene(scene)

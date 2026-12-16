@@ -361,8 +361,8 @@ sibling of each model family. These are used both by
   - :mod:`spindoctor.sim.render` — the image-side stage pipeline: the cached driver
     (:mod:`~spindoctor.sim.render.driver`), :mod:`~spindoctor.sim.render.pipeline`,
     :mod:`~spindoctor.sim.render.stages`, and the per-stage subpackages
-  - :mod:`spindoctor.sim.shared` (:mod:`~spindoctor.sim.shared.ellipsoid`,
-    :mod:`~spindoctor.sim.shared.lighting`, :mod:`~spindoctor.sim.shared.mesh`,
+  - :mod:`spindoctor.sim.shared` (:mod:`~spindoctor.sim.shared.albedo`,
+    :mod:`~spindoctor.sim.shared.ellipsoid`, :mod:`~spindoctor.sim.shared.lighting`, :mod:`~spindoctor.sim.shared.mesh`,
     :mod:`~spindoctor.sim.shared.ring`, :mod:`~spindoctor.sim.shared.ring_projection`,
     :mod:`~spindoctor.sim.shared.stars`) —
     geometry/record helpers both sides share

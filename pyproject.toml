@@ -182,6 +182,9 @@ timeout_method = "thread"
 addopts = ["--strict-markers", "--strict-config", "-m", "not integration and not postgres"]
 filterwarnings = [
   "error",
+  # The unit tier loads no SPICE kernels, so a Cassini scene that states a time takes the
+  # Sun-distance table's mean and the resolver warns.  A test of the warning uses pytest.warns.
+  "ignore:the scene states a time, but SPICE does not give the distance:UserWarning",
   # Astropy's FITS reader can leave a file handle open while the cache
   # owns the underlying path; the resulting unraisable exception is
   # outside our control.  Allow it through as a non-fatal warning.

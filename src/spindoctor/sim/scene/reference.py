@@ -222,6 +222,9 @@ def _words(annotation: Any) -> tuple[str, str]:
         bounded = _bounded_words(base)
         if bounded is not None:
             return bounded
+        inner = get_args(base)[0]
+        if get_origin(inner) in (Union, types.UnionType):
+            return _words(inner)
     raise TypeError(f'the scene reference has no words for {annotation!r}')
 
 

@@ -32,6 +32,7 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.support.time import utc_to_et
 from spindoctor.ui.sim_editor.field_control import FieldControl, ListBox, NumberBox
 
 __all__ = [
@@ -359,7 +360,8 @@ class FieldRow(QWidget):
             else:
                 editor.clear()
         else:
-            editor.setValue(float(value))
+            # A time authored as an ISO date-time string shows as TDB seconds.
+            editor.setValue(utc_to_et(value) if isinstance(value, str) else float(value))
             # The control rounds and clamps in its own way.  Its value is the one to
             # compare an edit with.
             self._displayed = editor.value()
@@ -686,7 +688,7 @@ class FieldRow(QWidget):
             editor.blockSignals(False)
         if (
             isinstance(editor, QDoubleSpinBox)
-            and isinstance(self._loaded, float | int)
+            and isinstance(self._loaded, float | int | str)
             and editor.value() == self._displayed
         ):
             # Return pressed without a change re-emits the value, which must not

@@ -3,7 +3,10 @@
 Five sections of the navigator configuration are parsed here:
 
 - ``bodies`` (:class:`BodiesSection`): how a body is rendered, when it emits a blob,
-  how its label is placed, and its shape table.  The ``bodies.shape`` table
+  and how its label is placed.  Its ``albedo`` table (:class:`BodyAlbedoEntry`) holds the
+  published surface albedo of each body, keyed by the body's SPICE name in upper case.
+  Each entry holds the published value with its quantity, wavelength, and citation.  The
+  simulator and the navigator's body model read the one table.  Its ``shape`` table
   (:class:`BodyShapeEntry`) has one entry per body,
   keyed by the body's SPICE name in upper case.  Its values are static data taken from
   published shape fits, and each one carries a citation in the entry's ``_sources``
@@ -21,7 +24,7 @@ Five sections of the navigator configuration are parsed here:
 
 A mapping keyed by planet must name only planets of the ``planets`` section.  That rule
 reads two sections, so :class:`~spindoctor.config.sections.NavConfig` checks it.  It
-also checks that each key of ``sky.bodies.geometric_albedo`` is in upper case, under the
+also checks that each key of ``sky.bodies.albedo`` is in upper case, under the
 rule it applies to each key of ``sky.bodies.shape``.
 
 Every field without a default is a key whose value lives in the packaged YAML only.
@@ -48,7 +51,9 @@ from spindoctor.schema import (
 )
 
 __all__ = [
+    'AlbedoQuantity',
     'BodiesSection',
+    'BodyAlbedoEntry',
     'BodyShapeEntry',
     'FeatureEmissionSection',
     'ResidualBasis',
@@ -78,6 +83,36 @@ ShapeClass = Literal['regular', 'irregular', 'highly_irregular', 'unknown']
 #: How a body's ellipsoid residual was obtained: a published limb fit, the IAU table, or an
 #: estimate.
 ResidualBasis = Literal['limb_fit', 'iau_table', 'estimate']
+
+
+#: The kind of albedo a published value is: the geometric albedo at zero phase, or the
+#: normal albedo of the surface.
+AlbedoQuantity = Literal['geometric_albedo', 'normal_albedo']
+
+
+@dataclass(frozen=True)
+class BodyAlbedoEntry:
+    """One body's entry in the albedo table: a published value and where it came from.
+
+    Parameters:
+        quantity: What the published value is, ``geometric_albedo`` (the disc-integrated
+            brightness at zero phase relative to a Lambert disc of the same cross section)
+            or ``normal_albedo`` (the surface's I/F lit and viewed head-on at zero phase).
+        value: The published value.
+        band: The filter or band the value was measured in, as the source calls it.
+        source: The citation: authors, year, journal, and the table or passage the value
+            was read from.
+        wavelength_nm: The wavelength the source gives for the band, in nm.  A key left out
+            is read as None, for a source that does not state a wavelength.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    quantity: AlbedoQuantity
+    value: Positive
+    band: Str
+    source: Str
+    wavelength_nm: Positive | None = None
 
 
 @dataclass(frozen=True)
@@ -146,10 +181,11 @@ class BodiesSection:
         oversample_maximum: The largest oversampling factor along each axis.
         blob_max_overflow_fraction: The largest share of a body's silhouette that may
             fall outside the sensor for the body to emit a blob.
-        geometric_albedo: Each body's geometric albedo, keyed by SPICE name in upper
-            case; the model of a body left out is not scaled.
+        albedo: The published albedo of each body, keyed by SPICE name in upper case.
+            The body model of a body left out is not scaled.
         use_lambert: Whether the body model is shaded by Lambert's law.
-        use_albedo: Whether the body model is scaled by ``geometric_albedo``.
+        use_albedo: Whether the body model is scaled by the body's geometric albedo, taken
+            from ``albedo``.
         label_mask_enlarge: The distance, in pixels, around a body that a label of
             another feature avoids.
         label_limb_color: The color of the body outline in the overlay.
@@ -175,7 +211,7 @@ class BodiesSection:
     oversample_edge_limit: PositiveInt
     oversample_maximum: PositiveInt
     blob_max_overflow_fraction: Unit
-    geometric_albedo: dict[Str, NonNeg]
+    albedo: dict[Str, BodyAlbedoEntry]
     use_lambert: Bool
     use_albedo: Bool
     label_mask_enlarge: PositiveInt

@@ -4,7 +4,7 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 42
-midtime_utc: '2010-01-01T00:00:00Z'
+time: '2010-01-01T00:00:00'
 exposure_sec: 0.15
 # The scene is shot through CL1 + CL2 for 0.15 s, the filter and exposure of a typical
 # full-resolution NAC frame of Mimas at about 4.8 km/px and phase 90 to 150 degrees: the
@@ -20,7 +20,10 @@ bodies:
     semi_a_px: 40.0
     semi_b_px: 40.0
     semi_c_px: 40.0
+# The stated 9.4751 AU is SPICE's distance of SATURN from the Sun at the scene's time.
+# It keeps the render independent of the SPICE kernels that are loaded.
 sun:
+  distance_au: 9.4751
   illumination_angle: 20.0
   phase_angle: 120.0
 artifacts:
