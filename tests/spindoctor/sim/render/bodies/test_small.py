@@ -569,21 +569,15 @@ def test_a_needle_ellipsoid_near_the_camera_reaches_by_its_own_cone() -> None:
     assert reach_v < 1000.0
 
 
-@pytest.mark.parametrize('keys', [{}, {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.0}])
-def test_a_small_body_whose_perspective_image_is_unbounded_is_drawn_on_the_frame(
-    keys: dict[str, Any],
-) -> None:
-    """A radius-7 body 10 px from the camera and 20 px off the axis has an unbounded image.
+def test_a_small_body_whose_perspective_image_is_unbounded_is_drawn_on_the_frame() -> None:
+    """A radius-7 ellipsoid 10 px from the camera and 20 px off the axis has an unbounded image.
 
     Its cone of sight crosses the horizon, so its reach is the whole-grid marker.  The body
     is drawn as a large one is, on the part of its image held by the frame.  A fine box of
     the marker's size is not allocated.
-
-    Parameters:
-        keys: The body keys that choose an ellipsoid or a mesh.
     """
     image = np.zeros((128, 128))
-    body = replace(lit_body(disc_body(64.0, 64.0, 7.0, **keys)), view=BodyView(10.0, 20.0, 0.0))
+    body = replace(lit_body(disc_body(64.0, 64.0, 7.0)), view=BodyView(10.0, 20.0, 0.0))
     mask, _info = render_single_body(
         image,
         body,
@@ -595,6 +589,23 @@ def test_a_small_body_whose_perspective_image_is_unbounded_is_drawn_on_the_frame
     )
     assert mask.any()
     assert float(image.sum()) > 0.0
+
+
+def test_a_small_mesh_across_the_camera_plane_is_refused() -> None:
+    """A radius-7 mesh 10 px from the camera and 20 px off the axis reaches behind the camera."""
+    image = np.zeros((128, 128))
+    keys: dict[str, Any] = {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.0}
+    body = replace(lit_body(disc_body(64.0, 64.0, 7.0, **keys)), view=BodyView(10.0, 20.0, 0.0))
+    with pytest.raises(ValueError, match='mesh crosses the camera plane'):
+        render_single_body(
+            image,
+            body,
+            0.0,
+            shift_u=0.0,
+            body_streams_seed=1,
+            grid=RenderGrid(image.shape),
+            psf_sigma=0.0,
+        )
 
 
 @pytest.mark.parametrize('keys', [{}, {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.0}])

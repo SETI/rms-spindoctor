@@ -7,6 +7,7 @@ angles off the optical axis.
 """
 
 import math
+import warnings
 from typing import Any
 
 import numpy as np
@@ -474,26 +475,23 @@ def test_a_mesh_in_perspective_moves_off_axis_with_the_view() -> None:
     assert not np.array_equal(plain.coverage, seen.coverage)
 
 
-def test_a_mesh_across_the_camera_plane_is_cut_where_the_camera_sees_it() -> None:
-    """A smooth mesh of radius 7, 10 px from the camera, covers only pixels in front of it.
+def test_a_mesh_across_the_camera_plane_is_refused() -> None:
+    """A smooth mesh of radius 7 whose nearest vertices lie behind the camera is refused.
 
     The camera stands 10 px from the center and the center is 20 px off the axis.  Part of
-    the mesh lies at or behind the camera's plane.  A face across that plane is cut there.
-    No row above the one where the sight rays turn away from the center is covered.
+    the mesh lies behind the camera's plane.  Cutting its faces there would leave holes in
+    the surface that the camera sees.
     """
     mesh = make_irregular_mesh(n_lat=32, n_lon=64, seed=0, lumpiness=0.0)
-    seen = render_polyhedral_body(
-        size=(128, 128),
-        center=(84.5, 64.5),
-        mesh=mesh,
-        semi_axes_px=(7.0, 7.0, 7.0),
-        anti_aliasing=0.0,
-        view=BodyView(10.0, 20.0, 0.0),
-    )
-    # A ray through row y has the direction (0, y - 64, 10).  It points toward the center,
-    # which lies at (0, 20, 10) from the camera, where (y - 64) * 20 + 100 is positive.
-    assert not seen.coverage[:55].any()
-    assert seen.coverage.any()
+    with pytest.raises(ValueError, match='mesh crosses the camera plane'):
+        render_polyhedral_body(
+            size=(128, 128),
+            center=(84.5, 64.5),
+            mesh=mesh,
+            semi_axes_px=(7.0, 7.0, 7.0),
+            anti_aliasing=0.0,
+            view=BodyView(10.0, 20.0, 0.0),
+        )
 
 
 def test_a_quarter_turn_of_an_off_axis_perspective_mesh_turns_its_image_rigidly() -> None:
@@ -655,23 +653,24 @@ def test_a_mesh_pixel_shows_the_face_nearest_along_the_cameras_axis() -> None:
     assert np.count_nonzero(np.abs(seen.intensity - expected) > 1e-9) == 0
 
 
-def test_a_mesh_vertex_on_the_camera_plane_is_dropped_without_a_division_warning() -> None:
-    """A vertex exactly on the camera's plane leaves no divide-by-zero in the projection.
+def test_a_mesh_vertex_on_the_camera_plane_is_refused_without_a_division_warning() -> None:
+    """A vertex exactly on the camera's plane is refused before any projection divides.
 
     The camera stands 10 px from the center of a mesh with a 5 x 12 x 7 px body.  A
-    vertex lies exactly on the camera's plane.  The clipping drops it.  Only the
-    vertices that remain are projected.
+    vertex lies exactly on the camera's plane.
     """
     mesh = make_irregular_mesh(n_lat=12, n_lon=24, lumpiness=0.0)
-    seen = render_polyhedral_body(
-        size=(128, 128),
-        center=(64.0, 64.0),
-        mesh=mesh,
-        semi_axes_px=(5.0, 12.0, 7.0),
-        anti_aliasing=0.0,
-        view=BodyView(10.0, 0.0, 15.0),
-    )
-    assert seen.coverage.any()
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        with pytest.raises(ValueError, match='mesh crosses the camera plane'):
+            render_polyhedral_body(
+                size=(128, 128),
+                center=(64.0, 64.0),
+                mesh=mesh,
+                semi_axes_px=(5.0, 12.0, 7.0),
+                anti_aliasing=0.0,
+                view=BodyView(10.0, 0.0, 15.0),
+            )
 
 
 def test_a_mesh_tip_between_the_camera_and_the_near_plane_has_a_bounded_image() -> None:

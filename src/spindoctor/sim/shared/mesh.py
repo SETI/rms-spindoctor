@@ -498,7 +498,8 @@ def _near_plane_depth(focal: float, axis_depth: NDArrayFloatType) -> float:
 
     The plane is a fixed fraction of the focal length.  A mesh with every vertex ahead of
     the camera's plane is cut closer in when its nearest vertex is nearer than that, down to
-    a floor, so that a face whose ray meets it ahead of the camera is not cut away.
+    a floor.  A face whose ray meets it ahead of the camera is then not cut away.  The
+    caller refuses a mesh with a vertex at or behind the camera's plane.
 
     Parameters:
         focal: The camera's focal length in pixels.
@@ -647,7 +648,8 @@ def render_polyhedral_body(
         The :class:`MeshBodyRender` on the ``size`` grid.
 
     Raises:
-        ValueError: On an unknown shading mode, or a center that is not finite.
+        ValueError: On an unknown shading mode, a center that is not finite, or a mesh with a
+            vertex at or behind the camera's plane.
     """
     if shading not in ('flat', 'gouraud'):
         raise ValueError(f"shading must be 'flat' or 'gouraud'; got {shading!r}")
@@ -713,8 +715,9 @@ def render_polyhedral_body(
     source: NDArrayIntType = np.arange(faces.shape[0])
     scaled_view = None if view is None else view.scaled(aa_scale)
     if scaled_view is not None:
-        # A vertex at or behind the camera's plane has no image. A face across that plane
-        # would fill the frame, so such faces are cut along a plane just ahead of the camera.
+        # A vertex at or behind the camera's plane has no image.  A face across that
+        # plane would fill the frame.  Such a mesh is refused.  A mesh wholly ahead of
+        # the plane is cut along a plane just ahead of the camera.
         axis_depth = view_axis_depth(
             scaled_view,
             verts_view[:, 1],
@@ -723,6 +726,12 @@ def render_polyhedral_body(
             cos_rz=cos_rz,
             sin_rz=sin_rz,
         )
+        if float(np.min(axis_depth)) <= 0.0:
+            raise ValueError(
+                'the mesh crosses the camera plane: its nearest vertex lies '
+                f'{-float(np.min(axis_depth)) / aa_scale:g} px behind it for a focal length '
+                f'of {scaled_view.focal / aa_scale:g} px'
+            )
         near = _near_plane_depth(scaled_view.focal, axis_depth)
         if bool(np.any(axis_depth[faces] <= near)):
             columns = [verts_cam, verts_view]
