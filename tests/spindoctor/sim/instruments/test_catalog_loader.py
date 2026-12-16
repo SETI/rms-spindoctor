@@ -191,6 +191,7 @@ _BASE = keyed(
             'artifact_modes.unavailable_reasons.bloom',
         ),
         ('base: coiss_nac\ndetector: {exposure_ref_sec: 1.0}\n', 'detector.exposure_ref_sec'),
+        ('base: nhlorri\ndetector: {exposure_ref_sec: null}\n', 'detector'),
         (
             'base: coiss_nac\ndetector: {signal_full_scale_e: 5.0e+4}\n',
             'detector.signal_full_scale_e',
@@ -211,6 +212,7 @@ _BASE = keyed(
         'default-mode-not-offered',
         'unavailable-mode-offered',
         'sun-scaled-exposure-ref',
+        'unscaled-exposure-ref-removed',
         'sun-scaled-signal-scale',
     ],
 )
