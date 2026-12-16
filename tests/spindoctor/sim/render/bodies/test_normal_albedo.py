@@ -21,6 +21,7 @@ from spindoctor.sim.render.bodies.photometry import (
     SCALED_DISC_MEAN_ANTI_ALIASING,
     effective_normal_albedo,
     shade_surface,
+    table_normal_albedo,
 )
 from spindoctor.sim.render.bodies.render import (
     _smooth_disc_mean,
@@ -274,6 +275,16 @@ def test_a_phase_above_the_fitted_range_holds_the_value_at_its_upper_end() -> No
     assert held == pytest.approx(phase_curve_disc_reflectance(curve, np.radians(120.0)), rel=1e-12)
 
 
+def test_a_flat_phase_curve_gives_its_constant_at_zero_phase() -> None:
+    """A curve of 0.5 at every phase has a disc reflectance of 0.5 at zero phase.
+
+    The Akimov disk function is 1 everywhere on the disc at zero phase, so the disc mean is
+    the phase function alone.
+    """
+    curve = replace(_rhea_curve(), a0=0.5, a1=0.0, a2=0.0, phase_min_deg=0.0)
+    assert phase_curve_disc_reflectance(curve, 0.0) == pytest.approx(0.5, rel=1e-12)
+
+
 @pytest.mark.parametrize('phase', [179.999, 180.0], ids=['179.999deg', '180deg'])
 def test_a_moon_with_a_phase_curve_drawn_fully_backlit_is_dark(phase: float) -> None:
     """RHEA at a phase of 180 degrees draws a dark disc and does not divide by zero."""
@@ -400,7 +411,11 @@ def _drawn_on_finer_grid(body: dict[str, Any], *, size: int, factor: int, phase:
 
 
 def test_a_small_moon_with_a_phase_curve_renders_on_its_fine_grid() -> None:
-    """A 4 px ENCELADUS drawn on a fine grid of its own takes its disc mean on that grid."""
+    """A 4 px ENCELADUS with a phase curve renders through a whole scene.
+
+    A smoke test of the scene path for a body small enough to take a fine grid of its own.
+    The disc mean the curve gives is checked by the tests that draw the body directly.
+    """
     scene = frame_scene(
         size=128,
         bodies=[disc_body(64.0, 64.0, 4.0, name='ENCELADUS', range_km=1.05e7)],
@@ -583,8 +598,16 @@ def test_a_body_reaching_exactly_the_reduced_size_is_drawn_with_the_reduced_samp
     assert seen == [SCALED_DISC_MEAN_ANTI_ALIASING]
 
 
-def test_a_disc_too_dark_for_the_quotient_falls_back_to_the_table_albedo() -> None:
-    """A 20 px RHEA under a steep Minnaert law at 170 degrees draws a finite image."""
-    body = _ellipsoid(name='RHEA', photometric_law='minnaert', minnaert_k=150.0)
-    image, _ = _drawn(body, illumination=0.0, phase=170.0)
-    assert bool(np.isfinite(image).all())
+def test_a_disc_drawn_with_no_light_falls_back_to_the_table_albedo() -> None:
+    """A 20 px RHEA whose crescent is thinner than a pixel draws with the table's albedo."""
+    keys = {'name': 'RHEA', 'anti_aliasing': 0.0, 'limb_roughness_rms': 0.0}
+    lit = lit_body(_ellipsoid(**keys), illumination_angle=0.0, phase_angle=179.0)
+    grid = RenderGrid((_SIZE, _SIZE))
+    assert ellipsoid_body_disc_mean(lit, grid=grid) == 0.0
+    table_albedo = table_normal_albedo(lit)
+    assert table_albedo is not None
+    drawn, _ = _drawn(_ellipsoid(**keys), illumination=0.0, phase=179.0)
+    stated, _ = _drawn(
+        _ellipsoid(normal_albedo=table_albedo, **keys), illumination=0.0, phase=179.0
+    )
+    assert np.array_equal(drawn, stated)
