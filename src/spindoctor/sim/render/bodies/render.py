@@ -497,10 +497,11 @@ def render_single_body(
     )
     # A body whose perspective image is not bounded by the camera lacks a box to be drawn on.
     # One whose image is too wide for a box lacks one as well.  Each is drawn as a large body
-    # is, on the part of its image held by the frame.
+    # is, on the part of its image held by the frame.  A halo that the camera does not bound
+    # leaves the solid body's bounded box to be drawn on its own fine grid.
     if (
         small_reach is not None
-        and max(small_reach) < WHOLE_GRID_PX
+        and small_reach[1] < WHOLE_GRID_PX
         and fits_fine_grid(small_reach[1])
     ):
         reach_px, body_reach_px = small_reach

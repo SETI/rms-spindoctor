@@ -570,6 +570,29 @@ def test_a_small_body_whose_perspective_image_is_finite_but_huge_is_drawn_on_the
     assert mask.any()
 
 
+def test_a_haze_the_camera_does_not_bound_keeps_the_solid_bodys_coverage() -> None:
+    """A 0.05 px sphere under a haze reaching the camera keeps the coverage a far camera gives.
+
+    The camera stands 20 px from the body, so the haze's bounding sphere reaches it.  The
+    haze is not bounded in the image.  The sphere itself is bounded and is drawn on its own
+    fine grid.  Its coverage is that of the same body seen from 100,000 px, where the haze is
+    bounded.
+    """
+
+    def coverage(focal: float) -> float:
+        """The summed coverage of the hazy sphere seen from ``focal`` px."""
+        image = np.zeros((_SIZE, _SIZE))
+        haze = {'scale_height_px': 2.0, 'tau_ref': 1.0}
+        body = replace(lit_body(disc_body(16.0, 16.0, 0.05, atmosphere=haze)), view=BodyView(focal))
+        _mask, info = render_single_body(
+            image, body, 0.0, shift_u=0.0, body_streams_seed=1, grid=RenderGrid(image.shape)
+        )
+        return float(np.sum(info['coverage'].coverage))
+
+    assert coverage(20.0) > 0.0
+    assert coverage(20.0) == pytest.approx(coverage(100_000.0), rel=1e-6)
+
+
 def test_an_unbounded_small_body_with_craters_lays_them_out_on_the_frame() -> None:
     """A radius-7 body 10 px from the camera with craters is drawn without a huge plane.
 
