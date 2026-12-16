@@ -485,7 +485,7 @@ def test_a_perspective_mesh_canvas_is_sized_by_its_projected_reach(
 ) -> None:
     """A smooth mesh needle of semi-axes 0.05, 0.05, and 7 at focal length 8 reaches 1.1 px.
 
-    The needle's bounding sphere reaches 7 px of the 8 px focal length, and its image
+    The needle's bounding sphere reaches 7 px of the 8 px focal length.  Its image
     reaches 14.5 px.  Its projected vertices stay within 1.1 px of its center.  The canvas
     is sized by the vertices, as the fine grid's budget of a small body is.
     """

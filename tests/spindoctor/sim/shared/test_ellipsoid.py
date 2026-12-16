@@ -342,7 +342,7 @@ def test_a_camera_direction_follows_the_pixels_line_of_sight_off_the_body() -> N
 def test_a_camera_inside_the_ellipsoid_is_refused(focal: float, refused: bool) -> None:
     """A radius-12 sphere is refused from 10 px away and drawn from 13 px away.
 
-    From inside, a pixel's ray leaves the sphere through the far side, so the surface the
+    From inside, a pixel's ray leaves the sphere through the far side.  The surface the
     sight functions find on the near side lies behind the ray.
 
     Parameters:

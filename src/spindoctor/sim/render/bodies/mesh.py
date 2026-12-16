@@ -331,8 +331,8 @@ def place_mesh_body(
     streams = _draw_mesh_streams(body, body_streams_seed=body_streams_seed, body_index=body_index)
     extra_info = {} if streams.drawn_deg is None else {'pose_scatter_drawn_deg': streams.drawn_deg}
     semi_axes_px = (semi_a_px, semi_b_px, semi_c_px)
-    # A perspective view reaches as far as the farthest projected vertex, as the fine-grid
-    # budget of a small body counts it, and not as far as the bounding sphere's image.
+    # A perspective view reaches as far as the farthest projected vertex.  The fine-grid budget
+    # of a small body counts it that way.  The bounding sphere's image reaches farther.
     reach = (
         _mesh_reach(
             streams,

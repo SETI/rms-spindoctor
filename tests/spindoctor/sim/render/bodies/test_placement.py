@@ -401,7 +401,7 @@ def test_crater_plane_counts_a_far_thin_perspective_body_as_testing_every_pixel_
 
     The semi-axes (0.1, 15, 0.0001) at a focal length of 1e5 put the camera so far from
     the body, in semi-axes, that the conic's coefficients cancel to rounding.  The roots
-    then count pixels that the exact test rejects, and a crater center drawn among them
+    then count pixels that the exact test rejects.  A crater center drawn among them
     would never be found.
     """
     shape = (64, 64)

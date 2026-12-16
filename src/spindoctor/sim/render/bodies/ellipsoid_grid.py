@@ -302,7 +302,7 @@ def _view_column_span(
         The span function, or None when the quadratic's leading coefficient is not
         positive at one of the two levels of the count, or when the camera stands so far
         from the body, in semi-axes, that the coefficients' rounding exceeds the count's
-        level delta.  The rows then lack a trusted span, and every pixel is tested.
+        level delta.  The rows then lack a trusted span.  Every pixel is tested.
     """
     geometry = detector_grid.geometry
     e1, e2, toward = view_axes(view, detector_grid.cos_rz, detector_grid.sin_rz)

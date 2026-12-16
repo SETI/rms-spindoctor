@@ -474,8 +474,8 @@ def ring_system_reach_px(
     adds the finite outward reach of the feature's profile (an envelope's tail, a density
     wave's train) to the orbit's largest radius.  The drawn feature's planted orbit error
     and kinks are not part of the catalog orbit, so the reach leaves them out.  The
-    renderer and the navigator both read the catalog orbit and the layout, so both pick
-    the same projection.
+    renderer and the navigator both read the catalog orbit and the layout.  Both pick the
+    same projection.
 
     Parameters:
         features: The ring system's features.
