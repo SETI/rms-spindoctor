@@ -434,42 +434,33 @@ def _feature_entry(
     sigma = feature.declared_orbit_sigma
     outer_sigma = None if sigma is None else sigma.outer_orbit
 
-    def sigma_km(
-        block: Any, edge_orbit: RingOrbit, *, a_default: float | None = None
-    ) -> float | None:
+    def sigma_km(block: Any, edge_orbit: RingOrbit) -> float | None:
         """A block's declared radial orbit uncertainty in km, or None.
 
         The semimajor-axis, eccentric-amplitude, and pericenter-longitude errors are
         independent.  On a face-on ring a vertex's radial error is the quadrature sum of
         ``sigma_a``, ``cos(f) sigma_ae``, and ``ae sin(f) sigma_peri`` for the longitude
         ``f`` from the pericenter.  The catalog holds one number for an edge.  It takes the
-        largest value of that sum over ``f``.  An edge that leaves out the eccentric-amplitude
-        and pericenter errors gets its semimajor-axis uncertainty alone.  A
-        block that omits its semimajor-axis uncertainty takes ``a_default`` pixels for it,
-        and None leaves the uncertainty undeclared.
+        largest value of that sum over ``f``.  A block that omits its semimajor-axis
+        uncertainty has zero for it.  A block that declares none of the three errors leaves
+        the uncertainty undeclared, and so does a missing block.
         """
         if block is None:
             return None
         sigma_a = ring_length_px(block.sigma_a_px, block.sigma_a_km, km_per_pixel=km_per_pixel)
-        if sigma_a is None:
-            sigma_a = a_default
-        if sigma_a is None:
-            return None
         sigma_ae = ring_length_px(block.sigma_ae_px, block.sigma_ae_km, km_per_pixel=km_per_pixel)
+        if sigma_a is None and sigma_ae is None and block.sigma_long_peri_deg is None:
+            return None
         peri_px = abs(edge_orbit.ae) * math.radians(float(block.sigma_long_peri_deg or 0.0))
-        return math.hypot(sigma_a, max(sigma_ae or 0.0, peri_px)) * km_per_pixel
+        return math.hypot(sigma_a or 0.0, max(sigma_ae or 0.0, peri_px)) * km_per_pixel
 
     inner_data: tuple[RingModeEntry, ...] | None = None
     outer_data: tuple[RingModeEntry, ...] | None = None
     for edge in layout.edges:
         if edge.widened:
             assert outer is not None
-            # The outer block, when the scene declares one, speaks for the whole edge: an
-            # omitted semimajor-axis uncertainty in it is its declared default of zero.
-            if outer_sigma is None:
-                edge_sigma_km = sigma_km(sigma, outer)
-            else:
-                edge_sigma_km = sigma_km(outer_sigma, outer, a_default=0.0)
+            # The outer block, when the scene declares one, speaks for the whole edge.
+            edge_sigma_km = sigma_km(sigma if outer_sigma is None else outer_sigma, outer)
             entries = _edge_from_orbit(outer, edge_sigma_km, km_per_pixel, elapsed_days)
         else:
             entries = _edge_from_orbit(orbit, sigma_km(sigma, orbit), km_per_pixel, elapsed_days)

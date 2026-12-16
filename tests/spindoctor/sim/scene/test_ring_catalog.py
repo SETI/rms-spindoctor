@@ -598,6 +598,17 @@ def test_a_pericenter_uncertainty_joins_the_residual_through_the_amplitude() -> 
     assert rms == pytest.approx(2.0 * math.hypot(0.001, 5.0 * math.radians(20.0)), rel=1.0e-12)
 
 
+def test_an_eccentric_amplitude_uncertainty_alone_is_published_in_km() -> None:
+    """A block that omits its sigma_a publishes its other declared errors."""
+    assert _edge_rms({'sigma_ae_px': 2.0}, _orbit_px(50.0, ae_px=1.0)) == 4.0
+
+
+def test_a_pericenter_uncertainty_alone_is_published_through_the_amplitude() -> None:
+    """A lone pericenter sigma moves the edge by ae times the sigma in radians."""
+    rms = _edge_rms({'sigma_long_peri_deg': 20.0}, _orbit_px(50.0, ae_px=5.0))
+    assert rms == pytest.approx(2.0 * 5.0 * math.radians(20.0), rel=1.0e-12)
+
+
 def test_an_outer_block_without_a_semimajor_axis_uncertainty_publishes_its_own_terms() -> None:
     """An outer block that omits its sigma_a speaks for the outer edge with a sigma_a of zero."""
     feature = {
