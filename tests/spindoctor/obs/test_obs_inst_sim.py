@@ -1254,7 +1254,7 @@ def test_an_off_axis_ellipsoids_limb_in_oops_matches_the_renderers_perspective_l
 
 
 def test_a_scene_forcing_orthographic_projection_has_no_ring_key() -> None:
-    """Rings drawn orthographically have no oops ring plane that agrees with their edges."""
+    """An oops ring plane would put the drawn edges elsewhere, so a forced view skips it."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene['camera_projection'] = 'orthographic'
     obs = ObsSim.from_file('sim://ring_orthographic', sim_params=scene)

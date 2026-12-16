@@ -760,6 +760,6 @@ def test_the_minor_semi_axis_of_a_tilted_thin_ellipse_is_its_own() -> None:
 
 
 def test_the_minor_semi_axis_of_points_on_a_line_is_zero() -> None:
-    """Points along one line have no width."""
+    """Points along one line span a width of zero."""
     line = np.linspace(-3.0, 3.0, 9)
     assert minor_semi_axis_px(line, 2.0 * line) == 0.0

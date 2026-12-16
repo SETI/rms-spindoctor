@@ -77,8 +77,8 @@ def ring_system_of(scene: IdealizedScene) -> IdealizedRingSystem | None:
         ellipsoid bodies, it sets its range, it is drawn in a projection that a
         pinhole camera's ring plane matches, and it is not edge-on (an edge-on system has
         no plane to project onto); None otherwise.  A scene that forces the
-        orthographic projection draws its rings in ring-plane pixels, which no oops
-        ring plane reproduces.
+        orthographic projection draws its rings in ring-plane pixels, which an oops
+        ring plane cannot reproduce.
     """
     ring = scene.ring_system
     if ring is None or ring.planet is None or ring.range_km is None:

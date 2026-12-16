@@ -523,7 +523,9 @@ def test_body_is_drawn_on_the_frame_only_a_pixel_inside_its_edge(
     assert canvas.on_frame is on_frame
 
 
-def test_a_finite_reach_too_long_for_a_crater_plane_lays_craters_on_the_frame_and_its_read() -> None:
+def test_a_finite_reach_too_long_for_a_crater_plane_lays_craters_on_the_frame_and_its_read() -> (
+    None
+):
     """A near-horizon body reaching hundreds of millions of pixels keeps a plane near the frame.
 
     The plane holds the frame and the span the translation reads, which is the frame
