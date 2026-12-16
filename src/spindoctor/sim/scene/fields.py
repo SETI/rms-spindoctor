@@ -228,6 +228,28 @@ def default_limb_roughness_rms(name: str | None, config: Config | None = None) -
     return min(rough, MAX_LIMB_ROUGHNESS_RMS)
 
 
+#: The configuration that the digest was taken from, and the digest.  The configuration
+#: is kept so that a later configuration cannot take the same identity.
+_DIGEST_OF: tuple[object, str] | None = None
+
+
+def configuration_digest() -> str:
+    """The digest of the resolved configuration, taken once for each configuration installed.
+
+    The render cache keys on it, because a render reads the albedo table and other
+    configured values that a scene does not state.  The renderer imports no configuration,
+    so it reads the digest here.
+
+    Returns:
+        The sha256 digest that :meth:`~spindoctor.config.Config.resolved_config_hash` gives.
+    """
+    global _DIGEST_OF
+    nav_config = DEFAULT_CONFIG.nav_config
+    if _DIGEST_OF is None or _DIGEST_OF[0] is not nav_config:
+        _DIGEST_OF = (nav_config, DEFAULT_CONFIG.resolved_config_hash())
+    return _DIGEST_OF[1]
+
+
 def body_albedo_row(name: str | None, config: Config | None = None) -> 'BodyAlbedoEntry | None':
     """The albedo table's row for a body, or None when the body has none.
 

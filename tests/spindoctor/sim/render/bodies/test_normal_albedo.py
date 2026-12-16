@@ -16,7 +16,12 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
 from spindoctor.config.sections_models import AlbedoPhaseCurve
 from spindoctor.sim.render.bodies.photometry import shade_surface
-from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
+from spindoctor.sim.render.bodies.render import (
+    DiscMeanNotReproducibleError,
+    clear_ellipsoid_shape_caches,
+    ellipsoid_body_disc_mean,
+    render_single_body,
+)
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -192,6 +197,16 @@ def test_a_body_named_in_the_albedo_table_takes_its_derived_albedo() -> None:
     named, _ = _drawn(_ellipsoid(name='PHOEBE'))
     stated, _ = _drawn(_ellipsoid(normal_albedo=0.0856))
     np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
+
+
+def test_a_smooth_mesh_named_in_the_albedo_table_has_the_published_zero_phase_mean() -> None:
+    """A smooth mesh named PHOEBE, a row without a phase curve, draws at the table's 0.0856."""
+    image, _ = _drawn(
+        _ellipsoid(name='PHOEBE', shape_model='polyhedral_mesh', mesh_lumpiness=0.0),
+        illumination=0.0,
+        phase=0.0,
+    )
+    assert image.sum() / (np.pi * 20.0**2) == pytest.approx(0.0856, rel=0.03)
 
 
 def test_the_table_name_is_read_without_regard_to_case() -> None:
@@ -523,3 +538,56 @@ def test_the_shared_defaults_equal_the_scene_defaults() -> None:
     """The law and the Minnaert exponent a conversion defaults to are the scene's."""
     assert albedo.DEFAULT_PHOTOMETRIC_LAW == DEFAULT_PHOTOMETRIC_LAW
     assert albedo.DEFAULT_MINNAERT_K == DEFAULT_MINNAERT_K
+
+
+def _curve_ratio(body: dict[str, Any], *, size: int, phase: float) -> float:
+    """The mean I/F of a sphere's drawn disc over the curve's reflectance at ``phase``."""
+    image = _drawn_in(body, size=size, illumination=0.0, phase=phase)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(phase))
+    return float(image.sum() / (np.pi * body['semi_a_px'] * body['semi_b_px']) / expected)
+
+
+def test_a_resolved_disc_with_a_thin_depth_axis_draws_the_curve_disc_reflectance() -> None:
+    """A 20 px RHEA flattened to 3 px along the line of sight is normalized on its outline."""
+    body = disc_body(32.0, 32.0, 20.0, name='RHEA', semi_c_px=3.0, anti_aliasing=0.0)
+    assert _curve_ratio(body, size=64, phase=120.0) == pytest.approx(1.0, rel=0.05)
+
+
+def test_a_light_anti_aliasing_is_normalized_as_the_point_sampling_it_renders() -> None:
+    """A smooth 300 px RHEA at 179 degrees has one brightness at anti-aliasing 0 and 0.1."""
+    ratios = [
+        _curve_ratio(
+            disc_body(320.0, 320.0, 300.0, name='RHEA', limb_roughness_rms=0.0, anti_aliasing=aa),
+            size=640,
+            phase=179.0,
+        )
+        for aa in (0.0, 0.1)
+    ]
+    assert ratios[1] == pytest.approx(ratios[0], rel=1e-6)
+    assert ratios[1] == pytest.approx(1.0, rel=0.05)
+
+
+def test_a_large_rough_body_is_normalized_over_its_whole_roughened_limb() -> None:
+    """A 400 px RHEA with 1% roughness at 179.8 degrees keeps its outer drawings."""
+    body = disc_body(450.0, 450.0, 400.0, name='RHEA', limb_roughness_rms=0.01, anti_aliasing=0.0)
+    assert _curve_ratio(body, size=900, phase=179.8) == pytest.approx(1.0, rel=0.05)
+
+
+def test_the_editor_limit_counts_the_drawing_the_disc_mean_is_taken_over() -> None:
+    """A 100 by 1 px RHEA passes the limit at its own size and fails at its enlarged one."""
+    body = disc_body(
+        128.0, 128.0, 100.0, name='RHEA', semi_b_px=1.0, anti_aliasing=0.0, limb_roughness_rms=0.0
+    )
+    with pytest.raises(DiscMeanNotReproducibleError, match='too large'):
+        ellipsoid_body_disc_mean(
+            lit_body(body, illumination_angle=0.0, phase_angle=90.0),
+            grid=RenderGrid((256, 256)),
+            max_working_reach_px=256.0,
+        )
+
+
+def test_a_disc_too_dark_for_the_quotient_falls_back_to_the_table_albedo() -> None:
+    """A 20 px RHEA under a steep Minnaert law at 170 degrees draws a finite image."""
+    body = _ellipsoid(name='RHEA', photometric_law='minnaert', minnaert_k=150.0)
+    image, _ = _drawn(body, illumination=0.0, phase=170.0)
+    assert bool(np.isfinite(image).all())
