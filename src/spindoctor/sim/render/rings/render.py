@@ -206,6 +206,9 @@ class RingSystemMaps:
         shadow_caster: What the planet's renderer needs to cast the rings' shadow
             on it, or None unless the system has a planet and features and the Sun
             stands off the ring plane.
+        moonlet_coverage: The share of each pixel that the plane's moonlet discs cover, or
+            None where the plane draws no moonlet.  The other planes of the system are
+            hidden behind it.
     """
 
     intensity: NDArrayFloatType
@@ -213,6 +216,7 @@ class RingSystemMaps:
     mask: NDArrayBoolType
     depth_km: NDArrayFloatType | None
     shadow_caster: RingShadowCaster | None = None
+    moonlet_coverage: NDArrayFloatType | None = None
 
 
 # The albedo, the Henyey-Greenstein asymmetry, and the dusty flag that set a feature's phase law.
@@ -735,6 +739,7 @@ def render_plane(
     # (outside it the compositing forms are the identity); the bounding
     # changes cost, never values.
     moonlet_light = np.zeros(shape, dtype=np.float64) if moonlets and draws_moonlets else None
+    moonlet_cover = np.zeros(shape, dtype=np.float64) if moonlets and draws_moonlets else None
     for moonlet in moonlets if draws_moonlets else []:
         disc = moonlet_disc_coverage(
             moonlet,
@@ -749,7 +754,9 @@ def render_plane(
         (sub_v, sub_u), coverage = disc
         amplitude = float(moonlet.amplitude)
         assert moonlet_light is not None
+        assert moonlet_cover is not None
         intensity[sub_v, sub_u] *= 1.0 - coverage
+        moonlet_cover[sub_v, sub_u] = 1.0 - (1.0 - moonlet_cover[sub_v, sub_u]) * (1.0 - coverage)
         moonlet_light[sub_v, sub_u] = (
             moonlet_light[sub_v, sub_u] * (1.0 - coverage) + amplitude * coverage
         )
@@ -800,6 +807,7 @@ def render_plane(
         transmission=transmission,
         mask=mask,
         depth_km=depth_km,
+        moonlet_coverage=moonlet_cover,
     )
 
 

@@ -577,6 +577,36 @@ def test_the_transmission_of_touching_bands_does_not_depend_on_the_sun() -> None
     np.testing.assert_allclose(low.transmission, high.transmission, rtol=1e-9, atol=1e-12)
 
 
+def test_an_opaque_moonlet_hides_the_light_of_every_plane_under_it() -> None:
+    """Where a dark moonlet covers a pixel, the ring planes under it add no light.
+
+    The moonlet is drawn with the thicker plane, and the thinner ringlet it sits in is another
+    plane.  Each pixel the moonlet covers fully has zero transmission and zero light.
+    """
+    moonlet = {'a_px': 34.0, 'lam_deg': 0.0, 'amplitude': 0.0, 'radius_px': 2.0}
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [
+                _ringlet(20.0, 4.0, 1.0, thickness_km=8.0),
+                _ringlet(34.0, 8.0, 1.0, thickness_km=2.0),
+            ],
+            b_obs=60.0,
+            range_km=1.0e6,
+            moonlets=[moonlet],
+        ),
+        km_per_pixel=1.0,
+        opening_deg_sun=2.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    covered = maps.transmission < 1e-9
+    assert bool(covered.any())
+    assert float(np.max(maps.intensity[covered])) == 0.0
+
+
 def test_a_propeller_changes_the_optical_depth_of_a_thinner_plane() -> None:
     """A moonlet orbiting in a thin ringlet stirs it though a thicker plane draws the moonlet."""
     groups = plane_groups(

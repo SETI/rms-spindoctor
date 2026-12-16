@@ -313,7 +313,8 @@ class _PlaneMerge:
     """The running composite of ring planes, so a plane's maps are freed once it is added.
 
     The planes cover the same pixels where their lines of different width overlap.  The
-    transmissions multiply.  The intensity is the opacity-weighted mean emission of all the
+    transmissions multiply.  An opaque moonlet hides the planes added after the one that draws
+    it, in both their light and their weight in the mean.  The intensity is the opacity-weighted mean emission of all the
     planes times the opacity of the whole, ``sum(I) / sum(o) * (1 - prod(T))`` with
     ``o = 1 - T``.  It is the sum where only one plane covers a pixel and never exceeds
     the sum where several do.  The depth at each pixel is that of the most opaque plane.
@@ -327,6 +328,7 @@ class _PlaneMerge:
         self._mask: NDArrayBoolType | None = None
         self._depth_km: NDArrayFloatType | None = None
         self._winner: NDArrayFloatType | None = None
+        self._cover: NDArrayFloatType | None = None
 
     def multiply_transmission(self, transmission: NDArrayFloatType) -> None:
         """Multiply the composite's transmission by a map composed outside the planes.
@@ -357,8 +359,20 @@ class _PlaneMerge:
         assert self._mask is not None
         if multiply:
             self._transmission = self._transmission * plane.transmission
-        self._intensity = self._intensity + plane.intensity
-        self._opacity_sum += 1.0 - plane.transmission
+        opacity = 1.0 - plane.transmission
+        intensity = plane.intensity
+        if self._cover is not None:
+            visible = 1.0 - self._cover
+            opacity = opacity * visible
+            intensity = intensity * visible
+        if plane.moonlet_coverage is not None:
+            self._cover = (
+                plane.moonlet_coverage
+                if self._cover is None
+                else 1.0 - (1.0 - self._cover) * (1.0 - plane.moonlet_coverage)
+            )
+        self._intensity = self._intensity + intensity
+        self._opacity_sum += opacity
         self._mask = self._mask | plane.mask
         if plane.depth_km is None:
             return
