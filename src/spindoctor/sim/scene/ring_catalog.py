@@ -46,8 +46,11 @@ The function writes each feature as a ``RingFeatureEntry`` in km:
   catalog. They are drawn in the image alone.
 - An envelope lacks a boundary and is left out.
 - A radial mode becomes a perturbation of its mode number and an inclination mode one of
-  its mode number plus 90.  The declared ``sigma_a`` of an edge becomes its ``rms``.  The
-  other declared uncertainties do not belong in a catalog and are not published.
+  its mode number plus 90.  The declared uncertainty of an edge becomes its ``rms``: the
+  quadrature sum of ``sigma_a`` and the larger of ``sigma_ae`` and the pericenter term, which
+  is ``ae`` times ``sigma_long_peri_deg`` in radians.  That is the largest radial error of
+  a vertex over its longitude from the pericenter.  An edge that declares none of the
+  three leaves ``rms`` unset.
 
 The scene's renderer draws a base orbit as the exact conic of its ``a`` and ``ae``.  The
 production mode is their first-order ellipse.  An edge whose conic differs from that ellipse

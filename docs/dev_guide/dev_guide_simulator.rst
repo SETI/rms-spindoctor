@@ -2612,13 +2612,15 @@ other twelve:
   every draw and lands 2.9 to 38.6 px off.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
-answer as correct behavior. So the scene also declares ``known_offset_error_px``
-and ``known_offset_error_tol_px``, which set a band around the known error. The
-band covers the fused error measured over 16 noise seeds: the scene's own seed
-and 15 more. Each end of the band sits outside the measured range by a margin of
-0.05 px or a fifth of the spread, whichever is larger. On
-``orbit_error_ringlet`` the error is 1.633 to 1.636 px over the 16 seeds, so the
-band runs from 1.583 to 1.686 px. The assertion fails in *both* directions. A
+answer as correct behavior. So the scene also declares the known error in one of two
+forms. The first is the ``known_offset_error_px`` and ``known_offset_error_tol_px``
+pair of the ``expected`` block. It sets a band around the fused error. The second is
+a ``known_error`` band in the ``fused`` entry under ``expected.techniques``, as
+``keeler_gap_unlit_ansa`` does. Either band covers the error measured over the 24 draws
+of the truth checks: the scene's own draw and 23 more. Each end of the band sits outside
+the measured range by a margin of 0.05 px or a fifth of the spread, whichever is
+larger. On ``orbit_error_ringlet`` the error is 3.114 to 3.146 px over the 24 draws, and
+the declared pair runs from 3.063 to 3.196 px. The assertion fails in *both* directions. A
 regression that worsens the error fails. A genuine fix that shrinks the error
 also fails loudly, which prompts a deliberate re-measurement of the known error,
 or retirement of the check, instead of a silent behavior change. The success the
@@ -6822,11 +6824,13 @@ the wave. The production ring model predicts those edges without the wave, and t
 renderer draws the wave. The scene therefore tests the offset recovered from edges that carry
 content the navigator does not model. The linear end of a ramp and the damped train of a
 wave are in the image alone, as they are on a real frame. The
-declared uncertainty of an edge is its ``sigma_a``, published as the edge's fit residual.
-The other declared uncertainties do not belong in a ring catalog and are not published.
-A feature that does not declare ``sigma_a`` has zero per-vertex uncertainty. The
+declared uncertainty of an edge is published as the edge's fit residual. The residual is
+the quadrature sum of ``sigma_a`` and the larger of ``sigma_ae`` and the pericenter term,
+``ae`` times ``sigma_long_peri_deg`` in radians. That sum is the largest radial error of a
+vertex over its longitude from the pericenter. An omitted ``sigma_a`` counts as zero in
+the sum. A feature that declares none of the three has zero per-vertex uncertainty. The
 configured default, ``sky.rings.default_orbit_radial_sigma_km``, applies only to the
-whole-edge orbit term of each edge with zero RMS. If one edge declares ``sigma_a``, the
+whole-edge orbit term of each edge with zero RMS. If one edge declares an uncertainty, the
 feature's per-vertex uncertainty is the larger of its edges' RMS values.
 
 The observation's oops geometry is a synthetic camera. Its frame is a fixed turn of J2000
