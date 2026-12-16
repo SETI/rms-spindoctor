@@ -49,7 +49,6 @@ from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 
 # isort: split
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
-from spindoctor.nav_model.simulated.titan import NavModelTitanSimulated
 from spindoctor.nav_model.titan_geometry import TitanGeometryInputs
 
 __all__ = [
@@ -62,7 +61,6 @@ __all__ = [
     'NavModelRingsSimulated',
     'NavModelStars',
     'NavModelTitan',
-    'NavModelTitanSimulated',
     'TitanGeometryInputs',
     'build_models_for_obs',
 ]

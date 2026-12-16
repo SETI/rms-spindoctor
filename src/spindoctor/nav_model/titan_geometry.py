@@ -99,7 +99,6 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 import numpy as np
-import oops
 from oops import Meshgrid
 from oops.backplane import Backplane
 
@@ -109,7 +108,11 @@ from spindoctor.nav_model.nav_model_body import (
     bodies_in_extfov,
     occluder_mask_for_body,
 )
+from spindoctor.nav_model.simulated.predicted_body import (
+    predicted_silhouette,
+)
 from spindoctor.nav_model.stars.catalog import stars_in_extfov
+from spindoctor.nav_model.stars.predicted_snr import star_camera_mag
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_snapshot_inst import StarCatalogName
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -119,6 +122,7 @@ from spindoctor.support.types import NDArrayBoolType
 __all__ = [
     'OCCLUDER_STRIP_ROWS',
     'STAR_MASK_PHOTOMETRY_SPLIT_VMAG',
+    'STAR_MASK_SIM_MIN_VMAG',
     'STAR_MASK_YBSC_MIN_VMAG',
     'NonFiniteInventoryError',
     'TitanGeometryInputs',
@@ -133,6 +137,13 @@ STAR_MASK_YBSC_MIN_VMAG: float = -2.0
 
 Brighter than any catalog star, so the query is bounded rather than
 truncating the brightest sources the mask most needs.
+"""
+
+STAR_MASK_SIM_MIN_VMAG: float = -math.inf
+"""Bright end of the query that reads a simulated frame's scene stars for the mask.
+
+A scene star may be brighter than any catalog star. The scene schema leaves its
+magnitude unbounded below. The query is unbounded on the bright side.
 """
 
 
@@ -351,18 +362,6 @@ class _BodyScale:
     phase_deg: float
 
 
-def _body_radius_km(body_name: str) -> float:
-    """Return a body's registered equatorial radius in kilometers.
-
-    No modified body is ever registered with ``oops`` for the haze
-    envelope: nothing here needs an inflated body in the SPICE inventory,
-    and registering one would mutate process-wide registry state.  The
-    envelope is a plain number derived from this radius plus the configured
-    atmosphere height.
-    """
-    return float(oops.Body.lookup(body_name).radius)
-
-
 def _body_scale(obs: ObsSnapshotInst, config: Config) -> _BodyScale | None:
     """Return the image scale, apparent radii, and phase.
 
@@ -381,10 +380,14 @@ def _body_scale(obs: ObsSnapshotInst, config: Config) -> _BodyScale | None:
     """
     try:
         ext_bp = obs.ext_bp
-        res_u = float(ext_bp.center_resolution(TITAN_BODY_NAME, axis='u').vals)
-        res_v = float(ext_bp.center_resolution(TITAN_BODY_NAME, axis='v').vals)
-        phase_deg = float(np.degrees(ext_bp.center_phase_angle(TITAN_BODY_NAME).vals))
-        radius_km = _body_radius_km(TITAN_BODY_NAME)
+        titan_key = obs.oops_key(TITAN_BODY_NAME)
+        res_u = float(ext_bp.center_resolution(titan_key, axis='u').vals)
+        res_v = float(ext_bp.center_resolution(titan_key, axis='v').vals)
+        phase_deg = float(np.degrees(ext_bp.center_phase_angle(titan_key).vals))
+        # No modified body is ever registered with oops for the haze envelope: the
+        # envelope is a plain number derived from this radius plus the configured
+        # atmosphere height.
+        radius_km = obs.oops_radius_km(TITAN_BODY_NAME)
     except Exception as exc:
         IMAGE_LOGGER.error(
             'Titan: image scale, phase or body radius could not be evaluated: %s', exc
@@ -462,6 +465,26 @@ def _bbox_undersample(bbox_nominal: tuple[int, int, int, int], max_samples: int)
     while _sampled_count(width, height, stride) > max_samples:
         stride += 1
     return stride
+
+
+def envelope_stride_bound_px(r_env_px: float, max_samples: int) -> int:
+    """Return a stride at least as large as the envelope search takes for any such body.
+
+    The envelope box is anchored on a bounding box whose center can sit on a half pixel.  The
+    box is widened by ``_MASK_BOX_SLOP_PX`` on each side and rounded outward.  Its side is
+    therefore below ``2 * r_env_px + 2 * _MASK_BOX_SLOP_PX + 3``.  The stride grows with the
+    box.  The stride of a square box that large is never below the stride the search takes.
+
+    Parameters:
+        r_env_px: Apparent haze-envelope radius in pixels.
+        max_samples: Largest number of samples the grid may hold. A non-positive value
+            leaves the grid unbounded.
+
+    Returns:
+        The stride, in pixels, at least 1.
+    """
+    side = math.ceil(2.0 * r_env_px + 2.0 * _MASK_BOX_SLOP_PX + 3.0)
+    return _bbox_undersample((0, side - 1, 0, side - 1), max_samples)
 
 
 def _sampled_count(width: int, height: int, stride: int) -> int:
@@ -646,7 +669,7 @@ def _symmetry_axis(
         )
     try:
         bp, meshgrid = _restricted_backplane(obs, bbox_nominal, undersample=undersample)
-        incidence = bp.incidence_angle(TITAN_BODY_NAME)
+        incidence = bp.incidence_angle(obs.oops_key(TITAN_BODY_NAME))
         invalid = np.asarray(incidence.expand_mask().mask, dtype=bool)
         values = np.asarray(incidence.vals, dtype=np.float64)
         uv = np.asarray(meshgrid.uv.vals, dtype=np.float64)
@@ -730,10 +753,7 @@ def _ring_occlusion_local(
 def paint_disc(mask: NDArrayBoolType, center_vu: tuple[float, float], radius_px: float) -> None:
     """Set every pixel within ``radius_px`` of ``center_vu`` in place.
 
-    Public because the simulated haze model paints the same star discs into
-    the same kind of mask from operator parameters, and the two masks must
-    be built by one piece of code if a sim frame is to exercise what a real
-    one does.
+    This is the one piece of code that builds a star-disc mask.
 
     Parameters:
         mask: Extfov-shaped boolean mask, modified in place.
@@ -792,27 +812,52 @@ def _paint_bright_stars(
     """Paint a disc over every catalog star brighter than ``vmag_limit``.
 
     Queries the two photometry-reference catalogs and never the bright end
-    of UCAC4, whose merged magnitudes saturate inside the mask's range.
+    of UCAC4, whose merged magnitudes saturate inside the mask's range.  A simulated frame
+    queries its scene's stars alone.
     Duplicates between the two queries are harmless: they paint overlapping
     discs.  A star record carries a nominal-frame pixel corner position, so the half-pixel
     half pixel comes off and the extfov margins go on before painting: the disc
     has to land on the pixels the star's light actually fell on.
     """
-    queries: tuple[tuple[StarCatalogName, float, float], ...] = (
-        ('ybsc', STAR_MASK_YBSC_MIN_VMAG, STAR_MASK_PHOTOMETRY_SPLIT_VMAG),
-        ('tycho2', STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
-    )
+    queries: tuple[tuple[StarCatalogName, float, float], ...]
+    if obs.is_simulated:
+        # A simulated frame's stars are its scene's. A real catalog does not describe its sky.
+        if 'sim' not in obs.star_catalog_names(config):
+            return
+        queries = (('sim', STAR_MASK_SIM_MIN_VMAG, vmag_limit),)
+    else:
+        # The mask reads the two photometry catalogs whatever the star model's list holds.
+        queries = (
+            (
+                'ybsc',
+                STAR_MASK_YBSC_MIN_VMAG,
+                min(STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
+            ),
+            ('tycho2', STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
+        )
+    color_term = obs.star_color_term()
     for catalog_name, mag_min, mag_max in queries:
         if mag_max <= mag_min:
             continue
         try:
             stars = stars_in_extfov(
-                obs, config, catalog_name=catalog_name, mag_min=mag_min, mag_max=mag_max
+                obs,
+                config,
+                catalog_name=catalog_name,
+                mag_min=mag_min,
+                mag_max=mag_max,
+                # A star at the frame's edge spills light onto the frame whether or not its
+                # PSF window fits the extfov. The mask needs every star's position.
+                position_only=True,
             )
         except Exception as exc:
             IMAGE_LOGGER.error('Titan: %s star query could not be evaluated: %s', catalog_name, exc)
             raise
         for star in stars:
+            # The catalog query keeps a star brighter than its saturation reference limit
+            # whatever its camera magnitude, so the mask's own limit is applied here.
+            if star_camera_mag(star, color_term) > mag_max:
+                continue
             paint_disc(
                 mask,
                 (
@@ -833,10 +878,6 @@ def occluded_disc_fraction(
     Only true occlusion counts -- nearer bodies and the rings.  The sibling
     footprints and star discs of the contaminant mask are search-robustness
     devices, not evidence that Titan is hidden, so they are excluded here.
-
-    Public for the same reason as :func:`paint_disc`: the simulated haze
-    model reports the same quantity from operator parameters, and the
-    reliability formula both feed must not be able to disagree with itself.
 
     Parameters:
         occluder_ext: Extfov-shaped boolean mask of occluding pixels.
@@ -918,6 +959,12 @@ def _striped_occlusion(
     # A frame whose observation does not register a ring plane skips the ring step, as a
     # frame without a planet does.
     ring_target = None if planet is None else obs.oops_ring_key(planet)
+    # The body comparison is made in the unit the frame's models compare ranges in, for the
+    # subject and every sibling alike, and the ring comparison uses the same subject range.
+    body_subject_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
+    body_sibling_ranges = [
+        (name, obs.body_range_km(name, range_km)) for name, range_km in sibling_ranges
+    ]
     # Preallocated and written into a strip at a time, as the ring model's
     # striping is: keeping every strip and stacking at the end would hold the
     # assembled mask twice over while it stacked.
@@ -934,16 +981,14 @@ def _striped_occlusion(
         except Exception as exc:
             IMAGE_LOGGER.error('Titan: mask-box backplane could not be evaluated: %s', exc)
             raise
-        # The sibling ranges stay body names, and Titan goes through oops_key, because this
-        # path runs only on a real frame, where a body's name is its oops key: NavModelTitan
-        # takes its inputs from SPICE, so it never applies to a simulated frame, whose
-        # oops bodies are the scene's ellipsoids and never include Titan.
+        # Each sibling and Titan go through oops_key: a real frame's key is the body's
+        # name, and a simulated frame's is the light and body its scene registered.
         body = occluder_mask_for_body(
             strip_bp,
             obs.oops_key(TITAN_BODY_NAME),
             obs.oops_surface_key(TITAN_BODY_NAME),
-            sibling_ranges,
-            subject_range_km,
+            [(obs.oops_key(name), range_km) for name, range_km in body_sibling_ranges],
+            body_subject_range_km,
             oversample_v=1,
             oversample_u=1,
         )
@@ -953,7 +998,7 @@ def _striped_occlusion(
         ring = (
             None
             if ring_target is None
-            else _ring_occlusion_local(strip_bp, ring_target, subject_range_km, ring_radii_km)
+            else _ring_occlusion_local(strip_bp, ring_target, body_subject_range_km, ring_radii_km)
         )
         if ring is not None:
             ring_mask[start:stop, :] = ring
@@ -1037,6 +1082,21 @@ def _contaminant_mask(
         for local in (body_local, ring_local):
             if local is not None:
                 _embed_local(occluder_ext, local, clipped_bbox, margin_vu)
+    # A mesh body is not in oops, so a nearer one hides Titan through its predicted outline
+    # instead of the backplane depth test.  Every mesh body joins the mask as an oops body's
+    # box does, whether or not it states a range, and nearer or not.  The part of one behind
+    # Titan that shows is as much a contaminant as an oops body's.  A mesh body's range is a
+    # scene range.  Titan's oops range is converted to that unit before the two are compared.
+    data_shape = (int(obs.data_shape_v), int(obs.data_shape_u))
+    scene_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
+    for mesh in obs.unregistered_bodies():
+        silhouette = predicted_silhouette(mesh, data_shape, margin_vu=margin_vu)
+        if mesh.range_km is not None and mesh.range_km < scene_range_km:
+            occluder_ext |= silhouette
+        # The silhouette is drawn on the extended frame, so its pixel indices are the mask's.
+        rows, cols = np.nonzero(silhouette)
+        if rows.size:
+            contaminant_ext[rows.min() : rows.max() + 1, cols.min() : cols.max() + 1] = True
     contaminant_ext |= occluder_ext
     _paint_sibling_bboxes(contaminant_ext, siblings, margin_vu)
     _paint_bright_stars(

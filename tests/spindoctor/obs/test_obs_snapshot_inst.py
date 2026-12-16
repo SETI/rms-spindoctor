@@ -268,3 +268,46 @@ def test_a_real_frame_names_the_ring_plane_of_its_planet() -> None:
 def test_a_real_frame_lights_its_ring_plane_with_the_sun() -> None:
     """A real frame's ring event is the ring plane's bare name, which oops lights with the Sun."""
     assert ObsSnapshotInst.oops_ring_event_key(_real_frame(), 'SATURN') == 'saturn:ring'
+
+
+def test_a_real_frame_reads_its_ring_catalog_from_the_configuration() -> None:
+    """A real frame's ring catalog is the configured one, the very object."""
+    configured = DEFAULT_CONFIG.sky.rings.ring_features
+    catalog = ObsSnapshotInst.ring_catalog(_real_frame(), 'SATURN', configured)
+    assert catalog is configured['SATURN']
+
+
+def test_a_real_frame_finds_the_ring_catalog_of_a_lower_case_planet() -> None:
+    """The planet's name is read in any case, as the configuration keys it in upper case."""
+    configured = DEFAULT_CONFIG.sky.rings.ring_features
+    catalog = ObsSnapshotInst.ring_catalog(_real_frame(), 'saturn', configured)
+    assert catalog is configured['SATURN']
+
+
+def test_a_real_frame_has_no_ring_catalog_for_a_planet_the_configuration_lacks() -> None:
+    """A planet that the configuration lacks a catalog for has none on a real frame either."""
+    configured = DEFAULT_CONFIG.sky.rings.ring_features
+    assert ObsSnapshotInst.ring_catalog(_real_frame(), 'MARS', configured) is None
+
+
+def test_a_real_frame_is_navigated_by_the_production_ring_model() -> None:
+    """A real frame holds its ring plane in oops. The production ring model applies."""
+    assert ObsSnapshotInst.has_oops_rings.fget(_real_frame()) is True  # type: ignore[attr-defined]
+
+
+def test_a_real_frame_reads_a_body_radius_from_the_oops_registry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real frame's body radius is the radius oops registered under its SPICE name."""
+    looked_up: list[str] = []
+
+    class _Registered:
+        radius = 2575.0
+
+    def _lookup(name: str) -> _Registered:
+        looked_up.append(name)
+        return _Registered()
+
+    monkeypatch.setattr('spindoctor.obs.obs_snapshot_inst.Body.lookup', _lookup)
+    assert ObsSnapshotInst.oops_radius_km(_real_frame(), 'TITAN') == 2575.0
+    assert looked_up == ['TITAN']

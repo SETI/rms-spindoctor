@@ -24,9 +24,9 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.nav_model.nav_model import NavModel
+from spindoctor.nav_model.nav_model_titan import NavModelTitan
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
-from spindoctor.nav_model.simulated.titan import NavModelTitanSimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
@@ -107,7 +107,7 @@ def _models(kind: str, obs: ObsSim) -> list[NavModel]:
         assert obs.nav_params.bodies is not None
         return [NavModelBodySimulated('body', obs, 'BODY', obs.nav_params.bodies[0])]
     if kind == 'titan':
-        return NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
+        return NavModelTitan.instances_for_obs(obs, config=DEFAULT_CONFIG)
     return NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
 
 

@@ -471,7 +471,6 @@ class NavModelTitan(NavModel):
         config: Optional ``Config`` override.
     """
 
-    # Annotated so that mypy accepts NavModelTitanSimulated's 'scene_view'.
     inputs: ClassVar[ModelSource] = 'spice'
 
     def __init__(
@@ -487,6 +486,11 @@ class NavModelTitan(NavModel):
         self._inventory = inventory
         self._siblings = siblings
         self._geometry: TitanGeometryInputs | None = None
+
+    @classmethod
+    def applies_to(cls, obs: ObsSnapshotInst) -> bool:
+        """Whether ``obs`` has bodies in oops, a real frame's or a simulated one's."""
+        return obs.has_oops_bodies
 
     @classmethod
     def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:

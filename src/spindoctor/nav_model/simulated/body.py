@@ -219,7 +219,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         terminator / disc prediction assumes, so the shape-based techniques
         are systematically wrong on it rather than merely noisy.  A
         simulated Titan is navigated by the haze model instead
-        (``NavModelTitanSimulated``); without this exclusion both models
+        (``NavModelTitan``); without this exclusion both models
         would claim the same body and the frame would be navigated twice,
         once by a technique family that cannot see the limb it is fitting.
 

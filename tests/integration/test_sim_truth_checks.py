@@ -23,11 +23,14 @@ Navigation renders each scene and runs the full ensemble, so the module is
 
 import functools
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from spindoctor.nav_orchestrator.nav_result import NavResult
 from spindoctor.sim.scene.io import load_sim_scene, scene_class_for_path
+from tests.integration import sim_scene_checks
 from tests.integration.sim_expected import navigate_scene
 from tests.integration.sim_scene_checks import (
     SCENES_ROOT,
@@ -40,6 +43,7 @@ from tests.integration.sim_scene_checks import (
     has_own_module,
     outlier_draw_cases,
     outlier_draw_ids,
+    sigma_check_paths,
     success_paths,
     technique_band_keys,
 )
@@ -48,6 +52,7 @@ from tests.integration.sim_truth import (
     KNOWN_ERRORS,
     SIGMA_BANDS,
     TRUTH_TOLERANCES,
+    KnownErrorBand,
     OutlierDraw,
     validation_scene_paths,
 )
@@ -66,7 +71,7 @@ _WHOLE_PIXEL_SUBJECTS = frozenset({'disc_subpixel_offset'})
 _COMPONENT_CHECKED = frozenset({'planted_rank1_ring_flat'})
 
 _SUCCESS_PATHS = success_paths(_VALIDATION_PATHS)
-_SIGMA_CHECK_PATHS = success_paths(_NAVIGATED_PATHS)
+_SIGMA_CHECK_PATHS = sigma_check_paths(_NAVIGATED_PATHS)
 _SIGMA_CHECK_IDS = [p.stem for p in _SIGMA_CHECK_PATHS]
 _FUSED_CHECK_PATHS = fused_tolerance_paths(_NAVIGATED_PATHS)
 _FUSED_CHECK_IDS = [p.stem for p in _FUSED_CHECK_PATHS]
@@ -85,11 +90,21 @@ def _has_truth_check(path: Path) -> bool:
     """True when the scene has the truth check its class requires.
 
     A scene outside ``algorithmic_invariants`` needs a check on its fused answer: a
-    tolerance, a known-error band, or a known error in its expected block.  An
-    ``algorithmic_invariants`` scene may instead be checked on one technique or one
-    component.
+    tolerance, a known-error band, a known error in its expected block, or a success held to
+    a ceiling on its error at every tier (``max_success_error_px`` without
+    ``accurate_from_tier``).  An ``algorithmic_invariants`` scene may instead be checked on
+    one technique or one component.
     """
-    if has_known_error(load_sim_scene(path)):
+    scene = load_sim_scene(path)
+    if has_known_error(scene):
+        return True
+    expected = scene.get('expected')
+    if (
+        isinstance(expected, dict)
+        and expected.get('status') == 'success'
+        and expected.get('max_success_error_px') is not None
+        and expected.get('accurate_from_tier') is None
+    ):
         return True
     checked = set(TRUTH_TOLERANCES) | set(KNOWN_ERRORS)
     if scene_class_for_path(path) != 'algorithmic_invariants':
@@ -130,7 +145,7 @@ def test_fused_offset_is_within_its_truth_tolerance(path: Path) -> None:
 
 @pytest.mark.parametrize(('name', 'technique'), _TECHNIQUE_BAND_KEYS, ids=_TECHNIQUE_BAND_IDS)
 def test_known_technique_error_stays_in_its_band(name: str, technique: str) -> None:
-    """Each known wrong answer of one technique stays unflagged and inside its band."""
+    """Each known wrong answer of one technique stays in its band with its row's flag."""
     scene = load_sim_scene(_SCENE_BY_NAME[name])
     assert_technique_in_band(scene, _navigated(name), technique)
 
@@ -147,6 +162,43 @@ def test_named_outlier_draw_keeps_its_recorded_error(
     change on the draw itself, such as a fix that brings it back to the rest.
     """
     assert_outlier_draw_holds(load_sim_scene(_SCENE_BY_NAME[name]), technique, outlier)
+
+
+def _probe_outlier(
+    monkeypatch: pytest.MonkeyPatch, *, spurious: bool, fused_u: float
+) -> tuple[dict[str, Any], OutlierDraw]:
+    """Stub the navigation of a probe scene and return it with its outlier draw.
+
+    The technique row sits at 0.5 px, inside the draw's band of 0.4 to 0.6 px.  The fused
+    answer sits at ``fused_u`` px.  The scene declares BodyBlobNav spurious.
+    """
+    row = SimpleNamespace(technique_name='BodyBlobNav', spurious=spurious, offset_px=(0.5, 0.0))
+    result = SimpleNamespace(per_technique=[row], offset_px=(0.0, fused_u))
+    monkeypatch.setattr(sim_scene_checks, 'navigate_scene', lambda scene: result)
+    monkeypatch.setattr(sim_scene_checks, 'FLAGGED_SPURIOUS', frozenset({('probe', 'BodyBlobNav')}))
+    band = KnownErrorBand(smallest=0.5, largest=0.5, margin=0.1, low=0.4, high=0.6)
+    return {'scene_name': 'probe'}, OutlierDraw(seed_key='random_seed', seed=7, band=band)
+
+
+def test_a_flagged_technique_row_passes_on_its_outlier_draw(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An outlier draw of a row declared spurious passes on the technique row, not the fused one.
+
+    The fused answer is 5 px off, outside the band.  The check passes only when it reads
+    the technique's own offset.
+    """
+    scene, outlier = _probe_outlier(monkeypatch, spurious=True, fused_u=5.0)
+    assert_outlier_draw_holds(scene, 'BodyBlobNav', outlier)
+
+
+def test_an_unflagged_technique_row_fails_on_its_outlier_draw(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An in-band technique row that the scene declares spurious fails when it is not flagged."""
+    scene, outlier = _probe_outlier(monkeypatch, spurious=False, fused_u=0.5)
+    with pytest.raises(AssertionError, match='spurious flag is False, not True'):
+        assert_outlier_draw_holds(scene, 'BodyBlobNav', outlier)
 
 
 @pytest.mark.parametrize('path', _SIGMA_CHECK_PATHS, ids=_SIGMA_CHECK_IDS)

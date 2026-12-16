@@ -16,8 +16,10 @@ single-variable sensitivity sweeps, and the sensitivity report
 (:doc:`/simulator_report/simulator_report`).
 
 Its results are reproducibility and self-consistency results, measured mostly on
-the Cassini NAC. On a simulated frame the navigator's body, ring, and star models
-are simulated counterparts that share the renderer's geometry. A body shades as the
+the Cassini NAC. On a simulated frame the production star model navigates the scene's stars. The
+production body, ring, and haze models navigate whatever the scene registers in oops.
+Simulated counterparts that share the renderer's geometry navigate the rest: the mesh
+bodies and a ring system that has no ring plane. A body shades as the
 navigator's Lambert template does only when its scene states
 ``photometric_law: lambert``. The default law is lunar-Lambert, and below about 104
 degrees phase it differs from the template, so there a recovery also measures the
@@ -100,8 +102,9 @@ The two-sided architecture
 The simulator is split into two sides that exchange information through exactly
 one channel. Understanding this split comes before everything else in this
 chapter, because a change that quietly bridges it destroys the property the
-simulator exists to provide: that a recovery measurement's only error is the
-error the scene planted.
+simulator exists to provide: that a recovery error, the recovered offset minus the
+planted offset, comes only from the techniques and from the mismatches and noise that the
+scene declares.
 
 **The image side** renders the frame the navigator is given, reading the *full*
 scene -- including every planted error, noise knob, and contaminant. It lives in
@@ -267,17 +270,25 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
        the entries of each stage.
 
 **The navigator side** predicts what the scene *should* look like, standing in
-for the SPICE-backed models that predict a real frame; those production models
-never run on a simulated frame. Its predictions share the renderer's geometry,
-point-spread function, ring projection, and star flux. Its body template shades with
-the Lambert law, and a body's shading matches it only when the scene states
+for the SPICE-backed models that predict a real frame. The production star model runs on a
+simulated frame and reads the scene's stars, and the production body, ring, and haze models
+run on it wherever the scene registers what they read in oops. The simulated models predict
+the rest. The production models build their predictions from the scene's published geometry
+through oops and share no outline, ring projection, or flux routine with the renderer, so a
+recovery test through them can detect an error in the renderer's. A mesh body is the exception,
+because oops does not hold it. The production models predict a mesh body's occluding outline
+with ``render_polyhedral_body``, the routine that renders it. A recovery test cannot detect
+an error in that routine through a mesh occluder. A simulated model's
+predictions share the renderer's geometry and ring projection. A recovery test through a
+simulated model cannot detect an error in that shared code. The simulated
+body template shades with the Lambert law, and a body's shading matches it only when the scene states
 ``photometric_law: lambert``, since the default law is lunar-Lambert (see
 :ref:`sim-photometric-laws`). A scene that states the Lambert law and plants no other
 deliberate mismatch is the navigator's own template plus a shift and noise. For stars
 that holds only when the scene's PSF is the navigator's own,
 ``optics: {psf: {match_navigator: true}}`` (see :ref:`sim-floor`); without an
 ``optics`` block a star renders as a point, which the navigator's Gaussian
-doesn't match. Its models and the ring renderer live under
+doesn't match. The simulated models and the simulated ring renderer live under
 ``nav_model/simulated/`` so the package layout states who owns them. The production
 body model navigates every ellipsoid body of a simulated frame, over a synthetic oops
 observation, so the simulated body model covers the mesh bodies alone.
@@ -290,17 +301,12 @@ model emits that image as its template. The shared
 :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` draws the outline of an
 ellipsoid that hides part of a mesh body. The body model draws its
 template and its occluders through
-:mod:`spindoctor.nav_model.simulated.predicted_body`, and
-:class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated` draws the
-bodies that hide or crowd Titan's haze through it too. That module chooses between
+:mod:`spindoctor.nav_model.simulated.predicted_body`. That module chooses between
 the two renderers by the body's shape model and puts a body that states no center at
-the frame center, as the renderer does. The haze model's own envelope is a disc of
-the predicted radius, which it paints for itself.
+the frame center, as the renderer does.
 The catalog of a scene's stars, :class:`~spindoctor.obs.sim_star_catalog.SimStarCatalog`,
-takes its defaults from the shared star record builder. The haze model places each
-star it masks at
-:meth:`~spindoctor.sim.scene.idealized.IdealizedStar.position_vu`, as that builder
-does, and gives a star that leaves its magnitude out the builder's default magnitude.
+takes its defaults from the shared star record builder. The production haze model masks
+the stars of that catalog. A scene's frame never queries a real catalog.
 
 .. _sim-information-boundary:
 
@@ -456,8 +462,8 @@ Both sides deliberately call the same geometry helpers and the same idealized ty
 and :mod:`spindoctor.sim.shared.stars`.
 This is not a boundary leak; it is what makes the measurement clean. With
 shared conventions (the coordinate systems, the sign of ``dv``, edge
-rasterization, record defaults) the planted error is the *only* error in a recovery
-measurement. Independent implementations would each carry their own
+rasterization, record defaults) the recovery error is free of convention differences
+between the two sides. Independent implementations would each carry their own
 conventions, and any delta between them would land as an unknown systematic
 inside the measured error -- contaminating the truth reference every simulator
 result rests on. For the same reason both sides derive the light direction in one
@@ -537,15 +543,19 @@ The four axes
 -------------
 
 **Verification is unconditional, within the simulated models.** Every
-simulated frame carries a planted offset the navigator cannot see, so a
-recovery measurement's only error is the error the scene planted. This does
-not depend on the renderer being realistic: the information boundary
+simulated frame carries a planted offset the navigator cannot see. A
+recovery error is the recovered offset minus the planted offset. A technique that recovers
+the planted offset exactly has a recovery error of zero, whatever the offset. The error is
+nonzero when noise perturbs the fit or when the renderer draws something that the model
+predicts differently, such as an edge wave that the renderer draws but the production ring
+model omits. This does not depend on the renderer being realistic: the information boundary
 (:ref:`sim-information-boundary`) guarantees the navigator cannot read the
 planted offset. A planted-truth recovery, an algorithmic-invariant test, or a
 regression pin is therefore an exact statement about the techniques navigating
 against the simulated models: if a change breaks a baseline, the techniques,
-those models, or the rendered scene changed behavior. It says nothing about the production body,
-ring, and star models, which never run on a simulated frame. Within that
+those models, or the rendered scene changed behavior. It does not measure how the production body,
+ring, and star models fare on a real frame, because a simulated frame gives them the scene's
+oops geometry in place of SPICE kernels. Within that
 scope, this is the axis on which the simulator's word is final.
 
 **Precision is unconditional too, and is labeled as such.** The sweep curves
@@ -2557,7 +2567,7 @@ machinery turns "must not be confidently wrong here" into a passing assertion.
 
 **The known-error check.** A small second family inverts the reading. In these scenes
 the measured behavior *is* a wrong offset, for a reason that is understood but
-not yet fixed. There are 26. In 13 of them an ellipsoid body shades with the
+not yet fixed. There are 25. In 13 of them an ellipsoid body shades with the
 default lunar-Lambert law, and the navigator's Lambert template pulls the answer
 toward the Sun (see :ref:`sim-photometric-laws`): ``disc_subpixel_offset``,
 ``low_phase_limb_misconverge``, ``banded_planet_transit``, ``disc_structured_loss``
@@ -2565,7 +2575,7 @@ and its adversarial twin, ``two_moons``, the full-frame discs
 ``coiss_calib_nac_disc``, ``coiss_wac_disc``, ``gossi_disc``, and
 ``vgiss_1_nac_disc``, and the damaged moons ``coiss_nac_lossy_moon``,
 ``gossi_ict_moon``, and ``nhlorri_moon_raw``. These land 0.11 to 0.84 px off. The
-other thirteen:
+other twelve:
 
 - ``orbit_error_ringlet`` plants a radial catalog error. The declared-sigma
   covariance channel demotes its tier, but the bias survives.
@@ -2579,13 +2589,12 @@ other thirteen:
   maximum of its high-pass surface, pulled by the template bias.
 - In ``mutual_deep``, the far body's crescent and the template bias pull the disc
   correlation.
-- In ``keeler_gap_unlit_ansa``, the edge fit slides along nearly straight edges.
+- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.61 px off along curved edges that
+  bend 24 px across the frame.
 - In ``a_ring_edge_f_ring``, the unfit camera twist slides the curved edges along
   themselves.
 - In ``b_ring_saturated_plateau``, the saturated edge reads farther out than the
   same edge unsaturated, and the twist slides the edges along themselves.
-- In ``a_ring_low_opening``, the fit uses both edges of a narrow gap that the
-  image resolves only near the ansa.
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
   the production body model withholds its limb, terminator, and disc and emits the blob
   alone. Its limb uncertainty of 8.16 px would also exceed the 3 px that the emission rule
@@ -2606,13 +2615,16 @@ other thirteen:
   every draw and lands 2.9 to 38.6 px off.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
-answer as correct behavior. So the scene also declares ``known_offset_error_px``
-and ``known_offset_error_tol_px``, which set a band around the known error. The
-band covers the fused error measured over 16 noise seeds: the scene's own seed
-and 15 more. Each end of the band sits outside the measured range by a margin of
-0.05 px or a fifth of the spread, whichever is larger. On
-``orbit_error_ringlet`` the error is 1.633 to 1.636 px over the 16 seeds, so the
-band runs from 1.583 to 1.686 px. The assertion fails in *both* directions. A
+answer as correct behavior. So the scene also declares the known error in one of two
+forms. The first is the ``known_offset_error_px`` and ``known_offset_error_tol_px``
+pair of the ``expected`` block. It sets a band around the fused error. The second is
+a ``known_error`` band in the ``fused`` entry under ``expected.techniques``, as
+``keeler_gap_unlit_ansa`` does. Either band covers the error measured over the 24 draws
+of the truth checks: the scene's own draw and 23 more. On ``textured_moon_offset`` and
+``relief_psf_stray_light`` the 23 are all noise draws. Each end of the band sits outside
+the measured range by a margin of 0.05 px or a fifth of the spread, whichever is
+larger. On ``orbit_error_ringlet`` the error is 3.118 to 3.131 px over the 24 draws, and
+the declared pair runs from 3.063 to 3.196 px. The assertion fails in *both* directions. A
 regression that worsens the error fails. A genuine fix that shrinks the error
 also fails loudly, which prompts a deliberate re-measurement of the known error,
 or retirement of the check, instead of a silent behavior change. The success the
@@ -2638,7 +2650,7 @@ Together the scenes guard the renderer and the navigator, so a change that moves
 a realistic frame's answer shows up.
 
 Each scene that navigates has its fused answer held to a tolerance measured
-over 16 seeds or more, like the other validation scenes. A scene the navigator fails is
+over the 24 draws of the truth checks, like the other validation scenes. A scene the navigator fails is
 an expected failure: its expected block holds the failure, so a fix fails the
 scene until the block is retired. A scene whose answer depends on a navigator
 weakness says so in its comments and in the bands of its ``expected`` block.
@@ -2668,9 +2680,10 @@ of its values are measured and which are illustrative. Each plants a pointing
 error of the size real frames of its camera carry and the camera's measured
 twist, with roll fitting off.
 
-Each scene's fused answer is held to a tolerance measured over 16 seeds, as for
+Each scene's fused answer is held to a tolerance measured over 24 draws, as for
 the other validation scenes. The seed also places the lost lines and blocks, so
-the 16 seeds cover 16 placements of the damage as well as 16 noise draws. Where
+the draws that set ``random_seed`` cover 16 placements of the damage as well as
+noise draws. Where
 one technique fails on a scene, the scene says whether the failure is the
 simulator's or the navigator's, from controls that each remove one defect. The
 same controls show which defects move the answer at all. Some realistic defects do
@@ -4338,11 +4351,15 @@ otherwise. The base is the mode-1 precessing ellipse (``a_px``, ``ae_px``,
   it".
 
 An orbit's ``inclination_modes`` are drawn on the image side only (see
-:ref:`sim-ring-system`). Both families above are idealized: the navigator predicts
+:ref:`sim-ring-system`). Both families above are idealized. The simulated ring model predicts
 the same scalloped,
-wave-perturbed boundaries the renderer draws, and the catalog scenes
-``mmode_ringlet`` and ``edge_wave_gap`` pin that the planted pointing offset
-is recovered through m-modes and edge waves under inclined projection.
+wave-perturbed boundaries the renderer draws. The production ring model, which navigates a
+scene that registers a ring plane in oops, predicts the boundaries without the edge wave.
+The catalog scene ``mmode_ringlet`` pins that the planted pointing offset is recovered
+through m-modes under inclined projection. The scene ``edge_wave_gap`` pins two results
+under an edge wave: the fused answer lands 0.950 px from the planted offset, while the
+ring-edge technique alone is 50.479 to 50.485 px off and is not flagged spurious. The scene
+therefore does not show the edge fit recovering the edge wave.
 
 Planted orbit error and the navigable subset
 --------------------------------------------
@@ -4601,11 +4618,10 @@ light from behind them, and the line stays bright when the observer is in the pl
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
-the lit face of the rings. Over 24 draws it is a success every time, high-tier on 19
-of them. RingEdgeNav, which carries the fused answer, lands 0.10 to 0.28 px off. The
-same frame without the ring planet lands 0.01 to 0.08 px off: the shadow's edges
-cross the ring edges, and the navigator's simulated ring model predicts the ring
-edges inside the shadow as well.
+the lit face of the rings. Over 24 draws it is a success at medium tier every time, and
+the fused answer lands 0.427 to 0.453 px off. The navigator's production ring model
+removes the shadowed pixels from its rendered image and mask. The ring edges it samples for
+the edge fit are trimmed only where the planet hides them. Edges inside the shadow stay in that fit.
 
 .. _sim-dense-rings:
 
@@ -6210,8 +6226,11 @@ change alters rendered output:
   is one in a class that checks accuracy on a frame. The other classes are
   sweeps, which vary one setting. Every validation scene is compared with its
   planted offset, and the error is the distance between the two in two
-  dimensions. Each check's limit was measured on 16 noise seeds: the scene's
-  own seed and 15 more. One of two rules sets each check:
+  dimensions. Each check's limit was measured on 24 draws: the scene's
+  own draw, 15 random seeds, and 8 noise seeds. ``textured_moon_offset`` and
+  ``relief_psf_stray_light`` are the exceptions. Their 15 seeds are noise seeds. The
+  albedo texture and the limb relief stay the same on every draw. One of two rules
+  sets each check:
 
   - An accurate answer is held to a tolerance. The tolerance is the largest
     error over the seeds plus a margin of 0.05 px or a fifth of that error,
@@ -6254,7 +6273,9 @@ change alters rendered output:
   technique's name, or by ``fused`` for the fused answer. An entry holds a
   ``tolerance``, a ``known_error`` band, or a ``sigma_band``, each with the
   numbers it was measured from, and a ``#`` comment above the entry says why a
-  known error is wrong. The scene with a rank-1 result also holds
+  known error is wrong. A ``known_error`` entry for a technique whose answer the
+  navigator flags spurious also sets ``spurious: true``, and the check then asserts
+  the flag. The scene with a rank-1 result also holds
   ``rank1_normal_error`` in its ``expected`` block. ``sim_truth.py`` keeps the
   rules and the constants, and gathers the entries into its tables when it loads.
 
@@ -6814,10 +6835,50 @@ frame with the simulator's renderer, and exposes the navigator view
 ``obs.nav_params`` to the navigator (see
 :ref:`sim-information-boundary`). Because ``ObsSim``'s ``model_source`` is
 ``scene_view``, the navigator builds the simulated models
-(``NavModelBodySimulated``, ``NavModelRingsSimulated``, and ``NavModelTitanSimulated``),
-which read that navigator view, the production star model, which reads the scene's stars
-as the ``sim`` catalog, and none of the models that need SPICE. From there the same
-techniques run and produce the same ``NavResult``.
+(``NavModelBodySimulated`` and ``NavModelRingsSimulated``), which read that navigator view,
+the production star model, which reads the scene's stars as the ``sim`` catalog, and the
+production body, ring, and haze models wherever the observation registers what they read in
+oops. From there the same techniques run and produce the same ``NavResult``.
+
+Which model navigates a simulated frame follows from what the scene states:
+
+- A body that oops draws, which is every ellipsoid except ``TITAN``, is navigated by
+  ``NavModelBody``.
+  A polyhedral mesh is navigated by ``NavModelBodySimulated``, because oops does not hold
+  it.
+- A body named ``TITAN`` is navigated by ``NavModelTitan``, which reads its radius, its
+  center, and its sunward axis from oops, and masks the stars of the scene's catalog. A
+  navigable body that is named ``TITAN`` after its ``nav_override`` and is a polyhedral mesh
+  after that override is refused when the scene loads. The check reads the shape the
+  navigator is given. A ``nav_override`` can change that shape from the rendered shape.
+  A body marked ``navigable: false`` is skipped.
+- A ring system whose ``planet`` is an ellipsoid body that the navigator is given (a body
+  marked ``navigable: false`` is not), that states its ``range_km``, and whose opening
+  angle is not zero, holds a ring plane in oops. Its
+  navigable features are published as the ring catalog of the planet, in km, and
+  ``NavModelRings`` navigates them: it hides the ring edges behind the planet, removes the
+  pixels in the planet's shadow from the rendered image when ``sky.rings.remove_planet_shadow``
+  is true (the packaged value), scores each feature by its visible
+  arc, and runs the four-pass filter. A ring
+  system that lacks a ring plane, because it leaves out its planet or its range or has an edge-on
+  opening angle, or whose planet has no ring catalog in the configuration, is navigated by
+  ``NavModelRingsSimulated``. Both models never claim one ring
+  system.
+
+A ramp and a wave are published as the one sharp edge they have. A gap or a ringlet
+whose orbit carries an ``edge_wave`` is published as its inner and outer edges, each without
+the wave. The production ring model predicts those edges without the wave, and the
+renderer draws the wave. The scene therefore tests the offset recovered from edges that carry
+content the navigator does not model. The linear end of a ramp and the damped train of a
+wave are in the image alone, as they are on a real frame. The
+declared uncertainty of an edge is published as the edge's fit residual. The residual is
+the quadrature sum of ``sigma_a`` and the larger of ``sigma_ae`` and the pericenter term,
+``ae`` times ``sigma_long_peri_deg`` in radians. That sum is the largest radial error of a
+vertex over its longitude from the pericenter. An omitted ``sigma_a`` counts as zero in
+the sum. A feature that declares none of the three has zero per-vertex uncertainty. The
+configured default, ``sky.rings.default_orbit_radial_sigma_km``, applies only to the
+whole-edge orbit term of each edge with zero RMS. If one edge declares an uncertainty, the
+feature's per-vertex uncertainty is the larger of its edges' RMS values.
 
 The observation's oops geometry is a synthetic camera. Its frame is a fixed turn of J2000
 whose boresight points at right ascension 180 degrees and declination +10 degrees, off the
