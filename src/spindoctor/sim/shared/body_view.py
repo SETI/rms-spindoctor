@@ -360,9 +360,17 @@ def sight_turn(axis_du: float, axis_dv: float, focal: float) -> NDArrayFloatType
     """
     norm = math.sqrt(axis_du**2 + axis_dv**2 + focal**2)
     sight = np.array([axis_du / norm, axis_dv / norm, focal / norm])
-    # The cross product of the optical axis and the line of sight, as a matrix.
-    cross = np.array([[0.0, 0.0, sight[0]], [0.0, 0.0, sight[1]], [-sight[0], -sight[1], 0.0]])
-    turn: NDArrayFloatType = np.eye(3) + cross + cross @ cross / (1.0 + sight[2])
+    # Rodrigues' formula for the turn about the cross product of the optical axis and the line
+    # of sight, written out so that no matrix product depends on the CPU's BLAS kernel.
+    sx, sy = float(sight[0]), float(sight[1])
+    gain = 1.0 / (1.0 + float(sight[2]))
+    turn: NDArrayFloatType = np.array(
+        [
+            [1.0 - sx * sx * gain, -sx * sy * gain, sx],
+            [-sx * sy * gain, 1.0 - sy * sy * gain, sy],
+            [-sx, -sy, 1.0 - (sx * sx + sy * sy) * gain],
+        ]
+    )
     return turn
 
 
@@ -385,8 +393,8 @@ def view_axes(
         The first, second, and third axes.
     """
     turn = sight_turn(view.axis_du, view.axis_dv, view.focal)
-    first = turn @ np.array([-sin_rz, cos_rz, 0.0])
-    second = turn @ np.array([cos_rz, sin_rz, 0.0])
+    first = -sin_rz * turn[:, 0] + cos_rz * turn[:, 1]
+    second = cos_rz * turn[:, 0] + sin_rz * turn[:, 1]
     third = -turn[:, 2]
     return (
         (float(first[0]), float(first[1]), float(first[2])),

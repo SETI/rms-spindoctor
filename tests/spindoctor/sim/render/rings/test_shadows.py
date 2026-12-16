@@ -407,14 +407,14 @@ def _crossing_radius_in_camera_space(
 def _far_off_axis_caster() -> tuple[RingShadowCaster, dict[str, float]]:
     """The caster of a planet 30 px below and 45 px left of the optical axis at focal length 90.
 
-    The planet's node angle there is 23.5 degrees, and the rings' is 20.
+    The planet's node angle there is 56.7 degrees, and the rings' is 20.
     """
     caster, _view, band = _perspective_band()
     planet, _ = _band_planet()
     planet = replace(
         planet,
         view=BodyView(90.0, 30.0, -45.0),
-        rotation_z_deg=160.0,
+        rotation_z_deg=120.0,
         sub_observer_lat_deg=35.0,
     )
     rings = RingProjection(35.0, 20.0, distance=90.0, axis_dv=30.0, axis_du=-45.0)
