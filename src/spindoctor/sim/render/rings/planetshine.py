@@ -72,8 +72,8 @@ class FeatureResponse:
         feature: A feature that has the albedo and the phase law.
         pixels: The flat grid indices, ascending and distinct, of the pixels that the law
             supplies any of.
-        weight: At each of those pixels, the feature's share of the pixel's emission, the sum
-            of the shares of every feature that has the same albedo and phase law.  The share
+        weight: At each of those pixels, the share of the pixel's optical depth that the
+            features of this albedo and phase law supply, times their brightness.  The share
             is 0 at every other pixel.
     """
 

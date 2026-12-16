@@ -216,6 +216,16 @@ def test_the_planets_light_follows_the_albedo_of_each_band_not_the_first() -> No
     assert float(dark_first[48, 82]) > 1e-5
 
 
+def test_a_features_brightness_modulation_scales_the_light_of_the_planet() -> None:
+    """A lone ringlet's planetshine follows its brightness modulation, as the Sun's light does."""
+    flat = dict(_band(30.0, 0.5), structure={'azimuthal': {'modulation': {'amplitude': 0.0}}})
+    modulated = dict(_band(30.0, 0.5), structure={'azimuthal': {'modulation': {'amplitude': 0.5}}})
+    steady = _dark_face_maps([flat])
+    varied = _dark_face_maps([modulated])
+    assert float(np.abs(varied - steady).max()) > 0.1 * float(steady.max())
+    assert float(varied.max()) > float(steady.max())
+
+
 def test_an_opaque_moonlet_covers_the_planets_light_on_the_ring_under_it() -> None:
     """A moonlet of amplitude 0 darkens the ring under it, planetshine included."""
     bands = [_band(20.0, 0.5)]

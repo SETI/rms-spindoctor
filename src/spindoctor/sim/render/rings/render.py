@@ -233,11 +233,13 @@ class _ResponseParts:
         weights: The tau weight of the features at each batch's pixels.  A pixel whose center
             lies outside a feature but whose footprint reaches its boundary takes the weight
             the feature has over the covered part of the footprint.
+        lit_weights: The weights of each batch scaled by the features' brightness.
     """
 
     feature: RingFeatureEntry
     pixels: list[NDArrayIntType] = field(default_factory=list)
     weights: list[NDArrayFloatType] = field(default_factory=list)
+    lit_weights: list[NDArrayFloatType] = field(default_factory=list)
 
 
 def _depth_from_xy(
@@ -519,8 +521,6 @@ def render_plane(
             box = _BoxIndex(sel=sel, sub_v=sub_v, sub_u=sub_u, size_u=size_u)
             if responses is not None and not layout.subtracts:
                 weight = np.clip(contribution, 0.0, None)
-                if brightness is not None:
-                    weight *= brightness
                 key = (
                     float(declared_value(feature, 'albedo')),
                     feature.phase_g,
@@ -538,14 +538,14 @@ def render_plane(
                         covered = np.maximum(
                             covered, np.clip(0.5 - gap / (2.0 * half_footprint), 0.0, None)
                         )
-                    beside = float(layout.tau) * covered
-                    if brightness is not None:
-                        beside = beside * brightness
-                    weight = np.where(weight > 0.0, weight, beside)
+                    weight = np.where(weight > 0.0, weight, float(layout.tau) * covered)
                 keep = weight > 0.0
                 parts = responses.setdefault(key, _ResponseParts(feature))
                 parts.pixels.append(box.flat(keep))
                 parts.weights.append(weight[keep])
+                parts.lit_weights.append(
+                    (weight if brightness is None else weight * brightness)[keep]
+                )
             band = feature_sloped_band(layout, bounds)
             if not breakpoints and band is None:
                 # A density wave has neither, and it reaches over most of the frame.
@@ -832,23 +832,27 @@ def _response_shares(parts: list[_ResponseParts]) -> list[FeatureResponse]:
         One response for each part.  A pixel's shares are the weights of the parts at the
         pixel over their sum.
     """
-    merged: list[tuple[RingFeatureEntry, NDArrayIntType, NDArrayFloatType]] = []
+    merged: list[tuple[RingFeatureEntry, NDArrayIntType, NDArrayFloatType, NDArrayFloatType]] = []
     for part in parts:
         if not part.pixels:
             continue
         pixels, inverse = np.unique(np.concatenate(part.pixels), return_inverse=True)
         weights = np.zeros(pixels.size)
         np.add.at(weights, inverse, np.concatenate(part.weights))
-        merged.append((part.feature, pixels, weights))
+        lit = np.zeros(pixels.size)
+        np.add.at(lit, inverse, np.concatenate(part.lit_weights))
+        merged.append((part.feature, pixels, weights, lit))
     if not merged:
         return []
-    every = np.unique(np.concatenate([pixels for _f, pixels, _w in merged]))
+    every = np.unique(np.concatenate([pixels for _f, pixels, _w, _l in merged]))
     total = np.zeros(every.size)
-    for _f, pixels, weights in merged:
+    for _f, pixels, weights, _lit in merged:
         total[np.searchsorted(every, pixels)] += weights
+    # The brightness of a feature scales its light and leaves the share of the pixel's optical
+    # depth that it supplies, as it does in the light of the Sun.
     return [
-        FeatureResponse(feature, pixels, weights / total[np.searchsorted(every, pixels)])
-        for feature, pixels, weights in merged
+        FeatureResponse(feature, pixels, lit / total[np.searchsorted(every, pixels)])
+        for feature, pixels, _weights, lit in merged
     ]
 
 
