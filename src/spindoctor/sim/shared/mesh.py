@@ -853,29 +853,35 @@ def mesh_projected_reach_px(
 
 
 def _mesh_vertex_images(
-    semi_axes_px: tuple[float, float, float], spec: MeshBodySpec, view: BodyView
+    semi_axes_px: tuple[float, float, float],
+    spec: MeshBodySpec,
+    view: BodyView,
+    mesh: Mesh | None = None,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType] | None:
     """Return the offsets of a mesh body's projected vertices from its center's image.
 
-    The vertices of the mesh built from ``spec`` are scaled and posed as
-    :func:`render_polyhedral_body` does, then projected through ``view``.
+    The vertices of the mesh (built from ``spec`` unless ``mesh`` is given) are scaled and
+    posed as :func:`render_polyhedral_body` does, then projected through ``view``.
 
     Parameters:
         semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
         spec: The mesh shape and pose.
         view: The camera, in the same pixels as ``semi_axes_px``.
+        mesh: The unit mesh to project, for a body whose relief reshaped it, or None for
+            the mesh that ``spec`` builds.
 
     Returns:
         ``(dv, du)``, one entry per vertex, or None when a vertex is at or behind the
         renderer's near plane.  The renderer cuts such a mesh, and its image is unbounded.
     """
-    mesh = make_irregular_mesh(
-        n_lat=spec.n_lat,
-        n_lon=spec.n_lon,
-        lumpiness=spec.lumpiness,
-        seed=spec.seed,
-        detail_octaves=spec.detail_octaves,
-    )
+    if mesh is None:
+        mesh = make_irregular_mesh(
+            n_lat=spec.n_lat,
+            n_lon=spec.n_lon,
+            lumpiness=spec.lumpiness,
+            seed=spec.seed,
+            detail_octaves=spec.detail_octaves,
+        )
     semi_a, semi_b, semi_c = semi_axes_px
     pose = spec.pose_euler_deg
     verts = stable_matmul3(
@@ -917,7 +923,10 @@ def mesh_perspective_reach_px(
 
 
 def mesh_perspective_extents_px(
-    semi_axes_px: tuple[float, float, float], spec: MeshBodySpec, view: BodyView
+    semi_axes_px: tuple[float, float, float],
+    spec: MeshBodySpec,
+    view: BodyView,
+    mesh: Mesh | None = None,
 ) -> tuple[float, float, float, float] | None:
     """Return the rows and columns a mesh body's image spans in the perspective view.
 
@@ -925,13 +934,15 @@ def mesh_perspective_extents_px(
         semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
         spec: The mesh shape and pose.
         view: The camera, in the same pixels as ``semi_axes_px``.
+        mesh: The unit mesh to project, for a body whose relief reshaped it, or None for
+            the mesh that ``spec`` builds.
 
     Returns:
         ``(v_min, v_max, u_min, u_max)``, the extremes of the projected vertices' offsets
         from the center's image, widened by a pixel, or None when a vertex is at or behind
         the near plane.
     """
-    images = _mesh_vertex_images(semi_axes_px, spec, view)
+    images = _mesh_vertex_images(semi_axes_px, spec, view, mesh)
     if images is None:
         return None
     image_v, image_u = images

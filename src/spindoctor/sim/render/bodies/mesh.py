@@ -49,7 +49,7 @@ from spindoctor.sim.scene.truth_body import (
     Body,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
-from spindoctor.sim.shared.body_view import BodyView, perspective_reach_px
+from spindoctor.sim.shared.body_view import UNBOUNDED_EXTENTS_PX, BodyView, perspective_reach_px
 from spindoctor.sim.shared.mesh import (
     Mesh,
     MeshBodyRender,
@@ -64,6 +64,7 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 __all__ = [
     'clear_mesh_shape_caches',
     'mesh_body_outline_shortest',
+    'mesh_body_perspective_extents',
     'mesh_body_reach',
     'place_mesh_body',
     'render_single_mesh_body',
@@ -262,8 +263,12 @@ def render_single_mesh_body(
         extents=(
             None
             if view is None
-            else mesh_perspective_extents_px(
-                (semi_a_px, semi_b_px, semi_c_px), body.mesh_spec(), view
+            else mesh_body_perspective_extents(
+                body,
+                semi_axes_px=(semi_a_px, semi_b_px, semi_c_px),
+                view=view,
+                body_streams_seed=body_streams_seed,
+                body_index=body_index,
             )
         ),
     )
@@ -419,6 +424,43 @@ def mesh_body_reach(
         relief_rms=value_or(body.limb_relief_rms, 0.0),
         relief_corr_deg=value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG),
     )
+
+
+def mesh_body_perspective_extents(
+    body: Body,
+    *,
+    semi_axes_px: tuple[float, float, float],
+    view: BodyView,
+    body_streams_seed: int,
+    body_index: int,
+) -> tuple[float, float, float, float]:
+    """The rows and columns a mesh body's drawing spans in the perspective view.
+
+    The extents are those of the vertices that :func:`render_single_mesh_body` draws: the
+    mesh at its drawn pose scatter, with its relief applied.
+
+    Parameters:
+        body: The body.
+        semi_axes_px: The semi-axes a, b, and c of the body's ellipsoidal envelope, in
+            render pixels.
+        view: The camera, in render pixels.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: Stable index of this body in the scene's body list.
+
+    Returns:
+        The ``(v_min, v_max, u_min, u_max)`` offsets from the body's center.  A vertex at or
+        behind the camera's near plane leaves the image unbounded.  The offsets are
+        :data:`~spindoctor.sim.shared.body_view.UNBOUNDED_EXTENTS_PX`.
+    """
+    streams = _draw_mesh_streams(body, body_streams_seed=body_streams_seed, body_index=body_index)
+    mesh = _body_mesh(
+        streams.mesh,
+        relief_rms=value_or(body.limb_relief_rms, 0.0),
+        relief_corr_deg=value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG),
+        relief_seed=streams.relief_seed,
+    )
+    extents = mesh_perspective_extents_px(semi_axes_px, streams.mesh, view, mesh)
+    return UNBOUNDED_EXTENTS_PX if extents is None else extents
 
 
 def mesh_body_outline_shortest(

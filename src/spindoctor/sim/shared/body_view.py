@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     'PERSPECTIVE_SAFETY_FACTOR',
+    'UNBOUNDED_EXTENTS_PX',
     'WHOLE_GRID_PX',
     'BodyView',
     'CameraProjection',
@@ -53,6 +54,10 @@ _CONE_SAMPLES = 720
 
 #: A reach that no grid is larger than, for a body whose outline the camera does not bound.
 WHOLE_GRID_PX = 1.0e9
+
+#: The ``(v_min, v_max, u_min, u_max)`` offsets of a body whose image the camera does not bound,
+#: a box that holds every grid.
+UNBOUNDED_EXTENTS_PX = (-WHOLE_GRID_PX, WHOLE_GRID_PX, -WHOLE_GRID_PX, WHOLE_GRID_PX)
 
 # Grid rows worked at a time.  A strip's temporaries stay small on a large grid.
 _STRIP_ROWS = 128

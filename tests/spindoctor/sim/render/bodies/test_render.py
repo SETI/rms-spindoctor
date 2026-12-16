@@ -579,3 +579,29 @@ def test_an_off_axis_bodys_inventory_bounds_hold_its_perspective_silhouette() ->
     assert inventory['u_max_unclipped'] == pytest.approx(float(cols[-1]) + 1.0, abs=1.0)
     midpoint = (inventory['v_min_unclipped'] + inventory['v_max_unclipped']) / 2.0
     assert abs(midpoint - 272.0) > 2.0
+
+
+def test_an_unbounded_perspective_silhouette_has_inventory_bounds_that_hold_the_frame() -> None:
+    """A radius-7 sphere at focal length 10, 20 px off the axis, covers the frame's far edge.
+
+    The camera does not bound the silhouette.  The inventory box holds every pixel of
+    the frame in place of the 14 px box of an orthographic disc.
+    """
+    image = np.zeros((96, 96))
+    body = replace(
+        lit_body(disc_body(48.0, 48.0, 7.0), phase_angle=0.0), view=BodyView(10.0, 20.0, 20.0)
+    )
+    mask, info = body_render.render_single_body(
+        image,
+        body,
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=1,
+        grid=RenderGrid(image.shape),
+        psf_sigma=0.0,
+    )
+    rows = np.flatnonzero(mask.any(axis=1))
+    inventory = info['inventory']
+    assert inventory['v_min_unclipped'] <= rows[0]
+    assert inventory['v_max_unclipped'] >= rows[-1] + 1
+    assert inventory['v_pixel_size'] > 96.0

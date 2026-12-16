@@ -35,6 +35,7 @@ from spindoctor.sim.render.bodies.ellipsoid import (
 from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane
 from spindoctor.sim.render.bodies.mesh import (
     mesh_body_outline_shortest,
+    mesh_body_perspective_extents,
     mesh_body_reach,
     place_mesh_body,
     render_single_mesh_body,
@@ -82,6 +83,7 @@ from spindoctor.sim.scene.truth_body import (
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 from spindoctor.sim.shared.body_view import (
+    UNBOUNDED_EXTENTS_PX,
     WHOLE_GRID_PX,
     BodyView,
     CameraProjection,
@@ -95,7 +97,7 @@ from spindoctor.sim.shared.ellipsoid import (
     outline_half_extents,
     supersampling_scale,
 )
-from spindoctor.sim.shared.mesh import mesh_perspective_extents_px, mesh_projected_reach_px
+from spindoctor.sim.shared.mesh import mesh_projected_reach_px
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -560,7 +562,7 @@ def render_single_body(
             box_drawing=False,
         )
     half_extent_v, half_extent_u = _inventory_half_extents(body)
-    extents = _perspective_extents(body)
+    extents = _perspective_extents(body, body_streams_seed=body_streams_seed, body_index=body_index)
     mask = composite_body(img, placed)
     return mask, body_info(
         placed,
@@ -616,25 +618,37 @@ def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
     )
 
 
-def _perspective_extents(body: LitBody) -> tuple[float, float, float, float] | None:
+def _perspective_extents(
+    body: LitBody, *, body_streams_seed: int, body_index: int
+) -> tuple[float, float, float, float] | None:
     """The rows and columns a body's silhouette spans, when it is seen in perspective.
 
     Parameters:
         body: The body, on the render grid.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: Stable index of this body in the scene's body list.
 
     Returns:
         The silhouette's ``(v_min, v_max, u_min, u_max)`` offsets from the body's center, in
-        render-grid pixels.  None for a body in the orthographic view or a silhouette that
-        the camera does not bound.  A mesh body's are those of its projected vertices.
+        render-grid pixels.  None for a body in the orthographic view.  A silhouette that the
+        camera does not bound has the box
+        :data:`~spindoctor.sim.shared.body_view.UNBOUNDED_EXTENTS_PX`.  A mesh body's are those
+        of its projected vertices.
     """
     if body.view is None:
         return None
     if body.shape_model == 'polyhedral_mesh':
-        return mesh_perspective_extents_px(body.semi_axes_px(), body.mesh_spec(), body.view)
+        return mesh_body_perspective_extents(
+            body,
+            semi_axes_px=body.semi_axes_px(),
+            view=body.view,
+            body_streams_seed=body_streams_seed,
+            body_index=body_index,
+        )
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
     rotation_z = math.radians(value_or(body.rotation_z, 0.0))
-    return perspective_extents_of_ellipsoid_px(
+    extents = perspective_extents_of_ellipsoid_px(
         EllipsoidGeometry(
             semi_a_px, semi_b_px, semi_c_px, math.cos(sub_observer_lat), math.sin(sub_observer_lat)
         ),
@@ -642,6 +656,7 @@ def _perspective_extents(body: LitBody) -> tuple[float, float, float, float] | N
         cos_rz=math.cos(rotation_z),
         sin_rz=math.sin(rotation_z),
     )
+    return UNBOUNDED_EXTENTS_PX if extents is None else extents
 
 
 def _inventory_half_extents(body: LitBody) -> tuple[float, float]:

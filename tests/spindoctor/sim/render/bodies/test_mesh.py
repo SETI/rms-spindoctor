@@ -77,3 +77,41 @@ def test_a_perspective_mesh_inventory_holds_its_projected_extent() -> None:
     inventory = info['inventory']
     assert inventory['v_min_unclipped'] <= rows[0]
     assert inventory['v_max_unclipped'] >= rows[-1] + 1
+
+
+def test_a_perspective_mesh_inventory_holds_the_scattered_pose_it_draws() -> None:
+    """A mesh drawn at a scattered pose has inventory bounds that hold its mask.
+
+    A smooth 15 x 65 x 15 mesh with a 30 degree pose scatter is not the mesh its scene
+    states.  The inventory takes the vertices of the mesh that is drawn.
+    """
+    size = 192
+    params = {
+        'name': 'slab',
+        'shape_model': 'polyhedral_mesh',
+        'semi_a_px': 15.0,
+        'semi_b_px': 65.0,
+        'semi_c_px': 15.0,
+        'mesh_lumpiness': 0.0,
+        'pose_scatter': {'sigma_deg': 30.0},
+    }
+    mask, info = body_mesh.render_single_mesh_body(
+        np.zeros((size, size)),
+        parse_body(params),
+        center_v=size / 2.0,
+        center_u=size / 2.0,
+        semi_a_px=15.0,
+        semi_b_px=65.0,
+        semi_c_px=15.0,
+        illumination_angle=0.0,
+        phase_angle=0.5,
+        anti_aliasing=0.0,
+        body_streams_seed=7,
+        body_index=0,
+        grid=RenderGrid((size, size)),
+        view=BodyView(200.0),
+    )
+    rows = np.flatnonzero(mask.any(axis=1))
+    inventory = info['inventory']
+    assert inventory['v_min_unclipped'] <= rows[0]
+    assert inventory['v_max_unclipped'] >= rows[-1] + 1
