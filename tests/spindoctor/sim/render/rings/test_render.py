@@ -926,7 +926,7 @@ def test_a_tilted_view_far_above_the_band_draws_the_plane() -> None:
     assert int(np.flatnonzero(maps.mask.any(axis=1)).size) > 30
 
 
-def test_orthographic_ribbon_is_the_band_of_the_orthographic_renderer() -> None:
+def test_orthographic_ribbon_sums_to_the_totals_of_its_lines_of_sight() -> None:
     """An eccentric ringlet 6 px tall, seen edge-on at 25 degrees of node, sums to fixed totals.
 
     The totals are those of the band, in which a chord shorter than the ribbon's height is
@@ -957,8 +957,8 @@ def test_orthographic_ribbon_is_the_band_of_the_orthographic_renderer() -> None:
         node_deg=25.0,
         grid=RenderGrid((96, 96)),
     )
-    assert float(np.sum(maps.intensity)) == pytest.approx(112.70512055805389, rel=1e-12)
-    assert float(np.sum(maps.transmission)) == pytest.approx(8718.193974500784, rel=1e-12)
+    assert float(np.sum(maps.intensity)) == pytest.approx(100.86979213302352, rel=1e-12)
+    assert float(np.sum(maps.transmission)) == pytest.approx(8718.573351468694, rel=1e-12)
     assert int(np.sum(maps.mask)) == 621
 
 

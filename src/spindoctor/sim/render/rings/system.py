@@ -24,7 +24,8 @@ from spindoctor.sim.render.rings.placement import (
 from spindoctor.sim.render.rings.planes import PlaneGroup, plane_groups, ring_thickness_inclinations
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_plane
 from spindoctor.sim.render.rings.ribbon import (
-    feature_ribbon,
+    RibbonSpec,
+    feature_ribbons,
     ribbon_heights,
     ribbons_clear_of_gaps,
 )
@@ -221,13 +222,19 @@ def render_ring_system(
             ),
         )
         merge.multiply_transmission(combined.transmission)
-    for index, height_km in ribbons.items():
-        ribbon = feature_ribbon(
-            all_features[index],
-            height_km=height_km,
-            inclination=inclinations.features[index],
+    if ribbons:
+        # Drawing the ribbons together lets ribbons that overlap in the image count their
+        # shared coverage once.
+        ribbon = feature_ribbons(
+            [
+                RibbonSpec(
+                    feature=all_features[index],
+                    height_km=height_km,
+                    inclination=inclinations.features[index],
+                )
+                for index, height_km in ribbons.items()
+            ],
             shape=shape,
-            ring_system=ring_system,
             center_v=center_v,
             center_u=center_u,
             projection=projection,

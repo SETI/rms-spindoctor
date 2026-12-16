@@ -1035,10 +1035,13 @@ def test_a_turned_orthographic_ribbon_is_opaque_where_it_fills_a_pixel(node: flo
 
 
 def test_an_orthographic_ribbon_covers_a_pixel_at_its_end_by_the_length_inside_it() -> None:
-    """A pixel at the ribbon end is covered by the length of the ribbon inside it."""
+    """A pixel at the ribbon end is covered by the length of the ribbon inside it.
+
+    The length is known to about half the spacing of the pixel's lines of sight.
+    """
     opacity = _opaque_orthographic_ribbon(node=0.0, center_u=48.625)
     row = int(np.argmax(opacity.sum(axis=1)))
-    assert float(opacity[row, 78] / opacity[row, 77]) == pytest.approx(0.625, rel=1e-6)
+    assert float(opacity[row, 78] / opacity[row, 77]) == pytest.approx(0.625, abs=0.15)
 
 
 def test_the_planes_of_a_view_give_up_a_gap_once_whatever_the_sun() -> None:
@@ -1090,6 +1093,94 @@ def test_perspective_ribbon_at_long_range_equals_the_orthographic_band() -> None
     assert _band_height(persp, 84) == pytest.approx(_band_height(ortho, 84), rel=1e-2)
     assert float(np.sum(persp.intensity[:, 84])) == pytest.approx(
         float(np.sum(ortho.intensity[:, 84])), rel=1e-2
+    )
+
+
+def _opaque_edge_on_column(
+    features: list[dict[str, Any]], *, distance: float | None, shift: float = 0.0, **extra: Any
+) -> RingSystemMaps:
+    """Render edge-on ringlets of 0.1 px height, at a distance or orthographically."""
+    return render_ring_mapping(
+        (96, 96),
+        _system(features, b_obs=0.0, thickness_km=0.1),
+        km_per_pixel=1.0,
+        opening_deg_sun=extra.get('sun', 30.0),
+        center_v=48.0 + shift,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+        projection=RingProjection(0.0, 0.0, distance=distance),
+    )
+
+
+@pytest.mark.parametrize('shift', [0.0, 0.125, 0.3])
+def test_a_perspective_ribbon_keeps_its_light_when_the_pointing_shifts(shift: float) -> None:
+    """The opacity of a ribbon 0.001 px tall at a distance of 1000 px does not follow the pointing.
+
+    The ribbon is seen at the scale of its distance, 1.03 times the height at the ring center.
+    Each line of sight's cell spreads by the scale of its own depth.  The pixel rows that meet
+    the ribbon then do not change the total.
+    """
+    height = 0.001
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(36.0, 12.0, 50.0)], b_obs=0.0, thickness_km=height),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.0 + shift,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+        projection=RingProjection(0.0, 0.0, distance=1000.0),
+    )
+    assert float(np.sum(1.0 - maps.transmission[:, 84])) == pytest.approx(height, rel=0.05)
+
+
+@pytest.mark.parametrize('distance', [None, _LONG_RANGE])
+def test_two_touching_ribbons_count_their_shared_coverage_once(distance: float | None) -> None:
+    """An opaque ribbon split into two that touch has the opacity of the whole.
+
+    The halves lie at the same height.  A line of sight that meets one meets the other.
+    Their shared coverage is the same sub-pixel area.  The light differs by the photometry of
+    two slabs in a row against one slab of their length.
+    """
+    whole = _opaque_edge_on_column([_ringlet(36.0, 12.0, 50.0)], distance=distance)
+    halves = _opaque_edge_on_column(
+        [_ringlet(36.0, 6.0, 50.0), _ringlet(42.0, 6.0, 50.0)], distance=distance
+    )
+    assert _band_height(halves, 84) == pytest.approx(_band_height(whole, 84), rel=1e-6)
+    assert float(np.sum(halves.intensity[:, 84])) == pytest.approx(
+        float(np.sum(whole.intensity[:, 84])), rel=0.03
+    )
+
+
+def test_an_eccentric_orthographic_ribbon_reaches_the_end_of_its_outer_boundary() -> None:
+    """The ribbon of a ringlet with its pericenter at 90 degrees ends at its outer ellipse.
+
+    The ringlet has ``a`` of 30 px, ``ae`` of 12 px, and a width of 4 px.  Its outer ellipse
+    reaches 31.8 px from the center along the line, past the 29.8 px that the inner ellipse's
+    longitude gives.
+    """
+    feature = _ringlet(30.0, 4.0, 1.0)
+    feature['orbit'].update({'ae_px': 12.0, 'long_peri_deg': 90.0})
+    maps = _opaque_edge_on_column([feature], distance=None)
+    assert int(np.flatnonzero(maps.mask.any(axis=0)).max()) >= 48 + 31
+
+
+@pytest.mark.parametrize('sun_deg', [5.0, 30.0])
+def test_a_perspective_ribbon_at_long_range_has_the_light_of_the_orthographic_ribbon(
+    sun_deg: float,
+) -> None:
+    """The light of a thin ribbon is the same in both views, whatever the Sun's elevation.
+
+    Each arm's emission is that of its own depth and the far arm is dimmed by the near one in
+    both views.
+    """
+    feature = _ringlet(30.0, 1.0, 1.0)
+    ortho = _opaque_edge_on_column([feature], distance=None, sun=sun_deg)
+    persp = _opaque_edge_on_column([feature], distance=_LONG_RANGE, sun=sun_deg)
+    assert float(np.sum(persp.intensity[:, 78])) == pytest.approx(
+        float(np.sum(ortho.intensity[:, 78])), rel=1e-2
     )
 
 

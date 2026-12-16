@@ -9,26 +9,34 @@ has the equivalent photometric thickness ``Z = H * A / 4 * P``. Poulet et al. (2
 147-165, Eqs. 10 to 13) derive the same ``Z`` for the F ring.
 
 The ribbon's material has the normal optical depth ``tau`` over its height ``H``. A line of
-sight that runs a length ``L`` through the annulus meets ``tau * L / H``. At each image position
-along the line, the rows within ``H / 2`` of a pixel's row form a window. The window meets the
-annulus's two arms. They lie at ``+/- sin B * sqrt(r**2 - x**2)``. The overlap of the window
-with an arm gives the chord. The pixel is a band of that depth over the rows that the window
-reaches. The band's photometry is the single-scattering closed form of
-:func:`~spindoctor.sim.render.rings.photometry.ring_reflection_factor` for the lit face, at the
-viewing cosine ``H / L`` of a slab with that depth along the line of sight. Light that enters a
-volume of dust from either side reaches the same material. The ribbon takes the lit form
-whatever the sign of the Sun's elevation.
+sight that runs a length ``L`` through the annulus meets ``tau * L / H``. Every ribbon is drawn
+from the lines of sight through a grid of points over each pixel, in the orthographic view and
+in the perspective view alike. A line of sight meets up to two arms of an annulus, the one
+that it enters first and the one beyond the hole. Each arm has its own length and height.
 
-The band is drawn from the feature's drawn orbit, taken at the longitude of each arm, and from
-its constant optical depth. The planet's shadow and the light of the planet are not drawn on
-it. A ringlet with an arc, clumps, or azimuthal structure, and a ringlet that a gap crosses,
-is drawn as a plane.
+A line of sight stands for a square cell of the pixel. The cell's lines of sight differ in
+height across the ribbon by a trapezoid-shaped spread that the image axes set. The share of
+the cell whose lines meet the slab is the cell's mass over the heights at which a line meets
+it. All ribbons of a scene are drawn together. The cell's heights are cut at every boundary of
+every arm. The light of each piece passes the arms that hold it in the order of their depth.
+Two ribbons that overlap in the image therefore count their shared coverage once.
+
+The band's photometry is the single-scattering closed form of
+:func:`~spindoctor.sim.render.rings.photometry.ring_reflection_factor` for the lit face, at the
+viewing cosine ``H / L`` of a slab with that depth along the line of sight, with the
+multiple-scattering term added. Light that enters a volume of dust from either side reaches the
+same material. The ribbon takes the lit form whatever the sign of the Sun's elevation.
+
+The band is drawn from the feature's drawn orbit, taken at the longitude of each point of the
+line of sight, and from its constant optical depth. The planet's shadow and the light of the
+planet are not drawn on it. A ringlet with an arc, clumps, or azimuthal structure, and a
+ringlet that a gap crosses, is drawn as a plane.
 """
 
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 
@@ -47,25 +55,17 @@ from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingSystem
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_sight_rays
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
-from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
     'RibbonMaps',
-    'feature_ribbon',
+    'RibbonSpec',
+    'feature_ribbons',
     'ribbon_height_km',
     'ribbon_heights',
     'ribbons_clear_of_gaps',
 ]
 
-# The smallest sine of the opening angle that the ribbon's image rows are scaled by.  The two
-# arms of a plane seen exactly edge-on coincide at the line. This value reproduces that.
-_MIN_SIN_B = 1.0e-9
-# Arms that reach fewer rows than this from the ring's line coincide in the image.
-_COINCIDENT_ROWS = 1.0e-3
-# The longitude iterations that place each arm.  The arm's radius depends on its longitude and
-# the longitude on its radius.  The orbit's radius varies by far less than itself. Two
-# passes settle it.
-_LONGITUDE_PASSES = 2
 # The points along a ray, between its crossings of the boundary's widest circle, that the
 # search for the point deepest inside an eccentric boundary samples.
 _PIVOT_SAMPLES = 9
@@ -78,15 +78,13 @@ _PARALLEL_EPS = 1.0e-12
 # interpolated between the two nodes that bracket its own cosine.
 _MU_NODES = np.geomspace(0.02, 1.0, 8)
 _MU_LOG_STEP = math.log(_MU_NODES[1] / _MU_NODES[0])
-# A perspective ribbon's rays per pixel along each image axis.
+# A ribbon's rays per pixel along each image axis.
 _SUBSAMPLES = 4
-# The slices that cut a pixel along the line of nodes in an orthographic ribbon.
-_END_SLICES = 8
-# The candidate pixels that the fine pass of a perspective ribbon takes at a time.  Each
-# carries _SUBSAMPLES squared rays.  A batch holds about a million rays.
-_FINE_BATCH = 65536
-# The grid rows that the coarse test of a perspective ribbon takes at a time.
-_STRIP_ROWS = 128
+# The candidate pixels that the fine pass takes at a time.  Each
+# carries _SUBSAMPLES squared rays.  A batch holds about a quarter million rays.
+_FINE_BATCH = 16384
+# The pixels that the coarse test takes at a time.
+_COARSE_CHUNK = 262144
 
 
 @dataclass(frozen=True)
@@ -220,78 +218,6 @@ def ribbons_clear_of_gaps(
         if not any(g_lo < hi and lo < g_hi for g_lo, g_hi in gap_bands):
             kept[index] = height
     return kept
-
-
-def _overlap_integral(
-    t: NDArrayFloatType, center: NDArrayFloatType, half_window: float, half_pixel: float
-) -> NDArrayFloatType:
-    """The integral, up to ``t``, of the overlap of a moving window with a pixel's rows.
-
-    The window, of half height ``half_window``, is centered on ``t``.  The pixel covers
-    ``center +/- half_pixel``.  The overlap's length is a trapezoid in ``t``. It is a sum of
-    four ramps. Its integral is a sum of four half squares.
-
-    Parameters:
-        t: The window centers.
-        center: The pixel's center row.
-        half_window: Half the window's height.
-        half_pixel: Half the pixel's height.
-
-    Returns:
-        The integral from minus infinity to each ``t``.
-    """
-    flat = abs(half_window - half_pixel)
-    reach = half_window + half_pixel
-    total = np.zeros_like(t)
-    for start, sign in (
-        (center - reach, 1.0),
-        (center - flat, -1.0),
-        (center + flat, -1.0),
-        (center + reach, 1.0),
-    ):
-        ramp = np.maximum(t - start, 0.0)
-        total += sign * 0.5 * ramp * ramp
-    return total
-
-
-def _pixel_slices(node: float) -> list[tuple[float, float, float, float]]:
-    """The slices across the line of nodes that cut a unit pixel square.
-
-    Parameters:
-        node: The line of nodes' angle in the image in radians.
-
-    Returns:
-        For each slice its offset along the line, the middle and half length of the pixel's
-        chord across the line there, and the slice's width along the line.  A line parallel to
-        a pixel side gives equal slices.
-    """
-    cos_n, sin_n = abs(math.cos(node)), abs(math.sin(node))
-    reach = 0.5 * (cos_n + sin_n)
-    width = 2.0 * reach / _END_SLICES
-    pieces: list[tuple[float, float, float, float]] = []
-    for index in range(_END_SLICES):
-        offset = -reach + (index + 0.5) * width
-        # The point at ``offset`` along the line and ``r`` across it lies in the square when
-        # its pixel coordinates (offset cos - r sin, offset sin + r cos) are within one half.
-        low, high = -math.inf, math.inf
-        for coef_r, coef_s in ((-math.sin(node), math.cos(node)), (math.cos(node), math.sin(node))):
-            if abs(coef_r) < _PARALLEL_EPS:
-                continue
-            ends = sorted(((-0.5 - offset * coef_s) / coef_r, (0.5 - offset * coef_s) / coef_r))
-            low, high = max(low, ends[0]), min(high, ends[1])
-        if high > low:
-            pieces.append((offset, 0.5 * (low + high), 0.5 * (high - low), width))
-    return pieces
-
-
-def _span_in_pixel(
-    low: NDArrayFloatType, high: NDArrayFloatType, center: NDArrayFloatType, half_pixel: float
-) -> NDArrayFloatType:
-    """The length of the interval ``[low, high]`` that lies within the pixel's rows."""
-    span: NDArrayFloatType = np.maximum(
-        np.minimum(high, center + half_pixel) - np.maximum(low, center - half_pixel), 0.0
-    )
-    return span
 
 
 def _slab_span(
@@ -434,16 +360,6 @@ def _longitude(
     return np.mod(lam, 2.0 * math.pi)
 
 
-def _span_overlap(
-    first: tuple[NDArrayFloatType, NDArrayFloatType],
-    second: tuple[NDArrayFloatType, NDArrayFloatType],
-) -> NDArrayFloatType:
-    """The length of the overlap of two spans, 0 for spans that do not meet."""
-    with np.errstate(invalid='ignore'):
-        length: NDArrayFloatType = np.minimum(first[1], second[1]) - np.maximum(first[0], second[0])
-    return np.where(np.isnan(length), 0.0, np.maximum(length, 0.0))
-
-
 def _annulus_path(
     origin: Sequence[NDArrayFloatType],
     direction: Sequence[NDArrayFloatType],
@@ -540,206 +456,6 @@ def _cell_share(
     return share
 
 
-def _perspective_ribbon(
-    feature: RingFeatureEntry,
-    item: PlacedFeature,
-    *,
-    height_px: float,
-    inclination: float,
-    shape: tuple[int, int],
-    center_v: float,
-    center_u: float,
-    projection: RingProjection,
-    mu0: float,
-    phase_angle: float,
-    epoch: float,
-    time: float,
-) -> RibbonMaps | None:
-    """Draw a ribbon from each pixel's own line of sight, as a perspective view has them.
-
-    A pixel's rays are those through a grid of points over the pixel. Each ray's path
-    through the slab and the annulus gives its optical depth ``tau * L / H`` and its slab
-    viewing cosine ``H / L``. The pixel's emission and transmission are the means over its
-    rays. A coarse test over the whole grid keeps the work on the pixels that any of those
-    rays can cross when the ribbon has its widest bounds.
-
-    Parameters:
-        feature: The ringlet.
-        item: The ringlet as placed on the render grid.
-        height_px: The ribbon's height in render-grid pixels.
-        inclination: The sine of the least elevation of the feature's plane.
-        shape: The render grid's shape.
-        center_v: The ring system's center v on the render grid.
-        center_u: The ring system's center u on the render grid.
-        projection: The perspective view on the render grid.
-        mu0: ``|sin B_sun|``.
-        phase_angle: The phase angle in radians.
-        epoch: The ring epoch in TDB seconds.
-        time: The scene time in TDB seconds.
-
-    Returns:
-        The ribbon's maps, or None when it covers zero pixels.
-    """
-    # A ribbon can fall between two rows of a pixel's rays.  Its edges fall between rows at
-    # any height.  Its rays are traced through a slab wide enough to reach it from the
-    # nearest rows.  The share of each ray's cell that the physical slab covers sets how much
-    # of the ray's light meets material (see below).  The coverage is continuous in height.
-    spacing = 1.0 / _SUBSAMPLES
-    # The cell of a ray, a square of the spacing on the image, has these components across the
-    # ribbon, whose line of nodes is turned by the node angle.  Its height spans their sum.
-    node = math.radians(projection.node_deg)
-    cell_across, cell_along = spacing * abs(math.cos(node)), spacing * abs(math.sin(node))
-    # A ray whose slab-center offset is within half the cell's height plus half the physical
-    # height can cover part of the ribbon.  The slab is traced that wide.
-    half_height = 0.5 * (height_px + cell_across + cell_along)
-    tau = float(item.layout.tau)
-    size_v, size_u = shape
-    v_centers = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v
-    u_centers = np.arange(size_u, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_u
-
-    def bounds_at(lam: NDArrayFloatType) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-        """The ringlet's inner and outer radii at each longitude."""
-        bounds = feature_boundaries(
-            item.orbit, item.outer_orbit, lam, epoch=epoch, time=time, structure=item.structure
-        )
-        assert bounds.outer is not None
-        return bounds.inner, bounds.outer
-
-    def widest(lam: NDArrayFloatType, *, outer: bool) -> NDArrayFloatType:
-        """The widest boundary the ringlet's orbit reaches, for the coarse test."""
-        return np.full_like(lam, item.hi if outer else item.lo)
-
-    steps = (np.arange(_SUBSAMPLES) + 0.5) / _SUBSAMPLES - 0.5
-    sub_v = np.repeat(steps, _SUBSAMPLES)
-    sub_u = np.tile(steps, _SUBSAMPLES)
-    # The coarse test sends the rays of the fine pass through the ribbon's widest bounds, so
-    # a pixel is kept whenever any of its rays can cross the ribbon.
-    candidates = np.zeros(shape, dtype=np.bool_)
-    for start in range(0, size_v, _STRIP_ROWS):
-        rows = slice(start, min(start + _STRIP_ROWS, size_v))
-        for probe_v, probe_u in zip(sub_v, sub_u, strict=True):
-            origin, direction = ring_sight_rays(
-                (v_centers[rows] + probe_v)[:, np.newaxis],
-                (u_centers + probe_u)[np.newaxis, :],
-                projection=projection,
-            )
-            path, _front = _annulus_path(
-                origin,
-                direction,
-                half_height=half_height,
-                inner_at=lambda lam: widest(lam, outer=False),
-                outer_at=lambda lam: widest(lam, outer=True),
-                inner_range=(item.lo, item.lo),
-                outer_range=(item.hi, item.hi),
-            )
-            candidates[rows] |= (path > 0.0).any(axis=0)
-    rows_hit, cols_hit = np.nonzero(candidates)
-    if rows_hit.size == 0:
-        return None
-    intensity = np.zeros(shape, dtype=np.float64)
-    transmission = np.ones(shape, dtype=np.float64)
-    mask = np.zeros(shape, dtype=np.bool_)
-    toward_observer = np.zeros(shape, dtype=np.float64)
-    assert projection.distance is not None
-    camera_focal = float(projection.distance)
-    # The fine pass takes the candidate pixels a batch at a time.  That bounds the rays held
-    # at once when the ribbon fills much of the frame.  Each batch reads the
-    # multiple-scattering table by interpolation on each ray's own viewing cosine.
-    for first in range(0, rows_hit.size, _FINE_BATCH):
-        batch = slice(first, first + _FINE_BATCH)
-        batch_rows, batch_cols = rows_hit[batch], cols_hit[batch]
-        dv = v_centers[batch_rows][:, np.newaxis] + sub_v[np.newaxis, :]
-        du = u_centers[batch_cols][:, np.newaxis] + sub_u[np.newaxis, :]
-        origin, direction = ring_sight_rays(dv, du, projection=projection)
-        path, front = _annulus_path(
-            origin,
-            direction,
-            half_height=half_height,
-            inner_at=lambda lam: bounds_at(lam)[0],
-            outer_at=lambda lam: bounds_at(lam)[1],
-            inner_range=(item.lo, item.hi),
-            outer_range=(item.lo, item.hi),
-        )
-        inside = path > 0.0
-        any_arm = inside.any(axis=0)
-        painted = any_arm.any(axis=1)
-        if not bool(np.any(painted)):
-            continue
-        # A ray's path L through a slab of height H is the slab seen at the viewing cosine
-        # H / L with the normal depth tau. A path shorter than H is a slab seen face-on with
-        # the depth tau * L / H.  Where the slab is thinner than the traced one, a ray that
-        # stays in the traced slab for a vertical extent e meets the physical slab with the
-        # share of its cell of the sample spacing S that the slab, grown by e, overlaps, and then
-        # has the path L * H / e inside it when e exceeds H, and L otherwise.
-        ray_length = np.sqrt(sum(component**2 for component in direction))
-        rise = np.abs(direction[2]) / ray_length
-        # Each ray stands for a cell of the sample spacing on the image.  Its height across the
-        # ribbon is the sum of the cell's two components, set by the line of nodes.  A ribbon
-        # grown by the ray's own vertical extent covers the share of the cell that lies within
-        # it.  The shares sum to the physical height whatever the ribbon's offset from the rows.
-        # The two arms of a ray that crosses the hole lie at their own heights and have their
-        # own cell shares.
-        arms = []
-        for arm in range(2):
-            slant = path[arm][inside[arm]]
-            extent = (path[arm] * rise)[inside[arm]]
-            t_mid = (front[arm] + 0.5 * path[arm]) / ray_length
-            offset = np.broadcast_to(origin[2] + direction[2] * t_mid, path[arm].shape)[inside[arm]]
-            reach = 0.5 * (height_px + extent)
-            physical = slant * np.minimum(height_px / np.maximum(extent, 1.0e-300), 1.0)
-            mu_eff = np.minimum(height_px / physical, 1.0)
-            tau_map = tau * np.minimum(physical / height_px, 1.0)
-            emission = np.zeros_like(path[arm])
-            emission[inside[arm]] = _band_emission(
-                feature, tau_map, mu_eff, mu0=mu0, inclination=inclination, phase_angle=phase_angle
-            )
-            opacity = np.zeros_like(path[arm])
-            opacity[inside[arm]] = 1.0 - np.exp(-tau_map / mu_eff)
-            low = np.full(path[arm].shape, np.inf)
-            high = np.full(path[arm].shape, -np.inf)
-            low[inside[arm]] = -reach - offset
-            high[inside[arm]] = reach - offset
-            arms.append((low, high, emission, opacity))
-        (low_n, high_n, emit_n, opaque_n), (low_f, high_f, emit_f, opaque_f) = arms
-        share_n = _cell_share(low_n, high_n, across=cell_across, along=cell_along)
-        share_f = _cell_share(low_f, high_f, across=cell_across, along=cell_along)
-        both = _cell_share(
-            np.maximum(low_n, low_f),
-            np.minimum(high_n, high_f),
-            across=cell_across,
-            along=cell_along,
-        )
-        # Where a ray's cell meets both arms, the light passes the near arm and then the far
-        # one.  Where it meets one, the light passes that arm alone.
-        only_n, only_f = share_n - both, share_f - both
-        ray_emission = (
-            only_n * emit_n + only_f * emit_f + both * (emit_n + (1.0 - opaque_n) * emit_f)
-        )
-        ray_transmission = (
-            1.0
-            - only_n * opaque_n
-            - only_f * opaque_f
-            - both * (1.0 - (1.0 - opaque_n) * (1.0 - opaque_f))
-        )
-        hit = (batch_rows[painted], batch_cols[painted])
-        intensity[hit] = ray_emission.mean(axis=1)[painted]
-        transmission[hit] = ray_transmission.mean(axis=1)[painted]
-        mask[hit] = True
-        # A ray's front-most material lies at its distance from the camera.  The depth
-        # toward the observer is the camera's distance from the ring center less that.
-        first = np.where(inside[0], front[0], front[1])
-        reach_toward = np.where(any_arm, camera_focal - first, 0.0)
-        toward_observer[hit] = reach_toward.sum(axis=1)[painted] / any_arm.sum(axis=1)[painted]
-    if not bool(mask.any()):
-        return None
-    return RibbonMaps(
-        intensity=intensity,
-        transmission=transmission,
-        mask=mask,
-        toward_observer=toward_observer,
-    )
-
-
 def _band_emission(
     feature: RingFeatureEntry,
     tau_map: NDArrayFloatType,
@@ -788,13 +504,337 @@ def _band_emission(
     return emission
 
 
-def feature_ribbon(
-    feature: RingFeatureEntry,
+@dataclass(frozen=True)
+class RibbonSpec:
+    """One ringlet that is drawn as a ribbon.
+
+    Parameters:
+        feature: The ringlet.
+        height_km: The ribbon's height, from :func:`ribbon_height_km`.
+        inclination: The sine of the least elevation of the feature's plane. A Sun lower than
+            it lights the ribbon as if it stood at it.
+    """
+
+    feature: RingFeatureEntry
+    height_km: float
+    inclination: float
+
+
+@dataclass(frozen=True)
+class _Slab:
+    """A ribbon as placed on the render grid.
+
+    Parameters:
+        feature: The ringlet.
+        item: The ringlet as placed.
+        height_px: The ribbon's height in render-grid pixels.
+        inclination: The sine of the least elevation of the feature's plane.
+        half_height: Half the height of the slab that its lines of sight are traced through.
+            It reaches every line that any point of a pixel's cell can bring to the ribbon.
+        bounds_at: The ringlet's inner and outer radii at each longitude.
+    """
+
+    feature: RingFeatureEntry
+    item: PlacedFeature
+    height_px: float
+    inclination: float
+    half_height: float
+    bounds_at: Callable[[NDArrayFloatType], tuple[NDArrayFloatType, NDArrayFloatType]]
+
+
+@dataclass(frozen=True)
+class _Cell:
+    """The spread of heights over a line of sight's cell.
+
+    A cell is a square of the sampling spacing on the image.  Its lines differ in height
+    across the ribbon by the sum of two uniform spreads, one from each image axis.  In an
+    orthographic view the height is the line's height at the ring center's depth.  In a
+    perspective view it is the slope of the line's height against its depth.
+
+    Parameters:
+        across: The extent of the spread from one image axis.
+        along: The extent of the spread from the other.
+    """
+
+    across: float
+    along: float
+
+
+def _cell_of(projection: RingProjection) -> _Cell:
+    """The spread of heights over a cell of the sampling spacing, in the view."""
+    zero = np.zeros(1)
+    one = np.ones(1)
+    base, shift_u, shift_v = (
+        ring_sight_rays(dv, du, projection=projection)
+        for dv, du in ((zero, zero), (zero, one), (one, zero))
+    )
+    pick = 1 if projection.perspective else 0
+    spacing = 1.0 / _SUBSAMPLES
+    return _Cell(
+        across=spacing * abs(float(shift_u[pick][2][0] - base[pick][2][0])),
+        along=spacing * abs(float(shift_v[pick][2][0] - base[pick][2][0])),
+    )
+
+
+def _sight_rays(
+    dv: NDArrayFloatType, du: NDArrayFloatType, *, projection: RingProjection, back: float
+) -> tuple[Sequence[NDArrayFloatType], Sequence[NDArrayFloatType]]:
+    """The lines of sight of some pixels, each starting ``back`` before the ring center's depth.
+
+    An orthographic line starts at the ring center's depth. Its near arm lies before that
+    start.  Moving the start back by the ring's reach puts every arm at a positive parameter.
+    A perspective line starts at the camera and is not moved.
+    """
+    origin, direction = ring_sight_rays(dv, du, projection=projection)
+    if back > 0.0:
+        origin = cast(Any, tuple(o - back * d for o, d in zip(origin, direction, strict=True)))
+    return origin, direction
+
+
+def _place_slab(
+    spec: RibbonSpec,
     *,
-    height_km: float,
-    inclination: float,
+    cell: _Cell,
+    projection: RingProjection,
+    grid: RenderGrid,
+    km_per_pixel: float,
+    epoch: float,
+    time: float,
+) -> _Slab | None:
+    """Place a ribbon on the render grid, or None when its optical depth is zero."""
+    item = place_feature(
+        spec.feature,
+        grid=grid,
+        km_per_pixel=km_per_pixel,
+        height_to_radius=0.0,
+        height_per_radius=0.0,
+        margin=0.0,
+    )
+    if float(item.layout.tau) <= 0.0:
+        # A ribbon of zero optical depth is transparent and dark, so it covers no pixel.
+        return None
+    height_px = grid.to_render(spec.height_km / km_per_pixel)
+    # A line is traced through a slab wide enough for any point of its cell to reach the
+    # ribbon.  In perspective the cell's spread grows with the depth, to the farthest depth of
+    # the ring plane.
+    depth = 1.0
+    if projection.perspective:
+        assert projection.distance is not None
+        depth = float(projection.distance) + item.hi + height_px
+    half_height = 0.5 * height_px + 0.5 * (cell.across + cell.along) * depth
+
+    def bounds_at(lam: NDArrayFloatType) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The ringlet's inner and outer radii at each longitude."""
+        bounds = feature_boundaries(
+            item.orbit, item.outer_orbit, lam, epoch=epoch, time=time, structure=item.structure
+        )
+        assert bounds.outer is not None
+        return bounds.inner, bounds.outer
+
+    return _Slab(
+        feature=spec.feature,
+        item=item,
+        height_px=height_px,
+        inclination=spec.inclination,
+        half_height=half_height,
+        bounds_at=bounds_at,
+    )
+
+
+def _fixed_radius(radius: float) -> Callable[[NDArrayFloatType], NDArrayFloatType]:
+    """A boundary that has the same radius at every longitude."""
+
+    def at(lam: NDArrayFloatType) -> NDArrayFloatType:
+        """The radius at each longitude."""
+        return np.full_like(lam, radius)
+
+    return at
+
+
+def _candidate_pixels(
+    slabs: Sequence[_Slab],
+    *,
     shape: tuple[int, int],
-    ring_system: RingSystem,
+    v_centers: NDArrayFloatType,
+    u_centers: NDArrayFloatType,
+    projection: RingProjection,
+    sub_v: NDArrayFloatType,
+    sub_u: NDArrayFloatType,
+    back: float,
+) -> tuple[NDArrayIntType, NDArrayIntType]:
+    """The pixels that any line of sight of any ribbon can cross, as rows and columns.
+
+    Every line of a pixel is traced through the ribbon's slab and its widest annulus.  An
+    orthographic view first drops the pixels whose lines pass too far from the slab to
+    cross it at any depth the annulus reaches.
+    """
+    rows_all, cols_all = np.indices(shape).reshape(2, -1)
+    if not projection.perspective:
+        (_ox, _oy, origin_z), (_dx, _dy, direction_z) = ring_sight_rays(
+            v_centers[rows_all], u_centers[cols_all], projection=projection
+        )
+        reach = max(s.item.hi * abs(float(direction_z[0])) + s.half_height for s in slabs)
+        near = np.abs(origin_z) <= reach + 1.0
+        rows_all, cols_all = rows_all[near], cols_all[near]
+    found = np.zeros(rows_all.size, dtype=np.bool_)
+    for first in range(0, rows_all.size, _COARSE_CHUNK):
+        chunk = slice(first, first + _COARSE_CHUNK)
+        for probe_v, probe_u in zip(sub_v, sub_u, strict=True):
+            origin, direction = _sight_rays(
+                v_centers[rows_all[chunk]] + probe_v,
+                u_centers[cols_all[chunk]] + probe_u,
+                projection=projection,
+                back=back,
+            )
+            for slab in slabs:
+                path, _front = _annulus_path(
+                    origin,
+                    direction,
+                    half_height=slab.half_height,
+                    inner_at=_fixed_radius(slab.item.lo),
+                    outer_at=_fixed_radius(slab.item.hi),
+                    inner_range=(slab.item.lo, slab.item.lo),
+                    outer_range=(slab.item.hi, slab.item.hi),
+                )
+                found[chunk] |= (path > 0.0).any(axis=0)
+    return rows_all[found], cols_all[found]
+
+
+def _slab_arms(
+    slab: _Slab,
+    origin: Sequence[NDArrayFloatType],
+    direction: Sequence[NDArrayFloatType],
+    *,
+    perspective: bool,
+    mu0: float,
+    phase_angle: float,
+) -> list[tuple[NDArrayFloatType, ...]]:
+    """The two arms of a ribbon along each line of sight.
+
+    Parameters:
+        slab: The ribbon.
+        origin: The lines' origins in the ring frame.
+        direction: The lines' directions.
+        perspective: Whether the view is a perspective one.
+        mu0: ``|sin B_sun|``.
+        phase_angle: The phase angle in radians.
+
+    Returns:
+        For each arm, near then far, ``(low, high, emission, opacity, front, inside)``.  The
+        heights ``low`` to ``high`` are those of the line's cell, in the units of
+        :class:`_Cell`, at which the line meets the slab inside the arm.  The emission and the
+        opacity are the arm's for a line that meets the slab.  The front is the line's
+        distance to the arm.  The arm is not met where ``inside`` is False.
+    """
+    item = slab.item
+    path, front = _annulus_path(
+        origin,
+        direction,
+        half_height=slab.half_height,
+        inner_at=lambda lam: slab.bounds_at(lam)[0],
+        outer_at=lambda lam: slab.bounds_at(lam)[1],
+        inner_range=(item.lo, item.hi),
+        outer_range=(item.lo, item.hi),
+    )
+    ray_length = np.sqrt(sum(component**2 for component in direction))
+    tau = float(item.layout.tau)
+    height = slab.height_px
+    half = 0.5 * height
+    arms: list[tuple[NDArrayFloatType, ...]] = []
+    for arm in range(2):
+        inside = path[arm] > 0.0
+        # The line meets the slab at some depth t of the arm's span when its height there is
+        # within H / 2 of the plane.  The set of cell heights that do is an interval, since
+        # the line's height is linear in the cell's height and in the depth.
+        t_near = front[arm] / ray_length
+        t_far = t_near + path[arm] / ray_length
+        if perspective:
+            near_t, far_t = np.maximum(t_near, 1.0e-12), np.maximum(t_far, 1.0e-12)
+            low = np.minimum((-half - origin[2]) / near_t, (-half - origin[2]) / far_t)
+            high = np.maximum((half - origin[2]) / near_t, (half - origin[2]) / far_t)
+            low, high = low - direction[2], high - direction[2]
+            # The heights at which a line meets the slab at depth t fill H / t.  The lines'
+            # paths inside the slab add up to H * ln(t_far / t_near).
+            area = height * np.log(far_t / near_t)
+        else:
+            drift = np.stack([direction[2] * t_near, direction[2] * t_far])
+            low = -half - origin[2] - drift.max(axis=0)
+            high = half - origin[2] - drift.min(axis=0)
+            # The lines' paths inside the slab add up to the slab's area over the span.
+            area = height * (t_far - t_near)
+        # A line that meets the slab has the mean path of the lines that do.  A path L through
+        # a slab of height H is the slab seen at the viewing cosine H / L with the normal depth
+        # tau.  A path shorter than H is a slab seen face-on with the depth tau * L / H.
+        physical = np.where(inside, area / np.maximum(high - low, 1.0e-300), 1.0) * ray_length
+        physical = np.where(inside, physical, 1.0)
+        mu_eff = np.minimum(height / physical, 1.0)
+        tau_map = tau * np.minimum(physical / height, 1.0)
+        emission = np.zeros(path[arm].shape)
+        emission[inside] = _band_emission(
+            slab.feature,
+            tau_map[inside],
+            mu_eff[inside],
+            mu0=mu0,
+            inclination=slab.inclination,
+            phase_angle=phase_angle,
+        )
+        opacity = np.where(inside, 1.0 - np.exp(-tau_map / mu_eff), 0.0)
+        low = np.where(inside, low, 0.0)
+        high = np.where(inside, high, 0.0)
+        arms.append((low, high, emission, opacity, np.where(inside, front[arm], np.inf), inside))
+    return arms
+
+
+def _compose_arms(
+    arms: Sequence[tuple[NDArrayFloatType, ...]], cell: _Cell
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The emission and the transmission of each ray, over its cell and the arms it meets.
+
+    The cell's heights are cut at every boundary of every arm.  Within a piece the same arms
+    are met.  The light of the piece passes them from the nearest to the farthest.  The
+    ray's emission and transmission are the means of the pieces over the cell's mass.
+
+    Parameters:
+        arms: The arms of every ribbon, each as :func:`_slab_arms` returns it.
+        cell: The spread of heights over a cell.
+
+    Returns:
+        The emission and the transmission, each with one entry per ray.
+    """
+    low = np.stack([arm[0] for arm in arms], axis=-1)
+    high = np.stack([arm[1] for arm in arms], axis=-1)
+    emission = np.stack([arm[2] for arm in arms], axis=-1)
+    opacity = np.stack([arm[3] for arm in arms], axis=-1)
+    front = np.stack([arm[4] for arm in arms], axis=-1)
+    shape = low.shape[:-1]
+    order = np.argsort(front, axis=-1)
+    low, high, emission, opacity = (
+        np.take_along_axis(values, order, axis=-1) for values in (low, high, emission, opacity)
+    )
+    points = np.sort(np.concatenate([low, high], axis=-1), axis=-1)
+    distribution = _cell_cdf(points, cell.across, cell.along)
+    mass = np.diff(distribution, axis=-1)
+    # The cell outside every arm lets the light of the scene behind pass.
+    transmission = 1.0 - (distribution[..., -1] - distribution[..., 0])
+    light = np.zeros(shape)
+    for piece in range(points.shape[-1] - 1):
+        start, stop = points[..., piece, np.newaxis], points[..., piece + 1, np.newaxis]
+        met = (low <= start) & (high >= stop) & (stop > start)
+        through = np.ones(shape)
+        glow = np.zeros(shape)
+        for arm in range(low.shape[-1]):
+            on = met[..., arm]
+            glow += np.where(on, through * emission[..., arm], 0.0)
+            through = through * np.where(on, 1.0 - opacity[..., arm], 1.0)
+        light += mass[..., piece] * glow
+        transmission = transmission + mass[..., piece] * through
+    return light, transmission
+
+
+def feature_ribbons(
+    specs: Sequence[RibbonSpec],
+    *,
+    shape: tuple[int, int],
     center_v: float,
     center_u: float,
     projection: RingProjection,
@@ -805,15 +845,17 @@ def feature_ribbon(
     epoch: float,
     time: float,
 ) -> RibbonMaps | None:
-    """Draw one ringlet's ribbon where the line of sight crosses it near edge-on.
+    """Draw ringlets as ribbons from each pixel's own lines of sight, together.
+
+    A pixel's rays are those through a grid of points over the pixel.  Each ray stands for
+    a cell.  The ray's emission and transmission are those of its cell over the arms of
+    every ribbon that it meets (see :func:`_compose_arms`).  The pixel's emission and
+    transmission are the means over its rays.  A coarse test over the whole grid keeps the
+    work on the pixels that any of those rays can cross when a ribbon has its widest bounds.
 
     Parameters:
-        feature: The ringlet.
-        height_km: The ribbon's height, from :func:`ribbon_height_km`.
-        inclination: The sine of the least elevation of the feature's plane. A Sun lower than
-            it lights the ribbon as if it stood at it.
+        specs: The ringlets, with their heights.
         shape: The render grid's shape.
-        ring_system: The scene's ring system.
         center_v: The ring system's center v on the render grid.
         center_u: The ring system's center u on the render grid.
         projection: The view on the render grid, with the true opening angle.
@@ -825,199 +867,90 @@ def feature_ribbon(
         time: The scene time in TDB seconds.
 
     Returns:
-        The ribbon's maps, or None when it covers zero pixels.
+        The ribbons' maps, or None when they cover zero pixels.
     """
-    sin_b = max(abs(math.sin(math.radians(projection.opening_deg_obs))), _MIN_SIN_B)
-    node = math.radians(projection.node_deg)
-    item = place_feature(
-        feature,
-        grid=grid,
-        km_per_pixel=km_per_pixel,
-        height_to_radius=0.0,
-        height_per_radius=0.0,
-        margin=0.0,
-    )
-    tau = float(item.layout.tau)
-    if tau <= 0.0:
-        # A ribbon of zero optical depth is transparent and dark, so it covers no pixel.
-        return None
-    height_px = grid.to_render(height_km / km_per_pixel)
-    if projection.perspective:
-        return _perspective_ribbon(
-            feature,
-            item,
-            height_px=height_px,
-            inclination=inclination,
-            shape=shape,
-            center_v=center_v,
-            center_u=center_u,
-            projection=projection,
-            mu0=mu0,
-            phase_angle=phase_angle,
-            epoch=epoch,
-            time=time,
+    cell = _cell_of(projection)
+    slabs = [
+        slab
+        for spec in specs
+        if (
+            slab := _place_slab(
+                spec,
+                cell=cell,
+                projection=projection,
+                grid=grid,
+                km_per_pixel=km_per_pixel,
+                epoch=epoch,
+                time=time,
+            )
         )
-    outer_edge = item.hi
-    # The rows the ribbon reaches: the arms' farthest rows and the window about them.
-    row_reach = sin_b * outer_edge + 0.5 * height_px + 1.0
+        is not None
+    ]
+    if not slabs:
+        return None
     size_v, size_u = shape
-    p = np.arange(size_u, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_u
-    q = -(np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v)
-    rows = -p[np.newaxis, :] * math.sin(node) + q[:, np.newaxis] * math.cos(node)
-    near = np.nonzero(np.abs(rows) <= row_reach)
-    if near[0].size == 0:
-        return None
-    center = rows[near]
-    along = p[near[1]] * math.cos(node) + q[near[0]] * math.sin(node)
-    half_window = 0.5 * height_px
-    # The arm at positive y lies at positive rows when the observer is north of the ring
-    # plane and at negative rows when it is south.  Each arm keeps its own chord.
-    north = 0 if projection.opening_deg_obs >= 0.0 else 1
-
-    cos_b = math.cos(math.radians(projection.opening_deg_obs))
-    # The arm at positive rows lies at y of this sign.  A point's depth toward the observer
-    # is ``-y * cos(B)`` (see ring_los_depth).
-    y_sign_of_positive_rows = 1.0 if north == 0 else -1.0
-
-    def chord_maps(
-        along: NDArrayFloatType, center: NDArrayFloatType, half_pixel: float
-    ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
-        """The window's overlap with the arms, the rows reached, and the front-most depth."""
-        arm_low: list[NDArrayFloatType] = []
-        arm_high: list[NDArrayFloatType] = []
-        for sign in (1.0, -1.0):
-            radius: NDArrayFloatType = np.full_like(along, 0.5 * (item.lo + item.hi))
-            for _ in range(_LONGITUDE_PASSES + 1):
-                cosine = np.clip(along / np.maximum(radius, 1.0e-12), -1.0, 1.0)
-                lam = np.arccos(cosine)
-                if sign < 0.0:
-                    lam = 2.0 * math.pi - lam
-                bounds = feature_boundaries(
-                    item.orbit,
-                    item.outer_orbit,
-                    lam,
-                    epoch=epoch,
-                    time=time,
-                    structure=item.structure,
-                )
-                assert bounds.outer is not None
-                inner_radius, outer_radius = bounds.inner, bounds.outer
-                radius = inner_radius
-            far = np.sqrt(np.maximum(outer_radius**2 - along**2, 0.0))
-            near_edge = np.sqrt(np.maximum(inner_radius**2 - along**2, 0.0))
-            arm_low.append(sin_b * near_edge)
-            arm_high.append(sin_b * far)
-        a, b = arm_low[north], arm_high[north]
-        c, d = arm_low[1 - north], arm_high[1 - north]
-        # The overlap of the window with each arm, summed over the pixel's rows: one arm
-        # spans rows [a, b] and the other spans [-d, -c].
-        area_positive = _overlap_integral(b, center, half_window, half_pixel)
-        area_positive -= _overlap_integral(a, center, half_window, half_pixel)
-        area_negative = _overlap_integral(-c, center, half_window, half_pixel)
-        area_negative -= _overlap_integral(-d, center, half_window, half_pixel)
-        area = area_positive + area_negative
-        # Each arm's material lies at the middle of its chord.  The pixel's front-most
-        # material is the nearer of the arms that its window reaches.
-        toward_positive = -y_sign_of_positive_rows * 0.5 * (a + b) / sin_b * cos_b
-        toward_negative = y_sign_of_positive_rows * 0.5 * (c + d) / sin_b * cos_b
-        # Arms that reach less than a thousandth of a row from the line coincide in the
-        # image, so the near arm is in every row that has either.
-        coincide = np.maximum(b, d) < _COINCIDENT_ROWS
-        both = ((area_positive > 0.0) & (area_negative > 0.0)) | (coincide & (area > 0.0))
-        toward = np.where(
-            both,
-            np.maximum(toward_positive, toward_negative),
-            np.where(area_positive > 0.0, toward_positive, toward_negative),
-        )
-        # The rows of the pixel that the band reaches: each arm's rows widened by the window.
-        pos_low, pos_high = a - half_window, b + half_window
-        neg_low, neg_high = -d - half_window, -c + half_window
-        # An arm without a chord at this position, where the line is beyond the ring's end
-        # or inside its inner edge, reaches zero rows.  Only its window would be counted.
-        pos_has = b > a
-        neg_has = d > c
-        covered = np.where(pos_has, _span_in_pixel(pos_low, pos_high, center, half_pixel), 0.0)
-        covered += np.where(neg_has, _span_in_pixel(neg_low, neg_high, center, half_pixel), 0.0)
-        covered -= np.where(
-            pos_has & neg_has,
-            _span_in_pixel(
-                np.maximum(pos_low, neg_low), np.minimum(pos_high, neg_high), center, half_pixel
-            ),
-            0.0,
-        )
-        # A slice of a turned pixel holds the pixel's chord across the line there.  Near the
-        # middle of the pixel that chord is longer than one pixel.
-        return area, np.minimum(covered, 2.0 * half_pixel), toward
-
-    def footprint(
-        along: NDArrayFloatType,
-        center: NDArrayFloatType,
-        pieces: list[tuple[float, float, float, float]],
-    ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
-        """The maps over the pixel's square, summed over its slices along the line."""
-        if len(pieces) == 1:
-            return chord_maps(along, center, pieces[0][2])
-        area = np.zeros_like(along)
-        covered = np.zeros_like(along)
-        weight = np.zeros_like(along)
-        weighted = np.zeros_like(along)
-        # The slices tile the pixel's square.  Their widths times their chords give its area,
-        # which the sums are scaled to so that a pixel the ribbon fills is covered by one.
-        square = sum(2.0 * half * slice_width for _o, _m, half, slice_width in pieces)
-        for offset, mid, half, slice_width in pieces:
-            piece_area, piece_covered, piece_toward = chord_maps(along + offset, center + mid, half)
-            area += slice_width * piece_area
-            covered += slice_width * piece_covered
-            share = slice_width * np.maximum(piece_area, 0.0)
-            weight += share
-            weighted += share * piece_toward
-        toward = np.where(weight > 0.0, weighted / np.where(weight > 0.0, weight, 1.0), 0.0)
-        return area / square, covered / square, toward
-
-    # A pixel is a unit square in the image.  When the line of nodes is turned, the square's
-    # extent across the line depends on where along it the chord is taken.  Every pixel is
-    # then cut into slices across the line.  Along a line of nodes parallel to a pixel side,
-    # the square is the same at every position.  Only the pixels at an end of the ribbon are cut.
-    whole = [(0.0, 0.0, 0.5, 1.0)]
-    if abs(math.sin(node) * math.cos(node)) > _PARALLEL_EPS:
-        area, covered, toward = footprint(along, center, _pixel_slices(node))
-    else:
-        area, covered, toward = footprint(along, center, whole)
-        # A pixel straddles an end of the ribbon when the line has a chord at some of the
-        # positions across the pixel but not at all.  Its chord is the mean over them.
-        reached = [(covered > 0.0) & (area > 0.0)]
-        for edge in (-0.5, 0.5):
-            edge_area, edge_covered, _toward = chord_maps(along + edge, center, 0.5)
-            reached.append((edge_covered > 0.0) & (edge_area > 0.0))
-        straddle = np.logical_or.reduce(reached) & ~np.logical_and.reduce(reached)
-        if bool(np.any(straddle)):
-            cut = footprint(along[straddle], center[straddle], _pixel_slices(0.0))
-            area[straddle], covered[straddle], toward[straddle] = cut
-    painted = (covered > 0.0) & (area > 0.0)
-    if not bool(np.any(painted)):
-        return None
-    share = covered[painted]
-    mean_overlap = area[painted] / share
-    # The line of sight's optical depth in the band is (tau / sin B) * overlap / height.
-    # That is the slab of normal depth tau seen at the viewing cosine sin B * height / overlap.
-    # A chord shorter than the height is the slab seen face-on with the depth tau * L / H,
-    # as in the perspective ribbon.
-    mu_eff = np.minimum(sin_b * height_px / mean_overlap, 1.0)
-    tau_map = tau * np.minimum(mean_overlap / (sin_b * height_px), 1.0)
-    emission = _band_emission(
-        feature, tau_map, mu_eff, mu0=mu0, inclination=inclination, phase_angle=phase_angle
+    v_centers = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v
+    u_centers = np.arange(size_u, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_u
+    steps = (np.arange(_SUBSAMPLES) + 0.5) / _SUBSAMPLES - 0.5
+    sub_v = np.repeat(steps, _SUBSAMPLES)
+    sub_u = np.tile(steps, _SUBSAMPLES)
+    # An orthographic line starts at the ring center's depth.  It is moved back by the reach
+    # of the widest ribbon and a pixel.
+    back = 0.0 if projection.perspective else max(slab.item.hi for slab in slabs) + 1.0
+    rows_hit, cols_hit = _candidate_pixels(
+        slabs,
+        shape=shape,
+        v_centers=v_centers,
+        u_centers=u_centers,
+        projection=projection,
+        sub_v=sub_v,
+        sub_u=sub_u,
+        back=back,
     )
-    band_transmission = np.exp(-tau_map / mu_eff)
+    if rows_hit.size == 0:
+        return None
     intensity = np.zeros(shape, dtype=np.float64)
     transmission = np.ones(shape, dtype=np.float64)
     mask = np.zeros(shape, dtype=np.bool_)
-    rows_hit = near[0][painted]
-    cols_hit = near[1][painted]
-    intensity[rows_hit, cols_hit] = share * emission
-    transmission[rows_hit, cols_hit] = 1.0 - share * (1.0 - band_transmission)
-    mask[rows_hit, cols_hit] = True
     toward_observer = np.zeros(shape, dtype=np.float64)
-    toward_observer[rows_hit, cols_hit] = toward[painted]
+    camera = back
+    if projection.perspective:
+        assert projection.distance is not None
+        camera = float(projection.distance)
+    for first in range(0, rows_hit.size, _FINE_BATCH):
+        batch = slice(first, first + _FINE_BATCH)
+        batch_rows, batch_cols = rows_hit[batch], cols_hit[batch]
+        dv = v_centers[batch_rows][:, np.newaxis] + sub_v[np.newaxis, :]
+        du = u_centers[batch_cols][:, np.newaxis] + sub_u[np.newaxis, :]
+        origin, direction = _sight_rays(dv, du, projection=projection, back=back)
+        arms = [
+            arm
+            for slab in slabs
+            for arm in _slab_arms(
+                slab,
+                origin,
+                direction,
+                perspective=projection.perspective,
+                mu0=mu0,
+                phase_angle=phase_angle,
+            )
+        ]
+        met = np.stack([arm[5] for arm in arms]).any(axis=0)
+        painted = met.any(axis=1)
+        if not bool(np.any(painted)):
+            continue
+        ray_emission, ray_transmission = _compose_arms(arms, cell)
+        hit = (batch_rows[painted], batch_cols[painted])
+        intensity[hit] = ray_emission.mean(axis=1)[painted]
+        transmission[hit] = ray_transmission.mean(axis=1)[painted]
+        mask[hit] = True
+        # A ray's front-most material lies at its distance from the camera.  The depth
+        # toward the observer is the camera's distance from the ring center less that.
+        first_met = np.stack([arm[4] for arm in arms]).min(axis=0)
+        reach = np.where(met, camera - first_met, 0.0)
+        toward_observer[hit] = reach.sum(axis=1)[painted] / met.sum(axis=1)[painted]
+    if not bool(mask.any()):
+        return None
     return RibbonMaps(
         intensity=intensity,
         transmission=transmission,

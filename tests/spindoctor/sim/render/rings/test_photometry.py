@@ -620,14 +620,14 @@ def test_a_ringlet_with_structure_or_a_gap_is_not_drawn_as_a_ribbon(
 ) -> None:
     """A ringlet whose clumps, modulation, or gap a ribbon cannot draw stays a plane."""
     drawn: list[object] = []
-    original = ribbon_module.feature_ribbon
+    original = ribbon_module.feature_ribbons
 
     def spy(*args: Any, **kwargs: Any) -> Any:
         """Record the call, then draw the ribbon."""
         drawn.append(args)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(system_module, 'feature_ribbon', spy)
+    monkeypatch.setattr(system_module, 'feature_ribbons', spy)
     render_ring_mapping(
         (96, 96),
         _system(features, b_obs=0.0, thickness_km=6.0),
@@ -652,14 +652,14 @@ def test_a_ringlet_that_a_density_wave_reaches_is_not_drawn_as_a_ribbon(
         'orbit': {'a_px': 20.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
     }
     drawn: list[object] = []
-    original = ribbon_module.feature_ribbon
+    original = ribbon_module.feature_ribbons
 
     def spy(*args: Any, **kwargs: Any) -> Any:
         """Record the call, then draw the ribbon."""
         drawn.append(args)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(system_module, 'feature_ribbon', spy)
+    monkeypatch.setattr(system_module, 'feature_ribbons', spy)
     render_ring_mapping(
         (96, 96),
         _system([wave, _ringlet(30.0, 12.0, 1.0)], b_obs=0.0, thickness_km=6.0),
@@ -684,14 +684,14 @@ def test_a_ringlet_with_inclination_modes_is_not_drawn_as_a_ribbon(
         'inclination_modes': [{'m': 1, 'amp_px': 2.0}],
     }
     drawn: list[object] = []
-    original = ribbon_module.feature_ribbon
+    original = ribbon_module.feature_ribbons
 
     def spy(*args: Any, **kwargs: Any) -> Any:
         """Record the call, then draw the ribbon."""
         drawn.append(args)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(system_module, 'feature_ribbon', spy)
+    monkeypatch.setattr(system_module, 'feature_ribbons', spy)
     render_ring_mapping(
         (96, 96),
         _system([_ringlet(30.0, 12.0, 1.0, orbit=orbit)], b_obs=0.0, thickness_km=6.0),
@@ -716,14 +716,14 @@ def test_a_ringlet_beyond_the_propeller_offset_but_in_its_reach_is_not_a_ribbon(
         'propeller': {'length_deg': 20.0, 'width_px': 2.0, 'contrast': -0.8},
     }
     drawn: list[object] = []
-    original = ribbon_module.feature_ribbon
+    original = ribbon_module.feature_ribbons
 
     def spy(*args: Any, **kwargs: Any) -> Any:
         """Record the call, then draw the ribbon."""
         drawn.append(args)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(system_module, 'feature_ribbon', spy)
+    monkeypatch.setattr(system_module, 'feature_ribbons', spy)
     render_ring_mapping(
         (96, 96),
         _system([_ringlet(26.0, 2.0, 1.0)], b_obs=0.0, thickness_km=6.0, moonlets=[moonlet]),
@@ -759,7 +759,8 @@ def test_an_orthographic_ribbon_end_covers_a_pixel_by_the_length_inside_it() -> 
 
     The pixel center is 0.125 px past the ribbon's outer radius, so 0.375 of the pixel's
     width lies inside the ribbon.  Its opacity is that share of the opacity of the pixel
-    beside it, which the ribbon covers across its whole width.
+    beside it that the ribbon covers across its whole width.  The share holds to within about half
+    the spacing of the pixel's lines of sight.
     """
     maps = render_ring_mapping(
         (96, 96),
@@ -772,7 +773,7 @@ def test_an_orthographic_ribbon_end_covers_a_pixel_by_the_length_inside_it() -> 
     )
     end = float(np.max(1.0 - maps.transmission[:, 73]))
     inside = float(np.max(1.0 - maps.transmission[:, 72]))
-    assert end / inside == pytest.approx(0.375, rel=0.1)
+    assert end / inside == pytest.approx(0.375, abs=0.15)
 
 
 def test_a_ray_inside_only_the_eccentric_boundary_has_a_span() -> None:
