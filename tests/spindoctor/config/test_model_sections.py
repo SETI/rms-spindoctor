@@ -266,6 +266,22 @@ def test_a_phase_curve_with_an_inverted_range_is_refused(nav_config_with: NavCon
         nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
 
 
+def test_a_phase_curve_negative_at_its_end_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A curve whose polynomial is negative at the largest phase is refused."""
+    row = _row_with_curve(a0=0.6, a1=-0.01, a2=0.0)
+    with pytest.raises(SchemaError, match=r'must stay above 0 across 10\.0 to 120\.0 deg'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_a_phase_curve_negative_between_its_ends_is_refused(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A curve that is positive at both ends and negative at an interior minimum is refused."""
+    row = _row_with_curve(a0=0.6, a1=-0.016, a2=1e-4)
+    with pytest.raises(SchemaError, match=r'reaches -0\.04 at 80 deg'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
 def test_an_albedo_row_with_an_unknown_quantity_is_refused(
     nav_config_with: NavConfigWith,
 ) -> None:
