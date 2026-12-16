@@ -501,9 +501,9 @@ def test_a_flat_perspective_ellipsoid_wider_than_the_camera_distance_has_a_finit
 def test_a_needle_ellipsoid_near_the_camera_reaches_by_its_own_cone() -> None:
     """A needle of semi-axes 2, 2, and 999.99 at focal length 1000 reaches a few pixels.
 
-    Its bounding sphere nearly touches the camera and reaches 223,605 px, so a fine box
-    drawn to the sphere's reach would be hundreds of thousands of pixels wide.  The body's
-    own cone is far narrower.
+    Its bounding sphere nearly touches the camera and reaches 223,605 px.  A fine box
+    drawn to that reach would be hundreds of thousands of pixels wide.  The body's own cone
+    is far narrower.
     """
     raw = {
         'name': 'B',

@@ -554,7 +554,7 @@ def _clip_faces_to_near_plane(
             out_faces.append(np.stack([c0, p01, p02], axis=1))
             out_source.append(rows)
         else:
-            # The lone corner c0 is behind the plane, and c1 and c2 are ahead of it.
+            # Corner c0 is behind the plane. Corners c1 and c2 are ahead of it.
             p10, _ = cut(c1, c0)
             p20, _ = cut(c2, c0)
             out_faces.append(np.stack([c1, c2, p20], axis=1))
@@ -684,8 +684,8 @@ def render_polyhedral_body(
     source: NDArrayIntType = np.arange(faces.shape[0])
     scaled_view = None if view is None else view.scaled(aa_scale)
     if scaled_view is not None:
-        # A vertex at or behind the camera's plane has no image, and a face across that
-        # plane would fill the frame.  Cut such faces along a plane just ahead of the camera.
+        # A vertex at or behind the camera's plane has no image. A face across that plane
+        # would fill the frame, so such faces are cut along a plane just ahead of the camera.
         axis_depth = view_axis_depth(
             scaled_view,
             verts_view[:, 1],

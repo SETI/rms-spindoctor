@@ -303,7 +303,7 @@ def test_a_bounded_mesh_near_the_camera_has_a_finite_reach() -> None:
     """A mesh of radius 70 at focal length 100 reaches 105 px, not the whole grid.
 
     The sphere of radius 70 is bounded in the image.  Half again its radius reaches the
-    camera, so the safety multiplier cannot enter the perspective bound.
+    camera, so the perspective bound leaves the safety multiplier out.
     """
     body = _mesh_body(mesh_lumpiness=0.0, semi_a_px=70.0, semi_b_px=70.0, semi_c_px=70.0)
     assert predicted_reach_px(body, BodyView(100.0)) == pytest.approx(105.0)

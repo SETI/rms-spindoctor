@@ -129,9 +129,9 @@ def predicted_reach_px(nav_body: IdealizedBody, view: BodyView | None = None) ->
         reach = max(reach, mesh_projected_reach_px(semi_axes_px, nav_body.mesh_spec()))
     if view is None:
         return reach
-    # The perspective bound is a sphere that holds the body.  The safety multiplier of the
-    # orthographic reach would push the sphere of a bounded body to the camera, so the
-    # sphere is the longest semi-axis, or the farthest vertex in space for a mesh.
+    # The perspective bound is a sphere that holds the body: the longest semi-axis, or the
+    # farthest vertex in space for a mesh.  The safety multiplier of the orthographic reach
+    # would push the sphere of a bounded body to the camera.
     bound = max(semi_axes_px)
     if is_mesh:
         bound = mesh_projected_reach_px(semi_axes_px, nav_body.mesh_spec(), include_depth=True)

@@ -993,9 +993,9 @@ def _ellipsoid_reach(
     reach_u = lift * half_u
     if body.view is not None:
         # The camera sees the depth axis too.  Two bounds hold the image: the body's bounding
-        # sphere, and the body's own tangent cone.  The cone is far tighter for a needle or a
-        # flat body, and the sphere of such a body can reach out billions of pixels or to the
-        # camera, though the camera is outside the body.  The reach is the smaller bound.
+        # sphere and the body's own tangent cone.  For a needle or a flat body the cone is far
+        # tighter, because the sphere can reach billions of pixels or reach the camera while
+        # the camera is outside the body.  The reach is the smaller bound.
         reach_v = reach_u = min(
             perspective_reach_px(lift * max(semi_a_px, semi_b_px, semi_c_px), body.view),
             perspective_reach_of_ellipsoid_px(

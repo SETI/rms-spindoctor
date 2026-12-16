@@ -333,8 +333,8 @@ def _visible_arc_fraction(
     # fixed margin.
     canvas = predicted_canvas_px(inputs.nav_body, inputs.view)
     if canvas > _ARC_CANVAS_MAX_PX:
-        # An unbounded silhouette (a body whose cone of sight reaches the horizon) or one
-        # too large to hold in memory has no whole edge to count.
+        # The whole edge of an unbounded silhouette (a body whose cone of sight reaches the
+        # horizon) or of one too large to hold in memory cannot be counted.
         return 1.0
     full = inputs.render(
         float(np.radians(inputs.phase_angle_deg)),

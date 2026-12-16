@@ -238,7 +238,7 @@ def test_an_arc_of_a_body_with_an_unbounded_silhouette_is_not_drawn_whole() -> N
     """A body whose cone of sight reaches the horizon scores 1.0 without a whole render.
 
     The body's perspective reach is the whole grid, so the canvas that would hold the
-    whole silhouette is billions of pixels wide.  The render is never called.
+    whole silhouette is billions of pixels wide.  The test fails if the render is called.
     """
     from spindoctor.nav_model.simulated.body_arcs import _visible_arc_fraction
 

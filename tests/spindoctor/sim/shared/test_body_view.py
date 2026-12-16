@@ -430,8 +430,8 @@ def test_a_mesh_across_the_camera_plane_is_cut_where_the_camera_sees_it() -> Non
     """A smooth mesh of radius 7, 10 px from the camera, covers only pixels in front of it.
 
     The camera stands 10 px from the center and the center is 20 px off the axis.  Part of
-    the mesh lies at or behind the camera's plane.  A face across that plane is cut there,
-    so no row above the one where the sight rays turn away from the center is covered.
+    the mesh lies at or behind the camera's plane.  A face across that plane is cut there.
+    No row above the one where the sight rays turn away from the center is covered.
     """
     mesh = make_irregular_mesh(n_lat=32, n_lon=64, seed=0, lumpiness=0.0)
     seen = render_polyhedral_body(
@@ -451,8 +451,8 @@ def test_a_mesh_across_the_camera_plane_is_cut_where_the_camera_sees_it() -> Non
 def test_a_quarter_turn_of_an_off_axis_perspective_mesh_turns_its_image_rigidly() -> None:
     """Rolling the camera 90 degrees turns the whole image, an off-axis mesh included.
 
-    The frame is 256 px square, so a quarter turn of the image about its middle maps pixels
-    onto pixels.  The body's offset from the optical axis turns with the camera, and its
+    The frame is 256 px square.  A quarter turn of the image about its middle maps pixels
+    onto pixels.  The body's offset from the optical axis turns with the camera.  Its
     pose angle about the line of sight takes the roll.
     """
     mesh = make_irregular_mesh(n_lat=24, n_lon=48, seed=3, lumpiness=0.2)

@@ -484,7 +484,7 @@ def _sight_block(
     outline_sq = (first / semi_a_outline) ** 2 + (second / geometry.semi_b) ** 2
     # A line of sight is a ray from the camera.  Its line meets the body behind the camera
     # when the ray points away from the body's center and the camera is outside the body.
-    # Those pixels see nothing of the body, so they lie far outside it.
+    # Those pixels are far outside the body, since the camera does not see it there.
     behind = ((on_x * dx + on_y * dy + on_z * dz) >= 0.0) & (on_x**2 + on_y**2 + on_z**2 > 1.0)
     hit = (miss_sq <= 1.0) & ~behind
     # A miss moves out along the outline to its closest approach's normalized distance.
