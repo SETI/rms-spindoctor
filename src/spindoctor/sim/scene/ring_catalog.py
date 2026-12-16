@@ -545,10 +545,10 @@ def _material_range_px(
 
     The range runs from the least radius of the feature's orbit, less the finite reach of its
     optical depth inward, to the greatest radius of the orbit plus the reach outward, or of
-    the outer orbit of a band if that is greater.  The orbits are the scene's own.  A ramp or a band reaches across its width, and a wave
-    reaches out to the radius where its damped optical depth falls to
-    :data:`WAVE_OCCLUSION_TAU_FLOOR`.  A feature that fills inward of its boundary reaches
-    the planet.  A feature that fills outward reaches infinity.
+    the outer orbit of a band if that is greater.  The orbits are the scene's own.  A ramp or
+    a band reaches across its width.  A wave reaches out to the radius where its damped
+    optical depth falls to :data:`WAVE_OCCLUSION_TAU_FLOOR`.  A feature that fills inward of
+    its boundary reaches the planet.  A feature that fills outward reaches infinity.
 
     Parameters:
         feature: The feature, from the navigator's view.
