@@ -887,8 +887,8 @@ def _slab_arms(
         heights ``low`` to ``high`` are those of the line's cell, in the units of
         :class:`_Cell`, at which the line meets the slab inside the arm.  The emission and the
         opacity are the arm's for a line that meets the slab.  The front is the line's
-        distance to the arm.  The arm is not met where ``inside`` is False.  A line is also not met when the
-        heights of its cell all lie outside those at which it meets the arm.
+        distance to the arm.  The arm is not met where ``inside`` is False.  A line is also not
+        met when the heights of its cell all lie outside those at which it meets the arm.
     """
     item = slab.item
     path, front = _annulus_path(
