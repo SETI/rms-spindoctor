@@ -9,6 +9,8 @@ with the unit suite; the sweeps' navigation invariants live in
 ``tests/integration/test_sim_sweeps.py``.
 """
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -227,3 +229,13 @@ def test_bound_with_a_negative_number_is_refused(tmp_path: Path) -> None:
     block = f'expected:\n median:\n{negative}\n worst:\n{_EXPECTED_BOUND}\n missing_offsets: 0\n'
     with pytest.raises(SimSweepValidationError, match=r'median\.margin must be finite'):
         load_sweep(_spec_with_expected(tmp_path, block))
+
+
+def test_the_sweep_module_loads_without_the_truth_catalog() -> None:
+    """Importing the sweep harness leaves the validation catalog unread."""
+    code = (
+        'import sys, tests.integration.sim_sweep; '
+        'print("tests.integration.sim_truth" in sys.modules)'
+    )
+    done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=True)
+    assert done.stdout.strip() == 'False'

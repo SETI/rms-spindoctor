@@ -37,7 +37,6 @@ from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.validate import validate_sim_params
-from tests.integration.sim_truth import angle_difference_deg
 
 _SCENES_ROOT = Path(__file__).parent / 'sim_scenes'
 
@@ -58,6 +57,19 @@ class SweepDraw(NamedTuple):
 
     key: str
     seed: int | None
+
+
+def angle_difference_deg(fitted_deg: float, planted_deg: float) -> float:
+    """Return the shortest absolute angle between two rotations, in degrees.
+
+    Parameters:
+        fitted_deg: The fitted rotation, in degrees.
+        planted_deg: The planted rotation, in degrees, which may lie outside one turn.
+
+    Returns:
+        The distance in ``[0, 180]`` between the two orientations.
+    """
+    return abs((fitted_deg - planted_deg + 180.0) % 360.0 - 180.0)
 
 
 def _make_sweep_draws() -> tuple[SweepDraw, ...]:

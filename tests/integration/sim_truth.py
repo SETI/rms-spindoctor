@@ -76,6 +76,7 @@ import numpy as np
 from spindoctor.nav_orchestrator.ensemble_observability import mixed_scale_pinvh
 from spindoctor.nav_orchestrator.nav_result import NavResult
 from spindoctor.sim.scene.io import iter_scene_paths, load_sim_scene, scene_class_for_path
+from tests.integration.sim_sweep import angle_difference_deg
 
 FUSED = '*'
 """The technique key for the orchestrator's fused answer."""
@@ -366,19 +367,6 @@ OUTLIER_DRAWS: dict[tuple[str, str], tuple[OutlierDraw, ...]] = load_outlier_dra
 ROLL_WORST_ERROR_DEG = 0.001
 ROLL_MARGIN_DEG = 0.01
 ROLL_TOLERANCE_DEG = ROLL_WORST_ERROR_DEG + ROLL_MARGIN_DEG
-
-
-def angle_difference_deg(fitted_deg: float, planted_deg: float) -> float:
-    """Return the shortest absolute angle between two rotations, in degrees.
-
-    Parameters:
-        fitted_deg: The fitted rotation, in degrees.
-        planted_deg: The planted rotation, in degrees, which may lie outside one turn.
-
-    Returns:
-        The distance in ``[0, 180]`` between the two orientations.
-    """
-    return abs((fitted_deg - planted_deg + 180.0) % 360.0 - 180.0)
 
 
 def rotation_error_deg(result: NavResult, scene: dict[str, Any]) -> float:
