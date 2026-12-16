@@ -385,6 +385,57 @@ def test_a_simulated_titan_narrower_than_a_pixel_has_degenerate_geometry() -> No
     assert model.geometry_inputs.axis_degenerate
 
 
+def test_a_withheld_body_leaves_the_configured_scale_of_the_next_body(
+    nav_config_with: Any,
+) -> None:
+    """A body after a withheld one keeps the km per pixel its configured radii give."""
+    config = _config_with_radii(nav_config_with, 'RHEA', [100.0, 100.0, 100.0])
+    rhea = _body('RHEA', 48.0)
+    del rhea['range_km']
+    withheld = {**_body('DIONE', 10.0), 'navigable': False}
+    withheld.update(semi_a_px=5.0, semi_b_px=5.0, semi_c_px=5.0)
+    withheld.pop('range_km')
+    scales = []
+    for bodies in ([rhea], [withheld, rhea]):
+        obs = ObsSim.from_file(
+            '/tmp/sel.json',
+            config=config,
+            sim_params={
+                'size_v': 96,
+                'size_u': 96,
+                'instrument': 'coiss_nac',
+                'random_seed': 1,
+                'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
+                'bodies': bodies,
+            },
+        )
+        scales.append(obs.nav_params.body_km_per_pixel(0, config))
+    assert scales[1] == pytest.approx(scales[0], rel=1.0e-3)
+    assert scales[1] == pytest.approx(4.0, rel=1.0e-3)
+
+
+def test_a_simulated_titan_thinner_than_the_sampling_stride_has_degenerate_geometry(
+    nav_config_with: Any,
+) -> None:
+    """A thin body that a strided symmetry grid misses is degenerate, not an error."""
+    config = nav_config_with({'sky': {'titan': {'navigation': {'backplane_max_samples': 100}}}})
+    titan = _titan_body(semi_a_px=25.0, semi_b_px=1.1, semi_c_px=1.1)
+    obs = ObsSim.from_file(
+        '/tmp/sel.json',
+        config=config,
+        sim_params={
+            'size_v': 96,
+            'size_u': 96,
+            'instrument': 'coiss_nac',
+            'random_seed': 1,
+            'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
+            'bodies': [titan],
+        },
+    )
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    assert model.geometry_inputs.axis_degenerate
+
+
 def test_a_simulated_titan_seen_pole_on_is_degenerate_by_its_projected_axes() -> None:
     """A thin ellipsoid whose short axis lies along the line of sight is not degenerate."""
     titan = _titan_body(semi_a_px=0.2, semi_b_px=25.0, semi_c_px=25.0, sub_observer_lat_deg=90.0)

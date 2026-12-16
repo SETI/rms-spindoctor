@@ -463,11 +463,12 @@ class ObsSim(ObsSnapshotInst):
         The haze model fits one circular radius. That radius is the mean of the body's
         two image-plane semi-axes at the body's km per pixel.  The radius that oops holds
         for the body is the longest semi-axis.  A body whose narrower projected semi-axis is
-        under one pixel falls between pixel centers, so the mean radius would promise a
-        surface sample that the body does not have.  The projection follows the sub-observer
-        latitude.  Such a body reports its narrower projected semi-axis, which the navigator
-        reads as narrower than its sampling stride.  The ring planet's turn toward
-        the ring center is not part of that projection.
+        under the stride of the haze model's symmetry search can fall between that search's
+        samples, so the mean radius would promise a surface sample that the body does not
+        have.  Such a body reports its narrower projected semi-axis, which the navigator
+        reads as narrower than its sampling stride.  The projection follows the sub-observer
+        latitude.  The ring planet's turn toward the ring center is not part of that
+        projection.
 
         Parameters:
             body_name: The body's name as the navigation models know it.
@@ -491,10 +492,32 @@ class ObsSim(ObsSnapshotInst):
                 pole, axis_b, axis_c = _body_axes(body)
                 reach = np.array([semi_a * pole, semi_b * axis_b, semi_c * axis_c])
                 narrow_px = float(np.linalg.svd(reach[:, :2], compute_uv=False).min())
-                if narrow_px < 1.0:
+                km_per_px = names.scene_range_km * self.nav_params.rad_per_px()
+                if narrow_px < self._symmetry_stride_px(radius_px, km_per_px):
                     radius_px = narrow_px
-                return radius_px * names.scene_range_km * self.nav_params.rad_per_px()
+                return radius_px * km_per_px
         raise KeyError(body_name)
+
+    def _symmetry_stride_px(self, radius_px: float, km_per_px: float) -> float:
+        """The sampling stride the haze model's symmetry search would use for a body.
+
+        The search samples a box around the haze envelope, strided to hold at most the
+        configured number of samples.  A body narrower than that stride can fall between
+        samples.  The estimate uses the mean radius, which gives the largest box.
+
+        Parameters:
+            radius_px: The body's mean image-plane radius, in pixels.
+            km_per_px: The scene's scale at the body, in km per pixel.
+
+        Returns:
+            The stride, in pixels, at least 1.
+        """
+        titan = self.config.sky.titan
+        max_samples = titan.navigation.backplane_max_samples
+        if max_samples <= 0:
+            return 1.0
+        side = 2.0 * (radius_px + titan.atmosphere_height / km_per_px) + 2.0
+        return max(1.0, math.ceil(side / math.sqrt(max_samples)))
 
     def oops_ring_key(self, planet: str) -> str | None:
         """The backplane name of the scene's ring plane, when the scene registered one.
@@ -802,7 +825,7 @@ class ObsSim(ObsSnapshotInst):
         # underneath).  See spindoctor.sim.scene.boundary.build_nav_params.
         # The render validated the scene under the same label, so the typed scene comes
         # from the validation cache.
-        nav_params = build_nav_params(validate_scene(sim_params, source=label))
+        nav_params = build_nav_params(validate_scene(sim_params, source=label), config=config)
 
         # The frame's geometry is built in oops from the navigator's view alone, so the
         # production body model reads it as it reads a real frame's.
