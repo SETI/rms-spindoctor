@@ -273,18 +273,25 @@ def table_normal_albedo(body: Body) -> float | None:
     """The normal albedo the albedo table gives a body, or None when it is not a row of the table.
 
     Parameters:
-        body: The body (its ``name``, ``photometric_law``, and ``minnaert_k`` are read).
+        body: The body (its ``name``, ``shape_model``, ``photometric_law``, and
+            ``minnaert_k`` are read).
 
     Returns:
         The derived normal albedo, or None when the body is unnamed or not in the table.
+        A mesh body is drawn with Lambert shading and takes the value derived under that law.
     """
     entry = body_albedo_row(body.name)
     if entry is None:
         return None
+    law = (
+        'lambert'
+        if body.effective_shape_model() == 'polyhedral_mesh'
+        else value_or(body.photometric_law, DEFAULT_PHOTOMETRIC_LAW)
+    )
     return derive_normal_albedo(
         entry.quantity,
         entry.value,
-        law=value_or(body.photometric_law, DEFAULT_PHOTOMETRIC_LAW),
+        law=law,
         minnaert_k=value_or(body.minnaert_k, DEFAULT_MINNAERT_K),
     )
 

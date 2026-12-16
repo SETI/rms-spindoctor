@@ -434,8 +434,9 @@ coiss_nac:
     clear: CL1+CL2
     # The Sun distance, in AU, at which the throughputs above hold.  Fitted by the
     # fit subcommand of util.star_photometry.cassini_iss_star_zero_points at commit
-    # 3b868239b: the median, over 519 stars on 53 NAC frames, of the distance implied
-    # by each star's calibrated and raw rates (fractional scatter 0.023, standard error 0.011 AU).
+    # 3b868239b: the median, over 519 stars on 54 NAC frames, of the distance implied
+    # by each star's calibrated and raw rates (fractional scatter 0.023, standard error 0.021 AU
+    # from resampling frames).
     reference_sun_distance_au: 9.04
     # A scene that leaves out the Sun distance takes Saturn's, the camera's primary target.
     default_sun_distance_body: SATURN
@@ -956,7 +957,8 @@ coiss_wac:
     # The Sun distance, in AU, at which the throughputs above hold.  Fitted by the
     # fit subcommand of util.star_photometry.cassini_iss_star_zero_points at commit
     # 3b868239b: the median, over 303 stars on 25 WAC frames, of the distance implied
-    # by each star's calibrated and raw rates (fractional scatter 0.025, standard error 0.017 AU).
+    # by each star's calibrated and raw rates (fractional scatter 0.025, standard error 0.041 AU
+    # from resampling frames).
     reference_sun_distance_au: 9.13
     # A scene that leaves out the Sun distance takes Saturn's, the camera's primary target.
     default_sun_distance_body: SATURN
