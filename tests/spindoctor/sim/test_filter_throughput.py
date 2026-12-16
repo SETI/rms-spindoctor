@@ -528,6 +528,36 @@ def test_a_sun_scaled_camera_refuses_a_scene_signal_scale(key: str) -> None:
         validate_sim_params(scene)
 
 
+@pytest.mark.usefixtures('sun_camera')
+@pytest.mark.parametrize('key', ['distance_au', 'distance_body'])
+def test_a_vidicon_override_refuses_a_sun_distance(key: str) -> None:
+    """A vidicon chain reads no Sun-scaled rate, so a Sun distance cannot change its image."""
+    sun = {key: 9.0 if key == 'distance_au' else 'SATURN'}
+    scene = _sun_scene(sun, detector={'detector_model': 'vidicon'})
+    with pytest.raises(SimSceneValidationError, match=f'sun.{key} is refused'):
+        validate_sim_params(scene)
+
+
+@pytest.mark.usefixtures('sun_camera')
+@pytest.mark.parametrize('key', ['exposure_ref_sec', 'signal_full_scale_frac'])
+def test_a_surface_scale_refusal_marks_the_key_and_the_reader_keys(key: str) -> None:
+    """The refusal's issue points at the detector key and the keys that decide the scale."""
+    scene = _sun_scene(detector={key: 1.0})
+    with pytest.raises(SimSceneValidationError) as caught:
+        validate_sim_params(scene)
+    issue = caught.value.issues[0]
+    assert issue.path == f'detector.{key}'
+    assert 'detector.detector_model' in issue.reads
+    assert 'instrument' in issue.reads
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_a_vidicon_override_takes_a_signal_fraction() -> None:
+    """The vidicon chain scales its signal by the fraction, which the scene may set."""
+    scene = _sun_scene(detector={'detector_model': 'vidicon', 'signal_full_scale_frac': 0.5})
+    validate_sim_params(scene)
+
+
 @pytest.mark.parametrize('key', ['time', 'ring_epoch'])
 def test_an_iso_time_reads_as_the_same_tdb_seconds(key: str) -> None:
     """A date-time string and its TDB seconds are one time."""

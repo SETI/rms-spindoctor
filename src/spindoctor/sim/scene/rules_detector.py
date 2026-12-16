@@ -83,44 +83,55 @@ def check_scene_camera(scene: Scene, *, source: str) -> None:
     _check_quantization_keys_used(detector, defaults, source=source)
     _check_downlink_table_ceiling(detector, defaults, instrument=instrument, source=source)
     _check_exposure_outlasts_shutter_offset(scene, detector, defaults, source=source)
-    _check_surface_scale_keys(scene, detector, source=source)
+    _check_surface_scale_keys(scene, detector, defaults, source=source)
     if scene.artifacts is not None:
         _check_artifacts(scene, detector, defaults, source=source)
 
 
-def _check_surface_scale_keys(scene: Scene, detector: DetectorOverride, *, source: str) -> None:
-    """Refuse the scale and Sun-distance keys that a camera's surface scale does not take.
+def _check_surface_scale_keys(
+    scene: Scene, detector: DetectorOverride, defaults: Detector, *, source: str
+) -> None:
+    """Refuse the scale and Sun-distance keys that a frame's surface scale does not take.
 
-    A camera whose filter table states a reference Sun distance sets its surface scale from
-    that table, the filter, and the scene's Sun distance. A scene cannot state the
-    reference exposure or the signal fraction.  A camera without a reference distance lacks
-    a Sun-scaled surface. A scene cannot state a Sun distance for it.
+    A frame whose camera's filter table states a reference Sun distance, and whose
+    detector chain is the CCD chain, sets its surface scale from that table, the filter,
+    and the scene's Sun distance.  A scene cannot state the reference exposure or the
+    signal fraction.  A frame without that scale, because its camera lacks a reference
+    distance or its scene selects the vidicon chain, lacks a Sun-scaled surface.  A scene
+    cannot state a Sun distance for it.
 
     Parameters:
         scene: The typed scene.
         detector: The scene's ``detector`` block, or an empty one.
+        defaults: The camera's detector values in the selected readout mode.
         source: The label that begins each error message.
 
     Raises:
         SimSceneValidationError: On the first such key.
     """
-    scaled = has_surface_scale(scene.instrument)
-    if scaled:
+    model = detector.detector_model or defaults.detector_model
+    reads = ['instrument', 'detector.detector_model']
+    if has_surface_scale(scene.instrument, detector_model=model):
         for key in ('exposure_ref_sec', 'signal_full_scale_frac'):
             if getattr(detector, key) is not None:
-                raise SimSceneValidationError(
-                    f'{source}: detector.{key} is refused on instrument {scene.instrument!r}, '
+                raise SimSceneValidationError.for_key(
+                    source,
+                    f'detector.{key} is refused on instrument {scene.instrument!r}, '
                     f'whose surface scale follows its filter table and the Sun distance. Set '
-                    f'detector.filter and sun.distance_au or sun.distance_body instead.'
+                    f'detector.filter and sun.distance_au or sun.distance_body instead.',
+                    at=f'detector.{key}',
+                    reads=[f'detector.{key}', *reads],
                 )
         return
     sun = scene.sun
     for key in ('distance_au', 'distance_body'):
         if sun is not None and getattr(sun, key) is not None:
-            raise SimSceneValidationError(
-                f'{source}: sun.{key} is refused on instrument {scene.instrument!r}, whose '
-                f'filter table lacks a reference Sun distance, and its surface scale does '
-                f'not follow the Sun distance'
+            raise SimSceneValidationError.for_key(
+                source,
+                f'sun.{key} is refused on instrument {scene.instrument!r} with the {model} '
+                f'detector model, whose surface scale does not follow the Sun distance',
+                at=f'sun.{key}',
+                reads=[f'sun.{key}', *reads],
             )
 
 

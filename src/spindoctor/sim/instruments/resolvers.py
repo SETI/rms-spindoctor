@@ -820,21 +820,27 @@ def resolve_filter_throughput(instrument: str | None, filter_name: str) -> float
     return table[canonical]
 
 
-def has_surface_scale(instrument: str | None) -> bool:
-    """Whether a camera's surface scale follows its filter table and the Sun distance.
+def has_surface_scale(instrument: str | None, *, detector_model: str | None = None) -> bool:
+    """Whether a frame's surface scale follows its filter table and the Sun distance.
 
     Parameters:
         instrument: The sim instrument name.
+        detector_model: The detector model that the frame renders with, or None for a
+            frame that renders with a CCD chain.  Only the CCD chain reads the surface
+            rate.
 
     Returns:
-        True when the camera's filter table states a reference Sun distance.  False for a
-        camera whose surface scale is its detector's unitless pair.
+        True when the camera's filter table states a reference Sun distance and the frame
+        renders with the CCD chain.  False for a camera whose surface scale is its
+        detector's unitless pair, and for a frame that overrides the chain with another.
 
     Raises:
         ValueError: If the instrument is not in the catalog.
     """
     filters = instrument_entry(instrument).filters
-    return filters is not None and filters.reference_sun_distance_au is not None
+    if filters is None or filters.reference_sun_distance_au is None:
+        return False
+    return detector_model in (None, 'ccd')
 
 
 def default_sun_distance_body(instrument: str | None) -> str:

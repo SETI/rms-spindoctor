@@ -224,7 +224,7 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
         chain = resolve_detector_model(instrument, detector)
         has_tables = bool(downlink_table_names(instrument))
         has_filters = bool(cataloged_filters(instrument))
-        has_scale = has_surface_scale(instrument)
+        has_scale = has_surface_scale(instrument, detector_model=chain)
     except ValueError:
         return {}
     quantization = detector.get('quantization') or defaults.quantization

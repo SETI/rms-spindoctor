@@ -24,7 +24,11 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import Noise
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.detector import noise_effective_values, noise_unused_keys
+from spindoctor.ui.sim_editor.detector import (
+    detector_unused_keys,
+    noise_effective_values,
+    noise_unused_keys,
+)
 from spindoctor.ui.sim_editor.field_row import refusal_reasons
 
 
@@ -379,6 +383,12 @@ def test_the_reference_exposure_is_available_on_the_ccd_chain(model: Any) -> Non
     model.apply_scene(_GOSSI)
     model._detector_panel.show_effective(model.sim_params)
     assert model._detector_panel.controls.rows['exposure_ref_sec'].unavailable is None
+
+
+def test_the_signal_fraction_is_used_on_a_vidicon_override_of_a_cassini_camera() -> None:
+    """A vidicon chain scales its signal by the fraction, so the row is not grayed out."""
+    scene = {**_COISS_NAC, 'detector': {'detector_model': 'vidicon'}}
+    assert 'signal_full_scale_frac' not in detector_unused_keys(scene)
 
 
 # The detector keys whose row a coiss_nac scene can check without a cross-field rule
