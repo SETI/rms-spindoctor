@@ -3058,8 +3058,10 @@ point on.
 
 A generic haze over a body with a hard limb is not swept. The generic haze's scale
 height is 13% of the body's radius, far from the 0.1% of a giant planet's.
-Titan is navigated by its own haze model, and a giant planet's limb is predicted at a
-visible-limb altitude set per body and per wavelength.
+Titan is navigated by its own haze model. A giant planet's limb is predicted from the
+silhouette of its 1-bar ellipsoid. The altitude of the optical limb above that surface
+depends on wavelength and aerosol loading, and the shape table carries it as an estimated
+shape uncertainty.
 
 Pointing jitter is swept in two forms that a wider round core cannot make. A Gaussian
 track along v, walked from 0 to 3 px rms, raises the limb error from 0.30 to 0.52 px.
