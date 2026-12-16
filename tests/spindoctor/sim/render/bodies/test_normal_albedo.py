@@ -275,6 +275,16 @@ def test_a_phase_above_the_fitted_range_holds_the_value_at_its_upper_end() -> No
     assert held == pytest.approx(phase_curve_disc_reflectance(curve, np.radians(120.0)), rel=1e-12)
 
 
+def test_a_flat_phase_curve_gives_its_constant_at_zero_phase() -> None:
+    """A curve of 0.5 at every phase has a disc reflectance of 0.5 at zero phase.
+
+    The Akimov disk function is 1 everywhere on the disc at zero phase, so the disc mean is
+    the phase function alone.
+    """
+    curve = replace(_rhea_curve(), a0=0.5, a1=0.0, a2=0.0, phase_min_deg=0.0)
+    assert phase_curve_disc_reflectance(curve, 0.0) == pytest.approx(0.5, rel=1e-12)
+
+
 @pytest.mark.parametrize('phase', [179.999, 180.0], ids=['179.999deg', '180deg'])
 def test_a_moon_with_a_phase_curve_drawn_fully_backlit_is_dark(phase: float) -> None:
     """RHEA at a phase of 180 degrees draws a dark disc and does not divide by zero."""
