@@ -687,13 +687,9 @@ def _place_ellipsoid_body(
         body,
         atmosphere_spec,
         center=canvas.center,
-        # A sphere's mean over its disc has a closed form that the albedo scaling uses
-        # by default.
-        disc_mean=(
-            None
-            if ellipsoid_spec.semi_a_px == ellipsoid_spec.semi_b_px == ellipsoid_spec.semi_c_px
-            else partial(ellipsoid_disc_mean, ellipsoid_spec)
-        ),
+        # The mean is taken over a drawing sampled as this render samples the body, so a
+        # thin crescent of a sphere is normalized like any other.
+        disc_mean=partial(ellipsoid_disc_mean, ellipsoid_spec, grid_factor=grid.factor),
     )
     if ring_shadow is not None:
         body_shape = _ring_shadowed(

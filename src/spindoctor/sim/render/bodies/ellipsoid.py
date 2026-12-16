@@ -210,18 +210,21 @@ class EllipsoidBodyRender:
     silhouette: NDArrayFloatType
 
 
-def ellipsoid_disc_mean(spec: EllipsoidBodySpec) -> float:
+def ellipsoid_disc_mean(spec: EllipsoidBodySpec, *, grid_factor: int = 1) -> float:
     """The mean intensity over a smooth ellipsoid's projected disc, as the renderer shades it.
 
     The mean is taken over the body's solid silhouette.  The night side counts as 0.  The
     body is drawn smooth (no craters, relief, texture, or transits) at the size
     :func:`~spindoctor.sim.render.bodies.photometry.disc_mean_scale` gives, so a thin
     crescent is sampled as the render samples it.  The geometry, the light, and the law come
-    from ``spec``.  The limb is supersampled at least fully, since a render grid finer than
-    the detector samples the limb in place of the spec's own supersampling.
+    from ``spec``.  The limb is sampled as the render samples it: the spec's own
+    supersampling on the detector grid, and one sample per pixel on a finer render grid.  A
+    body drawn at another size than its own (a body over 256 px, or a small body drawn by
+    its outline) has its limb supersampled fully.
 
     Parameters:
-        spec: The body's spec.
+        spec: The body's spec, on the render grid.
+        grid_factor: The factor of the render grid the body is drawn on.
 
     Returns:
         The mean of the unit-albedo intensity over the projected disc, 0 when the disc is
@@ -229,13 +232,14 @@ def ellipsoid_disc_mean(spec: EllipsoidBodySpec) -> float:
     """
     reach = max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)
     scale = disc_mean_scale((spec.semi_a_px, spec.semi_b_px, spec.semi_c_px), reach)
+    sampling = spec.anti_aliasing if grid_factor == 1 else 0.0
     return _smooth_disc_mean(
         replace(
             spec,
             semi_a_px=spec.semi_a_px * scale,
             semi_b_px=spec.semi_b_px * scale,
             semi_c_px=spec.semi_c_px * scale,
-            anti_aliasing=max(spec.anti_aliasing, 1.0),
+            anti_aliasing=sampling if scale == 1.0 else max(sampling, 1.0),
             crater_fill=0.0,
             crater_seed=None,
             crater_turn=0.0,

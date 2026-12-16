@@ -275,10 +275,9 @@ def test_a_triaxial_moon_draws_the_curve_disc_reflectance() -> None:
 
 def test_a_mesh_moon_draws_the_curve_disc_reflectance() -> None:
     """A lumpy mesh RHEA has the curve's mean I/F over its own covered area."""
-    image, _ = _drawn(_mesh(name='RHEA'), illumination=0.0, phase=30.0)
+    image, info = _drawn(_mesh(name='RHEA'), illumination=0.0, phase=30.0)
     expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(30.0))
-    covered = _drawn(_mesh(name='RHEA', normal_albedo=1.0), illumination=0.0, phase=30.0)[0]
-    area = float(np.count_nonzero(covered))
+    area = float(info['coverage'].coverage.sum())
     assert float(image.sum() / area) == pytest.approx(expected, rel=0.05)
 
 
@@ -308,8 +307,12 @@ def test_a_mesh_moon_drawn_fully_backlit_is_not_amplified(shading: str) -> None:
 
 @pytest.mark.parametrize(
     ('axes', 'phase'),
-    [((20.0, 10.0, 20.0), 177.0), ((20.0, 19.8, 20.0), 178.0)],
-    ids=['thin-triaxial', 'thin-sphere'],
+    [
+        ((20.0, 10.0, 20.0), 177.0),
+        ((20.0, 19.8, 20.0), 178.0),
+        ((20.0, 20.0, 20.0), 178.0),
+    ],
+    ids=['thin-triaxial', 'thin-near-sphere', 'thin-exact-sphere'],
 )
 def test_a_thin_crescent_draws_the_curve_disc_reflectance(
     axes: tuple[float, float, float], phase: float
@@ -319,6 +322,23 @@ def test_a_thin_crescent_draws_the_curve_disc_reflectance(
     image, _ = _drawn(body, illumination=0.0, phase=phase)
     expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(phase))
     assert float(image.sum() / (np.pi * axes[0] * axes[1])) == pytest.approx(expected, rel=0.05)
+
+
+def test_a_thin_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance() -> None:
+    """A 20 px RHEA crescent at 175 degrees of phase on a factor-2 grid has the curve's mean."""
+    clear_ellipsoid_shape_caches()
+    image = np.zeros((2 * _SIZE, 2 * _SIZE))
+    body = disc_body(64.0, 64.0, 20.0, name='RHEA', semi_b_px=19.8)
+    render_single_body(
+        image,
+        lit_body(body, illumination_angle=0.0, phase_angle=175.0),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid((_SIZE, _SIZE), factor=2),
+    )
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(175.0))
+    assert float(image.sum() / (np.pi * 20.0 * 19.8)) == pytest.approx(expected, rel=0.05)
 
 
 def test_a_stated_normal_albedo_overrides_the_phase_curve() -> None:

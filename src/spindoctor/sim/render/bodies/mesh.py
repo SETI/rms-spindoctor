@@ -398,7 +398,8 @@ def _mesh_disc_mean(
         semi_axes_px: The envelope's semi-axes ``(a, b, c)`` in pixels.
         illumination_angle: Image-plane light azimuth in radians.
         phase_angle: Phase angle in radians.
-        anti_aliasing: Limb supersampling control, taken as at least 1 for the drawing.
+        anti_aliasing: Limb supersampling control, as the render draws the body, and taken
+            as at least 1 when the drawing is not at the body's own size.
         shading: ``'flat'`` or ``'gouraud'``.
         relief_rms: The limb relief RMS (0 for none).
         relief_corr_deg: The relief correlation length, degrees of arc.
@@ -418,7 +419,7 @@ def _mesh_disc_mean(
         spec=spec,
         illumination_angle=illumination_angle,
         phase_angle=phase_angle,
-        anti_aliasing=max(anti_aliasing, 1.0),
+        anti_aliasing=anti_aliasing if scale == 1.0 else max(anti_aliasing, 1.0),
         shading=shading,
         relief_rms=relief_rms,
         relief_corr_deg=relief_corr_deg,
