@@ -378,6 +378,13 @@ def _titan_geometry_with(sibling: dict[str, Any]) -> Any:
     return model.geometry_inputs
 
 
+def test_a_simulated_titan_narrower_than_a_pixel_has_degenerate_geometry() -> None:
+    """A sliver of an ellipsoid between pixel columns is degenerate, not an error."""
+    obs = _sim_obs([_titan_body(semi_a_px=10.0, semi_b_px=0.3, semi_c_px=0.3)])
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    assert model.geometry_inputs.axis_degenerate
+
+
 def test_a_nearer_ellipsoid_sibling_hides_part_of_a_simulated_titan() -> None:
     """A sibling in front of Titan is looked up by its scene key and hides part of the haze."""
     sibling = {**_body('RHEA', 48.0), 'range_km': 5.0e6}

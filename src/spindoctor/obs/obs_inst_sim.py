@@ -462,7 +462,10 @@ class ObsSim(ObsSnapshotInst):
 
         The haze model fits one circular radius. That radius is the mean of the body's
         two image-plane semi-axes at the body's km per pixel.  The radius that oops holds
-        for the body is the longest semi-axis.
+        for the body is the longest semi-axis.  A body whose narrower semi-axis is under one
+        pixel falls between pixel centers, so the mean radius would promise a surface sample
+        that the body does not have.  Such a body reports its narrower semi-axis, which the
+        navigator reads as narrower than its sampling stride.
 
         Parameters:
             body_name: The body's name as the navigation models know it.
@@ -479,7 +482,10 @@ class ObsSim(ObsSnapshotInst):
             if body.name_at(index).upper() == body_name.upper():
                 semi_a = float(body.semi_a_px or 1.0)
                 semi_b = float(body.semi_b_px or semi_a)
-                return 0.5 * (semi_a + semi_b) * names.scene_range_km * self.nav_params.rad_per_px()
+                radius_px = 0.5 * (semi_a + semi_b)
+                if min(semi_a, semi_b) < 1.0:
+                    radius_px = min(semi_a, semi_b)
+                return radius_px * names.scene_range_km * self.nav_params.rad_per_px()
         raise KeyError(body_name)
 
     def oops_ring_key(self, planet: str) -> str | None:
