@@ -37,7 +37,7 @@ from scipy.optimize import minimize_scalar  # noqa: E402  (guarded import)
 from scipy.spatial import cKDTree  # noqa: E402  (guarded import)
 
 from spindoctor.obs.obs_inst_cassini_iss import ObsCassiniISS  # noqa: E402  (guarded import)
-from spindoctor.sim.shared.body_view import BodyView  # noqa: E402  (guarded import)
+from spindoctor.sim.shared.body_view import BodyView, sight_turn  # noqa: E402  (guarded import)
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid  # noqa: E402  (guarded import)
 from spindoctor.sim.shared.ring_projection import (  # noqa: E402  (guarded import)
     RingProjection,
@@ -293,10 +293,11 @@ def _pole_rotation_rad(obs: ObsCassiniISS, center_uv_offset: tuple[float, float]
     """The in-plane rotation that turns the body's pole to Saturn's, from oops alone.
 
     The pole's direction in the camera's frame comes from oops's frames.  Its part
-    perpendicular to the line of sight to Saturn's center is the pole's image direction
-    in the plane that the body's view carries the image axes onto.  The returned angle
-    puts the body's first axis along that direction (the view's frame carries the image
-    plane direction ``(-sin, cos, 0)``).
+    perpendicular to the line of sight to Saturn's center, turned back through the body's
+    view (:func:`~spindoctor.sim.shared.body_view.sight_turn`), is the pole's direction in
+    the body's on-axis frame, where the drawing applies the rotation.  The returned angle
+    puts the body's first axis along that direction (the on-axis frame carries the
+    direction ``(-sin, cos, 0)``).
 
     Parameters:
         obs: The observation, with a flat field of view.
@@ -321,8 +322,8 @@ def _pole_rotation_rad(obs: ObsCassiniISS, center_uv_offset: tuple[float, float]
     toward /= np.linalg.norm(toward)
     pole = to_camera @ pole_j2000
     across = pole - float(pole @ toward) * toward
-    first = across - across[2] / toward[2] * toward
-    return math.atan2(-first[0], first[1])
+    local = sight_turn(center_uv_offset[0], center_uv_offset[1], focal).T @ across
+    return math.atan2(-local[0], local[1])
 
 
 @pytest.fixture(scope='module')

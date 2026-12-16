@@ -627,7 +627,7 @@ def test_an_orthographic_planet_under_perspective_rings_is_seen_along_parallel_l
     """The planet's lines of sight follow the planet's own view, not the rings' view.
 
     The rings are drawn in perspective and the planet orthographically.  Every pixel's line
-    over the planet has one direction, and the rings still shade the planet.
+    over the planet has one direction, and the rings shade the planet.
     """
     caster, _view, _band = _perspective_band(planet_in_perspective=False)
     dv, du = np.meshgrid(np.arange(-30.0, 30.0), np.arange(-30.0, 30.0), indexing='ij')

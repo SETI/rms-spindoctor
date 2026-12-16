@@ -4,6 +4,7 @@ Each body's drawing is cached at the reference center until the cache is cleared
 """
 
 import numpy as np
+import pytest
 
 from spindoctor.sim.render.bodies import mesh as body_mesh
 from spindoctor.sim.render.stages import RenderGrid
@@ -113,6 +114,6 @@ def test_a_perspective_mesh_inventory_holds_the_scattered_pose_it_draws() -> Non
     )
     rows = np.flatnonzero(mask.any(axis=1))
     inventory = info['inventory']
-    # The bounds are the vertices' own, so each lies within the mask's outermost pixel.
-    assert inventory['v_min_unclipped'] < rows[0] + 1
-    assert inventory['v_max_unclipped'] > rows[-1]
+    # The bounds are the vertices' own, so each lies within a pixel of the mask's edge.
+    assert inventory['v_min_unclipped'] == pytest.approx(rows[0], abs=1.0)
+    assert inventory['v_max_unclipped'] == pytest.approx(rows[-1] + 1, abs=1.0)
