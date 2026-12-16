@@ -2619,7 +2619,7 @@ a ``known_error`` band in the ``fused`` entry under ``expected.techniques``, as
 ``keeler_gap_unlit_ansa`` does. Either band covers the error measured over the 24 draws
 of the truth checks: the scene's own draw and 23 more. Each end of the band sits outside
 the measured range by a margin of 0.05 px or a fifth of the spread, whichever is
-larger. On ``orbit_error_ringlet`` the error is 3.114 to 3.146 px over the 24 draws, and
+larger. On ``orbit_error_ringlet`` the error is 3.118 to 3.131 px over the 24 draws, and
 the declared pair runs from 3.063 to 3.196 px. The assertion fails in *both* directions. A
 regression that worsens the error fails. A genuine fix that shrinks the error
 also fails loudly, which prompts a deliberate re-measurement of the known error,
@@ -2646,7 +2646,7 @@ Together the scenes guard the renderer and the navigator, so a change that moves
 a realistic frame's answer shows up.
 
 Each scene that navigates has its fused answer held to a tolerance measured
-over 16 seeds or more, like the other validation scenes. A scene the navigator fails is
+over the 24 draws of the truth checks, like the other validation scenes. A scene the navigator fails is
 an expected failure: its expected block holds the failure, so a fix fails the
 scene until the block is retired. A scene whose answer depends on a navigator
 weakness says so in its comments and in the bands of its ``expected`` block.
@@ -2676,9 +2676,10 @@ of its values are measured and which are illustrative. Each plants a pointing
 error of the size real frames of its camera carry and the camera's measured
 twist, with roll fitting off.
 
-Each scene's fused answer is held to a tolerance measured over 16 seeds, as for
+Each scene's fused answer is held to a tolerance measured over 24 draws, as for
 the other validation scenes. The seed also places the lost lines and blocks, so
-the 16 seeds cover 16 placements of the damage as well as 16 noise draws. Where
+the draws that set ``random_seed`` cover 16 placements of the damage as well as
+noise draws. Where
 one technique fails on a scene, the scene says whether the failure is the
 simulator's or the navigator's, from controls that each remove one defect. The
 same controls show which defects move the answer at all. Some realistic defects do
@@ -6182,8 +6183,8 @@ change alters rendered output:
   is one in a class that checks accuracy on a frame. The other classes are
   sweeps, which vary one setting. Every validation scene is compared with its
   planted offset, and the error is the distance between the two in two
-  dimensions. Each check's limit was measured on 16 noise seeds: the scene's
-  own seed and 15 more. One of two rules sets each check:
+  dimensions. Each check's limit was measured on 24 draws: the scene's
+  own draw, 15 random seeds, and 8 noise seeds. One of two rules sets each check:
 
   - An accurate answer is held to a tolerance. The tolerance is the largest
     error over the seeds plus a margin of 0.05 px or a fifth of that error,
