@@ -687,13 +687,9 @@ def _place_ellipsoid_body(
         body,
         atmosphere_spec,
         center=canvas.center,
-        # A sphere's mean over its disc has a closed form that the albedo scaling uses
-        # by default.
-        disc_mean=(
-            None
-            if ellipsoid_spec.semi_a_px == ellipsoid_spec.semi_b_px == ellipsoid_spec.semi_c_px
-            else partial(ellipsoid_disc_mean, ellipsoid_spec)
-        ),
+        # The mean is taken over a drawing sampled as this render samples the body, so a
+        # thin crescent of a sphere is normalized like any other.
+        disc_mean=partial(ellipsoid_disc_mean, ellipsoid_spec, grid_factor=grid.factor),
     )
     if ring_shadow is not None:
         body_shape = _ring_shadowed(
@@ -1015,6 +1011,22 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
         disc_texture=disc_texture_spec_from_block(body.disc_texture),
         transits=transit_specs_from_block(body.transits),
     )
+
+
+def ellipsoid_body_disc_mean(body: LitBody) -> float:
+    """The mean intensity over a lit ellipsoid body's projected disc, as the render takes it.
+
+    The body is taken at the detector grid, without its random surface detail, which the
+    mean leaves out.
+
+    Parameters:
+        body: The lit body (its geometry, light, and law are read).
+
+    Returns:
+        The mean of the unit-albedo intensity over the projected disc, 0 when it is dark.
+    """
+    seeds = _SurfaceSeeds(crater_seed=None, relief_seed=0, albedo_seed=0)
+    return ellipsoid_disc_mean(_ellipsoid_spec(body, seeds, roll_deg=0.0))
 
 
 def _apply_body_atmosphere(

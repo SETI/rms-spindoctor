@@ -581,7 +581,7 @@ class Body(IdealizedBody):
         "where every scattering law is 1, so it multiplies the law's value. The "
         "navigator's template is always shaded at unit brightness.",
         when_absent='the value derived from the albedo table for a body named in it, else 1',
-        editor=EditorHint(minimum=0.001, maximum=2.0, decimals=3, step=0.01),
+        editor=EditorHint(minimum=0.001, maximum=4.0, decimals=3, step=0.01),
         label='Normal albedo',
     )
     opposition_surge: BodyOppositionSurge | None = optional(
