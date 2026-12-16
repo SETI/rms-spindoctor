@@ -162,7 +162,7 @@ def _ridge_image(angle_deg: float) -> tuple[NDArrayFloatType, LineGeometry]:
         center_uv=center,
         direction_uv=direction,
         s_range=(0.0, 300.0),
-        radius_of_s=lambda s: 70000.0 + s * _KM_PER_PX,
+        radius_of_s=lambda s: 100000.0 + s * _KM_PER_PX,
         km_per_px=_KM_PER_PX,
     )
     return image, geometry
@@ -209,7 +209,7 @@ def test_a_bins_radius_is_read_at_the_middle_of_its_columns() -> None:
     image, geometry = _ridge_image(0.0)
     short = dataclasses.replace(geometry, s_range=(0.0, 7.0))
     bins = measure_line(image, short)
-    assert bins[0].radius_km == pytest.approx(70000.0 + 3.5 * _KM_PER_PX)
+    assert bins[0].radius_km == pytest.approx(100000.0 + 3.5 * _KM_PER_PX)
 
 
 def test_a_ratio_over_a_zero_real_value_is_undefined_and_does_not_stop_the_record() -> None:
@@ -236,7 +236,7 @@ def test_measure_line_radius_grows_along_the_line() -> None:
     image, geometry = _ridge_image(0.0)
     radii = [b.radius_km for b in measure_line(image, geometry)]
     assert radii == sorted(radii)
-    assert radii[0] > 70000.0
+    assert radii[0] > 100000.0
 
 
 def _bin(radius_km: float, peak: float, noise: float = 0.001) -> BinStats:
@@ -824,6 +824,15 @@ def test_the_brightness_of_a_line_is_not_the_brightness_of_a_disc_beside_it() ->
     image[:20, :20] = 100.0
     assert float(image.max()) == 100.0
     assert edge_on._line_top(image, geometry) == pytest.approx(line_top)
+
+
+def test_the_brightness_of_a_line_leaves_out_the_bins_inside_the_main_rings_radii() -> None:
+    """A bright bin at a radius inside the planet's disc does not set the line's brightness."""
+    image, geometry = _ridge_image(0.0)
+    on_rings = edge_on._line_top(image, geometry)
+    image[:, 250:] += 100.0
+    inside_disc = dataclasses.replace(geometry, radius_of_s=lambda s: 100000.0 if s < 150.0 else 50000.0)
+    assert edge_on._line_top(image, inside_disc) == pytest.approx(on_rings)
 
 
 def test_render_resolved_steps_down_from_a_clipped_exposure(

@@ -715,8 +715,10 @@ def _line_top(image: NDArrayFloatType, line: LineGeometry | None) -> float:
 
     The planet's disc can be far brighter than the line and reach the detector's full well
     at an exposure where the line is far from it.  The brightest value of the line is the
-    largest peak of its bins.  A line that rounds down to the sky floor has no measured peak,
-    and its brightest value is 0 whatever else the image holds.
+    largest peak of its bins that lie on the main rings, as the summary of a real frame takes
+    them.  A bin on the planet's disc can peak above the rings and clip first.  A line that
+    rounds down to the sky floor has no measured peak, and its brightest value is 0 whatever
+    else the image holds.
 
     Parameters:
         image: A rendered I/F image.
@@ -726,7 +728,12 @@ def _line_top(image: NDArrayFloatType, line: LineGeometry | None) -> float:
         The brightest value.
     """
     if line is not None:
-        peaks = [b.stats.peak for b in measure_line(image, line) if math.isfinite(b.stats.peak)]
+        low, high = main_ring_extent_km()
+        peaks = [
+            b.stats.peak
+            for b in measure_line(image, line)
+            if low <= b.radius_km <= high and math.isfinite(b.stats.peak)
+        ]
         return max(peaks, default=0.0)
     return float(image.max())
 
