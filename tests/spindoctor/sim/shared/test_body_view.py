@@ -426,6 +426,28 @@ def test_a_mesh_in_perspective_moves_off_axis_with_the_view() -> None:
     assert not np.array_equal(plain.coverage, seen.coverage)
 
 
+def test_a_mesh_across_the_camera_plane_is_cut_where_the_camera_sees_it() -> None:
+    """A smooth mesh of radius 7, 10 px from the camera, covers only pixels in front of it.
+
+    The camera stands 10 px from the center and the center is 20 px off the axis.  Part of
+    the mesh lies at or behind the camera's plane.  A face across that plane is cut there,
+    so no row above the one where the sight rays turn away from the center is covered.
+    """
+    mesh = make_irregular_mesh(n_lat=32, n_lon=64, seed=0, lumpiness=0.0)
+    seen = render_polyhedral_body(
+        size=(128, 128),
+        center=(84.5, 64.5),
+        mesh=mesh,
+        semi_axes_px=(7.0, 7.0, 7.0),
+        anti_aliasing=0.0,
+        view=BodyView(10.0, 20.0, 0.0),
+    )
+    # A ray through row y has the direction (0, y - 64, 10).  It points toward the center,
+    # which lies at (0, 20, 10) from the camera, where (y - 64) * 20 + 100 is positive.
+    assert not seen.coverage[:55].any()
+    assert seen.coverage.any()
+
+
 def test_a_mesh_in_a_very_distant_view_is_the_orthographic_mesh() -> None:
     """The focal length going to infinity draws the mesh the plain renderer draws."""
     mesh = make_irregular_mesh(n_lat=12, n_lon=24, seed=3, lumpiness=0.2)

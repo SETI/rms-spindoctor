@@ -481,6 +481,93 @@ def _rasterize_faces(
     return z_buffer, intensity
 
 
+# The distance of the plane that clips a mesh in perspective, as a fraction of the focal length.
+_NEAR_PLANE_FRACTION = 1.0e-3
+
+
+def _clip_faces_to_near_plane(
+    faces: NDArrayIntType,
+    axis_depth: NDArrayFloatType,
+    near: float,
+    vertex_data: NDArrayFloatType,
+) -> tuple[NDArrayIntType, NDArrayIntType, NDArrayFloatType, NDArrayFloatType]:
+    """Clip triangles to the half-space of the camera that lies beyond a near plane.
+
+    A vertex is kept when its distance along the optical axis exceeds ``near``.  A face
+    wholly beyond the plane is kept, a face wholly before it is dropped, and a face that
+    crosses it is cut along the plane into one triangle or two, with the cut's vertices
+    on the face's edges.  The new vertices carry the data of the edge's ends, interpolated
+    linearly in space.
+
+    Parameters:
+        faces: ``(M, 3)`` vertex indices.
+        axis_depth: ``(N,)`` each vertex's distance along the optical axis.
+        near: The distance of the clipping plane along the optical axis.
+        vertex_data: ``(N, K)`` per-vertex values to interpolate to the cut's vertices.
+
+    Returns:
+        Tuple of (faces, source, vertex_data, axis_depth): the clipped faces, the index of
+        the input face each came from, and the vertex data and axis depths extended by
+        the cut's vertices.
+    """
+    ahead = axis_depth[faces] > near
+    n_ahead = ahead.sum(axis=1)
+    n_vertices = vertex_data.shape[0]
+    new_data: list[NDArrayFloatType] = []
+    new_depth: list[NDArrayFloatType] = []
+    out_faces: list[NDArrayIntType] = []
+    out_source: list[NDArrayIntType] = []
+    count = n_vertices
+
+    def cut(
+        inside: NDArrayIntType, outside: NDArrayIntType
+    ) -> tuple[NDArrayIntType, NDArrayFloatType]:
+        """Add the vertices where edges from ``inside`` to ``outside`` cross the plane."""
+        nonlocal count
+        d_in = axis_depth[inside]
+        d_out = axis_depth[outside]
+        t = (d_in - near) / (d_in - d_out)
+        new_data.append(
+            vertex_data[inside] + t[:, np.newaxis] * (vertex_data[outside] - vertex_data[inside])
+        )
+        new_depth.append(np.full(inside.shape[0], near))
+        indices = np.arange(count, count + inside.shape[0])
+        count += inside.shape[0]
+        return indices, t
+
+    whole = np.nonzero(n_ahead == 3)[0]
+    out_faces.append(faces[whole])
+    out_source.append(whole)
+    for ahead_count in (1, 2):
+        rows = np.nonzero(n_ahead == ahead_count)[0]
+        if rows.size == 0:
+            continue
+        # Turn each face's corners so the lone corner (the one ahead of the plane for
+        # one corner ahead, the one behind it for two) comes first.
+        lone_ahead = ahead_count == 1
+        lone = np.argmax(ahead[rows] if lone_ahead else ~ahead[rows], axis=1)
+        corners = (lone[:, np.newaxis] + np.arange(3)) % 3
+        c0, c1, c2 = (faces[rows, corners[:, k]] for k in range(3))
+        if lone_ahead:
+            p01, _ = cut(c0, c1)
+            p02, _ = cut(c0, c2)
+            out_faces.append(np.stack([c0, p01, p02], axis=1))
+            out_source.append(rows)
+        else:
+            # The lone corner c0 is behind the plane, and c1 and c2 are ahead of it.
+            p10, _ = cut(c1, c0)
+            p20, _ = cut(c2, c0)
+            out_faces.append(np.stack([c1, c2, p20], axis=1))
+            out_faces.append(np.stack([c1, p20, p10], axis=1))
+            out_source.extend([rows, rows])
+    return (
+        np.concatenate(out_faces).astype(faces.dtype),
+        np.concatenate(out_source),
+        np.concatenate([vertex_data, *new_data]) if new_data else vertex_data,
+        np.concatenate([axis_depth, *new_depth]) if new_depth else axis_depth,
+    )
+
+
 def render_polyhedral_body(
     *,
     size: tuple[int, int],
@@ -552,27 +639,6 @@ def render_polyhedral_body(
     semi = np.array([semi_b, semi_a, semi_c])
     rot = _rotation_matrix(pose_euler_deg)
     verts_cam = stable_matmul3(mesh.vertices * semi, rot.T)
-    # Measure the projected vertices from the grid corner at or before the body center,
-    # never from the grid's own corner: the rounding of a vertex coordinate then
-    # depends only on where the body sits on the pixel grid, so a body draws the same
-    # pixels on a canvas of any size.
-    origin_v = math.floor(center[0] * aa_scale)
-    origin_u = math.floor(center[1] * aa_scale)
-    inverse_depth: NDArrayFloatType | None = None
-    if view is None:
-        vertex_du, vertex_dv = verts_cam[:, 0], verts_cam[:, 1]
-    else:
-        scaled_view = view.scaled(aa_scale)
-        vertex_dv, vertex_du = view_project(
-            scaled_view, verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2]
-        )
-        inverse_depth = 1.0 / view_axis_depth(
-            scaled_view, verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2]
-        )
-    px = (center[1] * aa_scale - origin_u) + vertex_du
-    py = (center[0] * aa_scale - origin_v) + vertex_dv
-    depth = verts_cam[:, 2]
-
     p0 = verts_cam[mesh.faces[:, 0]]
     p1 = verts_cam[mesh.faces[:, 1]]
     p2 = verts_cam[mesh.faces[:, 2]]
@@ -604,14 +670,53 @@ def render_polyhedral_body(
         vertex_intensity = np.clip(vertex_cos, 0.0, 1.0)
         vertex_angle = np.arccos(np.clip(vertex_cos, -1.0, 1.0))
 
-    front = (unit_normals[:, 2] > 0.0) & (norm_mag > 1e-9)
+    faces = mesh.faces
+    source = np.arange(faces.shape[0])
+    scaled_view = None if view is None else view.scaled(aa_scale)
+    if scaled_view is not None:
+        # A vertex at or behind the camera's plane has no image, and a face across that
+        # plane would fill the frame.  Cut such faces along a plane just ahead of the camera.
+        axis_depth = view_axis_depth(scaled_view, verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2])
+        near = _NEAR_PLANE_FRACTION * scaled_view.focal
+        if bool(np.any(axis_depth[faces] <= near)):
+            columns = [verts_cam]
+            if vertex_intensity is not None and vertex_angle is not None:
+                columns += [vertex_intensity[:, np.newaxis], vertex_angle[:, np.newaxis]]
+            faces, source, data, _ = _clip_faces_to_near_plane(
+                faces, axis_depth, near, np.concatenate(columns, axis=1)
+            )
+            verts_cam = data[:, :3]
+            if vertex_intensity is not None and vertex_angle is not None:
+                vertex_intensity = data[:, 3]
+                vertex_angle = data[:, 4]
+    # Measure the projected vertices from the grid corner at or before the body center,
+    # never from the grid's own corner: the rounding of a vertex coordinate then
+    # depends only on where the body sits on the pixel grid, so a body draws the same
+    # pixels on a canvas of any size.
+    origin_v = math.floor(center[0] * aa_scale)
+    origin_u = math.floor(center[1] * aa_scale)
+    inverse_depth: NDArrayFloatType | None = None
+    if scaled_view is None:
+        vertex_du, vertex_dv = verts_cam[:, 0], verts_cam[:, 1]
+    else:
+        vertex_dv, vertex_du = view_project(
+            scaled_view, verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2]
+        )
+        inverse_depth = 1.0 / view_axis_depth(
+            scaled_view, verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2]
+        )
+    px = (center[1] * aa_scale - origin_u) + vertex_du
+    py = (center[0] * aa_scale - origin_v) + vertex_dv
+    depth = verts_cam[:, 2]
+
+    front = ((unit_normals[:, 2] > 0.0) & (norm_mag > 1e-9))[source]
     front_idx = np.nonzero(front)[0]
     z_buffer, intensity = _rasterize_faces(
         px=px,
         py=py,
         depth=depth,
-        faces=mesh.faces[front_idx],
-        face_intensity=face_intensity[front_idx],
+        faces=faces[front_idx],
+        face_intensity=face_intensity[source][front_idx],
         vertex_intensity=vertex_intensity,
         grid_size=(height, width),
         origin=(origin_v, origin_u),
@@ -627,8 +732,8 @@ def render_polyhedral_body(
             px=px,
             py=py,
             depth=depth,
-            faces=mesh.faces[front_idx],
-            face_intensity=np.arccos(np.clip(face_cos, -1.0, 1.0))[front_idx],
+            faces=faces[front_idx],
+            face_intensity=np.arccos(np.clip(face_cos, -1.0, 1.0))[source][front_idx],
             vertex_intensity=vertex_angle,
             grid_size=(height, width),
             origin=(origin_v, origin_u),
