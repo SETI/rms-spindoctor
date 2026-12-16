@@ -197,9 +197,9 @@ def ribbons_clear_of_gaps(
     """
     features = ring_system.features or ()
 
-    def band(index: int) -> tuple[float, float]:
-        """The radial bounds of one feature on the render grid."""
-        placed = place_feature(
+    def place(index: int) -> PlacedFeature:
+        """One feature as it is drawn on the render grid."""
+        return place_feature(
             features[index],
             grid=grid,
             km_per_pixel=km_per_pixel,
@@ -207,9 +207,19 @@ def ribbons_clear_of_gaps(
             height_per_radius=0.0,
             margin=0.0,
         )
+
+    def band(index: int) -> tuple[float, float]:
+        """The radial bounds of one feature on the render grid."""
+        placed = place(index)
         return placed.lo, placed.hi
 
-    gap_bands = [band(i) for i, f in enumerate(features) if f.kind in ('gap', 'wave')]
+    # A gap or a wave whose drawn optical depth is zero leaves the material as it is.
+    gap_bands = []
+    for i, f in enumerate(features):
+        if f.kind in ('gap', 'wave'):
+            placed = place(i)
+            if float(placed.layout.tau) != 0.0:
+                gap_bands.append((placed.lo, placed.hi))
     # A propeller's lobes reach their offset plus the width of the Gaussian tails.
     for moonlet in ring_system.moonlets or ():
         if moonlet.propeller is not None:
@@ -789,7 +799,10 @@ def _place_slab(
         inclination=spec.inclination,
         half_height=half_height,
         bounds_at=bounds_at,
-        angular_scale=_angular_scale(item.orbit),
+        angular_scale=min(
+            _angular_scale(item.orbit),
+            _angular_scale(item.outer_orbit) if item.outer_orbit is not None else math.inf,
+        ),
     )
 
 

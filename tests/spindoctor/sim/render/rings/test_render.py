@@ -755,6 +755,58 @@ def test_a_narrow_outward_kink_draws_a_ribbon_without_clear_columns() -> None:
     assert float(opacity.sum(axis=0).min()) > 0.1
 
 
+def test_a_perturbed_outer_orbit_sets_the_ribbons_sampling_scale() -> None:
+    """A ribbon whose outer orbit is perturbed is sampled finely however its inner orbit reads.
+
+    An orbit with a mode of zero amplitude draws the same ringlet as one without modes.  Its
+    mode sets the narrowest angular scale that the sampling resolves, so adding it to the
+    inner orbit must leave the ribbon as it is.
+    """
+
+    def maps_of(inner_modes: list[dict[str, float]]) -> RingSystemMaps:
+        feature = _ringlet(20.0, 4.0, 1.0)
+        feature['orbit']['modes'] = inner_modes
+        feature['outer_orbit'] = {
+            'a_px': 24.0,
+            'ae_px': 0.0,
+            'long_peri_deg': 0.0,
+            'rate_peri_deg_per_day': 0.0,
+            'modes': [{'m': 40, 'amp_px': 3.0, 'peri_deg': 0.0}],
+        }
+        del feature['width_px']
+        return _edge_on_ringlet_maps(feature, height_km=6.0)
+
+    plain = maps_of([])
+    resolved = maps_of([{'m': 40, 'amp_px': 0.0, 'peri_deg': 0.0}])
+    np.testing.assert_allclose(plain.transmission, resolved.transmission, atol=1e-12)
+
+
+def test_a_gap_of_zero_depth_leaves_an_edge_on_ringlet_a_ribbon() -> None:
+    """A gap of zero optical depth leaves the ringlet drawn as it is without the gap."""
+    ringlet = _ringlet(20.0, 4.0, 1.0)
+    gap = {
+        'kind': 'gap',
+        'tau': 0.0,
+        'width_px': 1.0,
+        'orbit': {'a_px': 21.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+
+    def opacity_of(features: list[dict[str, Any]]) -> float:
+        """The central column's integrated opacity of an edge-on ringlet of height 2 km."""
+        maps = render_ring_mapping(
+            (96, 96),
+            _system(features, b_obs=0.0, thickness_km=2.0),
+            opening_deg_sun=30.0,
+            center_v=48.0,
+            center_u=48.0,
+            node_deg=0.0,
+            grid=RenderGrid((96, 96)),
+        )
+        return float((1.0 - maps.transmission[:, 70]).sum())
+
+    assert opacity_of([ringlet, gap]) == pytest.approx(opacity_of([ringlet]), rel=1e-12)
+
+
 def test_a_ray_that_meets_two_kinks_has_a_span_in_each() -> None:
     """A boundary with two narrow spikes cuts a line of sight into two spans, not one."""
     centers = (math.atan2(14.0, 8.0), math.atan2(14.0, -8.0))
