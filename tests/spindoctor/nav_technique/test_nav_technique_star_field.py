@@ -1478,7 +1478,7 @@ def test_build_covariance_3dof_anisotropic_residuals_exact() -> None:
             [[math.cos(theta), -math.sin(theta)], [math.sin(theta), math.cos(theta)]],
             dtype=np.float64,
         )
-        return points @ rot.T
+        return np.asarray(points @ rot.T)
 
     jac = (_rotate(lever, eps) - _rotate(lever, -eps)) / (2.0 * eps)
     fisher_numeric = float(np.sum(weights * (jac[:, 0] ** 2 / var_v + jac[:, 1] ** 2 / var_u)))
