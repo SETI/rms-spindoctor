@@ -201,7 +201,7 @@ class RingBackplaneData:
         """Return the boolean ``border_atop(key, a)`` mask."""
         if self.border_atop is not None:
             return self.border_atop(key, a)
-        return np.abs(self.ring_radius_km - a) < 0.5
+        return np.asarray(np.abs(self.ring_radius_km - a) < 0.5)
 
 
 def _in_direction(west_lon_rad: float, direction: str) -> float:
