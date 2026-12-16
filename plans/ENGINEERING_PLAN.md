@@ -1346,11 +1346,11 @@ value correctness is Track A #232.
 Product-correctness defects found by the #241 test suite, each pinned
 by a strict xfail in `tests/spindoctor/cli/backplanes/`:
 
-- **#251** — ring-won pixels carry no BODY_ID_MAP entry, so a
+- **#251** (**done**, PR #1602) — ring-won pixels carry no BODY_ID_MAP entry, so a
   rings-only image ships no ID map at all and viewer masking treats
   ring pixels as invalid. Needs an ID-source decision first (the dev
   guide's `bodn2c('SATURN_RINGS')` suggestion raises).
-- **#252** — an occluding ring never takes ownership of body planes or
+- **#252** (**done**, PR #1602) — an occluding ring never takes ownership of body planes or
   the ID map, against the dev guide's nearest-source rule; plausibly
   intentional (translucent rings), so this is a code-or-doc decision.
 - **#253** — the FITS sidecar lacks dev-guide-promised content

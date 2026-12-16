@@ -373,8 +373,8 @@ Phases 4a to 4c hold the seven PRs frozen on 2026-11-06 (#766, #773, #774, #779,
 | #241 | 3 Important | yes |  | Backplane CLI tests (check what is left) |
 | #55 | 4 Useful | yes |  | Final set of backplanes (operator decision) |
 | #57 | 4 Useful | yes |  | Contents of the FITS HDUs (operator decision) |
-| #251 | 3 Important | yes | PR #1602 open | Ring-won pixels carry no body ID |
-| #252 | 4 Useful | yes | PR #1602 open | Occluding ring does not own the body planes |
+| #251 | 3 Important | yes | **Done (PR #1602)** | Ring-won pixels carry no body ID |
+| #252 | 4 Useful | yes | **Done (PR #1602)** | Occluding ring does not own the body planes |
 | #253 | 4 Useful | yes |  | FITS sidecar missing promised content |
 | #701 | 4 Useful | yes |  | Silhouette or visible extent depends on a truth field |
 | #634 | 3 Important | yes | **Done (PR #1600)** | Sub-solar longitude recorded west on an east grid |
