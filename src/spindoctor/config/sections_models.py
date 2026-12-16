@@ -139,6 +139,7 @@ class AlbedoPhaseCurve:
                 f'the smallest phase ({self.phase_min_deg} deg) must be below the largest '
                 f'({self.phase_max_deg} deg)',
                 at=('phase_min_deg',),
+                reads=(('phase_min_deg',), ('phase_max_deg',)),
             )
         phases = [self.phase_min_deg, self.phase_max_deg]
         if self.a2 > 0.0:
@@ -154,6 +155,7 @@ class AlbedoPhaseCurve:
                 f'{self.phase_min_deg} to {self.phase_max_deg} deg but reaches {lowest:g} '
                 f'at {lowest_deg:g} deg',
                 at=('a0',),
+                reads=(('a0',), ('a1',), ('a2',), ('phase_min_deg',), ('phase_max_deg',)),
             )
 
 
