@@ -52,7 +52,7 @@ ring plane: the height of an inclination mode is left out of the ray's crossing.
 """
 
 import math
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -80,11 +80,13 @@ from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
+    'PlanetshineAt',
     'RingFrame',
     'RingPlanet',
     'RingShadowCaster',
     'RingSun',
     'RingTauField',
+    'SliverPixels',
     'Spheroid',
     'footprint_sun_transmission',
     'planet_shadow_function',
@@ -93,6 +95,7 @@ __all__ = [
     'ring_lit_share',
     'ring_plane_crossing',
     'ring_sun',
+    'sliver_candidates',
     'sliver_half_width',
     'sliver_pixels',
     'spheroid_sky_points',
@@ -119,11 +122,17 @@ _SHARE_VARIATION_MIN = 1.0e-3
 # every pixel that holds its light spans thousands of ring-plane pixels across the ring.
 _SLIVER_PX = 4.0
 # The samples across the band that a sliver fills in a pixel, and along the line of nodes.
-_SLIVER_ACROSS = 64
+_SLIVER_ACROSS = 96
 _SLIVER_ALONG = 8
-# The band that holds a sliver's light is its minor axis times this, plus this many pixels.
-_SLIVER_BAND_SCALE = 2.0
-_SLIVER_BAND_MARGIN_PX = 0.05
+# The band that holds a sliver's light is its minor axis times this, so that the samples
+# across it keep their share of a ring however thin the ring is.
+_SLIVER_BAND_SCALE = 1.5
+# The pixels that may hold a sliver lie within this multiple of the system's outer radius,
+# plus this many pixels, along the line of nodes.
+_SLIVER_EXTENT_SCALE = 1.5
+_SLIVER_EXTENT_MARGIN_PX = 2.0
+# The rows of the grid whose candidates are found at a time.
+_SLIVER_STRIP_ROWS = 256
 # A line direction component this small is zero.
 _SLIVER_PARALLEL_EPS = 1.0e-12
 # The samples that a batch of sliver pixels holds.
@@ -940,6 +949,62 @@ def _square_chord(
     return low, high
 
 
+@dataclass(frozen=True)
+class SliverPixels:
+    """The pixels of a ring system seen edge-on, integrated over their samples.
+
+    Parameters:
+        pixels: The flat indices of the integrated pixels.
+        intensity: Each pixel's ring light, with the planet's shadow in it.
+        transmission: Each pixel's transmission, within 0 and 1.
+        covered: Whether any of the pixel's points carries optical depth.
+        planetshine: Each pixel's planetshine, or None where it was not asked for.
+    """
+
+    pixels: NDArrayIntType
+    intensity: NDArrayFloatType
+    transmission: NDArrayFloatType
+    covered: NDArrayBoolType
+    planetshine: NDArrayFloatType | None
+
+
+def sliver_candidates(
+    shape: tuple[int, int],
+    *,
+    half_width: float,
+    outer_radius: float,
+    center_v: float,
+    center_u: float,
+    node_deg: float,
+) -> NDArrayBoolType:
+    """Return the pixels whose squares can hold a sliver, from the ring geometry alone.
+
+    Parameters:
+        shape: The render grid's rows and columns.
+        half_width: The half width of the band about the line of nodes.
+        outer_radius: The outermost ring's radius, in render pixels.
+        center_v: The ring center's v on the render grid.
+        center_u: The ring center's u on the render grid.
+        node_deg: The sky position angle of the line of nodes.
+
+    Returns:
+        A mask of the pixels within the band's width, and within the rings' reach along the
+        line of nodes, of the line, with a pixel's own reach added.
+    """
+    cos, sin = math.cos(math.radians(node_deg)), math.sin(math.radians(node_deg))
+    reach = 0.5 * (abs(cos) + abs(sin))
+    along_limit = _SLIVER_EXTENT_SCALE * outer_radius + _SLIVER_EXTENT_MARGIN_PX + reach
+    mask = np.zeros(shape, dtype=np.bool_)
+    pu = np.arange(shape[1]) + PIXEL_CENTER_TO_CORNER_PX - center_u
+    for first in range(0, shape[0], _SLIVER_STRIP_ROWS):
+        rows = np.arange(first, min(first + _SLIVER_STRIP_ROWS, shape[0]))
+        pv = (rows + PIXEL_CENTER_TO_CORNER_PX - center_v)[:, np.newaxis]
+        across = pv * cos + pu[np.newaxis, :] * sin
+        along = -pv * sin + pu[np.newaxis, :] * cos
+        mask[rows] = (np.abs(across) <= half_width + reach) & (np.abs(along) <= along_limit)
+    return mask
+
+
 def sliver_half_width(minor_axis_px: float) -> float:
     """Return the half width of the band that holds a ring system seen edge-on, or 0.
 
@@ -957,7 +1022,63 @@ def sliver_half_width(minor_axis_px: float) -> float:
     """
     if not minor_axis_px < _SLIVER_PX:
         return 0.0
-    return _SLIVER_BAND_SCALE * max(minor_axis_px, 0.0) + _SLIVER_BAND_MARGIN_PX
+    return _SLIVER_BAND_SCALE * max(minor_axis_px, 0.0)
+
+
+PlanetshineAt = Callable[
+    [
+        NDArrayFloatType,
+        NDArrayFloatType,
+        NDArrayFloatType,
+        NDArrayFloatType,
+        list[NDArrayFloatType],
+    ],
+    NDArrayFloatType,
+]
+"""Gives the planet's light at one-dimensional ring-plane points.
+
+The arguments are the points' radii and longitudes, their optical depths and viewing cosines,
+and, for each albedo and phase law, its share of the optical depth.
+"""
+
+
+def _sample_planetshine(
+    field: RingTauField,
+    r: NDArrayFloatType,
+    lam: NDArrayFloatType,
+    tau: NDArrayFloatType,
+    mu: NDArrayFloatType,
+    law_of_item: Sequence[int | None],
+    planetshine_at: PlanetshineAt,
+    *,
+    phase_angle: float,
+) -> NDArrayFloatType:
+    """Return the planet's light at sample points, with the shares of their laws weighed."""
+    flat_r, flat_lam = r.ravel(), lam.ravel()
+    position = {id(item): index for index, item in enumerate(field.placed)}
+    laws = max((law for law in law_of_item if law is not None), default=-1) + 1
+    shares = [np.zeros(flat_r.shape) for _ in range(laws)]
+    supplied = np.zeros(flat_r.shape)
+    for item, sel, contribution in field._contributions(flat_r, flat_lam):
+        law = law_of_item[position[id(item)]] if position[id(item)] < len(law_of_item) else None
+        if item.layout.subtracts or law is None:
+            continue
+        positive = np.clip(contribution, 0.0, None)
+        supplied[sel] += positive
+        if item.brightness is not None:
+            positive = positive * item.brightness(r=flat_r[sel], lam=flat_lam[sel])
+        shares[law][sel] += positive
+    surviving = np.divide(
+        np.clip(tau.ravel(), 0.0, None),
+        supplied,
+        out=np.zeros(flat_r.shape),
+        where=supplied > 0.0,
+    ).clip(0.0, 1.0)
+    scale = np.divide(surviving, supplied, out=np.zeros(flat_r.shape), where=supplied > 0.0)
+    light = planetshine_at(
+        flat_r, flat_lam, tau.ravel(), mu.ravel(), [share * scale for share in shares]
+    )
+    return light.reshape(r.shape)
 
 
 def sliver_pixels(
@@ -974,7 +1095,9 @@ def sliver_pixels(
     mu0: float,
     face_lit: bool,
     phase_angle: float,
-) -> tuple[NDArrayIntType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
+    law_of_item: Sequence[int | None] = (),
+    planetshine_at: PlanetshineAt | None = None,
+) -> SliverPixels:
     """Integrate the pixels of a ring system seen edge-on over samples of the pixel.
 
     Each pixel takes the mean over a lattice of points in the part of its square that lies
@@ -998,10 +1121,14 @@ def sliver_pixels(
         mu0: The sine of the Sun's elevation, the cosine that the light takes.
         face_lit: Whether the observer sees the face that the Sun lights.
         phase_angle: The phase angle in radians.
+        law_of_item: For each of the field's placed features, the position in the planet's
+            light of the albedo and phase law that it has, or None for a gap.
+        planetshine_at: Gives the planet's light at ring-plane points, from their radii,
+            longitudes, optical depths, viewing cosines, and each law's share of the optical
+            depth, or None for no planetshine.
 
     Returns:
-        The flat indices of the candidate pixels, each one's ring light with the planet's
-        shadow in it, its transmission, and whether any of its points carries optical depth.
+        The integrated pixels, with the planet's light where ``planetshine_at`` is given.
     """
     pixels = np.flatnonzero(candidates)
     cos, sin = (
@@ -1016,6 +1143,7 @@ def sliver_pixels(
     intensity = np.zeros(pixels.size)
     transmission = np.ones(pixels.size)
     covered = np.zeros(pixels.size, dtype=np.bool_)
+    shine = np.zeros(pixels.size)
     for start in range(0, pixels.size, batch):
         flat = pixels[start : start + batch]
         rows, cols = np.divmod(flat, candidates.shape[1])
@@ -1038,6 +1166,8 @@ def sliver_pixels(
         # Each point stands for the cell of its row's chord and the band's share.
         cell = chord * (band / _SLIVER_ACROSS)[:, np.newaxis] / _SLIVER_ALONG
         weight = np.broadcast_to(cell[:, :, np.newaxis], offset_v.shape).reshape(flat.size, -1)
+        # The chords' midpoint sum can pass the pixel's area by a little; no pixel holds more.
+        weight = weight / np.maximum(weight.sum(axis=1, keepdims=True), 1.0)
         dv = (pv[:, np.newaxis, np.newaxis] + offset_v).reshape(flat.size, -1)
         du = (pu[:, np.newaxis, np.newaxis] + offset_u).reshape(flat.size, -1)
         r, lam, x, y = ring_plane_from_sky(dv, du, projection=projection)
@@ -1053,7 +1183,16 @@ def sliver_pixels(
             with np.errstate(invalid='ignore'):
                 light = light * (planet_shadow_function(r, lam, sun=sun, planet=planet) >= 0.0)
         part = slice(start, start + flat.size)
+        if planetshine_at is not None:
+            shine[part] = (
+                weight
+                * _sample_planetshine(
+                    field, r, lam, tau, mu, law_of_item, planetshine_at, phase_angle=phase_angle
+                )
+            ).sum(axis=1)
         intensity[part] = (weight * light).sum(axis=1)
         transmission[part] = 1.0 - (weight * (1.0 - np.exp(-tau / mu))).sum(axis=1)
         covered[part] = ((tau > 0.0) & (weight > 0.0)).any(axis=1)
-    return pixels, intensity, transmission, covered
+    return SliverPixels(
+        pixels, intensity, transmission, covered, None if planetshine_at is None else shine
+    )

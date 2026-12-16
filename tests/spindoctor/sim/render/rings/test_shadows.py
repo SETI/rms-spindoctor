@@ -798,6 +798,84 @@ def test_a_ring_that_is_not_a_sliver_keeps_the_radial_footprint() -> None:
     assert shadows_module.sliver_half_width(30.0 * math.sin(math.radians(30.0))) == 0.0
 
 
-def test_a_sliver_ring_has_a_band_about_twice_its_minor_axis() -> None:
-    """A ring whose half minor axis is a quarter pixel has a band of 0.55 px either side."""
-    assert shadows_module.sliver_half_width(0.25) == pytest.approx(0.55)
+def test_a_sliver_ring_has_a_band_one_and_a_half_times_its_minor_axis() -> None:
+    """A ring whose half minor axis is a quarter pixel has a band of 0.375 px either side."""
+    assert shadows_module.sliver_half_width(0.25) == pytest.approx(0.375)
+
+
+def _sliver_maps(
+    *,
+    b_obs: float,
+    features: list[dict[str, Any]],
+    center: tuple[float, float] = (48.5, 48.0),
+    node_deg: float = 0.0,
+    distance: float | None = None,
+    planet: RingPlanet | None = None,
+    illumination_angle_deg: float = 0.0,
+    phase_angle_deg: float = 30.0,
+) -> render_module.RingSystemMaps:
+    """Render ringlets seen at ``b_obs`` degrees in a 96 px frame."""
+    return render_ring_mapping(
+        (96, 96),
+        _system(features, b_obs=b_obs),
+        center_v=center[0],
+        center_u=center[1],
+        projection=RingProjection(b_obs, node_deg, distance=distance),
+        illumination_angle_deg=illumination_angle_deg,
+        phase_angle_deg=phase_angle_deg,
+        planet=planet,
+    )
+
+
+def test_a_sliver_ring_in_perspective_is_integrated_along_its_whole_length() -> None:
+    """A ringlet from 30 to 38 px at 0.4 degrees covers every pixel of the band.
+
+    The summed opacity of the full ring line is 12.06; the footprint's own pixels held 5.00.
+    """
+    maps = _sliver_maps(b_obs=0.4, features=[_ringlet(34.0, 8.0, 1.0)], distance=4000.0)
+    assert float(np.sum(1.0 - maps.transmission)) > 11.5
+
+
+def test_a_sliver_ring_thinner_than_the_sample_interval_is_not_erased() -> None:
+    """A tau 1 ringlet at 0.0004 degrees keeps the summed opacity of 0.01333 that its radial
+    footprint gives."""
+    maps = _sliver_maps(b_obs=0.0004, features=[_ringlet(34.0, 8.0, 1.0)])
+    assert float(np.sum(1.0 - maps.transmission)) == pytest.approx(0.01333, rel=0.02)
+
+
+def test_a_sliver_ring_has_transmission_between_0_and_1_in_a_turned_frame() -> None:
+    """An opaque ringlet at 4 degrees with the line at 10 degrees never has a negative
+    transmission."""
+    maps = _sliver_maps(b_obs=4.0, features=[_ringlet(26.0, 32.0, 50.0)], node_deg=10.0)
+    assert float(np.min(maps.transmission)) >= 0.0
+
+
+def _planetshine_sum(center_v: float) -> float:
+    """Return the planet's light on a sliver ringlet, with the Sun 20 degrees below the plane."""
+    kwargs: dict[str, Any] = {
+        'b_obs': 0.4,
+        'features': [_ringlet(34.0, 8.0, 1.0)],
+        'center': (center_v, 48.0),
+        'illumination_angle_deg': 0.0,
+        'phase_angle_deg': 20.0,
+    }
+    lit = _sliver_maps(
+        planet=RingPlanet(
+            name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=1.0
+        ),
+        **kwargs,
+    )
+    dark = _sliver_maps(
+        planet=RingPlanet(
+            name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=0.0
+        ),
+        **kwargs,
+    )
+    return float(np.sum(lit.intensity - dark.intensity))
+
+
+def test_planetshine_on_a_sliver_ring_follows_the_ring_and_not_the_pixel_center() -> None:
+    """Moving the ring center by a third of a pixel moves the planet's light by under 10%."""
+    first, second = _planetshine_sum(48.4), _planetshine_sum(48.7)
+    assert first > 0.0
+    assert abs(second / first - 1.0) < 0.1

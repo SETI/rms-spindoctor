@@ -163,9 +163,11 @@ from spindoctor.sim.render.rings.shadows import (
     RingShadowCaster,
     RingSun,
     RingTauField,
+    SliverPixels,
     planet_shadow_lit_fraction,
     ring_frame,
     ring_lit_share,
+    sliver_candidates,
     sliver_half_width,
     sliver_pixels,
 )
@@ -809,19 +811,62 @@ def render_plane(
     # A ring system seen edge-on is a sliver within each pixel that holds it.  Neither the
     # radial footprint nor the shadow's few samples keep its light as it crosses the pixel
     # grid, so these pixels take the mean over many points of the pixel, shadow included.
-    sliver_width = sliver_half_width(
-        (max((item.hi for item in placed), default=0.0) - footprint_margin) * mu
-    )
-    edge_on_pixels: NDArrayIntType | None = None
+    sliver_outer = max((item.hi for item in placed), default=0.0) - footprint_margin
+    sliver_width = sliver_half_width(sliver_outer * mu)
+    sliver: SliverPixels | None = None
     if sliver_width > 0.0:
-        candidates = mask | (intensity > 0.0)
-        near = candidates.copy()
-        near[1:] |= candidates[:-1]
-        near[:-1] |= candidates[1:]
-        near[:, 1:] |= candidates[:, :-1]
-        near[:, :-1] |= candidates[:, 1:]
-        edge_on_pixels, edge_intensity, edge_transmission, edge_mask = sliver_pixels(
-            near,
+        law_parts = list((responses or {}).values())
+        key_index = {key: index for index, key in enumerate(responses or {})}
+        law_of_item = [
+            None
+            if item.layout.subtracts or responses is None
+            else key_index.get(
+                (
+                    float(declared_value(item.feature, 'albedo')),
+                    item.feature.phase_g,
+                    bool(declared_value(item.feature, 'dusty')),
+                    feature_inclination,
+                )
+            )
+            for item, feature_inclination in zip(placed, feature_inclinations, strict=True)
+        ]
+
+        def planetshine_at(
+            r_points: NDArrayFloatType,
+            lam_points: NDArrayFloatType,
+            tau_points: NDArrayFloatType,
+            mu_points: NDArrayFloatType,
+            shares: list[NDArrayFloatType],
+        ) -> NDArrayFloatType:
+            """Return the planet's light at ring-plane points, as it lights the pixels."""
+            assert planet is not None
+            indices = np.arange(tau_points.size)
+            return planetshine_intensity(
+                tau_points,
+                np.exp(-tau_points / mu_points),
+                r=r_points,
+                lam=lam_points,
+                mu=mu_points,
+                sun=sun,
+                frame=ring_frame(projection),
+                planet=planet,
+                responses=[
+                    FeatureResponse(part.feature, part.inclination, indices, share)
+                    for part, share in zip(law_parts, shares, strict=True)
+                ],
+                observer_elevation_sign=math.copysign(1.0, b_obs),
+                camera=_camera_position(projection),
+            )
+
+        sliver = sliver_pixels(
+            sliver_candidates(
+                shape,
+                half_width=sliver_width,
+                outer_radius=sliver_outer,
+                center_v=center_v,
+                center_u=center_u,
+                node_deg=projection.node_deg,
+            ),
             half_width=sliver_width,
             field=RingTauField(tuple(placed), tuple(moonlets), grid, epoch, time),
             center_v=center_v,
@@ -833,10 +878,12 @@ def render_plane(
             mu0=mu0,
             face_lit=lit,
             phase_angle=phase_angle,
+            law_of_item=law_of_item,
+            planetshine_at=planetshine_at if responses is not None and planet is not None else None,
         )
-        intensity.flat[edge_on_pixels] = edge_intensity
-        transmission.flat[edge_on_pixels] = edge_transmission
-        mask.flat[edge_on_pixels] = edge_mask
+        intensity.flat[sliver.pixels] = sliver.intensity
+        transmission.flat[sliver.pixels] = sliver.transmission
+        mask.flat[sliver.pixels] = sliver.covered
 
     # The light that the planet reflects onto the rings.  The planet's shadow does not
     # take it away.
@@ -859,6 +906,8 @@ def render_plane(
             observer_elevation_sign=math.copysign(1.0, b_obs),
             camera=_camera_position(projection),
         )
+        if sliver is not None and sliver.planetshine is not None:
+            planetshine.flat[sliver.pixels] = sliver.planetshine
 
     # Azimuthal structure (modulation, seeded spokes)
     # is albedo/illumination structure: it scales the emitted intensity and
@@ -927,9 +976,9 @@ def render_plane(
             face_lit=lit,
             phase_angle=phase_angle,
         )
-        if edge_on_pixels is not None:
+        if sliver is not None:
             # The sampled pixels have the shadow in their light.
-            lit_share.flat[edge_on_pixels] = 1.0
+            lit_share.flat[sliver.pixels] = 1.0
         intensity *= lit_share
         if moonlet_light is not None:
             moonlet_light *= lit_fraction
