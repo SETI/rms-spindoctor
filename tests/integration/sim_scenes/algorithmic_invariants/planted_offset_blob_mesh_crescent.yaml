@@ -35,7 +35,7 @@ detector:
 # model does on a real frame.  The blob is the frame's only feature, and the frame succeeds at low tier
 # 20.9 px off, 6.7 times its reported sigma.
 #
-# The noiseless render peaks at 2,599 DN, under the 4,095 DN full well.  On the ten real
+# The noiseless render peaks at 3,350 DN, under the 4,095 DN full well.  On the ten real
 # Hyperion frames nearest in phase, the peaks run 902 to 4,095 DN and none of the lit pixels
 # clip.  Hyperion is drawn at its published geometric albedo of 0.44, with Rhea's phase
 # curve.
