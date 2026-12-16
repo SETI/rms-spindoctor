@@ -233,12 +233,12 @@ def test_the_cutoff_ignores_the_bodys_own_anti_aliasing() -> None:
     assert _view_of(89.0, anti_aliasing=0.0, **kwargs) is not None  # type: ignore[arg-type]
 
 
-def test_the_cutoff_follows_the_render_grids_oversampling() -> None:
-    """A body on a finer render grid switches at the gap that grid can resolve."""
+def test_the_cutoff_ignores_the_render_grids_oversampling() -> None:
+    """A body on a finer render grid switches at the gap that the navigator's view uses."""
     coarse = _view_of(89.0, mode='auto', focal_px=66696.0)
     fine = _view_of(712.0, mode='auto', focal_px=533568.0, factor=8)
     assert coarse is None
-    assert fine is not None
+    assert fine is None
 
 
 def test_a_mesh_body_takes_the_scene_projection() -> None:

@@ -214,8 +214,8 @@ def perspective_view(
     :func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The bound's reach is the
     body's largest extent: its semi-axes, its haze layer's outer edge along every
     axis, depth included, or its mesh's farthest vertex.  The fine pixel is the default
-    anti-aliasing supersample of the detector grid, or the render grid's own pixel when
-    the render grid is finer.  The body's own anti-aliasing setting does not enter.  The
+    anti-aliasing supersample of the detector grid.  The body's own anti-aliasing
+    setting and the render grid's factor do not enter, since the navigator cannot read them.  The
     navigator's view of the body
     (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.perspective_view`) chooses the
     same projection.
@@ -260,7 +260,7 @@ def perspective_view(
         reach_px=grid.to_detector(reach),
         offset_px=grid.to_detector(math.hypot(axis_dv, axis_du)),
         focal_px=grid.to_detector(focal_px),
-        supersampling=max(supersampling_scale(DEFAULT_ANTI_ALIASING), grid.factor),
+        supersampling=supersampling_scale(DEFAULT_ANTI_ALIASING),
     ):
         return None
     return BodyView(focal_px, axis_dv, axis_du)
