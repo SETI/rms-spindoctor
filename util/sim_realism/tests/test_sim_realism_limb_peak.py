@@ -1,7 +1,7 @@
 """Tests of the realism match's limb gradient-peak statistic.
 
 The tests build their frames and scenes in memory.  Nothing here reads holdings or the
-committed record, and CI does not run the file.
+committed record, and CI runs the file.
 """
 
 from __future__ import annotations
@@ -44,10 +44,9 @@ def _sphere_scene(center_vu: tuple[float, float], radius: float) -> dict[str, An
                 'semi_a_px': radius,
                 'semi_b_px': radius,
                 'semi_c_px': radius,
-                'illumination_angle': 90.0,
-                'phase_angle': 30.0,
             }
-        ]
+        ],
+        'sun': {'illumination_angle': 90.0, 'phase_angle': 30.0},
     }
 
 

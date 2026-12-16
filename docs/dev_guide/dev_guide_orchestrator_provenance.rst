@@ -26,9 +26,9 @@ The provenance envelope captures three independent kinds of state:
   ``src/spindoctor/config_files`` whose filename matches one of the
   ``_STATIC_DATA_PREFIXES`` (``config_140_`` for the body shape catalog, ``config_17``
   for ring catalogs, ``config_2`` for per-instrument blocks); ``star_catalogs``
-  records each configured star catalog's name and its resolved path or URL (the same
+  records the name of each star catalog the frame queried and its resolved path or URL (the same
   roots the catalog constructors read: ``UCAC4_PATH``, ``YBSC_PATH``, and
-  ``SPICE_PATH``/``OOPS_RESOURCES`` for Tycho-2).  Catalog version numbers are not
+  ``SPICE_PATH``/``OOPS_RESOURCES`` for Tycho-2; a simulated frame records ``sim``, with ``''``).  Catalog version numbers are not
   recorded because the catalog data carries none.
 - **Configuration state.**  ``config_hash`` is a sha256 digest of the *resolved*
   config content (bundled defaults deep-merged with every applied override,
@@ -110,7 +110,7 @@ Public surface (autodocumented at :doc:`/api_reference/api_nav_orchestrator`):
     user/CLI override config paths in application order (not sorted; the merge is
     order-sensitive).
   - :attr:`~spindoctor.nav_orchestrator.provenance.Provenance.star_catalogs` — read-only
-    mapping of configured star-catalog name to its resolved path or URL (``''`` when
+    mapping of queried star-catalog name to its resolved path or URL (``''`` when
     unresolvable).
   - :attr:`~spindoctor.nav_orchestrator.provenance.Provenance.spice_kernel_count` — derived;
     populated from ``len(spice_kernels)`` in ``__post_init__``.

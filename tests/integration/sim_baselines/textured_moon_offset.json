@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "medium",
-  "offset_du_px": 1.7561166827019477,
-  "offset_dv_px": -2.166015880728792,
+  "offset_du_px": 1.7660488747043506,
+  "offset_dv_px": -2.2441116027548587,
   "scene_name": "textured_moon_offset",
   "status": "success"
 }

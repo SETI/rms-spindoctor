@@ -52,6 +52,7 @@ from tests.shims.obs import (
     FakeObs,
     FakePSF,
     FakeUV,
+    OopsSeam,
 )
 
 __all__ = [
@@ -64,6 +65,7 @@ __all__ = [
     'FakeStar',
     'FakeStarCatalog',
     'FakeUV',
+    'OopsSeam',
     'RingBackplaneData',
     'RingEdgeBackplane',
     'bare_nav_context',

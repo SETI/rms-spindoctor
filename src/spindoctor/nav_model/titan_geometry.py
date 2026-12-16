@@ -111,6 +111,7 @@ from spindoctor.nav_model.nav_model_body import (
 )
 from spindoctor.nav_model.stars.catalog import stars_in_extfov
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.obs.obs_snapshot_inst import StarCatalogName
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.memory import release_transient_memory
 from spindoctor.support.types import NDArrayBoolType
@@ -143,10 +144,6 @@ trusted; the mask query never touches UCAC4, whose merged magnitudes
 saturate above V ~ 8 and can read several magnitudes too faint exactly in
 the range the mask covers.
 """
-
-
-_RING_TARGET_SUFFIX: str = ':ring'
-"""Suffix appended to a lowercase planet name to name its ring surface."""
 
 
 OCCLUDER_STRIP_ROWS: int = 128
@@ -695,7 +692,7 @@ def _symmetry_axis(
 
 def _ring_occlusion_local(
     bp: Backplane,
-    planet: str,
+    ring_target: str,
     subject_range_km: float,
     radii_km: tuple[float, float],
 ) -> NDArrayBoolType | None:
@@ -715,7 +712,6 @@ def _ring_occlusion_local(
         Exception: Whatever the backplane raises when the ring radius or
             distance cannot be evaluated, after one log line naming the stage.
     """
-    ring_target = f'{planet.lower()}{_RING_TARGET_SUFFIX}'
     try:
         radius = np.asarray(bp.ring_radius(ring_target).mvals.filled(np.nan), dtype=np.float64)
         distance = np.asarray(bp.distance(ring_target).mvals.filled(np.inf), dtype=np.float64)
@@ -802,7 +798,7 @@ def _paint_bright_stars(
     half pixel comes off and the extfov margins go on before painting: the disc
     has to land on the pixels the star's light actually fell on.
     """
-    queries = (
+    queries: tuple[tuple[StarCatalogName, float, float], ...] = (
         ('ybsc', STAR_MASK_YBSC_MIN_VMAG, STAR_MASK_PHOTOMETRY_SPLIT_VMAG),
         ('tycho2', STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
     )
@@ -919,6 +915,9 @@ def _striped_occlusion(
     width = u_max - u_min + 1
     if height <= 0 or width <= 0:
         return None, None
+    # A frame whose observation does not register a ring plane skips the ring step, as a
+    # frame without a planet does.
+    ring_target = None if planet is None else obs.oops_ring_key(planet)
     # Preallocated and written into a strip at a time, as the ring model's
     # striping is: keeping every strip and stacking at the end would hold the
     # assembled mask twice over while it stacked.
@@ -935,9 +934,14 @@ def _striped_occlusion(
         except Exception as exc:
             IMAGE_LOGGER.error('Titan: mask-box backplane could not be evaluated: %s', exc)
             raise
+        # The sibling ranges stay body names, and Titan goes through oops_key, because this
+        # path runs only on a real frame, where a body's name is its oops key: NavModelTitan
+        # takes its inputs from SPICE, so it never applies to a simulated frame, whose
+        # oops bodies are the scene's ellipsoids and never include Titan.
         body = occluder_mask_for_body(
             strip_bp,
-            TITAN_BODY_NAME,
+            obs.oops_key(TITAN_BODY_NAME),
+            obs.oops_surface_key(TITAN_BODY_NAME),
             sibling_ranges,
             subject_range_km,
             oversample_v=1,
@@ -948,8 +952,8 @@ def _striped_occlusion(
             any_body = True
         ring = (
             None
-            if planet is None
-            else _ring_occlusion_local(strip_bp, planet, subject_range_km, ring_radii_km)
+            if ring_target is None
+            else _ring_occlusion_local(strip_bp, ring_target, subject_range_km, ring_radii_km)
         )
         if ring is not None:
             ring_mask[start:stop, :] = ring

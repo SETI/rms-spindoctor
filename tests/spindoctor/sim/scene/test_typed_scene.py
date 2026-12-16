@@ -8,6 +8,7 @@ and that the generated reference lists every typed key under its block.
 """
 
 import dataclasses
+import pickle
 import re
 import types
 from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
@@ -19,7 +20,7 @@ from tests.spindoctor.sim.scenes import body_scene, frame_scene, ring_system_blo
 from spindoctor.config.sections_models import ShapeClass as NavigatorShapeClass
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
-from spindoctor.sim.instruments.schema_detector import Detector, VidiconChain
+from spindoctor.sim.instruments.schema_detector import BiasDn, Detector, VidiconChain
 from spindoctor.sim.render.roll import roll_body
 from spindoctor.sim.scene import boundary
 from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional, typed_blocks
@@ -148,6 +149,9 @@ def test_every_shared_detector_field_takes_the_catalog_type() -> None:
     for owner, name, catalog, catalog_name in _catalog_pairs():
         scene_type = _without_none(get_type_hints(owner, include_extras=True)[name])
         catalog_type = _without_none(get_type_hints(catalog, include_extras=True)[catalog_name])
+        if name == 'bias_dn':
+            # The catalog states a bias for each gain state, and a scene one value.
+            catalog_type = BiasDn
         if scene_type != catalog_type:
             differing.append(f'{owner.__name__}.{name}')
     assert differing == []
@@ -172,6 +176,29 @@ def test_a_psf_matched_to_the_navigator_refuses_a_kernel_key() -> None:
         SimSceneValidationError, match=r"match_navigator is exclusive; drop \['w'\]"
     ):
         parse_scene(scene, source='probe')
+
+
+def test_a_jitter_refuses_a_gaussian_and_a_discrete_track_together() -> None:
+    """A jitter block carries a Gaussian track or discrete steps, not both."""
+    jitter = {'sigma_px': 1.0, 'steps': [{'du_px': 1.0}]}
+    scene = frame_scene(optics={'psf': {'match_navigator': True, 'jitter': jitter}})
+    with pytest.raises(SimSceneValidationError, match='exclude each other'):
+        parse_scene(scene, source='probe')
+
+
+def test_a_psf_matched_to_the_navigator_accepts_a_jitter() -> None:
+    """The navigator-matched PSF form may carry a jitter track."""
+    scene = frame_scene(
+        optics={'psf': {'match_navigator': True, 'jitter': {'sigma_px': 1.0, 'angle_deg': 90.0}}}
+    )
+    optics = parse_scene(scene, source='probe').optics
+    assert optics is not None
+    assert optics.psf is not None
+    assert optics.psf.match_navigator is True
+    assert optics.psf.jitter is not None
+    assert optics.psf.jitter.sigma_px == 1.0
+    assert optics.psf.jitter.angle_deg == 90.0
+    assert optics.psf.jitter.angle_deg == 90.0
 
 
 def test_a_smear_entry_refuses_an_unknown_object_class() -> None:
@@ -366,7 +393,11 @@ def _binned_mode_with_own_gain_states(monkeypatch: pytest.MonkeyPatch) -> None:
         defaults = resolve_detector_defaults(instrument, binning)
         if binning == 2:
             return dataclasses.replace(
-                defaults, gain_e_per_dn_by_state={4: 9.0, 5: 4.0}, default_gain_state=4
+                defaults,
+                gain_e_per_dn_by_state={4: 9.0, 5: 4.0},
+                bias_dn={4: 17.0, 5: 17.0},
+                bias_ls8b_dn={4: 12.0},
+                default_gain_state=4,
             )
         return defaults
 
@@ -390,7 +421,7 @@ def test_a_gain_state_the_selected_mode_lacks_is_refused(
     _binned_mode_with_own_gain_states(monkeypatch)
     scene = frame_scene(detector={'binning': 2, 'gain_state': 0})
     clear_validation_cache()
-    with pytest.raises(SimSceneValidationError, match=r'available states: \[4, 5\]'):
+    with pytest.raises(SimSceneValidationError, match=r'Available states: \[4, 5\]\.'):
         validate_sim_params(scene)
 
 
@@ -400,7 +431,6 @@ def test_a_gain_state_the_selected_mode_lacks_is_refused(
         ('semi_a_px', -3.0, 'a positive number'),
         ('semi_c_px', 0.0, 'a positive number'),
         ('range_km', 0.0, 'a positive number'),
-        ('km_per_pixel', 0.0, 'a positive number'),
         ('mesh_lumpiness', -0.1, 'a number in [0, 1]'),
         ('mesh_lumpiness', 1.5, 'a number in [0, 1]'),
         ('mesh_lumpiness', 4000.0, 'a number in [0, 1]'),
@@ -445,16 +475,6 @@ def test_a_400_digit_body_integer_is_refused_with_its_range(key: str, expected: 
         parse_scene(scene, source='probe')
 
 
-def test_a_400_digit_star_window_is_refused_with_its_range() -> None:
-    """A 400-digit star PSF window is refused with the window's range."""
-    scene = frame_scene(stars=[star_entry(5.0, 5.0, 6.0, psf_size=[11, 10**400])])
-    with pytest.raises(
-        SimSceneValidationError,
-        match=re.escape('stars[0].psf_size[1]: expected an integer from 1 to 23'),
-    ):
-        parse_scene(scene, source='probe')
-
-
 def test_a_star_refuses_a_psf_width_of_its_own() -> None:
     """A star has no PSF width of its own, so ``psf_sigma`` is an unknown key."""
     scene = frame_scene(stars=[star_entry(5.0, 5.0, 6.0, psf_sigma=1.0)])
@@ -484,14 +504,30 @@ def test_an_atmosphere_without_a_haze_column_is_refused() -> None:
         parse_scene(scene, source='probe')
 
 
-def test_a_star_window_of_no_pixels_is_refused() -> None:
-    """A star's PSF fitting window is at least one pixel along each axis."""
-    scene = frame_scene(stars=[star_entry(5.0, 5.0, 6.0, psf_size=[0, 11])])
+def test_a_star_refuses_a_smear_of_its_own() -> None:
+    """A star has no smear of its own, so ``move_v`` is an unknown key."""
+    scene = frame_scene(stars=[star_entry(5.0, 5.0, 6.0, move_v=1.0)])
     with pytest.raises(
-        SimSceneValidationError,
-        match=re.escape('stars[0].psf_size[0]: expected an integer from 1 to 23, got 0'),
+        SimSceneValidationError, match=re.escape("stars[0]: unknown keys: ['move_v']")
     ):
         parse_scene(scene, source='probe')
+
+
+@pytest.mark.parametrize(
+    ('value', 'message'),
+    [
+        ([1.0], 'star_smear: expected a list of exactly 2 items'),
+        ([1.0, 2.0, 3.0], 'star_smear: expected a list of exactly 2 items'),
+        (['a', 1.0], 'star_smear[0]: expected a number'),
+        ([float('nan'), 1.0], 'star_smear[0]: expected a finite number'),
+    ],
+)
+def test_a_star_smear_that_is_not_two_finite_numbers_is_refused(
+    value: list[Any], message: str
+) -> None:
+    """The scene's ``star_smear`` takes exactly two finite numbers."""
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        parse_scene(frame_scene(star_smear=value), source='probe')
 
 
 def test_an_integer_too_large_for_a_float_is_refused() -> None:
@@ -519,8 +555,6 @@ def _ring_planet_scene() -> dict[str, Any]:
             'range_km': 1.0e6,
             'sub_observer_lat_deg': 30.0,
             'rotation_z': 160.0,
-            'illumination_angle': 70.0,
-            'phase_angle': 40.0,
         }
     )
     scene['sun'] = {'illumination_angle': 70.0, 'phase_angle': 40.0}
@@ -533,7 +567,6 @@ def _ring_planet_scene() -> dict[str, Any]:
         node_deg=20.0,
         planet='RHEA',
         range_km=1.0e6,
-        km_per_pixel=1000.0,
     )
     return scene
 
@@ -598,18 +631,6 @@ def test_a_ring_planet_that_meets_every_rule_is_accepted() -> None:
             0.02,
             'bodies[0].limb_relief_rms: the ring planet is drawn without limb relief, so '
             "limb_relief_rms is 0: the rings shadow the planet's smooth surface",
-        ),
-        (
-            ('bodies', 0, 'illumination_angle'),
-            80.0,
-            "bodies[0].illumination_angle: the ring planet is lit by the scene's sun, from "
-            'illumination_angle 70.0; got 80.0',
-        ),
-        (
-            ('bodies', 0, 'phase_angle'),
-            50.0,
-            "bodies[0].phase_angle: the ring planet is lit by the scene's sun, at "
-            'phase_angle 40.0; got 50.0',
         ),
     ],
 )
@@ -682,7 +703,8 @@ def test_parse_body_refuses_an_unknown_key() -> None:
 def test_parse_body_refuses_an_explicit_null() -> None:
     """A body entry with a key set to null is refused, as it is inside a scene."""
     with pytest.raises(
-        SimSceneValidationError, match=r'probe: atmosphere is null; leave the key out'
+        SimSceneValidationError,
+        match=r'probe: atmosphere is null\. Leave the key out to take its default\.',
     ):
         parse_body({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None}, source='probe')
 
@@ -816,7 +838,8 @@ def test_instrument_defaults_refuses_null() -> None:
     scene = frame_scene(instrument='generic', artifacts={'instrument_defaults': None})
     with pytest.raises(
         SimSceneValidationError,
-        match=r'probe: artifacts\.instrument_defaults is null; leave the key out',
+        match=r'probe: artifacts\.instrument_defaults is null\. '
+        r'Leave the key out to take its default\.',
     ):
         parse_scene(scene, source='probe')
 
@@ -831,6 +854,30 @@ def test_a_body_definition_key_the_scene_never_passes_is_refused(key: str) -> No
     """A key of the navigator's body definitions that a scene may not set is unknown."""
     scene = body_scene(body={key: 5.0})
     message = f'bodies[0]: unknown keys: [{key!r}]'
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        parse_scene(scene, source='probe')
+
+
+@pytest.mark.parametrize(
+    ('block', 'message'),
+    [
+        ('body', "bodies[0]: unknown keys: ['km_per_pixel']"),
+        ('ring_system', "ring_system: unknown keys: ['km_per_pixel']"),
+        ('geometry', "ring_system.geometry: unknown keys: ['projection']"),
+    ],
+)
+def test_a_removed_scale_or_projection_key_is_refused(block: str, message: str) -> None:
+    """A body or ring system takes its km per pixel from its range, so the key is unknown."""
+    feature = {'name': 'R', 'kind': 'ringlet', 'tau': 1.0, 'width_px': 4.0, 'orbit': {'a_px': 9.0}}
+    if block == 'body':
+        scene = body_scene(body={'km_per_pixel': 10.0})
+    else:
+        ring_system = ring_system_block(32.0, 32.0, [feature])
+        if block == 'ring_system':
+            ring_system['km_per_pixel'] = 10.0
+        else:
+            ring_system['geometry']['projection'] = 'perspective'
+        scene = frame_scene(ring_system=ring_system)
     with pytest.raises(SimSceneValidationError, match=re.escape(message)):
         parse_scene(scene, source='probe')
 
@@ -864,3 +911,41 @@ def test_body_shape_attributes_in_a_nav_override_need_a_name_too() -> None:
     del scene['bodies'][0]['name']
     with pytest.raises(SimSceneValidationError, match=r'bodies\[0\]\.albedo_variation.*a name'):
         parse_scene(scene, source='probe')
+
+
+def test_a_refusal_by_a_dataclass_rule_carries_the_key_and_the_keys_it_reads() -> None:
+    """A status that disagrees with the tier gives issues with the paths at fault and read."""
+    scene = frame_scene(expected={'status': 'failed', 'confidence_tier': 'high'})
+    with pytest.raises(SimSceneValidationError, match='disagree') as caught:
+        parse_scene(scene, source='probe')
+    issue = caught.value.issues[0]
+    assert issue.path == 'expected.confidence_tier'
+    assert set(issue.reads) == {'expected.status', 'expected.confidence_tier'}
+
+
+def test_a_refusal_by_a_scene_rule_carries_the_key_and_the_keys_it_reads() -> None:
+    """A binning the camera does not list gives the paths at fault and read."""
+    scene = frame_scene(detector={'binning': 8})
+    with pytest.raises(
+        SimSceneValidationError, match='is not a readout mode listed for instrument'
+    ) as caught:
+        parse_scene(scene, source='probe')
+    issue = caught.value.issues[0]
+    assert issue.path == 'detector.binning'
+    assert set(issue.reads) == {'detector.binning', 'instrument'}
+
+
+def test_the_shutter_refusals_read_the_detector_model() -> None:
+    """Both CCD shutter refusals depend on the detector model that selects the CCD chain."""
+    for blocks in ({'exposure_sec': 1e-5}, {'size': (64, 2000)}):
+        with pytest.raises(SimSceneValidationError, match='shutter offset') as caught:
+            parse_scene(frame_scene(**blocks), source='probe')
+        assert 'detector.detector_model' in caught.value.issues[0].reads
+
+
+def test_a_refusal_keeps_its_text_and_issues_through_pickle() -> None:
+    """A refusal sent between processes arrives with the same message and issues."""
+    error = SimSceneValidationError.for_key('probe', 'broken', at='a.b', reads=['c'])
+    copy = pickle.loads(pickle.dumps(error))
+    assert str(copy) == 'probe: broken'
+    assert copy.issues == error.issues

@@ -330,6 +330,26 @@ class PsfKernel:
 
 
 @dataclass(frozen=True)
+class FilterLaw:
+    """How a camera's PSF core widens with a filter's effective wavelength.
+
+    The core sigmas and the wing's inner radius are multiplied by ``s``, where
+    ``s**2 = (1 - f) + f * (wavelength / anchor) ** 2``: a fixed share of the core's
+    variance, and a share that grows as the wavelength squared (diffraction).  The
+    anchor is the effective wavelength of the camera's clear combination, and the
+    wavelengths come from the solar-weighted passbands.
+
+    Parameters:
+        diffraction_fraction: ``f``, the share of the clear combination's core variance
+            that scales as the wavelength squared.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    diffraction_fraction: Unit
+
+
+@dataclass(frozen=True)
 class Psf:
     """The PSF block.
 
@@ -337,23 +357,53 @@ class Psf:
         truncation_px: The radius, in detector pixels, past which a kernel is cut
             and renormalized.
         kernel: The instrument's own kernel, or None for a camera that blurs only
-            through a scene's ``optics.psf``.
+            through a scene's ``optics.psf``.  It is the kernel of the clear combination.
+        filter_kernels: The kernel of each filter combination whose kernel was measured,
+            keyed in canonical spelling; None for a camera whose PSF does not depend on
+            the filter or has only the law.
+        filter_law: The width law of every combination not in ``filter_kernels``; None
+            for a camera that gives those the clear combination's kernel.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
     truncation_px: NonNegInt
     kernel: PsfKernel | None = None
+    filter_kernels: dict[FilterCombination, PsfKernel] | None = None
+    filter_law: FilterLaw | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a power-law wing that runs past the truncation window."""
-        wing = self.kernel.wing if self.kernel is not None else None
-        if isinstance(wing, PowerLawWing) and wing.r_outer > self.truncation_px:
+        """Refuse a wing past the truncation window, and filter PSFs without a kernel."""
+        kernel = self.kernel
+        if kernel is None:
+            for name in ('filter_kernels', 'filter_law'):
+                if getattr(self, name) is not None:
+                    raise RuleError(
+                        f'{name} needs a kernel to start from',
+                        at=(name,),
+                        reads=((name,), ('kernel',)),
+                    )
+            return
+        if self.filter_law is not None and not isinstance(kernel.wing, PowerLawWing):
             raise RuleError(
-                f'r_outer ({wing.r_outer}) must not exceed truncation_px ({self.truncation_px})',
-                at=('kernel', 'wing', 'r_outer'),
-                reads=(('kernel', 'wing', 'r_outer'), ('truncation_px',)),
+                'filter_law scales the inner radius of a power-law wing, and the kernel has '
+                'another form',
+                at=('filter_law',),
+                reads=(('filter_law',), ('kernel', 'wing', 'form')),
             )
+        stated: list[tuple[tuple[str, ...], PsfKernel]] = [(('kernel',), kernel)]
+        stated.extend(
+            (('filter_kernels', name), k) for name, k in (self.filter_kernels or {}).items()
+        )
+        for path, each in stated:
+            wing = each.wing
+            if isinstance(wing, PowerLawWing) and wing.r_outer > self.truncation_px:
+                raise RuleError(
+                    f'r_outer ({wing.r_outer}) must not exceed truncation_px '
+                    f'({self.truncation_px})',
+                    at=(*path, 'wing', 'r_outer'),
+                    reads=((*path, 'wing', 'r_outer'), ('truncation_px',)),
+                )
 
 
 @dataclass(frozen=True)
@@ -825,7 +875,44 @@ class InstrumentEntry:
                 at=offset,
                 reads=(offset, 'native_frame_size_px'),
             )
+        self._check_filter_psf()
         self._check_mode_chains()
+
+    def _check_filter_psf(self) -> None:
+        """Check the PSF's per-filter kernels and law against the filter table."""
+        psf = self.psf
+        if psf.filter_kernels is None and psf.filter_law is None:
+            return
+        if self.filters is None:
+            raise RuleError(
+                'a PSF per filter needs the entry to catalog its filters',
+                at='psf',
+                reads=('psf', 'filters'),
+            )
+        table = 'throughput_e_per_s_per_if'
+        for name in psf.filter_kernels or {}:
+            if name not in self.filters.throughput_e_per_s_per_if:
+                raise RuleError(
+                    f'{name!r} is not in {table}',
+                    at=('psf', 'filter_kernels', name),
+                    reads=(('psf', 'filter_kernels', name), ('filters', table, name)),
+                )
+        clear = self.filters.clear
+        stated_clear = (psf.filter_kernels or {}).get(clear)
+        if stated_clear is not None and stated_clear != psf.kernel:
+            raise RuleError(
+                f'the clear combination {clear!r} takes the camera kernel, so a '
+                'filter_kernels entry for it must equal psf.kernel',
+                at=('psf', 'filter_kernels', clear),
+                reads=(('psf', 'filter_kernels', clear), ('psf', 'kernel'), ('filters', 'clear')),
+            )
+        if psf.filter_law is not None and self.filters.passbands is None:
+            raise RuleError(
+                "filter_law reads each combination's effective wavelength, so the entry "
+                'states filters.passbands',
+                at=('psf', 'filter_law'),
+                reads=(('psf', 'filter_law'), ('filters', 'passbands')),
+            )
 
     def _check_readout_modes(self) -> None:
         """Check the readout modes against the unbinned detector and the native size.
@@ -853,6 +940,30 @@ class InstrumentEntry:
                     f'the states {sorted(table)} differ from detector.{gains} {sorted(base_table)}',
                     at=(*path, gains),
                     reads=((*path, gains), ('detector', gains)),
+                )
+            # A camera without a gain table offers the one implicit state of its chain.
+            bias_states = set(table) if table else set(self.detector.gain_table)
+            for key in ('bias_dn', 'bias_ls8b_dn'):
+                bias = getattr(mode, key)
+                if isinstance(bias, dict) and not set(bias) <= bias_states:
+                    path_bias = (*path, key)
+                    raise RuleError(
+                        f'the bias states {sorted(bias)} are not all among the gain states '
+                        f'{sorted(bias_states)}',
+                        at=path_bias,
+                        reads=(path_bias, ('detector', gains)),
+                    )
+            if (
+                mode.bias_dn is not None
+                and mode.bias_ls8b_dn is None
+                and self.detector.bias_ls8b_dn is not None
+            ):
+                path_ls8b = (*path, 'bias_ls8b_dn')
+                raise RuleError(
+                    'the mode states its own bias_dn, so it must state its own bias_ls8b_dn '
+                    'too: the detector-level ls8b table holds the unbinned levels',
+                    at=path_ls8b,
+                    reads=((*path, 'bias_dn'), ('detector', 'bias_ls8b_dn')),
                 )
             state = mode.default_gain_state
             if state is not None and state not in table:

@@ -12,21 +12,44 @@ A scene's filter selects its column, folded onto the catalog's spelling as
 that names no filter takes the camera's clear combination.  The light a filter passes
 from a sunlit scene is weighted by the solar flux times the transmission
 (:func:`solar_weighted_passband`).
+
+A camera whose PSF width changes with the filter states how in its ``psf`` block:
+:func:`filter_psf_kernel` returns a combination's own measured kernel, or scales the
+camera's kernel by the width law of the combination's effective wavelength.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import functools
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
+from spindoctor.schema.errors import RuleError
 from spindoctor.sim.instruments.catalog import instrument_entry
-from spindoctor.sim.instruments.resolvers import FilterCatalogError, canonical_filter
+from spindoctor.sim.instruments.resolvers import (
+    FilterCatalogError,
+    canonical_filter,
+    resolve_psf_kernel,
+)
+from spindoctor.sim.instruments.schema import PowerLawWing, PsfKernel
 from spindoctor.support.types import NDArrayFloatType
 
-__all__ = ['PASSBAND_DIR', 'Passband', 'has_passbands', 'solar_weighted_passband']
+__all__ = [
+    'BLOCKED_PEAK_FRACTION',
+    'PASSBAND_DIR',
+    'Passband',
+    'filter_psf_kernel',
+    'has_passbands',
+    'is_blocked_pair',
+    'solar_weighted_passband',
+]
+
+# A pair whose peak transmission is under this fraction of the clear pair's peak is blocked.
+BLOCKED_PEAK_FRACTION = 3e-4
 
 PASSBAND_DIR = Path(__file__).resolve().parent / 'passbands'
 """The directory of the passband tables and the solar spectrum."""
@@ -46,6 +69,11 @@ class Passband:
     filter_name: str
     wavelength_nm: NDArrayFloatType
     weight: NDArrayFloatType
+
+    @property
+    def effective_wavelength_nm(self) -> float:
+        """The weighted mean wavelength of the passband, in nm."""
+        return float(np.sum(self.wavelength_nm * self.weight))
 
 
 @functools.cache
@@ -101,4 +129,98 @@ def solar_weighted_passband(instrument: str | None, filter_name: str | None) -> 
         filter_name=combination,
         wavelength_nm=table['wavelength_nm'].copy(),
         weight=weight / weight.sum(),
+    )
+
+
+def is_blocked_pair(instrument: str | None, filter_name: str | None) -> bool:
+    """Whether a filter combination passes only leakage and has no band.
+
+    A combination is a blocked pair when its peak transmission is below
+    :data:`BLOCKED_PEAK_FRACTION` of the peak of the camera's clear combination.  On the
+    Cassini narrow angle camera the 11 blocked pairs (the polarizers P0, P60, and P120
+    with CB3, IR3, and MT3, and IRP0 with BL2 and UV3) peak below 8.3e-5 of the clear
+    peak and every other pair passes at least 0.08 of it.  The wide angle camera's faintest
+    pair passes 1.0e-3, so the limit lies between the two.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The scene's ``detector.filter``, or None for the clear combination.
+
+    Returns:
+        True for a blocked pair.
+
+    Raises:
+        FilterCatalogError: If the camera has no passband table, or the table has no
+            column for the combination.
+    """
+    filters = instrument_entry(instrument).filters
+    if filters is None or filters.passbands is None:
+        raise FilterCatalogError(f'sim instrument {instrument!r} has no passband table')
+    selected = filters.clear if filter_name is None else filter_name
+    combination = canonical_filter(instrument, selected)
+    table = _table(filters.passbands)
+    if combination not in table:
+        raise FilterCatalogError(
+            f'the passband table of sim instrument {instrument!r} has no column for {combination!r}'
+        )
+    return bool(table[combination].max() < BLOCKED_PEAK_FRACTION * table[filters.clear].max())
+
+
+def filter_psf_kernel(instrument: str | None, filter_name: str | None) -> PsfKernel | None:
+    """The PSF kernel of a camera seen through a filter combination.
+
+    A combination the camera's ``psf.filter_kernels`` lists takes that kernel.  Any other
+    takes the camera's kernel widened by the width law ``psf.filter_law``, when the
+    camera states one: the core sigmas and the wing's inner radius are multiplied by
+    ``s``, with ``s**2 = (1 - f) + f * (wavelength / anchor) ** 2``, ``f`` the law's
+    diffraction fraction, ``wavelength`` the effective wavelength of the combination's
+    solar-weighted passband and ``anchor`` that of the camera's clear combination, so the
+    clear combination keeps the kernel itself.  A blocked pair (see
+    :func:`is_blocked_pair`: no band, leakage only) has no meaningful effective wavelength
+    and takes the camera's clear kernel.  A camera that states neither, and a scene that
+    sets no filter, take the camera's kernel unchanged.
+
+    Parameters:
+        instrument: The sim instrument name, an alias, or ``None``.
+        filter_name: The scene's ``detector.filter``, or None for no filter.
+
+    Returns:
+        The kernel; None for an instrument whose config states no ``psf.kernel``.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    kernel = resolve_psf_kernel(instrument)
+    if kernel is None or filter_name is None:
+        return kernel
+    psf = instrument_entry(instrument).psf
+    combination = canonical_filter(instrument, filter_name)
+    if psf.filter_kernels is not None and combination in psf.filter_kernels:
+        return psf.filter_kernels[combination]
+    filters = instrument_entry(instrument).filters
+    if psf.filter_law is None or filters is None or combination == filters.clear:
+        return kernel
+    if is_blocked_pair(instrument, combination):
+        return kernel
+    fraction = psf.filter_law.diffraction_fraction
+    ratio = (
+        solar_weighted_passband(instrument, combination).effective_wavelength_nm
+        / solar_weighted_passband(instrument, None).effective_wavelength_nm
+    )
+    scale = math.sqrt((1.0 - fraction) + fraction * ratio**2)
+    # The schema gives a camera with a width law a power-law wing.
+    assert isinstance(kernel.wing, PowerLawWing)
+    if kernel.wing.r_inner * scale >= kernel.wing.r_outer:
+        raise RuleError(
+            f'the filter law scales {combination} to an inner radius of '
+            f'{kernel.wing.r_inner * scale:.4g} px, which is not inside the fixed outer '
+            f'radius of {kernel.wing.r_outer} px',
+            at=('psf', 'filter_law'),
+            reads=(('psf', 'filter_law'), ('psf', 'kernel', 'wing', 'r_outer')),
+        )
+    return dataclasses.replace(
+        kernel,
+        sigma_v=kernel.sigma_v * scale,
+        sigma_u=kernel.sigma_u * scale,
+        wing=dataclasses.replace(kernel.wing, r_inner=kernel.wing.r_inner * scale),
     )

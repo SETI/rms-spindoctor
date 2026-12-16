@@ -364,6 +364,7 @@ class _StarDraw:
         rendered_sigma: The PSF core sigma in render pixels.
         psf_half: The hit-test half-window in render pixels.
         scatter_px: The scene's catalog-scatter sigma in render pixels.
+        smear_vu: The scene's star smear ``(v, u)`` over the exposure, in detector pixels.
     """
 
     grid: RenderGrid
@@ -376,6 +377,7 @@ class _StarDraw:
     rendered_sigma: float
     psf_half: int
     scatter_px: float
+    smear_vu: tuple[float, float]
 
 
 def _catalog_error(
@@ -439,7 +441,7 @@ def _render_one_star(
     star_v, star_u = grid.to_render_point(star.v, star.u)
     err_v, err_u = _catalog_error(star_params, draw, scatter_rng)
     star_offset_v, star_offset_u = placement.place(star_v, star_u, err_v=err_v, err_u=err_u)
-    move_v, move_u = placement.turn(*grid.to_render_point(star.move_v, star.move_u))
+    move_v, move_u = placement.turn(*grid.to_render_point(*draw.smear_vu))
     grid_shift = grid.to_render_centric(0.0)
 
     # A variable star renders at a brightness delta_mag off its catalog vmag
@@ -531,6 +533,7 @@ def _render_stars_cached(
     catalog_scatter_px: float,
     catalog_scatter_seed: int,
     margin: int,
+    smear_vu: tuple[float, float],
 ) -> tuple[Any, ...]:
     """Internal cached function to compute star deposition.
 
@@ -561,6 +564,7 @@ def _render_stars_cached(
         # sub-pixel window and leave the editor without a whole-pixel hit target.
         psf_half=max(grid.to_render_count(1), int(np.round(3.0 * rendered_sigma))),
         scatter_px=grid.to_render(catalog_scatter_px),
+        smear_vu=smear_vu,
     )
     # A scene-level catalog-scatter sigma draws a per-star position error from a
     # seeded stream (byte-stable across processes), added to any explicit
@@ -595,6 +599,7 @@ def render_stars(
     catalog_scatter_px: float = 0.0,
     catalog_scatter_seed: int = 0,
     margin: int = 0,
+    smear_vu: tuple[float, float] = (0.0, 0.0),
 ) -> tuple[NDArrayFloatType, list[MutableStar], list[dict[str, Any]]]:
     """Deposit catalog stars into the point-source plane. Returns (plane, list, info).
 
@@ -639,6 +644,9 @@ def render_stars(
             star there deposits its light into the plane like one in the frame.  The
             star positions, the roll pivot, and the returned records belong to the
             frame.
+        smear_vu: How far the camera's attitude carries every star across the frame over
+            the exposure, ``(v, u)`` in detector pixels.  Each star renders as a streak
+            of that length.
     """
     if not stars_params:
         # Adding an all-zero deposit would leave the plane as it is, but would write
@@ -657,6 +665,7 @@ def render_stars(
         catalog_scatter_px=catalog_scatter_px,
         catalog_scatter_seed=catalog_scatter_seed,
         margin=margin,
+        smear_vu=smear_vu,
     )
     # Point deposits are added (never clipped) on the render grid; the optics
     # PSF spreads them and the detector conversion clips after the downsample.

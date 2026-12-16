@@ -1,0 +1,11 @@
+sweep_name: jitter_star_steps
+# Pointing-jitter axis, discrete form: two pointing positions with equal dwell, the
+# commanded one and one displaced along u by the swept distance.  The navigator
+# predicts the commanded pointing, so the stars are drawn smeared and centered
+# half the distance away.  At 0 both positions coincide and the kernel is the
+# navigator's own Gaussian -- the self-consistency floor.  Pinned to
+# StarFieldFromCatalogNav.
+base_scene: model_mismatch/jitter_star_field.yaml
+parameters: [optics.psf.jitter.steps.1.du_px]
+values: [0.0, 0.5, 1.0, 2.0, 4.0]
+technique: StarFieldFromCatalogNav

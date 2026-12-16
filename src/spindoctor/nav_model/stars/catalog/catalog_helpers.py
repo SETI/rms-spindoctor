@@ -1,18 +1,14 @@
-"""Shared star-catalog helpers: bins, margins, UCAC4 photometry, getters, aberration."""
+"""Shared star-catalog helpers: bins, margins, UCAC4 photometry, aberration."""
 
 from __future__ import annotations
 
-import functools
 from typing import TYPE_CHECKING, cast
 
 import polymath
 from oops import Event
 from starcat import (
-    SpiceStarCatalog,
     Star,
     UCAC4Star,
-    UCAC4StarCatalog,
-    YBSCStarCatalog,
 )
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
@@ -142,7 +138,7 @@ def catalog_query_margin(catalog_name: str, color_term: float) -> float:
     """Return how far a catalog query reaches past the ends of the camera magnitudes it serves.
 
     Parameters:
-        catalog_name: One of ``'ucac4'``, ``'tycho2'``, ``'ybsc'``.
+        catalog_name: One of ``'ucac4'``, ``'tycho2'``, ``'ybsc'``, ``'sim'``.
         color_term: The camera's color term.
 
     Returns:
@@ -265,24 +261,6 @@ def set_ucac4_johnson_photometry(star: MutableStar, record: UCAC4Star) -> None:
     star.johnson_mag_b = v + b_minus_v
     star.spectral_class = Star.sclass_from_bv(star.johnson_mag_b, v)
     star.temperature = Star.temperature_from_sclass(star.spectral_class)
-
-
-@functools.lru_cache(maxsize=1)
-def get_ucac4_catalog() -> UCAC4StarCatalog:
-    """Return the UCAC4 catalog, lazily constructing on first call."""
-    return UCAC4StarCatalog()
-
-
-@functools.lru_cache(maxsize=1)
-def get_tycho2_catalog() -> SpiceStarCatalog:
-    """Return the Tycho-2 catalog, lazily constructing on first call."""
-    return SpiceStarCatalog('tycho2')
-
-
-@functools.lru_cache(maxsize=1)
-def get_ybsc_catalog() -> YBSCStarCatalog:
-    """Return the YBSC catalog, lazily constructing on first call."""
-    return YBSCStarCatalog()
 
 
 def aberrate_star(obs: ObsSnapshotInst, star: MutableStar) -> None:

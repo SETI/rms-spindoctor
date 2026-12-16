@@ -61,8 +61,9 @@ nhlorri:
   star_flux:
     e_per_s_vmag0: 7.0e+8
 
-  # Plate scale from the published value, ~5 urad/px (1x1).
-  sky_pixel_scale_arcsec: 1.023
+  # Plate scale from the New Horizons LORRI instrument kernel: IFOV 4.963571 urad/px (1x1),
+  # 1.0238 arcsec.
+  sky_pixel_scale_arcsec: 1.0238
 
   detector:
     detector_model: ccd

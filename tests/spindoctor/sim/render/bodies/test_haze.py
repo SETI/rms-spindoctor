@@ -30,7 +30,7 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
 from spindoctor.schema import parse
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen, atmosphere_spec_from_block
@@ -53,7 +53,7 @@ from spindoctor.sim.scene.truth_atmosphere import (
     SECTOR_REFERENCE_HALF_ANGLE_DEG,
     BodyAtmosphere,
 )
-from spindoctor.sim.scene.validate import parse_body, validate_sim_params
+from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 220
@@ -90,7 +90,7 @@ def _render_body(
     Parameters:
         atmosphere: The body's ``atmosphere`` block.
         phase_deg: Phase angle in degrees.
-        illumination_deg: The body's ``illumination_angle`` in degrees.
+        illumination_deg: The light's ``illumination_angle`` in degrees.
         rotation_z_deg: The body's in-plane roll, ``rotation_z``, in degrees.
         semi_a: The first semi-axis in pixels, the one the hemispheres split
             along.
@@ -108,15 +108,13 @@ def _render_body(
         'semi_a_px': semi_a,
         'semi_b_px': semi_b,
         'semi_c_px': semi_a,
-        'illumination_angle': illumination_deg,
         'rotation_z': rotation_z_deg,
-        'phase_angle': phase_deg,
         'anti_aliasing': 1.0,
         'atmosphere': atmosphere,
     }
     _mask, body_info = render_single_body(
         img,
-        parse_body(body_params),
+        lit_body(body_params, illumination_angle=illumination_deg, phase_angle=phase_deg),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
@@ -139,7 +137,7 @@ def _render(
     Parameters:
         atmosphere: The body's ``atmosphere`` block.
         phase_deg: Phase angle in degrees.
-        illumination_deg: The body's ``illumination_angle`` in degrees.
+        illumination_deg: The light's ``illumination_angle`` in degrees.
         rotation_z_deg: The body's in-plane roll, ``rotation_z``, in degrees.
         semi_a: The first semi-axis in pixels, the one the hemispheres split
             along.

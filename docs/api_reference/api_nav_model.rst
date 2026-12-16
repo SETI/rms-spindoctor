@@ -160,11 +160,6 @@ spindoctor.nav_model.simulated
    :undoc-members:
    :show-inheritance:
 
-.. automodule:: spindoctor.nav_model.simulated.stars
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 .. automodule:: spindoctor.nav_model.simulated.predicted_body
    :members:
    :undoc-members:

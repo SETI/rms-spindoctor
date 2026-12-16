@@ -30,10 +30,9 @@ def _disc_scene(*, offset_v: float = 0.0, offset_u: float = 0.0) -> dict[str, An
                 'semi_a_px': 43.0,
                 'semi_b_px': 43.0,
                 'semi_c_px': 43.0,
-                'illumination_angle': 18.0,
-                'phase_angle': 30.0,
             }
         ],
+        'sun': {'illumination_angle': 18.0, 'phase_angle': 30.0},
     }
 
 

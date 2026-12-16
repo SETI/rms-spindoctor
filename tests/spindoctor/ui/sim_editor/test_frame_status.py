@@ -60,10 +60,9 @@ def _body_scene(
                 center_u,
                 semi_px,
                 name='RHEA',
-                illumination_angle=light[0],
-                phase_angle=light[1],
             )
         ],
+        sun={'illumination_angle': light[0], 'phase_angle': light[1]},
     )
 
 
@@ -89,9 +88,8 @@ def _disc_scene(instrument: str) -> dict[str, Any]:
         instrument=instrument,
         size=128,
         seed=42,
-        bodies=[
-            disc_body(64.0, 64.0, 43.0, name='RHEA', illumination_angle=18.0, phase_angle=30.0)
-        ],
+        bodies=[disc_body(64.0, 64.0, 43.0, name='RHEA')],
+        sun={'illumination_angle': 18.0, 'phase_angle': 30.0},
     )
 
 

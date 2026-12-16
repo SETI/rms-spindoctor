@@ -18,49 +18,54 @@ exposure_sec: 5.81
 # Titan scenes live alongside this one under their own base scene.
 #
 # The body takes Titan's published haze by name, the 90 px radius standing for
-# Titan's 2575 km (28.6 km/px): see titan_haze.  It hides the surface, and the
+# Titan's 2575 km, which a range of 4.77 million km makes 28.6 km/px at the camera's
+# 6 urad per pixel: see titan_haze.  It hides the surface, and the
 # haze disc reaches about 9 px past the solid limb the navigator predicts.  The
 # disc correlation and the limb fit both read that haze edge as the limb: the disc
-# correlation lands 7.11 to 7.12 px off toward the sun, and the limb fit 8.47 px
-# off on the committed draw.  The blob centroid lands 0.19 to 0.20 px off and is
-# dropped as a fallback.  Over the 24 distinct draws (the committed seed, random_seed 101 to 1515, and
-# noise_seed 2101 to 2808; with no random content but the detector noise, the noise
-# seeds do not repeat the random seeds) the frame is a medium-tier success on 20 and
-# conflicted on random_seed 202 and 505 and noise_seed 2202 and 2505.  On the 20 the fused answer lands 7.02 to 7.43 px off, 3.8
-# to 4.9 sigma: a haze-blind navigator is
-# confidently wrong under an unmodeled thick haze (#1190).  The status and tier
-# asserted below hold that hazard in view; they do not endorse it.
-# Known error: over the 20 successful draws the fused error runs 7.020 to 7.432 px
-# (spread 0.412 px); each end of the band sits a margin of 0.0825 px outside.  The
-# committed draw's error is 7.115 px.
+# correlation lands 7.09 to 7.11 px off toward the sun, and the limb fit 7.94 to 8.13 px
+# off (7.96 px on the committed draw).  The blob centroid lands 0.77 px off and is
+# dropped as a fallback.  Over the 24 distinct draws (the committed seed, random_seed 101
+# to 1515, and noise_seed 2101 to 2808; the detector noise is the only random content, so
+# the noise seeds do not repeat the random seeds) the frame is a success on every draw, at
+# medium tier on 20 and at low tier (confidence 0.713) on the committed draw and
+# random_seed 909, 1111, and 1313.  The fused answer lands 6.93 to 7.44 px off, 3.4 to 5.0
+# sigma: a haze-blind navigator is confidently wrong under an unmodeled thick haze
+# (#1190).  The status and tier asserted below hold that hazard in view; they do not
+# endorse it.
+# Known error: over the 24 successful draws the fused error runs 6.931 to 7.442 px
+# (spread 0.511 px); each end of the band sits a margin of 0.1022 px outside.  The
+# committed draw's error is 7.107 px.
 bodies:
   - name: HAZEMOON
     shape_model: ellipsoid
     center_v: 130.0
     center_u: 130.0
+    range_km: 4768500.0
     semi_a_px: 90.0
     semi_b_px: 90.0
     semi_c_px: 90.0
-    illumination_angle: 90.0
-    phase_angle: 40.0
     atmosphere:
       haze_model: titan
+sun:
+  illumination_angle: 90.0
+  phase_angle: 40.0
 noise:
   poisson: true
   read_noise_dn: 0.4
 offset_v: -0.74
 offset_u: 1.19
 offset_rotation_deg: 0.0
-# The frame is a known 7.0 to 7.4 px wrong answer.  The haze's solar-symmetry fit sits
-# on the conflict threshold: 20 of 24 draws are a medium success and 4 conflicted, with
-# the same error.  The scene is marked as sitting on that threshold, and a success must
-# stay within the top of the old known-error band, 7.226 + 0.289 px (#1418).
+# The frame is a known 6.9 to 7.4 px wrong answer.  The haze's solar-symmetry fit sits
+# near the conflict threshold: 20 of 24 draws are a medium success and 4 a low-tier
+# success, with the same error.  The scene is marked as sitting near that threshold, and
+# a success must stay within the top of the old known-error band, 7.226 + 0.289 px
+# (#1418).
 expected:
   max_success_error_px: 7.52
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 0.193, largest: 0.198, margin: 0.05, low: 0.142, high: 0.248}
+      known_error: {smallest: 0.769, largest: 0.774, margin: 0.05, low: 0.718, high: 0.825}
     # atmosphere.  A haze-blind navigator reads the edge of an unmodeled thick haze as
-    # the limb and lands 7.02 to 7.43 px off, 3.8 to 4.9 sigmas (#1190).
+    # the limb and lands 6.93 to 7.44 px off, 3.4 to 5.0 sigmas (#1190).
     fused:
-      sigma_band: {smallest: 3.844, largest: 4.925, margin: 0.2162, low: 3.627, high: 5.142}
+      sigma_band: {smallest: 3.440, largest: 4.963, margin: 0.3046, low: 3.135, high: 5.268}

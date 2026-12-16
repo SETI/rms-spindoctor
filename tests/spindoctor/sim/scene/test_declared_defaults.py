@@ -54,6 +54,7 @@ _BASE = frame_scene(
     offset_u=-0.7,
     offset_rotation_deg=3.0,
     star_catalog_scatter_px=0.4,
+    star_smear=[1.5, -0.8],
     oversample=1,
     bodies=[disc_body(30.0, 18.0, 6.0, range_km=1.0e6)],
     stars=[
@@ -61,10 +62,7 @@ _BASE = frame_scene(
             10.0,
             38.0,
             7.0,
-            catalog_name='TYCHO',
             spectral_class='K5',
-            move_v=1.5,
-            move_u=-0.8,
             navigable=False,
             catalog_error_v=0.4,
             catalog_error_u=-0.3,
@@ -76,7 +74,13 @@ _BASE = frame_scene(
     ring_system=ring_system_block(24.0, 24.0, [_RINGLET], range_km=2.0e6),
     spk_error={'dv_px': 0.8, 'du_px': -0.6, 'reference_range_km': 1.0e6},
     optics={
-        'psf': {'sigma_v': 1.0, 'w': 0.2, 'r0': 2.5, 'n': 2.5},
+        'psf': {
+            'sigma_v': 1.0,
+            'w': 0.2,
+            'r0': 2.5,
+            'n': 2.5,
+            'jitter': {'sigma_px': 1.5, 'angle_deg': 30.0},
+        },
         'smear': [{'dv_px': 1.5, 'du_px': 0.7, 'object_class': 'stars'}],
         'distortion': {'k1': 0.02, 'k2': 0.01, 'nonradial_rms_px': 0.3},
         'ghosts': [{'dv_px': 4.0, 'du_px': 3.0, 'amplitude': 0.1, 'defocus_sigma': 1.5}],
@@ -106,6 +110,7 @@ _MARK = {'lat_deg': 10.0, 'lon_deg': 80.0, 'radius_deg': 15.0, 'albedo_factor': 
 _BODY_BASE = frame_scene(
     size=64,
     oversample=1,
+    sun={'illumination_angle': 30.0, 'phase_angle': 40.0},
     bodies=[
         {
             'name': 'B',
@@ -116,8 +121,6 @@ _BODY_BASE = frame_scene(
             'semi_c_px': 14.0,
             'rotation_z': 20.0,
             'sub_observer_lat_deg': 15.0,
-            'illumination_angle': 30.0,
-            'phase_angle': 40.0,
             'crater_fill': 0.5,
             'crater_min_radius': 0.08,
             'crater_max_radius': 0.2,
@@ -211,6 +214,31 @@ _RING_BASE = frame_scene(
                     'delta_a_px': 0.5,
                     'delta_ae_px': 0.3,
                     'delta_long_peri_deg': 10.0,
+                    'extra_modes': [
+                        {'m': 7, 'amp_px': 0.7, 'peri_deg': 25.0, 'pattern_speed_deg_per_day': 12.0}
+                    ],
+                },
+                'shape_error': {'delta_tau': 0.2},
+                'structure': {
+                    'lon_start_deg': 20.0,
+                    'lon_end_deg': 250.0,
+                    'lon_taper_deg': 10.0,
+                    'clumps': [{'lam_deg': 100.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
+                    'kinks': [{'lam_deg': 150.0, 'fwhm_deg': 30.0, 'amp_px': 0.4}],
+                    'azimuthal': {
+                        'modulation': {
+                            'amplitude': 0.3,
+                            'm': 2,
+                            'brightness_peak_longitude_deg': 40.0,
+                        },
+                        'spokes': {
+                            'count': 2,
+                            'r_inner_px': 6.0,
+                            'r_outer_px': 12.0,
+                            'contrast': 0.4,
+                            'width_deg': 10.0,
+                        },
+                    },
                 },
             },
             {'name': 'E', 'kind': 'edge', 'tau': 0.2, 'side': 'out', 'orbit': {'a_px': 24.0}},
@@ -231,11 +259,17 @@ _RING_BASE = frame_scene(
                 'density_wave_damping_px': 4.0,
                 'orbit': {'a_px': 5.0},
             },
+            {
+                'name': 'H',
+                'kind': 'envelope',
+                'tau': 0.1,
+                'fwhm_px': 6.0,
+                'orbit': {'a_px': 9.0},
+            },
         ],
         opening_deg_obs=40.0,
         node_deg=20.0,
         range_km=1.0e6,
-        km_per_pixel=1000.0,
         azimuthal={
             'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 40.0},
         },
@@ -243,7 +277,7 @@ _RING_BASE = frame_scene(
     ),
 )
 
-# A mesh body, which the mesh keys need: the body base's geometry and lighting, drawn
+# A mesh body, which the mesh keys need: the body base's geometry, drawn
 # from a mesh.
 _MESH_BODY = {
     'name': 'B',
@@ -252,8 +286,6 @@ _MESH_BODY = {
     'semi_a_px': 20.0,
     'semi_b_px': 16.0,
     'semi_c_px': 14.0,
-    'illumination_angle': 30.0,
-    'phase_angle': 40.0,
     'shape_model': 'polyhedral_mesh',
 }
 # The mesh body with every mesh key set to a value other than its default.
@@ -268,6 +300,14 @@ _FULL_MESH_BODY = _MESH_BODY | {
     'pose_scatter': {'sigma_deg': 2.0},
 }
 
+# A discrete jitter track of two positions, every key set to a value other than its default.
+_JITTER_STEPS = {
+    'steps': [
+        {'dv_px': 1.0, 'du_px': 2.0, 'dwell': 3.0},
+        {'dv_px': -1.0, 'du_px': 0.5, 'dwell': 1.0},
+    ]
+}
+
 # The keys a key needs set before the render reads it, where the base cannot set them
 # for every key at once.  The contour step is read only by the contour quantization, and
 # the ramp direction only by the linear stray-light model.
@@ -277,6 +317,12 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
         ('detector', 'contour_step'): 5,
     },
     ('optics', 'stray_light', 'direction_deg'): {('optics', 'stray_light', 'model'): 'linear'},
+    # A discrete jitter track excludes a Gaussian one, and its dwell weights matter only
+    # beside a second position.
+    **{
+        ('optics', 'psf', 'jitter', 'steps', 0, key): {('optics', 'psf', 'jitter'): _JITTER_STEPS}
+        for key in ('dv_px', 'du_px', 'dwell')
+    },
     # A mesh body writing the default shape keeps every key an ellipsoid accepts.
     ('bodies', 0, 'shape_model'): {('bodies', 0): _MESH_BODY},
     **{
@@ -291,9 +337,10 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
         )
     },
     ('bodies', 0, 'pose_scatter', 'sigma_deg'): {('bodies', 0): _FULL_MESH_BODY},
-    # The base system draws in perspective, so writing the default projection changes it.
-    ('ring_system', 'geometry', 'projection'): {
-        ('ring_system', 'geometry', 'projection'): 'perspective'
+    # The thickness shows only in a ring plane seen edge-on.
+    ('ring_system', 'thickness_km'): {
+        ('ring_system', 'geometry', 'opening_deg_obs'): 0.0,
+        ('ring_system', 'thickness_km'): 6.0,
     },
 }
 
@@ -398,6 +445,36 @@ def _with_outer_orbit(scene: dict[str, Any], position: int) -> dict[str, Any]:
     return _with(scene, ('ring_system', 'features', position), band)
 
 
+def _with_hidden_edge_wave(scene: dict[str, Any]) -> dict[str, Any]:
+    """A copy of a scene whose ringlet draws a planted edge wave in place of its catalog wave."""
+    features = copy.deepcopy(scene['ring_system']['features'])
+    del features[0]['orbit']['edge_wave']
+    features[0]['orbit_error']['edge_wave'] = {
+        'amp_px': 0.9,
+        'wavelength_px': 5.0,
+        'edge_wave_damping_deg': 50.0,
+        'lam0_deg': 40.0,
+    }
+    return _with(scene, ('ring_system', 'features'), features)
+
+
+def _with_profile_errors(scene: dict[str, Any]) -> dict[str, Any]:
+    """A copy of a scene whose first feature is a tabulated envelope with profile errors."""
+    envelope = {
+        'name': 'T',
+        'kind': 'envelope',
+        'tau': 0.5,
+        'orbit': {'a_px': 9.0},
+        'profile': [
+            {'offset_px': -3.0, 'level': 0.0},
+            {'offset_px': 0.0, 'level': 1.0},
+            {'offset_px': 3.0, 'level': 0.0},
+        ],
+        'shape_error': {'profile_errors': [{'delta_offset_px': 0.4, 'delta_level': 0.3}, {}, {}]},
+    }
+    return _with(scene, ('ring_system', 'features', 0), envelope)
+
+
 def _base_for(path: Path) -> dict[str, Any]:
     """The base scene with the keys the key at ``path`` needs to be read."""
     bases = {
@@ -411,6 +488,10 @@ def _base_for(path: Path) -> dict[str, Any]:
         scene = _with(scene, needed, value)
     if path[:2] == ('ring_system', 'features') and path[3:4] == ('outer_orbit',):
         scene = _with_outer_orbit(scene, int(path[2]))
+    if path[3:5] == ('orbit_error', 'edge_wave'):
+        scene = _with_hidden_edge_wave(scene)
+    if path[3:5] == ('shape_error', 'profile_errors'):
+        scene = _with_profile_errors(scene)
     return scene
 
 
@@ -474,10 +555,10 @@ def test_a_left_out_semi_axis_c_renders_as_the_smaller_of_a_and_b() -> None:
     _left_out_matches(_BODY_BASE, path, 16.0, other=10.0)
 
 
-def test_a_left_out_psf_window_renders_as_eleven_by_eleven() -> None:
-    """A star without a PSF window gets the 11 by 11 window."""
-    path: Path = ('stars', 0, 'psf_size')
-    _left_out_matches(_with(_BASE, path, [13, 13]), path, [11, 11], other=[15, 15])
+def test_a_left_out_star_smear_renders_as_no_smear() -> None:
+    """A scene without a star smear draws its stars as points."""
+    path: Path = ('star_smear',)
+    _left_out_matches(_BASE, path, [0.0, 0.0], other=[3.0, 0.0])
 
 
 def test_a_left_out_mesh_pose_renders_as_no_turn() -> None:

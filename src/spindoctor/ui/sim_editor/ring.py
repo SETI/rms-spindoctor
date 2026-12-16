@@ -8,7 +8,8 @@ split over sub-panels:
 - Feature: the kind, the name, the optical depth, the navigability, the photometry, and
   the radial shape keys of every kind.
 - Orbit: the catalog orbit, with its normal modes and its edge wave.
-- Errors: the error planted in the orbit, and the uncertainty declared for it.
+- Errors: the errors planted in the orbit and in the radial shape, and the uncertainty
+  declared for the orbit.
 
 A radial shape key that the feature's kind does not take is grayed out, with the kinds
 that take it in its tooltip.  A key set by the feature stays set when its kind changes,
@@ -43,16 +44,14 @@ from spindoctor.sim.scene.fields import (
     default_body_name,
     default_ring_feature_name,
 )
+from spindoctor.sim.scene.idealized import ring_km_per_pixel
 from spindoctor.sim.scene.idealized_ring import RING_KIND_SHAPE_KEYS, RING_SHAPE_KEYS
+from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_ring import RingFeature, RingFeatureEntry, RingSystem
 from spindoctor.sim.scene.validate import parse_scene
-from spindoctor.ui.sim_editor.scene_panel import (
-    BlockControls,
-    BlockPanel,
-    FieldRow,
-    limit_row,
-    scrolled,
-)
+from spindoctor.ui.sim_editor.block_controls import BlockControls
+from spindoctor.ui.sim_editor.field_row import FieldRow, refusal_reasons
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, limit_row, scrolled
 
 __all__ = [
     'RING_FEATURE_SUB_PANELS',
@@ -62,14 +61,19 @@ __all__ = [
     'ring_feature_unavailable',
     'ring_planet_choices',
     'ring_system_effective_values',
+    'ring_system_range_info',
     'scene_ring_features',
 ]
 
 #: Each sub-panel's title and the feature keys whose controls it holds.
 RING_FEATURE_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ('Feature', ('kind', 'name', 'tau', 'navigable', 'albedo', 'phase_g', *RING_SHAPE_KEYS)),
+    (
+        'Feature',
+        ('kind', 'name', 'tau', 'navigable', 'albedo', 'phase_g', 'thickness_km', *RING_SHAPE_KEYS),
+    ),
     ('Orbit', ('orbit',)),
-    ('Errors', ('orbit_error', 'declared_orbit_sigma')),
+    ('Errors', ('orbit_error', 'shape_error', 'declared_orbit_sigma')),
+    ('Structure', ('structure',)),
 )
 
 # The keys of every feature, whatever its kind.
@@ -215,6 +219,40 @@ def ring_system_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     return {'geometry': {'center_v': scene['size_v'] / 2.0, 'center_u': scene['size_u'] / 2.0}}
 
 
+def ring_system_range_info(scene: Mapping[str, Any]) -> str:
+    """The size that the ring system's range gives, in words, for the label beside its range.
+
+    The text gives the km that one ring-plane pixel spans.  When the system has features, it
+    also gives the radius of the outermost one in pixels and in km: a feature given in km
+    is converted to pixels, and one given in pixels to km.  The outermost feature is the
+    one with the largest semimajor axis, counting a band's outer orbit.
+
+    Parameters:
+        scene: A scene mapping.
+
+    Returns:
+        The text; empty when validation refuses the scene or the scene lacks a ring system.
+    """
+    try:
+        typed = parse_scene(scene)
+    except SimSceneValidationError:
+        return ''
+    system = typed.ring_system
+    if system is None:
+        return ''
+    km_per_pixel = ring_km_per_pixel(typed, scene_readout(typed))
+    text = f'{km_per_pixel:.4g} km per pixel'
+    radii_km: list[float] = []
+    for feature in system.features or ():
+        for orbit in (feature.orbit, getattr(feature, 'outer_orbit', None)):
+            if orbit is not None:
+                radii_km.append(orbit.a if orbit.unit == 'km' else orbit.a * km_per_pixel)
+    if radii_km:
+        outer_km = max(radii_km)
+        text += f'; outermost feature at {outer_km / km_per_pixel:.5g} px ({outer_km:.5g} km)'
+    return text
+
+
 def _step(row: FieldRow) -> float:
     """The step of a number row, which a strict bound keeps between two values."""
     return float(typing.cast(Any, row.editor).singleStep())
@@ -287,7 +325,7 @@ class RingFeaturePanel:
 
     def _add_group(self, layout: QVBoxLayout, block: type, keys: tuple[str, ...]) -> None:
         """Add the generated controls of ``keys`` of a typed block to a page."""
-        controls = BlockControls(block, keys=keys)
+        controls = BlockControls(block, keys=keys, prefix=f'ring_system.features[{self.index}].')
         controls.edited.connect(self._on_edited)
         self.groups.append((keys, controls))
         layout.addWidget(controls)
@@ -357,12 +395,22 @@ class RingFeaturePanel:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
+        if error is not None:
+            for _, controls in self.groups:
+                controls.show_refused()
+        prefix = f'ring_system.features[{self.index}]'
+        reasons = refusal_reasons(error, prefix=prefix)
+        for _, controls in self.groups:
+            controls.mark_refused(reasons)
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""
         values = ring_feature_effective_values(self._scene(), self.index)
         if values:
             self._show_values(values)
+        else:
+            for _, controls in self.groups:
+                controls.show_refused()
 
     def _show_unused(self) -> None:
         """Gray out each shape key that the feature's kind does not take, and bound the
@@ -461,11 +509,19 @@ class RingSystemPanel(BlockPanel):
             choices={'planet': ring_planet_choices},
         )
         self.controls.edited.connect(self._tie_spokes)
+        #: The size that the system's range gives, shown beside the range's row.
+        self.range_info = QLabel()
+        self.range_info.setToolTip('The size that the range gives at the plate scale of the frame.')
+        range_layout = self.controls.rows['range_km'].layout()
+        assert range_layout is not None
+        range_layout.addWidget(self.range_info)
 
     def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
         """A row or group for every key of the ring system but its features, with the
         planet offered from the scene's bodies."""
-        return BlockControls(block, keys=_SYSTEM_KEYS, choice_keys=self._choices.keys())
+        return BlockControls(
+            block, keys=_SYSTEM_KEYS, choice_keys=self._choices.keys(), prefix='ring_system.'
+        )
 
     def _concerns(self, path: str) -> bool:
         """Whether a refused key path lies in the ring system outside its features."""
@@ -490,6 +546,17 @@ class RingSystemPanel(BlockPanel):
         self._offer_choices(scene)
         self.controls.show_unset(ring_system_effective_values(scene))
         self._tie_spokes()
+        self.range_info.setText(ring_system_range_info(scene))
+
+    def show_effective(self, scene: Mapping[str, Any]) -> None:
+        """Show the renderer's value of each unset key, and the size that the range gives."""
+        super().show_effective(scene)
+        self.range_info.setText(ring_system_range_info(scene))
+
+    def show_refused(self) -> None:
+        """Show each unset row as a refused scene leaves it, and clear the range's size."""
+        super().show_refused()
+        self.range_info.setText('')
 
     def save(self, scene: dict[str, Any]) -> None:
         """Write the ring system's keys into the scene, keeping its features."""

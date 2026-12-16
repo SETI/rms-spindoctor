@@ -134,8 +134,9 @@ def cassini_frame_settings(
         catalog the frame's combination (a warning gives the frame's image ID, and
         its matched scene renders at the nominal scale); the quantization is
         ``'sqrt_lut'`` for a frame downlinked through the 12-to-8-bit table, else
-        None; the clipped pixels are those :func:`cassini_clipped_pixels` gives; and
-        the silhouette radii are :data:`IAU_MOON_RADII_KM`.
+        None; the compression is lossy when the label says so; the clipped pixels are
+        those :func:`cassini_clipped_pixels` gives; and the silhouette radii are
+        :data:`IAU_MOON_RADII_KM`.
     """
     filter_name: str | None = f'{obs.filter1}+{obs.filter2}'
     if canonical_filter(instrument, str(filter_name)) not in cataloged_filters(instrument):
@@ -154,6 +155,7 @@ def cassini_frame_settings(
         gain_state=int(obs.gain_mode),
         quantization=quantization,
         clipped=cassini_clipped_pixels(image_path, conversion),
+        lossy_compression=obs.dict.get('INST_CMPRS_TYPE', None) == 'LOSSY',
         silhouette_radii_km=IAU_MOON_RADII_KM,
     )
 

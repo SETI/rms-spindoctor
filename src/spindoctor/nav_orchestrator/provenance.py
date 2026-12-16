@@ -19,7 +19,7 @@ import functools
 import hashlib
 import os
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
@@ -265,27 +265,30 @@ def _resolve_config_hash(config: Config) -> str | None:
         return None
 
 
-def _resolve_star_catalogs(config: Config) -> Mapping[str, str]:
-    """Return ``{catalog name: path or URL}`` for the configured catalogs.
+def _resolve_star_catalogs(names: Iterable[str]) -> Mapping[str, str]:
+    """Return ``{catalog name: path or URL}`` for the catalogs a frame queried.
 
-    Walks ``config.sky.stars.catalogs`` and records, per catalog, the same
+    Walks the catalog names and records, per catalog, the same
     resolution root the catalog constructors use: ``UCAC4_PATH`` for
     UCAC4, ``YBSC_PATH`` for YBSC, and ``SPICE_PATH/Stars`` (falling back
     to ``OOPS_RESOURCES/SPICE/Stars``) for the SPICE-kernel-backed
     Tycho-2 catalog.  An unresolvable path is recorded as ``''`` -- the
-    catalog name still appears so the metadata shows what was configured.
+    catalog name still appears so the metadata shows what was queried.  The catalog of
+    a simulated scene's stars (``sim``) has no path and is recorded as ``''``.
     Only names and paths/URLs are recorded; the catalog data carries no
     version identifier to report.
 
     Parameters:
-        config: Project ``Config`` supplying ``sky.stars.catalogs``.
+        names: The names of the catalogs the frame queried.
 
     Returns:
         Read-only mapping sorted by catalog name.
     """
     resolved: dict[str, str] = {}
-    for name in config.sky.stars.catalogs:
-        if name == 'ucac4':
+    for name in names:
+        if name == 'sim':
+            resolved[name] = ''
+        elif name == 'ucac4':
             resolved[name] = os.environ.get('UCAC4_PATH', '')
         elif name == 'ybsc':
             resolved[name] = os.environ.get('YBSC_PATH', '')
@@ -302,13 +305,17 @@ def _resolve_star_catalogs(config: Config) -> Mapping[str, str]:
 
 
 @logged_section('provenance', 'PROVENANCE')
-def collect_provenance_metadata(config: Config | None = None) -> ProvenanceMetadata:
+def collect_provenance_metadata(
+    config: Config | None = None, *, star_catalog_names: Iterable[str] | None = None
+) -> ProvenanceMetadata:
     """Gather process-wide provenance metadata at navigate time.
 
     Parameters:
         config: Project ``Config`` supplying the resolved-config hash, the
             applied override list, and the star-catalog configuration.
             Defaults to ``DEFAULT_CONFIG``.
+        star_catalog_names: The catalogs the frame queried, as its observation names
+            them.  Defaults to the catalogs ``config`` lists.
 
     Returns:
         A :class:`ProvenanceMetadata` instance populated with the current
@@ -316,11 +323,13 @@ def collect_provenance_metadata(config: Config | None = None) -> ProvenanceMetad
         resolved-config hash plus overrides, and star-catalog identifiers.
     """
     config = config or DEFAULT_CONFIG
+    if star_catalog_names is None:
+        star_catalog_names = config.sky.stars.catalogs
     return ProvenanceMetadata(
         git_sha=_resolve_git_sha(),
         spice_kernels=_resolve_spice_kernels(),
         static_data_hashes=_resolve_static_data_hashes(),
         config_hash=_resolve_config_hash(config),
         config_overrides=config.override_paths,
-        star_catalogs=_resolve_star_catalogs(config),
+        star_catalogs=_resolve_star_catalogs(star_catalog_names),
     )

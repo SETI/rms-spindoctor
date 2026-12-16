@@ -83,6 +83,7 @@ from util.sim_realism.sim_realism_support import (
     PHASE_BIN_EDGES_DEG,
     extract_feature_samples,
     prepare_frame_features,
+    twin_body_model,
 )
 
 from spindoctor.feature.geometry import LimbPolyline
@@ -736,9 +737,9 @@ def _render_twin(
         semi_a_px=radius,
         semi_b_px=radius,
         semi_c_px=radius,
-        illumination_angle=disc.illumination_deg,
         photometric_law=law,
     )
+    scene['sun']['illumination_angle'] = disc.illumination_deg
     if law == 'minnaert':
         body['minnaert_k'] = minnaert_k
     scene['stars'] = []
@@ -774,9 +775,11 @@ def _twin_limb_peak(
     offset, with the reason, when its limb is refused, and when its offset falls in
     another limb bin than the real one.
     """
-    image, features, model_metadata = prepare_frame_features(obs, only_models='body_sim:*')
+    image, features, model_metadata = prepare_frame_features(
+        obs, only_models=['body:*', 'body_sim:*']
+    )
     features = [f for f in features if isinstance(f.geometry, LimbPolyline)]
-    model = f'body_sim:{scene["bodies"][0]["name"]}'
+    model = twin_body_model(model_metadata, scene['bodies'][0]['name'])
     frame = extract_feature_samples(
         image,
         features,

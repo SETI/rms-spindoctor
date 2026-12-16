@@ -60,6 +60,8 @@ import random
 from collections.abc import Callable
 from typing import Any
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+
 # The body families draw every body truth axis the renderer carries for
 # the body's shape model: a regular-moon ellipsoid draws the photometric
 # law, opposition surge, limb-relief field, and albedo texture (and, in
@@ -90,9 +92,11 @@ FAMILIES = (
 # the smooth (zero-relief) limit -- so the rendered shape error, and hence
 # the recovered-offset error, physically tracks the
 # max_phase_irregularity_factor the confidence formula consumes.  Every
-# body also carries km_per_pixel = mean_radius_km / mean_radius_px (the mean
+# body also carries the range at which the mean radius in km spans mean_radius_px (the mean
 # of its three drawn semi-axes), without which the sim blob feature reports
 # a zero irregularity factor.
+_NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
+"""The angle one pixel of the Cassini narrow-angle camera spans, in radians."""
 _REGULAR_BODIES = ('MIMAS', 'ENCELADUS', 'TETHYS', 'DIONE', 'RHEA')
 _IRREGULAR_BODIES = ('HYPERION', 'PHOEBE', 'JANUS', 'EPIMETHEUS')
 
@@ -247,8 +251,6 @@ def _catalog_body(
     center_v: float,
     center_u: float,
     radius: float,
-    phase: float,
-    illumination: float,
     irregular_fraction: float,
     pose_error_deg: float = 0.0,
 ) -> dict[str, Any]:
@@ -256,9 +258,9 @@ def _catalog_body(
 
     Draws the identity from the config_140-backed catalog (regular vs irregular per
     ``irregular_fraction``).  Semi-axis a is ``radius``, so the body is ``2 * radius``
-    across.  ``km_per_pixel`` is the catalog mean radius over the drawn body's mean
-    radius in pixels, the arithmetic mean of its three semi-axes (the same mean the
-    catalog takes of its radii), so the drawn body's mean radius in km equals the
+    across.  The range is the one whose km per pixel is the catalog mean radius over the
+    drawn body's mean radius in pixels, the arithmetic mean of its three semi-axes (the same
+    mean the catalog takes of its radii), so the drawn body's mean radius in km equals the
     catalog value.  That gives the sim blob feature the physical scale the
     ``max_phase_irregularity_factor`` term needs (it reports 0.0 without it).
 
@@ -281,8 +283,6 @@ def _catalog_body(
         center_v: Body center row in image coordinates (px).
         center_u: Body center column in image coordinates (px).
         radius: Apparent body radius (px): semi-axis a, half the body's width.
-        phase: Phase angle (deg).
-        illumination: Image-plane illumination direction (deg).
         irregular_fraction: Probability of drawing an irregular-catalog body.
         pose_error_deg: Pose error applied to the navigator's predicted body (deg):
             added to the second Euler angle of a mesh, or to ``rotation_z`` of an
@@ -315,9 +315,7 @@ def _catalog_body(
         'semi_a_px': radius,
         'semi_b_px': radius * b_fraction,
         'semi_c_px': radius * c_fraction,
-        'illumination_angle': illumination,
-        'phase_angle': phase,
-        'km_per_pixel': mean_radius_km / mean_radius_px,
+        'range_km': mean_radius_km / mean_radius_px / _NAC_RAD_PER_PX,
     }
     if irregular:
         pose = [rng.uniform(0.0, 60.0), rng.uniform(0.0, 60.0), 0.0]
@@ -387,8 +385,6 @@ def gen_disc(rng: random.Random) -> dict[str, Any]:
         center_v=center_v,
         center_u=center_u,
         radius=radius,
-        phase=phase,
-        illumination=illumination,
         irregular_fraction=0.35,
     )
     if body['shape_model'] == 'ellipsoid' and rng.random() < _DISC_BANDED_FRAC:
@@ -436,6 +432,7 @@ def gen_disc(rng: random.Random) -> dict[str, Any]:
                 }
             ]
     params['bodies'] = [body]
+    params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
     return params
 
 
@@ -469,12 +466,11 @@ def gen_limb(rng: random.Random) -> dict[str, Any]:
         center_v=center_v,
         center_u=center_u,
         radius=radius,
-        phase=phase,
-        illumination=illumination,
         irregular_fraction=0.4,
         pose_error_deg=pose_error,
     )
     params['bodies'] = [body]
+    params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
     return params
 
 
@@ -499,11 +495,10 @@ def gen_terminator(rng: random.Random) -> dict[str, Any]:
         center_v=center_v,
         center_u=center_u,
         radius=radius,
-        phase=phase,
-        illumination=illumination,
         irregular_fraction=0.4,
     )
     params['bodies'] = [body]
+    params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
     return params
 
 
@@ -534,11 +529,10 @@ def gen_blob(rng: random.Random) -> dict[str, Any]:
         center_v=center_v,
         center_u=center_u,
         radius=radius,
-        phase=phase,
-        illumination=illumination,
         irregular_fraction=0.5,
     )
     params['bodies'] = [body]
+    params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
     return params
 
 
@@ -906,7 +900,6 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
             'semi_a_px': r_solid_px,
             'semi_b_px': r_solid_px,
             'semi_c_px': r_solid_px,
-            'illumination_angle': illumination_deg,
             # The structure keys split hemispheres on the body-frame first
             # axis; this roll puts that split line along the sun axis, which
             # is what makes ns_asymmetry_amplitude the affine control the
@@ -914,12 +907,14 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
             # renderer's 10 degree equatorial blend band, since a continuous
             # blend must match the two halves on the split line itself.
             'rotation_z': illumination_deg - 90.0,
-            'phase_angle': rng.uniform(_TITAN_MIN_PHASE_DEG, _TITAN_MAX_PHASE_DEG),
-            'km_per_pixel': _TITAN_RADIUS_KM / r_solid_px,
-            'range_km': 1.2e6,
+            'range_km': _TITAN_RADIUS_KM / r_solid_px / _NAC_RAD_PER_PX,
             'atmosphere': atmosphere,
         }
     ]
+    params['sun'] = {
+        'illumination_angle': illumination_deg,
+        'phase_angle': rng.uniform(_TITAN_MIN_PHASE_DEG, _TITAN_MAX_PHASE_DEG),
+    }
     if rng.random() < _TITAN_STARS_FRAC:
         stars = []
         for index in range(rng.randint(3, 12)):

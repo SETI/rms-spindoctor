@@ -18,7 +18,10 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
+from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
+
 from spindoctor.sim.scene.declare import scene_key
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_PX, Body
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -98,7 +101,7 @@ def test_setting_every_row_writes_every_key(model: Any) -> None:
     panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
     rows = panel.rows()
     for row in rows.values():
-        row.set_check.setChecked(True)
+        set_row(row)
     body = model.sim_params['bodies'][0]
     written = [path for path in rows if _value_at(body, path) is not None]
     assert written == list(rows)
@@ -137,7 +140,9 @@ def test_an_added_body_validates(model: Any) -> None:
         ('center_v', 50.0),
         ('center_u', 70.0),
         ('semi_c_px', 15.0),
-        ('range_km', 1.0),
+        # A body without a name or range sits where one pixel spans 10 km, which is
+        # 2062648.062 km at the generic frame's 1 arcsec per pixel.
+        ('range_km', 2062648.062),
         ('nav_override.semi_a_px', 20.0),
         ('navigable', True),
     ],
@@ -146,12 +151,6 @@ def test_an_unset_row_shows_the_renderers_value(model: Any, path: str, expected:
     """An unset row shows the value used by the renderer, or by the navigator."""
     panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
     assert panel.rows()[path]._shown_value() == expected
-
-
-def test_an_unset_scale_is_blank(model: Any) -> None:
-    """An unset km_per_pixel, whose renderer's value is unknown, shows a blank."""
-    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
-    assert panel.rows()['km_per_pixel'].editor.text() == ''
 
 
 def test_an_unset_roughness_shows_the_named_bodys(model: Any) -> None:
@@ -361,3 +360,61 @@ def test_every_body_number_at_either_end_validates(model: Any) -> None:
         panel._load_body(before)
         model.sim_params['bodies'][0] = before
     assert refused == []
+
+
+def test_a_refusal_blanks_an_unset_row(model: Any) -> None:
+    """A refusal shown for the body blanks a row whose renderer's value is unknown."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
+    assert panel.rows()['center_v']._shown_value() == 50.0
+    panel.show_refusal(SimSceneValidationError('scene: bodies[0].semi_a_px: refused'))
+    assert panel.rows()['center_v'].editor.text() == ''
+
+
+def test_a_transit_that_lacks_a_moon_and_a_shadow_is_marked(model: Any) -> None:
+    """Turning off the shadow of a transit marks its entry, with the reason in the tooltip."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
+    transits = panel.groups['Textures'].lists['transits']
+    transits.add_button.click()
+    transits.entry_controls[0].all_rows()['shadow.radius_px'].set_check.setChecked(False)
+    model.display.update_image()
+    group = transits._groups[0]
+    assert group.styleSheet() != ''
+    assert 'a transit needs a moon, a shadow, or both' in group.toolTip()
+
+
+def test_a_refusal_clears_the_range_info(model: Any) -> None:
+    """The size beside the range is cleared while the scene is refused."""
+    panel = _loaded(model, {'semi_a_px': 40.0, 'semi_b_px': 40.0, 'range_km': 1e6})
+    assert panel.range_info.text() != ''
+    panel.show_refusal(SimSceneValidationError('scene: bodies[0].range_km: refused'))
+    assert panel.range_info.text() == ''
+
+
+def test_a_named_bodys_range_shows_its_diameter_and_scale(model: Any) -> None:
+    """A body in the body-shape table shows its diameter in pixels at its range."""
+    # The generic frame spans 1 arcsec per pixel, so 1e6 km gives 4.848 km per pixel, and
+    # Mimas's mean table radius of 198.4 km gives a diameter of 81.83 pixels.
+    panel = _loaded(model, {'name': 'MIMAS', 'semi_a_px': 40.0, 'semi_b_px': 40.0, 'range_km': 1e6})
+    assert panel.range_info.text() == 'diameter 81.83 px, 4.848 km per pixel'
+
+
+def test_an_unnamed_bodys_range_shows_the_scale(model: Any) -> None:
+    """A body outside the table shows the km per pixel at its range."""
+    panel = _loaded(model, {'semi_a_px': 40.0, 'semi_b_px': 40.0, 'range_km': 1e6})
+    assert panel.range_info.text() == '4.848 km per pixel'
+
+
+def test_an_unset_range_of_a_named_body_shows_the_resolved_range(model: Any) -> None:
+    """The unset range shows the range at which the table's mean radius spans the mean semi-axis."""
+    panel = _loaded(model, {'name': 'MIMAS', 'semi_a_px': 40.0, 'semi_b_px': 40.0})
+    # The mean of 207.8, 196.7, and 190.6 km over 40 pixels at 1 arcsec per pixel.
+    mean_km = (207.8 + 196.7 + 190.6) / 3.0
+    assert panel.rows()['range_km']._shown_value() == pytest.approx(mean_km / 40 / 4.848137e-6)
+
+
+def test_the_range_info_follows_the_range(model: Any) -> None:
+    """Editing the range changes the km per pixel at the next redraw."""
+    panel = _loaded(model, {'semi_a_px': 40.0, 'semi_b_px': 40.0, 'range_km': 1e6})
+    _set(panel.rows()['range_km'], 2e6)
+    panel.show_effective(model.sim_params)
+    assert panel.range_info.text() == '9.696 km per pixel'

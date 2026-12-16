@@ -489,9 +489,13 @@ entries sit in ``src/spindoctor/sim/instruments/configs/vgiss.yaml``. Each entry
 every value itself and none takes a value from another, because each vidicon and telescope
 is unique. The optical values (the PSF, the residual distortion, the plate scale, the star
 zero point, and the vidicon detector values) are per camera. Apart from the Voyager 2
-cameras' star zero points and PSF kernels, they hold the same numbers in all four entries
-today, and a comment beside each says where the number comes from and that it is not yet
-measured for that camera. The values that do not describe a camera's optics (the data
+cameras' star zero points and PSF kernels, and the plate scale, they hold the same numbers
+in all four entries today, and a comment beside each says where the number comes from and
+that it is not yet measured for that camera. The plate scale is the GEOMED pixel's, the pixel field of view in the GEOMED labels of the
+PDS Voyager ISS volumes: 1.6186 arcsec (Voyager 1) and 1.6175 arcsec (Voyager 2) on the narrow
+angle cameras, and 12.132 and 12.110 arcsec on the wide angle cameras. The published raw
+values, 1.908 and 14.256 arcsec, apply to raw frames. The values that do not describe a
+camera's optics (the data
 units, the navigator link, the readout modes, and the artifact-mode availability) are
 repeated in each entry as well, because a shared parent would have to be one of the
 cameras. Every
@@ -521,8 +525,8 @@ entries without a library frame have no row.
   level above the floor is 7.3e-3 against 2.1e-2 I/F (W1/IQR 1.8), and the noise
   at signal is 3.0e-3 against 9.0e-3 I/F (W1/IQR 4.4). The realism match's star
   cutouts are its own, separate from the kernel fit's under PSF kernel below: the
-  real frame gives 6 (EE50 median 1.27 px), and its matched frame, which holds the
-  field's catalog stars, gives 4 (0.93 px). One frame pair leaves the PSF
+  real frame gives 6 (EE50 median 1.25 px), and its matched frame, which holds the
+  field's catalog stars, gives 5 (1.02 px). One frame pair leaves the PSF
   unconstrained. On the real frame the star-field fit locks at
   0.95 on 7 of 18 predicted stars, and on the matched frame at 0.95 on 9 of 14.
 

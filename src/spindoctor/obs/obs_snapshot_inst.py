@@ -1,14 +1,27 @@
 import sys
-from collections.abc import Mapping
-from typing import Any
+from collections.abc import Mapping, Sequence
+from typing import Any, Literal
 
 from filecache import FCPath
 from oops.observation import Snapshot
+from starcat import StarCatalog
 
+from spindoctor.config import Config
+from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.support import star_catalogs
 from spindoctor.support.types import PathLike
 
 from .obs_inst import ObsInst
 from .obs_snapshot import ObsSnapshot
+
+OopsBodyKey = str | tuple[str, str]
+"""How a backplane names a body: its SPICE name, or its light source and body together."""
+
+
+StarCatalogName = Literal['ucac4', 'tycho2', 'ybsc', 'sim']
+"""A star catalog a frame can name: the three real catalogs, and ``sim``, the catalog of a
+simulated scene's stars, which only a simulated frame names and no configuration lists."""
+
 
 # HTTP statuses that say a file does not exist, as opposed to a server that could not
 # answer
@@ -176,3 +189,161 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
             **kwargs: Additional keyword arguments used by subclasses.
         """
         super().__init__(snapshot, **kwargs)
+
+    @property
+    def has_oops_bodies(self) -> bool:
+        """True when oops holds the frame's bodies, as it does for a real frame."""
+        return True
+
+    def oops_key(self, body_name: str) -> OopsBodyKey:
+        """The oops event key that names a body in this observation's backplanes.
+
+        A real frame's bodies are registered under their SPICE names, so the name is the
+        key.  An observation that builds its own oops bodies gives the key of its
+        light source and the body's registered name.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The key to hand to a ``Backplane`` method.
+        """
+        return body_name
+
+    def oops_ring_key(self, planet: str) -> str | None:
+        """The backplane name of a planet's ring plane.
+
+        Parameters:
+            planet: The planet's name.
+
+        Returns:
+            The ring plane's name in oops, or None when the frame holds no ring plane.
+        """
+        return f'{planet.lower()}:ring'
+
+    def ring_occlusion_annuli(
+        self, planet: str, configured: Mapping[str, Sequence[tuple[float, float]]]
+    ) -> Sequence[tuple[float, float]]:
+        """The opaque ring annuli of a planet that can hide a star, in km.
+
+        A real frame's rings are the planet's real ones, so the configured table applies.
+
+        Parameters:
+            planet: The planet's name.
+            configured: Each planet's opaque annuli, keyed by upper-cased SPICE name.
+
+        Returns:
+            The planet's ``(inner, outer)`` radii in km, empty when it has none.
+        """
+        return configured.get(planet.upper(), ())
+
+    def oops_ring_event_key(self, planet: str) -> OopsBodyKey:
+        """The backplane event key of a planet's ring plane, with its light source.
+
+        A real frame lights its ring plane with the Sun, which oops assumes for a bare
+        name, so the key is the ring plane's name.
+
+        Parameters:
+            planet: The planet's name.
+
+        Returns:
+            The key to hand to a ``Backplane`` method as the ring plane's event.
+        """
+        return f'{planet.lower()}:ring'
+
+    def is_in_oops(self, body_name: str) -> bool:
+        """True when oops holds this body, so the production body model draws it.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            True for every body of a real frame.
+        """
+        return True
+
+    def body_range_km(self, body_name: str, oops_range_km: float) -> float:
+        """The range of a body in the unit the models compare ranges in.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+            oops_range_km: The range of the body in the oops inventory.
+
+        Returns:
+            The oops range, for a real frame.
+        """
+        return oops_range_km
+
+    def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
+        """The bodies that oops does not hold and that sit in front of a body.
+
+        Parameters:
+            subject_range_km: The range of the body they hide, in the unit of
+                :meth:`body_range_km`.
+
+        Returns:
+            An empty list, for a real frame, whose bodies are all in oops.
+        """
+        return []
+
+    def oops_surface_key(self, body_name: str) -> str:
+        """The key of a body's surface alone, without its light source.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The key that names the body as the thing a ray hits.
+        """
+        return body_name
+
+    def star_catalog_names(self, config: Config) -> tuple[StarCatalogName, ...]:
+        """The catalogs the star model queries for this frame, most precise first.
+
+        Parameters:
+            config: Configuration whose ``sky.stars.catalogs`` lists the catalogs of a
+                real frame.
+
+        Returns:
+            The configured catalog names.
+        """
+        return tuple(config.sky.stars.catalogs)
+
+    def star_catalog(self, name: StarCatalogName) -> StarCatalog:
+        """The reader of one star catalog, by the name the configuration gives it.
+
+        A real frame reads the catalogs' own files, one shared reader for each.  A
+        simulated frame reads the catalog of its scene's stars instead.
+
+        Parameters:
+            name: One of ``'ucac4'``, ``'tycho2'``, ``'ybsc'``.
+
+        Returns:
+            The catalog's reader.
+
+        Raises:
+            ValueError: If ``name`` is not a catalog of a real frame.
+        """
+        if name == 'ucac4':
+            return star_catalogs.get_ucac4_catalog()
+        if name == 'tycho2':
+            return star_catalogs.get_tycho2_catalog()
+        if name == 'ybsc':
+            return star_catalogs.get_ybsc_catalog()
+        raise ValueError(f'Invalid star catalog: {name!r}')
+
+    def candidate_bodies(self, config: Config) -> list[str]:
+        """The names of the bodies a frame may contain, nearest planet first.
+
+        Parameters:
+            config: Configuration whose satellite catalog lists a planet's moons.
+
+        Returns:
+            The closest planet, in the upper case the configuration and oops use, and its
+            configured satellites, or an empty list when the frame has no closest planet.
+        """
+        planet = self.closest_planet
+        if planet is None:
+            return []
+        planet = planet.upper()
+        return [planet, *config.satellites(planet)]

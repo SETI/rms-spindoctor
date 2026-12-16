@@ -27,14 +27,12 @@ The star pipeline pulls catalog records, then reduces them through:
 The reduction is exposed as small free functions so ``NavModelStars``
 composes them without subclassing.
 
-Three module-level cached catalog instances avoid the expense of
-re-loading UCAC4 / Tycho-2 / YBSC on every navigation; the getters
-construct each catalog lazily on first call.
+The shared readers of UCAC4, Tycho-2, and YBSC are in ``spindoctor.support.star_catalogs``.
 
 The package splits along those steps:
 
 - ``catalog_helpers`` -- the magnitude bins and query margins, UCAC4 Johnson photometry,
-  the cached catalog getters, stellar aberration, and proper motion.
+  stellar aberration, and proper motion.
 - ``catalog_query`` -- the stars of one catalog in the extfov, projected and culled for
   PSF support.
 - ``catalog_reduce`` -- the bin-by-bin search over the catalogs, duplicate merging, overlap
@@ -45,9 +43,6 @@ from spindoctor.nav_model.stars.catalog.catalog_helpers import (
     CATALOG_MAGNITUDE_BINS,
     aberrate_star,
     catalog_query_margin,
-    get_tycho2_catalog,
-    get_ucac4_catalog,
-    get_ybsc_catalog,
     select_radec_list,
     ucac4_johnson_photometry,
 )
@@ -63,9 +58,6 @@ __all__ = [
     'CatalogSearch',
     'aberrate_star',
     'catalog_query_margin',
-    'get_tycho2_catalog',
-    'get_ucac4_catalog',
-    'get_ybsc_catalog',
     'reduce_catalogs',
     'search_catalogs',
     'select_radec_list',

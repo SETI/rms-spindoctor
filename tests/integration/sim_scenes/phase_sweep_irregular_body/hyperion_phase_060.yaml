@@ -19,8 +19,9 @@ bodies:
     semi_a_px: 42.0
     semi_b_px: 30.0
     semi_c_px: 26.0
-    illumination_angle: 25.0
-    phase_angle: 60.0
+sun:
+  illumination_angle: 25.0
+  phase_angle: 60.0
 artifacts:
   instrument_defaults: [noise]
 offset_v: 0.0

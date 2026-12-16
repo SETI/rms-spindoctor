@@ -40,6 +40,7 @@ __all__ = [
     'FieldControl',
     'ListBox',
     'NumberBox',
+    'describe_key',
     'field_control',
     'number_text',
 ]
@@ -135,6 +136,21 @@ def _bounds_of(extras: tuple[Any, ...]) -> _Bounds:
     return bounds
 
 
+def describe_key(label: str, key: str, description: str) -> str:
+    """The tooltip layout of every setting and group generated from a field declaration.
+
+    Parameters:
+        label: The setting's label, with its unit.
+        key: The setting's key path in the scene.
+        description: What the key means.
+
+    Returns:
+        Three lines: the label, the key path after ``Key:``, and the description after a
+        blank line.
+    """
+    return f'{label}\nKey: {key}\n\n{description}'
+
+
 @dataclass(frozen=True)
 class FieldControl:
     """How the editor edits one scene key, read from the key's field.
@@ -154,6 +170,7 @@ class FieldControl:
             kind, range, decimals, and step are given by item_kind and the fields
             above; 0 for any other control.
         item_kind: The kind of each item of a list control, float or int.
+        path: The key's full path in the scene, shown in the tooltip.  The key when empty.
     """
 
     key: str
@@ -167,6 +184,7 @@ class FieldControl:
     step: float | None = None
     length: int = 0
     item_kind: ControlKind = 'float'
+    path: str = ''
 
     @property
     def absent_text(self) -> str:
@@ -178,8 +196,18 @@ class FieldControl:
 
     @property
     def tooltip(self) -> str:
-        """The control's tooltip: the key, its meaning, and what leaving it out gives."""
-        return f'{self.key}: {self.declaration.description}\n\nWhen unset: {self.absent_text}.'
+        """The control's tooltip: its label, key, and meaning, then what leaving it out gives.
+
+        The layout is the one of :func:`describe_key`, followed by a last paragraph that
+        says either what the scene gets while the key is left out or that the scene must
+        set the key.
+        """
+        if self.declaration.required:
+            ending = 'The scene must set this key.'
+        else:
+            ending = f'When the scene leaves this key out, it gets {self.absent_text}.'
+        head = describe_key(self.label, self.path or self.key, self.declaration.description)
+        return f'{head}\n\n{ending}'
 
     @property
     def fallback(self) -> Any:
@@ -532,6 +560,9 @@ class ListBox(QWidget):
         # did not edit keeps the value it was shown from, however finely the control rounds.
         self._shown: list[Any] = []
         self._edited: set[int] = set()
+        # The items that hold valid input of their own: a change of the displayed value, or
+        # typed text that reads as a number in range.
+        self._valid: set[int] = set()
         for index in range(control.length):
             box: QSpinBox | NumberBox
             if control.item_kind == 'int':
@@ -549,6 +580,13 @@ class ListBox(QWidget):
             # the editor's tabs.
             box.setMinimumWidth(_LIST_ITEM_MIN_WIDTH)
             box.valueChanged.connect(lambda _value, index=index: self._on_item_changed(index))
+            # A number typed into a blank item may equal the number the blank replaced,
+            # which changes no value, so the typing itself counts as an edit.
+            editor = box.lineEdit()
+            if editor is not None:
+                editor.textEdited.connect(
+                    lambda text, index=index: self._on_item_typed(index, text)
+                )
             row, column = divmod(index, _LIST_ITEMS_PER_ROW)
             layout.addWidget(box, row, column)
             self.items.append(box)
@@ -567,6 +605,27 @@ class ListBox(QWidget):
             return
         self._displayed[index] = shown
         self._edited.add(index)
+        self._valid.add(index)
+        self.valueChanged.emit()
+
+    def _on_item_typed(self, index: int, text: str) -> None:
+        """Count an item as having input when the operator types a number into it.
+
+        Text that is blank or unfinished, such as a lone minus sign, takes the item out
+        of the items with input, since the item's number is still the one it replaced.
+
+        Parameters:
+            index: The item whose text was edited.
+            text: The text in the item's control.
+        """
+        if self.items[index].validate(text, 0)[0] != QValidator.State.Acceptable:
+            self._valid.discard(index)
+            return
+        if index in self._valid:
+            return
+        self._valid.add(index)
+        self._edited.add(index)
+        self._displayed[index] = self.items[index].value()
         self.valueChanged.emit()
 
     def value(self) -> list[Any]:
@@ -578,6 +637,10 @@ class ListBox(QWidget):
             for index, box in enumerate(self.items)
         ]
 
+    def is_complete(self) -> bool:
+        """Whether every item holds valid input from the operator since the list was shown."""
+        return len(self._valid) == len(self.items)
+
     def setValue(self, values: Sequence[Any]) -> None:
         """Show ``values``, one per item.
 
@@ -586,6 +649,7 @@ class ListBox(QWidget):
         """
         self._shown = list(values)
         self._edited = set()
+        self._valid = set()
         for box, value in zip(self.items, values, strict=False):
             box.blockSignals(True)
             if isinstance(box, QSpinBox):
@@ -601,4 +665,5 @@ class ListBox(QWidget):
             box.clear()
         self._shown = []
         self._edited = set()
+        self._valid = set()
         self._displayed = [box.value() for box in self.items]

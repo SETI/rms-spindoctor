@@ -18,8 +18,8 @@ the scene editor's kind switch follows the types.
 from __future__ import annotations
 
 import dataclasses
-import math
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast, get_args, get_type_hints
 
 from pydantic import AfterValidator
@@ -59,6 +59,7 @@ __all__ = [
     'IdealizedRingFeature',
     'IdealizedRingFeatureEdge',
     'IdealizedRingFeatureEntry',
+    'IdealizedRingFeatureEnvelope',
     'IdealizedRingFeatureGap',
     'IdealizedRingFeatureRamp',
     'IdealizedRingFeatureRinglet',
@@ -66,22 +67,19 @@ __all__ = [
     'IdealizedRingSystem',
     'OpeningAngle',
     'PhaseAngle',
+    'RingEnvelopePoint',
     'RingFeatureKind',
-    'RingProjectionKind',
     'RingSide',
     'RingSystemGeometry',
 ]
 
 #: The radial profile a ring feature draws.
-RingFeatureKind = Literal['ringlet', 'gap', 'edge', 'ramp', 'wave']
+RingFeatureKind = Literal['ringlet', 'gap', 'edge', 'ramp', 'wave', 'envelope']
 #: Every ring feature kind.
 RING_FEATURE_KINDS: tuple[str, ...] = get_args(RingFeatureKind)
 #: The side of its orbit a one-sided feature fills.
 RingSide = Literal['in', 'out']
-#: How the ring plane projects onto the frame.
-RingProjectionKind = Literal['orthographic', 'perspective']
-
-#: The km per ring-plane pixel of a ring system that leaves ``km_per_pixel`` out.
+#: The km per ring-plane pixel of a ring system that leaves ``range_km`` out.
 DEFAULT_RING_KM_PER_PIXEL = 1.0
 
 #: A ring-plane opening angle, in degrees: 0 is edge-on, and 90 is face-on.
@@ -101,7 +99,6 @@ class RingSystemGeometry:
         center_u: The ring system center's u, in pixels.
         opening_deg_obs: The ring plane's opening angle toward the observer, in degrees.
         node_deg: The sky position angle of the ascending node, in degrees.
-        projection: How the ring plane projects onto the frame.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -123,9 +120,8 @@ class RingSystemGeometry:
     opening_deg_obs: OpeningAngle = required(
         'idealized',
         "The ring plane's opening angle toward the observer, in degrees, in (-90, 90]. "
-        'Zero is edge-on: the rings are invisible, though they still shadow their planet. '
-        'It has no default, since 90 would draw '
-        'sky-plane circles.',
+        'Zero is edge-on: the rings draw a line of their vertical thickness, and the navigator '
+        'predicts nothing. It has no default, since 90 would draw sky-plane circles.',
         editor=EditorHint(minimum=-89.9, maximum=90.0, decimals=1),
         label='Opening angle to observer (deg)',
     )
@@ -136,16 +132,6 @@ class RingSystemGeometry:
         default=0.0,
         editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
         label='Ascending node (deg)',
-    )
-    projection: RingProjectionKind | None = optional(
-        'idealized',
-        'How the ring plane projects onto the frame: ``orthographic`` draws every line '
-        'of sight parallel, as from a camera infinitely far away, and ``perspective`` '
-        "draws the view of a pinhole camera at the system's ``range_km``, its optical "
-        'axis through the frame center. A perspective system sets ``range_km`` and '
-        '``km_per_pixel``.',
-        default='orthographic',
-        label='Projection',
     )
 
     def center_vu(self, frame_shape_vu: tuple[int, int]) -> tuple[float, float]:
@@ -279,7 +265,27 @@ class IdealizedRingFeature:
     )
 
     def __post_init__(self) -> None:
-        """Check the keys that every feature takes; each kind's member adds its own checks."""
+        """Check the keys that every feature takes; each kind's member adds its own checks.
+
+        Raises:
+            RuleError: If the feature is an edge or a wave, which have no outer edge, and
+                declares an uncertainty for one.
+        """
+        sigma = self.declared_orbit_sigma
+        if sigma is not None and sigma.outer_orbit is not None and not self.has_outer_edge():
+            raise RuleError(
+                f'declares an uncertainty for an outer edge, which this {self.kind} does not have',
+                at=('declared_orbit_sigma', 'outer_orbit'),
+                reads=(('declared_orbit_sigma', 'outer_orbit'), ('kind',)),
+            )
+
+    def has_outer_edge(self) -> bool:
+        """Whether the feature has an outer edge for the navigator to predict.
+
+        Returns:
+            False for an edge and a wave, which are one edge; a ramp overrides it.
+        """
+        return self.kind not in ('edge', 'wave')
 
     def name_at(self, index: int) -> str:
         """The feature's name, or the name an unnamed feature takes from its position.
@@ -418,6 +424,14 @@ class IdealizedRingFeatureRamp(IdealizedRingFeature):
         super().__post_init__()
         _check_band_outer(self, None)
 
+    def has_outer_edge(self) -> bool:
+        """Whether the ramp has an outer edge: only a ramp that rises outward does.
+
+        Returns:
+            True when the ramp's side is ``out``.
+        """
+        return self.effective_side() == 'out'
+
     def effective_side(self) -> RingSide:
         """The end of the band that carries ``tau``, with the declared default when unset.
 
@@ -451,13 +465,160 @@ class IdealizedRingFeatureWave(IdealizedRingFeature):
     )
 
 
+_ENVELOPE_PROFILE = 'ring_system.features.profile'
+_ENVELOPE_OFFSET_RULE = 'A sample sets exactly one of ``offset_px`` and ``offset_km``.'
+_ENVELOPE_SHAPE_RULE = 'An envelope sets exactly one of ``fwhm_px``, ``fwhm_km``, and ``profile``.'
+
+
+@dataclass(frozen=True, kw_only=True)
+class RingEnvelopePoint:
+    """One sample of a tabulated envelope: its relative optical depth at a radial offset.
+
+    A sample gives its offset in ring-plane pixels or in km, and sets exactly one of the two.
+
+    Parameters:
+        offset_px: The sample's radius, in ring-plane pixels outward of the orbit.
+        offset_km: The sample's radius, in km outward of the orbit.
+        level: The sample's relative optical depth.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    offset_px: Float | None = optional(
+        'idealized',
+        ring_key_sentence(_ENVELOPE_PROFILE, 'offset_px', more=_ENVELOPE_OFFSET_RULE),
+        when_absent='``offset_km`` gives the offset',
+        editor=EditorHint(minimum=-1.0e5, maximum=1.0e5, decimals=2),
+        label='Offset from orbit (px)',
+    )
+    offset_km: Float | None = optional(
+        'idealized',
+        ring_key_sentence(_ENVELOPE_PROFILE, 'offset_km', more=_ENVELOPE_OFFSET_RULE),
+        when_absent='``offset_px`` gives the offset',
+        editor=EditorHint(minimum=-1.0e9, maximum=1.0e9, decimals=3),
+        label='Offset from orbit (km)',
+    )
+    level: NonNeg = required(
+        'idealized',
+        ring_key_sentence(_ENVELOPE_PROFILE, 'level'),
+        editor=EditorHint(minimum=0.0, maximum=1.0e6, decimals=4),
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse a sample that gives its offset twice or not at all."""
+        if (self.offset_px is None) == (self.offset_km is None):
+            raise RuleError(
+                'sets exactly one of offset_px and offset_km',
+                at=(),
+                reads=('offset_px', 'offset_km'),
+            )
+
+
+@dataclass(frozen=True, kw_only=True)
+class IdealizedRingFeatureEnvelope(IdealizedRingFeature):
+    """A smooth radial envelope: a Gaussian or a tabulated profile of ``tau``.
+
+    The orbit is the envelope's center line, and ``tau`` is its peak optical depth.  A
+    Gaussian envelope sets its full width at half maximum; a tabulated one lists samples
+    of its shape.  An envelope exposes no boundary to the navigator, even
+    when a table's sharp cutoff makes an edge in the rendered image.
+
+    Parameters:
+        kind: ``envelope``.
+        fwhm_px: A Gaussian envelope's full width at half maximum, in ring-plane pixels.
+        fwhm_km: A Gaussian envelope's full width at half maximum, in km.
+        profile: A tabulated envelope's samples, in order of increasing offset.
+    """
+
+    kind: Literal['envelope'] = _kind('envelope')
+    fwhm_px: Positive | None = optional(
+        'idealized',
+        ring_key_sentence(_FEATURES, 'fwhm_px', more=_ENVELOPE_SHAPE_RULE),
+        when_absent='``fwhm_km`` or ``profile`` gives the shape',
+        editor=EditorHint(minimum=0.1, maximum=1.0e5, decimals=1),
+    )
+    fwhm_km: Positive | None = optional(
+        'idealized',
+        ring_key_sentence(_FEATURES, 'fwhm_km', more=_ENVELOPE_SHAPE_RULE),
+        when_absent='``fwhm_px`` or ``profile`` gives the shape',
+        editor=EditorHint(minimum=0.001, maximum=1.0e9, decimals=3),
+    )
+    profile: tuple[RingEnvelopePoint, ...] | None = optional(
+        'idealized',
+        ring_key_sentence(
+            _FEATURES,
+            'profile',
+            more=(
+                f'{_ENVELOPE_SHAPE_RULE} The offsets increase from one sample to the next, '
+                'the offsets are all in pixels or all in km, and the levels are scaled so that the '
+                'largest is ``tau``. The profile is '
+                'zero outside the listed offsets, so a table that ends above zero ends in a '
+                'sharp edge.'
+            ),
+        ),
+        when_absent='``fwhm_px`` or ``fwhm_km`` gives the shape',
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse an envelope whose shape is given twice or not at all, or a bad table."""
+        super().__post_init__()
+        given = [
+            key
+            for key, value in (
+                ('fwhm_px', self.fwhm_px),
+                ('fwhm_km', self.fwhm_km),
+                ('profile', self.profile),
+            )
+            if value is not None
+        ]
+        if len(given) != 1:
+            raise RuleError(
+                'sets exactly one of fwhm_px, fwhm_km, and profile, which give the shape; '
+                f'this feature sets {len(given)}',
+                at=(),
+                reads=tuple(given) or ('fwhm_px',),
+            )
+        if self.profile is None:
+            return
+        if len(self.profile) < 2:
+            raise RuleError(
+                f'needs at least 2 samples; got {len(self.profile)}',
+                at=('profile',),
+                reads=('profile',),
+            )
+        if len({point.offset_px is None for point in self.profile}) != 1:
+            raise RuleError(
+                'needs every sample to give its offset the same way, all in offset_px or '
+                'all in offset_km',
+                at=('profile',),
+                reads=('profile',),
+            )
+        offsets = [
+            cast(float, point.offset_px if point.offset_px is not None else point.offset_km)
+            for point in self.profile
+        ]
+        if any(later <= earlier for earlier, later in pairwise(offsets)):
+            raise RuleError(
+                f'needs offsets that increase from one sample to the next; got {offsets!r}',
+                at=('profile',),
+                reads=('profile',),
+            )
+        if max(point.level for point in self.profile) <= 0.0:
+            raise RuleError(
+                'needs at least one sample with a level above 0',
+                at=('profile',),
+                reads=('profile',),
+            )
+
+
 #: One ``ring_system.features`` entry as the navigator may read it, picked by its kind.
 IdealizedRingFeatureEntry = Annotated[
     IdealizedRingFeatureRinglet
     | IdealizedRingFeatureGap
     | IdealizedRingFeatureEdge
     | IdealizedRingFeatureRamp
-    | IdealizedRingFeatureWave,
+    | IdealizedRingFeatureWave
+    | IdealizedRingFeatureEnvelope,
     tagged('kind'),
 ]
 
@@ -500,7 +661,7 @@ RING_SHAPE_KEYS: tuple[str, ...] = tuple(
 class IdealizedRingSystem:
     """The keys of the ``ring_system`` block that a real pipeline could know.
 
-    These are the shared projection geometry, the system's range and pixel scale, which
+    These are the shared projection geometry, the system's range, which
     SPICE gives, the planet the rings circle, and the catalog features.  The scene's
     ``sun`` lights the rings.
 
@@ -508,7 +669,6 @@ class IdealizedRingSystem:
         geometry: The ring plane's projection onto the frame.
         features: The radial optical-depth features.
         range_km: The ring system's distance from the observer, in km.
-        km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         planet: The name of the body the rings circle.
     """
 
@@ -526,19 +686,15 @@ class IdealizedRingSystem:
     )
     range_km: Positive | None = optional(
         'idealized',
-        "The ring system's distance from the observer, in km, which orders it against the "
-        "bodies. A scene's ``spk_error`` moves the system in inverse proportion to it.",
-        when_absent='no depth: the system may not overlap a body',
+        "The ring system's distance from the observer, in km. A system with a range is "
+        'drawn in perspective, as a pinhole camera at that range sees it, and the range '
+        "times the frame's angular pixel scale is the ring plane's km per ring-plane pixel. "
+        "A scene's ``spk_error`` moves the system in inverse proportion to the range.",
+        when_absent=(
+            'the system is drawn orthographically in ring-plane pixels, at 1 km per pixel, '
+            'and may not overlap a body'
+        ),
         editor=EditorHint(minimum=0.01, maximum=1.0e12, decimals=1),
-    )
-    km_per_pixel: Positive | None = optional(
-        'idealized',
-        "The ring plane's scale, in km per ring-plane pixel, which turns the plane's "
-        'line-of-sight depth into km and places every ring-plane length given in km. A '
-        'system with a length in km sets it.',
-        default=DEFAULT_RING_KM_PER_PIXEL,
-        editor=EditorHint(minimum=0.001, maximum=1.0e9, decimals=3),
-        label='Scale (km/px)',
     )
     planet: Str | None = optional(
         'idealized',
@@ -551,47 +707,25 @@ class IdealizedRingSystem:
     )
 
     def __post_init__(self) -> None:
-        """Refuse a length in km or a perspective view in a system without a scale or range.
+        """Refuse a length in km in a system without a range.
 
-        A length in km is placed through ``km_per_pixel``, so a system that gives one sets
-        the scale rather than taking its default, and sets ``range_km``, which places a
-        system seen from a stated distance.  A perspective view is seen from
-        ``range_km``, and its focal length in pixels is ``range_km / km_per_pixel``, so
-        it sets both too, with a finite quotient.
+        A length in km is placed through the ring plane's km per pixel, which is the
+        system's range times the frame's angular pixel scale, so a system that gives one
+        sets ``range_km``.
 
         Raises:
-            RuleError: If a feature sets a ``_km`` key, or the geometry sets a perspective
-                projection, and the system leaves ``km_per_pixel`` or ``range_km`` out,
-                or if a perspective system's focal length in pixels is infinite or zero.
+            RuleError: If a feature sets a ``_km`` key and the system leaves ``range_km`` out.
         """
-        missing = [key for key in ('km_per_pixel', 'range_km') if getattr(self, key) is None]
-        if not missing:
-            if self.geometry.projection == 'perspective':
-                assert self.range_km is not None
-                assert self.km_per_pixel is not None
-                focal = float(self.range_km) / float(self.km_per_pixel)
-                if not (math.isfinite(focal) and focal > 0.0):
-                    raise RuleError(
-                        'sets range_km / km_per_pixel, the perspective focal length in '
-                        f'pixels, to a finite, positive value, not {focal}',
-                        at=('km_per_pixel',),
-                        reads=('range_km', 'km_per_pixel'),
-                    )
+        if self.range_km is not None:
             return
-        if self.geometry.projection == 'perspective':
-            raise RuleError(
-                f'sets {" and ".join(missing)}, because its geometry sets a perspective projection',
-                at=(missing[0],),
-                reads=(missing[0], ('geometry', 'projection')),
-            )
         for index, feature in enumerate(self.features or ()):
             at = _first_km_key(feature)
             if at is not None:
                 raise RuleError(
-                    f'sets {" and ".join(missing)}, because feature {index} gives a length in '
+                    f'sets range_km, because feature {index} gives a length in '
                     f'km ({".".join(map(str, at))})',
-                    at=(missing[0],),
-                    reads=(missing[0], ('features', index, *at)),
+                    at=('range_km',),
+                    reads=('range_km', ('features', index, *at)),
                 )
 
 

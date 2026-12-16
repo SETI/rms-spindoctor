@@ -18,7 +18,7 @@ from spindoctor.sim.render.stages import RenderGrid, SimFrame
 # reference exposure, gain state 2 = 30 e-/DN, bias 20 DN.
 _NAC_GAIN = 30.0
 _NAC_SIGNAL_SCALE_E = 55.0e3
-_NAC_BIAS = 20.0
+_NAC_BIAS = 17.0
 
 
 def _run_detector(

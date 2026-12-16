@@ -24,10 +24,12 @@ from tests.spindoctor.sim.scenes import (
     frame_scene,
     quiet_noise,
     ring_system_block,
+    ring_view_mu,
     stage_frame,
     zero_bias,
 )
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -52,13 +54,12 @@ def _scene(ring_range_km: float | None) -> dict[str, Any]:
     ring_system = ring_system_block(30.0, 30.0, [feature])
     if ring_range_km is not None:
         ring_system['range_km'] = ring_range_km
-        ring_system['km_per_pixel'] = 1000.0
     return frame_scene(
         size=60,
         seed=5,
         noise=quiet_noise(),
         detector=zero_bias(),
-        bodies=[disc_body(30.0, 30.0, 10.0, phase_angle=0.0, range_km=1.0e6)],
+        bodies=[disc_body(30.0, 30.0, 10.0, range_km=1.0e6)],
         ring_system=ring_system,
     )
 
@@ -139,7 +140,8 @@ _RB_ALBEDO = 0.6
 # Probe pixels, each at least 4 px from the limb (wholly on or wholly off the
 # disc) and at least 6 ring-plane px from every ring edge, where the sheet's
 # optical depth is exactly its tau.  Ring-plane radius is
-# hypot(du, dv / sin(30 deg)) about the ring center, at the pixel center.
+# hypot(du, dv / sin(30 deg)) about the ring center, at the pixel center; the perspective
+# view moves it by under 0.1 px, inside the 6 px margin.
 # Near arm, ring-plane radius 57, inside the sheet, 28.5 px inside the limb:
 _RB_FRONT = (92, 64)
 # Near arm, ring-plane radius 71, inside the gap, 4.5 px inside the limb:
@@ -176,8 +178,6 @@ def _rb_radiance(*, body: bool, ring: bool, tau: float = _RB_TAU) -> NDArrayFloa
                 _RB_CENTER,
                 _RB_CENTER,
                 _RB_RADIUS,
-                illumination_angle=0.0,
-                phase_angle=0.0,
                 range_km=1.0e6,
             )
         ]
@@ -200,7 +200,6 @@ def _rb_radiance(*, body: bool, ring: bool, tau: float = _RB_TAU) -> NDArrayFloa
             features,
             opening_deg_obs=_RB_OPENING_DEG,
             range_km=1.0e6,
-            km_per_pixel=1000.0,
         )
     scene = validate_sim_params(frame_scene(size=_RB_SIZE, seed=3, exposure_sec=1.0, **blocks))
     frame = stage_frame(scene)
@@ -208,26 +207,38 @@ def _rb_radiance(*, body: bool, ring: bool, tau: float = _RB_TAU) -> NDArrayFloa
     return frame.signal
 
 
-def _rb_sheet_light(tau: float) -> float:
-    """The sheet's own light at a pixel of optical depth ``tau``, in closed form.
+def _rb_mu(v: float, u: float) -> float:
+    """The cosine of the viewing angle from the ring normal at frame position ``(v, u)``."""
+    return ring_view_mu(
+        v, u, center_v=_RB_CENTER, center_u=_RB_CENTER, opening_deg_obs=_RB_OPENING_DEG
+    )
+
+
+def _rb_sheet_light(tau: float, pixel: tuple[int, int]) -> float:
+    """The sheet's own light at ``pixel`` of optical depth ``tau``, in closed form.
 
     Lit single scattering with an isotropic phase function:
-    ``A/4 * mu0/(mu0 + mu) * (1 - exp(-tau * (1/mu0 + 1/mu)))``.
+    ``A/4 * mu0/(mu0 + mu) * (1 - exp(-tau * (1/mu0 + 1/mu)))``. The Sun is at the ring
+    opening, so ``mu0 = sin B``; ``mu`` is that of the pixel's ray.
     """
-    mu = mu0 = math.sin(math.radians(_RB_OPENING_DEG))
+    mu = _rb_mu(pixel[0] + 0.5, pixel[1] + 0.5)
+    mu0 = math.sin(math.radians(_RB_OPENING_DEG))
     return _RB_ALBEDO / 4.0 * mu0 / (mu0 + mu) * (1.0 - math.exp(-tau * (1.0 / mu0 + 1.0 / mu)))
 
 
-def _rb_transmission(tau: float) -> float:
+def _rb_transmission(tau: float, pixel: tuple[int, int]) -> float:
     """The fraction ``exp(-tau/mu)`` of the light behind the sheet that passes it."""
-    return math.exp(-tau / math.sin(math.radians(_RB_OPENING_DEG)))
+    return math.exp(-tau / _rb_mu(pixel[0] + 0.5, pixel[1] + 0.5))
 
 
 def test_a_ring_in_front_of_a_body_dims_it_and_adds_its_own_light() -> None:
     """The near arm shows its own light plus the disc dimmed by exp(-tau/mu)."""
     planet = _rb_radiance(body=True, ring=False)
     both = _rb_radiance(body=True, ring=True)
-    expected = _rb_sheet_light(_RB_TAU) + _rb_transmission(_RB_TAU) * planet[_RB_FRONT]
+    expected = (
+        _rb_sheet_light(_RB_TAU, _RB_FRONT)
+        + _rb_transmission(_RB_TAU, _RB_FRONT) * planet[_RB_FRONT]
+    )
     assert float(planet[_RB_FRONT]) > 0.0
     assert float(both[_RB_FRONT]) == pytest.approx(expected, rel=1e-12)
 
@@ -250,28 +261,39 @@ def test_a_ring_behind_a_body_is_hidden_by_it() -> None:
 def test_a_ring_behind_a_body_shows_beside_it() -> None:
     """Off the disc the far arm shows its own light over the empty sky."""
     both = _rb_radiance(body=True, ring=True)
-    assert float(both[_RB_BESIDE]) == pytest.approx(_rb_sheet_light(_RB_TAU), rel=1e-12)
+    assert float(both[_RB_BESIDE]) == pytest.approx(_rb_sheet_light(_RB_TAU, _RB_BESIDE), rel=1e-12)
 
 
 def test_a_faint_ring_in_front_of_a_body_shows_it_through() -> None:
     """A faint near arm passes nearly all of the disc's light and adds a little."""
     planet = _rb_radiance(body=True, ring=False)
     both = _rb_radiance(body=True, ring=True, tau=_RB_FAINT_TAU)
-    expected = _rb_sheet_light(_RB_FAINT_TAU) + _rb_transmission(_RB_FAINT_TAU) * planet[_RB_FRONT]
+    expected = (
+        _rb_sheet_light(_RB_FAINT_TAU, _RB_FRONT)
+        + _rb_transmission(_RB_FAINT_TAU, _RB_FRONT) * planet[_RB_FRONT]
+    )
     assert float(both[_RB_FRONT]) == pytest.approx(expected, rel=1e-12)
 
 
 def _rb_sheet_share(pixel: tuple[int, int], *, samples: int = 1000) -> float:
     """The share of ``pixel`` on the sheet side of the gap edge, by dense sampling.
 
-    Counts the sample points whose ring-plane radius
-    ``hypot(du, dv / sin(opening))`` is below the gap's inner edge at 65 px, on a
-    ``samples`` by ``samples`` grid across the pixel.
+    Counts the sample points whose ring-plane radius is below the gap's inner edge at
+    65 px, on a ``samples`` by ``samples`` grid across the pixel. A ray ``(du, dv, f)``
+    meets the ring plane through ``(0, 0, f)`` at ``t * ray`` with
+    ``t = f sin B / (dv cos B + f sin B)``. The in-plane axes are ``(1, 0, 0)`` and
+    ``(0, sin B, -cos B)``, so the radius is
+    ``hypot(t du, t dv sin B - (t f - f) cos B)``, which tends to
+    ``hypot(du, dv / sin B)`` as ``f`` grows.
     """
     offsets = (np.arange(samples) + 0.5) / samples
-    v = pixel[0] + offsets[:, None] - _RB_CENTER
-    u = pixel[1] + offsets[None, :] - _RB_CENTER
-    radius = np.hypot(u, v / math.sin(math.radians(_RB_OPENING_DEG)))
+    dv = pixel[0] + offsets[:, None] - _RB_CENTER
+    du = pixel[1] + offsets[None, :] - _RB_CENTER
+    focal = 1.0 / resolve_frame_rad_per_px('coiss_nac', 1)
+    opening = math.radians(_RB_OPENING_DEG)
+    scale = focal * math.sin(opening) / (dv * math.cos(opening) + focal * math.sin(opening))
+    in_plane_v = scale * dv * math.sin(opening) - (scale * focal - focal) * math.cos(opening)
+    radius = np.hypot(scale * du, in_plane_v)
     return float(np.mean(radius < 65.0))
 
 
@@ -288,7 +310,7 @@ def test_a_ring_edge_in_front_of_a_body_screens_only_its_share() -> None:
     both = _rb_radiance(body=True, ring=True)
     behind = float(planet[_RB_EDGE])
     expected = (
-        share * (_rb_sheet_light(_RB_TAU) + _rb_transmission(_RB_TAU) * behind)
+        share * (_rb_sheet_light(_RB_TAU, _RB_EDGE) + _rb_transmission(_RB_TAU, _RB_EDGE) * behind)
         + (1.0 - share) * behind
     )
     assert 0.2 < share < 0.8

@@ -7,8 +7,8 @@ random_seed: 7
 exposure_sec: 7.68
 # A Voyager 1 wide angle GEOMED frame of Saturn on approach, modeled on the
 # library frames C3446143 and C3448723 (VGISS_6108, CH4_JS, 7.68 s).  At the
-# SPICE range of 21.7 million km the navigator's camera model gives 58.73 urad
-# per pixel, 1,274.4 km/px, so the planet is 94.6 px across (47.29 px
+# SPICE range of 21.7 million km the navigator's camera model gives 58.82 urad
+# per pixel, 1,276.3 km/px, so the planet is 94.6 px across (47.29 px
 # equatorial radius, as measured on C3446143), seen at a phase of 13 deg with
 # the real ring openings: 8.6 deg to the spacecraft and 3.6 deg to the Sun, and the
 # planet and the rings take that one Sun (the scene's, 306.67 deg of illumination).  The
@@ -75,8 +75,6 @@ bodies:
     semi_c_px: 47.29
     sub_observer_lat_deg: -8.64
     rotation_z: 58.6
-    illumination_angle: 306.66934
-    phase_angle: 13.0
     range_km: 21700000.0
     photometric_law: minnaert
     minnaert_k: 0.75
@@ -86,7 +84,6 @@ sun:
   phase_angle: 13.0
 ring_system:
   range_km: 21700000.0
-  km_per_pixel: 1274.4
   geometry:
     center_v: 540.0
     center_u: 520.0
@@ -128,4 +125,4 @@ expected:
     # vgiss_1_nac_disc shades lunar-Lambert and carries a known error in its expected
     # block (#1110).
     fused:
-      tolerance: {error_px: 0.291, worst_px: 0.601, spread_px: 0.467, margin_px: 0.13}
+      tolerance: {error_px: 0.198, worst_px: 0.633, spread_px: 0.459, margin_px: 0.1265}

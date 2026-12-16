@@ -115,9 +115,10 @@ bodies:
     semi_a_px: 126.0
     semi_b_px: 126.0
     semi_c_px: 126.0
-    illumination_angle: 250.0
-    phase_angle: 81.0
     normal_albedo: 0.178
+sun:
+  illumination_angle: 250.0
+  phase_angle: 81.0
 stars:
   - {name: S1, v: 313.10, u: 631.06, vmag: 7.29}
   - {name: S2, v: 499.64, u: 252.43, vmag: 9.11}
@@ -134,7 +135,7 @@ offset_rotation_deg: 0.0115
 # The scene is marked as sitting on the high tier's 0.85 floor, and a success must stay
 # within the fused truth tolerance, 0.361 + 0.08 px (#1418).
 expected:
-  max_success_error_px: 0.441
+  max_success_error_px: 0.334
   techniques:
     # mixed_defects.  The seed also places the lost lines and blocks, so the 16 seeds
     # cover 16 placements of the damage; every noise_seed draw also lies inside each

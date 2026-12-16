@@ -270,6 +270,7 @@ def apply_optics(frame: SimFrame) -> None:
             kernel=settings.psf,
             truncation_px=settings.psf_truncation_px,
             grid=grid,
+            jitter=settings.psf_jitter,
         )
 
     ghosts = optics.ghosts if optics is not None else None

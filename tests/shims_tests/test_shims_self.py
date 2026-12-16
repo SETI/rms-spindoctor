@@ -14,7 +14,7 @@ import numpy as np
 import polymath
 import pytest
 
-from spindoctor.nav_model.stars.catalog import catalog_query as nav_catalog
+from spindoctor.support import star_catalogs as nav_catalog
 from tests.shims import (
     BodyBackplaneData,
     FakeBackplane,
@@ -413,10 +413,10 @@ def test_install_fake_catalogs_does_not_persist_across_tests() -> None:
     catalog module sees the production function again.
     """
     # The unpatched function is the one defined in
-    # ``spindoctor.nav_model.stars.catalog.catalog_helpers``; a leftover lambda from an
+    # ``spindoctor.support.star_catalogs``; a leftover lambda from an
     # earlier test would have ``__module__`` set to ``tests.shims.catalog``.
     assert cast(Any, nav_catalog).get_ucac4_catalog.__module__ == (
-        'spindoctor.nav_model.stars.catalog.catalog_helpers'
+        'spindoctor.support.star_catalogs'
     )
 
 

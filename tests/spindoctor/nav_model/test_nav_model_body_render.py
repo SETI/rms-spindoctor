@@ -35,7 +35,14 @@ import numpy as np
 import polymath
 import pytest
 from tests.packaged_sections import packaged_bodies, replace_in_group
-from tests.shims import BodyBackplaneData, FakeBackplane, FakeMeshgrid, FakeObs, bare_nav_context
+from tests.shims import (
+    BodyBackplaneData,
+    FakeBackplane,
+    FakeMeshgrid,
+    FakeObs,
+    OopsSeam,
+    bare_nav_context,
+)
 
 import spindoctor.nav_model.nav_model_body as nav_model_body_module
 from spindoctor.annotation import Annotations
@@ -179,7 +186,7 @@ def _make_obs(
         data_shape: Sensor-area ``(rows, cols)`` shape.
         margin: Extfov margin applied to both axes.
         phase_deg: Center phase angle reported by the geometry backplane.
-        sub_solar_lonlat_deg: ``(lon, lat)`` reported for the sub-solar point.
+        sub_solar_lonlat_deg: ``(west lon, lat)`` reported for the sub-solar point.
         sub_observer_lonlat_deg: ``(lon, lat)`` reported for the sub-observer
             point.
     """
@@ -543,7 +550,7 @@ def test_nonsquare_fov_places_body_correctly(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_metadata_geometry_entries(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The documented geometry metadata entries reflect the backplane values."""
+    """The geometry metadata records sub-point longitudes east, latitudes as given."""
     model, _obs = _make_model(
         monkeypatch,
         _SphereSpec((50.0, 50.0), 20.0),
@@ -554,9 +561,9 @@ def test_metadata_geometry_entries(monkeypatch: pytest.MonkeyPatch) -> None:
     model.create_model()
     meta = model.metadata
     assert meta['body_name'] == _BODY
-    assert meta['sub_solar_lon_deg'] == pytest.approx(11.0)
+    assert meta['sub_solar_lon_east_deg'] == pytest.approx(360.0 - 11.0)
     assert meta['sub_solar_lat_deg'] == pytest.approx(22.0)
-    assert meta['sub_observer_lon_deg'] == pytest.approx(33.0)
+    assert meta['sub_observer_lon_east_deg'] == pytest.approx(360.0 - 33.0)
     assert meta['sub_observer_lat_deg'] == pytest.approx(44.0)
     assert meta['phase_angle_deg'] == pytest.approx(45.0)
 
@@ -1039,15 +1046,19 @@ def test_disc_template_matches_model_crop(monkeypatch: pytest.MonkeyPatch) -> No
 # ---------------------------------------------------------------------------
 
 
+class _NamespaceObs(OopsSeam, types.SimpleNamespace):
+    """A stand-in observation of the attributes a test sets, with the oops seam."""
+
+
 def test_instances_for_obs_requires_closest_planet() -> None:
     """No closest planet means no candidate body list."""
-    obs = types.SimpleNamespace(closest_planet=None)
+    obs = _NamespaceObs(closest_planet=None)
     assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_requires_callable_inventory() -> None:
     """A non-callable inventory attribute yields no instances."""
-    obs = types.SimpleNamespace(closest_planet='SATURN', inventory=None)
+    obs = _NamespaceObs(closest_planet='SATURN', inventory=None)
     assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
@@ -1058,7 +1069,7 @@ def test_instances_for_obs_tolerates_inventory_failure() -> None:
         """Raise the error the SPICE-less inventory path produces."""
         raise ValueError('no SPICE kernels')
 
-    obs = types.SimpleNamespace(closest_planet='SATURN', inventory=_raise)
+    obs = _NamespaceObs(closest_planet='SATURN', inventory=_raise)
     assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 

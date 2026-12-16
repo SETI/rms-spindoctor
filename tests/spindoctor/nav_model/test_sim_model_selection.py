@@ -12,6 +12,7 @@ import pytest
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model import NavModel, build_models_for_obs
+from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_model.simulated.titan import (
     REQUIRED_SIM_PARAMS,
@@ -55,6 +56,7 @@ def _sim_obs(bodies: list[dict[str, Any]]) -> ObsSim:
             'size_u': 96,
             'instrument': 'coiss_nac',
             'random_seed': 1,
+            'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
             'bodies': bodies,
         },
     )
@@ -68,8 +70,6 @@ def _body(name: str, center: float) -> dict[str, Any]:
         'semi_a_px': 25.0,
         'semi_b_px': 25.0,
         'semi_c_px': 25.0,
-        'illumination_angle': 20.0,
-        'phase_angle': 30.0,
         # The soft anti-aliased rims of the two-body fixture overlap by a
         # fraction of a pixel, and overlapping bodies must carry explicit
         # compositing depths.
@@ -79,19 +79,32 @@ def _body(name: str, center: float) -> dict[str, Any]:
 
 def _titan_body(center: float = 48.0, **overrides: Any) -> dict[str, Any]:
     """A simulated Titan carrying every parameter the haze model needs."""
-    return {**_body('TITAN', center), 'km_per_pixel': 80.0, **overrides}
+    return {**_body('TITAN', center), 'range_km': 80.0 / 6.0001e-6, **overrides}
 
 
-def test_sim_obs_builds_simulated_body_model() -> None:
-    """A simulated obs yields a NavModelBodySimulated for its body."""
+def test_sim_ellipsoid_body_builds_the_production_body_model() -> None:
+    """An ellipsoid body of a simulated obs is modeled by the production NavModelBody."""
     models = build_models_for_obs(_sim_obs([_body('RHEA', 48.0)]))
-    assert any(isinstance(m, NavModelBodySimulated) for m in models)
+    assert [m.name for m in models if isinstance(m, NavModelBody)] == ['body:RHEA']
+
+
+def test_sim_ellipsoid_body_builds_no_simulated_body_model() -> None:
+    """An ellipsoid body is never modeled twice."""
+    models = build_models_for_obs(_sim_obs([_body('RHEA', 48.0)]))
+    assert not any(isinstance(m, NavModelBodySimulated) for m in models)
+
+
+def test_sim_mesh_body_builds_the_simulated_body_model() -> None:
+    """A mesh body, which oops cannot draw, keeps the simulated body model."""
+    mesh = {**_body('RHEA', 48.0), 'shape_model': 'polyhedral_mesh'}
+    models = build_models_for_obs(_sim_obs([mesh]))
+    assert [m.name for m in models if isinstance(m, NavModelBodySimulated)] == ['body_sim:RHEA']
 
 
 def test_sim_obs_builds_one_model_per_body() -> None:
-    """Each body in the sim scene gets its own simulated model."""
+    """Each body in the sim scene gets its own model."""
     models = build_models_for_obs(_sim_obs([_body('A', 30.0), _body('B', 66.0)]))
-    body_models = [m for m in models if isinstance(m, NavModelBodySimulated)]
+    body_models = [m for m in models if isinstance(m, NavModelBody)]
     assert len(body_models) == 2
 
 
@@ -108,13 +121,13 @@ def test_sim_titan_does_not_build_a_body_model() -> None:
     shape-based techniques would fit an ellipsoid limb the haze hides.
     """
     models = build_models_for_obs(_sim_obs([_titan_body()]))
-    assert not any(isinstance(m, NavModelBodySimulated) for m in models)
+    assert not any(isinstance(m, (NavModelBody, NavModelBodySimulated)) for m in models)
 
 
 def test_sim_non_titan_body_is_unaffected_by_the_exclusion() -> None:
-    """Every other body still gets its simulated body model."""
+    """Every other body still gets its body model."""
     models = build_models_for_obs(_sim_obs([_body('RHEA', 48.0)]))
-    assert any(isinstance(m, NavModelBodySimulated) for m in models)
+    assert any(isinstance(m, NavModelBody) for m in models)
 
 
 def test_sim_non_titan_body_builds_no_haze_model() -> None:
@@ -126,24 +139,10 @@ def test_sim_non_titan_body_builds_no_haze_model() -> None:
 def test_sim_mixed_scene_routes_each_body_once() -> None:
     """In a Titan-plus-moon scene each body reaches exactly one model family."""
     models = build_models_for_obs(_sim_obs([_titan_body(30.0), _body('RHEA', 70.0)]))
-    body_models = [m for m in models if isinstance(m, NavModelBodySimulated)]
+    body_models = [m for m in models if isinstance(m, NavModelBody)]
     haze_models = [m for m in models if isinstance(m, NavModelTitanSimulated)]
-    assert [m.name for m in body_models] == ['body_sim:RHEA']
+    assert [m.name for m in body_models] == ['body:RHEA']
     assert [m.name for m in haze_models] == ['titan_sim:TITAN']
-
-
-def test_sim_titan_without_pixel_scale_builds_no_model() -> None:
-    """An unconfigured simulated Titan yields no model instead of crashing.
-
-    The pixel scale is what turns the configured atmosphere height into an
-    envelope radius; without it the haze model has no envelope to bound the
-    fit with, so it declines and the frame resolves through the standard
-    generic reasons for a scene with nothing to navigate.
-    """
-    body = _titan_body()
-    del body['km_per_pixel']
-    models = build_models_for_obs(_sim_obs([body]))
-    assert models == []
 
 
 def test_sim_titan_without_axes_builds_no_model() -> None:
@@ -185,7 +184,6 @@ def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
     ]
     assert shipped == [
         'NavModelStars',
-        'NavModelStarsSimulated',
         'NavModelBody',
         'NavModelBodySimulated',
         'NavModelRings',
@@ -193,3 +191,81 @@ def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
         'NavModelTitan',
         'NavModelTitanSimulated',
     ]
+
+
+def test_sim_ellipsoid_body_model_ranges_in_the_scene_unit() -> None:
+    """An ellipsoid's model range is the scene's."""
+    body = {**_body('RHEA', 48.0), 'range_km': 2.0e6}
+    obs = _sim_obs([body])
+    model = next(m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody))
+    model.create_model()
+    assert cast(Any, model)._subject_range_km == 2.0e6
+
+
+def test_sim_sibling_ranges_are_in_the_scene_unit() -> None:
+    """A sibling's range is read from the same source as the subject's, the scene's."""
+    near = {**_body('RHEA', 48.0), 'range_km': 1.0e6}
+    far = {**_body('DIONE', 48.0), 'range_km': 3.0e6}
+    obs = _sim_obs([near, far])
+    models = {m.name: m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody)}
+    siblings = cast(Any, models['body:RHEA'])._siblings
+    assert siblings == [('DIONE', 3.0e6)]
+
+
+def _occluder_pixels(mesh_range_km: float) -> int:
+    """Pixels of a Rhea ellipsoid at 1000 km that a mesh at the given range hides."""
+    ellipsoid = {**_body('RHEA', 40.0), 'range_km': 1000.0}
+    mesh = {
+        **_body('MESH', 56.0),
+        'shape_model': 'polyhedral_mesh',
+        'range_km': mesh_range_km,
+    }
+    models = build_models_for_obs(_sim_obs([ellipsoid, mesh]))
+    (model,) = [m for m in models if isinstance(m, NavModelBody)]
+    model.create_model()
+    occluder = model._occluder_mask
+    assert occluder is not None
+    return int(occluder.sum())
+
+
+def test_a_nearer_mesh_hides_part_of_an_ellipsoid() -> None:
+    """A mesh at 500 km in front of an ellipsoid at 1000 km removes its pixels."""
+    assert _occluder_pixels(500.0) > 0
+
+
+def test_a_farther_mesh_hides_nothing_of_an_ellipsoid() -> None:
+    """A mesh at 2000 km behind an ellipsoid at 1000 km removes none of its pixels."""
+    assert _occluder_pixels(2000.0) == 0
+
+
+def test_two_observations_with_one_filename_keep_their_own_geometry() -> None:
+    """A later observation of the same file and body name leaves the first one's geometry."""
+    first = _sim_obs([_body('RHEA', 30.0)])
+    before = first.inventory(['RHEA'], return_type='full')['RHEA']['range']
+    _sim_obs([{**_body('RHEA', 66.0), 'range_km': 9.0e5}])
+    after = first.inventory(['RHEA'], return_type='full')['RHEA']['range']
+    assert float(after) == float(before)
+
+
+def _config_with_radii(nav_config_with: Any, name: str, radii_km: list[float]) -> Any:
+    """A configuration whose body-shape table gives ``name`` the radii."""
+    return nav_config_with({'sky': {'body_shape': {name: {'radii_km': radii_km}}}})
+
+
+def test_a_sim_mesh_body_takes_its_scale_from_the_supplied_config(nav_config_with: Any) -> None:
+    """The mesh body's km per pixel reads the supplied configuration's radii."""
+    config = _config_with_radii(nav_config_with, 'RHEA', [30.0, 30.0, 30.0])
+    mesh = {**_body('RHEA', 48.0), 'shape_model': 'polyhedral_mesh', 'semi_a_px': 30.0}
+    mesh.update(semi_b_px=30.0, semi_c_px=30.0)
+    del mesh['range_km']
+    models = NavModelBodySimulated.instances_for_obs(_sim_obs([mesh]), config=config)
+    assert cast(NavModelBodySimulated, models[0])._km_per_pixel == pytest.approx(1.0)
+
+
+def test_a_sim_titan_takes_its_scale_from_the_supplied_config(nav_config_with: Any) -> None:
+    """The haze model's km per pixel reads the supplied configuration's radii."""
+    config = _config_with_radii(nav_config_with, 'TITAN', [100.0, 100.0, 100.0])
+    titan = {**_titan_body(), 'semi_a_px': 50.0, 'semi_b_px': 50.0, 'semi_c_px': 50.0}
+    del titan['range_km']
+    models = NavModelTitanSimulated.instances_for_obs(_sim_obs([titan]), config=config)
+    assert cast(NavModelTitanSimulated, models[0])._km_per_pixel == pytest.approx(2.0)

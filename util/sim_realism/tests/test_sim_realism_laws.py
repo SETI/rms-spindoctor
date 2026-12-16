@@ -1,7 +1,7 @@
 """Tests of the realism match's photometric-law study.
 
 The tests build their discs in memory; some render a small twin.  Nothing here reads
-holdings or the committed record, and CI does not run the file.
+holdings or the committed record, and CI runs the file.
 """
 
 from __future__ import annotations

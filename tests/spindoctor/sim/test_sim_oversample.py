@@ -32,7 +32,11 @@ from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec, DiscTextureS
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.pipeline import STAGES
 from spindoctor.sim.render.stages import RenderGrid, downsample_to_detector
-from spindoctor.sim.shared.ellipsoid import project_ellipsoid, render_lambert_ellipsoid
+from spindoctor.sim.shared.ellipsoid import (
+    ellipsoid_image_normals,
+    lambert_from_normals,
+    project_ellipsoid,
+)
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
 
@@ -46,7 +50,7 @@ def _predicted_sphere(
     phase_angle: float,
     anti_aliasing: float = 0.0,
 ) -> NDArrayFloatType:
-    """The navigator's predicted body for a sphere: the smooth Lambert ellipsoid.
+    """The reference image of a smooth Lambert sphere, shaded from the shared normals.
 
     Parameters:
         size: ``(rows, columns)`` of the image.
@@ -57,7 +61,7 @@ def _predicted_sphere(
         anti_aliasing: Anti-aliasing amount between 0 and 1.
 
     Returns:
-        The predicted image.
+        The reference image.
     """
     projection = project_ellipsoid(
         size,
@@ -67,9 +71,15 @@ def _predicted_sphere(
         semi_c_px=radius_px,
         anti_aliasing=anti_aliasing,
     )
-    return render_lambert_ellipsoid(
-        projection, illumination_angle=illumination_angle, phase_angle=phase_angle
+    intensity = lambert_from_normals(
+        *ellipsoid_image_normals(projection),
+        illumination_angle=illumination_angle,
+        phase_angle=phase_angle,
     )
+    scale = projection.aa_scale
+    rows, cols = intensity.shape
+    blocks = intensity.reshape(rows // scale, scale, cols // scale, scale).mean(axis=(1, 3))
+    return np.clip(blocks, 0.0, 1.0)
 
 
 def _body_scene(*, oversample: int | None) -> dict[str, Any]:
@@ -79,7 +89,7 @@ def _body_scene(*, oversample: int | None) -> dict[str, Any]:
         seed=3,
         noise=quiet_noise(),
         detector=zero_bias(),
-        bodies=[disc_body(30.0, 30.0, 12.0, phase_angle=0.0)],
+        bodies=[disc_body(30.0, 30.0, 12.0)],
     )
     if oversample is not None:
         scene['oversample'] = oversample
@@ -262,6 +272,11 @@ def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_gri
     thousandth of a pixel in either stage changes the image by about 2e-4.  The body's
     center sits a whole number of detector pixels from the frame center, so the
     renderer's translation from its reference center moves no light between pixels.
+
+    The renderer turns the Sun's angles by the body's offset from the frame center times the
+    frame's angle per pixel. The navigator's model here takes the stated angles, so the
+    plate scale is set to 1e-9 arcsec: the offset of at most 3 px then turns them by under
+    1e-13 radian, inside the 1e-12 tolerance.
     """
     size = 40
     center = (23.0, 17.0)
@@ -269,17 +284,17 @@ def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_gri
         'size_v': size,
         'size_u': size,
         'random_seed': 3,
+        'detector': {'sky_pixel_scale_arcsec': 1e-9},
         'oversample': 4,
         'bodies': [
             disc_body(
                 center[0],
                 center[1],
                 12.0,
-                illumination_angle=40.0,
-                phase_angle=51.6,
                 photometric_law='lambert',
             )
         ],
+        'sun': {'illumination_angle': 40.0, 'phase_angle': 51.6},
     }
     frame = stage_frame(scene, oversample=4)
     for stage in STAGES:
@@ -374,14 +389,35 @@ def test_oversample_inventory_is_detector_scale() -> None:
     assert abs(inv['v_pixel_size'] - 24.0) < 1.0
 
 
+def test_oversample_star_smear_streak_is_detector_scale() -> None:
+    """A star's smear streak has the same length at oversample 4 as at oversample 1."""
+    widths = []
+    for oversample in (1, 4):
+        scene = frame_scene(
+            size=60,
+            seed=3,
+            oversample=oversample,
+            noise=quiet_noise(),
+            detector=zero_bias(),
+            stars=[star_entry(30.5, 30.5, 5.0)],
+            star_smear=[0.0, 12.0],
+        )
+        image, _ = render_scene(scene)
+        weight = np.clip(image - np.median(image), 0.0, None)
+        u_index = np.indices(weight.shape)[1]
+        mean_u = (weight * u_index).sum() / weight.sum()
+        widths.append(float(np.sqrt((weight * (u_index - mean_u) ** 2).sum() / weight.sum())))
+    assert widths[1] == pytest.approx(widths[0], rel=0.02)
+
+
 def test_oversample_star_records_are_detector_scale() -> None:
     """The truth star records return to detector units alongside star_info.
 
     At oversample 4 the radiance stage builds the records from os-scaled scene
-    entries, so the downsample must rescale them (position, motion vector, PSF
-    window) or they disagree with the detector-unit ``star_info`` entries by a
-    factor of the oversample.  A record's position is the scene's own pixel corner coordinates,
-    so it comes back the number the scene stated.
+    entries, so the downsample must rescale their position or they disagree with the
+    detector-unit ``star_info`` entries by a factor of the oversample.  A record's
+    position is the scene's own pixel corner coordinates, so it comes back the number the
+    scene stated.
     """
     scene = frame_scene(
         size=60,
@@ -391,15 +427,12 @@ def test_oversample_star_records_are_detector_scale() -> None:
         offset_u=-1.0,
         noise=quiet_noise(),
         detector=zero_bias(),
-        stars=[star_entry(20.5, 24.5, 5.0, move_v=2.0, move_u=-4.0, psf_size=[11, 11])],
+        stars=[star_entry(20.5, 24.5, 5.0)],
     )
     _, meta = render_scene(scene)
     star = meta['stars'][0]
     assert star.v == 20.5
     assert star.u == 24.5
-    assert star.move_v == 2.0
-    assert star.move_u == -4.0
-    assert star.psf_size == (11, 11)
     # The records agree with the detector-unit hit-test entries: the rendered
     # center is the pixel the record's catalog position lands on, plus the
     # planted offset.  The hit-test entry reports where in the array the star
@@ -413,25 +446,6 @@ def test_oversample_star_records_are_detector_scale() -> None:
     # the downsample's divide lands exactly at the editor's 1-px click floor.
     assert info['psf_half_v'] == 1.0
     assert info['psf_half_u'] == 1.0
-
-
-def test_oversample_defaulted_psf_size_survives_the_round_trip() -> None:
-    """A star with no explicit psf_size keeps the default window at oversample 4.
-
-    The radiance stage materializes and scales the record builder's default
-    window alongside the explicit entries, so the downsample's divide returns
-    it to the default detector-pixel size instead of (11 // os, 11 // os).
-    """
-    scene = frame_scene(
-        size=60,
-        seed=3,
-        oversample=4,
-        noise=quiet_noise(),
-        detector=zero_bias(),
-        stars=[star_entry(20.5, 24.5, 5.0)],
-    )
-    _, meta = render_scene(scene)
-    assert meta['stars'][0].psf_size == (11, 11)
 
 
 def test_optics_scene_renders_deterministically() -> None:

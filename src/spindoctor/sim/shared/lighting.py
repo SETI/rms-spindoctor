@@ -1,7 +1,8 @@
 """Shared light direction and phase function for the simulator.
 
-Every simulated body is lit by one light direction, derived here from the scene's
-illumination and phase angles.  Both sides of the information boundary use it: the
+Every simulated body is lit by the scene's one Sun.  A body's own light direction
+follows from the Sun's illumination and phase angles and from where the body stands
+in the frame (see :func:`body_light`).  Both sides of the information boundary use it: the
 image side's ellipsoid, mesh, and haze shading and the navigator side's predicted
 bodies, so the rendered and the predicted bodies follow one illumination
 convention.
@@ -15,12 +16,151 @@ Every function takes explicit angles in radians and never reads a scene mapping.
 import math
 
 import numpy as np
+from numpy.typing import NDArray
 
 __all__ = [
+    'body_light',
+    'camera_frame_light',
     'henyey_greenstein_phase',
     'illumination_vector',
     'in_plane_light_direction',
 ]
+
+
+def body_light(
+    sun_illumination_deg: float,
+    sun_phase_deg: float,
+    *,
+    offset_v_px: float = 0.0,
+    offset_u_px: float = 0.0,
+    rad_per_px: float = 0.0,
+) -> tuple[float, float]:
+    """The light on a body, from the Sun and from where the body stands in the frame.
+
+    The Sun is far enough away that its direction is the same everywhere in the scene;
+    its angles are stated for a body on the boresight.  A body off the boresight sees
+    the observer along a line tilted by its angular offset, so the Sun's angle to that
+    line, its phase angle, differs from the boresight value, and its in-plane
+    direction turns a little with it.  With ``rad_per_px`` of 0 (a scene in pixels, with
+    no stated physical scale) the body stands on the boresight and takes the Sun's
+    angles unchanged.
+
+    Parameters:
+        sun_illumination_deg: The Sun's image-plane direction on the boresight, in degrees.
+        sun_phase_deg: The Sun's phase angle on the boresight, in degrees.
+        offset_v_px: The body center's offset from the frame center along v, in pixels.
+        offset_u_px: The body center's offset from the frame center along u, in pixels.
+        rad_per_px: The angle one pixel subtends at the body, in radians.
+
+    Returns:
+        The body's illumination and phase angles, in degrees, in that order.
+    """
+    if rad_per_px == 0.0 or (offset_v_px == 0.0 and offset_u_px == 0.0):
+        return float(sun_illumination_deg), float(sun_phase_deg)
+    sun = np.array(
+        illumination_vector(
+            illumination_angle=math.radians(sun_illumination_deg),
+            phase_angle=math.radians(sun_phase_deg),
+        )
+    )
+    turned = _tilt_to_observer(
+        sun, offset_v_px=offset_v_px, offset_u_px=offset_u_px, rad_per_px=rad_per_px, inverse=False
+    )
+    phase = math.acos(min(1.0, max(-1.0, float(turned[2]))))
+    if math.hypot(float(turned[0]), float(turned[1])) < 1e-12:
+        return float(sun_illumination_deg), math.degrees(phase)
+    # The in-plane direction is (-cos(illumination), sin(illumination)) in (v, u).
+    illumination = math.atan2(float(turned[1]), -float(turned[0]))
+    return math.degrees(illumination) % 360.0, math.degrees(phase)
+
+
+def _tilt_to_observer(
+    vector: NDArray[np.float64],
+    *,
+    offset_v_px: float,
+    offset_u_px: float,
+    rad_per_px: float,
+    inverse: bool,
+) -> NDArray[np.float64]:
+    """Turn a (v, u, z) vector between the camera frame and a body's observer frame.
+
+    The body-to-observer line of a body off the boresight is tilted from the camera's z
+    axis by the body's angular offset.  The observer frame has that line as its z axis.
+
+    Parameters:
+        vector: The vector, in (v, u, z) components.
+        offset_v_px: The body center's offset from the frame center along v, in pixels.
+        offset_u_px: The body center's offset from the frame center along u, in pixels.
+        rad_per_px: The angle one pixel subtends at the body, in radians.
+        inverse: False turns a camera-frame vector into the observer frame; True turns
+            an observer-frame vector into the camera frame.
+
+    Returns:
+        The turned vector.
+    """
+    # The body-to-observer line, in the frame whose z axis is the boresight.
+    to_observer = np.array(
+        [-offset_v_px * rad_per_px, -offset_u_px * rad_per_px, 1.0], dtype=np.float64
+    )
+    to_observer /= np.linalg.norm(to_observer)
+    # Turn that line onto z by the shortest rotation (Rodrigues' formula).
+    axis = np.cross(to_observer, [0.0, 0.0, 1.0])
+    sin_tilt = float(np.linalg.norm(axis))
+    cos_tilt = float(to_observer[2])
+    axis = axis / sin_tilt
+    if inverse:
+        sin_tilt = -sin_tilt
+    return np.asarray(
+        vector * cos_tilt
+        + np.cross(axis, vector) * sin_tilt
+        + axis
+        * float(axis[0] * vector[0] + axis[1] * vector[1] + axis[2] * vector[2])
+        * (1.0 - cos_tilt),
+        dtype=np.float64,
+    )
+
+
+def camera_frame_light(
+    illumination_deg: float,
+    phase_deg: float,
+    *,
+    offset_v_px: float,
+    offset_u_px: float,
+    rad_per_px: float,
+) -> tuple[float, float, float]:
+    """The direction to a body's light in the camera frame, from its observer-frame light.
+
+    This undoes the turn :func:`body_light` makes, for a geometry that works out the
+    body's phase angle from the camera-frame direction itself: the phase angle found
+    between the returned direction and the body's tilted body-to-observer line is
+    ``phase_deg``.
+
+    Parameters:
+        illumination_deg: The body's illumination angle, in degrees, as :func:`body_light`
+            gives it.
+        phase_deg: The body's phase angle, in degrees, as :func:`body_light` gives it.
+        offset_v_px: The body center's offset from the frame center along v, in pixels.
+        offset_u_px: The body center's offset from the frame center along u, in pixels.
+        rad_per_px: The angle one pixel subtends at the body, in radians.
+
+    Returns:
+        The (v, u, z) components of the unit direction, with z toward the camera.
+    """
+    vector = np.array(
+        illumination_vector(
+            illumination_angle=math.radians(illumination_deg),
+            phase_angle=math.radians(phase_deg),
+        )
+    )
+    if rad_per_px != 0.0 and (offset_v_px != 0.0 or offset_u_px != 0.0):
+        vector = _tilt_to_observer(
+            vector,
+            offset_v_px=offset_v_px,
+            offset_u_px=offset_u_px,
+            rad_per_px=rad_per_px,
+            inverse=True,
+        )
+    return float(vector[0]), float(vector[1]), float(vector[2])
 
 
 def in_plane_light_direction(illumination_angle: float) -> tuple[float, float]:

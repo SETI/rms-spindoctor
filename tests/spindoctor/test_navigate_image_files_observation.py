@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 from filecache import FCPath
 from tests.packaged_sections import raw_camera
+from tests.shims import OopsSeam
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.dataset.dataset import ImageFile, ImageFiles
@@ -43,10 +44,11 @@ which of the two the document kept, and the note is null.
 """
 
 
-class _BlankSnapshot:
+class _BlankSnapshot(OopsSeam):
     """An observation whose image holds no data, publishing the made-up host's facts."""
 
     model_source = 'spice'
+    closest_planet = None
     config = DEFAULT_CONFIG
 
     def __init__(self) -> None:

@@ -1,5 +1,6 @@
 """How ring pixels are sorted for integration, and that batching changes no value."""
 
+import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -14,6 +15,7 @@ from tests.spindoctor.sim.scenes import (
 
 from spindoctor.schema import parse
 from spindoctor.sim.render.rings import footprint as footprint_module
+from spindoctor.sim.render.rings.curved import AREA_SAMPLES, CurvedPixels, find_curved_pixels
 from spindoctor.sim.render.rings.footprint import (
     CURVED_CELLS,
     PlacedFeature,
@@ -28,6 +30,7 @@ from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
 from spindoctor.sim.shared.ring_projection import RingProjection
+from spindoctor.support.types import NDArrayFloatType
 
 
 def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
@@ -70,6 +73,7 @@ def test_propeller_lobe_inside_a_footprint_curves_the_pixel() -> None:
         grid=grid,
         unclipped_tau=np.zeros((1, 1)),
         render_grid=_GRID,
+        curved=CurvedPixels.empty(),
     )
     assert split.curved_pixels.tolist() == [0]
 
@@ -142,6 +146,7 @@ def _wave_cells(wavelength_px: float, tau: float) -> int:
         grid=grid,
         unclipped_tau=np.zeros((1, 1)),
         render_grid=_GRID,
+        curved=CurvedPixels.empty(),
     )
     return int(split.curved_cells[0])
 
@@ -193,6 +198,98 @@ def test_a_footprint_holding_a_wave_launch_takes_the_most_cells() -> None:
         grid=grid,
         unclipped_tau=np.zeros((1, 2)),
         render_grid=_GRID,
+        curved=CurvedPixels.empty(),
     )
     assert split.curved_cells[0] == CURVED_CELLS
     assert split.curved_cells[1] == 1
+
+
+def _disc_pixel(center_u: float, center_v: float) -> CurvedPixels:
+    """A one-pixel set whose radius is the distance from a point inside the square.
+
+    The squared radius is ``|p - c|**2``, so ``r0 = |c|**2``, ``a = -c``, and ``H = 2 I``;
+    the pixel center sits at radius ``|c|``, and one footprint is one radius unit.
+    """
+    r0 = center_u**2 + center_v**2
+    return CurvedPixels(
+        pixels=np.array([7]),
+        radius=np.array([math.sqrt(r0)]),
+        scale=np.array([1.0]),
+        model=np.array([[r0, -center_u, -center_v, 2.0, 0.0, 2.0]]),
+        span_lo=np.zeros(1),
+        span_hi=np.zeros(1),
+    )
+
+
+def test_area_below_a_radius_inside_the_square_is_the_disc_area() -> None:
+    """Where the disc of the radius lies wholly inside the square, the area is pi r**2."""
+    disc = _disc_pixel(0.1, -0.05)
+    radius = 0.3
+    offset = np.array([radius - math.hypot(0.1, 0.05)])
+    area = float(disc.area_below(np.array([7]), offset)[0])
+    assert area == pytest.approx(math.pi * radius**2, abs=1.5 * AREA_SAMPLES**-1.5)
+
+
+def test_area_below_a_radius_past_the_square_is_the_whole_square() -> None:
+    """A radius beyond the square's farthest corner has the whole square inside it."""
+    disc = _disc_pixel(0.1, -0.05)
+    area = float(disc.area_below(np.array([7]), np.array([2.0]))[0])
+    assert area == pytest.approx(1.0, abs=1e-12)
+
+
+def test_area_below_a_radius_short_of_the_square_is_empty() -> None:
+    """A radius below the square's smallest has none of the square inside it."""
+    disc = _disc_pixel(0.7, 0.0)
+    area = float(disc.area_below(np.array([7]), np.array([-0.5]))[0])
+    assert area == 0.0
+
+
+def _straight_grid() -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The radii and radial scales of a 5 by 5 face-on grid centered on pixel (2, 2)."""
+    coords = np.arange(5, dtype=np.float64) - 2.0
+    dv, du = np.meshgrid(coords, coords, indexing='ij')
+    return np.hypot(dv, du), np.ones((5, 5))
+
+
+def test_a_pixel_far_from_a_ring_center_is_straight() -> None:
+    """A pixel that the radius crosses nearly in a line keeps its straight footprint."""
+    dv, du = np.meshgrid(np.arange(5.0), np.arange(5.0), indexing='ij')
+    radius, scale = np.hypot(1.0e4 + du, dv), np.ones((5, 5))
+    curved = find_curved_pixels(radius, scale, np.array([12]), np.array([np.inf]))
+    assert curved.pixels.size == 0
+
+
+def test_a_pixel_beside_a_ring_center_is_curved_and_spans_its_square() -> None:
+    """A pixel next to the center, where the radius is a cone, takes its square's radii."""
+    radius, scale = _straight_grid()
+    curved = find_curved_pixels(radius, scale, np.array([13]), np.array([np.inf]))
+    assert curved.pixels.tolist() == [13]
+    assert curved.span_lo[0] == pytest.approx(0.5 - 1.0, abs=1e-12)
+    assert curved.span_hi[0] == pytest.approx(math.hypot(1.5, 0.5) - 1.0, abs=1e-12)
+
+
+def test_area_below_a_negative_radius_is_empty() -> None:
+    """A query radius below zero has no point of the square inside it, however it squares."""
+    radius, scale = _straight_grid()
+    curved = find_curved_pixels(radius, scale, np.array([13]), np.array([np.inf]))
+    area = float(curved.area_below(np.array([13]), np.array([-3.0]))[0])
+    assert area == 0.0
+
+
+def test_a_pixel_centered_on_the_ring_center_is_curved_and_spans_its_corner() -> None:
+    """A pixel at radius zero takes its square's radii, from the center to the corner."""
+    radius, scale = _straight_grid()
+    curved = find_curved_pixels(radius, scale, np.array([12]), np.array([np.inf]))
+    assert curved.pixels.tolist() == [12]
+    assert curved.span_lo[0] == pytest.approx(0.0, abs=1e-12)
+    assert curved.span_hi[0] == pytest.approx(math.sqrt(0.5), abs=1e-12)
+
+
+def test_a_narrow_feature_makes_a_slightly_curved_pixel_curved() -> None:
+    """The same slight curvature is curved against a narrow feature and straight otherwise."""
+    dv, du = np.meshgrid(np.arange(5.0), np.arange(5.0), indexing='ij')
+    radius, scale = np.hypot(20.0 + du, dv), np.ones((5, 5))
+    wide = find_curved_pixels(radius, scale, np.array([12]), np.array([10.0]))
+    narrow = find_curved_pixels(radius, scale, np.array([12]), np.array([0.1]))
+    assert wide.pixels.size == 0
+    assert narrow.pixels.tolist() == [12]

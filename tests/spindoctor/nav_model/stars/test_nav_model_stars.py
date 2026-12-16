@@ -10,6 +10,7 @@ annotations is covered without requiring real SPICE / catalog data.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any, cast
 from unittest import mock
 
@@ -400,6 +401,18 @@ def test_instances_for_obs_returns_single_stars_model() -> None:
     instances = NavModelStars.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG)
     assert len(instances) == 1
     assert instances[0].name == 'stars'
+
+
+def test_the_star_model_applies_to_a_frame_that_names_a_catalog() -> None:
+    """A frame that names a star catalog is given the star model."""
+    obs = SimpleNamespace(config=DEFAULT_CONFIG, star_catalog_names=lambda config: ('ucac4',))
+    assert NavModelStars.applies_to(cast(Any, obs))
+
+
+def test_the_star_model_does_not_apply_to_a_frame_that_names_no_catalog() -> None:
+    """A frame that names no star catalog, as a real frame configured with none, gets no model."""
+    obs = SimpleNamespace(config=DEFAULT_CONFIG, star_catalog_names=lambda config: ())
+    assert not NavModelStars.applies_to(cast(Any, obs))
 
 
 def test_create_model_populates_metadata_and_star_count(monkeypatch: pytest.MonkeyPatch) -> None:

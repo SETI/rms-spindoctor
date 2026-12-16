@@ -21,13 +21,17 @@ from tests.spindoctor.sim.scenes import (
     frame_scene,
     render_ring_mapping,
     ring_system_block,
+    ring_view_mu,
     stage_frame,
     star_entry,
+    typed_ring_system,
 )
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
+from spindoctor.sim.render.rings import placement as placement_module
 from spindoctor.sim.render.rings import render as render_module
+from spindoctor.sim.render.rings.curved import CURVATURE_TOLERANCE, find_curved_pixels
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid, sun_for_ring_elevation
@@ -41,6 +45,7 @@ from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_plane_from_sky,
     ring_radial_scale,
+    ring_view_cosine,
 )
 from spindoctor.support.types import NDArrayFloatType
 
@@ -163,7 +168,9 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
         shape, system, center_v=center_v, center_u=center_u, projection=view, grid=RenderGrid(shape)
     )
 
-    monkeypatch.setattr(render_module, '_feature_radial_bounds', lambda *_a, **_k: (0.0, math.inf))
+    monkeypatch.setattr(
+        placement_module, 'feature_radial_bounds', lambda *_a, **_k: (0.0, math.inf)
+    )
     monkeypatch.setattr(
         render_module._RadialReach,
         'box',
@@ -231,7 +238,7 @@ def test_radial_bounds_take_in_a_perspective_height_shift() -> None:
         height_per_radius=q,
     )
     radii = compute_orbit_radii(np.linspace(0.0, 2.0 * math.pi, 3601), orbit, epoch=0.0, time=0.0)
-    lo, hi = render_module._orbit_radial_bounds(orbit)
+    lo, hi = placement_module.orbit_radial_bounds(orbit)
     assert float(np.max(radii)) <= hi
     assert lo <= float(np.min(radii))
 
@@ -332,27 +339,204 @@ def test_inclined_system_foreshortens_the_minor_axis() -> None:
     assert half_v == pytest.approx(26.0 * math.sin(math.radians(30.0)), abs=1.0)
 
 
-def test_edge_on_system_renders_nothing() -> None:
-    """A ring plane seen exactly edge-on renders nothing."""
-    maps = render_ring_mapping(
-        (64, 64),
-        _system([_ringlet(20.0, 8.0, 1.0)], b_obs=0.0),
+def _edge_on_maps(thickness_km: float | None) -> render_module.RingSystemMaps:
+    """A ringlet from 30 to 42 px seen exactly edge-on, with the Sun 30 degrees above it.
+
+    A thickness of None leaves ``thickness_km`` out of the scene.
+    """
+    extra = {} if thickness_km is None else {'thickness_km': thickness_km}
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, **extra),
         opening_deg_sun=30.0,
-        center_v=32.0,
-        center_u=32.0,
+        center_v=48.0,
+        center_u=48.0,
         node_deg=0.0,
-        grid=RenderGrid((64, 64)),
+        grid=RenderGrid((96, 96)),
     )
-    assert not maps.mask.any()
-    assert float(np.max(maps.intensity)) == 0.0
 
 
-def _grazing_maps() -> render_module.RingSystemMaps:
-    """A ringlet of optical depth 2 at B = 45, with the Sun in the ring plane."""
+def test_edge_on_system_draws_a_line_of_its_thickness() -> None:
+    """A plane seen exactly edge-on, 6 px thick, covers 6 rows of pixels."""
+    rows = np.flatnonzero(_edge_on_maps(6.0).mask.any(axis=1))
+    assert rows.size == 6
+
+
+def test_edge_on_line_width_follows_the_planted_orbit_error() -> None:
+    """A 6 px thick plane is 6 px wide at its center, measured on the displaced outer orbit.
+
+    The orbit error moves the 30 to 42 px ringlet in by 20 px, so the outermost ellipse is
+    22 px and the inclination that squeezes its minor axis to the thickness follows it.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system(
+            [_ringlet(30.0, 12.0, 1.0, orbit_error={'delta_a_px': -20.0})],
+            b_obs=0.0,
+            thickness_km=6.0,
+        ),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert np.flatnonzero(maps.mask.any(axis=1)).size == 6
+
+
+def test_edge_on_plane_is_lit_whichever_side_the_sun_is_on() -> None:
+    """A plane seen exactly edge-on takes the lit form with the Sun below it too."""
+    above = _edge_on_maps(6.0)
+    below = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=-30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(np.max(np.abs(below.intensity - above.intensity))) < 1e-9
+
+
+def test_edge_on_line_is_centered_on_the_ring_center() -> None:
+    """The edge-on line is symmetric about the ring center's row."""
+    rows = np.flatnonzero(_edge_on_maps(6.0).mask.any(axis=1))
+    assert float(rows[0] + rows[-1] + 1) == 96.0
+
+
+@pytest.mark.parametrize('thickness_px', [0.1, 1.0, 6.0])
+def test_edge_on_plane_covers_the_geometric_area(thickness_px: float) -> None:
+    """A plane seen exactly edge-on covers the area of its annulus at any thickness.
+
+    The area is that of the annulus from 30 to 42 px, foreshortened to the elevation
+    where the outermost ellipse's minor axis equals the thickness, sin(i) = thickness / 84:
+    pi (R^2 - r^2) sin(i) of opacity, since the transmission at tau 1 and that elevation
+    is zero wherever the rings cover.  Near the ends of the ellipse a boundary curves
+    across the pixel, and a pixel whose radius departs from its tangent line integrates
+    over its square.  A pixel that stays straight has each boundary's coverage off by
+    about CURVATURE_TOLERANCE of the band's coverage of it from the radius's curvature, so
+    both boundaries together cost about twice that of the area; a pixel integrated over its
+    square has each boundary's coverage off by about the quadrature error, which is 1.1e-4
+    at most over 3000 random pixels at AREA_SAMPLES columns.  Both are empirical: the
+    curvature tolerance limits only the radius's curvature, and the quadrature error is
+    the largest observed.  Every pixel the band touches can carry either, so the test
+    takes the sum of the two as an empirical regression tolerance.  The straight footprint
+    alone covered 76 percent of the area at 0.1 px (measured: 2.4614 of 3.2314), 88
+    percent at 1 px, and 99.9 percent at 6 px.
+    """
+    quadrature_error = 1.1e-4
+    maps = _edge_on_maps(thickness_px)
+    covered = float(np.sum(1.0 - maps.transmission))
+    geometric = math.pi * (42.0**2 - 30.0**2) * thickness_px / 84.0
+    touched = int(np.count_nonzero(maps.transmission < 1.0))
+    tolerance = 2.0 * CURVATURE_TOLERANCE + 2.0 * quadrature_error * touched / geometric
+    assert covered == pytest.approx(geometric, rel=tolerance)
+
+
+def test_edge_on_line_thinner_than_a_pixel_ends_at_the_outer_edge() -> None:
+    """A plane 0.1 px thick covers its columns inside the outer edge and none beyond it.
+
+    The ringlet ends 42 px from the center, which lies between columns 47 and 48, so columns
+    91 and above lie outside it, and so do columns 4 and below.
+    """
+    opacity = 1.0 - _edge_on_maps(0.1).transmission
+    assert float(np.max(opacity[:, 7:90])) > 0.0
+    assert float(np.max(opacity[:, 91:])) == 0.0
+    assert float(np.max(opacity[:, :4])) == 0.0
+
+
+def test_edge_on_system_with_no_thickness_draws_nothing() -> None:
+    """A plane of thickness 0 seen exactly edge-on has no width and covers no pixel."""
+    maps = _edge_on_maps(0.0)
+    assert bool(np.all(np.isfinite(maps.intensity)))
+    assert bool(np.all(np.isfinite(maps.transmission)))
+    assert not bool(maps.mask.any())
+
+
+def test_edge_on_system_that_leaves_thickness_out_is_a_thin_plane() -> None:
+    """A scene with no ``thickness_km`` has thickness 0: it draws nothing edge-on."""
+    maps = _edge_on_maps(None)
+    assert not bool(maps.mask.any())
+    assert float(np.sum(1.0 - maps.transmission)) == 0.0
+
+
+def test_moonlet_only_system_lit_edge_on_stays_finite() -> None:
+    """A system with only moonlets, with the Sun in the ring plane, emits no ring light."""
+    moonlet = {'a_px': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([], b_obs=30.0, moonlets=[moonlet]),
+        opening_deg_sun=0.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert bool(np.all(np.isfinite(maps.intensity)))
+    assert bool(np.all(np.isfinite(maps.transmission)))
+
+
+def test_edge_on_line_thinner_than_a_pixel_emits_light() -> None:
+    """A plane 0.1 px thick, seen edge-on, is lit where it covers pixels."""
+    assert float(np.max(_edge_on_maps(0.1).intensity)) > 0.0
+
+
+def test_opening_angle_inside_the_thickness_limit_draws_the_edge_on_line() -> None:
+    """An opening angle of 0.001 degrees, below the 6 px thick plane's limit, matches B = 0."""
+    edge_on = _edge_on_maps(6.0)
+    tilted = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=0.001, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert float(np.max(np.abs(tilted.intensity - edge_on.intensity))) < 1e-3
+
+
+def _thickness_limit(structure: dict[str, Any] | None) -> float:
+    """The edge-on thickness limit of a 20 to 24 px ringlet carrying ``structure``."""
+    feature = _ringlet(20.0, 4.0, 1.0)
+    if structure is not None:
+        feature['structure'] = structure
+    system = typed_ring_system(_system([feature], b_obs=0.0, thickness_km=6.0))
+    return render_module.ring_thickness_inclination(system, km_per_pixel=1.0)
+
+
+def test_an_outward_kink_raises_the_edge_on_radius_the_thickness_limit_reads() -> None:
+    """A 10 px outward kink reaches 34 px, so the limit is the plain one times 24 / 34."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 10.0}
+    plain = _thickness_limit(None)
+    kinked = _thickness_limit({'kinks': [kink]})
+    assert kinked == pytest.approx(plain * 24.0 / 34.0, rel=1e-12)
+
+
+def test_an_inward_kink_leaves_the_edge_on_thickness_limit_unchanged() -> None:
+    """A kink that moves the edges inward leaves the outermost reach at 24 px."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -3.0}
+    assert _thickness_limit({'kinks': [kink]}) == _thickness_limit(None)
+
+
+def test_two_narrow_kinks_at_opposite_longitudes_read_the_largest_radius_not_the_sum() -> None:
+    """Kinks of 10 px at 0 and 180 degrees reach 34 px, not the sum of 44 px."""
+    kinks = [
+        {'lam_deg': 0.0, 'fwhm_deg': 5.0, 'amp_px': 10.0},
+        {'lam_deg': 180.0, 'fwhm_deg': 5.0, 'amp_px': 10.0},
+    ]
+    plain = _thickness_limit(None)
+    kinked = _thickness_limit({'kinks': kinks})
+    assert kinked == pytest.approx(plain * 24.0 / 34.0, rel=1e-12)
+
+
+def _grazing_maps(opening_deg_sun: float = 0.0) -> render_module.RingSystemMaps:
+    """A ringlet of optical depth 2 and thickness 0.1 at B = 45, the Sun in the plane by default."""
     return render_ring_mapping(
         (64, 64),
-        _system([_ringlet(20.0, 8.0, 2.0)], b_obs=45.0),
-        opening_deg_sun=0.0,
+        _system([_ringlet(20.0, 8.0, 2.0)], b_obs=45.0, thickness_km=0.1),
+        opening_deg_sun=opening_deg_sun,
         center_v=32.0,
         center_u=32.0,
         node_deg=0.0,
@@ -360,9 +544,16 @@ def _grazing_maps() -> render_module.RingSystemMaps:
     )
 
 
-def test_sun_in_the_ring_plane_lights_none_of_the_rings() -> None:
-    """With the Sun in the ring plane, the rings emit nothing."""
-    assert float(np.max(_grazing_maps().intensity)) == 0.0
+def test_sun_in_the_ring_plane_draws_a_nearly_invisible_plane() -> None:
+    """With the Sun in the ring plane, the rings emit under 1/100 of what they do at 20 degrees."""
+    in_plane = float(np.max(_grazing_maps().intensity))
+    lit = float(np.max(_grazing_maps(20.0).intensity))
+    assert in_plane < 1.0e-2 * lit
+
+
+def test_sun_in_the_ring_plane_still_draws_the_rings() -> None:
+    """With the Sun in the ring plane, the rings are lit by their rim, not erased."""
+    assert float(np.max(_grazing_maps().intensity)) > 0.0
 
 
 def test_sun_in_the_ring_plane_leaves_the_rings_dimming_the_background() -> None:
@@ -377,7 +568,7 @@ def test_sun_in_the_ring_plane_leaves_the_rings_dimming_the_background() -> None
 def test_sun_in_the_ring_plane_around_a_planet_renders_finite_dark_rings(
     kind: str, distance: float | None
 ) -> None:
-    """A planet's rings lit edge-on emit zero, stay finite, and keep dimming the background.
+    """A planet's rings lit edge-on emit almost nothing, stay finite, and dim the background.
 
     The Sun at illumination 180 and phase 30 lies in the plane of rings seen from 30
     degrees, and the perspective view's horizon pixels have an infinite radius.
@@ -396,7 +587,7 @@ def test_sun_in_the_ring_plane_around_a_planet_renders_finite_dark_rings(
     )
     assert bool(np.all(np.isfinite(maps.intensity)))
     assert bool(np.all(np.isfinite(maps.transmission)))
-    assert float(np.max(maps.intensity)) == 0.0
+    assert float(np.max(maps.intensity)) < 1.0e-2
     assert float(np.min(maps.transmission)) < 0.1
 
 
@@ -413,11 +604,6 @@ def _edge_on_planet_maps() -> render_module.RingSystemMaps:
         phase_angle_deg=30.0,
         planet=RingPlanet(name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0)),
     )
-
-
-def test_edge_on_rings_draw_nothing_around_their_planet() -> None:
-    """Rings seen exactly edge-on around a planet draw nothing."""
-    assert not _edge_on_planet_maps().mask.any()
 
 
 def test_edge_on_rings_still_shadow_their_planet() -> None:
@@ -520,9 +706,7 @@ def _scene(**extra: Any) -> dict[str, Any]:
 
 
 def _body_at_center(range_km: float) -> dict[str, Any]:
-    return disc_body(
-        48.0, 48.0, 15.0, name='DISC', illumination_angle=0.0, phase_angle=0.0, range_km=range_km
-    )
+    return disc_body(48.0, 48.0, 15.0, name='DISC', range_km=range_km)
 
 
 def _signal_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
@@ -538,17 +722,18 @@ def test_near_arm_composites_in_front_far_arm_behind() -> None:
     B = 30, node = 0: the near arm (positive dv) crosses in front of a body
     at the ring center's range, the far arm (negative dv) passes behind it.
     """
-    ring_system = _system(
-        [_ringlet(18.0, 10.0, 1.0)], b_obs=30.0, range_km=1.0e6, km_per_pixel=1000.0
-    )
+    ring_system = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=30.0, range_km=1.0e6)
     img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system))
     body_img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)]))
     # At du ~ 0 the band spans ring-plane radii 18-28, which project to
     # |dv| in 9-14 at B = 30; probe one full-coverage pixel inside each arm
     # (pixel row 59 sits at dv = +11.5, ring radius ~23, mid-band).
     near_v, far_v = 59, 37
-    mu = math.sin(math.radians(30.0))
-    factor = mu / (mu + mu) * (1.0 - math.exp(-1.0 * (2.0 / mu)))
+    # The ring is drawn in perspective: the Sun's cosine is sin B, the viewing cosine is
+    # that of the pixel's ray.
+    mu0 = math.sin(math.radians(30.0))
+    mu = ring_view_mu(near_v + 0.5, 48.5, center_v=48.0, center_u=48.0, opening_deg_obs=30.0)
+    factor = mu0 / (mu0 + mu) * (1.0 - math.exp(-1.0 * (1.0 / mu0 + 1.0 / mu)))
     intensity = (
         DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0) * factor
     )
@@ -601,7 +786,6 @@ def test_gap_reveals_the_body_behind_the_sheet() -> None:
         [_ringlet(5.0, 35.0, 2.0), dict(_ringlet(18.0, 10.0, 2.0), kind='gap')],
         b_obs=30.0,
         range_km=9.0e5,
-        km_per_pixel=1000.0,
     )
     img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system))
     body_img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)]))
@@ -662,9 +846,7 @@ def test_oversampled_interior_matches_detector_grid_render() -> None:
 
 def test_differential_smear_layers_recompose_the_ring_system_exactly() -> None:
     """Zero-vector per-class smear reproduces the composite (exact layers)."""
-    ring_system = _system(
-        [_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, range_km=9.0e5, km_per_pixel=1000.0
-    )
+    ring_system = _system([_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, range_km=1.666639e08)
     common: dict[str, Any] = {
         'bodies': [_body_at_center(1.0e6)],
         'stars': [star_entry(10.5, 80.5, 6.0)],
@@ -687,13 +869,11 @@ def _ring_planet_scene(*, planet: bool, smear: bool) -> dict[str, Any]:
         48.0,
         15.0,
         name='SATURN',
-        illumination_angle=illumination,
-        phase_angle=phase,
         range_km=1.0e6,
         sub_observer_lat_deg=30.0,
         rotation_z=180.0,
     )
-    keys: dict[str, Any] = {'range_km': 1.0e6, 'km_per_pixel': 1000.0}
+    keys: dict[str, Any] = {'range_km': 1.0e6}
     if planet:
         keys['planet'] = 'SATURN'
     scene: dict[str, Any] = {
@@ -857,13 +1037,19 @@ def test_a_perspective_edge_pixel_transmits_along_its_own_slant_path() -> None:
     """A pixel the ringlet's inner edge cuts mixes its own ``exp(-tau / mu)`` by coverage.
 
     The footprint runs one pixel radially, so the edge at radius 8 leaves the fraction
-    ``0.5 - (8 - r) / scale`` of it in the band.
+    ``0.5 - (8 - r) / scale`` of it in the band.  Near the ring center the radius curves
+    across some pixels, which are left out.
     """
     view = _slant_view()
     tau = 1.0
     maps = _render_slant(_ringlet(8.0, 36.0, tau))
     offset = (8.0 - view.r) / view.scale
     cut = np.abs(offset) < 0.45
+    # A pixel whose radius curves across it takes the distribution of radius over its
+    # square instead, so the straight footprint's coverage applies to the others.
+    flat = np.flatnonzero(cut)
+    curved = find_curved_pixels(view.r, view.scale, flat, np.full(flat.size, 36.0))
+    cut.flat[curved.pixels] = False
     coverage = 0.5 - offset[cut]
     expected = coverage * np.exp(-tau / view.mu[cut]) + (1.0 - coverage)
     np.testing.assert_allclose(maps.transmission[cut], expected, rtol=1e-12, atol=0.0)
@@ -874,10 +1060,16 @@ def test_a_perspective_ramp_transmits_along_each_pixels_own_slant_path() -> None
 
     The ramp's optical depth rises from 0 at radius 10 to 2 at radius 40, linearly
     across each footprint; the mean of ``exp(-tau / mu)`` along it is sampled densely.
+    Pixels whose radius curves across them are left out.
     """
     view = _slant_view()
     maps = _render_slant(_SLANT_RAMP)
     inside = (view.r - 10.0 > view.scale) & (40.0 - view.r > view.scale)
+    # A pixel whose radius curves across it takes the distribution of radius over its
+    # square instead, so the straight footprint's mean applies to the others.
+    flat = np.flatnonzero(inside)
+    curved = find_curved_pixels(view.r, view.scale, flat, np.full(flat.size, 30.0))
+    inside.flat[curved.pixels] = False
     steps = (np.arange(2001) + 0.5) / 2001 - 0.5
     radius = view.r[inside][:, np.newaxis] + steps * view.scale[inside][:, np.newaxis]
     tau = 2.0 * (radius - 10.0) / 30.0
@@ -903,3 +1095,55 @@ def test_a_perspective_ramp_step_pixel_transmits_along_its_own_slant_path() -> N
     inner = np.mean(np.exp(-tau / view.mu[cut][:, np.newaxis]), axis=1)
     expected = inner_length * inner + (1.0 - inner_length)
     np.testing.assert_allclose(maps.transmission[cut], expected, rtol=1e-6, atol=0.0)
+
+
+_PERSPECTIVE_ORBIT = {'a_px': 0.5, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
+
+
+def test_a_perspective_pixel_whose_square_holds_the_ring_center_edge_keeps_the_crossing() -> None:
+    """An inward edge at 0.5 px crosses a pixel beside a perspective ring center.
+
+    The view is B = 30 degrees from 3 px, with the ring center on the edge of the pixel
+    below the center row.  The neighbor model of the pixel's squared radius has a smallest
+    radius of 0.767 px, while the square reaches the ring center, so its span would leave
+    the edge out and the pixel would render empty.  The pixel keeps the straight footprint,
+    which crosses the edge.  A 300 by 300 average of the pixel's square gives the
+    reference (measured: 0.7664 against 0.7408 rendered, and 1.0 before).
+    """
+    tau = 2.0
+    view = RingProjection(30.0, 0.0, distance=3.0)
+    edge = {'kind': 'edge', 'tau': tau, 'side': 'in', 'orbit': _PERSPECTIVE_ORBIT}
+    center_v, center_u = 2.0, 2.5
+    system = ring_system_block(center_v, center_u, [edge], opening_deg_obs=30.0, node_deg=0.0)
+    maps = render_ring_mapping(
+        (5, 5), system, center_v=center_v, center_u=center_u, projection=view
+    )
+    samples = (np.arange(300) + 0.5) / 300
+    v, u = np.meshgrid(2 + samples, 2 + samples, indexing='ij')
+    r, _lam, x, y = ring_plane_from_sky(v - center_v, u - center_u, projection=view)
+    covered = np.where(r <= 0.5, tau, 0.0)
+    expected = float(np.mean(np.exp(-covered / ring_view_cosine(x, y, projection=view))))
+    assert maps.transmission[2, 2] == pytest.approx(expected, abs=0.03)
+
+
+def test_a_perspective_pixel_whose_model_reaches_past_its_candidates_is_straight() -> None:
+    """A pixel whose modeled square holds radii its true square does not stays straight.
+
+    The view is B = 30 degrees at node 60 degrees from 4 px, and the pixel is (2, 2) of a
+    5 by 5 grid centered on (1.5, 1.5).  The neighbor model puts the square's smallest
+    radius at 1.128 px, where the true smallest is 1.068 px (measured over 200 by 200
+    points), so a boundary at 1.18 px lies in the square but beyond the model's span.
+    """
+    view = RingProjection(30.0, 60.0, distance=4.0)
+    center = 1.5
+    r, _lam, scale, _xy = render_module._ring_plane_grid(
+        (5, 5), center_v=center, center_u=center, projection=view, with_xy=False
+    )
+    curved = find_curved_pixels(
+        r,
+        scale,
+        np.array([12]),
+        np.array([np.inf]),
+        exact_radius=render_module._exact_radius_of(center, center, view),
+    )
+    assert 12 not in curved.pixels

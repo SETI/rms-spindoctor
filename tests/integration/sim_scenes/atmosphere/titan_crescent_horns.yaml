@@ -18,13 +18,15 @@ bodies:
     shape_model: ellipsoid
     center_v: 130.0
     center_u: 130.0
+    range_km: 5049000.0
     semi_a_px: 85.0
     semi_b_px: 85.0
     semi_c_px: 85.0
-    illumination_angle: 90.0
-    phase_angle: 155.0
     atmosphere:
       haze_model: titan
+sun:
+  illumination_angle: 90.0
+  phase_angle: 155.0
 noise:
   poisson: true
   read_noise_dn: 0.4
@@ -32,7 +34,8 @@ offset_v: 1.2
 offset_u: -0.8
 offset_rotation_deg: 0.0
 # The body takes Titan's published haze by name, the 85 px radius standing for
-# Titan's 2575 km (30.3 km/px): see titan_haze.  It hides the surface, so the only
+# Titan's 2575 km, which a range of 5.05 million km makes 30.3 km/px at the camera's
+# 6 urad per pixel: see titan_haze.  It hides the surface, so the only
 # light is the haze's own, and at 155 deg phase that is the ring of light, which
 # peaks at 0.43 of a white disc lit face-on about 7 px above the solid limb.
 # At this phase the haze defeats every body technique.  The ring of light drags
@@ -59,4 +62,4 @@ expected:
   status_reason: final_confidence_below_threshold
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 53.700, largest: 53.709, margin: 0.05, low: 53.649, high: 53.760}
+      known_error: {smallest: 55.838, largest: 56.970, margin: 0.2264, low: 55.611, high: 57.197}

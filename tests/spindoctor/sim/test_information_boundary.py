@@ -28,8 +28,9 @@ from spindoctor.sim.scene.boundary import (
     TRUTH_KEYS,
     build_nav_params,
 )
-from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene, body_range_km
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit, RingFeatureOrbitSigma
+from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_atmosphere import ATMOSPHERE_KEYS
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
@@ -42,7 +43,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'offset_v': 2.5,
     'offset_u': -1.5,
     'offset_rotation_deg': 0.4,
-    'sky_counts': {'a': -3.1, 'b': 0.34, 'density_factor': 5.0, 'diffuse_e_per_px': 1.0},
+    'sky_counts': {'galactic_latitude_deg': 45.0, 'density_factor': 5.0, 'diffuse_e_per_px': 1.0},
     'noise': {'poisson': True, 'read_noise_dn': 4.0},
     'oversample': 4,
     'optics': {
@@ -133,10 +134,34 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'stars.delta_mag': 0.7,
     'ring_system.features.albedo': 0.7,
     'ring_system.features.phase_g': 0.4,
+    'ring_system.features.thickness_km': 0.3,
+    'ring_system.thickness_km': 0.2,
     'ring_system.features.orbit_error': {
         'delta_a_px': 1.5,
         'delta_ae_px': 0.4,
         'delta_long_peri_deg': 10.0,
+        'extra_modes': [{'m': 7, 'amp_px': 0.2, 'peri_deg': 10.0}],
+        'edge_wave': {'amp_px': 0.1, 'wavelength_px': 2.0, 'edge_wave_damping_deg': 30.0},
+    },
+    'ring_system.features.shape_error': {'delta_tau': 0.3, 'delta_width_px': 0.5},
+    'ring_system.features.structure': {
+        'lon_start_deg': 20.0,
+        'lon_end_deg': 200.0,
+        'lon_taper_deg': 15.0,
+        'clumps': [{'lam_deg': 90.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
+        'kinks': [{'lam_deg': 120.0, 'fwhm_deg': 30.0, 'amp_px': 0.4}],
+        'clump_population': {'count': 4, 'fwhm_deg': [5.0, 9.0], 'tau_gain': [0.1, 0.6]},
+        'kink_population': {'count': 3, 'fwhm_deg': [6.0, 12.0], 'amp_px': [-0.3, 0.3]},
+        'azimuthal': {
+            'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 10.0},
+            'spokes': {
+                'count': 2,
+                'r_inner_px': 3.0,
+                'r_outer_px': 6.0,
+                'contrast': 0.4,
+                'width_deg': 10.0,
+            },
+        },
     },
     'ring_system.azimuthal': {
         'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
@@ -180,6 +205,7 @@ def _truth_exercising_scene() -> dict[str, Any]:
         'size_u': 96,
         'exposure_sec': 1.5,
         'time': 100.0,
+        'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
         'ring_epoch': 50.0,
         'closest_planet': 'SATURN',
         'bodies': [
@@ -191,8 +217,6 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'semi_a_px': 15.0,
                 'semi_b_px': 13.0,
                 'semi_c_px': 13.0,
-                'illumination_angle': 20.0,
-                'phase_angle': 30.0,
                 'range_km': 500000.0,
                 'mesh_lumpiness': _TRUE_MESH_LUMPINESS,
                 'mesh_seed': 3,
@@ -212,8 +236,6 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'semi_a_px': 10.0,
                 'semi_b_px': 9.0,
                 'semi_c_px': 9.0,
-                'illumination_angle': 40.0,
-                'phase_angle': 60.0,
                 'range_km': 800000.0,
                 'crater_fill': _TRUTH_SAMPLES['bodies.crater_fill'],
                 'crater_min_radius': _TRUTH_SAMPLES['bodies.crater_min_radius'],
@@ -239,7 +261,6 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'center_u': 76.0,
                 'semi_a_px': 5.0,
                 'semi_b_px': 5.0,
-                'phase_angle': 20.0,
                 'range_km': 600000.0,
                 'navigable': _TRUTH_SAMPLES['bodies.navigable'],
             },
@@ -267,7 +288,6 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'node_deg': 25.0,
             },
             'range_km': 300000.0,
-            'km_per_pixel': 500.0,
             'features': [
                 {
                     'name': 'F1',
@@ -288,9 +308,13 @@ def _truth_exercising_scene() -> dict[str, Any]:
                     },
                     'albedo': _TRUTH_SAMPLES['ring_system.features.albedo'],
                     'phase_g': _TRUTH_SAMPLES['ring_system.features.phase_g'],
+                    'thickness_km': _TRUTH_SAMPLES['ring_system.features.thickness_km'],
                     'orbit_error': dict(_TRUTH_SAMPLES['ring_system.features.orbit_error']),
+                    'shape_error': dict(_TRUTH_SAMPLES['ring_system.features.shape_error']),
+                    'structure': dict(_TRUTH_SAMPLES['ring_system.features.structure']),
                 }
             ],
+            'thickness_km': _TRUTH_SAMPLES['ring_system.thickness_km'],
             'azimuthal': dict(_TRUTH_SAMPLES['ring_system.azimuthal']),
             'moonlets': list(_TRUTH_SAMPLES['ring_system.moonlets']),
         },
@@ -460,7 +484,6 @@ def test_ring_system_geometry_crosses_with_the_navigable_feature() -> None:
     assert ring_system.geometry.opening_deg_obs == 30.0
     assert ring_system.geometry.node_deg == 25.0
     assert ring_system.range_km == 300000.0
-    assert ring_system.km_per_pixel == 500.0
     features = ring_system.features or ()
     assert len(features) == 1
     assert features[0].name == 'F1'
@@ -504,6 +527,40 @@ def test_non_navigable_ring_feature_is_dropped_but_still_renders() -> None:
     img_without, _meta0 = render_scene(scene)
     img_with, _meta1 = render_scene(with_confounder)
     assert bool((img_with != img_without).any())
+
+
+def test_non_navigable_envelope_is_clutter_only() -> None:
+    """A smooth envelope that is not navigable is drawn and never reaches the navigator."""
+    scene = _truth_exercising_scene()
+    with_halo = _truth_exercising_scene()
+    halo = {
+        'name': 'HALO',
+        'kind': 'envelope',
+        'tau': 1.0,
+        'fwhm_px': 6.0,
+        'orbit': {'a_px': 8.0},
+    }
+    with_halo['ring_system']['features'] = [*with_halo['ring_system']['features'], halo]
+    validate_sim_params(with_halo, source='boundary_probe')
+    assert _nav(with_halo).ring_system == _nav(scene).ring_system
+    img_without, _meta0 = render_scene(scene)
+    img_with, _meta1 = render_scene(with_halo)
+    assert bool((img_with != img_without).any())
+    navigable = {**halo, 'navigable': True}
+    with_navigable = _truth_exercising_scene()
+    with_navigable['ring_system']['features'] = [
+        *with_navigable['ring_system']['features'],
+        navigable,
+    ]
+    validate_sim_params(with_navigable, source='boundary_probe')
+    # Told to the navigator, the same halo is added to its view, so the equality above filters.
+    base_ring = _nav(scene).ring_system
+    view_ring = _nav(with_navigable).ring_system
+    assert base_ring is not None
+    assert view_ring is not None
+    base_names = [feature.name for feature in base_ring.features or ()]
+    view_names = [feature.name for feature in view_ring.features or ()]
+    assert view_names == [*base_names, 'HALO']
 
 
 def test_obs_sim_exposes_only_the_navigator_view() -> None:
@@ -678,13 +735,18 @@ def test_the_readout_binning_crosses_the_boundary() -> None:
     assert _nav(scene).binning == 2
 
 
-def test_the_binning_gain_state_and_filter_are_the_only_detector_values_that_cross() -> None:
+def test_the_readout_plate_scale_gain_and_filter_are_the_only_detector_values_that_cross() -> None:
     """Every field of ``nav_params`` is an idealized key except the echoed binning, gain
     state, and filter."""
     scene = _truth_exercising_scene()
     scene['detector'] = {**scene['detector'], 'binning': 2}
     fields = {item.name for item in dataclasses.fields(_nav(scene))}
-    assert fields - TOP_LEVEL_IDEALIZED_KEYS == {'binning', 'gain_state', 'filter'}
+    assert fields - TOP_LEVEL_IDEALIZED_KEYS == {
+        'binning',
+        'sky_pixel_scale_arcsec',
+        'gain_state',
+        'filter',
+    }
 
 
 def test_the_stated_filter_crosses_the_boundary() -> None:
@@ -823,6 +885,16 @@ def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
     assert [body.name for body in view.bodies or ()] == ['SIM-BODY-2']
 
 
+def test_a_default_range_ignores_a_withheld_body_before_it() -> None:
+    """A body without a range keeps the default range of its scene position."""
+    body = {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0}
+    withheld = {**body, 'navigable': False, 'center_v': 20.0, 'center_u': 20.0}
+    scene = frame_scene(bodies=[withheld, body])
+    typed = parse_scene(scene, source='boundary_probe')
+    expected = body_range_km(typed, 1, scene_readout(typed))
+    assert _nav(scene).body_range_km(0) == pytest.approx(expected)
+
+
 def test_a_withheld_body_is_drawn() -> None:
     """A withheld body still lights the frame."""
     scene = _truth_exercising_scene()
@@ -891,3 +963,47 @@ def test_the_navigator_view_cannot_be_changed() -> None:
     body: IdealizedBody = (_nav(_truth_exercising_scene()).bodies or ())[0]
     with pytest.raises(dataclasses.FrozenInstanceError, match='semi_a_px'):
         body.semi_a_px = 999.0  # type: ignore[misc]
+
+
+def _ringlet(**keys: Any) -> dict[str, Any]:
+    """A small ringlet entry in the corner of the frame, with ``keys`` added.
+
+    Parameters:
+        **keys: Further feature keys, such as ``name`` or ``navigable``.
+
+    Returns:
+        The feature mapping.
+    """
+    return {
+        'kind': 'ringlet',
+        'tau': 1.0,
+        'width_px': 3.0,
+        'orbit': {'a_px': 4.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        **keys,
+    }
+
+
+def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> None:
+    """An unnamed ring feature keeps the name of its scene position behind a withheld one."""
+    scene = frame_scene(
+        ring_system={
+            'geometry': {
+                'center_v': 12.0,
+                'center_u': 12.0,
+                'opening_deg_obs': 30.0,
+                'node_deg': 25.0,
+            },
+            'range_km': 300000.0,
+            'features': [
+                _ringlet(name='A'),
+                _ringlet(navigable=True),
+                _ringlet(navigable=True, name='RING-FEATURE-1'),
+            ],
+        }
+    )
+    ring_system = _nav(scene).ring_system
+    assert ring_system is not None
+    assert [feature.name for feature in ring_system.features or ()] == [
+        'RING-FEATURE-2',
+        'RING-FEATURE-1',
+    ]

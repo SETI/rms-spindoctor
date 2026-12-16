@@ -298,11 +298,18 @@ def create_predicted_ring_feature(
 
     Returns:
         The rendered :class:`RingFeaturePredicted`.  Empty (no edges, no
-        coverage) for an exactly edge-on geometry, which renders nothing.
+        coverage) for an exactly edge-on geometry, which has no ring-plane map to predict
+        from.
     """
     size_v, size_u = shape
     empty_mask: NDArrayBoolType = np.zeros(shape, dtype=np.bool_)
     if math.sin(math.radians(projection.opening_deg_obs)) == 0.0:
+        return RingFeaturePredicted(template=None, mask=empty_mask, edges=[])
+
+    layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+    if not layout.edges:
+        # A smooth envelope has no boundary to fit, so the navigator predicts nothing
+        # of it, however well its catalog knows the envelope.
         return RingFeaturePredicted(template=None, mask=empty_mask, edges=[])
 
     # The grid starts as array rows and columns and the projection works in
@@ -325,7 +332,6 @@ def create_predicted_ring_feature(
             field = cast(NDArrayFloatType, np.where(off_plane, np.nan, field))
         return field
 
-    layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
     # The prediction reads the catalog orbit as it is: the navigator side leaves an
     # inclination mode out of the radii, as the production ring model does.
     orbit = ring_orbit(feature.orbit, km_per_pixel=km_per_pixel)

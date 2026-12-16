@@ -47,7 +47,8 @@ class NavModel(NavBase, ABC):
         inputs: What the class predicts the scene from, ``'spice'`` or
             ``'scene_view'``.  Every concrete subclass sets it in its own class
             body, and the class is built only for observations whose
-            ``model_source`` matches.
+            ``model_source`` matches.  A class whose rule differs overrides
+            ``applies_to``.
         _registry: List of every concrete subclass discovered at import
             time.  Iterated by ``build_models_for_obs`` to construct the
             per-image NavModel set.
@@ -108,6 +109,23 @@ class NavModel(NavBase, ABC):
         return self._metadata
 
     @classmethod
+    def applies_to(cls, obs: ObsSnapshotInst) -> bool:
+        """Whether this class builds models for ``obs``.
+
+        ``build_models_for_obs`` calls this for every registered class.  The default
+        compares the class's ``inputs`` with the observation's ``model_source``; a class
+        with another rule (``NavModelBody`` applies to any observation that holds bodies
+        in oops) overrides it.
+
+        Parameters:
+            obs: Observation snapshot to inspect.
+
+        Returns:
+            True when ``instances_for_obs`` should be called for ``obs``.
+        """
+        return cls.inputs == obs.model_source
+
+    @classmethod
     def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return concrete NavModel instances applicable to ``obs``.
 
@@ -116,9 +134,8 @@ class NavModel(NavBase, ABC):
         appropriate set of instances -- typically one per body in FOV, one
         per planet with visible rings, one stars model.
 
-        ``build_models_for_obs`` calls this only when the observation's
-        ``model_source`` matches the class's ``inputs``, so an override does
-        not need to check whether the observation is real or simulated.
+        ``build_models_for_obs`` calls this only when ``applies_to`` is true for
+        the observation, so an override does not need to repeat that check.
 
         Parameters:
             obs: Observation snapshot to inspect.
@@ -179,9 +196,11 @@ def build_models_for_obs(obs: ObsSnapshotInst) -> list[NavModel]:
     """Construct every NavModel applicable to ``obs``.
 
     Iterates ``NavModel._registry`` and lets each registered concrete
-    subclass whose ``inputs`` matches ``obs.model_source`` build whatever
-    instances apply.  This comparison is what keeps the SPICE-based models off
-    simulated frames and the simulated models off real ones.  The top-level
+    subclass for which ``applies_to(obs)`` is true build whatever instances
+    apply.  The default ``applies_to`` compares the class's ``inputs`` with
+    ``obs.model_source``, which keeps the SPICE-based models off simulated
+    frames and the simulated models off real ones; ``NavModelBody`` overrides
+    it for observations that hold bodies in oops.  The top-level
     navigation driver uses this so the choice of which scene categories are
     represented (stars, body, rings, ...) lives entirely inside the NavModel
     subclasses, not in the driver.
@@ -199,6 +218,6 @@ def build_models_for_obs(obs: ObsSnapshotInst) -> list[NavModel]:
     """
     out: list[NavModel] = []
     for cls in NavModel._registry:
-        if cls.inputs == obs.model_source:
+        if cls.applies_to(obs):
             out.extend(cls.instances_for_obs(obs, config=obs.config))
     return out

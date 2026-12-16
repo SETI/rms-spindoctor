@@ -158,10 +158,11 @@ def _scene(seed: int) -> dict[str, Any]:
         64.0,
         40.0,
         name='MOON',
-        phase_angle=45.0,
         albedo_texture={'rms': 0.2, 'corr_px': 10.0},
     )
-    return frame_scene(size=128, seed=seed, bodies=[body])
+    return frame_scene(
+        size=128, seed=seed, bodies=[body], sun={'illumination_angle': 0.0, 'phase_angle': 45.0}
+    )
 
 
 def test_scene_albedo_texture_draws_its_own_seeded_stream() -> None:

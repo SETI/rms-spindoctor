@@ -1,7 +1,7 @@
 """Tests of the background-star count study.
 
 The tests build their patches and frame records in memory, so they run without the
-catalogs or the holdings.  CI does not run the file.
+catalogs or the holdings.  CI runs the file.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from util.sim_realism.sim_realism_sky_counts import (
     frame_depth_mag,
 )
 
-from spindoctor.sim.scene.truth import SkyCountsLatitudeLaw, sky_counts_law
+from spindoctor.sim.scene.truth_sky import SkyCountsLatitudeLaw, sky_counts_law
 
 _LAW = SkyCountsLatitudeLaw(a_pole=-1.5, a_per_dex=-1.0, b_pole=0.25, b_per_dex=0.15, cap_deg=8.0)
 

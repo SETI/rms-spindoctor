@@ -74,16 +74,16 @@ def _scene_entry(body: IdealizedBody) -> dict[str, Any]:
 
 
 def _near_sibling(**overrides: Any) -> IdealizedBody:
-    """A nearer sibling sphere overlapping the large_body silhouette."""
+    """A nearer sibling sphere overlapping the large_body silhouette, as a mesh."""
     params: dict[str, Any] = {
         'name': 'DIONE',
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
         'center_v': LIMB_SIZE / 2.0,
         'center_u': LIMB_SIZE / 2.0 + 55.0,
         'semi_a_px': 50.0,
         'semi_b_px': 50.0,
         'semi_c_px': 50.0,
-        'illumination_angle': 25.0,
-        'phase_angle': 30.0,
         'range_km': 500000.0,
     }
     params.update(overrides)
@@ -158,9 +158,9 @@ def test_deeply_occluded_limb_is_not_emitted() -> None:
 
 def test_occluded_terminator_fraction_drops() -> None:
     """Sibling occlusion also reduces the terminator's visible-arc fraction."""
-    body = large_body(phase_angle=90.0, range_km=700000.0)
-    obs = limb_obs()
-    model_alone = NavModelBodySimulated('body', obs, body.name_at(0), body)
+    body = large_body(range_km=700000.0)
+    obs = limb_obs(phase_angle=90.0)
+    model_alone = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
     model_alone.create_model()
     alone = next(
         f
@@ -168,7 +168,7 @@ def test_occluded_terminator_fraction_drops() -> None:
         if f.feature_type.name == 'TERMINATOR_ARC'
     )
     model_occ = NavModelBodySimulated(
-        'body', obs, body.name_at(0), body, sibling_bodies=[_near_sibling()]
+        'body', obs, body.name_at(0), body, sibling_bodies=[_near_sibling()], sun=obs.nav_params.sun
     )
     model_occ.create_model()
     occluded = next(
@@ -202,7 +202,12 @@ def _disc_feature(
         The single BODY_DISC feature the model emits for this body.
     """
     model = NavModelBodySimulated(
-        'body', obs, body_params.name_at(0), body_params, sibling_bodies=sibling_bodies
+        'body',
+        obs,
+        body_params.name_at(0),
+        body_params,
+        sibling_bodies=sibling_bodies,
+        sun=obs.nav_params.sun,
     )
     model.create_model()
     return next(
@@ -300,9 +305,9 @@ def test_occluded_disc_lit_fraction_leaves_out_hidden_pixels() -> None:
 
     The sibling covers 31.8% of the body's disc, as in the reliability test above.
     """
-    body = large_body(range_km=700000.0, phase_angle=0.0)
-    alone = _disc_feature(limb_obs(), body)
-    occluded = _disc_feature(limb_obs(), body, sibling_bodies=[_near_sibling()])
+    body = large_body(range_km=700000.0)
+    alone = _disc_feature(limb_obs(phase_angle=0.0), body)
+    occluded = _disc_feature(limb_obs(phase_angle=0.0), body, sibling_bodies=[_near_sibling()])
     assert alone.reliability_reasons.visible_lit_fraction == pytest.approx(1.0)
     assert occluded.reliability_reasons.visible_lit_fraction == pytest.approx(0.682, abs=0.01)
 
@@ -381,6 +386,18 @@ def test_pixel_a_nearer_sibling_covers_whole_leaves_the_template() -> None:
     assert _template_value(disc, 'template_mask', _WHOLLY_HIDDEN_VU) == 0.0
 
 
+def test_a_nearer_ellipsoid_sibling_hides_a_mesh_subject() -> None:
+    """A nearer ellipsoid drops the template pixels inside its outline from a mesh subject.
+
+    The production body model navigates the ellipsoid, but its outline still hides part
+    of the mesh body that this model predicts.
+    """
+    sibling = _near_sibling(shape_model='ellipsoid', mesh_lumpiness=None)
+    far = large_body(range_km=700000.0)
+    disc = _disc_feature(limb_obs(), far, sibling_bodies=[sibling])
+    assert _template_value(disc, 'template_mask', _WHOLLY_HIDDEN_VU) == 0.0
+
+
 def test_pixel_a_nearer_sibling_covers_in_part_keeps_the_far_light() -> None:
     """The far body's template keeps its whole light in a pixel that the sibling half covers."""
     far = large_body(range_km=700000.0)
@@ -440,7 +457,9 @@ def test_occluder_mask_covers_the_margin() -> None:
     body = large_body(center_u=LIMB_SIZE / 2.0 - 40.0, range_km=1.0e6)
     sibling = _near_sibling(center_u=0.5, center_v=LIMB_SIZE / 2.0, semi_a_px=20.0)
     sibling = dataclasses.replace(sibling, semi_b_px=20.0, semi_c_px=20.0)
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sibling_bodies=[sibling])
+    model = NavModelBodySimulated(
+        'body', obs, body.name_at(0), body, sibling_bodies=[sibling], sun=obs.nav_params.sun
+    )
     model.create_model()
     mask = model._occluder_mask
     assert mask is not None

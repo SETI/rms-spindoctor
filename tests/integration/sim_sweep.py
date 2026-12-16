@@ -25,9 +25,10 @@ from __future__ import annotations
 
 import copy
 import math
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from ruamel.yaml import YAML
 
@@ -42,6 +43,79 @@ _SCENES_ROOT = Path(__file__).parent / 'sim_scenes'
 
 class SimSweepValidationError(ValueError):
     """Raised when a sweep spec YAML is missing or malformed."""
+
+
+class SweepDraw(NamedTuple):
+    """One draw of the noise and scene randomness a sweep is measured on.
+
+    Parameters:
+        key: ``'committed'`` for the scene's own seeds, ``'random_seed'`` for a draw that
+            redraws the scene's random content, or ``'noise_seed'`` for a draw of the
+            detector noise alone.
+        seed: The value set at ``key``, or ``None`` for the committed draw.
+    """
+
+    key: str
+    seed: int | None
+
+
+def _make_sweep_draws() -> tuple[SweepDraw, ...]:
+    """Build the 24 draws: the committed one, 15 random seeds, and 8 noise seeds."""
+    draws = [SweepDraw('committed', None)]
+    draws.extend(SweepDraw('random_seed', seed) for seed in range(101, 1516, 101))
+    draws.extend(SweepDraw('noise_seed', seed) for seed in range(2101, 2809, 101))
+    return tuple(draws)
+
+
+SWEEP_DRAWS: tuple[SweepDraw, ...] = _make_sweep_draws()
+"""The 24 draws that a sweep is measured on, the set that the truth checks of ``sim_truth`` use.
+
+The committed draw, then ``random_seed`` 101, 202, ..., 1515, then ``noise_seed`` 2101,
+2202, ..., 2808.  The ``noise_seed`` range does not overlap the ``random_seed`` values,
+so each draw is a distinct frame.
+"""
+
+
+@dataclass(frozen=True)
+class SweepBound:
+    """The measured limit on one statistic of a sweep, with the measurement behind it.
+
+    The statistic is taken over the steps of one draw and measured over the 24 draws of
+    :data:`SWEEP_DRAWS`.  The columns match those of the truth checks in ``sim_truth``.
+
+    Parameters:
+        committed: The statistic on the committed draw, in pixels.
+        smallest: The smallest value over the draws, in pixels.
+        largest: The largest value over the draws, in pixels.
+        spread: ``largest`` minus ``smallest``, in pixels.
+        margin: The margin added outside the measured range, in pixels.
+        high: The upper limit, in pixels.
+        low: The lower limit of a two-sided band, in pixels, or ``None`` for an
+            upper limit alone.
+    """
+
+    committed: float
+    smallest: float
+    largest: float
+    spread: float
+    margin: float
+    high: float
+    low: float | None = None
+
+
+@dataclass(frozen=True)
+class SweepExpected:
+    """The outcome a sweep must reach on a draw, read from the spec's ``expected:`` block.
+
+    Parameters:
+        median: The bound on the median error over the steps that gave an offset.
+        worst: The bound on the largest error over those steps.
+        missing_offsets: The number of steps without an offset from the technique.
+    """
+
+    median: SweepBound
+    worst: SweepBound
+    missing_offsets: int
 
 
 @dataclass(frozen=True)
@@ -62,11 +136,18 @@ class SweepSpec:
     values: tuple[float, ...]
     technique: str
     ensemble_seeds: int = 1
+    expected: SweepExpected | None = None
 
 
 @dataclass(frozen=True)
 class SweepRow:
-    """One navigated step of a sweep (one value at one seed)."""
+    """One navigated step of a sweep (one value at one seed).
+
+    ``confidence_rank`` is the fused result's tier.  ``per_technique`` maps each
+    technique that ran to its own ``offset_error_px`` (``None`` when it gave no offset),
+    ``confidence``, and ``spurious`` flag, so a sweep run with every technique can be
+    read technique by technique.
+    """
 
     value: float
     status: str
@@ -76,6 +157,8 @@ class SweepRow:
     confidence: float
     primary_technique: str | None
     seed: int
+    confidence_rank: str = ''
+    per_technique: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 def load_sweep(path: Path) -> SweepSpec:
@@ -142,7 +225,99 @@ def load_sweep(path: Path) -> SweepSpec:
         values=tuple(float(v) for v in values),
         technique=technique,
         ensemble_seeds=ensemble_seeds,
+        expected=_parse_expected(path, raw.get('expected')),
     )
+
+
+_BOUND_REQUIRED = ('committed', 'smallest', 'largest', 'spread', 'margin', 'high')
+_EXPECTED_KEYS = frozenset({'median', 'worst', 'missing_offsets'})
+
+
+def _bound_number(path: Path, where: str, key: str, value: Any) -> float:
+    """Return ``value`` as a float, or refuse a missing, non-numeric, or negative one."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise SimSweepValidationError(f'{path}: expected.{where}.{key} must be a number')
+    if value < 0 or not math.isfinite(value):
+        raise SimSweepValidationError(
+            f'{path}: expected.{where}.{key} must be finite and not negative'
+        )
+    return float(value)
+
+
+def _parse_bound(path: Path, where: str, raw: Any) -> SweepBound:
+    """Parse one statistic's bound from the spec's ``expected:`` block."""
+    if not isinstance(raw, dict):
+        raise SimSweepValidationError(f'{path}: expected.{where} must be a mapping')
+    allowed = {*_BOUND_REQUIRED, 'low'}
+    unknown = sorted(set(raw) - allowed)
+    if unknown:
+        raise SimSweepValidationError(f'{path}: expected.{where} has unknown keys: {unknown}')
+    missing = [key for key in _BOUND_REQUIRED if key not in raw]
+    if missing:
+        raise SimSweepValidationError(f'{path}: expected.{where} is missing keys: {missing}')
+    numbers = {key: _bound_number(path, where, key, raw[key]) for key in raw}
+    low = numbers.get('low')
+    if numbers['smallest'] > numbers['largest']:
+        raise SimSweepValidationError(f'{path}: expected.{where}.smallest exceeds largest')
+    if numbers['high'] < numbers['largest']:
+        raise SimSweepValidationError(f'{path}: expected.{where}.high lies below largest')
+    if low is not None and low > numbers['smallest']:
+        raise SimSweepValidationError(f'{path}: expected.{where}.low lies above smallest')
+    return SweepBound(
+        committed=numbers['committed'],
+        smallest=numbers['smallest'],
+        largest=numbers['largest'],
+        spread=numbers['spread'],
+        margin=numbers['margin'],
+        high=numbers['high'],
+        low=low,
+    )
+
+
+def _parse_expected(path: Path, raw: Any) -> SweepExpected | None:
+    """Parse the optional ``expected:`` block of a sweep spec.
+
+    Parameters:
+        path: The spec file, for messages.
+        raw: The block as loaded from YAML, or ``None`` when the spec has none.
+
+    Returns:
+        The parsed block, or ``None`` when the spec has none.
+
+    Raises:
+        SimSweepValidationError: On an unknown or missing key or a malformed value.
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise SimSweepValidationError(f'{path}: expected must be a mapping')
+    unknown = sorted(set(raw) - _EXPECTED_KEYS)
+    if unknown:
+        raise SimSweepValidationError(f'{path}: expected has unknown keys: {unknown}')
+    missing = sorted(_EXPECTED_KEYS - set(raw))
+    if missing:
+        raise SimSweepValidationError(f'{path}: expected is missing keys: {missing}')
+    count = raw['missing_offsets']
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise SimSweepValidationError(
+            f'{path}: expected.missing_offsets must be a non-negative integer'
+        )
+    return SweepExpected(
+        median=_parse_bound(path, 'median', raw['median']),
+        worst=_parse_bound(path, 'worst', raw['worst']),
+        missing_offsets=count,
+    )
+
+
+_RAW_OFFSET_SWEEP = re.compile(r'^[a-z]+_offset_(fine|fine_bright|wide)$')
+
+
+def is_raw_offset_sweep(sweep_name: str) -> bool:
+    """Return whether ``sweep_name`` is a raw fine or wide offset sweep.
+
+    The calibrated offset sweep (``disc_offset_fine_calib``) is not one.
+    """
+    return _RAW_OFFSET_SWEEP.match(sweep_name) is not None
 
 
 def iter_sweep_paths(root: Path) -> list[Path]:
@@ -153,7 +328,7 @@ def iter_sweep_paths(root: Path) -> list[Path]:
 def _set_dotted(params: dict[str, Any], dotted: str, value: float) -> None:
     """Set ``value`` at a dotted path into a sim-params mapping.
 
-    Supports mapping keys and integer list indices, e.g. ``bodies.0.phase_angle``
+    Supports mapping keys and integer list indices, e.g. ``sun.phase_angle``
     or ``noise.read_noise_dn``.  A missing intermediate mapping key is created
     (an empty map) as the path is walked, so a sweep can address a nested key the
     base scene omits -- for example ``artifacts.missing_lines.expected_events`` on a
@@ -252,7 +427,29 @@ def build_sweep_params(spec: SweepSpec) -> list[tuple[float, dict[str, Any]]]:
     return steps
 
 
-def run_sweep(spec: SweepSpec) -> list[SweepRow]:
+def apply_draw(
+    steps: list[tuple[float, dict[str, Any]]], draw: SweepDraw
+) -> list[tuple[float, dict[str, Any]]]:
+    """Return ``steps`` with every step's seed set from ``draw``.
+
+    Parameters:
+        steps: The ``(value, sim_params)`` pairs from :func:`build_sweep_params`.
+        draw: The draw to apply. The committed draw leaves the steps as they are.
+
+    Returns:
+        New steps, with ``random_seed`` or ``noise_seed`` set on a copy of each step's
+        params. The copy leaves out the ``expected`` block, which describes the scene's own
+        draw.
+    """
+    if draw.seed is None:
+        return list(steps)
+    return [
+        (value, {**{k: v for k, v in params.items() if k != 'expected'}, draw.key: draw.seed})
+        for value, params in steps
+    ]
+
+
+def run_sweep(spec: SweepSpec, *, draw: SweepDraw | None = None) -> list[SweepRow]:
     """Navigate every step of a sweep and return the per-step rows.
 
     The planted ground truth is read from the (post-override) sim params, so a
@@ -275,14 +472,17 @@ def run_sweep(spec: SweepSpec) -> list[SweepRow]:
 
     Parameters:
         spec: The sweep specification.
+        draw: The draw whose ``random_seed`` or ``noise_seed`` replaces the scene's
+            own, or ``None`` for the scene's own draw.
 
     Returns:
         One :class:`SweepRow` per (value, seed) pair, values in sweep order and
         seeds in ascending order within each value.
     """
-    return run_sweep_steps(
-        build_sweep_params(spec), spec.technique, ensemble_seeds=spec.ensemble_seeds
-    )
+    steps = build_sweep_params(spec)
+    if draw is not None:
+        steps = apply_draw(steps, draw)
+    return run_sweep_steps(steps, spec.technique, ensemble_seeds=spec.ensemble_seeds)
 
 
 def run_sweep_steps(
@@ -346,6 +546,21 @@ def run_sweep_steps(
                     confidence=float(result.confidence),
                     primary_technique=_primary_technique(result),
                     seed=seed,
+                    confidence_rank=str(result.confidence_rank),
+                    per_technique={
+                        str(t.technique_name): {
+                            'offset_error_px': (
+                                None
+                                if t.offset_px is None
+                                else math.hypot(
+                                    t.offset_px[0] - planted_v, t.offset_px[1] - planted_u
+                                )
+                            ),
+                            'confidence': float(t.confidence),
+                            'spurious': bool(t.spurious),
+                        }
+                        for t in result.per_technique
+                    },
                 )
             )
     return rows

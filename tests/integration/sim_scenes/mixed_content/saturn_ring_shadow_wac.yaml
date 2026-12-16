@@ -14,13 +14,23 @@ exposure_sec: 0.3
 # edge at a different longitude, and the rings' shadow lies in a dark band across the
 # planet just south of the rings.
 #
-# RingEdgeNav carries the fused answer and lands 0.06 to 0.31 px off over the 24 draws.
-# The same frame without the ring planet, and so without the shadows, lands 0.01 to
-# 0.08 px off.  The navigator's simulated ring model predicts the ring edges inside the
-# shadow as well (#897).  BodyDiscCorrelateNav lands 0.15 to 0.16 px off, BodyLimbNav
-# 0.15 to 0.29 px, and RingAnnulusNav 0.04 to 0.05 px.  BodyBlobNav lands 6.22 to
-# 6.24 px off at confidence 0.4 and does not flag it (#975).  The frame is a high-tier
-# success on all 24 draws.
+# The rings' orbits are their inner edges, each drawn outward by its width at 672 km/px,
+# from the real radii that full_frame_cameras/vgiss_1_wac_saturn cites: inner edges of
+# 74,658 km (C), 92,000 km (B), and 122,170 km (A), and outer edges of 92,000, 117,577,
+# and 136,775 km.  The C ring is a_px 74,658 / 672 = 111.1 with width (92,000 - 74,658)
+# / 672 = 25.81.  The B ring is a_px 92,000 / 672 = 136.9 with width (117,577 - 92,000)
+# / 672 = 38.06.  The A ring is a_px 122,170 / 672 = 181.8 with width (136,775 -
+# 122,170) / 672 = 21.73.
+#
+# RingEdgeNav carries the fused answer and lands 0.08 to 0.26 px off over the 24 draws, 1.8 to
+# 7.5 of its reported sigmas, so the fused answer is held to a band on that measure. The
+# navigator's simulated ring model predicts the ring edges inside the shadow as well (#897).
+# BodyDiscCorrelateNav lands 0.20 px off, BodyLimbNav 0.31 to 0.33 px, and
+# RingAnnulusNav 0.01 to 0.03 px.  BodyBlobNav lands 7.66 to 7.68 px off at confidence 0 and
+# does not flag it (#975).  The frame is a success on every draw, high-tier on 23 of the 24
+# draws (the committed seed, random_seed 101 to 1515, and noise_seed 2101 to 2808).  On
+# random_seed 808 the RingEdgeNav confidence takes the 0.84 cap and the fused frame is
+# medium tier at 0.84.
 #
 # The pointing error is a WAC-sized one, pointing down and to the left, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.
@@ -35,18 +45,15 @@ bodies:
   - name: SATURN
     center_v: 270.0
     center_u: 250.0
-    semi_a_px: 80.3
-    semi_b_px: 89.0
-    semi_c_px: 89.0
+    semi_a_px: 80.9
+    semi_b_px: 89.7
+    semi_c_px: 89.7
     sub_observer_lat_deg: 20.0
     rotation_z: 180.0
-    illumination_angle: 80.0
-    phase_angle: 50.0
     range_km: 5600000.0
 ring_system:
   planet: SATURN
   range_km: 5600000.0
-  km_per_pixel: 677.0
   geometry:
     center_v: 270.0
     center_u: 250.0
@@ -56,20 +63,20 @@ ring_system:
     - name: C_RING
       kind: ringlet
       tau: 0.1
-      width_px: 25.2
-      orbit: {a_px: 123.5, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      width_px: 25.81
+      orbit: {a_px: 111.1, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: B_RING
       kind: ringlet
       tau: 1.5
-      width_px: 37.7
+      width_px: 38.06
       navigable: true
-      orbit: {a_px: 154.8, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      orbit: {a_px: 136.9, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: A_RING
       kind: ringlet
       tau: 0.6
-      width_px: 21.8
+      width_px: 21.73
       navigable: true
-      orbit: {a_px: 191.1, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      orbit: {a_px: 181.8, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
 offset_v: 0.94
 offset_u: -1.38
 offset_rotation_deg: -0.0115
@@ -77,6 +84,7 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.099, worst_px: 0.312, spread_px: 0.256, margin_px: 0.07}
+      tolerance: {error_px: 0.146, worst_px: 0.257, spread_px: 0.181, margin_px: 0.06}
+      sigma_band: {smallest: 1.804, largest: 7.516, margin: 1.142, low: 0.661, high: 8.659}
     BodyBlobNav:
-      known_error: {smallest: 6.221, largest: 6.236, margin: 0.05, low: 6.171, high: 6.286}
+      known_error: {smallest: 7.655, largest: 7.677, margin: 0.05, low: 7.604, high: 7.728}

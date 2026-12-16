@@ -111,7 +111,7 @@ def _base(rng: random.Random) -> dict[str, Any]:
     }
 
 
-def _framed_body(rng: random.Random) -> tuple[dict[str, Any], float, float]:
+def _framed_body(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any], float, float]:
     """One smooth ellipsoid body fully inside the frame, limb-eligible.
 
     The diameter range (104-130 px) clears the simulated body model's
@@ -123,7 +123,7 @@ def _framed_body(rng: random.Random) -> tuple[dict[str, Any], float, float]:
         rng: Scene-local random generator.
 
     Returns:
-        ``(body_entry, center_v, center_u)``.
+        ``(body_entry, sun_entry, center_v, center_u)``; the Sun lights the body.
     """
     diameter = rng.uniform(104.0, 130.0)
     center_v = _FRAME_CENTER + rng.uniform(-10.0, 10.0)
@@ -135,10 +135,12 @@ def _framed_body(rng: random.Random) -> tuple[dict[str, Any], float, float]:
         'semi_a_px': diameter / 2.0,
         'semi_b_px': diameter / 2.0 * rng.uniform(0.97, 1.0),
         'semi_c_px': diameter / 2.0 * rng.uniform(0.96, 1.0),
+    }
+    sun = {
         'illumination_angle': rng.uniform(0.0, 360.0),
         'phase_angle': rng.uniform(10.0, 45.0),
     }
-    return body, center_v, center_u
+    return body, sun, center_v, center_u
 
 
 def _ring_system(radial_deg: float, h: float, a: float, rng: random.Random) -> dict[str, Any]:
@@ -190,8 +192,9 @@ def _ring_system(radial_deg: float, h: float, a: float, rng: random.Random) -> d
 def _gen_limb_disc(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any]]:
     """Fully-framed body: limb + disc, no ring."""
     params = _base(rng)
-    body, _, _ = _framed_body(rng)
+    body, sun, _, _ = _framed_body(rng)
     params['bodies'] = [body]
+    params['sun'] = sun
     geometry = {'composition': 'limb_disc'}
     return params, geometry
 
@@ -216,13 +219,14 @@ def _gen_limb_disc_psf(rng: random.Random) -> tuple[dict[str, Any], dict[str, An
         rng: Scene-local random generator.
     """
     params = _base(rng)
-    body, _, _ = _framed_body(rng)
+    body, sun, _, _ = _framed_body(rng)
     params['bodies'] = [body]
+    params['sun'] = sun
     params['optics'] = {'psf': {'match_navigator': True}}
     geometry = {
         'composition': 'limb_disc_psf',
-        'illumination_deg': float(body['illumination_angle']),
-        'phase_deg': float(body['phase_angle']),
+        'illumination_deg': float(sun['illumination_angle']),
+        'phase_deg': float(sun['phase_angle']),
     }
     return params, geometry
 
@@ -238,8 +242,9 @@ def _gen_limb_disc_ring(
             True; freeze it at the cohort constant when False.
     """
     params = _base(rng)
-    body, _, _ = _framed_body(rng)
+    body, sun, _, _ = _framed_body(rng)
     params['bodies'] = [body]
+    params['sun'] = sun
     radial_deg = rng.uniform(0.0, 360.0) if diverse else _FIXED_RING_RADIAL_DEG
     h = rng.uniform(*_RING_H_RANGE)
     a = rng.uniform(*_RING_A_RANGE)
@@ -310,10 +315,12 @@ def _gen_limb_ring_aniso(
         'semi_a_px': radius,
         'semi_b_px': radius * rng.uniform(0.985, 1.0),
         'semi_c_px': radius * rng.uniform(0.98, 1.0),
+    }
+    params['bodies'] = [body]
+    params['sun'] = {
         'illumination_angle': rng.uniform(0.0, 360.0),
         'phase_angle': rng.uniform(8.0, 14.0),
     }
-    params['bodies'] = [body]
     # Ring on the clear side: radial direction opposite the arc direction
     # plus a relative offset, with a numerical clearance check against the
     # body (rejection-sample the offset and line distance).
@@ -377,11 +384,10 @@ def _gen_multi_body(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any]]
                 'semi_a_px': diameter / 2.0,
                 'semi_b_px': diameter / 2.0 * rng.uniform(0.97, 1.0),
                 'semi_c_px': diameter / 2.0 * rng.uniform(0.96, 1.0),
-                'illumination_angle': illumination,
-                'phase_angle': phase,
             }
         )
     params['bodies'] = bodies
+    params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
     geometry = {'composition': 'multi_body', 'body_names': ['RHEA', 'DIONE']}
     return params, geometry
 

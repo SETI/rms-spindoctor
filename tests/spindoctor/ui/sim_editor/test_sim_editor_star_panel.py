@@ -28,7 +28,7 @@ _FULL_STAR: dict[str, Any] = {
     'name': 'Vega',
     'v': 30.0,
     'vmag': 2.5,
-    'psf_size': [7, 9],
+    'spectral_class': 'K5',
     'navigable': False,
     'catalog_error_u': 0.5,
     'companion': {'sep_px': 3.0},
@@ -69,7 +69,7 @@ def test_an_added_star_sets_only_its_name(model: Any) -> None:
 
 @pytest.mark.parametrize(
     ('path', 'expected'),
-    [('name', 'SIM-1'), ('u', 70.0), ('psf_size', [11, 11])],
+    [('name', 'SIM-1'), ('u', 70.0)],
 )
 def test_an_unset_star_row_shows_the_renderers_value(model: Any, path: str, expected: Any) -> None:
     """An unset star row shows the value used by the renderer."""
@@ -103,9 +103,9 @@ def test_setting_every_star_row_validates(model: Any) -> None:
 
 def test_a_refused_star_shows_the_refusal_in_its_panel(model: Any) -> None:
     """A star that validation refuses shows the reason in its own panel."""
-    panel = _loaded(model, {'psf_size': [0, 5]})
+    panel = _loaded(model, {'spectral_class': 5})
     model.display.update_image()
-    assert 'psf_size' in panel.refusal.text()
+    assert 'spectral_class' in panel.refusal.text()
 
 
 def test_a_star_rename_retitles_the_tab(model: Any) -> None:

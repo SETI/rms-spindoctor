@@ -128,12 +128,11 @@ def _body_psf_detector_scene(size: int) -> dict[str, Any]:
             'semi_a_px': size * 0.35,
             'semi_b_px': size * 0.35,
             'semi_c_px': size * 0.35,
-            'illumination_angle': 30.0,
-            'phase_angle': 70.0,
             'limb_relief_rms': 0.01,
             'limb_relief_corr_deg': 15.0,
         }
     ]
+    scene['sun'] = {'illumination_angle': 30.0, 'phase_angle': 70.0}
     return scene
 
 

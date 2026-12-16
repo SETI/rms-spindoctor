@@ -18,14 +18,31 @@ __all__ = [
     'CAMERA_ENTRY',
     'FICTIONAL_CAMERA',
     'FICTIONAL_CAMERA_NAME',
+    'OFFERED',
+    'VIDICON_BLOCK',
     'camera_config',
     'camera_with',
     'catalog_dir_with',
+    'generic_without',
     'keyed',
 ]
 
 # The fictional camera's instrument name, which is its entry's top-level key.
 FICTIONAL_CAMERA_NAME = 'fictional_cam'
+
+
+# The message tail that names the one offered mode of the fictional camera's tests.
+OFFERED = 'offered: [missing_lines]'
+
+# A detector's vidicon block, for the entries that model a vidicon.
+VIDICON_BLOCK = '  vidicon: {read_noise_line_dn: 1.0, read_noise_pixel_dn: 1.0}\n'
+
+
+def generic_without(line: str) -> str:
+    """The packaged generic entry with one line removed."""
+    text = (INSTRUMENT_CONFIG_DIR / 'generic.yaml').read_text()
+    assert text.count(line) == 1
+    return text.replace(line, '')
 
 
 def keyed(name: str, entry: str) -> str:

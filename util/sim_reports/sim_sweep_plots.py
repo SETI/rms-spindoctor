@@ -89,7 +89,8 @@ def _star_regime_figure() -> None:
 
     The two sweeps share geometry and planted offset; only the stars' brightness
     differs.  Two to four of the dim field's stars reach the 4,095 DN converter limit,
-    depending on the planted offset, and every bright-field star clips there.  The star techniques locate a saturated core
+    depending on the planted offset, and every bright-field star clips there.
+    The star techniques locate a saturated core
     by a fit that leaves out its clipped pixels, so both fields recover the offset to
     about a thousandth of a pixel.
     """
@@ -250,6 +251,12 @@ _MISMATCH_AXES = [
         'differential_smear', 'star trail length (px)', 'Differential smear (stars)', True
     ),
     _MismatchAxis(
+        'jitter_limb_mismatch', 'pointing jitter sigma along v (px)', 'Pointing jitter (limb)', True
+    ),
+    _MismatchAxis(
+        'jitter_star_steps', 'second pointing position offset (px)', 'Pointing steps (stars)', True
+    ),
+    _MismatchAxis(
         'ring_orbit_error', 'planted ring radial error (px)', 'Ring ephemeris (edge)', True
     ),
     _MismatchAxis('atmosphere_haze', 'haze reference optical depth', 'Atmosphere (limb)', True),
@@ -334,6 +341,58 @@ def _mismatch_axes_figure() -> None:
     plt.close(fig)
 
 
+_RING_TECHNIQUES = ('RingEdgeNav', 'RingAnnulusNav')
+
+
+def _ring_opening_angle_figure() -> None:
+    """Plot each ring technique's error and confidence against the opening angle.
+
+    Top panel: each ring technique's offset error per noise draw on a log axis, with a
+    draw whose fused status failed drawn as an open marker (the fused answer is lost
+    there).  A draw on which the technique gave no offset is left off the error panel.
+    Bottom panel: each technique's confidence.  A technique that never ran in the sweep is
+    left out.
+    """
+    if not _all_ran(['ring_opening_angle']):
+        return
+    rows = _load('ring_opening_angle')
+    fig, (ax_err, ax_conf) = plt.subplots(2, 1, figsize=(7.5, 7.0), sharex=True)
+    for technique, color in zip(_RING_TECHNIQUES, ('tab:blue', 'tab:orange'), strict=True):
+        for ok, marker_fill, suffix in (
+            (True, color, 'fused status success'),
+            (False, 'none', 'fused status failed'),
+        ):
+            picked = [
+                (r['value'], r['per_technique'][technique])
+                for r in rows
+                if (r['status'] == 'success') == ok and technique in r.get('per_technique', {})
+            ]
+            if not picked:
+                continue
+            with_error = [(v, t) for v, t in picked if t['offset_error_px'] is not None]
+            errs = [
+                max(t['offset_error_px'], _MISMATCH_ERROR_DISPLAY_FLOOR_PX) for _, t in with_error
+            ]
+            label = f'{technique}, {suffix}'
+            for ax, xs, ys in (
+                (ax_err, [v for v, _ in with_error], errs),
+                (ax_conf, [v for v, _ in picked], [t['confidence'] for _, t in picked]),
+            ):
+                ax.scatter(xs, ys, s=22, facecolors=marker_fill, edgecolors=color, label=label)
+    for ax in (ax_err, ax_conf):
+        ax.grid(True, which='both', ls=':', alpha=0.5)
+    ax_err.set_yscale('log')
+    ax_err.set_ylabel('offset error (px)')
+    ax_err.set_title('Ring technique answers against the observer opening angle')
+    if ax_err.get_legend_handles_labels()[0]:
+        ax_err.legend(fontsize=8, loc='best')
+    ax_conf.set_ylabel('technique confidence')
+    ax_conf.set_xlabel('observer opening angle above the ring plane (degrees)')
+    fig.tight_layout()
+    fig.savefig(_FIGURES_ROOT / 'ring_opening_angle.png', dpi=110)
+    plt.close(fig)
+
+
 def generate_plots() -> list[Path]:
     """Render the report figures from the sweep results; return every figure's path.
 
@@ -357,6 +416,7 @@ def generate_plots() -> list[Path]:
     _mesh_irregularity_figure()
     _mesh_pose_figure()
     _mismatch_axes_figure()
+    _ring_opening_angle_figure()
     return sorted(_FIGURES_ROOT.glob('*.png'))
 
 

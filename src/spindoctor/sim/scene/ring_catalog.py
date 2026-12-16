@@ -8,7 +8,9 @@ carried over:
 
 - An edge's base orbit becomes the entry's ``orbit``: ``a_km``, ``ae_km``,
   ``long_peri_deg``, and ``rate_peri_deg_per_day``, with the fit's ``rms`` as the
-  declared uncertainty of the semimajor axis.
+  declared uncertainty of the semimajor axis.  An edge whose catalog entry has no ``rms``
+  takes the navigator's configured default (``sky.rings.default_orbit_radial_sigma_km``),
+  as the navigator's own ring model does.
 - A radial perturbation (any mode up to 90, including mode 1, breathing modes, and
   negative modes) becomes an entry of ``orbit.modes``, with its phase as ``peri_deg``
   and its pattern speed.
@@ -17,7 +19,8 @@ carried over:
   ``node_deg``.
 
 A feature with both edges becomes a ringlet or a gap whose outer edge has its own
-``outer_orbit``.  A feature with one edge becomes a one-sided ``edge``: the side of the
+``outer_orbit``, and its own uncertainty in ``declared_orbit_sigma.outer_orbit``.  A
+feature with one edge becomes a one-sided ``edge``: the side of the
 edge that holds ring material follows from the feature's type and which edge the
 catalog gives.  A feature with dates is written only when the scene's time falls in
 them.  The catalog's longitudes and phases are given at its epoch, which the result
@@ -133,6 +136,7 @@ def _feature(
     gap_tau: float,
     edge_tau: float,
     navigable: bool,
+    default_sigma_km: float,
 ) -> dict[str, Any]:
     """Write one catalog feature as a scene feature mapping.
 
@@ -143,6 +147,8 @@ def _feature(
         gap_tau: The optical depth a gap takes away.
         edge_tau: The optical depth of the sheet behind a one-sided edge.
         navigable: Whether the navigator is told about the feature.
+        default_sigma_km: The semimajor-axis uncertainty, in km, of an edge whose catalog
+            entry has no fitted ``rms``.
 
     Returns:
         The feature mapping.
@@ -158,19 +164,22 @@ def _feature(
             orbit=inner[0],
             outer_orbit=outer[0],
         )
-        rms = inner[1]
+        sigma: dict[str, Any] = {
+            'sigma_a_km': default_sigma_km if inner[1] is None else inner[1],
+            'outer_orbit': {'sigma_a_km': default_sigma_km if outer[1] is None else outer[1]},
+        }
     else:
         # One edge: a ringlet's material lies outward of its inner edge and inward of
         # its outer edge; a gap's material lies on the other side of each.
         single = inner if inner is not None else outer
         assert single is not None  # the catalog requires at least one edge
         orbit, rms = single
+        sigma = {'sigma_a_km': default_sigma_km if rms is None else rms}
         material_outward = (inner is not None) == (entry.feature_type == 'RINGLET')
         feature.update(
             kind='edge', tau=edge_tau, side='out' if material_outward else 'in', orbit=orbit
         )
-    if rms is not None:
-        feature['declared_orbit_sigma'] = {'sigma_a_km': rms}
+    feature['declared_orbit_sigma'] = sigma
     return feature
 
 
@@ -207,7 +216,8 @@ def catalog_ring_features(
     """
     if radii_km is not None and radii_km[0] > radii_km[1]:
         raise ValueError(f'radii_km runs inward: {radii_km!r}')
-    catalog = (DEFAULT_CONFIG if config is None else config).sky.rings.ring_features[planet]
+    rings = (DEFAULT_CONFIG if config is None else config).sky.rings
+    catalog = rings.ring_features[planet]
     features = []
     for key, entry in catalog.features.items():
         if not _in_dates(entry, time):
@@ -224,6 +234,7 @@ def catalog_ring_features(
                 gap_tau=gap_tau,
                 edge_tau=edge_tau,
                 navigable=navigable,
+                default_sigma_km=rings.default_orbit_radial_sigma_km,
             )
         )
     return CatalogRings(ring_epoch=utc_to_et(catalog.epoch), features=tuple(features))

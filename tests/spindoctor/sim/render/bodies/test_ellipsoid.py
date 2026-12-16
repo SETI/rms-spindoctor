@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
 from spindoctor.sim.render.bodies import ellipsoid, ellipsoid_relief
 from spindoctor.sim.render.bodies.ellipsoid import (
@@ -30,8 +30,7 @@ from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.validate import parse_body
-from spindoctor.sim.shared.ellipsoid import project_ellipsoid, render_lambert_ellipsoid
+from spindoctor.sim.shared.ellipsoid import project_ellipsoid
 from spindoctor.support.types import NDArrayFloatType
 
 
@@ -61,8 +60,6 @@ _ZERO_BODY: dict[str, Any] = {
     'semi_a_px': 40.0,
     'semi_b_px': 35.0,
     'semi_c_px': 35.0,
-    'illumination_angle': 30.0,
-    'phase_angle': 40.0,
 }
 
 _ZERO_SETTINGS: dict[str, dict[str, Any]] = {
@@ -76,7 +73,7 @@ _ZERO_SETTINGS: dict[str, dict[str, Any]] = {
 def _render_body(extra: dict[str, Any]) -> NDArrayFloatType:
     """The zero-test body, plus ``extra`` keys, drawn by the render path at oversample 1."""
     img = np.zeros((128, 128))
-    spec = parse_body({**_ZERO_BODY, **extra})
+    spec = lit_body({**_ZERO_BODY, **extra}, illumination_angle=30.0, phase_angle=40.0)
     render_single_body(img, spec, 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape))
     return img
 
@@ -391,38 +388,6 @@ def test_relief_body_smaller_than_a_pixel_renders_its_light(
     reference = render_ellipsoid_body((size, size), center, spec, grid).intensity
     assert float(reference.sum()) > 0.0
     assert float(rendered.sum()) == pytest.approx(float(reference.sum()), rel=1e-9)
-
-
-# ----------------------------------------------------------------------------
-# Samples exactly on the smooth limb
-# ----------------------------------------------------------------------------
-
-
-def test_exact_limb_sample_renders_as_the_predicted_body() -> None:
-    """A smooth Lambert body with a working sample exactly on its limb renders as predicted.
-
-    A radius-2 sphere at (4.5, 4.5) drawn at anti-aliasing 0.75 puts a sample of its
-    3 times supersample grid exactly on each of its four axis limbs.  The surface
-    there faces sideways, so at 90 deg phase the navigator's predicted body leaves
-    the sunward one dark, and so must the renderer.
-    """
-    grid = RenderGrid((9, 9))
-    spec = EllipsoidBodySpec(
-        2.0,
-        2.0,
-        2.0,
-        phase_angle=math.pi / 2.0,
-        anti_aliasing=0.75,
-        photometric_law='lambert',
-    )
-    rendered = create_ellipsoid_body((9, 9), (4.5, 4.5), spec, grid)
-    projection = project_ellipsoid(
-        (9, 9), (4.5, 4.5), 2.0, semi_b_px=2.0, semi_c_px=2.0, anti_aliasing=0.75
-    )
-    predicted = render_lambert_ellipsoid(
-        projection, illumination_angle=0.0, phase_angle=math.pi / 2.0
-    )
-    np.testing.assert_array_equal(rendered, predicted)
 
 
 def test_limbs_touching_at_one_sample_need_no_ranges() -> None:

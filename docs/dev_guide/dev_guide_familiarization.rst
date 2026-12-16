@@ -346,11 +346,10 @@ Goal: understand the synthetic-image renderer and the simulated-image
 sibling of each model family. These are used both by
 ``sd_create_simulated_image`` and by tests.
 
-- :doc:`dev_guide_navigation_models_star_simulated`
 - :doc:`dev_guide_navigation_models_body_simulated`
 - :doc:`dev_guide_navigation_models_ring_simulated`
 - :doc:`dev_guide_navigation_models_titan_simulated`
-- :mod:`spindoctor.nav_model.simulated.stars`
+- :mod:`spindoctor.obs.sim_star_catalog`
 - :mod:`spindoctor.nav_model.simulated.body`
 - :mod:`spindoctor.nav_model.simulated.body_arcs`
 - :mod:`spindoctor.nav_model.simulated.rings`
@@ -372,9 +371,11 @@ sibling of each model family. These are used both by
   - :mod:`spindoctor.sim.png_export`
 
 - :mod:`spindoctor.nav_model.simulated.predicted_ring` — the navigator-side
-  predicted-ring renderer the simulated ring model drives. The simulated body model
-  and the simulated haze-envelope model draw their predicted ellipsoid with the
-  shared :func:`~spindoctor.sim.shared.ellipsoid.render_lambert_ellipsoid`.
+  predicted-ring renderer the simulated ring model drives. The production body model
+  navigates the ellipsoid bodies of a simulated frame, and the simulated body model
+  covers its mesh bodies. Both the simulated body model and the simulated haze-envelope
+  model draw an ellipsoid occluder's outline with the shared
+  :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage`.
 
 - ``src/spindoctor/dataset/dataset_sim.py`` and ``src/spindoctor/obs/obs_inst_sim.py``
   — the simulated-image dataset and observation wrappers (not autodoc'd).

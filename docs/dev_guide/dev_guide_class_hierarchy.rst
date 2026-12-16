@@ -62,10 +62,6 @@ narrative below the diagram describes each group in turn.
           +to_annotations(context)
       }
 
-      class NavModelStarsSimulated {
-          +create_model()
-      }
-
       class NavModelBodyBase {
           <<abstract>>
           +_render_silhouette(...)
@@ -245,7 +241,6 @@ narrative below the diagram describes each group in turn.
       NavModel <|-- NavModelRingsBase
       NavModel <|-- NavModelTitan
 
-      NavModelStars <|-- NavModelStarsSimulated
       NavModelBodyBase <|-- NavModelBody
       NavModelBodyBase <|-- NavModelBodySimulated
       NavModelRingsBase <|-- NavModelRings
@@ -410,8 +405,6 @@ star navigation, one instance per observation),
 per-body silhouette navigation),
 :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings` (catalog-driven
 per-planet ring navigation), the simulated-image siblings
-:class:`~spindoctor.nav_model.simulated.stars.NavModelStarsSimulated`
-(builds the star list from the scene's catalog entries in ``obs.nav_params``),
 :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`,
 and
 :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated`

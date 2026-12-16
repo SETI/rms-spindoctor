@@ -199,6 +199,55 @@ def test_a_range_edit_moves_the_body_tab_to_its_place(model: Any) -> None:
     assert tabs.tab_widget.indexOf(tabs.body_panels[1].widget) == 3
 
 
+def _body_tab_order(tabs: Any) -> list[int]:
+    """The data indices of the body tabs, in tab order."""
+    return [
+        int(tabs.tab_widget.widget(i).property('data_index'))
+        for i in range(tabs.tab_widget.count())
+        if tabs.tab_widget.widget(i).property('kind') == 'body'
+    ]
+
+
+@pytest.mark.parametrize('edit', ['ring_system', 'ring_feature', 'star'])
+def test_an_object_edit_that_restores_validation_reorders_the_body_tabs(
+    model: Any, edit: str
+) -> None:
+    """The body tabs return to nearest first when an object edit makes the scene valid."""
+    ring_system = {
+        'geometry': {'opening_deg_obs': 30.0},
+        'range_km': 5.0e5,
+        'features': [{'name': 'R', 'kind': 'edge', 'tau': 0.5, 'orbit': {'a_km': 1.0e5}}],
+    }
+    model.apply_scene(
+        {
+            **_SCENE,
+            'bodies': [
+                {'name': 'A', 'semi_a_px': 40.0, 'semi_b_px': 40.0, 'semi_c_px': 40.0},
+                {'name': 'MIMAS', 'semi_a_px': 40.0, 'semi_b_px': 40.0, 'semi_c_px': 40.0},
+            ],
+            'stars': [{'name': 'S'}],
+            'ring_system': ring_system,
+        }
+    )
+    tabs = model.object_tabs
+    # MIMAS has table radii and spans less than 10 km per pixel, so it is nearer.
+    assert _body_tab_order(tabs) == [1, 0]
+    # Clearing the ring range makes validation refuse the scene, and a fixed-panel edit
+    # refreshes the ranges to the unresolved order.
+    del model.sim_params['ring_system']['range_km']
+    tabs.refresh_ranges()
+    assert _body_tab_order(tabs) == [0, 1]
+    # Restoring the range through an object edit makes the scene valid again.
+    model.sim_params['ring_system']['range_km'] = 5.0e5
+    if edit == 'ring_system':
+        tabs._on_ring_system_panel_edited(tabs.ring_system_panel)
+    elif edit == 'ring_feature':
+        tabs._on_ring_panel_edited(tabs.ring_panels[0])
+    else:
+        tabs._on_star_panel_edited(tabs.star_panels[0])
+    assert _body_tab_order(tabs) == [1, 0]
+
+
 def test_a_rename_moves_the_star_tab_to_its_place(model: Any) -> None:
     """Renaming a star reorders the star tabs by name."""
     model.object_tabs.add_star()
@@ -242,3 +291,20 @@ def _ring(model: Any) -> Any:
 # ---------------------------------------------------------------------------
 # Scene positions: the editor's own coordinate system
 # ---------------------------------------------------------------------------
+
+
+def test_an_unset_star_smear_shows_the_zero_vector(model: Any) -> None:
+    """While the scene leaves star_smear out, its row shows the zero smear the renderer uses."""
+    model.apply_scene(dict(_SCENE))
+    model._general_panel.show_effective(model.sim_params)
+    assert _row(model._general_panel, 'star_smear').editor.value() == [0.0, 0.0]
+
+
+def test_a_status_and_tier_conflict_marks_both_rows(model: Any) -> None:
+    """The refusal marks the status row and the tier row it compares, and both stay enabled."""
+    model.apply_scene(dict(_SCENE, expected={'status': 'failed', 'confidence_tier': 'high'}))
+    for key in ('status', 'confidence_tier'):
+        row = _row(model._expected_panel, key)
+        assert row.label.styleSheet() != ''
+        assert row.editor.isEnabled()
+        assert 'disagree' in row.editor.toolTip()

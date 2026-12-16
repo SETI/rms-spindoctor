@@ -22,17 +22,34 @@ import math
 import re
 import warnings
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
+from oops import Meshgrid
+from oops.backplane import Backplane
+from oops.frame import Frame
+from oops.path import Path as OopsPath
+from starcat import Star
 
 from spindoctor.config import IMAGE_LOGGER
 from spindoctor.config.logging_config import LogLevels, set_log_levels
-from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.nav_model.stars.conflicts import _check_one_star
+from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
+from spindoctor.nav_model.stars.smeared_psf import compute_smear_vector_px
+from spindoctor.obs.obs_inst_sim import ObsSim, _body_axes
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
+from spindoctor.obs.sim_oops_ring import _ring_axes
+from spindoctor.obs.sim_star_catalog import SimStarCatalog
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.io import save_sim_scene
+from spindoctor.sim.scene.idealized import body_km_per_pixel, frame_rad_per_px
+from spindoctor.sim.scene.idealized_ring import RingSystemGeometry
+from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
+from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_echo import SimSceneTruthEchoWarning
+from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
 
 _SIZE = 96
 
@@ -311,3 +328,816 @@ def test_a_block_without_photometry_or_a_noise_value_is_refused(key: str) -> Non
         r'its star limit reads noise\.star_flux_dn_per_s_vmag0 and noise\.read_noise_dn',
     ):
         obs.star_max_usable_vmag()
+
+
+def test_a_named_body_without_a_table_entry_gets_the_default_scale() -> None:
+    """A body the shape table lacks spans 10 km per pixel when no body states a scale."""
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=_body_scene())
+    inventory = obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(10.0)
+
+
+def test_a_stated_range_sets_the_bodys_scale() -> None:
+    """A body at a range of 3 km per pixel over the plate scale spans 3 km per pixel."""
+    scene = _body_scene()
+    scene['bodies'][0]['range_km'] = 3.0 / math.radians(1.2376 / 3600.0)
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
+    inventory = obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(3.0)
+
+
+def test_an_unnamed_body_gets_the_default_scale() -> None:
+    """A body with no name has no table entry, so it spans 10 km per pixel."""
+    scene = _body_scene()
+    del scene['bodies'][0]['name']
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
+    inventory = obs.inventory(['SIM-BODY-1'], return_type='full')['SIM-BODY-1']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(10.0)
+
+
+def test_a_named_body_in_the_shape_table_takes_the_scale_of_its_table_radii() -> None:
+    """RHEA drawn with semi-axes 20, 15, 15 px spans the mean of its table radii."""
+    scene = _body_scene()
+    scene['bodies'][0]['name'] = 'RHEA'
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
+    inventory = obs.inventory(['RHEA'], return_type='full')['RHEA']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx((765.0 + 763.1 + 762.4) / 3.0 / (50.0 / 3.0))
+
+
+def test_an_oblate_body_takes_its_scale_from_the_means() -> None:
+    """SATURN's mean radius over its mean semi-axis gives 677.1 km per pixel."""
+    scene = _body_scene()
+    scene['bodies'][0].update(name='SATURN', semi_a_px=80.3, semi_b_px=89.0, semi_c_px=89.0)
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
+    inventory = obs.inventory(['SATURN'], return_type='full')['SATURN']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx((60268.0 * 2 + 54364.0) / (80.3 + 89.0 * 2))
+
+
+def test_each_body_spans_its_range_times_the_plate_scale() -> None:
+    """Two bodies at 1e6 and 2e6 km span 1 and 2 times the plate scale's km at 1e6 km."""
+    scene = _body_scene()
+    first = cast(list[dict[str, Any]], scene['bodies'])[0]
+    first.update(range_km=1.0e6)
+    second = dict(first, name='BOULDER', range_km=2.0e6)
+    scene['bodies'].append(second)
+    obs = ObsSim.from_file('sim://two_scales', sim_params=scene)
+    rad_per_px = resolve_frame_rad_per_px('coiss_nac', 1)
+    scale = float(cast(Any, obs.fov).uv_scale.vals[0])
+    for name, range_km in (('PEBBLE', 1.0e6), ('BOULDER', 2.0e6)):
+        inventory = obs.inventory([name], return_type='full')[name]
+        assert scale * float(inventory['range']) == pytest.approx(range_km * rad_per_px)
+
+
+def test_body_range_is_the_range_oops_holds() -> None:
+    """A body's model range is its scene range, which is the distance oops holds it at."""
+    scene = _body_scene()
+    body = cast(list[dict[str, Any]], scene['bodies'])[0]
+    body['range_km'] = 2.0e6
+    obs = ObsSim.from_file('sim://range', sim_params=scene)
+    oops_range = float(obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']['range'])
+    assert obs.body_range_km('PEBBLE', oops_range) == 2.0e6
+    assert oops_range == pytest.approx(2.0e6)
+
+
+def test_the_production_models_incidence_follows_the_scene_sun() -> None:
+    """A body that leaves its light unset is lit from the scene Sun, as the renderer lights it."""
+    scene = _body_scene()
+    scene['sun'] = {'illumination_angle': 90.0, 'phase_angle': 50.0}
+    body = cast(list[dict[str, Any]], scene['bodies'])[0]
+    body.update(semi_b_px=20.0)
+    obs = ObsSim.from_file('sim://sun_incidence', sim_params=scene)
+    bp = Backplane(
+        obs, meshgrid=Meshgrid.for_fov(obs.fov, origin=(_SIZE / 2.0,) * 2, limit=(_SIZE / 2.0,) * 2)
+    )
+    incidence = float(np.degrees(bp.incidence_angle(obs.oops_key('PEBBLE')).vals.ravel()[0]))
+    assert incidence == pytest.approx(50.0, abs=0.1)
+
+
+@pytest.mark.parametrize('range_km', [2.0e5, 1.0e6])
+def test_the_production_models_phase_matches_the_renderers_off_axis(range_km: float) -> None:
+    """oops finds the phase the renderer's body light states, at any range."""
+    scene = _body_scene()
+    scene['sun'] = {'illumination_angle': 90.0, 'phase_angle': 50.0}
+    body = cast(list[dict[str, Any]], scene['bodies'])[0]
+    body.update(range_km=range_km, center_u=_SIZE - 20.0)
+    obs = ObsSim.from_file('sim://off_axis_phase', sim_params=scene)
+    _, expected_phase = (obs.nav_params.bodies or ())[0].light_angles(
+        obs.nav_params.sun, (_SIZE, _SIZE), obs.nav_params.rad_per_px()
+    )
+    origin = (_SIZE - 20.0, _SIZE / 2.0)
+    bp = Backplane(obs, meshgrid=Meshgrid.for_fov(obs.fov, origin=origin, limit=origin))
+    phase = float(np.degrees(bp.phase_angle(obs.oops_key('PEBBLE')).vals.ravel()[0]))
+    assert phase == pytest.approx(expected_phase, abs=0.01)
+
+
+def _star_scene(**keys: Any) -> dict[str, Any]:
+    """A scene of three stars, with the keys given added at the top level."""
+    scene: dict[str, Any] = {
+        'size_v': _SIZE,
+        'size_u': _SIZE,
+        'instrument': 'coiss_nac',
+        'random_seed': 7,
+        'stars': [
+            {'name': 'A', 'v': 20.5, 'u': 30.5, 'vmag': 7.0, 'spectral_class': 'K0'},
+            {'name': 'B', 'v': 60.25, 'u': 70.75, 'vmag': 8.5},
+            {'name': 'C', 'v': 40.5, 'u': 10.5, 'vmag': 9.0, 'spectral_class': 'B5'},
+        ],
+    }
+    scene.update(keys)
+    return scene
+
+
+def _star_obs(**keys: Any) -> ObsSim:
+    """The observation of :func:`_star_scene`."""
+    return ObsSim.from_file('sim://stars', sim_params=_star_scene(**keys))
+
+
+def test_a_scene_with_stars_queries_only_its_own_catalog() -> None:
+    """A simulated frame queries the ``sim`` catalog, whatever the configuration lists."""
+    obs = _star_obs()
+    assert obs.star_catalog_names(obs.config) == ('sim',)
+
+
+def test_a_scene_without_stars_queries_no_catalog() -> None:
+    """A scene with no stars has no catalog to query, and no UCAC4 to fall back to."""
+    scene = _star_scene()
+    scene.pop('stars')
+    obs = ObsSim.from_file('sim://no_stars', sim_params=scene)
+    assert obs.star_catalog_names(obs.config) == ()
+
+
+@pytest.mark.parametrize('name', ['ucac4', 'tycho2', 'ybsc'])
+def test_a_simulated_frame_refuses_a_real_catalog(name: str) -> None:
+    """A simulated frame never reads UCAC4, Tycho-2, or the Yale catalog."""
+    with pytest.raises(
+        ValueError, match=re.escape(f"a simulated frame has no star catalog '{name}'")
+    ):
+        _star_obs().star_catalog(cast(Any, name))
+
+
+def test_the_camera_points_off_the_celestial_pole() -> None:
+    """The frame's right ascension is defined, and clear of the wrap, across its width."""
+    ra_min, ra_max, dec_min, dec_max = _star_obs().ra_dec_limits_ext()
+    assert math.pi - 0.1 < ra_min < ra_max < math.pi + 0.1
+    assert math.radians(5.0) < dec_min < dec_max < math.radians(15.0)
+
+
+def test_a_catalog_star_returns_to_its_pixel_through_the_navigators_projection() -> None:
+    """Each star's sky position projects back to the pixel the scene gives it."""
+    obs = _star_obs()
+    stars = cast(Any, obs.star_catalog('sim')).stars
+    ra = [star.ra for star in stars]
+    dec = [star.dec for star in stars]
+    u, v = obs.uv_from_ra_and_dec(ra, dec, apparent=True).to_scalars()
+    assert u.vals == pytest.approx([30.5, 70.75, 10.5], abs=1e-5)
+    assert v.vals == pytest.approx([20.5, 60.25, 40.5], abs=1e-5)
+
+
+def test_the_catalog_answers_a_box_of_sky_and_magnitude() -> None:
+    """A box query returns the stars inside it, in the scene's order."""
+    obs = _star_obs()
+    ra_min, ra_max, dec_min, dec_max = obs.ra_dec_limits_ext()
+    found = obs.star_catalog('sim').find_stars(
+        ra_min=ra_min, ra_max=ra_max, dec_min=dec_min, dec_max=dec_max, vmag_min=0.0, vmag_max=8.6
+    )
+    assert [star.unique_number for star in found] == [1, 2]
+
+
+def test_the_catalog_takes_no_magnitude_limit_as_no_limit() -> None:
+    """A box with no magnitude limits returns every star in the sky box."""
+    obs = _star_obs()
+    ra_min, ra_max, dec_min, dec_max = obs.ra_dec_limits_ext()
+    found = obs.star_catalog('sim').find_stars(
+        ra_min=ra_min, ra_max=ra_max, dec_min=dec_min, dec_max=dec_max
+    )
+    assert [star.unique_number for star in found] == [1, 2, 3]
+
+
+def test_the_catalog_box_wraps_past_right_ascension_zero() -> None:
+    """A box whose lower right ascension exceeds its upper one holds a star on either side."""
+    obs = _star_obs()
+    catalog = obs.star_catalog('sim')
+    star = cast(Any, catalog).stars[0]
+    found = catalog.find_stars(
+        ra_min=star.ra, ra_max=star.ra - 1.0, dec_min=star.dec - 1e-3, dec_max=star.dec + 1e-3
+    )
+    assert star in list(found)
+
+
+def test_the_catalog_box_wraps_across_a_celestial_pole() -> None:
+    """A box whose lower declination exceeds its upper one holds a star near that pole."""
+    catalog = SimStarCatalog([_record(ra=1.0, dec=math.radians(89.0))])
+    found = catalog.find_stars(
+        ra_min=0.0, ra_max=2 * math.pi, dec_min=math.radians(85.0), dec_max=math.radians(-85.0)
+    )
+    assert [star.unique_number for star in found] == [1]
+
+
+def test_the_catalog_box_keeps_only_the_stars_inside_it_in_each_axis() -> None:
+    """A box around one star returns that star, and a box that misses it in either axis, none."""
+    catalog = _star_obs().star_catalog('sim')
+    star = cast(Any, catalog).stars[0]
+    pad = 1e-6
+    around = catalog.find_stars(
+        ra_min=star.ra - pad, ra_max=star.ra + pad, dec_min=star.dec - pad, dec_max=star.dec + pad
+    )
+    assert [s.unique_number for s in around] == [1]
+    off_ra = catalog.find_stars(
+        ra_min=star.ra + 2 * pad,
+        ra_max=star.ra + 3 * pad,
+        dec_min=star.dec - pad,
+        dec_max=star.dec + pad,
+    )
+    assert list(off_ra) == []
+    off_dec = catalog.find_stars(
+        ra_min=star.ra - pad,
+        ra_max=star.ra + pad,
+        dec_min=star.dec + 2 * pad,
+        dec_max=star.dec + 3 * pad,
+    )
+    assert list(off_dec) == []
+
+
+def _record(*, ra: float, dec: float) -> Star:
+    """Build a one-star catalog record at a sky position."""
+    record = Star()
+    record.unique_number = 1
+    record.ra = ra
+    record.dec = dec
+    record.vmag = 5.0
+    return record
+
+
+def test_the_catalog_gives_each_star_the_color_of_its_spectral_class() -> None:
+    """A star's B - V and temperature follow from its spectral class, as the renderer's do."""
+    stars = cast(Any, _star_obs().star_catalog('sim')).stars
+    assert stars[0].b_v == pytest.approx(Star.bmv_from_sclass('K0'))
+    assert stars[2].temperature == pytest.approx(Star.temperature_from_sclass('B5'))
+    assert [star.name for star in stars] == ['A', 'B', 'C']
+
+
+def test_the_star_smear_is_what_production_predicts_from_the_attitude() -> None:
+    """The model's smear vector is the scene's ``star_smear``, from the attitude alone."""
+    obs = _star_obs(star_smear=[2.0, -3.0])
+    assert compute_smear_vector_px(obs) == pytest.approx((2.0, -3.0), abs=1e-5)
+
+
+def test_the_predicted_star_smear_ignores_the_planted_roll() -> None:
+    """The prediction comes from published inputs, so the planted roll never turns it.
+
+    The image turns the streak with the roll, and the navigator is not told the roll, so
+    the predicted streak keeps the published direction.
+    """
+    obs = _star_obs(star_smear=[8.0, 0.0], offset_rotation_deg=90.0)
+    assert compute_smear_vector_px(obs) == pytest.approx((8.0, 0.0), abs=1e-5)
+
+
+def test_a_scene_without_star_smear_predicts_none() -> None:
+    """A scene that sets no ``star_smear`` has a fixed attitude."""
+    assert compute_smear_vector_px(_star_obs()) == pytest.approx((0.0, 0.0), abs=1e-5)
+
+
+def test_the_star_model_takes_its_stars_from_the_scene_catalog() -> None:
+    """Production reduces the scene's stars as its ``sim`` catalog, smear and all."""
+    obs = _star_obs(star_smear=[1.0, 2.0])
+    model = NavModelStars('stars', obs)
+    model.create_model()
+    by_name = {star.name: star for star in model.stars}
+    assert set(by_name) == {'A', 'B', 'C'}
+    star = by_name['B']
+    assert star.catalog_name == 'sim'
+    assert star.v == pytest.approx(60.25, abs=1e-5)
+    assert star.u == pytest.approx(70.75, abs=1e-5)
+    assert star.move_v == pytest.approx(1.0, abs=1e-5)
+    assert star.move_u == pytest.approx(2.0, abs=1e-5)
+
+
+def test_the_star_model_never_reads_a_real_catalog_for_a_simulated_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A simulated frame's stars come out even when every real catalog would fail."""
+
+    def _fail() -> None:
+        raise AssertionError('a real catalog was read')
+
+    for name in ('ucac4', 'tycho2', 'ybsc'):
+        monkeypatch.setattr(f'spindoctor.support.star_catalogs.get_{name}_catalog', _fail)
+    model = NavModelStars('stars', _star_obs())
+    model.create_model()
+    assert len(model.stars) == 3
+
+
+def test_the_star_model_is_built_only_for_a_scene_with_stars() -> None:
+    """A scene with no stars is given no star model."""
+    scene = _star_scene()
+    scene.pop('stars')
+    obs = ObsSim.from_file('sim://no_stars', sim_params=scene)
+    assert not NavModelStars.applies_to(obs)
+    assert NavModelStars.applies_to(_star_obs())
+
+
+def test_a_star_behind_a_body_is_marked_as_a_body_conflict() -> None:
+    """Production's conflict check runs on a simulated frame's bodies."""
+    scene = _star_scene()
+    scene['bodies'] = [
+        {'name': 'PEBBLE', 'center_v': 40.5, 'center_u': 10.5, 'semi_a_px': 8.0, 'semi_b_px': 8.0}
+    ]
+    obs = ObsSim.from_file('sim://hidden_star', sim_params=scene)
+    model = NavModelStars('stars', obs)
+    model.create_model()
+    conflicts = {star.name: star.conflicts for star in model.stars}
+    assert conflicts['C'] == 'BODY: PEBBLE'
+    assert conflicts['A'] == ''
+
+
+def test_the_navigators_inputs_do_not_change_with_the_scenes_truth_keys() -> None:
+    """Truth keys of stars and of the scene leave the navigator's view and catalog alone."""
+    wild: dict[str, Any] = {
+        'offset_v': 3.5,
+        'offset_u': -2.5,
+        'offset_rotation_deg': 4.0,
+        'star_catalog_scatter_px': 2.0,
+    }
+    scene = _star_scene(**wild)
+    for star in scene['stars']:
+        star.update(
+            catalog_error_v=4.0,
+            catalog_error_u=-3.0,
+            delta_mag=2.5,
+            companion={'sep_px': 3.0, 'delta_mag': 0.5, 'angle_deg': 40.0},
+        )
+    scene['stars'].append({'name': 'HIDDEN', 'v': 50.5, 'u': 50.5, 'vmag': 8.0, 'navigable': False})
+    plain = _star_obs()
+    planted = ObsSim.from_file('sim://wild', sim_params=scene)
+    assert planted.nav_params.stars == plain.nav_params.stars
+    plain_records = [vars(star) for star in cast(Any, plain.star_catalog('sim')).stars]
+    planted_records = [vars(star) for star in cast(Any, planted.star_catalog('sim')).stars]
+    assert planted_records == plain_records
+    planted_model = NavModelStars('stars', planted)
+    planted_model.create_model()
+    plain_model = NavModelStars('stars', plain)
+    plain_model.create_model()
+    assert [(s.v, s.u, s.vmag) for s in planted_model.stars] == [
+        (s.v, s.u, s.vmag) for s in plain_model.stars
+    ]
+
+
+_SCENES = Path(__file__).resolve().parents[2] / 'integration' / 'sim_scenes'
+"""The committed simulated scenes."""
+
+_EDGE_TOLERANCE_PX = 0.01
+"""How far the oops ring plane may put a ring edge from the renderer's, in pixels."""
+
+
+def _ring_scene(name: str, **ring_keys: Any) -> dict[str, Any]:
+    """A committed scene's parameters, with keys of its ``ring_system`` block overridden."""
+    scene = load_sim_scene(_SCENES / name)
+    scene['ring_system'] = {**scene['ring_system'], **ring_keys}
+    return scene
+
+
+def _nominal_edges_px(ring_system: dict[str, Any], km_per_pixel: float) -> list[float]:
+    """Each feature's circular edge radii, in ring-plane pixels."""
+    edges: list[float] = []
+    for feature in ring_system['features']:
+        orbit = feature['orbit']
+        a_px = orbit['a_px'] if 'a_px' in orbit else orbit['a_km'] / km_per_pixel
+        if 'width_px' in feature:
+            width = float(feature['width_px'])
+        elif 'width_km' in feature:
+            width = float(feature['width_km']) / km_per_pixel
+        else:
+            edges.append(float(a_px))
+            continue
+        edges += [a_px - width / 2.0, a_px + width / 2.0]
+    return edges
+
+
+def _renderer_projection(obs: ObsSim, scene: dict[str, Any]) -> RingProjection:
+    """The renderer's view of the scene's ring system: a pinhole camera at its range."""
+    geometry = scene['ring_system']['geometry']
+    size_v, size_u = int(scene['size_v']), int(scene['size_u'])
+    center_v, center_u = RingSystemGeometry(**geometry).center_vu((size_v, size_u))
+    return RingProjection(
+        geometry['opening_deg_obs'],
+        geometry.get('node_deg', 0.0),
+        distance=1.0 / obs.nav_params.rad_per_px(),
+        axis_dv=center_v - size_v / 2.0,
+        axis_du=center_u - size_u / 2.0,
+    )
+
+
+def _worst_edge_error_px(obs: ObsSim, scene: dict[str, Any], projection: RingProjection) -> float:
+    """The largest distance, in pixels, from oops's ring edges to the renderer's.
+
+    The distance is the radius difference over the renderer's radial gradient, taken at
+    every pixel within half a pixel of a nominal edge that the frame shows.
+    """
+    ring_system = scene['ring_system']
+    planet = str(ring_system['planet'])
+    key = obs.oops_ring_key(planet)
+    assert key is not None
+    km_per_pixel = obs.nav_params.ring_km_per_pixel()
+    radius_oops = np.asarray(Backplane(obs).ring_radius(key).vals) / km_per_pixel
+    size_v, size_u = int(scene['size_v']), int(scene['size_u'])
+    center_v, center_u = RingSystemGeometry(**ring_system['geometry']).center_vu((size_v, size_u))
+    dv, du = np.broadcast_arrays(
+        (np.arange(size_v) + 0.5 - center_v)[:, None], (np.arange(size_u) + 0.5 - center_u)[None, :]
+    )
+    radius_ref = ring_plane_from_sky(dv, du, projection=projection)[0]
+    gradient = np.hypot(*np.gradient(radius_ref))
+    near = np.zeros(radius_ref.shape, dtype=bool)
+    for edge in _nominal_edges_px(ring_system, km_per_pixel):
+        near |= np.isfinite(radius_ref) & (np.abs(radius_ref - edge) <= 0.5 * gradient)
+    assert near.any()
+    return float(np.abs((radius_oops - radius_ref)[near] / gradient[near]).max())
+
+
+def test_a_scene_without_a_ring_planet_has_no_ring_key() -> None:
+    """A ring system without a planet does not register a ring plane in oops."""
+    obs = ObsSim.from_file(
+        'sim://no_planet', sim_params=_ring_scene('mixed_content/saturn_rings_wac.yaml')
+    )
+    assert obs.oops_ring_key('SATURN') is None
+
+
+def test_a_scene_without_a_ring_system_has_no_ring_key() -> None:
+    """A scene of bodies alone has no ring key."""
+    obs = ObsSim.from_file('sim://bodies', sim_params=_body_scene())
+    assert obs.oops_ring_key('SATURN') is None
+
+
+def test_a_ring_planet_gives_the_ring_key_of_that_planet_only() -> None:
+    """The key is the scene's ring plane for its planet, in any case, and None for another."""
+    obs = ObsSim.from_file(
+        'sim://ring_planet', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    assert obs.oops_ring_key('saturn') == obs.oops_ring_key('SATURN')
+    assert obs.oops_ring_key('SATURN') is not None
+    assert obs.oops_ring_key('JUPITER') is None
+
+
+def test_the_ring_plane_rides_on_the_planets_oops_body() -> None:
+    """The ring key belongs to the scene's own planet body, so oops reads its ring body."""
+    obs = ObsSim.from_file(
+        'sim://ring_body', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    assert obs.oops_ring_key('SATURN') == f'{obs.oops_surface_key("SATURN")}:RING'
+
+
+def test_the_ring_event_is_the_ring_plane_with_the_ring_systems_own_light() -> None:
+    """The ring event pairs the ring plane's key with the registered light of the ring system."""
+    obs = ObsSim.from_file(
+        'sim://ring_event', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    event = obs.oops_ring_event_key('SATURN')
+    assert isinstance(event, tuple)
+    assert event[1] == obs.oops_ring_key('SATURN')
+    assert event[0].endswith('_RING_LIGHT<')
+
+
+def test_a_planet_without_a_ring_plane_has_no_ring_event() -> None:
+    """A planet the scene's ring system does not circle has no ring event to ask for."""
+    obs = ObsSim.from_file(
+        'sim://ring_event_none', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    with pytest.raises(KeyError, match='JUPITER'):
+        obs.oops_ring_event_key('JUPITER')
+
+
+def test_the_ring_pole_is_the_planets_pole() -> None:
+    """The ring frame's pole is the pole that the scene gives the planet body, to rounding."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    obs = ObsSim.from_file('sim://pole', sim_params=scene)
+    geometry = scene['ring_system']['geometry']
+    ring_pole = _ring_axes(
+        geometry['opening_deg_obs'], geometry['node_deg'], np.array([0.0, 0.0, 1.0])
+    )[2]
+    body = (obs.nav_params.bodies or ())[0]
+    assert np.allclose(_body_axes(body)[0], ring_pole, atol=1.0e-4)
+
+
+def test_oops_ring_radius_matches_the_renderers_edges_on_saturn_ring_shadow_wac() -> None:
+    """The oops ring plane puts every ring edge within 0.01 px of the renderer's."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    obs = ObsSim.from_file('sim://ring_radius', sim_params=scene)
+    projection = _renderer_projection(obs, scene)
+    assert _worst_edge_error_px(obs, scene, projection) < _EDGE_TOLERANCE_PX
+
+
+def test_a_ring_system_sits_at_its_range_and_matches_the_renderers_perspective() -> None:
+    """A ring system sits at its range, a focal length of the scale's reciprocal, in perspective."""
+    scene = _ring_scene('dense_rings/huygens_gap_catalog.yaml', planet='SATURN')
+    scene['bodies'] = [
+        {
+            'name': 'SATURN',
+            'center_v': 9743.98,
+            'center_u': -57776.427,
+            'semi_a_px': 30000.0,
+            'semi_b_px': 30000.0,
+            'semi_c_px': 30000.0,
+            'sub_observer_lat_deg': 18.0,
+            'rotation_z': 171.0,
+            'range_km': 333000.0,
+        }
+    ]
+    obs = ObsSim.from_file('sim://perspective', sim_params=scene)
+    ring_system = scene['ring_system']
+    geometry = ring_system['geometry']
+    focal = 1.0 / obs.nav_params.rad_per_px()
+    center_v, center_u = RingSystemGeometry(**geometry).center_vu(
+        (int(scene['size_v']), int(scene['size_u']))
+    )
+    projection = RingProjection(
+        geometry['opening_deg_obs'],
+        geometry.get('node_deg', 0.0),
+        distance=focal,
+        axis_dv=center_v - scene['size_v'] / 2.0,
+        axis_du=center_u - scene['size_u'] / 2.0,
+    )
+    assert 1.0 / float(cast(Any, obs.fov).uv_scale.vals[0]) == pytest.approx(focal)
+    assert _worst_edge_error_px(obs, scene, projection) < 1.0e-6
+
+
+def test_an_off_axis_perspective_planet_and_ring_share_a_center_and_a_pole() -> None:
+    """The planet's oops center is the ring center and its oops pole is the ring pole."""
+    scene = _ring_scene('dense_rings/huygens_gap_catalog.yaml', planet='SATURN')
+    scene['bodies'] = [
+        {
+            'name': 'SATURN',
+            'center_v': 9743.98,
+            'center_u': -57776.427,
+            'semi_a_px': 30000.0,
+            'semi_b_px': 30000.0,
+            'semi_c_px': 30000.0,
+            'sub_observer_lat_deg': 18.0,
+            'rotation_z': 171.0,
+            'range_km': 333000.0,
+        }
+    ]
+    obs = ObsSim.from_file('sim://off_axis', sim_params=scene)
+    planet_id = obs._oops_names['SATURN'].body
+    prefix = planet_id.split('_')[0]
+    planet_center = np.asarray(OopsPath.as_path(planet_id).event_at_time(0.0).pos.vals)
+    ring_center = np.asarray(OopsPath.as_path(f'{prefix}_RING_CENTER').event_at_time(0.0).pos.vals)
+    assert np.linalg.norm(planet_center - ring_center) < 1.0e-6
+    assert np.linalg.norm(planet_center) == pytest.approx(333000.0)
+    planet_frame = Frame.as_frame(f'{prefix}_FRAME0').transform_at_time(0.0)
+    planet_pole = np.asarray(planet_frame.matrix.vals)[2]
+    ring_frame = Frame.as_frame(f'{prefix}_RING_FRAME').transform_at_time(0.0)
+    ring_pole = np.asarray(ring_frame.matrix.vals)[2]
+    assert np.allclose(planet_pole, ring_pole, atol=1.0e-9)
+
+
+def test_a_body_that_is_not_the_ring_planet_sits_at_its_range_along_its_unnormalized_ray() -> None:
+    """A second body's oops position is its range as depth along the pixel's unnormalized ray."""
+    scene = _ring_scene('dense_rings/huygens_gap_catalog.yaml', planet='SATURN')
+    planet = {
+        'name': 'SATURN',
+        'center_v': 9743.98,
+        'sub_observer_lat_deg': 18.0,
+        'rotation_z': 171.0,
+        'center_u': -57776.427,
+        'semi_a_px': 30000.0,
+        'semi_b_px': 30000.0,
+        'semi_c_px': 30000.0,
+        'range_km': 333000.0,
+    }
+    moon = dict(planet, name='MIMAS', center_v=-20000.0, center_u=30000.0, semi_a_px=8.0)
+    moon.update(semi_b_px=8.0, semi_c_px=8.0, range_km=200.0)
+    scene['bodies'] = [planet, moon]
+    obs = ObsSim.from_file('sim://unnormalized_ray', sim_params=scene)
+    body_id = obs._oops_names['MIMAS'].body
+    # The path is registered in the camera frame, so its position is not turned.
+    position = np.asarray(OopsPath.as_path(body_id).event_at_time(0.0).pos.vals)
+    scale = float(cast(Any, obs.fov).uv_scale.vals[0])
+    size_v, size_u = obs.data.shape
+    assert position[0] / position[2] == pytest.approx((30000.0 - size_u / 2.0) * scale)
+    assert position[1] / position[2] == pytest.approx((-20000.0 - size_v / 2.0) * scale)
+    assert position[2] == pytest.approx(200.0)
+
+
+_REAL_SATURN_ANNULI = {'SATURN': [(74490.0, 91980.0), (91980.0, 117580.0)]}
+"""A slice of the configured real Saturn annuli: the C and B rings, in km."""
+
+
+def _centered_face_on_scene() -> dict[str, Any]:
+    """A centered, face-on SATURN system at 1000 km/px with one ringlet at 150 px."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    binning = int(scene['detector']['binning'])
+    ring_range_km = 1000.0 / resolve_frame_rad_per_px(scene['instrument'], binning)
+    scene['ring_system']['range_km'] = ring_range_km
+    scene['ring_system']['geometry'].update(center_v=256.0, center_u=256.0, opening_deg_obs=90.0)
+    scene['ring_system']['features'] = [
+        {
+            'name': 'R',
+            'kind': 'ringlet',
+            'tau': 1.0,
+            'width_px': 10.0,
+            'orbit': {
+                'a_px': 150.0,
+                'ae_px': 0.0,
+                'long_peri_deg': 0.0,
+                'rate_peri_deg_per_day': 0.0,
+            },
+        }
+    ]
+    scene['bodies'][0].update(
+        center_v=256.0,
+        center_u=256.0,
+        semi_a_px=20.0,
+        semi_b_px=20.0,
+        semi_c_px=20.0,
+        sub_observer_lat_deg=90.0,
+        range_km=ring_range_km,
+    )
+    return scene
+
+
+class _StarAt:
+    """A star record at a pixel, with the conflict flag the check sets."""
+
+    def __init__(self, v: float, u: float) -> None:
+        self.v = v
+        self.u = u
+        self.conflicts = ''
+
+
+def _conflict_of_star_at_radius_px(obs: ObsSim, radius_px: float) -> tuple[str, float]:
+    """The conflict flag of a star ``radius_px`` right of the ring center, and its radius in km."""
+    star = _StarAt(256.0, 256.0 + radius_px)
+    _check_one_star(
+        obs=obs,
+        star=cast(Any, star),
+        body_list=['SATURN'],
+        ring_annuli=_REAL_SATURN_ANNULI,
+        rings_can_conflict=True,
+        body_conflict_margin=2.0,
+        ring_min_opaque_fraction=0.25,
+    )
+    meshgrid = Meshgrid.for_fov(
+        obs.fov, origin=(star.u - 0.5, star.v - 0.5), limit=(star.u + 0.5, star.v + 0.5)
+    )
+    key = obs.oops_ring_key('SATURN')
+    assert key is not None
+    return star.conflicts, float(np.mean(Backplane(obs, meshgrid).ring_radius(key).vals))
+
+
+def test_a_scene_star_inside_the_real_b_ring_interval_is_not_marked_occluded() -> None:
+    """A scene star clear of the scene's ringlet is not hidden by the real Saturn's B ring.
+
+    The star's radius backplane reads about 100000 km, inside the configured B ring, but
+    the scene's only ringlet is at 150 px, so the configured annuli do not describe it.
+    """
+    obs = ObsSim.from_file('sim://conflict', sim_params=_centered_face_on_scene())
+    conflict, radius_km = _conflict_of_star_at_radius_px(obs, 100.0)
+    assert radius_km == pytest.approx(1.0e5, rel=1.0e-3)
+    assert conflict == ''
+
+
+def test_a_scene_keeps_its_ring_key_for_the_ring_consumers() -> None:
+    """The simulated frame still registers its ring plane with an empty set of real annuli."""
+    obs = ObsSim.from_file('sim://conflict_key', sim_params=_centered_face_on_scene())
+    assert obs.oops_ring_key('SATURN') is not None
+    assert not obs.ring_occlusion_annuli('SATURN', _REAL_SATURN_ANNULI)
+
+
+def test_a_real_frame_gives_the_configured_annuli_of_a_planet() -> None:
+    """A real frame's occlusion annuli are the configured table's, by upper-cased name."""
+    annuli = ObsSnapshotInst.ring_occlusion_annuli(cast(Any, None), 'saturn', _REAL_SATURN_ANNULI)
+    assert annuli == _REAL_SATURN_ANNULI['SATURN']
+    assert not ObsSnapshotInst.ring_occlusion_annuli(
+        cast(Any, None), 'JUPITER', _REAL_SATURN_ANNULI
+    )
+
+
+def test_an_off_center_face_on_ring_stays_within_the_edge_tolerance() -> None:
+    """A ring center 5000 px off the frame, face on, has its edges within 0.01 px or is dropped.
+
+    The renderer and oops draw the ring in perspective at the frame's angular scale. The
+    ring center's offset from the optical axis tilts the plane's view even when it is
+    face on, and the two agree through that tilt.
+    """
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['ring_system']['geometry'].update(
+        center_v=-5000.0, center_u=256.0, opening_deg_obs=90.0, node_deg=0.0
+    )
+    scene['ring_system']['features'] = [
+        {
+            'name': 'R',
+            'kind': 'ringlet',
+            'tau': 1.0,
+            'width_px': 1.0,
+            'orbit': {
+                'a_px': 5000.0,
+                'ae_px': 0.0,
+                'long_peri_deg': 0.0,
+                'rate_peri_deg_per_day': 0.0,
+            },
+        }
+    ]
+    scene['bodies'][0].update(center_v=-5000.0, center_u=256.0, sub_observer_lat_deg=90.0)
+    obs = ObsSim.from_file('sim://off_center', sim_params=scene)
+    assert obs.oops_ring_key('SATURN') is not None
+    assert _worst_edge_error_px(obs, scene, _renderer_projection(obs, scene)) < _EDGE_TOLERANCE_PX
+
+
+def test_the_ring_planet_and_its_ring_share_a_center_on_saturn_ring_shadow_wac() -> None:
+    """The planet stands at the ring system's range, so it shares the ring system's center."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    obs = ObsSim.from_file('sim://shared_center', sim_params=scene)
+    planet_id = obs._oops_names['SATURN'].body
+    prefix = planet_id.split('_')[0]
+    planet_center = np.asarray(OopsPath.as_path(planet_id).event_at_time(0.0).pos.vals)
+    ring_center = np.asarray(OopsPath.as_path(f'{prefix}_RING_CENTER').event_at_time(0.0).pos.vals)
+    assert np.linalg.norm(planet_center - ring_center) < 1.0e-6 * np.linalg.norm(ring_center)
+
+
+def test_a_body_other_than_the_ring_planet_sits_at_its_own_range() -> None:
+    """A second body sits at the depth its scene states as its range."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['bodies'].append(
+        {
+            'name': 'MIMAS',
+            'center_v': 100.0,
+            'center_u': 100.0,
+            'semi_a_px': 5.0,
+            'semi_b_px': 5.0,
+            'semi_c_px': 5.0,
+            'range_km': 5.6e6,
+        }
+    )
+    obs = ObsSim.from_file('sim://other_scale', sim_params=scene)
+    center = np.asarray(OopsPath.as_path(obs._oops_names['MIMAS'].body).event_at_time(0.0).pos.vals)
+    assert center[2] == pytest.approx(5.6e6)
+
+
+def _fov_rad_per_px(obs: ObsSim) -> float:
+    """The angle one pixel spans in the oops field of view."""
+    return float(cast(Any, obs.fov).uv_scale.vals[0])
+
+
+def test_the_frame_scale_is_the_plate_scale_times_the_binning() -> None:
+    """A 2x2 binned NAC frame spans twice the NAC's 1.2376 arcsec per native pixel."""
+    scene = _body_scene()
+    scene['detector'] = {'binning': 2}
+    obs = ObsSim.from_file('sim://binned_scale', sim_params=scene)
+    assert _fov_rad_per_px(obs) == pytest.approx(math.radians(2.0 * 1.2376 / 3600.0))
+
+
+def test_the_detector_plate_scale_sets_the_frame_scale() -> None:
+    """A detector plate scale of 3 arcsec replaces the camera's in the oops field of view."""
+    scene = _body_scene()
+    scene['detector'] = {'sky_pixel_scale_arcsec': 3.0}
+    obs = ObsSim.from_file('sim://override_scale', sim_params=scene)
+    assert _fov_rad_per_px(obs) == pytest.approx(math.radians(3.0 / 3600.0))
+
+
+def test_the_star_renderer_and_oops_use_the_same_overridden_scale() -> None:
+    """The scale handed to the renderer's sky stars is the oops field of view's scale."""
+    scene = _body_scene()
+    scene['detector'] = {'binning': 2, 'sky_pixel_scale_arcsec': 3.0}
+    typed = parse_scene(scene, source='probe')
+    rendered = frame_rad_per_px(typed, scene_readout(typed))
+    obs = ObsSim.from_file('sim://shared_scale', sim_params=scene)
+    assert rendered == pytest.approx(_fov_rad_per_px(obs), rel=1e-12)
+    assert rendered == pytest.approx(math.radians(6.0 / 3600.0), rel=1e-12)
+
+
+def test_a_named_body_without_a_range_sits_where_its_table_radii_span_its_axes() -> None:
+    """RHEA with semi-axes 20, 15, 15 px has the range at which its mean radius spans 50/3 px."""
+    scene = _body_scene()
+    scene['bodies'][0]['name'] = 'RHEA'
+    obs = ObsSim.from_file('sim://table_range', sim_params=scene)
+    expected = (
+        (765.0 + 763.1 + 762.4) / 3.0 / (50.0 / 3.0 * resolve_frame_rad_per_px('coiss_nac', 1))
+    )
+    assert obs.nav_params.body_range_km(0) == pytest.approx(expected)
+
+
+def test_a_ring_system_spans_its_range_times_the_plate_scale() -> None:
+    """A ring system at 1.0e7 km on a binned WAC frame has that range times the scale."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml', range_km=1.0e7)
+    scene['bodies'][0]['range_km'] = 1.0e7
+    obs = ObsSim.from_file('sim://ring_scale', sim_params=scene)
+    rad_per_px = resolve_frame_rad_per_px('coiss_wac', int(scene['detector']['binning']))
+    assert obs.nav_params.ring_km_per_pixel() == pytest.approx(1.0e7 * rad_per_px)
+
+
+def test_the_navigator_view_carries_the_plate_scale_and_the_ranges() -> None:
+    """The boundary passes the plate scale and the range, and both sides derive the same km."""
+    scene = _body_scene()
+    scene['detector'] = {'sky_pixel_scale_arcsec': 3.0}
+    scene['bodies'][0]['range_km'] = 2.0e6
+    typed = parse_scene(scene, source='probe')
+    obs = ObsSim.from_file('sim://boundary_scale', sim_params=scene)
+    assert obs.nav_params.sky_pixel_scale_arcsec == 3.0
+    assert obs.nav_params.bodies is not None
+    assert obs.nav_params.bodies[0].range_km == 2.0e6
+    truth_km = body_km_per_pixel(typed, 0, scene_readout(typed))
+    assert obs.nav_params.body_km_per_pixel(0) == pytest.approx(truth_km, rel=1e-12)

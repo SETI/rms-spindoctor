@@ -68,13 +68,17 @@ def check_scene_camera(scene: Scene, *, source: str) -> None:
     instrument = scene.instrument
     allowed = load_instrument_catalog().allowed_names()
     if instrument not in allowed:
-        raise SimSceneValidationError(
-            f'{source}: instrument {instrument!r} is not one of {sorted(allowed)}'
+        raise SimSceneValidationError.for_key(
+            source,
+            f'instrument {instrument!r} is not one of {sorted(allowed)}',
+            at='instrument',
+            reads=['instrument'],
         )
     detector = scene.detector or DetectorOverride()
     _check_cataloged(detector, instrument=instrument, source=source)
     defaults = resolve_detector_defaults(instrument, detector.binning or DEFAULT_BINNING)
     _check_gain_state(detector, defaults, instrument=instrument, source=source)
+    _check_bias_cataloged(detector, defaults, instrument=instrument, source=source)
     _check_quantization_keys_used(detector, defaults, source=source)
     _check_downlink_table_ceiling(detector, defaults, instrument=instrument, source=source)
     _check_exposure_outlasts_shutter_offset(scene, detector, defaults, source=source)
@@ -108,12 +112,20 @@ def _check_artifacts(
     modes = artifacts_mode_maps(scene.artifacts)
     for name in modes:
         if not mode_available(name, instrument):
-            raise SimSceneValidationError(f'{source}: {mode_unavailable_message(name, instrument)}')
+            raise SimSceneValidationError.for_key(
+                source,
+                mode_unavailable_message(name, instrument),
+                at=f'artifacts.{name}',
+                reads=[f'artifacts.{name}', 'instrument'],
+            )
         mode = ARTIFACT_MODES[name]
         if model not in mode.detector_models:
-            raise SimSceneValidationError(
-                f'{source}: artifact mode {name!r} renders only in the {_chain_names(mode)} '
-                f'detector chain; this scene renders with detector_model {model}'
+            raise SimSceneValidationError.for_key(
+                source,
+                f'artifact mode {name!r} renders only with the {_chain_names(mode)} '
+                f'detector model. This scene uses detector_model {model}.',
+                at=f'artifacts.{name}',
+                reads=[f'artifacts.{name}', 'detector.detector_model', 'instrument'],
             )
     if 'detector_artifacts' in instrument_default_groups(
         getattr(scene.artifacts, 'instrument_defaults', None)
@@ -121,22 +133,32 @@ def _check_artifacts(
         for name in sorted(instrument_default_modes(instrument)):
             mode = ARTIFACT_MODES[name]
             if model not in mode.detector_models:
-                raise SimSceneValidationError(
-                    f'{source}: the detector_artifacts group of '
-                    f'artifacts.instrument_defaults turns on artifact mode {name!r}, which '
-                    f'renders only in the {_chain_names(mode)} detector chain; this scene '
-                    f'renders with detector_model {model}; drop the group or the '
-                    f'detector_model override'
+                raise SimSceneValidationError.for_key(
+                    source,
+                    f'the detector_artifacts group of '
+                    f'artifacts.instrument_defaults turns on artifact mode {name!r}. '
+                    f'That mode renders only with the {_chain_names(mode)} detector model. '
+                    f'This scene uses detector_model {model}. Drop the group or the '
+                    f'detector_model override.',
+                    at='artifacts.instrument_defaults',
+                    reads=[
+                        'artifacts.instrument_defaults',
+                        'detector.detector_model',
+                        'instrument',
+                    ],
                 )
     quantization = detector.quantization or defaults.quantization
     if 'compression_truncated_lines' in modes and quantization in EIGHT_BIT_QUANTIZATIONS:
         # The compressor's budget of one uncompressed line per pair was measured on 12-bit
         # frames, packed in 16-bit words; no measurement gives an 8-bit frame's budget.
-        raise SimSceneValidationError(
-            f'{source}: artifacts.compression_truncated_lines models a compressor whose '
-            f'budget was measured on 12-bit frames; this scene quantizes with '
-            f'{quantization!r}, which downlinks 8-bit words; drop the mode or quantize '
-            f'with exact'
+        raise SimSceneValidationError.for_key(
+            source,
+            f'artifacts.compression_truncated_lines models a compressor with a '
+            f'budget measured on 12-bit frames. This scene quantizes with '
+            f'{quantization!r}. That quantization downlinks 8-bit words. Drop the mode or '
+            f'quantize with exact.',
+            at='artifacts.compression_truncated_lines',
+            reads=['artifacts.compression_truncated_lines', 'detector.quantization', 'instrument'],
         )
 
 
@@ -150,21 +172,33 @@ def _check_cataloged(detector: DetectorOverride, *, instrument: str, source: str
     if detector.binning is not None:
         available = cataloged_binnings(instrument)
         if detector.binning not in available:
-            raise SimSceneValidationError(
-                f'{source}: detector.binning {detector.binning} is not a cataloged readout '
-                f'mode of instrument {instrument!r}; available binnings: {list(available)}'
+            raise SimSceneValidationError.for_key(
+                source,
+                f'detector.binning {detector.binning} is not a readout '
+                f'mode listed for instrument {instrument!r}. '
+                f'Available binnings: {list(available)}.',
+                at='detector.binning',
+                reads=['detector.binning', 'instrument'],
             )
     if detector.filter is not None:
         try:
             resolve_filter_throughput(instrument, detector.filter)
         except FilterCatalogError as exc:
-            raise SimSceneValidationError(f'{source}: detector.filter: {exc}') from exc
+            raise SimSceneValidationError.for_key(
+                source,
+                f'detector.filter: {exc}',
+                at='detector.filter',
+                reads=['detector.filter', 'instrument'],
+            ) from exc
     if detector.downlink_table is not None:
         tables = downlink_table_names(instrument)
         if detector.downlink_table not in tables:
-            raise SimSceneValidationError(
-                f'{source}: detector.downlink_table {detector.downlink_table!r} is not listed '
-                f'for instrument {instrument!r}; available tables: {list(tables)}'
+            raise SimSceneValidationError.for_key(
+                source,
+                f'detector.downlink_table {detector.downlink_table!r} is not listed '
+                f'for instrument {instrument!r}. Available tables: {list(tables)}.',
+                at='detector.downlink_table',
+                reads=['detector.downlink_table', 'instrument'],
             )
 
 
@@ -180,9 +214,46 @@ def _check_gain_state(
         return
     table = defaults.gain_table
     if detector.gain_state not in table:
-        raise SimSceneValidationError(
-            f'{source}: detector.gain_state {detector.gain_state} is not cataloged for '
-            f'instrument {instrument!r}; available states: {sorted(table)}'
+        raise SimSceneValidationError.for_key(
+            source,
+            f'detector.gain_state {detector.gain_state} is not listed for '
+            f'instrument {instrument!r}. Available states: {sorted(table)}.',
+            at='detector.gain_state',
+            reads=['detector.gain_state', 'detector.binning', 'instrument'],
+        )
+
+
+def _check_bias_cataloged(
+    detector: DetectorOverride, defaults: Detector, *, instrument: str, source: str
+) -> None:
+    """Refuse a gain state and readout mode that no real frame used.
+
+    The camera's bias table lists the states a real frame read out with, in each
+    readout mode, and a second table lists those measured with the ``ls8b``
+    quantization.  A scene that states its own ``bias_dn`` needs no table entry.
+    """
+    if detector.bias_dn is not None:
+        return
+    state = detector.gain_state
+    if state is None:
+        state = defaults.default_gain_state or 0
+    quantization = detector.quantization or defaults.quantization
+    if not defaults.has_bias_for_state(state, quantization):
+        binning = detector.binning or DEFAULT_BINNING
+        level = ' with the ls8b quantization' if quantization == 'ls8b' else ''
+        raise SimSceneValidationError.for_key(
+            source,
+            f'instrument {instrument!r} does not list a bias for gain state '
+            f'{state} at binning {binning}{level}. Real frames never used that combination. '
+            f'Choose another gain state or readout mode, or set detector.bias_dn.',
+            at='detector.gain_state',
+            reads=[
+                'detector.gain_state',
+                'detector.binning',
+                'detector.quantization',
+                'detector.bias_dn',
+                'instrument',
+            ],
         )
 
 
@@ -200,10 +271,18 @@ def _check_quantization_keys_used(
     for key, reader in QUANTIZATION_READERS.items():
         value = getattr(detector, key)
         if value is not None and quantization != reader:
-            raise SimSceneValidationError(
-                f'{source}: detector.{key} {value!r} has no effect: only the {reader} '
-                f'quantization reads it, and this scene quantizes with {quantization!r}; set '
-                f'detector.quantization: {reader}, or drop the key'
+            raise SimSceneValidationError.for_key(
+                source,
+                f'detector.{key} {value!r} is ignored. Only the {reader} '
+                f'quantization reads it. This scene quantizes with {quantization!r}. Set '
+                f'detector.quantization: {reader}, or drop the key.',
+                at=f'detector.{key}',
+                reads=[
+                    f'detector.{key}',
+                    'detector.quantization',
+                    'detector.binning',
+                    'instrument',
+                ],
             )
 
 
@@ -227,9 +306,17 @@ def _check_downlink_table_ceiling(
     try:
         table.check_ceiling(saturation_dn)
     except ValueError as exc:
-        raise SimSceneValidationError(
-            f'{source}: detector.saturation_dn {saturation_dn:g}: {exc}; raise the ceiling '
-            f'or choose another downlink table'
+        raise SimSceneValidationError.for_key(
+            source,
+            f'detector.saturation_dn {saturation_dn:g}: {exc}. Raise the ceiling '
+            f'or choose another downlink table.',
+            at='detector.downlink_table',
+            reads=[
+                'detector.saturation_dn',
+                'detector.downlink_table',
+                'detector.quantization',
+                'instrument',
+            ],
         ) from exc
 
 
@@ -252,17 +339,29 @@ def _check_exposure_outlasts_shutter_offset(
         return
     native_size_px = instrument_entry(scene.instrument).native_frame_size_px
     if native_size_px is not None and scene.size_u * binning > native_size_px:
-        raise SimSceneValidationError(
-            f'{source}: size_u {scene.size_u} at binning {binning} spans '
-            f'{scene.size_u * binning} native pixels, wider than the {native_size_px} of '
-            f'instrument {scene.instrument!r}, whose shutter offset is stated only across '
-            f'the detector'
+        raise SimSceneValidationError.for_key(
+            source,
+            f'size_u {scene.size_u} at binning {binning} spans '
+            f'{scene.size_u * binning} native pixels. That is wider than the '
+            f'{native_size_px} native pixels of instrument {scene.instrument!r}. '
+            f"The instrument's shutter offset is known only across its detector.",
+            at='size_u',
+            reads=['size_u', 'detector.binning', 'detector.detector_model', 'instrument'],
         )
     exposure_sec = DEFAULT_EXPOSURE_SEC if scene.exposure_sec is None else scene.exposure_sec
     longest = float(offset.max())
     if exposure_sec <= longest:
-        raise SimSceneValidationError(
-            f'{source}: exposure_sec {exposure_sec:g} is not longer than the shutter offset '
-            f'of instrument {scene.instrument!r}, which reaches {longest:.6f} s on this '
-            f'frame, so part of the frame would collect no light'
+        raise SimSceneValidationError.for_key(
+            source,
+            f'exposure_sec {exposure_sec:g} is not longer than the shutter offset '
+            f'of instrument {scene.instrument!r}. The offset reaches {longest:.6f} s on this '
+            f'frame. Part of the frame would not collect any light.',
+            at='exposure_sec',
+            reads=[
+                'exposure_sec',
+                'size_u',
+                'detector.binning',
+                'detector.detector_model',
+                'instrument',
+            ],
         )

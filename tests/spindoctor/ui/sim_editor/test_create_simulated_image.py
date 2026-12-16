@@ -243,10 +243,9 @@ def _set_body_scene(
                     'semi_a_px': semi_px,
                     'semi_b_px': semi_px,
                     'semi_c_px': semi_px,
-                    'illumination_angle': 0.0,
-                    'phase_angle': 0.0,
                 }
             ],
+            'sun': {'illumination_angle': 0.0, 'phase_angle': 0.0},
         }
     )
 
@@ -529,7 +528,7 @@ def test_full_parameter_round_trip(
                     'mesh_n_lat': 20,
                     'mesh_n_lon': 40,
                     'pose_euler_deg': [10.0, 35.0, 0.0],
-                    'km_per_pixel': 5.0,
+                    'range_km': 833319.4,
                     'nav_override': {
                         'shape_model': 'ellipsoid',
                         'mesh_lumpiness': 0.0,
@@ -537,15 +536,14 @@ def test_full_parameter_round_trip(
                     },
                 }
             ],
+            'star_smear': [1.0, -2.0],
             'stars': [
                 {
                     'name': 'S',
                     'v': 30.0,
                     'u': 40.0,
                     'vmag': 6.0,
-                    'move_v': 1.0,
-                    'move_u': -2.0,
-                    'catalog_name': 'UCAC4',
+                    'spectral_class': 'K5',
                 }
             ],
         }
@@ -572,11 +570,11 @@ def test_full_parameter_round_trip(
     body = p['bodies'][0]
     assert body['mesh_n_lat'] == 20
     assert body['mesh_n_lon'] == 40
-    assert body['km_per_pixel'] == 5.0
+    assert body['range_km'] == 833319.4
     assert body['nav_override']['shape_model'] == 'ellipsoid'
     star = p['stars'][0]
-    assert star['move_v'] == 1.0
-    assert star['catalog_name'] == 'UCAC4'
+    assert p['star_smear'] == [1.0, -2.0]
+    assert star['spectral_class'] == 'K5'
 
 
 def test_help_prints_usage_without_qt(capsys: pytest.CaptureFixture[str]) -> None:

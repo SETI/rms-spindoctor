@@ -17,8 +17,15 @@ from scipy.signal import fftconvolve
 
 from spindoctor.sim.instruments.resolvers import resolve_psf_truncation_px
 from spindoctor.sim.instruments.schema import MoffatWing, PowerLawWing, PsfKernel
-from spindoctor.sim.render.optics.psf import apply_psf, clear_psf_caches, psf_kernel
+from spindoctor.sim.render.optics.psf import (
+    apply_psf,
+    clear_psf_caches,
+    jitter_kernel,
+    psf_kernel,
+)
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.truth_optics import OpticsJitterStep, OpticsPsfJitter
+from spindoctor.support.types import NDArrayFloatType
 
 
 def _grid(factor: int) -> RenderGrid:
@@ -263,3 +270,107 @@ def test_a_power_law_kernel_sums_to_one() -> None:
     """A Gaussian core with a power-law wing conserves flux."""
     image, _ = _power_law_kernel(0.4)
     assert float(image.sum()) == pytest.approx(1.0, abs=1e-12)
+
+
+# Pointing jitter, folded into the kernel on the same render grid.
+_JITTER_GRID = 4
+
+
+def _moment(image: NDArrayFloatType, axis: int) -> float:
+    """The kernel's second moment about its center along one axis, in detector pixels."""
+    offsets = (np.arange(image.shape[0]) - image.shape[0] // 2) / _JITTER_GRID
+    dv, du = np.meshgrid(offsets, offsets, indexing='ij')
+    return float((image * (dv if axis == 0 else du) ** 2).sum())
+
+
+def _jittered(jitter: OpticsPsfJitter | None) -> NDArrayFloatType:
+    """The default kernel with a jitter track."""
+    kernel = moffat_kernel(0.7, 0.7, 0.0, r0=2.0, n=3.0)
+    return psf_kernel(kernel, truncation_px=8, grid=_grid(_JITTER_GRID), jitter=jitter)
+
+
+def test_zero_jitter_leaves_the_kernel_unchanged() -> None:
+    """A track of zero width gives the optics kernel bit for bit."""
+    assert np.array_equal(_jittered(OpticsPsfJitter(sigma_px=0.0)), _jittered(None))
+
+
+def test_a_one_directional_jitter_widens_the_kernel_along_its_angle() -> None:
+    """A Gaussian track along v adds its variance along v and none along u."""
+    base = _jittered(None)
+    image = _jittered(OpticsPsfJitter(sigma_px=1.0, angle_deg=0.0))
+    assert _moment(image, 0) == pytest.approx(_moment(base, 0) + 1.0, rel=0.01)
+    assert _moment(image, 1) == pytest.approx(_moment(base, 1), rel=1e-6)
+
+
+def test_a_track_narrower_than_the_sample_spacing_still_widens_the_kernel() -> None:
+    """A track a hundredth of a detector pixel wide is not lost between samples."""
+    base = _jittered(None)
+    image = _jittered(OpticsPsfJitter(sigma_px=0.01, angle_deg=0.0))
+    assert _moment(image, 0) > _moment(base, 0) + 1e-4
+
+
+def test_a_diagonal_jitter_splits_its_variance_between_the_axes() -> None:
+    """A track at 45 degrees adds half its variance along each axis, to the splat."""
+    base = _jittered(None)
+    image = _jittered(OpticsPsfJitter(sigma_px=1.0, angle_deg=45.0))
+    assert _moment(image, 0) == pytest.approx(_moment(base, 0) + 0.5, rel=0.02)
+    assert _moment(image, 1) == pytest.approx(_moment(base, 1) + 0.5, rel=0.02)
+
+
+def test_a_jittered_kernel_sums_to_one() -> None:
+    """The jitter conserves flux."""
+    image = _jittered(OpticsPsfJitter(sigma_px=1.5, angle_deg=30.0))
+    assert float(image.sum()) == pytest.approx(1.0, abs=1e-12)
+
+
+def test_a_two_step_track_gives_two_peaks_at_the_step_separation() -> None:
+    """Two pointing positions 3 px apart, dwelling 1 and 3, make two weighted spots."""
+    jitter = OpticsPsfJitter(
+        steps=(OpticsJitterStep(dwell=1.0), OpticsJitterStep(du_px=3.0, dwell=3.0))
+    )
+    image = jitter_kernel(jitter, radius=32, grid=_grid(_JITTER_GRID))
+    center = 32
+    assert image[center, center] == pytest.approx(0.25)
+    assert image[center, center + 3 * _JITTER_GRID] == pytest.approx(0.75)
+    assert float(image.sum()) == pytest.approx(1.0)
+
+
+def test_a_half_pixel_step_splits_over_the_two_nearest_render_pixels() -> None:
+    """A step between render pixels keeps its mean position by bilinear weights."""
+    jitter = OpticsPsfJitter(steps=(OpticsJitterStep(du_px=0.375),))
+    image = jitter_kernel(jitter, radius=8, grid=_grid(_JITTER_GRID))
+    assert image[8, 9] == pytest.approx(0.5)
+    assert image[8, 10] == pytest.approx(0.5)
+
+
+def test_a_zero_width_track_is_a_unit_center_pixel() -> None:
+    """A Gaussian track of zero sigma leaves the origin pixel at 1 and all others at 0."""
+    image = jitter_kernel(OpticsPsfJitter(sigma_px=0.0), radius=8, grid=_grid(_JITTER_GRID))
+    assert image[8, 8] == 1.0
+    assert float(image.sum()) == 1.0
+
+
+def test_a_track_beyond_the_window_is_refused() -> None:
+    """A step outside the kernel window leaves no light to place."""
+    jitter = OpticsPsfJitter(steps=(OpticsJitterStep(du_px=50.0),))
+    with pytest.raises(ValueError, match='outside the PSF window'):
+        jitter_kernel(jitter, radius=8, grid=_grid(_JITTER_GRID))
+
+
+def test_jitter_blurs_a_point_source_along_the_track_and_conserves_flux() -> None:
+    """A star through the jittered kernel spreads along u and keeps its electrons."""
+    point = np.zeros((96, 96))
+    point[48, 48] = 1000.0
+    out = point.copy()
+    apply_psf(
+        np.zeros_like(out),
+        out,
+        kernel=moffat_kernel(0.7, 0.7, 0.0, r0=2.0, n=3.0),
+        truncation_px=8,
+        grid=_grid(_JITTER_GRID),
+        jitter=OpticsPsfJitter(sigma_px=1.0, angle_deg=90.0),
+    )
+    cols = np.arange(96)[None, :] - 48
+    rows = np.arange(96)[:, None] - 48
+    assert float(out.sum()) == pytest.approx(1000.0, rel=1e-9)
+    assert float((out * cols**2).sum() / out.sum()) > 2.0 * float((out * rows**2).sum() / out.sum())

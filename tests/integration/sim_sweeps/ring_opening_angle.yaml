@@ -1,0 +1,17 @@
+sweep_name: ring_opening_angle
+# The observer's opening angle above the ring plane, ring_system.geometry.opening_deg_obs,
+# walked from 0.25 to 5 degrees on a lit A ring scene, over four noise seeds per value.
+# The ring thickness is left out, so the plane has zero thickness, and the navigator
+# predicts at the same opening angle the frame is drawn at.  The sweep reads each ring
+# technique's error and confidence against the opening angle, and so shows where a nearly
+# edge-on plane stops being navigable by its edges.
+#
+# Base scene: dense_rings/a_ring_low_opening, committed at 2.5 deg.  Its Sun is fixed by
+# the scene's illumination angle (77.23 deg) and phase angle (40 deg), so the Sun's
+# elevation above the plane follows the observer's opening angle: 10.25 deg at 0.25 deg,
+# 12.0 deg at 2.5 deg, and 13.93 deg at 5 deg.  The Sun is above the plane at every value.
+base_scene: dense_rings/a_ring_low_opening.yaml
+parameters: [ring_system.geometry.opening_deg_obs]
+values: [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0]
+technique: "*"
+ensemble_seeds: 4

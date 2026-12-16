@@ -28,6 +28,7 @@ from oops import OopsValueError
 from oops.host import HostFormatError
 from PIL import Image
 from tests.packaged_sections import raw_camera
+from tests.shims import OopsSeam
 from tests.spindoctor.host_stand_ins import HostCall, host_snapshot, place_planets_without_kernels
 
 from spindoctor.annotation import Annotation, Annotations
@@ -51,10 +52,11 @@ from spindoctor.support.summary_png import (
 )
 
 
-class _FakeSnapshot:
+class _FakeSnapshot(OopsSeam):
     """Minimal stand-in for ObsSnapshotInst used by the driver tests."""
 
     model_source = 'spice'
+    closest_planet = None
     config = DEFAULT_CONFIG
 
     def __init__(

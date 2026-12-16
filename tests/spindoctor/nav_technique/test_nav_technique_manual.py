@@ -48,6 +48,10 @@ class _FakeObsForRunManual:
         self.inst_config = raw_camera()
         self.config = DEFAULT_CONFIG
 
+    def star_catalog_names(self, config: Any) -> tuple[str, ...]:
+        """The catalogs the frame queries, as a real frame names them."""
+        return tuple(config.sky.stars.catalogs)
+
     def saturation_level(self) -> float | None:
         """Return the camera block's saturation level, as an observation of one level does."""
         return self.inst_config.noise.saturation_dn

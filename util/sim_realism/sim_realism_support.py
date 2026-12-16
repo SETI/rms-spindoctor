@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib
+import math
 import pkgutil
 import warnings
 from collections.abc import Callable, Mapping
@@ -53,14 +54,16 @@ from util.sim_realism.sim_realism_limb_peak import (
     SilhouetteOffsets,
     limb_peak_offset,
 )
+from util.star_photometry.star_field import CENTER_SEARCH_PX, centroid
 
 from spindoctor.feature import NavFeatureType
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.geometry import LimbPolyline, RingEdgePolyline, StarGeometry
 from spindoctor.nav_model import build_models_for_obs
-from spindoctor.nav_model.simulated.body import NavModelBodySimulated
+from spindoctor.nav_model.nav_model_body_base import NavModelBodyBase
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -94,6 +97,11 @@ _EDGE_SPACING_PX = 2.0 * _EDGE_HALF_LENGTH_PX / (_EDGE_N_SAMPLES - 1)
 # Star cutout geometry.
 _STAR_R_MAX_PX = 8.0
 _STAR_N_BINS = 16
+# Half-size (pixels) of the box whose light gives a star's re-centered position, and the
+# half-size of the window whose median is that box's sky level.  The center may move at most
+# CENTER_SEARCH_PX from the predicted place plus the offset, as a kernel fit's may.
+_STAR_CENTROID_HALF_PX = 3
+_STAR_SKY_HALF_PX = 6
 # Minimum star peak over local sky sigma for a usable FOM 2 cutout.
 _STAR_MIN_PEAK_SNR = 20.0
 # At most this many stars per frame contribute FOM 2 samples (the
@@ -136,6 +144,8 @@ class FrameSettings:
             ``detector.quantization`` spells it, or None for the instrument's own.
         clipped: Which of the frame's pixels read the camera's full scale in its raw
             product, in the frame's shape, or None when the reader cannot tell.
+        lossy_compression: Whether the frame was downlinked with lossy compression,
+            which adds block artifacts to its sky that the matched frame does not draw.
         silhouette_radii_km: Radii in km, longest first, keyed by body name, that the
             real silhouettes use in place of the radii the frame's kernels give.
     """
@@ -144,6 +154,7 @@ class FrameSettings:
     gain_state: int | None = None
     quantization: str | None = None
     clipped: NDArrayBoolType | None = None
+    lossy_compression: bool = False
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = field(default_factory=dict)
 
 
@@ -391,7 +402,9 @@ def extract_pixel_samples(
     return out, rates
 
 
-def add_sky_samples(frame: FrameSamples, patches: list[SkyPatch]) -> None:
+def add_sky_samples(
+    frame: FrameSamples, patches: list[SkyPatch], *, with_level: bool = True
+) -> None:
     """Add a frame's FOM 1 sky samples from the sky patches kept for its pair.
 
     Parameters:
@@ -399,12 +412,16 @@ def add_sky_samples(frame: FrameSamples, patches: list[SkyPatch]) -> None:
         patches: The sky patches kept for the comparison (a subset of
             ``frame.sky.patches``).  A tile's power spectrum goes into the
             frame-averaged sky spectrum only when all four of its patches were kept.
+        with_level: Whether the patches' levels above the frame's floor enter the
+            pool.  A frame whose sky level is left out of the comparison adds its
+            noise and spectrum only.
     """
     sky = frame.sky
     if sky is None or not patches:
         return
     frame.add('sky_sigma', [p.sigma for p in patches])
-    frame.add('sky_mean_minus_floor', [p.mean - sky.floor for p in patches])
+    if with_level:
+        frame.add('sky_mean_minus_floor', [p.mean - sky.floor for p in patches])
     kept = set(patches)
     psd_curves = [power for cells, power in sky.psd_tiles if all(c in kept for c in cells)]
     if psd_curves:
@@ -444,6 +461,29 @@ def largest_body(
     return best
 
 
+def twin_body_model(model_metadata: dict[str, dict[str, Any]], body_name: str) -> str:
+    """The name of the model a simulated frame emitted for one body.
+
+    An ellipsoid body is built by the production model (``body:NAME``) and a mesh body by
+    the simulated mesh model (``body_sim:NAME``), so the name comes from the frame.
+
+    Parameters:
+        model_metadata: Per-model metadata of the frame, keyed by model name.
+        body_name: The scene body's name.
+
+    Returns:
+        The model's name.
+
+    Raises:
+        ValueError: If the frame holds no model for the body.
+    """
+    for prefix in ('body', 'body_sim'):
+        name = f'{prefix}:{body_name}'
+        if name in model_metadata:
+            return name
+    raise ValueError(f'frame has no body model for {body_name!r}: {sorted(model_metadata)}')
+
+
 def prepare_frame_features(
     obs: ObsSnapshotInst, *, only_models: str | list[str]
 ) -> tuple[NDArrayFloatType, list[NavFeature], dict[str, dict[str, Any]]]:
@@ -465,17 +505,18 @@ def prepare_frame_features(
         translated into sensor pixel coordinates, and per-model metadata.
     """
     models = build_models_for_obs(obs)
-    # Measurement, not navigation: the simulated body model's LIMB_ARC
-    # emission gates (minimum resolved diameter, maximum phase) are
-    # navigation policy, and applying them here would leave the matched
-    # high-phase and small-body scenes with no sim-side limb geometry --
-    # their FOM 3 strata would silently compare different scene mixtures.
-    # Gates off, the model emits the lit geometric limb (the real body
-    # model's LIMB_ARC definition).  A real obs builds no simulated
-    # models, so this changes only the sim side.
-    for model in models:
-        if isinstance(model, NavModelBodySimulated):
-            model.apply_limb_emission_gates = False
+    # Measurement, not navigation: a body model's LIMB_ARC emission gates
+    # (minimum resolved diameter, maximum phase) are navigation policy, and
+    # applying them here would leave the matched high-phase and small-body
+    # scenes with no sim-side limb geometry -- their FOM 3 strata would
+    # silently compare different scene mixtures.  Gates off, every body model
+    # of a simulated frame (the production ellipsoid model and the simulated
+    # mesh model alike) emits the lit geometric limb.  A real frame keeps the
+    # gates on, so the real side is what the navigator emits.
+    if isinstance(obs, ObsSim):
+        for model in models:
+            if isinstance(model, NavModelBodyBase):
+                model.apply_limb_emission_gates = False
     orchestrator = NavOrchestrator(models, only_models=only_models)
     prep = orchestrator.prepare(obs, apply_gate=False)
     margin_v, margin_u = obs.extfov_margin_vu
@@ -517,6 +558,45 @@ def _decimate(
         return vertices, normals
     idx = np.linspace(0, n - 1, cap).astype(int)
     return vertices[idx], normals[idx]
+
+
+def _recentered_star(
+    image: NDArrayFloatType, start_vu: tuple[float, float]
+) -> tuple[float, float] | None:
+    """The center of the star near ``start_vu``, from the light in a small box.
+
+    Both sides of the realism match center each star this way: the positive-weighted
+    centroid, after the window's median sky is subtracted, of the unsmoothed pixels in a
+    box of half-size ``_STAR_CENTROID_HALF_PX`` about ``start_vu``.  An error in the frame's
+    offset then does not widen the real star's profile.
+
+    Parameters:
+        image: Sensor-area image in native units.
+        start_vu: The star's predicted place plus the frame's offset, in ``image``
+            coordinates.
+
+    Returns:
+        The re-centered ``(v, u)``, or None when the window leaves the image, the box holds
+        no light above the sky, or the center would move more than ``CENTER_SEARCH_PX``
+        from ``start_vu``.  Such a cutout is not the predicted star alone, so it is
+        dropped as the star filters drop a contaminated one.
+    """
+    iv, iu = round(start_vu[0]), round(start_vu[1])
+    v0, u0 = iv - _STAR_SKY_HALF_PX, iu - _STAR_SKY_HALF_PX
+    v1, u1 = iv + _STAR_SKY_HALF_PX + 1, iu + _STAR_SKY_HALF_PX + 1
+    if v0 < 0 or u0 < 0 or v1 > image.shape[0] or u1 > image.shape[1]:
+        return None
+    window = np.asarray(image[v0:v1, u0:u1], dtype=np.float64)
+    if not np.all(np.isfinite(window)):
+        return None
+    window = window - float(np.median(window))
+    if float(window.max()) <= 0.0:
+        return None
+    local_v, local_u = centroid(window, start_vu[0] - v0, start_vu[1] - u0, _STAR_CENTROID_HALF_PX)
+    center = (local_v + v0, local_u + u0)
+    if math.hypot(center[0] - start_vu[0], center[1] - start_vu[1]) > CENTER_SEARCH_PX:
+        return None
+    return center
 
 
 def _has_flat_top(image: NDArrayFloatType, cv: int, cu: int) -> bool:
@@ -626,10 +706,15 @@ def extract_feature_samples(
     for feature in features:
         geometry = feature.geometry
         if isinstance(geometry, StarGeometry):
-            center = (
-                geometry.predicted_vu[0] + shift[0],
-                geometry.predicted_vu[1] + shift[1],
+            center = _recentered_star(
+                image,
+                (
+                    geometry.predicted_vu[0] + shift[0],
+                    geometry.predicted_vu[1] + shift[1],
+                ),
             )
+            if center is None:
+                continue
             radius, intensity = radial_profile(
                 image, center, r_max=_STAR_R_MAX_PX, n_bins=_STAR_N_BINS
             )
@@ -760,7 +845,22 @@ def extract_feature_samples(
 
 
 def diagnostic_rows(instrument: str, image_id: str, side: str, result: Any) -> list[dict[str, Any]]:
-    """Flatten one NavResult's per-technique diagnostics into rows."""
+    """Flatten one NavResult's per-technique diagnostics into rows.
+
+    Each row carries the instrument, image id, side, technique name, and confidence, plus
+    every int, float, bool, or None field of the technique's diagnostics dataclass. A
+    non-finite float (an infinity or NaN) becomes None, because JSON cannot hold it.
+    Fields of any other type are left out.
+
+    Parameters:
+        instrument: The instrument name, copied into every row.
+        image_id: The frame's image id, copied into every row.
+        side: Which frame of the pair the result is for, copied into every row.
+        result: The navigation result whose ``per_technique`` list is flattened.
+
+    Returns:
+        One row per technique, in the result's order.
+    """
     rows: list[dict[str, Any]] = []
     for tech in result.per_technique:
         row: dict[str, Any] = {
@@ -773,7 +873,11 @@ def diagnostic_rows(instrument: str, image_id: str, side: str, result: Any) -> l
         diag = tech.diagnostics
         if dataclasses.is_dataclass(diag) and not isinstance(diag, type):
             for key, value in dataclasses.asdict(diag).items():
-                if isinstance(value, (int, float, bool)) or value is None:
+                if isinstance(value, float) and not math.isfinite(value):
+                    # JSON can't hold an infinity, such as the brightness margin of a
+                    # frame with no other star in its window.
+                    row[key] = None
+                elif isinstance(value, (int, float, bool)) or value is None:
                     row[key] = value
         rows.append(row)
     return rows

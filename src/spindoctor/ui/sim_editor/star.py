@@ -2,11 +2,11 @@
 
 A star's tab holds a :class:`StarPanel`, whose controls are generated from the typed star
 (:class:`~spindoctor.sim.scene.truth.Star`): the name, the catalog name, the position, the
-magnitude, the spectral class, the smear, the PSF window, the navigability, the planted
+magnitude, the spectral class, the navigability, the planted
 catalog error, the magnitude change, and the unresolved companion.
 
-An unset row shows the value used by the renderer: the positional name, the frame
-center for the position, and the default PSF window.  :func:`star_position` reads a
+An unset row shows the value used by the renderer: the positional name and the frame
+center for the position.  :func:`star_position` reads a
 star's catalog position the same way for the preview's marks and for a drag.
 """
 
@@ -19,8 +19,9 @@ from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_star_name
 from spindoctor.sim.scene.truth import Star
-from spindoctor.sim.shared.stars import DEFAULT_PSF_SIZE
-from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldRow, scrolled
+from spindoctor.ui.sim_editor.block_controls import BlockControls
+from spindoctor.ui.sim_editor.field_row import FieldRow, refusal_reasons
+from spindoctor.ui.sim_editor.scene_panel import scrolled
 
 __all__ = ['StarPanel', 'star_effective_values', 'star_position']
 
@@ -58,7 +59,6 @@ def star_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'name': default_star_name(index),
         'v': scene['size_v'] / 2.0,
         'u': scene['size_u'] / 2.0,
-        'psf_size': list(DEFAULT_PSF_SIZE),
     }
 
 
@@ -86,7 +86,7 @@ class StarPanel:
         self._widget = QWidget()
         layout = QVBoxLayout(self._widget)
         #: The star's generated controls.
-        self.controls = BlockControls(Star)
+        self.controls = BlockControls(Star, prefix=f'stars[{index}].')
         self.controls.edited.connect(lambda: on_edit(self))
         layout.addWidget(scrolled(self.controls), stretch=1)
         #: The lines of a refusal that concern the star, hidden while there are none.
@@ -136,6 +136,8 @@ class StarPanel:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
+        prefix = f'stars[{self.index}]'
+        self.controls.mark_refused(refusal_reasons(error, prefix=prefix))
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands."""

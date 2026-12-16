@@ -1,6 +1,8 @@
-"""Simulated-body NavModel.
+"""Simulated-body NavModel for mesh bodies.
 
-Renders a body from operator-supplied geometric parameters (center, axes,
+The production ``NavModelBody`` navigates every ellipsoid body of a simulated frame over
+a synthetic oops observation, so this model builds only for ``polyhedral_mesh`` bodies.
+It renders a body from operator-supplied geometric parameters (center, axes,
 rotation, lighting) rather than from SPICE.  Used by the simulated-image
 GUI to compose synthetic test scenes; the rendered body becomes the features
 that the standard pipeline navigates against.  A body whose lit
@@ -46,7 +48,7 @@ from spindoctor.nav_model.simulated.predicted_body import (
     render_predicted_body,
 )
 from spindoctor.obs import ObsSnapshotInst
-from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene, SceneSun
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX, containing_pixel
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.time import now_dt
@@ -79,33 +81,6 @@ def _silhouette_diameter_px(body_mask: NDArrayBoolType) -> float:
     v_extent = float(v_indices[-1] - v_indices[0] + 1)
     u_extent = float(u_indices[-1] - u_indices[0] + 1)
     return max(v_extent, u_extent)
-
-
-def _km_per_pixel_at_limb(nav_body: IdealizedBody, body_name: str, config: Config) -> float:
-    """The simulated body's physical scale at the limb, in km per pixel.
-
-    The SPICE-backed body model reads the scale from the observation's geometry.  A
-    simulated body takes the scene's ``km_per_pixel`` when the scene states it.
-    Otherwise a body that is listed in the navigator's body-shape table with
-    ``radii_km`` stands for that body at its drawn size: the scale is the mean of its
-    radii over the mean of its semi-axes in pixels.  Any other body lacks a physical
-    size, and the scale is 0.
-
-    Parameters:
-        nav_body: The body's entry in the navigator view.
-        body_name: The upper-case body name that keys the body-shape table.
-        config: Configuration holding the body-shape table.
-
-    Returns:
-        The scale in km per pixel, or 0 when the body lacks a physical size.
-    """
-    if nav_body.km_per_pixel is not None:
-        return float(nav_body.km_per_pixel)
-    entry = config.sky.body_shape.get(body_name)
-    if entry is None or entry.radii_km is None:
-        return 0.0
-    semi_axes_px = nav_body.semi_axes_px()
-    return (sum(entry.radii_km) / len(entry.radii_km)) / (sum(semi_axes_px) / len(semi_axes_px))
 
 
 def _tight_bbox_extfov(
@@ -155,16 +130,6 @@ def _tight_bbox_extfov(
 class NavModelBodySimulated(NavModelBodyBase):
     """Body NavModel rendered from operator-supplied simulation parameters.
 
-    Attributes:
-        apply_limb_emission_gates: When ``True`` (the default) the LIMB_ARC
-            is emitted by the SPICE-backed body model's emission rule
-            (:func:`~spindoctor.nav_model.simulated.body_arcs.limb_arc_allowed`).
-            Measurement callers (the realism match) set this to ``False``:
-            the silhouette geometry exists regardless of whether a limb fit
-            would be reliable, so the gates-off path skips those gates and
-            emits the silhouette boundary of a phase-0 render, kept where the
-            body is lit at its own phase.
-
     Parameters:
         name: Name of this model instance.
         obs: Observation containing image geometry (used for output shapes
@@ -175,6 +140,9 @@ class NavModelBodySimulated(NavModelBodyBase):
             distance, infinite when unset), semi-axes, pose, and lighting.
             Anti-aliasing is always maximal here.
         config: Optional ``Config`` override.
+        sun: The scene's Sun, from ``nav_params.sun``, which lights the body.
+        rad_per_px: The angle one frame pixel spans, in radians, or 0 when unknown.
+        km_per_pixel: The km one pixel spans at the body, or 0 when unknown.
         sibling_bodies: The OTHER bodies of the same navigator view (from the same
             ``nav_params.bodies`` this body came from).  A sibling with an explicitly nearer
             ``range_km`` occludes this body's predicted limb / terminator
@@ -194,9 +162,14 @@ class NavModelBodySimulated(NavModelBodyBase):
         *,
         config: Config | None = None,
         sibling_bodies: list[IdealizedBody] | None = None,
+        sun: SceneSun | None = None,
+        rad_per_px: float = 0.0,
+        km_per_pixel: float = 0.0,
     ) -> None:
         super().__init__(name, obs, config=config)
-        self.apply_limb_emission_gates: bool = True
+        self._sun = sun
+        self._rad_per_px = rad_per_px
+        self._km_per_pixel = km_per_pixel
         self._body_name = body_name.upper()
         self._nav_body = nav_body
         self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])
@@ -236,7 +209,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         measured from.
 
         Titan is excluded, mirroring the catalog-driven model's own
-        exclusion: its opaque haze hides the surface an ellipsoid limb /
+        exclusion: its opaque haze hides the surface a limb /
         terminator / disc prediction assumes, so the shape-based techniques
         are systematically wrong on it rather than merely noisy.  A
         simulated Titan is navigated by the haze model instead
@@ -250,7 +223,7 @@ class NavModelBodySimulated(NavModelBodyBase):
 
         Returns:
             One ``NavModelBodySimulated`` per non-Titan body in the sim
-            scene.
+            scene that oops does not hold, which is each mesh body.
         """
         nav_params = getattr(obs, 'nav_params', None)
         if not isinstance(nav_params, NavigatorScene):
@@ -261,6 +234,8 @@ class NavModelBodySimulated(NavModelBodyBase):
             body_name = body.name_at(index)
             if body_name.upper() == TITAN_BODY_NAME:
                 continue
+            if obs.is_in_oops(body_name):
+                continue
             siblings = [other for j, other in enumerate(bodies) if j != index]
             out.append(
                 cls(
@@ -270,6 +245,9 @@ class NavModelBodySimulated(NavModelBodyBase):
                     body,
                     config=config,
                     sibling_bodies=siblings,
+                    sun=nav_params.sun,
+                    rad_per_px=nav_params.rad_per_px(),
+                    km_per_pixel=nav_params.body_km_per_pixel(index, config),
                 )
             )
         return out
@@ -302,7 +280,7 @@ class NavModelBodySimulated(NavModelBodyBase):
 
         The predicted shape is read from this model's own params, which need
         not match what was rendered into the image: an irregular body can be
-        predicted as a mesh (matching pose), as an ellipsoid (shape mismatch),
+        predicted as a mesh with matching pose, as a mesh with a different relief,
         or at a deliberately different pose (chaotic-rotator fixture).
 
         Parameters:
@@ -326,8 +304,10 @@ class NavModelBodySimulated(NavModelBodyBase):
         """
         p = self._nav_body if params is None else params
         data_shape_vu = (int(self.obs.data_shape_v), int(self.obs.data_shape_u))
+        illumination_deg, _ = p.light_angles(self._sun, data_shape_vu, self._rad_per_px)
         return render_predicted_body(
             p,
+            float(np.radians(illumination_deg)),
             phase_angle_rad,
             shape_vu=data_shape_vu if size is None else size,
             center_vu=p.center_vu(data_shape_vu) if center is None else center,
@@ -340,7 +320,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         data_size_u = int(self.obs.data_shape_u)
         ext_margin_v = int(self.obs.extfov_margin_v)
         ext_margin_u = int(self.obs.extfov_margin_u)
-        phase_angle_deg = float(0.0 if p.phase_angle is None else p.phase_angle)
+        _, phase_angle_deg = p.light_angles(self._sun, (data_size_v, data_size_u), self._rad_per_px)
         phase_angle_rad = float(np.radians(phase_angle_deg))
         center_v, center_u = p.center_vu((data_size_v, data_size_u))
         prediction = self._render_prediction(phase_angle_rad)
@@ -406,11 +386,10 @@ class NavModelBodySimulated(NavModelBodyBase):
             extfov_shape=(model_img_full.shape[0], model_img_full.shape[1]),
             diameter_px=self._predicted_diameter_px,
         )
-        # Physical scale at the limb.  The sim FOV is a dummy flat FOV without a
-        # real angular scale, so the scale comes from the scene or the body's
-        # catalog radii.  It drives the limb emission rule and the shared
-        # phase-irregularity factor; at 0 that factor is 0 (the regular-body case).
-        self._km_per_pixel_at_limb = _km_per_pixel_at_limb(p, self._body_name, self._config)
+        # Physical scale at the limb: the body's range times the frame's angular scale.
+        # It drives the limb emission rule and the shared phase-irregularity factor; at 0
+        # that factor is 0 (the regular-body case).
+        self._km_per_pixel_at_limb = self._km_per_pixel
         self._metadata['phase_angle_deg'] = phase_angle_deg
         self._metadata['predicted_diameter_px'] = float(self._predicted_diameter_px)
         self._arc_inputs = BodyArcInputs(

@@ -20,8 +20,9 @@ bodies:
     semi_a_px: 25.0
     semi_b_px: 25.0
     semi_c_px: 25.0
-    illumination_angle: 18.0
-    phase_angle: 30.0
+sun:
+  illumination_angle: 18.0
+  phase_angle: 30.0
 artifacts:
   instrument_defaults: [noise]
 offset_v: 1.43
@@ -31,4 +32,4 @@ expected:
   status: success
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 0.129, largest: 0.135, margin: 0.05, low: 0.079, high: 0.185}
+      known_error: {smallest: 0.051, largest: 0.057, margin: 0.05, low: 0.001, high: 0.107}

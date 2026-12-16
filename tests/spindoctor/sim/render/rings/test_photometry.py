@@ -48,13 +48,6 @@ def test_reflection_mean_of_a_point_is_the_point_value(mu: float, mu0: float, li
     assert mean == pytest.approx(point, rel=1e-14, abs=0.0)
 
 
-@pytest.mark.parametrize('lit', [True, False], ids=['lit', 'unlit'])
-def test_reflection_mean_with_the_sun_in_the_ring_plane_is_zero(lit: bool) -> None:
-    """With the Sun in the ring plane, a ramp from tau 0.2 to 1.7 emits nothing."""
-    mean = float(ring_reflection_mean(_array(0.2), _array(1.7), 0.5, 0.0, lit=lit)[0])
-    assert mean == 0.0
-
-
 @pytest.mark.parametrize('spread', [0.003, 0.0041], ids=['series', 'direct'])
 def test_matched_mu_mean_near_its_series_limit_matches_sampling(spread: float) -> None:
     """Spreads on either side of the series limit (0.004 at mu 0.4) match sampling."""

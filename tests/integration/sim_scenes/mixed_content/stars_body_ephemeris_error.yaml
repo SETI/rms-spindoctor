@@ -61,10 +61,11 @@ bodies:
     semi_a_px: 70.0
     semi_b_px: 70.0
     semi_c_px: 70.0
-    illumination_angle: 120.0
-    phase_angle: 50.0
     normal_albedo: 0.402
     range_km: 600000.0
+sun:
+  illumination_angle: 120.0
+  phase_angle: 50.0
 stars:
   - {name: S01, v: 132.3, u: 211.7, vmag: 8.37}
   - {name: S02, v: 801.6, u: 152.4, vmag: 9.02}
@@ -98,4 +99,4 @@ expected:
     BodyDiscCorrelateNav:
       known_error: {smallest: 1.742, largest: 1.753, margin: 0.05, low: 1.691, high: 1.803}
     BodyLimbNav:
-      known_error: {smallest: 1.824, largest: 1.843, margin: 0.05, low: 1.773, high: 1.893}
+      known_error: {smallest: 1.906, largest: 1.915, margin: 0.05, low: 1.855, high: 1.966}

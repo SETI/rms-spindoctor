@@ -27,11 +27,13 @@ from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import TitanHazeGeometry
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
+from spindoctor.nav_model.simulated.predicted_body import predicted_silhouette
 from spindoctor.nav_model.simulated.titan import (
     NavModelTitanSimulated,
 )
 from spindoctor.nav_model.titan_geometry import occluded_disc_fraction
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 _SIZE = 300
@@ -40,6 +42,8 @@ _SOLID_RADIUS_PX = 60.0
 # Titan's published mean radius over the apparent radius above: the scene's
 # pixel scale, and therefore the one the envelope radius is derived through.
 _KM_PER_PIXEL = 2575.0 / _SOLID_RADIUS_PX
+# The range at which one NAC pixel spans that scale.
+_RANGE_KM = _KM_PER_PIXEL / resolve_frame_rad_per_px('coiss_nac', 1)
 
 # A body placed away from the frame center, and at different v and u, so a
 # prediction that had reached for either instead of the body's own center
@@ -58,6 +62,10 @@ _STAR_U = 60.5
 _STAR_REACH_PX = 8
 
 
+# The Sun of a scene that does not state its own.
+_SUN = {'illumination_angle': 90.0, 'phase_angle': 45.0}
+
+
 def _titan(**overrides: Any) -> dict[str, Any]:
     """A simulated Titan carrying every parameter the model needs."""
     return {
@@ -68,10 +76,7 @@ def _titan(**overrides: Any) -> dict[str, Any]:
         'semi_a_px': _SOLID_RADIUS_PX,
         'semi_b_px': _SOLID_RADIUS_PX,
         'semi_c_px': _SOLID_RADIUS_PX,
-        'illumination_angle': 90.0,
-        'phase_angle': 45.0,
-        'km_per_pixel': _KM_PER_PIXEL,
-        'range_km': 1.2e6,
+        'range_km': _RANGE_KM,
         'atmosphere': {'scale_height_px': 8.0, 'tau_ref': 3.0, 'g': 0.5},
         **overrides,
     }
@@ -82,8 +87,15 @@ def _obs(
     stars: list[dict[str, Any]] | None = None,
     *,
     instrument: str = 'coiss_nac',
+    sun: dict[str, float] | None = None,
+    plate_scale_arcsec: float | None = None,
 ) -> ObsSim:
-    """Build a simulated observation carrying the given bodies and stars."""
+    """Build a simulated observation carrying the given bodies and stars.
+
+    The scene's Sun lights every body: from the right at 45 degrees phase unless ``sun``
+    gives its ``illumination_angle`` and ``phase_angle``. The detector overrides the
+    instrument's plate scale when ``plate_scale_arcsec`` is given.
+    """
     scene: dict[str, Any] = {
         'instrument': instrument,
         'size_v': _SIZE,
@@ -91,9 +103,12 @@ def _obs(
         'random_seed': 3,
         'exposure_sec': 1.0,
         'bodies': bodies,
+        'sun': _SUN if sun is None else sun,
     }
     if stars is not None:
         scene['stars'] = stars
+    if plate_scale_arcsec is not None:
+        scene['detector'] = {'sky_pixel_scale_arcsec': plate_scale_arcsec}
     return ObsSim.from_file('/tmp/titan_sim.json', sim_params=scene)
 
 
@@ -111,17 +126,23 @@ def _model_for(obs: ObsSim) -> Any:
     return instances[0]
 
 
-def _model(bodies: list[dict[str, Any]], stars: list[dict[str, Any]] | None = None) -> Any:
+def _model(
+    bodies: list[dict[str, Any]],
+    stars: list[dict[str, Any]] | None = None,
+    *,
+    sun: dict[str, float] | None = None,
+) -> Any:
     """Build the simulated haze model for a scene, asserting exactly one.
 
     Parameters:
         bodies: Body entries for the scene.
         stars: Star entries for the scene, or None for a starless scene.
+        sun: The scene's Sun, or None for the default.
 
     Returns:
         The one simulated haze model the scene yields.
     """
-    return _model_for(_obs(bodies, stars))
+    return _model_for(_obs(bodies, stars, sun=sun))
 
 
 def _rendered_image(obs: ObsSim) -> NDArrayFloatType:
@@ -228,7 +249,18 @@ def test_predicted_center_is_the_rendered_disc_center() -> None:
     """
     # The generic camera exposes every column alike, so no shutter offset makes the
     # frame brighter on one side than the other.
-    obs = _obs([_titan(center_v=_DISC_V, center_u=_DISC_U, phase_angle=0.0)], instrument='generic')
+    # The view ray to an off-center disc leaves the Sun's zero phase by the disc's offset
+    # times the angle per pixel, which lights one side of the disc more. A plate scale of
+    # 1e-9 arcsec turns the ray by under 1e-12 radian, so the light stays symmetric to the
+    # frame's rounding.
+    titan = _titan(center_v=_DISC_V, center_u=_DISC_U)
+    titan.pop('range_km')
+    obs = _obs(
+        [titan],
+        instrument='generic',
+        sun={'illumination_angle': 90.0, 'phase_angle': 0.0},
+        plate_scale_arcsec=1e-9,
+    )
     image = _rendered_image(obs)
     measured = _rendered_disc_center_vu(image)
     predicted = _model_for(obs).geometry_inputs.predicted_center_vu
@@ -258,14 +290,18 @@ def test_symmetry_axis_points_toward_the_sub_solar_side() -> None:
     sunward image direction is ``+u`` and the fitting library's axis vector
     ``(sin theta, cos theta)`` must be ``(0, 1)``.
     """
-    theta = _model([_titan(illumination_angle=90.0)]).geometry_inputs.theta_rad
+    theta = _model(
+        [_titan()], sun={'illumination_angle': 90.0, 'phase_angle': 45.0}
+    ).geometry_inputs.theta_rad
     assert math.sin(theta) == pytest.approx(0.0, abs=1e-12)
     assert math.cos(theta) == pytest.approx(1.0)
 
 
 def test_symmetry_axis_follows_the_illumination_angle() -> None:
     """Lighting from the top puts the axis along ``-v``."""
-    theta = _model([_titan(illumination_angle=0.0)]).geometry_inputs.theta_rad
+    theta = _model(
+        [_titan()], sun={'illumination_angle': 0.0, 'phase_angle': 45.0}
+    ).geometry_inputs.theta_rad
     assert math.sin(theta) == pytest.approx(-1.0)
     assert math.cos(theta) == pytest.approx(0.0, abs=1e-12)
 
@@ -283,7 +319,9 @@ def test_axis_is_degenerate_near_zero_phase() -> None:
     minimum axis offset -- the same condition the catalog model tests on its
     incidence backplane.
     """
-    geometry = _model([_titan(phase_angle=0.5)]).geometry_inputs
+    geometry = _model(
+        [_titan()], sun={'illumination_angle': 90.0, 'phase_angle': 0.5}
+    ).geometry_inputs
     assert geometry.axis_degenerate
     assert geometry.theta_rad == 0.0
 
@@ -295,7 +333,7 @@ def test_filters_are_empty_for_a_simulated_frame() -> None:
 
 def test_subject_range_comes_from_the_scene() -> None:
     """The scene's range_km becomes the feature's subject range."""
-    assert _model([_titan()]).geometry_inputs.subject_range_km == pytest.approx(1.2e6)
+    assert _model([_titan()]).geometry_inputs.subject_range_km == pytest.approx(_RANGE_KM)
 
 
 def test_missing_range_is_infinite_not_zero() -> None:
@@ -330,8 +368,6 @@ def _sibling(center: float, *, range_km: float) -> dict[str, Any]:
         'semi_a_px': 10.0,
         'semi_b_px': 10.0,
         'semi_c_px': 10.0,
-        'illumination_angle': 90.0,
-        'phase_angle': 45.0,
         'range_km': range_km,
     }
 
@@ -449,10 +485,18 @@ def _body_model_silhouette(obs: ObsSim) -> NDArrayBoolType:
     Returns:
         The body model's predicted silhouette of that body.
     """
-    instances = NavModelBodySimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
-    assert len(instances) == 1
-    model = instances[0]
-    assert isinstance(model, NavModelBodySimulated)
+    # The comparison calls for the simulated body model, which builds for a mesh moon.
+    assert obs.nav_params.bodies is not None
+    titan, moon = obs.nav_params.bodies
+    model = NavModelBodySimulated(
+        'body_sim:moon',
+        obs,
+        moon.name_at(1),
+        moon,
+        config=DEFAULT_CONFIG,
+        sibling_bodies=[titan],
+        sun=obs.nav_params.sun,
+    )
     model.create_model()
     assert model._body_mask is not None
     return model._body_mask
@@ -501,12 +545,8 @@ def test_centerless_occluder_sits_at_the_frame_center() -> None:
     assert occluded == _model([titan, stated]).geometry_inputs.occluded_fraction
 
 
-def test_rotated_sibling_box_covers_its_silhouette() -> None:
-    """A rotated, elongated moon's box covers every pixel of its silhouette.
-
-    Turned 45 degrees, the moon's long axis runs diagonally, so a box sized
-    from its unrotated semi-axes leaves the ends of the body outside it.
-    """
+def test_rotated_ellipsoid_sibling_box_covers_its_silhouette() -> None:
+    """A rotated, elongated ellipsoid moon's box covers every pixel of its outline."""
     moon = {
         **_sibling(60.0, range_km=2.0e6),
         'semi_a_px': 30.0,
@@ -517,12 +557,44 @@ def test_rotated_sibling_box_covers_its_silhouette() -> None:
     obs = _obs([_titan(), moon])
     mask = _model_for(obs).geometry_inputs.contaminant_mask
     assert mask is not None
+    assert obs.nav_params.bodies is not None
+    outline = predicted_silhouette(
+        obs.nav_params.bodies[1],
+        (int(obs.data_shape_v), int(obs.data_shape_u)),
+        margin_vu=(int(obs.extfov_margin_v), int(obs.extfov_margin_u)),
+    )
+    assert outline.any()
+    assert not np.any(outline & ~mask)
+
+
+def test_rotated_sibling_box_covers_its_silhouette() -> None:
+    """A rotated, elongated mesh moon's box covers every pixel of its silhouette.
+
+    Turned 45 degrees, the moon's long axis runs diagonally, so a box sized
+    from its unrotated semi-axes leaves the ends of the body outside it.
+    """
+    moon = {
+        **_sibling(60.0, range_km=2.0e6),
+        'semi_a_px': 30.0,
+        'semi_b_px': 6.0,
+        'semi_c_px': 6.0,
+        'rotation_z': 45.0,
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
+    }
+    obs = _obs([_titan(), moon])
+    mask = _model_for(obs).geometry_inputs.contaminant_mask
+    assert mask is not None
     assert not np.any(_body_model_silhouette(obs) & ~mask)
 
 
 def test_centerless_sibling_box_covers_its_silhouette() -> None:
     """A moon that states no center is boxed where the frame center puts it."""
-    moon = _sibling(_CENTER, range_km=2.0e6)
+    moon = {
+        **_sibling(_CENTER, range_km=2.0e6),
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
+    }
     del moon['center_v'], moon['center_u']
     obs = _obs([_titan(center_v=60.5, center_u=60.5), moon])
     mask = _model_for(obs).geometry_inputs.contaminant_mask
@@ -574,7 +646,9 @@ def test_tiny_titan_is_hard_zero_reliability() -> None:
     through the standard statuses with an attributing record, rather than
     vanishing.
     """
-    body = _titan(semi_a_px=10.0, semi_b_px=10.0, semi_c_px=10.0, km_per_pixel=2575.0 / 10.0)
+    body = _titan(
+        semi_a_px=10.0, semi_b_px=10.0, semi_c_px=10.0, range_km=_RANGE_KM * _SOLID_RADIUS_PX / 10.0
+    )
     model = _model([body])
     model.create_model()
     features = model.to_features(None)
