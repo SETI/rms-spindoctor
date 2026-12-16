@@ -800,6 +800,40 @@ def test_an_edge_on_ribbon_marks_only_the_rows_it_covers() -> None:
     assert np.flatnonzero(maps.mask.any(axis=1)).tolist() == [47, 48]
 
 
+def test_a_gap_is_split_where_another_planes_material_ends() -> None:
+    """A pixel at the edge of one plane takes the gap's share on each side of the edge.
+
+    The sheet at 30.7 px is in a thinner plane than the one at 40 px.  Both lie under the
+    gap.  Drawn as a single gap, the thick plane's share at the pixel would be one value.
+    Splitting the gap at 30.7 px explicitly gives the same maps.
+    """
+
+    def edge(a: float, thickness_km: float) -> dict[str, Any]:
+        return {
+            'kind': 'edge',
+            'tau': 0.1,
+            'side': 'in',
+            'thickness_km': thickness_km,
+            'orbit': {'a_px': a, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        }
+
+    def maps_of(features: list[dict[str, Any]]) -> RingSystemMaps:
+        return render_ring_mapping(
+            (96, 96),
+            _system(features, b_obs=4.0, range_km=1.0e6),
+            km_per_pixel=1.0,
+            opening_deg_sun=4.0,
+            center_v=48.0,
+            center_u=48.0,
+            node_deg=0.0,
+            grid=RenderGrid((96, 96)),
+        )
+
+    whole = maps_of([edge(40.0, 8.0), edge(30.7, 4.0), _gap(15.0, 25.0, 0.1)])
+    split = maps_of([edge(40.0, 8.0), edge(30.7, 4.0), _gap(15.0, 15.7, 0.1), _gap(30.7, 9.3, 0.1)])
+    np.testing.assert_allclose(whole.transmission, split.transmission, atol=1e-9)
+
+
 def _two_thickness_maps(inner_km: float, outer_km: float) -> RingSystemMaps:
     """Two ringlets seen edge-on, 20 to 24 px and 34 to 42 px, of the given thicknesses."""
     return render_ring_mapping(

@@ -69,6 +69,7 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayI
 __all__ = [
     'CURVED_CELLS',
     'WAVE_SAG_TOLERANCE',
+    'DepthShare',
     'PlacedFeature',
     'RingGrid',
     'SlopeMap',
@@ -100,6 +101,43 @@ _CELL_BATCH: int = 1 << 20
 # How many damping lengths downstream of its launch radius a density wave still
 # counts as curving the optical depth of a ramp it overlaps.
 _WAVE_CURVED_DAMPINGS: float = 40.0
+
+
+class DepthShare:
+    """The share of a gap's optical depth that a plane gives up, and where the share steps.
+
+    The share changes sharply at the boundaries of the material that the planes carry under
+    the gap.  A pixel that such a boundary cuts takes the share of each of its pieces.
+
+    Parameters:
+        share: The share at ring-plane radii and longitudes, as keywords ``r`` and ``lam``, in
+            render-grid units and radians.
+        edges: The radii of the carrying features' boundaries at ring-plane longitudes.
+    """
+
+    def __init__(
+        self,
+        share: Callable[..., NDArrayFloatType],
+        edges: Callable[[NDArrayFloatType], list[NDArrayFloatType]],
+    ) -> None:
+        """Hold the share and the function that finds where it steps."""
+        self._share = share
+        self._edges = edges
+
+    def __call__(self, *, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """The share at each point."""
+        return self._share(r=r, lam=lam)
+
+    def edge_radii(self, lam: NDArrayFloatType) -> list[NDArrayFloatType]:
+        """The radii of the carrying features' boundaries, one array per boundary.
+
+        Parameters:
+            lam: Ring-plane longitudes, in radians.
+
+        Returns:
+            The radius of each boundary at each longitude.
+        """
+        return self._edges(lam)
 
 
 @dataclass(frozen=True)

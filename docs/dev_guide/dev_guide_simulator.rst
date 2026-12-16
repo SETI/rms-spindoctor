@@ -4445,7 +4445,8 @@ different thickness are drawn as one plane where the view and the Sun are higher
 ring plane than both thicknesses, so that a gap takes its depth from their sum once. Planes that
 stay separate share a gap's depth. At each point under the gap, a plane gives up the fraction of
 the gap's depth that equals its share of the optical depth there. The planes together give up
-the gap's depth once. The band is
+the gap's depth once. A pixel that the edge of another plane's material cuts takes the
+gap's share on each side of the edge. The band is
 what the lines of sight see through a ribbon of that height. A line of sight crosses the
 annulus over two arms, each with its own length :math:`L`. A narrow kink or a high-order mode in an edge can cut the line
 of sight into more arms. The search for the edge samples the line finely enough to meet each one. The slab has the

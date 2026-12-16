@@ -10,12 +10,12 @@ are described in the docstring of :mod:`spindoctor.sim.render.rings.render`.
 """
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
 
 import numpy as np
 
-from spindoctor.sim.render.rings.footprint import PlacedFeature
+from spindoctor.sim.render.rings.footprint import DepthShare, PlacedFeature
 from spindoctor.sim.render.rings.placement import (
     place_feature,
     plane_depth_shares,
@@ -174,7 +174,7 @@ def render_ring_system(
         *,
         inclination: float,
         draws_moonlets: bool,
-        share: Callable[..., NDArrayFloatType] | None,
+        share: DepthShare | None,
     ) -> RingSystemMaps:
         """Render the plane of the given features, with the gaps of the others."""
         own = tuple(i for i in indices_in if i not in ribbons)
@@ -262,9 +262,7 @@ def render_ring_system(
     return replace(merge.result(), shadow_caster=shadow_caster)
 
 
-def _combined_share(
-    parts: list[Callable[..., NDArrayFloatType] | None],
-) -> Callable[..., NDArrayFloatType] | None:
+def _combined_share(parts: list[DepthShare | None]) -> DepthShare | None:
     """The share of a gap's depth that planes drawn together give up.
 
     The planes that are drawn as one footprint give up the sum of their shares.  The other
@@ -281,6 +279,10 @@ def _combined_share(
     if len(functions) < len(parts):
         return None
 
+    def edges(lam: NDArrayFloatType) -> list[NDArrayFloatType]:
+        """The boundaries that step any plane's share."""
+        return [radius for function in functions for radius in function.edge_radii(lam)]
+
     def combined(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
         """The footprint's share of a gap's depth at each point."""
         total = np.zeros_like(r)
@@ -289,7 +291,7 @@ def _combined_share(
         clipped: NDArrayFloatType = np.minimum(total, 1.0)
         return clipped
 
-    return combined
+    return DepthShare(combined, edges)
 
 
 def _gap_depth_shares(
@@ -303,7 +305,7 @@ def _gap_depth_shares(
     projection: RingProjection,
     epoch: float,
     time: float,
-) -> list[Callable[..., NDArrayFloatType] | None]:
+) -> list[DepthShare | None]:
     """The share of a gap's depth that each plane gives up.
 
     Parameters:

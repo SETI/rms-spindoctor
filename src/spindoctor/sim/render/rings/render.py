@@ -129,6 +129,7 @@ from spindoctor.sim.render.rings.clutter import (
 )
 from spindoctor.sim.render.rings.curved import CANDIDATE_REACH_PX, find_curved_pixels
 from spindoctor.sim.render.rings.footprint import (
+    DepthShare,
     PlacedFeature,
     RingGrid,
     SlopeMap,
@@ -534,6 +535,11 @@ def render_plane(
                 ),
             )
             breakpoints = feature_breakpoint_radii(layout, bounds)
+            # A gap's share of a plane steps at the boundaries of the material it crosses, so
+            # these cut the footprint of a pixel beside them as well.
+            cuts = breakpoints
+            if isinstance(item.depth_share, DepthShare):
+                cuts = [*breakpoints, *item.depth_share.edge_radii(lam_sel)]
             scale_sel = radial_scale[sub_v, sub_u][sel]
             box = _BoxIndex(sel=sel, sub_v=sub_v, sub_u=sub_u, size_u=size_u)
             everywhere = box.flat(np.ones(r_sel.shape, dtype=np.bool_))
@@ -576,7 +582,7 @@ def render_plane(
                     (weight if brightness is None else weight * brightness)[keep]
                 )
             band = feature_sloped_band(layout, bounds)
-            if not breakpoints and band is None:
+            if not cuts and band is None:
                 # A density wave has neither, and it reaches over most of the frame.
                 continue
             # The width of the feature, which its boundaries' coverage is measured against.
@@ -586,7 +592,7 @@ def render_plane(
                 feature_width = np.full(
                     r_sel.shape, np.inf if layout.width is None else layout.width
                 )
-            for r_break in breakpoints:
+            for r_break in cuts:
                 offset = (r_break - r_sel) / scale_sel
                 near = (offset > -CANDIDATE_REACH_PX) & (r_break - r_sel < footprint_margin)
                 allowed = np.ones(near.shape, dtype=np.bool_)

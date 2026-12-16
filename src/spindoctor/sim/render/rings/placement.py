@@ -13,18 +13,18 @@ factor, which scales the light, not the optical depth.
 
 import functools
 import math
-from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import numpy as np
 
 from spindoctor.sim.render.rings.clutter import azimuthal_intensity_factor
-from spindoctor.sim.render.rings.footprint import PlacedFeature
+from spindoctor.sim.render.rings.footprint import DepthShare, PlacedFeature
 from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
     FeatureClump,
     FeatureStructure,
     feature_boundaries,
+    feature_breakpoint_radii,
     feature_tau,
 )
 from spindoctor.sim.render.rings.shadows import (
@@ -188,7 +188,7 @@ def place_feature(
 
 def plane_depth_shares(
     planes: list[list[PlacedFeature]], *, epoch: float, time: float
-) -> list[Callable[..., NDArrayFloatType]]:
+) -> list[DepthShare]:
     """Divide a gap's optical depth among the planes that carry optical depth under it.
 
     A gap takes its depth from the material it crosses, whatever plane that material is
@@ -229,7 +229,23 @@ def plane_depth_shares(
         clipped: NDArrayFloatType = np.clip(total, 0.0, None)
         return clipped
 
-    def share_of(index: int) -> Callable[..., NDArrayFloatType]:
+    def edges(lam: NDArrayFloatType) -> list[NDArrayFloatType]:
+        """The radii of every plane's feature boundaries at each longitude."""
+        radii: list[NDArrayFloatType] = []
+        for items in planes:
+            for item in items:
+                bounds = feature_boundaries(
+                    item.orbit,
+                    item.outer_orbit,
+                    lam,
+                    epoch=epoch,
+                    time=time,
+                    structure=item.structure,
+                )
+                radii.extend(feature_breakpoint_radii(item.layout, bounds))
+        return radii
+
+    def share_of(index: int) -> DepthShare:
         """The share function of one plane."""
 
         def share(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
@@ -242,7 +258,7 @@ def plane_depth_shares(
             np.divide(held[index], whole, out=result, where=whole > 0.0)
             return result
 
-        return share
+        return DepthShare(share, edges)
 
     return [share_of(index) for index in range(len(planes))]
 
