@@ -1604,11 +1604,11 @@ off, a zero point 0.3 magnitude fainter or 0.35 magnitude brighter, and a refere
 distance 15 percent off each leave the band. The reference distance is fitted by
 ``fit`` in ``util/star_photometry/cassini_iss_star_zero_points.py`` from each star's
 raw rate and calibrated rate. The two differ by the square of the ratio of the frame's
-Sun distance to the reference distance. The fit uses 519 stars on 53 frames for the narrow
+Sun distance to the reference distance. The fit uses 519 stars on 54 frames for the narrow
 angle camera and 303 stars on 25 frames for the wide angle camera. The median distances are
-9.043 AU with a standard error of 0.011 AU for the narrow angle camera and 9.126 AU with
-a standard error of 0.017 AU for the wide angle camera. The entries state them to the
-hundredth of an AU.
+9.043 AU with a standard error of 0.021 AU for the narrow angle camera and 9.126 AU with
+a standard error of 0.041 AU for the wide angle camera. The errors come from resampling
+whole frames. The entries state the distances to the hundredth of an AU.
 
 At the mean Saturn distance of 9.578 AU, a surface collects 0.891 of the table's rate on the
 narrow angle camera and 0.909 on the wide angle camera.

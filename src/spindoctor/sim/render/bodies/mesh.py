@@ -50,6 +50,7 @@ from spindoctor.sim.scene.truth_body import (
     Body,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
+from spindoctor.sim.shared.ellipsoid import supersampling_scale
 from spindoctor.sim.shared.mesh import (
     Mesh,
     MeshBodyRender,
@@ -412,7 +413,9 @@ def _mesh_disc_mean(
     Returns:
         The mean of the unit-albedo intensity over the body's coverage.
     """
-    scale = disc_mean_scale(semi_axes_px, reach)
+    scale = disc_mean_scale(
+        min(semi_axes_px), reach, point_sampled=supersampling_scale(anti_aliasing) == 1
+    )
     side = 2 * math.ceil(reach * scale) + 8
     drawing = _render_mesh_shape(
         (side, side),
