@@ -49,7 +49,7 @@ from spindoctor.nav_model.simulated.predicted_body import (
 )
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene, SceneSun
-from spindoctor.sim.shared.body_view import BodyView, CameraProjection
+from spindoctor.sim.shared.body_view import WHOLE_GRID_PX, BodyView, CameraProjection
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX, containing_pixel
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.time import now_dt
@@ -449,7 +449,8 @@ class NavModelBodySimulated(NavModelBodyBase):
 
         A body whose bounding square (its reach: half again its longest axis, or
         for a mesh as far as its farthest projected vertex) lies inside the frame
-        overflows by exactly 0, with no render.  Otherwise the silhouette is
+        overflows by exactly 0 without a render.  A silhouette that reaches the horizon
+        overflows by 1 without a render.  Otherwise the silhouette is
         rendered unclipped on a canvas comfortably larger than the body, with
         the body's center on the same sub-pixel phase it has in the frame.  A
         canvas wider than ``_OVERFLOW_CANVAS_MAX_PX`` is rendered downsampled
@@ -471,6 +472,10 @@ class NavModelBodySimulated(NavModelBodyBase):
         p = self._nav_body
         view = self._view_of(p)
         reach = predicted_reach_px(p, view)
+        if reach >= WHOLE_GRID_PX:
+            # A silhouette that reaches the horizon has an unbounded area.  The share of it
+            # outside the frame is 1.
+            return 1.0
         if (
             center_v - reach >= 0.0
             and center_u - reach >= 0.0

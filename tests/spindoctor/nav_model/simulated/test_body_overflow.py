@@ -294,3 +294,17 @@ def test_an_arc_of_a_body_wider_than_the_canvas_cap_is_counted_on_a_downscaled_r
     assert semi_a * (1.0 / view_scale) == pytest.approx(4000.0)
     # The edge has 10 pixels on the downscaled canvas.  The whole edge has 10 times the factor.
     assert fraction == pytest.approx(5.0 / (10.0 * round(1.0 / view_scale)))
+
+
+def test_a_body_with_an_unbounded_silhouette_overflows_by_one_without_a_render() -> None:
+    """A body whose cone of sight reaches the horizon overflows by 1 without a render.
+
+    Shrinking an unbounded silhouette by the factor that fits the canvas cap leaves
+    every triangle too small to rasterize.  A render would count an empty
+    silhouette and report an overflow of 0.  The test fails if the render is called.
+    """
+    model = _overflow_model(_sphere(SIZE / 2.0))
+    model._view_of = lambda body: BodyView(10.0)  # type: ignore[method-assign]
+    model._render_prediction = lambda *args, **kwargs: pytest.fail('a silhouette was rendered')  # type: ignore[method-assign]
+    overflow = model._silhouette_overflow_fraction(100, _SUN_PHASE_RAD, SIZE / 2.0, SIZE / 2.0)
+    assert overflow == 1.0
