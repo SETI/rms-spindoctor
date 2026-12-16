@@ -397,6 +397,29 @@ def test_crater_plane_counts_a_perspective_outline_as_testing_every_pixel_does(
     assert count == int(np.count_nonzero(grid.ellipse_dist_sq < 1.0))
 
 
+def test_crater_plane_counts_a_far_thin_perspective_body_as_testing_every_pixel_does() -> None:
+    """A body 1e9 semi-axes from the camera is counted by testing pixels, not by roots.
+
+    The semi-axes (0.1, 15, 0.0001) at a focal length of 1e5 put the camera so far from
+    the body, in semi-axes, that the conic's coefficients cancel to rounding.  The roots
+    then count pixels that the exact test rejects, and a crater center drawn among them
+    would never be found.
+    """
+    shape = (64, 64)
+    grid = project_ellipsoid(
+        shape,
+        (31.7, 32.3),
+        0.1,
+        semi_b_px=15.0,
+        semi_c_px=0.0001,
+        rotation_z=math.pi / 4,
+        sub_observer_lat=math.pi / 4,
+        view=BodyView(100000.0),
+    )
+    _, count = crater_plane_site(CraterPlane(shape=shape, origin=(0, 0)), grid)
+    assert count == int(np.count_nonzero(grid.ellipse_dist_sq < 1.0))
+
+
 def test_crater_plane_counts_a_huge_perspective_plane_without_testing_its_pixels() -> None:
     """A sphere 1e6 px in radius, seen from 1.5e7 px, covers a disc a plane of 4e12 pixels holds.
 

@@ -65,6 +65,10 @@ _VIEW_STRIP_ROWS = 64
 _COUNT_LEVEL_DELTA = 1e-9
 # The relative slack on the ends of a perspective row's span, for the rounding of its roots.
 _ROOT_SLACK = 1e-9
+# The largest squared distance of the camera from the body, in semi-axes, at which a perspective
+# row's span is trusted.  The span's coefficients subtract terms of about that size, whose rounding
+# (100 times the machine epsilon, for the sums) must stay far below the count's level delta.
+_SPAN_MAX_CAMERA_SQ = _COUNT_LEVEL_DELTA / (100.0 * float(np.finfo(np.float64).eps))
 # The factor by which the points two neighboring detector cells see on the relief
 # surface may lie farther apart than the points they would see on the smooth
 # surface before the pair is shaded on the working grid.
@@ -296,7 +300,9 @@ def _view_column_span(
 
     Returns:
         The span function, or None when the quadratic's leading coefficient is not
-        positive at one of the two levels of the count.  The rows then lack a bounded span.
+        positive at one of the two levels of the count, or when the camera stands so far
+        from the body, in semi-axes, that the coefficients' rounding exceeds the count's
+        level delta.  The rows then lack a trusted span, and every pixel is tested.
     """
     geometry = detector_grid.geometry
     e1, e2, toward = view_axes(view, detector_grid.cos_rz, detector_grid.sin_rz)
@@ -360,6 +366,8 @@ def _view_column_span(
         slack = _ROOT_SLACK * (np.abs(low) + np.abs(high)) * (1.0 if level > 1.0 else -1.0)
         return (disc > 0.0) & ahead, low - slack, high + slack
 
+    if cam_sq > _SPAN_MAX_CAMERA_SQ:
+        return None
     if lead(1.0 + _COUNT_LEVEL_DELTA) <= 0.0 or lead(1.0 - _COUNT_LEVEL_DELTA) <= 0.0:
         return None
     return span
