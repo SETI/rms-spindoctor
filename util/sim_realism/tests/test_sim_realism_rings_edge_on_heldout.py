@@ -261,7 +261,7 @@ def test_band_of_no_measured_frame_has_no_range() -> None:
 
 
 def test_band_keeps_the_statistic_that_a_frame_does_define() -> None:
-    """A frame whose Z ratio is undefined still counts in the band of its peak ratio."""
+    """A frame whose Z ratio is undefined counts in the band of its peak ratio."""
     undefined = {'sim_over_real': {'z_km': None, 'peak': 0.9}}
     band = held_out_band({'a': _entry(0.2, 0.5), 'b': undefined})
     assert (band['z_km'], band['peak']) == ([0.2, 0.2], [0.5, 0.9])

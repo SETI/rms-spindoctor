@@ -697,7 +697,7 @@ def test_a_ringlet_with_inclination_modes_is_not_drawn_as_a_ribbon(
 def test_a_ringlet_beyond_the_propeller_offset_but_in_its_reach_is_not_a_ribbon(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A ringlet two offsets outside the moonlet still meets the lobe's tail, so it is a plane."""
+    """A ringlet two offsets outside the moonlet meets the lobe's tail, so it is a plane."""
     moonlet = {
         'a_px': 20.0,
         'lam_deg': 0.0,

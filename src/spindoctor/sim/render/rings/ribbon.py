@@ -177,8 +177,8 @@ def ribbons_clear_of_gaps(
     """The ribbons that no gap, no density wave, and no propeller of the system overlaps.
 
     A gap takes optical depth from the material it crosses.  So do the negative lobes of a
-    density wave.  The ribbon has one constant depth that neither can lower, so a ringlet
-    whose radial band meets a gap or a wave is drawn as a plane, where they are subtracted.
+    density wave.  The ribbon has one constant depth that a gap or a wave cannot lower, so a
+    ringlet whose radial band meets either is drawn as a plane, where they are subtracted.
     A propeller stirs the material about its moonlet's orbit, which a ribbon of constant
     depth cannot show, so a ringlet whose band meets a propeller's radial reach is drawn as
     a plane too.
@@ -709,7 +709,7 @@ def feature_ribbon(
     )
     tau = float(item.layout.tau)
     if tau <= 0.0:
-        # A ribbon of no optical depth emits nothing and blocks nothing, so it covers no pixel.
+        # A ribbon of zero optical depth is transparent and dark, so it covers no pixel.
         return None
     height_px = grid.to_render(height_km / km_per_pixel)
     if projection.perspective:
