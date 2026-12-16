@@ -10,9 +10,13 @@ here need more than the block: the navigator block the scene's instrument points
   the read noise and the zero point.
 - The navigator block with the scene's block merged over it parses as a camera block,
   so every rule of that type holds for it.
+- A fused ``rotation_band`` in the expected outcome needs a fit that solves for the camera
+  rotation, so :func:`check_rotation_band_is_fitted` reads the setting the navigator will
+  see: the scene's own ``fit_camera_rotation``, else the merged block's.
 
 :func:`spindoctor.sim.scene.validate.parse_scene` calls
-:func:`check_instrument_config` once per scene, after the typed scene is parsed.
+:func:`check_instrument_config` and :func:`check_rotation_band_is_fitted` once per scene,
+after the typed scene is parsed.
 """
 
 from __future__ import annotations
@@ -23,8 +27,9 @@ from spindoctor.schema import SchemaError
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, InstrumentConfigNoise
+from spindoctor.sim.scene.truth import Scene
 
-__all__ = ['STAR_LIMIT_NOISE_KEYS', 'check_instrument_config']
+__all__ = ['STAR_LIMIT_NOISE_KEYS', 'check_instrument_config', 'check_rotation_band_is_fitted']
 
 STAR_LIMIT_NOISE_KEYS = ('read_noise_dn', 'star_flux_dn_per_s_vmag0')
 """The noise values the faint-star limit reads on a block without star photometry."""
@@ -93,3 +98,43 @@ def check_instrument_config(
     except SchemaError as exc:
         lines = '\n'.join(f'{source}: {line}' for line in str(exc).splitlines())
         raise SimSceneValidationError(lines) from exc
+
+
+def check_rotation_band_is_fitted(scene: Scene, *, source: str) -> None:
+    """Refuse a fused ``rotation_band`` on a scene whose fit leaves the rotation out.
+
+    The navigator reports a camera rotation only when ``fit_camera_rotation`` is on.
+    The setting is the scene's own ``fit_camera_rotation`` when set, else the navigator
+    block's with the scene's ``instrument_config`` merged over it.
+
+    Parameters:
+        scene: The typed scene.
+        source: Label used in error messages.
+
+    Raises:
+        SimSceneValidationError: If the fused entry holds a ``rotation_band`` and the
+            effective ``fit_camera_rotation`` is off.
+    """
+    techniques = scene.expected.techniques if scene.expected is not None else None
+    fused = (techniques or {}).get('fused')
+    if fused is None or fused.rotation_band is None:
+        return
+    fitted = scene.fit_camera_rotation
+    if fitted is None:
+        fitted = resolve_sim_inst_config(
+            DEFAULT_CONFIG, scene.instrument, scene.instrument_config
+        ).fit_camera_rotation
+    if not fitted:
+        raise SimSceneValidationError.for_key(
+            source,
+            'the fused rotation_band needs a fit that solves for the camera rotation, but '
+            'fit_camera_rotation is off for this scene. Set fit_camera_rotation to true, or '
+            'drop the band.',
+            at='expected.techniques.fused.rotation_band',
+            reads=[
+                'expected.techniques.fused.rotation_band',
+                'fit_camera_rotation',
+                'instrument',
+                'instrument_config.fit_camera_rotation',
+            ],
+        )

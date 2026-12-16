@@ -382,3 +382,40 @@ def test_validate_sim_params_rejects_outlier_noise_seed_on_own_random_seed() -> 
     params = _own_draw_outlier_params({'noise_seed': 7})
     with pytest.raises(SimSceneValidationError, match=r'noise_seed 7 is the scene.s own draw'):
         validate_sim_params(params)
+
+
+def _rotation_band_params(**extra: Any) -> dict[str, Any]:
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'rotation_band': _BAND}},
+    }
+    params.update(extra)
+    return params
+
+
+def test_validate_sim_params_rejects_rotation_band_without_rotation_fit() -> None:
+    """A fused rotation band on a scene whose camera does not fit rotation is refused."""
+    with pytest.raises(SimSceneValidationError, match=r'fit_camera_rotation is off'):
+        validate_sim_params(_rotation_band_params())
+
+
+def test_validate_sim_params_rejects_rotation_band_when_scene_turns_fit_off() -> None:
+    """The scene's own setting wins over a rotation fit set in its instrument_config."""
+    params = _rotation_band_params(
+        fit_camera_rotation=False, instrument_config={'fit_camera_rotation': True}
+    )
+    with pytest.raises(SimSceneValidationError, match=r'fit_camera_rotation is off'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_accepts_rotation_band_with_scene_rotation_fit() -> None:
+    """A rotation band is accepted when the scene turns the rotation fit on."""
+    params = _rotation_band_params(fit_camera_rotation=True)
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_accepts_rotation_band_with_block_rotation_fit() -> None:
+    """A rotation band is accepted when the scene's instrument_config turns the fit on."""
+    params = _rotation_band_params(instrument_config={'fit_camera_rotation': True})
+    assert validate_sim_params(params) is params
