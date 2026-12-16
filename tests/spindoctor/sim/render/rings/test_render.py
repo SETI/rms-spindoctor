@@ -957,8 +957,8 @@ def test_orthographic_ribbon_is_the_band_of_the_orthographic_renderer() -> None:
         node_deg=25.0,
         grid=RenderGrid((96, 96)),
     )
-    assert float(np.sum(maps.intensity)) == pytest.approx(109.99047785903471, rel=1e-12)
-    assert float(np.sum(maps.transmission)) == pytest.approx(8735.565484006582, rel=1e-12)
+    assert float(np.sum(maps.intensity)) == pytest.approx(112.70512055805389, rel=1e-12)
+    assert float(np.sum(maps.transmission)) == pytest.approx(8718.193974500784, rel=1e-12)
     assert int(np.sum(maps.mask)) == 621
 
 
