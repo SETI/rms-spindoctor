@@ -547,6 +547,29 @@ def test_a_small_body_whose_perspective_image_is_unbounded_is_drawn_on_the_frame
     assert float(image.sum()) > 0.0
 
 
+def test_an_unbounded_small_body_with_craters_lays_them_out_on_the_frame() -> None:
+    """A radius-7 body 10 px from the camera with craters is drawn without a huge plane.
+
+    Its reach is the whole-grid marker.  The craters are laid out on the frame, since a
+    plane of the marker's size would need billions of rows.
+    """
+    image = np.zeros((128, 128))
+    body = replace(
+        lit_body(disc_body(64.0, 64.0, 7.0, crater_fill=0.5, crater_scale_km=1.0)),
+        view=BodyView(10.0, 20.0, 0.0),
+    )
+    mask, _info = render_single_body(
+        image,
+        body,
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=1,
+        grid=RenderGrid(image.shape),
+        psf_sigma=0.0,
+    )
+    assert mask.any()
+
+
 def test_a_thin_mesh_seen_face_on_spreads_its_light_over_its_outline() -> None:
     """A mesh 6 px across and 0.001 px deep is not a point mass: its light fills its disc."""
     image = np.zeros((_SIZE, _SIZE))

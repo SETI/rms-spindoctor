@@ -42,6 +42,7 @@ import numpy as np
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.translate import nonzero_box, shifted_box, translate_box
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.shared.body_view import WHOLE_GRID_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -255,7 +256,9 @@ def body_canvas(
         center_u: The body center u in the frame (offset already applied).
         reach_v: How far the body, its relief, and its halo reach from its center
             along v, in render-grid pixels.
-        reach_u: How far they reach along u.
+        reach_u: How far they reach along u.  A reach of
+            :data:`~spindoctor.sim.shared.body_view.WHOLE_GRID_PX` marks an image the camera
+            does not bound.  Its craters are laid out on the frame, whose size is finite.
         grid: The render grid the frame is on; every canvas edge lies on one of its
             detector pixel boundaries.
         frame_margin: How many render-grid pixels the image the body is painted into
@@ -298,8 +301,8 @@ def body_canvas(
         cols=_intersect(body_cols, read_cols),
         ref_center_v=ref_v,
         ref_center_u=ref_u,
-        plane_rows=_union(frame_rows, body_rows),
-        plane_cols=_union(frame_cols, body_cols),
+        plane_rows=frame_rows if reach_v >= WHOLE_GRID_PX else _union(frame_rows, body_rows),
+        plane_cols=frame_cols if reach_u >= WHOLE_GRID_PX else _union(frame_cols, body_cols),
         on_frame=False,
         frame_margin=frame_margin,
     )
