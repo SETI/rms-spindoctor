@@ -107,6 +107,26 @@ class BodyView:
         """
         return BodyView(self.focal * factor, self.axis_dv * factor, self.axis_du * factor)
 
+    def unrolled(self, turn: float) -> BodyView:
+        """The view of the same body before the camera rolled by ``turn``.
+
+        The roll turned the body's offset from the optical axis about the boresight.  The
+        unrolled body sits at the unturned offset.
+
+        Parameters:
+            turn: The roll, in radians.
+
+        Returns:
+            The view with its offset turned back by ``turn``.
+        """
+        cos_turn = math.cos(turn)
+        sin_turn = math.sin(turn)
+        return BodyView(
+            self.focal,
+            cos_turn * self.axis_dv + sin_turn * self.axis_du,
+            -sin_turn * self.axis_dv + cos_turn * self.axis_du,
+        )
+
 
 def perspective_gap_bound_px(reach_px: float, *, offset_px: float, focal_px: float) -> float:
     """A closed-form bound on how far the perspective view moves a body from its orthographic one.
@@ -582,7 +602,8 @@ def _sight_block(
     # when the ray points away from the body's center and the camera is outside the body.
     # Those pixels are far outside the body, since the camera does not see it there.
     behind = ((on_x * dx + on_y * dy + on_z * dz) >= 0.0) & (on_x**2 + on_y**2 + on_z**2 > 1.0)
-    hit = (miss_sq <= 1.0) & ~behind
+    # A ray that only touches the body is on its limb, not on its surface.
+    hit = (miss_sq < 1.0) & ~behind
     # A miss moves out along the outline to its closest approach's normalized distance.
     out = np.where(hit, 1.0, np.sqrt(miss_sq / np.maximum(outline_sq, np.finfo(np.float64).tiny)))
     limb_sq = np.where(behind, _BEHIND_CAMERA_MISS_SQ, miss_sq)

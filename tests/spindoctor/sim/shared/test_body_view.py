@@ -24,6 +24,7 @@ from spindoctor.sim.shared.body_view import (
     uses_perspective,
     view_axis_depth,
     view_project,
+    view_sight,
 )
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
@@ -544,3 +545,22 @@ def test_the_rasterizer_weights_depth_by_the_cameras_distance() -> None:
     correct, _ = _rasterize_faces(inverse_depth=inverse_depth, **kwargs)
     assert affine[centroid_row, centroid_col] == pytest.approx(20.0)
     assert correct[centroid_row, centroid_col] > 21.0
+
+
+def test_a_ray_that_only_touches_the_sphere_is_outside_its_surface() -> None:
+    """A radius-33 sphere at focal length 55 does not cover a pixel 41.25 px away.
+
+    A line of sight there is tangent to the sphere.  Its squared outline distance is
+    the limb's, 1, and not that of a surface point.
+    """
+    geometry = EllipsoidGeometry(33.0, 33.0, 33.0, 1.0, 0.0)
+    _v, _u, ellipse_dist_sq, limb_dist_sq = view_sight(
+        np.array([41.25]),
+        np.array([0.0]),
+        view=BodyView(55.0),
+        geometry=geometry,
+        cos_rz=1.0,
+        sin_rz=0.0,
+    )
+    assert float(limb_dist_sq[0, 0]) == pytest.approx(1.0, abs=1e-9)
+    assert float(ellipse_dist_sq[0, 0]) >= 1.0 - 1e-9

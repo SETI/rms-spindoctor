@@ -95,7 +95,7 @@ from spindoctor.sim.shared.ellipsoid import (
     outline_half_extents,
     supersampling_scale,
 )
-from spindoctor.sim.shared.mesh import mesh_projected_reach_px
+from spindoctor.sim.shared.mesh import mesh_perspective_extents_px, mesh_projected_reach_px
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -617,18 +617,20 @@ def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
 
 
 def _perspective_extents(body: LitBody) -> tuple[float, float, float, float] | None:
-    """The rows and columns an ellipsoid's silhouette spans, when it is seen in perspective.
+    """The rows and columns a body's silhouette spans, when it is seen in perspective.
 
     Parameters:
         body: The body, on the render grid.
 
     Returns:
         The silhouette's ``(v_min, v_max, u_min, u_max)`` offsets from the body's center, in
-        render-grid pixels.  None for a mesh, a body in the orthographic view, or a
-        silhouette that the camera does not bound.
+        render-grid pixels.  None for a body in the orthographic view or a silhouette that
+        the camera does not bound.  A mesh body's are those of its projected vertices.
     """
-    if body.view is None or body.shape_model == 'polyhedral_mesh':
+    if body.view is None:
         return None
+    if body.shape_model == 'polyhedral_mesh':
+        return mesh_perspective_extents_px(body.semi_axes_px(), body.mesh_spec(), body.view)
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
     rotation_z = math.radians(value_or(body.rotation_z, 0.0))
@@ -788,8 +790,13 @@ def _place_ellipsoid_body(
     if roll_deg != 0.0 and crater_fill > 0.0:
         # A rolled body lays its craters out where the unrolled body lays them, on
         # the unrolled body's frame or plane, and then turns them.
+        # The reach is that of the unrolled body, with its view unrolled as well.
         unrolled_reach = _ellipsoid_reach(
-            replace(body, rotation_z=value_or(body.rotation_z, 0.0) + roll_deg),
+            replace(
+                body,
+                rotation_z=value_or(body.rotation_z, 0.0) + roll_deg,
+                view=None if body.view is None else body.view.unrolled(math.radians(roll_deg)),
+            ),
             atmosphere_spec,
             relief_seed=seeds.relief_seed,
         )

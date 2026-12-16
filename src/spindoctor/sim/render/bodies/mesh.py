@@ -56,6 +56,7 @@ from spindoctor.sim.shared.mesh import (
     MeshBodySpec,
     make_irregular_mesh,
     mesh_envelope_outline_semi_axes,
+    mesh_perspective_extents_px,
     render_polyhedral_body,
 )
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -245,8 +246,9 @@ def render_single_mesh_body(
         box_drawing=False,
         view=view,
     )
-    # A mesh body's pose is an arbitrary 3D rotation, so fall back to the
-    # bounding sphere of the ellipsoidal envelope for both image axes.
+    # A mesh body's pose is an arbitrary 3D rotation.  The orthographic inventory takes the
+    # bounding sphere of the ellipsoidal envelope for both image axes.  A perspective view
+    # gives the extents of the projected vertices.
     mesh_half_extent = max(semi_a_px, semi_b_px, semi_c_px)
     mask = composite_body(img, placed)
     return mask, body_info(
@@ -257,6 +259,13 @@ def render_single_mesh_body(
         half_extent_v=mesh_half_extent,
         half_extent_u=mesh_half_extent,
         range_km=body.range_km,
+        extents=(
+            None
+            if view is None
+            else mesh_perspective_extents_px(
+                (semi_a_px, semi_b_px, semi_c_px), body.mesh_spec(), view
+            )
+        ),
     )
 
 

@@ -288,15 +288,13 @@ def test_an_unknown_pixel_scale_gives_no_view() -> None:
 def test_the_canvas_of_a_perspective_body_is_larger() -> None:
     """A body seen far off the optical axis needs a larger canvas than the orthographic one.
 
-    The mesh's farthest vertex lies 30.82 px from its center, in space.  That sphere
-    subtends the angle asin(0.3082) at the camera.  The body's center is atan(0.8) off the
-    optical axis.  The farthest image is 100 * (tan(atan(0.8) + asin(0.3082)) - 0.8) =
-    71.73 px from the center's image.  The canvas is twice that, rounded up, plus 16 px.
+    The mesh's farthest projected vertex, 80 px off the optical axis at focal length 100,
+    lies 68.5 px from the center's image.  The canvas is twice that, rounded up, plus 16 px.
     The orthographic canvas is 2 * 45 + 16 px.
     """
     body = _mesh_body()
     assert predicted_canvas_px(body) == 106
-    assert predicted_canvas_px(body, BodyView(100.0, 80.0, 0.0)) == 160
+    assert predicted_canvas_px(body, BodyView(100.0, 80.0, 0.0)) == 153
 
 
 def test_a_bounded_mesh_near_the_camera_has_a_finite_reach() -> None:
@@ -328,3 +326,14 @@ def test_the_reach_of_a_mesh_near_the_camera_holds_every_projected_vertex() -> N
         mesh_lumpiness=0.0, mesh_n_lat=128, semi_a_px=99.0, semi_b_px=99.0, semi_c_px=99.0
     )
     assert predicted_reach_px(body, BodyView(100.0)) >= 701.2377
+
+
+def test_a_flat_mesh_wider_than_the_camera_distance_has_a_finite_reach() -> None:
+    """A smooth mesh of semi-axes (65, 65, 10) at focal length 55 reaches 100 px, not the grid.
+
+    The bounding sphere holds the camera, but every vertex is at least 45 px ahead of it.
+    """
+    body = _mesh_body(
+        mesh_lumpiness=0.0, mesh_n_lat=64, semi_a_px=65.0, semi_b_px=65.0, semi_c_px=10.0
+    )
+    assert predicted_reach_px(body, BodyView(55.0)) < 200.0

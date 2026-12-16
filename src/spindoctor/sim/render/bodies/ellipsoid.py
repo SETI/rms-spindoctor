@@ -61,7 +61,6 @@ the photometric-law, surface-texture, crater, and atmosphere keys on mesh
 bodies rather than letting them silently not render.
 """
 
-import math
 from dataclasses import KW_ONLY, dataclass, replace
 from fractions import Fraction
 from typing import Any, cast
@@ -927,15 +926,7 @@ def _crater_layout(
         rows, cols = grid.ellipse_dist_sq.shape
         view = grid.view
         if view is not None:
-            # The roll turned the body's offset from the optical axis about the boresight.
-            # The unrolled body sits at the unturned offset.
-            cos_turn = math.cos(spec.crater_turn)
-            sin_turn = math.sin(spec.crater_turn)
-            view = BodyView(
-                view.focal,
-                cos_turn * view.axis_dv + sin_turn * view.axis_du,
-                -sin_turn * view.axis_dv + cos_turn * view.axis_du,
-            )
+            view = view.unrolled(spec.crater_turn)
         draw_grid = project_ellipsoid(
             (rows, cols),
             grid.center,

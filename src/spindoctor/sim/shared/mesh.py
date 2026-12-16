@@ -32,7 +32,12 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from spindoctor.sim.shared.body_view import BodyView, view_axis_depth, view_project
+from spindoctor.sim.shared.body_view import (
+    WHOLE_GRID_PX,
+    BodyView,
+    view_axis_depth,
+    view_project,
+)
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.sim.shared.spherical_harmonics import (
     degree_mean_square,
@@ -845,6 +850,97 @@ def mesh_projected_reach_px(
     if include_depth:
         reach = stable_hypot(reach, verts_cam[:, 2])
     return float(np.max(reach))
+
+
+def _mesh_vertex_images(
+    semi_axes_px: tuple[float, float, float], spec: MeshBodySpec, view: BodyView
+) -> tuple[NDArrayFloatType, NDArrayFloatType] | None:
+    """Return the offsets of a mesh body's projected vertices from its center's image.
+
+    The vertices of the mesh built from ``spec`` are scaled and posed as
+    :func:`render_polyhedral_body` does, then projected through ``view``.
+
+    Parameters:
+        semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
+        spec: The mesh shape and pose.
+        view: The camera, in the same pixels as ``semi_axes_px``.
+
+    Returns:
+        ``(dv, du)``, one entry per vertex, or None when a vertex is at or behind the
+        renderer's near plane.  The renderer cuts such a mesh, and its image is unbounded.
+    """
+    mesh = make_irregular_mesh(
+        n_lat=spec.n_lat,
+        n_lon=spec.n_lon,
+        lumpiness=spec.lumpiness,
+        seed=spec.seed,
+        detail_octaves=spec.detail_octaves,
+    )
+    semi_a, semi_b, semi_c = semi_axes_px
+    pose = spec.pose_euler_deg
+    verts = stable_matmul3(
+        mesh.vertices * np.array([semi_b, semi_a, semi_c]),
+        _rotation_matrix((pose[0], pose[1], 0.0)).T,
+    )
+    cos_rz = math.cos(math.radians(pose[2]))
+    sin_rz = math.sin(math.radians(pose[2]))
+    depth = view_axis_depth(
+        view, verts[:, 1], verts[:, 0], verts[:, 2], cos_rz=cos_rz, sin_rz=sin_rz
+    )
+    if bool(np.any(depth <= _NEAR_PLANE_FRACTION * view.focal)):
+        return None
+    return view_project(view, verts[:, 1], verts[:, 0], verts[:, 2], cos_rz=cos_rz, sin_rz=sin_rz)
+
+
+def mesh_perspective_reach_px(
+    semi_axes_px: tuple[float, float, float], spec: MeshBodySpec, view: BodyView
+) -> float:
+    """Return how far a mesh body's image reaches from its center's image in perspective.
+
+    A mesh with every vertex ahead of the camera has its image inside the hull of its
+    projected vertices, whatever the camera's distance from the body's center.
+
+    Parameters:
+        semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
+        spec: The mesh shape and pose.
+        view: The camera, in the same pixels as ``semi_axes_px``.
+
+    Returns:
+        The largest distance of a projected vertex from the center's image, plus a pixel, or
+        :data:`~spindoctor.sim.shared.body_view.WHOLE_GRID_PX` when a vertex is at or
+        behind the near plane.
+    """
+    images = _mesh_vertex_images(semi_axes_px, spec, view)
+    if images is None:
+        return WHOLE_GRID_PX
+    return float(np.max(stable_hypot(images[1], images[0]))) + 1.0
+
+
+def mesh_perspective_extents_px(
+    semi_axes_px: tuple[float, float, float], spec: MeshBodySpec, view: BodyView
+) -> tuple[float, float, float, float] | None:
+    """Return the rows and columns a mesh body's image spans in the perspective view.
+
+    Parameters:
+        semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
+        spec: The mesh shape and pose.
+        view: The camera, in the same pixels as ``semi_axes_px``.
+
+    Returns:
+        ``(v_min, v_max, u_min, u_max)``, the extremes of the projected vertices' offsets
+        from the center's image, widened by a pixel, or None when a vertex is at or behind
+        the near plane.
+    """
+    images = _mesh_vertex_images(semi_axes_px, spec, view)
+    if images is None:
+        return None
+    image_v, image_u = images
+    return (
+        float(np.min(image_v)) - 1.0,
+        float(np.max(image_v)) + 1.0,
+        float(np.min(image_u)) - 1.0,
+        float(np.max(image_u)) + 1.0,
+    )
 
 
 def render_mesh_body_image(
