@@ -56,6 +56,10 @@ __all__ = [
     'limb_uncertainty_px',
 ]
 
+# The widest canvas, in pixels, on which the whole silhouette is drawn to count the edge of
+# an arc.
+_ARC_CANVAS_MAX_PX: int = 16384
+
 # Per-vertex limb uncertainty for a simulated body.  The rendered silhouette edge
 # is sharp and noise-free, so the predicted limb sits within ~1 px of the image
 # edge; the tangent sigma reflects the one-pixel polyline sampling resolution.
@@ -322,11 +326,16 @@ def _visible_arc_fraction(
 
     Returns:
         The [0, 1] visible-arc fraction.  1.0 when the unclipped render has no
-        edge to compare against (a degenerate geometry).
+        edge to compare against (a degenerate geometry), or when the canvas that
+        holds the whole silhouette is wider than :data:`_ARC_CANVAS_MAX_PX`.
     """
     # A canvas that holds the whole silhouette: twice the body's reach plus a
     # fixed margin.
     canvas = predicted_canvas_px(inputs.nav_body, inputs.view)
+    if canvas > _ARC_CANVAS_MAX_PX:
+        # An unbounded silhouette (a body whose cone of sight reaches the horizon) or one
+        # too large to hold in memory has no whole edge to count.
+        return 1.0
     full = inputs.render(
         float(np.radians(inputs.phase_angle_deg)),
         size=(canvas, canvas),

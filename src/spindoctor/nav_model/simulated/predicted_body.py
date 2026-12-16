@@ -111,7 +111,9 @@ def predicted_reach_px(nav_body: IdealizedBody, view: BodyView | None = None) ->
     Half again the longest semi-axis, which an ellipsoid of any pose stays inside; a
     mesh body also reaches as far as its farthest projected vertex, which a very lumpy
     mesh puts past that.  A body in perspective reaches as far as the renderer's
-    :func:`~spindoctor.sim.shared.body_view.perspective_reach_px` allows.
+    :func:`~spindoctor.sim.shared.body_view.perspective_reach_px` allows for a sphere
+    that holds the body, when that is farther: the sphere has the longest semi-axis for
+    its radius, or for a mesh the farthest vertex in space.
 
     Parameters:
         nav_body: The body's entry in the navigator view.
@@ -121,17 +123,19 @@ def predicted_reach_px(nav_body: IdealizedBody, view: BodyView | None = None) ->
         The reach in pixels.
     """
     semi_axes_px = nav_body.semi_axes_px()
+    is_mesh = nav_body.effective_shape_model() == 'polyhedral_mesh'
     reach = 1.5 * max(semi_axes_px)
-    if nav_body.effective_shape_model() == 'polyhedral_mesh':
-        reach = max(
-            reach,
-            mesh_projected_reach_px(
-                semi_axes_px, nav_body.mesh_spec(), include_depth=view is not None
-            ),
-        )
-    if view is not None:
-        reach = perspective_reach_px(reach, view)
-    return reach
+    if is_mesh:
+        reach = max(reach, mesh_projected_reach_px(semi_axes_px, nav_body.mesh_spec()))
+    if view is None:
+        return reach
+    # The perspective bound is a sphere that holds the body.  The safety multiplier of the
+    # orthographic reach would push the sphere of a bounded body to the camera, so the
+    # sphere is the longest semi-axis, or the farthest vertex in space for a mesh.
+    bound = max(semi_axes_px)
+    if is_mesh:
+        bound = mesh_projected_reach_px(semi_axes_px, nav_body.mesh_spec(), include_depth=True)
+    return max(reach, perspective_reach_px(bound, view))
 
 
 def predicted_canvas_px(nav_body: IdealizedBody, view: BodyView | None = None) -> int:

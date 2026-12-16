@@ -5,6 +5,7 @@ frame.  It decides the body's disc and blob features, as the SPICE-backed model'
 overflow does.
 """
 
+import dataclasses
 import math
 from typing import Any
 
@@ -15,6 +16,7 @@ from tests.spindoctor.nav_model.simulated.body_fixtures import SIZE, body_featur
 from tests.spindoctor.nav_model.simulated.test_body import _body_params, _ideal, _mesh_params
 
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
+from spindoctor.sim.shared.body_view import BodyView
 
 # ---------------------------------------------------------------------------
 # Silhouette overflow: the SPICE-backed model's BODY_DISC and BODY_BLOB gates.
@@ -230,3 +232,22 @@ def test_a_lumpy_mesh_measures_its_visible_arc_against_its_whole_limb() -> None:
         edge_mask=lambda full: model._compute_limb_mask_from_body_mask(full.silhouette),
     )
     assert fraction == pytest.approx((total // 2) / total, abs=1e-12)
+
+
+def test_an_arc_of_a_body_with_an_unbounded_silhouette_is_not_drawn_whole() -> None:
+    """A body whose cone of sight reaches the horizon scores 1.0 without a whole render.
+
+    The body's perspective reach is the whole grid, so the canvas that would hold the
+    whole silhouette is billions of pixels wide.  The render is never called.
+    """
+    from spindoctor.nav_model.simulated.body_arcs import _visible_arc_fraction
+
+    body = _body_params(**_LUMPY, center_v=30.0, center_u=30.0)
+    model = _overflow_model(body)
+    assert model._arc_inputs is not None
+    inputs = dataclasses.replace(
+        model._arc_inputs,
+        view=BodyView(10.0),
+        render=lambda *args, **kwargs: pytest.fail('the whole silhouette was rendered'),
+    )
+    assert _visible_arc_fraction(inputs, 5, edge_mask=lambda full: full.silhouette) == 1.0

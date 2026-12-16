@@ -286,16 +286,27 @@ def test_an_unknown_pixel_scale_gives_no_view() -> None:
 
 
 def test_the_canvas_of_a_perspective_body_is_larger() -> None:
-    """A body seen from a near camera needs a larger canvas to hold its whole silhouette.
+    """A body seen far off the optical axis needs a larger canvas than the orthographic one.
 
-    The body's reach is 45 px.  Its bounding sphere subtends the angle asin(0.45) at the
-    camera.  The body's center is atan(0.4) off the optical axis.  The farthest image is
-    100 * (tan(atan(0.4) + asin(0.45)) - 0.4) = 73.03 px from the center's image.  The canvas
-    is twice that, rounded up, plus 16 px.  The orthographic canvas is 2 * 45 + 16 px.
+    The mesh's farthest vertex lies 30.82 px from its center, in space.  That sphere
+    subtends the angle asin(0.3082) at the camera.  The body's center is atan(0.8) off the
+    optical axis.  The farthest image is 100 * (tan(atan(0.8) + asin(0.3082)) - 0.8) =
+    71.73 px from the center's image.  The canvas is twice that, rounded up, plus 16 px.
+    The orthographic canvas is 2 * 45 + 16 px.
     """
     body = _mesh_body()
     assert predicted_canvas_px(body) == 106
-    assert predicted_canvas_px(body, BodyView(100.0, 40.0, 0.0)) == 163
+    assert predicted_canvas_px(body, BodyView(100.0, 80.0, 0.0)) == 160
+
+
+def test_a_bounded_mesh_near_the_camera_has_a_finite_reach() -> None:
+    """A mesh of radius 70 at focal length 100 reaches 105 px, not the whole grid.
+
+    The sphere of radius 70 is bounded in the image.  Half again its radius reaches the
+    camera, so the safety multiplier cannot enter the perspective bound.
+    """
+    body = _mesh_body(mesh_lumpiness=0.0, semi_a_px=70.0, semi_b_px=70.0, semi_c_px=70.0)
+    assert predicted_reach_px(body, BodyView(100.0)) == pytest.approx(105.0)
 
 
 def test_a_mesh_body_that_is_long_along_the_line_of_sight_is_drawn_in_perspective() -> None:
