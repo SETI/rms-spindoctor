@@ -21,6 +21,7 @@ from spindoctor.sim.render.bodies.photometry import (
     SCALED_DISC_MEAN_ANTI_ALIASING,
     effective_normal_albedo,
     shade_surface,
+    table_normal_albedo,
 )
 from spindoctor.sim.render.bodies.render import (
     _smooth_disc_mean,
@@ -553,8 +554,16 @@ def test_a_body_reaching_exactly_the_reduced_size_is_drawn_with_the_reduced_samp
     assert seen == [SCALED_DISC_MEAN_ANTI_ALIASING]
 
 
-def test_a_disc_too_dark_for_the_quotient_falls_back_to_the_table_albedo() -> None:
-    """A 20 px RHEA under the steepest Minnaert law at 170 degrees draws a finite image."""
-    body = _ellipsoid(name='RHEA', photometric_law='minnaert', minnaert_k=2.0)
-    image, _ = _drawn(body, illumination=0.0, phase=170.0)
-    assert bool(np.isfinite(image).all())
+def test_a_disc_drawn_with_no_light_falls_back_to_the_table_albedo() -> None:
+    """A 20 px RHEA whose crescent is thinner than a pixel draws with the table's albedo."""
+    keys = {'name': 'RHEA', 'anti_aliasing': 0.0, 'limb_roughness_rms': 0.0}
+    lit = lit_body(_ellipsoid(**keys), illumination_angle=0.0, phase_angle=179.0)
+    grid = RenderGrid((_SIZE, _SIZE))
+    assert ellipsoid_body_disc_mean(lit, grid=grid) == 0.0
+    table_albedo = table_normal_albedo(lit)
+    assert table_albedo is not None
+    drawn, _ = _drawn(_ellipsoid(**keys), illumination=0.0, phase=179.0)
+    stated, _ = _drawn(
+        _ellipsoid(normal_albedo=table_albedo, **keys), illumination=0.0, phase=179.0
+    )
+    assert np.array_equal(drawn, stated)
