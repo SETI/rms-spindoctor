@@ -6,6 +6,7 @@ sides: its haze hides the surface an ellipsoid prediction assumes, so it belongs
 to the haze model alone and the two must never both claim it.
 """
 
+import math
 from pathlib import Path
 from typing import Any, cast
 
@@ -443,6 +444,33 @@ def test_a_simulated_titan_seen_pole_on_is_degenerate_by_its_projected_axes() ->
     assert obs.oops_radius_km('TITAN') > 1.0 * obs.nav_params.body_km_per_pixel(0)
 
 
+def test_a_simulated_titans_apparent_axes_follow_its_own_sightline() -> None:
+    """A long axis along an off-axis body's line of sight does not widen its image radius."""
+    kwargs: dict[str, Any] = {
+        'size_v': 512,
+        'size_u': 512,
+        'instrument': 'coiss_wac',
+        'random_seed': 1,
+        'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
+    }
+    body = {
+        'name': 'TITAN',
+        'center_v': 450.0,
+        'center_u': 256.0,
+        'semi_a_px': 0.15,
+        'semi_b_px': 25.0,
+        'semi_c_px': 100.0,
+        'range_km': 5.6e6,
+    }
+    rad_per_px = ObsSim.from_file(
+        '/tmp/sel.json', sim_params={**kwargs, 'bodies': [body]}
+    ).nav_params.rad_per_px()
+    tilted = {**body, 'sub_observer_lat_deg': math.degrees(math.atan(194.0 * rad_per_px))}
+    obs = ObsSim.from_file('/tmp/sel.json', sim_params={**kwargs, 'bodies': [tilted]})
+    km_per_pixel = obs.nav_params.body_km_per_pixel(0)
+    assert obs.oops_radius_km('TITAN') == pytest.approx(0.15 * km_per_pixel, rel=1.0e-6)
+
+
 def test_a_simulated_titan_with_a_thin_axis_toward_the_observer_is_degenerate() -> None:
     """The semi-axis c projects into the image at a 90 degree sub-observer latitude."""
     titan = _titan_body(semi_a_px=25.0, semi_b_px=25.0, semi_c_px=0.2, sub_observer_lat_deg=90.0)
@@ -507,6 +535,46 @@ def _titan_behind_one_edge(*, titan_u: float, side: str) -> Any:
         'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
     }
     return _titan_behind_features([edge], titan_u=titan_u)
+
+
+def test_a_ring_beyond_an_off_axis_titans_scene_range_does_not_hide_it() -> None:
+    """A face-on ring is compared with Titan at the range of its scene, not its oops range.
+
+    The oops range of an off-axis body is longer than its scene range.  Here the ring
+    material over Titan lies between the two, so only the scene range puts it behind Titan.
+    """
+    scene = _shadow_scene()
+    scene['ring_system']['geometry']['opening_deg_obs'] = 89.999
+    scene['ring_system']['features'] = [
+        {
+            'name': 'R',
+            'kind': 'ringlet',
+            'tau': 0.5,
+            'width_px': 40.0,
+            'navigable': True,
+            'orbit': {
+                'a_px': 200.0,
+                'ae_px': 0.0,
+                'long_peri_deg': 0.0,
+                'rate_peri_deg_per_day': 0.0,
+            },
+        }
+    ]
+    scene['bodies'][0]['sub_observer_lat_deg'] = 89.999
+    scene['bodies'].append(
+        {
+            'name': 'TITAN',
+            'center_v': 270.0,
+            'center_u': 450.0,
+            'semi_a_px': 30.0,
+            'semi_b_px': 30.0,
+            'semi_c_px': 30.0,
+            'range_km': 5601400.0,
+        }
+    )
+    obs = ObsSim.from_file('sim://titan_ring_depth', sim_params=scene)
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    assert model.geometry_inputs.occluded_fraction == 0.0
 
 
 def test_a_scene_gap_does_not_hide_a_simulated_titan() -> None:

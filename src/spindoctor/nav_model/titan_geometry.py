@@ -960,7 +960,7 @@ def _striped_occlusion(
     # frame without a planet does.
     ring_target = None if planet is None else obs.oops_ring_key(planet)
     # The body comparison is made in the unit the frame's models compare ranges in, for the
-    # subject and every sibling alike.  The ring comparison keeps the oops range.
+    # subject and every sibling alike, and the ring comparison uses the same subject range.
     body_subject_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
     body_sibling_ranges = [
         (name, obs.body_range_km(name, range_km)) for name, range_km in sibling_ranges
@@ -998,7 +998,7 @@ def _striped_occlusion(
         ring = (
             None
             if ring_target is None
-            else _ring_occlusion_local(strip_bp, ring_target, subject_range_km, ring_radii_km)
+            else _ring_occlusion_local(strip_bp, ring_target, body_subject_range_km, ring_radii_km)
         )
         if ring is not None:
             ring_mask[start:stop, :] = ring
