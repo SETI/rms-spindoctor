@@ -251,3 +251,37 @@ def test_an_arc_of_a_body_with_an_unbounded_silhouette_is_not_drawn_whole() -> N
         render=lambda *args, **kwargs: pytest.fail('the whole silhouette was rendered'),
     )
     assert _visible_arc_fraction(inputs, 5, edge_mask=lambda full: full.silhouette) == 1.0
+
+
+def test_an_arc_of_a_body_wider_than_the_canvas_cap_is_counted_on_a_downscaled_render() -> None:
+    """A mesh whose whole silhouette needs a 12,000 px canvas is drawn at a fraction of its size.
+
+    The rasterizer works on a grid four times as wide as the canvas, so a canvas that wide
+    needs tens of gigabytes.  The render is asked for a canvas within the cap, of a body
+    shrunk by the same factor, and its edge count is scaled back.
+    """
+    from spindoctor.nav_model.simulated.body_arcs import _ARC_CANVAS_MAX_PX, _visible_arc_fraction
+    from spindoctor.nav_model.simulated.predicted_body import PredictedBody
+
+    body = _body_params(**dict(_LUMPY, semi_a_px=4000.0, semi_b_px=4000.0, semi_c_px=4000.0))
+    model = _overflow_model(body)
+    assert model._arc_inputs is not None
+    calls: list[tuple[tuple[int, int] | None, float, float]] = []
+
+    def render(phase: float, **kwargs: Any) -> PredictedBody:
+        params = kwargs['params']
+        calls.append((kwargs['size'], params.semi_a_px, kwargs['view_scale']))
+        size = kwargs['size']
+        edge = np.zeros(size, dtype=bool)
+        edge[0, :10] = True
+        zeros = np.zeros(size)
+        return PredictedBody(image=zeros, coverage=zeros, silhouette=edge, lit=edge)
+
+    inputs = dataclasses.replace(model._arc_inputs, render=render)
+    fraction = _visible_arc_fraction(inputs, 5, edge_mask=lambda full: full.silhouette)
+    ((size, semi_a, view_scale),) = calls
+    assert size is not None
+    assert max(size) <= _ARC_CANVAS_MAX_PX
+    assert semi_a * (1.0 / view_scale) == pytest.approx(4000.0)
+    # The edge has 10 pixels on the downscaled canvas, so the whole edge has 10 times the factor.
+    assert fraction == pytest.approx(5.0 / (10.0 * round(1.0 / view_scale)))

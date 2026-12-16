@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 import numpy as np
@@ -42,7 +42,7 @@ from spindoctor.nav_model.nav_model_body import (
 from spindoctor.nav_model.simulated.predicted_body import PredictedBody, predicted_canvas_px
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.sim.scene.idealized import IdealizedBody
-from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.body_view import WHOLE_GRID_PX, BodyView
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.image import shift_array
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -56,9 +56,11 @@ __all__ = [
     'limb_uncertainty_px',
 ]
 
-# The widest canvas, in pixels, on which the whole silhouette is drawn to count the edge of
-# an arc.
-_ARC_CANVAS_MAX_PX: int = 16384
+# The widest canvas, in pixels on a side, on which the whole silhouette is drawn at full
+# size to count the edge of an arc.  The mesh rasterizer works on a grid four times as wide,
+# so the working planes stay near half a gigabyte each.  A wider canvas is drawn at a
+# whole fraction of the body's size, and its edge count is scaled back.
+_ARC_CANVAS_MAX_PX: int = 2048
 
 # Per-vertex limb uncertainty for a simulated body.  The rendered silhouette edge
 # is sharp and noise-free, so the predicted limb sits within ~1 px of the image
@@ -89,8 +91,14 @@ class BodyRenderer(Protocol):
         *,
         size: tuple[int, int] | None = None,
         center: tuple[float, float] | None = None,
+        params: IdealizedBody | None = None,
+        view_scale: float = 1.0,
     ) -> PredictedBody:
-        """Render the body at ``phase_angle_rad`` on an optional canvas and center."""
+        """Render the body, or ``params`` in its place, at ``phase_angle_rad``.
+
+        The canvas and its center are optional.  ``view_scale`` is how many canvas pixels
+        make one frame pixel.
+        """
         ...  # pragma: no cover - protocol stub
 
 
@@ -326,22 +334,41 @@ def _visible_arc_fraction(
 
     Returns:
         The [0, 1] visible-arc fraction.  1.0 when the unclipped render has no
-        edge to compare against (a degenerate geometry), or when the canvas that
-        holds the whole silhouette is wider than :data:`_ARC_CANVAS_MAX_PX`.
+        edge to compare against (a degenerate geometry), or when the body's silhouette is
+        unbounded in the image.
     """
     # A canvas that holds the whole silhouette: twice the body's reach plus a
     # fixed margin.
     canvas = predicted_canvas_px(inputs.nav_body, inputs.view)
-    if canvas > _ARC_CANVAS_MAX_PX:
+    if canvas >= 2.0 * WHOLE_GRID_PX:
         # The whole edge of an unbounded silhouette (a body whose cone of sight reaches the
-        # horizon) or of one too large to hold in memory cannot be counted.
+        # horizon) cannot be counted.
         return 1.0
-    full = inputs.render(
-        float(np.radians(inputs.phase_angle_deg)),
-        size=(canvas, canvas),
-        center=(canvas / 2.0, canvas / 2.0),
-    )
-    total = int(np.count_nonzero(edge_mask(full)))
+    factor = max(1, math.ceil(canvas / _ARC_CANVAS_MAX_PX))
+    if factor == 1:
+        full = inputs.render(
+            float(np.radians(inputs.phase_angle_deg)),
+            size=(canvas, canvas),
+            center=(canvas / 2.0, canvas / 2.0),
+        )
+    else:
+        # A canvas too wide to draw at full size holds the body drawn at a whole fraction
+        # of its size, whose edge is that fraction as long.
+        body = inputs.nav_body
+        small = math.ceil(canvas / factor)
+        full = inputs.render(
+            float(np.radians(inputs.phase_angle_deg)),
+            size=(small, small),
+            center=(small / 2.0, small / 2.0),
+            params=replace(
+                body,
+                semi_a_px=None if body.semi_a_px is None else float(body.semi_a_px) / factor,
+                semi_b_px=None if body.semi_b_px is None else float(body.semi_b_px) / factor,
+                semi_c_px=None if body.semi_c_px is None else float(body.semi_c_px) / factor,
+            ),
+            view_scale=1.0 / factor,
+        )
+    total = factor * int(np.count_nonzero(edge_mask(full)))
     if total <= 0:
         return 1.0
     return min(1.0, float(visible_vertex_count) / float(total))
