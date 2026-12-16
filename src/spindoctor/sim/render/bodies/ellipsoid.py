@@ -63,7 +63,7 @@ bodies rather than letting them silently not render.
 
 from dataclasses import KW_ONLY, dataclass, replace
 from fractions import Fraction
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 
@@ -98,7 +98,7 @@ from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
-    ellipsoid_camera_directions,
+    ellipsoid_emission_cosines,
     ellipsoid_image_normals,
     project_ellipsoid,
     supersampling_scale,
@@ -578,13 +578,8 @@ def _emission_cosines(
     Returns:
         The emission cosines.  In the orthographic view this is the ``z`` array itself.
     """
-    directions = ellipsoid_camera_directions(grid)
-    if directions is None:
-        return normals[2]
-    return cast(
-        NDArrayFloatType,
-        normals[0] * directions[0] + normals[1] * directions[1] + normals[2] * directions[2],
-    )
+    cosines = ellipsoid_emission_cosines(grid, normals)
+    return normals[2] if cosines is None else cosines
 
 
 def _apply_law(

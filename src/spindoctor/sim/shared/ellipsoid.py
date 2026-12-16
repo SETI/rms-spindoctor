@@ -38,8 +38,8 @@ from spindoctor.support.types import NDArrayFloatType
 __all__ = [
     'EllipsoidGeometry',
     'EllipsoidProjection',
-    'ellipsoid_camera_directions',
     'ellipsoid_coverage',
+    'ellipsoid_emission_cosines',
     'ellipsoid_image_normals',
     'lambert_from_normals',
     'outline_half_extents',
@@ -676,35 +676,47 @@ def project_ellipsoid(
     )
 
 
-def ellipsoid_camera_directions(
+def ellipsoid_emission_cosines(
     projection: EllipsoidProjection,
-) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType] | None:
-    """Unit directions from each pixel's surface point toward the camera.
+    normals: tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+) -> NDArrayFloatType | None:
+    """The emission cosine of each pixel's surface point, seen by a pinhole camera.
 
-    A pinhole camera sees each surface point along its own line.  The emission cosine of
-    a point is its normal's dot product with this direction.  The orthographic view has
-    the one direction ``(0, 0, 1)``.  Its emission cosine is the normal's ``z``.
+    A pinhole camera sees each surface point along its own line.  The emission cosine of a
+    point is its normal's dot product with the unit direction from the point toward the
+    camera, the reverse of the pixel's line of sight.  That holds whatever surface the
+    line meets.  Raised terrain beyond the smooth limb is seen along it too.  The
+    orthographic view has the one direction ``(0, 0, 1)``.  Its emission cosine is the
+    normal's ``z`` itself.  The directions are built a strip of rows at a time.  Only
+    the result is grid-sized.
 
     Parameters:
         projection: The ellipsoid's projection onto the grid.
+        normals: The unit normals ``(v, u, z)`` per pixel, in image coordinates.
 
     Returns:
-        The ``(v, u, z)`` components in image coordinates, or None for the orthographic
-        view.
+        The emission cosines on the projection's grid, or None for the orthographic view.
     """
     view = projection.view
     if view is None:
         return None
-    # The direction toward the camera is the reverse of the pixel's line of sight, whatever
-    # surface the line meets.  Raised terrain beyond the smooth limb is seen along it too.
     turn = sight_turn(view.axis_du, view.axis_dv, view.focal)
-    du_f = (projection.u_coords + view.axis_du) / view.focal
-    dv_f = (projection.v_coords + view.axis_dv) / view.focal
-    along_v = turn[0, 1] * du_f + turn[1, 1] * dv_f + turn[2, 1]
-    along_u = turn[0, 0] * du_f + turn[1, 0] * dv_f + turn[2, 0]
-    toward = turn[0, 2] * du_f + turn[1, 2] * dv_f + turn[2, 2]
-    length = np.sqrt(along_v**2 + along_u**2 + toward**2)
-    return -along_v / length, -along_u / length, toward / length
+    normal_v, normal_u, normal_z = normals
+    cosines: NDArrayFloatType = np.empty(normal_z.shape, dtype=np.float64)
+    for start in range(0, cosines.shape[0], _STRIP_ROWS):
+        rows = slice(start, start + _STRIP_ROWS)
+        du_f = (projection.u_coords[rows] + view.axis_du) / view.focal
+        dv_f = (projection.v_coords[rows] + view.axis_dv) / view.focal
+        along_v = turn[0, 1] * du_f + turn[1, 1] * dv_f + turn[2, 1]
+        along_u = turn[0, 0] * du_f + turn[1, 0] * dv_f + turn[2, 0]
+        toward = turn[0, 2] * du_f + turn[1, 2] * dv_f + turn[2, 2]
+        length = np.sqrt(along_v**2 + along_u**2 + toward**2)
+        cosines[rows] = (
+            normal_v[rows] * (-along_v / length)
+            + normal_u[rows] * (-along_u / length)
+            + normal_z[rows] * (toward / length)
+        )
+    return cosines
 
 
 def ellipsoid_image_normals(
