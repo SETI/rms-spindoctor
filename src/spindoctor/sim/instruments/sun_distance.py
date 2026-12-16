@@ -25,14 +25,17 @@ import warnings
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.resolvers import (
     default_sun_distance_body,
+    has_surface_scale,
     resolve_filter_throughput,
     resolve_sky_pixel_scale_arcsec,
     resolve_star_flux_zero_point,
 )
+from spindoctor.support.time import utc_to_et
 
 __all__ = [
     'KM_PER_AU',
@@ -42,6 +45,7 @@ __all__ = [
     'SunDistanceRow',
     'SunDistanceTableWarning',
     'camera_surface_star_ratio',
+    'render_cache_distance_au',
     'resolve_sun_distance_au',
     'surface_star_ratio',
     'table_distance_au',
@@ -189,6 +193,35 @@ def resolve_sun_distance_au(
             stacklevel=2,
         )
     return row.distance_au
+
+
+def render_cache_distance_au(sim_params: dict[str, Any]) -> float | None:
+    """The SPICE distance that a render of the scene depends on, for its cache key.
+
+    The distance that SPICE gives depends on the kernels loaded when the scene renders,
+    so two renders of one scene can differ.  A scene that states its distance, states no
+    time, or lacks a Sun-scaled surface does not depend on SPICE.
+
+    Parameters:
+        sim_params: The validated scene mapping.
+
+    Returns:
+        The distance in AU that :func:`resolve_sun_distance_au` takes from SPICE for the
+        scene, or None when the scene does not depend on SPICE or SPICE cannot give it.
+    """
+    instrument = sim_params.get('instrument')
+    detector = sim_params.get('detector') or {}
+    sun = sim_params.get('sun') or {}
+    time = sim_params.get('time')
+    if (
+        time is None
+        or sun.get('distance_au') is not None
+        or not has_surface_scale(instrument, detector_model=detector.get('detector_model'))
+    ):
+        return None
+    time_tdb = utc_to_et(time) if isinstance(time, str) else float(time)
+    body = sun.get('distance_body') or default_sun_distance_body(instrument)
+    return _spice_distance_au(body, time_tdb)
 
 
 def surface_star_ratio(
