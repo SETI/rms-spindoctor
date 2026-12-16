@@ -141,21 +141,43 @@ def _planted_offset(rng: random.Random) -> tuple[float, float]:
     return rng.uniform(-span, span), rng.uniform(-span, span)
 
 
-def _base(rng: random.Random, *, size: int) -> dict[str, Any]:
-    """Common sim_params skeleton every family builds on."""
+# The exposure and filter of a body frame.  A frame of Rhea at 10 to 13 km per pixel and a
+# phase of 30 degrees is shot through CL1 + GRN for 0.26 s, the median exposure of the 65
+# full-resolution NAC frames of that class in the Cassini ISS PDS3 index tables (gain state
+# 2, CL1 + GRN being the most common broadband combination).  At the absolute radiometric
+# scale an exposure of 1.0 s clips most of a lit disc at the 12-bit ceiling.
+_BODY_EXPOSURE_SEC = 0.26
+_BODY_FILTER = 'CL1+GRN'
+
+
+def _base(rng: random.Random, *, size: int, body_exposure: bool = False) -> dict[str, Any]:
+    """Common sim_params skeleton every family builds on.
+
+    Parameters:
+        rng: Scene-local random generator.
+        size: Frame width and height in pixels.
+        body_exposure: True for a family that draws a resolved body, which takes the
+            exposure and filter of a real body frame.  The other families expose for 1 s.
+
+    Returns:
+        The skeleton, with the planted offset and noise drawn.
+    """
     dv, du = _planted_offset(rng)
-    return {
+    params: dict[str, Any] = {
         'instrument': 'coiss_nac',
         'size_v': size,
         'size_u': size,
         'random_seed': rng.randrange(2**31),
-        'exposure_sec': 1.0,
+        'exposure_sec': _BODY_EXPOSURE_SEC if body_exposure else 1.0,
         'bodies': [],
         'noise': {'poisson': True, 'read_noise_dn': _read_noise(rng)},
         'offset_v': dv,
         'offset_u': du,
         'offset_rotation_deg': 0.0,
     }
+    if body_exposure:
+        params['detector'] = {'filter': _BODY_FILTER}
+    return params
 
 
 # Controlled fractions of the body families that draw each surface /
@@ -374,7 +396,7 @@ def gen_disc(rng: random.Random) -> dict[str, Any]:
         A complete sim scene parameter dict.
     """
     size = 200
-    params = _base(rng, size=size)
+    params = _base(rng, size=size, body_exposure=True)
     radius = rng.uniform(18.0, 95.0)
     phase = rng.uniform(5.0, 80.0)
     illumination = rng.uniform(0.0, 40.0)
@@ -446,7 +468,7 @@ def gen_limb(rng: random.Random) -> dict[str, Any]:
         A complete sim scene parameter dict.
     """
     size = 220
-    params = _base(rng, size=size)
+    params = _base(rng, size=size, body_exposure=True)
     radius = rng.uniform(90.0, 190.0)
     phase = rng.uniform(8.0, 55.0)
     illumination = rng.uniform(0.0, 35.0)
@@ -484,7 +506,7 @@ def gen_terminator(rng: random.Random) -> dict[str, Any]:
         A complete sim scene parameter dict.
     """
     size = 200
-    params = _base(rng, size=size)
+    params = _base(rng, size=size, body_exposure=True)
     radius = rng.uniform(35.0, 90.0)
     phase = rng.uniform(95.0, 150.0)
     illumination = rng.uniform(5.0, 35.0)
@@ -518,7 +540,7 @@ def gen_blob(rng: random.Random) -> dict[str, Any]:
         A complete sim scene parameter dict.
     """
     size = 128
-    params = _base(rng, size=size)
+    params = _base(rng, size=size, body_exposure=True)
     radius = rng.uniform(0.5, 30.0)
     phase = rng.uniform(10.0, 130.0)
     illumination = rng.uniform(0.0, 35.0)

@@ -13,9 +13,11 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import numpy as np
 import pytest
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.fields import MESH_UNSUPPORTED_KEYS
 
 _SCENE_GEN_PATH = Path(__file__).resolve().parents[2] / 'util' / 'calibration' / 'scene_gen.py'
@@ -83,6 +85,29 @@ def test_family_generates_and_validates(family: str) -> None:
     """Every scene of every family builds and passes the scene validator."""
     scenes = scene_gen.generate_scenes(family, 8, campaign_seed=_SEED)
     assert len(scenes) == 8
+
+
+@pytest.mark.parametrize('family', ['disc', 'limb', 'terminator', 'blob'])
+def test_body_families_take_the_exposure_and_filter_of_a_real_body_frame(family: str) -> None:
+    """A family that draws a resolved body exposes 0.26 s through CL1 + GRN."""
+    scene = scene_gen.generate_scenes(family, 1, campaign_seed=_SEED)[0][1]
+    assert scene['exposure_sec'] == 0.26
+    assert scene['detector'] == {'filter': 'CL1+GRN'}
+
+
+@pytest.mark.parametrize('family', ['star_field', 'star_unique'])
+def test_star_families_keep_the_one_second_exposure(family: str) -> None:
+    """A star family exposes 1 s and states no filter."""
+    scene = scene_gen.generate_scenes(family, 1, campaign_seed=_SEED)[0][1]
+    assert scene['exposure_sec'] == 1.0
+    assert 'detector' not in scene
+
+
+def test_a_disc_scene_does_not_clip_most_of_its_body() -> None:
+    """Under 5 percent of a disc scene's pixels sit at the 12-bit ceiling."""
+    scene = scene_gen.generate_scenes('disc', 1, campaign_seed=_SEED)[0][1]
+    image, _ = render_scene(scene)
+    assert float(np.mean(image >= 4095.0)) < 0.05
 
 
 def test_catalog_body_width_is_twice_its_radius() -> None:
