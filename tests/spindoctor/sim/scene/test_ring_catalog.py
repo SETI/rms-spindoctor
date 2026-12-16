@@ -14,6 +14,7 @@ from tests.spindoctor.sim.scenes import render_ring_mapping, typed_ring_system
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_rings import RingFeatureEntry, RingModeEntry
+from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureGap, IdealizedRingFeatureRinglet
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.ring_catalog import (
     CatalogRings,
@@ -571,7 +572,9 @@ _PHYSICAL_RING_SCENES = (
     'camera_roll/roll_ring_edges',
     'mixed_content/moon_over_ring_sheet',
     'ring_system/edge_wave_gap',
+    'ring_system/edge_wave_gap_closeup',
     'ring_system/mmode_ringlet',
+    'ring_system/mmode_ringlet_closeup',
     'ring_system/moonlet_propeller',
     'ring_system/orbit_error_ringlet',
     'ring_system/spoked_sheet',
@@ -639,6 +642,33 @@ def test_every_ring_scene_edge_is_at_a_catalog_or_annulus_radius(scene_path: str
         if float(np.min(np.abs(known - radius))) > _SCENE_RADIUS_TOLERANCE_KM
     ]
     assert off == []
+
+
+def test_the_mmode_ringlet_stays_inside_the_planted_gap_at_every_longitude() -> None:
+    """The Huygens ringlet of the m-mode scene lies between the gap's edges all the way round."""
+    scene = load_sim_scene(
+        Path(__file__).parents[3] / 'integration/sim_scenes/ring_system/mmode_ringlet.yaml'
+    )
+    block = {k: v for k, v in scene['ring_system'].items() if k not in ('planet', 'range_km')}
+    system = typed_ring_system({**block, 'range_km': 1.0e6})
+    assert system.features is not None
+    by_name = {feature.name: feature for feature in system.features}
+    lam = np.linspace(0.0, 2.0 * math.pi, 1441)
+
+    def radii(block: Any) -> Any:
+        assert block is not None
+        return compute_orbit_radii(
+            lam,
+            ring_orbit(block, km_per_pixel=1.0),
+            epoch=scene['ring_epoch'],
+            time=scene['time'],
+        )
+
+    gap, ringlet = by_name['HUYGENS_GAP'], by_name['HUYGENS_RINGLET']
+    assert isinstance(gap, IdealizedRingFeatureGap)
+    assert isinstance(ringlet, IdealizedRingFeatureRinglet)
+    assert np.all(radii(ringlet.orbit) > radii(gap.orbit))
+    assert np.all(radii(ringlet.outer_orbit) < radii(gap.outer_orbit))
 
 
 def test_a_band_with_a_pixel_width_is_refused_by_the_edge_check() -> None:

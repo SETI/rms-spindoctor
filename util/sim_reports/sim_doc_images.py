@@ -43,6 +43,21 @@ _REPORT_DIR = _DOCS / 'simulator_report' / '_scene_images'
 
 _COISS = 'coiss_nac'
 
+# No gallery image is larger than this on either axis, in pixels.
+_MAX_IMAGE_PX = 1024
+
+
+def _gallery_upscale(params: dict[str, Any]) -> int:
+    """The integer magnification of a gallery image: 2, or 1 when 2 would pass the size cap.
+
+    Parameters:
+        params: The scene's ``sim_params``, with ``size_v`` and ``size_u``.
+
+    Returns:
+        The magnification passed to ``render_scene_png``.
+    """
+    return 2 if 2 * max(int(params['size_v']), int(params['size_u'])) <= _MAX_IMAGE_PX else 1
+
 
 # Saturn face-on at 1,300 km/px, the scale of the developer guide's ring and composite
 # panels (the report's ring panel is the 20 km/px planted_offset_ring scene): the radii come
@@ -579,8 +594,11 @@ _GUI_NOTES = """\
 
 These PNGs illustrate the simulator's scene ingredients for
 `dev_guide_simulator.rst`. They are rendered in-process by
-`util/sim_reports/sim_doc_images.py` from hand-built `sim_params` dicts (one
-feature per image) and committed as Sphinx assets.
+`util/sim_reports/sim_doc_images.py` and committed as Sphinx assets. Most are
+hand-built `sim_params` dicts with one feature per image. The four ring panels
+`ring_edge_wave_gap`, `ring_mmode`, `ring_spokes`, and `ring_moonlet_propeller` take
+their scene geometry from the catalog scenes in
+`tests/integration/sim_scenes/ring_system/`.
 
 Regenerate (and review the diff) after any change that alters rendering:
 
@@ -589,8 +607,9 @@ Regenerate (and review the diff) after any change that alters rendering:
 Each image uses `spindoctor.sim.png_export.render_scene_png`, which stretches detector
 counts to visible grayscale with a percentile clip plus a per-image gamma (dim
 features such as a crescent or a faint star field use a higher gamma). The scene
-definitions live in `_GUI_GALLERY` in the generator; edit there to change a
-panel.
+definitions live in `_GUI_GALLERY` in the generator. Edit there to change a
+panel's export settings or a hand-built scene. Edit the catalog scene YAML to change
+the geometry of a ring panel.
 """
 
 _REPORT_NOTES = """\
@@ -632,7 +651,11 @@ def generate(*, gui_dir: Path | None = None, report_dir: Path | None = None) -> 
     gui_dir.mkdir(parents=True, exist_ok=True)
     for name, params, kwargs in _GUI_GALLERY:
         validate_sim_params(params, source=f'_GUI_GALLERY[{name}]')
-        written.append(render_scene_png(params, gui_dir / f'{name}.png', upscale=2, **kwargs))
+        written.append(
+            render_scene_png(
+                params, gui_dir / f'{name}.png', upscale=_gallery_upscale(params), **kwargs
+            )
+        )
     (gui_dir / 'NOTES.md').write_text(_GUI_NOTES)
 
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -644,7 +667,11 @@ def generate(*, gui_dir: Path | None = None, report_dir: Path | None = None) -> 
         params = load_sim_scene(scene_path)
         written.append(
             render_scene_png(
-                params, report_dir / f'{name}.png', ignore_offset=False, upscale=2, **kwargs
+                params,
+                report_dir / f'{name}.png',
+                ignore_offset=False,
+                upscale=_gallery_upscale(params),
+                **kwargs,
             )
         )
     (report_dir / 'NOTES.md').write_text(_REPORT_NOTES)

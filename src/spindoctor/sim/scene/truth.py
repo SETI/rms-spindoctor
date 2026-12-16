@@ -224,8 +224,9 @@ class ExpectedTolerance:
 class ExpectedBand:
     """A known error's measured range over the draws and the band that holds it.
 
-    The values are in pixels for an offset error, and in sigmas for a band on the error
-    measured in units of the reported covariance.
+    The values are in pixels for an offset error, in sigmas for a band on the error
+    measured in units of the reported covariance, and in degrees for a band on the
+    camera-rotation error.
 
     Parameters:
         smallest: The smallest value measured over the draws.
@@ -300,6 +301,8 @@ class ExpectedTechnique:
         known_error: The band around a known wrong answer's error.
         sigma_band: The band on the fused error in sigmas, for a scene above the limit
             for a known reason.
+        rotation_band: The band on the fused camera-rotation error in degrees, for a
+            scene that plants a roll the fit recovers only in part.
         outliers: The measured draws left out of ``tolerance`` or ``known_error``, each
             held to a band of its own.
         spurious: Whether the technique flags its known wrong answer spurious.
@@ -325,6 +328,14 @@ class ExpectedTechnique:
         'covariance, for a scene that sits above the usual limit for a known reason. It '
         'applies to the ``fused`` entry.',
         when_absent='the usual limit',
+    )
+    rotation_band: ExpectedBand | None = optional(
+        'test',
+        'The band, in degrees, on the fused camera-rotation error, which is the absolute '
+        'difference between the fitted rotation and the planted ``offset_rotation_deg``, '
+        'for a scene whose fit recovers only part of its planted roll. It applies to the '
+        '``fused`` entry.',
+        when_absent='no rotation check',
     )
     outliers: tuple[ExpectedOutlier, ...] | None = optional(
         'test',
@@ -439,9 +450,10 @@ class Expected:
                 ``known_error``, a technique sets ``spurious`` without a ``known_error``,
                 the ``fused`` entry sets ``spurious``,
                 a ``sigma_band`` sits under a key other than
-                ``fused``, a technique lists outlier draws without a ``tolerance`` or a
-                ``known_error``, or the block mixes a threshold-adjacent check with a
-                pinned outcome or lacks both.
+                ``fused``, a ``rotation_band`` sits under a key other than ``fused`` or beside a
+                ``failed`` or ``conflicted`` status, a technique lists outlier draws without a
+                ``tolerance`` or a ``known_error``, or the block mixes a threshold-adjacent
+                check with a pinned outcome or lacks both.
         """
         for technique, entry in (self.techniques or {}).items():
             if entry.outliers and entry.tolerance is None and entry.known_error is None:
@@ -478,6 +490,25 @@ class Expected:
                     at=('techniques', technique, 'sigma_band'),
                     reads=('techniques',),
                 )
+            if entry.rotation_band is not None and technique != 'fused':
+                raise RuleError(
+                    f'technique {technique!r} declares a rotation_band, a band of the '
+                    'fused entry alone',
+                    at=('techniques', technique, 'rotation_band'),
+                    reads=('techniques',),
+                )
+        fused = (self.techniques or {}).get('fused')
+        if (
+            fused is not None
+            and fused.rotation_band is not None
+            and self.status in ('failed', 'conflicted')
+        ):
+            raise RuleError(
+                f'status {self.status!r} yields no camera rotation, so the fused entry '
+                'cannot hold a rotation_band (drop the band, or expect success)',
+                at=('techniques', 'fused', 'rotation_band'),
+                reads=('status', 'techniques'),
+            )
         limit = self.max_success_error_px
         if self.accurate_from_tier is not None and limit is None:
             raise RuleError(

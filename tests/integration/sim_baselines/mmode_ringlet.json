@@ -1,8 +1,8 @@
 {
-  "confidence": 0.7734973675930661,
-  "confidence_rank": "medium",
-  "offset_du_px": 0.894245031708955,
-  "offset_dv_px": -0.04339923310955701,
+  "confidence": 0.4,
+  "confidence_rank": "low",
+  "offset_du_px": 1.0981819436397018,
+  "offset_dv_px": -4.0101558773931165,
   "scene_name": "mmode_ringlet",
   "status": "success"
 }

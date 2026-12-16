@@ -4345,9 +4345,14 @@ An orbit's ``inclination_modes`` are drawn on the image side only (see
 :ref:`sim-ring-system`). Both families above are idealized, but the navigator predicts only one of them. The
 catalog carries the m-modes. The navigator therefore predicts the same scalloped boundaries
 the renderer draws. The catalog leaves out an ``edge_wave``. Only the renderer draws it. The
-scene ``mmode_ringlet`` pins that the planted pointing offset is recovered through
-m-modes under inclined projection. The scene ``edge_wave_gap`` pins the recovery from edges
-that carry an edge wave the navigator does not model.
+scene ``mmode_ringlet`` is drawn at 250 km/px, where the ring model emits zero features.
+Its recorded answer comes from ``BodyBlobNav`` alone and does not test the m-modes. The
+scene ``edge_wave_gap`` fails with every technique skipped, so none runs on its edges.
+The edge wave does not cause that failure. The two gap edges are too short in radial
+extent to survive the gate on the annulus composite, with or without the wave.
+The close-up scenes ``mmode_ringlet_closeup`` and ``edge_wave_gap_closeup`` are
+regression fixtures of the same planted features in a 220 px frame, where the edge fit
+runs. They test the radial modes and the scalloped edges.
 
 .. _sim-ring-orbit-error:
 
@@ -4485,11 +4490,13 @@ features:
 
 .. _sim-ring-catalog-scenes:
 
-The catalog scenes pin the intended outcome: ``spoked_sheet`` (120 dark
-spokes over the outer half of the B ring's width) and ``moonlet_propeller`` (an
-Encke-style non-navigable gap plus a bright propeller moonlet at its center) both
-recover the planted offset from the catalog edges alone, with the clutter
-present and unmodeled.
+The catalog scenes carry clutter that is present and unmodeled. ``spoked_sheet`` (120 dark
+spokes over the outer half of the B ring's width) recovers the planted offset from the
+catalog edges alone. ``moonlet_propeller`` (an Encke-style non-navigable gap with a
+bright moonlet at its center, plus a propeller moonlet in the sheet) returns an answer
+from the catalog edges alone, but the answer lands 2.910 px from the planted offset, at
+7.34 to 7.55 times its reported sigma. The cause of that error is not established. The
+scene holds the fused answer to a band on the error.
 
 The production ring model emits ring edges only below its per-planet km/px
 threshold, 25 km/px for Saturn (``kmpp_threshold`` in
@@ -4829,17 +4836,19 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :width: 45%
    :align: center
 
-   An inclined ring system (B = 50 deg, rotated node): a gap carved into a
-   sheet, its edges scalloped by a satellite edge wave downstream of the
-   perturbing moon's longitude.
+   An inclined ring system (B = 50 deg): a gap carved into a sheet, its edges
+   scalloped by a satellite edge wave. The wave starts near the left side of the frame
+   at the perturbing moon's longitude and damps to under a pixel before the right side.
+   Its amplitude and damping length are planted so that the frame holds the whole wave.
 
 .. figure:: _sim_images/ring_mmode.png
    :width: 45%
    :align: center
 
-   A resonantly forced m = 2 ringlet under inclined projection -- the
-   two-lobed outer-B-ring edge shape, part of the catalog orbit both sides
-   evaluate.
+   The B ring's outer edge under inclined projection, with the whole ring in the frame.
+   The m = 2 to 6 modes of the catalog orbit are planted far above their real amplitudes
+   so that the lobes read by eye against the circular, concentric Cassini Division
+   ringlet. Both sides evaluate the same modes.
 
 .. figure:: _sim_images/ring_spokes.png
    :width: 45%
@@ -4852,8 +4861,9 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :width: 45%
    :align: center
 
-   A bright moonlet with a propeller tau disturbance at the center of a
-   non-navigable gap -- a blob/star confounder sitting exactly on the ring.
+   A bright moonlet at the center of a non-navigable gap, a blob and star confounder
+   that sits on the ring, and a second moonlet in the sheet whose propeller carves
+   two partial-gap lobes. The lobes show only where the sheet has material.
 
 .. figure:: _sim_images/ring_planet_shadows.png
    :width: 45%
@@ -6245,8 +6255,8 @@ change alters rendered output:
   stay in ``sim_truth.py``. The
   block's ``techniques`` mapping has one entry per technique, keyed by the
   technique's name, or by ``fused`` for the fused answer. An entry holds a
-  ``tolerance``, a ``known_error`` band, or a ``sigma_band``, each with the
-  numbers it was measured from, and a ``#`` comment above the entry says why a
+  ``tolerance``, a ``known_error`` band, a ``sigma_band``, or a ``rotation_band``,
+  each with the numbers it was measured from, and a ``#`` comment above the entry says why a
   known error is wrong. The scene with a rank-1 result also holds
   ``rank1_normal_error`` in its ``expected`` block. ``sim_truth.py`` keeps the
   rules and the constants, and gathers the entries into its tables when it loads.
@@ -6258,6 +6268,13 @@ change alters rendered output:
   understood reason. Each of those is held to a band on the same measure,
   widened by 0.1 sigma or a fifth of its spread, whichever is larger, so a
   fix moves the scene out of its band.
+
+  A scene that plants a camera roll and recovers only part of it holds the fused
+  rotation error, in degrees, to a ``rotation_band``. The band runs from the
+  smallest error minus the margin to the largest error plus the margin. The
+  lower end is raised to 0 degrees when the subtraction is negative, because
+  the errors are absolute values. The margin is 0.01 degree or a fifth of the
+  spread, whichever is larger. Each end is rounded outward to 0.001 degree.
 
   At an offset whose fractional part is 0 or 0.5, a disc or star error can
   vanish by symmetry. No validation scene plants such an offset on either

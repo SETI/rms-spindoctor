@@ -22,9 +22,10 @@ Navigation renders each scene and runs the full ensemble, so the module is
 """
 
 import functools
+import math
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -36,6 +37,7 @@ from tests.integration.sim_scene_checks import (
     SCENES_ROOT,
     assert_fused_within_tolerance,
     assert_outlier_draw_holds,
+    assert_rotation_in_band,
     assert_technique_in_band,
     assert_within_sigma_multiple,
     fused_tolerance_paths,
@@ -50,10 +52,12 @@ from tests.integration.sim_scene_checks import (
 from tests.integration.sim_truth import (
     FUSED,
     KNOWN_ERRORS,
+    ROTATION_BANDS,
     SIGMA_BANDS,
     TRUTH_TOLERANCES,
     KnownErrorBand,
     OutlierDraw,
+    rotation_error_deg,
     validation_scene_paths,
 )
 
@@ -73,6 +77,8 @@ _COMPONENT_CHECKED = frozenset({'planted_rank1_ring_flat'})
 _SUCCESS_PATHS = success_paths(_VALIDATION_PATHS)
 _SIGMA_CHECK_PATHS = sigma_check_paths(_NAVIGATED_PATHS)
 _SIGMA_CHECK_IDS = [p.stem for p in _SIGMA_CHECK_PATHS]
+_ROTATION_PATHS = [p for p in _NAVIGATED_PATHS if p.stem in ROTATION_BANDS]
+_ROTATION_IDS = [p.stem for p in _ROTATION_PATHS]
 _FUSED_CHECK_PATHS = fused_tolerance_paths(_NAVIGATED_PATHS)
 _FUSED_CHECK_IDS = [p.stem for p in _FUSED_CHECK_PATHS]
 _TECHNIQUE_BAND_KEYS = technique_band_keys(_NAVIGATED_PATHS)
@@ -110,7 +116,9 @@ def test_every_validation_scene_has_a_truth_check() -> None:
 def test_every_truth_check_refers_to_a_validation_scene() -> None:
     """No tolerance or band outlives its scene or refers to a sweep scene."""
     checked = set(TRUTH_TOLERANCES) | set(KNOWN_ERRORS)
-    assert {name for name, _technique in checked} | set(SIGMA_BANDS) <= set(_SCENE_BY_NAME)
+    assert {name for name, _technique in checked} | set(SIGMA_BANDS) | set(ROTATION_BANDS) <= set(
+        _SCENE_BY_NAME
+    )
 
 
 def test_validation_offsets_are_not_whole_or_half_pixels() -> None:
@@ -168,6 +176,31 @@ def test_a_flagged_technique_row_passes_on_its_outlier_draw(
     assert_outlier_draw_holds(scene, 'BodyBlobNav', outlier)
 
 
+def test_a_threshold_adjacent_scene_skips_the_rotation_band_on_a_failed_draw() -> None:
+    """A permitted failed draw of a threshold-adjacent scene fits no rotation and passes."""
+    scene: dict[str, Any] = {
+        'scene_name': 'probe',
+        'expected': {'status': 'success', 'max_success_error_px': 1.0},
+    }
+    result = SimpleNamespace(status='failed', rotation_rad=None)
+    assert_rotation_in_band(scene, cast(NavResult, result))
+
+
+def test_a_scene_without_a_threshold_needs_a_fitted_rotation() -> None:
+    """A scene that is not threshold-adjacent fails when navigation fits no rotation."""
+    scene: dict[str, Any] = {'scene_name': 'probe'}
+    result = SimpleNamespace(status='failed', rotation_rad=None)
+    with pytest.raises(AssertionError, match='fitted no camera rotation'):
+        assert_rotation_in_band(scene, cast(NavResult, result))
+
+
+def test_a_roll_past_one_turn_measures_the_short_way_round() -> None:
+    """A planted roll of 359.9 deg and a fitted roll of -0.071 deg differ by 0.029 deg."""
+    scene: dict[str, Any] = {'offset_rotation_deg': 359.9}
+    result = SimpleNamespace(rotation_rad=math.radians(-0.071))
+    assert rotation_error_deg(cast(NavResult, result), scene) == pytest.approx(0.029)
+
+
 @pytest.mark.parametrize('path', _SIGMA_CHECK_PATHS, ids=_SIGMA_CHECK_IDS)
 def test_fused_error_is_within_the_sigma_multiple(path: Path) -> None:
     """Each validation scene's fused error stays within a multiple of its reported sigma.
@@ -176,3 +209,9 @@ def test_fused_error_is_within_the_sigma_multiple(path: Path) -> None:
     sigmas instead, so a fix leaves the band.
     """
     assert_within_sigma_multiple(load_sim_scene(path), _navigated(path.stem))
+
+
+@pytest.mark.parametrize('path', _ROTATION_PATHS, ids=_ROTATION_IDS)
+def test_fused_rotation_error_stays_in_its_band(path: Path) -> None:
+    """Each validation scene with a rotation band recovers its roll to within that band."""
+    assert_rotation_in_band(load_sim_scene(path), _navigated(path.stem))

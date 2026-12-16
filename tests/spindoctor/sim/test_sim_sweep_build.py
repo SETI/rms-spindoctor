@@ -9,6 +9,9 @@ with the unit suite; the sweeps' navigation invariants live in
 ``tests/integration/test_sim_sweeps.py``.
 """
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -227,3 +230,20 @@ def test_bound_with_a_negative_number_is_refused(tmp_path: Path) -> None:
     block = f'expected:\n median:\n{negative}\n worst:\n{_EXPECTED_BOUND}\n missing_offsets: 0\n'
     with pytest.raises(SimSweepValidationError, match=r'median\.margin must be finite'):
         load_sweep(_spec_with_expected(tmp_path, block))
+
+
+def test_the_sweep_module_loads_without_the_truth_catalog() -> None:
+    """Importing the sweep harness leaves the validation catalog unread."""
+    code = (
+        'import sys, tests.integration.sim_sweep; '
+        'print("tests.integration.sim_truth" in sys.modules)'
+    )
+    # The autouse fixtures move the working directory to a temporary one. The subprocess
+    # does not inherit pytest's sys.path: put this checkout's src and root first on its path.
+    repo_root = Path(__file__).parents[3]
+    path = os.pathsep.join([str(repo_root / 'src'), str(repo_root)])
+    env = {**os.environ, 'PYTHONPATH': path}
+    done = subprocess.run(
+        [sys.executable, '-c', code], capture_output=True, text=True, check=True, env=env
+    )
+    assert done.stdout.strip() == 'False'

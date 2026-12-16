@@ -56,6 +56,7 @@ from spindoctor.sim.scene.idealized import (
     NavigatorScene,
 )
 from spindoctor.sim.scene.io import load_sim_scene
+from spindoctor.sim.scene.rules_instrument_config import check_rotation_band_is_fitted
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.sim.shared.lighting import camera_frame_light
@@ -159,6 +160,16 @@ class OopsBodyNames:
 def _is_ellipsoid(body: IdealizedBody) -> bool:
     """Whether a body of the navigator's view is an ellipsoid, which oops can draw."""
     return body.shape_model in (None, 'ellipsoid')
+
+
+def _semi_axes_ab_px(body: IdealizedBody) -> tuple[float, float]:
+    """The body's semi-axes a and b in pixels, with the defaults oops is given.
+
+    Semi-axis a defaults to 1 pixel and semi-axis b to semi-axis a.  The ellipsoid
+    registered in oops and the haze radius read their axes here and agree.
+    """
+    semi_a = float(body.semi_a_px or 1.0)
+    return semi_a, float(body.semi_b_px or semi_a)
 
 
 def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
@@ -271,8 +282,7 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
         frame_id = f'SIM{number}_FRAME{index}'
         Cmatrix(np.array([axis_c, -axis_b, pole]), camera_id, frame_id=frame_id)
         angular = scale * distance
-        semi_a = float(body.semi_a_px or 1.0)
-        semi_b = float(body.semi_b_px or semi_a)
+        semi_a, semi_b = _semi_axes_ab_px(body)
         semi_c = float(body.semi_c_px if body.semi_c_px is not None else min(semi_a, semi_b))
         oops_body = Body(body_id, body_id, frame_id)  # type: ignore[no-untyped-call]
         oops_body.apply_surface(  # type: ignore[no-untyped-call]
@@ -469,8 +479,7 @@ class ObsSim(ObsSnapshotInst):
         names = self._oops_names[body_name.upper()]
         for index, body in enumerate(self.nav_params.bodies or ()):
             if body.name_at(index).upper() == body_name.upper():
-                semi_a = float(body.semi_a_px or 1.0)
-                semi_b = float(body.semi_b_px or semi_a)
+                semi_a, semi_b = _semi_axes_ab_px(body)
                 return 0.5 * (semi_a + semi_b) * names.scene_range_km * self.nav_params.rad_per_px()
         raise KeyError(body_name)
 
@@ -750,6 +759,9 @@ class ObsSim(ObsSnapshotInst):
         # orchestrator sees the right units / noise / saturation settings.
         # Validation requires every scene to set its instrument.
         inst_config = scene_camera_block(config, sim_params)
+        check_rotation_band_is_fitted(
+            validate_scene(sim_params, source=label), source=label, config=config
+        )
         if extfov_margin_vu is None:
             extfov_margin_vu = resolve_extfov_margin(
                 inst_config.extfov_margin_vu, config.camera_block('sim').extfov_margin_vu, size_v
