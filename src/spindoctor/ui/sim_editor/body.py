@@ -51,6 +51,8 @@ from spindoctor.sim.render.bodies.render import (
     DiscMeanNotReproducibleError,
     ellipsoid_body_disc_mean,
 )
+from spindoctor.sim.render.radiance.compose import place_scene_body
+from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -61,7 +63,6 @@ from spindoctor.sim.scene.idealized import (
     IdealizedBody,
     body_km_per_pixel,
     body_range_km,
-    frame_rad_per_px,
 )
 from spindoctor.sim.scene.rules_body import check_body_names_unique
 from spindoctor.sim.scene.truth import Scene, scene_readout
@@ -70,7 +71,6 @@ from spindoctor.sim.scene.truth_body import (
     DEFAULT_PHOTOMETRIC_LAW,
     DEFAULT_TRANSIT_RADIUS_PX,
     Body,
-    LitBody,
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.ui.sim_editor.block_controls import BlockControls
@@ -168,35 +168,49 @@ _ELLIPSOID_REASON = 'An ellipsoid body does not use this key.'
 _NAME_PATHS = ('name', 'nav_override.name')
 
 
-def _rendered_normal_albedo(scene: Scene, body: Body) -> float | None:
+#: The farthest, in pixels of the grid a body is shaded on, that the drawing behind a
+#: displayed normal albedo may reach.  A larger body leaves the value out, since the drawing
+#: would hold the panel for more than a fraction of a second on every change of phase.
+_NORMAL_ALBEDO_MAX_WORKING_REACH_PX = 256.0
+
+
+def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
     """The normal albedo the render uses for a body, from the scene's Sun on the body.
+
+    The body is placed as the render places it: its named haze resolved, its roll and the
+    planted offset applied.
 
     Parameters:
         scene: The typed scene.
-        body: One of the scene's bodies.
+        index: The body's position in the scene's ``bodies`` list.
 
     Returns:
         The body's own normal albedo, or the value the render derives from the albedo table
         for the scene's phase and the body's disc, or None when the render derives it from
-        a drawing that the editor cannot reproduce (a mesh body, a small body, or a body
-        whose canvas follows its position).
+        a drawing that the editor cannot reproduce (a mesh body, a small body, a body whose
+        canvas follows its position, or a drawing too large to take in a panel refresh).
     """
-    illumination, phase = body.light_angles(
-        scene.sun, (scene.size_v, scene.size_u), frame_rad_per_px(scene, scene_readout(scene))
-    )
-    lit = LitBody.lit(body, illumination_angle=illumination, phase_angle=phase)
     grid = resolve_render_settings(scene, preview=False).grid
+    pointing = scene_pointing(scene, grid)
+    placed = place_scene_body(scene, index, grid=grid, preview=False, pointing=pointing)
+    lit = placed.body
 
     def disc_mean() -> float:
-        if body.shape_model == 'polyhedral_mesh':
+        if lit.shape_model == 'polyhedral_mesh':
             raise DiscMeanNotReproducibleError('A mesh body is drawn at a pose of its own.')
-        return ellipsoid_body_disc_mean(lit, grid=grid)
+        return ellipsoid_body_disc_mean(
+            lit,
+            grid=grid,
+            shift_v=pointing.shift_v,
+            shift_u=pointing.shift_u,
+            max_working_reach_px=_NORMAL_ALBEDO_MAX_WORKING_REACH_PX,
+        )
 
     try:
         return effective_normal_albedo(
-            body,
-            phase_angle=math.radians(phase),
-            law='lambert' if body.shape_model == 'polyhedral_mesh' else None,
+            lit,
+            phase_angle=math.radians(lit.phase_angle),
+            law='lambert' if lit.shape_model == 'polyhedral_mesh' else None,
             disc_mean=disc_mean,
         )
     except DiscMeanNotReproducibleError:
@@ -230,7 +244,7 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
     }
-    normal_albedo = _rendered_normal_albedo(typed, body)
+    normal_albedo = _rendered_normal_albedo(typed, index)
     if normal_albedo is not None:
         values['normal_albedo'] = normal_albedo
     override: dict[str, Any] = {}
