@@ -502,7 +502,7 @@ def test_the_shared_defaults_equal_the_scene_defaults() -> None:
 
 
 def test_a_large_sphere_is_normalized_from_a_smaller_drawing() -> None:
-    """A 300 px RHEA is drawn at 256 px for its mean. The mean matches the closed form of a sphere."""
+    """A 300 px RHEA is drawn at 256 px for its mean and has the closed form of a sphere."""
     lit = lit_body(
         disc_body(320.0, 320.0, 300.0, name='RHEA', limb_roughness_rms=0.0),
         illumination_angle=0.0,
