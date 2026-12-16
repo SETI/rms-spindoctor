@@ -198,6 +198,20 @@ def derive_geometric_albedo(
     return float(value * zero_phase_disc_mean(law, minnaert_k=minnaert_k))
 
 
+@lru_cache(maxsize=4)
+def _gauss_legendre_rule(order: int) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The Gauss-Legendre nodes and weights of an order, shared by every caller.
+
+    Parameters:
+        order: The number of nodes.
+
+    Returns:
+        The nodes on [-1, 1] and their weights, only read.
+    """
+    nodes, weights = np.polynomial.legendre.leggauss(order)
+    return nodes, weights
+
+
 def disc_nodes(
     phase_angle: float, *, radial: int = 128, azimuthal: int = 512
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
@@ -216,7 +230,7 @@ def disc_nodes(
         The nodes' x coordinates on the disc, their emission cosines ``mu``, their incidence
         cosines ``mu0`` (negative on the night side), and their weights, which sum to 1.
     """
-    nodes, weights = np.polynomial.legendre.leggauss(radial)
+    nodes, weights = _gauss_legendre_rule(radial)
     mu = 0.5 * (nodes + 1.0)
     azimuth = (np.arange(azimuthal) + 0.5) * (2.0 * math.pi / azimuthal)
     radius = np.sqrt(1.0 - mu * mu)
@@ -227,6 +241,7 @@ def disc_nodes(
     return x.ravel(), np.array(mu_grid).ravel(), cos_incidence.ravel(), np.array(area).ravel()
 
 
+@lru_cache(maxsize=64)
 def _akimov_disc_mean(phase_angle: float) -> float:
     """The mean over a sphere's projected disc of the Akimov disk function.
 

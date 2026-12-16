@@ -328,6 +328,15 @@ def test_repeated_disc_means_build_the_quadrature_once() -> None:
     assert albedo._disc_quadrature.cache_info().misses == 1
 
 
+def test_repeated_phase_curve_means_integrate_the_disc_once() -> None:
+    """The same phase asked for again takes its Akimov disc mean from the cache."""
+    albedo._akimov_disc_mean.cache_clear()
+    curve = _rhea_curve()
+    for _ in range(3):
+        phase_curve_disc_reflectance(curve, np.radians(60.0))
+    assert albedo._akimov_disc_mean.cache_info().misses == 1
+
+
 def test_the_default_law_disc_mean_skips_the_quadrature() -> None:
     """The lunar-Lambert mean is exactly 1 and needs no quadrature rule."""
     albedo._disc_quadrature.cache_clear()
