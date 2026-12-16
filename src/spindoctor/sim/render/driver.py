@@ -37,7 +37,6 @@ import json
 from functools import lru_cache
 from typing import Any
 
-from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.schema import parse
 from spindoctor.sim.instruments.sun_distance import render_cache_distance_au
 from spindoctor.sim.render.bodies.mesh import clear_mesh_shape_caches
@@ -51,6 +50,7 @@ from spindoctor.sim.render.radiance.stars import clear_star_caches
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.sim.scene.boundary import PLANTED_POINTING_KEYS
+from spindoctor.sim.scene.fields import configuration_digest
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import clear_validation_cache, validate_scene
 from spindoctor.support.types import NDArrayFloatType
@@ -164,24 +164,6 @@ def render_scene(
     )
 
 
-#: The configuration that the digest was taken from, and the digest.  The configuration
-#: is kept so that a later configuration cannot take the same identity.
-_DIGEST_OF: tuple[object, str] | None = None
-
-
-def _config_digest() -> str:
-    """The digest of the resolved configuration, taken once for each configuration installed.
-
-    Returns:
-        The sha256 digest that :meth:`~spindoctor.config.Config.resolved_config_hash` gives.
-    """
-    global _DIGEST_OF
-    nav_config = DEFAULT_CONFIG.nav_config
-    if _DIGEST_OF is None or _DIGEST_OF[0] is not nav_config:
-        _DIGEST_OF = (nav_config, DEFAULT_CONFIG.resolved_config_hash())
-    return _DIGEST_OF[1]
-
-
 def _render(
     sim_params: dict[str, Any], scene_json: str, *, ignore_offset: bool, preview: bool
 ) -> tuple[NDArrayFloatType, dict[str, Any]]:
@@ -209,7 +191,7 @@ def _render(
         ignore_offset=ignore_offset,
         preview=preview,
         spice_sun_distance_au=render_cache_distance_au(sim_params),
-        config_digest=_config_digest(),
+        config_digest=configuration_digest(),
     )
     # Return copies to avoid cache modification
     # Use deepcopy for meta to fully isolate nested mutable structures
