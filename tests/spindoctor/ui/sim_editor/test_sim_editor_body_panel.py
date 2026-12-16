@@ -9,6 +9,7 @@ import dataclasses
 import os
 from typing import Any
 
+import numpy as np
 import pytest
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
@@ -18,15 +19,18 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
 
+from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_PX, Body
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS
+from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS, body_effective_values
 
 # A frame 100 lines by 140 samples.
 _FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
@@ -451,3 +455,67 @@ def test_the_range_info_follows_the_range(model: Any) -> None:
     _set(panel.rows()['range_km'], 2e6)
     panel.show_effective(model.sim_params)
     assert panel.range_info.text() == '9.696 km per pixel'
+
+
+def _crescent_scene(body: dict[str, Any], *, size: int, oversample: int | None) -> dict[str, Any]:
+    """A scene of one body lit at 150 degrees of phase, on a frame of ``size`` pixels."""
+    extra: dict[str, Any] = {} if oversample is None else {'oversample': oversample}
+    return frame_scene(
+        size=size,
+        bodies=[body],
+        sun={'illumination_angle': 0.0, 'phase_angle': 150.0},
+        **extra,
+    )
+
+
+def _drawn_sum(body: dict[str, Any], *, size: int, factor: int) -> float:
+    """The light of the body drawn alone on a grid ``factor`` times finer, lit at 150 degrees."""
+    clear_ellipsoid_shape_caches()
+    image = np.zeros((size * factor, size * factor))
+    on_grid = {
+        key: value * factor if key.startswith(('center_', 'semi_')) else value
+        for key, value in body.items()
+    }
+    render_single_body(
+        image,
+        lit_body(on_grid, illumination_angle=0.0, phase_angle=150.0),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid((size, size), factor),
+    )
+    return float(image.sum())
+
+
+@pytest.mark.parametrize(
+    ('size', 'oversample'),
+    [(64, None), (65, None), (64, 2)],
+    ids=['even-frame', 'odd-frame', 'finer-grid'],
+)
+def test_the_shown_normal_albedo_draws_the_image_the_unset_albedo_draws(
+    size: int, oversample: int | None
+) -> None:
+    """Setting the displayed normal albedo of a rough RHEA leaves its light as it was."""
+    body = disc_body(size / 2.0, size / 2.0, 20.0, name='RHEA', anti_aliasing=0.0)
+    shown = body_effective_values(_crescent_scene(body, size=size, oversample=oversample), 0)[
+        'normal_albedo'
+    ]
+    factor = 1 if oversample is None else oversample
+    unset = _drawn_sum(body, size=size, factor=factor)
+    assert _drawn_sum({**body, 'normal_albedo': shown}, size=size, factor=factor) == pytest.approx(
+        unset, rel=1e-6
+    )
+
+
+@pytest.mark.parametrize(
+    ('radius', 'keys'),
+    [(20.0, {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.3}), (4.0, {})],
+    ids=['mesh', 'small-body'],
+)
+def test_a_normal_albedo_the_editor_cannot_reproduce_is_not_shown(
+    radius: float, keys: dict[str, Any]
+) -> None:
+    """The editor leaves out the normal albedo of a mesh body and of a small body."""
+    body = disc_body(32.0, 32.0, radius, name='RHEA', **keys)
+    values = body_effective_values(_crescent_scene(body, size=64, oversample=None), 0)
+    assert 'normal_albedo' not in values

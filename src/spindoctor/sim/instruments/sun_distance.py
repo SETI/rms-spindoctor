@@ -161,6 +161,7 @@ def resolve_sun_distance_au(
     distance_au: float | None,
     distance_body: str | None,
     time_tdb: float | None,
+    warn: bool = True,
 ) -> float:
     """A scene's Sun distance, in AU.
 
@@ -169,6 +170,9 @@ def resolve_sun_distance_au(
         distance_au: The scene's ``sun.distance_au``, or None.
         distance_body: The scene's ``sun.distance_body``, or None.
         time_tdb: The scene's ``time`` in TDB seconds, or None when it states none.
+        warn: Whether a distance taken from the table's mean for a scene with a time
+            issues a :class:`SunDistanceTableWarning`.  Validation passes False so that it
+            leaves the process-wide warning filters alone.
 
     Returns:
         ``distance_au`` when the scene states it.  Else the heliocentric distance of
@@ -186,7 +190,7 @@ def resolve_sun_distance_au(
         if found is not None:
             return found
     row = table_distance_au(body)
-    if time_tdb is not None:
+    if time_tdb is not None and warn:
         warnings.warn(
             f'the scene states a time, but SPICE does not give the distance of {body} from the Sun '
             f'there. The surface scale takes the table mean of {row.distance_au:.3f} AU '
