@@ -818,7 +818,6 @@ def _place_ellipsoid_body(
             reach_v=unrolled_reach[0],
             reach_u=unrolled_reach[1],
             grid=grid,
-            read_turn=math.radians(roll_deg),
         )
     crater_plane = _crater_plane(
         canvas, crater_canvas, crater_fill=crater_fill, roll_deg=roll_deg, grid=grid
