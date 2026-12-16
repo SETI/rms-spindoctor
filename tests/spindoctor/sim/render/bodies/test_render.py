@@ -516,3 +516,33 @@ def test_an_off_axis_spheres_shading_does_not_depend_on_its_in_plane_rotation() 
         images.append(image)
     assert float(np.max(images[0])) > 0.5
     assert float(np.max(np.abs(images[0] - images[1]))) < 1e-9
+
+
+def test_an_off_axis_bodys_inventory_bounds_hold_its_perspective_silhouette() -> None:
+    """A radius-40 sphere 80 px off the axis at focal length 200 is displaced off its center.
+
+    The silhouette's rows and columns are not symmetric about the center's image, and the
+    inventory's unclipped bounds follow the drawn mask to within a pixel.
+    """
+    image = np.zeros((400, 400))
+    body = replace(
+        lit_body(disc_body(272.0, 272.0, 40.0), phase_angle=0.0), view=BodyView(200.0, 80.0, 80.0)
+    )
+    mask, info = body_render.render_single_body(
+        image,
+        body,
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=1,
+        grid=RenderGrid(image.shape),
+        psf_sigma=0.0,
+    )
+    rows = np.flatnonzero(mask.any(axis=1))
+    cols = np.flatnonzero(mask.any(axis=0))
+    inventory = info['inventory']
+    assert inventory['v_min_unclipped'] == pytest.approx(float(rows[0]), abs=1.0)
+    assert inventory['v_max_unclipped'] == pytest.approx(float(rows[-1]) + 1.0, abs=1.0)
+    assert inventory['u_min_unclipped'] == pytest.approx(float(cols[0]), abs=1.0)
+    assert inventory['u_max_unclipped'] == pytest.approx(float(cols[-1]) + 1.0, abs=1.0)
+    midpoint = (inventory['v_min_unclipped'] + inventory['v_max_unclipped']) / 2.0
+    assert abs(midpoint - 272.0) > 2.0

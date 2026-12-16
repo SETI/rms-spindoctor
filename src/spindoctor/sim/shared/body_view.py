@@ -34,6 +34,7 @@ __all__ = [
     'BodyView',
     'CameraProjection',
     'perspective_cutoff_px',
+    'perspective_extents_of_ellipsoid_px',
     'perspective_gap_bound_px',
     'perspective_outline_px',
     'perspective_reach_of_ellipsoid_px',
@@ -157,19 +158,15 @@ def perspective_reach_px(bound_px: float, view: BodyView) -> float:
     return min(view.focal * (math.tan(top) - math.tan(theta)), WHOLE_GRID_PX)
 
 
-def perspective_reach_of_ellipsoid_px(
+def _ellipsoid_limb_image(
     geometry: EllipsoidGeometry, view: BodyView, *, cos_rz: float, sin_rz: float
-) -> float:
-    """How far an ellipsoid's image reaches from its center's image in the perspective view.
+) -> tuple[NDArrayFloatType, NDArrayFloatType] | None:
+    """The image of an ellipsoid's limb, relative to its center's image, in the perspective view.
 
-    The bounding sphere of :func:`perspective_reach_px` reaches the camera for a flat body
-    wider than the camera's distance, though the camera lies far outside the body itself.
     In the ellipsoid's own axes, scaled by its semi-axes, the body is a unit ball and the
     camera stands at a distance ``d`` from its center.  The lines of sight that touch the
     ball form a cone of half angle ``asin(1 / d)`` about the line to the center.  The
-    reach is the farthest image, from the center's image, of the lines on that cone's
-    surface, sampled all around, plus a margin of a pixel and a thousandth of the reach
-    for the gaps between the samples.
+    limb's image is that of the lines on the cone's surface, sampled all around.
 
     Parameters:
         geometry: The ellipsoid's shape and orientation, in pixels.
@@ -178,9 +175,9 @@ def perspective_reach_of_ellipsoid_px(
         sin_rz: Sine of the in-plane rotation.
 
     Returns:
-        A reach that holds the body's image, in pixels.  A camera inside the ellipsoid, or a
-        cone that reaches 90 degrees off the optical axis, leaves the image unbounded, and
-        the reach is then :data:`WHOLE_GRID_PX`.
+        The ``(v, u)`` offsets from the center's image of the sampled points of the limb,
+        or None for a camera inside the ellipsoid or a cone that reaches 90 degrees off the
+        optical axis, which leave the image unbounded.
     """
     e1, e2, toward = view_axes(view, cos_rz, sin_rz)
     semi = np.array([geometry.semi_a, geometry.semi_b, geometry.semi_c])
@@ -188,7 +185,7 @@ def perspective_reach_of_ellipsoid_px(
     camera = np.array([cam_x, cam_y, cam_z]) / semi
     distance = float(np.linalg.norm(camera))
     if distance <= 1.0:
-        return WHOLE_GRID_PX
+        return None
     center = -camera / distance
     half_angle = math.asin(1.0 / distance)
     helper = np.array([1.0, 0.0, 0.0]) if abs(center[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
@@ -207,11 +204,69 @@ def perspective_reach_of_ellipsoid_px(
         + along_toward[:, np.newaxis] * np.array(toward)
     )
     if bool(np.any(sight[:, 2] <= 0.0)):
-        return WHOLE_GRID_PX
+        return None
     image_u = view.focal * sight[:, 0] / sight[:, 2] - view.axis_du
     image_v = view.focal * sight[:, 1] / sight[:, 2] - view.axis_dv
-    reach = float(np.max(stable_hypot(image_u, image_v)))
+    return image_v, image_u
+
+
+def perspective_reach_of_ellipsoid_px(
+    geometry: EllipsoidGeometry, view: BodyView, *, cos_rz: float, sin_rz: float
+) -> float:
+    """How far an ellipsoid's image reaches from its center's image in the perspective view.
+
+    The bounding sphere of :func:`perspective_reach_px` reaches the camera for a flat body
+    wider than the camera's distance, though the camera lies far outside the body itself.
+    The reach is the farthest image, from the center's image, of the lines of sight that
+    touch the body (see :func:`_ellipsoid_limb_image`), plus a margin of a pixel and a
+    thousandth of the reach for the gaps between the samples.
+
+    Parameters:
+        geometry: The ellipsoid's shape and orientation, in pixels.
+        view: The camera.
+        cos_rz: Cosine of the in-plane rotation.
+        sin_rz: Sine of the in-plane rotation.
+
+    Returns:
+        A reach that holds the body's image, in pixels.  A camera inside the ellipsoid, or a
+        cone that reaches 90 degrees off the optical axis, leaves the image unbounded, and
+        the reach is then :data:`WHOLE_GRID_PX`.
+    """
+    limb = _ellipsoid_limb_image(geometry, view, cos_rz=cos_rz, sin_rz=sin_rz)
+    if limb is None:
+        return WHOLE_GRID_PX
+    reach = float(np.max(stable_hypot(limb[1], limb[0])))
     return min(reach * 1.001 + 1.0, WHOLE_GRID_PX)
+
+
+def perspective_extents_of_ellipsoid_px(
+    geometry: EllipsoidGeometry, view: BodyView, *, cos_rz: float, sin_rz: float
+) -> tuple[float, float, float, float] | None:
+    """The rows and columns an ellipsoid's silhouette spans in the perspective view.
+
+    The silhouette is displaced off the center's image, more so the farther the body is
+    off the optical axis, so the extents are not symmetric about the center.
+
+    Parameters:
+        geometry: The ellipsoid's shape and orientation, in pixels.
+        view: The camera.
+        cos_rz: Cosine of the in-plane rotation.
+        sin_rz: Sine of the in-plane rotation.
+
+    Returns:
+        ``(v_min, v_max, u_min, u_max)``, the extremes of the silhouette's offsets from the
+        center's image, in pixels, or None when the image is unbounded.
+    """
+    limb = _ellipsoid_limb_image(geometry, view, cos_rz=cos_rz, sin_rz=sin_rz)
+    if limb is None:
+        return None
+    image_v, image_u = limb
+    return (
+        float(np.min(image_v)),
+        float(np.max(image_v)),
+        float(np.min(image_u)),
+        float(np.max(image_u)),
+    )
 
 
 def perspective_outline_px(semi_axes_px: tuple[float, float, float], view: BodyView) -> float:

@@ -85,6 +85,7 @@ from spindoctor.sim.shared.body_view import (
     WHOLE_GRID_PX,
     BodyView,
     CameraProjection,
+    perspective_extents_of_ellipsoid_px,
     perspective_reach_of_ellipsoid_px,
     perspective_reach_px,
     uses_perspective,
@@ -559,6 +560,7 @@ def render_single_body(
             box_drawing=False,
         )
     half_extent_v, half_extent_u = _inventory_half_extents(body)
+    extents = _perspective_extents(body)
     mask = composite_body(img, placed)
     return mask, body_info(
         placed,
@@ -568,6 +570,7 @@ def render_single_body(
         half_extent_v=half_extent_v,
         half_extent_u=half_extent_u,
         range_km=body.range_km,
+        extents=extents,
     )
 
 
@@ -610,6 +613,32 @@ def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
             value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING) if grid.factor == 1 else 0.0
         ),
         view=body.view,
+    )
+
+
+def _perspective_extents(body: LitBody) -> tuple[float, float, float, float] | None:
+    """The rows and columns an ellipsoid's silhouette spans, when it is seen in perspective.
+
+    Parameters:
+        body: The body, on the render grid.
+
+    Returns:
+        The silhouette's ``(v_min, v_max, u_min, u_max)`` offsets from the body's center, in
+        render-grid pixels.  None for a mesh, a body in the orthographic view, or a
+        silhouette that the camera does not bound.
+    """
+    if body.view is None or body.shape_model == 'polyhedral_mesh':
+        return None
+    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
+    rotation_z = math.radians(value_or(body.rotation_z, 0.0))
+    return perspective_extents_of_ellipsoid_px(
+        EllipsoidGeometry(
+            semi_a_px, semi_b_px, semi_c_px, math.cos(sub_observer_lat), math.sin(sub_observer_lat)
+        ),
+        body.view,
+        cos_rz=math.cos(rotation_z),
+        sin_rz=math.sin(rotation_z),
     )
 
 
