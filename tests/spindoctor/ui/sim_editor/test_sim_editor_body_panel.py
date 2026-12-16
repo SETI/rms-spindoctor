@@ -23,12 +23,15 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
 
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
+from spindoctor.sim.render.radiance.compose import place_scene_body
+from spindoctor.sim.render.roll import scene_pointing
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_PX, Body
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS, body_effective_values
 
@@ -505,6 +508,53 @@ def test_the_shown_normal_albedo_draws_the_image_the_unset_albedo_draws(
     assert _drawn_sum({**body, 'normal_albedo': shown}, size=size, factor=factor) == pytest.approx(
         unset, rel=1e-6
     )
+
+
+def _composed_sum(scene: dict[str, Any]) -> float:
+    """The light of the scene's first body, placed and drawn alone as the render composes it."""
+    typed = parse_scene(scene)
+    grid = resolve_render_settings(typed, preview=False).grid
+    pointing = scene_pointing(typed, grid)
+    placed = place_scene_body(typed, 0, grid=grid, preview=False, pointing=pointing)
+    clear_ellipsoid_shape_caches()
+    image = np.zeros(grid.shape)
+    render_single_body(
+        image,
+        placed.body,
+        pointing.shift_v,
+        shift_u=pointing.shift_u,
+        body_streams_seed=7,
+        grid=grid,
+        roll_deg=pointing.roll_deg,
+    )
+    return float(image.sum())
+
+
+@pytest.mark.parametrize(
+    ('size', 'body_keys', 'scene_keys'),
+    [
+        (64, {'anti_aliasing': 0.0}, {'offset_rotation_deg': 45.0}),
+        (64, {'anti_aliasing': 0.0}, {'offset_v': 0.4, 'offset_u': -0.3}),
+        (128, {'anti_aliasing': 0.0, 'atmosphere': {'haze_model': 'titan'}}, {}),
+    ],
+    ids=['rolled', 'offset', 'named-haze'],
+)
+def test_the_shown_normal_albedo_draws_the_light_the_render_composes(
+    size: int, body_keys: dict[str, Any], scene_keys: dict[str, Any]
+) -> None:
+    """The shown albedo of a rolled, offset, or hazy RHEA leaves the composed light as it was."""
+    body = disc_body(size / 2.0, size / 2.0, 20.0, name='RHEA', **body_keys)
+    scene = _crescent_scene(body, size=size, oversample=None) | scene_keys
+    shown = body_effective_values(scene, 0)['normal_albedo']
+    stated = _crescent_scene({**body, 'normal_albedo': shown}, size=size, oversample=None)
+    assert _composed_sum(stated | scene_keys) == pytest.approx(_composed_sum(scene), rel=1e-6)
+
+
+def test_a_normal_albedo_drawn_from_a_large_body_is_not_shown() -> None:
+    """The editor leaves out the normal albedo of a body whose drawing would stall a refresh."""
+    body = disc_body(256.0, 256.0, 80.0, name='RHEA')
+    values = body_effective_values(_crescent_scene(body, size=512, oversample=None), 0)
+    assert 'normal_albedo' not in values
 
 
 @pytest.mark.parametrize(

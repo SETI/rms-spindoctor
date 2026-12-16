@@ -80,7 +80,7 @@ from spindoctor.sim.scene.truth_body import (
     LitBody,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
-from spindoctor.sim.shared.ellipsoid import outline_half_extents
+from spindoctor.sim.shared.ellipsoid import outline_half_extents, supersampling_scale
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -1023,7 +1023,11 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
 
 
 class DiscMeanNotReproducibleError(Exception):
-    """A body's disc mean depends on where the render places it, so a caller cannot take it."""
+    """A body's disc mean cannot be taken as the render takes it.
+
+    The render places the body where the mean cannot follow. Or the drawing that the mean
+    needs costs more than the caller allows.
+    """
 
 
 def _fraction_of_pixel(center: tuple[float, float]) -> tuple[float, float]:
@@ -1054,8 +1058,9 @@ def ellipsoid_disc_mean(
     crescent is sampled as the render samples it.  The geometry, the light, and the law come
     from ``spec``.  The limb is sampled as the render samples it: the spec's own
     supersampling on the detector grid, and one sample per pixel on a finer render grid.  A
-    body drawn at another size than its own (a body over 256 px, or a small body drawn by
-    its outline) has its limb supersampled fully.  The limb roughness softens the outline as
+    body drawn at another size than its own (a supersampled body over 256 px, a body sampled
+    once per pixel over 1024 px, or a small body drawn by its outline) has its limb
+    supersampled fully.  The limb roughness softens the outline as
     :func:`_draw_ellipsoid` does, and the center sits where the render's drawing puts it
     within a pixel, since a crescent of a few pixels takes its light from where its samples
     fall.
@@ -1072,8 +1077,10 @@ def ellipsoid_disc_mean(
         dark.
     """
     reach = max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)
-    scale = disc_mean_scale((spec.semi_a_px, spec.semi_b_px, spec.semi_c_px), reach)
     sampling = spec.anti_aliasing if grid_factor == 1 else 0.0
+    scale = disc_mean_scale(
+        (spec.semi_a_px, spec.semi_b_px, spec.semi_c_px), reach, point_sampled=sampling == 0.0
+    )
     return _smooth_disc_mean(
         replace(
             spec,
@@ -1091,6 +1098,7 @@ def ellipsoid_disc_mean(
         ),
         roughness_rms,
         center_offset,
+        grid_factor if scale == 1.0 else 1,
     )
 
 
@@ -1099,6 +1107,7 @@ def _smooth_disc_mean(
     spec: EllipsoidBodySpec,
     roughness_rms: float,
     center_offset: tuple[float, float],
+    grid_factor: int,
 ) -> float:
     """The silhouette mean of one smooth, sized ellipsoid drawing (see the public function).
 
@@ -1107,6 +1116,8 @@ def _smooth_disc_mean(
         roughness_rms: The limb roughness RMS, a fraction of the radius.
         center_offset: How far the drawing's center lies past a pixel corner, in render
             pixels.
+        grid_factor: The factor of the grid the drawing is on. It sets how many detector
+            pixels the radius spans. That decides which roughness heights are drawn.
 
     Returns:
         The mean intensity over the silhouette.
@@ -1117,51 +1128,64 @@ def _smooth_disc_mean(
         (side / 2.0 + center_offset[0], side / 2.0 + center_offset[1]),
         None,
         spec,
-        RenderGrid((side, side)),
+        RenderGrid((math.ceil(side / grid_factor),) * 2, grid_factor),
         roughness_rms,
     )
     area = float(drawing.silhouette.sum())
     return float(drawing.intensity.sum()) / area if area > 0.0 else 0.0
 
 
-def ellipsoid_body_disc_mean(body: LitBody, *, grid: RenderGrid) -> float:
+def ellipsoid_body_disc_mean(
+    body: LitBody,
+    *,
+    grid: RenderGrid,
+    shift_v: float = 0.0,
+    shift_u: float = 0.0,
+    max_working_reach_px: float | None = None,
+) -> float:
     """The mean intensity over a lit ellipsoid body's projected disc, as the render takes it.
 
-    The body is taken as the render draws it on a frame at ``grid``, centered or placed so
-    that its drawing is the frame itself, without its random surface detail, which the mean
-    leaves out.  Its limb roughness is included.
+    The body is taken as :func:`render_single_body` draws it on a frame at ``grid``, placed
+    so that its drawing is the frame itself.  Its random surface detail is left out of the
+    mean and its limb roughness is included.
 
     Parameters:
-        body: The lit body, with its lengths in detector pixels (its geometry, light, and
-            law are read).
+        body: The lit body as the render takes it: its lengths and center on the render
+            grid, its atmosphere resolved, and its roll applied.
         grid: The render grid of the render, whose detector shape is the frame's.
+        shift_v: The v component of the planted offset turned by the roll, in render
+            pixels, added to the body's center as the render adds it.
+        shift_u: The u component of the same shift.
+        max_working_reach_px: The farthest the drawing may reach, in pixels of the grid the
+            body is shaded on (the render grid, or its supersample on the detector grid).
+            None leaves the reach unlimited.
 
     Returns:
         The mean of the unit-albedo intensity over the projected disc, 0 when it is dark.
 
     Raises:
         DiscMeanNotReproducibleError: If the render draws the body on a fine grid of its own
-            (a small body), or on a canvas that depends on where the body lies in the frame.
+            (a small body), on a canvas that depends on where the body lies in the frame,
+            or at a reach beyond ``max_working_reach_px``.
     """
-    render_body = replace(
-        body,
-        semi_a_px=grid.to_render(body.semi_axes_px()[0]),
-        semi_b_px=grid.to_render(body.semi_axes_px()[1]),
-        semi_c_px=grid.to_render(body.semi_axes_px()[2]),
-        anti_aliasing=value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING),
-    )
-    if is_small_body(render_body):
+    if is_small_body(body):
         raise DiscMeanNotReproducibleError('A small body is drawn on a fine grid of its own.')
+    if max_working_reach_px is not None:
+        supersample = supersampling_scale(value_or(body.anti_aliasing, 0.0))
+        if max(body.semi_axes_px()) * (supersample if grid.factor == 1 else 1) > (
+            max_working_reach_px
+        ):
+            raise DiscMeanNotReproducibleError('The body is drawn too large to take its mean.')
     seeds = _SurfaceSeeds(crater_seed=None, relief_seed=0, albedo_seed=0)
     reach_v, reach_u = _ellipsoid_reach(
-        render_body,
+        body,
         atmosphere_spec_from_block(body.atmosphere, grid=grid),
         relief_seed=0,
     )
     canvas = body_canvas(
         grid.shape,
-        center_v=grid.shape[0] / 2.0 if body.center_v is None else grid.to_render(body.center_v),
-        center_u=grid.shape[1] / 2.0 if body.center_u is None else grid.to_render(body.center_u),
+        center_v=(grid.shape[0] / 2.0 if body.center_v is None else body.center_v) + shift_v,
+        center_u=(grid.shape[1] / 2.0 if body.center_u is None else body.center_u) + shift_u,
         reach_v=reach_v,
         reach_u=reach_u,
         grid=grid,
@@ -1171,7 +1195,7 @@ def ellipsoid_body_disc_mean(body: LitBody, *, grid: RenderGrid) -> float:
             'The body is drawn on a canvas that follows its position.'
         )
     return ellipsoid_disc_mean(
-        _ellipsoid_spec(render_body, seeds, roll_deg=0.0),
+        _ellipsoid_spec(body, seeds, roll_deg=0.0),
         grid_factor=grid.factor,
         roughness_rms=body.limb_roughness(),
         center_offset=_fraction_of_pixel(canvas.center),

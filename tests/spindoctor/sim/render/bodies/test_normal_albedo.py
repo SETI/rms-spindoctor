@@ -351,6 +351,45 @@ def test_a_rough_thin_crescent_draws_the_curve_disc_reflectance() -> None:
     assert float(image.sum() / (np.pi * 20.0**2)) == pytest.approx(expected, rel=0.05)
 
 
+def _drawn_on_finer_grid(body: dict[str, Any], *, size: int, factor: int, phase: float) -> float:
+    """The mean I/F of a sphere's disc drawn alone on a grid ``factor`` times finer.
+
+    The body's lengths and center are in detector pixels, in a square frame of ``size``.
+    """
+    clear_ellipsoid_shape_caches()
+    image = np.zeros((size * factor, size * factor))
+    on_grid = {
+        key: value * factor if key.startswith(('center_', 'semi_')) else value
+        for key, value in body.items()
+    }
+    render_single_body(
+        image,
+        lit_body(on_grid, illumination_angle=0.0, phase_angle=phase),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid((size, size), factor=factor),
+    )
+    return float(image.sum() / factor**2 / (np.pi * body['semi_a_px'] ** 2))
+
+
+def test_a_rough_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance() -> None:
+    """A rough 20 px RHEA at 178 degrees on a factor-4 grid takes its roughness heights as drawn."""
+    mean = _drawn_on_finer_grid(
+        disc_body(32.0, 32.0, 20.0, name='RHEA'), size=64, factor=4, phase=178.0
+    )
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(178.0))
+    assert mean == pytest.approx(expected, rel=0.05)
+
+
+def test_a_large_thin_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance() -> None:
+    """A smooth 75 px RHEA at 179 degrees on a factor-4 grid is normalized at its own size."""
+    body = disc_body(200.0, 200.0, 75.0, name='RHEA', limb_roughness_rms=0.0)
+    mean = _drawn_on_finer_grid(body, size=400, factor=4, phase=179.0)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(179.0))
+    assert mean == pytest.approx(expected, rel=0.05)
+
+
 def test_a_thin_crescent_on_an_odd_frame_draws_the_curve_disc_reflectance() -> None:
     """An unsmoothed RHEA crescent in a 65 px frame samples its limb as the mean does."""
     body = disc_body(32.5, 32.5, 20.0, name='RHEA', anti_aliasing=0.0)
