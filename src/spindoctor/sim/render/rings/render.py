@@ -207,7 +207,7 @@ class RingSystemMaps:
             on it, or None unless the system has a planet and features and the Sun
             stands off the ring plane.
         moonlet_coverage: The share of each pixel that the plane's moonlet discs cover, or
-            None where the plane draws no moonlet.  The other planes of the system are
+            None unless the plane draws moonlets.  The other planes of the system are
             hidden behind it.
     """
 

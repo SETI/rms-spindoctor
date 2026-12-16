@@ -570,7 +570,7 @@ def test_the_transmission_of_touching_bands_does_not_depend_on_the_sun() -> None
     """Planes seen alike share a footprint, so their seam is the same under any Sun.
 
     A Sun of 2 degrees is below the floor of the thicker band and 10 degrees is above both.
-    Both leave the view of the bands unchanged, and the transmission is the same.
+    Both keep the view of the bands the same, so the transmission is the same.
     """
     low = _adjacent_thickness_bands(2.0)
     high = _adjacent_thickness_bands(10.0)
@@ -578,10 +578,10 @@ def test_the_transmission_of_touching_bands_does_not_depend_on_the_sun() -> None
 
 
 def test_an_opaque_moonlet_hides_the_light_of_every_plane_under_it() -> None:
-    """Where a dark moonlet covers a pixel, the ring planes under it add no light.
+    """Where a dark moonlet covers a pixel, the light of the ring planes under it is hidden.
 
     The moonlet is drawn with the thicker plane, and the thinner ringlet it sits in is another
-    plane.  Each pixel the moonlet covers fully has zero transmission and zero light.
+    plane.  Each pixel fully covered by the moonlet has zero transmission and zero light.
     """
     moonlet = {'a_px': 34.0, 'lam_deg': 0.0, 'amplitude': 0.0, 'radius_px': 2.0}
     maps = render_ring_mapping(

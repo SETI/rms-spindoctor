@@ -216,7 +216,7 @@ def test_multiple_scattering_stops_growing_in_an_opaque_layer() -> None:
 
 
 def test_the_cell_edges_stay_increasing_when_an_edge_lands_next_to_the_midpoint() -> None:
-    """A layer of optical depth 1 at a Sun elevation of 2.84 degrees has no cell of zero width.
+    """A layer of optical depth 1 lit at 2.84 degrees has only cells of positive width.
 
     The last growing edge falls one step below the midpoint, and its mirror rounds onto the
     midpoint unless the edge is dropped.
