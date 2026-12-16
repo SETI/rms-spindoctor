@@ -80,6 +80,8 @@ _MU_NODES = np.geomspace(0.02, 1.0, 8)
 _MU_LOG_STEP = math.log(_MU_NODES[1] / _MU_NODES[0])
 # A perspective ribbon's rays per pixel along each image axis.
 _SUBSAMPLES = 4
+# The slices that cut a pixel along the line of nodes in an orthographic ribbon.
+_END_SLICES = 8
 # The candidate pixels that the fine pass of a perspective ribbon takes at a time.  Each
 # carries _SUBSAMPLES squared rays.  A batch holds about a million rays.
 _FINE_BATCH = 65536
@@ -250,6 +252,36 @@ def _overlap_integral(
         ramp = np.maximum(t - start, 0.0)
         total += sign * 0.5 * ramp * ramp
     return total
+
+
+def _pixel_slices(node: float) -> list[tuple[float, float, float, float]]:
+    """The slices across the line of nodes that cut a unit pixel square.
+
+    Parameters:
+        node: The line of nodes' angle in the image in radians.
+
+    Returns:
+        For each slice its offset along the line, the middle and half length of the pixel's
+        chord across the line there, and the slice's width along the line.  A line parallel to
+        a pixel side gives equal slices.
+    """
+    cos_n, sin_n = abs(math.cos(node)), abs(math.sin(node))
+    reach = 0.5 * (cos_n + sin_n)
+    width = 2.0 * reach / _END_SLICES
+    pieces: list[tuple[float, float, float, float]] = []
+    for index in range(_END_SLICES):
+        offset = -reach + (index + 0.5) * width
+        # The point at ``offset`` along the line and ``r`` across it lies in the square when
+        # its pixel coordinates (offset cos - r sin, offset sin + r cos) are within one half.
+        low, high = -math.inf, math.inf
+        for coef_r, coef_s in ((-math.sin(node), math.cos(node)), (math.cos(node), math.sin(node))):
+            if abs(coef_r) < _PARALLEL_EPS:
+                continue
+            ends = sorted(((-0.5 - offset * coef_s) / coef_r, (0.5 - offset * coef_s) / coef_r))
+            low, high = max(low, ends[0]), min(high, ends[1])
+        if high > low:
+            pieces.append((offset, 0.5 * (low + high), 0.5 * (high - low), width))
+    return pieces
 
 
 def _span_in_pixel(
@@ -496,14 +528,14 @@ def _perspective_ribbon(
     Returns:
         The ribbon's maps, or None when it covers zero pixels.
     """
-    # A ribbon thinner than the spacing of a pixel's rays can fall between two rows of them.
-    # Its rays are traced through a slab wide enough to reach it from the nearest rows.  The
-    # share of each ray's cell that the physical slab covers sets how much of the ray's
-    # light meets material (see below).
+    # A ribbon can fall between two rows of a pixel's rays.  Its edges fall between rows at
+    # any height.  Its rays are traced through a slab wide enough to reach it from the
+    # nearest rows.  The share of each ray's cell that the physical slab covers sets how much
+    # of the ray's light meets material (see below).  The coverage is continuous in height.
     spacing = 1.0 / _SUBSAMPLES
     # A ray whose slab-center offset is within half the spacing plus half the physical height
-    # can cover part of the ribbon, so a ribbon thinner than the spacing is traced that wide.
-    half_height = 0.5 * (height_px + spacing) if height_px < spacing else 0.5 * height_px
+    # can cover part of the ribbon, so the slab is traced that wide.
+    half_height = 0.5 * (height_px + spacing)
     tau = float(item.layout.tau)
     size_v, size_u = shape
     v_centers = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v
@@ -585,20 +617,17 @@ def _perspective_ribbon(
         slant = path[inside]
         rise = np.abs(direction[2]) / np.sqrt(sum(component**2 for component in direction))
         extent = (path * rise)[inside]
-        if height_px < spacing:
-            # Each ray stands for a cell of the sample spacing in height.  The ribbon, grown
-            # by the ray's own vertical extent, covers the share of that cell it overlaps,
-            # which sums to the physical height whatever the ribbon's offset from the rows.
-            ray_length = np.sqrt(sum(component**2 for component in direction))
-            t_mid = (front + 0.5 * path) / ray_length
-            offset = np.broadcast_to(origin[2] + direction[2] * t_mid, path.shape)[inside]
-            reach = 0.5 * (height_px + extent)
-            overlap = np.minimum(offset + 0.5 * spacing, reach) - np.maximum(
-                offset - 0.5 * spacing, -reach
-            )
-            meets = np.clip(overlap / spacing, 0.0, 1.0)
-        else:
-            meets = np.ones_like(extent)
+        # Each ray stands for a cell of the sample spacing in height.  The ribbon, grown
+        # by the ray's own vertical extent, covers the share of that cell it overlaps,
+        # which sums to the physical height whatever the ribbon's offset from the rows.
+        ray_length = np.sqrt(sum(component**2 for component in direction))
+        t_mid = (front + 0.5 * path) / ray_length
+        offset = np.broadcast_to(origin[2] + direction[2] * t_mid, path.shape)[inside]
+        reach = 0.5 * (height_px + extent)
+        overlap = np.minimum(offset + 0.5 * spacing, reach) - np.maximum(
+            offset - 0.5 * spacing, -reach
+        )
+        meets = np.clip(overlap / spacing, 0.0, 1.0)
         physical = slant * np.minimum(height_px / np.maximum(extent, 1.0e-300), 1.0)
         mu_eff = np.minimum(height_px / physical, 1.0)
         tau_map = tau * np.minimum(physical / height_px, 1.0)
@@ -615,7 +644,7 @@ def _perspective_ribbon(
         # A ray's front-most material lies at its distance from the camera.  The depth
         # toward the observer is the camera's distance from the ring center less that.
         reach = np.where(inside, camera_focal - front, 0.0)
-        toward_observer[hit] = (reach.sum(axis=1) / inside.sum(axis=1))[painted]
+        toward_observer[hit] = reach.sum(axis=1)[painted] / inside.sum(axis=1)[painted]
     if not bool(mask.any()):
         return None
     return RibbonMaps(
@@ -756,7 +785,6 @@ def feature_ribbon(
     center = rows[near]
     along = p[near[1]] * math.cos(node) + q[near[0]] * math.sin(node)
     half_window = 0.5 * height_px
-    half_pixel = 0.5
     # The arm at positive y lies at positive rows when the observer is north of the ring
     # plane and at negative rows when it is south.  Each arm keeps its own chord.
     north = 0 if projection.opening_deg_obs >= 0.0 else 1
@@ -767,7 +795,7 @@ def feature_ribbon(
     y_sign_of_positive_rows = 1.0 if north == 0 else -1.0
 
     def chord_maps(
-        along: NDArrayFloatType, center: NDArrayFloatType
+        along: NDArrayFloatType, center: NDArrayFloatType, half_pixel: float
     ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
         """The window's overlap with the arms, the rows reached, and the front-most depth."""
         arm_low: list[NDArrayFloatType] = []
@@ -834,19 +862,47 @@ def feature_ribbon(
         )
         return area, np.minimum(covered, 1.0), toward
 
-    area, covered, toward = chord_maps(along, center)
-    # A pixel that straddles an ansa has no chord at its center when the ribbon's end lies
-    # within its half width.  Its chord is the mean over positions across the pixel.
-    missed = ~((covered > 0.0) & (area > 0.0))
-    if bool(np.any(missed)):
-        offsets = (np.arange(_SUBSAMPLES) + 0.5) / _SUBSAMPLES - 0.5
-        sums = [chord_maps(along[missed] + offset, center[missed]) for offset in offsets]
-        area[missed] = np.mean([m[0] for m in sums], axis=0)
-        covered[missed] = np.mean([m[1] for m in sums], axis=0)
-        shares = [np.maximum(m[0], 0.0) for m in sums]
-        weight = np.sum(shares, axis=0)
-        weighted = np.sum([share * m[2] for share, m in zip(shares, sums, strict=True)], axis=0)
-        toward[missed] = np.where(weight > 0.0, weighted / np.where(weight > 0.0, weight, 1.0), 0.0)
+    def footprint(
+        along: NDArrayFloatType,
+        center: NDArrayFloatType,
+        pieces: list[tuple[float, float, float, float]],
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+        """The maps over the pixel's square, summed over its slices along the line."""
+        if len(pieces) == 1:
+            return chord_maps(along, center, pieces[0][2])
+        area = np.zeros_like(along)
+        covered = np.zeros_like(along)
+        weight = np.zeros_like(along)
+        weighted = np.zeros_like(along)
+        for offset, mid, half, slice_width in pieces:
+            piece_area, piece_covered, piece_toward = chord_maps(along + offset, center + mid, half)
+            area += slice_width * piece_area
+            covered += slice_width * piece_covered
+            share = slice_width * np.maximum(piece_area, 0.0)
+            weight += share
+            weighted += share * piece_toward
+        toward = np.where(weight > 0.0, weighted / np.where(weight > 0.0, weight, 1.0), 0.0)
+        return area, covered, toward
+
+    # A pixel is a unit square in the image.  When the line of nodes is turned, the square's
+    # extent across the line depends on where along it the chord is taken.  Every pixel is
+    # then cut into slices across the line.  Along a line of nodes parallel to a pixel side,
+    # the square is the same at every position.  Only the pixels at an end of the ribbon are cut.
+    whole = [(0.0, 0.0, 0.5, 1.0)]
+    if abs(math.sin(node) * math.cos(node)) > _PARALLEL_EPS:
+        area, covered, toward = footprint(along, center, _pixel_slices(node))
+    else:
+        area, covered, toward = footprint(along, center, whole)
+        # A pixel straddles an end of the ribbon when the line has a chord at some of the
+        # positions across the pixel but not at all.  Its chord is the mean over them.
+        reached = [(covered > 0.0) & (area > 0.0)]
+        for edge in (-0.5, 0.5):
+            edge_area, edge_covered, _toward = chord_maps(along + edge, center, 0.5)
+            reached.append((edge_covered > 0.0) & (edge_area > 0.0))
+        straddle = np.logical_or.reduce(reached) & ~np.logical_and.reduce(reached)
+        if bool(np.any(straddle)):
+            cut = footprint(along[straddle], center[straddle], _pixel_slices(0.0))
+            area[straddle], covered[straddle], toward[straddle] = cut
     painted = (covered > 0.0) & (area > 0.0)
     if not bool(np.any(painted)):
         return None

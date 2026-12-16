@@ -908,6 +908,74 @@ def test_a_thin_ribbon_between_two_sample_rows_keeps_its_height_in_perspective()
     )
 
 
+@pytest.mark.parametrize('height_px', [0.2499, 0.25, 0.2501])
+def test_a_perspective_ribbon_has_the_same_opacity_across_the_sampling_spacing(
+    height_px: float,
+) -> None:
+    """The opacity summed across a column does not jump where the height reaches the spacing.
+
+    A ribbon 0.2499 px, 0.25 px, and 0.2501 px tall is optically thin.  The opacity summed
+    across a column is its mass in the path and varies by the height's ratio only.
+    """
+    reference = _ribbon_opacity_in_column(0.25)
+    assert _ribbon_opacity_in_column(height_px) == pytest.approx(reference, rel=1e-3)
+
+
+def test_an_eccentric_perspective_ribbon_renders_without_a_floating_point_error() -> None:
+    """Pixels admitted by the coarse bounds and reached by no ray are left out of every mean."""
+    feature = _ringlet(30.0, 4.0, 1.0)
+    feature['orbit']['ae_px'] = 8.0
+    with np.errstate(all='raise'):
+        maps = render_ring_mapping(
+            (96, 96),
+            _system([feature], b_obs=0.0, thickness_km=1.0),
+            opening_deg_sun=30.0,
+            center_v=48.0,
+            center_u=48.0,
+            node_deg=0.0,
+            grid=RenderGrid((96, 96)),
+            projection=RingProjection(0.0, 0.0, distance=1000.0),
+        )
+    assert bool(maps.mask.any())
+
+
+def _opaque_orthographic_ribbon(
+    *, node: float, shift: float = 0.0, center_u: float = 48.0
+) -> NDArrayFloatType:
+    """The opacity of a 0.01 px tall opaque ribbon spanning radii 15 to 25 px."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(20.0, 10.0, 50.0)], b_obs=0.0, node=node, thickness_km=0.01),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.0 + shift,
+        center_u=center_u + shift,
+        node_deg=node,
+        grid=RenderGrid((96, 96)),
+        projection=RingProjection(0.0, node),
+    )
+    opacity: NDArrayFloatType = 1.0 - maps.transmission
+    return opacity
+
+
+@pytest.mark.parametrize('node', [15.0, 30.0, 45.0, 60.0])
+@pytest.mark.parametrize('shift', [0.0, 0.5])
+def test_an_orthographic_ribbon_has_the_same_total_opacity_at_any_roll(
+    node: float, shift: float
+) -> None:
+    """The total opacity of a ribbon in frame is its area, whatever the roll and the pointing."""
+    reference = float(_opaque_orthographic_ribbon(node=0.0).sum())
+    total = float(_opaque_orthographic_ribbon(node=node, shift=shift).sum())
+    assert total == pytest.approx(reference, rel=0.03)
+
+
+def test_an_orthographic_ribbon_covers_a_pixel_at_its_end_by_the_length_inside_it() -> None:
+    """A pixel at the ribbon end is covered by the length of the ribbon inside it."""
+    opacity = _opaque_orthographic_ribbon(node=0.0, center_u=48.625)
+    row = int(np.argmax(opacity.sum(axis=1)))
+    assert float(opacity[row, 78] / opacity[row, 77]) == pytest.approx(0.625, rel=1e-6)
+
+
 def test_a_perspective_ribbon_is_the_same_in_small_batches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
