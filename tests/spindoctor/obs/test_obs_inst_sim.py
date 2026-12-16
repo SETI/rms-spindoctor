@@ -766,6 +766,21 @@ def test_a_scene_without_a_ring_planet_has_no_ring_key() -> None:
     assert obs.oops_ring_key('SATURN') is None
 
 
+def test_a_ring_system_that_auto_draws_orthographically_has_no_ring_key() -> None:
+    """Without a navigable feature the automatic rule draws the rings orthographically."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml', features=[])
+    obs = ObsSim.from_file('sim://ring_auto_ortho', sim_params=scene)
+    assert obs.oops_ring_key('SATURN') is None
+
+
+def test_a_forced_perspective_keeps_the_ring_key_without_a_navigable_feature() -> None:
+    """A scene that asks for perspective registers its ring plane whatever the reach."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml', features=[])
+    scene['camera_projection'] = 'perspective'
+    obs = ObsSim.from_file('sim://ring_forced_persp', sim_params=scene)
+    assert obs.oops_ring_key('SATURN') is not None
+
+
 def test_a_scene_without_a_ring_system_has_no_ring_key() -> None:
     """A scene of bodies alone has no ring key."""
     obs = ObsSim.from_file('sim://bodies', sim_params=_body_scene())
@@ -965,6 +980,7 @@ _REAL_SATURN_ANNULI = {'SATURN': [(74490.0, 91980.0), (91980.0, 117580.0)]}
 def _centered_face_on_scene() -> dict[str, Any]:
     """A centered, face-on SATURN system at 1000 km/px with one ringlet at 150 px."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['camera_projection'] = 'perspective'
     binning = int(scene['detector']['binning'])
     ring_range_km = 1000.0 / resolve_frame_rad_per_px(scene['instrument'], binning)
     scene['ring_system']['range_km'] = ring_range_km
@@ -1060,6 +1076,7 @@ def test_an_off_center_face_on_ring_stays_within_the_edge_tolerance() -> None:
     face on, and the two agree through that tilt.
     """
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['camera_projection'] = 'perspective'
     scene['ring_system']['geometry'].update(
         center_v=-5000.0, center_u=256.0, opening_deg_obs=90.0, node_deg=0.0
     )
