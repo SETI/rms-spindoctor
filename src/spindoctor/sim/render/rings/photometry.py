@@ -312,6 +312,9 @@ def _cell_edges(tau: float, mu0: float) -> NDArrayFloatType:
     while edges[-1] + width < half:
         edges.append(edges[-1] + width)
         width *= _CELL_GROWTH
+    # An edge too close to the midpoint would mirror onto it, which makes a cell of no width.
+    if len(edges) > 1 and half - edges[-1] <= _FIRST_CELL_MIN_SPACING * float(np.spacing(tau)):
+        edges.pop()
     edges.append(half)
     left = np.array(edges)
     return np.concatenate([left, tau - left[-2::-1]])

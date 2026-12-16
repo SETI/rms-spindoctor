@@ -215,6 +215,16 @@ def test_multiple_scattering_stops_growing_in_an_opaque_layer() -> None:
     assert result[0] == pytest.approx(thick[0], rel=1e-3)
 
 
+def test_the_cell_edges_stay_increasing_when_an_edge_lands_next_to_the_midpoint() -> None:
+    """A layer of optical depth 1 at a Sun elevation of 2.84 degrees has no cell of zero width.
+
+    The last growing edge falls one step below the midpoint, and its mirror rounds onto the
+    midpoint unless the edge is dropped.
+    """
+    edges = _cell_edges(1.0, math.sin(math.radians(2.8405626770246477)))
+    assert float(np.min(np.diff(edges))) > 0.0
+
+
 @pytest.mark.parametrize('lit', [True, False], ids=['lit', 'unlit'])
 def test_multiple_scattering_stays_finite_when_the_sun_grazes_the_layer(lit: bool) -> None:
     """A Sun at a cosine of 1e-15 gives cells of distinct edges and a finite result."""
