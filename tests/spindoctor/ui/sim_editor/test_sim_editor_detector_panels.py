@@ -30,6 +30,7 @@ from spindoctor.ui.sim_editor.detector import (
     noise_unused_keys,
 )
 from spindoctor.ui.sim_editor.field_row import refusal_reasons
+from spindoctor.ui.sim_editor.global_fields import sun_effective_values
 
 
 def _table_paths(block: type, prefix: str = '') -> list[str]:
@@ -791,3 +792,63 @@ def test_clearing_the_field_of_view_removes_the_plate_scale(model: Any) -> None:
     row.set_check.setChecked(True)
     row.set_check.setChecked(False)
     assert model.sim_params['detector'] == {'binning': 2, 'bias_dn': 5.0}
+
+
+def test_checking_the_sun_distance_row_takes_the_resolved_distance(model: Any) -> None:
+    """On a NAC scene the Sun distance row takes the camera's body distance, not a minimum."""
+    model.apply_scene(_COISS_NAC)
+    expected = sun_effective_values(model.sim_params)['distance_au']
+    model._sun_panel.controls.rows['distance_au'].set_check.setChecked(True)
+    assert model.sim_params['sun']['distance_au'] == pytest.approx(expected)
+
+
+def test_checking_the_sun_distance_body_row_takes_the_cameras_body(model: Any) -> None:
+    """The Sun distance body row takes the camera's default body, not an empty string."""
+    model.apply_scene(_COISS_NAC)
+    model._sun_panel.controls.rows['distance_body'].set_check.setChecked(True)
+    assert (
+        model.sim_params['sun']['distance_body']
+        == sun_effective_values(model.sim_params)['distance_body']
+    )
+
+
+def test_the_sun_distance_rows_are_grayed_out_on_a_camera_without_a_sun_scaled_surface(
+    model: Any,
+) -> None:
+    """A scene that the validator refuses a Sun distance for grays out both rows."""
+    model.apply_scene({**_COISS_NAC, 'instrument': 'gossi'})
+    model._sun_panel.show_effective(model.sim_params)
+    rows = model._sun_panel.controls.all_rows()
+    assert (rows['distance_au'].unavailable is None, rows['distance_body'].unavailable is None) == (
+        False,
+        False,
+    )
+
+
+def test_a_stated_sun_distance_grays_out_the_body_row(model: Any) -> None:
+    """A scene that states distance_au leaves distance_body unavailable, and the reverse."""
+    model.apply_scene({**_COISS_NAC, 'sun': {'distance_au': 9.0}})
+    model._sun_panel.show_effective(model.sim_params)
+    rows = model._sun_panel.controls.all_rows()
+    assert (rows['distance_au'].unavailable is None, rows['distance_body'].unavailable is None) == (
+        True,
+        False,
+    )
+
+
+def test_a_set_filter_keeps_the_sun_scale_explanation_of_the_exposure(model: Any) -> None:
+    """On a camera whose surface scale follows the Sun distance, the exposure row's reason
+    says so, and does not offer to clear the filter, which would leave the row disabled."""
+    model.apply_scene({**_COISS_NAC, 'detector': {'filter': 'CL1+CL2'}})
+    model._detector_panel.show_effective(model.sim_params)
+    row = model._detector_panel.controls.rows['exposure_ref_sec']
+    tooltip = row.label.toolTip()
+    assert 'Sun distance' in tooltip
+    assert 'Clear the filter' not in tooltip
+
+
+def test_checking_the_time_row_writes_zero_tdb_seconds(model: Any) -> None:
+    """An unset time reads 0 TDB seconds for a ring edge, and the row takes that value."""
+    model.apply_scene(_COISS_NAC)
+    model._general_panel.controls.rows['time'].set_check.setChecked(True)
+    assert model.sim_params['time'] == 0.0
