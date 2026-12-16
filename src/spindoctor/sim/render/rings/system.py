@@ -148,11 +148,9 @@ def render_ring_system(
     # has several share each gap's depth (see plane_depth_shares).
     gaps = tuple(i for i, f in enumerate(all_features) if f.kind == 'gap' and i not in ribbons)
     merge = _PlaneMerge()
+    view_sine = abs(math.sin(math.radians(projection.opening_deg_obs)))
     groups = plane_groups(
-        inclinations,
-        has_moonlets=bool(all_moonlets),
-        view_sine=abs(math.sin(math.radians(projection.opening_deg_obs))),
-        sun_sine=sun.mu0,
+        inclinations, has_moonlets=bool(all_moonlets), view_sine=view_sine, sun_sine=sun.mu0
     )
     shares = _gap_depth_shares(
         groups,
@@ -165,32 +163,61 @@ def render_ring_system(
         epoch=epoch,
         time=time,
     )
-    for group, share in zip(groups, shares, strict=True):
-        own = tuple(i for i in group.feature_indices if i not in ribbons)
+    # Planes drawn at the view's own elevation differ only in how the Sun lights them.  Their
+    # transmissions are composed on one footprint (below) and not multiplied plane by plane.
+    seen_alike = [g for g in groups if g.inclination <= view_sine]
+    shared = len(seen_alike) > 1
+
+    def draw_plane(
+        indices_in: tuple[int, ...],
+        *,
+        inclination: float,
+        draws_moonlets: bool,
+        share: Callable[..., NDArrayFloatType] | None,
+    ) -> RingSystemMaps:
+        """Render the plane of the given features, with the gaps of the others."""
+        own = tuple(i for i in indices_in if i not in ribbons)
         indices = own + tuple(i for i in gaps if i not in own)
-        merge.add(
-            render_plane(
-                shape,
-                ring_system,
-                features=[all_features[i] for i in indices],
-                feature_indices=indices,
-                moonlets=all_moonlets,
-                draws_moonlets=group.draws_moonlets,
-                inclination=group.inclination,
-                center_v=center_v,
-                center_u=center_u,
-                projection=projection,
-                sun=sun,
-                phase_angle_deg=phase_angle_deg,
-                planet=planet,
-                km_per_pixel=km_per_pixel,
-                time=time,
-                epoch=epoch,
-                grid=grid,
-                spokes_seed=spokes_seed,
-                depth_share=share,
-            )
+        return render_plane(
+            shape,
+            ring_system,
+            features=[all_features[i] for i in indices],
+            feature_indices=indices,
+            moonlets=all_moonlets,
+            draws_moonlets=draws_moonlets,
+            inclination=inclination,
+            center_v=center_v,
+            center_u=center_u,
+            projection=projection,
+            sun=sun,
+            phase_angle_deg=phase_angle_deg,
+            planet=planet,
+            km_per_pixel=km_per_pixel,
+            time=time,
+            epoch=epoch,
+            grid=grid,
+            spokes_seed=spokes_seed,
+            depth_share=share,
         )
+
+    for group, share in zip(groups, shares, strict=True):
+        merge.add(
+            draw_plane(
+                group.feature_indices,
+                inclination=group.inclination,
+                draws_moonlets=group.draws_moonlets,
+                share=share,
+            ),
+            multiply=not (shared and group in seen_alike),
+        )
+    if shared:
+        combined = draw_plane(
+            tuple(i for g in seen_alike for i in g.feature_indices),
+            inclination=max(g.inclination for g in seen_alike),
+            draws_moonlets=any(g.draws_moonlets for g in seen_alike),
+            share=None,
+        )
+        merge.multiply_transmission(combined.transmission)
     for index, height_km in ribbons.items():
         ribbon = feature_ribbon(
             all_features[index],
@@ -301,11 +328,24 @@ class _PlaneMerge:
         self._depth_km: NDArrayFloatType | None = None
         self._winner: NDArrayFloatType | None = None
 
-    def add(self, plane: RingSystemMaps) -> None:
+    def multiply_transmission(self, transmission: NDArrayFloatType) -> None:
+        """Multiply the composite's transmission by a map composed outside the planes.
+
+        Parameters:
+            transmission: The transmission of planes drawn together, whose own maps were
+                added with ``multiply=False``.
+        """
+        assert self._transmission is not None
+        self._transmission = self._transmission * transmission
+
+    def add(self, plane: RingSystemMaps, *, multiply: bool = True) -> None:
         """Fold one plane's maps into the composite.
 
         Parameters:
             plane: The maps of one plane.
+            multiply: Whether the plane's transmission multiplies into the composite.  A
+                plane drawn together with others of the same view leaves it to
+                :meth:`multiply_transmission`.
         """
         if self._transmission is None:
             self._transmission = np.ones_like(plane.transmission)
@@ -315,7 +355,8 @@ class _PlaneMerge:
         assert self._intensity is not None
         assert self._opacity_sum is not None
         assert self._mask is not None
-        self._transmission = self._transmission * plane.transmission
+        if multiply:
+            self._transmission = self._transmission * plane.transmission
         self._intensity = self._intensity + plane.intensity
         self._opacity_sum += 1.0 - plane.transmission
         self._mask = self._mask | plane.mask

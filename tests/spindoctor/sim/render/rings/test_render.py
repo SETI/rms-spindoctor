@@ -545,6 +545,38 @@ def _propeller_scene(*, propeller: dict[str, float] | None) -> RingSystemMaps:
     )
 
 
+def _adjacent_thickness_bands(sun_deg: float) -> RingSystemMaps:
+    """Two touching tau 1 bands of thickness 8 and 2 km, seen at 60 degrees, in a given Sun."""
+    return render_ring_mapping(
+        (96, 96),
+        _system(
+            [
+                _ringlet(25.0, 10.0, 1.0, thickness_km=8.0),
+                _ringlet(34.0, 8.0, 1.0, thickness_km=2.0),
+            ],
+            b_obs=60.0,
+            range_km=1.0e6,
+        ),
+        km_per_pixel=1.0,
+        opening_deg_sun=sun_deg,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+
+
+def test_the_transmission_of_touching_bands_does_not_depend_on_the_sun() -> None:
+    """Planes seen alike share a footprint, so their seam is the same under any Sun.
+
+    A Sun of 2 degrees is below the floor of the thicker band and 10 degrees is above both.
+    Both leave the view of the bands unchanged, and the transmission is the same.
+    """
+    low = _adjacent_thickness_bands(2.0)
+    high = _adjacent_thickness_bands(10.0)
+    np.testing.assert_allclose(low.transmission, high.transmission, rtol=1e-9, atol=1e-12)
+
+
 def test_a_propeller_changes_the_optical_depth_of_a_thinner_plane() -> None:
     """A moonlet orbiting in a thin ringlet stirs it though a thicker plane draws the moonlet."""
     groups = plane_groups(
@@ -562,7 +594,10 @@ def test_a_propeller_changes_the_optical_depth_of_a_thinner_plane() -> None:
 def test_each_plane_is_released_before_the_next_is_rendered(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The planes of a system are merged as they are drawn, not held until all are drawn."""
+    """The planes of a system are merged as they are drawn, not held until all are drawn.
+
+    The two planes seen alike are followed by the combined draw of their shared footprint.
+    """
     real = render_module.render_plane
     refs: list[weakref.ref[RingSystemMaps]] = []
     held_at_call: list[int] = []
@@ -577,8 +612,8 @@ def test_each_plane_is_released_before_the_next_is_rendered(
 
     monkeypatch.setattr(system_module, 'render_plane', spy)
     _propeller_scene(propeller=None)
-    assert len(held_at_call) == 2
-    assert held_at_call[1] == 0
+    assert len(held_at_call) == 3
+    assert held_at_call[1:] == [0, 0]
 
 
 def _edge_on_propeller_ringlet(*, propeller: dict[str, float] | None) -> RingSystemMaps:
