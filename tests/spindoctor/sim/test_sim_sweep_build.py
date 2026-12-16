@@ -66,12 +66,12 @@ def test_sweep_on_an_unknown_noise_key_is_refused(tmp_path: Path) -> None:
 
 def test_sweep_stepping_a_body_value_out_of_range_is_refused(tmp_path: Path) -> None:
     """A step outside a body key's range fails at build, not only artifact and noise keys."""
-    text = (_SWEEPS_ROOT / 'atmosphere_haze.yaml').read_text()
-    path = tmp_path / 'atmosphere_haze.yaml'
-    path.write_text(text.replace('values: [0.0,', 'values: [-1.0,'))
+    text = (_SWEEPS_ROOT / 'photometric_minnaert_mismatch.yaml').read_text()
+    path = tmp_path / 'photometric_minnaert_mismatch.yaml'
+    path.write_text(text.replace('values: [1.0,', 'values: [-1.0,'))
     with pytest.raises(
         SimSceneValidationError,
-        match=r'\(value -1\.0\).*atmosphere\.tau_ref: expected a non-negative number',
+        match=r'\(value -1\.0\).*minnaert_k: expected a positive number',
     ):
         build_sweep_params(load_sweep(path))
 
