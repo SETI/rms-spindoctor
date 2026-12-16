@@ -4349,8 +4349,11 @@ An orbit's ``inclination_modes`` are drawn on the image side only (see
 the same scalloped,
 wave-perturbed boundaries the renderer draws. The production ring model, which navigates a
 scene that registers a ring plane in oops, predicts the boundaries without the edge wave.
-The catalog scenes ``mmode_ringlet`` and ``edge_wave_gap`` pin that the planted pointing
-offset is recovered through m-modes and edge waves under inclined projection.
+The catalog scene ``mmode_ringlet`` pins that the planted pointing offset is recovered
+through m-modes under inclined projection. The scene ``edge_wave_gap`` pins two results
+under an edge wave: the fused answer lands 0.950 px from the planted offset, while the
+ring-edge technique alone is 50.479 to 50.485 px off and is not flagged spurious. The scene
+therefore does not show the edge fit recovering the edge wave.
 
 Planted orbit error and the navigable subset
 --------------------------------------------
@@ -4611,7 +4614,8 @@ light from behind them, and the line stays bright when the observer is in the pl
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
 the lit face of the rings. Over 24 draws it is a success at medium tier every time, and
 the fused answer lands 0.427 to 0.453 px off. The navigator's production ring model
-leaves out the ring edges inside the shadow.
+removes the shadowed pixels from its rendered image and mask. The ring edges it samples for
+the edge fit are trimmed only where the planet hides them. Edges inside the shadow stay in that fit.
 
 .. _sim-dense-rings:
 
@@ -6800,8 +6804,9 @@ Which model navigates a simulated frame follows from what the scene states:
   marked ``navigable: false`` is not), that states its ``range_km``, and whose opening
   angle is not zero, holds a ring plane in oops. Its
   navigable features are published as the ring catalog of the planet, in km, and
-  ``NavModelRings`` navigates them: it hides the ring edges behind the planet and in its
-  shadow, scores each feature by its visible arc, and runs the four-pass filter. A ring
+  ``NavModelRings`` navigates them: it hides the ring edges behind the planet, removes the
+  pixels in the planet's shadow from the rendered image, scores each feature by its visible
+  arc, and runs the four-pass filter. A ring
   system that lacks a ring plane, because it leaves out its planet or its range or has an edge-on
   opening angle, or whose planet has no ring catalog in the configuration, is navigated by
   ``NavModelRingsSimulated``. Both models never claim one ring
