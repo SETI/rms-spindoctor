@@ -38,6 +38,7 @@ __all__ = [
     'perspective_outline_px',
     'perspective_reach_of_ellipsoid_px',
     'perspective_reach_px',
+    'sight_turn',
     'uses_perspective',
     'view_axes',
     'view_axis_depth',
@@ -284,14 +285,41 @@ def uses_perspective(
     return PERSPECTIVE_SAFETY_FACTOR * bound >= perspective_cutoff_px(supersampling)
 
 
+def sight_turn(axis_du: float, axis_dv: float, focal: float) -> NDArrayFloatType:
+    """The shortest turn that carries the optical axis onto the line of sight to a body.
+
+    The camera frame is ``(u, v, k)``, with ``k`` along the optical axis.  The line of
+    sight to a body whose center is ``axis_du`` and ``axis_dv`` pixels off the axis is
+    ``(axis_du, axis_dv, focal)``.  The same turn carries the body's on-axis frame onto its
+    off-axis one, and the Sun's direction into the body's observer frame (see
+    :func:`~spindoctor.sim.shared.lighting.body_light`), so the surface and its light
+    stay in one frame.
+
+    Parameters:
+        axis_du: The body center's offset from the optical axis along u, in pixels.
+        axis_dv: The body center's offset along v, in pixels.
+        focal: The focal length, in pixels.
+
+    Returns:
+        The 3 x 3 rotation matrix, the identity for a body on the optical axis.
+    """
+    norm = math.sqrt(axis_du**2 + axis_dv**2 + focal**2)
+    sight = np.array([axis_du / norm, axis_dv / norm, focal / norm])
+    # The cross product of the optical axis and the line of sight, as a matrix.
+    cross = np.array([[0.0, 0.0, sight[0]], [0.0, 0.0, sight[1]], [-sight[0], -sight[1], 0.0]])
+    turn: NDArrayFloatType = np.eye(3) + cross + cross @ cross / (1.0 + sight[2])
+    return turn
+
+
 def view_axes(
     view: BodyView, cos_rz: float, sin_rz: float
 ) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
     """The body's rotated frame in camera coordinates ``(u, v, k)``.
 
     The first and second axes are the in-plane rotation's image axes carried onto the
-    plane perpendicular to the line of sight to the body's center.  The third points from
-    the body to the camera.  The three are right-handed, as they are on the optical axis.
+    plane perpendicular to the line of sight to the body's center by :func:`sight_turn`.
+    The third points from the body to the camera.  The three are right-handed, as they
+    are on the optical axis.
 
     Parameters:
         view: The camera.
@@ -301,19 +329,15 @@ def view_axes(
     Returns:
         The first, second, and third axes.
     """
-    norm = math.sqrt(view.axis_du**2 + view.axis_dv**2 + view.focal**2)
-    c = (view.axis_du / norm, view.axis_dv / norm, view.focal / norm)
-    g = (-sin_rz, cos_rz, 0.0)
-    along = g[0] * c[0] + g[1] * c[1] + g[2] * c[2]
-    e1 = (g[0] - along * c[0], g[1] - along * c[1], g[2] - along * c[2])
-    length = math.sqrt(e1[0] ** 2 + e1[1] ** 2 + e1[2] ** 2)
-    e1 = (e1[0] / length, e1[1] / length, e1[2] / length)
-    e2 = (
-        e1[1] * c[2] - e1[2] * c[1],
-        e1[2] * c[0] - e1[0] * c[2],
-        e1[0] * c[1] - e1[1] * c[0],
+    turn = sight_turn(view.axis_du, view.axis_dv, view.focal)
+    first = turn @ np.array([-sin_rz, cos_rz, 0.0])
+    second = turn @ np.array([cos_rz, sin_rz, 0.0])
+    third = -turn[:, 2]
+    return (
+        (float(first[0]), float(first[1]), float(first[2])),
+        (float(second[0]), float(second[1]), float(second[2])),
+        (float(third[0]), float(third[1]), float(third[2])),
     )
-    return e1, e2, (-c[0], -c[1], -c[2])
 
 
 def view_sight(
@@ -324,7 +348,7 @@ def view_sight(
     geometry: EllipsoidGeometry,
     cos_rz: float,
     sin_rz: float,
-) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """Where each pixel's line of sight meets the ellipsoid, as orthographic coordinates.
 
     Each pixel's line leaves the camera.  The camera stands ``view.focal`` pixels from the
@@ -353,21 +377,27 @@ def view_sight(
         sin_rz: Sine of the in-plane rotation.
 
     Returns:
-        ``(v_rot, u_rot, ellipse_dist_sq)`` on the grid the axes span, in the form
-        that :func:`project_ellipsoid` returns them.
+        ``(v_rot, u_rot, ellipse_dist_sq, limb_dist_sq)`` on the grid the axes span.  The
+        first three are in the form that :func:`project_ellipsoid` returns them.  The
+        squared distance of a line that hits the body is that of the surface point it
+        meets, which gives the surface's shading and stays under 1 at the perspective
+        limb.  The limb distance is the squared normalized distance of the line's closest
+        approach to the center, hit or miss, which rises through 1 at the limb without a
+        jump, so a relief that lifts or drops the limb reads it.
     """
     shape = (v_axis.shape[0], u_axis.shape[0])
     v_eff = np.empty(shape)
     u_eff = np.empty(shape)
     dist_sq = np.empty(shape)
+    limb_sq = np.empty(shape)
     du_row = (view.axis_du + u_axis)[np.newaxis, :]
     for start in range(0, shape[0], _STRIP_ROWS):
         rows = slice(start, start + _STRIP_ROWS)
         dv_col = (view.axis_dv + v_axis[rows])[:, np.newaxis]
-        v_eff[rows], u_eff[rows], dist_sq[rows] = _sight_block(
+        v_eff[rows], u_eff[rows], dist_sq[rows], limb_sq[rows] = _sight_block(
             dv_col, du_row, view=view, geometry=geometry, cos_rz=cos_rz, sin_rz=sin_rz
         )
-    return v_eff, u_eff, dist_sq
+    return v_eff, u_eff, dist_sq, limb_sq
 
 
 def view_sight_points(
@@ -404,7 +434,7 @@ def view_sight_points(
         ``(v_rot, u_rot, ellipse_dist_sq)``, each of the shape of ``v_px``, in the form
         that :func:`view_sight` returns them.
     """
-    return _sight_block(
+    v_rot, u_rot, ellipse_dist_sq, _limb_dist_sq = _sight_block(
         view.axis_dv + v_px,
         view.axis_du + u_px,
         view=view,
@@ -413,6 +443,7 @@ def view_sight_points(
         sin_rz=sin_rz,
         camera_scale=1.0 / np.asarray(scale, dtype=np.float64),
     )
+    return v_rot, u_rot, ellipse_dist_sq
 
 
 # The squared normalized distance given to a pixel whose line of sight points away from the body.
@@ -428,7 +459,7 @@ def _sight_block(
     cos_rz: float,
     sin_rz: float,
     camera_scale: float | NDArrayFloatType = 1.0,
-) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """The sight of a block of pixels, whose offsets from the optical axis broadcast.
 
     Parameters:
@@ -442,7 +473,8 @@ def _sight_block(
             which leaves the lines of sight alone.
 
     Returns:
-        ``(v_rot, u_rot, ellipse_dist_sq)`` of the block, as :func:`view_sight` returns.
+        ``(v_rot, u_rot, ellipse_dist_sq, limb_dist_sq)`` of the block, as :func:`view_sight`
+        returns them.
     """
     e1, e2, toward = view_axes(view, cos_rz, sin_rz)
     semi = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
@@ -489,10 +521,12 @@ def _sight_block(
     hit = (miss_sq <= 1.0) & ~behind
     # A miss moves out along the outline to its closest approach's normalized distance.
     out = np.where(hit, 1.0, np.sqrt(miss_sq / np.maximum(outline_sq, np.finfo(np.float64).tiny)))
+    limb_sq = np.where(behind, _BEHIND_CAMERA_MISS_SQ, miss_sq)
     return (
         first * out,
         second * out,
-        np.where(hit, outline_sq, np.where(behind, _BEHIND_CAMERA_MISS_SQ, miss_sq)),
+        np.where(hit, outline_sq, limb_sq),
+        limb_sq,
     )
 
 

@@ -28,6 +28,7 @@ from spindoctor.sim.render.bodies.photometry import incidence_cosines
 from spindoctor.sim.render.bodies.relief import ReliefField, cast_shadows, synthesize_relief_field
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import EllipsoidProjection, project_ellipsoid
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -776,3 +777,26 @@ def test_two_identical_bodies_get_independent_terrains() -> None:
     first = img[0:60, 0:60] > 0.0
     second = img[58:118, 58:118] > 0.0
     assert not np.array_equal(first, second)
+
+
+def test_relief_lowers_the_perspective_limb_as_well_as_it_raises_it() -> None:
+    """A sphere of half the focal length loses pixels where its relief drops the limb.
+
+    The smooth perspective limb is where the line of sight's closest approach is 1, and the
+    relief reads that distance.  A surface distance that stops at 0.75 there leaves no
+    pixel in the band below the limb, so the relief could only add pixels.
+    """
+    size = 200
+    grid = project_ellipsoid(
+        (size, size),
+        (size / 2.0, size / 2.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(focal=80.0),
+    )
+    field = synthesize_relief_field(0.05, _CORR_DEG, 42)
+    smooth = silhouette_mask(grid, None)
+    rough = silhouette_mask(grid, field)
+    assert int(np.count_nonzero(smooth & ~rough)) > 20
+    assert int(np.count_nonzero(rough & ~smooth)) > 20

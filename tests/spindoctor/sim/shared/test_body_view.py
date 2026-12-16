@@ -11,6 +11,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from scipy.spatial.transform import Rotation
 
 from spindoctor.sim.shared.body_view import (
     PERSPECTIVE_SAFETY_FACTOR,
@@ -150,10 +151,11 @@ def _tilted_ray_cast(
     focal = view.focal
     sight = np.array([view.axis_du, view.axis_dv, focal])
     sight /= np.linalg.norm(sight)
-    # The in-plane rotation's image axis, carried onto the plane perpendicular to the sight.
-    guide = np.array([-math.sin(rotation_z), math.cos(rotation_z), 0.0])
-    first = guide - (guide @ sight) * sight
-    first /= np.linalg.norm(first)
+    # The in-plane rotation's image axes, carried by the shortest turn from the optical axis
+    # onto the line of sight.
+    axis = np.cross([0.0, 0.0, 1.0], sight)
+    turn = Rotation.from_rotvec(axis / np.linalg.norm(axis) * math.acos(sight[2])).as_matrix()
+    first = turn @ np.array([-math.sin(rotation_z), math.cos(rotation_z), 0.0])
     second = np.cross(first, sight)
     third = -sight
     pole = math.cos(latitude) * first + math.sin(latitude) * third
@@ -200,6 +202,26 @@ def test_a_tilted_rotated_oblate_spheroid_off_axis_has_the_exact_perspective_sur
     unit = np.stack(projection.surface_unit_coords(), axis=-1)
     assert int(np.sum(inside != hit)) == 0
     assert float(np.max(np.abs(unit - cast_point)[hit])) < 1e-6
+
+
+def test_the_limb_distance_rises_through_one_at_the_perspective_limb() -> None:
+    """A sphere of half the focal length has a surface distance of 0.75 where it ends.
+
+    The surface point on the limb lies at 0.75 of the squared radius, so the squared
+    distance of the surface stops short of 1 where the silhouette ends.  The limb distance
+    is that of the line's closest approach, which is 1 there.
+    """
+    projection = _sphere(40.0, BodyView(focal=80.0))
+    inside = projection.ellipse_dist_sq < 1.0
+    assert float(np.max(projection.ellipse_dist_sq[inside])) == pytest.approx(0.75, abs=0.02)
+    assert float(np.max(projection.limb_distance_sq[inside])) == pytest.approx(1.0, abs=0.02)
+    assert bool(np.all(projection.limb_distance_sq[~inside] >= 1.0))
+
+
+def test_a_view_less_projection_takes_its_limb_distance_from_its_ellipse_distance() -> None:
+    """The orthographic view has one distance, so the limb reads it."""
+    projection = _sphere(40.0, None)
+    assert projection.limb_distance_sq is projection.ellipse_dist_sq
 
 
 def test_a_very_distant_camera_draws_the_orthographic_surface() -> None:

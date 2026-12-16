@@ -92,6 +92,10 @@ class EllipsoidProjection:
         ellipse_dist_sq: The squared normalized ellipse distance of each pixel,
             ``(v_rot / semi_a_outline)**2 + (u_rot / semi_b)**2``, which is 1 on the
             limb.
+        limb_dist_sq: The squared normalized distance that places the limb, or None for
+            the orthographic view, where it is ``ellipse_dist_sq``.  In perspective it is
+            the squared distance of each line of sight's closest approach to the center,
+            which is 1 on the limb and varies without a jump across it.
         view: The pinhole camera that sees the body, in this grid's pixels, or None for
             the orthographic view.
     """
@@ -111,7 +115,13 @@ class EllipsoidProjection:
     v_rot: NDArrayFloatType
     u_rot: NDArrayFloatType
     ellipse_dist_sq: NDArrayFloatType
+    limb_dist_sq: NDArrayFloatType | None = None
     view: BodyView | None = None
+
+    @property
+    def limb_distance_sq(self) -> NDArrayFloatType:
+        """The squared normalized distance that places the limb and its relief band."""
+        return self.ellipse_dist_sq if self.limb_dist_sq is None else self.limb_dist_sq
 
     def crop(self, rows: slice, cols: slice) -> 'EllipsoidProjection':
         """The part of the projection inside a box on its grid.
@@ -136,6 +146,7 @@ class EllipsoidProjection:
             v_rot=self.v_rot[rows, cols],
             u_rot=self.u_rot[rows, cols],
             ellipse_dist_sq=self.ellipse_dist_sq[rows, cols],
+            limb_dist_sq=None if self.limb_dist_sq is None else self.limb_dist_sq[rows, cols],
         )
 
     def surface_unit_coords(
@@ -614,7 +625,7 @@ def project_ellipsoid(
     cos_lat = float(np.cos(sub_observer_lat))
     sin_lat = float(np.sin(sub_observer_lat))
     if view is not None:
-        v_rot, u_rot, ellipse_dist_sq = view_sight(
+        v_rot, u_rot, ellipse_dist_sq, limb_dist_sq = view_sight(
             v_axis,
             u_axis,
             view=view.scaled(aa_scale),
@@ -623,6 +634,7 @@ def project_ellipsoid(
             sin_rz=sin_rz,
         )
     else:
+        limb_dist_sq = None
         v_rot = (v_axis * cos_rz)[:, np.newaxis] - (u_axis * sin_rz)[np.newaxis, :]
         u_rot = (v_axis * sin_rz)[:, np.newaxis] + (u_axis * cos_rz)[np.newaxis, :]
         ellipse_dist_sq = _outline_distance_sq(v_rot, u_rot, semi_a_outline, semi_b)
@@ -643,6 +655,7 @@ def project_ellipsoid(
         v_rot=v_rot,
         u_rot=u_rot,
         ellipse_dist_sq=ellipse_dist_sq,
+        limb_dist_sq=limb_dist_sq,
         view=None if view is None else view.scaled(aa_scale),
     )
 

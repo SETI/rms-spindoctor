@@ -489,3 +489,30 @@ def test_an_ellipsoid_reach_includes_its_depth_axis_in_perspective() -> None:
     )
     reach_v, reach_u = body_render._ellipsoid_reach(body, None, relief_seed=0)
     assert min(reach_v, reach_u) >= 229.416
+
+
+def test_an_off_axis_spheres_shading_does_not_depend_on_its_in_plane_rotation() -> None:
+    """A smooth sphere 80 px off the axis at focal length 200 looks the same at any rotation_z.
+
+    The sphere's surface and its light are carried into the observer frame by one turn, so
+    turning a featureless sphere about its line of sight leaves its terminator in place.
+    """
+    images = []
+    for rotation_z in (0.0, 90.0):
+        image = np.zeros((272, 272))
+        body = replace(
+            lit_body(disc_body(192.0, 192.0, 40.0, rotation_z=rotation_z), phase_angle=90.0),
+            view=BodyView(200.0, 80.0, 80.0),
+        )
+        body_render.render_single_body(
+            image,
+            body,
+            0.0,
+            shift_u=0.0,
+            body_streams_seed=1,
+            grid=RenderGrid(image.shape),
+            psf_sigma=0.0,
+        )
+        images.append(image)
+    assert float(np.max(images[0])) > 0.5
+    assert float(np.max(np.abs(images[0] - images[1]))) < 1e-9

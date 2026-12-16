@@ -550,9 +550,10 @@ def limb_band(grid: EllipsoidProjection, field: ReliefField, *, width_px: float)
     margin = width_px / max(min(grid.semi_a_outline, grid.semi_b), 1e-9)
     low = max(0.0, 1.0 - delta_cap - margin)
     high = 1.0 + delta_cap + margin
-    band = grid.ellipse_dist_sq < high * high
+    limb_dist_sq = grid.limb_distance_sq
+    band = limb_dist_sq < high * high
     if low > 0.0:
-        band &= grid.ellipse_dist_sq > low * low
+        band &= limb_dist_sq > low * low
     return band
 
 
@@ -660,14 +661,15 @@ def silhouette_mask(grid: EllipsoidProjection, field: ReliefField | None) -> NDA
     Returns:
         The pixels inside the body.
     """
-    mask = grid.ellipse_dist_sq < 1.0
+    limb_dist_sq = grid.limb_distance_sq
+    mask = limb_dist_sq < 1.0
     if field is not None:
         delta_cap = max(abs(field.h_min), abs(field.h_max)) * 1.001 + 1e-12
         low = max(0.0, 1.0 - delta_cap)
         high = 1.0 + delta_cap
-        band = (grid.ellipse_dist_sq > low * low) & (grid.ellipse_dist_sq < high * high)
+        band = (limb_dist_sq > low * low) & (limb_dist_sq < high * high)
         if band.any():
-            e_band = np.sqrt(grid.ellipse_dist_sq[band])
+            e_band = np.sqrt(limb_dist_sq[band])
             # Body-attached azimuth: the rotated-frame elliptical parametric
             # angle (identical to the image azimuth for a circular disc).
             phi = np.arctan2(grid.u_rot[band] / grid.semi_b, grid.v_rot[band] / grid.semi_a_outline)

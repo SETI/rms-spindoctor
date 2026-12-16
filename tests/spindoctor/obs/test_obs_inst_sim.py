@@ -894,8 +894,8 @@ def test_an_off_axis_perspective_planet_and_ring_share_a_center_and_a_pole() -> 
     assert np.allclose(planet_pole, ring_pole, atol=1.0e-9)
 
 
-def test_a_body_that_is_not_the_ring_planet_sits_at_its_range_along_its_unnormalized_ray() -> None:
-    """A second body's oops position is its range as depth along the pixel's unnormalized ray."""
+def test_a_body_that_is_not_the_ring_planet_sits_at_its_range_along_its_line_of_sight() -> None:
+    """A second body's oops position is its range along the line of sight through its pixel."""
     scene = _ring_scene('dense_rings/huygens_gap_catalog.yaml', planet='SATURN')
     planet = {
         'name': 'SATURN',
@@ -911,7 +911,7 @@ def test_a_body_that_is_not_the_ring_planet_sits_at_its_range_along_its_unnormal
     moon = dict(planet, name='MIMAS', center_v=-20000.0, center_u=30000.0, semi_a_px=8.0)
     moon.update(semi_b_px=8.0, semi_c_px=8.0, range_km=200.0)
     scene['bodies'] = [planet, moon]
-    obs = ObsSim.from_file('sim://unnormalized_ray', sim_params=scene)
+    obs = ObsSim.from_file('sim://line_of_sight', sim_params=scene)
     body_id = obs._oops_names['MIMAS'].body
     # The path is registered in the camera frame, so its position is not turned.
     position = np.asarray(OopsPath.as_path(body_id).event_at_time(0.0).pos.vals)
@@ -919,7 +919,7 @@ def test_a_body_that_is_not_the_ring_planet_sits_at_its_range_along_its_unnormal
     size_v, size_u = obs.data.shape
     assert position[0] / position[2] == pytest.approx((30000.0 - size_u / 2.0) * scale)
     assert position[1] / position[2] == pytest.approx((-20000.0 - size_v / 2.0) * scale)
-    assert position[2] == pytest.approx(200.0)
+    assert float(np.linalg.norm(position)) == pytest.approx(200.0)
 
 
 _REAL_SATURN_ANNULI = {'SATURN': [(74490.0, 91980.0), (91980.0, 117580.0)]}
@@ -1059,7 +1059,7 @@ def test_the_ring_planet_and_its_ring_share_a_center_on_saturn_ring_shadow_wac()
 
 
 def test_a_body_other_than_the_ring_planet_sits_at_its_own_range() -> None:
-    """A second body sits at the depth its scene states as its range."""
+    """A second body sits at the distance its scene states as its range."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene['bodies'].append(
         {
@@ -1074,7 +1074,7 @@ def test_a_body_other_than_the_ring_planet_sits_at_its_own_range() -> None:
     )
     obs = ObsSim.from_file('sim://other_scale', sim_params=scene)
     center = np.asarray(OopsPath.as_path(obs._oops_names['MIMAS'].body).event_at_time(0.0).pos.vals)
-    assert center[2] == pytest.approx(5.6e6)
+    assert float(np.linalg.norm(center)) == pytest.approx(5.6e6)
 
 
 def _fov_rad_per_px(obs: ObsSim) -> float:
@@ -1173,3 +1173,45 @@ def test_the_navigator_body_view_is_orthographic_when_the_scene_asks() -> None:
     obs = ObsSim.from_file('sim://body_view_ortho', sim_params=scene)
     assert obs.nav_params.bodies is not None
     assert obs.body_view(obs.nav_params.bodies[0]) is None
+
+
+def test_an_off_axis_ellipsoids_limb_in_oops_matches_the_renderers_perspective_limb() -> None:
+    """A radius-40 sphere 80 px off the axis at focal length 200 spans one set of columns.
+
+    The renderer draws it one focal length from the camera along its line of sight.  The
+    oops body sits at that distance as well, so the two silhouettes span the same rows and
+    columns and differ only by the pixels on the limb.
+    """
+    size = 272
+    scene = {
+        'size_v': size,
+        'size_u': size,
+        'instrument': 'coiss_nac',
+        'random_seed': 7,
+        'detector': {'sky_pixel_scale_arcsec': math.degrees(1.0 / 200.0) * 3600.0},
+        'camera_projection': 'perspective',
+        'bodies': [
+            {
+                'name': 'BALL',
+                'center_v': size / 2.0,
+                'center_u': size / 2.0 + 80.0,
+                'semi_a_px': 40.0,
+                'semi_b_px': 40.0,
+                'semi_c_px': 40.0,
+            }
+        ],
+    }
+    obs, truth = ObsSim.from_file_with_truth('sim://off_axis_limb', sim_params=scene)
+    bp = Backplane(
+        obs, meshgrid=Meshgrid.for_fov(obs.fov, origin=(0.5, 0.5), limit=(size - 0.5,) * 2)
+    )
+    # oops lists the frame's pixels with u along the first axis.
+    hit = bp.where_intercepted(obs.oops_key('BALL')).vals.reshape(size, size).T
+    drawn = truth.body_mask_map['BALL']
+    assert np.flatnonzero(hit.any(axis=0))[[0, -1]].tolist() == (
+        np.flatnonzero(drawn.any(axis=0))[[0, -1]].tolist()
+    )
+    assert np.flatnonzero(hit.any(axis=1))[[0, -1]].tolist() == (
+        np.flatnonzero(drawn.any(axis=1))[[0, -1]].tolist()
+    )
+    assert int(np.count_nonzero(hit ^ drawn)) < 0.03 * int(np.count_nonzero(drawn))

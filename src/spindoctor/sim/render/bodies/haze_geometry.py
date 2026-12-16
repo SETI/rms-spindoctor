@@ -466,7 +466,7 @@ class HazeBox:
             self.u_rot = self.v_ctr * self.sin_rz + self.u_ctr * self.cos_rz
             self.e2 = (self.v_rot / semi_a_outline) ** 2 + (self.u_rot / geometry.semi_b) ** 2
         else:
-            self.v_rot, self.u_rot, self.e2 = view_sight(
+            self.v_rot, self.u_rot, self.e2, _limb = view_sight(
                 self.v_ctr[:, 0],
                 self.u_ctr[0, :],
                 view=view,

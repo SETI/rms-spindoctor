@@ -58,7 +58,7 @@ from spindoctor.sim.scene.idealized import (
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
-from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.body_view import BodyView, sight_turn
 from spindoctor.sim.shared.lighting import camera_frame_light
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
@@ -191,8 +191,9 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
     :func:`~spindoctor.obs.sim_oops_ring.ring_system_of` returns registers its ring plane
     at the ring system's range, along the line of sight through the ring center.  The
     planet that carries the ring sits at its own range along the line of sight through its
-    pixel, as the ring center does, and has its pole turned with the ring pole; every
-    other body sits at its depth along the pixel's unnormalized ray.
+    pixel, as the ring center does, and has its pole turned with the ring pole.  Every
+    other body sits at its range along the line of sight through its pixel as well, with its
+    frame carried onto that line by the shortest turn.
 
     Parameters:
         nav_params: The navigator's view of the scene.
@@ -231,14 +232,11 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
         offset_u = (center_u - size_u / 2.0) * scale
         offset_v = (center_v - size_v / 2.0) * scale
         is_ring_planet = ring is not None and name.upper() == str(ring.planet).upper()
-        if is_ring_planet:
-            # The ring planet sits `distance` from the camera along the line of sight through
-            # its pixel, the placement the ring center takes, so the two coincide.
-            sight = np.array([offset_u, offset_v, 1.0])
-            position = distance * sight / np.linalg.norm(sight)
-        else:
-            # Every other body sits at its depth along the pixel's unnormalized ray.
-            position = np.array([offset_u * distance, offset_v * distance, distance])
+        # Every body sits `distance` from the camera along the line of sight through its
+        # pixel, as the renderer's perspective view puts it, and the ring center is placed
+        # the same way.
+        sight = np.array([offset_u, offset_v, 1.0])
+        position = distance * sight / np.linalg.norm(sight)
         body_id = f'SIM{number}_BODY{index}'
         light_id = f'SIM{number}_LIGHT{index}'
         LinearPath((tuple(position), velocity), 0.0, 'SSB', frame=camera_id, path_id=body_id)
@@ -263,7 +261,11 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
             # The ring pole follows the line of sight to the ring center, so the planet
             # that carries the ring turns with it.
             turn = ring_frame_rotation(ring, scale, size_v, size_u)
-            pole, axis_b, axis_c = turn @ pole, turn @ axis_b, turn @ axis_c
+        else:
+            # The body's frame is carried onto its line of sight by the shortest turn, as
+            # the renderer's perspective view carries it.
+            turn = sight_turn(center_u - size_u / 2.0, center_v - size_v / 2.0, 1.0 / scale)
+        pole, axis_b, axis_c = turn @ pole, turn @ axis_b, turn @ axis_c
         # oops puts the pole on its frame's z axis and draws the radii as (x, y, z).  The
         # y axis is minus semi-axis b to keep the frame right handed.
         frame_id = f'SIM{number}_FRAME{index}'
