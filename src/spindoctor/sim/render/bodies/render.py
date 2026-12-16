@@ -1058,7 +1058,7 @@ def ellipsoid_disc_mean(
     render, with the same spec, grid factor, supersampling, and roughness.  Its craters,
     texture, and transits are left out.  The mean is taken over the solid silhouette, and
     the night side counts as 0.  The center sits where the render's drawing puts it within
-    a pixel, so the samples fall where the render's do.
+    a pixel. The samples then fall where the render's do.
 
     Parameters:
         spec: The body's spec, on the render grid.
@@ -1075,7 +1075,7 @@ def ellipsoid_disc_mean(
     working = reach * (supersampling_scale(spec.anti_aliasing) if grid_factor == 1 else 1)
     scale = 1.0
     if working > MAX_DISC_MEAN_WORKING_REACH_PX:
-        # A resolved body has the same mean at any size, so a large one is drawn smaller.
+        # A resolved body has the same mean at any size. A large one is drawn smaller.
         scale = SCALED_DISC_MEAN_REACH_PX / reach
     drawing = replace(
         spec,

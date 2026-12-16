@@ -419,7 +419,7 @@ def _mesh_disc_mean(
     """
     scale = 1.0
     if reach * supersampling_scale(anti_aliasing) > MAX_DISC_MEAN_WORKING_REACH_PX:
-        # A resolved body has the same mean at any size, so a large one is drawn smaller.
+        # A resolved body has the same mean at any size. A large one is drawn smaller.
         scale = SCALED_DISC_MEAN_REACH_PX / reach
         anti_aliasing = SCALED_DISC_MEAN_ANTI_ALIASING
     side = 2 * math.ceil(reach * scale) + 8

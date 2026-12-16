@@ -329,7 +329,7 @@ def _disc_mean_of_law(
 #: it is shaded on times its supersampling.  A body that reaches farther is drawn smaller,
 #: at a reach of :data:`SCALED_DISC_MEAN_REACH_PX` with the supersampling that
 #: :data:`SCALED_DISC_MEAN_ANTI_ALIASING` gives.  A resolved body has the same mean at any
-#: size, so this bounds the work of a fast preview and of a render of a large body.
+#: size. That bounds the work of a fast preview and of a render of a large body.
 MAX_DISC_MEAN_WORKING_REACH_PX = 512.0
 SCALED_DISC_MEAN_REACH_PX = 256.0
 SCALED_DISC_MEAN_ANTI_ALIASING = 0.34
