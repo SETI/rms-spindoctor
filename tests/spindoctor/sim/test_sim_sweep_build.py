@@ -9,6 +9,7 @@ with the unit suite; the sweeps' navigation invariants live in
 ``tests/integration/test_sim_sweeps.py``.
 """
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -238,9 +239,11 @@ def test_the_sweep_module_loads_without_the_truth_catalog() -> None:
         'print("tests.integration.sim_truth" in sys.modules)'
     )
     # The autouse fixtures move the working directory to a temporary one. The subprocess
-    # does not inherit pytest's sys.path: run it from the checkout's root.
+    # does not inherit pytest's sys.path: put this checkout's src and root first on its path.
     repo_root = Path(__file__).parents[3]
+    path = os.pathsep.join([str(repo_root / 'src'), str(repo_root)])
+    env = {**os.environ, 'PYTHONPATH': path}
     done = subprocess.run(
-        [sys.executable, '-c', code], capture_output=True, text=True, check=True, cwd=repo_root
+        [sys.executable, '-c', code], capture_output=True, text=True, check=True, env=env
     )
     assert done.stdout.strip() == 'False'
