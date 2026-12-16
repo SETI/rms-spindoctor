@@ -470,10 +470,10 @@ def _annulus_path(
         outer_range: The smallest and the largest radius of the outer boundary.
 
     Returns:
-        ``(path, front)``, each with a leading axis of two, the near arm and the far arm: the
-        length of each ray inside the arm, and the distance along the ray to the arm's first
-        material.  The front is meaningful where the path is positive.  A ray that does not
-        cross the hole has its whole path in the near arm.
+        ``(path, front)``, each with a leading axis of two, the near arm and the far arm.  The
+        path is the length of each ray inside the arm.  The front is the distance along the
+        ray to the arm's first material.  The front is meaningful where the path is positive.
+        A ray that does not cross the hole has its whole path in the near arm.
     """
     slab = _slab_span(origin, direction, half_height)
     outer = _circle_span(origin, direction, radius_at=outer_at, radius_range=outer_range)
@@ -500,7 +500,8 @@ def _cell_cdf(x: NDArrayFloatType, across: float, along: float) -> NDArrayFloatT
     """The share of a ray's cell that lies below a height ``x`` from its center.
 
     The cell is a square of the sample spacing in the image.  Its height across the ribbon
-    is the sum of its two sides' components, ``across`` and ``along``, which are uniform.
+    is the sum of two uniform components, ``across`` and ``along``, one from each side of
+    the cell.
     The sum has a trapezoidal density.  Its distribution function is a sum of four half
     squares.
 
@@ -589,7 +590,7 @@ def _perspective_ribbon(
     node = math.radians(projection.node_deg)
     cell_across, cell_along = spacing * abs(math.cos(node)), spacing * abs(math.sin(node))
     # A ray whose slab-center offset is within half the cell's height plus half the physical
-    # height can cover part of the ribbon, so the slab is traced that wide.
+    # height can cover part of the ribbon.  The slab is traced that wide.
     half_height = 0.5 * (height_px + cell_across + cell_along)
     tau = float(item.layout.tau)
     size_v, size_u = shape
@@ -673,9 +674,9 @@ def _perspective_ribbon(
         ray_length = np.sqrt(sum(component**2 for component in direction))
         rise = np.abs(direction[2]) / ray_length
         # Each ray stands for a cell of the sample spacing on the image.  Its height across the
-        # ribbon is the cell's two sides' components, which depend on the line of nodes.  A
-        # ribbon grown by the ray's own vertical extent covers the share of the cell that lies
-        # within it, which sums to the physical height whatever the ribbon's offset from the rows.
+        # ribbon is the sum of the cell's two components, set by the line of nodes.  A ribbon
+        # grown by the ray's own vertical extent covers the share of the cell that lies within
+        # it.  The shares sum to the physical height whatever the ribbon's offset from the rows.
         # The two arms of a ray that crosses the hole lie at their own heights and have their
         # own cell shares.
         arms = []
@@ -944,8 +945,8 @@ def feature_ribbon(
             ),
             0.0,
         )
-        # A slice of a turned pixel holds the pixel's chord across the line there, which is
-        # longer than one pixel near the middle.
+        # A slice of a turned pixel holds the pixel's chord across the line there.  Near the
+        # middle of the pixel that chord is longer than one pixel.
         return area, np.minimum(covered, 2.0 * half_pixel), toward
 
     def footprint(

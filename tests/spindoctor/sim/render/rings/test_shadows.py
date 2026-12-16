@@ -524,7 +524,7 @@ def test_ring_lit_share_weighs_a_pixel_by_the_light_each_feature_emits() -> None
 
     The optical depth is 1 everywhere.  Below the line y = 6 the feature is black.  Above it
     the feature is bright, and the shadow of the planet ends at the same line.  The pixel
-    the line crosses holds bright material only in the lit part, so it keeps all its light.
+    the line crosses holds bright material only in the lit part.  It keeps all its light.
     """
     view = RingProjection(90.0, 0.0)
     sun = RingSun(x=1.0, y=0.0, z=0.0)

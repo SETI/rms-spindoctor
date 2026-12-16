@@ -1018,7 +1018,7 @@ def test_a_turned_orthographic_ribbon_is_opaque_where_it_fills_a_pixel(node: flo
     """A pixel inside a 4 px tall opaque ribbon passes none of the light behind, at any roll.
 
     A slice of a turned pixel is longer than one pixel near the middle.  Its full length
-    counts, so the pixels that the ribbon fills are covered by one and not less.
+    counts.  A pixel that the ribbon fills is covered by one and not less.
     """
     maps = render_ring_mapping(
         (96, 96),

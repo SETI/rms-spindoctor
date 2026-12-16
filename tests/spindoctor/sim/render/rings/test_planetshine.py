@@ -276,10 +276,10 @@ def test_a_nearly_transparent_band_at_the_center_does_not_take_the_edge_planetsh
 
 
 def test_a_thick_band_does_not_change_the_planetshine_of_a_thin_band_beside_it() -> None:
-    """A thin band takes the planet's light at its own inclination, whatever band shares its plane.
+    """A thin band takes the planet's light at its own inclination, whatever shares its plane.
 
     A band 10 km thick has an inclination that the thin band lacks.  At this view and Sun the
-    two are drawn as one plane, which holds the larger inclination.  The thin band's light
+    two are drawn as one plane that holds the larger inclination.  The thin band's light
     is the same as when it is drawn alone.
     """
     thin = _band(34.0, 0.5)
