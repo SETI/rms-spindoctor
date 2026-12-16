@@ -362,6 +362,7 @@ def place_mesh_body(
                 relief_rms=relief_rms,
                 relief_corr_deg=relief_corr_deg,
                 relief_seed=streams.relief_seed,
+                center_offset=(canvas.center[0] % 1.0, canvas.center[1] % 1.0),
             ),
         ),
         body_render.coverage,
@@ -385,6 +386,7 @@ def _mesh_disc_mean(
     relief_rms: float,
     relief_corr_deg: float,
     relief_seed: int,
+    center_offset: tuple[float, float],
 ) -> float:
     """The mean intensity over a mesh body's whole projected disc, 0 for an empty disc.
 
@@ -404,6 +406,8 @@ def _mesh_disc_mean(
         relief_rms: The limb relief RMS (0 for none).
         relief_corr_deg: The relief correlation length, degrees of arc.
         relief_seed: The seed of the relief terrain.
+        center_offset: How far the render's drawing center lies past a pixel corner along v
+            and u, which the drawing here keeps so its samples fall where the render's do.
 
     Returns:
         The mean of the unit-albedo intensity over the body's coverage.
@@ -412,7 +416,7 @@ def _mesh_disc_mean(
     side = 2 * math.ceil(reach * scale) + 8
     drawing = _render_mesh_shape(
         (side, side),
-        (side / 2.0, side / 2.0),
+        (side / 2.0 + center_offset[0], side / 2.0 + center_offset[1]),
         semi_axes_px[0] * scale,
         semi_b_px=semi_axes_px[1] * scale,
         semi_c_px=semi_axes_px[2] * scale,

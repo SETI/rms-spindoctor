@@ -34,7 +34,6 @@ import math
 import re
 import typing
 from collections.abc import Callable, Mapping
-from functools import partial
 from typing import Any
 
 from PyQt6.QtWidgets import (
@@ -48,7 +47,11 @@ from PyQt6.QtWidgets import (
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.render.bodies.photometry import effective_normal_albedo
-from spindoctor.sim.render.bodies.render import ellipsoid_body_disc_mean
+from spindoctor.sim.render.bodies.render import (
+    DiscMeanNotReproducibleError,
+    ellipsoid_body_disc_mean,
+)
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import ELLIPSOID_UNSUPPORTED_KEYS, MESH_UNSUPPORTED_KEYS
@@ -165,7 +168,7 @@ _ELLIPSOID_REASON = 'An ellipsoid body does not use this key.'
 _NAME_PATHS = ('name', 'nav_override.name')
 
 
-def _rendered_normal_albedo(scene: Scene, body: Body) -> float:
+def _rendered_normal_albedo(scene: Scene, body: Body) -> float | None:
     """The normal albedo the render uses for a body, from the scene's Sun on the body.
 
     Parameters:
@@ -174,19 +177,30 @@ def _rendered_normal_albedo(scene: Scene, body: Body) -> float:
 
     Returns:
         The body's own normal albedo, or the value the render derives from the albedo table
-        for the scene's phase and the body's disc.
+        for the scene's phase and the body's disc, or None when the render derives it from
+        a drawing that the editor cannot reproduce (a mesh body, a small body, or a body
+        whose canvas follows its position).
     """
     illumination, phase = body.light_angles(
         scene.sun, (scene.size_v, scene.size_u), frame_rad_per_px(scene, scene_readout(scene))
     )
     lit = LitBody.lit(body, illumination_angle=illumination, phase_angle=phase)
-    mesh = body.shape_model == 'polyhedral_mesh'
-    return effective_normal_albedo(
-        body,
-        phase_angle=math.radians(phase),
-        law='lambert' if mesh else None,
-        disc_mean=None if mesh else partial(ellipsoid_body_disc_mean, lit),
-    )
+    grid = resolve_render_settings(scene, preview=False).grid
+
+    def disc_mean() -> float:
+        if body.shape_model == 'polyhedral_mesh':
+            raise DiscMeanNotReproducibleError('A mesh body is drawn at a pose of its own.')
+        return ellipsoid_body_disc_mean(lit, grid=grid)
+
+    try:
+        return effective_normal_albedo(
+            body,
+            phase_angle=math.radians(phase),
+            law='lambert' if body.shape_model == 'polyhedral_mesh' else None,
+            disc_mean=disc_mean,
+        )
+    except DiscMeanNotReproducibleError:
+        return None
 
 
 def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any]:
@@ -215,8 +229,10 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'semi_c_px': body.semi_axes_px()[2],
         'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
-        'normal_albedo': _rendered_normal_albedo(typed, body),
     }
+    normal_albedo = _rendered_normal_albedo(typed, body)
+    if normal_albedo is not None:
+        values['normal_albedo'] = normal_albedo
     override: dict[str, Any] = {}
     for item in IdealizedBody.__dataclass_fields__.values():
         value = getattr(body, item.name)

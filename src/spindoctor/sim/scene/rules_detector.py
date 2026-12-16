@@ -17,8 +17,6 @@ after the typed scene is built.
 
 from __future__ import annotations
 
-import warnings
-
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.artifact_modes.params import ArtifactMode
 from spindoctor.sim.instruments.catalog import instrument_entry, load_instrument_catalog
@@ -171,14 +169,13 @@ def check_distance_body(scene: Scene, *, source: str) -> None:
             reads=reads,
         )
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            resolve_sun_distance_au(
-                scene.instrument,
-                distance_au=None,
-                distance_body=distance_body,
-                time_tdb=scene.time_tdb,
-            )
+        resolve_sun_distance_au(
+            scene.instrument,
+            distance_au=None,
+            distance_body=distance_body,
+            time_tdb=scene.time_tdb,
+            warn=False,
+        )
     except ValueError as error:
         raise SimSceneValidationError.for_key(
             source, f'sun.distance_body: {error}', at='sun.distance_body', reads=reads
