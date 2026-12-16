@@ -366,22 +366,25 @@ def held_out_band(frames: dict[str, dict[str, Any]]) -> dict[str, Any]:
 
     Returns:
         The number of frames in the band, and for ``z_km`` and ``peak`` the smallest and
-        largest ratio.  A frame that gave no ratio is left out of the band.
+        largest ratio.  A frame that gave no ratio, or whose ratio of one statistic is
+        undefined, is left out of the band of that statistic.
     """
     ratios = [e['sim_over_real'] for e in frames.values() if e.get('sim_over_real') is not None]
-    return {
-        'n_measured': len(ratios),
-        'n_frames': len(frames),
-        **{
-            key: [min(r[key] for r in ratios), max(r[key] for r in ratios)]
-            for key in ('z_km', 'peak')
-            if ratios
-        },
-    }
+    band: dict[str, Any] = {'n_measured': len(ratios), 'n_frames': len(frames)}
+    for key in ('z_km', 'peak'):
+        values = [r[key] for r in ratios if r.get(key) is not None]
+        if values:
+            band[key] = [min(values), max(values)]
+    return band
 
 
-def _ratio_cell(value: float, band: list[float] | None) -> str:
-    """Format a ratio, with an asterisk when it lies outside the band."""
+def _ratio_cell(value: float | None, band: list[float] | None) -> str:
+    """Format a ratio, with an asterisk when it lies outside the band.
+
+    A ratio that is undefined (None) is shown as ``not measured``.
+    """
+    if value is None:
+        return 'not measured'
     outside = band is not None and not band[0] <= value <= band[1]
     return f'{value:.3g}' + ('*' if outside else '')
 
@@ -408,7 +411,7 @@ def ratio_tables(record: dict[str, Any]) -> str:
             face = 'lit' if geometry['obs_elev_deg'] * geometry['sun_elev_deg'] > 0 else 'unlit'
             cells = ['not measured'] * 2
             if ratio is not None:
-                cells = [_ratio_cell(ratio[key], band.get(key)) for key in ('z_km', 'peak')]
+                cells = [_ratio_cell(ratio.get(key), band.get(key)) for key in ('z_km', 'peak')]
             columns = [f'``{frame_id}``', f'{geometry["phase_deg"]:.0f}', face, *cells]
         return '   * - ' + '\n     - '.join(columns)
 
@@ -420,11 +423,16 @@ def ratio_tables(record: dict[str, Any]) -> str:
     for title, key in (('The six frames', 'frames'), ('The held-out frames', 'held_out_frames')):
         rows = [row(fid, entry) for fid, entry in record[key].items()]
         parts.append(f'{title}\n\n{header}\n' + '\n'.join(rows))
-    if 'z_km' in band:
+    spans = [
+        f'{label} ratio {band[key][0]:.3g} to {band[key][1]:.3g}'
+        for label, key in (('Z', 'z_km'), ('peak', 'peak'))
+        if key in band
+    ]
+    if spans:
         parts.append(
-            f'The band over the {band["n_measured"]} measured held-out frames: Z ratio '
-            f'{band["z_km"][0]:.3g} to {band["z_km"][1]:.3g}, peak ratio '
-            f'{band["peak"][0]:.3g} to {band["peak"][1]:.3g}.'
+            f'The band over the {band["n_measured"]} measured held-out frames: '
+            + ', '.join(spans)
+            + '.'
         )
     return '\n\n'.join(parts) + '\n'
 

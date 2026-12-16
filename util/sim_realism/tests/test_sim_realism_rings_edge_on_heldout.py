@@ -260,6 +260,21 @@ def test_band_of_no_measured_frame_has_no_range() -> None:
     assert 'z_km' not in held_out_band({'a': {'sim_over_real': None}})
 
 
+def test_band_keeps_the_statistic_that_a_frame_does_define() -> None:
+    """A frame whose Z ratio is undefined still counts in the band of its peak ratio."""
+    undefined = {'sim_over_real': {'z_km': None, 'peak': 0.9}}
+    band = held_out_band({'a': _entry(0.2, 0.5), 'b': undefined})
+    assert (band['z_km'], band['peak']) == ([0.2, 0.2], [0.5, 0.9])
+
+
+def test_tables_show_an_undefined_ratio_as_not_measured() -> None:
+    """A ratio that is None gets a cell and does not stop the tables."""
+    record = _record()
+    geometry = record['frames']['S1']['geometry']
+    record['frames']['S1'] = {'geometry': geometry, 'sim_over_real': {'z_km': None, 'peak': 0.4}}
+    assert '     - not measured\n     - 0.4' in ratio_tables(record)
+
+
 def _record() -> dict[str, Any]:
     """Return a record with one held-out frame, one of the six frames, and the band of the first."""
     geometry = {'phase_deg': 112.8, 'obs_elev_deg': 0.005, 'sun_elev_deg': -18.7}
