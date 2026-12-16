@@ -669,8 +669,11 @@ def _resolve_signal_chain(
             signal_full_scale_e = signal_full_scale_frac * full_well_e
         else:
             signal_full_scale_e = entry_scale_e
+        # A camera with a Sun-scaled surface leaves out the reference exposure.  Only a
+        # vidicon override of that camera reaches here, and the vidicon chain ignores it.
         entry_ref_sec = detector_defaults.exposure_ref_sec
-        assert entry_ref_sec is not None
+        if entry_ref_sec is None:
+            entry_ref_sec = 1.0
         exposure_ref_sec = float(value_or(detector_block.exposure_ref_sec, entry_ref_sec))
         if detector_block.filter is not None:
             exposure_ref_sec = signal_full_scale_e / resolve_filter_throughput(
