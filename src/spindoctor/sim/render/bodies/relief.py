@@ -70,7 +70,7 @@ import numpy as np
 from scipy import ndimage
 
 from spindoctor.sim.shared.spherical_harmonics import draw_sh_coefficients, legendre_order_sums
-from spindoctor.support.stable_math import stable_matmul3
+from spindoctor.support.stable_math import stable_hypot, stable_matmul3
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -584,7 +584,7 @@ def _pinhole_extent(
     """
     across = radius * np.cos(lat)
     return np.asarray(
-        distance * across / np.hypot(across, distance - radius * np.sin(lat)), dtype=np.float64
+        distance * across / stable_hypot(across, distance - radius * np.sin(lat)), dtype=np.float64
     )
 
 
@@ -886,7 +886,8 @@ def turned_from_sun(
     Parameters:
         points: ``(N, 3)`` parameter-space positions on the relief surface.
         sun: The unit sun direction in the same space, ``(3,)``.
-        view: The unit direction toward the observer in the same space, ``(3,)``.
+        view: The direction toward the observer in the same space, ``(3,)`` or one for
+            each point, ``(N, 3)``.
         field: The relief realization.
 
     Returns:
@@ -899,7 +900,8 @@ def turned_from_sun(
     length = 2.0 * np.pi / field.grid.shape[0] * _FACET_DIFFERENCE_CELLS
     here = field.depth_below(start)
     sun_hat = np.asarray(sun, dtype=np.float64) / float(np.linalg.norm(sun))
-    view_hat = np.asarray(view, dtype=np.float64) / float(np.linalg.norm(view))
+    view_hat = np.asarray(view, dtype=np.float64)
+    view_hat = view_hat / np.linalg.norm(view_hat, axis=-1, keepdims=True)
     toward_sun = (field.depth_below(start + length * sun_hat) - here) / length
     toward_view = (field.depth_below(start + length * view_hat) - here) / length
     return np.asarray((toward_sun > _FACET_TOLERANCE) & (toward_view < -_FACET_TOLERANCE))

@@ -237,10 +237,10 @@ def _ellipsoid_limb_image(
         return out
 
     # The depth of a sight line is linear in its direction, ``w . rim``.  Over the whole
-    # cone its smallest value is ``w . center cos(a) - |w perpendicular| sin(a)``, so a
-    # crossing of the image plane's horizon between two samples is still found.
+    # cone its smallest value is ``w . center cos(a) - |w perpendicular| sin(a)``, which
+    # finds a crossing of the image plane's horizon between two samples.
     depth_weights = sight_of(np.eye(3))[:, 2]
-    along_axis = float(depth_weights @ center)
+    along_axis = float(np.sum(depth_weights * center))
     across_axis = float(np.linalg.norm(depth_weights - along_axis * center))
     if along_axis * math.cos(half_angle) - across_axis * math.sin(half_angle) <= 0.0:
         return None
@@ -610,6 +610,48 @@ def view_sight_points(
 _BEHIND_CAMERA_MISS_SQ = 1.0e12
 
 
+def view_sight_directions(
+    dv: NDArrayFloatType,
+    du: NDArrayFloatType,
+    *,
+    view: BodyView,
+    geometry: EllipsoidGeometry,
+    cos_rz: float,
+    sin_rz: float,
+) -> tuple[tuple[float, float, float], tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]]:
+    """The camera and its pixels' sight directions in the body's parameter space.
+
+    The parameter space is the body's own axes divided by its semi-axes, where the
+    ellipsoid is the unit sphere.  A pixel's line of sight stays a line there.  Its
+    direction points from the camera into the scene and is not normalized.
+
+    Parameters:
+        dv: Each pixel's v minus the optical axis's v, in pixels.
+        du: Each pixel's u minus the optical axis's u, in pixels, broadcastable with ``dv``.
+        view: The camera.
+        geometry: The ellipsoid's shape and orientation, in the pixels' units.
+        cos_rz: Cosine of the in-plane rotation.
+        sin_rz: Sine of the in-plane rotation.
+
+    Returns:
+        The camera's position and the pixels' direction components along the body's three
+        axes, each of the broadcast shape of ``dv`` and ``du``.
+    """
+    e1, e2, toward = view_axes(view, cos_rz, sin_rz)
+    semi = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
+    cam_x, cam_y, cam_z = geometry.to_body(0.0, 0.0, view.focal)
+    du_f = du / view.focal
+    dv_f = dv / view.focal
+    d_first = e1[0] * du_f + e1[1] * dv_f + e1[2]
+    d_second = e2[0] * du_f + e2[1] * dv_f + e2[2]
+    d_toward = toward[0] * du_f + toward[1] * dv_f + toward[2]
+    bx, by, bz = geometry.to_body(d_first, d_second, d_toward)
+    return (
+        (cam_x / semi[0], cam_y / semi[1], cam_z / semi[2]),
+        (bx / semi[0], by / semi[1], bz / semi[2]),
+    )
+
+
 def _sight_block(
     dv: NDArrayFloatType,
     du: NDArrayFloatType,
@@ -636,7 +678,6 @@ def _sight_block(
         ``(v_rot, u_rot, ellipse_dist_sq, limb_dist_sq)`` of the block, as :func:`view_sight`
         returns them.
     """
-    e1, e2, toward = view_axes(view, cos_rz, sin_rz)
     semi = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
     semi_a_outline = (
         geometry.semi_a
@@ -645,20 +686,13 @@ def _sight_block(
             stable_hypot(geometry.semi_a * geometry.cos_lat, geometry.semi_c * geometry.sin_lat)
         )
     )
+    (cam_x, cam_y, cam_z), (dx, dy, dz) = view_sight_directions(
+        dv, du, view=view, geometry=geometry, cos_rz=cos_rz, sin_rz=sin_rz
+    )
     # The camera's position, in the body frame and divided by the semi-axes.
-    cam_x, cam_y, cam_z = geometry.to_body(0.0, 0.0, view.focal)
-    on_x = cam_x / semi[0] * camera_scale
-    on_y = cam_y / semi[1] * camera_scale
-    on_z = cam_z / semi[2] * camera_scale
-    du_f = du / view.focal
-    dv_f = dv / view.focal
-    d_first = e1[0] * du_f + e1[1] * dv_f + e1[2]
-    d_second = e2[0] * du_f + e2[1] * dv_f + e2[2]
-    d_toward = toward[0] * du_f + toward[1] * dv_f + toward[2]
-    bx, by, bz = geometry.to_body(d_first, d_second, d_toward)
-    dx = bx / semi[0]
-    dy = by / semi[1]
-    dz = bz / semi[2]
+    on_x = cam_x * camera_scale
+    on_y = cam_y * camera_scale
+    on_z = cam_z * camera_scale
     along_sq = dx * dx + dy * dy + dz * dz
     cross_x = -on_z * dy
     cross_y = on_z * dx - on_x * dz

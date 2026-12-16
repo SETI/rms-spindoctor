@@ -28,7 +28,7 @@ from spindoctor.sim.render.bodies.photometry import incidence_cosines
 from spindoctor.sim.render.bodies.relief import ReliefField, cast_shadows, synthesize_relief_field
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.body_view import BodyView, view_project
 from spindoctor.sim.shared.ellipsoid import EllipsoidProjection, project_ellipsoid
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -420,6 +420,42 @@ def test_relief_normals_shade_a_lambert_disc() -> None:
     assert int(moved.sum()) > 1000
     rendered_change = ragged[near][lit][moved] - smooth[near][lit][moved]
     np.testing.assert_array_equal(np.sign(rendered_change), np.sign(expected_change[moved]))
+
+
+@pytest.mark.parametrize('axis', [(0.0, 0.0), (30.0, -20.0)], ids=['on_axis', 'off_axis'])
+def test_perspective_terrain_lies_on_the_line_of_sight_that_shows_it(
+    axis: tuple[float, float],
+) -> None:
+    """A pixel's terrain point projects back onto that pixel through the pinhole camera.
+
+    A sphere 40 px in radius is seen from 80 px, with 5% relief.  The terrain each pixel
+    shows is where the camera's own line through the pixel meets the surface, so
+    projecting that point lands within a tenth of a pixel of the pixel.  Lines of sight
+    parallel to the camera's axis put the point 1 px or more from the pixel for over a
+    third of the pixels tested.
+    """
+    field = synthesize_relief_field(0.05, _CORR_DEG, 3)
+    grid = project_ellipsoid(
+        (120, 120),
+        (60.0, 60.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(80.0, *axis),
+    )
+    assert grid.limb_dist_sq is not None
+    near = grid.limb_dist_sq < 0.5
+    shading = ellipsoid_relief.relief_shading(
+        grid, field, near, illumination_angle=0.7, phase_angle=0.6
+    )
+    surface = shading.seen * (1.0 + field.sample_points(shading.seen))[:, np.newaxis]
+    body = surface * np.array([grid.semi_a, grid.semi_b, grid.semi_c])
+    first, second, toward = grid.geometry.to_view(body[:, 0], body[:, 1], body[:, 2])
+    assert grid.view is not None
+    dv, du = view_project(grid.view, first, second, toward, cos_rz=grid.cos_rz, sin_rz=grid.sin_rz)
+    miss = np.hypot(dv - grid.v_coords[near], du - grid.u_coords[near])
+    assert int(near.sum()) > 1000
+    assert float(miss.max()) < 0.1
 
 
 def test_disc_terrain_is_read_where_the_line_of_sight_meets_it() -> None:

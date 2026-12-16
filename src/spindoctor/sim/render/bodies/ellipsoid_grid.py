@@ -349,9 +349,9 @@ def _view_column_span(
             second = np.where(big != 0.0, c0 / big, first)
         # The conic holds the lines that meet the body, ahead of the camera or behind it.
         # Its columns lie on one side of the column where the line of sight is
-        # perpendicular to the camera's offset from the body, since the camera's
+        # perpendicular to the camera's offset from the body, because the camera's
         # distance exceeds the body's.  A row whose columns lie on the far side meets
-        # the body behind the camera, which the pixels do not see.
+        # the body behind the camera, where no pixel sees it.
         ahead = cp + 0.5 * (first + second) * cq < 0.0
         low = np.minimum(first, second) * view.focal + shift
         high = np.maximum(first, second) * view.focal + shift
