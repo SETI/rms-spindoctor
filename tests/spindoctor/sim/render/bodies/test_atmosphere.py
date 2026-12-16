@@ -37,7 +37,7 @@ from spindoctor.sim.render.bodies.atmosphere import (
 )
 from spindoctor.sim.render.bodies.haze import HazeStructure
 from spindoctor.sim.render.bodies.haze_columns import tangent_optical_depth
-from spindoctor.sim.render.bodies.render import render_single_body
+from spindoctor.sim.render.bodies.render import perspective_view, render_single_body
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -926,3 +926,33 @@ def test_a_hemispheric_amplitude_scales_the_bright_halo_uncapped() -> None:
     pixel = np.unravel_index(int(np.argmax(poleward)), plain.shape)
     assert float(plain[pixel]) > 1.0
     assert float(scaled[pixel]) == pytest.approx(1.5 * float(plain[pixel]), rel=1e-12)
+
+
+@pytest.mark.parametrize('roll_deg', [0.0, 45.0, 90.0])
+def test_a_planted_roll_does_not_change_the_projection_a_haze_chooses(roll_deg: float) -> None:
+    """An on-axis sphere under a thin haze is drawn orthographically at every planted roll.
+
+    The haze's bounding sphere decides the projection.  The rectangle that bounds the
+    haze on the canvas grows with the roll.  It does not enter the choice.
+
+    Parameters:
+        roll_deg: The body's in-plane rotation, in degrees.
+    """
+    body = lit_body(
+        disc_body(
+            64.0,
+            64.0,
+            20.0,
+            rotation_z=roll_deg,
+            atmosphere={'scale_height_px': 1.0, 'tau_ref': 1.0},
+        )
+    )
+    view = perspective_view(
+        body,
+        mode='auto',
+        focal_px=10_000.0,
+        axis_dv=0.0,
+        axis_du=0.0,
+        grid=RenderGrid((128, 128)),
+    )
+    assert view is None

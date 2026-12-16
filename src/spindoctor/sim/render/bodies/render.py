@@ -238,18 +238,11 @@ def perspective_view(
         atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
         if atmosphere_spec is not None:
             phase_angle = float(np.radians(body.phase_angle))
+            # The halo's bounding sphere, its depth included, holds the layer at any roll.  The
+            # rectangle that bounds the layer on the canvas turns with the roll.  It is left out
+            # of the choice.
             reach = max(
                 reach,
-                *halo_reach(
-                    atmosphere_spec,
-                    semi_a=semi_a_px,
-                    semi_b=semi_b_px,
-                    semi_c=semi_c_px,
-                    rotation_z=float(np.radians(value_or(body.rotation_z, 0.0))),
-                    sub_observer_lat=float(np.radians(value_or(body.sub_observer_lat_deg, 0.0))),
-                    phase_angle=phase_angle,
-                ),
-                # The halo's depth counts too, as the solid body's does.
                 halo_bounding_radius(
                     atmosphere_spec,
                     semi_a=semi_a_px,
