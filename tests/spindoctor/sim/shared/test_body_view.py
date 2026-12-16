@@ -32,9 +32,12 @@ from spindoctor.sim.shared.ellipsoid import (
     project_ellipsoid,
 )
 from spindoctor.sim.shared.mesh import (
+    MeshBodySpec,
     _rasterize_faces,
     _rotation_matrix,
     make_irregular_mesh,
+    mesh_perspective_extents_px,
+    mesh_perspective_reach_px,
     render_polyhedral_body,
 )
 
@@ -667,3 +670,24 @@ def test_a_mesh_vertex_on_the_camera_plane_is_dropped_without_a_division_warning
         view=BodyView(10.0, 0.0, 15.0),
     )
     assert seen.coverage.any()
+
+
+def test_a_mesh_tip_between_the_camera_and_the_near_plane_has_a_bounded_image() -> None:
+    """A smooth mesh whose tip is 0.05 px ahead of the camera reaches under 30 px.
+
+    The renderer cuts the tip's faces along its near plane, 0.1 px ahead of the camera.
+    The cut faces project within 30 px of the center, though the tip's own vertex lies
+    inside the near plane.
+    """
+    spec = MeshBodySpec(n_lat=8, n_lon=16, lumpiness=0.0)
+    reach = mesh_perspective_reach_px((5.0, 5.0, 99.95), spec, BodyView(100.0))
+    assert reach < 30.0
+    assert reach > 20.0
+
+
+def test_a_mesh_vertex_on_the_camera_plane_has_an_unbounded_image() -> None:
+    """A smooth mesh whose tip is at the camera's plane has no bounded reach."""
+    spec = MeshBodySpec(n_lat=8, n_lon=16, lumpiness=0.0)
+    assert mesh_perspective_reach_px((5.0, 5.0, 100.0), spec, BodyView(100.0)) == WHOLE_GRID_PX
+    assert mesh_perspective_extents_px((5.0, 5.0, 100.0), spec, BodyView(100.0)) is None
+

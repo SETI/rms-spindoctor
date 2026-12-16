@@ -881,8 +881,10 @@ def _mesh_vertex_images(
             the mesh that ``spec`` builds.
 
     Returns:
-        ``(dv, du)``, one entry per vertex, or None when a vertex is at or behind the
-        renderer's near plane.  The renderer cuts such a mesh, and its image is unbounded.
+        ``(dv, du)``, one entry per vertex of the faces the renderer draws, or None when a
+        vertex is at or behind the camera's plane.  A face across that plane has an
+        unbounded image.  A vertex between that plane and the renderer's near plane is
+        cut away with its faces' ends, and the entries are those of the cut faces.
     """
     if mesh is None:
         mesh = make_irregular_mesh(
@@ -903,8 +905,14 @@ def _mesh_vertex_images(
     depth = view_axis_depth(
         view, verts[:, 1], verts[:, 0], verts[:, 2], cos_rz=cos_rz, sin_rz=sin_rz
     )
-    if bool(np.any(depth <= _NEAR_PLANE_FRACTION * view.focal)):
+    if bool(np.any(depth <= 0.0)):
         return None
+    near = _NEAR_PLANE_FRACTION * view.focal
+    if bool(np.any(depth <= near)):
+        # The renderer cuts the faces along the near plane.  The image is that of the
+        # cut faces' vertices, not of the vertices that lie between the plane and the camera.
+        faces, _, verts, _ = _clip_faces_to_near_plane(mesh.faces, depth, near, verts)
+        verts = verts[np.unique(faces)]
     return view_project(view, verts[:, 1], verts[:, 0], verts[:, 2], cos_rz=cos_rz, sin_rz=sin_rz)
 
 
@@ -914,7 +922,9 @@ def mesh_perspective_reach_px(
     """Return how far a mesh body's image reaches from its center's image in perspective.
 
     A mesh with every vertex ahead of the camera has its image inside the hull of its
-    projected vertices, whatever the camera's distance from the body's center.
+    projected vertices, whatever the camera's distance from the body's center.  A vertex
+    between the camera's plane and the renderer's near plane is replaced by the vertices
+    where the cut faces meet the near plane.
 
     Parameters:
         semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
@@ -924,7 +934,7 @@ def mesh_perspective_reach_px(
     Returns:
         The largest distance of a projected vertex from the center's image, plus a pixel, or
         :data:`~spindoctor.sim.shared.body_view.WHOLE_GRID_PX` when a vertex is at or
-        behind the near plane.
+        behind the camera's plane.
     """
     images = _mesh_vertex_images(semi_axes_px, spec, view)
     if images is None:
@@ -950,7 +960,7 @@ def mesh_perspective_extents_px(
     Returns:
         ``(v_min, v_max, u_min, u_max)``, the extremes of the projected vertices' offsets
         from the center's image, widened by a pixel, or None when a vertex is at or behind
-        the near plane.
+        the camera's plane.
     """
     images = _mesh_vertex_images(semi_axes_px, spec, view, mesh)
     if images is None:
