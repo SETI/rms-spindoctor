@@ -12,12 +12,15 @@ import pytest
 from tests.packaged_sections import config_with_rings, packaged_rings, ring_catalog
 from tests.spindoctor.sim.scenes import render_ring_mapping, typed_ring_system
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_rings import RingFeatureEntry, RingModeEntry
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.ring_catalog import (
+    WAVE_OCCLUSION_TAU_FLOOR,
     CatalogRings,
     catalog_ring_features,
     scene_ring_catalog,
+    scene_ring_occlusion_config,
 )
 from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.support.time import utc_to_et
@@ -488,6 +491,26 @@ def test_an_eccentric_edge_is_published_as_the_conic_series() -> None:
     assert modes[2].amplitude == pytest.approx(200.0 * root * beta**2, rel=1.0e-12)
 
 
+def test_a_near_parabolic_edge_publishes_no_harmonic_above_the_radial_modes() -> None:
+    """A series that has not converged by mode 90 stops there, as a higher mode is a tilt."""
+    modes = _eccentric_edge_modes(99.9)
+    assert max(mode.mode for mode in modes) == 90
+
+
+def test_a_near_unit_eccentricity_edge_is_published_at_a_bounded_size() -> None:
+    """An eccentricity of 1 less 1e-12 publishes a bounded series instead of an endless one."""
+    feature = {
+        'name': 'F',
+        'kind': 'ringlet',
+        'tau': 0.5,
+        'width_px': 5.0,
+        'orbit': _orbit_px(1.0e6, ae_px=1.0e6 * (1.0 - 1.0e-12)),
+    }
+    entry = _scene_catalog([feature], km_per_pixel=1.0)['F']
+    assert entry.inner_data is not None
+    assert len(entry.inner_data) <= 92
+
+
 def test_an_even_harmonic_of_the_conic_is_turned_half_a_wave_and_follows_the_pericenter() -> None:
     """The second harmonic's phase is the pericenter plus 90 degrees."""
     second = _eccentric_edge_modes(10.0)[2]
@@ -654,3 +677,41 @@ def test_the_saturn_catalog_round_trips_through_the_scene_features(saturn: Catal
         assert len(sides) == len(back)
         for want, got in zip(sides, back, strict=True):
             assert np.allclose(_flat(want), _flat(got), rtol=1.0e-9, atol=1.0e-9)
+
+
+def _occlusion_annulus_km(feature: dict[str, Any]) -> tuple[float, float]:
+    """The Titan ring-occlusion annulus that a scene with one feature sets, in km."""
+    system = typed_ring_system(
+        {'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6, 'features': [feature]}
+    )
+    config = scene_ring_occlusion_config(DEFAULT_CONFIG, system, km_per_pixel=1.0)
+    radii = config.sky.titan.navigation.ring_occlusion_radii_km
+    return radii[0], radii[1]
+
+
+def test_a_circular_outward_ramp_hides_titan_across_its_width() -> None:
+    """A circular ramp from 160 px reaches 220 px, though only its sharp end is fitted."""
+    ramp = {
+        'name': 'R',
+        'kind': 'ramp',
+        'tau': 10.0,
+        'width_px': 60.0,
+        'side': 'out',
+        'orbit': _orbit_px(160.0),
+    }
+    assert _occlusion_annulus_km(ramp) == pytest.approx((160.0, 220.0))
+
+
+def test_a_circular_wave_hides_titan_out_to_where_its_optical_depth_fades() -> None:
+    """A wave's material runs from its launch to the damped train's floor."""
+    wave = {
+        'name': 'W',
+        'kind': 'wave',
+        'tau': 1.0,
+        'wavelength_px': 4.0,
+        'density_wave_damping_px': 10.0,
+        'orbit': _orbit_px(100.0),
+    }
+    inner, outer = _occlusion_annulus_km(wave)
+    assert inner == pytest.approx(100.0)
+    assert outer == pytest.approx(100.0 + 10.0 * math.log(1.0 / WAVE_OCCLUSION_TAU_FLOOR))

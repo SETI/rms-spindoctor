@@ -86,6 +86,7 @@ from spindoctor.support.time import et_to_utc, utc_to_et
 __all__ = [
     'CATALOG_EPOCH_DIGITS',
     'INCLINATION_MODE_OFFSET',
+    'WAVE_OCCLUSION_TAU_FLOOR',
     'CatalogRings',
     'catalog_ring_features',
     'scene_ring_catalog',
@@ -314,7 +315,9 @@ def _conic_terms(
     catalog's does.  The production model filters a feature's edges by their semimajor
     axes.  A breathing mode (m = 0) takes the mean down to the series' mean.  An orbit whose
     conic differs from the first order ellipse by less than :data:`CONIC_SERIES_THRESHOLD_PX`
-    keeps the ellipse.
+    keeps the ellipse.  Harmonics stop at the last radial mode number, because a higher mode
+    number is read as an inclination mode.  A near-parabolic orbit whose series has not
+    converged by then is cut there, and the error is the amplitude of the dropped tail.
 
     Parameters:
         orbit: The edge's orbit, its radial fields in ring-plane pixels.
@@ -330,13 +333,11 @@ def _conic_terms(
     root = math.sqrt(1.0 - ecc * ecc)
     beta = (1.0 - root) / ecc
     harmonics: list[tuple[int, float]] = []
-    number = 2
-    while True:
+    for number in range(2, INCLINATION_MODE_OFFSET + 1):
         amp = 2.0 * orbit.a * root * beta**number
         if amp < CONIC_HARMONIC_FLOOR_PX:
             break
         harmonics.append((number, amp))
-        number += 1
     return orbit.a, 2.0 * orbit.a * root * beta, orbit.a * (1.0 - root), tuple(harmonics)
 
 
@@ -507,6 +508,10 @@ def scene_ring_catalog(
     )
 
 
+#: The optical depth below which a density wave's damped train is too thin to hide Titan's
+#: haze.  The wave's occluding material ends where its optical depth falls to this.
+WAVE_OCCLUSION_TAU_FLOOR = 1.0e-3
+
 #: The annulus that no ring-plane intercept falls in: an inner radius of zero and an outer one
 #: too small to reach any intercept.  A scene without navigable ring features takes it.
 _NO_OCCLUSION_ANNULUS_KM = (0.0, 1.0e-6)
@@ -538,10 +543,12 @@ def _material_range_px(
 ) -> tuple[float, float] | None:
     """The least and greatest radius of a feature's material, in ring-plane pixels.
 
-    The range runs from the least radius of the feature's inner boundary to the greatest
-    radius of its outer boundary, taken from the scene's own orbits.  A feature that fills
-    inward of its boundary reaches the planet.  A feature that fills outward reaches
-    infinity.
+    The range runs from the least radius of the feature's orbit, less the finite reach of its
+    optical depth inward, to the greatest radius of the orbit plus the reach outward, or of
+    the outer orbit of a band if that is greater.  The orbits are the scene's own.  A ramp or a band reaches across its width, and a wave
+    reaches out to the radius where its damped optical depth falls to
+    :data:`WAVE_OCCLUSION_TAU_FLOOR`.  A feature that fills inward of its boundary reaches
+    the planet.  A feature that fills outward reaches infinity.
 
     Parameters:
         feature: The feature, from the navigator's view.
@@ -557,12 +564,15 @@ def _material_range_px(
     outer = band_outer_orbit(
         feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda widened: widened
     )
-    ranges = [
-        _radius_range_px(outer if edge.widened and outer is not None else orbit)
-        for edge in layout.edges
-    ]
-    inner = 0.0 if math.isinf(layout.inward_reach) else min(low for low, _ in ranges)
-    reach = math.inf if math.isinf(layout.outward_reach) else max(high for _, high in ranges)
+    low, high = _radius_range_px(orbit)
+    outer_high = high if outer is None else _radius_range_px(outer)[1]
+    inward = layout.inward_reach
+    outward = layout.outward_reach
+    if layout.profile == 'wave' and layout.wave is not None:
+        decades = math.log(layout.tau / WAVE_OCCLUSION_TAU_FLOOR) if layout.tau > 0.0 else 0.0
+        outward = layout.wave.damping * max(0.0, decades)
+    inner = 0.0 if math.isinf(inward) else max(0.0, low - inward)
+    reach = math.inf if math.isinf(outward) else max(high + outward, outer_high)
     return inner, reach
 
 
