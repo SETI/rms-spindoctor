@@ -110,6 +110,31 @@ def test_a_disc_scene_does_not_clip_most_of_its_body() -> None:
     assert float(np.mean(image >= 4095.0)) < 0.05
 
 
+@pytest.mark.parametrize(
+    ('family', 'exposure_sec', 'filter_name'),
+    [('ring', 0.82, 'CL1+CL2'), ('titan', 5.6, 'BL1+CL2')],
+)
+def test_ring_and_titan_families_take_the_exposure_and_filter_of_a_real_frame(
+    family: str, exposure_sec: float, filter_name: str
+) -> None:
+    """A ring frame exposes 0.82 s through CL1 + CL2 and a Titan frame 5.6 s through BL1 + CL2."""
+    scene = scene_gen.generate_scenes(family, 1, campaign_seed=_SEED)[0][1]
+    assert scene['exposure_sec'] == exposure_sec
+    assert scene['detector'] == {'filter': filter_name}
+
+
+def test_a_ring_scene_that_clipped_at_one_second_keeps_its_contrast() -> None:
+    """Under half of a ring scene's pixels exceed 150 DN, where 94 percent did at 1 s."""
+    image, _ = render_scene(scene_gen.gen_ring(random.Random(2)))
+    assert float(np.mean(image > 150.0)) < 0.5
+
+
+def test_a_titan_scene_does_not_clip_its_haze() -> None:
+    """Under 1 percent of a Titan scene's pixels sit at the 12-bit ceiling."""
+    image, _ = render_scene(scene_gen.gen_titan(random.Random(5)))
+    assert float(np.mean(image >= 4095.0)) < 0.01
+
+
 def test_catalog_body_width_is_twice_its_radius() -> None:
     """A catalog body's semi-axis a is its radius, so it is twice the radius across."""
     body = _bodies(irregular_fraction=0.0, count=1)[0]
