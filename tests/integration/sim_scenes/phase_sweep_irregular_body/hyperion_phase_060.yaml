@@ -7,9 +7,9 @@ random_seed: 42
 time: '2010-01-01T00:00:00'
 exposure_sec: 0.18
 # The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
-# full-resolution NAC frame of Hyperion at about 3.2 km per pixel, matched to the scene's
+# full-resolution NAC frame of Hyperion at about 4.2 km per pixel, matched to the scene's
 # phase of 60 degrees. The windows are 30 to 90 degrees in phase and a factor of 2 either
-# way in pixel scale. Among 67 real frames in those windows (Cassini ISS PDS3 index
+# way in pixel scale. Among 57 real frames in those windows (Cassini ISS PDS3 index
 # tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.18 s is
 # its median exposure.
 detector:

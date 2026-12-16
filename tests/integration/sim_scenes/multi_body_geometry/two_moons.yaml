@@ -4,15 +4,15 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 42
-exposure_sec: 0.1
-# The scene is shot through CL1 + CL2 for 0.1 s, the filter and exposure of a typical
-# full-resolution NAC frame of Tethys at about 26.6 km per pixel, matched to the scene's
-# phase of 30 degrees. The windows are 0 to 90 degrees in phase and a factor of 4 either
-# way in pixel scale. Among 182 real frames in those windows (Cassini ISS PDS3 index
-# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.1 s is
+exposure_sec: 0.22
+# The scene is shot through CL1 + GRN for 0.22 s, the filter and exposure of a typical
+# full-resolution NAC frame of Tethys at about 3.0 km per pixel, matched to the scene's
+# phase of 30 degrees. The windows are 0 to 60 degrees in phase and a factor of 2 either
+# way in pixel scale. Among 57 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + GRN is the most common broadband combination and 0.22 s is
 # its median exposure.
 detector:
-  filter: CL1+CL2
+  filter: CL1+GRN
 bodies:
   - name: TETHYS
     shape_model: ellipsoid
@@ -40,7 +40,7 @@ offset_u: -0.84
 offset_rotation_deg: 0.0
 # The bodies shade with the default lunar-Lambert law, and the navigator's
 # Lambert template pulls the answer toward the Sun (#1110).  The limit is the top of
-# the band the fused error held over 24 draws (0.391 to 0.398 px) plus the 0.05 px margin
+# the band the fused error held over 24 draws (0.389 to 0.398 px) plus the 0.05 px margin
 # that sim_truth.py gives a known error, rounded up to 0.001 px.
 # The confidence is 0.843, 0.007 under the high tier's 0.85 floor, so the scene is
 # marked as sitting on that threshold and pins no status or tier (#1418).
@@ -50,4 +50,4 @@ expected:
     # BodyBlobNav answers far from the truth and does not flag these answers spurious
     # (#975).
     BodyBlobNav:
-      known_error: {smallest: 35.474, largest: 37.388, margin: 0.3828, low: 35.091, high: 37.771}
+      known_error: {smallest: 35.503, largest: 37.358, margin: 0.371, low: 35.131, high: 37.729}

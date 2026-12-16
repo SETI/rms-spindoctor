@@ -4,15 +4,15 @@ instrument: coiss_nac
 size_v: 256
 size_u: 256
 random_seed: 42
-exposure_sec: 0.26
-# The scene is shot through CL1 + GRN for 0.26 s, the filter and exposure of a typical
-# full-resolution NAC frame of Rhea at about 12.7 km per pixel, the real moon that stands
+exposure_sec: 0.08
+# The scene is shot through CL1 + CL2 for 0.08 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 4.2 km per pixel, the real moon that stands
 # in for the scene's fictional Far body, matched to the scene's phase of 30 degrees. The
 # windows are 0 to 60 degrees in phase and a factor of 2 either way in pixel scale. Among
-# 65 real frames in those windows (Cassini ISS PDS3 index tables, gain state 2), CL1 + GRN
-# is the most common broadband combination and 0.26 s is its median exposure.
+# 160 real frames in those windows (Cassini ISS PDS3 index tables, gain state 2), CL1 +
+# CL2 is the most common broadband combination and 0.08 s is its median exposure.
 detector:
-  filter: CL1+GRN
+  filter: CL1+CL2
 # Mutual event, grazing overlap: two well-resolved spheres whose limbs just
 # interlock (centers 100 px apart, radii 60 + 50, ~10 px of overlap depth).
 # Rendered truth (body_occlusion): FAR visible_fraction ~0.97, occluded limb
@@ -75,4 +75,4 @@ expected:
   known_offset_error_tol_px: 0.052
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 1.820, largest: 2.172, margin: 0.070, low: 1.750, high: 2.242}
+      known_error: {smallest: 1.818, largest: 2.170, margin: 0.070, low: 1.747, high: 2.241}
