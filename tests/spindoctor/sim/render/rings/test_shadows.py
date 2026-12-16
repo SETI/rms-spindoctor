@@ -794,7 +794,7 @@ def test_a_sliver_ring_keeps_its_light_under_a_sub_pixel_tilt(planet: RingPlanet
 
 
 def test_a_ring_that_is_not_a_sliver_keeps_the_radial_footprint() -> None:
-    """A ring seen at 30 degrees has no band, so the radial footprint integrates it."""
+    """A ring seen at 30 degrees is not a sliver, so the radial footprint integrates it."""
     assert shadows_module.sliver_half_width(30.0 * math.sin(math.radians(30.0))) == 0.0
 
 
