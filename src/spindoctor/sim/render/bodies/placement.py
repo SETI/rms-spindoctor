@@ -311,32 +311,34 @@ def body_canvas(
         cols=_intersect(body_cols, read_cols),
         ref_center_v=ref_v,
         ref_center_u=ref_u,
-        plane_rows=_plane_span(frame_rows, body_rows, reach_v),
-        plane_cols=_plane_span(frame_cols, body_cols, reach_u),
+        plane_rows=_plane_span(frame_rows, body_rows, read_rows, reach_v),
+        plane_cols=_plane_span(frame_cols, body_cols, read_cols, reach_u),
         on_frame=False,
         frame_margin=frame_margin,
     )
 
 
-def _plane_span(frame: slice, body: slice, reach: float) -> slice:
+def _plane_span(frame: slice, body: slice, read: slice, reach: float) -> slice:
     """The span of the reference plane that a body's craters are laid out on, along one axis.
 
     The span holds the frame and the body.  A body whose image the camera does not bound,
-    or whose span is longer than :data:`CRATER_PLANE_MAX_PX`, lays its craters out on the
-    frame, whose size is finite.
+    or whose span is longer than :data:`CRATER_PLANE_MAX_PX`, lays its craters out on a
+    finite span instead: the frame, or the span that the translation reads when the frame
+    and that span do not meet, as for a body centered far outside the frame.
 
     Parameters:
         frame: The frame's span.
         body: The span holding the body.
+        read: The span of the reference plane that the translation into the frame reads.
         reach: How far the body reaches from its center along this axis, in render-grid
             pixels.
 
     Returns:
-        The frame's span, or the smallest span holding the frame and the body.
+        The span holding the frame and the body, or the finite span for a body that has none.
     """
     span = _union(frame, body)
     if reach >= WHOLE_GRID_PX or span.stop - span.start > CRATER_PLANE_MAX_PX:
-        return frame
+        return frame if _intersect(frame, read).stop > _intersect(frame, read).start else read
     return span
 
 

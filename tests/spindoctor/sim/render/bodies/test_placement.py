@@ -31,7 +31,7 @@ from spindoctor.sim.render.bodies.placement import (
 )
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.body_view import WHOLE_GRID_PX, BodyView
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid
 from spindoctor.support.types import NDArrayFloatType
 
@@ -533,6 +533,20 @@ def test_a_finite_reach_too_long_for_a_crater_plane_lays_craters_on_the_frame() 
         grid=RenderGrid((_SIZE, _SIZE)),
     )
     assert canvas.plane_rows == slice(0, _SIZE)
+    assert canvas.plane_cols == slice(0, _SIZE)
+
+
+def test_an_unbounded_body_far_outside_the_frame_lays_craters_on_the_span_the_frame_reads() -> None:
+    """A body centered 150 px below the frame lays its craters out on the rows the frame reads."""
+    canvas = body_canvas(
+        (_SIZE, _SIZE),
+        center_v=_SIZE / 2.0 + 150.0,
+        center_u=_SIZE / 2.0,
+        reach_v=WHOLE_GRID_PX,
+        reach_u=WHOLE_GRID_PX,
+        grid=RenderGrid((_SIZE, _SIZE)),
+    )
+    assert canvas.plane_rows.stop <= 0
     assert canvas.plane_cols == slice(0, _SIZE)
 
 
