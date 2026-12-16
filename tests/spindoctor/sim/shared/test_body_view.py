@@ -687,7 +687,7 @@ def test_a_mesh_tip_between_the_camera_and_the_near_plane_has_a_bounded_image() 
 
 
 def test_a_mesh_vertex_on_the_camera_plane_has_an_unbounded_image() -> None:
-    """A smooth mesh whose tip is at the camera's plane has no bounded reach."""
+    """A smooth mesh whose tip is at the camera's plane is unbounded in the image."""
     spec = MeshBodySpec(n_lat=8, n_lon=16, lumpiness=0.0)
     assert mesh_perspective_reach_px((5.0, 5.0, 100.0), spec, BodyView(100.0)) == WHOLE_GRID_PX
     assert mesh_perspective_extents_px((5.0, 5.0, 100.0), spec, BodyView(100.0)) is None
