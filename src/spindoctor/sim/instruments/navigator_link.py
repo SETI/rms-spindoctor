@@ -369,7 +369,7 @@ def scene_body_shape_config(config: Config, nav_params: NavigatorScene) -> Confi
 
     Each body of the navigator's view that sets any of
     :data:`~spindoctor.sim.scene.idealized.BODY_SHAPE_KEYS` gets an entry in the
-    ``sky.body_shape`` section under its upper-case name, laid over the configuration as
+    ``sky.bodies.shape`` table under its upper-case name, laid over the configuration as
     one more override layer.  The entry carries only those keys, and an
     ``ellipsoid_rms_residual_km`` is marked as an estimate.  The navigator reads it as it
     reads a cataloged body's entry, and a key it leaves out takes the next tier of the
@@ -397,5 +397,5 @@ def scene_body_shape_config(config: Config, nav_params: NavigatorScene) -> Confi
     if not entries:
         return config
     # This per-run layer should move to Config.with_layer when that exists (#1426).
-    layer = Layer({'sky': {'body_shape': entries}}, 'scene body-shape attributes')
+    layer = Layer({'sky': {'bodies': {'shape': entries}}}, 'scene body-shape attributes')
     return Config(overrides=(*config._overrides, layer))

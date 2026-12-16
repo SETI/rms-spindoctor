@@ -102,6 +102,22 @@ jobs once sat at 99% until GitHub canceled them. The CI test job sets
 only when the variable is unset, so a local run that sets it to ``xcb`` keeps
 that, and its Qt tests need a display server.
 
+**CI splits the suite into four shards by recorded durations.** The file
+``.test_durations`` at the repository root holds the run time of each test. Stale
+or missing entries make the shards uneven, but each test runs in exactly
+one shard. Refresh the file after adding or removing many tests, with the same
+selection that CI uses:
+
+.. code-block:: bash
+
+   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 \
+     pytest -n 4 --dist=loadfile \
+     -m "(not integration or sim_integration) and not postgres" \
+     --store-durations --durations-path .test_durations --clean-durations
+
+A pull request runs Python 3.11 only. The merge queue, pushes to ``main``, the
+weekly run, and a manual run use 3.11 through 3.14.
+
 **The suite opens no results index it was not handed.** An index URL resolves
 from an argument, then from the ``deployment.environment.results_index_db`` configuration
 variable, then from ``NAV_RESULTS_INDEX_DB``. A test of what a program does
@@ -456,6 +472,23 @@ navigate in-process and need no holdings.
      - Per-sweep response-curve JSON under ``sim_sweeps/results/`` (gitignored)
        and the offset / star / roll / mesh figures in the report. Add
        ``--dump-images DIR`` to also write every sweep frame as a PNG.
+   * - ``python -m util.sim_reports.sim_sweep_runner --draws RECORD``
+     - A JSON record of the error at every step of each raw offset sweep on the 24
+       draws of the sweep harness. Add ``--workers N`` to spread the navigations over N
+       processes and ``--only NAME`` to restrict to one sweep.
+   * - ``python -m util.sim_reports.sweep_accuracy RECORD``
+     - Tables of the committed draw's error, of each statistic's range over the draws, and
+       of the limits the statistics would be held to. It requires ``--margin-floor-px``
+       and ``--two-sided``. Every run therefore states the margin floor and which sweeps
+       take a band instead of one limit.
+   * - ``python -m util.sim_reports.validation_accuracy record RECORD``
+     - A JSON record of the fused error of every validation scene on the 24 draws of the
+       sweep harness. Add ``--workers N`` to spread the navigations over N processes,
+       ``--only NAME`` to restrict to scenes, and ``--first-draws N`` to use the first N
+       draws.
+   * - ``python -m util.sim_reports.validation_accuracy table RECORD``
+     - One table per camera of the scene count, the median and worst fused error, and the
+       median error in reported sigmas for each kind of content.
    * - ``python -m util.sim_reports.technique_snr_characterization``
      - The per-technique accuracy-vs-SNR and accuracy-vs-offset report figures.
    * - ``python -m util.sim_reports.star_snr_characterization``

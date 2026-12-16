@@ -121,7 +121,7 @@ The groups and their sections are:
         still be measured, where the ring radii come from, and how thick the atmosphere
         of a hazy body is taken to be.
 
-    ``body_shape``
+    ``bodies.shape``
         The dimensions, surface roughness, and brightness assumed for each body, which is
         what decides how closely a modeled limb can be expected to match the real one.
 
@@ -191,10 +191,10 @@ camera setting that the camera's units do not use is refused.
 Planets and moons are written in upper case, as SPICE spells them, such as ``SATURN``
 or ``TITAN``. The planets in a setting kept per planet, such as ``satellites``, must be
 ones listed in ``planets``. The bodies in a setting kept per body, such as
-``sky.bodies.albedo`` or ``body_shape``, and the moons listed for each planet in
+``sky.bodies.albedo`` or ``sky.bodies.shape``, and the moons listed for each planet in
 ``satellites`` must be in upper case. Any other planet or body is refused the same way.
 
-A body in ``body_shape`` may set any of its settings and leave out the rest. A setting
+A body in ``sky.bodies.shape`` may set any of its settings and leave out the rest. A setting
 that a body leaves out, and every setting of a body that is not listed, takes the value
 navigation assumes for that kind of body.
 
