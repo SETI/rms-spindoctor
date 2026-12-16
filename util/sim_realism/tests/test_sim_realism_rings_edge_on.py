@@ -25,6 +25,7 @@ from util.sim_realism.sim_realism_rings_edge_on import (
     render_resolved,
     scene_line,
     scene_sun,
+    summarize_real_frame,
 )
 from util.sim_realism.sim_realism_rings_edge_on_profile import (
     BinStats,
@@ -692,6 +693,74 @@ def test_measure_frame_keeps_the_real_numbers_when_the_sim_line_is_empty(
     assert record['sim'] is None
     assert record['sim_over_real'] is None
     assert record['geometry']['phase_deg'] == pytest.approx(112.8)
+
+
+def _ridge_frame() -> RealFrame:
+    """Return a real frame whose line is a bright horizontal ridge over a flat background."""
+    v, _u = np.mgrid[0:1024, 0:1024].astype(float)
+    line = LineGeometry(
+        center_uv=(500.5, 500.5),
+        direction_uv=(1.0, 0.0),
+        s_range=(0.0, 1023.0),
+        radius_of_s=lambda s: 125000.0 + s,
+        km_per_px=24.0,
+    )
+    return dataclasses.replace(
+        _frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(120000.0, 141000.0)),
+        image=_BACKGROUND + _gaussian(v - 500.0),
+        line=line,
+    )
+
+
+def test_the_real_summary_takes_the_radial_intervals_of_the_sim_summary() -> None:
+    """A real frame summarized like a shorter simulated line uses only the shared bins."""
+    frame = _ridge_frame()
+    full = summarize_real_frame(frame)
+    bins = measure_line(frame.image, frame.line)
+    half = summarize_bins(bins[: len(bins) // 2])
+    shared = summarize_real_frame(frame, like=half)
+    assert shared.n_used == half.n_used
+    assert shared.n_used < full.n_used
+
+
+def test_measure_frame_matches_the_real_bins_to_the_simulated_ones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The real median covers the bins of the simulated line, not the real frame's others."""
+    frame = _ridge_frame()
+    half_image = frame.image.copy()
+    half_image[:, 800:] = _BACKGROUND
+    monkeypatch.setattr(edge_on, 'read_real_frame', lambda frame_id: frame)
+    monkeypatch.setattr(edge_on, 'render_resolved', lambda scene, line=None: (half_image, 1.0))
+    monkeypatch.setattr(edge_on, 'scene_line', lambda scene, *, ansa_side: frame.line)
+    record = measure_frame('N1517574799_1')
+    assert record['real']['n_used'] == record['sim']['n_used']
+
+
+def test_measure_frame_keeps_the_real_numbers_when_the_sim_clips_at_every_exposure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A frame whose line clips at every exposure is recorded, not raised."""
+
+    def clipped(scene: dict[str, Any], line: Any = None) -> Any:
+        """Raise as the exposure search does when every exposure clips."""
+        raise NoUsableProfileError('the line clips at every exposure that was tried')
+
+    frame = _ridge_frame()
+    monkeypatch.setattr(edge_on, 'read_real_frame', lambda frame_id: frame)
+    monkeypatch.setattr(edge_on, 'render_resolved', clipped)
+    record = measure_frame('N1517574799_1')
+    assert record['status'] == 'no usable profile in the simulated line'
+    assert record['real']['peak'] == pytest.approx(_PEAK, rel=0.02)
+    assert record['sim_over_real'] is None
+
+
+def test_an_unresolved_line_has_no_peak_whatever_else_the_image_holds() -> None:
+    """A line at the sky floor has a brightest value of 0, not the planet's."""
+    image, geometry = _ridge_image(0.0)
+    image[:] = _BACKGROUND
+    image[:20, :20] = 100.0
+    assert edge_on._line_top(image, geometry) == 0.0
 
 
 def _quantizing_render(true_line: float, count_step_at_unit_exposure: float, clip_if: float) -> Any:

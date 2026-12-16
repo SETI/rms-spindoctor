@@ -707,7 +707,8 @@ def _line_top(image: NDArrayFloatType, line: LineGeometry | None) -> float:
 
     The planet's disc can be far brighter than the line and reach the detector's full well
     at an exposure where the line is far from it.  The brightest value of the line is the
-    largest peak of its bins.
+    largest peak of its bins.  A line that rounds down to the sky floor has no measured peak,
+    and its brightest value is 0 whatever else the image holds.
 
     Parameters:
         image: A rendered I/F image.
@@ -718,8 +719,7 @@ def _line_top(image: NDArrayFloatType, line: LineGeometry | None) -> float:
     """
     if line is not None:
         peaks = [b.stats.peak for b in measure_line(image, line) if math.isfinite(b.stats.peak)]
-        if peaks:
-            return max(peaks)
+        return max(peaks, default=0.0)
     return float(image.max())
 
 
@@ -810,7 +810,7 @@ def _render_shorter(
     raise NoUsableProfileError('the line clips at every exposure that was tried')
 
 
-def summarize_real_frame(frame: RealFrame) -> LineSummary:
+def summarize_real_frame(frame: RealFrame, *, like: LineSummary | None = None) -> LineSummary:
     """Take the medians of the real frame's bins that lie on the main rings and count.
 
     The scan of the line starts at a radius inside the planet's disc.  The bins of the disc
@@ -818,6 +818,8 @@ def summarize_real_frame(frame: RealFrame) -> LineSummary:
 
     Parameters:
         frame: The real frame.
+        like: When given, keep only the bins within half a bin step of a bin that this
+            summary used, so that the frame and the summary share their radial intervals.
 
     Returns:
         The summary.
@@ -829,6 +831,7 @@ def summarize_real_frame(frame: RealFrame) -> LineSummary:
         measure_line(frame.image, frame.line),
         min_snr=MIN_SNR,
         radius_range_km=main_ring_extent_km(),
+        like=like,
     )
 
 
@@ -858,12 +861,22 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
     except NoUsableProfileError:
         pass
     scene = build_scene(frame)
-    image, exposure_scale = render_resolved(scene, scene_line(scene, ansa_side=frame.ansa_side))
-    sim_bins = measure_line(np.asarray(image, float), scene_line(scene, ansa_side=frame.ansa_side))
+    exposure_scale: float | None = None
     try:
+        image, exposure_scale = render_resolved(scene, scene_line(scene, ansa_side=frame.ansa_side))
+        sim_bins = measure_line(
+            np.asarray(image, float), scene_line(scene, ansa_side=frame.ansa_side)
+        )
         sim = summarize_bins(sim_bins, like=real)
     except NoUsableProfileError:
+        # A line that clips at every exposure, or gives no bin, leaves the real numbers.
         pass
+    if real is not None and sim is not None:
+        # Both lines take their medians over the radial intervals that they share.
+        try:
+            real = summarize_real_frame(frame, like=sim)
+        except NoUsableProfileError:
+            real = None
     status = 'measured'
     if real is None and sim is None:
         status = 'no usable profile in the real frame or the simulated line'
