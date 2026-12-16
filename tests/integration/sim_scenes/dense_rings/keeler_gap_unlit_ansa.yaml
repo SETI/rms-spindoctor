@@ -36,9 +36,10 @@ exposure_sec: 3.8
 # The geometry keeps the frame's opening, phase, and unlit face and moves the view to where the
 # edges curve.  The real frame looked from 147,669 km at ring longitude 288.5 deg, near the
 # sub-observer meridian, where the edges are straight: 0.338 km/px radially, B = -12.83 deg to
-# the observer and +26.67 deg to the Sun (the unlit face), phase 82.1 deg.  The ansa cannot be
-# reached at that scale.  It is at least 136,500 km from any camera outside Saturn.  A pixel
-# there spans 1 km or more.  This scene looks from 250,000 km at 6 microradians per pixel, at
+# the observer and +26.67 deg to the Sun (the unlit face), phase 82.1 deg.  Edges that bend
+# across the frame need a view toward the ansa, at a coarser scale.  From 250,000 km the ansa
+# of the 136,500 km circle is 209,000 km from the camera.  A pixel there spans 1.26 km.
+# This scene looks from 250,000 km at 6 microradians per pixel, at
 # ring longitude -28 deg from the ascending node and 28 deg from the ansa, with the node at
 # -6.14 deg.  The radial scale at the frame center is 1.46 km/px.  The gap is 25 px wide.  The
 # opening at the ring center is -11.4 deg, chosen so that the line of sight at the gap has the
