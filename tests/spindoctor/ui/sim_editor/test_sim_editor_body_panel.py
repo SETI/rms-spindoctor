@@ -550,13 +550,6 @@ def test_the_shown_normal_albedo_draws_the_light_the_render_composes(
     assert _composed_sum(stated | scene_keys) == pytest.approx(_composed_sum(scene), rel=1e-6)
 
 
-def test_a_normal_albedo_drawn_from_a_large_body_is_not_shown() -> None:
-    """The editor leaves out the normal albedo of a body whose drawing would stall a refresh."""
-    body = disc_body(256.0, 256.0, 80.0, name='RHEA')
-    values = body_effective_values(_crescent_scene(body, size=512, oversample=None), 0)
-    assert 'normal_albedo' not in values
-
-
 @pytest.mark.parametrize(
     ('radius', 'keys'),
     [
