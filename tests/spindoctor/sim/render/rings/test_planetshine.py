@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block, typed_ring_system
 
+from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.planetshine import FeatureResponse, planetshine_intensity
 from spindoctor.sim.render.rings.shadows import (
     RingFrame,
@@ -65,7 +66,7 @@ def _intensity(
             sun=sun,
             frame=_FRAME,
             planet=_PLANET,
-            responses=[FeatureResponse(_feature(), np.array([[1.0]]))],
+            responses=[FeatureResponse(_feature(), np.array([0]), np.array([1.0]))],
             observer_elevation_sign=1.0,
         )[0, 0]
     )
@@ -230,6 +231,37 @@ def test_the_planets_light_reaches_a_pixel_that_a_ring_edge_covers_beside_its_ce
     """A pixel whose center is outside the ring but whose footprint is partly inside is lit."""
     maps = _dark_face_maps([_band(34.25, 0.5)])
     assert float(maps[48, 90]) > 1e-5
+
+
+def test_a_zero_optical_depth_band_beside_a_ring_does_not_share_its_edge_planetshine() -> None:
+    """A transparent band of another albedo has no material, so it takes no share of the edge."""
+    bright = _band(34.25, 0.5)
+    black = dict(_band(42.25, 0.1), tau=0.0)
+    alone = _dark_face_maps([bright])
+    beside = _dark_face_maps([bright, black])
+    assert float(alone[48, 90]) > 1e-5
+    assert float(beside[48, 90]) == pytest.approx(float(alone[48, 90]), rel=1e-9)
+
+
+def test_planetshine_stores_each_law_only_where_it_has_weight(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Many bands of distinct albedos keep arrays on their own pixels, not on the grid."""
+    seen: list[list[FeatureResponse]] = []
+    original = planetshine_intensity
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        """Record the responses, then compute the planet's light."""
+        seen.append(kwargs['responses'])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(render_module, 'planetshine_intensity', spy)
+    bands = [_band(14.0 + 4.0 * i, 0.1 + 0.05 * i) for i in range(6)]
+    _dark_face_maps(bands)
+    responses = seen[0]
+    assert len(responses) == 6
+    assert max(r.pixels.size for r in responses) < 96 * 96 // 2
+    assert all(r.pixels.size == r.weight.size for r in responses)
 
 
 def test_a_moonlet_at_the_planets_shadow_edge_takes_the_pixels_lit_fraction() -> None:

@@ -46,7 +46,7 @@ from spindoctor.sim.render.rings.photometry import feature_phase, ring_scatterin
 from spindoctor.sim.render.rings.shadows import RingFrame, RingPlanet, RingSun
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
 
 __all__ = [
     'N_ELEMENTS',
@@ -70,12 +70,33 @@ class FeatureResponse:
 
     Parameters:
         feature: A feature that has the albedo and the phase law.
-        weight: At each pixel, the feature's share of the pixel's emission, the sum of the
-            shares of every feature that has the same albedo and phase law.
+        pixels: The flat grid indices, ascending and distinct, of the pixels that the law
+            supplies any of.
+        weight: At each of those pixels, the feature's share of the pixel's emission, the sum
+            of the shares of every feature that has the same albedo and phase law.  The share
+            is 0 at every other pixel.
     """
 
     feature: RingFeatureEntry
+    pixels: NDArrayIntType
     weight: NDArrayFloatType
+
+
+def _share_at(response: FeatureResponse, pixels: NDArrayIntType) -> NDArrayFloatType:
+    """Return a law's share at some flat grid indices, 0 where it supplies none.
+
+    Parameters:
+        response: The law's shares.
+        pixels: The flat grid indices to read.
+
+    Returns:
+        The share at each index.
+    """
+    if response.pixels.size == 0:
+        return np.zeros(pixels.shape)
+    where = np.minimum(np.searchsorted(response.pixels, pixels), response.pixels.size - 1)
+    found = response.pixels[where] == pixels
+    return np.where(found, response.weight[where], 0.0)
 
 
 def planetshine_intensity(
@@ -130,7 +151,7 @@ def planetshine_intensity(
         (
             float(declared_value(response.feature, 'albedo')) / 4.0,
             np.array([feature_phase(response.feature, float(angle)) for angle in _PHASE_GRID]),
-            response.weight,
+            response,
         )
         for response in responses
     ]
@@ -171,10 +192,10 @@ def planetshine_intensity(
         # The ring's response at each element: the albedo and phase of the features at this
         # pixel, weighted by their shares of it.
         phase = np.zeros_like(angle)
-        for albedo_over_4, table, weight in laws:
+        for albedo_over_4, table, response in laws:
             phase += (
                 albedo_over_4
-                * weight.flat[chosen][:, np.newaxis]
+                * _share_at(response, chosen)[:, np.newaxis]
                 * np.interp(angle, _PHASE_GRID, table)
             )
         elevation = np.abs(dir_z)

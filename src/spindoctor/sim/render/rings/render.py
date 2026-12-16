@@ -117,7 +117,7 @@ changes rendering cost with feature count, never the rendered values.
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -217,6 +217,23 @@ class RingSystemMaps:
 
 # The albedo, the Henyey-Greenstein asymmetry, and the dusty flag that set a feature's phase law.
 _ResponseKey = tuple[float, float | None, bool]
+
+
+@dataclass
+class _ResponseParts:
+    """The pixels that the features of one albedo and phase law weigh or lie beside.
+
+    Parameters:
+        feature: A feature that has the albedo and the phase law.
+        pixels: The flat grid indices of each batch of pixels.
+        weights: The tau weight of the features at each batch's pixels.
+        reach: For each batch, 1 where a pixel lies beside a feature without being in it.
+    """
+
+    feature: RingFeatureEntry
+    pixels: list[NDArrayIntType] = field(default_factory=list)
+    weights: list[NDArrayFloatType] = field(default_factory=list)
+    reach: list[NDArrayFloatType] = field(default_factory=list)
 
 
 def _depth_from_xy(
@@ -407,9 +424,9 @@ def render_plane(
     ap_weight = np.zeros(shape, dtype=np.float64)
     albedo_weighted = np.zeros(shape, dtype=np.float64)
     # The tau weight of each distinct albedo and phase law, for the planet's light.
-    responses: (
-        dict[_ResponseKey, tuple[RingFeatureEntry, NDArrayFloatType, NDArrayFloatType]] | None
-    ) = {} if planet is not None and planet.albedo > 0.0 else None
+    responses: dict[_ResponseKey, _ResponseParts] | None = (
+        {} if planet is not None and planet.albedo > 0.0 else None
+    )
     placed: list[PlacedFeature] = []
     slopes: SlopeMap | None = None
     # An inclination mode's height shows as a radial shift in the plane the pixels are
@@ -493,6 +510,9 @@ def render_plane(
                     None if item.depth_share is None else item.depth_share(r=r_sel, lam=lam_sel)
                 ),
             )
+            breakpoints = feature_breakpoint_radii(layout, bounds)
+            scale_sel = radial_scale[sub_v, sub_u][sel]
+            box = _BoxIndex(sel=sel, sub_v=sub_v, sub_u=sub_u, size_u=size_u)
             if responses is not None and not layout.subtracts:
                 weight = np.clip(contribution, 0.0, None)
                 if brightness is not None:
@@ -502,22 +522,23 @@ def render_plane(
                     feature.phase_g,
                     bool(declared_value(feature, 'dusty')),
                 )
-                if key not in responses:
-                    responses[key] = (feature, np.zeros(shape), np.zeros(shape))
-                weights = responses[key][1]
-                weights[sub_v, sub_u][sel] += weight
                 # A pixel whose center lies outside every feature but whose footprint
-                # reaches one has no weight of its own.  It takes the shares of the features
-                # that reach it.
-                reach_view = responses[key][2][sub_v, sub_u]
-                reach_view[sel] = np.maximum(reach_view[sel], (contribution <= 0.0) * 1.0)
-            breakpoints = feature_breakpoint_radii(layout, bounds)
+                # reaches the boundary of one that has material has no weight of its own.
+                # It takes the shares of the features that reach it.
+                reaches = np.zeros(r_sel.shape, dtype=np.bool_)
+                if float(layout.tau) > 0.0:
+                    half_footprint = FOOTPRINT_HALF_WIDTH_PX * scale_sel
+                    for r_break in breakpoints:
+                        reaches |= np.abs(r_break - r_sel) <= half_footprint
+                keep = (weight > 0.0) | reaches
+                parts = responses.setdefault(key, _ResponseParts(feature))
+                parts.pixels.append(box.flat(keep))
+                parts.weights.append(weight[keep])
+                parts.reach.append((reaches & (contribution <= 0.0))[keep] * 1.0)
             band = feature_sloped_band(layout, bounds)
             if not breakpoints and band is None:
                 # A density wave has neither, and it reaches over most of the frame.
                 continue
-            scale_sel = radial_scale[sub_v, sub_u][sel]
-            box = _BoxIndex(sel=sel, sub_v=sub_v, sub_u=sub_u, size_u=size_u)
             # The width of the feature, which its boundaries' coverage is measured against.
             if bounds.outer is not None:
                 feature_width = bounds.outer - bounds.inner
@@ -783,16 +804,19 @@ def render_plane(
 
 
 def _response_shares(
-    parts: list[tuple[RingFeatureEntry, NDArrayFloatType, NDArrayFloatType]],
+    parts: list[_ResponseParts],
     ap_weight: NDArrayFloatType,
     emitting: NDArrayBoolType,
 ) -> list[FeatureResponse]:
     """Each part's share of a pixel's emission, for the planet's light.
 
+    A part stores only the pixels that it weighs or lies beside, so the storage follows the
+    pixels that the features cover and not the grid, however many laws there are.
+
     Parameters:
-        parts: For each distinct albedo and phase law, a feature that has it, the sum of
-            the weights of the features that have it, and a map that is 1 where the
-            pixel lies beside one of them.
+        parts: For each distinct albedo and phase law, a feature that has it, the pixels
+            that its features weigh or lie beside, with their weights, and a value that is
+            1 where a pixel lies beside one of them.
         ap_weight: The sum of the weights of every feature at each pixel.
         emitting: The pixels where that sum is positive.
 
@@ -800,13 +824,33 @@ def _response_shares(
         One response for each part.  Where a pixel has no weight of its own, its shares are
         those of the parts that lie beside it.
     """
-    beside = sum((reach for _f, _w, reach in parts), np.zeros_like(ap_weight))
+    merged: list[tuple[RingFeatureEntry, NDArrayIntType, NDArrayFloatType, NDArrayFloatType]] = []
+    for part in parts:
+        if not part.pixels:
+            continue
+        pixels, inverse = np.unique(np.concatenate(part.pixels), return_inverse=True)
+        weights = np.zeros(pixels.size)
+        np.add.at(weights, inverse, np.concatenate(part.weights))
+        reach = np.zeros(pixels.size)
+        np.maximum.at(reach, inverse, np.concatenate(part.reach))
+        merged.append((part.feature, pixels, weights, reach))
+    if not merged:
+        return []
+    every = np.unique(np.concatenate([pixels for _f, pixels, _w, _r in merged]))
+    beside = np.zeros(every.size)
+    for _f, pixels, _w, reach in merged:
+        beside[np.searchsorted(every, pixels)] += reach
     shares = []
-    for feature, weights, reach in parts:
-        share = np.divide(weights, ap_weight, where=emitting, out=weights)
-        edge = ~emitting & (beside > 0.0)
-        share[edge] = reach[edge] / beside[edge]
-        shares.append(FeatureResponse(feature, share))
+    for feature, pixels, weights, reach in merged:
+        total = ap_weight.flat[pixels]
+        own = emitting.flat[pixels]
+        near = beside[np.searchsorted(every, pixels)]
+        share = np.where(
+            own,
+            weights / np.where(own, total, 1.0),
+            np.where(near > 0.0, reach / np.where(near > 0.0, near, 1.0), 0.0),
+        )
+        shares.append(FeatureResponse(feature, pixels, share))
     return shares
 
 
