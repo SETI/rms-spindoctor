@@ -555,8 +555,11 @@ def _material_range_px(
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
-        The range, or None for a feature that lacks a boundary to fit.
+        The range, or None for a feature that lacks a boundary to fit or that adds no
+        optical depth, as a gap and a feature of zero optical depth do.
     """
+    if feature.kind == 'gap' or feature.tau <= 0.0:
+        return None
     layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
     if not layout.edges:
         return None

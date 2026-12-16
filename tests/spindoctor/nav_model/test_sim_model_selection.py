@@ -436,6 +436,32 @@ def _titan_behind_one_edge(*, titan_u: float, side: str) -> Any:
     return _titan_behind_features([edge], titan_u=titan_u)
 
 
+def test_a_scene_gap_does_not_hide_a_simulated_titan() -> None:
+    """A gap subtracts optical depth, so a Titan seen through it is not occluded."""
+    gap = {
+        'name': 'G',
+        'kind': 'gap',
+        'tau': 0.5,
+        'width_px': 40.0,
+        'navigable': True,
+        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    assert _titan_behind_features([gap], titan_u=450.0).occluded_fraction == 0.0
+
+
+def test_a_scene_ringlet_of_zero_optical_depth_does_not_hide_a_simulated_titan() -> None:
+    """A ringlet without optical depth places no material over Titan."""
+    ringlet = {
+        'name': 'Z',
+        'kind': 'ringlet',
+        'tau': 0.0,
+        'width_px': 40.0,
+        'navigable': True,
+        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    assert _titan_behind_features([ringlet], titan_u=450.0).occluded_fraction == 0.0
+
+
 def test_a_scene_ringlet_in_front_of_a_simulated_titan_hides_its_haze() -> None:
     """A Titan seen through the scene's navigable ringlet is occluded."""
     assert _titan_behind_one_ringlet(titan_u=450.0).occluded_fraction > 0.5
