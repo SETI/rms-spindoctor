@@ -18,6 +18,7 @@ from spindoctor.sim.shared.body_view import (
     WHOLE_GRID_PX,
     BodyView,
     perspective_cutoff_px,
+    perspective_extents_of_ellipsoid_px,
     perspective_gap_bound_px,
     perspective_reach_of_ellipsoid_px,
     perspective_reach_px,
@@ -691,3 +692,22 @@ def test_a_mesh_vertex_on_the_camera_plane_has_an_unbounded_image() -> None:
     assert mesh_perspective_reach_px((5.0, 5.0, 100.0), spec, BodyView(100.0)) == WHOLE_GRID_PX
     assert mesh_perspective_extents_px((5.0, 5.0, 100.0), spec, BodyView(100.0)) is None
 
+
+def test_the_extents_of_a_sphere_near_the_horizon_hold_its_exact_image() -> None:
+    """A sphere of radius 7.06 at focal length 10 and 10 px off the axis is held by its extents.
+
+    The exact farthest column is 6383.72 px.  The sampled cone of sight alone stops at
+    6364.45 px, and the refined samples and the reach hold the exact value.
+    """
+    angle = math.radians(0.25)
+    geometry = EllipsoidGeometry(7.06, 7.06, 7.06, 1.0, 0.0)
+    view = BodyView(10.0, 0.0, 10.0)
+    extents = perspective_extents_of_ellipsoid_px(
+        geometry, view, cos_rz=math.cos(angle), sin_rz=math.sin(angle)
+    )
+    assert extents is not None
+    assert extents[3] >= 6383.7
+    reach = perspective_reach_of_ellipsoid_px(
+        geometry, view, cos_rz=math.cos(angle), sin_rz=math.sin(angle)
+    )
+    assert reach >= 6383.7

@@ -52,6 +52,12 @@ __all__ = [
 
 # The azimuths at which the cone of sight about an ellipsoid is sampled.
 _CONE_SAMPLES = 720
+# The samples of each refinement round around a local extreme of the cone's image, and the
+# number of rounds.
+_REFINE_SAMPLES = 17
+_REFINE_ROUNDS = 6
+# The most local extremes of one quantity that are refined.
+_REFINED_PEAKS = 4
 
 #: A reach that no grid is larger than, for a body whose outline the camera does not bound.
 WHOLE_GRID_PX = 1.0e9
@@ -218,10 +224,6 @@ def _ellipsoid_limb_image(
     first = np.cross(center, helper)
     first /= np.linalg.norm(first)
     second = np.cross(center, first)
-    azimuth = np.linspace(0.0, 2.0 * math.pi, _CONE_SAMPLES, endpoint=False)
-    rim = math.cos(half_angle) * center + math.sin(half_angle) * (
-        np.cos(azimuth)[:, np.newaxis] * first + np.sin(azimuth)[:, np.newaxis] * second
-    )
 
     def sight_of(unit: NDArrayFloatType) -> NDArrayFloatType:
         """The camera-frame direction of each row of directions in the scaled ball."""
@@ -244,10 +246,48 @@ def _ellipsoid_limb_image(
     across_axis = float(np.linalg.norm(depth_weights - along_axis * center))
     if along_axis * math.cos(half_angle) - across_axis * math.sin(half_angle) <= 0.0:
         return None
-    sight = sight_of(rim)
-    image_u = view.focal * sight[:, 0] / sight[:, 2] - view.axis_du
-    image_v = view.focal * sight[:, 1] / sight[:, 2] - view.axis_dv
-    return image_v, image_u
+
+    def image_at(azimuth: NDArrayFloatType) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The ``(v, u)`` offsets of the lines of sight at each azimuth around the cone."""
+        rim = math.cos(half_angle) * center + math.sin(half_angle) * (
+            np.cos(azimuth)[:, np.newaxis] * first + np.sin(azimuth)[:, np.newaxis] * second
+        )
+        sight = sight_of(rim)
+        return (
+            view.focal * sight[:, 1] / sight[:, 2] - view.axis_dv,
+            view.focal * sight[:, 0] / sight[:, 2] - view.axis_du,
+        )
+
+    # Near the cone's smallest depth the image runs off quickly, and a peak can fall
+    # between two samples.  Each local extreme of the sampled rim is refined by repeatedly
+    # sampling the span between its neighbors more finely.
+    azimuth = np.linspace(0.0, 2.0 * math.pi, _CONE_SAMPLES, endpoint=False)
+    step = azimuth[1]
+    image_v, image_u = image_at(azimuth)
+    extra: list[NDArrayFloatType] = []
+    for quantity in (image_u, image_v, stable_hypot(image_u, image_v)):
+        for sign in (1.0, -1.0):
+            signed = sign * quantity
+            peaks = np.nonzero((signed >= np.roll(signed, 1)) & (signed >= np.roll(signed, -1)))[0]
+            for peak in peaks[np.argsort(-signed[peaks])[:_REFINED_PEAKS]]:
+                low = azimuth[peak] - step
+                high = azimuth[peak] + step
+                for _ in range(_REFINE_ROUNDS):
+                    grid = np.linspace(low, high, _REFINE_SAMPLES)
+                    refined_v, refined_u = image_at(grid)
+                    if quantity is image_u:
+                        values = refined_u
+                    elif quantity is image_v:
+                        values = refined_v
+                    else:
+                        values = stable_hypot(refined_u, refined_v)
+                    best = int(np.argmax(sign * values))
+                    extra.append(grid)
+                    spacing = grid[1] - grid[0]
+                    low = grid[best] - spacing
+                    high = grid[best] + spacing
+    refined_v, refined_u = image_at(np.concatenate([azimuth, *extra]))
+    return refined_v, refined_u
 
 
 def perspective_reach_of_ellipsoid_px(
