@@ -467,6 +467,26 @@ def _bbox_undersample(bbox_nominal: tuple[int, int, int, int], max_samples: int)
     return stride
 
 
+def envelope_stride_bound_px(r_env_px: float, max_samples: int) -> int:
+    """Return a stride at least as large as the envelope search takes for any such body.
+
+    The envelope box is anchored on a bounding box whose center can sit on a half pixel.  The
+    box is widened by ``_MASK_BOX_SLOP_PX`` on each side and rounded outward.  Its side is
+    therefore below ``2 * r_env_px + 2 * _MASK_BOX_SLOP_PX + 3``.  The stride grows with the
+    box.  The stride of a square box that large is never below the stride the search takes.
+
+    Parameters:
+        r_env_px: Apparent haze-envelope radius in pixels.
+        max_samples: Largest number of samples the grid may hold. A non-positive value
+            leaves the grid unbounded.
+
+    Returns:
+        The stride, in pixels, at least 1.
+    """
+    side = math.ceil(2.0 * r_env_px + 2.0 * _MASK_BOX_SLOP_PX + 3.0)
+    return _bbox_undersample((0, side - 1, 0, side - 1), max_samples)
+
+
 def _sampled_count(width: int, height: int, stride: int) -> int:
     """How many samples a stride actually takes over a box.
 
@@ -939,6 +959,12 @@ def _striped_occlusion(
     # A frame whose observation does not register a ring plane skips the ring step, as a
     # frame without a planet does.
     ring_target = None if planet is None else obs.oops_ring_key(planet)
+    # The body comparison is made in the unit the frame's models compare ranges in, for the
+    # subject and every sibling alike.  The ring comparison keeps the oops range.
+    body_subject_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
+    body_sibling_ranges = [
+        (name, obs.body_range_km(name, range_km)) for name, range_km in sibling_ranges
+    ]
     # Preallocated and written into a strip at a time, as the ring model's
     # striping is: keeping every strip and stacking at the end would hold the
     # assembled mask twice over while it stacked.
@@ -961,8 +987,8 @@ def _striped_occlusion(
             strip_bp,
             obs.oops_key(TITAN_BODY_NAME),
             obs.oops_surface_key(TITAN_BODY_NAME),
-            [(obs.oops_key(name), range_km) for name, range_km in sibling_ranges],
-            subject_range_km,
+            [(obs.oops_key(name), range_km) for name, range_km in body_sibling_ranges],
+            body_subject_range_km,
             oversample_v=1,
             oversample_u=1,
         )

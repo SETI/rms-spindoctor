@@ -504,7 +504,8 @@ class ObsSim(ObsSnapshotInst):
 
         The search samples a box around the haze envelope, strided to hold at most the
         configured number of samples.  A body narrower than that stride can fall between
-        samples.  The estimate uses the mean radius, which gives the largest box.
+        samples.  The estimate uses the mean radius, which gives the largest box.  It includes the
+        envelope search's slop and outward rounding.  It is never below the search's stride.
 
         Parameters:
             radius_px: The body's mean image-plane radius, in pixels.
@@ -513,12 +514,12 @@ class ObsSim(ObsSnapshotInst):
         Returns:
             The stride, in pixels, at least 1.
         """
+        # The navigation model module imports the obs package.  It cannot be imported at the top.
+        from spindoctor.nav_model.titan_geometry import envelope_stride_bound_px
+
         titan = self.config.sky.titan
-        max_samples = titan.navigation.backplane_max_samples
-        if max_samples <= 0:
-            return 1.0
-        side = 2.0 * (radius_px + titan.atmosphere_height / km_per_px) + 2.0
-        return max(1.0, math.ceil(side / math.sqrt(max_samples)))
+        r_env_px = radius_px + titan.atmosphere_height / km_per_px
+        return float(envelope_stride_bound_px(r_env_px, titan.navigation.backplane_max_samples))
 
     def oops_ring_key(self, planet: str) -> str | None:
         """The backplane name of the scene's ring plane, when the scene registered one.
