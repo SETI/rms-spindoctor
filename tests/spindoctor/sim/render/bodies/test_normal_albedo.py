@@ -341,6 +341,24 @@ def test_a_thin_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance
     assert float(image.sum() / (np.pi * 20.0 * 19.8)) == pytest.approx(expected, rel=0.05)
 
 
+def test_a_rough_thin_crescent_draws_the_curve_disc_reflectance() -> None:
+    """A MIMAS crescent at 178 degrees, softened by its packaged roughness, has the curve's mean."""
+    image, _ = _drawn(_ellipsoid(name='MIMAS'), illumination=0.0, phase=178.0)
+    row = body_albedo_row('MIMAS')
+    assert row is not None
+    assert row.phase_curve is not None
+    expected = phase_curve_disc_reflectance(row.phase_curve, np.radians(178.0))
+    assert float(image.sum() / (np.pi * 20.0**2)) == pytest.approx(expected, rel=0.05)
+
+
+def test_a_thin_crescent_on_an_odd_frame_draws_the_curve_disc_reflectance() -> None:
+    """An unsmoothed RHEA crescent in a 65 px frame samples its limb as the mean does."""
+    body = disc_body(32.5, 32.5, 20.0, name='RHEA', anti_aliasing=0.0)
+    image = _drawn_in(body, size=65, illumination=0.0, phase=170.0)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(170.0))
+    assert float(image.sum() / (np.pi * 20.0**2)) == pytest.approx(expected, rel=0.05)
+
+
 def test_a_stated_normal_albedo_overrides_the_phase_curve() -> None:
     """A body named RHEA that states 0.5 draws as an unnamed body stating 0.5."""
     stated, _ = _drawn(_ellipsoid(name='RHEA', normal_albedo=0.5))

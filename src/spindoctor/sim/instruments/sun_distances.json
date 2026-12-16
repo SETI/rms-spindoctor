@@ -27,34 +27,43 @@
   ],
   "satellites": {
     "JUPITER": [
-      "IO",
+      "ADRASTEA",
+      "AMALTHEA",
+      "CALLISTO",
       "EUROPA",
       "GANYMEDE",
-      "CALLISTO",
-      "AMALTHEA"
+      "IO",
+      "METIS",
+      "THEBE"
     ],
     "PLUTO": [
       "CHARON",
+      "HYDRA",
+      "KERBEROS",
       "NIX",
-      "HYDRA"
+      "STYX"
     ],
     "SATURN": [
-      "MIMAS",
-      "ENCELADUS",
-      "TETHYS",
+      "ATLAS",
+      "CALYPSO",
+      "DAPHNIS",
       "DIONE",
-      "RHEA",
-      "TITAN",
+      "ENCELADUS",
+      "EPIMETHEUS",
+      "HELENE",
       "HYPERION",
       "IAPETUS",
-      "PHOEBE",
       "JANUS",
-      "EPIMETHEUS",
-      "PROMETHEUS",
-      "PANDORA",
-      "ATLAS",
+      "MIMAS",
+      "PALLENE",
       "PAN",
-      "PALLENE"
+      "PANDORA",
+      "PHOEBE",
+      "PROMETHEUS",
+      "RHEA",
+      "TELESTO",
+      "TETHYS",
+      "TITAN"
     ]
   },
   "spk_kernels": [
