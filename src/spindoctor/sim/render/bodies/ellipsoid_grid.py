@@ -667,15 +667,22 @@ def relief_distance(grid: EllipsoidProjection, field: ReliefField) -> float | No
         field: The relief realization.
 
     Returns:
-        The distance in unit-sphere radii, or None where the view is orthographic or the
-        camera is not outside the relief surface.  A camera inside it has no finite
-        outline to set.
+        The distance in unit-sphere radii, or None where the view is orthographic.
+
+    Raises:
+        ValueError: The camera stands within the relief's tallest height of the body's
+            center, so it may be inside the relief surface and the outline's envelope is
+            unbounded.
     """
     if grid.view is None:
         return None
     distance = grid.view.focal * math.hypot(grid.sin_lat / grid.semi_a, grid.cos_lat / grid.semi_c)
     if distance <= 1.0 + field.h_max:
-        return None
+        raise ValueError(
+            f'the camera stands {distance:.4g} body radii from the center, within the '
+            f'relief height of {field.h_max:.4g} above the surface; move the camera away '
+            'or lower the relief'
+        )
     return distance
 
 

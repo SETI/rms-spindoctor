@@ -889,3 +889,18 @@ def test_the_perspective_relief_silhouette_reaches_the_terrains_farthest_project
     rows, cols = np.nonzero(rough)
     reach = np.hypot(rows + 0.5 - size / 2.0, cols + 0.5 - size / 2.0).max()
     assert reach > 56.5
+
+
+def test_a_camera_within_the_terrains_tallest_height_is_refused() -> None:
+    """A sphere seen from within its relief's tallest height raises instead of an outline."""
+    size = 200
+    grid = project_ellipsoid(
+        (size, size),
+        (size / 2.0, size / 2.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(focal=44.0),
+    )
+    with pytest.raises(ValueError, match='within the relief height'):
+        silhouette_mask(grid, synthesize_relief_field(0.05, _CORR_DEG, 42))
