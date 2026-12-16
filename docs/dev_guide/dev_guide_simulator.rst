@@ -5188,12 +5188,15 @@ Under ``auto`` each object is drawn in perspective when 1.6 times its gap bound 
 the cutoff. The gap bound is the closed-form estimate
 ``R * (tan(theta)**2 + R / (2 * focal))`` of how far the perspective view moves the
 object's drawing from the orthographic one, in pixels. Here ``R`` is the object's largest
-reach, and ``theta`` is the angle of the object's center off the optical axis. The cutoff
-is half of a fine pixel. A fine pixel is one pixel of the supersampled grid on which the
-object's edge is drawn, a quarter of a detector pixel along each axis at the default
-anti-aliasing. A ring system without ``range_km`` is always drawn orthographically in
-ring-plane pixels. A scene that asks for ``orthographic`` draws a ring system with
-``range_km`` orthographically as well.
+reach, and ``theta`` is the angle of the object's center off the optical axis. A ring
+system's reach is the largest reach among its navigable features. A system without a
+navigable feature has a reach of zero and is drawn orthographically under ``auto``. The
+cutoff is half of a fine pixel. A fine pixel is one pixel of the default anti-aliasing
+grid, a quarter of a detector pixel along each axis. The cutoff is therefore 0.125
+detector pixels whatever grid the scene's ``anti_aliasing`` or ``oversample`` selects. A
+ring system without ``range_km`` is always drawn orthographically in ring-plane pixels. A
+scene that asks for ``orthographic`` draws a ring system with ``range_km``
+orthographically as well.
 
 The navigator's predicted outline of a simulated mesh body is drawn through the same
 view. The observation supplies the focal length from the frame's plate scale, as a real
