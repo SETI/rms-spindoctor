@@ -502,7 +502,8 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
 
     The scene has the frame's camera and exposure, range and plate scale, signed
     opening angle, the Sun's direction and phase angle, and the catalog rings that the
-    predicted line crosses.  The F ring has a vertical extent.  The line crosses it along the
+    predicted line crosses and the rings whose arms pass within the profile's wings of the
+    line's far end.  The F ring has a vertical extent.  The line crosses it along the
     whole line out to its outer edge.  A frame whose radius range stops short of the F ring
     has it as well.  An orbit's ``a_px`` is the ring's inner edge.  Its
     ``width_px`` runs outward from there.  The detector's filter is the frame's own.  The
@@ -528,15 +529,20 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
     illumination, phase = _scene_sun(frame)
     center_u, center_v = frame.pinhole_uv
     low, high = frame.radius_in_frame_km
+    sin_obs = math.sin(math.radians(frame.obs_elev_deg))
     features = []
     for name, (center_km, width_km, tau) in RING_CATALOG.items():
         inner = center_km - width_km / 2
         if inner + width_km < low:
             continue
         # A ring with a vertical extent lies along the whole line out to its outer edge.
-        # The frame's radius range may stop short of it.
+        # The frame's radius range may stop short of it.  A ring beyond the range has arms
+        # that lie across the line's far end, at least sqrt(inner^2 - high^2) * sin(b) from
+        # the line.  The ring is kept where that distance is within the profile's wings.
         if inner > high and name != 'F_RING':
-            continue
+            arm_offset_px = math.sqrt(inner**2 - high**2) * abs(sin_obs) / kpp
+            if arm_offset_px > WING_PX:
+                continue
         feature: dict[str, Any] = {
             'name': name,
             'kind': 'ringlet',

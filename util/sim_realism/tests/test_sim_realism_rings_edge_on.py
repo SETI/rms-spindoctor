@@ -378,6 +378,7 @@ def _frame(
     filter_name: str | None = 'CL1+CL2',
     frame_id: str = 'N1517574799_1',
     sun_ring: tuple[float, float, float] = _SUN_RING,
+    obs_elev_deg: float = 0.0054,
 ) -> RealFrame:
     """Return a real frame with the geometry of a distant NAC frame."""
     line = LineGeometry(
@@ -394,7 +395,7 @@ def _frame(
         line=line,
         range_km=4.0e6,
         km_per_px=24.0,
-        obs_elev_deg=0.0054,
+        obs_elev_deg=obs_elev_deg,
         sun_elev_deg=-18.75,
         sun_ring=sun_ring,
         phase_deg=112.8,
@@ -457,6 +458,20 @@ def test_build_scene_keeps_the_f_ring_when_the_radius_range_stops_short() -> Non
     """The F ring lies along the whole line.  A range that ends inside it still has it."""
     scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
     assert 'F_RING' in _features(scene)
+
+
+def test_build_scene_keeps_outer_rings_whose_arms_cross_a_nearly_edge_on_line() -> None:
+    """At 0.0054 degrees the A ring's arms lie 0.2 px from the line, so the twin has the ring."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
+    assert 'A_RING' in _features(scene)
+
+
+def test_build_scene_drops_outer_rings_whose_arms_miss_the_line() -> None:
+    """At 5 degrees the A ring's arms lie 190 px from the line, beyond the profile's wings."""
+    scene = build_scene(
+        _frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0), obs_elev_deg=5.0)
+    )
+    assert 'A_RING' not in _features(scene)
 
 
 def test_build_scene_drops_the_f_ring_when_the_line_lies_beyond_it() -> None:
