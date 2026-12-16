@@ -73,12 +73,11 @@ Per-image, the driver runs three phases:
    full-frame ``snapshot.bp``. Both functions return per-pixel arrays
    plus the per-source ``distance`` array used by phase 3.
 3. **Distance-aware merge + write.**
-   :func:`~spindoctor.cli.backplanes.merge.merge_sources_into_master` walks every
-   pixel; for each pixel it picks the source with the smallest distance
-   (closest body or ring intersection along the line of sight) and
-   copies that source's per-backplane values into the master arrays.
-   The merge also fills a per-pixel ``BODY_ID_MAP`` carrying the NAIF ID
-   of the source that won at each pixel.  :func:`~spindoctor.cli.backplanes.writer.write_fits`
+   :func:`~spindoctor.cli.backplanes.merge.merge_sources_into_master` gives each
+   body plane the values of the nearest body at each pixel, and each ring plane the
+   ring values wherever no body is nearer than the ring plane. The merge also fills
+   a per-pixel ``BODY_ID_MAP`` carrying the NAIF ID of the nearest body at each
+   pixel.  :func:`~spindoctor.cli.backplanes.writer.write_fits`
    serializes the master arrays and the body-ID map to FITS, attaching
    the ``BUNIT`` header from the per-backplane config, and writes a
    companion ``_backplane_metadata.json`` with per-body inventory and
@@ -210,12 +209,21 @@ the merged planes hold, beside the angle at the center.
 Distance-aware merge
 ====================
 
-:func:`~spindoctor.cli.backplanes.merge.merge_sources_into_master` walks every pixel
-exactly once. For each pixel it iterates the per-source distances and
-picks the source with the smallest finite distance (closest along the
-line of sight); the per-backplane values from that source are copied
-into the master arrays. Pixels with no finite distance from any source
-carry the masked value.
+:func:`~spindoctor.cli.backplanes.merge.merge_sources_into_master` treats bodies and
+rings by two rules, because a body is opaque and the rings are translucent.
+
+- **Body planes.** At each pixel, the body planes take the values of the nearest body
+  whose silhouette covers it. A nearer body hides a farther one. The ring plane does
+  not hide a body: the rings are translucent, so the body behind them is still seen, and
+  its latitude, longitude, and angles there are still the right answer.
+- **Ring planes.** The ring planes take the ring values wherever the ring plane is
+  intercepted and no body is nearer along the line of sight. A body in front of the
+  rings hides them.
+
+So a pixel where the rings lie in front of a body carries both: the body's values in
+the body planes and the ring values in the ring planes. Body planes and ring planes are
+different planes, so the two never compete for one value. Pixels that neither rule
+fills carry the masked value.
 
 The masked value is ``products.backplanes.masked_value`` in
 ``config_400_products_backplanes.yaml``, ``-999.0`` as shipped. It sits outside the
@@ -225,17 +233,15 @@ as the array's missing constant. ``BODY_ID_MAP`` is the exception: it is the
 body identity map rather than a measurement, and ``0`` is not a NAIF ID, so
 zero there already means no body claimed the pixel.
 
-The function also fills a sensor-shaped ``BODY_ID_MAP`` carrying the NAIF
-ID of the winning source per pixel. Bodies use their real NAIF IDs;
-rings use a deterministic ring-system ID (``cspyce.bodn2c('SATURN_RINGS')``
-or equivalent). Simulated sources use their synthesized fake IDs so the
-map is well-formed even on simulated images.
-
-The merge is symmetric in bodies and rings: a body silhouette in front of
-the ring plane wins because its distance is smaller; a ring inside a
-body silhouette (geometrically rare but possible at certain phase angles
-on edge-on rings) wins because *its* distance is smaller. The pipeline
-does not enforce a body-then-rings precedence order.
+The function also fills a sensor-shaped ``BODY_ID_MAP`` carrying, per pixel, the NAIF
+ID of the body whose values the body planes hold there, so it follows the body-plane
+rule: where the rings lie in front of a body, the map names the body. It is a map of
+bodies only. The rings have no NAIF ID, and a pixel that shows only the rings holds
+``0`` like any other pixel no body claimed; the ring planes' own values say where the
+rings are. A frame that shows no body at all therefore writes no ``BODY_ID_MAP``, because
+the writer omits an empty map. Bodies use their real NAIF IDs; a simulated body whose
+name SPICE does not know uses its synthesized fake ID, so the map is well-formed on
+simulated images too.
 
 FITS writer
 ===========
