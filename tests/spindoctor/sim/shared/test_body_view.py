@@ -686,6 +686,23 @@ def test_a_mesh_tip_between_the_camera_and_the_near_plane_has_a_bounded_image() 
     assert reach > 20.0
 
 
+def test_a_mesh_tip_ahead_of_the_camera_covers_the_pixel_it_faces() -> None:
+    """A smooth mesh whose tip is 0.05 px ahead of the camera covers the center pixel.
+
+    The tip is nearer than the usual clipping plane.  The plane is cut closer in for a
+    mesh wholly ahead of the camera, so the tip's faces are kept.
+    """
+    seen = render_polyhedral_body(
+        size=(64, 64),
+        center=(32.0, 32.0),
+        mesh=make_irregular_mesh(n_lat=8, n_lon=16, lumpiness=0.0),
+        semi_axes_px=(5.0, 5.0, 99.95),
+        anti_aliasing=0.0,
+        view=BodyView(100.0),
+    )
+    assert seen.coverage[32, 32] == 1.0
+
+
 def test_a_mesh_vertex_on_the_camera_plane_has_an_unbounded_image() -> None:
     """A smooth mesh whose tip is at the camera's plane is unbounded in the image."""
     spec = MeshBodySpec(n_lat=8, n_lon=16, lumpiness=0.0)
@@ -711,3 +728,4 @@ def test_the_extents_of_a_sphere_near_the_horizon_hold_its_exact_image() -> None
         geometry, view, cos_rz=math.cos(angle), sin_rz=math.sin(angle)
     )
     assert reach >= 6383.7
+

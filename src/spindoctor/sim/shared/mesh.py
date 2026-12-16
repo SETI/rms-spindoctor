@@ -488,6 +488,30 @@ def _rasterize_faces(
 
 # The distance of the plane that clips a mesh in perspective, as a fraction of the focal length.
 _NEAR_PLANE_FRACTION = 1.0e-3
+# A mesh wholly ahead of the camera's plane is cut no closer than this fraction of the
+# focal length, or half its nearest vertex's depth when that is smaller.
+_NEAR_PLANE_FLOOR_FRACTION = 1.0e-9
+
+
+def _near_plane_depth(focal: float, axis_depth: NDArrayFloatType) -> float:
+    """Return the distance along the optical axis of the plane that clips a mesh.
+
+    The plane is a fixed fraction of the focal length.  A mesh with every vertex ahead of
+    the camera's plane is cut closer in when its nearest vertex is nearer than that, down to
+    a floor, so that a face whose ray meets it ahead of the camera is not cut away.
+
+    Parameters:
+        focal: The camera's focal length in pixels.
+        axis_depth: ``(N,)`` each vertex's distance along the optical axis.
+
+    Returns:
+        The distance of the clipping plane along the optical axis.
+    """
+    near = _NEAR_PLANE_FRACTION * focal
+    nearest = float(np.min(axis_depth))
+    if nearest > 0.0:
+        near = min(near, max(0.5 * nearest, _NEAR_PLANE_FLOOR_FRACTION * focal))
+    return near
 
 
 def _clip_faces_to_near_plane(
@@ -699,7 +723,7 @@ def render_polyhedral_body(
             cos_rz=cos_rz,
             sin_rz=sin_rz,
         )
-        near = _NEAR_PLANE_FRACTION * scaled_view.focal
+        near = _near_plane_depth(scaled_view.focal, axis_depth)
         if bool(np.any(axis_depth[faces] <= near)):
             columns = [verts_cam, verts_view]
             if vertex_intensity is not None and vertex_angle is not None:
@@ -907,7 +931,7 @@ def _mesh_vertex_images(
     )
     if bool(np.any(depth <= 0.0)):
         return None
-    near = _NEAR_PLANE_FRACTION * view.focal
+    near = _near_plane_depth(view.focal, depth)
     if bool(np.any(depth <= near)):
         # The renderer cuts the faces along the near plane.  The image is that of the
         # cut faces' vertices, not of the vertices that lie between the plane and the camera.
