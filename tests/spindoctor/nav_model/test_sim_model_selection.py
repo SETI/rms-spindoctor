@@ -196,7 +196,7 @@ def test_two_observations_with_one_filename_keep_their_own_geometry() -> None:
 
 def _config_with_radii(nav_config_with: Any, name: str, radii_km: list[float]) -> Any:
     """A configuration whose body-shape table gives ``name`` the radii."""
-    return nav_config_with({'sky': {'body_shape': {name: {'radii_km': radii_km}}}})
+    return nav_config_with({'sky': {'bodies': {'shape': {name: {'radii_km': radii_km}}}}})
 
 
 def test_a_sim_mesh_body_takes_its_scale_from_the_supplied_config(nav_config_with: Any) -> None:

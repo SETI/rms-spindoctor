@@ -211,7 +211,7 @@ def default_limb_roughness_rms(name: str | None, config: Config | None = None) -
     """
     if name is None:
         return 0.0
-    table = (DEFAULT_CONFIG if config is None else config).sky.body_shape
+    table = (DEFAULT_CONFIG if config is None else config).sky.bodies.shape
     entry = table.get(name.upper())
     if (
         entry is None

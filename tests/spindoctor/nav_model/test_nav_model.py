@@ -137,7 +137,9 @@ def test_models_take_the_observation_configuration(
     monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
 ) -> None:
     """A body-shape entry in the observation's configuration reaches ``load_body_shape``."""
-    config = nav_config_with({'sky': {'body_shape': {'ZZTESTBODY': {'crater_scale_km': 123.0}}}})
+    config = nav_config_with(
+        {'sky': {'bodies': {'shape': {'ZZTESTBODY': {'crater_scale_km': 123.0}}}}}
+    )
     obs = cast(
         ObsSnapshotInst,
         SimpleNamespace(

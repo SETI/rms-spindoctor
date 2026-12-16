@@ -27,7 +27,8 @@ def _config_with(body_shape: dict[str, BodyShapeEntry]) -> Config:
         A configuration with every other section packaged.
     """
     config = Config()
-    config._nav_config = replace_in_group(config.nav_config, 'sky', body_shape=body_shape)
+    bodies = dataclasses.replace(config.nav_config.sky.bodies, shape=body_shape)
+    config._nav_config = replace_in_group(config.nav_config, 'sky', bodies=bodies)
     return config
 
 
