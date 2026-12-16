@@ -404,8 +404,10 @@ and
 :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated`
 (rendered from operator-supplied parameters), and
 :class:`~spindoctor.nav_model.nav_model_titan.NavModelTitan` (active whenever
-Titan is in the extended FOV, on a simulated frame too; emits the haze-envelope
-geometry a solar-symmetry fit needs).
+Titan is in the extended FOV and among the candidate bodies; emits the haze-envelope
+geometry a solar-symmetry fit needs). A real frame draws its candidates from the
+configured satellites of the closest planet. Titan is not modeled when that list
+omits it. A simulated frame draws them from the bodies the scene registers.
 
 Per-family data models live alongside the renderer classes:
 

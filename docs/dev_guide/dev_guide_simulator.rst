@@ -275,7 +275,10 @@ simulated frame and reads the scene's stars, and the production body, ring, and 
 run on it wherever the scene registers what they read in oops. The simulated models predict
 the rest. The production models build their predictions from the scene's published geometry
 through oops and share no outline, ring projection, or flux routine with the renderer, so a
-recovery test through them can detect an error in the renderer's. A simulated model's
+recovery test through them can detect an error in the renderer's. A mesh body is the exception,
+because oops does not hold it. The production models predict a mesh body's occluding outline
+with ``render_polyhedral_body``, the routine that renders it. A recovery test cannot detect
+an error in that routine through a mesh occluder. A simulated model's
 predictions share the renderer's geometry and ring projection. A recovery test through a
 simulated model cannot detect an error in that shared code. The simulated
 body template shades with the Lambert law, and a body's shading matches it only when the scene states
@@ -2617,7 +2620,8 @@ forms. The first is the ``known_offset_error_px`` and ``known_offset_error_tol_p
 pair of the ``expected`` block. It sets a band around the fused error. The second is
 a ``known_error`` band in the ``fused`` entry under ``expected.techniques``, as
 ``keeler_gap_unlit_ansa`` does. Either band covers the error measured over the 24 draws
-of the truth checks: the scene's own draw and 23 more. Each end of the band sits outside
+of the truth checks: the scene's own draw and 23 more. On ``textured_moon_offset`` and
+``relief_psf_stray_light`` the 23 are all noise draws. Each end of the band sits outside
 the measured range by a margin of 0.05 px or a fifth of the spread, whichever is
 larger. On ``orbit_error_ringlet`` the error is 3.118 to 3.131 px over the 24 draws, and
 the declared pair runs from 3.063 to 3.196 px. The assertion fails in *both* directions. A
@@ -6184,7 +6188,10 @@ change alters rendered output:
   sweeps, which vary one setting. Every validation scene is compared with its
   planted offset, and the error is the distance between the two in two
   dimensions. Each check's limit was measured on 24 draws: the scene's
-  own draw, 15 random seeds, and 8 noise seeds. One of two rules sets each check:
+  own draw, 15 random seeds, and 8 noise seeds. ``textured_moon_offset`` and
+  ``relief_psf_stray_light`` are the exceptions. Their 15 seeds are noise seeds. The
+  albedo texture and the limb relief stay the same on every draw. One of two rules
+  sets each check:
 
   - An accurate answer is held to a tolerance. The tolerance is the largest
     error over the seeds plus a margin of 0.05 px or a fifth of that error,
