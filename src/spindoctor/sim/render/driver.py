@@ -50,6 +50,7 @@ from spindoctor.sim.render.radiance.stars import clear_star_caches
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.sim.scene.boundary import PLANTED_POINTING_KEYS
+from spindoctor.sim.scene.fields import configuration_digest
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import clear_validation_cache, validate_scene
 from spindoctor.support.types import NDArrayFloatType
@@ -84,12 +85,15 @@ def _render_scene_cached(
     ignore_offset: bool,
     preview: bool,
     spice_sun_distance_au: float | None,
+    config_digest: str,
 ) -> tuple[NDArrayFloatType, dict[str, Any]]:
     """Render a scene from its sorted-key JSON through the pipeline, cached.
 
     The argument ``spice_sun_distance_au`` keys the cache on the Sun distance that SPICE
     gives when the scene renders, because the render resolves it from the loaded kernels.
-    The body does not use the argument.
+    The argument ``config_digest`` keys it on the resolved configuration, because the
+    render reads the albedo table, the instrument blocks, and the other configured values
+    when it runs.  The body does not read the two arguments.
     """
     sim_params = json.loads(sim_params_json)
     if ignore_offset:
@@ -187,6 +191,7 @@ def _render(
         ignore_offset=ignore_offset,
         preview=preview,
         spice_sun_distance_au=render_cache_distance_au(sim_params),
+        config_digest=configuration_digest(),
     )
     # Return copies to avoid cache modification
     # Use deepcopy for meta to fully isolate nested mutable structures

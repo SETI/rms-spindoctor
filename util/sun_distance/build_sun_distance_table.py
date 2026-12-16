@@ -122,7 +122,7 @@ def build() -> dict[str, Any]:
     for body, (start, end, why) in WINDOWS.items():
         try:
             distance_au, count = window_mean_au(body, start, end)
-        except (KeyError, RuntimeError, ValueError) as error:
+        except (KeyError, OSError, RuntimeError, ValueError) as error:
             print(f'{body}: no row ({type(error).__name__}: {error})', file=sys.stderr)
             continue
         rows.append(

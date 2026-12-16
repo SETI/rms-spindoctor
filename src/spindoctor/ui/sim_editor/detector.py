@@ -250,7 +250,7 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
         )
         reasons['exposure_ref_sec'] = scale_reason
         reasons['signal_full_scale_frac'] = scale_reason
-    if detector.get('filter') is not None:
+    if not has_scale and detector.get('filter') is not None:
         reasons['exposure_ref_sec'] = (
             'The scene sets a filter. The filter gives the reference exposure. '
             'Clear the filter to set the exposure here.'

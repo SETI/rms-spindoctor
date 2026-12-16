@@ -273,18 +273,25 @@ def table_normal_albedo(body: Body) -> float | None:
     """The normal albedo the albedo table gives a body, or None when it is not a row of the table.
 
     Parameters:
-        body: The body (its ``name``, ``photometric_law``, and ``minnaert_k`` are read).
+        body: The body (its ``name``, ``shape_model``, ``photometric_law``, and
+            ``minnaert_k`` are read).
 
     Returns:
         The derived normal albedo, or None when the body is unnamed or not in the table.
+        A mesh body is drawn with Lambert shading and takes the value derived under that law.
     """
     entry = body_albedo_row(body.name)
     if entry is None:
         return None
+    law = (
+        'lambert'
+        if body.effective_shape_model() == 'polyhedral_mesh'
+        else value_or(body.photometric_law, DEFAULT_PHOTOMETRIC_LAW)
+    )
     return derive_normal_albedo(
         entry.quantity,
         entry.value,
-        law=value_or(body.photometric_law, DEFAULT_PHOTOMETRIC_LAW),
+        law=law,
         minnaert_k=value_or(body.minnaert_k, DEFAULT_MINNAERT_K),
     )
 
@@ -328,20 +335,19 @@ _DISC_MEAN_POINT_REACH_PX = 1024.0
 _DISC_MEAN_MIN_AXIS_PX = 4.0
 
 
-def disc_mean_scale(
-    semi_axes_px: tuple[float, float, float], reach: float, *, point_sampled: bool = False
-) -> float:
+def disc_mean_scale(thin_px: float, reach: float, *, point_sampled: bool = False) -> float:
     """The factor that sizes the drawing a body's disc mean is taken over.
 
     A body is drawn at its own size, so a thin crescent is sampled as the render samples
     it, up to a reach of 256 px, and is drawn smaller beyond that.  A body that the render
     samples once per pixel takes a fourth of the work along each axis. It is drawn at its
-    own size up to a reach of 1024 px.  A body whose thinnest semi-axis is under 4 px (a small
-    body drawn by its outline) is drawn larger, up to a reach of 512 px, so that its
-    silhouette covers whole pixels.
+    own size up to a reach of 1024 px.  A body whose projected outline has a semi-axis under
+    4 px (a small body drawn by its outline) is drawn larger, up to a reach of 512 px, so
+    that its silhouette covers whole pixels.
 
     Parameters:
-        semi_axes_px: The envelope's semi-axes in pixels.
+        thin_px: The projected outline's thinnest semi-axis in pixels.  An axis along the
+            line of sight does not count.
         reach: The farthest the body's drawing extends from its center, in pixels.
         point_sampled: Whether the render samples the body once per pixel.
 
@@ -350,7 +356,7 @@ def disc_mean_scale(
     """
     own_size_reach = _DISC_MEAN_POINT_REACH_PX if point_sampled else _DISC_MEAN_FULL_REACH_PX
     scale = 1.0 if reach <= own_size_reach else _DISC_MEAN_FULL_REACH_PX / reach
-    enlarged = _DISC_MEAN_MIN_AXIS_PX / min(semi_axes_px)
+    enlarged = _DISC_MEAN_MIN_AXIS_PX / thin_px
     if enlarged <= scale:
         return scale
     return min(enlarged, _DISC_MEAN_MAX_REACH_PX / reach)
@@ -384,7 +390,8 @@ def table_phase_curve_albedo(
 
     Returns:
         The normal albedo, or None when the body is not a row of the table, its row has
-        no phase curve, the disc is fully backlit, or its disc is dark.
+        no phase curve, the disc is fully backlit, its disc is dark, or its disc is so dark that
+        the quotient overflows.
     """
     entry = body_albedo_row(body.name)
     if entry is None or entry.phase_curve is None or phase_angle >= math.pi:
@@ -405,7 +412,8 @@ def table_phase_curve_albedo(
     )
     if mean <= 0.0:
         return None
-    return phase_curve_disc_reflectance(entry.phase_curve, phase_angle) / mean
+    albedo = phase_curve_disc_reflectance(entry.phase_curve, phase_angle) / mean
+    return albedo if math.isfinite(albedo) else None
 
 
 def effective_normal_albedo(

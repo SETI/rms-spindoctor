@@ -8,8 +8,10 @@ render from cold caches.
 from typing import Any
 
 import pytest
+from tests.packaged_sections import NavConfigWith
 from tests.spindoctor.sim.scenes import frame_scene, star_entry
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.render.bodies import mesh as body_mesh
 from spindoctor.sim.render.bodies import relief
 from spindoctor.sim.render.bodies import render as body_render
@@ -97,3 +99,47 @@ def test_clear_render_caches_empties_the_cache(cache: str) -> None:
     _fill_caches()
     clear_render_caches()
     assert _CACHES[cache].cache_info().currsize == 0
+
+
+def test_a_configuration_installed_between_renders_changes_the_render(
+    nav_config_with: NavConfigWith, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A named body's peak follows the albedo table of the configuration in force.
+
+    The scene leaves the normal albedo out and takes it from the albedo table.  A render under
+    a table that lowers PHOEBE's albedo from 0.0856 to 0.02 is not served from the cache of the
+    render under the packaged table.
+    """
+    scene = frame_scene(
+        size=64,
+        bodies=[
+            {
+                'name': 'PHOEBE',
+                'center_v': 32.0,
+                'center_u': 32.0,
+                'semi_a_px': 20.0,
+                'semi_b_px': 20.0,
+                'semi_c_px': 20.0,
+            }
+        ],
+    )
+    clear_render_caches()
+    packaged_peak = float(render_scene(scene)[0].max())
+    dim = nav_config_with(
+        {
+            'sky': {
+                'bodies': {
+                    'albedo': {
+                        'PHOEBE': {
+                            'quantity': 'geometric_albedo',
+                            'value': 0.02,
+                            'band': 'visible',
+                            'source': 'a test table',
+                        }
+                    }
+                }
+            }
+        }
+    )
+    monkeypatch.setattr(DEFAULT_CONFIG, '_nav_config', dim.nav_config)
+    assert float(render_scene(scene)[0].max()) < 0.5 * packaged_peak
