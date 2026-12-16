@@ -53,6 +53,10 @@
 # the opposition surge.  Janus carries Mimas's curve and Hyperion Rhea's, each scaled to the
 # body's own geometric albedo, as a stand-in.  Every other row keeps the law at one normal albedo at every phase.
 #
+# The five midsize moons carry the curve of Filacchione et al. 2022, Tables .2 to .6, at
+# 549 nm.  The fit covers 10 to 120 degrees of phase (sections 3 and 4) and does not model
+# the opposition surge.  Every other row keeps the law at one normal albedo at every phase.
+#
 # Bodies without a row, because none of the sources read covers them: Titan (the
 # simulator draws its haze, not a surface), Epimetheus, and Iapetus (both
 # terrains).
