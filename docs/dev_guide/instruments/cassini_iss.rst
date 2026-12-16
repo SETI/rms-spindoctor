@@ -2082,9 +2082,9 @@ The Titan scenes are exposed from these frames. The haze's peak stands 1933,
 (W1552216646, W1552216540, and W1822132529), a median of 2150 DN, and 2787 DN
 above it on W1721822901 at 149.2 deg, the cohort frame nearest 155 deg. The
 low-phase scenes ``titan_haze`` (60 deg) and ``titan_haze_limb`` (40 deg) take
-5.68 s and 5.81 s, which put their haze's peak 2117 and 2114 DN above the sky, and
-``titan_crescent_horns`` and its noiseless twin (155 deg) take 1.67 s, which puts
-the ring of light 2782 DN above it. The noisy scenes carry the narrow angle
+0.2442 s and 0.25 s, which put their haze's peak 2117 and 2114 DN above the sky, and
+``titan_crescent_horns`` and its noiseless twin (155 deg) take 0.0735 s, which puts
+the ring of light 2784 DN above it. The noisy scenes carry the narrow angle
 camera's read noise, 12 e-, which is 0.4 DN at the 30 e-/DN of gain state 2.
 
 Every other catalog scene on the narrow angle camera that renders without the
