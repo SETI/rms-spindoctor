@@ -1059,7 +1059,7 @@ def test_the_ring_planet_and_its_ring_share_a_center_on_saturn_ring_shadow_wac()
 
 
 def test_a_body_other_than_the_ring_planet_sits_at_its_own_range() -> None:
-    """A second body sits at the distance its scene states as its range."""
+    """A second body sits at the distance that its scene states as its range."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene['bodies'].append(
         {
@@ -1179,8 +1179,8 @@ def test_an_off_axis_ellipsoids_limb_in_oops_matches_the_renderers_perspective_l
     """A radius-40 sphere 80 px off the axis at focal length 200 spans one set of columns.
 
     The renderer draws it one focal length from the camera along its line of sight.  The
-    oops body sits at that distance as well, so the two silhouettes span the same rows and
-    columns and differ only by the pixels on the limb.
+    oops body sits at that distance as well.  The two silhouettes span the same rows and
+    columns.  They differ only by the pixels on the limb.
     """
     size = 272
     scene = {

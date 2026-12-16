@@ -257,9 +257,9 @@ def test_an_arc_of_a_body_with_an_unbounded_silhouette_is_not_drawn_whole() -> N
 def test_an_arc_of_a_body_wider_than_the_canvas_cap_is_counted_on_a_downscaled_render() -> None:
     """A mesh whose whole silhouette needs a 12,000 px canvas is drawn at a fraction of its size.
 
-    The rasterizer works on a grid four times as wide as the canvas, so a canvas that wide
+    The rasterizer works on a grid four times as wide as the canvas.  A canvas that wide
     needs tens of gigabytes.  The render is asked for a canvas within the cap, of a body
-    shrunk by the same factor, and its edge count is scaled back.
+    shrunk by the same factor.  The edge count is scaled back.
     """
     from spindoctor.nav_model.simulated.body_arcs import _ARC_CANVAS_MAX_PX, _visible_arc_fraction
     from spindoctor.nav_model.simulated.predicted_body import PredictedBody
@@ -292,5 +292,5 @@ def test_an_arc_of_a_body_wider_than_the_canvas_cap_is_counted_on_a_downscaled_r
     assert semi_a is not None
     assert max(size) <= _ARC_CANVAS_MAX_PX
     assert semi_a * (1.0 / view_scale) == pytest.approx(4000.0)
-    # The edge has 10 pixels on the downscaled canvas, so the whole edge has 10 times the factor.
+    # The edge has 10 pixels on the downscaled canvas.  The whole edge has 10 times the factor.
     assert fraction == pytest.approx(5.0 / (10.0 * round(1.0 / view_scale)))

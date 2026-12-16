@@ -177,7 +177,7 @@ def _ellipsoid_limb_image(
     Returns:
         The ``(v, u)`` offsets from the center's image of the sampled points of the limb,
         or None for a camera inside the ellipsoid or a cone that reaches 90 degrees off the
-        optical axis, which leave the image unbounded.
+        optical axis.  Either leaves the image unbounded.
     """
     e1, e2, toward = view_axes(view, cos_rz, sin_rz)
     semi = np.array([geometry.semi_a, geometry.semi_b, geometry.semi_c])
@@ -245,7 +245,7 @@ def perspective_extents_of_ellipsoid_px(
     """The rows and columns an ellipsoid's silhouette spans in the perspective view.
 
     The silhouette is displaced off the center's image, more so the farther the body is
-    off the optical axis, so the extents are not symmetric about the center.
+    off the optical axis.  The extents are therefore not symmetric about the center.
 
     Parameters:
         geometry: The ellipsoid's shape and orientation, in pixels.
@@ -346,9 +346,9 @@ def sight_turn(axis_du: float, axis_dv: float, focal: float) -> NDArrayFloatType
     The camera frame is ``(u, v, k)``, with ``k`` along the optical axis.  The line of
     sight to a body whose center is ``axis_du`` and ``axis_dv`` pixels off the axis is
     ``(axis_du, axis_dv, focal)``.  The same turn carries the body's on-axis frame onto its
-    off-axis one, and the Sun's direction into the body's observer frame (see
-    :func:`~spindoctor.sim.shared.lighting.body_light`), so the surface and its light
-    stay in one frame.
+    off-axis one.  It also carries the Sun's direction into the body's observer frame (see
+    :func:`~spindoctor.sim.shared.lighting.body_light`).  The surface and its light
+    therefore stay in one frame.
 
     Parameters:
         axis_du: The body center's offset from the optical axis along u, in pixels.
@@ -361,7 +361,8 @@ def sight_turn(axis_du: float, axis_dv: float, focal: float) -> NDArrayFloatType
     norm = math.sqrt(axis_du**2 + axis_dv**2 + focal**2)
     sight = np.array([axis_du / norm, axis_dv / norm, focal / norm])
     # Rodrigues' formula for the turn about the cross product of the optical axis and the line
-    # of sight, written out so that no matrix product depends on the CPU's BLAS kernel.
+    # of sight, written out in plain multiplies and adds.  They do not depend on the CPU's BLAS
+    # kernel.
     sx, sy = float(sight[0]), float(sight[1])
     gain = 1.0 / (1.0 + float(sight[2]))
     turn: NDArrayFloatType = np.array(
@@ -443,10 +444,10 @@ def view_sight(
         ``(v_rot, u_rot, ellipse_dist_sq, limb_dist_sq)`` on the grid the axes span.  The
         first three are in the form that :func:`project_ellipsoid` returns them.  The
         squared distance of a line that hits the body is that of the surface point it
-        meets, which gives the surface's shading and stays under 1 at the perspective
+        meets.  It gives the surface's shading and stays under 1 at the perspective
         limb.  The limb distance is the squared normalized distance of the line's closest
-        approach to the center, hit or miss, which rises through 1 at the limb without a
-        jump, so a relief that lifts or drops the limb reads it.
+        approach to the center, hit or miss.  It rises through 1 at the limb without a
+        jump.  A relief that lifts or drops the limb reads it.
     """
     shape = (v_axis.shape[0], u_axis.shape[0])
     v_eff = np.empty(shape)

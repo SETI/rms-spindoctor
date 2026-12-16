@@ -59,7 +59,7 @@ __all__ = [
 # The widest canvas, in pixels on a side, on which the whole silhouette is drawn at full
 # size to count the edge of an arc.  The mesh rasterizer works on a grid four times as wide,
 # so the working planes stay near half a gigabyte each.  A wider canvas is drawn at a
-# whole fraction of the body's size, and its edge count is scaled back.
+# whole fraction of the body's size.  Its edge count is scaled back.
 _ARC_CANVAS_MAX_PX: int = 2048
 
 # Per-vertex limb uncertainty for a simulated body.  The rendered silhouette edge

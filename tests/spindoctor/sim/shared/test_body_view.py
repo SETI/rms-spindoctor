@@ -207,9 +207,9 @@ def test_a_tilted_rotated_oblate_spheroid_off_axis_has_the_exact_perspective_sur
 def test_the_limb_distance_rises_through_one_at_the_perspective_limb() -> None:
     """A sphere of half the focal length has a surface distance of 0.75 where it ends.
 
-    The surface point on the limb lies at 0.75 of the squared radius, so the squared
-    distance of the surface stops short of 1 where the silhouette ends.  The limb distance
-    is that of the line's closest approach, which is 1 there.
+    The surface point on the limb lies at 0.75 of the squared radius.  The squared
+    distance of the surface therefore stops short of 1 where the silhouette ends.  The
+    limb distance is that of the line's closest approach.  It is 1 there.
     """
     projection = _sphere(40.0, BodyView(focal=80.0))
     inside = projection.ellipse_dist_sq < 1.0
@@ -219,7 +219,7 @@ def test_the_limb_distance_rises_through_one_at_the_perspective_limb() -> None:
 
 
 def test_a_view_less_projection_takes_its_limb_distance_from_its_ellipse_distance() -> None:
-    """The orthographic view has one distance, so the limb reads it."""
+    """The orthographic view has one distance.  The limb reads it."""
     projection = _sphere(40.0, None)
     assert projection.limb_distance_sq is projection.ellipse_dist_sq
 

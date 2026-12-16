@@ -150,9 +150,9 @@ def is_small_body(body: Body) -> bool:
 def fits_fine_grid(body_reach_px: float) -> bool:
     """Whether a small body's outline is narrow enough for a fine box to hold it.
 
-    The box holds the whole body whenever any of it falls on the image, so its sides
+    The box holds the whole body whenever any of it falls on the image.  Its sides
     are at least the outline's width.  A perspective view can spread a small body's
-    outline over many thousands of pixels, and a box that wide cannot be drawn at any
+    outline over many thousands of pixels.  A box that wide cannot be drawn at any
     factor.
 
     Parameters:

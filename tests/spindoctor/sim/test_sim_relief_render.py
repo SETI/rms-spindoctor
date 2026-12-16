@@ -782,9 +782,9 @@ def test_two_identical_bodies_get_independent_terrains() -> None:
 def test_relief_lowers_the_perspective_limb_as_well_as_it_raises_it() -> None:
     """A sphere of half the focal length loses pixels where its relief drops the limb.
 
-    The smooth perspective limb is where the line of sight's closest approach is 1, and the
+    The smooth perspective limb is where the line of sight's closest approach is 1.  The
     relief reads that distance.  A surface distance that stops at 0.75 there leaves no
-    pixel in the band below the limb, so the relief could only add pixels.
+    pixel in the band below the limb.  The relief could then only add pixels.
     """
     size = 200
     grid = project_ellipsoid(

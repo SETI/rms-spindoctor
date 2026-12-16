@@ -500,9 +500,9 @@ def render_single_body(
         if is_small_body(body)
         else None
     )
-    # A body whose perspective image the camera does not bound lacks a box to be drawn on,
-    # and one whose image is too wide for a box is drawn as a large body is, on the part
-    # of its image held by the frame.
+    # A body whose perspective image is not bounded by the camera lacks a box to be drawn on.
+    # One whose image is too wide for a box lacks one as well.  Each is drawn as a large body
+    # is, on the part of its image held by the frame.
     if (
         small_reach is not None
         and max(small_reach) < WHOLE_GRID_PX

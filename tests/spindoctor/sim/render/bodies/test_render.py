@@ -521,7 +521,7 @@ def test_an_off_axis_spheres_shading_does_not_depend_on_its_in_plane_rotation() 
 def test_an_off_axis_bodys_inventory_bounds_hold_its_perspective_silhouette() -> None:
     """A radius-40 sphere 80 px off the axis at focal length 200 is displaced off its center.
 
-    The silhouette's rows and columns are not symmetric about the center's image, and the
+    The silhouette's rows and columns are not symmetric about the center's image.  The
     inventory's unclipped bounds follow the drawn mask to within a pixel.
     """
     image = np.zeros((400, 400))

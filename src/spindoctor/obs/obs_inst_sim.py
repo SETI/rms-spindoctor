@@ -191,7 +191,7 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
     :func:`~spindoctor.obs.sim_oops_ring.ring_system_of` returns registers its ring plane
     at the ring system's range, along the line of sight through the ring center.  The
     planet that carries the ring sits at its own range along the line of sight through its
-    pixel, as the ring center does, and has its pole turned with the ring pole.  Every
+    pixel, as the ring center does.  It has its pole turned with the ring pole.  Every
     other body sits at its range along the line of sight through its pixel as well, with its
     frame carried onto that line by the shortest turn.
 
@@ -233,7 +233,7 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
         offset_v = (center_v - size_v / 2.0) * scale
         is_ring_planet = ring is not None and name.upper() == str(ring.planet).upper()
         # Every body sits `distance` from the camera along the line of sight through its
-        # pixel, as the renderer's perspective view puts it, and the ring center is placed
+        # pixel, as the renderer's perspective view puts it.  The ring center is placed
         # the same way.
         sight = np.array([offset_u, offset_v, 1.0])
         position = distance * sight / np.linalg.norm(sight)

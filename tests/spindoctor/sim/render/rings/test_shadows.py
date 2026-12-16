@@ -407,7 +407,7 @@ def _crossing_radius_in_camera_space(
 def _far_off_axis_caster() -> tuple[RingShadowCaster, dict[str, float]]:
     """The caster of a planet 30 px below and 45 px left of the optical axis at focal length 90.
 
-    The planet's node angle there is 56.7 degrees, and the rings' is 20.
+    The planet's node angle there is 56.7 degrees.  The rings' is 20.
     """
     caster, _view, band = _perspective_band()
     planet, _ = _band_planet()
