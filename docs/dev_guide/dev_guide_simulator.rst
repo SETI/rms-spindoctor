@@ -4405,7 +4405,11 @@ The renderer draws the features of each distinct inclination as one plane at tha
 inclination and composites the planes. The moonlets are drawn with the plane of the
 largest inclination. Where the lines of two planes overlap, the transmissions multiply and
 the emission is the opacity-weighted mean of the two planes times the opacity of the pair.
-That emission is at most the sum of the two emissions.
+That emission is at most the sum of the two emissions. Planes that the observer sees at
+the same angle, because only the Sun's angle differs between their inclinations, take their
+transmission from one footprint drawn with all their features, so the seam between two
+touching bands does not depend on the Sun. An opaque moonlet hides the planes composited
+after the plane that draws it, in both their emission and their weight in the mean.
 
 The inclination enters in two places.
 
