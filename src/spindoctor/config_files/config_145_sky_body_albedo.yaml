@@ -42,16 +42,20 @@
 # is not a row is not scaled.
 #
 # Every value was read from the document named in its source during the session that
-# populated the table.  The five Verbiscer et al. values were read through a later paper
-# that quotes them, and Phoebe's from the published abstract.
+# populated the table, with one exception.  The five Verbiscer et al. values were read
+# through a later paper that quotes them, and Phoebe's from the published abstract.
+# Hyperion's row was taken from a secondary source that quotes Verbiscer et al. 2018.  The
+# Janus row was taken from a secondary source that cites Verbiscer et al. 2007.  The primary
+# source of each was not read (operator choice 2026-12-15, #1652).
 #
 # The five midsize moons carry the curve of Filacchione et al. 2022, Tables .2 to .6, at
 # 549 nm.  The fit covers 10 to 120 degrees of phase (sections 3 and 4) and does not model
-# the opposition surge.  Every other row keeps the law at one normal albedo at every phase.
+# the opposition surge.  Janus carries Mimas's curve and Hyperion Rhea's, each scaled to the
+# body's own geometric albedo, as a stand-in.  Every other row keeps the law at one normal albedo at every phase.
 #
 # Bodies without a row, because none of the sources read covers them: Titan (the
-# simulator draws its haze, not a surface), Janus, Epimetheus, Hyperion, and Iapetus
-# (both terrains).
+# simulator draws its haze, not a surface), Epimetheus, and Iapetus (both
+# terrains).
 
 sky:
   bodies:
@@ -162,6 +166,58 @@ sky:
         band: Cassini ISS NAC CL1-CL2
         wavelength_nm: 611
         source: 'Thomas et al. 2013, Icarus 226, 999, Table 5 (geometric albedo, 611 nm, from the phase curves of Hedman et al. 2010; quoted uncertainty 0.11)'
+      # Hyperion: three published values disagree (Verbiscer et al. 2018, geometric albedo
+      # 0.44 +- 0.13; Thomas and Veverka 1985, normal reflectance 0.21 in the clear filter;
+      # Tholen and Zellner 1983, geometric albedo 0.19 to 0.25).  None was read.  The row
+      # takes the Verbiscer et al. value, the same group as the five midsize moons, until a
+      # primary source is read (#1652).
+      HYPERION:
+        quantity: geometric_albedo
+        value: 0.44
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, French, Showalter, and Helfenstein 2018, in Enceladus and the Icy Moons of Saturn (University of Arizona Press), as quoted by a secondary source; quoted uncertainty 0.13; primary source not read'
+        # The phase curve is Rhea's published curve (Filacchione et al. 2022), the nearest of
+        # the five midsize moons in orbit, used as a stand-in for a Hyperion curve.  Every
+        # coefficient and uncertainty is Rhea's times 0.44 / 0.95, the ratio of the two
+        # geometric albedos.  A Hyperion curve replaces it when its primary source is read.
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.276147
+          a1: -0.00143794
+          a2: -2.0813e-06
+          sigma_a0: 0.0218026
+          sigma_a1: 0.000588535
+          sigma_a2: 3.78947e-06
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Rhea curve of Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .6, the 549 nm row, with each coefficient multiplied by 0.44 / 0.95; a stand-in for a Hyperion curve, primary Hyperion curve not read; the fitted phase range from sections 3 and 4'
+      # Janus: the geometric albedo 0.71 +- 0.02, as a secondary source quotes it from
+      # Verbiscer et al. 2007.  The primary source was not read (#1652).  The phase curve is
+      # Mimas's published curve (Filacchione et al. 2022), the nearest of the five midsize
+      # moons in orbit, used as a stand-in for a Janus curve.  Every coefficient and
+      # uncertainty is Mimas's times 0.71 / 0.96, the ratio of the two geometric albedos, so
+      # the curve has Mimas's shape at Janus's albedo.  A Janus curve replaces it when its
+      # primary source is read.
+      JANUS:
+        quantity: geometric_albedo
+        value: 0.71
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer et al. 2007, as cited by the Wikipedia infobox of Janus (moon), band not stated; quoted uncertainty 0.02; primary source not read'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.480387
+          a1: -0.00440105
+          a2: 1.05562e-05
+          sigma_a0: 0.0306071
+          sigma_a1: 0.00168518
+          sigma_a2: 2.30791e-05
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Mimas curve of Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .2, the 549 nm row, with each coefficient multiplied by 0.71 / 0.96; a stand-in for a Janus curve, primary Janus curve not read; the fitted phase range from sections 3 and 4'
       PHOEBE:
         quantity: geometric_albedo
         value: 0.0856
