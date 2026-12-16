@@ -4633,10 +4633,11 @@ shadow's own lit fraction.
 A ring system seen within a few pixels of edge-on, with a projected minor axis under four render
 pixels, lies in a thin band about its line of nodes. A pixel that holds the band spans thousands
 of ring-plane pixels across the rings, so neither the radial footprint nor the 8 by 8 grid
-places the band's light by where the rings are. A pixel of such a system takes the mean over
-64 by 8 points of the part of the pixel that lies within twice the minor axis of the line of
-nodes. Each point has its own optical depth, viewing cosine, and shadow, and the pixel's
-shadow share is then the mean itself. The cross-line integral of the light changes by under 1%
+places the band's light by where the rings are. The pixels within the band's width of the line
+of nodes, and within the rings' reach along it, are integrated over 96 by 8 points of the part of
+each pixel that lies within 1.5 times the minor axis of the line. Each point has its own optical
+depth, viewing cosine, and shadow, and the pixel's shadow share is then the mean itself. The
+planet's light is evaluated at one in eight of the points that carry optical depth. The cross-line integral of the light changes by under 1%
 when the line of nodes tilts by 0.003 degrees.
 
 The planet also lights the rings, whatever its position. The planet is a Lambert sphere
@@ -8363,7 +8364,7 @@ the reason for each candidate that is left out. Four candidates are left out bec
 bins of their line gave a usable profile: three wide-angle frames at 114 degrees of ring phase and
 ``N1652854416_1``, at 156 degrees. The phase column is the angle at the center of Saturn.
 
-The six frames
+**The six frames**
 
 .. list-table::
    :header-rows: 1
@@ -8376,23 +8377,23 @@ The six frames
    * - ``N1517518204_1``
      - 113
      - unlit
-     - 0.521
-     - 0.719
+     - 0.506
+     - 0.697
    * - ``N1517519449_1``
      - 113
      - unlit
      - 0.822
-     - 0.901
+     - 0.902
    * - ``N1517573902_1``
      - 112
      - lit
-     - 0.416
-     - 0.502
+     - 0.419
+     - 0.506
    * - ``N1517574799_1``
      - 112
      - lit
-     - 0.363*
-     - 0.399*
+     - 0.363
+     - 0.399
    * - ``N1635781254_1``
      - 175
      - lit
@@ -8401,10 +8402,10 @@ The six frames
    * - ``W1635782096_1``
      - 175
      - unlit
-     - 0.0741*
-     - 0.213*
+     - 0.0743*
+     - 0.212*
 
-The held-out frames
+**The held-out frames**
 
 .. list-table::
    :header-rows: 1
@@ -8417,8 +8418,8 @@ The held-out frames
    * - ``N1517620295_1``
      - 111
      - lit
-     - 0.732
-     - 0.805
+     - 0.72
+     - 0.789
    * - ``N1520963744_1``
      - 111
      - lit
@@ -8427,13 +8428,13 @@ The held-out frames
    * - ``W1517462085_1``
      - 114
      - unlit
-     - 0.41
-     - 0.411
+     - 0.328
+     - 0.328
    * - ``W1517670010_1``
      - 110
      - lit
-     - 0.865
-     - 0.703
+     - 0.849
+     - 0.69
    * - ``W1517693050_1``
      - 110
      - lit
@@ -8442,27 +8443,26 @@ The held-out frames
    * - ``W1517750531_1``
      - 109
      - lit
-     - 1.75
-     - 0.738
+     - 1.77
+     - 0.746
    * - ``W1517781251_1``
      - 109
      - lit
-     - 2.03
-     - 0.968
+     - 2.05
+     - 0.976
    * - ``W1517833331_1``
      - 108
      - lit
-     - 1.54
-     - 1.19
+     - 1.52
+     - 1.18
 
-The band over the 8 measured held-out frames: Z ratio 0.41 to 2.03, peak ratio 0.411 to 1.47. The band spans a factor of 4.9 in ``Z`` and of 3.6 in the peak.
+The band over the 8 measured held-out frames: Z ratio 0.328 to 2.05, peak ratio 0.328 to 1.47. The band spans a factor of 6.2 in ``Z`` and of 4.5 in the peak.
 
 The four distant frames of the six lie at 112 and 113 degrees of phase, and the two others
 at 175 degrees. The held-out frames lie between 108 and 114 degrees. The band therefore
-describes frames near 112 degrees. Three of the six frames have both ratios inside it:
-``N1517518204_1``, ``N1517519449_1``, and ``N1517573902_1``. ``N1517574799_1`` has a ``Z`` ratio
-of 0.363 and a peak ratio of 0.399, both below the start of the band, at 0.41 and 0.411. The two
-frames at 175 degrees have ``Z`` ratios of 0.0489 and 0.0741 and peak ratios of 0.0567 and 0.213.
+describes frames near 112 degrees. Four of the six frames have both ratios inside it:
+``N1517518204_1``, ``N1517519449_1``, ``N1517573902_1``, and ``N1517574799_1``. The two frames
+at 175 degrees have ``Z`` ratios of 0.0489 and 0.0743 and peak ratios of 0.0567 and 0.212.
 Each lies below the band in both quantities. Two sequences have candidates above
 160 degrees of ring phase. One is the sequence of the six. In the other, the ring line lies
 83 to 108 pixels outside each of 8 frames, and it crosses 0 pixels of the main rings in the
