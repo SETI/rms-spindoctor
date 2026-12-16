@@ -70,6 +70,10 @@ UNBOUNDED_EXTENTS_PX = (-WHOLE_GRID_PX, WHOLE_GRID_PX, -WHOLE_GRID_PX, WHOLE_GRI
 # Grid rows worked at a time.  A strip's temporaries stay small on a large grid.
 _STRIP_ROWS = 128
 
+# Hull edges measured at a time for the narrowest width, so the working arrays hold at most
+# this many rows by the hull's vertex count.
+_MINOR_AXIS_BATCH = 64
+
 #: The camera projection a scene asks for: perspective, orthographic, or the choice by size.
 CameraProjection = Literal['auto', 'perspective', 'orthographic']
 
@@ -388,12 +392,19 @@ def minor_semi_axis_px(image_v: NDArrayFloatType, image_u: NDArrayFloatType) -> 
         return 0.0
     edges = np.roll(hull, -1, axis=0) - hull
     lengths = stable_hypot(edges[:, 0], edges[:, 1])
-    offsets = hull[np.newaxis, :, :] - hull[:, np.newaxis, :]
-    distance = np.abs(
-        edges[:, 0, np.newaxis] * offsets[:, :, 1] - edges[:, 1, np.newaxis] * offsets[:, :, 0]
-    )
-    widths = np.max(distance, axis=1) / np.maximum(lengths, np.finfo(float).tiny)
-    return 0.5 * float(np.min(widths))
+    # The widths of the edges are found a batch of edges at a time, so the working arrays
+    # stay a fixed size however many vertices the hull has.
+    narrowest = math.inf
+    for start in range(0, len(hull), _MINOR_AXIS_BATCH):
+        batch = slice(start, start + _MINOR_AXIS_BATCH)
+        offsets = hull[np.newaxis, :, :] - hull[batch, np.newaxis, :]
+        distance = np.abs(
+            edges[batch, 0, np.newaxis] * offsets[:, :, 1]
+            - edges[batch, 1, np.newaxis] * offsets[:, :, 0]
+        )
+        widths = np.max(distance, axis=1) / np.maximum(lengths[batch], np.finfo(float).tiny)
+        narrowest = min(narrowest, float(np.min(widths)))
+    return 0.5 * narrowest
 
 
 def perspective_minor_semi_axis_of_ellipsoid_px(
