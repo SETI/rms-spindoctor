@@ -94,6 +94,12 @@ def test_a_scene_signal_fraction_takes_that_fraction_of_the_well() -> None:
     assert dp.signal_full_scale_e == pytest.approx(0.4 * dp.full_well_e)
 
 
+def test_a_vidicon_override_of_a_sun_scaled_camera_resolves_a_detector_view() -> None:
+    """A Cassini scene on the vidicon chain resolves without a reference exposure."""
+    scene = disc_scene('coiss_nac', detector={'detector_model': 'vidicon'})
+    assert settings_for(scene).detector.detector_model == 'vidicon'
+
+
 def test_a_scene_full_well_replaces_the_vidicon_full_scale() -> None:
     """On the vidicon chain the full well is the DN full scale."""
     dp = settings_for(disc_scene('vgiss_1_nac', detector={'full_well_dn': 200.0})).detector

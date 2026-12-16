@@ -204,7 +204,7 @@ sky:
         quantity: geometric_albedo
         value: 0.71
         band: visible (band not stated in the source quoted)
-        source: 'Verbiscer et al. 2007, as cited by a secondary source; quoted uncertainty 0.02; primary source not read'
+        source: 'Verbiscer et al. 2007, as cited by the Wikipedia infobox of Janus (moon), band not stated; quoted uncertainty 0.02; primary source not read'
         phase_curve:
           form: quadratic_akimov
           a0: 0.480387

@@ -345,13 +345,25 @@ def place_mesh_body(
     )
     placed = place_single_body(
         image_shape,
-        scale_by_normal_albedo(body_render.intensity, body, phase_angle=phase_angle, law='lambert'),
+        scale_by_normal_albedo(
+            body_render.intensity,
+            body,
+            phase_angle=phase_angle,
+            law='lambert',
+            disc_mean=lambda: _coverage_mean(body_render.intensity, body_render.coverage),
+        ),
         body_render.coverage,
         center_v=center_v,
         center_u=center_u,
         canvas=canvas,
     )
     return replace(placed, extra_info=extra_info)
+
+
+def _coverage_mean(intensity: NDArrayFloatType, coverage: NDArrayFloatType) -> float:
+    """The mean of an intensity image over a body's covered area, 0 for an empty coverage."""
+    area = float(coverage.sum())
+    return float(intensity.sum()) / area if area > 0.0 else 0.0
 
 
 @dataclass(frozen=True)
