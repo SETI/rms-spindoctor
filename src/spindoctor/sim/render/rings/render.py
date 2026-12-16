@@ -230,14 +230,14 @@ class _ResponseParts:
     Parameters:
         feature: A feature that has the albedo and the phase law.
         pixels: The flat grid indices of each batch of pixels.
-        weights: The tau weight of the features at each batch's pixels.
-        reach: For each batch, 1 where a pixel lies beside a feature without being in it.
+        weights: The tau weight of the features at each batch's pixels.  A pixel whose center
+            lies outside a feature but whose footprint reaches its boundary takes the weight
+            the feature has over the covered part of the footprint.
     """
 
     feature: RingFeatureEntry
     pixels: list[NDArrayIntType] = field(default_factory=list)
     weights: list[NDArrayFloatType] = field(default_factory=list)
-    reach: list[NDArrayFloatType] = field(default_factory=list)
 
 
 def _depth_from_xy(
@@ -526,19 +526,26 @@ def render_plane(
                     feature.phase_g,
                     bool(declared_value(feature, 'dusty')),
                 )
-                # A pixel whose center lies outside every feature but whose footprint
-                # reaches the boundary of one that has material has no weight of its own.
-                # It takes the shares of the features that reach it.
-                reaches = np.zeros(r_sel.shape, dtype=np.bool_)
+                # A pixel whose center lies outside a feature but whose footprint reaches
+                # the feature's boundary weighs the feature by its optical depth over the part
+                # of the footprint beyond the boundary, so that a feature that covers most of
+                # the footprint is not outvoted by one that holds only the center.
                 if float(layout.tau) > 0.0:
                     half_footprint = FOOTPRINT_HALF_WIDTH_PX * scale_sel
+                    covered = np.zeros(r_sel.shape)
                     for r_break in breakpoints:
-                        reaches |= np.abs(r_break - r_sel) <= half_footprint
-                keep = (weight > 0.0) | reaches
+                        gap = np.abs(r_break - r_sel)
+                        covered = np.maximum(
+                            covered, np.clip(0.5 - gap / (2.0 * half_footprint), 0.0, None)
+                        )
+                    beside = float(layout.tau) * covered
+                    if brightness is not None:
+                        beside = beside * brightness
+                    weight = np.where(weight > 0.0, weight, beside)
+                keep = weight > 0.0
                 parts = responses.setdefault(key, _ResponseParts(feature))
                 parts.pixels.append(box.flat(keep))
                 parts.weights.append(weight[keep])
-                parts.reach.append((reaches & (contribution <= 0.0))[keep] * 1.0)
             band = feature_sloped_band(layout, bounds)
             if not breakpoints and band is None:
                 # A density wave has neither, and it reaches over most of the frame.
@@ -714,7 +721,7 @@ def render_plane(
             sun=sun,
             frame=ring_frame(projection),
             planet=planet,
-            responses=_response_shares(list((responses or {}).values()), ap_weight, emitting),
+            responses=_response_shares(list((responses or {}).values())),
             observer_elevation_sign=math.copysign(1.0, b_obs),
         )
 
@@ -811,55 +818,38 @@ def render_plane(
     )
 
 
-def _response_shares(
-    parts: list[_ResponseParts],
-    ap_weight: NDArrayFloatType,
-    emitting: NDArrayBoolType,
-) -> list[FeatureResponse]:
+def _response_shares(parts: list[_ResponseParts]) -> list[FeatureResponse]:
     """Each part's share of a pixel's emission, for the planet's light.
 
-    A part stores only the pixels that it weighs or lies beside, so the storage follows the
-    pixels that the features cover and not the grid, however many laws there are.
+    A part stores only the pixels that it weighs, so the storage follows the pixels that the
+    features cover and not the grid, however many laws there are.
 
     Parameters:
         parts: For each distinct albedo and phase law, a feature that has it, the pixels
-            that its features weigh or lie beside, with their weights, and a value that is
-            1 where a pixel lies beside one of them.
-        ap_weight: The sum of the weights of every feature at each pixel.
-        emitting: The pixels where that sum is positive.
+            that its features weigh, and their weights.
 
     Returns:
-        One response for each part.  Where a pixel has no weight of its own, its shares are
-        those of the parts that lie beside it.
+        One response for each part.  A pixel's shares are the weights of the parts at the
+        pixel over their sum.
     """
-    merged: list[tuple[RingFeatureEntry, NDArrayIntType, NDArrayFloatType, NDArrayFloatType]] = []
+    merged: list[tuple[RingFeatureEntry, NDArrayIntType, NDArrayFloatType]] = []
     for part in parts:
         if not part.pixels:
             continue
         pixels, inverse = np.unique(np.concatenate(part.pixels), return_inverse=True)
         weights = np.zeros(pixels.size)
         np.add.at(weights, inverse, np.concatenate(part.weights))
-        reach = np.zeros(pixels.size)
-        np.maximum.at(reach, inverse, np.concatenate(part.reach))
-        merged.append((part.feature, pixels, weights, reach))
+        merged.append((part.feature, pixels, weights))
     if not merged:
         return []
-    every = np.unique(np.concatenate([pixels for _f, pixels, _w, _r in merged]))
-    beside = np.zeros(every.size)
-    for _f, pixels, _w, reach in merged:
-        beside[np.searchsorted(every, pixels)] += reach
-    shares = []
-    for feature, pixels, weights, reach in merged:
-        total = ap_weight.flat[pixels]
-        own = emitting.flat[pixels]
-        near = beside[np.searchsorted(every, pixels)]
-        share = np.where(
-            own,
-            weights / np.where(own, total, 1.0),
-            np.where(near > 0.0, reach / np.where(near > 0.0, near, 1.0), 0.0),
-        )
-        shares.append(FeatureResponse(feature, pixels, share))
-    return shares
+    every = np.unique(np.concatenate([pixels for _f, pixels, _w in merged]))
+    total = np.zeros(every.size)
+    for _f, pixels, weights in merged:
+        total[np.searchsorted(every, pixels)] += weights
+    return [
+        FeatureResponse(feature, pixels, weights / total[np.searchsorted(every, pixels)])
+        for feature, pixels, weights in merged
+    ]
 
 
 def _draws_spokes(feature: RingFeatureEntry) -> bool:

@@ -243,6 +243,19 @@ def test_a_zero_optical_depth_band_beside_a_ring_does_not_share_its_edge_planets
     assert float(beside[48, 90]) == pytest.approx(float(alone[48, 90]), rel=1e-9)
 
 
+def test_a_nearly_transparent_band_at_the_center_does_not_take_the_edge_planetshine() -> None:
+    """A band of optical depth 1e-9 holds the pixel's center and almost none of its material.
+
+    The bright band's edge covers part of the pixel's footprint with optical depth 0.5.  Its
+    law takes nearly all of the planet's light there, as it does without the faint band.
+    """
+    bright = _band(34.25, 0.5)
+    faint = dict(_band(42.25, 0.1), tau=1e-9)
+    alone = _dark_face_maps([bright])
+    beside = _dark_face_maps([bright, faint])
+    assert float(beside[48, 90]) == pytest.approx(float(alone[48, 90]), rel=1e-3)
+
+
 def test_planetshine_stores_each_law_only_where_it_has_weight(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
