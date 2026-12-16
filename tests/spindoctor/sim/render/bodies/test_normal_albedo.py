@@ -17,6 +17,7 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 from spindoctor.config.sections_models import AlbedoPhaseCurve
 from spindoctor.sim.render.bodies.photometry import shade_surface
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
+from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import body_albedo_row
@@ -349,6 +350,56 @@ def test_a_rough_thin_crescent_draws_the_curve_disc_reflectance() -> None:
     assert row.phase_curve is not None
     expected = phase_curve_disc_reflectance(row.phase_curve, np.radians(178.0))
     assert float(image.sum() / (np.pi * 20.0**2)) == pytest.approx(expected, rel=0.05)
+
+
+def _drawn_on_finer_grid(body: dict[str, Any], *, size: int, factor: int, phase: float) -> float:
+    """The mean I/F of a sphere's disc drawn alone on a grid ``factor`` times finer.
+
+    The body's lengths and center are in detector pixels, in a square frame of ``size``.
+    """
+    clear_ellipsoid_shape_caches()
+    image = np.zeros((size * factor, size * factor))
+    on_grid = {
+        key: value * factor if key.startswith(('center_', 'semi_')) else value
+        for key, value in body.items()
+    }
+    render_single_body(
+        image,
+        lit_body(on_grid, illumination_angle=0.0, phase_angle=phase),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid((size, size), factor=factor),
+    )
+    return float(image.sum() / factor**2 / (np.pi * body['semi_a_px'] ** 2))
+
+
+def test_a_rough_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance() -> None:
+    """A rough 20 px RHEA at 178 degrees on a factor-4 grid takes its roughness heights as drawn."""
+    mean = _drawn_on_finer_grid(
+        disc_body(32.0, 32.0, 20.0, name='RHEA'), size=64, factor=4, phase=178.0
+    )
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(178.0))
+    assert mean == pytest.approx(expected, rel=0.05)
+
+
+def test_a_large_thin_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance() -> None:
+    """A smooth 75 px RHEA at 179 degrees on a factor-4 grid is normalized at its own size."""
+    body = disc_body(200.0, 200.0, 75.0, name='RHEA', limb_roughness_rms=0.0)
+    mean = _drawn_on_finer_grid(body, size=400, factor=4, phase=179.0)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(179.0))
+    assert mean == pytest.approx(expected, rel=0.05)
+
+
+def test_a_small_moon_with_a_phase_curve_renders_on_its_fine_grid() -> None:
+    """A 4 px ENCELADUS drawn on a fine grid of its own takes its disc mean on that grid."""
+    scene = frame_scene(
+        size=128,
+        bodies=[disc_body(64.0, 64.0, 4.0, name='ENCELADUS', range_km=1.05e7)],
+        sun={'illumination_angle': 20.0, 'phase_angle': 35.0},
+    )
+    image, _ = render_scene(scene)
+    assert float(image.max()) > 0.0
 
 
 def test_a_thin_crescent_on_an_odd_frame_draws_the_curve_disc_reflectance() -> None:
