@@ -969,6 +969,27 @@ def test_an_orthographic_ribbon_has_the_same_total_opacity_at_any_roll(
     assert total == pytest.approx(reference, rel=0.03)
 
 
+@pytest.mark.parametrize('node', [0.0, 30.0, 45.0, 60.0])
+def test_a_turned_orthographic_ribbon_is_opaque_where_it_fills_a_pixel(node: float) -> None:
+    """A pixel inside a 4 px tall opaque ribbon passes none of the light behind, at any roll.
+
+    A slice of a turned pixel is longer than one pixel near the middle.  Its full length
+    counts, so the pixels that the ribbon fills are covered by one and not less.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(20.0, 10.0, 50.0)], b_obs=0.0, node=node, thickness_km=4.0),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=node,
+        grid=RenderGrid((96, 96)),
+        projection=RingProjection(0.0, node),
+    )
+    assert float(maps.transmission.min()) < 1.0e-6
+
+
 def test_an_orthographic_ribbon_covers_a_pixel_at_its_end_by_the_length_inside_it() -> None:
     """A pixel at the ribbon end is covered by the length of the ribbon inside it."""
     opacity = _opaque_orthographic_ribbon(node=0.0, center_u=48.625)

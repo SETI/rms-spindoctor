@@ -860,7 +860,9 @@ def feature_ribbon(
             ),
             0.0,
         )
-        return area, np.minimum(covered, 1.0), toward
+        # A slice of a turned pixel holds the pixel's chord across the line there, which is
+        # longer than one pixel near the middle.
+        return area, np.minimum(covered, 2.0 * half_pixel), toward
 
     def footprint(
         along: NDArrayFloatType,
@@ -874,6 +876,9 @@ def feature_ribbon(
         covered = np.zeros_like(along)
         weight = np.zeros_like(along)
         weighted = np.zeros_like(along)
+        # The slices tile the pixel's square.  Their widths times their chords give its area,
+        # which the sums are scaled to so that a pixel the ribbon fills is covered by one.
+        square = sum(2.0 * half * slice_width for _o, _m, half, slice_width in pieces)
         for offset, mid, half, slice_width in pieces:
             piece_area, piece_covered, piece_toward = chord_maps(along + offset, center + mid, half)
             area += slice_width * piece_area
@@ -882,7 +887,7 @@ def feature_ribbon(
             weight += share
             weighted += share * piece_toward
         toward = np.where(weight > 0.0, weighted / np.where(weight > 0.0, weight, 1.0), 0.0)
-        return area, covered, toward
+        return area / square, covered / square, toward
 
     # A pixel is a unit square in the image.  When the line of nodes is turned, the square's
     # extent across the line depends on where along it the chord is taken.  Every pixel is
