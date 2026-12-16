@@ -480,6 +480,54 @@ def test_a_small_mesh_in_perspective_sizes_its_box_by_the_projected_reach() -> N
     assert reach > flat + 1.0
 
 
+def test_a_perspective_mesh_canvas_is_sized_by_its_projected_reach(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A smooth mesh needle of semi-axes 0.05, 0.05, and 7 at focal length 8 reaches 1.1 px.
+
+    The needle's bounding sphere reaches 7 px of the 8 px focal length, and its image
+    reaches 14.5 px.  Its projected vertices stay within 1.1 px of its center.  The canvas
+    is sized by the vertices, as the fine grid's budget of a small body is.
+    """
+    reaches: list[float] = []
+
+    def recording_canvas(*args: Any, **kwargs: Any) -> BodyCanvas:
+        """The canvas ``body_canvas`` gives, its reach recorded."""
+        reaches.append(kwargs['reach_v'])
+        return body_canvas(*args, **kwargs)
+
+    monkeypatch.setattr(body_mesh, 'body_canvas', recording_canvas)
+    raw = {
+        'name': 'B',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 0.05,
+        'semi_b_px': 0.05,
+        'semi_c_px': 7.0,
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
+    }
+    body_mesh.place_mesh_body(
+        (128, 128),
+        lit_body(raw),
+        center_v=64.0,
+        center_u=64.0,
+        semi_a_px=0.05,
+        semi_b_px=0.05,
+        semi_c_px=7.0,
+        illumination_angle=0.0,
+        phase_angle=0.0,
+        anti_aliasing=1.0,
+        body_streams_seed=1,
+        grid=RenderGrid((128, 128), 1),
+        body_index=0,
+        margin=0,
+        box_drawing=False,
+        view=BodyView(8.0),
+    )
+    assert max(reaches) == pytest.approx(1.10195, abs=1e-4)
+
+
 def test_a_flat_perspective_ellipsoid_wider_than_the_camera_distance_has_a_finite_reach() -> None:
     """A disc of semi-axes 10000, 10000, and 100 at focal length 8337 reaches about 10000 px.
 
