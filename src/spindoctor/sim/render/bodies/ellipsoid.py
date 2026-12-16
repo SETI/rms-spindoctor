@@ -61,6 +61,7 @@ the photometric-law, surface-texture, crater, and atmosphere keys on mesh
 bodies rather than letting them silently not render.
 """
 
+import math
 from dataclasses import KW_ONLY, dataclass, replace
 from fractions import Fraction
 from functools import lru_cache
@@ -85,7 +86,11 @@ from spindoctor.sim.render.bodies.ellipsoid_relief import (
     relief_normals,
     relief_resolved_on_detector_grid,
 )
-from spindoctor.sim.render.bodies.photometry import incidence_cosines, shade_surface
+from spindoctor.sim.render.bodies.photometry import (
+    disc_mean_scale,
+    incidence_cosines,
+    shade_surface,
+)
 from spindoctor.sim.render.bodies.relief import ReliefField, synthesize_relief_field
 from spindoctor.sim.render.bodies.texture import (
     AlbedoTextureSpec,
@@ -205,39 +210,40 @@ class EllipsoidBodyRender:
     silhouette: NDArrayFloatType
 
 
-#: The largest semi-axis, in pixels, of the smooth drawing :func:`ellipsoid_disc_mean` takes
-#: its mean over.
-_DISC_MEAN_RADIUS_PX = 96.0
-
-
-def ellipsoid_disc_mean(spec: EllipsoidBodySpec) -> float:
+def ellipsoid_disc_mean(spec: EllipsoidBodySpec, *, grid_factor: int = 1) -> float:
     """The mean intensity over a smooth ellipsoid's projected disc, as the renderer shades it.
 
     The mean is taken over the body's solid silhouette.  The night side counts as 0.  The
-    body is drawn smooth (no craters, relief, texture, or transits) at a fixed size, since
-    the mean does not depend on the size.  The geometry, the light, and the law come from
-    ``spec``.
+    body is drawn smooth (no craters, relief, texture, or transits) at the size
+    :func:`~spindoctor.sim.render.bodies.photometry.disc_mean_scale` gives, so a thin
+    crescent is sampled as the render samples it.  The geometry, the light, and the law come
+    from ``spec``.  The limb is sampled as the render samples it: the spec's own
+    supersampling on the detector grid, and one sample per pixel on a finer render grid.  A
+    body drawn at another size than its own (a body over 256 px, or a small body drawn by
+    its outline) has its limb supersampled fully.
 
     Parameters:
-        spec: The body's spec.
+        spec: The body's spec, on the render grid.
+        grid_factor: The factor of the render grid the body is drawn on.
 
     Returns:
         The mean of the unit-albedo intensity over the projected disc, 0 when the disc is
         dark.
     """
     reach = max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)
-    scale = _DISC_MEAN_RADIUS_PX / reach
+    scale = disc_mean_scale((spec.semi_a_px, spec.semi_b_px, spec.semi_c_px), reach)
+    sampling = spec.anti_aliasing if grid_factor == 1 else 0.0
     return _smooth_disc_mean(
         replace(
             spec,
             semi_a_px=spec.semi_a_px * scale,
             semi_b_px=spec.semi_b_px * scale,
             semi_c_px=spec.semi_c_px * scale,
+            anti_aliasing=sampling if scale == 1.0 else max(sampling, 1.0),
             crater_fill=0.0,
             crater_seed=None,
             crater_turn=0.0,
             limb_relief_rms=0.0,
-            anti_aliasing=1.0,
             albedo_texture=None,
             disc_texture=None,
             transits=(),
@@ -250,12 +256,12 @@ def _smooth_disc_mean(spec: EllipsoidBodySpec) -> float:
     """The silhouette mean of one smooth, sized ellipsoid drawing (see the public function).
 
     Parameters:
-        spec: The smooth spec, whose largest semi-axis is :data:`_DISC_MEAN_RADIUS_PX`.
+        spec: The smooth spec, sized for the drawing.
 
     Returns:
         The mean intensity over the silhouette.
     """
-    side = 2 * int(_DISC_MEAN_RADIUS_PX) + 8
+    side = 2 * math.ceil(max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)) + 8
     drawing = render_ellipsoid_body(
         (side, side), (side / 2.0, side / 2.0), spec, RenderGrid((side, side))
     )

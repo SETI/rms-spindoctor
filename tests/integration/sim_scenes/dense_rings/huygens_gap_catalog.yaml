@@ -68,7 +68,10 @@ expected:
 artifacts:
   instrument_defaults: true
 bodies: []
+# The stated 9.2741 AU is SPICE's distance of SATURN from the Sun at the scene's time.
+# It keeps the render independent of the SPICE kernels that are loaded.
 sun:
+  distance_au: 9.2741
   illumination_angle: 86.921925
   phase_angle: 40.0
 ring_system:

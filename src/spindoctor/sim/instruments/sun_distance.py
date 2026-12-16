@@ -133,7 +133,7 @@ def table_distance_au(body: str) -> SunDistanceRow:
 
 
 def _spice_distance_au(body: str, time_tdb: float) -> float | None:
-    """The body's heliocentric distance at a time, in AU, or None if oops cannot give it.
+    """The body's heliocentric distance at a time, in AU, or None if oops cannot give a valid one.
 
     oops gives it only where it is installed and its ephemeris for the body covers the
     time, which the host module of the scene's mission loads.
@@ -148,9 +148,11 @@ def _spice_distance_au(body: str, time_tdb: float) -> float | None:
         return None
     try:
         path = oops.path.Path.as_waypoint(body.upper()).wrt('SUN')
-        return float(path.event_at_time(time_tdb).pos.norm().vals) / KM_PER_AU
+        distance = float(path.event_at_time(time_tdb).pos.norm().vals) / KM_PER_AU
     except (KeyError, RuntimeError, ValueError, OSError):
         return None
+    # The Sun itself, or a path that has no position, gives zero or NaN.
+    return distance if math.isfinite(distance) and distance > 0.0 else None
 
 
 def resolve_sun_distance_au(

@@ -51,6 +51,7 @@ darker by ``1 / (1 + amplitude)``.
 None of the laws has a night-side term, so the night side of the visible
 hemisphere renders black, as does the far hemisphere.
 
+:func:`effective_normal_albedo` is the albedo a body renders with, and
 :func:`scale_by_normal_albedo` scales a body's shaded surface by its normal albedo,
 the surface's I/F when lit and viewed head-on at zero phase, where every law is 1.  A body
 that leaves ``normal_albedo`` out and is named in the ``sky.bodies.albedo`` table takes the
@@ -94,6 +95,7 @@ from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
+    'effective_normal_albedo',
     'incidence_cosines',
     'lunar_lambert_blend',
     'scale_by_normal_albedo',
@@ -316,6 +318,33 @@ def _disc_mean_of_law(
     return float(np.sum(weight * shaded))
 
 
+#: The largest reach, in pixels, of a drawing that a disc mean is taken over, and the
+#: thinnest semi-axis, in pixels, it is drawn with when the body allows that.
+_DISC_MEAN_MAX_REACH_PX = 512.0
+_DISC_MEAN_FULL_REACH_PX = 256.0
+_DISC_MEAN_MIN_AXIS_PX = 4.0
+
+
+def disc_mean_scale(semi_axes_px: tuple[float, float, float], reach: float) -> float:
+    """The factor that sizes the drawing a body's disc mean is taken over.
+
+    A body is drawn at its own size, so a thin crescent is sampled as the render samples
+    it, up to a reach of 256 px, and is drawn smaller beyond that.  A body whose thinnest
+    semi-axis is under 4 px (a small body drawn by its outline) is drawn larger, up to a
+    reach of 512 px, so that its silhouette covers whole pixels.
+
+    Parameters:
+        semi_axes_px: The envelope's semi-axes in pixels.
+        reach: The farthest the body's drawing extends from its center, in pixels.
+
+    Returns:
+        The factor to multiply the semi-axes and the reach by.
+    """
+    scale = min(1.0, _DISC_MEAN_FULL_REACH_PX / reach)
+    scale = max(scale, _DISC_MEAN_MIN_AXIS_PX / min(semi_axes_px))
+    return min(scale, _DISC_MEAN_MAX_REACH_PX / reach)
+
+
 def table_phase_curve_albedo(
     body: Body,
     *,
@@ -330,8 +359,9 @@ def table_phase_curve_albedo(
     (:func:`~spindoctor.sim.shared.albedo.phase_curve_disc_reflectance`) divided by the mean
     over the projected disc of the body's law at that phase, surge included, so the disc as
     rendered has the curve's reflectance.  A fully backlit disc (180 degrees of phase) is
-    dark and its mean is 0, and a mean of 0 cannot divide the curve's reflectance.  The caller
-    uses the albedo derived from the table's value.
+    dark, and a smooth shading of it can hold small interpolated intensities that the
+    division would amplify, so the phase decides before any mean is taken.  The caller uses
+    the albedo derived from the table's value.
 
     Parameters:
         body: The body (its name, law, and surge are read).
@@ -343,10 +373,10 @@ def table_phase_curve_albedo(
 
     Returns:
         The normal albedo, or None when the body is not a row of the table, its row has
-        no phase curve, or its disc is dark.
+        no phase curve, the disc is fully backlit, or its disc is dark.
     """
     entry = body_albedo_row(body.name)
-    if entry is None or entry.phase_curve is None:
+    if entry is None or entry.phase_curve is None or phase_angle >= math.pi:
         return None
     surge = body.opposition_surge
     mean = (
@@ -367,6 +397,41 @@ def table_phase_curve_albedo(
     return phase_curve_disc_reflectance(entry.phase_curve, phase_angle) / mean
 
 
+def effective_normal_albedo(
+    body: Body,
+    *,
+    phase_angle: float,
+    law: str | None = None,
+    disc_mean: Callable[[], float] | None = None,
+) -> float:
+    """The normal albedo a body renders with.
+
+    This is the body's own ``normal_albedo``.  When the body leaves it out, it is the value
+    :func:`table_phase_curve_albedo` gives a body whose row has a phase curve, else the value
+    :func:`table_normal_albedo` derives from the albedo table, or 1 for a body that is not a
+    row of the table.
+
+    Parameters:
+        body: The body (its ``normal_albedo`` is read).
+        phase_angle: The scene's phase angle, in radians.
+        law: The law that shades the body, or None for the body's own.
+        disc_mean: A function that gives the mean over the body's projected disc of the
+            surface as shaded, or None for the mean over a sphere's disc (see
+            :func:`table_phase_curve_albedo`).
+
+    Returns:
+        The normal albedo.
+    """
+    if body.normal_albedo is not None:
+        return body.normal_albedo
+    table_albedo = table_phase_curve_albedo(
+        body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
+    )
+    if table_albedo is None:
+        table_albedo = table_normal_albedo(body)
+    return DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo
+
+
 def scale_by_normal_albedo(
     intensity: NDArrayFloatType,
     body: Body,
@@ -380,7 +445,7 @@ def scale_by_normal_albedo(
     The normal albedo is the body's own ``normal_albedo``.  When the body leaves it out, it
     is the value :func:`table_phase_curve_albedo` gives a body whose row has a phase curve,
     else the value :func:`table_normal_albedo` derives from the albedo table, or 1 for a
-    body that is not a row of the table.
+    body that is not a row of the table (see :func:`effective_normal_albedo`).
 
     Parameters:
         intensity: The surface as the photometric law shades it, 1 where the surface
@@ -397,14 +462,9 @@ def scale_by_normal_albedo(
         out and is not a row of the table renders bit for bit as an unscaled one; otherwise
         a new array.
     """
-    normal_albedo = body.normal_albedo
-    if normal_albedo is None:
-        table_albedo = table_phase_curve_albedo(
-            body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
-        )
-        if table_albedo is None:
-            table_albedo = table_normal_albedo(body)
-        normal_albedo = DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo
+    normal_albedo = effective_normal_albedo(
+        body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
+    )
     if normal_albedo == 1.0:
         return intensity
     return np.asarray(intensity * normal_albedo, dtype=np.float64)
