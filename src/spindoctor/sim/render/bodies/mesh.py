@@ -171,6 +171,7 @@ def clear_mesh_shape_caches() -> None:
     """Drop the cached mesh body shapes and meshes (test/tooling helper)."""
     _render_mesh_shape_cached.cache_clear()
     _render_large_mesh_cached.cache_clear()
+    _mesh_disc_mean.cache_clear()
     _body_mesh.cache_clear()
 
 
@@ -414,7 +415,9 @@ def _mesh_disc_mean(
         The mean of the unit-albedo intensity over the body's coverage.
     """
     scale = disc_mean_scale(
-        min(semi_axes_px), reach, point_sampled=supersampling_scale(anti_aliasing) == 1
+        mesh_envelope_outline_semi_axes(semi_axes_px, spec)[1],
+        reach,
+        point_sampled=supersampling_scale(anti_aliasing) == 1,
     )
     side = 2 * math.ceil(reach * scale) + 8
     drawing = _render_mesh_shape(

@@ -15,14 +15,16 @@ import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
 from spindoctor.config.sections_models import AlbedoPhaseCurve
+from spindoctor.sim.render.bodies.mesh import _mesh_disc_mean
 from spindoctor.sim.render.bodies.photometry import shade_surface
 from spindoctor.sim.render.bodies.render import (
     DiscMeanNotReproducibleError,
+    _smooth_disc_mean,
     clear_ellipsoid_shape_caches,
     ellipsoid_body_disc_mean,
     render_single_body,
 )
-from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import body_albedo_row
@@ -295,6 +297,39 @@ def test_a_mesh_moon_draws_the_curve_disc_reflectance() -> None:
     expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(30.0))
     area = float(info['coverage'].coverage.sum())
     assert float(image.sum() / area) == pytest.approx(expected, rel=0.05)
+
+
+def test_a_mesh_moon_seen_face_on_draws_the_curve_disc_reflectance() -> None:
+    """A mesh RHEA 20 by 20 by 1 px, point sampled, at 120 degrees has the curve's mean.
+
+    The normalizing drawing is sized from the outline the pose casts, which is as wide as
+    the other two axes, so it is sampled as the render samples the body.
+    """
+    body = _mesh(name='RHEA', semi_c_px=1.0, anti_aliasing=0.0)
+    image, info = _drawn(body, illumination=0.0, phase=120.0)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(120.0))
+    area = float(info['coverage'].coverage.sum())
+    assert float(image.sum() / area) == pytest.approx(expected, rel=0.05)
+
+
+def test_a_moon_with_limb_relief_draws_the_curve_disc_reflectance() -> None:
+    """A 20 px RHEA with limb relief at 120 degrees has the curve's mean over its coverage."""
+    body = _ellipsoid(name='RHEA', limb_relief_rms=0.03, limb_relief_corr_deg=5.0)
+    image, info = _drawn(body, illumination=0.0, phase=120.0)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(120.0))
+    area = float(info['coverage'].coverage.sum())
+    assert float(image.sum() / area) == pytest.approx(expected, rel=0.05)
+
+
+def test_clearing_the_render_caches_drops_the_disc_means() -> None:
+    """A phase-curve ellipsoid and mesh each cache a disc mean, and the clearing drops both."""
+    _drawn(_mesh(name='RHEA'), illumination=0.0, phase=30.0)
+    _drawn(_ellipsoid(name='RHEA'), illumination=0.0, phase=30.0)
+    assert _smooth_disc_mean.cache_info().currsize > 0
+    assert _mesh_disc_mean.cache_info().currsize > 0
+    clear_render_caches()
+    assert _smooth_disc_mean.cache_info().currsize == 0
+    assert _mesh_disc_mean.cache_info().currsize == 0
 
 
 def test_a_mesh_moon_has_the_same_brightness_in_a_frame_that_crops_it() -> None:

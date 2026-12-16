@@ -326,9 +326,10 @@ def _render_large_ellipsoid_cached(
 
 
 def clear_ellipsoid_shape_caches() -> None:
-    """Drop the cached ellipsoid body shapes (test/tooling helper)."""
+    """Drop the cached ellipsoid body shapes and disc means (test/tooling helper)."""
     _render_ellipsoid_shape_cached.cache_clear()
     _render_large_ellipsoid_cached.cache_clear()
+    _smooth_disc_mean.cache_clear()
 
 
 def render_single_body(
@@ -1058,8 +1059,8 @@ def ellipsoid_disc_mean(
     """The mean intensity over a smooth ellipsoid's projected disc, as the renderer shades it.
 
     The mean is taken over the body's solid silhouette.  The night side counts as 0.  The
-    body is drawn smooth (no craters, relief, texture, or transits) at the size
-    :func:`~spindoctor.sim.render.bodies.photometry.disc_mean_scale` gives, so a thin
+    body is drawn without craters, texture, or transits, and with the spec's own limb relief,
+    at the size :func:`~spindoctor.sim.render.bodies.photometry.disc_mean_scale` gives, so a thin
     crescent is sampled as the render samples it.  The geometry, the light, and the law come
     from ``spec``.  The limb is sampled as the render samples it: the spec's own
     supersampling on the detector grid, and one sample per pixel on a finer render grid.  A
@@ -1120,7 +1121,6 @@ def _disc_mean_drawing(spec: EllipsoidBodySpec, grid_factor: int) -> tuple[Ellip
         crater_fill=0.0,
         crater_seed=None,
         crater_turn=0.0,
-        limb_relief_rms=0.0,
         albedo_texture=None,
         disc_texture=None,
         transits=(),
@@ -1167,9 +1167,13 @@ def _smooth_disc_mean(
     step = grid_factor if grid_factor % 2 == 0 else 2 * grid_factor
     # The drawing reaches past the radius by the roughness heights, as the body's own does.
     radius = max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)
-    side = step * math.ceil(
-        (2 * math.ceil(radius * (1.0 + ROUGHNESS_REACH_SIGMAS * roughness_rms)) + 8) / step
-    )
+    lift = 1.0 + ROUGHNESS_REACH_SIGMAS * roughness_rms
+    if spec.limb_relief_rms > 0.0:
+        field = synthesize_relief_field(
+            spec.limb_relief_rms, spec.limb_relief_corr_deg, spec.relief_seed
+        )
+        lift += max(abs(field.h_min), abs(field.h_max))
+    side = step * math.ceil((2 * math.ceil(radius * lift) + 8) / step)
     drawing = _draw_ellipsoid(
         (side, side),
         (side / 2.0 + center_offset[0], side / 2.0 + center_offset[1]),
@@ -1236,7 +1240,8 @@ def ellipsoid_body_disc_mean(
             'The body is drawn on a canvas that follows its position.'
         )
     return ellipsoid_disc_mean(
-        _ellipsoid_spec(body, seeds, roll_deg=0.0),
+        # The editor has no body seed, so it cannot draw the relief terrain the render draws.
+        replace(_ellipsoid_spec(body, seeds, roll_deg=0.0), limb_relief_rms=0.0),
         grid_factor=grid.factor,
         roughness_rms=body.limb_roughness(),
         center_offset=_fraction_of_pixel(canvas.center),
