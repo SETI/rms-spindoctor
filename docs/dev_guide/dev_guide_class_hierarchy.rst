@@ -103,11 +103,6 @@ narrative below the diagram describes each group in turn.
           +to_annotations(context)
       }
 
-      class NavModelTitanSimulated {
-          +instances_for_obs(obs)
-          +geometry_inputs
-      }
-
       class NavTechnique {
           <<abstract>>
           +name
@@ -245,7 +240,6 @@ narrative below the diagram describes each group in turn.
       NavModelBodyBase <|-- NavModelBodySimulated
       NavModelRingsBase <|-- NavModelRings
       NavModelRingsBase <|-- NavModelRingsSimulated
-      NavModelTitan <|-- NavModelTitanSimulated
 
       NavTechnique <|-- StarUniqueMatchNav
       NavTechnique <|-- StarFieldFromCatalogNav
@@ -410,9 +404,10 @@ and
 :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated`
 (rendered from operator-supplied parameters), and
 :class:`~spindoctor.nav_model.nav_model_titan.NavModelTitan` (active whenever
-Titan is in the extended FOV; emits the haze-envelope geometry a solar-symmetry
-fit needs) with its simulated-image sibling
-:class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated`.
+Titan is in the extended FOV and among the candidate bodies; emits the haze-envelope
+geometry a solar-symmetry fit needs). A real frame draws its candidates from the
+configured satellites of the closest planet. Titan is not modeled when that list
+omits it. A simulated frame draws them from the bodies the scene registers.
 
 Per-family data models live alongside the renderer classes:
 
@@ -439,9 +434,7 @@ Per-family data models live alongside the renderer classes:
   (:class:`~spindoctor.nav_model.titan_geometry.TitanGeometryInputs`,
   :func:`~spindoctor.nav_model.titan_geometry.geometry_from_obs`), so
   everything the model does downstream of it is a pure function of one frozen
-  dataclass;
-  :class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated`
-  builds the same dataclass from operator parameters. See
+  dataclass. See
   :doc:`dev_guide_navigation_models_titan` for details.
 
 NavTechnique

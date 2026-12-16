@@ -22,13 +22,13 @@ exposure_sec: 0.3
 # / 672 = 38.06.  The A ring is a_px 122,170 / 672 = 181.8 with width (136,775 -
 # 122,170) / 672 = 21.73.
 #
-# RingEdgeNav carries the fused answer and lands 0.07 to 0.25 px off over the 24 draws, 1.7 to
-# 7.4 of its reported sigmas.  The fused answer is held to a band on that measure. The
-# navigator's simulated ring model predicts the ring edges inside the shadow as well (#897).
-# BodyDiscCorrelateNav lands 0.20 to 0.21 px off, BodyLimbNav 0.31 to 0.33 px, and
-# RingAnnulusNav 0.01 to 0.02 px.  BodyBlobNav lands 6.95 to 6.97 px off at confidence 0 and
-# does not flag it (#975).  The frame is a success on every draw, high-tier on all 24 draws
-# (the committed seed, random_seed 101 to 1515, and noise_seed 2101 to 2808).
+# The fused answer lands 0.427 to 0.453 px off over the 24 draws (the committed seed,
+# random_seed 101 to 1515, and noise_seed 2101 to 2808), 0.36 to 0.38 of its reported
+# sigma.  The navigator's production ring model removes the shadowed pixels from the annulus
+# template and keeps the ring edges that lie inside the planet's shadow.  BodyDiscCorrelateNav lands 0.20 px off, BodyLimbNav 0.31 to 0.33 px,
+# and RingAnnulusNav 0.55 to 0.60 px.  BodyBlobNav lands 7.65 to 7.68 px off at confidence 0
+# and does not flag it (#975).  The frame is a success at medium tier on every draw
+# (confidence 0.99).
 #
 # The pointing error is a WAC-sized one, pointing down and to the left, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.
@@ -82,7 +82,9 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.148, worst_px: 0.249, spread_px: 0.176, margin_px: 0.05}
-      sigma_band: {smallest: 1.663, largest: 7.403, margin: 1.148, low: 0.515, high: 8.551}
+      tolerance: {error_px: 0.448, worst_px: 0.453, spread_px: 0.026, margin_px: 0.1}
+      sigma_band: {smallest: 0.361, largest: 0.384, margin: 0.1, low: 0.261, high: 0.484}
+    RingAnnulusNav:
+      known_error: {smallest: 0.549, largest: 0.595, margin: 0.05, low: 0.499, high: 0.645}
     BodyBlobNav:
-      known_error: {smallest: 6.948, largest: 6.966, margin: 0.05, low: 6.898, high: 7.016}
+      known_error: {smallest: 7.654, largest: 7.677, margin: 0.05, low: 7.604, high: 7.727}

@@ -157,7 +157,10 @@ def test_ramp_slopes_across_its_band() -> None:
     feature = _feature('ramp', width_px=4.0)
     band = feature_sloped_band(_layout(feature), _bounds(feature, 1))
     assert band is not None
-    np.testing.assert_allclose([band.inner[0], band.outer[0], band.rate], [10.0, 14.0, 0.5])
+    np.testing.assert_allclose(
+        np.array([band.inner[0], band.outer[0], band.rate], dtype=np.float64),
+        np.array([10.0, 14.0, 0.5], dtype=np.float64),
+    )
 
 
 def test_eccentric_ramp_slopes_only_up_to_its_linear_end() -> None:

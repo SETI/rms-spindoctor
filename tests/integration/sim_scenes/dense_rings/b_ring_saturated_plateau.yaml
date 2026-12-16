@@ -51,29 +51,49 @@ exposure_sec: 12.0
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 4
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.691), with RingEdgeNav 1.454 to 1.458 px from the planted offset at 23.3 to 23.4
-# times the reported sigma.  RingAnnulusNav is 102.8 px off and flagged spurious.  The
-# saturated edge reads farther out than the same edge unsaturated, and the unfit twist slides
-# the arcs along themselves (#1145, #1143).  The measurement covers the committed seed,
-# random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws (the random
-# seed draws only the detector noise here, so the noise seeds do not repeat it).  The band
-# puts each end max(0.05 px, a fifth of the spread) outside the measured range: [1.404,
-# 1.508] px.  The confidence is 0.691, below the high tier's 0.85 floor.  The tier is not
-# pinned.
+# 0.693 to 0.694), with RingEdgeNav the only technique in the consensus.  It lands 0.668 to
+# 0.676 px from the planted offset at 18.1 to 19.3 times the reported sigma.  The saturated
+# edge reads farther out than the same edge unsaturated, and the reported sigma does not
+# cover it (#1145).  The measurement covers the committed seed, random_seed 101, 202, ...,
+# 1515, and noise_seed 2101 to 2808: 24 distinct draws (the noise seeds do not repeat the random
+# seeds, because the random seed draws only the detector noise).  The band puts each end
+# max(0.05 px, a fifth of the spread) outside the measured range: [0.618, 0.726] px.  The
+# scene states it as 0.672 px with a tolerance of 0.054 px.  The RingEdgeNav result is
+# unflagged.  It lands 0.668 to 0.676 px off on every draw.  The scene holds it to the
+# same band.  The confidence is 0.693 to 0.694 on every draw, between
+# the medium tier's 0.35 floor and the high tier's 0.85 floor.  The scene pins the success
+# and the medium tier.
 expected:
-  max_success_error_px: 1.508
+  status: success
+  confidence_tier: medium
+  known_offset_error_px: 0.672
+  known_offset_error_tol_px: 0.054
   techniques:
     # The saturated edge reads farther out than the same edge unsaturated, and the
     # reported sigma does not cover it (#1145).
+    RingEdgeNav:
+      known_error: {smallest: 0.668, largest: 0.676, margin: 0.05, low: 0.618, high: 0.726}
     fused:
-      sigma_band: {smallest: 23.268, largest: 23.397, margin: 0.1, low: 23.168, high: 23.497}
+      sigma_band: {smallest: 18.096, largest: 19.319, margin: 0.2446, low: 17.851, high: 19.564}
 artifacts:
   instrument_defaults: true
-bodies: []
+# Saturn is the ring system's planet, at the ring center and 15,067 px in equatorial radius.
+# Its limb and its shadow lie outside the frame.
+bodies:
+- name: SATURN
+  center_v: -1538.307
+  center_u: -28540.754
+  semi_a_px: 13590.993
+  semi_b_px: 15066.992
+  semi_c_px: 15066.992
+  sub_observer_lat_deg: 15.0
+  rotation_z: 184.0
+  range_km: 666661.0
 sun:
   illumination_angle: 71.785945
   phase_angle: 30.0
 ring_system:
+  planet: SATURN
   # The range of the modeled frame: its scale of 4 km/px over the NAC's
   # plate scale of 6.00005 urad per pixel.
   range_km: 666661.0

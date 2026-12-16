@@ -64,10 +64,10 @@ class RingFeature:
     consistent throughout the pipeline: multiple filter passes, render calls, and
     annotation creation all see the same data.
 
-    Owns backplane-based rendering for real observations.  (Simulated
-    observations never build RingFeatures: ``NavModelRingsSimulated``
-    predicts scene ring_system features through
-    ``spindoctor.nav_model.simulated.predicted_ring`` instead.)
+    Owns backplane-based rendering for every observation that holds a ring plane in oops,
+    a simulated one too.  (A simulated ring system that holds none is predicted by
+    ``NavModelRingsSimulated`` through ``spindoctor.nav_model.simulated.predicted_ring``
+    instead.)
     """
 
     key: str

@@ -34,6 +34,8 @@ from starcat import Star
 
 from spindoctor.config import IMAGE_LOGGER
 from spindoctor.config.logging_config import LogLevels, set_log_levels
+from spindoctor.nav_model.rings.ring_feature import RingFeature
+from spindoctor.nav_model.rings.ring_render_context import RingsRenderContext
 from spindoctor.nav_model.stars.conflicts import _check_one_star
 from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
 from spindoctor.nav_model.stars.smeared_psf import compute_smear_vector_px
@@ -49,7 +51,10 @@ from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_echo import SimSceneTruthEchoWarning
 from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
+from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
+from spindoctor.support.time import utc_to_et
 
 _SIZE = 96
 
@@ -760,9 +765,9 @@ def _worst_edge_error_px(obs: ObsSim, scene: dict[str, Any], projection: RingPro
 
 def test_a_scene_without_a_ring_planet_has_no_ring_key() -> None:
     """A ring system without a planet does not register a ring plane in oops."""
-    obs = ObsSim.from_file(
-        'sim://no_planet', sim_params=_ring_scene('mixed_content/saturn_rings_wac.yaml')
-    )
+    scene = _ring_scene('mixed_content/saturn_rings_wac.yaml')
+    del scene['ring_system']['planet']
+    obs = ObsSim.from_file('sim://no_planet', sim_params=scene)
     assert obs.oops_ring_key('SATURN') is None
 
 
@@ -1141,3 +1146,219 @@ def test_the_navigator_view_carries_the_plate_scale_and_the_ranges() -> None:
     assert obs.nav_params.bodies[0].range_km == 2.0e6
     truth_km = body_km_per_pixel(typed, 0, scene_readout(typed))
     assert obs.nav_params.body_km_per_pixel(0) == pytest.approx(truth_km, rel=1e-12)
+
+
+_CATALOG_PARITY_TOLERANCE_PX = 0.05
+"""How far, in ring-plane pixels, a published edge may lie from the scene's orbit.
+
+The oops ring radius and the renderer's agree to 0.01 px. The published epoch is
+written to the microsecond."""
+
+
+def ring_system_epoch(obs: ObsSim) -> float:
+    """The scene's ring epoch, in TDB seconds."""
+    return float(obs.nav_params.ring_epoch or 0.0)
+
+
+def test_a_ring_scene_reports_its_ring_planet_as_the_closest_planet() -> None:
+    """A scene whose rings circle a planet reports that planet as the closest."""
+    obs = ObsSim.from_file(
+        'sim://closest', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    assert obs.closest_planet == 'SATURN'
+
+
+def test_a_stated_closest_planet_is_reported_upper_cased() -> None:
+    """A scene that states its closest planet in lower case reports the SPICE name."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['closest_planet'] = 'saturn'
+    obs = ObsSim.from_file('sim://closest_lower', sim_params=scene)
+    assert obs.closest_planet == 'SATURN'
+
+
+def test_a_scene_without_a_ring_system_reports_no_closest_planet() -> None:
+    """A scene of bodies alone leaves out its closest planet and reports None."""
+    obs = ObsSim.from_file('sim://no_closest', sim_params=_body_scene())
+    assert obs.closest_planet is None
+
+
+def test_the_production_ring_model_navigates_a_scene_with_a_ring_plane() -> None:
+    """A ring plane in oops, a configured catalog, and catalog features give production rings."""
+    obs = ObsSim.from_file(
+        'sim://production', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    assert obs.has_oops_rings
+
+
+def test_a_scene_without_a_ring_plane_leaves_the_rings_to_the_simulated_model() -> None:
+    """A ring system that leaves out its planet lacks a ring plane. Production does not apply."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    del scene['ring_system']['planet']
+    obs = ObsSim.from_file('sim://no_plane', sim_params=scene)
+    assert not obs.has_oops_rings
+
+
+def _wave_scene() -> dict[str, Any]:
+    """The ring shadow scene with an edge wave on its first navigable feature."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['ring_system'] = {
+        **scene['ring_system'],
+        'features': [dict(f) for f in scene['ring_system']['features']],
+    }
+    feature = next(f for f in scene['ring_system']['features'] if f.get('navigable'))
+    feature['orbit'] = {
+        **feature['orbit'],
+        'edge_wave': {'amp_px': 1.0, 'wavelength_px': 6.0, 'edge_wave_damping_deg': 30.0},
+    }
+    return scene
+
+
+def test_a_navigable_edge_wave_gets_the_production_ring_model() -> None:
+    """A scene whose navigable feature carries an edge wave is navigated by the ring model."""
+    assert ObsSim.from_file('sim://wave', sim_params=_wave_scene()).has_oops_rings
+
+
+def test_an_edge_wave_feature_is_published_as_its_sharp_edge() -> None:
+    """The catalog of a scene with an edge wave equals the catalog of the same scene without."""
+    waved = ObsSim.from_file('sim://wave_catalog', sim_params=_wave_scene())
+    plain = ObsSim.from_file(
+        'sim://plain_catalog', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    configured = waved.config.sky.rings.ring_features
+    assert waved.ring_catalog('SATURN', configured) == plain.ring_catalog('SATURN', configured)
+
+
+def test_the_committed_edge_wave_gap_scene_gets_the_production_ring_model() -> None:
+    """The edge_wave_gap scene is navigated by the production ring model."""
+    scene = load_sim_scene(_SCENES / 'ring_system/edge_wave_gap.yaml')
+    assert ObsSim.from_file('sim://edge_wave_gap', sim_params=scene).has_oops_rings
+
+
+def test_the_scene_catalog_holds_the_navigable_features_only() -> None:
+    """The catalog the model reads lists the navigable rings and leaves out the C ring."""
+    obs = ObsSim.from_file(
+        'sim://catalog', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    catalog = obs.ring_catalog('saturn', obs.config.sky.rings.ring_features)
+    assert catalog is not None
+    assert sorted(catalog.features) == ['A_RING', 'B_RING']
+
+
+def test_a_planet_without_a_scene_ring_plane_has_no_scene_catalog() -> None:
+    """The ring catalog is the scene's for its own planet only."""
+    obs = ObsSim.from_file(
+        'sim://catalog_none', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    )
+    assert obs.ring_catalog('JUPITER', obs.config.sky.rings.ring_features) is None
+
+
+def test_a_ring_with_a_large_eccentricity_gets_an_annulus_of_its_true_extent() -> None:
+    """A B ring whose ae is 120 px at a = 136.9 px loads and spans its conic.
+
+    The conic's inner edge reaches a (1 - e) = 16.9 px.  Its outer edge, widened by 38.06 px,
+    reaches 174.96 + 120 = 294.96 px.  The published Fourier mean would put the inner radius
+    below zero.
+    """
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    features = [dict(f) for f in scene['ring_system']['features']]
+    for feature in features:
+        if feature['name'] == 'B_RING':
+            feature['orbit'] = {**feature['orbit'], 'ae_px': 120.0}
+    scene['ring_system'] = {**scene['ring_system'], 'features': features}
+    obs = ObsSim.from_file('sim://eccentric', sim_params=scene)
+    inner_km, outer_km = obs.config.sky.titan.navigation.ring_occlusion_radii_km
+    km = obs.nav_params.ring_km_per_pixel()
+    assert inner_km == pytest.approx(16.9 * km, rel=1.0e-3)
+    assert outer_km == pytest.approx(294.96 * km, rel=1.0e-3)
+
+
+def test_the_scene_catalog_holds_each_phase_at_the_scenes_time_and_a_zero_rate() -> None:
+    """The catalog's pericenter is the scene's at its time since the ring epoch, at a zero rate."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene.update(time=86400.0 * 40.0, ring_epoch=86400.0 * 10.0)
+    features = [dict(f) for f in scene['ring_system']['features']]
+    for feature in features:
+        feature['orbit'] = {**feature['orbit'], 'long_peri_deg': 5.0, 'rate_peri_deg_per_day': 2.0}
+    scene['ring_system'] = {**scene['ring_system'], 'features': features}
+    obs = ObsSim.from_file('sim://epoch', sim_params=scene)
+    catalog = obs.ring_catalog('SATURN', obs.config.sky.rings.ring_features)
+    assert catalog is not None
+    inner = catalog.features['B_RING'].inner_data
+    assert inner is not None
+    assert (inner[0].long_peri, inner[0].rate_peri) == (65.0, 0.0)
+
+
+def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() -> None:
+    """A production edge radius equals the scene's orbit radius to 0.05 px over the frame.
+
+    The scene gives the navigable rings an eccentricity, a radial mode, and a time since
+    their epoch. The check reads the transcription of the orbit as well as its radius.  One
+    mode turns fast enough that the light time to each pixel moves its phase by 0.1 px.  The
+    eccentricity is large enough that the exact conic differs from the first-order ellipse
+    by 0.7 px.
+    """
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene.update(time=86400.0 * 40.0, ring_epoch=86400.0 * 10.0)
+    features = [dict(f) for f in scene['ring_system']['features']]
+    for feature in features:
+        if feature.get('navigable'):
+            feature['orbit'] = {
+                **feature['orbit'],
+                'ae_px': 10.0,
+                'long_peri_deg': 30.0,
+                'rate_peri_deg_per_day': 0.8,
+                'modes': [
+                    {'m': 3, 'amp_px': 0.7, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 2.0},
+                    {
+                        'm': 60,
+                        'amp_px': 12.0,
+                        'peri_deg': 20.0,
+                        'pattern_speed_deg_per_day': 2000.0,
+                    },
+                ],
+            }
+    scene['ring_system'] = {**scene['ring_system'], 'features': features}
+    obs = ObsSim.from_file('sim://edge_parity', sim_params=scene)
+    key = obs.oops_ring_key('SATURN')
+    catalog = obs.ring_catalog('SATURN', obs.config.sky.rings.ring_features)
+    assert key is not None
+    assert catalog is not None
+    epoch = utc_to_et(catalog.epoch)
+    km = obs.nav_params.ring_km_per_pixel()
+    bp = obs.ext_bp
+    radius = bp.ring_radius(key)
+    longitude = bp.ring_longitude(key)
+    ring_system = obs.nav_params.ring_system
+    assert ring_system is not None
+    context = RingsRenderContext(
+        obs=obs,
+        ring_target=key,
+        epoch=epoch,
+        resolutions=np.ones((1, 1)),
+        fade_width_pix=1.0,
+        all_edge_radii=(),
+        logger=IMAGE_LOGGER,
+    )
+    worst = 0.0
+    for index, scene_feature in enumerate(ring_system.features or ()):
+        entry = RingFeature.from_entry(
+            scene_feature.name_at(index).upper(),
+            catalog.features[scene_feature.name_at(index).upper()],
+        )
+        layout = ring_feature_layout(scene_feature, scale=1.0, km_per_pixel=km)
+        orbit = ring_orbit(scene_feature.orbit, km_per_pixel=km)
+        outer = band_outer_orbit(scene_feature, orbit, layout, km_per_pixel=km, prepare=lambda o: o)
+        for edge, expected in ((entry.inner_edge, orbit), (entry.outer_edge, outer)):
+            assert edge is not None
+            assert expected is not None
+            shifted = entry._compute_edge_radii(context, edge)
+            edge_km = edge.base_orbit.a + radius.vals - shifted.vals
+            drawn_km = km * compute_orbit_radii(
+                longitude.vals,
+                expected,
+                epoch=float(ring_system_epoch(obs)),
+                time=float(obs.nav_params.time or 0.0),
+            )
+            valid = ~(np.ma.getmaskarray(radius.mvals) | np.ma.getmaskarray(shifted.mvals))
+            worst = max(worst, float(np.abs(edge_km - drawn_km)[valid].max()) / km)
+    assert worst < _CATALOG_PARITY_TOLERANCE_PX
