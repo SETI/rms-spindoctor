@@ -52,6 +52,7 @@ from spindoctor.sim.render.rings.profiles import feature_boundaries
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingSystem
+from spindoctor.sim.shared.ring import RingOrbit
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_sight_rays
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
@@ -69,6 +70,8 @@ __all__ = [
 # The points along a ray, between its crossings of the boundary's widest circle, that the
 # search for the point deepest inside an eccentric boundary samples.
 _PIVOT_SAMPLES = 9
+# The most samples along a ray that the search for a boundary with a narrow perturbation takes.
+_MAX_SAMPLES = 512
 # The halvings of the bracket around each end of a ray's span inside an eccentric boundary.
 _BISECTIONS = 26
 # A direction component this small is zero: the ray runs parallel to the slab or is vertical.
@@ -277,42 +280,73 @@ def _circle_crossings(
     return near, far, cast(NDArrayBoolType, hit)
 
 
+def _boundary_depth(
+    origin: Sequence[NDArrayFloatType],
+    direction: Sequence[NDArrayFloatType],
+    t: NDArrayFloatType,
+    radius_at: Callable[[NDArrayFloatType], NDArrayFloatType],
+) -> NDArrayFloatType:
+    """Each ray's distance from the ring center at ``t``, less the boundary's radius there."""
+    finite = np.where(np.isfinite(t), t, 0.0)
+    x, y = origin[0] + finite * direction[0], origin[1] + finite * direction[1]
+    lam = np.mod(np.arctan2(y, x), 2.0 * math.pi)
+    return cast(NDArrayFloatType, stable_hypot(x, y) - radius_at(lam))
+
+
 def _circle_span(
     origin: Sequence[NDArrayFloatType],
     direction: Sequence[NDArrayFloatType],
     *,
     radius_at: Callable[[NDArrayFloatType], NDArrayFloatType],
     radius_range: tuple[float, float],
+    angular_scale: float = math.inf,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-    """The span of each ray's parameter inside the curve drawn by a feature's boundary.
+    """The spans of each ray's parameter inside the curve drawn by a feature's boundary.
 
     The boundary's radius depends on the longitude.  A ray is inside the boundary where its
     distance from the ring center is at most the radius at its longitude.  The circle of the
-    boundary's largest radius holds the whole span.  The search takes the point of the
-    ray within that circle where the ray is deepest inside the boundary, then bisects each
-    end of the span between that point and the circle.  A ray that is nowhere inside the
-    boundary misses it, however close its track passes to a circle of the mean radius.
+    boundary's largest radius holds every span.  A boundary with only smooth perturbations
+    has one span per ray.  The search takes the point of the ray within that circle where
+    the ray is deepest inside the boundary, then bisects each end of the span between that
+    point and the circle.  A boundary with a perturbation narrower than a few radians can
+    cut a ray into several spans, or pass between the points of a coarse search.  Its rays
+    are sampled at a spacing finer than the narrowest perturbation.  Each run of samples
+    inside the boundary is one span, whose ends are bisected.  A ray that is nowhere inside
+    the boundary misses it, however close its track passes to a circle of the mean radius.
 
     Parameters:
         origin: The rays' origins in the ring frame.
         direction: The rays' directions.
         radius_at: The boundary's radius at each longitude.
         radius_range: The smallest and the largest radius the boundary reaches.
+        angular_scale: The narrowest longitude extent of a perturbation of the boundary, in
+            radians.
 
     Returns:
-        ``(start, end)``, with ``start > end`` for a ray that misses the boundary.
+        ``(start, end)``, each with a leading axis of the spans, in order along the ray.  A
+        ray with fewer spans than the axis has ``start > end`` in the others.
     """
     low, high = radius_range
     near, far, hit = _circle_crossings(origin, direction, np.full(np.shape(origin[0]), high))
     if low == high:
-        return np.where(hit, near, np.inf), np.where(hit, far, -np.inf)
+        return np.where(hit, near, np.inf)[np.newaxis], np.where(hit, far, -np.inf)[np.newaxis]
+    # A step of half the narrowest perturbation, at the least radius where the boundary can
+    # cross a ray, moves the ray's point by at most that angle.
+    samples = math.ceil(4.0 * high / (angular_scale * max(low, 0.25 * high))) + 1
+    if samples > _PIVOT_SAMPLES:
+        return _sampled_spans(
+            origin,
+            direction,
+            near,
+            far,
+            hit,
+            radius_at=radius_at,
+            samples=min(samples, _MAX_SAMPLES),
+        )
 
     def depth(t: NDArrayFloatType) -> NDArrayFloatType:
         """The ray's distance from the ring center less the boundary's radius, at ``t``."""
-        finite = np.where(np.isfinite(t), t, 0.0)
-        x, y = origin[0] + finite * direction[0], origin[1] + finite * direction[1]
-        lam = np.mod(np.arctan2(y, x), 2.0 * math.pi)
-        return stable_hypot(x, y) - radius_at(lam)
+        return _boundary_depth(origin, direction, t, radius_at)
 
     # A vertical ray is inside the circle for every t or for none.  Its depth is the same
     # along it.
@@ -344,7 +378,98 @@ def _circle_span(
         )
     start = np.where(vertical, -np.inf, inner_near)
     end = np.where(vertical, np.inf, inner_far)
-    return np.where(inside, start, np.inf), np.where(inside, end, -np.inf)
+    return (np.where(inside, start, np.inf)[np.newaxis], np.where(inside, end, -np.inf)[np.newaxis])
+
+
+def _sampled_spans(
+    origin: Sequence[NDArrayFloatType],
+    direction: Sequence[NDArrayFloatType],
+    near: NDArrayFloatType,
+    far: NDArrayFloatType,
+    hit: NDArrayBoolType,
+    *,
+    radius_at: Callable[[NDArrayFloatType], NDArrayFloatType],
+    samples: int,
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The spans of each ray inside a boundary, from samples evenly spaced along the ray.
+
+    Each run of samples inside the boundary is a span.  Its ends are bisected between the
+    last sample outside and the first inside.
+
+    Parameters:
+        origin: The rays' origins in the ring frame.
+        direction: The rays' directions.
+        near: Each ray's parameter where it enters the boundary's widest circle.
+        far: Each ray's parameter where it leaves that circle.
+        hit: Whether each ray meets that circle.
+        radius_at: The boundary's radius at each longitude.
+        samples: The number of samples along each ray.
+
+    Returns:
+        ``(start, end)`` as :func:`_circle_span` returns them.
+    """
+    shape = np.shape(origin[0])
+    flat_origin = tuple(np.reshape(np.broadcast_to(o, shape), -1) for o in origin)
+    flat_direction = tuple(np.reshape(np.broadcast_to(d, shape), -1) for d in direction)
+    flat_near, flat_far = np.reshape(near, -1), np.reshape(far, -1)
+    flat_hit = np.reshape(hit, -1)
+    vertical = ~np.isfinite(flat_near) | ~np.isfinite(flat_far)
+    lo_end = np.where(vertical, 0.0, flat_near)
+    hi_end = np.where(vertical, 0.0, flat_far)
+    count = np.zeros(lo_end.size, dtype=np.int64)
+    # For each span, the bracket of its start (outside, inside) and of its end (inside,
+    # outside).
+    brackets = np.full((4, 1, lo_end.size), np.inf)
+    rays = np.arange(lo_end.size)
+    previous = np.zeros(lo_end.size, dtype=np.bool_)
+    t_previous = lo_end
+    for k in range(samples):
+        t = lo_end + (k / (samples - 1)) * (hi_end - lo_end)
+        inside = (
+            flat_hit
+            & ~vertical
+            & (_boundary_depth(flat_origin, flat_direction, t, radius_at) <= 0.0)
+        )
+        starting = inside & ~previous
+        ending = ~inside & previous
+        if starting.any():
+            slot = count[starting]
+            if int(slot.max()) >= brackets.shape[1]:
+                grown = np.full((4, 2 * brackets.shape[1], lo_end.size), np.inf)
+                grown[:, : brackets.shape[1]] = brackets
+                brackets = grown
+            brackets[0, slot, rays[starting]] = t_previous[starting]
+            brackets[1, slot, rays[starting]] = t[starting]
+            count[starting] += 1
+        if ending.any():
+            brackets[2, count[ending] - 1, rays[ending]] = t_previous[ending]
+            brackets[3, count[ending] - 1, rays[ending]] = t[ending]
+        previous, t_previous = inside, t
+    last = previous
+    brackets[2, count[last] - 1, rays[last]] = t_previous[last]
+    brackets[3, count[last] - 1, rays[last]] = t_previous[last]
+    used = np.arange(brackets.shape[1])[:, np.newaxis] < count[np.newaxis, :]
+    slot_index, ray_index = np.nonzero(used)
+    sub_origin = tuple(o[ray_index] for o in flat_origin)
+    sub_direction = tuple(d[ray_index] for d in flat_direction)
+    ends = []
+    for outside_row, inside_row in ((0, 1), (3, 2)):
+        outside = brackets[outside_row, slot_index, ray_index]
+        within = brackets[inside_row, slot_index, ray_index]
+        for _ in range(_BISECTIONS):
+            mid = 0.5 * (outside + within)
+            is_inside = _boundary_depth(sub_origin, sub_direction, mid, radius_at) <= 0.0
+            outside, within = np.where(is_inside, outside, mid), np.where(is_inside, mid, within)
+        ends.append(within)
+    start = np.full(used.shape, np.inf)
+    end = np.full(used.shape, -np.inf)
+    start[slot_index, ray_index], end[slot_index, ray_index] = ends
+    # A vertical ray is inside the circle for every t or for none.  Its depth is the same
+    # along it.
+    centered = _boundary_depth(flat_origin, flat_direction, np.zeros(lo_end.size), radius_at)
+    always = flat_hit & vertical & (centered <= 0.0)
+    start[0, always], end[0, always] = -np.inf, np.inf
+    return np.reshape(start, (-1, *shape)), np.reshape(end, (-1, *shape))
 
 
 def _longitude(
@@ -369,12 +494,14 @@ def _annulus_path(
     outer_at: Callable[[NDArrayFloatType], NDArrayFloatType],
     inner_range: tuple[float, float],
     outer_range: tuple[float, float],
+    angular_scale: float = math.inf,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """The length of each ray inside the slab ``|z| <= half_height`` and the annulus.
 
     The annulus is between the inner and the outer boundary.  A ray that crosses its hole
     meets two arms of material, the one it enters first and the one beyond the hole.  The
-    arms keep their own lengths, since they lie at different heights.
+    arms keep their own lengths, since they lie at different heights.  A boundary with a
+    narrow perturbation can cut a ray into more arms.
 
     Parameters:
         origin: The rays' origins in the ring frame.
@@ -384,32 +511,48 @@ def _annulus_path(
         outer_at: The outer boundary's radius at each longitude.
         inner_range: The smallest and the largest radius of the inner boundary.
         outer_range: The smallest and the largest radius of the outer boundary.
+        angular_scale: The narrowest longitude extent of a perturbation of either boundary,
+            in radians.
 
     Returns:
-        ``(path, front)``, each with a leading axis of two, the near arm and the far arm.  The
-        path is the length of each ray inside the arm.  The front is the distance along the
-        ray to the arm's first material.  The front is meaningful where the path is positive.
-        A ray that does not cross the hole has its whole path in the near arm.
+        ``(path, front)``, each with a leading axis of the arms in order along the ray, at
+        least two.  The path is the length of each ray inside the arm.  The front is the
+        distance along the ray to the arm's first material.  The front is meaningful where
+        the path is positive.  A ray that does not cross the hole has its whole path in the
+        first arm.
     """
     slab = _slab_span(origin, direction, half_height)
-    outer = _circle_span(origin, direction, radius_at=outer_at, radius_range=outer_range)
-    inner = _circle_span(origin, direction, radius_at=inner_at, radius_range=inner_range)
+    outer = _circle_span(
+        origin, direction, radius_at=outer_at, radius_range=outer_range, angular_scale=angular_scale
+    )
+    inner = _circle_span(
+        origin, direction, radius_at=inner_at, radius_range=inner_range, angular_scale=angular_scale
+    )
     length = np.sqrt(sum(component**2 for component in direction))
+    starts: list[NDArrayFloatType] = []
+    spans: list[NDArrayFloatType] = []
     with np.errstate(invalid='ignore'):
-        entry = np.maximum(slab[0], outer[0])
-        leave = np.minimum(slab[1], outer[1])
-        hole = inner[0] < inner[1]
-        # The near arm ends where the ray enters the hole.  The far arm begins where it
-        # leaves the hole.  A ray that misses the hole has no far arm.
-        near_end = np.minimum(leave, np.where(hole, inner[0], np.inf))
-        far_start = np.where(hole, np.maximum(entry, inner[1]), np.inf)
-        near_span = near_end - entry
-        far_span = leave - far_start
-    spans = np.stack([near_span, far_span])
-    path = np.where(np.isnan(spans), 0.0, np.maximum(spans, 0.0)) * length
-    starts = np.stack([entry, far_start])
-    front = np.where(np.isfinite(starts), starts, 0.0) * length
-    return path, front
+        for outer_start, outer_end in zip(*outer, strict=True):
+            current = np.maximum(slab[0], outer_start)
+            leave = np.minimum(slab[1], outer_end)
+            entry = current
+            # Each hole ends the material before it.  The material beyond the hole begins
+            # where the hole ends.  It meets the next hole in its turn.
+            for hole_start, hole_end in zip(*inner, strict=True):
+                hole = hole_start < hole_end
+                starts.append(current)
+                spans.append(np.minimum(leave, np.where(hole, hole_start, np.inf)) - current)
+                current = np.where(hole, np.maximum(entry, hole_end), np.inf)
+            starts.append(current)
+            spans.append(leave - current)
+    stacked = np.stack(spans)
+    path = np.where(np.isnan(stacked), 0.0, np.maximum(stacked, 0.0)) * length
+    firsts = np.stack(starts)
+    front = np.where(np.isfinite(firsts), firsts, 0.0) * length
+    # An arm that is empty for every ray is dropped, except the two that every ray has.
+    kept = (path > 0.0).any(axis=tuple(range(1, path.ndim)))
+    kept[:2] = True
+    return path[kept], front[kept]
 
 
 def _cell_cdf(x: NDArrayFloatType, across: float, along: float) -> NDArrayFloatType:
@@ -417,9 +560,10 @@ def _cell_cdf(x: NDArrayFloatType, across: float, along: float) -> NDArrayFloatT
 
     The cell is a square of the sample spacing in the image.  Its height across the ribbon
     is the sum of two uniform components, ``across`` and ``along``, one from each side of
-    the cell.
-    The sum has a trapezoidal density.  Its distribution function is a sum of four half
-    squares.
+    the cell.  The sum has a trapezoidal density, flat out to half the difference of the
+    extents and falling linearly to zero at half their sum.  The distribution function is
+    written piece by piece from the center.  A cell far longer on one side than on the
+    other keeps every digit of the short side.
 
     Parameters:
         x: The height, in the units of the ring frame.
@@ -429,17 +573,21 @@ def _cell_cdf(x: NDArrayFloatType, across: float, along: float) -> NDArrayFloatT
     Returns:
         The distribution function at each ``x``.
     """
-    if min(across, along) < _PARALLEL_EPS:
-        width = max(across, along)
-        share: NDArrayFloatType = np.clip((x + 0.5 * width) / width, 0.0, 1.0)
+    long_side, short_side = max(across, along), min(across, along)
+    if short_side < _PARALLEL_EPS:
+        share: NDArrayFloatType = np.clip((x + 0.5 * long_side) / long_side, 0.0, 1.0)
         return share
-    half_sum, half_diff = 0.5 * (across + along), 0.5 * abs(across - along)
-    total = np.zeros_like(x)
-    for shift, sign in ((half_sum, 1.0), (half_diff, -1.0), (-half_diff, -1.0), (-half_sum, 1.0)):
-        ramp = np.maximum(x + shift, 0.0)
-        total += sign * 0.5 * ramp * ramp
-    share = np.clip(total / (across * along), 0.0, 1.0)
-    return share
+    flat_end = 0.5 * (long_side - short_side)
+    last = 0.5 * (long_side + short_side)
+    distance = np.abs(x)
+    tail = np.minimum(np.maximum(last - distance, 0.0), short_side)
+    above = np.where(
+        distance <= flat_end,
+        distance / long_side,
+        0.5 - tail * tail / (2.0 * long_side * short_side),
+    )
+    share = 0.5 + np.sign(x) * above
+    return np.clip(share, 0.0, 1.0)
 
 
 def _cell_share(
@@ -532,6 +680,8 @@ class _Slab:
         half_height: Half the height of the slab that its lines of sight are traced through.
             It reaches every line that any point of a pixel's cell can bring to the ribbon.
         bounds_at: The ringlet's inner and outer radii at each longitude.
+        angular_scale: The narrowest longitude extent of a perturbation of the ringlet's edges,
+            in radians.
     """
 
     feature: RingFeatureEntry
@@ -540,6 +690,7 @@ class _Slab:
     inclination: float
     half_height: float
     bounds_at: Callable[[NDArrayFloatType], tuple[NDArrayFloatType, NDArrayFloatType]]
+    angular_scale: float
 
 
 @dataclass(frozen=True)
@@ -638,7 +789,17 @@ def _place_slab(
         inclination=spec.inclination,
         half_height=half_height,
         bounds_at=bounds_at,
+        angular_scale=_angular_scale(item.orbit),
     )
+
+
+def _angular_scale(orbit: RingOrbit) -> float:
+    """The narrowest longitude extent, in radians, of any perturbation of an orbit's radius."""
+    scales = [kink.sigma for kink in orbit.kinks]
+    scales += [2.0 * math.pi / abs(mode.m) for mode in orbit.modes if abs(mode.m) > 1]
+    if orbit.edge_wave is not None and orbit.edge_wave.wavelength > 0.0:
+        scales.append(orbit.edge_wave.wavelength / (2.0 * math.pi * orbit.a))
+    return min(scales, default=math.inf)
 
 
 def _fixed_radius(radius: float) -> Callable[[NDArrayFloatType], NDArrayFloatType]:
@@ -705,26 +866,29 @@ def _slab_arms(
     origin: Sequence[NDArrayFloatType],
     direction: Sequence[NDArrayFloatType],
     *,
+    cell: _Cell,
     perspective: bool,
     mu0: float,
     phase_angle: float,
 ) -> list[tuple[NDArrayFloatType, ...]]:
-    """The two arms of a ribbon along each line of sight.
+    """The arms of a ribbon along each line of sight, two or more.
 
     Parameters:
         slab: The ribbon.
         origin: The lines' origins in the ring frame.
         direction: The lines' directions.
+        cell: The spread of heights over a line's cell.
         perspective: Whether the view is a perspective one.
         mu0: ``|sin B_sun|``.
         phase_angle: The phase angle in radians.
 
     Returns:
-        For each arm, near then far, ``(low, high, emission, opacity, front, inside)``.  The
+        For each arm, nearest first, ``(low, high, emission, opacity, front, inside)``.  The
         heights ``low`` to ``high`` are those of the line's cell, in the units of
         :class:`_Cell`, at which the line meets the slab inside the arm.  The emission and the
         opacity are the arm's for a line that meets the slab.  The front is the line's
-        distance to the arm.  The arm is not met where ``inside`` is False.
+        distance to the arm.  The arm is not met where ``inside`` is False.  A line is also not met when the
+        heights of its cell all lie outside those at which it meets the arm.
     """
     item = slab.item
     path, front = _annulus_path(
@@ -735,13 +899,14 @@ def _slab_arms(
         outer_at=lambda lam: slab.bounds_at(lam)[1],
         inner_range=(item.lo, item.hi),
         outer_range=(item.lo, item.hi),
+        angular_scale=slab.angular_scale,
     )
     ray_length = np.sqrt(sum(component**2 for component in direction))
     tau = float(item.layout.tau)
     height = slab.height_px
     half = 0.5 * height
     arms: list[tuple[NDArrayFloatType, ...]] = []
-    for arm in range(2):
+    for arm in range(path.shape[0]):
         inside = path[arm] > 0.0
         # The line meets the slab at some depth t of the arm's span when its height there is
         # within H / 2 of the plane.  The set of cell heights that do is an interval, since
@@ -781,7 +946,10 @@ def _slab_arms(
         opacity = np.where(inside, 1.0 - np.exp(-tau_map / mu_eff), 0.0)
         low = np.where(inside, low, 0.0)
         high = np.where(inside, high, 0.0)
-        arms.append((low, high, emission, opacity, np.where(inside, front[arm], np.inf), inside))
+        # The slab is traced wider than the ribbon, so a cell can lie outside the heights
+        # at which it meets the arm.  Such a cell holds none of the arm's material.
+        meets = inside & (_cell_share(low, high, across=cell.across, along=cell.along) > 0.0)
+        arms.append((low, high, emission, opacity, np.where(meets, front[arm], np.inf), meets))
     return arms
 
 
@@ -812,7 +980,8 @@ def _compose_arms(
         np.take_along_axis(values, order, axis=-1) for values in (low, high, emission, opacity)
     )
     points = np.sort(np.concatenate([low, high], axis=-1), axis=-1)
-    distribution = _cell_cdf(points, cell.across, cell.along)
+    # The pieces' masses are never negative, whatever the rounding of the distribution.
+    distribution = np.maximum.accumulate(_cell_cdf(points, cell.across, cell.along), axis=-1)
     mass = np.diff(distribution, axis=-1)
     # The cell outside every arm lets the light of the scene behind pass.
     transmission = 1.0 - (distribution[..., -1] - distribution[..., 0])
@@ -930,6 +1099,7 @@ def feature_ribbons(
                 slab,
                 origin,
                 direction,
+                cell=cell,
                 perspective=projection.perspective,
                 mu0=mu0,
                 phase_angle=phase_angle,

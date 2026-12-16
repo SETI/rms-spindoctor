@@ -4447,7 +4447,8 @@ stay separate share a gap's depth. At each point under the gap, a plane gives up
 the gap's depth that equals its share of the optical depth there. The planes together give up
 the gap's depth once. The band is
 what the lines of sight see through a ribbon of that height. A line of sight crosses the
-annulus over up to two arms, each with its own length :math:`L`. The slab has the
+annulus over two arms, each with its own length :math:`L`. A narrow kink or a high-order mode in an edge can cut the line
+of sight into more arms. The search for the edge samples the line finely enough to meet each one. The slab has the
 ringlet's normal optical depth over :math:`H`. The optical depth along the line of sight
 is :math:`\tau L / H`. The photometry is the lit single-scattering form at the viewing
 cosine :math:`H / L`, times the ringlet's own :math:`A / 4 \cdot P` and plus the

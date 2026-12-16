@@ -793,8 +793,8 @@ def test_a_ray_inside_only_the_eccentric_boundary_has_a_span() -> None:
         radius_at=radius_at,
         radius_range=(6.0, 14.0),
     )
-    assert float(start[0]) < float(end[0])
-    for t in (float(start[0]), float(end[0])):
+    assert float(start[0, 0]) < float(end[0, 0])
+    for t in (float(start[0, 0]), float(end[0, 0])):
         lam = np.mod(np.arctan2(10.5, -50.0 + t), 2.0 * math.pi)
         assert math.hypot(-50.0 + t, 10.5) == pytest.approx(float(radius_at(lam)), abs=1e-6)
 
@@ -808,7 +808,7 @@ def test_a_ray_beside_the_eccentric_boundary_misses_it() -> None:
         radius_at=lambda lam: np.asarray(10.0 + 4.0 * np.cos(lam)),
         radius_range=(6.0, 14.0),
     )
-    assert float(start[0]) > float(end[0])
+    assert float(start[0, 0]) > float(end[0, 0])
 
 
 def _edge_on_maps(thickness_km: float | None) -> render_module.RingSystemMaps:

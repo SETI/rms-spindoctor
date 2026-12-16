@@ -28,6 +28,7 @@ from tests.spindoctor.sim.scenes import (
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import render as render_module
+from spindoctor.sim.render.rings import ribbon as ribbon_module
 from spindoctor.sim.render.rings import system as system_module
 from spindoctor.sim.render.rings.planes import (
     PlaneGroup,
@@ -724,6 +725,79 @@ def test_two_narrow_kinks_at_opposite_longitudes_read_the_largest_radius_not_the
     plain = _thickness_limit(None)
     kinked = _thickness_limit({'kinks': kinks})
     assert kinked == pytest.approx(plain * 24.0 / 34.0, rel=1e-12)
+
+
+def _edge_on_ringlet_maps(
+    feature: dict[str, Any], *, height_km: float, node: float = 0.0
+) -> RingSystemMaps:
+    """A ringlet seen exactly edge-on with the Sun 30 degrees above it, on a 96 px frame."""
+    return render_ring_mapping(
+        (96, 96),
+        _system([feature], b_obs=0.0, thickness_km=height_km),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=node,
+        grid=RenderGrid((96, 96)),
+    )
+
+
+def test_a_narrow_outward_kink_draws_a_ribbon_without_clear_columns() -> None:
+    """A kink 2 degrees wide that reaches 10 px out keeps every column along its reach covered.
+
+    The kink is narrower than the nine samples that once searched each line of sight for the
+    boundary.  Lines between the samples passed the kink unseen.
+    """
+    feature = _ringlet(20.0, 4.0, 1.0)
+    feature['structure'] = {'kinks': [{'lam_deg': 20.0, 'fwhm_deg': 2.0, 'amp_px': 10.0}]}
+    maps = _edge_on_ringlet_maps(feature, height_km=6.0)
+    opacity = 1.0 - maps.transmission[:, 68:80]
+    assert float(opacity.sum(axis=0).min()) > 0.1
+
+
+def test_a_ray_that_meets_two_kinks_has_a_span_in_each() -> None:
+    """A boundary with two narrow spikes cuts a line of sight into two spans, not one."""
+    centers = (math.atan2(14.0, 8.0), math.atan2(14.0, -8.0))
+
+    def radius_at(lam: NDArrayFloatType) -> NDArrayFloatType:
+        radius = np.full_like(lam, 10.0)
+        for center in centers:
+            radius += 8.0 * np.exp(-0.5 * ((lam - center) / 0.05) ** 2)
+        return radius
+
+    origin = (np.array([-30.0]), np.array([14.0]), np.array([0.0]))
+    direction = (np.array([1.0]), np.array([0.0]), np.array([0.0]))
+    starts, ends = ribbon_module._circle_span(
+        origin,
+        direction,
+        radius_at=radius_at,
+        radius_range=(10.0, 18.0),
+        angular_scale=0.05,
+    )
+    finite = starts[:, 0] < ends[:, 0]
+    assert int(finite.sum()) == 2
+    assert float(ends[0, 0]) < float(starts[1, 0])
+
+
+def test_the_cell_distribution_is_monotone_for_a_cell_far_longer_on_one_side() -> None:
+    """The distribution of heights over a cell keeps its digits when one extent is tiny."""
+    heights = np.linspace(-1.0, 1.0, 2001)
+    share = ribbon_module._cell_cdf(heights, 1.0, 1.0e-9)
+    assert bool(np.all(np.diff(share) >= 0.0))
+    np.testing.assert_allclose(share, np.clip(heights + 0.5, 0.0, 1.0), atol=2e-9)
+
+
+def test_a_thick_edge_on_ringlet_near_axis_aligned_has_no_negative_light() -> None:
+    """A node angle of 1e-8 degrees gives light of zero or more and transmission of at most 1."""
+    maps = _edge_on_ringlet_maps(_ringlet(26.0, 12.0, 50.0), height_km=4.0, node=1.0e-8)
+    assert float(maps.intensity.min()) >= 0.0
+    assert float(maps.transmission.max()) <= 1.0
+
+
+def test_an_edge_on_ribbon_marks_only_the_rows_it_covers() -> None:
+    """A ribbon 2 px tall centered between two rows covers exactly those two rows."""
+    maps = _edge_on_ringlet_maps(_ringlet(26.0, 12.0, 1.0), height_km=2.0)
+    assert np.flatnonzero(maps.mask.any(axis=1)).tolist() == [47, 48]
 
 
 def _two_thickness_maps(inner_km: float, outer_km: float) -> RingSystemMaps:
