@@ -48,7 +48,7 @@ from spindoctor.sim.scene.idealized_ring_orbit import RingEdgeSigma
 from spindoctor.sim.shared.body_view import CameraProjection, uses_perspective
 from spindoctor.sim.shared.ellipsoid import supersampling_scale
 from spindoctor.sim.shared.ring import ring_length_px
-from spindoctor.sim.shared.ring_layout import ring_system_reach_px
+from spindoctor.sim.shared.ring_layout import ring_height_shift, ring_system_reach_px
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
@@ -218,7 +218,11 @@ class NavModelRingsSimulated(NavModelRingsBase):
         return uses_perspective(
             'auto' if self._camera_projection is None else self._camera_projection,
             reach_px=ring_system_reach_px(
-                self._ring_system.features or (), km_per_pixel=self._km_per_pixel
+                self._ring_system.features or (),
+                km_per_pixel=self._km_per_pixel,
+                height_shift=ring_height_shift(
+                    float(self._ring_system.geometry.opening_deg_obs), 1.0 / self._rad_per_px
+                ),
             ),
             offset_px=math.hypot(axis_dv, axis_du),
             focal_px=1.0 / self._rad_per_px,

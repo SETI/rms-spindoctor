@@ -87,7 +87,7 @@ from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.sim.shared.body_view import uses_perspective
 from spindoctor.sim.shared.ellipsoid import supersampling_scale
-from spindoctor.sim.shared.ring_layout import ring_system_reach_px
+from spindoctor.sim.shared.ring_layout import ring_height_shift, ring_system_reach_px
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
@@ -482,7 +482,9 @@ def _place_ring_system(
         mode,
         reach_px=max(
             ring_system_reach_px(
-                ring_system.features or (), km_per_pixel=ring_km_per_pixel(scene, readout)
+                ring_system.features or (),
+                km_per_pixel=ring_km_per_pixel(scene, readout),
+                height_shift=ring_height_shift(float(geometry.opening_deg_obs), focal_det),
             ),
             moonlet_reach_px,
         ),
