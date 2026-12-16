@@ -61,6 +61,9 @@ _DAY_NIGHT_MARGIN_CELLS = 3
 _BOX_MARGIN_CELLS = 2
 # Rows of a plane tested at a time where the body is in perspective.
 _VIEW_STRIP_ROWS = 64
+# The most pixels tested to count a perspective outline that has no trusted row span.  A larger
+# box is tested on a regular grid of pixels, a stride apart in each direction.
+_VIEW_COUNT_BUDGET_PX = 1 << 24
 # The distance from 1 within which a pixel's distance is tested exactly when pixels are counted.
 _COUNT_LEVEL_DELTA = 1e-9
 # The relative slack on the ends of a perspective row's span, for the rounding of its roots.
@@ -109,7 +112,8 @@ def crater_plane_site(
     the pixels near the limb of each row (:func:`_count_inside_by_rows`), so a plane
     far larger than the frame takes little time or memory.  The count is the one
     testing every pixel gives, so a site whose count is positive always finds a
-    pixel inside.
+    pixel inside.  Where a perspective outline has no trusted row span and its box is
+    larger than a budget of pixels, the count is an estimate (:func:`_count_inside_in_view`).
 
     Parameters:
         plane: The plane.
@@ -199,7 +203,10 @@ def _count_inside_in_view(
 
     This is the count for an outline whose rows the perspective conic does not bound
     (:func:`_view_column_span`).  Every pixel in the box that holds the outline is
-    tested, a strip of rows at a time.
+    tested, a strip of rows at a time.  A box of more than ``_VIEW_COUNT_BUDGET_PX`` pixels
+    is tested on a grid with a stride of the smallest whole number that brings the tested
+    pixels within it, and each tested pixel stands for the stride squared.  The count is
+    then an estimate, good to about the stride over the outline's size.
 
     Parameters:
         shape: The plane's rows and columns.
@@ -215,12 +222,16 @@ def _count_inside_in_view(
     row_hi = min(n_rows, math.ceil(center[0] + reach) + 1)
     col_lo = max(0, math.floor(center[1] - reach) - 1)
     col_hi = min(n_cols, math.ceil(center[1] + reach) + 1)
-    cols = np.arange(col_lo, col_hi, dtype=np.float64)[np.newaxis, :]
+    area = max(row_hi - row_lo, 0) * max(col_hi - col_lo, 0)
+    stride = max(1, math.ceil(math.sqrt(area / _VIEW_COUNT_BUDGET_PX)))
+    cols = np.arange(col_lo, col_hi, stride, dtype=np.float64)[np.newaxis, :]
     count = 0
-    for start in range(row_lo, row_hi, _VIEW_STRIP_ROWS):
-        rows = np.arange(start, min(start + _VIEW_STRIP_ROWS, row_hi), dtype=np.float64)
+    for start in range(row_lo, row_hi, _VIEW_STRIP_ROWS * stride):
+        rows = np.arange(
+            start, min(start + _VIEW_STRIP_ROWS * stride, row_hi), stride, dtype=np.float64
+        )
         count += int(np.count_nonzero(dist_sq(rows[:, np.newaxis], cols) < 1.0))
-    return count
+    return count * stride * stride
 
 
 # The columns a body can cover in each row of a plane, as a function of the level of the

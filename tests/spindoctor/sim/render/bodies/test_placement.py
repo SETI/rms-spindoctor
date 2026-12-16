@@ -442,6 +442,31 @@ def test_crater_plane_counts_a_huge_perspective_plane_without_testing_its_pixels
     assert count == pytest.approx(math.pi * outline**2, rel=1e-4)
 
 
+def test_crater_plane_bounds_the_pixels_tested_for_a_far_perspective_outline() -> None:
+    """A sphere 1e5 px in radius, seen from 3e7 px, is counted from a bounded set of pixels.
+
+    The camera stands 300 radii away, past the distance at which the conic's roots are
+    trusted, so the pixels are tested.  The plane of 4e10 pixels is tested on a grid
+    that holds at most 2**24 of them, and the count is within a part in a thousand of the
+    disc's area.
+    """
+    side = 200_100
+    radius, focal = 1.0e5, 3.0e7
+    grid = project_ellipsoid(
+        (64, 64),
+        (32.0, 32.0),
+        radius,
+        semi_b_px=radius,
+        semi_c_px=radius,
+        view=BodyView(focal),
+    )
+    _, count = crater_plane_site(
+        CraterPlane(shape=(side, side), origin=(side // 2 - 32, side // 2 - 32)), grid
+    )
+    outline = focal * radius / math.sqrt(focal**2 - radius**2)
+    assert count == pytest.approx(math.pi * outline**2, rel=1e-3)
+
+
 @pytest.mark.parametrize(
     ('keys', 'patched'),
     [
