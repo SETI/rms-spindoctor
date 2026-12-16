@@ -808,7 +808,11 @@ def _paint_bright_stars(
     else:
         # The mask reads the two photometry catalogs whatever the star model's list holds.
         queries = (
-            ('ybsc', STAR_MASK_YBSC_MIN_VMAG, STAR_MASK_PHOTOMETRY_SPLIT_VMAG),
+            (
+                'ybsc',
+                STAR_MASK_YBSC_MIN_VMAG,
+                min(STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
+            ),
             ('tycho2', STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
         )
     color_term = obs.star_color_term()
