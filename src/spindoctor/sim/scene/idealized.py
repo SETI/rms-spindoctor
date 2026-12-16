@@ -529,11 +529,13 @@ class IdealizedBody:
         axis_dv = center_v - frame_shape_vu[0] / 2.0
         axis_du = center_u - frame_shape_vu[1] / 2.0
         semi_axes_px = self.semi_axes_px()
+        mode: CameraProjection = 'auto' if camera_projection is None else camera_projection
         reach = max(semi_axes_px)
-        if self.effective_shape_model() == 'polyhedral_mesh':
+        # Only the automatic choice reads the reach.  An explicit mode skips the mesh.
+        if mode == 'auto' and self.effective_shape_model() == 'polyhedral_mesh':
             reach = mesh_projected_reach_px(semi_axes_px, self.mesh_spec(), include_depth=True)
         if not uses_perspective(
-            'auto' if camera_projection is None else camera_projection,
+            mode,
             reach_px=reach,
             offset_px=math.hypot(axis_dv, axis_du),
             focal_px=focal,

@@ -29,6 +29,7 @@ not mark the silhouette.
 
 import math
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 import numpy as np
 
@@ -856,6 +857,7 @@ class MeshBodySpec:
     detail_octaves: int = 0
 
 
+@lru_cache(maxsize=16)
 def mesh_projected_reach_px(
     semi_axes_px: tuple[float, float, float], spec: MeshBodySpec, *, include_depth: bool = False
 ) -> float:
@@ -876,7 +878,8 @@ def mesh_projected_reach_px(
 
     Returns:
         The largest distance of any vertex from the body center, in the image plane or
-        in space.
+        in space.  The result is cached by its arguments, since the navigator and the
+        renderer ask for the same mesh's reach again and again.
     """
     mesh = make_irregular_mesh(
         n_lat=spec.n_lat,

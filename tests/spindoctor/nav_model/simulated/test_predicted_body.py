@@ -25,6 +25,7 @@ from spindoctor.nav_model.simulated.predicted_body import (
 from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.radiance import compose
 from spindoctor.sim.render.roll import scene_pointing
+from spindoctor.sim.scene import idealized
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
 from spindoctor.sim.shared.body_view import BodyView
@@ -224,6 +225,33 @@ def test_the_predicted_view_is_the_view_the_renderer_draws_through(shape_model: 
     assert nav.bodies is not None
     view = nav.bodies[0].perspective_view(nav.camera_projection, (300, 300), nav.rad_per_px())
     assert view == body.view
+
+
+@pytest.mark.parametrize('mode', ['perspective', 'orthographic'])
+def test_an_explicit_projection_builds_no_mesh_to_choose_the_view(
+    mode: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An explicit camera projection decides the view without measuring the mesh's reach."""
+    frame, nav = _perspective_scene('polyhedral_mesh', camera_projection=mode)
+    body, _ = _drawn_body_and_mask(frame)
+    assert nav.bodies is not None
+
+    def refuse(*args: Any, **kwargs: Any) -> float:
+        raise AssertionError('the mesh reach was measured')
+
+    monkeypatch.setattr(idealized, 'mesh_projected_reach_px', refuse)
+    monkeypatch.setattr(body_render, 'mesh_projected_reach_px', refuse)
+    view = nav.bodies[0].perspective_view(nav.camera_projection, (300, 300), nav.rad_per_px())
+    assert (view is None) == (mode == 'orthographic')
+    drawn = body_render.perspective_view(
+        body,
+        mode=mode,  # type: ignore[arg-type]
+        focal_px=1.0 / nav.rad_per_px(),
+        axis_dv=0.0,
+        axis_du=0.0,
+        grid=frame.grid,
+    )
+    assert (drawn is None) == (mode == 'orthographic')
 
 
 @pytest.mark.parametrize('shape_model', ['ellipsoid', 'polyhedral_mesh'])

@@ -231,11 +231,12 @@ def perspective_view(
     """
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     reach = max(semi_a_px, semi_b_px, semi_c_px)
-    if body.shape_model == 'polyhedral_mesh':
+    # Only the automatic choice reads the reach.  An explicit mode skips the mesh.
+    if mode == 'auto' and body.shape_model == 'polyhedral_mesh':
         reach = mesh_projected_reach_px(
             (semi_a_px, semi_b_px, semi_c_px), body.mesh_spec(), include_depth=True
         )
-    else:
+    elif mode == 'auto':
         atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
         if atmosphere_spec is not None:
             phase_angle = float(np.radians(body.phase_angle))
