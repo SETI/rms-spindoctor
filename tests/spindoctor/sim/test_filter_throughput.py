@@ -566,7 +566,7 @@ def test_every_body_in_the_albedo_table_has_a_distance_row() -> None:
 
 
 def test_a_timed_regression_scene_states_its_sun_distance() -> None:
-    """A committed scene with a time states sun.distance_au, which the loaded kernels cannot change."""
+    """A committed scene with a time states sun.distance_au, which kernels cannot change."""
     scenes = Path(__file__).resolve().parents[1] / 'integration' / 'sim_scenes'
     timed = []
     for path in sorted(scenes.rglob('*.yaml')):
