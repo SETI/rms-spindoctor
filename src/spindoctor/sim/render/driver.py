@@ -93,7 +93,7 @@ def _render_scene_cached(
     gives when the scene renders, because the render resolves it from the loaded kernels.
     The argument ``config_digest`` keys it on the resolved configuration, because the
     render reads the albedo table, the instrument blocks, and the other configured values
-    when it runs.  The body uses neither argument.
+    when it runs.  The body does not read the two arguments.
     """
     sim_params = json.loads(sim_params_json)
     if ignore_offset:

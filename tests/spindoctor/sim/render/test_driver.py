@@ -106,7 +106,7 @@ def test_a_configuration_installed_between_renders_changes_the_render(
 ) -> None:
     """A named body's peak follows the albedo table of the configuration in force.
 
-    The scene leaves the normal albedo out, so the albedo table sets it.  A render under
+    The scene leaves the normal albedo out and takes it from the albedo table.  A render under
     a table that lowers RHEA's albedo from 0.95 to 0.1 is not served from the cache of the
     render under the packaged table.
     """

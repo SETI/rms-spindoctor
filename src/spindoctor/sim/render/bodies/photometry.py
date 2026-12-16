@@ -263,7 +263,7 @@ def table_normal_albedo(body: Body) -> float | None:
 
     Returns:
         The derived normal albedo, or None when the body is unnamed or not in the table.
-        A mesh body is drawn with Lambert shading, so its value is derived under that law.
+        A mesh body is drawn with Lambert shading and takes the value derived under that law.
     """
     entry = body_albedo_row(body.name)
     if entry is None:
