@@ -145,3 +145,18 @@ def test_the_system_reach_includes_the_height_of_an_inclination_mode() -> None:
 def test_an_edge_on_view_has_a_zero_height_shift() -> None:
     """At a zero opening angle a height does not shift the radius, so both coefficients are zero."""
     assert ring_height_shift(0.0, 1000.0) == (0.0, 0.0)
+
+
+def test_the_system_reach_of_an_outward_edge_is_unbounded() -> None:
+    """An edge that fills outward from 5 px has no outer end, so the system reach is infinite."""
+    system = typed_ring_system(
+        {
+            'geometry': {'opening_deg_obs': 1.0},
+            'features': [
+                {'kind': 'edge', 'tau': 1.0, 'side': 'out', 'orbit': {'a_px': 5.0}},
+            ],
+            'range_km': 1.0e6,
+        }
+    )
+    assert system.features is not None
+    assert ring_system_reach_px(system.features, km_per_pixel=1.0) == math.inf
