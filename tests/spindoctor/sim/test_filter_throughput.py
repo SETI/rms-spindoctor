@@ -505,6 +505,30 @@ def test_a_stated_time_uses_the_spice_distance_without_a_warning(
 
 
 @pytest.mark.usefixtures('sun_camera')
+def test_an_unresolvable_distance_body_is_refused_at_its_key() -> None:
+    """A body that has no table row and no SPICE distance fails validation at the key."""
+    with pytest.raises(
+        SimSceneValidationError, match=r"sun.distance_body.*lacks a row for 'VULCAN'"
+    ) as caught:
+        validate_sim_params(_sun_scene({'distance_body': 'VULCAN'}))
+    assert caught.value.issues[0].path == 'sun.distance_body'
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_an_empty_distance_body_is_refused() -> None:
+    """An empty body name does not fall back to the camera's default body."""
+    with pytest.raises(SimSceneValidationError, match=r'sun.distance_body.*empty'):
+        validate_sim_params(_sun_scene({'distance_body': ''}))
+
+
+@pytest.mark.usefixtures('sun_camera')
+def test_a_distance_body_that_spice_resolves_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A body that the table lacks passes when SPICE gives its distance at the scene's time."""
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: 5.0)
+    validate_sim_params(_sun_scene({'distance_body': 'VULCAN'}, time='2008-01-01T00:00:00'))
+
+
+@pytest.mark.usefixtures('sun_camera')
 def test_both_sun_distance_keys_are_refused_together() -> None:
     """A scene states its Sun distance once."""
     scene = _sun_scene({'distance_au': 9.0, 'distance_body': 'SATURN'})

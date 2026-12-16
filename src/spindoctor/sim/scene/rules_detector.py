@@ -17,6 +17,8 @@ after the typed scene is built.
 
 from __future__ import annotations
 
+import warnings
+
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.artifact_modes.params import ArtifactMode
 from spindoctor.sim.instruments.catalog import instrument_entry, load_instrument_catalog
@@ -34,6 +36,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_shutter_offset_sec,
 )
 from spindoctor.sim.instruments.schema_detector import Detector
+from spindoctor.sim.instruments.sun_distance import resolve_sun_distance_au
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import DEFAULT_BINNING
 from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
@@ -122,6 +125,7 @@ def _check_surface_scale_keys(
                     at=f'detector.{key}',
                     reads=[f'detector.{key}', *reads],
                 )
+        _check_distance_body(scene, source=source)
         return
     sun = scene.sun
     for key in ('distance_au', 'distance_body'):
@@ -133,6 +137,46 @@ def _check_surface_scale_keys(
                 at=f'sun.{key}',
                 reads=[f'sun.{key}', *reads],
             )
+
+
+def _check_distance_body(scene: Scene, *, source: str) -> None:
+    """Refuse a ``sun.distance_body`` whose heliocentric distance cannot be found.
+
+    The distance comes from SPICE at the scene's ``time`` when oops has the body, and from
+    the committed table otherwise.
+
+    Parameters:
+        scene: The typed scene, whose camera has a Sun-scaled surface.
+        source: The label that begins each error message.
+
+    Raises:
+        SimSceneValidationError: If the body is empty, or has neither a SPICE distance nor
+            a row in the table.
+    """
+    sun = scene.sun
+    if sun is None or sun.distance_au is not None or sun.distance_body is None:
+        return
+    reads = ['sun.distance_body', 'sun.distance_au', 'time', 'instrument']
+    if not sun.distance_body.strip():
+        raise SimSceneValidationError.for_key(
+            source,
+            'sun.distance_body is empty. Give a SPICE body name, or leave the key out.',
+            at='sun.distance_body',
+            reads=reads,
+        )
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            resolve_sun_distance_au(
+                scene.instrument,
+                distance_au=None,
+                distance_body=sun.distance_body,
+                time_tdb=scene.time_tdb,
+            )
+    except ValueError as error:
+        raise SimSceneValidationError.for_key(
+            source, f'sun.distance_body: {error}', at='sun.distance_body', reads=reads
+        ) from error
 
 
 def _check_artifacts(
