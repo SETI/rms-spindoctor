@@ -629,6 +629,30 @@ def relief_view(grid: EllipsoidProjection) -> tuple[float, float]:
     return view_x / norm, view_z / norm
 
 
+def relief_distance(grid: EllipsoidProjection, field: ReliefField) -> float | None:
+    """The camera's distance from the body's center in the relief field's frame.
+
+    The field lives on the unit sphere the surface coordinates lie on.  The camera stands
+    ``focal`` pixels from the center along the line of sight.  The semi-axes turn that
+    line into the field's space (:func:`relief_view`).
+
+    Parameters:
+        grid: The body's projection.
+        field: The relief realization.
+
+    Returns:
+        The distance in unit-sphere radii, or None where the view is orthographic or the
+        camera is not outside the relief surface.  A camera inside it has no finite
+        outline to set.
+    """
+    if grid.view is None:
+        return None
+    distance = grid.view.focal * math.hypot(grid.sin_lat / grid.semi_a, grid.cos_lat / grid.semi_c)
+    if distance <= 1.0 + field.h_max:
+        return None
+    return distance
+
+
 def silhouette_mask(grid: EllipsoidProjection, field: ReliefField | None) -> NDArrayBoolType:
     """The body's silhouette on the working grid, relief-perturbed when on.
 
@@ -673,7 +697,9 @@ def silhouette_mask(grid: EllipsoidProjection, field: ReliefField | None) -> NDA
             # Body-attached azimuth: the rotated-frame elliptical parametric
             # angle (identical to the image azimuth for a circular disc).
             phi = np.arctan2(grid.u_rot[band] / grid.semi_b, grid.v_rot[band] / grid.semi_a_outline)
-            delta = field.outline_delta(phi, view=relief_view(grid))
+            delta = field.outline_delta(
+                phi, view=relief_view(grid), distance=relief_distance(grid, field)
+            )
             mask[band] = e_band < 1.0 + delta
     return mask
 

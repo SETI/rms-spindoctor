@@ -800,3 +800,56 @@ def test_relief_lowers_the_perspective_limb_as_well_as_it_raises_it() -> None:
     rough = silhouette_mask(grid, field)
     assert int(np.count_nonzero(smooth & ~rough)) > 20
     assert int(np.count_nonzero(rough & ~smooth)) > 20
+
+
+def test_the_perspective_relief_limb_is_the_farthest_projection_through_the_pinhole() -> None:
+    """A sphere of half the focal length has the limb of the terrain's own projection.
+
+    Seen from twice the sphere's radius, the camera sees terrain at a latitude other than
+    the great circle's.  The limb at each azimuth is the farthest any terrain point
+    projects through the pinhole.  A brute-force sampling of the surface gives it.
+    """
+    radius, focal = 40.0, 80.0
+    field = synthesize_relief_field(0.05, _CORR_DEG, 42)
+    lat = np.radians(np.linspace(-90.0, 90.0, 1441))[:, np.newaxis]
+    lon = np.radians(np.linspace(0.0, 360.0, 2881))[np.newaxis, :]
+    points = np.stack(
+        [np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat) * np.ones_like(lon)],
+        axis=-1,
+    )
+    surface = (1.0 + field.sample_points(points))[..., np.newaxis] * points * radius
+    projected = focal * np.hypot(surface[..., 0], surface[..., 1]) / (focal - surface[..., 2])
+    azimuths = np.radians(np.arange(0.0, 360.0, 45.0))
+    expected = [
+        float(
+            projected[
+                np.abs(np.angle(np.exp(1j * (np.arctan2(surface[..., 1], surface[..., 0]) - a))))
+                < 0.01
+            ].max()
+        )
+        for a in azimuths
+    ]
+    delta = field.outline_delta(azimuths, distance=focal / radius)
+    got = focal * np.tan(np.arcsin((1.0 + delta) * radius / focal))
+    np.testing.assert_allclose(got, expected, atol=0.4)
+
+
+def test_the_perspective_relief_silhouette_reaches_the_terrains_farthest_projection() -> None:
+    """The relief silhouette of a nearby sphere reaches the farthest radius its terrain projects to.
+
+    The farthest projection of the field's terrain through the pinhole is 57.4 px.  The
+    orthographic outline of the same terrain would put it 3 px nearer.
+    """
+    size = 200
+    grid = project_ellipsoid(
+        (size, size),
+        (size / 2.0, size / 2.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(focal=80.0),
+    )
+    rough = silhouette_mask(grid, synthesize_relief_field(0.05, _CORR_DEG, 42))
+    rows, cols = np.nonzero(rough)
+    reach = np.hypot(rows + 0.5 - size / 2.0, cols + 0.5 - size / 2.0).max()
+    assert reach > 56.5
