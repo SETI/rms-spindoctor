@@ -56,11 +56,25 @@ def _base_mesh_seed(name: str) -> int:
     return int(scene['bodies'][0]['mesh_seed'])
 
 
-def _xy(rows: list[dict[str, Any]], key: str) -> tuple[list[float], list[float]]:
-    """Return (value, key) pairs for rows where ``key`` is populated."""
-    xs = [r['value'] for r in rows if r.get(key) is not None]
-    ys = [r[key] for r in rows if r.get(key) is not None]
-    return xs, ys
+def _xy(
+    rows: list[dict[str, Any]], key: str, *, skip_failed: bool = False
+) -> tuple[list[float], list[float]]:
+    """Return (value, key) pairs for rows where ``key`` is populated.
+
+    Parameters:
+        rows: The rows of one sweep result.
+        key: The row field to plot against the swept value.
+        skip_failed: Leave out rows whose navigation status is ``failed``.
+
+    Returns:
+        The swept values and the matching ``key`` values.
+    """
+    kept = [
+        r
+        for r in rows
+        if r.get(key) is not None and not (skip_failed and r.get('status') == 'failed')
+    ]
+    return [r['value'] for r in kept], [r[key] for r in kept]
 
 
 def _offset_figure(which: str, title: str, out_name: str) -> None:
@@ -70,7 +84,7 @@ def _offset_figure(which: str, title: str, out_name: str) -> None:
         return
     fig, ax = plt.subplots(figsize=(8.0, 5.0))
     for name, (_key, _fine, _wide, marker, label) in zip(names, _OFFSET_TECHNIQUES, strict=True):
-        xs, ys = _xy(_load(name), 'offset_error_px')
+        xs, ys = _xy(_load(name), 'offset_error_px', skip_failed=True)
         if xs:
             ax.plot(xs, ys, marker=marker, ms=4, lw=1.2, label=label)
     ax.set_yscale('log')
