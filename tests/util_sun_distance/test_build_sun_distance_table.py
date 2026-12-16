@@ -7,6 +7,7 @@ package, and is loaded under its own module name.
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 from types import ModuleType
 
@@ -26,6 +27,11 @@ def _load_builder() -> ModuleType:
     spec.loader.exec_module(module)
     return module
 
+
+# The builder imports a host module that reads OOPS_RESOURCES at load. CI leaves it unset, and
+# the module is skipped there as the other resource-dependent modules are.
+if 'OOPS_RESOURCES' not in os.environ:
+    pytest.skip('OOPS_RESOURCES is not set; skipping the builder tests', allow_module_level=True)
 
 builder = _load_builder()
 

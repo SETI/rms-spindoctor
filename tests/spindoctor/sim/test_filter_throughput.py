@@ -752,3 +752,12 @@ def test_a_time_that_is_not_a_date_time_is_refused(key: str) -> None:
         SimSceneValidationError, match='an ISO date-time such as 2008-01-01T12:00:00'
     ):
         typed_scene({'random_seed': 1, key: 'tomorrow'})
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_a_calendar_error_stays_in_the_reason_of_a_refused_time(key: str) -> None:
+    """A date-time that does not exist is refused with the calendar's own reason."""
+    with pytest.raises(
+        SimSceneValidationError, match=r'\(day number cannot exceed days in month\)'
+    ):
+        typed_scene({'random_seed': 1, key: '2008-02-31T12:00:00'})
