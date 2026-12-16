@@ -245,6 +245,7 @@ def body_canvas(
     reach_u: float,
     grid: RenderGrid,
     frame_margin: int = 0,
+    read_turn: float = 0.0,
 ) -> BodyCanvas:
     """The canvas a body is drawn on before it is translated into the frame.
 
@@ -273,6 +274,10 @@ def body_canvas(
             detector pixel boundaries.
         frame_margin: How many render-grid pixels the image the body is painted into
             extends past the frame on each side.
+        read_turn: The planted roll, in radians, of the body whose unrolled canvas is
+            wanted, or 0 for the body as drawn.  The span the translation reads is then
+            that of the unrolled body, whose offset from the frame's center is turned
+            back by the roll, and whose frame is the box that holds the turned frame.
 
     Returns:
         The body's canvas; an empty one when the body misses the frame and its
@@ -304,8 +309,13 @@ def body_canvas(
     body_cols = _aligned(
         math.floor(ref_u - reach_u) - margin, math.ceil(ref_u + reach_u) + margin, step
     )
-    read_rows = _read_span(center_v - ref_v, size_v, margin + frame_margin, step)
-    read_cols = _read_span(center_u - ref_u, size_u, margin + frame_margin, step)
+    read_rows, read_cols = _read_spans(
+        (center_v - ref_v, center_u - ref_u),
+        (size_v, size_u),
+        margin + frame_margin,
+        step,
+        turn=read_turn,
+    )
     return BodyCanvas(
         rows=_intersect(body_rows, read_rows),
         cols=_intersect(body_cols, read_cols),
@@ -323,8 +333,9 @@ def _plane_span(frame: slice, body: slice, read: slice, reach: float) -> slice:
 
     The span holds the frame and the body.  A body whose image the camera does not bound,
     or whose span is longer than :data:`CRATER_PLANE_MAX_PX`, lays its craters out on a
-    finite span instead: the frame, or the span that the translation reads when the frame
-    and that span do not meet, as for a body centered far outside the frame.
+    finite span instead: the span holding the frame and the span that the translation
+    reads, or that span alone when the two do not meet, as for a body centered far outside
+    the frame.
 
     Parameters:
         frame: The frame's span.
@@ -338,7 +349,8 @@ def _plane_span(frame: slice, body: slice, read: slice, reach: float) -> slice:
     """
     span = _union(frame, body)
     if reach >= WHOLE_GRID_PX or span.stop - span.start > CRATER_PLANE_MAX_PX:
-        return frame if _intersect(frame, read).stop > _intersect(frame, read).start else read
+        shared = _intersect(frame, read)
+        return _union(frame, read) if shared.stop > shared.start else read
     return span
 
 
@@ -354,6 +366,44 @@ def _fits(ref: float, reach: float, size: int) -> bool:
 def _aligned(start: int, stop: int, step: int) -> slice:
     """The span widened so both ends are multiples of ``step``."""
     return slice((start // step) * step, -((-stop) // step) * step)
+
+
+def _read_spans(
+    delta: tuple[float, float],
+    size: tuple[int, int],
+    margin: int,
+    step: int,
+    *,
+    turn: float,
+) -> tuple[slice, slice]:
+    """The reference-plane rows and columns a translation reads, for the body or unrolled.
+
+    A turned frame's pixels lie, in the unrolled body's plane, in the box that holds the
+    frame turned back by the roll.  The unrolled body stands at the offset turned back the
+    same way (:meth:`~spindoctor.sim.shared.body_view.BodyView.unrolled`).
+
+    Parameters:
+        delta: The translation along v and along u, in pixels.
+        size: The frame's rows and columns.
+        margin: The pixels added at each end.
+        step: The alignment of the spans' ends.
+        turn: The roll to turn back, in radians, or 0 for the body as drawn.
+
+    Returns:
+        The spans along v and along u.
+    """
+    if turn == 0.0:
+        return (
+            _read_span(delta[0], size[0], margin, step),
+            _read_span(delta[1], size[1], margin, step),
+        )
+    cos_turn = math.cos(turn)
+    sin_turn = math.sin(turn)
+    box_v = math.ceil(abs(cos_turn) * size[0] + abs(sin_turn) * size[1])
+    box_u = math.ceil(abs(sin_turn) * size[0] + abs(cos_turn) * size[1])
+    delta_v = cos_turn * delta[0] + sin_turn * delta[1] + (box_v - size[0]) / 2.0
+    delta_u = -sin_turn * delta[0] + cos_turn * delta[1] + (box_u - size[1]) / 2.0
+    return _read_span(delta_v, box_v, margin, step), _read_span(delta_u, box_u, margin, step)
 
 
 def _read_span(delta: float, size: int, margin: int, step: int) -> slice:

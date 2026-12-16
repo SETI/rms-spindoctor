@@ -9,6 +9,7 @@ halo with that unclipped reference.
 """
 
 import math
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -522,8 +523,12 @@ def test_body_is_drawn_on_the_frame_only_a_pixel_inside_its_edge(
     assert canvas.on_frame is on_frame
 
 
-def test_a_finite_reach_too_long_for_a_crater_plane_lays_craters_on_the_frame() -> None:
-    """A near-horizon body reaching hundreds of millions of pixels keeps a frame-sized plane."""
+def test_a_finite_reach_too_long_for_a_crater_plane_lays_craters_on_the_frame_and_its_read() -> None:
+    """A near-horizon body reaching hundreds of millions of pixels keeps a plane near the frame.
+
+    The plane holds the frame and the span the translation reads, which is the frame
+    widened by the margin.
+    """
     canvas = body_canvas(
         (_SIZE, _SIZE),
         center_v=_SIZE / 2.0,
@@ -532,8 +537,8 @@ def test_a_finite_reach_too_long_for_a_crater_plane_lays_craters_on_the_frame() 
         reach_u=3.3e8,
         grid=RenderGrid((_SIZE, _SIZE)),
     )
-    assert canvas.plane_rows == slice(0, _SIZE)
-    assert canvas.plane_cols == slice(0, _SIZE)
+    assert canvas.plane_rows == slice(-9, _SIZE + 9)
+    assert canvas.plane_cols == slice(-9, _SIZE + 9)
 
 
 def test_an_unbounded_body_far_outside_the_frame_lays_craters_on_the_span_the_frame_reads() -> None:
@@ -547,7 +552,73 @@ def test_an_unbounded_body_far_outside_the_frame_lays_craters_on_the_span_the_fr
         grid=RenderGrid((_SIZE, _SIZE)),
     )
     assert canvas.plane_rows.stop <= 0
-    assert canvas.plane_cols == slice(0, _SIZE)
+    assert canvas.plane_cols == slice(-9, _SIZE + 9)
+
+
+def test_an_unbounded_body_partly_outside_the_frame_lays_craters_on_all_it_shows() -> None:
+    """A body displaced 60 px lays its craters out on the frame and the span the frame reads.
+
+    The frame and that span overlap by a few rows, and the plane holds both, so the craters
+    reach the whole part of the body that the frame shows.
+    """
+    canvas = body_canvas(
+        (_SIZE, _SIZE),
+        center_v=_SIZE / 2.0 + 60.0,
+        center_u=_SIZE / 2.0,
+        reach_v=WHOLE_GRID_PX,
+        reach_u=WHOLE_GRID_PX,
+        grid=RenderGrid((_SIZE, _SIZE)),
+    )
+    assert canvas.plane_rows.start <= -61
+    assert canvas.plane_rows.stop >= _SIZE
+
+
+def test_a_rolled_unbounded_body_lays_craters_on_the_span_its_unrolled_frame_reads() -> None:
+    """A body 100 px below the frame, rolled by 90 degrees, lies 100 px along u unrolled.
+
+    The craters are laid out on the unrolled body's columns, which the turned frame reads
+    from column 91, and not on the rows the rolled body's offset gives.
+    """
+    canvas = body_canvas(
+        (_SIZE, _SIZE),
+        center_v=_SIZE / 2.0 + 100.0,
+        center_u=_SIZE / 2.0,
+        reach_v=WHOLE_GRID_PX,
+        reach_u=WHOLE_GRID_PX,
+        grid=RenderGrid((_SIZE, _SIZE)),
+        read_turn=math.pi / 2.0,
+    )
+    assert canvas.plane_cols == slice(91, 173)
+    assert canvas.plane_rows.start <= -9
+
+
+def test_a_rolled_off_axis_sphere_keeps_its_craters_whatever_the_roll() -> None:
+    """A sphere seen at focal length 20, 100 px off axis, shows craters at a 90 degree roll.
+
+    The frame holds part of a body that the camera does not bound.  The craters are laid out
+    where the unrolled body shows that part, so a roll does not carry them off the plane.
+    """
+
+    def crater_light(roll_deg: float) -> float:
+        """The light the craters add to the body drawn at a roll."""
+
+        def drawn(fill: float) -> NDArrayFloatType:
+            image = np.zeros((_SIZE, _SIZE))
+            raw = disc_body(32.0, 32.0, 18.0, crater_fill=fill)
+            render_single_body(
+                image,
+                replace(lit_body(raw), view=BodyView(20.0, 0.0, 100.0)),
+                0.0,
+                shift_u=100.0,
+                body_streams_seed=3,
+                grid=RenderGrid(image.shape),
+                roll_deg=roll_deg,
+            )
+            return image
+
+        return float(np.abs(drawn(0.4) - drawn(0.0)).sum())
+
+    assert crater_light(90.0) > 1.0
 
 
 def test_a_reach_inside_the_crater_plane_budget_keeps_its_plane_around_the_body() -> None:
