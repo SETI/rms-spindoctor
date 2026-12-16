@@ -719,28 +719,38 @@ def render_polyhedral_body(
     origin_v = math.floor(center[0] * aa_scale)
     origin_u = math.floor(center[1] * aa_scale)
     inverse_depth: NDArrayFloatType | None = None
+    depth = verts_cam[:, 2]
     if scaled_view is None:
         vertex_du, vertex_dv = verts_cam[:, 0], verts_cam[:, 1]
     else:
+        # Only the vertices of the faces left by the clipping are projected.  A vertex
+        # the clipping dropped can lie on or behind the camera's plane, where its
+        # projection divides by zero.  The body's center stands in for it.
+        used = np.zeros(verts_view.shape[0], dtype=bool)
+        used[faces] = True
+        verts_used = np.where(used[:, np.newaxis], verts_view, 0.0)
         vertex_dv, vertex_du = view_project(
             scaled_view,
-            verts_view[:, 1],
-            verts_view[:, 0],
-            verts_view[:, 2],
+            verts_used[:, 1],
+            verts_used[:, 0],
+            verts_used[:, 2],
             cos_rz=cos_rz,
             sin_rz=sin_rz,
         )
-        inverse_depth = 1.0 / view_axis_depth(
+        axis_depth = view_axis_depth(
             scaled_view,
-            verts_view[:, 1],
-            verts_view[:, 0],
-            verts_view[:, 2],
+            verts_used[:, 1],
+            verts_used[:, 0],
+            verts_used[:, 2],
             cos_rz=cos_rz,
             sin_rz=sin_rz,
         )
+        inverse_depth = 1.0 / axis_depth
+        # The nearer face is the one closer along the camera's optical axis.  The body's
+        # own line of sight is a different axis.
+        depth = -axis_depth
     px = (center[1] * aa_scale - origin_u) + vertex_du
     py = (center[0] * aa_scale - origin_v) + vertex_dv
-    depth = verts_cam[:, 2]
 
     front = ((unit_normals[:, 2] > 0.0) & (norm_mag > 1e-9))[source]
     front_idx = np.nonzero(front)[0]

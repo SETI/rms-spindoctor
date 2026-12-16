@@ -33,6 +33,7 @@ from spindoctor.sim.shared.ellipsoid import (
 )
 from spindoctor.sim.shared.mesh import (
     _rasterize_faces,
+    _rotation_matrix,
     make_irregular_mesh,
     render_polyhedral_body,
 )
@@ -564,3 +565,86 @@ def test_a_ray_that_only_touches_the_sphere_is_outside_its_surface() -> None:
     )
     assert float(limb_dist_sq[0, 0]) == pytest.approx(1.0, abs=1e-9)
     assert float(ellipse_dist_sq[0, 0]) >= 1.0 - 1e-9
+
+
+def test_a_mesh_pixel_shows_the_face_nearest_along_the_cameras_axis() -> None:
+    """Each pixel of an elongated, off-axis perspective mesh shows the first face its ray meets.
+
+    The body is 30 px long and the camera stands 10 px from its center, with the center 15 px
+    off the optical axis.  Along the body's own line of sight a face can be nearer than another
+    that the camera's ray meets first.  The expected image casts one ray per pixel center
+    through every front face, with the vertices put into camera coordinates by
+    :func:`view_project` and :func:`view_axis_depth`.
+    """
+    view = BodyView(10.0, 0.0, 15.0)
+    axes = (9.0, 30.0, 3.0)
+    pose = (0.0, 60.0, 0.0)
+    mesh = make_irregular_mesh(n_lat=8, n_lon=16, lumpiness=0.0)
+    seen = render_polyhedral_body(
+        size=(96, 96),
+        center=(48.0, 48.0),
+        mesh=mesh,
+        semi_axes_px=axes,
+        pose_euler_deg=pose,
+        anti_aliasing=0.0,
+        view=view,
+    )
+    body = _rotation_matrix(pose) @ (mesh.vertices * np.array([axes[1], axes[0], axes[2]])).T
+    first, second, toward = body[1], body[0], body[2]
+    dv, du = view_project(view, first, second, toward)
+    depth = view_axis_depth(view, first, second, toward)
+    # Camera coordinates (u, v, k) of each vertex, from its pixel and depth.
+    cam = np.stack(
+        [(du + view.axis_du) * depth / view.focal, (dv + view.axis_dv) * depth / view.focal, depth],
+        axis=1,
+    )
+    expected = np.zeros((96, 96))
+    nearest = np.full((96, 96), np.inf)
+    rows, cols = np.mgrid[0:96, 0:96]
+    pix_v, pix_u = rows + 0.5 - 48.0, cols + 0.5 - 48.0
+    ray = np.stack(
+        [
+            (pix_u + view.axis_du) / view.focal,
+            (pix_v + view.axis_dv) / view.focal,
+            np.ones((96, 96)),
+        ],
+        axis=-1,
+    )
+    for face in mesh.faces:
+        corners = cam[face]
+        unit = np.cross(body[:, face[1]] - body[:, face[0]], body[:, face[2]] - body[:, face[0]])
+        if unit[2] <= 0.0:
+            continue
+        shade = float(np.clip(unit[2] / np.linalg.norm(unit), 0.0, 1.0))
+        normal = np.cross(corners[1] - corners[0], corners[2] - corners[0])
+        along = ray @ normal
+        with np.errstate(divide='ignore', invalid='ignore'):
+            reach = (corners[0] @ normal) / along
+        hit = ray * reach[..., np.newaxis]
+        inside = np.ones((96, 96), dtype=bool)
+        for k in range(3):
+            edge = corners[(k + 1) % 3] - corners[k]
+            inside &= (np.cross(edge, hit - corners[k]) @ normal) >= 0.0
+        closer = inside & (reach > 0.0) & (reach < nearest)
+        nearest[closer] = reach[closer]
+        expected[closer] = shade
+    assert np.count_nonzero(np.abs(seen.intensity - expected) > 1e-9) == 0
+
+
+def test_a_mesh_vertex_on_the_camera_plane_is_dropped_without_a_division_warning() -> None:
+    """A vertex exactly on the camera's plane leaves no divide-by-zero in the projection.
+
+    The camera stands 10 px from the center of a mesh with a 5 x 12 x 7 px body.  A
+    vertex lies exactly on the camera's plane.  The clipping drops it.  Only the
+    vertices that remain are projected.
+    """
+    mesh = make_irregular_mesh(n_lat=12, n_lon=24, lumpiness=0.0)
+    seen = render_polyhedral_body(
+        size=(128, 128),
+        center=(64.0, 64.0),
+        mesh=mesh,
+        semi_axes_px=(5.0, 12.0, 7.0),
+        anti_aliasing=0.0,
+        view=BodyView(10.0, 0.0, 15.0),
+    )
+    assert seen.coverage.any()
