@@ -107,14 +107,14 @@ def test_a_configuration_installed_between_renders_changes_the_render(
     """A named body's peak follows the albedo table of the configuration in force.
 
     The scene leaves the normal albedo out and takes it from the albedo table.  A render under
-    a table that lowers RHEA's albedo from 0.95 to 0.1 is not served from the cache of the
+    a table that lowers PHOEBE's albedo from 0.0856 to 0.02 is not served from the cache of the
     render under the packaged table.
     """
     scene = frame_scene(
         size=64,
         bodies=[
             {
-                'name': 'RHEA',
+                'name': 'PHOEBE',
                 'center_v': 32.0,
                 'center_u': 32.0,
                 'semi_a_px': 20.0,
@@ -130,9 +130,9 @@ def test_a_configuration_installed_between_renders_changes_the_render(
             'sky': {
                 'bodies': {
                     'albedo': {
-                        'RHEA': {
+                        'PHOEBE': {
                             'quantity': 'geometric_albedo',
-                            'value': 0.1,
+                            'value': 0.02,
                             'band': 'visible',
                             'source': 'a test table',
                         }

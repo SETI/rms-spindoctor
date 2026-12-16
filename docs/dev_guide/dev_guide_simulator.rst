@@ -3571,10 +3571,53 @@ albedo divided by the law's mean over the projected disc at zero phase, where
 area element ``2 * mu * dmu``. It is 1 for Lommel-Seeliger and for the default
 lunar-Lambert law, because both are 1 everywhere on the disc at zero phase. It is 2/3 for
 Lambert. A Lambert disc of normal albedo 0.6 therefore has a geometric albedo of 0.4.
-A row that gives a normal albedo is used as published. It is the body half of a radiometric
+A row that carries a phase curve sets the body's brightness at the scene's phase instead
+(see :ref:`the phase-curve paragraph below <sim-phase-curves>`). A row that gives a
+normal albedo is used as published. It is the body half of a radiometric
 scale that stars, bodies, and rings will share. A camera's filter table, its reference
 Sun distance, and the scene's Sun distance are its other parts. A matched realism
 scene sets it from the real frame's disc (see :ref:`sim-realism-limb-peak`).
+
+.. _sim-phase-curves:
+
+**Phase curves.**  A body that is a row of the albedo table, that has a ``phase_curve`` in
+the row, and that leaves ``normal_albedo`` out takes its disc-integrated brightness at the
+scene's phase from the curve. The curve is that of Filacchione et al. (2022), the Akimov
+disk function times ``a0 + a1 g + a2 g**2``. The disc's reflectance at phase ``g`` is the
+polynomial times the disk function's mean over the projected disc, a mean I/F over the disc
+(its value at zero phase is ``a0``). The renderer then scales the law so that the drawn
+disc has that mean I/F: the normal albedo at the scene's phase is the curve's reflectance
+divided by the law's mean over the disc at that phase, the surge included. The mean is
+taken over the body's own projected disc, from a drawing of the body at the scene's
+geometry with the limb sampled as the render samples it. A smooth ellipsoid, a sphere
+included, and a mesh body each have their own drawing. A
+body at 180 degrees of phase has a dark disc and a mean of 0. A mean of 0 cannot divide the
+curve's reflectance. The body takes the albedo derived from the table's value instead. The
+law spreads the brightness over the disc. A stated ``normal_albedo`` overrides the curve, as
+it overrides the rest of the row.
+
+The fit covers 10 to 120 degrees of phase. A scene outside that range takes the curve's
+value at the nearest end of it. Below 10 degrees the disc is as bright as at 10 degrees,
+and the opposition surge is left out. Above 120 degrees the disc is as bright as at 120
+degrees. The curve is a function of the phase alone. It sets the brightness of the disc,
+and the law sets its shape.
+
+The bodies with a curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Every other body
+keeps its law with one normal albedo at every phase: Saturn, Pallene, Phoebe, Io, Europa,
+Ganymede, Callisto, and each body that is not a row of the table.
+
+The check is a script over a record, not a fit. For each of seven real Cassini NAC frames
+of Rhea through CL1+CL2 (phase 19 to 34 degrees, 9 to 18 km/px), it renders a noiseless
+calibrated frame of Rhea at the frame's phase, scale, filter, and exposure, and compares
+the disc's median and 95th percentile I/F with the frame's CALIB values. The ratio of real
+to simulated brightness had a median of 0.47 at the median and 0.61 at the 95th percentile
+with the table's single normal albedo (0.95). With the curve it has a median of 0.86 at
+the median and 1.03 at the 95th percentile. The 95th percentile ratios of the seven frames
+fall between 0.97 and 1.14. The median ratios fall between 0.61 and 1.00. The frame with the
+0.15 s exposure saturated the simulated disc with the single albedo. Its "before" ratios
+compare against a clipped disc. The simulated disc is smooth. Its median and 95th
+percentile lie closer together than those of a real disc with surface markings. No
+parameter was chosen from these frames.
 
 No law is capped at 1. The body stages carry the brightness uncapped to the
 detector, which saturates at its full well. A scene's albedo spot brighter than 1
