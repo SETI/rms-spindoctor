@@ -642,6 +642,23 @@ Ring edges and the ring annulus:
 - **#760** — the WAC spoke movies of revs 199-201 navigate barely better than
   SPICE against the F ring bundle; partly fixed on the stack's code, and
   ISS_201RI_SPOKEMOV009, a limb case, remains (#789 refers to it).
+- **#1655** (Priority 2) — above 25 km/px of radial scale the Saturn ring
+  model emits one annulus and no edge, so RingEdgeNav never runs. The
+  limit rests on a 131-frame head-to-head whose wrong-when-accepted rates
+  rise as the scale gets finer, which points at the edge fit's wrong-edge
+  locks (#346, #373) rather than at the scale. Re-measure it after #822.
+- **#1643** — on the simulated 20 km/px ring scene RingEdgeNav recovers a
+  planted offset up to 24.2 px and fails beyond it, inside a search margin
+  of about 50 px; the cause is not isolated. Check it after #373.
+- **#1644** — the ring feature extent and the radius filter bound an edge
+  by its mean radius and eccentricity, leaving out the radial modes, and
+  test a point rather than the radial interval the edge sweeps.
+- **#1605** — a ring catalog edge carries one uncertainty, the base
+  orbit's `rms`; add optional uncertainties for `ae` and `long_peri` and
+  let the ring model turn them into a radial sigma that varies with
+  longitude.
+- **#1617** — extend #1605 to every orbit element of every edge, with the
+  published values and the source of each.
 
 Stars:
 
@@ -722,6 +739,11 @@ The visible limb (#789):
   4-9 px from every reference, with or without the visible-limb placement.
 - **#861** — Tethys' image limb sits 2-3 km inside its PCK ellipsoid; decide
   whether it is a size or a shape error and where a correction belongs.
+- **#1604** — the limb km-per-pixel scale averages off-silhouette samples
+  in as zero, so a limb pixel reads the scale times its coverage (about
+  0.63 on the simulator's camera-roll scenes). That inflates the limb
+  uncertainty that decides whether a limb arc is emitted, the per-vertex
+  sigmas, and the shape-error factor's residual fraction.
 
 ### #128 / #150 — Limb navigation redesign and the ~0.1 px systematic
 
@@ -1362,9 +1384,9 @@ The machinery ships (`src/spindoctor/reproj/`, `sd_mosaic`,
 `sd_mosaic_display`). The open items are product correctness and
 photometry:
 
-- **#634** — every body reprojection and body mosaic records `sub_solar_lon`
-  and `sub_observer_lon` in west longitude while the grid they sit on is
-  east, and the same file says `lon_direction: east`. Nothing in the product
+- **#634** (**done**, PR #1600) — every body reprojection and body mosaic
+  records `sub_solar_lon` and `sub_observer_lon` in west longitude while the
+  grid they sit on is east, and the same file says `lon_direction: east`. Nothing in the product
   distinguishes the two, so a consumer reading them together is wrong by
   `360 - lon`.
 - **#638** — three read paths in `reproj/_serialization.py` call
@@ -2057,6 +2079,10 @@ asserts the generated half matches the registries.
   developer-guide rules require of every chapter. Decide whether the rule
   holds for every chapter or only where a class structure is the subject,
   then make the guides and the rule agree.
+- **#1610** — critique and rewrite the developer guide near the end of the
+  program. Chapters grew PR by PR and differ in detail, structure, and
+  currency; the simulator chapter alone is about 8,000 lines. Split a
+  chapter where its content divides; there is no line limit.
 - **#714** — Python source carries 332 em dashes and 23 arrows that the
   docstring rule prohibits in `.py` files, and no check gates them. The gate
   is the point; the sweep without one only resets the count.

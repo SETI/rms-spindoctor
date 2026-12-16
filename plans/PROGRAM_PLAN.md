@@ -92,6 +92,7 @@ The host session owns this phase.
 | #1043 | 4 Useful |  |  | run-all-checks runs pytest at -n auto |
 | #391 | 4 Useful |  |  | Pin ruff and the lint tools |
 | #324 | 4 Useful |  |  | Run the agreement-estimator tests in CI |
+| #1640 | 3 Important |  | **Done (PR #1641)** | Turn off CodeRabbit's automatic reviews |
 
 **Exit:** the unit suite needs no network, no CI job hangs or crashes, and each of the 6 red library frames is fixed, re-pinned, or pinned red under an issue that owns it.
 
@@ -195,6 +196,11 @@ Phases 4a to 4c hold the seven PRs frozen on 2026-11-06 (#766, #773, #774, #779,
 | #760 | 4 Useful |  |  | WAC spoke movies barely better than SPICE |
 | #567 | 3 Important |  |  | Correlation picks the basin, edge polishes |
 | #831 | 4 Useful |  |  | Bound the ring-edge basin tolerance |
+| #1655 | 2 Essential |  |  | Re-measure the 25 km/px limit on Saturn ring-edge emission (after #822) |
+| #1643 | 3 Important |  |  | RingEdgeNav fails beyond 24 px of planted offset at 20 km/px (after #373) |
+| #1644 | 4 Useful |  |  | Ring feature extent and radius filter leave out radial modes |
+| #1605 | 4 Useful |  |  | Ring catalog uncertainties for `ae` and `long_peri` |
+| #1617 | 4 Useful |  |  | Published uncertainty of every ring orbit element (after #1605) |
 
 **Exit:** no held-out benchmark frame reports a confident wrong ring answer, and resolved catalog edges are navigated at coarse scales too.
 
@@ -234,6 +240,7 @@ Phases 4a to 4c hold the seven PRs frozen on 2026-11-06 (#766, #773, #774, #779,
 | #350 | 4 Useful |  |  | Resolved-body library frames 2 px off |
 | #288 | 2 Essential |  |  | Library regression: 6 of 75 frames disagree (closes when the others do) |
 | #858 | 3 Important |  |  | Visible-limb altitude by body and wavelength |
+| #1604 | 3 Important |  |  | Limb km-per-pixel diluted by off-silhouette samples |
 | #878 | 3 Important |  |  | Calibrate that altitude from a full Cassini run |
 | #857 | 4 Useful |  |  | Saturn's visible-limb table misses filter, latitude, season |
 | #855 | 4 Useful |  |  | Summary overlay draws the silhouette, not the placed limb |
@@ -366,11 +373,11 @@ Phases 4a to 4c hold the seven PRs frozen on 2026-11-06 (#766, #773, #774, #779,
 | #241 | 3 Important | yes |  | Backplane CLI tests (check what is left) |
 | #55 | 4 Useful | yes |  | Final set of backplanes (operator decision) |
 | #57 | 4 Useful | yes |  | Contents of the FITS HDUs (operator decision) |
-| #251 | 3 Important | yes |  | Ring-won pixels carry no body ID |
-| #252 | 4 Useful | yes |  | Occluding ring does not own the body planes |
+| #251 | 3 Important | yes | PR #1602 open | Ring-won pixels carry no body ID |
+| #252 | 4 Useful | yes | PR #1602 open | Occluding ring does not own the body planes |
 | #253 | 4 Useful | yes |  | FITS sidecar missing promised content |
 | #701 | 4 Useful | yes |  | Silhouette or visible extent depends on a truth field |
-| #634 | 3 Important | yes |  | Sub-solar longitude recorded west on an east grid |
+| #634 | 3 Important | yes | **Done (PR #1600)** | Sub-solar longitude recorded west on an east grid |
 | #638 | 3 Important | yes |  | Remote products are never fetched |
 | #28 | 3 Important | yes |  | Backplane generator |
 | #733 | 3 Important |  |  | Missing results root handling unreachable |
@@ -498,6 +505,7 @@ Phases 4a to 4c hold the seven PRs frozen on 2026-11-06 (#766, #773, #774, #779,
 | #243 | 4 Useful | yes |  | Star-conflict tests |
 | #177 | 4 Useful | yes |  | Summary-PNG tests |
 | #1160 | 3 Important |  | **Done (PR #1162)** | Keep the documentation build under Read the Docs' time limit (merged as #1162 (the simulator session's, at the operator's request)) |
+| #1610 | 3 Important |  |  | Critique and rewrite the developer guide (near the end of the program) |
 | #438 | 4 Useful |  |  | Run the nitpicky Sphinx check |
 | #129 | 4 Useful |  |  | Zero nitpicky warnings |
 | #122 | 4 Useful |  |  | Verify the terminator guide's rationale |
