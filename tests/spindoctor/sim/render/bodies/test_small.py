@@ -498,6 +498,27 @@ def test_a_flat_perspective_ellipsoid_wider_than_the_camera_distance_has_a_finit
     assert 10000.0 < reach_v < 10100.0
 
 
+def test_a_needle_ellipsoid_near_the_camera_reaches_by_its_own_cone() -> None:
+    """A needle of semi-axes 2, 2, and 999.99 at focal length 1000 reaches a few pixels.
+
+    Its bounding sphere nearly touches the camera and reaches 223,605 px, so a fine box
+    drawn to the sphere's reach would be hundreds of thousands of pixels wide.  The body's
+    own cone is far narrower.
+    """
+    raw = {
+        'name': 'B',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 2.0,
+        'semi_b_px': 2.0,
+        'semi_c_px': 999.99,
+    }
+    body = replace(lit_body(raw), view=BodyView(1000.0))
+    reach_v, reach_u = render_module._ellipsoid_reach(body, None, relief_seed=0)
+    assert reach_v == reach_u
+    assert reach_v < 1000.0
+
+
 @pytest.mark.parametrize('keys', [{}, {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.0}])
 def test_a_small_body_whose_perspective_image_is_unbounded_is_drawn_on_the_frame(
     keys: dict[str, Any],
