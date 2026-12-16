@@ -329,9 +329,9 @@ def table_phase_curve_albedo(
     disc-integrated reflectance at the scene's phase
     (:func:`~spindoctor.sim.shared.albedo.phase_curve_disc_reflectance`) divided by the mean
     over the projected disc of the body's law at that phase, surge included, so the disc as
-    rendered has the curve's reflectance.  A fully backlit disc (180 degrees of phase) is dark and
-    its mean is 0, which cannot divide the curve's reflectance. The caller then uses the
-    albedo derived from the table's value.
+    rendered has the curve's reflectance.  A fully backlit disc (180 degrees of phase) is
+    dark and its mean is 0, and a mean of 0 cannot divide the curve's reflectance.  The caller
+    uses the albedo derived from the table's value.
 
     Parameters:
         body: The body (its name, law, and surge are read).

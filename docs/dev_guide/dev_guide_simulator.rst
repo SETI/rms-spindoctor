@@ -3565,8 +3565,9 @@ disc has that mean I/F: the normal albedo at the scene's phase is the curve's re
 divided by the law's mean over the disc at that phase, the surge included. The mean is
 taken over the body's own projected disc: a sphere's in closed form, a smooth ellipsoid's
 from a drawing of it at the scene's geometry, and a mesh body's from its own drawing. A
-body at 180 degrees of phase has a dark disc and a mean of 0, which cannot divide the
-curve's reflectance. It takes the albedo derived from the table's value instead. The law spreads the brightness over the disc. A stated ``normal_albedo`` overrides the curve, as
+body at 180 degrees of phase has a dark disc and a mean of 0. A mean of 0 cannot divide the
+curve's reflectance. The body takes the albedo derived from the table's value instead. The
+law spreads the brightness over the disc. A stated ``normal_albedo`` overrides the curve, as
 it overrides the rest of the row.
 
 The fit covers 10 to 120 degrees of phase. A scene outside that range takes the curve's
