@@ -467,8 +467,8 @@ class ObsSim(ObsSnapshotInst):
         samples, so the mean radius would promise a surface sample that the body does not
         have.  Such a body reports its narrower projected semi-axis, which the navigator
         reads as narrower than its sampling stride.  The projection follows the sub-observer
-        latitude.  The ring planet's turn toward the ring center is not part of that
-        projection.
+        latitude and is taken along the body's own sightline.  The ring planet's turn toward
+        the ring center is not part of that projection.
 
         Parameters:
             body_name: The body's name as the navigation models know it.
@@ -490,7 +490,21 @@ class ObsSim(ObsSnapshotInst):
                 )
                 pole, axis_b, axis_c = _body_axes(body)
                 reach = np.array([semi_a * pole, semi_b * axis_b, semi_c * axis_c])
-                projected = np.linalg.svd(reach[:, :2], compute_uv=False)
+                # The image plane at the body is perpendicular to its own sightline, the
+                # line through its pixel, so the semi-axes project along that line.
+                scale = self.nav_params.rad_per_px()
+                center_v = body.center_v if body.center_v is not None else self.data_shape_v / 2.0
+                center_u = body.center_u if body.center_u is not None else self.data_shape_u / 2.0
+                sight = np.array(
+                    [
+                        (center_u - self.data_shape_u / 2.0) * scale,
+                        (center_v - self.data_shape_v / 2.0) * scale,
+                        1.0,
+                    ]
+                )
+                sight /= np.linalg.norm(sight)
+                perpendicular = reach - np.outer(reach @ sight, sight)
+                projected = np.linalg.svd(perpendicular, compute_uv=False)[:2]
                 radius_px = float(projected.mean())
                 narrow_px = float(projected.min())
                 km_per_px = names.scene_range_km * self.nav_params.rad_per_px()
