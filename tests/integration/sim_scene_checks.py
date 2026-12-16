@@ -87,7 +87,8 @@ def class_scene_paths(scene_class: str) -> list[Path]:
 def expects_success(scene: dict[str, Any]) -> bool:
     """True unless the scene's expected block declares a failed or conflicted outcome.
 
-    A scene on a threshold declares no outcome, so it is not expected to succeed.
+    A scene on a threshold declares no outcome unless it also sets ``status: success``.
+    Without that it is not expected to succeed.
     """
     expected = scene.get('expected')
     if not isinstance(expected, dict):

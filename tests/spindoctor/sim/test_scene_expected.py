@@ -123,10 +123,21 @@ def test_validate_sim_params_accepts_threshold_adjacent_block() -> None:
     assert validate_sim_params(params) is params
 
 
-def test_validate_sim_params_rejects_threshold_adjacent_with_status() -> None:
-    """A threshold-adjacent block accepts any status, so it cannot also pin one."""
+def test_validate_sim_params_accepts_threshold_adjacent_with_success_status() -> None:
+    """A threshold-adjacent block may require a success at any tier."""
     params = _sim_params()
     params['expected'] = {'status': 'success', 'max_success_error_px': 0.5}
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_threshold_adjacent_with_failed_status() -> None:
+    """A threshold-adjacent block may pin a success but not a failure."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'failed',
+        'confidence_tier': 'failed',
+        'max_success_error_px': 0.5,
+    }
     with pytest.raises(SimSceneValidationError, match=r'cannot pin status'):
         validate_sim_params(params)
 

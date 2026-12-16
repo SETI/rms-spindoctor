@@ -52,9 +52,10 @@ detector:
 # each end max(0.1, a fifth of the spread) outside the measured range, in sigma units, which
 # is the 0.1 floor here: [17.333, 17.689].
 # The confidence is 0.84, 0.01 below the high tier's 0.85 floor.  The scene is therefore
-# marked as sitting on that threshold: the tier is not pinned, and a success must stay
-# within the top of the error band above (#1418).
+# marked as sitting on that threshold: the tier is not pinned, a success is required, and
+# its error must stay within the top of the error band above (#1418).
 expected:
+  status: success
   max_success_error_px: 0.67
   techniques:
     # RingEdgeNav lands 0.6 px off.  The reported sigma does not cover the error.

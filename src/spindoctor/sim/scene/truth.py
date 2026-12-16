@@ -373,7 +373,8 @@ class Expected:
     status: ExpectedStatus | None = optional(
         'test',
         'The navigation status the scene expects. It is required unless the block is a '
-        'threshold-adjacent one, which sets ``max_success_error_px`` instead.',
+        'threshold-adjacent one, which sets ``max_success_error_px`` instead. A '
+        'threshold-adjacent block may set it to ``success`` to require a success at any tier.',
         when_absent='a threshold-adjacent block, which accepts any status',
     )
     status_reason: NavStatusReason | None = optional(
@@ -419,8 +420,9 @@ class Expected:
         'outcome between a success, a conflict, and a failure. The scene holds the '
         'property that the navigator is never confidently wrong: a failed, conflicted, '
         'or lower-tier result passes, and a success at or above ``accurate_from_tier`` '
-        'must have an offset error of at most this many pixels. It excludes ``status``, '
-        '``status_reason``, ``confidence_tier``, and the known-error check.',
+        'must have an offset error of at most this many pixels. It excludes ``status_reason``, '
+        '``confidence_tier``, the known-error check, and any ``status`` other than '
+        '``success``.',
         when_absent='the scene pins its outcome',
     )
     accurate_from_tier: Literal['high', 'medium', 'low'] | None = optional(
@@ -499,9 +501,11 @@ class Expected:
                 'known_offset_error_px',
                 'known_offset_error_tol_px',
             ):
+                if key == 'status' and self.status == 'success':
+                    continue
                 if getattr(self, key) is not None:
                     raise RuleError(
-                        f'a threshold-adjacent block accepts any status, so it cannot pin {key}',
+                        f'a threshold-adjacent block cannot pin {key}',
                         at=(key,),
                         reads=(key, 'max_success_error_px'),
                     )
