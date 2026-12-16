@@ -12,6 +12,8 @@ convert through the functions here.  The module imports nothing from the simulat
 either side of the information boundary may import it.
 """
 
+from functools import lru_cache
+
 import numpy as np
 
 from spindoctor.support.types import NDArrayFloatType
@@ -72,15 +74,42 @@ def zero_phase_disc_mean(law: str, *, minnaert_k: float = DEFAULT_MINNAERT_K) ->
         minnaert_k: The Minnaert exponent, read by ``law='minnaert'`` only.
 
     Returns:
-        The mean law value: 1 for Lommel-Seeliger and lunar-Lambert, 2/3 for Lambert.
+        The mean law value: 1 for Lommel-Seeliger and lunar-Lambert, 2/3 for Lambert.  The
+        two laws with a mean of 1 return it directly.  Another lookup reuses a cached
+        quadrature rule.
 
     Raises:
         ValueError: On an unknown law name.
     """
+    if law in ('lommel_seeliger', 'lunar_lambert'):
+        return 1.0
+    return _quadrature_disc_mean(law, minnaert_k)
+
+
+@lru_cache(maxsize=1)
+def _disc_quadrature() -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The 256-point Gauss-Legendre cosines on (0, 1) and their weights over the disc."""
     nodes, weights = np.polynomial.legendre.leggauss(256)
-    mu = 0.5 * (nodes + 1.0)
+    return 0.5 * (nodes + 1.0), 0.5 * weights
+
+
+@lru_cache(maxsize=64)
+def _quadrature_disc_mean(law: str, minnaert_k: float) -> float:
+    """The disc mean of a law that has no closed form here, by quadrature.
+
+    Parameters:
+        law: One of ``lambert``, ``lommel_seeliger``, ``minnaert``, or ``lunar_lambert``.
+        minnaert_k: The Minnaert exponent, read by ``law='minnaert'`` only.
+
+    Returns:
+        The mean law value over the disc's area.
+
+    Raises:
+        ValueError: On an unknown law name.
+    """
+    mu, weights = _disc_quadrature()
     shaded = _zero_phase_law(mu, law, minnaert_k)
-    return float(np.sum(0.5 * weights * 2.0 * mu * shaded))
+    return float(np.sum(weights * 2.0 * mu * shaded))
 
 
 def _check_quantity(quantity: str) -> None:

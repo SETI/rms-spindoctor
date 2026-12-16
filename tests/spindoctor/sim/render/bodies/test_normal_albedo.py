@@ -233,6 +233,22 @@ def test_the_disc_mean_matches_the_renderers_law_at_zero_phase(law: str) -> None
     assert zero_phase_disc_mean(law, minnaert_k=0.3) == pytest.approx(expected, rel=1e-12)
 
 
+def test_repeated_disc_means_build_the_quadrature_once() -> None:
+    """Many lookups, across Minnaert exponents, build the Gauss-Legendre rule once."""
+    albedo._disc_quadrature.cache_clear()
+    for k in (0.3, 0.4, 0.3, 0.5):
+        zero_phase_disc_mean('minnaert', minnaert_k=k)
+        zero_phase_disc_mean('lambert')
+    assert albedo._disc_quadrature.cache_info().misses == 1
+
+
+def test_the_default_law_disc_mean_skips_the_quadrature() -> None:
+    """The lunar-Lambert mean is exactly 1 and needs no quadrature rule."""
+    albedo._disc_quadrature.cache_clear()
+    assert zero_phase_disc_mean('lunar_lambert') == 1.0
+    assert albedo._disc_quadrature.cache_info().misses == 0
+
+
 def test_the_shared_defaults_equal_the_scene_defaults() -> None:
     """The law and the Minnaert exponent a conversion defaults to are the scene's."""
     assert albedo.DEFAULT_PHOTOMETRIC_LAW == DEFAULT_PHOTOMETRIC_LAW
