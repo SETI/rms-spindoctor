@@ -46,6 +46,7 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.sim.render.bodies.photometry import effective_normal_albedo
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import ELLIPSOID_UNSUPPORTED_KEYS, MESH_UNSUPPORTED_KEYS
@@ -186,6 +187,7 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'semi_c_px': body.semi_axes_px()[2],
         'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
+        'normal_albedo': effective_normal_albedo(body),
     }
     override: dict[str, Any] = {}
     for item in IdealizedBody.__dataclass_fields__.values():
