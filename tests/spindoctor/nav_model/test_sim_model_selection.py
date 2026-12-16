@@ -451,11 +451,12 @@ def test_a_simulated_titan_is_not_occluded_when_the_scene_has_no_navigable_ring(
     assert _titan_behind_one_ringlet(titan_u=450.0, navigable=False).occluded_fraction == 0.0
 
 
-def test_an_eccentric_edge_that_reaches_the_frame_only_at_its_pericenter_is_modeled() -> None:
-    """An edge whose semimajor axis lies beyond the frame still draws where its orbit enters.
+def test_an_eccentric_edge_that_enters_the_frame_is_modeled() -> None:
+    """An eccentric edge whose conic enters the frame is drawn.
 
     The ring system is centered 98 px left of a 96 px frame.  The edge is 100 px out with a
-    20 px eccentricity.  Only the pericenter side of the orbit lies in the frame.
+    20 px eccentricity and its pericenter turned away from the frame.  The semimajor axis
+    lies in the frame's radial range, as the model's radius filter requires.
     """
     scene = _shadow_scene()
     rad_per_px = resolve_frame_rad_per_px(scene['instrument'], int(scene['detector']['binning']))
