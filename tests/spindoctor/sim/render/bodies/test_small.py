@@ -777,3 +777,33 @@ def test_a_small_body_in_the_ring_shadow_is_dimmed_as_a_large_one_is(
     on_fine_grid = _ring_shadowed_flux_ratio(monkeypatch, supersampled=True)
     assert on_render_grid < 0.9
     assert on_fine_grid == pytest.approx(on_render_grid, abs=0.02)
+
+
+def test_a_needle_pointing_at_the_camera_is_drawn_by_its_projected_outline() -> None:
+    """A needle 0.05 px across and 99.9999875 px deep at focal length 100 fills the frame.
+
+    Its orthographic outline is a point, but the camera looks down its length from a hair
+    off its tip, so its image covers every pixel.  The light lands on the whole image, not on the
+    four pixels around the center a point deposit gives.
+    """
+    raw = {
+        'name': 'B',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 0.05,
+        'semi_b_px': 0.05,
+        'semi_c_px': 99.9999875,
+    }
+    body = replace(lit_body(raw), view=BodyView(100.0))
+    image = np.zeros((128, 128))
+    mask, _info = render_single_body(
+        image,
+        body,
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=1,
+        grid=RenderGrid(image.shape),
+        psf_sigma=0.0,
+    )
+    assert int(np.count_nonzero(mask)) == mask.size
+    assert int(np.count_nonzero(image)) > 0.9 * image.size
