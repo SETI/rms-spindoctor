@@ -90,11 +90,21 @@ def _has_truth_check(path: Path) -> bool:
     """True when the scene has the truth check its class requires.
 
     A scene outside ``algorithmic_invariants`` needs a check on its fused answer: a
-    tolerance, a known-error band, or a known error in its expected block.  An
-    ``algorithmic_invariants`` scene may instead be checked on one technique or one
-    component.
+    tolerance, a known-error band, a known error in its expected block, or a success held to
+    a ceiling on its error at every tier (``max_success_error_px`` without
+    ``accurate_from_tier``).  An ``algorithmic_invariants`` scene may instead be checked on
+    one technique or one component.
     """
-    if has_known_error(load_sim_scene(path)):
+    scene = load_sim_scene(path)
+    if has_known_error(scene):
+        return True
+    expected = scene.get('expected')
+    if (
+        isinstance(expected, dict)
+        and expected.get('status') == 'success'
+        and expected.get('max_success_error_px') is not None
+        and expected.get('accurate_from_tier') is None
+    ):
         return True
     checked = set(TRUTH_TOLERANCES) | set(KNOWN_ERRORS)
     if scene_class_for_path(path) != 'algorithmic_invariants':

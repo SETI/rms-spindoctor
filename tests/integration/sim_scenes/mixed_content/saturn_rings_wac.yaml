@@ -11,8 +11,8 @@ exposure_sec: 0.3
 # the rings' far side and the rings cross in front of its near side.  The B and A
 # rings' edges are navigable; the faint C ring is not.  The ring system's planet is
 # Saturn. The planet and the rings shadow each other under the scene's Sun. The
-# navigator's production ring model hides the ring edges behind the planet and in its
-# shadow, as it does on a real frame.
+# navigator's production ring model hides the ring edges behind the planet and removes the
+# planet's shadow from the annulus template, as it does on a real frame.
 #
 # The rings' orbits are their inner edges, each drawn outward by its width at 672 km/px,
 # from the real radii that full_frame_cameras/vgiss_1_wac_saturn cites: inner edges of

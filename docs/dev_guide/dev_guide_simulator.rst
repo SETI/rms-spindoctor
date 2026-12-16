@@ -276,8 +276,8 @@ run on it wherever the scene registers what they read in oops. The simulated mod
 the rest. The production models build their predictions from the scene's published geometry
 through oops and share no outline, ring projection, or flux routine with the renderer, so a
 recovery test through them can detect an error in the renderer's. A simulated model's
-predictions share the renderer's geometry, point-spread function, ring projection, and star
-flux, so a recovery test through it cannot detect an error in that shared code. The simulated
+predictions share the renderer's geometry and ring projection. A recovery test through a
+simulated model cannot detect an error in that shared code. The simulated
 body template shades with the Lambert law, and a body's shading matches it only when the scene states
 ``photometric_law: lambert``, since the default law is lunar-Lambert (see
 :ref:`sim-photometric-laws`). A scene that states the Lambert law and plants no other
@@ -6805,7 +6805,8 @@ Which model navigates a simulated frame follows from what the scene states:
   angle is not zero, holds a ring plane in oops. Its
   navigable features are published as the ring catalog of the planet, in km, and
   ``NavModelRings`` navigates them: it hides the ring edges behind the planet, removes the
-  pixels in the planet's shadow from the rendered image, scores each feature by its visible
+  pixels in the planet's shadow from the rendered image when ``sky.rings.remove_planet_shadow``
+  is true (the packaged value), scores each feature by its visible
   arc, and runs the four-pass filter. A ring
   system that lacks a ring plane, because it leaves out its planet or its range or has an edge-on
   opening angle, or whose planet has no ring catalog in the configuration, is navigated by

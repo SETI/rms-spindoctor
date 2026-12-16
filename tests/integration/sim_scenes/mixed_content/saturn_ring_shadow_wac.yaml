@@ -24,8 +24,8 @@ exposure_sec: 0.3
 #
 # The fused answer lands 0.427 to 0.453 px off over the 24 draws (the committed seed,
 # random_seed 101 to 1515, and noise_seed 2101 to 2808), 0.36 to 0.38 of its reported
-# sigma.  The navigator's production ring model leaves out the ring edges that lie inside
-# the planet's shadow.  BodyDiscCorrelateNav lands 0.20 px off, BodyLimbNav 0.31 to 0.33 px,
+# sigma.  The navigator's production ring model removes the shadowed pixels from the annulus
+# template and keeps the ring edges that lie inside the planet's shadow.  BodyDiscCorrelateNav lands 0.20 px off, BodyLimbNav 0.31 to 0.33 px,
 # and RingAnnulusNav 0.55 to 0.60 px.  BodyBlobNav lands 7.65 to 7.68 px off at confidence 0
 # and does not flag it (#975).  The frame is a success at medium tier on every draw
 # (confidence 0.99).
