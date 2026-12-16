@@ -669,6 +669,23 @@ def test_pinhole_uv_follows_the_camera_rotation(monkeypatch: pytest.MonkeyPatch)
     assert u == pytest.approx(500.0 + (0.1 - 0.001) / 1e-5)
 
 
+def test_the_twins_node_angle_comes_from_the_pinhole_projection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The line of nodes is measured where the twin places Saturn, not by the distorted camera."""
+    _fake_oops(monkeypatch, np.eye(3))
+    obs = _fake_obs()
+
+    def distorted(_ra: float, _dec: float) -> Any:
+        """Stand in for a distortion model that is not valid so far from the frame."""
+        raise AssertionError('the distorted projection must not be used')
+
+    obs.uv_from_ra_and_dec = distorted
+    observer_unit = np.array([0.0, 0.0, -1.0])
+    pole = np.array([0.0, 1.0, 0.0])
+    assert edge_on._line_of_nodes_deg(obs, observer_unit, pole) == pytest.approx(180.0)
+
+
 def test_build_scene_draws_the_f_ring_dusty() -> None:
     """The F ring is a dusty feature."""
     scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(120000.0, 141000.0)))
@@ -831,7 +848,9 @@ def test_the_brightness_of_a_line_leaves_out_the_bins_inside_the_main_rings_radi
     image, geometry = _ridge_image(0.0)
     on_rings = edge_on._line_top(image, geometry)
     image[:, 250:] += 100.0
-    inside_disc = dataclasses.replace(geometry, radius_of_s=lambda s: 100000.0 if s < 150.0 else 50000.0)
+    inside_disc = dataclasses.replace(
+        geometry, radius_of_s=lambda s: 100000.0 if s < 150.0 else 50000.0
+    )
     assert edge_on._line_top(image, inside_disc) == pytest.approx(on_rings)
 
 

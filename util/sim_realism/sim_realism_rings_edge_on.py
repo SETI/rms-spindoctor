@@ -272,13 +272,6 @@ def _px_on_main_rings(s_range: tuple[float, float], radius_of_s: Callable[[float
     )
 
 
-def _pixel_of_direction(obs: Any, direction: NDArrayFloatType) -> NDArrayFloatType:
-    """Return the ``(u, v)`` pixel at which a J2000 direction from the camera appears."""
-    ra = math.atan2(direction[1], direction[0])
-    dec = math.asin(direction[2] / np.linalg.norm(direction))
-    return np.asarray(obs.uv_from_ra_and_dec(ra, dec).vals, float).ravel()
-
-
 def pinhole_uv(obs: Any, direction: NDArrayFloatType) -> tuple[float, float]:
     """Return the pixel where a pinhole camera of the frame's pointing sees a direction.
 
@@ -309,13 +302,16 @@ def pinhole_uv(obs: Any, direction: NDArrayFloatType) -> tuple[float, float]:
 
 
 def _line_of_nodes_deg(obs: Any, observer_unit: NDArrayFloatType, pole: NDArrayFloatType) -> float:
-    """Return the sky position angle of the ring plane's line of nodes in a frame."""
+    """Return the position angle of the ring plane's line of nodes in the twin's pinhole camera.
+
+    The twin places Saturn by the pinhole projection, so the direction is measured by it too.
+    """
     away = -(observer_unit - (observer_unit @ pole) * pole)
     node_axis = np.cross(away / np.linalg.norm(away), pole)
     step = 1e-3
-    du, dv = _pixel_of_direction(obs, -observer_unit + step * node_axis) - _pixel_of_direction(
-        obs, -observer_unit - step * node_axis
-    )
+    plus = np.asarray(pinhole_uv(obs, -observer_unit + step * node_axis))
+    minus = np.asarray(pinhole_uv(obs, -observer_unit - step * node_axis))
+    du, dv = plus - minus
     return math.degrees(math.atan2(-dv, du)) % 360
 
 
