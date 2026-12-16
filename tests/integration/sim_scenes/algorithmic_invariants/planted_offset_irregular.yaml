@@ -5,15 +5,16 @@ size_v: 128
 size_u: 128
 random_seed: 42
 exposure_sec: 1.0
-# The body is Janus, an irregular body in the navigator's shape table.  The drawn
-# semi-axes keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled
-# to a mean of 35 px, so the scale is 2.57 km/px along every axis.  Its catalog limb
-# uncertainty is then 1.36 px, under the navigator's 3 px limit, and the navigator emits
-# a limb and a disc for it, as it would for a real Janus frame at that scale.  The navigator withholds the limb and disc of a
-# resolved highly irregular body such as Hyperion, so a Hyperion frame would test a case
-# real frames never produce.  The fused answer blends the disc correlation (0.05 px
-# off) with the limb fit (0.48 to 0.51 px off), so it sits 0.09 to 0.10 px off; the
-# blob (0.76 px off) is dropped from the fusion.
+# The body is Janus, an irregular body in the navigator's shape table.  The drawn semi-axes
+# keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled to a
+# mean of 35 px, so the stated range of 429,000 km and the NAC plate scale of 6.0 urad
+# give 2.57 km/px along every axis.  Its catalog limb uncertainty is then 1.36 px, under
+# the navigator's 3 px limit, and the navigator emits a limb and a disc for it, as it
+# would for a real Janus frame at that scale.  The navigator withholds the limb and disc
+# of a resolved highly irregular body such as Hyperion, so a Hyperion frame would test a
+# case real frames never produce.  The fused answer blends the disc correlation (0.05 px
+# off) with the limb fit (0.48 to 0.51 px off), so it sits 0.09 to 0.10 px off; the blob
+# (0.76 px off) is dropped from the fusion.
 bodies:
   - name: JANUS
     shape_model: polyhedral_mesh
@@ -22,6 +23,7 @@ bodies:
     mesh_n_lat: 64
     mesh_n_lon: 128
     pose_euler_deg: [10.0, 35.0, 0.0]
+    range_km: 429000.0
     center_v: 64.0
     center_u: 64.0
     semi_a_px: 39.4

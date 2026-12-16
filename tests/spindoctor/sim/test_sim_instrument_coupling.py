@@ -102,11 +102,10 @@ def _lit_body_scene(instrument: str, *, size: int = 64) -> dict[str, Any]:
                 'semi_a_px': size * 0.3,
                 'semi_b_px': size * 0.25,
                 'semi_c_px': size * 0.25,
-                'illumination_angle': 20.0,
-                'phase_angle': 30.0,
                 'photometric_law': 'lambert',
             }
         ],
+        sun={'illumination_angle': 20.0, 'phase_angle': 30.0},
     )
 
 

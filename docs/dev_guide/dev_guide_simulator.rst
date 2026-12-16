@@ -351,7 +351,9 @@ applies where. The *channel* is structural:
   withheld body looks the same to navigator code as a body that was never planted,
   with one exception: a later unnamed body keeps the name of its scene position, so
   it is ``SIM-BODY-2`` behind a withheld first body where it would be ``SIM-BODY-1``
-  without it. The name matches the one the render's truth records.
+  without it. The name matches the one the render's truth records. A ring feature
+  behaves the same way: an unnamed feature behind a withheld one is ``RING-FEATURE-2``
+  where it would be ``RING-FEATURE-1`` without it.
   The view's types are frozen, and its top-level values are deep copies.
   Three values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as its ``binning`` field (1 when the scene sets
@@ -1946,8 +1948,10 @@ The keys of an entry, all directly under the instrument's top-level key:
        vidicon, which has no electron domain.
    * - ``sky_pixel_scale_arcsec``
      - yes
-     - The plate scale, in arcseconds per native pixel, that turns a scene's
-       pixel area into the background sky's star count.
+     - The plate scale, in arcseconds per native pixel. It sets the frame's angular
+       scale, which is the plate scale times the binning, for the stars, the bodies,
+       and the rings, and it turns a scene's pixel area into the background sky's star
+       count. A scene's ``detector.sky_pixel_scale_arcsec`` replaces it.
    * - ``psf``
      - yes
      - ``truncation_px``, the kernel window, and optionally ``kernel``
@@ -2553,7 +2557,7 @@ machinery turns "must not be confidently wrong here" into a passing assertion.
 
 **The known-error check.** A small second family inverts the reading. In these scenes
 the measured behavior *is* a wrong offset, for a reason that is understood but
-not yet fixed. There are 25. In 13 of them an ellipsoid body shades with the
+not yet fixed. There are 26. In 13 of them an ellipsoid body shades with the
 default lunar-Lambert law, and the navigator's Lambert template pulls the answer
 toward the Sun (see :ref:`sim-photometric-laws`): ``disc_subpixel_offset``,
 ``low_phase_limb_misconverge``, ``banded_planet_transit``, ``disc_structured_loss``
@@ -2561,7 +2565,7 @@ and its adversarial twin, ``two_moons``, the full-frame discs
 ``coiss_calib_nac_disc``, ``coiss_wac_disc``, ``gossi_disc``, and
 ``vgiss_1_nac_disc``, and the damaged moons ``coiss_nac_lossy_moon``,
 ``gossi_ict_moon``, and ``nhlorri_moon_raw``. These land 0.11 to 0.84 px off. The
-other twelve:
+other thirteen:
 
 - ``orbit_error_ringlet`` plants a radial catalog error. The declared-sigma
   covariance channel demotes its tier, but the bias survives.
@@ -2582,10 +2586,17 @@ other twelve:
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``a_ring_low_opening``, the fit uses both edges of a narrow gap that the
   image resolves only near the ansa.
-- In ``roll_disc``, the moon's limb uncertainty is 5.26 px, above the 3 px that the
-  emission rule allows, so the simulated body model withholds its limb and its disc and
-  emits the blob alone. No technique fits the roll. The fused answer is the blob's, stated
-  with the roll left at 0, and it lands 7.07 to 7.11 px off as a low-confidence success.
+- In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
+  the production body model withholds its limb, terminator, and disc and emits the blob
+  alone. Its limb uncertainty of 8.16 px would also exceed the 3 px that the emission rule
+  allows. No technique fits the roll. The fused answer is the blob's, stated
+  with the roll left at 0, and it lands 7.09 to 7.10 px off as a low-confidence success
+  that is 1.49 times its reported sigma.
+- In ``roll_disc``, the limb fit reports a roll 0.47 to 0.50 degrees short of the planted
+  one, with a sigma of 1.8 degrees. The disc correlation and the blob fit do not report
+  an angle, so their shifts are stated with that short roll, and the fused answer lands
+  2.33 to 2.51 px off as a medium-confidence success, 2.46 to 2.65 times its reported
+  sigma.
 - In ``roll_limb_terminator``, the elongated moon's limb uncertainty is 5.0 px, so its limb
   is withheld, and the limb fit runs on the crescent of the large moon instead. Both
   moons are lit by the scene's one Sun, at 90 degrees illumination and 90 degrees phase.
@@ -2692,8 +2703,13 @@ technique:
 - ``roll_ring_edges``: an inclined ringlet whose two edges are ellipses, so the edge
   fit constrains both axes and the roll.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
-  ``BodyDiscCorrelateNav``. Its limb is too uncertain to emit, and the disc is emitted only
-  beside a limb, so ``BodyBlobNav`` is the only technique that runs.
+  ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
+  allows, so the production body model emits the limb and, beside it, the disc. The disc
+  correlation does not measure the roll, and the limb fit does.
+- ``roll_blob_only``: an elongated moon at 30 degrees phase whose shape class withholds
+  its limb, terminator, and disc, so ``BodyBlobNav`` is the only technique that runs and
+  none measures the roll. The navigator should report low confidence and an uncertainty
+  that covers the error of the unmeasured roll.
 - ``roll_sparse_stars``: five stars in one corner of the frame, which drive the
   two-star path of ``StarUniqueMatchNav`` and then ``StarRefineNav``.
 - ``roll_stars_blob``: seven stars near the boresight, which measure the roll, and a
@@ -2777,6 +2793,29 @@ each with ``noise_seed`` set, so only the detector noise changes between them. E
 population bound was measured over 25 draws and holds for every choice of 5 of them.
 The population of irregular shapes is asserted the same way, in
 ``test_sim_irregularity_population``.
+
+The raw offset sweeps (the fine and wide sweep of each technique) are measured on 24
+draws: the scene's own draw, ``random_seed`` at 101, 202, ..., 1515, and ``noise_seed`` at
+2101, 2202, ..., 2808. These are the draws of the truth checks in
+``tests/integration/sim_truth.py``, held in ``SWEEP_DRAWS`` of the sweep harness. The
+``noise_seed`` range does not overlap the ``random_seed`` values. Each draw is a
+distinct frame. ``python -m util.sim_reports.sim_sweep_runner --draws RECORD`` navigates
+every raw offset sweep on every draw and writes the error at each step. A measurement of
+all 24 draws navigates about 5,000 frames. It is run on demand and not by the test
+suite.
+
+``python -m util.sim_reports.sweep_accuracy RECORD`` reads that record and takes two
+statistics for each sweep and draw: the median and the largest error over the steps on
+which the technique gave an offset. A step without an offset is counted. The script
+prints the committed draw's error, the range of each statistic over the draws, and the
+limit each statistic would be held to. The margin outside the measured range is the
+larger of a floor and a fifth of the largest value, or for a band a fifth of the spread.
+The floor and the choice between an upper limit and a band are arguments the script
+requires. A sweep spec may hold an ``expected:`` block with the ``median`` and ``worst``
+bounds and the ``missing_offsets`` count. Each bound lists the committed-draw value, the
+smallest and largest values over the draws, the spread, the margin, ``high``, and for a
+band ``low``. The loader refuses an unknown or missing key and a limit that lies inside
+the measured range.
 
 A *model-mismatch* sweep uses this harness to characterize one render-vs-navigate
 disagreement. Each but ``atmosphere_haze_albedo`` starts from a
@@ -2901,9 +2940,10 @@ seed from the body's identity. The renderer builds them with
 
 The stage also writes each body's entry in the render truth. The entry starts as a
 copy of the scene entry. Under a planted roll the entry is the turned one, and the
-angles the roll turns (``illumination_angle``, and ``rotation_z`` or
-``pose_euler_deg``) are always present: one the scene leaves out
-carries its default turned by the roll. The stage then puts in the render-grid centers
+angles the roll turns (``rotation_z`` or ``pose_euler_deg``, and the light's
+``illumination_angle`` from the Sun) are always present: one left out of the scene
+carries its default turned by the roll. The light's ``phase_angle`` from the Sun is also
+always present, and the roll leaves it unchanged. The stage then puts in the render-grid centers
 and axes, fills in the name and range when the scene leaves them out, and, for a mesh
 body, adds the pose scatter it drew.
 
@@ -3842,9 +3882,13 @@ clear combination when the scene sets none, read through the camera's
 passband table. Each quantity is averaged over the passband weighted by the solar
 flux times the transmission, the optical depth in its logarithm, since the limb's
 height goes as the scale height times that logarithm, and the rest directly. Below
-430 nm and above 1078 nm the table holds its end values. The body's
-``km_per_pixel`` sets the scale; a body without one stands for Titan at its own
-size, its mean semi-axis being Titan's 2575 km radius. The haze is not modeled in
+430 nm and above 1078 nm the table holds its end values.
+The body's range times the frame's angular scale sets the scale in km per pixel. A body
+that leaves out its range and whose name the body-shape table lists with radii, such as
+``TITAN`` or ``RHEA``, takes the range at which the mean of the table's radii spans the mean
+of its semi-axes in pixels. A body without a table entry takes the default range, at which
+one pixel spans about 10 km. The haze
+is not modeled in
 methane-band or methane-window filters, where methane absorbs the light or lets the
 surface show through, so validation refuses a Titan haze in such a filter, in a
 filter that puts more than a tenth of its light in the cores of the methane bands
@@ -4304,7 +4348,8 @@ Planted orbit error and the navigable subset
 --------------------------------------------
 
 A feature's truth-side ``orbit_error`` (``delta_a_px``, ``delta_ae_px``,
-``delta_long_peri_deg``) displaces the *rendered* feature off the catalog
+``delta_long_peri_deg``, and the hidden modes and edge wave described under
+:ref:`sim-ring-system`) displaces the *rendered* feature off the catalog
 orbit the navigator predicts from -- planted radial model error, the ring
 analog of the body ephemeris-error axis. Real ring features are misplaced
 relative to their published orbit solutions in exactly this way. The
@@ -4437,6 +4482,83 @@ spokes crossing a navigable band) and ``moonlet_propeller`` (an Encke-style
 non-navigable gap plus a bright propeller moonlet at its center) both
 recover the planted offset from the catalog edges alone, with the clutter
 present and unmodeled.
+
+.. _sim-ring-structure:
+
+Structure around a single feature
+---------------------------------
+
+A feature's ``structure`` block varies that one feature around the ring. The block is
+truth. The renderer draws it, the boundary filter drops it along with the feature's other
+truth keys, and the navigator's ring models, simulated and production, see only the
+catalog orbit. Longitudes are in degrees from the ascending node, in the same ring-plane
+frame as the modes and moonlets.
+
+- **Arc.** ``lon_start_deg`` and ``lon_end_deg`` limit the feature to an arc. The arc
+  runs prograde from start to end, may pass 360, and is longer than 0 and shorter than
+  360 degrees. Outside the arc the feature's optical depth is zero, so it is missing from
+  the brightness and the transmission alike. ``lon_taper_deg`` (default 0) raises the
+  optical depth from zero to full over that many degrees at each end, along a raised
+  cosine, and the two tapers must fit inside the arc. Without a taper, an end is sampled
+  at pixel centers and smoothed only by the render grid's box downsample. With one, the
+  end fades over several pixels.
+- **Clumps.** Each entry in ``clumps`` is ``{lam_deg, fwhm_deg, tau_gain}``: a gain in
+  optical depth with a Gaussian profile in longitude. The feature's optical depth is
+  multiplied by one plus the sum of the clumps' profiles. A clump changes the
+  transmission as well as the brightness, and only near its own longitude. The gain is
+  at least -1, and a gain of -1 empties the center of the clump.
+- **Kinks.** Each entry in ``kinks`` is ``{lam_deg, fwhm_deg, amp_px | amp_km}``: a
+  radial bend of the feature's edges with a Gaussian profile in longitude. The amplitude
+  is in the unit of the orbit's semimajor axis. A band's two edges bend together, so its
+  width stays the same. The drawn orbit includes the kinks, and the navigator's orbit
+  leaves them out, as it leaves out the inclination modes.
+- **Populations.** ``clump_population`` and ``kink_population`` draw many clumps or kinks
+  from ranges, and add them after the listed entries. A clump population is
+  ``{count, fwhm_deg, tau_gain, lon_range_deg}``. A kink population is
+  ``{count, fwhm_deg, amp_px | amp_km, lon_range_deg}``, in the unit of the orbit's
+  semimajor axis. Each of ``fwhm_deg``, ``tau_gain``, and the amplitude is a pair, smaller
+  value first, and each drawn value is uniform between the two. A width is above 0 and a
+  gain is at least -1. ``lon_range_deg`` is optional and runs prograde like an arc, so it
+  may pass 360, and ``[0, 360]`` is the whole ring, which is the default. Each entry draws
+  its longitude, then its width, then its gain or amplitude. A feature draws its clumps
+  and its kinks from two random streams of its own, seeded by the scene's ``random_seed``
+  and the feature's position in the ``features`` list, so one scene always draws the same
+  entries and adding spokes does not move them. The scene resolves the populations once,
+  into listed entries, before the renderer, the kink radius check, and the frame's truth
+  record read them. The truth record lists every drawn entry. Drawn kinks that push the
+  drawn orbit to a radius of 0 or less are refused when the scene loads.
+- **Brightness and spokes.** ``azimuthal`` takes the ring system's ``modulation`` and
+  ``spokes`` blocks and applies them to this feature alone. They scale the feature's
+  scattered light only. Its optical depth stays the same, and so does the light of any
+  feature it overlaps. Each feature draws its spokes from a random stream of its own,
+  seeded by the scene's spoke seed and the feature's position in the ``features`` list.
+  Adding a feature at the end of the list keeps every other feature's spokes, and
+  inserting one earlier changes the spokes of each feature after it. Spoke radii are in
+  ring-plane pixels, as in the ring system's block.
+
+A ringlet, an envelope, and a ramp take every key. On an envelope, the arc and the
+clumps weight its Gaussian or tabulated profile. On a ramp, they weight both the optical
+depth and the slope, and the footprint integration across each pixel uses the weighted
+slope. A gap takes an arc, clumps, and kinks, and with an arc it cuts the features under
+it only along the arc. A gap refuses ``azimuthal``: it removes optical depth from the
+features under it, so the light inside it comes from them. An edge is a single boundary,
+and a wave is a train of waves launched from one. Both lack a radial band for an arc or
+a clump to select, so they refuse the arc, ``clumps``, and ``clump_population``, and take
+kinks, ``kink_population``, and ``azimuthal``.
+
+The renderer applies the arc and the clumps in one place, a factor in longitude used by
+every calculation of a feature's optical depth: the composed map, the footprint
+integration, and the rings' shadow on the planet. A feature without ``structure`` skips
+the factor and takes the same code path otherwise.
+
+A pixel cut by a ramp is an approximation. The footprint integration averages the ramp's
+optical depth across the pixel, but it reads the brightness of the features that overlap
+there once, at the pixel center, as their mix weighted by optical depth. Where the ramp
+overlaps a feature of a different brightness factor, the pixel's light is slightly off,
+and the error grows with the ramp's slope across the pixel. The simulator report gives
+the measured size under :ref:`sim-report-known-gaps`. Averaging the brightness mix across
+the footprint as well would remove the error.
+
 
 **Shadows between the rings and the planet.** The scene's ``sun`` block lights
 the rings, and when the ring system gives its ``planet``, the Sun also casts
@@ -4854,8 +4976,9 @@ ring, a couple of stars, and a planted offset the navigator must recover -- read
        semi_a_px: 75.0
        semi_b_px: 55.0
        semi_c_px: 47.5
-       illumination_angle: 25.0
-       phase_angle: 40.0
+   sun:
+     illumination_angle: 25.0
+     phase_angle: 40.0
    ring_system:
      geometry:
        center_v: 110.0
@@ -4976,9 +5099,9 @@ The roll turns:
   moves every other object, and the tiles drawn are those that hold the stars it
   carries onto the frame or margin.
 
-:mod:`spindoctor.sim.render.roll` does the turning for bodies. Three body angles run
+:mod:`spindoctor.sim.render.roll` does the turning for bodies. Three angles run
 against the roll, so the roll subtracts from them. ``rotation_z`` turns the grid an
-ellipsoid is sampled on, so the drawn outline turns by ``-rotation_z``.
+ellipsoid is sampled on, so the drawn outline turns by ``-rotation_z``. The Sun's
 ``illumination_angle`` is measured from the top of the image toward ``+u``, so the
 light direction ``(-cos, sin)`` turns by ``-illumination_angle``. A mesh body's pose is
 ``Rz @ Ry @ Rx`` in camera axes ordered ``(u, v, depth)``, so its line-of-sight angle,
@@ -5037,6 +5160,7 @@ block is in :ref:`sim-instrument-config`.
 ``sky_counts`` (truth) sets the background-sky star field: ``a`` and ``b`` set the
 cumulative count law ``log10 N(<m) = a + b*m`` per square degree (by default the law
 at galactic latitude 30 degrees, see :ref:`the count law <sim-sky-count-law>`),
+``galactic_latitude_deg`` sets the pair from the law at that latitude instead,
 ``density_factor`` scales the count (1 leaves it unscaled), and ``diffuse_e_per_px`` adds an
 optional flat diffuse-sky floor in the detector's native point-source unit (electrons
 per pixel on a CCD, DN per pixel on the Voyager vidicon). The sky stars are
@@ -5186,7 +5310,7 @@ mechanics and the measured navigation behavior.
 ``center_v`` / ``center_u`` (the projected ring center), ``opening_deg_obs``
 (the observer's ring opening angle B, in (-90, 90], positive north; required,
 and an exactly edge-on 0 draws a line of the rings' thickness), ``node_deg`` (the image position angle of the line of nodes at the
-ring center, counterclockwise from +u toward -v), and ``projection``. The system
+ring center, counterclockwise from +u toward -v). The system
 is rendered in ring-plane coordinates and projected through B and the node, so an
 inclined view produces the foreshortened ellipse geometry, radial resolution
 gradient, and near/far-arm asymmetry real ring images have. Ring-plane longitude
@@ -5196,16 +5320,17 @@ sides project through the same view
 (:class:`~spindoctor.sim.shared.ring_projection.RingProjection`), so predicted
 edges land in projected positions by construction.
 
-``projection`` picks one of two projections. ``orthographic``, the default, draws
-every line of sight parallel, as from a camera infinitely far away: one center, one
-opening angle, and one scale for the whole frame, with ``|B| = 90`` drawing
-sky-plane circles. ``perspective`` draws what a pinhole camera at ``range_km`` sees,
-with its optical axis through the frame center and a focal length of
-``range_km / km_per_pixel`` pixels, so a perspective system sets both keys. B is the
+A ring system with ``range_km`` is drawn in perspective: a pinhole camera at that range, with
+its optical axis through the frame center and a focal length of ``1 / rad_per_px`` pixels,
+where ``rad_per_px`` is the frame's angular pixel scale, equal to ``km_per_pixel / range_km``
+for the system's km per pixel. A ring system without ``range_km`` is drawn orthographically:
+every line of sight is parallel, as from a camera infinitely far away, with one center, one
+opening angle, and one scale for the whole frame, and ``|B| = 90`` draws sky-plane circles.
+B is the
 opening angle at the ring center, and the line of sight to the ring center passes
 through ``center_v`` and ``center_u``. Each pixel maps to the ring plane where its
-line of sight crosses the plane. Concentric circles then project as ellipses that
-are not concentric, the near side of the ring larger than the far side, and the
+line of sight crosses the plane. In a perspective view, concentric circles project as
+ellipses that are not concentric, the near side of the ring larger than the far side, and the
 radial scale changes across the frame; a pixel whose line of sight passes above the
 plane's horizon shows only the background, and the predicted edges stay below it.
 A moonlet behind the camera is not drawn. A camera roll turns the line of sight to
@@ -5216,16 +5341,16 @@ orbits are free of inclination modes, which the navigator leaves out, and of a
 planted orbit error. The camera's
 lens distortion is drawn by the optics stage, apart from the projection.
 
-The perspective projection is written in the simulator and tested against the ring
+The perspective view is written in the simulator and tested against the ring
 geometry that oops computes for a real frame; the measured agreement is in the
-instrument chapters.
+instrument chapters. The simulated frame's oops geometry uses the same camera, so the two
+agree to rounding.
 
 **The Sun.** The scene-level ``sun`` block lights the rings: its
-``illumination_angle`` and ``phase_angle`` give the Sun's direction the way a
-body's keys of the same names give that body's lighting (both default to 0, the
-Sun behind the observer). The Sun's elevation above the ring plane, which side
-of the plane it lights, and its ring longitude all follow from that direction
-and the ring pole. A Sun exactly in the ring plane leaves the rings dark.
+``illumination_angle`` and ``phase_angle`` give the Sun's direction (both default
+to 0, the Sun behind the observer), and the same Sun lights every body. The Sun's
+elevation above the ring plane, which side of the plane it lights, and its ring
+longitude all follow from that direction and the ring pole. A Sun exactly in the ring plane leaves the rings dark.
 
 **Photometry and compositing.** Brightness derives from the composed tau and
 the viewing/lighting geometry via the single-scattering closed forms with a
@@ -5235,8 +5360,8 @@ the ring plane) produces the
 real inversion, moderate-tau features bright from the dark side and high-tau
 features nearly black. The system composites over the body stack as a
 per-pixel transmission screen (``img = I_ring + exp(-tau/mu) * img_behind``)
-ordered by observer distance: with the block-level ``range_km`` and
-``km_per_pixel`` set, the near arm crosses in front of a body at the ring
+ordered by observer distance: with the block-level ``range_km``
+set, the near arm crosses in front of a body at the ring
 center's range and the far arm passes behind it, showing through a limb pixel
 in the fraction the limb leaves open, gaps reveal the background
 instead of erasing it, and stars behind the ring attenuate by
@@ -5402,15 +5527,17 @@ holds and the prediction leaves out.
 
 **Lengths in km.** Each ring-plane length that a catalog supplies has a km twin of its
 ``_px`` key: ``a_km``, ``ae_km``, a radial or inclination mode's ``amp_km``,
-``width_km``, ``orbit_error``'s ``delta_a_km`` and ``delta_ae_km``, and
-``declared_orbit_sigma``'s ``sigma_a_km`` and ``sigma_ae_km``. A block sets at most
-one key of each pair. The ring system's ``km_per_pixel`` turns km into ring-plane
-pixels, so a system that gives a length in km sets ``km_per_pixel``, and
-``range_km`` with it. An orbit's radial lengths take the unit of its semimajor
+``width_km``, ``orbit_error``'s ``delta_a_km``, ``delta_ae_km``, and extra-mode
+``amp_km``, ``shape_error``'s ``delta_width_km``, ``delta_fwhm_km``, and
+``delta_offset_km``, and ``declared_orbit_sigma``'s ``sigma_a_km`` and ``sigma_ae_km``.
+A block sets at most
+one key of each pair. The ring system's km per pixel, its ``range_km`` times
+the frame's angular scale, turns km into ring-plane pixels, so a system that gives a length
+in km sets ``range_km``. An orbit's radial lengths take the unit of its semimajor
 axis, and its ``orbit_error`` takes the same unit. An edge wave's ``amp_px`` and
-``wavelength_px`` stay in ring-plane pixels on either kind of orbit. Either
-projection takes either unit; in perspective a ring-plane pixel is
-``km_per_pixel`` km, the size of one pixel at the ring center's range.
+``wavelength_px`` stay in ring-plane pixels on either kind of orbit. A ring-plane
+pixel is the range times the frame's angular scale in km, the size of one pixel at the ring
+center's range.
 
 **Outer orbits.** A ringlet or a gap can give its outer edge an orbit of its own,
 ``outer_orbit``, in place of a width, as the catalog does for a feature whose two
@@ -5441,17 +5568,54 @@ scene's ``ring_epoch``. The catalog gives orbits only, so the caller chooses the
 optical depths and the sheets a gap is cut from. The ``dense_rings`` scene
 ``huygens_gap_catalog`` is written this way.
 
-**Planted orbit error.** A feature's truth-side ``orbit_error`` map
-(``delta_a_px``, ``delta_ae_px``, ``delta_long_peri_deg``) displaces the
-*rendered* feature while the navigator predicts from the catalog orbit, so
-features are misplaced relative to the model exactly as real ring features
-are relative to their published orbit solutions -- the ring analog of the
-body ephemeris-error axis. The idealized ``declared_orbit_sigma``
-(``sigma_a_px``, ``sigma_ae_px``, ``sigma_long_peri_deg``) is the
-uncertainty the navigator is entitled to know; the drawn error values never
-cross the boundary. Per-feature ``albedo`` and ``phase_g`` (the
-Henyey-Greenstein asymmetry; negative backscatters, positive
-forward-scatters) are photometric truth.
+**Planted orbit error and shape error.** A feature's truth-side ``orbit_error`` and
+``shape_error`` blocks draw the feature differently from the catalog the navigator
+predicts from, so a feature is misplaced and misshapen relative to the model as real ring
+features are relative to their published solutions: the ring analog of the body
+ephemeris-error axis. The renderer applies both, and the information boundary drops both
+with every other truth key, so the navigator's view of the scene and its predicted feature
+hold only the catalog.
+
+``orbit_error`` displaces and reshapes the orbit. ``delta_a_px``, ``delta_ae_px``, and
+``delta_long_peri_deg`` shift the mode-1 ellipse. ``extra_modes`` lists radial modes with
+the keys of a catalog mode (``m``, ``amp_px`` or ``amp_km``, ``peri_deg``,
+``pattern_speed_deg_per_day``); the renderer draws them after the catalog's modes, so a
+hidden ``m = 7`` mode rides on whatever the catalog holds. ``edge_wave`` takes the keys of
+the catalog edge wave and replaces it in the drawn orbit; a feature whose catalog lacks an
+edge wave draws this one. A band's outer edge, whether it is the orbit widened by
+the width or its own ``outer_orbit``, takes the same shift, extra modes, and wave. A
+planted mode's amplitude is the innermost edge's, and the outer edge of a band built from
+a width takes that amplitude with its edge wave's wavelength measured along the longer
+outer circumference, so the wave has more cycles around that edge. The
+drawn semimajor axis stays positive, the drawn eccentric amplitude stays below it, and
+the drawn orbit, at the scene's time, stays at a positive radius under every kink, extra
+mode, and wave. A scene that breaks one of these is refused at validation.
+
+``shape_error`` changes the radial shape that the layout draws:
+
+- ``delta_tau`` is added to the optical depth of a feature of any kind, and the drawn
+  optical depth stays at least zero.
+- ``delta_width_px`` or ``delta_width_km`` is added to the width of a ringlet, a gap, or
+  a ramp, and the drawn width stays above zero. A band that gives its outer edge as an
+  ``outer_orbit`` takes it as a shift of the drawn outer orbit's semimajor axis, in the
+  orbit's unit, and the navigator predicts from the catalog outer orbit. A scene that sets
+  it on an edge or a wave, which have no width key, is refused.
+- ``delta_fwhm_px`` or ``delta_fwhm_km`` is added to the full width at half maximum of a
+  Gaussian envelope, which stays above zero.
+- ``profile_errors`` lists one entry per sample of a tabulated envelope, each with
+  ``delta_offset_px`` or ``delta_offset_km`` and ``delta_level``. The drawn offsets still
+  increase, and the drawn levels stay at least zero with one above zero.
+
+Every error takes the unit in which the feature gives the length it changes: an orbit in
+km takes ``delta_a_km``, ``delta_ae_km``, and extra modes with ``amp_km``; a width in km
+takes ``delta_width_km``; a profile in km takes ``delta_offset_km``. An error in the other
+unit is refused. The catalog width and profile stay what the navigator reads.
+
+The idealized ``declared_orbit_sigma`` (``sigma_a_px``, ``sigma_ae_px``,
+``sigma_long_peri_deg``) is the uncertainty the navigator is entitled to know; the drawn
+error values never cross the boundary. Per-feature ``albedo`` and ``phase_g`` (the
+Henyey-Greenstein asymmetry; negative backscatters, positive forward-scatters) are
+photometric truth.
 
 **Vertical thickness (truth).** ``ring_system.thickness_km`` is the thickness of every
 feature that sets none of its own ``thickness_km``. A scene that leaves both out has a
@@ -5474,6 +5638,23 @@ carrying a stylized ``propeller`` tau disturbance
 (``{length_deg, width_px, contrast}``): blob/star confounders sitting
 exactly on the navigable features.
 
+**Structure around a feature (truth).** A feature's ``structure`` block varies it
+around the ring:
+
+- ``lon_start_deg``, ``lon_end_deg``, and ``lon_taper_deg`` limit it to an arc whose ends
+  fade over the taper.
+- ``clumps`` adds patches of higher or lower optical depth, each
+  ``{lam_deg, fwhm_deg, tau_gain}``.
+- ``kinks`` bends its edges in or out, each ``{lam_deg, fwhm_deg, amp_px | amp_km}``.
+- ``clump_population`` and ``kink_population`` draw many of each from ranges of
+  width, gain or amplitude, and longitude, seeded by the scene's ``random_seed``.
+- ``azimuthal`` gives it its own brightness variation and spokes, with the
+  ``modulation`` and ``spokes`` keys above.
+
+A ringlet, an envelope, or a ramp takes every key, a gap takes all but ``azimuthal``, and
+an edge or a wave takes only the kink keys and ``azimuthal``. :ref:`sim-ring-structure`
+describes how the renderer draws them.
+
 **The planet (idealized).** ``planet`` gives the name of the body the rings
 circle. The planet casts its shadow on the rings and the rings cast theirs on
 the planet, both from the scene's ``sun`` (:ref:`sim-ring-renderer`). The
@@ -5487,13 +5668,9 @@ one of these rules:
 - its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``,
   and ``rotation_z`` is 180 minus ``node_deg``, modulo 360;
 - its equator is a circle, so ``semi_c_px`` equals ``semi_b_px`` and
-  ``semi_a_px`` is the polar semi-axis;
-- its ``illumination_angle`` and ``phase_angle`` equal those of the scene's
-  ``sun``.
+  ``semi_a_px`` is the polar semi-axis.
 
-These rules tie the ring planet to the scene's Sun. Any other body that sets neither
-``illumination_angle`` nor ``phase_angle`` is also lit by the Sun, and a body that sets
-either one is lit at the angles it sets, with an angle it does not set at 0.
+One Sun lights the planet and the rings, so the planet takes its light from the scene Sun.
 
 .. _sim-star-params:
 
@@ -5562,15 +5739,23 @@ stars carry no catalog, so to the navigator they are pure confounders.
 
 **The count law.** Star counts depend on galactic latitude: near the plane of the
 Milky Way there are more stars, and the count also rises faster toward faint
-magnitudes. The law of :func:`~spindoctor.sim.scene.truth.sky_counts_law` gives
+magnitudes. The law of :func:`~spindoctor.sim.scene.truth_sky.sky_counts_law` gives
 ``a`` and ``b`` at any latitude. Each grows linearly with ``log10(1 / sin |lat|)``,
 which stops growing within 9.5 degrees of the plane. Its constants,
-:data:`~spindoctor.sim.scene.truth.SKY_COUNTS_LATITUDE_LAW`, are fitted to UCAC4 counts
+:data:`~spindoctor.sim.scene.truth_sky.SKY_COUNTS_LATITUDE_LAW`, are fitted to UCAC4 counts
 of Johnson V from 10 to 16, the range where UCAC4 is complete, on 1500 random
 one-degree patches of sky (``util/sim_realism/sim_realism_sky_counts.py``). A scene
 that leaves ``a`` and ``b`` out gets the law at galactic latitude 30 degrees, the
 median latitude of the sky. A scene that stands for a field at another latitude sets
-both keys from the table:
+``galactic_latitude_deg``, from 0 to 90 degrees, and
+:meth:`~spindoctor.sim.scene.truth_sky.SkyCounts.count_law` gives ``a`` and ``b`` from
+:func:`~spindoctor.sim.scene.truth_sky.sky_counts_law` at that latitude. The render draws the
+same stars from the latitude as from the law's own ``a`` and ``b``. A scene that sets the
+latitude together with ``a`` or ``b`` is refused, because two sources would give the law
+and one would be ignored. A scene that wants other constants, such as a raised ``a`` for
+a dense confounder field, sets ``a`` and ``b`` and leaves the latitude out. A refit of
+the law moves every scene that sets the latitude. The table lists the law at seven
+latitudes for reference:
 
 .. list-table:: The count law by galactic latitude
    :header-rows: 1
@@ -6051,6 +6236,20 @@ change alters rendered output:
   answer. If a regression is regenerated into the baselines, the truth check
   still fails.
 
+  The simulated recovery error of each camera is measured over its validation scenes.
+  ``python -m util.sim_reports.validation_accuracy record RECORD`` navigates every
+  validation scene on the 24 draws of ``SWEEP_DRAWS`` and writes the fused error, the
+  error in reported sigmas, the status, and the confidence tier of each scene and draw.
+  A full measurement navigates about 2,500 frames. It is run on demand and takes
+  hours. ``python -m util.sim_reports.validation_accuracy table RECORD`` reads the record
+  and prints one table per camera. A row holds one kind of content: star field, resolved
+  disc, ring, or other. It gives the scene count, the median and worst fused error, and the
+  median error in sigmas. Each statistic is printed beside the number of scenes behind
+  it, because most cameras have only a few scenes. A scene that is expected to fail or
+  that carries a known fused error is listed apart. The tables never compare cameras.
+  The figure is a simulated recovery error. It is stated as accuracy for a class only
+  after the transfer check shows that simulated error predicts real error for that class.
+
   A full-frame scene takes far longer to navigate than a small catalog scene,
   so each class of full-frame scenes has a test module of its own,
   ``test_sim_<class>.py``. These classes are listed in ``OWN_MODULE_CLASSES``
@@ -6123,9 +6322,10 @@ The two documentation galleries (``docs/dev_guide/_sim_images/`` and
 ``python -m util.sim_reports.sim_doc_images``) are re-rendered under the same
 rule. ``util/sim_reports/tests/test_sim_doc_images.py`` regenerates every
 gallery image into a temporary directory and fails, listing the stale files and
-the regeneration command, whenever a committed PNG no longer matches a fresh
-render. Run it on demand with ``pytest util/sim_reports/tests -m ""``; CI does
-not run it. When the render-diff check fails in CI, the job uploads the fresh
+the regeneration command, whenever a committed PNG differs from a fresh
+render by more than platform rounding (one gray level on at most 2% of the
+pixels). CI runs it with the simulator tests; to run it locally, use
+``pytest util/sim_reports/tests -m ""``. When the render-diff check fails in CI, the job uploads the fresh
 render of each stale scene's ``current/`` PNG as a ``sim-renders`` artifact.
 
 .. _sim-gui:
@@ -6191,37 +6391,46 @@ object's panel through another.
        (``scene_key`` in ``spindoctor.sim.scene.declare``). A long row puts its
        control below its label, so a panel fits a narrow tab.
    * - ``scene_panel.py``
-     - The ``ScenePanel`` protocol and the controls generated from the typed scene's
-       field table. Each scalar field gets a row: a check box that says whether the
-       scene sets the key, and the control described by ``field_control.py``. A key
-       that is written true or left out, which a panel marks as a flag, has the check
-       box alone. A field that holds a typed block gets a nested group whose block the
-       scene carries only while one of its keys is set, or while an empty block loaded from a
-       scene is unedited, since an empty block can override a camera default. A field that
-       holds a list of
-       typed blocks gets an entry list: a group of rows per entry, a button that adds
-       an entry with every key unset, and a button on each entry that removes it. The
-       scene carries the list while it has an entry, and an empty list loaded from a
-       scene stays in the saved scene until the list is edited; removing the last entry
-       leaves the key out. A field that no generated control edits, such as a list of
-       numbers of any length, is listed as an exception for its panel to handle. A panel may give
-       some keys a list of choices read from the scene's camera, and may list keys that
-       the scene does not use, given its camera or its other keys, each with a reason:
-       such a row is grayed out, with the reason in its tooltip, but keeps its check
-       box while the scene sets the key. A panel shows each refusal line about its
-       block, and a panel that asks for it also shows a line about another key whose
-       reason refers to its block, such as a body's range required by ``spk_error``.
-       A required typed block, such as a ring feature's ``orbit``, also gets a nested
-       group. A required key's check box stays checked while the scene uses the key, and
-       a required key that the scene does not use can be cleared. ``limit_row`` narrows
-       a number row's range to a bound set by another key, keeping the value shown.
-       ``BlockPanel`` edits one top-level block, and ``TopLevelPanel`` edits a few
-       scalar keys at the top level of the scene. While validation refuses the scene,
+     - The ``ScenePanel`` protocol, ``BlockPanel``, which edits one top-level block, and
+       ``TopLevelPanel``, which edits a few scalar keys at the top level of the scene. A
+       panel may give some keys a list of choices read from the scene's camera, and may
+       list keys that the scene does not use, given its camera or its other keys, each
+       with a reason: such a row is grayed out, with the reason in its tooltip, but
+       keeps its check box while the scene sets the key. A panel may also list the
+       choices of a menu that the scene cannot use, such as the binnings of a detector
+       model that reads out only unbinned frames, which the menu grays with the reason in the item's
+       tooltip. A panel shows each refusal line about its block, and a panel that asks for
+       it also shows a line about another key whose reason refers to its block, such as a
+       body's range required by ``spk_error``. ``limit_row`` narrows a number row's range
+       to a bound set by another key, keeping the value shown.
+   * - ``block_controls.py``
+     - The controls generated from the typed scene's field table. ``BlockControls``
+       gives each scalar field a row, a field that holds a typed block a nested group
+       whose block the scene carries only while one of its keys is set, or while an empty
+       block loaded from a scene is unedited, since an empty block can override a camera
+       default, and a field that holds a list of typed blocks an ``EntryList``: a group of
+       rows per entry, a button that adds an entry with every key unset, and a button on
+       each entry that removes it. The scene carries the list while it has an entry, and
+       an empty list loaded from a scene stays in the saved scene until the list is
+       edited; removing the last entry leaves the key out. A field that no generated
+       control edits, such as a list of numbers of any length, is listed as an exception
+       for its panel to handle. A required typed block, such as a ring feature's
+       ``orbit``, also gets a nested group.
+   * - ``field_row.py``
+     - ``FieldRow``, one scalar key: a check box that says whether the scene sets the
+       key, and the control described by ``field_control.py``. A key that is written true
+       or left out, which a panel marks as a flag, has the check box alone. A required
+       key's check box stays checked while the scene uses the key, and a required key
+       that the scene does not use can be cleared. While validation refuses the scene,
        the renderer cannot work out any value, so a panel calls ``show_refused`` on its
        rows: an unset row shows its declared default, or a blank without one. Checking
        a blank row then checks the box and enables the blank control, and the row
        leaves the key out of the scene until the operator types a value, or a value
-       into every item of a list.
+       into every item of a list. A row that holds a refused value has a red label and
+       the validator's message in its tooltip, and stays enabled with its value kept.
+       The module also holds ``refusal_reasons``, which finds the rows a refusal is about:
+       a row is marked when its key path is the path at fault or a path the rule reads,
+       and every panel marks its rows through it.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for
@@ -6318,7 +6527,7 @@ object's panel through another.
        ``ring_system.features``, and the ring system's panel, ``RingSystemPanel``, a
        page of the first feature's tab that edits every other key of ``ring_system``.
        The feature's rows are generated from ``RingFeature`` and split over the
-       sub-panels listed in ``RING_FEATURE_SUB_PANELS``: Feature, Orbit, and Errors.
+       sub-panels listed in ``RING_FEATURE_SUB_PANELS``: Feature, Orbit, Errors, and Structure.
        The Feature page holds the radial shape keys of every kind, each generated from
        the first kind's member that takes it, and ``ring_feature_unavailable`` grays out
        a key that the feature's kind does not take, with the kinds that take it. A set
@@ -6386,10 +6595,10 @@ value the renderer draws with:
   renderer derives, and otherwise shows the default declared by the scene types.
 * **Values the editor cannot know.** A row is blank while its key is unset when the
   panel cannot say the renderer's value and the scene types declare no default, or
-  when the panel marks the key ``UNKNOWN`` (``scene_panel.py``), as the optics panel
+  when the panel marks the key ``UNKNOWN`` (``field_row.py``), as the optics panel
   does for the PSF keys while the render does not apply a PSF. The row's tooltip says that the
   renderer works the value out; for an ``expected`` key, it says that the test of the
-  navigated frame does. Examples are a body's ``km_per_pixel``, a haze's ``g2`` and
+  navigated frame does. Examples are a haze's ``g2`` and
   ``detached_px``, and the ``spk_error`` reference range. A row is blank as well when the
   renderer's number lies outside the control's range, so checking the row cannot write
   it; the tooltip gives the renderer's number. Examples are the 0 that turns off the
@@ -6406,14 +6615,24 @@ value the renderer draws with:
   the name given by :func:`~spindoctor.sim.scene.fields.default_body_name`
   (``SIM-BODY-1`` for the first body), an unset center the frame center, an unset
   ``semi_c_px`` the smaller of ``semi_a_px`` and ``semi_b_px``, and an unset range the
-  range given by :func:`~spindoctor.sim.scene.fields.default_body_range_km` (1 km for
-  the first body). Each follows the keys it derives from at the next redraw. The
-  renderer refuses to draw two overlapping bodies unless both set a range, so checking
-  the range's box writes the range shown, and the author can make the default explicit
-  without changing it. The editor counts an unset range at its default when it picks a
-  range for an added body and when it warns that two bodies share a range. An added
-  body sets its name, a range apart from the other objects, and the two required
-  semi-axes, and leaves every other key out.
+  range given by :func:`~spindoctor.sim.scene.idealized.body_range_km`. Each follows the
+  keys it derives from at the next redraw. Checking the range's box writes the range
+  shown, so the author can make it explicit without changing it. The editor counts an
+  unset range at that resolved range when it picks a range for an added body and when
+  it warns that two bodies share a range. An added body sets its name, a range apart
+  from the other objects, and the two required semi-axes, and leaves every other key
+  out.
+* **The frame's scale and the sizes that ranges give.** The Frame panel has a field of
+  view row below the frame size, in degrees across the width. It shows the camera's
+  value while the scene leaves ``detector.sky_pixel_scale_arcsec`` out. A typed value is
+  written as that plate scale, the field of view in arcsec over the width in native
+  pixels, and clearing the row removes the key. The Detector panel leaves the plate
+  scale to that row, and carries the scene's value through a save. A label below the row
+  gives the full field of view across both axes. Beside each body's range and the ring
+  system's range, a label gives the km per pixel at that range, with a named body's
+  diameter in pixels from its body-shape table radii and the radius of the ring
+  system's outermost feature in pixels and in km. These labels show derived values and
+  leave the scene as it is.
 * **The navigation override.** The renderer ignores a body's ``nav_override``, and for
   an override key left out of the scene, the navigator uses the body's own value. Each
   unset override row on the Navigator page shows that value, and the scene carries the
@@ -6731,7 +6950,13 @@ instrument, on seven figures of merit:
    patch list is empty, as when the real frame has none.  In each
    entry, ``real_level`` and ``sim_level`` are the median means of the patches
    each frame kept.  If a frame didn't keep any, its level is the median mean of
-   all its sky patches.
+   all its sky patches.  A table frame's levels are null, and its
+   ``level_excluded_reason`` states why: the level of a table frame comes only from
+   patches that pass the uniformity test, and on such a frame those patches lie where
+   the sky spans a code boundary.  They are content-bright fields that carry scattered
+   light, which the simulated twins do not draw.  The frame's patches add to the sky
+   noise pools, and their levels stay out of the pooled sky level above the floor.
+   Every other frame's ``level_excluded_reason`` is null.
 
    The support label of figure 1 counts, on each side, every frame that adds any
    of its statistics.  The noise-at-signal statistic uses the uniform patches brighter
@@ -6741,9 +6966,17 @@ instrument, on seven figures of merit:
    number of frames that added sky samples on the real side and on the simulated
    side.  These counts set the support labels of the sky statistics.
 2. **Star PSF** -- star-cutout radial profiles and encircled-energy radii
-   (EE50/EE80) on cohorts that contain star frames.  Where a cohort has no
-   star frames, the limb profile of figure 3 is the only PSF evidence and
-   the summary says so.
+   (EE50/EE80) on cohorts that contain star frames.  Each star's center is
+   re-measured on both sides before its profile is taken: it is the
+   positive-weighted centroid of the unsmoothed cutout, after the sky median is
+   subtracted, in a 7 x 7 pixel box about the star's predicted place plus the
+   frame's offset.  The same function serves the real frame and its twin, so an
+   error in the real frame's offset does not widen only the real profile.  A star
+   whose centroid lies more than 2 px from that starting place is left out, as the
+   fit of a star's center in the star photometry tools may move it no farther.  The
+   peak test, the contaminant guard, the saturation test, and the flat-top test run
+   at the re-centered position.  For a cohort lacking star frames, the limb
+   profile of figure 3 is the only PSF evidence.  The summary states this.
 3. **Limb profiles** -- intensity profiles sampled along the outward normals
    of the navigator's predicted limb polylines (shifted onto the actual limb
    by each frame's operator-verified offset), reduced to 10-90% rise widths
@@ -7267,7 +7500,7 @@ the read noise shows in the dynamic-range and star statistics instead.
 
 The unit tests of the helpers, the statistics modules, and the study are in
 ``util/sim_realism/tests/``.  Run them from the root of the checkout with
-``python -m pytest util/sim_realism/tests``.  CI does not run them.
+``python -m pytest util/sim_realism/tests``.  CI runs them with the rest of the unit tests.
 
 .. _sim-realism-limb-peak:
 
@@ -7875,6 +8108,94 @@ The JSON summary's ``law_study`` block holds every disc's fits and twins, the mo
 out with their reasons, and the statistics by phase bin, body, and limb bin.  The
 simulator report shows the figures.
 
+.. _sim-realism-filter-survey:
+
+The filter survey
+-----------------
+
+A scene may set a camera filter. A real body looks different through each filter.
+The survey measures two things in every filter of the simulator's catalog: how the
+fitted Minnaert exponent of a moon's disc changes, and how strongly the latitude bands
+of Saturn and Jupiter show. It measures them on calibrated frames. The simulator is not
+altered by it. The arithmetic is in ``util/sim_realism/filter_photometry.py``. The frames,
+the pointing, and the record are in ``util/sim_realism/sim_realism_filter_survey.py``.
+The survey is run apart from the realism match. The library's cohort holds too few frames
+of most filters to split the exponents by filter. It does not hold a frame of either giant planet.
+
+**Which frames.**  The ``select`` step reads the summary tables and the PDS3 index of each
+volume of the holdings and writes ``filter_photometry_frames.json``. It keeps at most 6
+moon frames for each camera and filter. It keeps at most 6 planet frames for each camera,
+filter, and planet. The moon frames are spread over the moons in turn and over phase. A moon
+with one slot takes the frame that adds the most phase coverage. The planet frames sit at
+the times nearest to evenly spaced times from the first frame of the group to the last.
+A long stretch with few frames counts as much as a dense one. The cohort's calibrated
+frames are added to the moon frames. A frame of the cohort replaces the same frame chosen
+from the holdings. A cohort frame that is a planet frame is not a second job. Its verified
+pointing goes onto the planet entry. The thresholds for a Cassini frame are in
+:ref:`the Cassini ISS chapter <coiss-filter-survey-frames>`.
+
+**Pointing.**  A frame outside the library lacks verified pointing. The kernels' pointing
+is off by tens of pixels. The survey correlates the gradient magnitude of the frame with
+that of the predicted silhouette's lit limb, over shifts of up to 150 px. It measures the
+frame at the shift of the peak. The model covers the sky for 150 px around the frame, so
+that a limb just outside the frame is shifted into it. A moon whose predicted box reaches
+the frame within that distance counts as in view. The silhouette is that of the moon
+the selection chose, or of the planet. A cohort frame's silhouette is that of its largest
+moon inside the frame. A frame whose peak correlation is under
+0.5 is not measured. The cohort's frames have verified offsets. The record gives how
+far the correlation lands from each. A frame whose pointing is found but whose discs fail
+the selection keeps its offset and peak in the record. It does not enter the exponent fit.
+
+**Limb darkening.**  A moon frame goes through the law study's own disc selection and Minnaert fit
+(``collect_real_discs``). The clearance from the limb and the terminator, the hidden-pixel rules,
+and the clipping test are the law study's. The fitted exponents are then modeled as a body's level,
+plus one slope in phase shared by every body, plus an offset for each filter from the reference
+filter ``CL1+CL2``. A body without a disc in the reference filter cannot be told from the offsets
+of the filters it is seen through. It is left out of the model and listed in the record. The
+narrow-angle and wide-angle cameras are fitted apart.
+
+**Band contrast.**  The simulator draws bands as ``1 + A cos(w * lat + phi)`` times the body's
+shading, with ``lat`` the squashed latitude. The survey fits that form to the planet's lit pixels.
+The shading is a quadratic polynomial in the cosines of incidence and emission. This approximates the
+separation of limb darkening from the bands. At a low wavenumber, limb darkening that the quadratic
+does not follow can enter the band amplitude (see :ref:`the band-fit limit in the simulator report <sim-realism-filter-band-limit>`). The fit
+solves the shading and the band factor together. It is repeated
+for each integer wavenumber ``w`` from 1 to 24. The wavenumbers 1 and 2 are a north-south trend and
+a pole-to-equator trend. A trial is skipped when its solver did not converge or when its band
+factor is not positive at every counted pixel. The renderer clamps a negative factor to zero, so
+such a fit does not describe a texture that the simulator draws. A frame whose trials are all
+invalid gets a failure status. The record keeps the wavenumber with the smallest residual and the
+amplitude at that wavenumber. It also keeps the amplitude with ``w`` held at 8, the value used when
+a scene leaves the wavenumber out. That amplitude is absent when the trial at 8 was skipped. The
+pixels counted are clear of the limb by 6 px, have both cosines at least 0.25, and lie outside the
+pixels covered or shadowed by the main rings of Saturn. A frame whose counted pixels span under 40
+degrees of latitude is left out.
+
+**Errors and thresholds.**  The unit of independence is the frame. The discs of one frame
+share a filter, an exposure, and a pointing. A filter-offset error is the standard deviation
+of the estimates from 1000 attempted resamples of the frames, drawn with replacement. A
+resample does not give an estimate for a filter when it leaves out the filter's frames or leaves the
+model undetermined. The error is absent when fewer than 90 percent of the resamples gave an
+estimate or fewer than 2 did. A filter that meets the frame and body thresholds can
+therefore have an offset without an error. A filter needs at least 3 independent frames to
+be given an error. Two frames leave one degree of freedom for the frame-to-frame scatter.
+An exponent offset also needs at least 2 bodies, so that it is not one body's. A filter
+below a threshold has its frames counted in the record and no value.
+
+**Running.**  Both steps need the holdings variables of a real navigation run:
+
+.. code-block:: bash
+
+   /seti/newnav/capped-run.sh python -m util.sim_realism.sim_realism_filter_survey select
+   /seti/newnav/capped-run.sh python -m util.sim_realism.sim_realism_filter_survey measure
+
+The ``measure`` step runs 3 worker processes and rewrites
+``util/sim_realism/realism_results/filter_photometry.json``, which records the commit it
+ran on. A run with ``--limit`` measures part of the frames and needs a ``--results-dir``
+of its own. A run in which every frame fails leaves the record as it is. It writes the
+frames' diagnostics to ``filter_photometry_failures.json``. The arithmetic's unit tests
+build discs with a known exponent and a known band amplitude. They need no holdings.
+
 The FOM 7 firewall
 ------------------
 
@@ -7917,7 +8238,7 @@ cost.  A run rewrites the record (:ref:`sim-realism-record`), and a run that
 is not meant to replace it is not committed.
 The unit tests of the match's helpers (``util/sim_realism/tests/``) check that the
 matched scenes are valid for every instrument and that the sim side is
-deterministic.  CI does not run them.
+deterministic.  CI runs them with the rest of the unit tests.
 
 The per-instrument match quality, the figures, and the known-gaps list
 live in the simulator report's realism section

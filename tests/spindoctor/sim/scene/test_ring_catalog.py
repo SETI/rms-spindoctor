@@ -122,7 +122,6 @@ def test_every_imported_edge_follows_its_catalog_orbit(saturn: CatalogRings) -> 
             {
                 'geometry': {'opening_deg_obs': 90.0},
                 'features': [feature],
-                'km_per_pixel': 1.0,
                 'range_km': 1.0e6,
             }
         )
@@ -167,10 +166,11 @@ def _drawn_edge_km(feature: dict[str, Any], *, epoch: float, opening_deg: float)
             'opening_deg_obs': opening_deg,
         },
         'features': [feature],
-        'km_per_pixel': _KM_PER_PIXEL,
         'range_km': 1.0e6,
     }
     shape = (3, length) if lam == 0.0 else (length, 3)
+    # The range lets the catalog give lengths in km. The strip is drawn orthographically at
+    # the stated km per pixel, which the test fixes rather than takes from the range.
     maps = render_ring_mapping(
         shape,
         system,
@@ -179,6 +179,7 @@ def _drawn_edge_km(feature: dict[str, Any], *, epoch: float, opening_deg: float)
         node_deg=0.0,
         time=_TIME,
         epoch=epoch,
+        km_per_pixel=_KM_PER_PIXEL,
     )
     # Along +u the radius grows with the index; along -v it shrinks.
     profile = maps.intensity[1, :] if lam == 0.0 else maps.intensity[::-1, 1]

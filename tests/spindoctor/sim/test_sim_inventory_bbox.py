@@ -47,7 +47,6 @@ def _scene() -> dict[str, Any]:
         'semi_b_px': _SEMI_MINOR,
         'semi_c_px': _SEMI_MINOR,
         'rotation_z': _ROTATION_Z_DEG,
-        'phase_angle': 0.0,
         'anti_aliasing': 0.0,
     }
     return frame_scene(size=128, seed=3, noise=quiet_noise(), detector=zero_bias(), bodies=[body])

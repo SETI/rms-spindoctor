@@ -76,10 +76,9 @@ def _set_scene(model: Any) -> None:
                     'semi_a_px': 15.0,
                     'semi_b_px': 15.0,
                     'semi_c_px': 15.0,
-                    'illumination_angle': 20.0,
-                    'phase_angle': 30.0,
                 }
             ],
+            'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
         }
     )
 

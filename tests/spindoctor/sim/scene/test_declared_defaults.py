@@ -110,6 +110,7 @@ _MARK = {'lat_deg': 10.0, 'lon_deg': 80.0, 'radius_deg': 15.0, 'albedo_factor': 
 _BODY_BASE = frame_scene(
     size=64,
     oversample=1,
+    sun={'illumination_angle': 30.0, 'phase_angle': 40.0},
     bodies=[
         {
             'name': 'B',
@@ -120,8 +121,6 @@ _BODY_BASE = frame_scene(
             'semi_c_px': 14.0,
             'rotation_z': 20.0,
             'sub_observer_lat_deg': 15.0,
-            'illumination_angle': 30.0,
-            'phase_angle': 40.0,
             'crater_fill': 0.5,
             'crater_min_radius': 0.08,
             'crater_max_radius': 0.2,
@@ -215,6 +214,31 @@ _RING_BASE = frame_scene(
                     'delta_a_px': 0.5,
                     'delta_ae_px': 0.3,
                     'delta_long_peri_deg': 10.0,
+                    'extra_modes': [
+                        {'m': 7, 'amp_px': 0.7, 'peri_deg': 25.0, 'pattern_speed_deg_per_day': 12.0}
+                    ],
+                },
+                'shape_error': {'delta_tau': 0.2},
+                'structure': {
+                    'lon_start_deg': 20.0,
+                    'lon_end_deg': 250.0,
+                    'lon_taper_deg': 10.0,
+                    'clumps': [{'lam_deg': 100.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
+                    'kinks': [{'lam_deg': 150.0, 'fwhm_deg': 30.0, 'amp_px': 0.4}],
+                    'azimuthal': {
+                        'modulation': {
+                            'amplitude': 0.3,
+                            'm': 2,
+                            'brightness_peak_longitude_deg': 40.0,
+                        },
+                        'spokes': {
+                            'count': 2,
+                            'r_inner_px': 6.0,
+                            'r_outer_px': 12.0,
+                            'contrast': 0.4,
+                            'width_deg': 10.0,
+                        },
+                    },
                 },
             },
             {'name': 'E', 'kind': 'edge', 'tau': 0.2, 'side': 'out', 'orbit': {'a_px': 24.0}},
@@ -246,7 +270,6 @@ _RING_BASE = frame_scene(
         opening_deg_obs=40.0,
         node_deg=20.0,
         range_km=1.0e6,
-        km_per_pixel=1000.0,
         azimuthal={
             'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 40.0},
         },
@@ -254,7 +277,7 @@ _RING_BASE = frame_scene(
     ),
 )
 
-# A mesh body, which the mesh keys need: the body base's geometry and lighting, drawn
+# A mesh body, which the mesh keys need: the body base's geometry, drawn
 # from a mesh.
 _MESH_BODY = {
     'name': 'B',
@@ -263,8 +286,6 @@ _MESH_BODY = {
     'semi_a_px': 20.0,
     'semi_b_px': 16.0,
     'semi_c_px': 14.0,
-    'illumination_angle': 30.0,
-    'phase_angle': 40.0,
     'shape_model': 'polyhedral_mesh',
 }
 # The mesh body with every mesh key set to a value other than its default.
@@ -320,10 +341,6 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
     ('ring_system', 'thickness_km'): {
         ('ring_system', 'geometry', 'opening_deg_obs'): 0.0,
         ('ring_system', 'thickness_km'): 6.0,
-    },
-    # The base system draws in perspective, so writing the default projection changes it.
-    ('ring_system', 'geometry', 'projection'): {
-        ('ring_system', 'geometry', 'projection'): 'perspective'
     },
 }
 
@@ -428,6 +445,36 @@ def _with_outer_orbit(scene: dict[str, Any], position: int) -> dict[str, Any]:
     return _with(scene, ('ring_system', 'features', position), band)
 
 
+def _with_hidden_edge_wave(scene: dict[str, Any]) -> dict[str, Any]:
+    """A copy of a scene whose ringlet draws a planted edge wave in place of its catalog wave."""
+    features = copy.deepcopy(scene['ring_system']['features'])
+    del features[0]['orbit']['edge_wave']
+    features[0]['orbit_error']['edge_wave'] = {
+        'amp_px': 0.9,
+        'wavelength_px': 5.0,
+        'edge_wave_damping_deg': 50.0,
+        'lam0_deg': 40.0,
+    }
+    return _with(scene, ('ring_system', 'features'), features)
+
+
+def _with_profile_errors(scene: dict[str, Any]) -> dict[str, Any]:
+    """A copy of a scene whose first feature is a tabulated envelope with profile errors."""
+    envelope = {
+        'name': 'T',
+        'kind': 'envelope',
+        'tau': 0.5,
+        'orbit': {'a_px': 9.0},
+        'profile': [
+            {'offset_px': -3.0, 'level': 0.0},
+            {'offset_px': 0.0, 'level': 1.0},
+            {'offset_px': 3.0, 'level': 0.0},
+        ],
+        'shape_error': {'profile_errors': [{'delta_offset_px': 0.4, 'delta_level': 0.3}, {}, {}]},
+    }
+    return _with(scene, ('ring_system', 'features', 0), envelope)
+
+
 def _base_for(path: Path) -> dict[str, Any]:
     """The base scene with the keys the key at ``path`` needs to be read."""
     bases = {
@@ -441,6 +488,10 @@ def _base_for(path: Path) -> dict[str, Any]:
         scene = _with(scene, needed, value)
     if path[:2] == ('ring_system', 'features') and path[3:4] == ('outer_orbit',):
         scene = _with_outer_orbit(scene, int(path[2]))
+    if path[3:5] == ('orbit_error', 'edge_wave'):
+        scene = _with_hidden_edge_wave(scene)
+    if path[3:5] == ('shape_error', 'profile_errors'):
+        scene = _with_profile_errors(scene)
     return scene
 
 

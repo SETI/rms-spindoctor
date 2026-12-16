@@ -12,7 +12,7 @@ exposure_sec: 1.0
 # reliabilities.  JANUS, whose center is 304 px from the boresight, has an outline that is
 # an ellipse with axes in the ratio 0.75.  Its catalog ellipsoid residual of 3.5 km at
 # 0.7 km/px is 5.0 px of limb uncertainty, above the 3 px that the emission rule allows,
-# so the simulated body model withholds its limb and emits the blob and a terminator.
+# so the production body model withholds its limb and emits the blob and a terminator.
 # TETHYS runs off the left edge of the frame: 37.6% of its outline lies outside, so the
 # model withholds its blob.  Its lit limb has an uncertainty of 0.47 px (1.25 km at
 # 2.65 km/px), so it emits that limb as a crescent on the lit side and a terminator.
@@ -29,7 +29,6 @@ bodies:
     rotation_z: 25.0
     normal_albedo: 0.71
     range_km: 117000.0
-    km_per_pixel: 0.7
   - name: TETHYS
     center_v: 700.0
     center_u: 40.0
@@ -38,7 +37,6 @@ bodies:
     semi_c_px: 199.4
     normal_albedo: 1.23
     range_km: 440000.0
-    km_per_pixel: 2.65
 sun:
   illumination_angle: 90.0
   phase_angle: 90.0

@@ -915,10 +915,11 @@ def _main_fit(args: argparse.Namespace) -> None:
     if args.min_snr is not None:
         cuts = dataclasses.replace(cuts, min_snr=args.min_snr)
     by_id: dict[str, dict[str, Any]] = {}
-    for line in args.records.open():
-        record = json.loads(line)
-        if 'error' not in record or record['frame']['image_id'] not in by_id:
-            by_id[record['frame']['image_id']] = record
+    with args.records.open() as records_file:
+        for line in records_file:
+            record = json.loads(line)
+            if 'error' not in record or record['frame']['image_id'] not in by_id:
+                by_id[record['frame']['image_id']] = record
     records = [by_id[image_id] for image_id in sorted(by_id)]
     out: Path = args.out_dir
     out.mkdir(parents=True, exist_ok=True)

@@ -16,10 +16,7 @@ scene's mapping, which stays the scene's saved form.
 
 from __future__ import annotations
 
-import math
-from collections.abc import Mapping
 from dataclasses import dataclass
-from types import MappingProxyType
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator
@@ -34,22 +31,26 @@ from spindoctor.schema import (
     RuleError,
     Str,
 )
-from spindoctor.sim.scene.declare import EditorHint, IntWithin, optional, required
-from spindoctor.sim.scene.fields import value_or
-from spindoctor.sim.scene.idealized import IdealizedScene, IdealizedStar
+from spindoctor.sim.scene.declare import EditorHint, IntWithin, declared_value, optional, required
+from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
+from spindoctor.sim.scene.idealized import (
+    FrameReadout,
+    IdealizedScene,
+    IdealizedStar,
+    ring_km_per_pixel,
+)
+from spindoctor.sim.scene.ring_drawn import check_drawn_orbits
 from spindoctor.sim.scene.truth_artifacts import Artifacts
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
 from spindoctor.sim.scene.truth_optics import Optics
-from spindoctor.sim.scene.truth_ring import RingSystem
+from spindoctor.sim.scene.truth_ring import RingSystem, drawn_ring_system
+from spindoctor.sim.scene.truth_sky import SkyCounts
 from spindoctor.support.status_reason import NavStatusReason
 
 __all__ = [
     'DEFAULT_COMPANION_DELTA_MAG',
     'NOISE_SEED_MAX',
-    'SKY_COUNTS_DEFAULTS',
-    'SKY_COUNTS_LATITUDE_LAW',
-    'SKY_COUNTS_REFERENCE_LATITUDE_DEG',
     'Expected',
     'ExpectedBand',
     'ExpectedOutlier',
@@ -59,12 +60,11 @@ __all__ = [
     'ExpectedTolerance',
     'NoiseSeed',
     'Scene',
-    'SkyCounts',
-    'SkyCountsLatitudeLaw',
     'SpkError',
     'Star',
     'StarCompanion',
-    'sky_counts_law',
+    'scene_binning',
+    'scene_readout',
 ]
 
 #: The largest ``noise_seed``: the scene editor's control stops at the 32-bit limit.
@@ -78,83 +78,6 @@ NoiseSeed = Annotated[Int, AfterValidator(IntWithin(0, NOISE_SEED_MAX))]
 #: How much fainter a companion is than its star when the scene leaves it out, in magnitudes.
 DEFAULT_COMPANION_DELTA_MAG = 0.0
 
-
-@dataclass(frozen=True, kw_only=True)
-class SkyCountsLatitudeLaw:
-    """The background-sky count law's dependence on galactic latitude.
-
-    The cumulative count of stars brighter than Johnson V magnitude m, per square
-    degree, is ``10 ** (a + b * m)``.  Both ``a`` and ``b`` grow linearly with
-    ``g = log10(1 / sin(max(|latitude|, cap_deg)))``, which is 0 at the galactic poles
-    and largest within ``cap_deg`` of the galactic plane.
-
-    Parameters:
-        a_pole: The intercept ``a`` at the galactic poles.
-        a_per_dex: How much ``a`` grows per unit of ``g``.
-        b_pole: The slope ``b`` at the galactic poles.
-        b_per_dex: How much ``b`` grows per unit of ``g``.
-        cap_deg: The latitude, in degrees, within which the law stops changing.
-    """
-
-    a_pole: float
-    a_per_dex: float
-    b_pole: float
-    b_per_dex: float
-    cap_deg: float
-
-
-#: The count law fitted to UCAC4 star counts over V 10 to 16, the range where UCAC4 is
-#: complete, on 1500 random one-degree patches.  The fit's RMS residual is 0.04 dex.
-#: Brighter than V 10 the law overestimates the Tycho-2 counts, by a factor of 1.4 to 2.3
-#: at V 8.  On the 12 image-library Cassini ISS and LORRI star frames whose stars could
-#: be measured, the law's count to each frame's depth over the detected count has a
-#: median of 0.99, and 8 of the 12 lie within a factor of 2.  The criterion, fixed before
-#: the comparison, was a median within a factor of 1.5 and two thirds of the frames
-#: within a factor of 2.  The study is ``util/sim_realism/sim_realism_sky_counts.py``.
-SKY_COUNTS_LATITUDE_LAW = SkyCountsLatitudeLaw(
-    a_pole=-2.249,
-    a_per_dex=-0.769,
-    b_pole=0.2960,
-    b_per_dex=0.1461,
-    cap_deg=9.47,
-)
-
-#: The galactic latitude of the default count law, in degrees.  Half the sky lies
-#: farther than this from the galactic plane, and half nearer.
-SKY_COUNTS_REFERENCE_LATITUDE_DEG = 30.0
-
-
-def sky_counts_law(
-    galactic_latitude_deg: float, *, law: SkyCountsLatitudeLaw = SKY_COUNTS_LATITUDE_LAW
-) -> tuple[float, float]:
-    """Return the count law's ``a`` and ``b`` at a galactic latitude.
-
-    Parameters:
-        galactic_latitude_deg: The galactic latitude in degrees, either sign.
-        law: The latitude law.
-
-    Returns:
-        ``(a, b)``: the cumulative count of stars brighter than magnitude m is
-        ``10 ** (a + b * m)`` per square degree.
-    """
-    latitude = max(abs(galactic_latitude_deg), law.cap_deg)
-    g = -math.log10(math.sin(math.radians(latitude)))
-    return law.a_pole + law.a_per_dex * g, law.b_pole + law.b_per_dex * g
-
-
-_REFERENCE_A, _REFERENCE_B = sky_counts_law(SKY_COUNTS_REFERENCE_LATITUDE_DEG)
-
-#: The value each ``sky_counts`` key takes when a scene leaves it out.  ``a`` and ``b``
-#: give the count law at :data:`SKY_COUNTS_REFERENCE_LATITUDE_DEG`.  A density factor of 1
-#: leaves the counts unscaled, and the diffuse floor is 0.
-SKY_COUNTS_DEFAULTS: Mapping[str, float] = MappingProxyType(
-    {
-        'a': _REFERENCE_A,
-        'b': _REFERENCE_B,
-        'density_factor': 1.0,
-        'diffuse_e_per_px': 0.0,
-    }
-)
 
 #: The navigation statuses a scene may expect.
 ExpectedStatus = Literal['success', 'failed', 'conflicted']
@@ -272,49 +195,6 @@ class SpkError:
         'The range the displacement is stated at, in km.',
         when_absent='no displacement',
         editor=EditorHint(minimum=0.0, maximum=1.0e9, decimals=2, step=100.0),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class SkyCounts:
-    """The background sky: faint stars drawn from a count law, and a diffuse floor.
-
-    The cumulative count of stars brighter than magnitude m, per square degree, is
-    ``10 ** (a + b * m)``, scaled by ``density_factor``.
-
-    Parameters:
-        a: The count law's intercept.
-        b: The count law's slope per magnitude.
-        density_factor: The factor that scales the counts for the local star density.
-        diffuse_e_per_px: The flat diffuse-sky floor per detector pixel.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    a: Float | None = optional(
-        'truth',
-        'The intercept of the cumulative count law: log10 of the stars per square '
-        'degree brighter than magnitude 0.',
-        default=SKY_COUNTS_DEFAULTS['a'],
-        label='Count law intercept a',
-    )
-    b: Float | None = optional(
-        'truth',
-        "The count law's slope: how much log10 of the cumulative count grows per magnitude.",
-        default=SKY_COUNTS_DEFAULTS['b'],
-        label='Count law slope b',
-    )
-    density_factor: NonNeg | None = optional(
-        'truth',
-        'The factor that scales the counts for the local star density; 0 draws no stars.',
-        default=SKY_COUNTS_DEFAULTS['density_factor'],
-    )
-    diffuse_e_per_px: NonNeg | None = optional(
-        'truth',
-        "A flat diffuse-sky floor per detector pixel, in the detector's own units: "
-        'electrons on a CCD, and DN on a vidicon, which has no electron domain.',
-        default=SKY_COUNTS_DEFAULTS['diffuse_e_per_px'],
-        label='Diffuse sky per pixel',
     )
 
 
@@ -788,6 +668,7 @@ class Scene(IdealizedScene):
         super().__post_init__()
         self._refuse_own_draw_as_outlier()
         _check_ring_planet(self)
+        self._check_drawn_populations()
         if self.spk_error is None:
             return
         for index, body in enumerate(self.bodies or ()):
@@ -803,6 +684,33 @@ class Scene(IdealizedScene):
                 at=('ring_system', 'range_km'),
                 reads=('spk_error', ('ring_system', 'range_km')),
             )
+
+    def _check_drawn_populations(self) -> None:
+        """Refuse a population whose drawn clumps or kinks break a rule of the feature.
+
+        The draw needs the scene's ``random_seed``, so the scene checks it.
+
+        Raises:
+            RuleError: If drawn kinks, with the orbit's modes and edge wave, push a feature's
+                orbit to a radius of zero or less at the scene's time.
+        """
+        if self.ring_system is None:
+            return
+        try:
+            drawn = drawn_ring_system(self.ring_system, random_seed=self.random_seed)
+            check_drawn_orbits(
+                drawn,
+                listed=self.ring_system,
+                km_per_pixel=ring_km_per_pixel(self, scene_readout(self)),
+                epoch=float(declared_value(self, 'ring_epoch')),
+                time=float(declared_value(self, 'time')),
+            )
+        except RuleError as error:
+            raise RuleError(
+                str(error),
+                at=('ring_system', *error.at),
+                reads=tuple(('ring_system', *keys) for keys in error.reads),
+            ) from error
 
     def _refuse_own_draw_as_outlier(self) -> None:
         """Refuse an outlier draw that renders the same frame as the scene's own draw.
@@ -828,7 +736,7 @@ class Scene(IdealizedScene):
 
 
 #: How far, in degrees or pixels, a ring planet's stated pose, center, or lighting may
-#: stray from the value the ring system and the scene's Sun give it.
+#: stray from the value supplied by the ring system.
 _PLANET_TOLERANCE = 1.0e-6
 
 
@@ -845,7 +753,7 @@ def _check_ring_planet(scene: Scene) -> None:
     an ellipsoid body at that center and range, with its pole on the ring pole (its
     sub-observer latitude the opening angle toward the observer, and its in-plane
     rotation 180 degrees minus the node angle), an equator that is a circle
-    (``semi_c_px`` equal to ``semi_b_px``), and the scene Sun's lighting.
+    (``semi_c_px`` equal to ``semi_b_px``).
 
     Parameters:
         scene: The scene.
@@ -871,7 +779,6 @@ def _check_ring_planet(scene: Scene) -> None:
     index = named[0]
     body = (scene.bodies or ())[index]
     geometry = ring_system.geometry
-    sun = scene.sun
     at_planet = ('ring_system', 'planet')
 
     def refuse(key: str, message: str, *reads: tuple[str | int, ...]) -> None:
@@ -937,25 +844,33 @@ def _check_ring_planet(scene: Scene) -> None:
             f'{wanted!r} (modulo 360); got {rotation!r}',
             ('ring_system', 'geometry', 'node_deg'),
         )
-    sun_illumination = 0.0 if sun is None else float(value_or(sun.illumination_angle, 0.0))
-    sun_phase = 0.0 if sun is None else float(value_or(sun.phase_angle, 0.0))
-    # The renderer lights a body that sets either angle at the angles it sets, with 0 for the
-    # one left out; only a body with both angles unset takes the Sun's angles.
-    unlit_default = body.illumination_angle is None and body.phase_angle is None
-    illumination = float(
-        value_or(body.illumination_angle, sun_illumination if unlit_default else 0.0)
+
+
+def scene_binning(scene: Scene) -> int:
+    """The scene's readout binning.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The stated ``detector.binning``, else the unbinned readout.
+    """
+    if scene.detector is None or scene.detector.binning is None:
+        return DEFAULT_BINNING
+    return int(scene.detector.binning)
+
+
+def scene_readout(scene: Scene) -> FrameReadout:
+    """The scene's readout binning and plate scale override.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The stated ``detector.binning`` and ``detector.sky_pixel_scale_arcsec``, each
+        left at its default when the scene leaves it out.
+    """
+    detector = scene.detector
+    return FrameReadout(
+        scene_binning(scene), None if detector is None else detector.sky_pixel_scale_arcsec
     )
-    if _angle_gap_deg(illumination, sun_illumination) > _PLANET_TOLERANCE:
-        refuse(
-            'illumination_angle',
-            f"is lit by the scene's sun, from illumination_angle {sun_illumination!r}; got "
-            f'{illumination!r}',
-            ('sun', 'illumination_angle'),
-        )
-    phase = float(value_or(body.phase_angle, sun_phase if unlit_default else 0.0))
-    if abs(phase - sun_phase) > _PLANET_TOLERANCE:
-        refuse(
-            'phase_angle',
-            f"is lit by the scene's sun, at phase_angle {sun_phase!r}; got {phase!r}",
-            ('sun', 'phase_angle'),
-        )

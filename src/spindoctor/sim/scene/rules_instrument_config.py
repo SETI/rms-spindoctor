@@ -55,12 +55,15 @@ def _check_noise_is_read(
     """
     if block.star_photometry is None and block.data_units == 'raw_dn':
         return
-    unread = 'has a star limit that reads the star_photometry of its navigator block'
+    unread = 'takes its star limit from the star_photometry of its navigator block'
     for key in STAR_LIMIT_NOISE_KEYS:
         if getattr(noise, key) is not None:
-            raise SimSceneValidationError(
-                f'{source}: {_NOISE_PATH}.{key} is never read: instrument '
-                f'{instrument!r} {unread}. Leave the key out.'
+            raise SimSceneValidationError.for_key(
+                source,
+                f'{_NOISE_PATH}.{key} is never read. Instrument '
+                f'{instrument!r} {unread}. Leave the key out.',
+                at=f'{_NOISE_PATH}.{key}',
+                reads=[f'{_NOISE_PATH}.{key}', 'instrument'],
             )
 
 

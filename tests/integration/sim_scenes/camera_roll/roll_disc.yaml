@@ -5,35 +5,33 @@ size_v: 1024
 size_u: 1024
 random_seed: 7
 exposure_sec: 0.1
-# The scene is shot through CL1 + CL2 for 0.1 s, the filter and exposure of a typical
-# full-resolution NAC frame of Hyperion at about 1.9 km/px and phase 0 to 60 degrees: the
-# most common broadband combination and its median exposure among 208 real frames (Cassini
-# ISS index tables, gain state 2).
 detector:
   filter: CL1+CL2
 # A planted roll on an elongated moon at 30 deg phase, built for BodyDiscCorrelateNav.  The
-# moon's center sits 304 px from the boresight, where the roll moves it by 7.6 px.  Its
-# outline is an ellipse with axes in the ratio 0.74, so turning it about its own center
-# changes it.  The simulated body model emits a limb by the rule of the catalog-driven
-# model: the lit limb needs at least 30 vertices and a limb uncertainty of at most 3 px,
-# the catalog ellipsoid residual divided by the scale at the limb.  HYPERION's lit limb
-# has 268 vertices, but its residual of 10 km at 1.9 km/px is 5.26 px.  The limb is
-# withheld, and the disc, which is emitted only beside a limb, is withheld with it.  Only
-# the blob remains, so no technique fits the roll.
+# moon's center sits 304 px from the boresight, where the roll moves it by 7.6 px.  The
+# moon is JANUS.  Its sky-plane axes are its longest and shortest radii in the
+# body-shape table, 101.5 and 76.3 km, in the ratio 0.75, so turning the outline about its
+# own center changes it, and its 92.5 km radius lies along the line of sight.  JANUS is
+# placed in the frame's oops observation, so the production body model navigates it.  That
+# model emits a limb when the lit limb has at least 30 vertices and a limb uncertainty of
+# at most 3 px, the catalog ellipsoid residual divided by the scale that the model
+# measures at the limb.  JANUS has a residual of 3.5 km, and the model measures
+# 1.26 km/px at its limb, so the limb uncertainty is 2.77 px.  The lit limb has
+# 145 vertices and 0.94 of the body is lit and visible.  The limb is emitted, and the
+# disc, which is emitted only beside a limb, comes with it.
 artifacts:
   instrument_defaults: true
 fit_camera_rotation: true
 bodies:
-  - name: HYPERION
+  - name: JANUS
     center_v: 720.0
     center_u: 290.0
-    semi_a_px: 70.0
-    semi_b_px: 95.0
-    semi_c_px: 57.0
+    semi_a_px: 38.1
+    semi_b_px: 50.8
+    semi_c_px: 46.2
     rotation_z: -30.0
     normal_albedo: 0.3
-    range_km: 300000.0
-    km_per_pixel: 1.9
+    range_km: 333330.0
 sun:
   illumination_angle: 60.0
   phase_angle: 30.0
@@ -41,17 +39,25 @@ offset_v: -1.62
 offset_u: 2.83
 offset_rotation_deg: 1.43
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  Every draw gives the same outcome, a low-confidence success from
-# BodyBlobNav alone, whose known error is held to a band with a margin of max(0.05 px, a
-# fifth of its spread):
-# - BodyBlobNav does not report an angle, and no technique fits one, so the fused answer is
-#   stated with the roll left at 0 (1.43 deg short of the planted one).  It lands 7.09 to
-#   7.10 px off, 1.57 to 1.58 sigmas of its reported covariance, at confidence 0.40.
+# 2101 to 2808).  Every draw is a medium-confidence success from three techniques, with a
+# confidence of 0.81, and the fused answer lands 2.33 to 2.51 px off, 2.46 to 2.65 times
+# its reported sigma.  BodyLimbNav fits a roll 0.47 to 0.50 deg short of the planted one,
+# with a reported sigma of 1.8 deg.  BodyDiscCorrelateNav and BodyBlobNav do not report an
+# angle, so their shifts are stated with the roll agreed in the first pass, and the short
+# roll moves each of them about 2.4 px at the moon's 304 px from the boresight.  Each
+# technique's known error is held to a band with the rule of sim_truth.py:
+# - BodyDiscCorrelateNav lands 2.33 to 2.51 px off.  Its answer is the fused answer.
+# - BodyLimbNav lands 2.49 to 2.65 px off.
+# - BodyBlobNav lands 2.41 to 2.58 px off.
 expected:
   status: success
-  confidence_tier: low
-  known_offset_error_px: 7.092
-  known_offset_error_tol_px: 0.055
+  confidence_tier: medium
   techniques:
+    BodyDiscCorrelateNav:
+      known_error: {smallest: 2.332, largest: 2.51, margin: 0.05, low: 2.281, high: 2.56}
+    BodyLimbNav:
+      known_error: {smallest: 2.492, largest: 2.649, margin: 0.05, low: 2.442, high: 2.699}
     BodyBlobNav:
-      known_error: {smallest: 7.087, largest: 7.096, margin: 0.05, low: 7.037, high: 7.146}
+      known_error: {smallest: 2.41, largest: 2.584, margin: 0.05, low: 2.359, high: 2.634}
+    fused:
+      known_error: {smallest: 2.333, largest: 2.511, margin: 0.05, low: 2.283, high: 2.562}

@@ -54,6 +54,7 @@ from util.sim_realism.sim_realism_limb_peak import (
     SilhouetteOffsets,
     limb_peak_offset,
 )
+from util.star_photometry.star_field import CENTER_SEARCH_PX, centroid
 
 from spindoctor.feature import NavFeatureType
 from spindoctor.feature.feature import NavFeature
@@ -96,6 +97,11 @@ _EDGE_SPACING_PX = 2.0 * _EDGE_HALF_LENGTH_PX / (_EDGE_N_SAMPLES - 1)
 # Star cutout geometry.
 _STAR_R_MAX_PX = 8.0
 _STAR_N_BINS = 16
+# Half-size (pixels) of the box whose light gives a star's re-centered position, and the
+# half-size of the window whose median is that box's sky level.  The center may move at most
+# CENTER_SEARCH_PX from the predicted place plus the offset, as a kernel fit's may.
+_STAR_CENTROID_HALF_PX = 3
+_STAR_SKY_HALF_PX = 6
 # Minimum star peak over local sky sigma for a usable FOM 2 cutout.
 _STAR_MIN_PEAK_SNR = 20.0
 # At most this many stars per frame contribute FOM 2 samples (the
@@ -396,7 +402,9 @@ def extract_pixel_samples(
     return out, rates
 
 
-def add_sky_samples(frame: FrameSamples, patches: list[SkyPatch]) -> None:
+def add_sky_samples(
+    frame: FrameSamples, patches: list[SkyPatch], *, with_level: bool = True
+) -> None:
     """Add a frame's FOM 1 sky samples from the sky patches kept for its pair.
 
     Parameters:
@@ -404,12 +412,16 @@ def add_sky_samples(frame: FrameSamples, patches: list[SkyPatch]) -> None:
         patches: The sky patches kept for the comparison (a subset of
             ``frame.sky.patches``).  A tile's power spectrum goes into the
             frame-averaged sky spectrum only when all four of its patches were kept.
+        with_level: Whether the patches' levels above the frame's floor enter the
+            pool.  A frame whose sky level is left out of the comparison adds its
+            noise and spectrum only.
     """
     sky = frame.sky
     if sky is None or not patches:
         return
     frame.add('sky_sigma', [p.sigma for p in patches])
-    frame.add('sky_mean_minus_floor', [p.mean - sky.floor for p in patches])
+    if with_level:
+        frame.add('sky_mean_minus_floor', [p.mean - sky.floor for p in patches])
     kept = set(patches)
     psd_curves = [power for cells, power in sky.psd_tiles if all(c in kept for c in cells)]
     if psd_curves:
@@ -548,6 +560,45 @@ def _decimate(
     return vertices[idx], normals[idx]
 
 
+def _recentered_star(
+    image: NDArrayFloatType, start_vu: tuple[float, float]
+) -> tuple[float, float] | None:
+    """The center of the star near ``start_vu``, from the light in a small box.
+
+    Both sides of the realism match center each star this way: the positive-weighted
+    centroid, after the window's median sky is subtracted, of the unsmoothed pixels in a
+    box of half-size ``_STAR_CENTROID_HALF_PX`` about ``start_vu``.  An error in the frame's
+    offset then does not widen the real star's profile.
+
+    Parameters:
+        image: Sensor-area image in native units.
+        start_vu: The star's predicted place plus the frame's offset, in ``image``
+            coordinates.
+
+    Returns:
+        The re-centered ``(v, u)``, or None when the window leaves the image, the box holds
+        no light above the sky, or the center would move more than ``CENTER_SEARCH_PX``
+        from ``start_vu``.  Such a cutout is not the predicted star alone, so it is
+        dropped as the star filters drop a contaminated one.
+    """
+    iv, iu = round(start_vu[0]), round(start_vu[1])
+    v0, u0 = iv - _STAR_SKY_HALF_PX, iu - _STAR_SKY_HALF_PX
+    v1, u1 = iv + _STAR_SKY_HALF_PX + 1, iu + _STAR_SKY_HALF_PX + 1
+    if v0 < 0 or u0 < 0 or v1 > image.shape[0] or u1 > image.shape[1]:
+        return None
+    window = np.asarray(image[v0:v1, u0:u1], dtype=np.float64)
+    if not np.all(np.isfinite(window)):
+        return None
+    window = window - float(np.median(window))
+    if float(window.max()) <= 0.0:
+        return None
+    local_v, local_u = centroid(window, start_vu[0] - v0, start_vu[1] - u0, _STAR_CENTROID_HALF_PX)
+    center = (local_v + v0, local_u + u0)
+    if math.hypot(center[0] - start_vu[0], center[1] - start_vu[1]) > CENTER_SEARCH_PX:
+        return None
+    return center
+
+
 def _has_flat_top(image: NDArrayFloatType, cv: int, cu: int) -> bool:
     """True when the star cutout at ``(cv, cu)`` has a clipped (flat) core.
 
@@ -655,10 +706,15 @@ def extract_feature_samples(
     for feature in features:
         geometry = feature.geometry
         if isinstance(geometry, StarGeometry):
-            center = (
-                geometry.predicted_vu[0] + shift[0],
-                geometry.predicted_vu[1] + shift[1],
+            center = _recentered_star(
+                image,
+                (
+                    geometry.predicted_vu[0] + shift[0],
+                    geometry.predicted_vu[1] + shift[1],
+                ),
             )
+            if center is None:
+                continue
             radius, intensity = radial_profile(
                 image, center, r_max=_STAR_R_MAX_PX, n_bins=_STAR_N_BINS
             )

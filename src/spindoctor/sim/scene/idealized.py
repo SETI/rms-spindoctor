@@ -52,11 +52,12 @@ have, so mypy checks the information boundary.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
-from typing import Annotated, Literal, Self
+from dataclasses import dataclass
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator
 
+from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.schema import (
     SCHEMA_CONFIG,
     Bool,
@@ -69,6 +70,7 @@ from spindoctor.schema import (
     Str,
     Unit,
 )
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.declare import (
     EditorHint,
     FloatWithin,
@@ -79,7 +81,11 @@ from spindoctor.sim.scene.declare import (
 )
 from spindoctor.sim.scene.fields import default_body_name, default_star_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
-from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem, PhaseAngle
+from spindoctor.sim.scene.idealized_ring import (
+    DEFAULT_RING_KM_PER_PIXEL,
+    IdealizedRingSystem,
+    PhaseAngle,
+)
 from spindoctor.sim.shared.lighting import body_light
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
@@ -92,11 +98,13 @@ from spindoctor.sim.shared.stars import DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
 __all__ = [
     'BODY_SHAPE_KEYS',
     'CURRENT_SCHEMA_VERSION',
+    'DEFAULT_BODY_KM_PER_PIXEL',
     'DEFAULT_EXPOSURE_SEC',
     'DEFAULT_SHAPE_MODEL',
     'MIN_FRAME_SIZE_PX',
     'MIN_MESH_N_LAT',
     'MIN_MESH_N_LON',
+    'FrameReadout',
     'IdealizedBody',
     'IdealizedScene',
     'IdealizedStar',
@@ -104,6 +112,10 @@ __all__ = [
     'SceneSun',
     'ShapeClass',
     'ShapeModel',
+    'body_km_per_pixel',
+    'body_range_km',
+    'frame_rad_per_px',
+    'ring_km_per_pixel',
 ]
 
 #: The scene format version every scene is written in.
@@ -134,6 +146,13 @@ BODY_SHAPE_KEYS: tuple[str, ...] = (
     'shape_class_hint',
 )
 """The body keys that become an entry of the navigator's body definitions for the run."""
+#: The km per pixel of a body that has neither a range nor an entry in the body-shape table.
+#: The navigator drops a limb whose shape residual is over 3 px, and a body that the table
+#: does not list has a residual of 2 km, so a finer scale would drop the limb for a reason
+#: that has nothing to do with the scene.
+DEFAULT_BODY_KM_PER_PIXEL = 10.0
+#: The order factor of such a body: each later entry sits this fraction of its range farther.
+_ORDER_STEP = 1.0e-3
 #: The shape of a body that leaves ``shape_model`` out.
 DEFAULT_SHAPE_MODEL: ShapeModel = 'ellipsoid'
 #: The fewest latitude bands a mesh can have.
@@ -273,10 +292,7 @@ class IdealizedBody:
         semi_c_px: Semi-axis c, in pixels.
         rotation_z: An ellipsoid body's in-plane rotation, in degrees.
         sub_observer_lat_deg: The sub-observer latitude, in degrees.
-        illumination_angle: The image-plane direction of the light, in degrees.
-        phase_angle: The phase angle, in degrees.
         range_km: The body's distance from the observer, in km.
-        km_per_pixel: The physical scale at the limb, in km per pixel.
         mesh_lumpiness: A mesh body's relief amplitude.
         mesh_n_lat: A mesh body's latitude bands.
         mesh_n_lon: A mesh body's longitude divisions.
@@ -358,40 +374,18 @@ class IdealizedBody:
         editor=EditorHint(minimum=-90.0, maximum=90.0, decimals=1),
         label='Sub-observer latitude (deg)',
     )
-    illumination_angle: Float | None = optional(
-        'idealized',
-        'The direction the light comes from in the image plane, in degrees; 0 is from the '
-        'top of the frame.',
-        default=0.0,
-        editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
-        label='Illumination angle (deg)',
-    )
-    phase_angle: Float | None = optional(
-        'idealized',
-        'The phase angle, in degrees: 0 is fully lit, and 180 is lit from behind.',
-        default=0.0,
-        editor=EditorHint(minimum=0.0, maximum=180.0, decimals=1),
-        label='Phase angle (deg)',
-    )
     range_km: Positive | None = optional(
         'idealized',
         "The body's distance from the observer, in km. A nearer body is drawn in front of "
         "a farther one, and a scene's ``spk_error`` moves each body in inverse proportion "
-        'to it.',
-        when_absent="the entry's position counting from 1, which orders the bodies",
-        editor=EditorHint(minimum=0.001, maximum=1e9, decimals=3),
-    )
-    km_per_pixel: Positive | None = optional(
-        'idealized',
-        'The physical scale at the limb, in km per pixel. The navigator reads it, and a '
-        'Titan haze takes its altitudes from it.',
+        "to it. The range times the frame's angular pixel scale is the body's km per pixel.",
         when_absent=(
-            "the navigator takes the body-shape table's mean ``radii_km`` for the name over "
-            'the mean semi-axis, or a scale of 0 when the table lacks radii for the name; a '
-            "Titan haze takes Titan's radius over the mean semi-axis"
+            "the range at which the mean of the body-shape table's radii for the name spans "
+            "the mean of the body's semi-axes in pixels; a body that the table does not list "
+            'sits at the range where one pixel spans 10 km, and the entry order puts the '
+            'earlier entry nearer'
         ),
-        editor=EditorHint(minimum=0.0001, maximum=1.0e9, decimals=4),
-        label='Scale (km/px)',
+        editor=EditorHint(minimum=0.001, maximum=1e9, decimals=3),
     )
     mesh_lumpiness: MeshLumpiness | None = optional(
         'idealized',
@@ -499,48 +493,34 @@ class IdealizedBody:
             float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
         )
 
-    def lit_by(self, sun: SceneSun | None, frame_shape_vu: tuple[int, int]) -> Self:
-        """A copy of this body with the light on it set in its two angle keys.
+    def light_angles(
+        self, sun: SceneSun | None, frame_shape_vu: tuple[int, int], rad_per_px: float
+    ) -> tuple[float, float]:
+        """The illumination and phase angles of the scene's Sun on this body.
 
-        A body that sets ``illumination_angle``, ``phase_angle``, or both is lit at the
-        angles it sets, and an angle it leaves unset is 0.  A body that leaves both
-        unset is lit by the scene's Sun.
-
-        The Sun's angles are those of a body at the center of the frame.  When the body
-        sets both ``range_km`` and ``km_per_pixel``, ``km_per_pixel / range_km`` is the
-        angle one pixel spans, and the body's distance from the frame center in pixels
-        then shifts its phase angle and the in-plane direction of its light away from
-        the Sun's values, by at most the half field of view.  If either key is unset, the
-        body is treated as at the center and takes the Sun's angles as they are.  This
-        shift applies only to a body lit by the Sun.
+        The Sun's angles are those of a body at the center of the frame.  The body's
+        distance from the frame center, in pixels, times the angle one pixel spans shifts
+        its phase angle and the in-plane direction of its light away
+        from the Sun's values, by at most the half field of view.
 
         Parameters:
             sun: The scene's Sun, or None for the Sun behind the observer.
             frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
+            rad_per_px: The angle one frame pixel spans, in radians.
 
         Returns:
-            The body, with ``illumination_angle`` and ``phase_angle`` both set.
+            The in-plane direction of the light and the phase angle, both in degrees.
         """
-        if self.illumination_angle is not None or self.phase_angle is not None:
-            return replace(
-                self,
-                illumination_angle=float(value_or(self.illumination_angle, 0.0)),
-                phase_angle=float(value_or(self.phase_angle, 0.0)),
-            )
         illumination = 0.0 if sun is None else float(value_or(sun.illumination_angle, 0.0))
         phase = 0.0 if sun is None else float(value_or(sun.phase_angle, 0.0))
-        rad_per_px = 0.0
-        if self.range_km is not None and self.km_per_pixel is not None:
-            rad_per_px = float(self.km_per_pixel) / float(self.range_km)
         center_v, center_u = self.center_vu(frame_shape_vu)
-        illumination, phase = body_light(
+        return body_light(
             illumination,
             phase,
             offset_v_px=center_v - frame_shape_vu[0] / 2.0,
             offset_u_px=center_u - frame_shape_vu[1] / 2.0,
             rad_per_px=rad_per_px,
         )
-        return replace(self, illumination_angle=illumination, phase_angle=phase)
 
     def semi_axes_px(self) -> tuple[float, float, float]:
         """The body's three semi-axes, in pixels, with semi-axis c at its default.
@@ -579,11 +559,10 @@ class IdealizedBody:
 class SceneSun:
     """The direction of the scene's Sun.
 
-    The Sun lights the ring system and each body that leaves both of its angles unset.
+    The Sun lights the ring system and every body.
 
-    The angles are those of a body at the center of the frame.  A body that sets neither
-    ``illumination_angle`` nor ``phase_angle`` is lit by the Sun, and its distance from
-    the center shifts its light a little (see :meth:`IdealizedBody.lit_by`).
+    The angles are those of a body at the center of the frame.  A body's distance from
+    the center shifts its light a little (see :meth:`IdealizedBody.light_angles`).
 
     The ring system's elevation of the Sun above its plane, and the Sun's longitude in
     that plane, follow from this direction and the ring plane's orientation, so the
@@ -752,8 +731,7 @@ class IdealizedScene:
     )
     sun: SceneSun | None = optional(
         'idealized',
-        'The direction of the Sun. It lights the ring system and each body that leaves both '
-        'illumination_angle and phase_angle unset.',
+        'The direction of the Sun. It lights the ring system and every body.',
         when_absent='the Sun behind the observer, at phase angle 0',
     )
 
@@ -765,6 +743,129 @@ class IdealizedScene:
                 f'expected {CURRENT_SCHEMA_VERSION}, the current scene format, got {version}',
                 at='schema_version',
             )
+
+
+@dataclass(frozen=True)
+class FrameReadout:
+    """What a frame states about its readout: the binning and the plate scale override."""
+
+    binning: int
+    """The readout binning."""
+
+    plate_scale_arcsec: float | None = None
+    """The scene's plate scale in arcsec per native pixel, or None for the camera's."""
+
+
+def frame_rad_per_px(scene: IdealizedScene, readout: FrameReadout) -> float:
+    """The angle one pixel of the frame spans, in radians.
+
+    Every reader of the frame's angular scale calls this: the star renderer, the oops
+    field of view, and each object's km per pixel.
+
+    Parameters:
+        scene: A scene or the navigator's view of it.
+        readout: The frame's readout binning and plate scale override.
+
+    Returns:
+        The plate scale times the binning.
+    """
+    return resolve_frame_rad_per_px(scene.instrument, readout.binning, readout.plate_scale_arcsec)
+
+
+def body_range_km(
+    scene: IdealizedScene,
+    index: int,
+    readout: FrameReadout,
+    config: Config | None = None,
+    *,
+    order: int | None = None,
+) -> float:
+    """The range of the scene's body at ``index``, in km.
+
+    A body with ``range_km`` has it, and the planet that carries a ring system with a range
+    sits at the ring system's range.  A named body that the body-shape table lists with
+    radii sits where the mean of those radii spans the mean of its pixel semi-axes (a, b,
+    and c, with c at its default).  The ratio of means does not depend on which axis is
+    listed first.  Any other body sits where one pixel spans
+    :data:`DEFAULT_BODY_KM_PER_PIXEL` times ``1 + 0.001 * n`` for the body's position n in
+    the full ``bodies`` list, which keeps the entry order as the order of distance.
+
+    Parameters:
+        scene: A scene or the navigator's view of it.
+        index: The body's position in the scene's ``bodies`` list.
+        readout: The frame's readout binning and plate scale override.
+        config: The configuration whose body-shape table is read; the default one when None.
+        order: The body's position in the scene's full ``bodies`` list, for the default
+            range's step, when ``scene`` leaves out a withheld body; ``index`` when None.
+
+    Returns:
+        The range in km.
+    """
+    body = (scene.bodies or ())[index]
+    if body.range_km is not None:
+        return float(body.range_km)
+    ring = scene.ring_system
+    if (
+        ring is not None
+        and ring.range_km is not None
+        and ring.planet is not None
+        and body.name_at(index).upper() == ring.planet.upper()
+    ):
+        return float(ring.range_km)
+    rad_per_px = frame_rad_per_px(scene, readout)
+    table = (DEFAULT_CONFIG if config is None else config).sky.body_shape
+    entry = None if body.name is None else table.get(body.name.upper())
+    if (
+        entry is not None
+        and entry.radii_km is not None
+        and body.semi_a_px is not None
+        and body.semi_b_px is not None
+    ):
+        mean_px = sum(body.semi_axes_px()) / 3.0
+        if mean_px > 0.0:
+            return sum(float(r) for r in entry.radii_km) / 3.0 / (mean_px * rad_per_px)
+    return (
+        DEFAULT_BODY_KM_PER_PIXEL
+        / rad_per_px
+        * (1.0 + _ORDER_STEP * (index if order is None else order))
+    )
+
+
+def body_km_per_pixel(
+    scene: IdealizedScene, index: int, readout: FrameReadout, config: Config | None = None
+) -> float:
+    """The km one pixel spans at the scene's body at ``index``: its range times the scale.
+
+    Parameters:
+        scene: A scene or the navigator's view of it.
+        index: The body's position in the scene's ``bodies`` list.
+        readout: The frame's readout binning and plate scale override.
+        config: The configuration whose body-shape table is read; the default one when None.
+
+    Returns:
+        The scale in km per pixel.
+    """
+    return body_range_km(scene, index, readout, config) * frame_rad_per_px(scene, readout)
+
+
+def ring_km_per_pixel(scene: IdealizedScene, readout: FrameReadout) -> float:
+    """The km one ring-plane pixel spans: the system's range times the frame's scale.
+
+    A ring system without a range is drawn orthographically in pixel units, and its
+    scale is :data:`DEFAULT_RING_KM_PER_PIXEL`.
+
+    Parameters:
+        scene: A scene or the navigator's view of it, with a ring system.
+        readout: The frame's readout binning and plate scale override.
+
+    Returns:
+        The scale in km per ring-plane pixel.
+    """
+    ring = scene.ring_system
+    assert ring is not None
+    if ring.range_km is None:
+        return DEFAULT_RING_KM_PER_PIXEL
+    return float(ring.range_km) * frame_rad_per_px(scene, readout)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -779,12 +880,19 @@ class NavigatorScene(IdealizedScene):
 
     Parameters:
         binning: The readout binning.
+        sky_pixel_scale_arcsec: The scene's plate scale per native pixel, or None.
         gain_state: The commanded gain state, or None for the camera's default state.
         filter: The filter combination, or None when the scene leaves it out.
     """
 
     binning: PositiveInt = required(
         'idealized', "The readout binning, from the scene's ``detector.binning``."
+    )
+    sky_pixel_scale_arcsec: Positive | None = optional(
+        'idealized',
+        "The plate scale, in arcsec per native pixel, from the scene's "
+        '``detector.sky_pixel_scale_arcsec``.',
+        when_absent="the camera's plate scale",
     )
     gain_state: Int | None = optional(
         'idealized',
@@ -796,3 +904,23 @@ class NavigatorScene(IdealizedScene):
         "The filter combination, from the scene's ``detector.filter``.",
         when_absent="none; the star limit takes the clear filter's offset of 0",
     )
+
+    def readout(self) -> FrameReadout:
+        """The frame's binning and plate scale override."""
+        return FrameReadout(self.binning, self.sky_pixel_scale_arcsec)
+
+    def rad_per_px(self) -> float:
+        """The angle one frame pixel spans, in radians (see :func:`frame_rad_per_px`)."""
+        return frame_rad_per_px(self, self.readout())
+
+    def body_range_km(self, index: int, config: Config | None = None) -> float:
+        """The range of the body at ``index``, in km (see :func:`body_range_km`)."""
+        return body_range_km(self, index, self.readout(), config)
+
+    def body_km_per_pixel(self, index: int, config: Config | None = None) -> float:
+        """The km per pixel at the body at ``index`` (see :func:`body_km_per_pixel`)."""
+        return body_km_per_pixel(self, index, self.readout(), config)
+
+    def ring_km_per_pixel(self) -> float:
+        """The km per ring-plane pixel of the ring system (see :func:`ring_km_per_pixel`)."""
+        return ring_km_per_pixel(self, self.readout())

@@ -1,6 +1,6 @@
 """Tests of what the realism match reads for a Cassini ISS frame beyond its label.
 
-The raw product is a stand-in, so nothing reads holdings.  CI does not run the file.
+The raw product is a stand-in, so the tests read from memory, and CI runs the file.
 """
 
 from __future__ import annotations
