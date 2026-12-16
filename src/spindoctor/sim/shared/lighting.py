@@ -262,9 +262,15 @@ def henyey_greenstein_phase(
     Returns:
         The phase function value (positive).
     """
-    cos_phase = math.cos(phase_angle)
-    denominator = (1.0 + g * g + 2.0 * g * cos_phase) ** 1.5
-    return float((1.0 - g * g) / max(denominator, denominator_floor))
+    # ``1 + g**2 + 2*g*cos(phase)`` is written as a square plus a nonnegative term so that
+    # it keeps its precision where it nearly vanishes (``g`` near 1 at phase pi, or near
+    # -1 at phase 0).
+    half = 0.5 * phase_angle
+    if g >= 0.0:
+        base = (1.0 - g) ** 2 + 4.0 * g * math.cos(half) ** 2
+    else:
+        base = (1.0 + g) ** 2 - 4.0 * g * math.sin(half) ** 2
+    return float((1.0 - g * g) / max(base**1.5, denominator_floor))
 
 
 def multi_term_phase(terms: Sequence[tuple[float, float]], phase_angle: float) -> float:

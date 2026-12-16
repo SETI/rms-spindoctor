@@ -55,6 +55,19 @@ def test_henyey_greenstein_denominator_floor_caps_the_value() -> None:
     assert henyey_greenstein_phase(g, math.pi, denominator_floor=floor) == pytest.approx(expected)
 
 
+def test_henyey_greenstein_stays_finite_at_the_singular_endpoint() -> None:
+    """For g within 1e-9 of 1 the denominator at phase pi is (1 - g)^3, not zero."""
+    g = 0.999999999
+    expected = (1 - g * g) / (1 - g) ** 3
+    assert henyey_greenstein_phase(g, math.pi) == pytest.approx(expected, rel=1e-6)
+
+
+def test_henyey_greenstein_mirrors_for_negative_g() -> None:
+    """Negative g at phase 0 is the mirror of positive g at phase pi."""
+    g = 0.999999999
+    assert henyey_greenstein_phase(-g, 0.0) == pytest.approx(henyey_greenstein_phase(g, math.pi))
+
+
 def test_body_light_on_the_boresight_is_the_sun() -> None:
     """A body with no angular scale takes the Sun's angles unchanged."""
     assert body_light(40.0, 35.0, offset_v_px=300.0, offset_u_px=-200.0) == (40.0, 35.0)
