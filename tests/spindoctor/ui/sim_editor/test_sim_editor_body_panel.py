@@ -174,6 +174,26 @@ def test_an_unset_normal_albedo_shows_the_rendered_value(
 
 
 @pytest.mark.parametrize(
+    ('law', 'minnaert_k', 'expected'),
+    [('lambert', 0.5, 2.07), ('minnaert', 2.0, 3.45)],
+)
+def test_an_unset_normal_albedo_above_two_is_shown(
+    model: Any, law: str, minnaert_k: float, expected: float
+) -> None:
+    """A table-derived albedo above two is within the row's range, so the row shows it."""
+    body: dict[str, Any] = {
+        'name': 'ENCELADUS',
+        'semi_a_px': 20.0,
+        'semi_b_px': 15.0,
+        'photometric_law': law,
+        'minnaert_k': minnaert_k,
+    }
+    panel = _loaded(model, body)
+    shown = panel.rows()['normal_albedo']._shown_value()
+    assert shown == pytest.approx(expected, abs=1e-2)
+
+
+@pytest.mark.parametrize(
     ('body', 'path'),
     [
         ({'shape_model': 'polyhedral_mesh'}, 'crater_fill'),
