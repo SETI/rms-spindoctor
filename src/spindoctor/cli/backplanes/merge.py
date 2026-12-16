@@ -54,7 +54,13 @@ def merge_sources_into_master(
     bodies_result: dict[str, Any],
     rings_result: dict[str, Any] | None,
 ) -> tuple[dict[str, np.ndarray], np.ndarray]:
-    """Merge bodies and rings per-pixel based on nearest distance.
+    """Merge the body and ring planes per pixel.
+
+    A body is opaque and the rings are translucent. The body planes and the body
+    identity map take the nearest body at each pixel, whether or not the ring plane lies
+    in front of it. The ring planes take the ring values wherever no body is nearer than
+    the ring plane. The identity map names bodies only: a pixel showing only the rings
+    holds 0.
 
     Parameters:
         snapshot: The observation snapshot.

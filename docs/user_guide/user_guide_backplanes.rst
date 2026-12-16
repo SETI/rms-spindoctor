@@ -100,7 +100,12 @@ What the FITS file holds
 ------------------------
 
 - ``BODY_ID_MAP`` is the first image extension, after the primary one. It gives
-  the NAIF identifier of the body each pixel shows.
+  the NAIF identifier of the body each pixel shows. It names bodies only. Where the
+  rings lie in front of a body, it names the body: the rings are translucent, so that
+  pixel holds the body's values in the body backplanes and the ring values in the ring
+  backplanes. A pixel that shows only the rings holds ``0``, and a frame that shows no
+  body has no ``BODY_ID_MAP`` extension; the ring backplanes' own values say where the
+  rings are.
 - A pixel a backplane did not measure carries the masked value, which is
   ``-999.0`` as shipped (``products.backplanes.masked_value``). It sits outside the range
   of every plane, so comparing against the configured value selects the measured
