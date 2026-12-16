@@ -628,3 +628,11 @@ def test_a_farther_mesh_hides_none_of_a_simulated_titan() -> None:
     """A mesh behind Titan hides none of the haze."""
     mesh = {**_body('MESH', 48.0), 'shape_model': 'polyhedral_mesh', 'range_km': 5.0e7}
     assert _titan_geometry_with(mesh).occluded_fraction == 0.0
+
+
+def test_a_simulated_titan_seen_pole_on_has_the_projected_mean_radius() -> None:
+    """A pole-on Titan's circular radius is its projected disc's, not its listed axes'."""
+    titan = _titan_body(semi_a_px=3.0, semi_b_px=30.0, semi_c_px=30.0, sub_observer_lat_deg=90.0)
+    obs = _sim_obs([titan])
+    km_per_pixel = obs.nav_params.body_km_per_pixel(0)
+    assert obs.oops_radius_km('TITAN') == pytest.approx(30.0 * km_per_pixel, rel=1.0e-9)

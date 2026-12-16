@@ -488,10 +488,11 @@ class ObsSim(ObsSnapshotInst):
                 semi_c = float(
                     body.semi_c_px if body.semi_c_px is not None else min(semi_a, semi_b)
                 )
-                radius_px = 0.5 * (semi_a + semi_b)
                 pole, axis_b, axis_c = _body_axes(body)
                 reach = np.array([semi_a * pole, semi_b * axis_b, semi_c * axis_c])
-                narrow_px = float(np.linalg.svd(reach[:, :2], compute_uv=False).min())
+                projected = np.linalg.svd(reach[:, :2], compute_uv=False)
+                radius_px = float(projected.mean())
+                narrow_px = float(projected.min())
                 km_per_px = names.scene_range_km * self.nav_params.rad_per_px()
                 if narrow_px < self._symmetry_stride_px(radius_px, km_per_px):
                     radius_px = narrow_px
