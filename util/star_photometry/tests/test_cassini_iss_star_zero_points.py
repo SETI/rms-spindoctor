@@ -393,4 +393,14 @@ def test_the_reference_distance_error_counts_frames_not_stars() -> None:
     assert by_frame is not None
     assert by_star is not None
     assert by_frame.n_frames == 10
+    assert by_frame.standard_error_au is not None
+    assert by_star.standard_error_au is not None
     assert by_frame.standard_error_au > 2.0 * by_star.standard_error_au
+
+
+def test_the_reference_distance_error_needs_more_than_one_frame() -> None:
+    """Stars of a single frame give the distance, and no standard error."""
+    fit = fit_reference_sun_distance(_distance_rows([8.6 + 0.05 * i for i in range(40)], 9.1, 40))
+    assert fit is not None
+    assert fit.n_frames == 1
+    assert fit.standard_error_au is None

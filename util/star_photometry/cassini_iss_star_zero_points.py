@@ -535,14 +535,15 @@ class ReferenceDistanceFit:
         fractional_scatter: The robust scatter of one star's implied distance, as a
             fraction of the fitted value.
         standard_error_au: The standard error of the fitted distance, in AU, from
-            resampling whole frames.
+            resampling whole frames; None with fewer than ``MIN_DISTANCE_FIT_FRAMES`` frames,
+            which give no frame-to-frame variation to resample.
         n_stars: The stars fitted.
         n_frames: The frames those stars lie on.
     """
 
     reference_sun_distance_au: float
     fractional_scatter: float
-    standard_error_au: float
+    standard_error_au: float | None
     n_stars: int
     n_frames: int
 
@@ -966,6 +967,9 @@ def fit_camera(
     return fit, selected.rows
 
 
+#: The fewest frames whose resampling gives a standard error of the reference Sun distance.
+MIN_DISTANCE_FIT_FRAMES = 2
+
 #: The frame resamplings behind the standard error of the reference Sun distance.
 N_DISTANCE_BOOTSTRAP = 1000
 
@@ -1001,19 +1005,22 @@ def fit_reference_sun_distance(rows: list[dict[str, Any]]) -> ReferenceDistanceF
     center = float(np.median(implied))
     scatter = 1.4826 * float(np.median(np.abs(implied - center)))
     frames = [np.array(by_frame[frame]) for frame in sorted(by_frame)]
-    rng = np.random.default_rng(130)
-    medians = [
-        float(
-            np.median(
-                np.concatenate([frames[k] for k in rng.integers(0, len(frames), len(frames))])
+    standard_error: float | None = None
+    if len(frames) >= MIN_DISTANCE_FIT_FRAMES:
+        rng = np.random.default_rng(130)
+        medians = [
+            float(
+                np.median(
+                    np.concatenate([frames[k] for k in rng.integers(0, len(frames), len(frames))])
+                )
             )
-        )
-        for _ in range(N_DISTANCE_BOOTSTRAP)
-    ]
+            for _ in range(N_DISTANCE_BOOTSTRAP)
+        ]
+        standard_error = float(np.std(medians))
     return ReferenceDistanceFit(
         reference_sun_distance_au=center,
         fractional_scatter=scatter / center,
-        standard_error_au=float(np.std(medians)),
+        standard_error_au=standard_error,
         n_stars=int(implied.size),
         n_frames=len(frames),
     )
