@@ -484,7 +484,7 @@ HOST = re.compile(r"\b[\w-]+(?:\.[\w-]+)+\.(?:io|com|org|net|gov|edu|dev|ai)\b",
 # Naming a configuration setting by its key is allowed, and a key is dotted.
 SECTIONS = ("general|environment|logging|planets|satellites|offset|bodies|rings|"
             "stars|titan|backplanes|pds4|orchestrator|techniques|"
-            "results_tree|sim|body_shape|feature_emission|other|ephem")
+            "results_tree|sim|feature_emission|other|ephem")
 CONFIG_KEY = re.compile(r"\b(?:%s)(?:\.[a-z0-9_<>*]+)+" % SECTIONS, re.I)
 DOTTED = re.compile(os.environ.get("PATTERN") or r"\b[a-z][a-z0-9_]*\.[a-z][a-z0-9_]{2,}\b")
 ROLE = re.compile(r"^\S+:\d+:\s*(?:\.\.|:doc:|:ref:|\|)")

@@ -249,7 +249,7 @@ def body_range_info(scene: Mapping[str, Any], index: int) -> str:
     km_per_pixel = body_km_per_pixel(typed, index, scene_readout(typed))
     text = f'{km_per_pixel:.4g} km per pixel'
     name = bodies[index].name
-    entry = None if name is None else DEFAULT_CONFIG.sky.body_shape.get(name.upper())
+    entry = None if name is None else DEFAULT_CONFIG.sky.bodies.shape.get(name.upper())
     if entry is not None and entry.radii_km is not None:
         diameter_px = 2.0 * sum(entry.radii_km) / len(entry.radii_km) / km_per_pixel
         text = f'diameter {diameter_px:.4g} px, {text}'

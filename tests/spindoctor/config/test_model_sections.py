@@ -107,7 +107,10 @@ def test_a_satellite_name_not_in_upper_case_is_refused(nav_config_with: NavConfi
 @pytest.mark.parametrize(
     ('override', 'at'),
     [
-        ({'sky': {'body_shape': {'titan': {'crater_scale_km': 0.3}}}}, 'sky.body_shape.titan'),
+        (
+            {'sky': {'bodies': {'shape': {'titan': {'crater_scale_km': 0.3}}}}},
+            'sky.bodies.shape.titan',
+        ),
         (
             {
                 'sky': {
@@ -126,7 +129,7 @@ def test_a_satellite_name_not_in_upper_case_is_refused(nav_config_with: NavConfi
             'sky.bodies.albedo.titan',
         ),
     ],
-    ids=['body_shape', 'albedo'],
+    ids=['shape', 'albedo'],
 )
 def test_a_body_key_not_in_upper_case_is_refused(
     nav_config_with: NavConfigWith, override: dict[str, Any], at: str
@@ -187,10 +190,10 @@ def test_a_body_override_sets_one_key_and_keeps_the_packaged_rest(
     nav_config_with: NavConfigWith,
 ) -> None:
     """An override that sets one key of a packaged body merges with the packaged entry."""
-    packaged = Config().sky.body_shape['MIMAS']
+    packaged = Config().sky.bodies.shape['MIMAS']
     assert packaged.crater_scale_km != 0.7
-    config = nav_config_with({'sky': {'body_shape': {'MIMAS': {'crater_scale_km': 0.7}}}})
-    mimas = config.sky.body_shape['MIMAS']
+    config = nav_config_with({'sky': {'bodies': {'shape': {'MIMAS': {'crater_scale_km': 0.7}}}}})
+    mimas = config.sky.bodies.shape['MIMAS']
     assert mimas.crater_scale_km == 0.7
     assert mimas.ellipsoid_rms_residual_km == packaged.ellipsoid_rms_residual_km
     assert mimas.radii_km == packaged.radii_km
