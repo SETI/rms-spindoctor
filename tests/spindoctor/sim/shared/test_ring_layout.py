@@ -91,6 +91,29 @@ def test_the_system_reach_includes_the_radial_modes() -> None:
     assert ring_system_reach_px(system.features, km_per_pixel=1.0) == pytest.approx(111.0)
 
 
+def test_the_system_reach_includes_the_outward_reach_of_a_tabulated_envelope() -> None:
+    """A tabulated envelope at 10 px, with light out to 190 px past its orbit, reaches 200 px."""
+    system = typed_ring_system(
+        {
+            'geometry': {'opening_deg_obs': 45.0},
+            'features': [
+                {
+                    'kind': 'envelope',
+                    'tau': 0.1,
+                    'orbit': {'a_px': 10.0},
+                    'profile': [
+                        {'offset_px': 0.0, 'level': 1.0},
+                        {'offset_px': 190.0, 'level': 0.5},
+                    ],
+                }
+            ],
+            'range_km': 1.0e6,
+        }
+    )
+    assert system.features is not None
+    assert ring_system_reach_px(system.features, km_per_pixel=1.0) == pytest.approx(200.0)
+
+
 def test_the_system_reach_includes_the_height_of_an_inclination_mode() -> None:
     """A 1 px inclination mode at a 10 degree opening moves a 91 px edge out by cot(10 deg)."""
     system = typed_ring_system(

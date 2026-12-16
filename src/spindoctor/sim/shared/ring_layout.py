@@ -470,10 +470,12 @@ def ring_system_reach_px(
 
     The reach of a feature is the farthest radius that its catalog orbit, or its band's
     outer edge, can take at any longitude and epoch.  It includes the eccentricity, the
-    radial modes, the edge wave, and the height of the edge as the view shifts it.  The
-    drawn feature's planted orbit error and kinks are not part of the catalog orbit, so
-    the reach leaves them out.  The renderer and the navigator both read the catalog
-    orbit, so both pick the same projection.  The layout's outward reach is left out.
+    radial modes, the edge wave, and the height of the edge as the view shifts it.  It
+    adds the finite outward reach of the feature's profile (an envelope's tail, a density
+    wave's train) to the orbit's largest radius.  The drawn feature's planted orbit error
+    and kinks are not part of the catalog orbit, so the reach leaves them out.  The
+    renderer and the navigator both read the catalog orbit and the layout, so both pick
+    the same projection.
 
     Parameters:
         features: The ring system's features.
@@ -491,10 +493,13 @@ def ring_system_reach_px(
         outer = band_outer_orbit(
             feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda edge: edge
         )
-        for edge in (orbit, outer):
+        # The profile drawn about the orbit reaches the layout's outward reach past the
+        # orbit's largest radius, where that reach is finite.
+        profile_reach = layout.outward_reach if math.isfinite(layout.outward_reach) else 0.0
+        for edge, extra in ((orbit, profile_reach), (outer, 0.0)):
             if edge is not None:
                 shifted = replace(
                     edge, height_to_radius=height_shift[0], height_per_radius=height_shift[1]
                 )
-                reach = max(reach, orbit_radial_bounds(shifted)[1])
+                reach = max(reach, orbit_radial_bounds(shifted)[1] + extra)
     return reach
