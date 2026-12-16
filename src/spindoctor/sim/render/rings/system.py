@@ -316,8 +316,10 @@ class _PlaneMerge:
     transmissions multiply.  An opaque moonlet hides the planes added after the one that draws
     it, in both their light and their weight in the mean.  The intensity is the
     opacity-weighted mean emission of all the planes times the opacity of the whole,
-    ``sum(I) / sum(o) * (1 - prod(T))`` with ``o = 1 - T``.  It is the sum where only one plane covers a pixel and never exceeds
-    the sum where several do.  The depth at each pixel is that of the most opaque plane.
+    ``sum(I) / sum(o) * (1 - prod(T))`` with ``o = 1 - T``.  It is the sum where only one
+    plane covers a pixel and never
+    exceeds the sum where several do.  The depth at each pixel is that of the most opaque
+    plane.
     """
 
     def __init__(self) -> None:
