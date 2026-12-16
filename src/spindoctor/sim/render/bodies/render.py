@@ -80,7 +80,11 @@ from spindoctor.sim.scene.truth_body import (
     LitBody,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
-from spindoctor.sim.shared.ellipsoid import outline_half_extents, supersampling_scale
+from spindoctor.sim.shared.ellipsoid import (
+    outline_half_extents,
+    outline_semi_a,
+    supersampling_scale,
+)
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -1049,6 +1053,7 @@ def ellipsoid_disc_mean(
     grid_factor: int = 1,
     roughness_rms: float = 0.0,
     center_offset: tuple[float, float] = (0.0, 0.0),
+    max_working_reach_px: float | None = None,
 ) -> float:
     """The mean intensity over a smooth ellipsoid's projected disc, as the renderer shades it.
 
@@ -1071,35 +1076,70 @@ def ellipsoid_disc_mean(
         roughness_rms: The limb roughness RMS, a fraction of the radius.
         center_offset: How far the drawing's center lies past a pixel corner along v and
             u, in render pixels.
+        max_working_reach_px: The farthest the sized drawing may reach, times its
+            supersampling, in pixels of the grid it is shaded on.  None leaves it unlimited.
 
     Returns:
         The mean of the unit-albedo intensity over the projected disc, 0 when the disc is
         dark.
+
+    Raises:
+        DiscMeanNotReproducibleError: If the sized drawing reaches beyond
+            ``max_working_reach_px``.
+    """
+    drawing_spec, drawing_factor = _disc_mean_drawing(spec, grid_factor)
+    if max_working_reach_px is not None and _working_reach(drawing_spec, drawing_factor) > (
+        max_working_reach_px
+    ):
+        raise DiscMeanNotReproducibleError('The body is drawn too large to take its mean.')
+    return _smooth_disc_mean(drawing_spec, roughness_rms, center_offset, drawing_factor)
+
+
+def _disc_mean_drawing(spec: EllipsoidBodySpec, grid_factor: int) -> tuple[EllipsoidBodySpec, int]:
+    """The smooth, sized drawing a body's disc mean is taken over, and its grid factor.
+
+    Parameters:
+        spec: The body's spec, on the render grid.
+        grid_factor: The factor of the render grid the body is drawn on.
+
+    Returns:
+        The spec to draw and the factor of the grid to draw it on.
     """
     reach = max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)
     sampling = spec.anti_aliasing if grid_factor == 1 else 0.0
-    scale = disc_mean_scale(
-        (spec.semi_a_px, spec.semi_b_px, spec.semi_c_px), reach, point_sampled=sampling == 0.0
+    thin = min(
+        outline_semi_a(spec.semi_a_px, spec.semi_c_px, spec.sub_observer_lat), spec.semi_b_px
     )
-    return _smooth_disc_mean(
-        replace(
-            spec,
-            semi_a_px=spec.semi_a_px * scale,
-            semi_b_px=spec.semi_b_px * scale,
-            semi_c_px=spec.semi_c_px * scale,
-            anti_aliasing=sampling if scale == 1.0 else max(sampling, 1.0),
-            crater_fill=0.0,
-            crater_seed=None,
-            crater_turn=0.0,
-            limb_relief_rms=0.0,
-            albedo_texture=None,
-            disc_texture=None,
-            transits=(),
-        ),
-        roughness_rms,
-        center_offset,
-        grid_factor if scale == 1.0 else 1,
+    scale = disc_mean_scale(thin, reach, point_sampled=supersampling_scale(sampling) == 1)
+    drawing = replace(
+        spec,
+        semi_a_px=spec.semi_a_px * scale,
+        semi_b_px=spec.semi_b_px * scale,
+        semi_c_px=spec.semi_c_px * scale,
+        anti_aliasing=sampling if scale == 1.0 else max(sampling, 1.0),
+        crater_fill=0.0,
+        crater_seed=None,
+        crater_turn=0.0,
+        limb_relief_rms=0.0,
+        albedo_texture=None,
+        disc_texture=None,
+        transits=(),
     )
+    return drawing, grid_factor if scale == 1.0 else 1
+
+
+def _working_reach(drawing: EllipsoidBodySpec, grid_factor: int) -> float:
+    """How far a disc-mean drawing reaches on the grid it is shaded on, in pixels.
+
+    Parameters:
+        drawing: The spec of the drawing, as :func:`_disc_mean_drawing` gives it.
+        grid_factor: The factor of the grid the drawing is on.
+
+    Returns:
+        The reach times the supersampling of the drawing, which is shaded once per sample.
+    """
+    reach = max(drawing.semi_a_px, drawing.semi_b_px, drawing.semi_c_px)
+    return reach * (supersampling_scale(drawing.anti_aliasing) if grid_factor == 1 else 1)
 
 
 @lru_cache(maxsize=64)
@@ -1125,8 +1165,10 @@ def _smooth_disc_mean(
     # The canvas side is even, to keep the center's place within a pixel.  It also spans a
     # whole number of detector pixels, as a frame on the grid does.
     step = grid_factor if grid_factor % 2 == 0 else 2 * grid_factor
+    # The drawing reaches past the radius by the roughness heights, as the body's own does.
+    radius = max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)
     side = step * math.ceil(
-        (2 * math.ceil(max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)) + 8) / step
+        (2 * math.ceil(radius * (1.0 + ROUGHNESS_REACH_SIGMAS * roughness_rms)) + 8) / step
     )
     drawing = _draw_ellipsoid(
         (side, side),
@@ -1175,12 +1217,6 @@ def ellipsoid_body_disc_mean(
     """
     if is_small_body(body):
         raise DiscMeanNotReproducibleError('A small body is drawn on a fine grid of its own.')
-    if max_working_reach_px is not None:
-        supersample = supersampling_scale(value_or(body.anti_aliasing, 0.0))
-        if max(body.semi_axes_px()) * (supersample if grid.factor == 1 else 1) > (
-            max_working_reach_px
-        ):
-            raise DiscMeanNotReproducibleError('The body is drawn too large to take its mean.')
     seeds = _SurfaceSeeds(crater_seed=None, relief_seed=0, albedo_seed=0)
     reach_v, reach_u = _ellipsoid_reach(
         body,
@@ -1204,6 +1240,7 @@ def ellipsoid_body_disc_mean(
         grid_factor=grid.factor,
         roughness_rms=body.limb_roughness(),
         center_offset=_fraction_of_pixel(canvas.center),
+        max_working_reach_px=max_working_reach_px,
     )
 
 
