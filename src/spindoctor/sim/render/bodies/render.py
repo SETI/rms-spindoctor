@@ -1122,7 +1122,12 @@ def _smooth_disc_mean(
     Returns:
         The mean intensity over the silhouette.
     """
-    side = 2 * math.ceil(max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)) + 8
+    # The canvas side is even, to keep the center's place within a pixel.  It also spans a
+    # whole number of detector pixels, as a frame on the grid does.
+    step = grid_factor if grid_factor % 2 == 0 else 2 * grid_factor
+    side = step * math.ceil(
+        (2 * math.ceil(max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)) + 8) / step
+    )
     drawing = _draw_ellipsoid(
         (side, side),
         (side / 2.0 + center_offset[0], side / 2.0 + center_offset[1]),

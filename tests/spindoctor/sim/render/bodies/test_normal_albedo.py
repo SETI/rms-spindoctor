@@ -17,6 +17,7 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 from spindoctor.config.sections_models import AlbedoPhaseCurve
 from spindoctor.sim.render.bodies.photometry import shade_surface
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
+from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import body_albedo_row
@@ -388,6 +389,17 @@ def test_a_large_thin_crescent_on_a_finer_render_grid_draws_the_curve_disc_refle
     mean = _drawn_on_finer_grid(body, size=400, factor=4, phase=179.0)
     expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(179.0))
     assert mean == pytest.approx(expected, rel=0.05)
+
+
+def test_a_small_moon_with_a_phase_curve_renders_on_its_fine_grid() -> None:
+    """A 4 px ENCELADUS drawn on a fine grid of its own takes its disc mean on that grid."""
+    scene = frame_scene(
+        size=128,
+        bodies=[disc_body(64.0, 64.0, 4.0, name='ENCELADUS', range_km=1.05e7)],
+        sun={'illumination_angle': 20.0, 'phase_angle': 35.0},
+    )
+    image, _ = render_scene(scene)
+    assert float(image.max()) > 0.0
 
 
 def test_a_thin_crescent_on_an_odd_frame_draws_the_curve_disc_reflectance() -> None:
