@@ -1251,3 +1251,11 @@ def test_an_off_axis_ellipsoids_limb_in_oops_matches_the_renderers_perspective_l
         np.flatnonzero(drawn.any(axis=1))[[0, -1]].tolist()
     )
     assert int(np.count_nonzero(hit ^ drawn)) < 0.03 * int(np.count_nonzero(drawn))
+
+
+def test_a_scene_forcing_orthographic_projection_has_no_ring_key() -> None:
+    """Rings drawn orthographically have no oops ring plane that agrees with their edges."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['camera_projection'] = 'orthographic'
+    obs = ObsSim.from_file('sim://ring_orthographic', sim_params=scene)
+    assert obs.oops_ring_key('SATURN') is None
