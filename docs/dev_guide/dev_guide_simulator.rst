@@ -8361,33 +8361,33 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
    * - ``N1517518204_1``
      - 113
      - unlit
-     - 0.528
-     - 0.736
+     - 0.524
+     - 0.729
    * - ``N1517519449_1``
      - 113
      - unlit
-     - 0.827
-     - 0.905
+     - 0.815
+     - 0.888
    * - ``N1517573902_1``
      - 112
      - lit
-     - 0.423*
-     - 0.516
+     - 0.394*
+     - 0.48
    * - ``N1517574799_1``
      - 112
      - lit
-     - 0.371*
-     - 0.402*
+     - 0.357*
+     - 0.397*
    * - ``N1635781254_1``
      - 175
      - lit
-     - 0.0565*
-     - 0.069*
+     - 0.0488*
+     - 0.0567*
    * - ``W1635782096_1``
      - 175
      - unlit
-     - 0.097*
-     - 0.291*
+     - 0.0756*
+     - 0.227*
 
 **The held-out frames**
 
@@ -8402,8 +8402,8 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
    * - ``N1517620295_1``
      - 111
      - lit
-     - 0.748
-     - 0.822
+     - 0.738
+     - 0.81
    * - ``N1520963744_1``
      - 111
      - lit
@@ -8412,8 +8412,8 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
    * - ``W1517462085_1``
      - 114
      - unlit
-     - 0.467
-     - 0.471
+     - 0.466
+     - 0.47
    * - ``W1517670010_1``
      - 110
      - lit
@@ -8433,22 +8433,22 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
      - 109
      - lit
      - 1.88
-     - 0.895
+     - 0.894
    * - ``W1517833331_1``
      - 108
      - lit
      - 1.06
      - 0.82
 
-The band over the 8 measured held-out frames: Z ratio 0.467 to 2.19, peak ratio 0.471 to 1.57. The band spans a factor of 4.7 in ``Z`` and of 3.3 in the peak.
+The band over the 8 measured held-out frames: Z ratio 0.466 to 2.19, peak ratio 0.47 to 1.57. The band spans a factor of 4.7 in ``Z`` and of 3.3 in the peak.
 
 The four distant frames of the six lie at 112 and 113 degrees of phase, and the two others
 at 175 degrees. The held-out frames lie between 108 and 114 degrees. The band therefore
 describes frames near 112 degrees. Two of the six frames have both ratios inside it:
 ``N1517518204_1`` and ``N1517519449_1``. ``N1517573902_1`` has a peak ratio inside the band and a
-``Z`` ratio of 0.423, below the start of the band at 0.467. ``N1517574799_1`` has a ``Z`` ratio
-of 0.371 and a peak ratio of 0.402, both below the band. The two frames
-at 175 degrees have ``Z`` ratios of 0.0565 and 0.097 and peak ratios of 0.069 and 0.291. Each
+``Z`` ratio of 0.394, below the start of the band at 0.466. ``N1517574799_1`` has a ``Z`` ratio
+of 0.357 and a peak ratio of 0.397, both below the band. The two frames
+at 175 degrees have ``Z`` ratios of 0.0488 and 0.0756 and peak ratios of 0.0567 and 0.227. Each
 lies below the band in both quantities. Two sequences have candidates above
 160 degrees of ring phase. One is the sequence of the six. In the other, the ring line lies
 83 to 108 pixels outside each of 8 frames, and it crosses 0 pixels of the main rings in the
