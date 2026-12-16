@@ -253,6 +253,16 @@ def test_a_zero_optical_depth_band_beside_a_ring_does_not_share_its_edge_planets
     assert float(beside[48, 90]) == pytest.approx(float(alone[48, 90]), rel=1e-9)
 
 
+def test_a_band_away_from_its_arc_does_not_share_the_edge_planetshine() -> None:
+    """A black band whose arc lies at other longitudes takes no share of the bright band's edge."""
+    bright = _band(34.25, 0.5)
+    black = dict(_band(42.25, 0.1), structure={'lon_start_deg': 120.0, 'lon_end_deg': 180.0})
+    alone = _dark_face_maps([bright])
+    beside = _dark_face_maps([bright, black])
+    assert float(alone[48, 90]) > 1e-5
+    assert float(beside[48, 90]) == pytest.approx(float(alone[48, 90]), rel=1e-9)
+
+
 def test_a_nearly_transparent_band_at_the_center_does_not_take_the_edge_planetshine() -> None:
     """A band of optical depth 1e-9 holds the pixel's center and almost none of its material.
 

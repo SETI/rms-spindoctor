@@ -538,7 +538,10 @@ def render_plane(
                         covered = np.maximum(
                             covered, np.clip(0.5 - gap / (2.0 * half_footprint), 0.0, None)
                         )
-                    weight = np.where(weight > 0.0, weight, float(layout.tau) * covered)
+                    local_tau = float(layout.tau) * covered
+                    if bounds.weight is not None:
+                        local_tau = local_tau * bounds.weight
+                    weight = np.where(weight > 0.0, weight, local_tau)
                 keep = weight > 0.0
                 parts = responses.setdefault(key, _ResponseParts(feature))
                 parts.pixels.append(box.flat(keep))
