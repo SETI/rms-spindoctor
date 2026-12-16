@@ -386,10 +386,12 @@ Sub-solar and sub-observer geometry
 
 For bodies, each :class:`~spindoctor.reproj.bodies.BodyReprojResult` records the
 sub-solar and sub-observer longitude and latitude on the body at the observation
-midtime, in the same ``latlon_type`` and ``lon_direction`` as the reprojection.
-The fields are ``sub_solar_lon``, ``sub_solar_lat``, ``sub_observer_lon``, and
-``sub_observer_lat``, all in radians, and ``save()`` and ``load()`` carry them
-alongside the image and geometry arrays.
+midtime, in the same ``latlon_type`` and ``lon_direction`` as the reprojection, so each
+matches the grid point at that place on the body. The sub-solar point is where the line
+from the body's center to the Sun meets the surface, and the sub-observer point is where
+the line to the observer does. The fields are ``sub_solar_lon``, ``sub_solar_lat``,
+``sub_observer_lon``, and ``sub_observer_lat``, all in radians, and ``save()`` and
+``load()`` carry them alongside the image and geometry arrays.
 
 Each :class:`~spindoctor.reproj.bodies.BodyMosaicData` adds the parallel
 per-image one-dimensional ``float64`` arrays ``sub_solar_lon_per_image``,

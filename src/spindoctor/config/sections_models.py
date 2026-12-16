@@ -1,31 +1,31 @@
 """The typed configuration sections the navigation models read.
 
-Six top-level sections of the navigator configuration are parsed here:
+Five sections of the navigator configuration are parsed here:
 
 - ``bodies`` (:class:`BodiesSection`): how a body is rendered, when it emits a blob,
   and how its label is placed.  Its ``albedo`` table (:class:`BodyAlbedoEntry`) holds the
   published surface albedo of each body, keyed by the body's SPICE name in upper case.
   Each entry holds the published value with its quantity, wavelength, and citation.  The
-  simulator and the navigator's body model read the one table.
-- ``stars`` (:class:`StarsSection`): which catalogs the star model reads, how it
-  reduces them, and which stars it marks as hidden by a body or a ring.
-- ``titan`` (:class:`TitanSection`): the haze envelope of a body whose atmosphere hides
-  its surface, the reliability its feature reports, and the haze fit's tunables.
-- ``satellites``: each planet's satellites, keyed by the planet's SPICE name.
-- ``body_shape`` (:class:`BodyShapeEntry`): the body-shape table, one entry per body,
+  simulator and the navigator's body model read the one table.  Its ``shape`` table
+  (:class:`BodyShapeEntry`) has one entry per body,
   keyed by the body's SPICE name in upper case.  Its values are static data taken from
   published shape fits, and each one carries a citation in the entry's ``_sources``
   mapping, which the loader drops before the section is parsed.  Every key of an entry
   is optional; a key left out is read as None, and
   :func:`~spindoctor.nav_model.body_shape.load_body_shape` takes that value from the
   next tier, the body's built-in profile or the generic profile.
+- ``stars`` (:class:`StarsSection`): which catalogs the star model reads, how it
+  reduces them, and which stars it marks as hidden by a body or a ring.
+- ``titan`` (:class:`TitanSection`): the haze envelope of a body whose atmosphere hides
+  its surface, the reliability its feature reports, and the haze fit's tunables.
+- ``satellites``: each planet's satellites, keyed by the planet's SPICE name.
 - ``feature_emission`` (:class:`FeatureEmissionSection`): when the ring model emits one
   annulus in place of the edges it would trace.
 
 A mapping keyed by planet must name only planets of the ``planets`` section.  That rule
 reads two sections, so :class:`~spindoctor.config.sections.NavConfig` checks it.  It
 also checks that each key of ``sky.bodies.albedo`` is in upper case, under the
-rule it applies to the ``body_shape`` section.
+rule it applies to each key of ``sky.bodies.shape``.
 
 Every field without a default is a key whose value lives in the packaged YAML only.
 """
@@ -272,6 +272,8 @@ class BodiesSection:
         label_grid_v: The row spacing, in pixels, of the grid a label falls back to.
         label_grid_u: The column spacing, in pixels, of the same grid.
         outline_thicken: The half-width, in pixels, the body outline is thickened by.
+        shape: The body-shape table, one entry per body, keyed by SPICE name in upper
+            case.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -294,6 +296,7 @@ class BodiesSection:
     label_grid_v: PositiveInt
     label_grid_u: PositiveInt
     outline_thicken: NonNegInt
+    shape: dict[Str, BodyShapeEntry]
 
 
 @dataclass(frozen=True)
