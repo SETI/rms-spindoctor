@@ -940,9 +940,12 @@ def test_an_eccentric_perspective_ribbon_renders_without_a_floating_point_error(
 
 
 def _opaque_orthographic_ribbon(
-    *, node: float, shift: float = 0.0, center_u: float = 48.0
+    *, node: float, shift: float = 0.0, center_u: float = 48.0, distance: float | None = None
 ) -> NDArrayFloatType:
-    """The opacity of a 0.01 px tall opaque ribbon spanning radii 15 to 25 px."""
+    """The opacity of a 0.01 px tall opaque ribbon spanning radii 15 to 25 px.
+
+    A distance of None is the orthographic view.
+    """
     maps = render_ring_mapping(
         (96, 96),
         _system([_ringlet(20.0, 10.0, 50.0)], b_obs=0.0, node=node, thickness_km=0.01),
@@ -952,7 +955,7 @@ def _opaque_orthographic_ribbon(
         center_u=center_u + shift,
         node_deg=node,
         grid=RenderGrid((96, 96)),
-        projection=RingProjection(0.0, node),
+        projection=RingProjection(0.0, node, distance=distance),
     )
     opacity: NDArrayFloatType = 1.0 - maps.transmission
     return opacity
@@ -967,6 +970,47 @@ def test_an_orthographic_ribbon_has_the_same_total_opacity_at_any_roll(
     reference = float(_opaque_orthographic_ribbon(node=0.0).sum())
     total = float(_opaque_orthographic_ribbon(node=node, shift=shift).sum())
     assert total == pytest.approx(reference, rel=0.03)
+
+
+@pytest.mark.parametrize('node', [15.0, 45.0])
+@pytest.mark.parametrize('shift', [0.0, 0.125])
+def test_a_perspective_ribbon_has_the_same_total_opacity_at_any_roll(
+    node: float, shift: float
+) -> None:
+    """The total opacity of a perspective ribbon is its area, whatever the roll and the pointing.
+
+    The rays of a pixel are on a grid of the image.  When the line of nodes is turned, their
+    cells cover the ribbon's height unevenly unless each cell's turned footprint is counted.
+    """
+    reference = float(
+        _opaque_orthographic_ribbon(node=0.0, shift=shift, distance=_LONG_RANGE).sum()
+    )
+    total = float(_opaque_orthographic_ribbon(node=node, shift=shift, distance=_LONG_RANGE).sum())
+    assert total == pytest.approx(reference, rel=0.03)
+
+
+def test_a_perspective_ribbon_keeps_the_heights_of_the_two_arms_that_a_ray_crosses() -> None:
+    """A ray through the hole of a 0.1 px tall opaque ringlet meets two arms at two heights.
+
+    The view is 0.1 degrees above the plane.  The opacity of the central column is that of the
+    orthographic ribbon, where the arms lie at their own heights.
+    """
+
+    def central_column(distance: float | None) -> float:
+        maps = render_ring_mapping(
+            (96, 96),
+            _system([_ringlet(25.0, 10.0, 50.0)], b_obs=0.1, thickness_km=0.1),
+            km_per_pixel=1.0,
+            opening_deg_sun=30.0,
+            center_v=48.0,
+            center_u=48.0,
+            node_deg=0.0,
+            grid=RenderGrid((96, 96)),
+            projection=RingProjection(0.1, 0.0, distance=distance),
+        )
+        return float(np.sum(1.0 - maps.transmission[:, 48]))
+
+    assert central_column(_LONG_RANGE) == pytest.approx(central_column(None), rel=0.02)
 
 
 @pytest.mark.parametrize('node', [0.0, 30.0, 45.0, 60.0])

@@ -456,9 +456,9 @@ def _annulus_path(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """The length of each ray inside the slab ``|z| <= half_height`` and the annulus.
 
-    The annulus is between the inner and the outer boundary. The length is the ray's
-    length inside the slab and the outer circle, less its length inside the slab and
-    the inner circle, in the units of the ring frame.
+    The annulus is between the inner and the outer boundary.  A ray that crosses its hole
+    meets two arms of material, the one it enters first and the one beyond the hole.  The
+    arms keep their own lengths, since they lie at different heights.
 
     Parameters:
         origin: The rays' origins in the ring frame.
@@ -470,22 +470,73 @@ def _annulus_path(
         outer_range: The smallest and the largest radius of the outer boundary.
 
     Returns:
-        ``(path, front)``: the path length of each ray, and the distance along the ray to
-        the first material it meets.  The front is meaningful where the path is positive.
+        ``(path, front)``, each with a leading axis of two, the near arm and the far arm: the
+        length of each ray inside the arm, and the distance along the ray to the arm's first
+        material.  The front is meaningful where the path is positive.  A ray that does not
+        cross the hole has its whole path in the near arm.
     """
     slab = _slab_span(origin, direction, half_height)
     outer = _circle_span(origin, direction, radius_at=outer_at, radius_range=outer_range)
     inner = _circle_span(origin, direction, radius_at=inner_at, radius_range=inner_range)
-    through = _span_overlap(slab, outer) - _span_overlap(slab, inner)
     length = np.sqrt(sum(component**2 for component in direction))
-    path: NDArrayFloatType = np.maximum(through, 0.0) * length
-    # The ray enters the slab and the outer boundary at ``entry``.  Where that point lies
-    # in the hole of the annulus, the first material is where the ray leaves the hole.
     with np.errstate(invalid='ignore'):
         entry = np.maximum(slab[0], outer[0])
-        in_hole = (inner[0] <= entry) & (entry < inner[1])
-        front = np.where(in_hole, inner[1], entry)
-    return path, np.where(np.isfinite(front), front, 0.0) * length
+        leave = np.minimum(slab[1], outer[1])
+        hole = inner[0] < inner[1]
+        # The near arm ends where the ray enters the hole.  The far arm begins where it
+        # leaves the hole.  A ray that misses the hole has no far arm.
+        near_end = np.minimum(leave, np.where(hole, inner[0], np.inf))
+        far_start = np.where(hole, np.maximum(entry, inner[1]), np.inf)
+        near_span = near_end - entry
+        far_span = leave - far_start
+    spans = np.stack([near_span, far_span])
+    path = np.where(np.isnan(spans), 0.0, np.maximum(spans, 0.0)) * length
+    starts = np.stack([entry, far_start])
+    front = np.where(np.isfinite(starts), starts, 0.0) * length
+    return path, front
+
+
+def _cell_cdf(x: NDArrayFloatType, across: float, along: float) -> NDArrayFloatType:
+    """The share of a ray's cell that lies below a height ``x`` from its center.
+
+    The cell is a square of the sample spacing in the image.  Its height across the ribbon
+    is the sum of its two sides' components, ``across`` and ``along``, which are uniform.
+    The sum has a trapezoidal density.  Its distribution function is a sum of four half
+    squares.
+
+    Parameters:
+        x: The height, in the units of the ring frame.
+        across: The extent of the cell's height from one image axis.
+        along: The extent of the cell's height from the other.
+
+    Returns:
+        The distribution function at each ``x``.
+    """
+    if min(across, along) < _PARALLEL_EPS:
+        width = max(across, along)
+        share: NDArrayFloatType = np.clip((x + 0.5 * width) / width, 0.0, 1.0)
+        return share
+    half_sum, half_diff = 0.5 * (across + along), 0.5 * abs(across - along)
+    total = np.zeros_like(x)
+    for shift, sign in ((half_sum, 1.0), (half_diff, -1.0), (-half_diff, -1.0), (-half_sum, 1.0)):
+        ramp = np.maximum(x + shift, 0.0)
+        total += sign * 0.5 * ramp * ramp
+    share = np.clip(total / (across * along), 0.0, 1.0)
+    return share
+
+
+def _cell_share(
+    low: NDArrayFloatType, high: NDArrayFloatType, *, across: float, along: float
+) -> NDArrayFloatType:
+    """The share of a ray's cell whose height from its center lies in ``[low, high]``."""
+    with np.errstate(invalid='ignore'):
+        empty = ~(high > low)
+        safe_low = np.where(empty, 0.0, low)
+        safe_high = np.where(empty, 0.0, high)
+    share: NDArrayFloatType = np.where(
+        empty, 0.0, _cell_cdf(safe_high, across, along) - _cell_cdf(safe_low, across, along)
+    )
+    return share
 
 
 def _perspective_ribbon(
@@ -533,9 +584,13 @@ def _perspective_ribbon(
     # nearest rows.  The share of each ray's cell that the physical slab covers sets how much
     # of the ray's light meets material (see below).  The coverage is continuous in height.
     spacing = 1.0 / _SUBSAMPLES
-    # A ray whose slab-center offset is within half the spacing plus half the physical height
-    # can cover part of the ribbon, so the slab is traced that wide.
-    half_height = 0.5 * (height_px + spacing)
+    # The cell of a ray, a square of the spacing on the image, has these components across the
+    # ribbon, whose line of nodes is turned by the node angle.  Its height spans their sum.
+    node = math.radians(projection.node_deg)
+    cell_across, cell_along = spacing * abs(math.cos(node)), spacing * abs(math.sin(node))
+    # A ray whose slab-center offset is within half the cell's height plus half the physical
+    # height can cover part of the ribbon, so the slab is traced that wide.
+    half_height = 0.5 * (height_px + cell_across + cell_along)
     tau = float(item.layout.tau)
     size_v, size_u = shape
     v_centers = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX - center_v
@@ -576,7 +631,7 @@ def _perspective_ribbon(
                 inner_range=(item.lo, item.lo),
                 outer_range=(item.hi, item.hi),
             )
-            candidates[rows] |= path > 0.0
+            candidates[rows] |= (path > 0.0).any(axis=0)
     rows_hit, cols_hit = np.nonzero(candidates)
     if rows_hit.size == 0:
         return None
@@ -605,7 +660,8 @@ def _perspective_ribbon(
             outer_range=(item.lo, item.hi),
         )
         inside = path > 0.0
-        painted = inside.any(axis=1)
+        any_arm = inside.any(axis=0)
+        painted = any_arm.any(axis=1)
         if not bool(np.any(painted)):
             continue
         # A ray's path L through a slab of height H is the slab seen at the viewing cosine
@@ -614,37 +670,65 @@ def _perspective_ribbon(
         # stays in the traced slab for a vertical extent e meets the physical slab with the
         # share of its cell of the sample spacing S that the slab, grown by e, overlaps, and then
         # has the path L * H / e inside it when e exceeds H, and L otherwise.
-        slant = path[inside]
-        rise = np.abs(direction[2]) / np.sqrt(sum(component**2 for component in direction))
-        extent = (path * rise)[inside]
-        # Each ray stands for a cell of the sample spacing in height.  The ribbon, grown
-        # by the ray's own vertical extent, covers the share of that cell it overlaps,
-        # which sums to the physical height whatever the ribbon's offset from the rows.
         ray_length = np.sqrt(sum(component**2 for component in direction))
-        t_mid = (front + 0.5 * path) / ray_length
-        offset = np.broadcast_to(origin[2] + direction[2] * t_mid, path.shape)[inside]
-        reach = 0.5 * (height_px + extent)
-        overlap = np.minimum(offset + 0.5 * spacing, reach) - np.maximum(
-            offset - 0.5 * spacing, -reach
+        rise = np.abs(direction[2]) / ray_length
+        # Each ray stands for a cell of the sample spacing on the image.  Its height across the
+        # ribbon is the cell's two sides' components, which depend on the line of nodes.  A
+        # ribbon grown by the ray's own vertical extent covers the share of the cell that lies
+        # within it, which sums to the physical height whatever the ribbon's offset from the rows.
+        # The two arms of a ray that crosses the hole lie at their own heights and have their
+        # own cell shares.
+        arms = []
+        for arm in range(2):
+            slant = path[arm][inside[arm]]
+            extent = (path[arm] * rise)[inside[arm]]
+            t_mid = (front[arm] + 0.5 * path[arm]) / ray_length
+            offset = np.broadcast_to(origin[2] + direction[2] * t_mid, path[arm].shape)[inside[arm]]
+            reach = 0.5 * (height_px + extent)
+            physical = slant * np.minimum(height_px / np.maximum(extent, 1.0e-300), 1.0)
+            mu_eff = np.minimum(height_px / physical, 1.0)
+            tau_map = tau * np.minimum(physical / height_px, 1.0)
+            emission = np.zeros_like(path[arm])
+            emission[inside[arm]] = _band_emission(
+                feature, tau_map, mu_eff, mu0=mu0, inclination=inclination, phase_angle=phase_angle
+            )
+            opacity = np.zeros_like(path[arm])
+            opacity[inside[arm]] = 1.0 - np.exp(-tau_map / mu_eff)
+            low = np.full(path[arm].shape, np.inf)
+            high = np.full(path[arm].shape, -np.inf)
+            low[inside[arm]] = -reach - offset
+            high[inside[arm]] = reach - offset
+            arms.append((low, high, emission, opacity))
+        (low_n, high_n, emit_n, opaque_n), (low_f, high_f, emit_f, opaque_f) = arms
+        share_n = _cell_share(low_n, high_n, across=cell_across, along=cell_along)
+        share_f = _cell_share(low_f, high_f, across=cell_across, along=cell_along)
+        both = _cell_share(
+            np.maximum(low_n, low_f),
+            np.minimum(high_n, high_f),
+            across=cell_across,
+            along=cell_along,
         )
-        meets = np.clip(overlap / spacing, 0.0, 1.0)
-        physical = slant * np.minimum(height_px / np.maximum(extent, 1.0e-300), 1.0)
-        mu_eff = np.minimum(height_px / physical, 1.0)
-        tau_map = tau * np.minimum(physical / height_px, 1.0)
-        ray_emission = np.zeros_like(path)
-        ray_emission[inside] = meets * _band_emission(
-            feature, tau_map, mu_eff, mu0=mu0, inclination=inclination, phase_angle=phase_angle
+        # Where a ray's cell meets both arms, the light passes the near arm and then the far
+        # one.  Where it meets one, the light passes that arm alone.
+        only_n, only_f = share_n - both, share_f - both
+        ray_emission = (
+            only_n * emit_n + only_f * emit_f + both * (emit_n + (1.0 - opaque_n) * emit_f)
         )
-        ray_transmission = np.ones_like(path)
-        ray_transmission[inside] = 1.0 - meets * (1.0 - np.exp(-tau_map / mu_eff))
+        ray_transmission = (
+            1.0
+            - only_n * opaque_n
+            - only_f * opaque_f
+            - both * (1.0 - (1.0 - opaque_n) * (1.0 - opaque_f))
+        )
         hit = (batch_rows[painted], batch_cols[painted])
         intensity[hit] = ray_emission.mean(axis=1)[painted]
         transmission[hit] = ray_transmission.mean(axis=1)[painted]
         mask[hit] = True
         # A ray's front-most material lies at its distance from the camera.  The depth
         # toward the observer is the camera's distance from the ring center less that.
-        reach = np.where(inside, camera_focal - front, 0.0)
-        toward_observer[hit] = reach.sum(axis=1)[painted] / inside.sum(axis=1)[painted]
+        first = np.where(inside[0], front[0], front[1])
+        reach_toward = np.where(any_arm, camera_focal - first, 0.0)
+        toward_observer[hit] = reach_toward.sum(axis=1)[painted] / any_arm.sum(axis=1)[painted]
     if not bool(mask.any()):
         return None
     return RibbonMaps(
