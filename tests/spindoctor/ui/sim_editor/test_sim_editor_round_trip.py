@@ -38,6 +38,7 @@ from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
 from spindoctor.sim.scene.boundary import TOP_LEVEL_KEYS
 from spindoctor.sim.scene.declare import scene_key, typed_blocks
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
+from spindoctor.support.time import utc_to_et
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.block_controls import EntryList
@@ -743,3 +744,22 @@ def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> Non
     }
     missing = declared - authored - exempt
     assert not missing, f'scene keys not reachable from the editor: {sorted(missing)}'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_iso_time_loads_as_tdb_and_saves_as_authored(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A scene time written as an ISO string loads, shows TDB seconds, and saves as written."""
+    src = tmp_path / 'iso.yaml'
+    save_sim_scene(
+        {'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, 'random_seed': 1, key: '2010-01-01T00:00:00'}, src
+    )
+    monkeypatch.setattr(
+        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
+    )
+    _no_critical(monkeypatch)
+    model.scene_files.load()
+    row = model._general_panel.controls.all_rows()[key]
+    assert row.editor.value() == pytest.approx(utc_to_et('2010-01-01T00:00:00'), abs=0.1)
+    assert row.value() == '2010-01-01T00:00:00'
