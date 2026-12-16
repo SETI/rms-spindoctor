@@ -1067,9 +1067,9 @@ def ellipsoid_disc_mean(
         roughness_rms: The limb roughness RMS, a fraction of the radius.
         center_offset: How far the drawing's center lies past a pixel corner along v and
             u, in render pixels.
-        interactive: Whether the drawing is bounded for an interactive caller. Its
-            supersampling is the reduced one, and a body that reaches past the reduced
-            size is drawn at that size.
+        interactive: Whether the drawing is bounded for an interactive caller. Its working
+            reach is held to the reduced size, and a drawing past it takes the reduced
+            sampling and size. A body within it is drawn as the render draws it.
 
     Returns:
         The mean of the unit-albedo intensity over the projected disc, 0 when the disc is
@@ -1078,7 +1078,8 @@ def ellipsoid_disc_mean(
     reach = _outline_reach(spec)
     working = reach * (supersampling_scale(spec.anti_aliasing) if grid_factor == 1 else 1)
     scale = 1.0
-    reduced = interactive or working > MAX_DISC_MEAN_WORKING_REACH_PX
+    budget = SCALED_DISC_MEAN_REACH_PX if interactive else MAX_DISC_MEAN_WORKING_REACH_PX
+    reduced = working > budget
     if reduced:
         # A resolved body has the same mean at any size. A large one is drawn smaller.
         scale = min(1.0, SCALED_DISC_MEAN_REACH_PX / reach)
