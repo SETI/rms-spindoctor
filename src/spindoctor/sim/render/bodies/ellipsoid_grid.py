@@ -281,7 +281,8 @@ def _view_column_span(
     (:func:`~spindoctor.sim.shared.body_view.view_sight_points`).  That is the quadratic
     ``(|c|**2 - L) |d|**2 - (c . d)**2 < 0`` in ``t``.  Its leading coefficient is
     positive when the cone of sight about the body does not reach the image plane's
-    horizon.  The row's columns are then those between its roots.  The half discriminant
+    horizon.  The row's columns are then those between its roots, when they lie ahead of
+    the camera and not behind it.  The half discriminant
     is ``K (|cq p - cp q|**2 - K |p x q|**2)`` with ``K = |c|**2 - L``, ``cp = c . p``,
     and ``cq = c . q``.  This form is free of the cancellation of the plain one.  The root
     of larger size comes from the quadratic formula and the other from the product of
@@ -346,12 +347,18 @@ def _view_column_span(
         with np.errstate(divide='ignore', invalid='ignore'):
             first = big / a
             second = np.where(big != 0.0, c0 / big, first)
+        # The conic holds the lines that meet the body, ahead of the camera or behind it.
+        # Its columns lie on one side of the column where the line of sight is
+        # perpendicular to the camera's offset from the body, since the camera's
+        # distance exceeds the body's.  A row whose columns lie on the far side meets
+        # the body behind the camera, which the pixels do not see.
+        ahead = cp + 0.5 * (first + second) * cq < 0.0
         low = np.minimum(first, second) * view.focal + shift
         high = np.maximum(first, second) * view.focal + shift
         # The roots carry the rounding of the conic's coefficients, which grows with their
         # size.  The span is widened above the level 1 and narrowed below it to match.
         slack = _ROOT_SLACK * (np.abs(low) + np.abs(high)) * (1.0 if level > 1.0 else -1.0)
-        return disc > 0.0, low - slack, high + slack
+        return (disc > 0.0) & ahead, low - slack, high + slack
 
     if lead(1.0 + _COUNT_LEVEL_DELTA) <= 0.0 or lead(1.0 - _COUNT_LEVEL_DELTA) <= 0.0:
         return None
