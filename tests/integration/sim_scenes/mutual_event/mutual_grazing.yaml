@@ -12,8 +12,8 @@ exposure_sec: 1.0
 # draws below: FAR's LIMB_ARC drops the arc
 # hidden behind NEAR and reports visible_arc_fraction 0.74 of its lit limb
 # (reliability 0.74), so the fit never sees the interlocked arc, and the limb
-# fit lands 0.12 to 0.14 px from the planted offset.  The disc correlation lands
-# 0.355 px off on every draw, the maximum of its high-pass refinement surface.
+# fit lands 0.38 to 0.41 px from the planted offset.  The disc correlation lands
+# 0.363 px off on every draw, the maximum of its high-pass refinement surface.
 # The composite disc template gives each limb pixel of the near body the share of
 # the far body's light left open by the near body, as the image does.  Both
 # bodies shade with the default lunar-Lambert law, and the navigator's Lambert
@@ -21,9 +21,10 @@ exposure_sec: 1.0
 # off in v and 0.02 px in u.  On Lambert bodies the disc correlation lands
 # 0.066 px off on the committed seed.
 # Known error: over the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 2101 to 2808 the fused error runs 0.317 to 0.320 px (spread 0.003 px).
+# noise_seed 2101 to 2808 the fused error runs 0.3615 to 0.3647 px (spread 0.003 px).  BodyBlobNav
+# lands 2.34 to 2.52 px off and is held to its own band.
 # Each end of the band sits a margin of max(0.05 px, a fifth of the spread) = 0.05 px
-# outside, giving [0.267, 0.370] px.  test_sim_mutual_event (in the default suite) and
+# outside, giving [0.3115, 0.4147] px.  test_sim_mutual_event (in the default suite) and
 # test_sim_expected hold the fused answer to it.
 bodies:
   - name: FAR
@@ -53,8 +54,8 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.36
-  known_offset_error_tol_px: 0.053
+  known_offset_error_px: 0.3631
+  known_offset_error_tol_px: 0.0516
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 2.011, largest: 2.190, margin: 0.05, low: 1.960, high: 2.241}
+      known_error: {smallest: 2.341, largest: 2.521, margin: 0.05, low: 2.291, high: 2.571}

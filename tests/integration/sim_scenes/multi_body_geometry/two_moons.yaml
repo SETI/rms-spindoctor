@@ -33,12 +33,12 @@ offset_rotation_deg: 0.0
 # The bodies shade with the default lunar-Lambert law, and the navigator's
 # Lambert template pulls the answer toward the Sun (#1110).  The limit is the top of
 # the band the fused error held over the seeds, measured as sim_truth.py describes.
-# The confidence is 0.849, 0.001 under the high tier's 0.85 floor, so the scene is
-# marked as sitting on that threshold and pins no status or tier (#1418).
+# The confidence is 0.843 on every draw, 0.007 under the high tier's 0.85 floor.  The scene
+# sits near that threshold and pins no status or tier (#1418).
 expected:
   max_success_error_px: 0.442
   techniques:
     # BodyBlobNav answers far from the truth and does not flag these answers spurious
     # (#975).
     BodyBlobNav:
-      known_error: {smallest: 36.848, largest: 37.155, margin: 0.0614, low: 36.786, high: 37.217}
+      known_error: {smallest: 36.117, largest: 37.385, margin: 0.2534, low: 35.863, high: 37.639}

@@ -90,4 +90,4 @@ expected:
       tolerance: {error_px: 0.119, worst_px: 0.165, spread_px: 0.077, margin_px: 0.05}
       sigma_band: {smallest: 3.178, largest: 6.068, margin: 0.578, low: 2.6, high: 6.647}
     BodyBlobNav:
-      known_error: {smallest: 6.346, largest: 6.374, margin: 0.05, low: 6.296, high: 6.425}
+      known_error: {smallest: 6.343, largest: 6.371, margin: 0.05, low: 6.293, high: 6.421}

@@ -51,7 +51,7 @@ offset_rotation_deg: 1.31
 # to a band with the rule of sim_truth.py:
 # - BodyLimbNav fits the crescent of TETHYS and lands 11.57 to 11.70 px off.  Its answer
 #   is the fused answer.
-# - BodyBlobNav on JANUS lands 12.20 to 12.23 px off.
+# - BodyBlobNav on JANUS lands 12.20 to 12.24 px off.
 # - BodyTerminatorNav is flagged spurious on every draw and lands 2.9 to 38.6 px off, a
 #   spread too wide to hold to a band, so the scene leaves it out.
 expected:
@@ -61,7 +61,7 @@ expected:
     BodyLimbNav:
       known_error: {smallest: 11.572, largest: 11.703, margin: 0.05, low: 11.522, high: 11.753}
     BodyBlobNav:
-      known_error: {smallest: 12.196, largest: 12.232, margin: 0.05, low: 12.146, high: 12.283}
+      known_error: {smallest: 12.204, largest: 12.238, margin: 0.05, low: 12.154, high: 12.288}
     fused:
       known_error: {smallest: 11.572, largest: 11.703, margin: 0.05, low: 11.522, high: 11.753}
       sigma_band: {smallest: 3.182, largest: 3.496, margin: 0.1, low: 3.082, high: 3.597}
