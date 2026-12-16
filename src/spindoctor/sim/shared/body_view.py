@@ -501,10 +501,13 @@ def view_project(
     first: NDArrayFloatType,
     second: NDArrayFloatType,
     toward: NDArrayFloatType,
+    *,
+    cos_rz: float = 1.0,
+    sin_rz: float = 0.0,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """Project points of the body's frame to pixel offsets from the body's center.
 
-    The frame is the one :func:`view_sight` uses without an in-plane rotation: the first
+    The frame is the one :func:`view_sight` uses, with the in-plane rotation given: the first
     axis lies along ``v`` and the second along ``u`` where the body's center is on the
     optical axis.  The third points toward the camera.
 
@@ -513,11 +516,13 @@ def view_project(
         first: The points' coordinates along the first axis, in pixels.
         second: The coordinates along the second axis.
         toward: The coordinates toward the camera.
+        cos_rz: Cosine of the in-plane rotation of the frame (see :func:`view_axes`).
+        sin_rz: Sine of the in-plane rotation.
 
     Returns:
         ``(dv, du)``: where each point lands, relative to the body's center in the image.
     """
-    e1, e2, third = view_axes(view, 1.0, 0.0)
+    e1, e2, third = view_axes(view, cos_rz, sin_rz)
     cam_u = -third[0] * view.focal + first * e1[0] + second * e2[0] + toward * third[0]
     cam_v = -third[1] * view.focal + first * e1[1] + second * e2[1] + toward * third[1]
     cam_k = -third[2] * view.focal + first * e1[2] + second * e2[2] + toward * third[2]
@@ -532,6 +537,9 @@ def view_axis_depth(
     first: NDArrayFloatType,
     second: NDArrayFloatType,
     toward: NDArrayFloatType,
+    *,
+    cos_rz: float = 1.0,
+    sin_rz: float = 0.0,
 ) -> NDArrayFloatType:
     """The distance of points of the body's frame from the camera, along the optical axis.
 
@@ -543,11 +551,13 @@ def view_axis_depth(
         first: The points' coordinates along the first axis, in pixels.
         second: The coordinates along the second axis.
         toward: The coordinates toward the camera.
+        cos_rz: Cosine of the in-plane rotation of the frame (see :func:`view_axes`).
+        sin_rz: Sine of the in-plane rotation.
 
     Returns:
         Each point's coordinate along the camera's optical axis, in pixels.
     """
-    e1, e2, third = view_axes(view, 1.0, 0.0)
+    e1, e2, third = view_axes(view, cos_rz, sin_rz)
     return cast(
         NDArrayFloatType,
         -third[2] * view.focal + first * e1[2] + second * e2[2] + toward * third[2],

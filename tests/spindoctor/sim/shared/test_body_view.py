@@ -448,6 +448,32 @@ def test_a_mesh_across_the_camera_plane_is_cut_where_the_camera_sees_it() -> Non
     assert seen.coverage.any()
 
 
+def test_a_quarter_turn_of_an_off_axis_perspective_mesh_turns_its_image_rigidly() -> None:
+    """Rolling the camera 90 degrees turns the whole image, an off-axis mesh included.
+
+    The frame is 256 px square, so a quarter turn of the image about its middle maps pixels
+    onto pixels.  The body's offset from the optical axis turns with the camera, and its
+    pose angle about the line of sight takes the roll.
+    """
+    mesh = make_irregular_mesh(n_lat=24, n_lon=48, seed=3, lumpiness=0.2)
+
+    def draw(view: BodyView, center: tuple[float, float], turn_deg: float) -> np.ndarray:
+        return render_polyhedral_body(
+            size=(256, 256),
+            center=center,
+            mesh=mesh,
+            semi_axes_px=(34.0, 26.0, 20.0),
+            pose_euler_deg=(20.0, 10.0, turn_deg),
+            anti_aliasing=0.0,
+            view=view,
+        ).coverage
+
+    before = draw(BodyView(200.0, 30.0, 40.0), (158.0, 168.0), 15.0)
+    after = draw(BodyView(200.0, -40.0, 30.0), (88.0, 158.0), 15.0 - 90.0)
+    assert before.any()
+    assert np.array_equal(np.rot90(before), after)
+
+
 def test_a_mesh_in_a_very_distant_view_is_the_orthographic_mesh() -> None:
     """The focal length going to infinity draws the mesh the plain renderer draws."""
     mesh = make_irregular_mesh(n_lat=12, n_lon=24, seed=3, lumpiness=0.2)

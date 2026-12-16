@@ -639,6 +639,16 @@ def render_polyhedral_body(
     semi = np.array([semi_b, semi_a, semi_c])
     rot = _rotation_matrix(pose_euler_deg)
     verts_cam = stable_matmul3(mesh.vertices * semi, rot.T)
+    # In perspective the pose's turn about the line of sight is the frame's in-plane
+    # rotation, as for an ellipsoid, so a planted roll turns the whole image rigidly.  The
+    # vertices are projected without that turn, through a frame that carries it.
+    cos_rz, sin_rz = 1.0, 0.0
+    verts_view = verts_cam
+    if view is not None:
+        cos_rz = math.cos(math.radians(pose_euler_deg[2]))
+        sin_rz = math.sin(math.radians(pose_euler_deg[2]))
+        pose_unturned = (pose_euler_deg[0], pose_euler_deg[1], 0.0)
+        verts_view = stable_matmul3(mesh.vertices * semi, _rotation_matrix(pose_unturned).T)
     p0 = verts_cam[mesh.faces[:, 0]]
     p1 = verts_cam[mesh.faces[:, 1]]
     p2 = verts_cam[mesh.faces[:, 2]]
@@ -676,19 +686,27 @@ def render_polyhedral_body(
     if scaled_view is not None:
         # A vertex at or behind the camera's plane has no image, and a face across that
         # plane would fill the frame.  Cut such faces along a plane just ahead of the camera.
-        axis_depth = view_axis_depth(scaled_view, verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2])
+        axis_depth = view_axis_depth(
+            scaled_view,
+            verts_view[:, 1],
+            verts_view[:, 0],
+            verts_view[:, 2],
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
+        )
         near = _NEAR_PLANE_FRACTION * scaled_view.focal
         if bool(np.any(axis_depth[faces] <= near)):
-            columns = [verts_cam]
+            columns = [verts_cam, verts_view]
             if vertex_intensity is not None and vertex_angle is not None:
                 columns += [vertex_intensity[:, np.newaxis], vertex_angle[:, np.newaxis]]
             faces, source, data, _ = _clip_faces_to_near_plane(
                 faces, axis_depth, near, np.concatenate(columns, axis=1)
             )
             verts_cam = data[:, :3]
+            verts_view = data[:, 3:6]
             if vertex_intensity is not None and vertex_angle is not None:
-                vertex_intensity = data[:, 3]
-                vertex_angle = data[:, 4]
+                vertex_intensity = data[:, 6]
+                vertex_angle = data[:, 7]
     # Measure the projected vertices from the grid corner at or before the body center,
     # never from the grid's own corner: the rounding of a vertex coordinate then
     # depends only on where the body sits on the pixel grid, so a body draws the same
@@ -700,10 +718,20 @@ def render_polyhedral_body(
         vertex_du, vertex_dv = verts_cam[:, 0], verts_cam[:, 1]
     else:
         vertex_dv, vertex_du = view_project(
-            scaled_view, verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2]
+            scaled_view,
+            verts_view[:, 1],
+            verts_view[:, 0],
+            verts_view[:, 2],
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
         )
         inverse_depth = 1.0 / view_axis_depth(
-            scaled_view, verts_cam[:, 1], verts_cam[:, 0], verts_cam[:, 2]
+            scaled_view,
+            verts_view[:, 1],
+            verts_view[:, 0],
+            verts_view[:, 2],
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
         )
     px = (center[1] * aa_scale - origin_u) + vertex_du
     py = (center[0] * aa_scale - origin_v) + vertex_dv
