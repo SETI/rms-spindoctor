@@ -318,31 +318,42 @@ def _disc_mean_of_law(
     return float(np.sum(weight * shaded))
 
 
-#: The largest reach, in pixels, of a drawing that a disc mean is taken over, and the
-#: thinnest semi-axis, in pixels, it is drawn with when the body allows that.
+#: The sizes of the drawing a disc mean is taken over, in pixels of reach: the most that a
+#: body is enlarged to, the most that a supersampled body is drawn at its own size, and the
+#: most that a body sampled once per pixel is drawn at its own size.  The thinnest semi-axis
+#: that a drawing is given when the body allows it follows.
 _DISC_MEAN_MAX_REACH_PX = 512.0
 _DISC_MEAN_FULL_REACH_PX = 256.0
+_DISC_MEAN_POINT_REACH_PX = 1024.0
 _DISC_MEAN_MIN_AXIS_PX = 4.0
 
 
-def disc_mean_scale(semi_axes_px: tuple[float, float, float], reach: float) -> float:
+def disc_mean_scale(
+    semi_axes_px: tuple[float, float, float], reach: float, *, point_sampled: bool = False
+) -> float:
     """The factor that sizes the drawing a body's disc mean is taken over.
 
     A body is drawn at its own size, so a thin crescent is sampled as the render samples
-    it, up to a reach of 256 px, and is drawn smaller beyond that.  A body whose thinnest
-    semi-axis is under 4 px (a small body drawn by its outline) is drawn larger, up to a
-    reach of 512 px, so that its silhouette covers whole pixels.
+    it, up to a reach of 256 px, and is drawn smaller beyond that.  A body that the render
+    samples once per pixel takes a fourth of the work along each axis. It is drawn at its
+    own size up to a reach of 1024 px.  A body whose thinnest semi-axis is under 4 px (a small
+    body drawn by its outline) is drawn larger, up to a reach of 512 px, so that its
+    silhouette covers whole pixels.
 
     Parameters:
         semi_axes_px: The envelope's semi-axes in pixels.
         reach: The farthest the body's drawing extends from its center, in pixels.
+        point_sampled: Whether the render samples the body once per pixel.
 
     Returns:
         The factor to multiply the semi-axes and the reach by.
     """
-    scale = min(1.0, _DISC_MEAN_FULL_REACH_PX / reach)
-    scale = max(scale, _DISC_MEAN_MIN_AXIS_PX / min(semi_axes_px))
-    return min(scale, _DISC_MEAN_MAX_REACH_PX / reach)
+    own_size_reach = _DISC_MEAN_POINT_REACH_PX if point_sampled else _DISC_MEAN_FULL_REACH_PX
+    scale = 1.0 if reach <= own_size_reach else _DISC_MEAN_FULL_REACH_PX / reach
+    enlarged = _DISC_MEAN_MIN_AXIS_PX / min(semi_axes_px)
+    if enlarged <= scale:
+        return scale
+    return min(enlarged, _DISC_MEAN_MAX_REACH_PX / reach)
 
 
 def table_phase_curve_albedo(
