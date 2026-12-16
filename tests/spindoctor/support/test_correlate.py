@@ -56,7 +56,7 @@ def _gaussian_patch(
     vv, uu = np.meshgrid(np.arange(v_size), np.arange(u_size), indexing='ij')
     dv = vv - (cv + offset[0])
     du = uu - (cu + offset[1])
-    return np.exp(-(dv**2 + du**2) / (2.0 * sigma**2))
+    return np.asarray(np.exp(-(dv**2 + du**2) / (2.0 * sigma**2)))
 
 
 def _make_single_star(

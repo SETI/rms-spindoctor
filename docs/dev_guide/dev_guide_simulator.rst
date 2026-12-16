@@ -3312,7 +3312,7 @@ Published limb roughness
 An ellipsoid body that leaves ``limb_roughness_rms`` out takes the roughness of the
 body definition its ``name`` key refers to, compared without regard to case. The
 simulator keeps no table of its own: the body definitions are the entries of the body
-shape section of the navigator's configuration (``sky.body_shape``), so the navigator
+shape table of the navigator's configuration (``sky.bodies.shape``), so the navigator
 and the simulator read one value for each body. A scene that sets the key keeps its own
 value, and 0 turns the roughness off.
 
@@ -5312,9 +5312,9 @@ See :doc:`dev_guide_navigation_models_body_simulated`.
 **Body-shape attributes.** Four idealized body keys, ``ellipsoid_rms_residual_km``,
 ``crater_scale_km``, ``albedo_variation``, and ``shape_class_hint``
 (:data:`~spindoctor.sim.scene.idealized.BODY_SHAPE_KEYS`), give a scene body an entry in
-the navigator's body definitions, the ``sky.body_shape`` section. They are catalog facts,
+the navigator's body definitions, the ``sky.bodies.shape`` table. They are catalog facts,
 so they cross the boundary like any idealized key, and a ``nav_override`` may set them. The
-body needs a name, because the section is keyed by upper-case name; a scene that sets one
+body needs a name, because the table is keyed by upper-case name; a scene that sets one
 on an unnamed body is refused by
 :func:`~spindoctor.sim.scene.rules_body.check_shape_attributes_named`. The scene's
 ``shape_class_hint`` type repeats the navigator's, since the observation's import chain
@@ -6324,9 +6324,13 @@ change alters rendered output:
   only eyes on the render can.
 
   The regeneration rule is enforced mechanically by
-  ``tests/integration/test_render_diffs.py`` (integration tier, run by CI): every
+  ``tests/integration/test_render_diffs.py`` and the ``test_render_diffs_<part>.py``
+  modules beside it (integration tier, run by CI): every
   catalog scene must have a committed ``current/`` PNG whose decoded pixels equal
-  a fresh render's exactly. Every scene class must have a committed sheet. No PNG
+  a fresh render's exactly. Each part module renders a share of the scene directories,
+  so that ``--dist=loadfile`` runs the shares on different workers, and
+  ``test_render_diffs.py`` checks that the shares hold every scene directory once.
+  Every scene class must have a committed sheet. No PNG
   may outlive its scene, and no sheet its class. The test compares decoded pixels, so
   a change in the PNG encoder doesn't fail it. When a render no longer matches, the
   failure lists the scene, how many of its pixels differ, and the largest
