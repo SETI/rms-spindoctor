@@ -520,7 +520,7 @@ class _HalfShadow:
 
     def transmission(self, dv: np.ndarray, du: np.ndarray, *, width: float = 1.0) -> np.ndarray:
         """Return 0.2 for pixels 2 render pixels or more below the center, else 1."""
-        return np.where(dv >= 2.0, 0.2, 1.0) + 0.0 * du
+        return np.asarray(np.where(dv >= 2.0, 0.2, 1.0) + 0.0 * du)
 
 
 def _ring_shadowed_flux_ratio(monkeypatch: pytest.MonkeyPatch, *, supersampled: bool) -> float:

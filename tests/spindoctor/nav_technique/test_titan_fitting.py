@@ -159,7 +159,7 @@ def add_gaussian_blob(
     vv, uu = np.meshgrid(np.arange(image.shape[0]), np.arange(image.shape[1]), indexing='ij')
     radius_sq = (vv - center_vu[0]) ** 2 + (uu - center_vu[1]) ** 2
     blob = amplitude_dn * np.exp(-radius_sq / (2.0 * sigma_px * sigma_px))
-    return (image + blob).astype(np.float64)
+    return np.asarray((image + blob).astype(np.float64))
 
 
 def add_point_spikes(

@@ -117,7 +117,7 @@ def _apply_stretch_gamma(image: np.ndarray, black: float, white: float, gamma: f
     if gamma <= 0:
         gamma = 1.0
     scaled = np.power(scaled, 1.0 / gamma)
-    return (scaled * 255.0).astype(np.uint8)
+    return np.asarray((scaled * 255.0).astype(np.uint8))
 
 
 def _rad_to_deg_if_units(name: str, units: str | None, arr: np.ndarray) -> np.ndarray:
