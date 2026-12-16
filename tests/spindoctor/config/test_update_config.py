@@ -78,6 +78,30 @@ def test_a_nested_mapping_given_as_a_list_is_refused_before_a_later_layer_merges
         load_nav_config(overrides=overrides)
 
 
+def test_an_optional_mapping_given_as_a_list_is_refused() -> None:
+    """A list over the unreliable-column table is refused, since the table may only be null."""
+    first: dict[str, object] = {'unreliable_edge_columns': []}
+    second: dict[str, object] = {'unreliable_edge_columns': {'SUM2': 2}}
+    overrides = [
+        Layer({'instruments': {'cassini_iss': {'nac': first}}}, label='first'),
+        Layer({'instruments': {'cassini_iss': {'nac': second}}}, label='second'),
+    ]
+    expected = 'first: instruments.cassini_iss.nac.unreliable_edge_columns: expected a mapping'
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        load_nav_config(overrides=overrides)
+
+
+def test_a_mapping_type_given_as_a_list_is_refused() -> None:
+    """A list over the other-module level table is refused, since the table is a Mapping."""
+    overrides = [
+        Layer({'deployment': {'logging': {'other': []}}}, label='first'),
+        Layer({'deployment': {'logging': {'other': {'default': 'INFO'}}}}, label='second'),
+    ]
+    expected = 'first: deployment.logging.other: expected a mapping'
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        load_nav_config(overrides=overrides)
+
+
 def test_a_scalar_for_a_gain_table_that_allows_one_is_accepted() -> None:
     """A min_detectable_dn entry is one DN or a table by gain state, so a scalar parses."""
     nac: dict[str, object] = {'star_photometry': {'min_detectable_dn': {'FULL': 10.0}}}

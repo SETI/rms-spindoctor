@@ -20,6 +20,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import types
 import typing
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -91,6 +92,9 @@ def _configure_techniques(nav_config: NavConfig) -> None:
         technique.tuning = block.technique_tuning()
 
 
+_MAPPING_ORIGINS = (dict, Mapping)
+
+
 def _child_type(node: Any, key: str) -> Any:
     """Return the schema type that a mapping of type ``node`` gives to ``key``, or ``None``.
 
@@ -109,23 +113,32 @@ def _child_type(node: Any, key: str) -> Any:
     if dataclasses.is_dataclass(node) and isinstance(node, type):
         hints = typing.get_type_hints(node, include_extras=True)
         return hints.get(key)
-    if typing.get_origin(node) is dict:
+    if typing.get_origin(node) in _MAPPING_ORIGINS:
         return typing.get_args(node)[1]
     return None
 
 
 def _bare_type(node: Any) -> Any:
-    """Return ``node`` without its ``Annotated`` wrapper.
+    """Return ``node`` without its ``Annotated`` wrapper or an optional null.
 
     Parameters:
         node: A schema type.
 
     Returns:
-        The type that ``node`` annotates, or ``node`` itself.
+        The type that ``node`` annotates, with ``None`` dropped from a union that has one
+        other member, or ``node`` itself.
     """
-    while typing.get_origin(node) is typing.Annotated:
-        node = typing.get_args(node)[0]
-    return node
+    while True:
+        origin = typing.get_origin(node)
+        if origin is typing.Annotated:
+            node = typing.get_args(node)[0]
+        elif origin is typing.Union or origin is types.UnionType:
+            members = [arg for arg in typing.get_args(node) if arg is not type(None)]
+            if len(members) != 1:
+                return node
+            node = members[0]
+        else:
+            return node
 
 
 def _requires_mapping(node: Any) -> bool:
@@ -135,12 +148,12 @@ def _requires_mapping(node: Any) -> bool:
         node: A schema type.
 
     Returns:
-        True for a dataclass or a ``dict`` type, False for a union, a sequence, a scalar,
-        or ``None``.
+        True for a dataclass, a ``dict`` type, or a ``Mapping`` type, optionally with a
+        null, False for a union of several types, a sequence, a scalar, or ``None``.
     """
     node = _bare_type(node)
     is_dataclass = dataclasses.is_dataclass(node) and isinstance(node, type)
-    return is_dataclass or typing.get_origin(node) is dict
+    return is_dataclass or typing.get_origin(node) in _MAPPING_ORIGINS
 
 
 def _replaced_sections(
