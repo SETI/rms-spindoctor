@@ -107,10 +107,10 @@ def _body_catalog() -> dict[str, tuple[float, float]]:
 
     catalog: dict[str, tuple[float, float]] = {}
     for name in _REGULAR_BODIES + _IRREGULAR_BODIES:
-        entry = DEFAULT_CONFIG.sky.body_shape[name]
-        assert entry.radii_km is not None, f'body_shape.{name} does not set radii_km'
+        entry = DEFAULT_CONFIG.sky.bodies.shape[name]
+        assert entry.radii_km is not None, f'bodies.shape.{name} does not set radii_km'
         assert entry.ellipsoid_rms_residual_km is not None, (
-            f'body_shape.{name} does not set ellipsoid_rms_residual_km'
+            f'bodies.shape.{name} does not set ellipsoid_rms_residual_km'
         )
         catalog[name] = (
             sum(entry.radii_km) / len(entry.radii_km),

@@ -52,15 +52,38 @@ jobs:
         run: |
           codespell src tests docs util experiments scripts plans README.md CONTRIBUTING.md .cursor
 
+  # A pull request tests the oldest supported Python only; the merge queue, pushes to main,
+  # the weekly run, and a manual run test all four, so a version-specific failure stops the
+  # merge queue.
+  matrix:
+    name: Choose Python versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      python-versions: ${{ steps.versions.outputs.python-versions }}
+    steps:
+      - name: Select versions for this event
+        id: versions
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo 'python-versions=["3.11"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'python-versions=["3.11", "3.12", "3.13", "3.14"]' >> "$GITHUB_OUTPUT"
+          fi
+
   test:
-    name: Test rms-spindoctor
+    name: Test rms-spindoctor shard ${{ matrix.shard }} of 4 (${{ matrix.os }}, ${{ matrix.python-version }})
+    needs: matrix
     runs-on: ${{ matrix.os }}
-    # Runs take 10 to 30 minutes; a hung job ends here, not at GitHub's six-hour limit (#832).
+    # Shards take 10 to 15 minutes; a hung job ends here, not at GitHub's six-hour limit (#832).
     timeout-minutes: 60
     strategy:
       matrix:
         os: [ubuntu-latest]
-        python-version: ['3.11', '3.12', '3.13', '3.14']
+        python-version: ${{ fromJSON(needs.matrix.outputs.python-versions) }}
+        shard: [1, 2, 3, 4]
       fail-fast: false
     permissions:
       contents: read
@@ -127,7 +150,8 @@ jobs:
           # are integration-only, because they need a quiet host.
           # Without a path argument, pytest collects the testpaths of pyproject.toml: tests/ and util/
           python -m pytest --cov --cov-report=xml -n 4 --dist=loadfile \
-            -m "(not integration or sim_integration) and not postgres"
+            -m "(not integration or sim_integration) and not postgres" \
+            --splits 4 --group ${{ matrix.shard }} --durations-path .test_durations
 
       # When the render currency check fails, the fresh renders it compared
       # against show what CI produced, for review or to diff locally: each stale
@@ -136,19 +160,42 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: sim-renders-${{ matrix.python-version }}
+          name: sim-renders-${{ matrix.python-version }}-shard-${{ matrix.shard }}
           path: |
             /tmp/pytest-of-*/pytest-*/popen-*/sim_render_diffs*/
           if-no-files-found: ignore
           retention-days: 7
 
+      # Each shard covers a part of the suite, so this report lists that part only.
       - name: Print coverage report
         run: |
           coverage report -m
 
       - name: Upload coverage report to codecov
         uses: codecov/codecov-action@v6
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13' &&!github.event.pull_request.head.repo.fork
+        # Every shard of one Python version uploads; Codecov merges the uploads of a commit.
+        if: >-
+          matrix.os == 'ubuntu-latest'
+          && matrix.python-version == (github.event_name == 'pull_request' && '3.11' || '3.13')
+          && !github.event.pull_request.head.repo.fork
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+          name: shard-${{ matrix.shard }}
           verbose: true
+
+  # The one check that branch protection requires for the tests.  Its name stays fixed
+  # while the shard jobs above change with the event, and it fails unless every shard
+  # succeeded: a skipped or canceled shard fails it too.
+  test-summary:
+    name: Test rms-spindoctor
+    needs: [test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every test shard to succeed
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          echo "Test shards: $TEST_RESULT"
+          test "$TEST_RESULT" = "success"

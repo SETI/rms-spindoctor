@@ -284,12 +284,21 @@ GitHub Actions defines three workflows under ``.github/workflows/``:
   cron. Three jobs:
 
   - **Lint** — Python 3.13. ``ruff check``, ``ruff format --check``, ``mypy``.
-  - **Test** — matrix across Python 3.11 / 3.12 / 3.13 / 3.14 on Ubuntu. Runs
-    ``pytest -m "(not integration or sim_integration) and not postgres" -n auto
-    --dist=loadfile``. The holdings and catalog variables are left unset, so the
-    tests that read the archive skip themselves. Uploads coverage to Codecov
-    from the 3.13 job on pushes (PRs from forks are excluded for secrets
-    reasons).
+  - **Test** — Ubuntu runners, each running one quarter of the suite. The
+    ``pytest-split`` plugin divides the tests into four shards by the durations
+    recorded in ``.test_durations``, and each shard runs
+    ``pytest -m "(not integration or sim_integration) and not postgres" -n 4
+    --dist=loadfile``. A pull request tests Python 3.11, the oldest supported
+    version. The merge queue, pushes to ``main``, the weekly cron, and a manual
+    run test 3.11, 3.12, 3.13, and 3.14, so a failure that depends on the Python
+    version appears in the merge queue. The holdings and catalog variables are
+    left unset, so the tests that read the archive skip themselves. Every shard
+    of one Python version uploads coverage to Codecov: version 3.11 on a pull
+    request and 3.13 otherwise (PRs from forks are excluded for secrets reasons).
+    Shard jobs are named ``Test rms-spindoctor shard N of 4 (ubuntu-latest,
+    VERSION)``. A summary job named ``Test rms-spindoctor`` fails unless every
+    shard succeeded, and branch protection requires it together with
+    ``Lint rms-spindoctor``.
   - **Docs** — ``sphinx-build -W`` against the ``[docs]`` extra.
 
   Both opt-in tiers are excluded in CI, apart from the integration tier's

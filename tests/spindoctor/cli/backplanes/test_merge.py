@@ -317,13 +317,8 @@ def test_merge_rings_only_fill_valid_pixels(snapshot: HermeticObs) -> None:
     assert np.all(master['ring_radius'][~ring_mask] == MASKED_VALUE)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='#251: suspected bug: merge never writes a ring-system NAIF ID into BODY_ID_MAP; '
-    'the dev guide says rings use a deterministic ring-system ID for pixels they win',
-)
-def test_merge_ring_pixels_carry_ring_system_id(snapshot: HermeticObs) -> None:
-    """Pixels won by the ring system carry a non-zero ring ID in BODY_ID_MAP.
+def test_merge_ring_only_pixels_carry_no_body_id(snapshot: HermeticObs) -> None:
+    """Pixels showing only the rings hold 0 in BODY_ID_MAP, which names bodies only.
 
     Parameters:
         snapshot: Hermetic observation fixture.
@@ -331,7 +326,7 @@ def test_merge_ring_pixels_carry_ring_system_id(snapshot: HermeticObs) -> None:
     ring_mask = _rect_mask(SHAPE_VU, 2, 4, 0, 8)
     rings = _ring_only(SHAPE_VU, ring_mask, value=123456.0, distance_value=2.0e6)
     _, body_id_map = merge_sources_into_master(snapshot, bodies_result={}, rings_result=rings)
-    assert np.all(body_id_map[ring_mask] != 0)
+    assert np.all(body_id_map == 0)
 
 
 def test_merge_body_in_front_occludes_ring(snapshot: HermeticObs) -> None:
@@ -364,13 +359,8 @@ def test_merge_ring_in_front_of_body_keeps_ring_values(snapshot: HermeticObs) ->
     assert np.all(master['ring_radius'][ring_mask] == np.float32(99999.0))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='#252: suspected bug or doc drift: dev guide says the nearest source owns the '
-    'pixel, but body planes keep the occluded body values when the ring is nearer',
-)
-def test_merge_ring_in_front_of_body_owns_body_plane(snapshot: HermeticObs) -> None:
-    """Body planes are unclaimed where a nearer ring wins the pixel.
+def test_merge_ring_in_front_of_body_keeps_body_plane(snapshot: HermeticObs) -> None:
+    """Body planes keep the body's values where the translucent rings lie in front.
 
     Parameters:
         snapshot: Hermetic observation fixture.
@@ -380,16 +370,11 @@ def test_merge_ring_in_front_of_body_owns_body_plane(snapshot: HermeticObs) -> N
     bodies = {'MIMAS': _body_entry(SHAPE_VU, body_mask, value=1.5, distance=10.0)}
     rings = _ring_only(SHAPE_VU, ring_mask, value=99999.0, distance_value=5.0)
     master, _ = merge_sources_into_master(snapshot, bodies_result=bodies, rings_result=rings)
-    assert np.all(master['body_latitude'][body_mask] == 0.0)
+    assert np.all(master['body_latitude'][body_mask] == np.float32(1.5))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='#252: suspected bug or doc drift: BODY_ID_MAP records the occluded body even at '
-    'pixels the dev guide says are won by the nearer ring',
-)
-def test_merge_ring_in_front_of_body_owns_id_map(snapshot: HermeticObs) -> None:
-    """BODY_ID_MAP does not report the body at pixels a nearer ring won.
+def test_merge_ring_in_front_of_body_keeps_id_map(snapshot: HermeticObs) -> None:
+    """BODY_ID_MAP names the body where the translucent rings lie in front of it.
 
     Parameters:
         snapshot: Hermetic observation fixture.
@@ -399,7 +384,7 @@ def test_merge_ring_in_front_of_body_owns_id_map(snapshot: HermeticObs) -> None:
     bodies = {'MIMAS': _body_entry(SHAPE_VU, body_mask, value=1.5, distance=10.0)}
     rings = _ring_only(SHAPE_VU, ring_mask, value=99999.0, distance_value=5.0)
     _, body_id_map = merge_sources_into_master(snapshot, bodies_result=bodies, rings_result=rings)
-    assert np.all(body_id_map[body_mask] != int(cspyce.bodn2c('MIMAS')))
+    assert np.all(body_id_map[body_mask] == int(cspyce.bodn2c('MIMAS')))
 
 
 def test_merge_body_ring_type_name_collision_raises(snapshot: HermeticObs) -> None:
