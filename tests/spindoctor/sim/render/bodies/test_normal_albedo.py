@@ -581,7 +581,7 @@ def test_a_large_rough_body_is_normalized_over_its_whole_roughened_limb() -> Non
 def test_the_editor_limit_counts_the_drawing_the_disc_mean_is_taken_over() -> None:
     """A 100 by 1 px RHEA passes the limit at its own size and fails at its enlarged one."""
     body = disc_body(
-        128.0, 128.0, 100.0, name='RHEA', semi_b_px=1.0, anti_aliasing=0.0, limb_roughness_rms=0.0
+        128.0, 128.0, 100.0, name='RHEA', semi_b_px=1.0, anti_aliasing=0.5, limb_roughness_rms=0.0
     )
     with pytest.raises(DiscMeanNotReproducibleError, match='too large'):
         ellipsoid_body_disc_mean(
@@ -589,6 +589,37 @@ def test_the_editor_limit_counts_the_drawing_the_disc_mean_is_taken_over() -> No
             grid=RenderGrid((256, 256)),
             max_working_reach_px=256.0,
         )
+
+
+def test_a_point_sampled_needle_is_normalized_over_the_pixels_it_covers() -> None:
+    """A 20 by 1.5 px RHEA sampled once per pixel draws the curve over its sampled pixels."""
+    body = disc_body(32.0, 32.0, 20.0, name='RHEA', semi_b_px=1.5, semi_c_px=1.5, anti_aliasing=0.0)
+    body['limb_roughness_rms'] = 0.0
+    clear_ellipsoid_shape_caches()
+    image = np.zeros((_SIZE, _SIZE))
+    mask, _info = render_single_body(
+        image,
+        lit_body(body, illumination_angle=90.0, phase_angle=120.0),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(image.shape),
+    )
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(120.0))
+    assert float(image.sum() / mask.sum()) == pytest.approx(expected, rel=0.05)
+
+
+def test_a_body_long_along_the_line_of_sight_is_drawn_at_its_outline_size() -> None:
+    """A 20 px RHEA that is 400 px deep passes a 100 px limit on the drawing's reach."""
+    body = disc_body(
+        128.0, 128.0, 20.0, name='RHEA', semi_c_px=400.0, anti_aliasing=0.0, limb_roughness_rms=0.0
+    )
+    mean = ellipsoid_body_disc_mean(
+        lit_body(body, illumination_angle=0.0, phase_angle=90.0),
+        grid=RenderGrid((256, 256)),
+        max_working_reach_px=100.0,
+    )
+    assert mean > 0.0
 
 
 def test_a_disc_too_dark_for_the_quotient_falls_back_to_the_table_albedo() -> None:

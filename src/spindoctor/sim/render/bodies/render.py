@@ -1106,12 +1106,20 @@ def _disc_mean_drawing(spec: EllipsoidBodySpec, grid_factor: int) -> tuple[Ellip
     Returns:
         The spec to draw and the factor of the grid to draw it on.
     """
-    reach = max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)
+    reach = _outline_reach(spec)
     sampling = spec.anti_aliasing if grid_factor == 1 else 0.0
     thin = min(
         outline_semi_a(spec.semi_a_px, spec.semi_c_px, spec.sub_observer_lat), spec.semi_b_px
     )
-    scale = disc_mean_scale(thin, reach, point_sampled=supersampling_scale(sampling) == 1)
+    point_sampled = supersampling_scale(sampling) == 1
+    scale = disc_mean_scale(
+        thin,
+        reach,
+        point_sampled=point_sampled,
+        # A frame sampled once per pixel is drawn at its own size. The pixels that the
+        # drawing's samples fall on are then the render's.  A fine grid is enlarged.
+        enlarge_thin=not (point_sampled and grid_factor == 1),
+    )
     drawing = replace(
         spec,
         semi_a_px=spec.semi_a_px * scale,
@@ -1128,6 +1136,23 @@ def _disc_mean_drawing(spec: EllipsoidBodySpec, grid_factor: int) -> tuple[Ellip
     return drawing, grid_factor if scale == 1.0 else 1
 
 
+def _outline_reach(spec: EllipsoidBodySpec) -> float:
+    """How far a smooth ellipsoid's projected outline reaches from its center, in pixels.
+
+    The axis along the line of sight adds no reach. A body seen end-on takes a small
+    drawing.
+
+    Parameters:
+        spec: The spec of the ellipsoid.
+
+    Returns:
+        The larger of the outline's two semi-axes.
+    """
+    return max(
+        outline_semi_a(spec.semi_a_px, spec.semi_c_px, spec.sub_observer_lat), spec.semi_b_px
+    )
+
+
 def _working_reach(drawing: EllipsoidBodySpec, grid_factor: int) -> float:
     """How far a disc-mean drawing reaches on the grid it is shaded on, in pixels.
 
@@ -1138,8 +1163,9 @@ def _working_reach(drawing: EllipsoidBodySpec, grid_factor: int) -> float:
     Returns:
         The reach times the supersampling of the drawing, which is shaded once per sample.
     """
-    reach = max(drawing.semi_a_px, drawing.semi_b_px, drawing.semi_c_px)
-    return reach * (supersampling_scale(drawing.anti_aliasing) if grid_factor == 1 else 1)
+    return _outline_reach(drawing) * (
+        supersampling_scale(drawing.anti_aliasing) if grid_factor == 1 else 1
+    )
 
 
 @lru_cache(maxsize=64)
@@ -1166,7 +1192,7 @@ def _smooth_disc_mean(
     # whole number of detector pixels, as a frame on the grid does.
     step = grid_factor if grid_factor % 2 == 0 else 2 * grid_factor
     # The drawing reaches past the radius by the roughness heights, as the body's own does.
-    radius = max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)
+    radius = _outline_reach(spec)
     lift = 1.0 + ROUGHNESS_REACH_SIGMAS * roughness_rms
     if spec.limb_relief_rms > 0.0:
         field = synthesize_relief_field(
@@ -1217,10 +1243,13 @@ def ellipsoid_body_disc_mean(
     Raises:
         DiscMeanNotReproducibleError: If the render draws the body on a fine grid of its own
             (a small body), on a canvas that depends on where the body lies in the frame,
-            or at a reach beyond ``max_working_reach_px``.
+            at a reach beyond ``max_working_reach_px``, or with limb relief, whose terrain
+            comes from a seed that the caller does not have.
     """
     if is_small_body(body):
         raise DiscMeanNotReproducibleError('A small body is drawn on a fine grid of its own.')
+    if value_or(body.limb_relief_rms, 0.0) > 0.0:
+        raise DiscMeanNotReproducibleError("The limb relief is drawn from the body's own seed.")
     seeds = _SurfaceSeeds(crater_seed=None, relief_seed=0, albedo_seed=0)
     reach_v, reach_u = _ellipsoid_reach(
         body,
@@ -1240,8 +1269,7 @@ def ellipsoid_body_disc_mean(
             'The body is drawn on a canvas that follows its position.'
         )
     return ellipsoid_disc_mean(
-        # The editor has no body seed, so it cannot draw the relief terrain the render draws.
-        replace(_ellipsoid_spec(body, seeds, roll_deg=0.0), limb_relief_rms=0.0),
+        _ellipsoid_spec(body, seeds, roll_deg=0.0),
         grid_factor=grid.factor,
         roughness_rms=body.limb_roughness(),
         center_offset=_fraction_of_pixel(canvas.center),

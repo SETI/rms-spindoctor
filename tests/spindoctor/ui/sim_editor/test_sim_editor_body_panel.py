@@ -559,13 +559,17 @@ def test_a_normal_albedo_drawn_from_a_large_body_is_not_shown() -> None:
 
 @pytest.mark.parametrize(
     ('radius', 'keys'),
-    [(20.0, {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.3}), (4.0, {})],
-    ids=['mesh', 'small-body'],
+    [
+        (20.0, {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.3}),
+        (4.0, {}),
+        (20.0, {'limb_relief_rms': 0.03, 'limb_relief_corr_deg': 5.0}),
+    ],
+    ids=['mesh', 'small-body', 'limb-relief'],
 )
 def test_a_normal_albedo_the_editor_cannot_reproduce_is_not_shown(
     radius: float, keys: dict[str, Any]
 ) -> None:
-    """The editor leaves out the normal albedo of a mesh body and of a small body."""
+    """The editor leaves out the normal albedo of a mesh, a small body, and a relief body."""
     body = disc_body(32.0, 32.0, radius, name='RHEA', **keys)
     values = body_effective_values(_crescent_scene(body, size=64, oversample=None), 0)
     assert 'normal_albedo' not in values

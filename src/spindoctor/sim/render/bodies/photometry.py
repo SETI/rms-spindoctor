@@ -335,7 +335,13 @@ _DISC_MEAN_POINT_REACH_PX = 1024.0
 _DISC_MEAN_MIN_AXIS_PX = 4.0
 
 
-def disc_mean_scale(thin_px: float, reach: float, *, point_sampled: bool = False) -> float:
+def disc_mean_scale(
+    thin_px: float,
+    reach: float,
+    *,
+    point_sampled: bool = False,
+    enlarge_thin: bool = True,
+) -> float:
     """The factor that sizes the drawing a body's disc mean is taken over.
 
     A body is drawn at its own size, so a thin crescent is sampled as the render samples
@@ -343,13 +349,16 @@ def disc_mean_scale(thin_px: float, reach: float, *, point_sampled: bool = False
     samples once per pixel takes a fourth of the work along each axis. It is drawn at its
     own size up to a reach of 1024 px.  A body whose projected outline has a semi-axis under
     4 px (a small body drawn by its outline) is drawn larger, up to a reach of 512 px, so
-    that its silhouette covers whole pixels.
+    that its silhouette covers whole pixels.  A caller whose render samples the frame's
+    pixels once each turns that off, since the pixels that the samples fall on are the ones
+    that the light comes from.
 
     Parameters:
         thin_px: The projected outline's thinnest semi-axis in pixels.  An axis along the
             line of sight does not count.
         reach: The farthest the body's drawing extends from its center, in pixels.
         point_sampled: Whether the render samples the body once per pixel.
+        enlarge_thin: Whether a body with a thin outline is drawn larger.
 
     Returns:
         The factor to multiply the semi-axes and the reach by.
@@ -357,7 +366,7 @@ def disc_mean_scale(thin_px: float, reach: float, *, point_sampled: bool = False
     own_size_reach = _DISC_MEAN_POINT_REACH_PX if point_sampled else _DISC_MEAN_FULL_REACH_PX
     scale = 1.0 if reach <= own_size_reach else _DISC_MEAN_FULL_REACH_PX / reach
     enlarged = _DISC_MEAN_MIN_AXIS_PX / thin_px
-    if enlarged <= scale:
+    if not enlarge_thin or enlarged <= scale:
         return scale
     return min(enlarged, _DISC_MEAN_MAX_REACH_PX / reach)
 
