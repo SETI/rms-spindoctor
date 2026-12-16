@@ -2120,7 +2120,7 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   25 px wide. Its edges curve with a radius of about 7,000 px, bending 24 px across
   the frame. It renders through that frame's CL1+IR3 filters at the frame's measured ring
   brightness, with a ring albedo of 0.90. Its median ring DN is 649 against the raw
-  frame's 630. The edge fit lands 1.607 to 1.615 px off at 30.6 to 31.5 times its
+  frame's 630. The edge fit lands 1.593 to 1.616 px off at 30.1 to 31.9 times its
   reported sigma, a sigma of about 0.05 px.
 - ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 345 px
   outside the A ring's edge and the Encke gap's central ringlet inside the gap.
@@ -2140,21 +2140,13 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   success, 5.3 px off.
 - In ``b_ring_saturated_plateau`` a 12 s exposure saturates the B ring into a flat
   plateau beside the Huygens gap, with the Herschel and Russell gaps in the
-  Cassini Division beyond it. The saturated edge pulls the answer 0.06 px farther
-  out across the edges than the same frame unsaturated, which is five times the
+  Cassini Division beyond it. The saturated edge reads farther out than the same
+  edge unsaturated. The edge fit lands 1.230 to 1.348 px off, at 47.9 to 49.7 times its
   reported sigma.
 - ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
   ring catalog in km, with every radial and inclination mode of its edges, and draws
-  it in perspective from 333,000 km. The edge fit lands in two groups. On 17 of the 24
-  draws, including the committed one, it lands 0.937 to 0.942 px off, at 13.9 to 15.0
-  times its reported sigma, a sigma of about 0.065 px. On the other 7 draws it lands
-  4.542 to 4.544 px off, at 98.6 to 99.8 times its reported sigma, a sigma of about
-  0.046 px. The committed draw's error lies along the direction in which these arcs
-  determine the fit least. The structure that the navigator
-  is never told about moves the answer along that line: with the twist removed it
-  lands 2.6 px off on the other side, with the ringlets' inclination modes removed
-  (the navigator leaves them out, as the production ring model does) 4.3 px off, and
-  with both removed 5.6 px off.
+  it in perspective from 333,000 km. The edge fit lands 4.543 to 4.545 px off on
+  all 24 draws, at 100.0 to 101.1 times its reported sigma, a sigma of about 0.045 px.
 
 The perspective projection is written in the simulator and tested against the ring
 geometry that oops computes for a real frame. For W1592117070, a wide-angle view

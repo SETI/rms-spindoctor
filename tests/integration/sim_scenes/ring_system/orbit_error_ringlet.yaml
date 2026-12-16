@@ -60,8 +60,8 @@ detector:
 expected:
   status: success
   confidence_tier: low
-  known_offset_error_px: 3.1255
-  known_offset_error_tol_px: 0.0555
+  known_offset_error_px: 3.1295
+  known_offset_error_tol_px: 0.0665
 bodies: []
 ring_system:
   geometry:

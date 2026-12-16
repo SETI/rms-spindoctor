@@ -2593,7 +2593,7 @@ other twelve:
   maximum of its high-pass surface, pulled by the template bias.
 - In ``mutual_deep``, the far body's crescent and the template bias pull the disc
   correlation.
-- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.61 px off along curved edges that
+- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.59 to 1.62 px off along curved edges that
   bend 24 px across the frame.
 - In ``a_ring_edge_f_ring``, the unfit camera twist slides the curved edges along
   themselves.
@@ -4702,7 +4702,7 @@ light from behind them. The line stays bright when the observer is in the plane 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
 the lit face of the rings. Over 24 draws it is a success at medium tier every time, and
-the fused answer lands 0.427 to 0.453 px off. The navigator's production ring model
+the fused answer lands 0.451 to 0.462 px off. The navigator's production ring model
 removes the shadowed pixels from its rendered image and mask. The ring edges it samples for
 the edge fit are trimmed only where the planet hides them. Edges inside the shadow stay in that fit.
 
