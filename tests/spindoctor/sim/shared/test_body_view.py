@@ -96,6 +96,26 @@ def test_a_sphere_off_axis_has_the_exact_perspective_limb() -> None:
     assert int(np.sum(inside != hit)) == 0
 
 
+def test_a_sphere_whose_cone_crosses_the_horizon_has_no_image_behind_the_camera() -> None:
+    """A radius-7 sphere 10 px from the camera, 20 px off the axis, covers only forward rays.
+
+    The cone of sight about the sphere reaches past 90 degrees off the optical axis.  The
+    line of sight of a pixel on the far side of the image meets the sphere behind the
+    camera, which no pixel sees.
+    """
+    size = 128
+    view = BodyView(10.0, 20.0, 0.0)
+    projection = project_ellipsoid(
+        (size, size), (84.5, 64.5), 7.0, semi_b_px=7.0, semi_c_px=7.0, view=view
+    )
+    # A ray (u, v, 1) from the camera points toward the center (0, 20, 10) when their dot
+    # product is positive.
+    ahead = (view.axis_dv + projection.v_coords) * 20.0 + 10.0 * 10.0 > 0.0
+    inside = projection.ellipse_dist_sq < 1.0
+    assert not np.any(inside & ~ahead)
+    assert np.any(inside)
+
+
 def test_a_sphere_off_axis_has_the_exact_surface_height() -> None:
     """The height of the surface point above the center's plane is the ray cast's."""
     view = BodyView(focal=900.0, axis_dv=150.0, axis_du=-310.0)

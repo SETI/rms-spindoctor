@@ -415,6 +415,10 @@ def view_sight_points(
     )
 
 
+# The squared normalized distance given to a pixel whose line of sight points away from the body.
+_BEHIND_CAMERA_MISS_SQ = 1.0e12
+
+
 def _sight_block(
     dv: NDArrayFloatType,
     du: NDArrayFloatType,
@@ -450,8 +454,9 @@ def _sight_block(
         )
     )
     # The camera's position, in the body frame and divided by the semi-axes.
-    cam_x, _cam_y, cam_z = geometry.to_body(0.0, 0.0, view.focal)
+    cam_x, cam_y, cam_z = geometry.to_body(0.0, 0.0, view.focal)
     on_x = cam_x / semi[0] * camera_scale
+    on_y = cam_y / semi[1] * camera_scale
     on_z = cam_z / semi[2] * camera_scale
     du_f = du / view.focal
     dv_f = dv / view.focal
@@ -477,10 +482,18 @@ def _sight_block(
     point_z = (closest_z - back * dz) / norm * semi[2]
     first, second, _toward = geometry.to_view(point_x, point_y, point_z)
     outline_sq = (first / semi_a_outline) ** 2 + (second / geometry.semi_b) ** 2
-    hit = miss_sq <= 1.0
+    # A line of sight is a ray from the camera.  Its line meets the body behind the camera
+    # when the ray points away from the body's center and the camera is outside the body.
+    # Those pixels see nothing of the body, so they lie far outside it.
+    behind = ((on_x * dx + on_y * dy + on_z * dz) >= 0.0) & (on_x**2 + on_y**2 + on_z**2 > 1.0)
+    hit = (miss_sq <= 1.0) & ~behind
     # A miss moves out along the outline to its closest approach's normalized distance.
     out = np.where(hit, 1.0, np.sqrt(miss_sq / np.maximum(outline_sq, np.finfo(np.float64).tiny)))
-    return first * out, second * out, np.where(hit, outline_sq, miss_sq)
+    return (
+        first * out,
+        second * out,
+        np.where(hit, outline_sq, np.where(behind, _BEHIND_CAMERA_MISS_SQ, miss_sq)),
+    )
 
 
 def view_project(
