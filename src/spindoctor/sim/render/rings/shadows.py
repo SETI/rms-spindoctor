@@ -131,6 +131,9 @@ _SLIVER_BAND_SCALE = 1.5
 # plus this many pixels, along the line of nodes.
 _SLIVER_EXTENT_SCALE = 1.5
 _SLIVER_EXTENT_MARGIN_PX = 2.0
+# Of a pixel's points that carry optical depth, one in this many is evaluated for the planet's
+# light.
+_SHINE_STRIDE = 8
 # The rows of the grid whose candidates are found at a time.
 _SLIVER_STRIP_ROWS = 256
 # A line direction component this small is zero.
@@ -1184,12 +1187,26 @@ def sliver_pixels(
                 light = light * (planet_shadow_function(r, lam, sun=sun, planet=planet) >= 0.0)
         part = slice(start, start + flat.size)
         if planetshine_at is not None:
-            shine[part] = (
-                weight
-                * _sample_planetshine(
-                    field, r, lam, tau, mu, law_of_item, planetshine_at, phase_angle=phase_angle
-                )
-            ).sum(axis=1)
+            # The planet's light varies slowly, so one in _SHINE_STRIDE of each pixel's
+            # points that carry optical depth stands for the pixel's covered weight.
+            held = (tau > 0.0) & (weight > 0.0)
+            rank = np.cumsum(held, axis=1) - 1
+            chosen = held & (rank % _SHINE_STRIDE == 0)
+            owner = np.nonzero(chosen)[0]
+            light_chosen = _sample_planetshine(
+                field,
+                r[chosen],
+                lam[chosen],
+                tau[chosen],
+                mu[chosen],
+                law_of_item,
+                planetshine_at,
+                phase_angle=phase_angle,
+            )
+            picked = np.bincount(owner, weights=weight[chosen], minlength=flat.size)
+            total = np.bincount(owner, weights=weight[chosen] * light_chosen, minlength=flat.size)
+            mean = np.divide(total, picked, out=np.zeros(flat.size), where=picked > 0.0)
+            shine[part] = mean * (weight * held).sum(axis=1)
         intensity[part] = (weight * light).sum(axis=1)
         transmission[part] = 1.0 - (weight * (1.0 - np.exp(-tau / mu))).sum(axis=1)
         covered[part] = ((tau > 0.0) & (weight > 0.0)).any(axis=1)
