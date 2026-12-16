@@ -273,16 +273,19 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
 for the SPICE-backed models that predict a real frame. The production star model runs on a
 simulated frame and reads the scene's stars, and the production body, ring, and haze models
 run on it wherever the scene registers what they read in oops. The simulated models predict
-the rest. Its predictions share the renderer's geometry,
-point-spread function, ring projection, and star flux. Its body template shades with
-the Lambert law, and a body's shading matches it only when the scene states
+the rest. The production models build their predictions from the scene's published geometry
+through oops and share no outline, ring projection, or flux routine with the renderer, so a
+recovery test through them can detect an error in the renderer's. A simulated model's
+predictions share the renderer's geometry, point-spread function, ring projection, and star
+flux, so a recovery test through it cannot detect an error in that shared code. The simulated
+body template shades with the Lambert law, and a body's shading matches it only when the scene states
 ``photometric_law: lambert``, since the default law is lunar-Lambert (see
 :ref:`sim-photometric-laws`). A scene that states the Lambert law and plants no other
 deliberate mismatch is the navigator's own template plus a shift and noise. For stars
 that holds only when the scene's PSF is the navigator's own,
 ``optics: {psf: {match_navigator: true}}`` (see :ref:`sim-floor`); without an
 ``optics`` block a star renders as a point, which the navigator's Gaussian
-doesn't match. Its models and the ring renderer live under
+doesn't match. The simulated models and the simulated ring renderer live under
 ``nav_model/simulated/`` so the package layout states who owns them. The production
 body model navigates every ellipsoid body of a simulated frame, over a synthetic oops
 observation, so the simulated body model covers the mesh bodies alone.

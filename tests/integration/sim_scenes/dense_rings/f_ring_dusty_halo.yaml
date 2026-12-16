@@ -17,9 +17,10 @@ exposure_sec: 0.22
 # second is used) share a Sun elevation: incidence 63.3 deg, so the Sun stands 26.7 deg
 # above the ring plane, the phase is 154.2 and 157.9 deg (156 deg here), and the observer
 # stands 51.4 and 47.7 deg below the plane (49.5 deg here, mu 0.76), the unlit face.  Their
-# radial resolution is 2.81 and 2.47 km/px (2.6 here), which at mu 0.76 is 1.977 sky km/px,
-# so a_px of this file is the radius in km over 1.977.  The core runs across the frame with
-# the nominal core radius, 140,220 km, 270 px from the top edge before the planted offset:
+# radial resolution is 2.81 and 2.47 km/px (2.6 here), which at mu 0.76 is 1.977 sky km/px.
+# That is the frame's projected scale.  The orbit and the widths of this file are in km.  The
+# core runs across the frame at the file's orbit radius, 140,209.6624 km, about 270 px from
+# the top edge before the planted offset:
 # 700 km of the outer side and 1,960 km of the inner side are in view, which holds the
 # envelope's 0.1 percent level (about 1,500 km inside, 700 km outside).  The numbers below
 # are measured on those two frames: each was split into eight longitude chunks whose median
@@ -77,7 +78,7 @@ exposure_sec: 0.22
 # The camera is 469,233 km from its center, the distance at which the radial scale at the
 # frame center is 2.6 km/px.  The ring center is 47,211 px above the frame.  Saturn's limb
 # lies far outside it.  Saturn's shadow, cast at the Sun's 26.7 deg elevation, ends about
-# 120,000 km from its center, short of the core at 139,515 km.  No shadow falls in the frame.
+# 120,000 km from its center, short of the core at 140,209.6624 km.  No shadow falls in the frame.
 #
 # Measured outcome: success at high tier on every draw (confidence 0.95).  The technique
 # results are the three star techniques.  StarFieldFromCatalogNav lands 0.007 to 0.019 px

@@ -47,9 +47,10 @@ detector:
 # committed draw the answer then lands 0.812 px off at 27.8 times the reported sigma.  The
 # measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
 # 2101 to 2808: 24 distinct draws (the noise seeds do not repeat the random seeds, because the
-# random seed draws only the detector noise).  The band puts each end max(0.05 px, a fifth of the
-# spread) outside the measured range: [0.563, 0.670] px for the error and [17.333, 17.689]
-# for its measure in sigmas.
+# random seed draws only the detector noise).  The error band puts each end max(0.05 px, a
+# fifth of the spread) outside the measured range: [0.563, 0.670] px.  The sigma band puts
+# each end max(0.1, a fifth of the spread) outside the measured range, in sigma units, which
+# is the 0.1 floor here: [17.333, 17.689].
 # The confidence is 0.84, 0.01 below the high tier's 0.85 floor.  The scene is therefore
 # marked as sitting on that threshold: the tier is not pinned, and a success must stay
 # within the top of the error band above (#1418).

@@ -1135,9 +1135,11 @@ in the frame. That is why a model name can carry the subject it was built for:
        catalog is populated, so ``rings:SATURN`` is the name you will see.
    * - ``titan:TITAN``
      - The haze envelope of a body whose atmosphere hides its surface. It is created
-       when Titan is in the extended field of view and is one of the bodies the
-       configuration lists as candidates for the frame, on a simulated image too. On a
-       simulated image, the scene must also tell the navigator about Titan.
+       when Titan is in the extended field of view and is a candidate body for the frame.
+       On a real image, a candidate is a body that the configuration lists for the
+       planet. On a simulated image, a candidate is a body that the scene registers with
+       the navigator, whether or not the configuration lists it, and the scene must also
+       tell the navigator about Titan.
 
 Two conveniences apply to model patterns. The part after the colon is capitalized for you,
 so ``body:saturn`` matches ``body:SATURN``. And a bare prefix that has no colon and no

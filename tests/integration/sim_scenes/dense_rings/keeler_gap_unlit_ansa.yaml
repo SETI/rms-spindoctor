@@ -67,8 +67,10 @@ exposure_sec: 3.8
 # RingEdgeNav the only technique in the consensus.  It lands 1.607 to 1.615 px from the
 # planted offset at 30.6 to 31.5 times the reported sigma.  The measurement covers the
 # committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
-# draws.  The band puts each end max(0.05 px, a fifth of the spread) outside the measured
-# range: [1.557, 1.665] px for the error and [30.371, 31.679] for its measure in sigmas.
+# draws.  The error band puts each end max(0.05 px, a fifth of the spread) outside the
+# measured range, which is the 0.05 px floor here: [1.557, 1.665] px.  The sigma band puts
+# each end max(0.1, a fifth of the spread) outside the measured range of 30.558 to 31.492,
+# in sigma units, which is a fifth of the spread, 0.187, here: [30.371, 31.679].
 expected:
   status: success
   confidence_tier: medium
