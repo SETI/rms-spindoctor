@@ -174,13 +174,14 @@ def ribbons_clear_of_gaps(
     grid: RenderGrid,
     km_per_pixel: float,
 ) -> dict[int, float]:
-    """The ribbons that no gap and no propeller of the system overlaps.
+    """The ribbons that no gap, no density wave, and no propeller of the system overlaps.
 
-    A gap takes optical depth from the material it crosses.  The ribbon has one constant
-    depth that a gap cannot lower, so a ringlet whose radial band meets a gap is drawn as a
-    plane, where the gap is subtracted.  A propeller stirs the material about its moonlet's
-    orbit, which a ribbon of constant depth cannot show, so a ringlet whose band meets a
-    propeller's radial reach is drawn as a plane too.
+    A gap takes optical depth from the material it crosses.  So do the negative lobes of a
+    density wave.  The ribbon has one constant depth that neither can lower, so a ringlet
+    whose radial band meets a gap or a wave is drawn as a plane, where they are subtracted.
+    A propeller stirs the material about its moonlet's orbit, which a ribbon of constant
+    depth cannot show, so a ringlet whose band meets a propeller's radial reach is drawn as
+    a plane too.
 
     Parameters:
         ribbons: The height of each ribbon, by the feature's position in the system's list.
@@ -189,7 +190,7 @@ def ribbons_clear_of_gaps(
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
 
     Returns:
-        The ribbons whose radial bands no gap reaches.
+        The ribbons whose radial bands no gap or wave reaches.
     """
     features = ring_system.features or ()
 
@@ -205,7 +206,7 @@ def ribbons_clear_of_gaps(
         )
         return placed.lo, placed.hi
 
-    gap_bands = [band(i) for i, f in enumerate(features) if f.kind == 'gap']
+    gap_bands = [band(i) for i, f in enumerate(features) if f.kind in ('gap', 'wave')]
     # A propeller's lobes reach their offset plus the width of the Gaussian tails.
     for moonlet in ring_system.moonlets or ():
         if moonlet.propeller is not None:

@@ -630,6 +630,38 @@ def test_a_ringlet_with_structure_or_a_gap_is_not_drawn_as_a_ribbon(
     assert drawn == []
 
 
+def test_a_ringlet_that_a_density_wave_reaches_is_not_drawn_as_a_ribbon(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The wave's negative lobes subtract from the ringlet, so it is drawn where they can."""
+    wave = {
+        'kind': 'wave',
+        'tau': 0.4,
+        'wavelength_px': 6.0,
+        'density_wave_damping_px': 12.0,
+        'orbit': {'a_px': 20.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    drawn: list[object] = []
+    original = ribbon_module.feature_ribbon
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        """Record the call, then draw the ribbon."""
+        drawn.append(args)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(system_module, 'feature_ribbon', spy)
+    render_ring_mapping(
+        (96, 96),
+        _system([wave, _ringlet(30.0, 12.0, 1.0)], b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert drawn == []
+
+
 def test_a_ringlet_with_inclination_modes_is_not_drawn_as_a_ribbon(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
