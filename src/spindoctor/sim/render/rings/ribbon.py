@@ -111,8 +111,9 @@ def ribbon_height_km(feature: RingFeatureEntry, ring_system: RingSystem) -> floa
 
     Only a ringlet is drawn as a ribbon.  The ribbon has the same optical depth and
     brightness at every longitude.  A ringlet that fills an arc, holds clumps, or has
-    azimuthal modulation of its own or of the system is therefore drawn as a plane.  A
-    ribbon's height is its own ``thickness_km``, or the ring system's when it sets none.
+    azimuthal modulation of its own or of the system is therefore drawn as a plane.  So is a
+    ringlet whose orbit or outer orbit has inclination modes.  A ribbon's height is its own
+    ``thickness_km``, or the ring system's when it sets none.
 
     Parameters:
         feature: The ring feature.
@@ -129,6 +130,11 @@ def ribbon_height_km(feature: RingFeatureEntry, ring_system: RingSystem) -> floa
     ):
         return 0.0
     if ring_system.azimuthal is not None:
+        return 0.0
+    # A ribbon is drawn at its orbit's radius in the ring plane, which has no heights for an
+    # inclination mode to lift.
+    outer = getattr(feature, 'outer_orbit', None)
+    if feature.orbit.inclination_modes or (outer is not None and outer.inclination_modes):
         return 0.0
     if feature.thickness_km is None:
         return float(ring_system.thickness_km or 0.0)

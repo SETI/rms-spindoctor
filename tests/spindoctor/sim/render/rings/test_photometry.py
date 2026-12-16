@@ -630,6 +630,38 @@ def test_a_ringlet_with_structure_or_a_gap_is_not_drawn_as_a_ribbon(
     assert drawn == []
 
 
+def test_a_ringlet_with_inclination_modes_is_not_drawn_as_a_ribbon(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A warp lifts a ringlet out of the plane, which a ribbon at its orbit's radius cannot draw."""
+    orbit = {
+        'a_px': 30.0,
+        'ae_px': 0.0,
+        'long_peri_deg': 0.0,
+        'rate_peri_deg_per_day': 0.0,
+        'inclination_modes': [{'m': 1, 'amp_px': 2.0}],
+    }
+    drawn: list[object] = []
+    original = ribbon_module.feature_ribbon
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        """Record the call, then draw the ribbon."""
+        drawn.append(args)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(system_module, 'feature_ribbon', spy)
+    render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0, orbit=orbit)], b_obs=0.0, thickness_km=6.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert drawn == []
+
+
 def test_a_ringlet_beyond_the_propeller_offset_but_in_its_reach_is_not_a_ribbon(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
