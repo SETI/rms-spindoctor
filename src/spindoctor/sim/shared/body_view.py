@@ -44,6 +44,7 @@ __all__ = [
     'uses_perspective',
     'view_axes',
     'view_axis_depth',
+    'view_limb_latitude_sine',
     'view_project',
     'view_sight',
     'view_sight_points',
@@ -487,6 +488,62 @@ def view_sight(
             dv_col, du_row, view=view, geometry=geometry, cos_rz=cos_rz, sin_rz=sin_rz
         )
     return v_eff, u_eff, dist_sq, limb_sq
+
+
+def view_limb_latitude_sine(
+    v_axis: NDArrayFloatType,
+    u_axis: NDArrayFloatType,
+    *,
+    view: BodyView,
+    geometry: EllipsoidGeometry,
+    cos_rz: float,
+    sin_rz: float,
+) -> NDArrayFloatType:
+    """The sine of the latitude where each pixel's line of sight touches the perspective limb.
+
+    In the ellipsoid's normalized coordinates the ellipsoid is the unit sphere.  The
+    lines from the camera that touch it form a cone about the line to its center.  A pixel's
+    line, hit or miss, lies at some azimuth about that axis.  The limb point at that azimuth
+    is the point of the cone's tangent circle, ``c / D**2 + sqrt(1 - 1 / D**2) w``, where
+    ``c`` is the camera's position, ``D`` its length, and ``w`` the unit vector at the
+    azimuth, perpendicular to ``c``.  A line that touches the body there meets the same
+    point.  The latitude is continuous across the limb.  The sine of the latitude on the
+    unit sphere is the point's component along the pole.
+
+    Parameters:
+        v_axis: Each row's v relative to the body center, before rotation, in pixels.
+        u_axis: Each column's u relative to the body center, before rotation.
+        view: The camera.
+        geometry: The ellipsoid's shape and orientation, in the axes' pixels.
+        cos_rz: Cosine of the in-plane rotation.
+        sin_rz: Sine of the in-plane rotation.
+
+    Returns:
+        The sine of the limb point's latitude on the grid the axes span, in [-1, 1].  A
+        camera inside the ellipsoid lacks a limb, and its values are not meaningful.
+    """
+    e1, e2, toward = view_axes(view, cos_rz, sin_rz)
+    semi = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
+    cam = geometry.to_body(0.0, 0.0, view.focal)
+    cam_n = (cam[0] / semi[0], cam[1] / semi[1], cam[2] / semi[2])
+    cam_sq = cam_n[0] ** 2 + cam_n[1] ** 2 + cam_n[2] ** 2
+    du_f = (view.axis_du + u_axis)[np.newaxis, :] / view.focal
+    dv_f = (view.axis_dv + v_axis)[:, np.newaxis] / view.focal
+    d_first = e1[0] * du_f + e1[1] * dv_f + e1[2]
+    d_second = e2[0] * du_f + e2[1] * dv_f + e2[2]
+    d_toward = toward[0] * du_f + toward[1] * dv_f + toward[2]
+    bx, by, bz = geometry.to_body(d_first, d_second, d_toward)
+    dx = bx / semi[0]
+    dy = by / semi[1]
+    dz = bz / semi[2]
+    along = (cam_n[0] * dx + cam_n[1] * dy + cam_n[2] * dz) / cam_sq
+    perp_x = dx - along * cam_n[0]
+    perp_y = dy - along * cam_n[1]
+    perp_z = dz - along * cam_n[2]
+    perp = np.sqrt(perp_x**2 + perp_y**2 + perp_z**2)
+    radius = math.sqrt(max(0.0, 1.0 - 1.0 / cam_sq))
+    x = cam_n[0] / cam_sq + radius * perp_x / np.maximum(perp, np.finfo(np.float64).tiny)
+    return cast(NDArrayFloatType, np.clip(x, -1.0, 1.0))
 
 
 def view_sight_points(

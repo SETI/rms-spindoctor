@@ -14,6 +14,7 @@ from spindoctor.sim.render.bodies.haze import latitude_sine
 from spindoctor.sim.shared.body_view import (
     BodyView,
     perspective_reach_px,
+    view_limb_latitude_sine,
     view_sight,
     view_sight_points,
 )
@@ -548,6 +549,28 @@ class HazeBox:
             illumination=illumination,
             view=view,
         )
+
+    def column_latitude_sine(self) -> NDArrayFloatType:
+        """The sine of the latitude of the haze column each box pixel sees.
+
+        A pixel off the disc takes the latitude of the limb point its line of sight touches
+        in the perspective view.  The latitude is continuous across the limb.
+
+        Returns:
+            The sine of latitude over the box, in [-1, 1].
+        """
+        sine = column_latitude_sine(self.v_rot, self.u_rot, self.e2, geometry=self.geometry)
+        if self.view is None:
+            return sine
+        limb = view_limb_latitude_sine(
+            self.v_ctr[:, 0],
+            self.u_ctr[0, :],
+            view=self.view,
+            geometry=self.geometry,
+            cos_rz=self.cos_rz,
+            sin_rz=self.sin_rz,
+        )
+        return cast(NDArrayFloatType, np.where(self.e2 >= 1.0, limb, sine))
 
     def centered(self, pixels: NDArrayBoolType) -> tuple[NDArrayFloatType, NDArrayFloatType]:
         """The v and u from the body center of some box pixels.

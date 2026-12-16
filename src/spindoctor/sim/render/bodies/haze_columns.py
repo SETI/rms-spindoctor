@@ -24,7 +24,7 @@ from spindoctor.sim.render.bodies.haze import (
     scale_height_field,
     tilted_illumination_2d,
 )
-from spindoctor.sim.render.bodies.haze_geometry import HazeBox, column_latitude_sine
+from spindoctor.sim.render.bodies.haze_geometry import HazeBox
 from spindoctor.sim.render.bodies.haze_scattering import (
     MAX_EXP_ARG,
     HazeColumnOptics,
@@ -248,9 +248,7 @@ class HazeColumns:
         # of the haze column each pixel sees.  Only those two terms read the
         # weight, so every other haze skips building it.
         weight = (
-            hemisphere_weight(
-                column_latitude_sine(box.v_rot, box.u_rot, box.e2, geometry=box.geometry)
-            )
+            hemisphere_weight(box.column_latitude_sine())
             if structure is not None and structure.splits_hemispheres
             else None
         )
