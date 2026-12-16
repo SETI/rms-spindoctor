@@ -52,7 +52,7 @@ offset_rotation_deg: -1.37
 # fused and blob rows: each tolerance is measured over the other 21 draws and each outlier
 # draw has a band of its own.  The star techniques land alike on all 24 draws.  The disc
 # correlation on the 11 px moon is spurious on every draw.  Each tolerance's margin is
-# max(0.05 px, a fifth of its largest error), and each outlier band's margin is 0.05 px.
+# max(0.05 px, a fifth of its largest error).  Each outlier band's margin is 0.05 px.
 expected:
   status: success
   confidence_tier: medium
