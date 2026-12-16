@@ -3312,7 +3312,7 @@ Published limb roughness
 An ellipsoid body that leaves ``limb_roughness_rms`` out takes the roughness of the
 body definition its ``name`` key refers to, compared without regard to case. The
 simulator keeps no table of its own: the body definitions are the entries of the body
-shape section of the navigator's configuration (``sky.body_shape``), so the navigator
+shape table of the navigator's configuration (``sky.bodies.shape``), so the navigator
 and the simulator read one value for each body. A scene that sets the key keeps its own
 value, and 0 turns the roughness off.
 
@@ -5276,9 +5276,9 @@ See :doc:`dev_guide_navigation_models_body_simulated`.
 **Body-shape attributes.** Four idealized body keys, ``ellipsoid_rms_residual_km``,
 ``crater_scale_km``, ``albedo_variation``, and ``shape_class_hint``
 (:data:`~spindoctor.sim.scene.idealized.BODY_SHAPE_KEYS`), give a scene body an entry in
-the navigator's body definitions, the ``sky.body_shape`` section. They are catalog facts,
+the navigator's body definitions, the ``sky.bodies.shape`` table. They are catalog facts,
 so they cross the boundary like any idealized key, and a ``nav_override`` may set them. The
-body needs a name, because the section is keyed by upper-case name; a scene that sets one
+body needs a name, because the table is keyed by upper-case name; a scene that sets one
 on an unnamed body is refused by
 :func:`~spindoctor.sim.scene.rules_body.check_shape_attributes_named`. The scene's
 ``shape_class_hint`` type repeats the navigator's, since the observation's import chain

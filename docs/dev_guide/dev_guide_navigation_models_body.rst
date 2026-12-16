@@ -404,7 +404,7 @@ Configuration
 The model's runtime knobs are split across two YAML files: the rendering / extraction
 parameters live under ``bodies`` in ``src/spindoctor/config_files/config_130_sky_bodies.yaml`` (consumed
 by the model itself plus its annotation helpers and the reprojection pipeline); per-body
-shape, albedo, and SPK-residual values live under ``body_shape`` in
+shape, albedo, and SPK-residual values live under ``bodies.shape`` in
 ``src/spindoctor/config_files/config_140_sky_body_shape.yaml`` (consumed via the
 :func:`~spindoctor.nav_model.body_shape.load_body_shape` lookup chain). Module-level Python
 constants in :mod:`spindoctor.nav_model.nav_model_body` set the emission-gate thresholds that are
@@ -413,8 +413,11 @@ not exposed to YAML.
 bodies block
 ------------
 
-Every key under ``bodies`` is listed below, with the class that reads it. Several keys
-are read by classes other than
+Every key that ``config_130_sky_bodies.yaml`` sets under ``bodies`` is listed below, with the
+class that reads it. The section also holds two tables keyed by body. The albedo table,
+``bodies.geometric_albedo``, is one of those keys and is set in that file. The shape table,
+``bodies.shape``, is set in ``config_140_sky_body_shape.yaml``. Both tables are described in
+:doc:`dev_guide_config_and_static_data`. Several keys are read by classes other than
 :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`. The section is parsed at load
 into :class:`~spindoctor.config.sections_models.BodiesSection`. Its fields give each key's
 type and range, and a key it does not declare is refused. The grep
@@ -490,7 +493,7 @@ Body-shape catalog
 --------------------
 
 ``src/spindoctor/config_files/config_140_sky_body_shape.yaml`` carries the per-body
-:class:`~spindoctor.nav_model.body_shape.BodyShape` overrides under a ``body_shape`` mapping keyed by
+:class:`~spindoctor.nav_model.body_shape.BodyShape` overrides under the ``sky.bodies.shape`` mapping keyed by
 upper-case SPICE body name. The loader parses each entry into a
 :class:`~spindoctor.config.sections_models.BodyShapeEntry`. An entry may set any
 subset of ``ellipsoid_rms_residual_km``, ``crater_scale_km``, ``albedo_variation``,
@@ -622,7 +625,7 @@ covariance and emission gates:
   logs and reviewer-facing diagnostics.
 
 The public entry point is :func:`~spindoctor.nav_model.body_shape.load_body_shape`,
-which reads the body's entry from the configuration's ``body_shape`` section, overlays
+which reads the body's entry from the configuration's ``sky.bodies.shape`` table, overlays
 the keys it sets onto the hard-coded baseline, and returns the merged
 :class:`~spindoctor.nav_model.body_shape.BodyShape`. Priority order:
 
