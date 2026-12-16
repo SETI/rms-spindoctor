@@ -195,6 +195,21 @@ def outlier_draw_ids(cases: list[tuple[str, str, OutlierDraw]]) -> list[str]:
     return [f'{name}-{technique}-{draw.label}' for name, technique, draw in cases]
 
 
+_OUTLIER_RESULTS: dict[tuple[str, str, int], NavResult] = {}
+
+
+def _navigate_outlier(scene: dict[str, Any], outlier: OutlierDraw) -> NavResult:
+    """Navigate an outlier draw once per test process.
+
+    A draw listed under the fused row and under a technique row has the same scene, seed
+    key, and seed, so the rows share one navigation.
+    """
+    key = (scene['scene_name'], outlier.seed_key, outlier.seed)
+    if key not in _OUTLIER_RESULTS:
+        _OUTLIER_RESULTS[key] = navigate_scene(outlier.draw(scene))
+    return _OUTLIER_RESULTS[key]
+
+
 def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: OutlierDraw) -> None:
     """Navigate one named outlier draw and assert its answer keeps the band recorded for it.
 
@@ -206,7 +221,7 @@ def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: Ou
         technique: :data:`~tests.integration.sim_truth.FUSED` or the technique name.
         outlier: The named outlier draw.
     """
-    result = navigate_scene(outlier.draw(scene))
+    result = _navigate_outlier(scene, outlier)
     expected = expected_from_scene(scene)
     if expected is not None and expected.max_success_error_px is not None:
         # A scene on the conflict threshold holds every draw's fused answer to the
