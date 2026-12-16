@@ -25,8 +25,8 @@ _PLANET = RingPlanet(
 _RING_ALBEDO = 0.5
 
 
-def _feature() -> RingFeatureEntry:
-    """A ringlet that scatters isotropically, with the ring albedo."""
+def _feature(phase_g: float = 0.0) -> RingFeatureEntry:
+    """A ringlet with the ring albedo that scatters isotropically unless ``phase_g`` is set."""
     block = ring_system_block(
         0.0,
         0.0,
@@ -36,7 +36,7 @@ def _feature() -> RingFeatureEntry:
                 'tau': 1.0,
                 'width_px': 4.0,
                 'albedo': _RING_ALBEDO,
-                'phase_g': 0.0,
+                'phase_g': phase_g,
                 'orbit': {
                     'a_px': 30.0,
                     'ae_px': 0.0,
@@ -52,7 +52,13 @@ def _feature() -> RingFeatureEntry:
 
 
 def _intensity(
-    radius: float, sun: RingSun, *, tau: float = 50.0, inclination: float = 0.3
+    radius: float,
+    sun: RingSun,
+    *,
+    tau: float = 50.0,
+    inclination: float = 0.3,
+    phase_g: float = 0.0,
+    camera: tuple[float, float, float] | None = None,
 ) -> float:
     """The planetshine on one thick ring point at ``radius`` along the node, seen face-on."""
     return float(
@@ -65,8 +71,11 @@ def _intensity(
             sun=sun,
             frame=_FRAME,
             planet=_PLANET,
-            responses=[FeatureResponse(_feature(), inclination, np.array([0]), np.array([1.0]))],
+            responses=[
+                FeatureResponse(_feature(phase_g), inclination, np.array([0]), np.array([1.0]))
+            ],
             observer_elevation_sign=1.0,
+            camera=camera,
         )[0, 0]
     )
 
@@ -84,6 +93,26 @@ def test_a_distant_planet_lights_a_thick_ring_by_its_solid_angle() -> None:
     radius = 50.0
     expected = _RING_ALBEDO / 4.0 * (_RADIUS / radius) ** 2 * 0.6 * (2.0 / 3.0) * 0.3 / 1.3
     assert _intensity(radius, RingSun(x=1.0, y=0.0, z=0.0)) == pytest.approx(expected, rel=0.03)
+
+
+def test_a_camera_above_the_point_gives_the_orthographic_light() -> None:
+    """A camera straight above a ring point sees it along the pole, as an orthographic view does."""
+    sun = RingSun(x=1.0, y=0.0, z=0.0)
+    ortho = _intensity(6.0, sun, phase_g=0.8)
+    above = _intensity(6.0, sun, phase_g=0.8, camera=(6.0, 0.0, 1.0e6))
+    assert above == pytest.approx(ortho, rel=1e-9)
+
+
+def test_a_camera_beside_the_point_takes_the_phase_law_at_the_local_direction() -> None:
+    """A near camera over the ring center sees a point off center along a tilted line.
+
+    A forward-scattering ring is brightest toward the planet's light.  The tilted direction
+    changes the phase angle of every element.  The light then differs from the orthographic one.
+    """
+    sun = RingSun(x=1.0, y=0.0, z=0.0)
+    ortho = _intensity(6.0, sun, phase_g=0.8)
+    tilted = _intensity(6.0, sun, phase_g=0.8, camera=(0.0, 0.0, 8.0))
+    assert abs(tilted - ortho) > 0.05 * ortho
 
 
 def test_a_planet_with_a_dark_visible_face_gives_zero() -> None:
@@ -248,6 +277,20 @@ def test_a_zero_optical_depth_band_beside_a_ring_does_not_share_its_edge_planets
     black = dict(_band(42.25, 0.1), tau=0.0)
     alone = _dark_face_maps([bright])
     beside = _dark_face_maps([bright, black])
+    assert float(alone[48, 90]) > 1e-5
+    assert float(beside[48, 90]) == pytest.approx(float(alone[48, 90]), rel=1e-9)
+
+
+def test_a_gap_that_starts_at_a_bands_edge_leaves_the_light_beside_the_band() -> None:
+    """A gap on the far side of a band's outer edge takes none of the band's light.
+
+    The pixel at the band's outer edge has its center beyond the band, and its footprint
+    reaches back into it.  The gap lies entirely beyond the footprint's covered part.
+    """
+    band = _band(34.25, 0.5)
+    gap = dict(_band(42.25, 0.5), kind='gap')
+    alone = _dark_face_maps([band])
+    beside = _dark_face_maps([band, gap])
     assert float(alone[48, 90]) > 1e-5
     assert float(beside[48, 90]) == pytest.approx(float(alone[48, 90]), rel=1e-9)
 

@@ -114,6 +114,7 @@ def planetshine_intensity(
     planet: RingPlanet,
     responses: list[FeatureResponse],
     observer_elevation_sign: float,
+    camera: tuple[float, float, float] | None = None,
 ) -> NDArrayFloatType:
     """Return the intensity that the light of the planet gives each ring pixel.
 
@@ -135,6 +136,9 @@ def planetshine_intensity(
             each pixel that the part supplies.  A pixel's response is the sum of the parts'.
         observer_elevation_sign: 1 where the observer is north of the ring plane and -1
             where it is south.
+        camera: The camera's position in the ring frame, in the unit of ``r``, for a
+            perspective view.  Each ring point then has its own direction to the observer.
+            None for an orthographic view, where every point has the direction of ``frame``.
 
     Returns:
         The intensity at each pixel, zero at pixels without ring material and at pixels
@@ -188,7 +192,18 @@ def planetshine_intensity(
         surface = np.maximum(incidence, 0.0) * planet.albedo
         # Each element lights the rings like a Sun of the strength I/F * dOmega / pi.
         strength = 2.0 * (1.0 - cos_edge)[:, np.newaxis] / N_ELEMENTS * surface
-        cos_phase = np.clip(dir_x * observer[0] + dir_y * observer[1] + dir_z * observer[2], -1, 1)
+        if camera is None:
+            toward = observer
+        else:
+            # The direction from this ring point to the camera.
+            offset = (
+                camera[0] - radii * cos_lam,
+                camera[1] - radii * sin_lam,
+                np.full(radii.shape, camera[2]),
+            )
+            span = np.sqrt(offset[0] ** 2 + offset[1] ** 2 + offset[2] ** 2)[:, np.newaxis]
+            toward = tuple(component[:, np.newaxis] / span for component in offset)
+        cos_phase = np.clip(dir_x * toward[0] + dir_y * toward[1] + dir_z * toward[2], -1, 1)
         angle = np.arccos(cos_phase)
         # The ring's response at each element: the albedo and phase of the features at this
         # pixel, weighted by their shares of it.  Features of one inclination share a plane,

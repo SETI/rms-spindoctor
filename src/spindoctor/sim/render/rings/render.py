@@ -178,6 +178,7 @@ from spindoctor.sim.shared.ring_projection import (
     ring_los_depth,
     ring_plane_from_sky,
     ring_radial_scale,
+    ring_sight_rays,
     ring_view_cosine,
 )
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -225,6 +226,38 @@ class RingSystemMaps:
 _ResponseKey = tuple[float, float | None, bool, float]
 
 
+@dataclass(frozen=True)
+class _GapSpan:
+    """Where a gap lies at the pixels of a strip of the grid that it can reach.
+
+    Parameters:
+        pixels: The flat grid indices of the pixels, in increasing order.
+        inner: The gap's inner radius at each pixel's longitude.
+        outer: The gap's outer radius at each pixel's longitude.
+        tau: The gap's optical depth at each pixel's longitude.
+    """
+
+    pixels: NDArrayIntType
+    inner: NDArrayFloatType
+    outer: NDArrayFloatType
+    tau: NDArrayFloatType
+
+
+@dataclass(frozen=True)
+class _Reach:
+    """The part of a pixel's footprint that a feature covers though it misses the center.
+
+    Parameters:
+        start: The smallest radius of the covered part.
+        stop: The largest radius of the covered part.
+        footprint: The radial length of the whole footprint.
+    """
+
+    start: NDArrayFloatType
+    stop: NDArrayFloatType
+    footprint: NDArrayFloatType
+
+
 @dataclass
 class _ResponseParts:
     """The pixels that the features of one albedo, phase law, and inclination weigh or lie beside.
@@ -240,6 +273,8 @@ class _ResponseParts:
         held: For each batch, which pixels have the feature's own material at their center.
             The material that a gap takes from the pixel's center takes the same share of
             those weights.
+        reach: For each batch, the part of the footprint that the feature covers at the
+            pixels it only reaches.
     """
 
     feature: RingFeatureEntry
@@ -248,6 +283,7 @@ class _ResponseParts:
     weights: list[NDArrayFloatType] = field(default_factory=list)
     lit_weights: list[NDArrayFloatType] = field(default_factory=list)
     held: list[NDArrayBoolType] = field(default_factory=list)
+    reach: list[_Reach] = field(default_factory=list)
 
 
 def _depth_from_xy(
@@ -440,8 +476,8 @@ def render_plane(
     tau_map = np.zeros(shape, dtype=np.float64)
     # The optical depth that the features supply before any gap takes some away.
     tau_supplied = np.zeros(shape, dtype=np.float64)
-    # The optical depth that the gaps take, over the part of a footprint beyond a boundary.
-    tau_taken_near = np.zeros(shape, dtype=np.float64)
+    # The radial extent and the optical depth of each gap, where it can overlap a footprint.
+    gaps_taken: list[_GapSpan] = []
     ap_weighted = np.zeros(shape, dtype=np.float64)
     ap_weight = np.zeros(shape, dtype=np.float64)
     albedo_weighted = np.zeros(shape, dtype=np.float64)
@@ -550,19 +586,38 @@ def render_plane(
             # footprint beyond the boundary, so that a feature that covers most of the
             # footprint is not outvoted by one that holds only the center.
             reach_tau = np.zeros(r_sel.shape)
+            half_footprint = FOOTPRINT_HALF_WIDTH_PX * scale_sel
+            covered_from = np.zeros(r_sel.shape)
+            covered_to = np.zeros(r_sel.shape)
             if float(layout.tau) > 0.0:
-                half_footprint = FOOTPRINT_HALF_WIDTH_PX * scale_sel
                 covered = np.zeros(r_sel.shape)
                 for r_break in breakpoints:
                     gap = np.abs(r_break - r_sel)
-                    covered = np.maximum(
-                        covered, np.clip(0.5 - gap / (2.0 * half_footprint), 0.0, None)
+                    share = np.clip(0.5 - gap / (2.0 * half_footprint), 0.0, None)
+                    # The footprint's part beyond the nearest boundary is the one covered.
+                    nearer = share > covered
+                    above = r_break > r_sel
+                    covered_from = np.where(
+                        nearer, np.where(above, r_break, r_sel - half_footprint), covered_from
                     )
+                    covered_to = np.where(
+                        nearer, np.where(above, r_sel + half_footprint, r_break), covered_to
+                    )
+                    covered = np.maximum(covered, share)
                 reach_tau = float(layout.tau) * covered
                 if bounds.weight is not None:
                     reach_tau = reach_tau * bounds.weight
-            if layout.subtracts:
-                tau_taken_near.flat[everywhere] += reach_tau
+            if layout.subtracts and bounds.outer is not None and float(layout.tau) > 0.0:
+                # A gap takes its optical depth from the part of a footprint that it overlaps.
+                gap_tau = float(layout.tau) * (1.0 if bounds.weight is None else bounds.weight)
+                gaps_taken.append(
+                    _GapSpan(
+                        everywhere,
+                        bounds.inner,
+                        bounds.outer,
+                        np.broadcast_to(gap_tau, r_sel.shape),
+                    )
+                )
             if responses is not None and not layout.subtracts:
                 weight = np.clip(contribution, 0.0, None)
                 held = weight > 0.0
@@ -580,6 +635,9 @@ def render_plane(
                 parts.held.append(held[keep])
                 parts.lit_weights.append(
                     (weight if brightness is None else weight * brightness)[keep]
+                )
+                parts.reach.append(
+                    _Reach(covered_from[keep], covered_to[keep], 2.0 * half_footprint[keep])
                 )
             band = feature_sloped_band(layout, bounds)
             if not cuts and band is None:
@@ -759,8 +817,9 @@ def render_plane(
             sun=sun,
             frame=ring_frame(projection),
             planet=planet,
-            responses=_response_shares(list((responses or {}).values()), surviving, tau_taken_near),
+            responses=_response_shares(list((responses or {}).values()), surviving, gaps_taken),
             observer_elevation_sign=math.copysign(1.0, b_obs),
+            camera=_camera_position(projection),
         )
 
     # Azimuthal structure (modulation, seeded spokes)
@@ -857,8 +916,35 @@ def render_plane(
     )
 
 
+# A share of a weight below this is the rounding of a gap that takes the whole of it.
+_ROUNDING = 1.0e-12
+
+
+def _taken_by_gaps(pixels: NDArrayIntType, reach: _Reach, gaps: list[_GapSpan]) -> NDArrayFloatType:
+    """The optical depth that the gaps take from the covered part of each footprint.
+
+    Parameters:
+        pixels: The flat grid indices of the pixels.
+        reach: The part of each pixel's footprint that a feature covers.
+        gaps: Where each gap lies at the pixels it can reach.
+
+    Returns:
+        At each pixel, the gaps' optical depth times the share of the footprint where a gap
+        overlaps the covered part.
+    """
+    taken = np.zeros(pixels.shape)
+    for gap in gaps:
+        where = np.minimum(np.searchsorted(gap.pixels, pixels), gap.pixels.size - 1)
+        found = gap.pixels[where] == pixels
+        start = np.maximum(reach.start, gap.inner[where])
+        stop = np.minimum(reach.stop, gap.outer[where])
+        overlap = np.clip(stop - start, 0.0, None)
+        taken += np.where(found, gap.tau[where] * overlap / reach.footprint, 0.0)
+    return taken
+
+
 def _response_shares(
-    parts: list[_ResponseParts], surviving: NDArrayFloatType, taken_near: NDArrayFloatType
+    parts: list[_ResponseParts], surviving: NDArrayFloatType, gaps: list[_GapSpan]
 ) -> list[FeatureResponse]:
     """Each part's share of a pixel's emission, for the planet's light.
 
@@ -870,9 +956,9 @@ def _response_shares(
             that its features weigh, and their weights.
         surviving: At each pixel, the share of the material at its center that no gap takes
             away.  A weight that comes from material at the center is scaled by it.
-        taken_near: At each pixel, the optical depth that the gaps take over the part of the
-            footprint beyond a boundary.  A weight that comes from the footprint's reach is
-            reduced by it.
+        gaps: Where each gap lies at the pixels it can reach.  A weight that comes from the
+            footprint's reach is reduced by the optical depth that the gaps take from the part
+            of the footprint that the feature covers.
 
     Returns:
         One response for each part.  A pixel's shares are the weights of the parts at the
@@ -890,7 +976,15 @@ def _response_shares(
         # takes its optical depth from the weight that the footprint's reach gave.
         flat = np.concatenate(part.pixels)
         raw = np.concatenate(part.weights)
-        left = np.clip(1.0 - taken_near.flat[flat] / raw, 0.0, 1.0)
+        taken = np.concatenate(
+            [
+                _taken_by_gaps(pixels_of_batch, reach, gaps)
+                for pixels_of_batch, reach in zip(part.pixels, part.reach, strict=True)
+            ]
+        )
+        left = np.clip(1.0 - taken / raw, 0.0, 1.0)
+        # A gap that covers all of the covered part leaves the rounding of the two lengths.
+        left = np.where(left < _ROUNDING, 0.0, left)
         keep = np.where(np.concatenate(part.held), surviving.flat[flat], left)
         weights = np.zeros(pixels.size)
         np.add.at(weights, inverse, np.concatenate(part.weights) * keep)
@@ -916,6 +1010,14 @@ def _response_shares(
         FeatureResponse(feature, inclination, pixels, share(pixels, lit))
         for feature, inclination, pixels, _weights, lit in merged
     ]
+
+
+def _camera_position(projection: RingProjection) -> tuple[float, float, float] | None:
+    """The camera's position in the ring frame for a perspective view, else None."""
+    if not projection.perspective:
+        return None
+    origin, _direction = ring_sight_rays(np.zeros(1), np.zeros(1), projection=projection)
+    return (float(origin[0][0]), float(origin[1][0]), float(origin[2][0]))
 
 
 def _draws_spokes(feature: RingFeatureEntry) -> bool:

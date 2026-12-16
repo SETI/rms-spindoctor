@@ -4642,8 +4642,10 @@ the element's direction. The ring answers with the single-scattering forms of th
 light, reflected where the observer sees the face that the element lights and diffusely
 transmitted where the observer sees the other face. The phase function and albedo of each
 pixel are the means of the features there, weighted by their shares of the pixel's emission,
-evaluated at the angle between each element and the observer. A pixel whose center lies
-outside every feature takes the shares of the features that reach its footprint. The
+evaluated at the angle between each element and the observer. A perspective view takes the
+observer's direction from each ring point to the camera. A pixel whose center lies
+outside every feature takes the shares of the features that reach its footprint, less the optical depth that
+a gap takes from the part of the footprint they cover. The
 planet's light adds to the shadowed sunlight. The face that the Sun does not light and the
 rings beside the planet's shadow gain it. A point in the planet's shadow does not, because no
 sunlit part of a sphere is in view from it. The rings' shadow on the planet and the light that
