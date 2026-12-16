@@ -21,6 +21,7 @@ from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, render_ellipsoid_body
 from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane, crater_plane_site
 from spindoctor.sim.render.bodies.placement import (
+    CRATER_PLANE_MAX_PX,
     LARGE_DRAWINGS_KEPT,
     BodyCoverage,
     PlacedBody,
@@ -472,6 +473,34 @@ def test_body_is_drawn_on_the_frame_only_a_pixel_inside_its_edge(
         grid=RenderGrid((_SIZE, _SIZE)),
     )
     assert canvas.on_frame is on_frame
+
+
+def test_a_finite_reach_too_long_for_a_crater_plane_lays_craters_on_the_frame() -> None:
+    """A near-horizon body reaching hundreds of millions of pixels keeps a frame-sized plane."""
+    canvas = body_canvas(
+        (_SIZE, _SIZE),
+        center_v=_SIZE / 2.0,
+        center_u=_SIZE / 2.0,
+        reach_v=3.3e8,
+        reach_u=3.3e8,
+        grid=RenderGrid((_SIZE, _SIZE)),
+    )
+    assert canvas.plane_rows == slice(0, _SIZE)
+    assert canvas.plane_cols == slice(0, _SIZE)
+
+
+def test_a_reach_inside_the_crater_plane_budget_keeps_its_plane_around_the_body() -> None:
+    """A body whose plane is within the budget lays its craters out on the plane holding it."""
+    reach = CRATER_PLANE_MAX_PX / 4.0
+    canvas = body_canvas(
+        (_SIZE, _SIZE),
+        center_v=_SIZE / 2.0,
+        center_u=_SIZE / 2.0,
+        reach_v=reach,
+        reach_u=reach,
+        grid=RenderGrid((_SIZE, _SIZE)),
+    )
+    assert canvas.plane_rows.stop - canvas.plane_rows.start > _SIZE
 
 
 @pytest.mark.parametrize(

@@ -47,6 +47,7 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'CANVAS_MARGIN_DETECTOR_PX',
+    'CRATER_PLANE_MAX_PX',
     'LARGE_DRAWINGS_KEPT',
     'BodyCanvas',
     'BodyCoverage',
@@ -65,6 +66,13 @@ CANVAS_MARGIN_DETECTOR_PX = 8
 The relief tilt is interpolated by a cubic spline, whose end conditions reach into a
 canvas by a fraction 0.27 per pixel, so 8 pixels hold their effect on the frame below
 3e-5 of the tilt.
+"""
+
+CRATER_PLANE_MAX_PX = 1_000_000
+"""The longest side, in render-grid pixels, of the plane a body's craters are laid out on.
+
+The layout holds arrays as long as the plane's rows.  A body larger than this lays its craters
+out on the frame.
 """
 
 # The uncovered fraction below which a pixel counts as wholly covered.  Linear
@@ -258,7 +266,9 @@ def body_canvas(
             along v, in render-grid pixels.
         reach_u: How far they reach along u.  A reach of
             :data:`~spindoctor.sim.shared.body_view.WHOLE_GRID_PX` marks an image the camera
-            does not bound.  Its craters are laid out on the frame, whose size is finite.
+            does not bound.  Its craters are laid out on the frame, whose size is finite.  A
+            body whose plane would be longer than :data:`CRATER_PLANE_MAX_PX` lays them out
+            there too.
         grid: The render grid the frame is on; every canvas edge lies on one of its
             detector pixel boundaries.
         frame_margin: How many render-grid pixels the image the body is painted into
@@ -301,11 +311,33 @@ def body_canvas(
         cols=_intersect(body_cols, read_cols),
         ref_center_v=ref_v,
         ref_center_u=ref_u,
-        plane_rows=frame_rows if reach_v >= WHOLE_GRID_PX else _union(frame_rows, body_rows),
-        plane_cols=frame_cols if reach_u >= WHOLE_GRID_PX else _union(frame_cols, body_cols),
+        plane_rows=_plane_span(frame_rows, body_rows, reach_v),
+        plane_cols=_plane_span(frame_cols, body_cols, reach_u),
         on_frame=False,
         frame_margin=frame_margin,
     )
+
+
+def _plane_span(frame: slice, body: slice, reach: float) -> slice:
+    """The span of the reference plane that a body's craters are laid out on, along one axis.
+
+    The span holds the frame and the body.  A body whose image the camera does not bound,
+    or whose span is longer than :data:`CRATER_PLANE_MAX_PX`, lays its craters out on the
+    frame, whose size is finite.
+
+    Parameters:
+        frame: The frame's span.
+        body: The span holding the body.
+        reach: How far the body reaches from its center along this axis, in render-grid
+            pixels.
+
+    Returns:
+        The frame's span, or the smallest span holding the frame and the body.
+    """
+    span = _union(frame, body)
+    if reach >= WHOLE_GRID_PX or span.stop - span.start > CRATER_PLANE_MAX_PX:
+        return frame
+    return span
 
 
 def _fits(ref: float, reach: float, size: int) -> bool:
