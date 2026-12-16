@@ -63,6 +63,7 @@ bodies rather than letting them silently not render.
 
 from dataclasses import KW_ONLY, dataclass, replace
 from fractions import Fraction
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
@@ -107,6 +108,7 @@ __all__ = [
     'EllipsoidBodyRender',
     'EllipsoidBodySpec',
     'create_ellipsoid_body',
+    'ellipsoid_disc_mean',
     'render_ellipsoid_body',
 ]
 
@@ -201,6 +203,64 @@ class EllipsoidBodyRender:
 
     intensity: NDArrayFloatType
     silhouette: NDArrayFloatType
+
+
+#: The largest semi-axis, in pixels, of the smooth drawing :func:`ellipsoid_disc_mean` takes
+#: its mean over.
+_DISC_MEAN_RADIUS_PX = 96.0
+
+
+def ellipsoid_disc_mean(spec: EllipsoidBodySpec) -> float:
+    """The mean intensity over a smooth ellipsoid's projected disc, as the renderer shades it.
+
+    The mean is taken over the body's solid silhouette.  The night side counts as 0.  The
+    body is drawn smooth (no craters, relief, texture, or transits) at a fixed size, since
+    the mean does not depend on the size.  The geometry, the light, and the law come from
+    ``spec``.
+
+    Parameters:
+        spec: The body's spec.
+
+    Returns:
+        The mean of the unit-albedo intensity over the projected disc, 0 when the disc is
+        dark.
+    """
+    reach = max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px)
+    scale = _DISC_MEAN_RADIUS_PX / reach
+    return _smooth_disc_mean(
+        replace(
+            spec,
+            semi_a_px=spec.semi_a_px * scale,
+            semi_b_px=spec.semi_b_px * scale,
+            semi_c_px=spec.semi_c_px * scale,
+            crater_fill=0.0,
+            crater_seed=None,
+            crater_turn=0.0,
+            limb_relief_rms=0.0,
+            anti_aliasing=1.0,
+            albedo_texture=None,
+            disc_texture=None,
+            transits=(),
+        )
+    )
+
+
+@lru_cache(maxsize=64)
+def _smooth_disc_mean(spec: EllipsoidBodySpec) -> float:
+    """The silhouette mean of one smooth, sized ellipsoid drawing (see the public function).
+
+    Parameters:
+        spec: The smooth spec, whose largest semi-axis is :data:`_DISC_MEAN_RADIUS_PX`.
+
+    Returns:
+        The mean intensity over the silhouette.
+    """
+    side = 2 * int(_DISC_MEAN_RADIUS_PX) + 8
+    drawing = render_ellipsoid_body(
+        (side, side), (side / 2.0, side / 2.0), spec, RenderGrid((side, side))
+    )
+    area = float(drawing.silhouette.sum())
+    return float(drawing.intensity.sum()) / area if area > 0.0 else 0.0
 
 
 @dataclass(frozen=True)

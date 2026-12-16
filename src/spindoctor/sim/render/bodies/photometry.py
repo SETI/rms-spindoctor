@@ -68,6 +68,7 @@ curve's phase range the value is held at the nearest end of the range.
 """
 
 import math
+from collections.abc import Callable
 from functools import lru_cache
 from typing import cast
 
@@ -316,7 +317,11 @@ def _disc_mean_of_law(
 
 
 def table_phase_curve_albedo(
-    body: Body, *, phase_angle: float, law: str | None = None
+    body: Body,
+    *,
+    phase_angle: float,
+    law: str | None = None,
+    disc_mean: Callable[[], float] | None = None,
 ) -> float | None:
     """The normal albedo that gives a body its published phase curve at the scene's phase.
 
@@ -324,35 +329,51 @@ def table_phase_curve_albedo(
     disc-integrated reflectance at the scene's phase
     (:func:`~spindoctor.sim.shared.albedo.phase_curve_disc_reflectance`) divided by the mean
     over the projected disc of the body's law at that phase, surge included, so the disc as
-    rendered has the curve's reflectance.
+    rendered has the curve's reflectance.  A fully backlit disc (180 degrees of phase) is
+    dark and its mean is 0, and a mean of 0 cannot divide the curve's reflectance.  The caller
+    uses the albedo derived from the table's value.
 
     Parameters:
         body: The body (its name, law, and surge are read).
         phase_angle: The scene's phase angle, in radians.
         law: The law that shades the body, or None for the body's own.
+        disc_mean: A function that gives the mean over the body's own projected disc of
+            its shading, or None for the mean over a sphere's disc.  It is called only for
+            a body whose row has a phase curve.
 
     Returns:
-        The normal albedo, or None when the body is not a row of the table or its row has
-        no phase curve.
+        The normal albedo, or None when the body is not a row of the table, its row has
+        no phase curve, or its disc is dark.
     """
     entry = body_albedo_row(body.name)
     if entry is None or entry.phase_curve is None:
         return None
     surge = body.opposition_surge
-    mean = _disc_mean_of_law(
-        value_or(body.photometric_law, DEFAULT_PHOTOMETRIC_LAW) if law is None else law,
-        phase_angle,
-        value_or(body.minnaert_k, DEFAULT_MINNAERT_K),
-        0.0 if surge is None else value_or(surge.amplitude, 0.0),
-        DEFAULT_SURGE_WIDTH_DEG
-        if surge is None
-        else value_or(surge.width_deg, DEFAULT_SURGE_WIDTH_DEG),
+    mean = (
+        _disc_mean_of_law(
+            value_or(body.photometric_law, DEFAULT_PHOTOMETRIC_LAW) if law is None else law,
+            phase_angle,
+            value_or(body.minnaert_k, DEFAULT_MINNAERT_K),
+            0.0 if surge is None else value_or(surge.amplitude, 0.0),
+            DEFAULT_SURGE_WIDTH_DEG
+            if surge is None
+            else value_or(surge.width_deg, DEFAULT_SURGE_WIDTH_DEG),
+        )
+        if disc_mean is None
+        else disc_mean()
     )
+    if mean <= 0.0:
+        return None
     return phase_curve_disc_reflectance(entry.phase_curve, phase_angle) / mean
 
 
 def scale_by_normal_albedo(
-    intensity: NDArrayFloatType, body: Body, *, phase_angle: float, law: str | None = None
+    intensity: NDArrayFloatType,
+    body: Body,
+    *,
+    phase_angle: float,
+    law: str | None = None,
+    disc_mean: Callable[[], float] | None = None,
 ) -> NDArrayFloatType:
     """A body's shaded surface scaled by its normal albedo.
 
@@ -367,6 +388,9 @@ def scale_by_normal_albedo(
         body: The body (its ``normal_albedo`` is read).
         phase_angle: The scene's phase angle, in radians.
         law: The law that shaded the surface, or None for the body's own.
+        disc_mean: A function that gives the mean over the body's projected disc of the
+            surface as shaded, or None for the mean over a sphere's disc (see
+            :func:`table_phase_curve_albedo`).
 
     Returns:
         ``intensity`` itself when the normal albedo is 1, so a body that leaves the key
@@ -375,7 +399,9 @@ def scale_by_normal_albedo(
     """
     normal_albedo = body.normal_albedo
     if normal_albedo is None:
-        table_albedo = table_phase_curve_albedo(body, phase_angle=phase_angle, law=law)
+        table_albedo = table_phase_curve_albedo(
+            body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
+        )
         if table_albedo is None:
             table_albedo = table_normal_albedo(body)
         normal_albedo = DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo

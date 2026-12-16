@@ -13,6 +13,7 @@ the smooth Lambert ellipsoid).
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 from typing import Any, TypedDict
@@ -29,6 +30,7 @@ from spindoctor.sim.render.bodies.atmosphere import (
 from spindoctor.sim.render.bodies.ellipsoid import (
     EllipsoidBodyRender,
     EllipsoidBodySpec,
+    ellipsoid_disc_mean,
     render_ellipsoid_body,
 )
 from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane
@@ -681,7 +683,17 @@ def _place_ellipsoid_body(
         )
     )
     body_shape, halo = _apply_body_atmosphere(
-        ellipsoid_render, body, atmosphere_spec, center=canvas.center
+        ellipsoid_render,
+        body,
+        atmosphere_spec,
+        center=canvas.center,
+        # A sphere's mean over its disc has a closed form that the albedo scaling uses
+        # by default.
+        disc_mean=(
+            None
+            if ellipsoid_spec.semi_a_px == ellipsoid_spec.semi_b_px == ellipsoid_spec.semi_c_px
+            else partial(ellipsoid_disc_mean, ellipsoid_spec)
+        ),
     )
     if ring_shadow is not None:
         body_shape = _ring_shadowed(
@@ -1011,6 +1023,7 @@ def _apply_body_atmosphere(
     atmosphere_spec: AtmosphereSpec | None,
     *,
     center: tuple[float, float],
+    disc_mean: Callable[[], float] | None,
 ) -> tuple[NDArrayFloatType, HaloScreen | None]:
     """Add a body's haze layer to its reference-centered drawing.
 
@@ -1027,13 +1040,18 @@ def _apply_body_atmosphere(
         atmosphere_spec: The body's haze spec on the render grid, or None for a body
             without an atmosphere.
         center: The reference center (v, u) on the canvas, where the body was drawn.
+        disc_mean: A function that gives the mean of the body's smooth shading over its
+            projected disc, or None for a sphere's closed-form mean.
 
     Returns:
         The body's opaque intensity and its halo screen, or its scaled surface
         intensity and None for a body without an atmosphere.
     """
     surface = scale_by_normal_albedo(
-        ellipsoid_render.intensity, body, phase_angle=float(np.radians(body.phase_angle))
+        ellipsoid_render.intensity,
+        body,
+        phase_angle=float(np.radians(body.phase_angle)),
+        disc_mean=disc_mean,
     )
     if atmosphere_spec is None:
         return surface, None
