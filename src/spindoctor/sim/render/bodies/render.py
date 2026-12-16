@@ -899,9 +899,10 @@ def _small_body_shortest_semi_axis(
 
     A mesh's third axis is its depth at zero pose, not its shortest outline axis, so the
     posed envelope says how resolved the body is.  An ellipsoid seen in orthographic
-    projection has its outline in its own fields, so it returns None.  An ellipsoid seen in
+    projection has its outline in its own fields, so it returns None.  A body seen in
     perspective can be much wider than its own semi-axes, as a needle pointing at the camera
-    is, so its outline's narrower half-extent says how resolved it is.
+    is, so the narrower half-extent of its posed outline, at the body's rotation, says how
+    resolved it is.  A body that the camera does not bound is as resolved as the whole grid.
 
     Parameters:
         body: The body, on the render grid.
@@ -911,6 +912,13 @@ def _small_body_shortest_semi_axis(
     Returns:
         The shortest semi-axis in render pixels, or None to take it from the body.
     """
+    if body.view is not None:
+        extents = _perspective_extents(
+            body, body_streams_seed=body_streams_seed, body_index=body_index
+        )
+        if extents is not None:
+            v_min, v_max, u_min, u_max = extents
+            return 0.5 * min(v_max - v_min, u_max - u_min)
     if body.shape_model == 'polyhedral_mesh':
         return mesh_body_outline_shortest(
             body,
@@ -918,26 +926,7 @@ def _small_body_shortest_semi_axis(
             body_streams_seed=body_streams_seed,
             body_index=body_index,
         )
-    if body.view is None:
-        return None
-    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
-    sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
-    extents = perspective_extents_of_ellipsoid_px(
-        EllipsoidGeometry(
-            semi_a_px,
-            semi_b_px,
-            semi_c_px,
-            math.cos(sub_observer_lat),
-            math.sin(sub_observer_lat),
-        ),
-        body.view,
-        cos_rz=1.0,
-        sin_rz=0.0,
-    )
-    if extents is None:
-        return None
-    v_min, v_max, u_min, u_max = extents
-    return 0.5 * min(v_max - v_min, u_max - u_min)
+    return None
 
 
 def _small_body_reach(

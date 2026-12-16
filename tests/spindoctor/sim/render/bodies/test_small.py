@@ -591,6 +591,42 @@ def test_a_small_body_whose_perspective_image_is_unbounded_is_drawn_on_the_frame
     assert float(image.sum()) > 0.0
 
 
+@pytest.mark.parametrize(
+    'keys',
+    [
+        pytest.param({'rotation_z': 90.0}, id='rotated_ellipsoid'),
+        pytest.param({'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.0}, id='mesh'),
+    ],
+)
+def test_a_thin_perspective_body_magnified_to_a_disc_is_lit_where_it_is_covered(
+    keys: dict[str, Any],
+) -> None:
+    """A needle of semi-axes 6, 0.05, and 0.1 at focal length 5 and offset 50 is not a point.
+
+    Its image is wide, so it is drawn as the resolved body it is.  Its outline is measured
+    in perspective at the body's own rotation, and a mesh's is measured from its projected
+    vertices, so every covered pixel is lit.
+
+    Parameters:
+        keys: The body keys that pose it.
+    """
+    image = np.zeros((128, 128))
+    raw = disc_body(64.0, 64.0, 1.0, **keys)
+    raw.update(semi_a_px=6.0, semi_b_px=0.05, semi_c_px=0.1)
+    body = replace(lit_body(raw), view=BodyView(5.0, 0.0, 50.0))
+    mask, _info = render_single_body(
+        image,
+        body,
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=1,
+        grid=RenderGrid(image.shape),
+        psf_sigma=0.0,
+    )
+    assert int(np.count_nonzero(image)) == int(mask.sum())
+    assert int(mask.sum()) > 100
+
+
 def test_a_small_mesh_across_the_camera_plane_is_refused() -> None:
     """A radius-7 mesh 10 px from the camera and 20 px off the axis reaches behind the camera."""
     image = np.zeros((128, 128))
