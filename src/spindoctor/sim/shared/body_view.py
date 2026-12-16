@@ -350,6 +350,73 @@ def perspective_extents_of_ellipsoid_px(
     )
 
 
+def minor_semi_axis_px(image_v: NDArrayFloatType, image_u: NDArrayFloatType) -> float:
+    """Half the narrowest width of a set of image points, over every direction.
+
+    The narrowest width of a convex hull lies across one of its edges, so the width is
+    found there exactly.  A body's outline can be much narrower than its bounding box,
+    as a thin body at 45 degrees is.
+
+    Parameters:
+        image_v: The rows of the points, in pixels.
+        image_u: The columns of the points, in pixels.
+
+    Returns:
+        Half the narrowest width of the points' hull, in pixels.  A single point or a
+        line of points has zero.
+    """
+    points = np.unique(np.column_stack([image_u, image_v]), axis=0)
+    if len(points) < 3:
+        return 0.0
+
+    def half_hull(ordered: NDArrayFloatType) -> list[NDArrayFloatType]:
+        """The lower chain of the hull of points sorted by column then row."""
+        chain: list[NDArrayFloatType] = []
+        for point in ordered:
+            while len(chain) >= 2:
+                a, b = chain[-2], chain[-1]
+                if (b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0]) > 0.0:
+                    break
+                chain.pop()
+            chain.append(point)
+        return chain
+
+    lower = half_hull(points)
+    upper = half_hull(points[::-1])
+    hull = np.array(lower[:-1] + upper[:-1])
+    if len(hull) < 3:
+        return 0.0
+    edges = np.roll(hull, -1, axis=0) - hull
+    lengths = stable_hypot(edges[:, 0], edges[:, 1])
+    offsets = hull[np.newaxis, :, :] - hull[:, np.newaxis, :]
+    distance = np.abs(
+        edges[:, 0, np.newaxis] * offsets[:, :, 1] - edges[:, 1, np.newaxis] * offsets[:, :, 0]
+    )
+    widths = np.max(distance, axis=1) / np.maximum(lengths, np.finfo(float).tiny)
+    return 0.5 * float(np.min(widths))
+
+
+def perspective_minor_semi_axis_of_ellipsoid_px(
+    geometry: EllipsoidGeometry, view: BodyView, *, cos_rz: float, sin_rz: float
+) -> float:
+    """Half the narrowest width of an ellipsoid's silhouette in the perspective view.
+
+    Parameters:
+        geometry: The ellipsoid's shape and orientation, in pixels.
+        view: The camera.
+        cos_rz: Cosine of the in-plane rotation.
+        sin_rz: Sine of the in-plane rotation.
+
+    Returns:
+        The silhouette's half narrowest width in pixels, or :data:`WHOLE_GRID_PX` when the
+        image is unbounded.
+    """
+    limb = _ellipsoid_limb_image(geometry, view, cos_rz=cos_rz, sin_rz=sin_rz)
+    if limb is None:
+        return WHOLE_GRID_PX
+    return minor_semi_axis_px(limb[0], limb[1])
+
+
 def perspective_outline_px(semi_axes_px: tuple[float, float, float], view: BodyView) -> float:
     """The radius of a circle about a body's center that holds its outline in the view.
 

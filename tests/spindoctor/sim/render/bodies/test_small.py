@@ -843,3 +843,46 @@ def test_a_needle_pointing_at_the_camera_is_drawn_by_its_projected_outline() -> 
     )
     assert int(np.count_nonzero(mask)) == mask.size
     assert int(np.count_nonzero(image)) > 0.9 * image.size
+
+
+def test_a_perspective_mesh_far_under_a_pixel_across_keeps_its_light() -> None:
+    """A smooth mesh of radius 0.005 px at focal length 10000 draws light, as it does flat.
+
+    The fine grid is sized by the outline's narrowest width, without the margin that pads
+    the bounds, so the body is sampled finely enough to land on its pixels.
+    """
+    raw = disc_body(16.0, 16.0, 0.005, shape_model='polyhedral_mesh', mesh_lumpiness=0.0)
+    image = np.zeros((32, 32))
+    render_single_body(
+        image,
+        replace(lit_body(raw), view=BodyView(10000.0)),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(image.shape),
+    )
+    assert float(np.sum(image)) > 0.0
+
+
+def test_a_tilted_thin_perspective_ellipsoid_is_drawn_with_its_orthographic_light() -> None:
+    """A 7.9 by 0.01 needle turned 45 degrees draws about the light of its flat drawing.
+
+    Sampling by the narrowest bounding-box dimension covers nearly twice the area.
+    """
+    raw = disc_body(16.0, 16.0, 0.01)
+    raw.update(semi_a_px=7.9, semi_b_px=0.01, semi_c_px=0.01, rotation_z=45.0)
+
+    def light(view: BodyView | None) -> float:
+        """The light of the body in a view, flat when None."""
+        image = np.zeros((32, 32))
+        render_single_body(
+            image,
+            replace(lit_body(raw), view=view),
+            0.0,
+            shift_u=0.0,
+            body_streams_seed=7,
+            grid=RenderGrid(image.shape),
+        )
+        return float(np.sum(image))
+
+    assert light(BodyView(300.0)) == pytest.approx(light(None), rel=0.25)

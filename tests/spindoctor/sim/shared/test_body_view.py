@@ -18,6 +18,7 @@ from spindoctor.sim.shared.body_view import (
     PERSPECTIVE_SAFETY_FACTOR,
     WHOLE_GRID_PX,
     BodyView,
+    minor_semi_axis_px,
     perspective_cutoff_px,
     perspective_extents_of_ellipsoid_px,
     perspective_gap_bound_px,
@@ -746,3 +747,19 @@ def test_a_camera_inside_a_scaled_sphere_is_refused_by_the_sight_points() -> Non
         view_sight_points(
             zero, zero, view=view, geometry=geometry, cos_rz=1.0, sin_rz=0.0, scale=11.0 / 9.0
         )
+
+
+def test_the_minor_semi_axis_of_a_tilted_thin_ellipse_is_its_own() -> None:
+    """A 7.9 by 0.01 ellipse turned 45 degrees has the minor semi-axis 0.01, not its box's."""
+    angle = np.linspace(0.0, 2.0 * math.pi, 720, endpoint=False)
+    along = 7.9 * np.cos(angle)
+    across = 0.01 * np.sin(angle)
+    rows = (along + across) / math.sqrt(2.0)
+    columns = (along - across) / math.sqrt(2.0)
+    assert minor_semi_axis_px(rows, columns) == pytest.approx(0.01, rel=1e-3)
+
+
+def test_the_minor_semi_axis_of_points_on_a_line_is_zero() -> None:
+    """Points along one line have no width."""
+    line = np.linspace(-3.0, 3.0, 9)
+    assert minor_semi_axis_px(line, 2.0 * line) == 0.0

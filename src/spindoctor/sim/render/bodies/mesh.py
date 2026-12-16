@@ -61,6 +61,7 @@ from spindoctor.sim.shared.mesh import (
     make_irregular_mesh,
     mesh_envelope_outline_semi_axes,
     mesh_perspective_extents_px,
+    mesh_perspective_minor_semi_axis_px,
     render_polyhedral_body,
 )
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -69,6 +70,7 @@ __all__ = [
     'clear_mesh_shape_caches',
     'mesh_body_outline_shortest',
     'mesh_body_perspective_extents',
+    'mesh_body_perspective_minor_semi_axis',
     'mesh_body_perspective_reach',
     'mesh_body_reach',
     'place_mesh_body',
@@ -477,6 +479,38 @@ def mesh_body_perspective_extents(
     )
     extents = mesh_perspective_extents_px(semi_axes_px, streams.mesh, view, mesh)
     return UNBOUNDED_EXTENTS_PX if extents is None else extents
+
+
+def mesh_body_perspective_minor_semi_axis(
+    body: Body,
+    *,
+    semi_axes_px: tuple[float, float, float],
+    view: BodyView,
+    body_streams_seed: int,
+    body_index: int,
+) -> float:
+    """Half the narrowest width of a mesh body's drawing in the perspective view.
+
+    Parameters:
+        body: The body.
+        semi_axes_px: The semi-axes a, b, and c of the body's ellipsoidal envelope, in
+            render pixels.
+        view: The camera, in render pixels.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: Stable index of this body in the scene's body list.
+
+    Returns:
+        Half the narrowest width of the projected vertices' hull, in render pixels, or
+        :data:`~spindoctor.sim.shared.body_view.WHOLE_GRID_PX` when the image is unbounded.
+    """
+    streams = _draw_mesh_streams(body, body_streams_seed=body_streams_seed, body_index=body_index)
+    mesh = _body_mesh(
+        streams.mesh,
+        relief_rms=value_or(body.limb_relief_rms, 0.0),
+        relief_corr_deg=value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG),
+        relief_seed=streams.relief_seed,
+    )
+    return mesh_perspective_minor_semi_axis_px(semi_axes_px, streams.mesh, view, mesh)
 
 
 def mesh_body_perspective_reach(
