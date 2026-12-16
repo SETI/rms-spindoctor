@@ -701,6 +701,9 @@ def feature_ribbon(
         margin=0.0,
     )
     tau = float(item.layout.tau)
+    if tau <= 0.0:
+        # A ribbon of no optical depth emits nothing and blocks nothing, so it covers no pixel.
+        return None
     height_px = grid.to_render(height_km / km_per_pixel)
     if projection.perspective:
         return _perspective_ribbon(

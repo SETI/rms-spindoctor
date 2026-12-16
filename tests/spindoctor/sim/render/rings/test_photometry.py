@@ -500,6 +500,23 @@ def test_a_perspective_edge_on_ribbon_is_in_front_of_the_ring_center() -> None:
     assert float(np.max(covered)) < 0.0
 
 
+@pytest.mark.parametrize('distance', [None, 1.0e5], ids=['orthographic', 'perspective'])
+def test_a_ribbon_of_zero_optical_depth_covers_no_pixel(distance: float | None) -> None:
+    """A transparent ribbon has an empty mask, so it cannot overlap a body."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 0.0)], b_obs=0.0, thickness_km=12.0, range_km=1.0e6),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+        projection=RingProjection(0.0, 0.0, distance=distance),
+    )
+    assert not bool(maps.mask.any())
+
+
 def test_a_ribbon_thinner_than_its_height_along_the_line_of_sight_is_translucent() -> None:
     """A ringlet 0.01 px wide and 6 px tall has a line of sight of 0.02 px and is clear.
 
