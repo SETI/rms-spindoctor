@@ -98,7 +98,7 @@ from spindoctor.sim.instruments.resolvers import (
 )
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.shadows import RingSun, ring_frame, ring_sun, sun_direction
-from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
+from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -641,11 +641,12 @@ def scene_sun(scene: dict[str, Any]) -> RingSun:
 def scene_line(scene: dict[str, Any], *, ansa_side: float = 0.0) -> LineGeometry:
     """Return where a scene's ring line lies in its rendered frame.
 
-    The line runs through the ring center along the line of nodes.  A pixel of the line maps
-    to the ring-plane radius where the pixel's line of sight meets the ring plane in the
-    perspective view that the renderer draws the rings with.  That radius differs from the
-    distance to the ring center times the plate scale, because the plate scale changes along
-    the line.
+    The line runs through the ring center along the line of nodes.  Seen edge-on, the rings
+    along a line of sight lie at radii above the line's closest approach to the ring center.  A
+    pixel of the line is labeled with that tangent radius, the radius that the real frame's
+    predicted line has at the pixel.  It differs from the distance to the ring center
+    times the plate scale, and from the radius where the line of sight meets the line of
+    nodes, because the plate scale changes along the line.
 
     Parameters:
         scene: A scene of :func:`build_scene`.
@@ -668,20 +669,21 @@ def scene_line(scene: dict[str, Any], *, ansa_side: float = 0.0) -> LineGeometry
     center = (float(geometry['center_u']), float(geometry['center_v']))
     # The renderer's view: a camera at the focal length in pixels from the ring center.  Its
     # optical axis passes through the frame's center.
-    view = RingProjection(
-        float(geometry['opening_deg_obs']),
-        float(geometry['node_deg']),
-        distance=1.0 / rad_per_px,
-        axis_dv=center[1] - shape[0] / 2.0,
-        axis_du=center[0] - shape[1] / 2.0,
-    )
+    focal = 1.0 / rad_per_px
+    frame_center = (shape[1] / 2.0, shape[0] / 2.0)
+    center_ray = np.array([center[0] - frame_center[0], center[1] - frame_center[1], focal])
 
     def radius_of_s(s: float) -> float:
-        """Return the ring radius at an along-line coordinate."""
-        radius, _lam, _x, _y = ring_plane_from_sky(
-            np.asarray(s * direction[1]), np.asarray(s * direction[0]), projection=view
+        """Return the tangent radius of the line of sight at an along-line coordinate."""
+        ray = np.array(
+            [
+                center[0] + s * direction[0] - frame_center[0],
+                center[1] + s * direction[1] - frame_center[1],
+                focal,
+            ]
         )
-        return float(radius) * kpp
+        sine = float(np.linalg.norm(np.cross(ray, center_ray)) / np.linalg.norm(ray))
+        return sine / float(np.linalg.norm(center_ray)) * focal * kpp
 
     first, last = chord(center, direction, shape)
     if ansa_side > 0:

@@ -47,7 +47,7 @@ from spindoctor.sim.render.rings.shadows import (
     sun_for_ring_elevation,
 )
 from spindoctor.sim.scene.validate import validate_sim_params
-from spindoctor.sim.shared.ring_projection import RingProjection, ring_sky_from_plane
+from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayFloatType
 
 _PEAK = 0.5
@@ -560,22 +560,24 @@ def test_build_scene_does_not_shift_a_far_ring_center_to_an_anchor() -> None:
     assert (geometry['center_u'], geometry['center_v']) == (1900.0, 5200.0)
 
 
-def _view_of(scene: dict[str, Any]) -> RingProjection:
-    """Return the perspective view that the renderer draws a scene's rings with."""
-    rings = scene['ring_system']
-    geometry = rings['geometry']
-    rad_per_px = math.radians(float(scene['detector']['sky_pixel_scale_arcsec']) / 3600.0)
-    return RingProjection(
-        float(geometry['opening_deg_obs']),
-        float(geometry['node_deg']),
-        distance=1.0 / rad_per_px,
-        axis_dv=float(geometry['center_v']) - scene['size_v'] / 2.0,
-        axis_du=float(geometry['center_u']) - scene['size_u'] / 2.0,
+def test_scene_line_radius_is_the_tangent_radius_of_the_line_of_sight() -> None:
+    """With the ring center on the axis, a line of sight at angle a has radius range sin(a)."""
+    scene = build_scene(
+        _frame(
+            saturn_uv=(512.0, 512.0),
+            pinhole_uv=(512.0, 512.0),
+            radius_in_frame_km=(74000.0, 110000.0),
+        )
     )
+    line = scene_line(scene)
+    focal = 1.0 / math.radians(float(scene['detector']['sky_pixel_scale_arcsec']) / 3600.0)
+    along = 3500.0
+    expected = focal * line.km_per_px * math.sin(math.atan(along / focal))
+    assert line.radius_of_s(along) == pytest.approx(expected, rel=1e-9)
 
 
-def test_scene_line_radius_is_the_perspective_radius_of_the_ansa() -> None:
-    """A ring-plane point on the line of nodes is recovered at its radius, off axis."""
+def test_scene_line_radius_off_axis_follows_the_angle_to_the_ring_center() -> None:
+    """Off axis, the radius is the range times the sine of the angle between two rays."""
     scene = build_scene(
         _frame(
             saturn_uv=(2500.0, 6100.0),
@@ -584,12 +586,16 @@ def test_scene_line_radius_is_the_perspective_radius_of_the_ansa() -> None:
         )
     )
     line = scene_line(scene)
-    kpp = line.km_per_px
-    dv, du = ring_sky_from_plane(
-        np.asarray(91500.0 / kpp), np.asarray(0.0), projection=_view_of(scene)
+    focal = 1.0 / math.radians(float(scene['detector']['sky_pixel_scale_arcsec']) / 3600.0)
+    along = 3500.0
+    u, v = (c + along * d for c, d in zip(line.center_uv, line.direction_uv, strict=True))
+    seen = (u - 512.0, v - 512.0, focal)
+    toward = (line.center_uv[0] - 512.0, line.center_uv[1] - 512.0, focal)
+    cosine = sum(a * b for a, b in zip(seen, toward, strict=True)) / (
+        math.hypot(*seen) * math.hypot(*toward)
     )
-    along = float(du) * line.direction_uv[0] + float(dv) * line.direction_uv[1]
-    assert line.radius_of_s(along) == pytest.approx(91500.0, rel=1e-6)
+    expected = focal * line.km_per_px * math.sin(math.acos(cosine))
+    assert line.radius_of_s(along) == pytest.approx(expected, rel=1e-6)
 
 
 def test_scene_line_radius_differs_from_the_orthographic_one() -> None:
