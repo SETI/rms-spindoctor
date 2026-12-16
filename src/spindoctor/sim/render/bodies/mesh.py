@@ -31,7 +31,12 @@ from typing import Any
 
 import numpy as np
 
-from spindoctor.sim.render.bodies.photometry import disc_mean_scale, scale_by_normal_albedo
+from spindoctor.sim.render.bodies.photometry import (
+    MAX_DISC_MEAN_WORKING_REACH_PX,
+    SCALED_DISC_MEAN_ANTI_ALIASING,
+    SCALED_DISC_MEAN_REACH_PX,
+    scale_by_normal_albedo,
+)
 from spindoctor.sim.render.bodies.placement import (
     LARGE_DRAWINGS_KEPT,
     PlacedBody,
@@ -171,6 +176,7 @@ def clear_mesh_shape_caches() -> None:
     """Drop the cached mesh body shapes and meshes (test/tooling helper)."""
     _render_mesh_shape_cached.cache_clear()
     _render_large_mesh_cached.cache_clear()
+    _mesh_disc_mean.cache_clear()
     _body_mesh.cache_clear()
 
 
@@ -391,9 +397,8 @@ def _mesh_disc_mean(
 ) -> float:
     """The mean intensity over a mesh body's whole projected disc, 0 for an empty disc.
 
-    The body is drawn complete on a canvas of its own, at the size
-    :func:`~spindoctor.sim.render.bodies.photometry.disc_mean_scale` gives, so the mean does
-    not depend on how the frame crops the body or on where the body sits.
+    The body is drawn complete on a canvas of its own, with the render's sampling. The mean
+    does not depend on how the frame crops the body or on where the body sits.
 
     Parameters:
         spec: The mesh shape and pose.
@@ -401,8 +406,7 @@ def _mesh_disc_mean(
         semi_axes_px: The envelope's semi-axes ``(a, b, c)`` in pixels.
         illumination_angle: Image-plane light azimuth in radians.
         phase_angle: Phase angle in radians.
-        anti_aliasing: Limb supersampling control, as the render draws the body, and taken
-            as at least 1 when the drawing is not at the body's own size.
+        anti_aliasing: Limb supersampling control, as the render draws the body.
         shading: ``'flat'`` or ``'gouraud'``.
         relief_rms: The limb relief RMS (0 for none).
         relief_corr_deg: The relief correlation length, degrees of arc.
@@ -413,9 +417,11 @@ def _mesh_disc_mean(
     Returns:
         The mean of the unit-albedo intensity over the body's coverage.
     """
-    scale = disc_mean_scale(
-        min(semi_axes_px), reach, point_sampled=supersampling_scale(anti_aliasing) == 1
-    )
+    scale = 1.0
+    if reach * supersampling_scale(anti_aliasing) > MAX_DISC_MEAN_WORKING_REACH_PX:
+        # A resolved body has the same mean at any size. A large one is drawn smaller.
+        scale = SCALED_DISC_MEAN_REACH_PX / reach
+        anti_aliasing = SCALED_DISC_MEAN_ANTI_ALIASING
     side = 2 * math.ceil(reach * scale) + 8
     drawing = _render_mesh_shape(
         (side, side),
@@ -426,7 +432,7 @@ def _mesh_disc_mean(
         spec=spec,
         illumination_angle=illumination_angle,
         phase_angle=phase_angle,
-        anti_aliasing=anti_aliasing if scale == 1.0 else max(anti_aliasing, 1.0),
+        anti_aliasing=anti_aliasing,
         shading=shading,
         relief_rms=relief_rms,
         relief_corr_deg=relief_corr_deg,
