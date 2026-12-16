@@ -35,7 +35,6 @@ from spindoctor.obs.obs_snapshot_inst import (
 from spindoctor.obs.sim_oops_ring import (
     OopsRingNames,
     register_ring_system,
-    ring_frame_rotation,
     ring_system_of,
 )
 from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
@@ -191,9 +190,8 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
     :func:`~spindoctor.obs.sim_oops_ring.ring_system_of` returns registers its ring plane
     at the ring system's range, along the line of sight through the ring center.  The
     planet that carries the ring sits at its own range along the line of sight through its
-    pixel, as the ring center does.  It has its pole turned with the ring pole.  Every
-    other body sits at its range along the line of sight through its pixel as well, with its
-    frame carried onto that line by the shortest turn.
+    pixel, as the ring center does.  Every body, that planet included, has its frame
+    carried onto its line of sight by the shortest turn.
 
     Parameters:
         nav_params: The navigator's view of the scene.
@@ -231,7 +229,6 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
         center_u = body.center_u if body.center_u is not None else size_u / 2.0
         offset_u = (center_u - size_u / 2.0) * scale
         offset_v = (center_v - size_v / 2.0) * scale
-        is_ring_planet = ring is not None and name.upper() == str(ring.planet).upper()
         # Every body sits `distance` from the camera along the line of sight through its
         # pixel, as the renderer's perspective view puts it.  The ring center is placed
         # the same way.
@@ -257,14 +254,9 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
         LinearPath((tuple(light), velocity), 0.0, 'SSB', frame=camera_id, path_id=light_id)
         Body(light_id, light_id, camera_id)  # type: ignore[no-untyped-call]
         pole, axis_b, axis_c = _body_axes(body)
-        if ring is not None and is_ring_planet:
-            # The ring pole follows the line of sight to the ring center, so the planet
-            # that carries the ring turns with it.
-            turn = ring_frame_rotation(ring, scale, size_v, size_u)
-        else:
-            # The body's frame is carried onto its line of sight by the shortest turn, as
-            # the renderer's perspective view carries it.
-            turn = sight_turn(center_u - size_u / 2.0, center_v - size_v / 2.0, 1.0 / scale)
+        # The body's frame, a ring planet's included, is carried onto its line of sight by
+        # the shortest turn, as the renderer's perspective view carries it.
+        turn = sight_turn(center_u - size_u / 2.0, center_v - size_v / 2.0, 1.0 / scale)
         pole, axis_b, axis_c = turn @ pole, turn @ axis_b, turn @ axis_c
         # oops puts the pole on its frame's z axis and draws the radii as (x, y, z).  The
         # y axis is minus semi-axis b to keep the frame right handed.

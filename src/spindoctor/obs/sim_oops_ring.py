@@ -36,7 +36,6 @@ __all__ = [
     'RING_EDGE_TOLERANCE_PX',
     'OopsRingNames',
     'register_ring_system',
-    'ring_frame_rotation',
     'ring_system_of',
 ]
 
@@ -139,33 +138,6 @@ def ring_sight(ring: IdealizedRingSystem, scale: float, size_v: int, size_u: int
     return unit
 
 
-def ring_frame_rotation(
-    ring: IdealizedRingSystem, scale: float, size_v: int, size_u: int
-) -> NDArrayAnyType:
-    """The turn that carries the ring frame's on-axis axes onto its off-axis axes.
-
-    The ring pole follows the line of sight to the ring center, so a ring center off the
-    boresight tips the pole.  The planet that carries the ring applies this turn to its
-    own pole and semi-axes, which keeps its pole equal to the ring pole.
-
-    Parameters:
-        ring: A system that :func:`ring_system_of` returned.
-        scale: The frame's angular scale, in radians per pixel.
-        size_v: Frame height, in pixels.
-        size_u: Frame width, in pixels.
-
-    Returns:
-        The 3 x 3 rotation matrix, which is the identity for a ring center on the
-        boresight.
-    """
-    geometry = ring.geometry
-    args = (geometry.opening_deg_obs, geometry.node_deg or 0.0)
-    on_axis = np.array(_ring_axes(*args, np.array([0.0, 0.0, 1.0])))
-    off_axis = np.array(_ring_axes(*args, ring_sight(ring, scale, size_v, size_u)))
-    turn: NDArrayAnyType = off_axis.T @ on_axis
-    return turn
-
-
 def register_ring_system(
     ring: IdealizedRingSystem,
     scene: IdealizedScene,
@@ -184,8 +156,7 @@ def register_ring_system(
     third axis is the pole and whose first axis is the ascending node, both from the
     published geometry.  The planet is the scene's ellipsoid body of that name, which
     carries the ring plane as its ``ring_body``.  The planet's center and the ring center sit
-    at the same distance along the same line of sight, and the planet's axes are turned by
-    :func:`ring_frame_rotation`, so its pole is the ring pole off the boresight as on it.
+    at the same distance along the same line of sight.
     Lengths are km: one ring-plane pixel is
     the range times ``scale`` km at the ring center, so a backplane reads radii in km.
 

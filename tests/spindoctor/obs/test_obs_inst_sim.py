@@ -894,6 +894,42 @@ def test_an_off_axis_perspective_planet_and_ring_share_a_center_and_a_pole() -> 
     assert np.allclose(planet_pole, ring_pole, atol=1.0e-9)
 
 
+def test_an_off_axis_ring_planets_limb_in_oops_matches_the_renderers_perspective_limb() -> None:
+    """An oblate ring planet 80 px off the axis in both directions has one limb in oops and drawn.
+
+    The planet's radii are (40, 80, 80) at focal length 200, with the ring opening at 20
+    degrees.  The oops body takes the turn that the renderer's view gives every body.  The two
+    silhouettes differ only by the pixels on the limb.
+    """
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    size = int(scene['size_v'])
+    scene['camera_projection'] = 'perspective'
+    scene['detector'] = {
+        **scene['detector'],
+        'sky_pixel_scale_arcsec': math.degrees(1 / 400.0) * 3600.0,
+    }
+    center = size / 2.0 + 80.0
+    scene['bodies'] = [
+        {
+            **scene['bodies'][0],
+            'center_v': center,
+            'center_u': center,
+            'semi_a_px': 40.0,
+            'semi_b_px': 80.0,
+            'semi_c_px': 80.0,
+        }
+    ]
+    scene['ring_system']['geometry'].update(center_v=center, center_u=center)
+    obs, truth = ObsSim.from_file_with_truth('sim://off_axis_ring_planet', sim_params=scene)
+    bp = Backplane(
+        obs, meshgrid=Meshgrid.for_fov(obs.fov, origin=(0.5, 0.5), limit=(size - 0.5,) * 2)
+    )
+    # oops lists the frame's pixels with u along the first axis.
+    hit = bp.where_intercepted(obs.oops_key('SATURN')).vals.reshape(size, size).T
+    drawn = truth.body_mask_map['SATURN']
+    assert int(np.count_nonzero(hit ^ drawn)) < 0.03 * int(np.count_nonzero(drawn))
+
+
 def test_a_body_that_is_not_the_ring_planet_sits_at_its_range_along_its_line_of_sight() -> None:
     """A second body's oops position is its range along the line of sight through its pixel."""
     scene = _ring_scene('dense_rings/huygens_gap_catalog.yaml', planet='SATURN')
