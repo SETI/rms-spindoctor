@@ -166,6 +166,8 @@ from spindoctor.sim.render.rings.shadows import (
     planet_shadow_lit_fraction,
     ring_frame,
     ring_lit_share,
+    sliver_half_width,
+    sliver_pixels,
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
@@ -804,6 +806,38 @@ def render_plane(
         transmission.flat[pixels] = pixel_transmission
         mask.flat[pixels] = pixel_mask
 
+    # A ring system seen edge-on is a sliver within each pixel that holds it.  Neither the
+    # radial footprint nor the shadow's few samples keep its light as it crosses the pixel
+    # grid, so these pixels take the mean over many points of the pixel, shadow included.
+    sliver_width = sliver_half_width(
+        (max((item.hi for item in placed), default=0.0) - footprint_margin) * mu
+    )
+    edge_on_pixels: NDArrayIntType | None = None
+    if sliver_width > 0.0:
+        candidates = mask | (intensity > 0.0)
+        near = candidates.copy()
+        near[1:] |= candidates[:-1]
+        near[:-1] |= candidates[1:]
+        near[:, 1:] |= candidates[:, :-1]
+        near[:, :-1] |= candidates[:, 1:]
+        edge_on_pixels, edge_intensity, edge_transmission, edge_mask = sliver_pixels(
+            near,
+            half_width=sliver_width,
+            field=RingTauField(tuple(placed), tuple(moonlets), grid, epoch, time),
+            center_v=center_v,
+            center_u=center_u,
+            projection=projection,
+            sun=sun,
+            planet=None if planet is None else planet.shape,
+            multiple_mu=photometry.multiple_mu,
+            mu0=mu0,
+            face_lit=lit,
+            phase_angle=phase_angle,
+        )
+        intensity.flat[edge_on_pixels] = edge_intensity
+        transmission.flat[edge_on_pixels] = edge_transmission
+        mask.flat[edge_on_pixels] = edge_mask
+
     # The light that the planet reflects onto the rings.  The planet's shadow does not
     # take it away.
     planetshine: NDArrayFloatType | None = None
@@ -879,7 +913,7 @@ def render_plane(
     # light takes the pixel's lit fraction, since the ring's material is not the moonlet.
     if planet is not None:
         lit_fraction = planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet.shape)
-        intensity *= ring_lit_share(
+        lit_share = ring_lit_share(
             lit_fraction,
             intensity > 0.0,
             field=RingTauField(tuple(placed), tuple(moonlets), grid, epoch, time),
@@ -893,6 +927,10 @@ def render_plane(
             face_lit=lit,
             phase_angle=phase_angle,
         )
+        if edge_on_pixels is not None:
+            # The sampled pixels have the shadow in their light.
+            lit_share.flat[edge_on_pixels] = 1.0
+        intensity *= lit_share
         if moonlet_light is not None:
             moonlet_light *= lit_fraction
     if moonlet_light is not None:

@@ -758,3 +758,46 @@ def _ringlet(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]
     }
     feature.update(extra)
     return feature
+
+
+def _sliver_flux(node_deg: float, planet: RingPlanet | None) -> float:
+    """Return the summed light of two ringlets seen at 0.4 degrees, the line at ``node_deg``.
+
+    The view is a perspective one, and the ring center lies off the pixel grid's corners.
+    """
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 8.0, 1.0), _ringlet(38.0, 6.0, 0.5)], b_obs=0.4),
+        center_v=48.37,
+        center_u=48.23,
+        projection=RingProjection(0.4, node_deg, distance=4000.0),
+        illumination_angle_deg=0.0,
+        phase_angle_deg=30.0,
+        planet=planet,
+    )
+    return float(np.sum(maps.intensity))
+
+
+@pytest.mark.parametrize(
+    'planet',
+    [
+        None,
+        RingPlanet(name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=0.0),
+    ],
+    ids=['unshadowed', 'shadowed'],
+)
+def test_a_sliver_ring_keeps_its_light_under_a_sub_pixel_tilt(planet: RingPlanet | None) -> None:
+    """The light of rings seen at 0.4 degrees moves by under 1% as the line tilts by a fraction
+    of a pixel across the frame."""
+    fluxes = [_sliver_flux(node, planet) for node in (0.0, 0.2, 0.4, 0.6, 0.8)]
+    assert max(fluxes) / min(fluxes) - 1.0 < 0.01
+
+
+def test_a_ring_that_is_not_a_sliver_keeps_the_radial_footprint() -> None:
+    """A ring seen at 30 degrees has no band, so the radial footprint integrates it."""
+    assert shadows_module.sliver_half_width(30.0 * math.sin(math.radians(30.0))) == 0.0
+
+
+def test_a_sliver_ring_has_a_band_about_twice_its_minor_axis() -> None:
+    """A ring whose half minor axis is a quarter pixel has a band of 0.55 px either side."""
+    assert shadows_module.sliver_half_width(0.25) == pytest.approx(0.55)

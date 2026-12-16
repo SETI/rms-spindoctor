@@ -33,6 +33,14 @@ sphere ``1 - k`` is ``sin(B)**2``, and at ``B = 0`` the shadow is the strip
 pixel the shadow's boundary cuts through is lit by the fraction of it outside the
 shadow, from its signed distance to the boundary in pixels.
 
+**Rings seen edge-on.**  A ring system whose projected minor axis is under
+:data:`_SLIVER_PX` render pixels lies in a sliver of each pixel that holds it.  The pixel spans
+thousands of ring-plane pixels across the ring, so the radial footprint and the few samples of
+:func:`ring_lit_share` put the sliver's light, and the shadow on it, at places that follow the
+pixel grid and not the ring.  :func:`sliver_pixels` integrates such a pixel over a lattice of
+points in the band about the line of nodes, each with its own optical depth, viewing cosine,
+and shadow.
+
 **The rings' shadow on the planet.**  A point on the planet that faces the Sun from the
 far side of the ring plane receives the sunlight that crosses the rings, attenuated by
 ``exp(-tau / mu0)``, where ``tau`` is the optical depth where the ray to the Sun crosses
@@ -51,7 +59,7 @@ import numpy as np
 
 from spindoctor.sim.render.rings.clutter import propeller_tau_factor
 from spindoctor.sim.render.rings.footprint import PlacedFeature, accumulate_feature
-from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.rings.photometry import ring_multiple_scattering, ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import (
     feature_boundaries,
     feature_breakpoint_radii,
@@ -65,10 +73,11 @@ from spindoctor.sim.shared.ring_projection import (
     ring_plane_from_sky,
     ring_sight_rays,
     ring_view_axes,
+    ring_view_cosine,
 )
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
-from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
     'RingFrame',
@@ -84,6 +93,8 @@ __all__ = [
     'ring_lit_share',
     'ring_plane_crossing',
     'ring_sun',
+    'sliver_half_width',
+    'sliver_pixels',
     'spheroid_sky_points',
     'sun_direction',
     'sun_for_ring_elevation',
@@ -104,6 +115,19 @@ _SHARE_BATCH = 2048
 # The relative spread of the samples' weights below which they emit alike.  The pixel then
 # keeps the shadow's own lit fraction.
 _SHARE_VARIATION_MIN = 1.0e-3
+# A ring system whose projected minor axis is narrower than this many render pixels is a sliver:
+# every pixel that holds its light spans thousands of ring-plane pixels across the ring.
+_SLIVER_PX = 4.0
+# The samples across the band that a sliver fills in a pixel, and along the line of nodes.
+_SLIVER_ACROSS = 64
+_SLIVER_ALONG = 8
+# The band that holds a sliver's light is its minor axis times this, plus this many pixels.
+_SLIVER_BAND_SCALE = 2.0
+_SLIVER_BAND_MARGIN_PX = 0.05
+# A line direction component this small is zero.
+_SLIVER_PARALLEL_EPS = 1.0e-12
+# The samples that a batch of sliver pixels holds.
+_SLIVER_BATCH_SAMPLES = 1 << 18
 
 
 def _dot(a: Vec3, b: Vec3) -> float:
@@ -555,12 +579,12 @@ class RingTauField:
             )
             yield item, sel, feature_tau(item.layout, r[sel], bounds)
 
-    def mean_ap(
+    def mean_photometry(
         self, r: NDArrayFloatType, lam: NDArrayFloatType, *, phase_angle: float
-    ) -> NDArrayFloatType:
-        """Return the mean of ``A/4 * P`` over the optical depth at ring-plane points.
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """Return the means of ``A/4 * P`` and of the albedo over the optical depth at points.
 
-        The mean is the one that the rendered rings take: each feature's albedo and phase
+        The means are the ones that the rendered rings take: each feature's albedo and phase
         factor, scaled by its brightness, weighted by its positive optical depth.
 
         Parameters:
@@ -569,11 +593,13 @@ class RingTauField:
             phase_angle: The phase angle in radians.
 
         Returns:
-            The mean at each point, 0 where no feature has optical depth.
+            The mean ``A/4 * P`` and the mean albedo at each point, 0 where no feature has
+            optical depth.
         """
         tau = np.zeros_like(r)
         ap_weighted = np.zeros_like(r)
         ap_weight = np.zeros_like(r)
+        albedo_weighted = np.zeros_like(r)
         for item, sel, contribution in self._contributions(r, lam):
             accumulate_feature(
                 item,
@@ -586,14 +612,33 @@ class RingTauField:
                 brightness=None
                 if item.brightness is None
                 else item.brightness(r=r[sel], lam=lam[sel]),
+                albedo_weighted=albedo_weighted,
                 depth_share=None
                 if item.depth_share is None
                 else item.depth_share(r=r[sel], lam=lam[sel]),
             )
-        mean: NDArrayFloatType = np.divide(
+        mean_ap: NDArrayFloatType = np.divide(
             ap_weighted, ap_weight, out=np.zeros_like(r), where=ap_weight > 0.0
         )
-        return mean
+        mean_albedo: NDArrayFloatType = np.divide(
+            albedo_weighted, ap_weight, out=np.zeros_like(r), where=ap_weight > 0.0
+        )
+        return mean_ap, mean_albedo
+
+    def mean_ap(
+        self, r: NDArrayFloatType, lam: NDArrayFloatType, *, phase_angle: float
+    ) -> NDArrayFloatType:
+        """Return the mean of ``A/4 * P`` over the optical depth at ring-plane points.
+
+        Parameters:
+            r: One-dimensional ring-plane radii, in render-grid units.
+            lam: The points' longitudes from the ascending node, in radians.
+            phase_angle: The phase angle in radians.
+
+        Returns:
+            The mean at each point, 0 where no feature has optical depth.
+        """
+        return self.mean_photometry(r, lam, phase_angle=phase_angle)[0]
 
     def breakpoints(self, lam: NDArrayFloatType) -> list[NDArrayFloatType]:
         """Return the radii where the optical depth steps or bends, at longitudes ``lam``.
@@ -860,3 +905,155 @@ def ring_lit_share(
         keep = rows[varies]
         share[keep[:, 0], keep[:, 1]] = weighted[varies]
     return share
+
+
+def _square_chord(
+    offset_across: NDArrayFloatType, cos: float, sin: float
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """Return where a pixel's square lies along a line at each offset across the line.
+
+    A point at ``a`` along the line of nodes and ``b`` across it is at ``(-a * sin + b * cos,
+    a * cos + b * sin)`` from the pixel's center in (v, u).  The square is the points where
+    both are within half a pixel.
+
+    Parameters:
+        offset_across: The offset ``b`` of each line across the line of nodes.
+        cos: The cosine of the line's position angle.
+        sin: The sine of the line's position angle.
+
+    Returns:
+        The smallest and largest ``a`` inside the square at each ``b``, equal or reversed
+        where the line misses the square.
+    """
+    low = np.full(offset_across.shape, -np.inf)
+    high = np.full(offset_across.shape, np.inf)
+    # v = -a * sin + b * cos and u = a * cos + b * sin, each within half a pixel.
+    for slope, intercept in ((-sin, offset_across * cos), (cos, offset_across * sin)):
+        if abs(slope) < _SLIVER_PARALLEL_EPS:
+            outside = np.abs(intercept) > 0.5
+            low = np.where(outside, np.inf, low)
+            high = np.where(outside, -np.inf, high)
+            continue
+        ends = ((-0.5 - intercept) / slope, (0.5 - intercept) / slope)
+        low = np.maximum(low, np.minimum(*ends))
+        high = np.minimum(high, np.maximum(*ends))
+    return low, high
+
+
+def sliver_half_width(minor_axis_px: float) -> float:
+    """Return the half width of the band that holds a ring system seen edge-on, or 0.
+
+    A ring system whose projected minor axis is a fraction of a pixel puts all of its light
+    in a sliver of each pixel that holds it, while the pixel spans thousands of ring-plane
+    pixels across the ring.  Neither the radial footprint nor a few samples of the pixel
+    follow such a sliver as it moves across the pixel grid.
+
+    Parameters:
+        minor_axis_px: The half minor axis of the system's outermost ring, in render pixels.
+
+    Returns:
+        The half width, in render pixels, of the band about the line of nodes that holds the
+        light, or 0 where the ring system is not a sliver.
+    """
+    if not minor_axis_px < _SLIVER_PX:
+        return 0.0
+    return _SLIVER_BAND_SCALE * max(minor_axis_px, 0.0) + _SLIVER_BAND_MARGIN_PX
+
+
+def sliver_pixels(
+    candidates: NDArrayBoolType,
+    *,
+    half_width: float,
+    field: RingTauField,
+    center_v: float,
+    center_u: float,
+    projection: RingProjection,
+    sun: RingSun,
+    planet: Spheroid | None,
+    multiple_mu: float,
+    mu0: float,
+    face_lit: bool,
+    phase_angle: float,
+) -> tuple[NDArrayIntType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
+    """Integrate the pixels of a ring system seen edge-on over samples of the pixel.
+
+    Each pixel takes the mean over a lattice of points in the part of its square that lies
+    within ``half_width`` of the line of nodes, which is where the rings are.  The lattice is
+    aligned with the line.  A point has the ring light of its own optical depth and viewing
+    cosine, which is the planet's shadow where the point lies in it, and the transmission
+    of its own optical depth.  The mean is exact in the limit of many points whatever the
+    pixel's footprint, so a sliver that crosses the pixel grid keeps its light.
+
+    Parameters:
+        candidates: The pixels that may hold ring light, as a mask of the render grid.
+        half_width: The half width of the band about the line of nodes, from
+            :func:`sliver_half_width`.
+        field: The ring system's optical depth.
+        center_v: The ring center's v on the render grid.
+        center_u: The ring center's u on the render grid.
+        projection: The view on the render grid.
+        sun: The Sun's direction in the ring frame.
+        planet: The planet, in render-grid units, or None for no shadow.
+        multiple_mu: The viewing cosine that the multiple-scattering table is read at.
+        mu0: The sine of the Sun's elevation, the cosine that the light takes.
+        face_lit: Whether the observer sees the face that the Sun lights.
+        phase_angle: The phase angle in radians.
+
+    Returns:
+        The flat indices of the candidate pixels, each one's ring light with the planet's
+        shadow in it, its transmission, and whether any of its points carries optical depth.
+    """
+    pixels = np.flatnonzero(candidates)
+    cos, sin = (
+        math.cos(math.radians(projection.node_deg)),
+        math.sin(math.radians(projection.node_deg)),
+    )
+    reach = 0.5 * (abs(cos) + abs(sin))
+    # The lattice's cells across the band and along the line of nodes, as shares of each.
+    across = (np.arange(_SLIVER_ACROSS) + 0.5) / _SLIVER_ACROSS
+    along = (np.arange(_SLIVER_ALONG) + 0.5) / _SLIVER_ALONG
+    batch = max(1, _SLIVER_BATCH_SAMPLES // (_SLIVER_ALONG * _SLIVER_ACROSS))
+    intensity = np.zeros(pixels.size)
+    transmission = np.ones(pixels.size)
+    covered = np.zeros(pixels.size, dtype=np.bool_)
+    for start in range(0, pixels.size, batch):
+        flat = pixels[start : start + batch]
+        rows, cols = np.divmod(flat, candidates.shape[1])
+        pv = rows + PIXEL_CENTER_TO_CORNER_PX - center_v
+        pu = cols + PIXEL_CENTER_TO_CORNER_PX - center_u
+        # The pixel's center is this far from the line of nodes, across it.
+        distance = pv * cos + pu * sin
+        low = np.maximum(-reach, -half_width - distance)
+        high = np.minimum(reach, half_width - distance)
+        band = np.maximum(high - low, 0.0)
+        # Each lattice row lies across the line at ``offset_across`` and holds the chord of
+        # the pixel's square along the line there.
+        offset_across = low[:, np.newaxis] + across[np.newaxis, :] * band[:, np.newaxis]
+        chord_low, chord_high = _square_chord(offset_across, cos, sin)
+        chord = np.maximum(chord_high - chord_low, 0.0)
+        chord_low = np.where(chord > 0.0, chord_low, 0.0)
+        offset_along = chord_low[:, :, np.newaxis] + along * chord[:, :, np.newaxis]
+        offset_v = -offset_along * sin + offset_across[:, :, np.newaxis] * cos
+        offset_u = offset_along * cos + offset_across[:, :, np.newaxis] * sin
+        # Each point stands for the cell of its row's chord and the band's share.
+        cell = chord * (band / _SLIVER_ACROSS)[:, np.newaxis] / _SLIVER_ALONG
+        weight = np.broadcast_to(cell[:, :, np.newaxis], offset_v.shape).reshape(flat.size, -1)
+        dv = (pv[:, np.newaxis, np.newaxis] + offset_v).reshape(flat.size, -1)
+        du = (pu[:, np.newaxis, np.newaxis] + offset_u).reshape(flat.size, -1)
+        r, lam, x, y = ring_plane_from_sky(dv, du, projection=projection)
+        tau = field.tau(r.ravel(), lam.ravel()).reshape(r.shape)
+        ap, albedo = (
+            part.reshape(r.shape)
+            for part in field.mean_photometry(r.ravel(), lam.ravel(), phase_angle=phase_angle)
+        )
+        mu = ring_view_cosine(x, y, projection=projection)
+        light = ring_reflection_factor(tau, mu, mu0, lit=face_lit) * ap
+        light = light + ring_multiple_scattering(tau, albedo, multiple_mu, mu0, lit=face_lit)
+        if planet is not None:
+            with np.errstate(invalid='ignore'):
+                light = light * (planet_shadow_function(r, lam, sun=sun, planet=planet) >= 0.0)
+        part = slice(start, start + flat.size)
+        intensity[part] = (weight * light).sum(axis=1)
+        transmission[part] = 1.0 - (weight * (1.0 - np.exp(-tau / mu))).sum(axis=1)
+        covered[part] = ((tau > 0.0) & (weight > 0.0)).any(axis=1)
+    return pixels, intensity, transmission, covered
