@@ -172,6 +172,16 @@ def test_a_body_named_in_the_albedo_table_takes_its_derived_albedo() -> None:
     np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
 
 
+def test_a_smooth_mesh_named_in_the_albedo_table_has_the_published_zero_phase_mean() -> None:
+    """A smooth mesh named RHEA draws its lit disc at the table's 0.95 under Lambert shading."""
+    image, _ = _drawn(
+        _ellipsoid(name='RHEA', shape_model='polyhedral_mesh', mesh_lumpiness=0.0),
+        illumination=0.0,
+        phase=0.0,
+    )
+    assert image.sum() / (np.pi * 20.0**2) == pytest.approx(0.95, rel=0.03)
+
+
 def test_the_table_name_is_read_without_regard_to_case() -> None:
     """A body named rhea takes the same row as one named RHEA."""
     lower, _ = _drawn(_ellipsoid(name='rhea'))
