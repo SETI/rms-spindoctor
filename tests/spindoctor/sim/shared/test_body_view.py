@@ -346,6 +346,25 @@ def test_the_reach_of_a_camera_inside_the_ellipsoid_is_the_whole_grid() -> None:
     assert reach == WHOLE_GRID_PX
 
 
+def test_the_reach_of_a_cone_grazing_the_horizon_between_samples_is_the_whole_grid() -> None:
+    """A sphere whose cone of sight just crosses the horizon has an unbounded image.
+
+    The sphere has radius 700 at focal length 1000, 1020.205 px off the axis, at a quarter
+    degree around from the image's u axis.  The cone crosses 90 degrees off the axis over
+    a span narrower than the gap between samples around its rim, so the check is made on
+    the whole cone.
+    """
+    angle = math.radians(0.25)
+    offset = 1020.205
+    reach = perspective_reach_of_ellipsoid_px(
+        EllipsoidGeometry(700.0, 700.0, 700.0, 1.0, 0.0),
+        BodyView(1000.0, offset * math.sin(angle), offset * math.cos(angle)),
+        cos_rz=1.0,
+        sin_rz=0.0,
+    )
+    assert reach == WHOLE_GRID_PX
+
+
 # The grid of the measured gap: radii, focal lengths, and angles off the axis.  Its ends are the
 # ends of the range that the safety factor's comment claims.
 _GAP_GRID = [

@@ -222,15 +222,29 @@ def _ellipsoid_limb_image(
     rim = math.cos(half_angle) * center + math.sin(half_angle) * (
         np.cos(azimuth)[:, np.newaxis] * first + np.sin(azimuth)[:, np.newaxis] * second
     )
-    body = rim * semi
-    along_first, along_second, along_toward = geometry.to_view(body[:, 0], body[:, 1], body[:, 2])
-    sight = (
-        along_first[:, np.newaxis] * np.array(e1)
-        + along_second[:, np.newaxis] * np.array(e2)
-        + along_toward[:, np.newaxis] * np.array(toward)
-    )
-    if bool(np.any(sight[:, 2] <= 0.0)):
+
+    def sight_of(unit: NDArrayFloatType) -> NDArrayFloatType:
+        """The camera-frame direction of each row of directions in the scaled ball."""
+        body = unit * semi
+        along_first, along_second, along_toward = geometry.to_view(
+            body[:, 0], body[:, 1], body[:, 2]
+        )
+        out: NDArrayFloatType = (
+            along_first[:, np.newaxis] * np.array(e1)
+            + along_second[:, np.newaxis] * np.array(e2)
+            + along_toward[:, np.newaxis] * np.array(toward)
+        )
+        return out
+
+    # The depth of a sight line is linear in its direction, ``w . rim``.  Over the whole
+    # cone its smallest value is ``w . center cos(a) - |w perpendicular| sin(a)``, so a
+    # crossing of the image plane's horizon between two samples is still found.
+    depth_weights = sight_of(np.eye(3))[:, 2]
+    along_axis = float(depth_weights @ center)
+    across_axis = float(np.linalg.norm(depth_weights - along_axis * center))
+    if along_axis * math.cos(half_angle) - across_axis * math.sin(half_angle) <= 0.0:
         return None
+    sight = sight_of(rim)
     image_u = view.focal * sight[:, 0] / sight[:, 2] - view.axis_du
     image_v = view.focal * sight[:, 1] / sight[:, 2] - view.axis_dv
     return image_v, image_u
