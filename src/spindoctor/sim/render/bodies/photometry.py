@@ -51,6 +51,7 @@ darker by ``1 / (1 + amplitude)``.
 None of the laws has a night-side term, so the night side of the visible
 hemisphere renders black, as does the far hemisphere.
 
+:func:`effective_normal_albedo` is the albedo a body renders with, and
 :func:`scale_by_normal_albedo` scales a body's shaded surface by its normal albedo,
 the surface's I/F when lit and viewed head-on at zero phase, where every law is 1.  A body
 that leaves ``normal_albedo`` out and is named in the ``sky.bodies.albedo`` table takes the
@@ -94,6 +95,7 @@ from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
+    'effective_normal_albedo',
     'incidence_cosines',
     'lunar_lambert_blend',
     'scale_by_normal_albedo',
@@ -395,6 +397,41 @@ def table_phase_curve_albedo(
     return phase_curve_disc_reflectance(entry.phase_curve, phase_angle) / mean
 
 
+def effective_normal_albedo(
+    body: Body,
+    *,
+    phase_angle: float,
+    law: str | None = None,
+    disc_mean: Callable[[], float] | None = None,
+) -> float:
+    """The normal albedo a body renders with.
+
+    This is the body's own ``normal_albedo``.  When the body leaves it out, it is the value
+    :func:`table_phase_curve_albedo` gives a body whose row has a phase curve, else the value
+    :func:`table_normal_albedo` derives from the albedo table, or 1 for a body that is not a
+    row of the table.
+
+    Parameters:
+        body: The body (its ``normal_albedo`` is read).
+        phase_angle: The scene's phase angle, in radians.
+        law: The law that shades the body, or None for the body's own.
+        disc_mean: A function that gives the mean over the body's projected disc of the
+            surface as shaded, or None for the mean over a sphere's disc (see
+            :func:`table_phase_curve_albedo`).
+
+    Returns:
+        The normal albedo.
+    """
+    if body.normal_albedo is not None:
+        return body.normal_albedo
+    table_albedo = table_phase_curve_albedo(
+        body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
+    )
+    if table_albedo is None:
+        table_albedo = table_normal_albedo(body)
+    return DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo
+
+
 def scale_by_normal_albedo(
     intensity: NDArrayFloatType,
     body: Body,
@@ -408,7 +445,7 @@ def scale_by_normal_albedo(
     The normal albedo is the body's own ``normal_albedo``.  When the body leaves it out, it
     is the value :func:`table_phase_curve_albedo` gives a body whose row has a phase curve,
     else the value :func:`table_normal_albedo` derives from the albedo table, or 1 for a
-    body that is not a row of the table.
+    body that is not a row of the table (see :func:`effective_normal_albedo`).
 
     Parameters:
         intensity: The surface as the photometric law shades it, 1 where the surface
@@ -425,14 +462,9 @@ def scale_by_normal_albedo(
         out and is not a row of the table renders bit for bit as an unscaled one; otherwise
         a new array.
     """
-    normal_albedo = body.normal_albedo
-    if normal_albedo is None:
-        table_albedo = table_phase_curve_albedo(
-            body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
-        )
-        if table_albedo is None:
-            table_albedo = table_normal_albedo(body)
-        normal_albedo = DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo
+    normal_albedo = effective_normal_albedo(
+        body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
+    )
     if normal_albedo == 1.0:
         return intensity
     return np.asarray(intensity * normal_albedo, dtype=np.float64)

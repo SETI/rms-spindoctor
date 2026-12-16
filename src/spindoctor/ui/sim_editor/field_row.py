@@ -688,7 +688,7 @@ class FieldRow(QWidget):
             editor.blockSignals(False)
         if (
             isinstance(editor, QDoubleSpinBox)
-            and isinstance(self._loaded, float | int)
+            and isinstance(self._loaded, float | int | str)
             and editor.value() == self._displayed
         ):
             # Return pressed without a change re-emits the value, which must not

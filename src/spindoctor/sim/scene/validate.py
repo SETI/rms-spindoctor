@@ -33,7 +33,7 @@ from spindoctor.sim.scene.rules_body import (
     check_shape_attributes_named,
 )
 from spindoctor.sim.scene.rules_common import _refuse_nulls
-from spindoctor.sim.scene.rules_detector import check_scene_camera
+from spindoctor.sim.scene.rules_detector import check_distance_body, check_scene_camera
 from spindoctor.sim.scene.rules_instrument_config import check_instrument_config
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_body import Body
@@ -72,6 +72,9 @@ def validate_scene(sim_params: dict[str, Any], *, source: str = 'sim_params') ->
     prints its truth-echo warnings once.  A scene that a caller changes after a
     check is checked again, because its contents differ.
 
+    The scene's ``sun.distance_body`` is checked on every call, since the kernels that
+    resolve it can change between calls.
+
     The scene is checked for values a scene file cannot hold before the cache is
     consulted, so a warm cache never accepts what a cold check refuses.  A mapping that
     JSON cannot encode, such as one holding a date that a YAML file spelled without
@@ -96,7 +99,11 @@ def validate_scene(sim_params: dict[str, Any], *, source: str = 'sim_params') ->
         scene_json = json.dumps(sim_params, sort_keys=True)
     except (TypeError, ValueError):
         return parse_scene(sim_params, source=source)
-    return _validate_scene_json(scene_json, source)
+    scene = _validate_scene_json(scene_json, source)
+    # The Sun-distance body is checked against the loaded kernels, which the cache key
+    # does not hold, so a cached scene is checked again.
+    check_distance_body(scene, source=source)
+    return scene
 
 
 def clear_validation_cache() -> None:

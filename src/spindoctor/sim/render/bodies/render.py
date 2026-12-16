@@ -1013,6 +1013,22 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
     )
 
 
+def ellipsoid_body_disc_mean(body: LitBody) -> float:
+    """The mean intensity over a lit ellipsoid body's projected disc, as the render takes it.
+
+    The body is taken at the detector grid, without its random surface detail, which the
+    mean leaves out.
+
+    Parameters:
+        body: The lit body (its geometry, light, and law are read).
+
+    Returns:
+        The mean of the unit-albedo intensity over the projected disc, 0 when it is dark.
+    """
+    seeds = _SurfaceSeeds(crater_seed=None, relief_seed=0, albedo_seed=0)
+    return ellipsoid_disc_mean(_ellipsoid_spec(body, seeds, roll_deg=0.0))
+
+
 def _apply_body_atmosphere(
     ellipsoid_render: EllipsoidBodyRender,
     body: LitBody,

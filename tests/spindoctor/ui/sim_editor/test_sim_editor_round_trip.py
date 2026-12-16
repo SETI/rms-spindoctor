@@ -770,3 +770,29 @@ def test_iso_time_loads_as_tdb_and_saves_as_authored(
     row = model._general_panel.controls.all_rows()[key]
     assert row.editor.value() == pytest.approx(utc_to_et('2010-01-01T00:00:00'), abs=0.1)
     assert row.value() == '2010-01-01T00:00:00'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_return_without_an_edit_keeps_an_iso_time(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Return on a loaded ISO time re-emits its rounded value, which keeps the string."""
+    src = tmp_path / 'iso_return.yaml'
+    save_sim_scene(
+        {
+            'instrument': 'coiss_nac',
+            'size_v': 64,
+            'size_u': 64,
+            'random_seed': 1,
+            key: '2010-01-01T00:00:00',
+        },
+        src,
+    )
+    monkeypatch.setattr(
+        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
+    )
+    _no_critical(monkeypatch)
+    model.scene_files.load()
+    row = model._general_panel.controls.all_rows()[key]
+    row.editor.valueChanged.emit(row.editor.value())
+    assert row.value() == '2010-01-01T00:00:00'

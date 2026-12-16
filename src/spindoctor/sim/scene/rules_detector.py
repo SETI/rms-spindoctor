@@ -44,7 +44,7 @@ from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps, instrument_default_groups
 from spindoctor.sim.scene.truth_detector import QUANTIZATION_READERS, DetectorOverride
 
-__all__ = ['EIGHT_BIT_QUANTIZATIONS', 'check_scene_camera']
+__all__ = ['EIGHT_BIT_QUANTIZATIONS', 'check_distance_body', 'check_scene_camera']
 
 #: The quantization modes that downlink 8-bit words.  The lossless compressor's pair
 #: budget was measured on 12-bit frames only, so compression truncation refuses these.
@@ -125,7 +125,7 @@ def _check_surface_scale_keys(
                     at=f'detector.{key}',
                     reads=[f'detector.{key}', *reads],
                 )
-        _check_distance_body(scene, source=source)
+        check_distance_body(scene, source=source)
         return
     sun = scene.sun
     for key in ('distance_au', 'distance_body'):
@@ -139,14 +139,16 @@ def _check_surface_scale_keys(
             )
 
 
-def _check_distance_body(scene: Scene, *, source: str) -> None:
-    """Refuse a ``sun.distance_body`` whose heliocentric distance cannot be found.
+def check_distance_body(scene: Scene, *, source: str) -> None:
+    """Refuse a Sun-distance body whose heliocentric distance cannot be found.
 
-    The distance comes from SPICE at the scene's ``time`` when oops has the body, and from
-    the committed table otherwise.
+    The body is the scene's ``sun.distance_body``, else the camera's default body.  The
+    distance comes from SPICE at the scene's ``time`` when oops has the body. Otherwise it
+    comes from the committed table.
 
     Parameters:
-        scene: The typed scene, whose camera has a Sun-scaled surface.
+        scene: The typed scene.  A scene without a body is checked only when its
+            camera has a Sun-scaled surface.
         source: The label that begins each error message.
 
     Raises:
@@ -154,10 +156,14 @@ def _check_distance_body(scene: Scene, *, source: str) -> None:
             a row in the table.
     """
     sun = scene.sun
-    if sun is None or sun.distance_au is not None or sun.distance_body is None:
+    if sun is not None and sun.distance_au is not None:
+        return
+    distance_body = None if sun is None else sun.distance_body
+    model = None if scene.detector is None else scene.detector.detector_model
+    if distance_body is None and not has_surface_scale(scene.instrument, detector_model=model):
         return
     reads = ['sun.distance_body', 'sun.distance_au', 'time', 'instrument']
-    if not sun.distance_body.strip():
+    if distance_body is not None and not distance_body.strip():
         raise SimSceneValidationError.for_key(
             source,
             'sun.distance_body is empty. Give a SPICE body name, or leave the key out.',
@@ -170,7 +176,7 @@ def _check_distance_body(scene: Scene, *, source: str) -> None:
             resolve_sun_distance_au(
                 scene.instrument,
                 distance_au=None,
-                distance_body=sun.distance_body,
+                distance_body=distance_body,
                 time_tdb=scene.time_tdb,
             )
     except ValueError as error:
