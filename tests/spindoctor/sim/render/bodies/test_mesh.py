@@ -141,5 +141,6 @@ def test_a_perspective_mesh_inventory_holds_the_scattered_pose_it_draws() -> Non
     )
     rows = np.flatnonzero(mask.any(axis=1))
     inventory = info['inventory']
-    assert inventory['v_min_unclipped'] <= rows[0]
-    assert inventory['v_max_unclipped'] >= rows[-1] + 1
+    # The bounds are the vertices' own, so each lies within the mask's outermost pixel.
+    assert inventory['v_min_unclipped'] < rows[0] + 1
+    assert inventory['v_max_unclipped'] > rows[-1]

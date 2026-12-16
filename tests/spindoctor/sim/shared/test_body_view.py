@@ -712,6 +712,15 @@ def test_a_mesh_vertex_on_the_camera_plane_has_an_unbounded_image() -> None:
     assert mesh_perspective_extents_px((5.0, 5.0, 100.0), spec, BodyView(100.0)) is None
 
 
+def test_the_extents_of_a_tiny_mesh_are_its_projected_size() -> None:
+    """A smooth mesh of radius 0.1 px at focal length 200 spans about 0.2 px, not 2.2 px."""
+    spec = MeshBodySpec(n_lat=8, n_lon=16, lumpiness=0.0)
+    extents = mesh_perspective_extents_px((0.1, 0.1, 0.1), spec, BodyView(200.0))
+    assert extents is not None
+    assert extents[1] - extents[0] == pytest.approx(0.2, abs=0.01)
+    assert extents[3] - extents[2] == pytest.approx(0.2, abs=0.01)
+
+
 def test_the_extents_of_a_sphere_near_the_horizon_hold_its_exact_image() -> None:
     """A sphere of radius 7.06 at focal length 10 and 10 px off the axis is held by its extents.
 

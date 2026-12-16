@@ -996,18 +996,17 @@ def mesh_perspective_extents_px(
 
     Returns:
         ``(v_min, v_max, u_min, u_max)``, the extremes of the projected vertices' offsets
-        from the center's image, widened by a pixel, or None when a vertex is at or behind
-        the camera's plane.
+        from the center's image, or None when a vertex is at or behind the camera's plane.
     """
     images = _mesh_vertex_images(semi_axes_px, spec, view, mesh)
     if images is None:
         return None
     image_v, image_u = images
     return (
-        float(np.min(image_v)) - 1.0,
-        float(np.max(image_v)) + 1.0,
-        float(np.min(image_u)) - 1.0,
-        float(np.max(image_u)) + 1.0,
+        float(np.min(image_v)),
+        float(np.max(image_v)),
+        float(np.min(image_u)),
+        float(np.max(image_u)),
     )
 
 

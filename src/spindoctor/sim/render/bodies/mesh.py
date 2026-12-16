@@ -545,7 +545,7 @@ def mesh_body_perspective_reach(
         body_streams_seed=body_streams_seed,
         body_index=body_index,
     )
-    return min(max(abs(edge) for edge in extents), WHOLE_GRID_PX)
+    return min(max(abs(edge) for edge in extents) + 1.0, WHOLE_GRID_PX)
 
 
 def mesh_body_outline_shortest(
