@@ -54,7 +54,10 @@ bodies:
     semi_c_px: 50.1
     nav_override:
       pose_euler_deg: [10.0, 35.0, 0.0]
+# The stated 9.4751 AU is SPICE's distance of SATURN from the Sun at the scene's time.
+# It keeps the render independent of the SPICE kernels that are loaded.
 sun:
+  distance_au: 9.4751
   illumination_angle: 25.0
   phase_angle: 30.0
 offset_v: 1.43

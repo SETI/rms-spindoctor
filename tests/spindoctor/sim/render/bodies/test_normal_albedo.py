@@ -73,6 +73,23 @@ def _drawn(
     return image, info
 
 
+def _drawn_in(
+    body: dict[str, Any], *, size: int, illumination: float, phase: float
+) -> NDArrayFloatType:
+    """The body drawn alone into a black square frame of a given size."""
+    clear_ellipsoid_shape_caches()
+    image = np.zeros((size, size))
+    render_single_body(
+        image,
+        lit_body(body, illumination_angle=illumination, phase_angle=phase),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(image.shape),
+    )
+    return image
+
+
 def _refusal(value: Any) -> str:
     """The validator's message for a body whose normal albedo is ``value``."""
     scene = frame_scene(size=_SIZE, bodies=[_ellipsoid(normal_albedo=value)])
@@ -258,11 +275,70 @@ def test_a_triaxial_moon_draws_the_curve_disc_reflectance() -> None:
 
 def test_a_mesh_moon_draws_the_curve_disc_reflectance() -> None:
     """A lumpy mesh RHEA has the curve's mean I/F over its own covered area."""
-    image, _ = _drawn(_mesh(name='RHEA'), illumination=0.0, phase=30.0)
+    image, info = _drawn(_mesh(name='RHEA'), illumination=0.0, phase=30.0)
     expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(30.0))
-    covered = _drawn(_mesh(name='RHEA', normal_albedo=1.0), illumination=0.0, phase=30.0)[0]
-    area = float(np.count_nonzero(covered))
+    area = float(info['coverage'].coverage.sum())
     assert float(image.sum() / area) == pytest.approx(expected, rel=0.05)
+
+
+def test_a_mesh_moon_has_the_same_brightness_in_a_frame_that_crops_it() -> None:
+    """A 90 px mesh RHEA at 60 degrees of phase has one center brightness in two frames."""
+    centers = []
+    for size in (64, 256):
+        body = disc_body(
+            size / 2.0,
+            size / 2.0,
+            90.0,
+            name='RHEA',
+            shape_model='polyhedral_mesh',
+            mesh_lumpiness=0.3,
+        )
+        image = _drawn_in(body, size=size, illumination=0.0, phase=60.0)
+        centers.append(image[size // 2, size // 2])
+    assert centers[0] == pytest.approx(centers[1], rel=1e-3)
+
+
+@pytest.mark.parametrize('shading', ['flat', 'gouraud'])
+def test_a_mesh_moon_drawn_fully_backlit_is_not_amplified(shading: str) -> None:
+    """RHEA at 180 degrees of phase draws at most the faint leak of the shading itself."""
+    image, _ = _drawn(_mesh(name='RHEA', shading=shading), illumination=0.0, phase=180.0)
+    assert float(image.max()) < 0.05
+
+
+@pytest.mark.parametrize(
+    ('axes', 'phase'),
+    [
+        ((20.0, 10.0, 20.0), 177.0),
+        ((20.0, 19.8, 20.0), 178.0),
+        ((20.0, 20.0, 20.0), 178.0),
+    ],
+    ids=['thin-triaxial', 'thin-near-sphere', 'thin-exact-sphere'],
+)
+def test_a_thin_crescent_draws_the_curve_disc_reflectance(
+    axes: tuple[float, float, float], phase: float
+) -> None:
+    """A crescent too thin for a coarse drawing has the curve's mean over its disc."""
+    body = _ellipsoid(name='RHEA', semi_b_px=axes[1], semi_c_px=axes[2])
+    image, _ = _drawn(body, illumination=0.0, phase=phase)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(phase))
+    assert float(image.sum() / (np.pi * axes[0] * axes[1])) == pytest.approx(expected, rel=0.05)
+
+
+def test_a_thin_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance() -> None:
+    """A 20 px RHEA crescent at 175 degrees of phase on a factor-2 grid has the curve's mean."""
+    clear_ellipsoid_shape_caches()
+    image = np.zeros((2 * _SIZE, 2 * _SIZE))
+    body = disc_body(64.0, 64.0, 20.0, name='RHEA', semi_b_px=19.8)
+    render_single_body(
+        image,
+        lit_body(body, illumination_angle=0.0, phase_angle=175.0),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid((_SIZE, _SIZE), factor=2),
+    )
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(175.0))
+    assert float(image.sum() / (np.pi * 20.0 * 19.8)) == pytest.approx(expected, rel=0.05)
 
 
 def test_a_stated_normal_albedo_overrides_the_phase_curve() -> None:
@@ -356,6 +432,15 @@ def test_repeated_disc_means_build_the_quadrature_once() -> None:
         zero_phase_disc_mean('minnaert', minnaert_k=k)
         zero_phase_disc_mean('lambert')
     assert albedo._disc_quadrature.cache_info().misses == 1
+
+
+def test_repeated_phase_curve_means_integrate_the_disc_once() -> None:
+    """The same phase asked for again takes its Akimov disc mean from the cache."""
+    albedo._akimov_disc_mean.cache_clear()
+    curve = _rhea_curve()
+    for _ in range(3):
+        phase_curve_disc_reflectance(curve, np.radians(60.0))
+    assert albedo._akimov_disc_mean.cache_info().misses == 1
 
 
 def test_the_default_law_disc_mean_skips_the_quadrature() -> None:

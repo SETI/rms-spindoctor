@@ -895,7 +895,7 @@ class InstrumentEntry:
         self._check_mode_chains()
 
     def _check_surface_scale_keys(self, model: str) -> None:
-        """Check that the detector states the surface-scale keys its filter table calls for.
+        """Check the detector and readout modes for the surface-scale keys the table sets.
 
         Parameters:
             model: The detector model, ``ccd`` or ``vidicon``.
@@ -911,6 +911,16 @@ class InstrumentEntry:
                     at=('detector', key),
                     reads=(('detector', key), ('filters', 'reference_sun_distance_au')),
                 )
+            if scaled:
+                for binning, mode in self.readout_modes.items():
+                    if getattr(mode, key) is not None:
+                        path = ('readout_modes', binning, key)
+                        raise RuleError(
+                            f'the filter table and the Sun distance set the surface scale. '
+                            f'The readout mode leaves out {key}.',
+                            at=path,
+                            reads=(path, ('filters', 'reference_sun_distance_au')),
+                        )
             needed = key == 'exposure_ref_sec' or model == 'ccd'
             if not scaled and needed and not stated:
                 raise RuleError(

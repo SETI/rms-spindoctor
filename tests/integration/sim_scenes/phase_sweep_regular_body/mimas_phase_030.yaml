@@ -14,7 +14,10 @@ bodies:
     semi_a_px: 40.0
     semi_b_px: 40.0
     semi_c_px: 40.0
+# The stated 9.4751 AU is SPICE's distance of SATURN from the Sun at the scene's time.
+# It keeps the render independent of the SPICE kernels that are loaded.
 sun:
+  distance_au: 9.4751
   illumination_angle: 20.0
   phase_angle: 30.0
 artifacts:

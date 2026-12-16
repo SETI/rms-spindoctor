@@ -34,6 +34,7 @@ import math
 import re
 import typing
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any
 
 from PyQt6.QtWidgets import (
@@ -46,6 +47,8 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.sim.render.bodies.photometry import effective_normal_albedo
+from spindoctor.sim.render.bodies.render import ellipsoid_body_disc_mean
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import ELLIPSOID_UNSUPPORTED_KEYS, MESH_UNSUPPORTED_KEYS
@@ -55,14 +58,16 @@ from spindoctor.sim.scene.idealized import (
     IdealizedBody,
     body_km_per_pixel,
     body_range_km,
+    frame_rad_per_px,
 )
 from spindoctor.sim.scene.rules_body import check_body_names_unique
-from spindoctor.sim.scene.truth import scene_readout
+from spindoctor.sim.scene.truth import Scene, scene_readout
 from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_PHOTOMETRIC_LAW,
     DEFAULT_TRANSIT_RADIUS_PX,
     Body,
+    LitBody,
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.ui.sim_editor.block_controls import BlockControls
@@ -160,6 +165,30 @@ _ELLIPSOID_REASON = 'An ellipsoid body does not use this key.'
 _NAME_PATHS = ('name', 'nav_override.name')
 
 
+def _rendered_normal_albedo(scene: Scene, body: Body) -> float:
+    """The normal albedo the render uses for a body, from the scene's Sun on the body.
+
+    Parameters:
+        scene: The typed scene.
+        body: One of the scene's bodies.
+
+    Returns:
+        The body's own normal albedo, or the value the render derives from the albedo table
+        for the scene's phase and the body's disc.
+    """
+    illumination, phase = body.light_angles(
+        scene.sun, (scene.size_v, scene.size_u), frame_rad_per_px(scene, scene_readout(scene))
+    )
+    lit = LitBody.lit(body, illumination_angle=illumination, phase_angle=phase)
+    mesh = body.shape_model == 'polyhedral_mesh'
+    return effective_normal_albedo(
+        body,
+        phase_angle=math.radians(phase),
+        law='lambert' if mesh else None,
+        disc_mean=None if mesh else partial(ellipsoid_body_disc_mean, lit),
+    )
+
+
 def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any]:
     """The renderer's value of each key of one body that it can say.
 
@@ -186,6 +215,7 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'semi_c_px': body.semi_axes_px()[2],
         'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
+        'normal_albedo': _rendered_normal_albedo(typed, body),
     }
     override: dict[str, Any] = {}
     for item in IdealizedBody.__dataclass_fields__.values():
