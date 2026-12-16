@@ -206,11 +206,14 @@ def _akimov_disc_mean(phase_angle: float) -> float:
     is sunlit and taken as 0 on the night side.
 
     Parameters:
-        phase_angle: The phase angle, in radians, in (0, pi).
+        phase_angle: The phase angle, in radians, in (0, pi].
 
     Returns:
-        The area-weighted mean of the disk function over the projected disc.
+        The area-weighted mean of the disk function over the projected disc, 0 at a phase
+        of pi, where no part of the disc is sunlit.
     """
+    if phase_angle >= math.pi:
+        return 0.0
     x, mu, cos_incidence, weight = disc_nodes(phase_angle)
     lit = cos_incidence > 0.0
     gamma = np.arctan(x / mu)

@@ -7,6 +7,7 @@ positive and one that is not finite.  A body named in the albedo table that leav
 out takes the value derived from its published row, and a stated value overrides the row.
 """
 
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -232,6 +233,36 @@ def test_a_phase_above_the_fitted_range_holds_the_value_at_its_upper_end() -> No
     curve = _rhea_curve()
     held = phase_curve_disc_reflectance(curve, np.radians(150.0))
     assert held == pytest.approx(phase_curve_disc_reflectance(curve, np.radians(120.0)), rel=1e-12)
+
+
+@pytest.mark.parametrize('phase', [179.999, 180.0], ids=['179.999deg', '180deg'])
+def test_a_moon_with_a_phase_curve_drawn_fully_backlit_is_dark(phase: float) -> None:
+    """RHEA at a phase of 180 degrees draws a dark disc and does not divide by zero."""
+    image, _ = _drawn(_ellipsoid(name='RHEA'), illumination=0.0, phase=phase)
+    assert not image.any()
+
+
+def test_a_phase_curve_ending_at_180_degrees_has_no_disc_reflectance_there() -> None:
+    """The Akimov disc mean at a phase of 180 degrees is 0, not a division by zero."""
+    curve = replace(_rhea_curve(), a0=0.5, a1=0.0, a2=0.0, phase_max_deg=180.0)
+    assert phase_curve_disc_reflectance(curve, np.pi) == 0.0
+
+
+def test_a_triaxial_moon_draws_the_curve_disc_reflectance() -> None:
+    """A 20 by 10 by 20 RHEA at 120 degrees of phase and 90 of illumination has the curve's mean."""
+    body = _ellipsoid(name='RHEA', semi_b_px=10.0)
+    image, _ = _drawn(body, illumination=90.0, phase=120.0)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(120.0))
+    assert float(image.sum() / (np.pi * 20.0 * 10.0)) == pytest.approx(expected, rel=0.02)
+
+
+def test_a_mesh_moon_draws_the_curve_disc_reflectance() -> None:
+    """A lumpy mesh RHEA has the curve's mean I/F over its own covered area."""
+    image, _ = _drawn(_mesh(name='RHEA'), illumination=0.0, phase=30.0)
+    expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(30.0))
+    covered = _drawn(_mesh(name='RHEA', normal_albedo=1.0), illumination=0.0, phase=30.0)[0]
+    area = float(np.count_nonzero(covered))
+    assert float(image.sum() / area) == pytest.approx(expected, rel=0.05)
 
 
 def test_a_stated_normal_albedo_overrides_the_phase_curve() -> None:
