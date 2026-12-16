@@ -547,6 +547,29 @@ def test_a_small_body_whose_perspective_image_is_unbounded_is_drawn_on_the_frame
     assert float(image.sum()) > 0.0
 
 
+@pytest.mark.parametrize('keys', [{}, {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.0}])
+def test_a_small_body_whose_perspective_image_is_finite_but_huge_is_drawn_on_the_frame(
+    keys: dict[str, Any],
+) -> None:
+    """A radius-7 body 10 px from the camera and 10.2 px off the axis reaches 99,990 px.
+
+    Its image is bounded, but a fine box that holds it would be 200,000 pixels on a side.
+    The body is drawn on the part of its image held by the frame instead.
+
+    Parameters:
+        keys: The body keys that choose an ellipsoid or a mesh.
+    """
+    image = np.zeros((128, 128))
+    grid = RenderGrid(image.shape)
+    body = replace(lit_body(disc_body(64.0, 64.0, 7.0, **keys)), view=BodyView(10.0, 10.2, 0.0))
+    reach = render_module._small_body_reach(body, body_streams_seed=1, body_index=0, grid=grid)
+    assert max(reach) > 50_000.0
+    mask, _info = render_single_body(
+        image, body, 0.0, shift_u=0.0, body_streams_seed=1, grid=grid, psf_sigma=0.0
+    )
+    assert mask.any()
+
+
 def test_an_unbounded_small_body_with_craters_lays_them_out_on_the_frame() -> None:
     """A radius-7 body 10 px from the camera with craters is drawn without a huge plane.
 

@@ -52,6 +52,7 @@ from spindoctor.sim.render.bodies.placement import (
 from spindoctor.sim.render.bodies.relief import synthesize_relief_field
 from spindoctor.sim.render.bodies.supersample import (
     budgeted_anti_aliasing,
+    fits_fine_grid,
     is_small_body,
     place_supersampled,
 )
@@ -498,9 +499,14 @@ def render_single_body(
         if is_small_body(body)
         else None
     )
-    # A body whose perspective image the camera does not bound lacks a box to be drawn on.
-    # It is drawn as a large body is, on the part of its image held by the frame.
-    if small_reach is not None and max(small_reach) < WHOLE_GRID_PX:
+    # A body whose perspective image the camera does not bound lacks a box to be drawn on,
+    # and one whose image is too wide for a box is drawn as a large body is, on the part
+    # of its image held by the frame.
+    if (
+        small_reach is not None
+        and max(small_reach) < WHOLE_GRID_PX
+        and fits_fine_grid(small_reach[1])
+    ):
         reach_px, body_reach_px = small_reach
         placed = place_supersampled(
             body,

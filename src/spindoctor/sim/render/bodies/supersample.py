@@ -51,6 +51,7 @@ __all__ = [
     'POINT_MASS_FLOOR_SEMI_AXIS_PX',
     'budgeted_anti_aliasing',
     'downsample_placed',
+    'fits_fine_grid',
     'is_small_body',
     'outline_semi_axis',
     'place_supersampled',
@@ -144,6 +145,25 @@ def is_small_body(body: Body) -> bool:
         under :data:`FINE_GRID_SEMI_AXIS_PX` render pixels.
     """
     return outline_semi_axis(body) < FINE_GRID_SEMI_AXIS_PX
+
+
+def fits_fine_grid(body_reach_px: float) -> bool:
+    """Whether a small body's outline is narrow enough for a fine box to hold it.
+
+    The box holds the whole body whenever any of it falls on the image, so its sides
+    are at least the outline's width.  A perspective view can spread a small body's
+    outline over many thousands of pixels, and a box that wide cannot be drawn at any
+    factor.
+
+    Parameters:
+        body_reach_px: How far the body's outline reaches from its center along either
+            axis, in render pixels.
+
+    Returns:
+        True when a box of the outline's width holds at most :data:`FINE_GRID_MAX_PIXELS`
+        pixels at the coarsest factor.
+    """
+    return (2.0 * body_reach_px + 1.0) ** 2 <= FINE_GRID_MAX_PIXELS
 
 
 def _block_mean(plane: NDArrayFloatType, factor: int) -> NDArrayFloatType:
