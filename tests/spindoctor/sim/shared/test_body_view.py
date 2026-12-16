@@ -26,6 +26,7 @@ from spindoctor.sim.shared.body_view import (
     view_axis_depth,
     view_project,
     view_sight,
+    view_sight_points,
 )
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
@@ -729,3 +730,20 @@ def test_the_extents_of_a_sphere_near_the_horizon_hold_its_exact_image() -> None
     )
     assert reach >= 6383.7
 
+
+def test_a_camera_inside_a_scaled_sphere_is_refused_by_the_sight_points() -> None:
+    """A radius-9 sphere seen from 10 px has no sight points on a copy scaled to radius 11.
+
+    The line of sight from a camera inside the copy meets it behind the camera.  A copy
+    scaled to radius 9.5 is outside the camera and is drawn.
+    """
+    geometry = EllipsoidGeometry(9.0, 9.0, 9.0, 1.0, 0.0)
+    view = BodyView(10.0)
+    zero = np.zeros((1,))
+    view_sight_points(
+        zero, zero, view=view, geometry=geometry, cos_rz=1.0, sin_rz=0.0, scale=9.5 / 9.0
+    )
+    with pytest.raises(ValueError, match='inside a scaled copy'):
+        view_sight_points(
+            zero, zero, view=view, geometry=geometry, cos_rz=1.0, sin_rz=0.0, scale=11.0 / 9.0
+        )

@@ -634,7 +634,15 @@ def view_sight_points(
     Returns:
         ``(v_rot, u_rot, ellipse_dist_sq)``, each of the shape of ``v_px``, in the form
         that :func:`view_sight` returns them.
+
+    Raises:
+        ValueError: The camera stands inside the scaled ellipsoid.
     """
+    if camera_inside_ellipsoid(view, geometry, scale):
+        raise ValueError(
+            f'the camera stands inside a scaled copy of the ellipsoid: a focal length of '
+            f'{view.focal:g} px does not exceed its radius toward the camera'
+        )
     v_rot, u_rot, ellipse_dist_sq, _limb_dist_sq = _sight_block(
         view.axis_dv + v_px,
         view.axis_du + u_px,
@@ -651,8 +659,10 @@ def view_sight_points(
 _BEHIND_CAMERA_MISS_SQ = 1.0e12
 
 
-def camera_inside_ellipsoid(view: BodyView, geometry: EllipsoidGeometry) -> bool:
-    """Whether the camera stands inside the ellipsoid or on its surface.
+def camera_inside_ellipsoid(
+    view: BodyView, geometry: EllipsoidGeometry, scale: float | NDArrayFloatType = 1.0
+) -> bool:
+    """Whether the camera stands inside a scaled copy of the ellipsoid or on its surface.
 
     A line of sight from a camera inside the ellipsoid leaves it through the far side, so
     the surface that the sight functions find on the camera's near side lies behind the
@@ -661,15 +671,19 @@ def camera_inside_ellipsoid(view: BodyView, geometry: EllipsoidGeometry) -> bool
     Parameters:
         view: The camera.
         geometry: The ellipsoid's shape and orientation, in the view's pixels.
+        scale: The size of the copy relative to the ellipsoid, one value or one per pixel.
 
     Returns:
-        True when the camera's distance from the center is at most the ellipsoid's radius
-        toward the camera.
+        True when the camera's distance from the center is at most the copy's radius
+        toward the camera, for any of the scales.
     """
     cam_x, cam_y, cam_z = geometry.to_body(0.0, 0.0, view.focal)
-    return (cam_x / geometry.semi_a) ** 2 + (cam_y / geometry.semi_b) ** 2 + (
-        cam_z / geometry.semi_c
-    ) ** 2 <= 1.0
+    norm_sq = (
+        (cam_x / geometry.semi_a) ** 2
+        + (cam_y / geometry.semi_b) ** 2
+        + (cam_z / geometry.semi_c) ** 2
+    )
+    return bool(np.any(norm_sq <= np.asarray(scale) ** 2))
 
 
 def view_sight_directions(
