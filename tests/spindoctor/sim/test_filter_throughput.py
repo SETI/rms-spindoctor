@@ -457,6 +457,20 @@ def test_a_scene_without_a_distance_takes_the_default_body_mean(
 
 
 @pytest.mark.usefixtures('sun_camera')
+def test_a_render_follows_the_spice_distance_that_becomes_available(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A timed scene rendered before SPICE has the body is re-rendered once SPICE has it."""
+    scene = _sun_scene(time='2008-01-01T00:00:00', bodies=[_body()])
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: None)
+    with pytest.warns(SunDistanceTableWarning):
+        before, _ = render_scene(scene)
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: 18.0)
+    after, _ = render_scene(scene)
+    assert not np.array_equal(before, after)
+
+
+@pytest.mark.usefixtures('sun_camera')
 def test_a_moon_takes_its_planets_distance() -> None:
     """Titan lacks a row of its own and takes Saturn's."""
     assert table_distance_au('titan') == table_distance_au('SATURN')
