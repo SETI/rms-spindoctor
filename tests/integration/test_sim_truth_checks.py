@@ -164,18 +164,41 @@ def test_named_outlier_draw_keeps_its_recorded_error(
     assert_outlier_draw_holds(load_sim_scene(_SCENE_BY_NAME[name]), technique, outlier)
 
 
+def _probe_outlier(
+    monkeypatch: pytest.MonkeyPatch, *, spurious: bool, fused_u: float
+) -> tuple[dict[str, Any], OutlierDraw]:
+    """Stub the navigation of a probe scene and return it with its outlier draw.
+
+    The technique row sits at 0.5 px, inside the draw's band of 0.4 to 0.6 px.  The fused
+    answer sits at ``fused_u`` px.  The scene declares BodyBlobNav spurious.
+    """
+    row = SimpleNamespace(technique_name='BodyBlobNav', spurious=spurious, offset_px=(0.5, 0.0))
+    result = SimpleNamespace(per_technique=[row], offset_px=(0.0, fused_u))
+    monkeypatch.setattr(sim_scene_checks, 'navigate_scene', lambda scene: result)
+    monkeypatch.setattr(sim_scene_checks, 'FLAGGED_SPURIOUS', frozenset({('probe', 'BodyBlobNav')}))
+    band = KnownErrorBand(smallest=0.5, largest=0.5, margin=0.1, low=0.4, high=0.6)
+    return {'scene_name': 'probe'}, OutlierDraw(seed_key='random_seed', seed=7, band=band)
+
+
 def test_a_flagged_technique_row_passes_on_its_outlier_draw(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An outlier draw of a row declared spurious passes when the technique flags it."""
-    row = SimpleNamespace(technique_name='BodyBlobNav', spurious=True, offset_px=(0.5, 0.0))
-    result = SimpleNamespace(per_technique=[row], offset_px=(0.5, 0.0))
-    monkeypatch.setattr(sim_scene_checks, 'navigate_scene', lambda scene: result)
-    monkeypatch.setattr(sim_scene_checks, 'FLAGGED_SPURIOUS', frozenset({('probe', 'BodyBlobNav')}))
-    scene: dict[str, Any] = {'scene_name': 'probe'}
-    band = KnownErrorBand(smallest=0.5, largest=0.5, margin=0.1, low=0.4, high=0.6)
-    outlier = OutlierDraw(seed_key='random_seed', seed=7, band=band)
+    """An outlier draw of a row declared spurious passes on the technique row, not the fused one.
+
+    The fused answer is 5 px off, outside the band.  The check passes only when it reads
+    the technique's own offset.
+    """
+    scene, outlier = _probe_outlier(monkeypatch, spurious=True, fused_u=5.0)
     assert_outlier_draw_holds(scene, 'BodyBlobNav', outlier)
+
+
+def test_an_unflagged_technique_row_fails_on_its_outlier_draw(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An in-band technique row that the scene declares spurious fails when it is not flagged."""
+    scene, outlier = _probe_outlier(monkeypatch, spurious=False, fused_u=0.5)
+    with pytest.raises(AssertionError, match='spurious flag is False, not True'):
+        assert_outlier_draw_holds(scene, 'BodyBlobNav', outlier)
 
 
 @pytest.mark.parametrize('path', _SIGMA_CHECK_PATHS, ids=_SIGMA_CHECK_IDS)

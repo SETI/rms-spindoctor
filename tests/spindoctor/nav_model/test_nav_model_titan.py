@@ -801,6 +801,30 @@ def test_bbox_undersample_bounds_the_sampled_count() -> None:
     assert sampled <= cap
 
 
+@pytest.mark.parametrize('r_env_px', [0.4, 5.0, 24.9, 40.5, 77.3, 100.0, 313.6])
+@pytest.mark.parametrize('center_fraction', [0.0, 0.5])
+def test_envelope_stride_bound_is_never_below_the_search_stride(
+    r_env_px: float, center_fraction: float
+) -> None:
+    """The stride bound holds for the box that the envelope search builds around any center."""
+    cap = 1000
+    reach = r_env_px + geometry_module._MASK_BOX_SLOP_PX
+    center = 50.0 + center_fraction
+    bbox = (
+        math.floor(center - reach),
+        math.ceil(center + reach),
+        math.floor(center - reach),
+        math.ceil(center + reach),
+    )
+    bound = geometry_module.envelope_stride_bound_px(r_env_px, cap)
+    assert bound >= geometry_module._bbox_undersample(bbox, cap)
+
+
+def test_envelope_stride_bound_is_one_without_a_cap() -> None:
+    """A non-positive sample cap samples every pixel."""
+    assert geometry_module.envelope_stride_bound_px(500.0, 0) == 1
+
+
 def test_bbox_undersample_bounds_the_count_when_each_axis_rounds_up() -> None:
     """The stride has to bound what it samples, not what an exact division says.
 
@@ -1143,6 +1167,28 @@ def test_nearer_moon_counts_toward_the_occluded_fraction(
     obs = _scene_obs(
         titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6),
         extra={'RHEA': _inventory_entry((60.0, 60.0), 8.0, 5.0e5)},
+    )
+    config = nav_config_with(_satellites_override(('TITAN', 'RHEA')))
+    geometry = _geometry(obs, config)
+    assert geometry.occluded_fraction > 0.0
+
+
+def test_a_sibling_is_compared_with_titan_in_the_scene_range(
+    scene: type[_SceneBackplane], nav_config_with: NavConfigWith, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A moon that is farther by its oops range and nearer by its scene range occludes."""
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = (60.5, 60.5)
+    scene.occluder_radius_px = 8.0
+    scene.ring_radius_at_u = None
+    monkeypatch.setattr(
+        FakeObs,
+        'body_range_km',
+        lambda self, name, oops_range_km: 1.0e6 if name.upper() == 'RHEA' else oops_range_km,
+    )
+    obs = _scene_obs(
+        titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6),
+        extra={'RHEA': _inventory_entry((60.0, 60.0), 8.0, 1.3e6)},
     )
     config = nav_config_with(_satellites_override(('TITAN', 'RHEA')))
     geometry = _geometry(obs, config)

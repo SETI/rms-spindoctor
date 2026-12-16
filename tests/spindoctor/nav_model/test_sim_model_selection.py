@@ -215,7 +215,7 @@ def test_a_sim_titan_without_a_range_takes_its_scale_from_the_body_shape_table()
     del titan['range_km']
     obs = _sim_obs([titan])
     (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
-    radii = DEFAULT_CONFIG.sky.body_shape['TITAN'].radii_km
+    radii = DEFAULT_CONFIG.sky.bodies.shape['TITAN'].radii_km
     assert radii is not None
     assert model.geometry_inputs.km_per_px == pytest.approx(sum(radii) / 3.0 / 50.0, rel=1e-3)
 

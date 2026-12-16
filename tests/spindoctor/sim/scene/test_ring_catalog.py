@@ -563,23 +563,43 @@ def test_an_inclination_mode_is_published_above_the_radial_modes() -> None:
     assert entry.inner_data[1].mode == 91
 
 
-def test_only_the_declared_semimajor_axis_uncertainty_is_published() -> None:
-    """The edge's fit residual is the declared sigma_a in km. No other sigma is kept."""
+def _edge_rms(sigma: dict[str, Any], orbit: dict[str, Any]) -> float | None:
+    """The residual published for the inner edge of an edge feature with this orbit."""
     feature = {
         'name': 'F',
         'kind': 'edge',
         'side': 'out',
         'tau': 0.5,
-        'orbit': _orbit_px(50.0),
-        'declared_orbit_sigma': {'sigma_a_px': 0.25, 'sigma_ae_px': 0.1},
+        'orbit': orbit,
+        'declared_orbit_sigma': sigma,
     }
     entry = _scene_catalog([feature])['F']
     assert entry.inner_data is not None
-    assert entry.inner_data[0].rms == 0.5
+    return entry.inner_data[0].rms
 
 
-def test_an_outer_block_without_a_semimajor_axis_uncertainty_publishes_zero() -> None:
-    """An outer block that omits its sigma_a speaks for the outer edge with the default zero."""
+def test_a_semimajor_axis_uncertainty_alone_is_published_in_km() -> None:
+    """When only a sigma_a is declared, the residual is the sigma_a in km."""
+    assert _edge_rms({'sigma_a_px': 0.25}, _orbit_px(50.0)) == 0.5
+
+
+def test_an_eccentric_amplitude_uncertainty_joins_the_residual() -> None:
+    """A sigma_ae adds to the residual in quadrature with sigma_a, in km."""
+    rms = _edge_rms({'sigma_a_px': 0.25, 'sigma_ae_px': 0.1}, _orbit_px(50.0))
+    assert rms == pytest.approx(2.0 * math.hypot(0.25, 0.1), rel=1.0e-12)
+
+
+def test_a_pericenter_uncertainty_joins_the_residual_through_the_amplitude() -> None:
+    """A pericenter sigma moves the edge by ae times the sigma in radians, in quadrature."""
+    orbit = _orbit_px(50.0, ae_px=5.0)
+    rms = _edge_rms({'sigma_a_px': 0.001, 'sigma_ae_px': 5.0, 'sigma_long_peri_deg': 20.0}, orbit)
+    assert rms == pytest.approx(2.0 * math.hypot(0.001, 5.0), rel=1.0e-12)
+    rms = _edge_rms({'sigma_a_px': 0.001, 'sigma_long_peri_deg': 20.0}, orbit)
+    assert rms == pytest.approx(2.0 * math.hypot(0.001, 5.0 * math.radians(20.0)), rel=1.0e-12)
+
+
+def test_an_outer_block_without_a_semimajor_axis_uncertainty_publishes_its_own_terms() -> None:
+    """An outer block that omits its sigma_a speaks for the outer edge with a sigma_a of zero."""
     feature = {
         'name': 'F',
         'kind': 'gap',
@@ -590,7 +610,7 @@ def test_an_outer_block_without_a_semimajor_axis_uncertainty_publishes_zero() ->
     }
     entry = _scene_catalog([feature])['F']
     assert entry.outer_data is not None
-    assert entry.outer_data[0].rms == 0.0
+    assert entry.outer_data[0].rms == pytest.approx(0.4, rel=1.0e-12)
 
 
 def test_an_undeclared_uncertainty_publishes_no_residual() -> None:
