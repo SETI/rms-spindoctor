@@ -4446,8 +4446,8 @@ ring plane than both thicknesses, so that a gap takes its depth from their sum o
 stay separate share a gap's depth. At each point under the gap, a plane gives up the fraction of
 the gap's depth that equals its share of the optical depth there. The planes together give up
 the gap's depth once. The band is
-what the line of sight sees through a ribbon of that height. At each position along the line
-the line of sight crosses the annulus over a chord of length :math:`L`. The slab has the
+what the lines of sight see through a ribbon of that height. A line of sight crosses the
+annulus over up to two arms, each with its own length :math:`L`. The slab has the
 ringlet's normal optical depth over :math:`H`. The optical depth along the line of sight
 is :math:`\tau L / H`. The photometry is the lit single-scattering form at the viewing
 cosine :math:`H / L`, times the ringlet's own :math:`A / 4 \cdot P` and plus the
@@ -4458,8 +4458,10 @@ band is optically thick, the cross-line integral of the brightness is
 Eqs. 10 to 13). The ring's own ellipse gives only :math:`Z = \sin B \, w \, A / 4 \cdot P`,
 about a thousand times less for the 21 km F ring. A ribbon replaces the plane of its
 feature. The planet's shadow, the light of the planet, arcs, clumps, and azimuthal structure are not
-drawn on the band. A perspective view draws the ribbon from the ray through each pixel, where the plane is
-projected. A feature without a thickness, and any feature at a larger opening angle, is
+drawn on the band. Both views draw the ribbon from a grid of rays through each pixel. Each ray stands for a
+square cell, and the heights of the cell that meet an arm form an interval. All ribbons of a
+scene are cut at the ends of those intervals and composited from the nearest arm, so ribbons
+that overlap in the image count their shared coverage once. The plane is projected. A feature without a thickness, and any feature at a larger opening angle, is
 drawn as a plane.
 
 What navigation sees: an edge-on line constrains one direction, across the line, and
@@ -8371,8 +8373,8 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
    * - ``N1517573902_1``
      - 112
      - lit
-     - 0.394*
-     - 0.48
+     - 0.398*
+     - 0.479
    * - ``N1517574799_1``
      - 112
      - lit
@@ -8386,7 +8388,7 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
    * - ``W1635782096_1``
      - 175
      - unlit
-     - 0.0756*
+     - 0.0755*
      - 0.227*
 
 **The held-out frames**
@@ -8412,7 +8414,7 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
    * - ``W1517462085_1``
      - 114
      - unlit
-     - 0.466
+     - 0.468
      - 0.47
    * - ``W1517670010_1``
      - 110
@@ -8440,15 +8442,15 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
      - 1.06
      - 0.82
 
-The band over the 8 measured held-out frames: Z ratio 0.466 to 2.19, peak ratio 0.47 to 1.57. The band spans a factor of 4.7 in ``Z`` and of 3.3 in the peak.
+The band over the 8 measured held-out frames: Z ratio 0.468 to 2.19, peak ratio 0.47 to 1.57. The band spans a factor of 4.7 in ``Z`` and of 3.3 in the peak.
 
 The four distant frames of the six lie at 112 and 113 degrees of phase, and the two others
 at 175 degrees. The held-out frames lie between 108 and 114 degrees. The band therefore
 describes frames near 112 degrees. Two of the six frames have both ratios inside it:
 ``N1517518204_1`` and ``N1517519449_1``. ``N1517573902_1`` has a peak ratio inside the band and a
-``Z`` ratio of 0.394, below the start of the band at 0.466. ``N1517574799_1`` has a ``Z`` ratio
+``Z`` ratio of 0.398, below the start of the band at 0.468. ``N1517574799_1`` has a ``Z`` ratio
 of 0.357 and a peak ratio of 0.397, both below the band. The two frames
-at 175 degrees have ``Z`` ratios of 0.0488 and 0.0756 and peak ratios of 0.0567 and 0.227. Each
+at 175 degrees have ``Z`` ratios of 0.0488 and 0.0755 and peak ratios of 0.0567 and 0.227. Each
 lies below the band in both quantities. Two sequences have candidates above
 160 degrees of ring phase. One is the sequence of the six. In the other, the ring line lies
 83 to 108 pixels outside each of 8 frames, and it crosses 0 pixels of the main rings in the
