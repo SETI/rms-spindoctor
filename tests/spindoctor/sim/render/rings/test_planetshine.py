@@ -62,11 +62,10 @@ def _intensity(
             r=np.array([[radius]]),
             lam=np.array([[0.0]]),
             mu=1.0,
-            inclination=inclination,
             sun=sun,
             frame=_FRAME,
             planet=_PLANET,
-            responses=[FeatureResponse(_feature(), np.array([0]), np.array([1.0]))],
+            responses=[FeatureResponse(_feature(), inclination, np.array([0]), np.array([1.0]))],
             observer_elevation_sign=1.0,
         )[0, 0]
     )
@@ -274,6 +273,21 @@ def test_a_nearly_transparent_band_at_the_center_does_not_take_the_edge_planetsh
     alone = _dark_face_maps([bright])
     beside = _dark_face_maps([bright, faint])
     assert float(beside[48, 90]) == pytest.approx(float(alone[48, 90]), rel=1e-3)
+
+
+def test_a_thick_band_does_not_change_the_planetshine_of_a_thin_band_beside_it() -> None:
+    """A thin band takes the planet's light at its own inclination, whatever band shares its plane.
+
+    A band 10 km thick has an inclination that the thin band lacks.  At this view and Sun the
+    two are drawn as one plane, which holds the larger inclination.  The thin band's light
+    is the same as when it is drawn alone.
+    """
+    thin = _band(34.0, 0.5)
+    thick = dict(_band(20.0, 0.5), thickness_km=10.0)
+    alone = _dark_face_maps([thin], range_km=1.0e5)
+    beside = _dark_face_maps([thick, thin], range_km=1.0e5)
+    assert float(alone[48, 82]) > 1e-5
+    np.testing.assert_allclose(beside[48, 78:87], alone[48, 78:87], rtol=1e-9)
 
 
 def test_planetshine_stores_each_law_only_where_it_has_weight(

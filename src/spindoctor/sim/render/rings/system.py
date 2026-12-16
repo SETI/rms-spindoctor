@@ -183,6 +183,7 @@ def render_ring_system(
             ring_system,
             features=[all_features[i] for i in indices],
             feature_indices=indices,
+            feature_inclinations=tuple(inclinations.features[i] for i in indices),
             moonlets=all_moonlets,
             draws_moonlets=draws_moonlets,
             inclination=inclination,

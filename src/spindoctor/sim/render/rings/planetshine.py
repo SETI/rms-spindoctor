@@ -66,10 +66,12 @@ _GOLDEN_ANGLE = math.pi * (3.0 - math.sqrt(5.0))
 
 @dataclass(frozen=True)
 class FeatureResponse:
-    """The share of each pixel's optical depth that one albedo and phase law supplies.
+    """The share of each pixel's optical depth that one albedo, phase law, and inclination supply.
 
     Parameters:
         feature: A feature that has the albedo and the phase law.
+        inclination: The sine of the least elevation of the plane the features are drawn at.
+            The planet's light reaches them at that elevation and above.
         pixels: The flat grid indices, ascending and distinct, of the pixels that the law
             supplies any of.
         weight: At each of those pixels, the share of the pixel's optical depth that the
@@ -78,6 +80,7 @@ class FeatureResponse:
     """
 
     feature: RingFeatureEntry
+    inclination: float
     pixels: NDArrayIntType
     weight: NDArrayFloatType
 
@@ -106,7 +109,6 @@ def planetshine_intensity(
     r: NDArrayFloatType,
     lam: NDArrayFloatType,
     mu: float | NDArrayFloatType,
-    inclination: float,
     sun: RingSun,
     frame: RingFrame,
     planet: RingPlanet,
@@ -126,7 +128,6 @@ def planetshine_intensity(
         r: The ring-plane radius of each pixel, in the planet's unit.
         lam: The ring-plane longitude of each pixel, in radians.
         mu: The viewing cosine, one value or one per pixel.
-        inclination: The sine of the least elevation the plane is drawn at.
         sun: The Sun's direction in the ring frame.
         frame: The ring frame that gives the direction to the observer.
         planet: The planet, in the unit of ``r``.
@@ -147,6 +148,71 @@ def planetshine_intensity(
     pixels = np.flatnonzero((effective > 0.0) & np.isfinite(r) & (r > radius))
     if pixels.size == 0:
         return result
+    laws = [
+        (
+            float(declared_value(response.feature, 'albedo')) / 4.0,
+            np.array([feature_phase(response.feature, float(angle)) for angle in _PHASE_GRID]),
+            response,
+        )
+        for response in responses
+    ]
+    observer = frame.to_ring((0.0, 0.0, 1.0))
+    fraction = (np.arange(N_ELEMENTS) + 0.5) / N_ELEMENTS
+    turn = np.arange(N_ELEMENTS) * _GOLDEN_ANGLE
+    cos_turn, sin_turn = np.cos(turn), np.sin(turn)
+    for start in range(0, pixels.size, _CHUNK):
+        chosen = pixels[start : start + _CHUNK]
+        radii = r.flat[chosen]
+        cos_lam, sin_lam = np.cos(lam.flat[chosen]), np.sin(lam.flat[chosen])
+        # The disc's angular radius has cosine ``cos_edge``.  The elements share its
+        # solid angle equally.
+        cos_edge = np.sqrt(1.0 - (radius / radii) ** 2)
+        cos_rho = 1.0 - (1.0 - cos_edge)[:, np.newaxis] * fraction
+        sin_rho = np.sqrt(1.0 - cos_rho * cos_rho)
+        # The element's direction is cos(rho) toward the planet's center plus sin(rho) at
+        # the angle ``turn`` from the in-plane perpendicular toward the pole.
+        across = sin_rho * cos_turn
+        dir_x = -cos_lam[:, np.newaxis] * cos_rho - sin_lam[:, np.newaxis] * across
+        dir_y = -sin_lam[:, np.newaxis] * cos_rho + cos_lam[:, np.newaxis] * across
+        dir_z = sin_rho * sin_turn
+        # The ray from the ring point meets the sphere at its near side.
+        along = radii[:, np.newaxis] * (
+            cos_lam[:, np.newaxis] * dir_x + sin_lam[:, np.newaxis] * dir_y
+        )
+        gap = along * along - (radii * radii - radius * radius)[:, np.newaxis]
+        length = -along - np.sqrt(np.maximum(gap, 0.0))
+        hit_x = radii[:, np.newaxis] * cos_lam[:, np.newaxis] + length * dir_x
+        hit_y = radii[:, np.newaxis] * sin_lam[:, np.newaxis] + length * dir_y
+        hit_z = length * dir_z
+        incidence = (hit_x * sun.x + hit_y * sun.y + hit_z * sun.z) / radius
+        surface = np.maximum(incidence, 0.0) * planet.albedo
+        # Each element lights the rings like a Sun of the strength I/F * dOmega / pi.
+        strength = 2.0 * (1.0 - cos_edge)[:, np.newaxis] / N_ELEMENTS * surface
+        cos_phase = np.clip(dir_x * observer[0] + dir_y * observer[1] + dir_z * observer[2], -1, 1)
+        angle = np.arccos(cos_phase)
+        # The ring's response at each element: the albedo and phase of the features at this
+        # pixel, weighted by their shares of it.  Features of one inclination share a plane,
+        # so each inclination sums its own response.
+        phases: dict[float, NDArrayFloatType] = {}
+        for albedo_over_4, table, response in laws:
+            phase = phases.setdefault(response.inclination, np.zeros_like(angle))
+            phase += (
+                albedo_over_4
+                * _share_at(response, chosen)[:, np.newaxis]
+                * np.interp(angle, _PHASE_GRID, table)
+            )
+        elevation = np.abs(dir_z)
+        view = mu_array.flat[chosen][:, np.newaxis]
+        total = np.zeros(chosen.size)
+        for inclination, phase in phases.items():
+            cosine = np.maximum(elevation, inclination)
+            lit = (np.sign(dir_z) == observer_elevation_sign) | (elevation < inclination)
+            factor = ring_scattering_factor(
+                effective.flat[chosen][:, np.newaxis], view, cosine, lit
+            )
+            total += np.sum(strength * phase * factor, axis=1)
+        result.flat[chosen] = total
+    return result
     laws = [
         (
             float(declared_value(response.feature, 'albedo')) / 4.0,

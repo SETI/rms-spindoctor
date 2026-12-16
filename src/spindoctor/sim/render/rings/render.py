@@ -219,16 +219,18 @@ class RingSystemMaps:
     moonlet_coverage: NDArrayFloatType | None = None
 
 
-# The albedo, the Henyey-Greenstein asymmetry, and the dusty flag that set a feature's phase law.
-_ResponseKey = tuple[float, float | None, bool]
+# The albedo, the Henyey-Greenstein asymmetry, and the dusty flag that set a feature's phase law,
+# and the sine of the least elevation the feature's own thickness gives its plane.
+_ResponseKey = tuple[float, float | None, bool, float]
 
 
 @dataclass
 class _ResponseParts:
-    """The pixels that the features of one albedo and phase law weigh or lie beside.
+    """The pixels that the features of one albedo, phase law, and inclination weigh or lie beside.
 
     Parameters:
         feature: A feature that has the albedo and the phase law.
+        inclination: The sine of the least elevation of the features' own plane.
         pixels: The flat grid indices of each batch of pixels.
         weights: The tau weight of the features at each batch's pixels.  A pixel whose center
             lies outside a feature but whose footprint reaches its boundary takes the weight
@@ -237,6 +239,7 @@ class _ResponseParts:
     """
 
     feature: RingFeatureEntry
+    inclination: float
     pixels: list[NDArrayIntType] = field(default_factory=list)
     weights: list[NDArrayFloatType] = field(default_factory=list)
     lit_weights: list[NDArrayFloatType] = field(default_factory=list)
@@ -309,6 +312,7 @@ def render_plane(
     *,
     features: list[RingFeatureEntry],
     feature_indices: tuple[int, ...],
+    feature_inclinations: tuple[float, ...],
     moonlets: list[RingMoonlet],
     draws_moonlets: bool,
     inclination: float,
@@ -334,6 +338,9 @@ def render_plane(
         features: The plane's features.
         feature_indices: The position of each feature in the system's list.  It seeds the
             feature's spoke field.
+        feature_inclinations: The sine of the least elevation of each feature's own plane, in
+            the order of ``features``.  The planet's light reaches a feature at the elevations
+            of the feature's own plane and not those of the plane it is drawn with.
         moonlets: The system's moonlets.  Each one's propeller changes the optical depth of
             every plane it reaches.
         draws_moonlets: Whether the plane draws the moonlets' discs.
@@ -450,7 +457,9 @@ def render_plane(
     reached_offsets: list[NDArrayFloatType] = []
     reached_allowed: list[NDArrayBoolType] = []
     reached_widths: list[NDArrayFloatType] = []
-    for index, feature in zip(feature_indices, features, strict=True):
+    for index, feature, feature_inclination in zip(
+        feature_indices, features, feature_inclinations, strict=True
+    ):
         item = place_feature(
             feature,
             grid=grid,
@@ -525,6 +534,7 @@ def render_plane(
                     float(declared_value(feature, 'albedo')),
                     feature.phase_g,
                     bool(declared_value(feature, 'dusty')),
+                    feature_inclination,
                 )
                 # A pixel whose center lies outside a feature but whose footprint reaches
                 # the feature's boundary weighs the feature by its optical depth over the part
@@ -543,7 +553,7 @@ def render_plane(
                         local_tau = local_tau * bounds.weight
                     weight = np.where(weight > 0.0, weight, local_tau)
                 keep = weight > 0.0
-                parts = responses.setdefault(key, _ResponseParts(feature))
+                parts = responses.setdefault(key, _ResponseParts(feature, feature_inclination))
                 parts.pixels.append(box.flat(keep))
                 parts.weights.append(weight[keep])
                 parts.lit_weights.append(
@@ -720,7 +730,6 @@ def render_plane(
             r=r,
             lam=lam,
             mu=view_mu,
-            inclination=inclination,
             sun=sun,
             frame=ring_frame(projection),
             planet=planet,
@@ -836,7 +845,9 @@ def _response_shares(parts: list[_ResponseParts]) -> list[FeatureResponse]:
         One response for each part.  A pixel's shares are the weights of the parts at the
         pixel over their sum.
     """
-    merged: list[tuple[RingFeatureEntry, NDArrayIntType, NDArrayFloatType, NDArrayFloatType]] = []
+    merged: list[
+        tuple[RingFeatureEntry, float, NDArrayIntType, NDArrayFloatType, NDArrayFloatType]
+    ] = []
     for part in parts:
         if not part.pixels:
             continue
@@ -845,18 +856,18 @@ def _response_shares(parts: list[_ResponseParts]) -> list[FeatureResponse]:
         np.add.at(weights, inverse, np.concatenate(part.weights))
         lit = np.zeros(pixels.size)
         np.add.at(lit, inverse, np.concatenate(part.lit_weights))
-        merged.append((part.feature, pixels, weights, lit))
+        merged.append((part.feature, part.inclination, pixels, weights, lit))
     if not merged:
         return []
-    every = np.unique(np.concatenate([pixels for _f, pixels, _w, _l in merged]))
+    every = np.unique(np.concatenate([pixels for _f, _i, pixels, _w, _l in merged]))
     total = np.zeros(every.size)
-    for _f, pixels, weights, _lit in merged:
+    for _f, _i, pixels, weights, _lit in merged:
         total[np.searchsorted(every, pixels)] += weights
     # The brightness of a feature scales its light and leaves the share of the pixel's optical
     # depth that it supplies, as it does in the light of the Sun.
     return [
-        FeatureResponse(feature, pixels, lit / total[np.searchsorted(every, pixels)])
-        for feature, pixels, _weights, lit in merged
+        FeatureResponse(feature, inclination, pixels, lit / total[np.searchsorted(every, pixels)])
+        for feature, inclination, pixels, _weights, lit in merged
     ]
 
 
