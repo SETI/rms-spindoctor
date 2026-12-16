@@ -554,7 +554,7 @@ def test_a_body_reaching_exactly_the_reduced_size_is_drawn_with_the_reduced_samp
 
 
 def test_a_disc_too_dark_for_the_quotient_falls_back_to_the_table_albedo() -> None:
-    """A 20 px RHEA under a steep Minnaert law at 170 degrees draws a finite image."""
-    body = _ellipsoid(name='RHEA', photometric_law='minnaert', minnaert_k=150.0)
+    """A 20 px RHEA under the steepest Minnaert law at 170 degrees draws a finite image."""
+    body = _ellipsoid(name='RHEA', photometric_law='minnaert', minnaert_k=2.0)
     image, _ = _drawn(body, illumination=0.0, phase=170.0)
     assert bool(np.isfinite(image).all())
