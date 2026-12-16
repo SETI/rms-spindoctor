@@ -184,7 +184,7 @@ def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
 
 
 def build_oops_geometry(
-    nav_params: NavigatorScene, size_v: int, size_u: int, config: Config | None = None
+    nav_params: NavigatorScene, size_v: int, size_u: int, *, config: Config | None = None
 ) -> OopsGeometry:
     """Registers a camera, an observer, and each ellipsoid body with its light, in oops.
 
@@ -792,7 +792,7 @@ class ObsSim(ObsSnapshotInst):
 
         # The frame's geometry is built in oops from the navigator's view alone, so the
         # production body model reads it as it reads a real frame's.
-        geometry = build_oops_geometry(nav_params, size_v, size_u, config)
+        geometry = build_oops_geometry(nav_params, size_v, size_u, config=config)
         snapshot = Snapshot(
             axes=('v', 'u'),
             cadence=oops.cadence.SnapCadence(0.0, 1.0),
