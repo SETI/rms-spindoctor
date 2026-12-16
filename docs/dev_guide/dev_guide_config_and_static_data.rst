@@ -132,7 +132,7 @@ a field is refused as an unknown key, with the file that set it. The matching
 :class:`~spindoctor.config.config.Config` property returns each group:
 
 - ``sky`` — :class:`~spindoctor.config.sections.SkyGroup`, read through
-  :attr:`~spindoctor.config.config.Config.sky`. It holds seven sections, listed next.
+  :attr:`~spindoctor.config.config.Config.sky`. It holds six sections, listed next.
 - ``sky.planets`` — the SPICE names of the planets the navigator knows, read through
   :attr:`~spindoctor.config.config.Config.planets`.
 - ``navigation`` — :class:`~spindoctor.config.sections.NavigationGroup`, read through
