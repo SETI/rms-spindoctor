@@ -568,6 +568,38 @@ def test_a_ringlet_with_structure_or_a_gap_is_not_drawn_as_a_ribbon(
     assert drawn == []
 
 
+def test_a_ringlet_beyond_the_propeller_offset_but_in_its_reach_is_not_a_ribbon(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A ringlet two offsets outside the moonlet still meets the lobe's tail, so it is a plane."""
+    moonlet = {
+        'a_px': 20.0,
+        'lam_deg': 0.0,
+        'radius_px': 0.5,
+        'amplitude': 0.0,
+        'propeller': {'length_deg': 20.0, 'width_px': 2.0, 'contrast': -0.8},
+    }
+    drawn: list[object] = []
+    original = ribbon_module.feature_ribbon
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        """Record the call, then draw the ribbon."""
+        drawn.append(args)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(system_module, 'feature_ribbon', spy)
+    render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(26.0, 2.0, 1.0)], b_obs=0.0, thickness_km=6.0, moonlets=[moonlet]),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    assert drawn == []
+
+
 def test_an_orthographic_ribbon_paints_the_pixel_that_its_end_reaches() -> None:
     """A pixel whose near edge lies inside the ribbon's end is painted, though its center is not.
 

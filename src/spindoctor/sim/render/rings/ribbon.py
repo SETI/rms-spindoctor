@@ -32,6 +32,7 @@ from typing import cast
 
 import numpy as np
 
+from spindoctor.sim.render.rings.clutter import propeller_radial_reach
 from spindoctor.sim.render.rings.footprint import PlacedFeature
 from spindoctor.sim.render.rings.photometry import (
     feature_phase,
@@ -193,11 +194,10 @@ def ribbons_clear_of_gaps(
         return placed.lo, placed.hi
 
     gap_bands = [band(i) for i, f in enumerate(features) if f.kind == 'gap']
-    # A propeller's lobes lie within its offset of the moonlet's orbit.
+    # A propeller's lobes reach their offset plus the width of the Gaussian tails.
     for moonlet in ring_system.moonlets or ():
         if moonlet.propeller is not None:
-            reach = grid.to_render(float(moonlet.propeller.width_px))
-            center = grid.to_render(float(moonlet.a_px))
+            center, reach = propeller_radial_reach(moonlet, moonlet.propeller, grid=grid)
             gap_bands.append((center - reach, center + reach))
     kept: dict[int, float] = {}
     for index, height in ribbons.items():
