@@ -56,6 +56,7 @@ from spindoctor.sim.scene.idealized import (
     NavigatorScene,
 )
 from spindoctor.sim.scene.io import load_sim_scene
+from spindoctor.sim.scene.rules_instrument_config import check_rotation_band_is_fitted
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.sim.shared.lighting import camera_frame_light
@@ -758,6 +759,9 @@ class ObsSim(ObsSnapshotInst):
         # orchestrator sees the right units / noise / saturation settings.
         # Validation requires every scene to set its instrument.
         inst_config = scene_camera_block(config, sim_params)
+        check_rotation_band_is_fitted(
+            validate_scene(sim_params, source=label), source=label, config=config
+        )
         if extfov_margin_vu is None:
             extfov_margin_vu = resolve_extfov_margin(
                 inst_config.extfov_margin_vu, config.camera_block('sim').extfov_margin_vu, size_v
