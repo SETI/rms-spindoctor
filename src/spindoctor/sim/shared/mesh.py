@@ -681,7 +681,7 @@ def render_polyhedral_body(
         vertex_angle = np.arccos(np.clip(vertex_cos, -1.0, 1.0))
 
     faces = mesh.faces
-    source = np.arange(faces.shape[0])
+    source: NDArrayIntType = np.arange(faces.shape[0])
     scaled_view = None if view is None else view.scaled(aa_scale)
     if scaled_view is not None:
         # A vertex at or behind the camera's plane has no image, and a face across that
