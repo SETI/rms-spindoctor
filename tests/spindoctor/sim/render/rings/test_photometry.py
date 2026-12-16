@@ -754,12 +754,12 @@ def test_an_orthographic_ribbon_paints_the_pixel_that_its_end_reaches() -> None:
     assert float(np.sum(1.0 - maps.transmission[:, 78])) > 0.0
 
 
-def test_an_orthographic_ribbon_end_counts_only_the_rays_that_have_a_chord() -> None:
-    """A pixel just beyond the ribbon's end, reached by one of its four rays, is partly covered.
+def test_an_orthographic_ribbon_end_covers_a_pixel_by_the_length_inside_it() -> None:
+    """A pixel just beyond the ribbon's end is covered by the part of its width inside the end.
 
-    The pixel center is 0.125 px past the ribbon's outer radius.  Only the ray 0.25 px nearer
-    the center crosses the ribbon.  The other three miss it, and their window does not
-    cover the rows of the pixel, so the pixel is not nearly opaque.
+    The pixel center is 0.125 px past the ribbon's outer radius, so 0.375 of the pixel's
+    width lies inside the ribbon.  Its opacity is that share of the opacity of the pixel
+    beside it, which the ribbon covers across its whole width.
     """
     maps = render_ring_mapping(
         (96, 96),
@@ -770,7 +770,9 @@ def test_an_orthographic_ribbon_end_counts_only_the_rays_that_have_a_chord() -> 
         node_deg=0.0,
         grid=RenderGrid((96, 96)),
     )
-    assert float(np.max(1.0 - maps.transmission[:, 73])) < 0.3
+    end = float(np.max(1.0 - maps.transmission[:, 73]))
+    inside = float(np.max(1.0 - maps.transmission[:, 72]))
+    assert end / inside == pytest.approx(0.375, rel=0.1)
 
 
 def test_a_ray_inside_only_the_eccentric_boundary_has_a_span() -> None:

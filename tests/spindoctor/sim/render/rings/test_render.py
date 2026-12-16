@@ -957,9 +957,9 @@ def test_orthographic_ribbon_is_the_band_of_the_orthographic_renderer() -> None:
         node_deg=25.0,
         grid=RenderGrid((96, 96)),
     )
-    assert float(np.sum(maps.intensity)) == pytest.approx(112.84019311612795, rel=1e-12)
-    assert float(np.sum(maps.transmission)) == pytest.approx(8717.427742645923, rel=1e-12)
-    assert int(np.sum(maps.mask)) == 591
+    assert float(np.sum(maps.intensity)) == pytest.approx(109.99047785903471, rel=1e-12)
+    assert float(np.sum(maps.transmission)) == pytest.approx(8735.565484006582, rel=1e-12)
+    assert int(np.sum(maps.mask)) == 621
 
 
 def test_edge_on_line_thinner_than_a_pixel_ends_at_the_outer_edge() -> None:
