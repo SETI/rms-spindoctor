@@ -614,7 +614,7 @@ def test_sun_in_the_ring_plane_leaves_the_rings_dimming_the_background() -> None
 def test_sun_in_the_ring_plane_around_a_planet_renders_finite_dark_rings(
     kind: str, distance: float | None
 ) -> None:
-    """A planet's rings lit edge-on emit almost nothing, stay finite, and dim the background.
+    """A planet's rings lit edge-on emit very little light, stay finite, and dim the background.
 
     The Sun at illumination 180 and phase 30 lies in the plane of rings seen from 30
     degrees, and the perspective view's horizon pixels have an infinite radius.
@@ -655,7 +655,7 @@ def _edge_on_planet_maps() -> render_module.RingSystemMaps:
 
 
 def test_edge_on_rings_still_shadow_their_planet() -> None:
-    """Rings seen exactly edge-on still take sunlight from part of the planet's face.
+    """Rings seen exactly edge-on take sunlight from part of the planet's face.
 
     The Sun stands above the ring plane, toward the top of the frame, so a point on the
     southern face sends its ray up through the ringlet.

@@ -286,7 +286,7 @@ def test_summarize_bins_keeps_a_radius_range() -> None:
 
 
 def test_summarize_bins_refuses_a_range_that_holds_no_bin() -> None:
-    """A radius range that excludes every bin leaves nothing to take the medians of."""
+    """A radius range that excludes every bin leaves no bins to take the medians of."""
     with pytest.raises(NoUsableProfileError, match='no bin of the line gave a usable profile'):
         summarize_bins([_bin(100000.0, 0.1)], radius_range_km=(1.0, 2.0))
 
@@ -455,7 +455,7 @@ def test_build_scene_keeps_the_rings_the_line_crosses() -> None:
 
 
 def test_build_scene_keeps_the_f_ring_when_the_radius_range_stops_short() -> None:
-    """The F ring lies along the whole line.  A range that ends inside it still has it."""
+    """The F ring lies along the whole line.  A range that ends inside it holds it."""
     scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
     assert 'F_RING' in _features(scene)
 

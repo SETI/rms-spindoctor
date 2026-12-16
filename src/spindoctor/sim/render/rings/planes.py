@@ -132,8 +132,8 @@ def plane_groups(
 
     The features of one thickness share a plane.  Features of different thicknesses also
     share one where the view and the Sun are both at least as high above the ring plane
-    as every one of those thicknesses.  The floors then change nothing, so the planes are
-    drawn at the same angles, and one plane takes each gap's optical depth once.  The
+    as every one of those thicknesses.  The floors then leave every angle as it is.  The
+    planes are drawn at the same angles, and one plane takes each gap's optical depth once.  The
     group keeps the largest inclination of its members.  The moonlets are drawn with the
     plane of the largest elevation, the one the system's thickest feature has.  A system
     without features is one plane at the system's own elevation.

@@ -1117,7 +1117,7 @@ def test_edge_on_system_with_no_thickness_draws_nothing() -> None:
 
 
 def test_edge_on_system_that_leaves_thickness_out_is_a_thin_plane() -> None:
-    """A scene with no ``thickness_km`` has thickness 0: it draws nothing edge-on."""
+    """A scene without ``thickness_km`` has thickness 0, and its rings are invisible edge-on."""
     maps = _edge_on_maps(None)
     assert not bool(maps.mask.any())
     assert float(np.sum(1.0 - maps.transmission)) == 0.0

@@ -777,7 +777,7 @@ def test_an_orthographic_ribbon_end_covers_a_pixel_by_the_length_inside_it() -> 
 
 
 def test_a_ray_inside_only_the_eccentric_boundary_has_a_span() -> None:
-    """A ray that passes outside the mean circle still crosses where the boundary bulges.
+    """A ray that passes outside the mean circle crosses where the boundary bulges.
 
     The boundary's radius is ``10 + 4 cos(lam)``.  A ray along x at y = 10.5 misses the
     circle of the mean radius 10 and is inside the boundary where it bulges, near x = 5.

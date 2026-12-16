@@ -846,7 +846,7 @@ def test_a_perspective_ribbon_between_two_probe_rows_still_paints_its_pixels() -
 def test_a_perspective_ribbon_centered_on_a_pixel_row_still_paints_its_pixels() -> None:
     """A ribbon 0.1 px tall centered on a pixel row lies 0.125 px from the nearest rays.
 
-    The pixel's rays straddle the ribbon, and it is still drawn.
+    The pixel's rays straddle the ribbon, and the ribbon is drawn.
     """
     maps = render_ring_mapping(
         (96, 96),
