@@ -81,7 +81,7 @@ from spindoctor.sim.scene.idealized import (
     ring_km_per_pixel,
 )
 from spindoctor.sim.scene.truth import Scene, scene_binning, scene_readout
-from spindoctor.sim.scene.truth_body import DEFAULT_ANTI_ALIASING, LitBody
+from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.seeds import derive_effect_seed
@@ -475,22 +475,20 @@ def _place_ring_system(
     focal_det = 1.0 / frame_rad_per_px(scene, readout)
     mode = declared_value(scene, 'camera_projection')
     # A system without a range is drawn in ring-plane pixels, orthographically.  A system
-    # with a range takes the rule of the bodies, with its farthest edge or moonlet as its
-    # reach.
-    moonlet_reach_px = max((float(m.a_px) for m in ring_system.moonlets or ()), default=0.0)
+    # with a range takes the rule of the bodies.  The rule reads what the navigator's view
+    # of the system carries, the reach of its navigable features and a fixed supersampling,
+    # so the drawing and the prediction pick the same projection.  A moonlet or a feature
+    # that the navigator is not told about does not change it.
     in_perspective = range_km is not None and uses_perspective(
         mode,
-        reach_px=max(
-            ring_system_reach_px(
-                ring_system.features or (),
-                km_per_pixel=ring_km_per_pixel(scene, readout),
-                height_shift=ring_height_shift(float(geometry.opening_deg_obs), focal_det),
-            ),
-            moonlet_reach_px,
+        reach_px=ring_system_reach_px(
+            tuple(f for f in ring_system.features or () if f.navigable is True),
+            km_per_pixel=ring_km_per_pixel(scene, readout),
+            height_shift=ring_height_shift(float(geometry.opening_deg_obs), focal_det),
         ),
         offset_px=grid.to_detector(math.hypot(axis_dv, axis_du)),
         focal_px=focal_det,
-        supersampling=max(supersampling_scale(DEFAULT_ANTI_ALIASING), grid.factor),
+        supersampling=supersampling_scale(1.0),
     )
     if in_perspective:
         projection = RingProjection(

@@ -857,33 +857,42 @@ def test_a_ranged_ring_system_forced_orthographic_is_drawn_as_one_without_a_rang
     assert not np.array_equal(orthographic, perspective)
 
 
-def test_a_ranged_system_of_one_moonlet_is_drawn_in_perspective_under_auto() -> None:
-    """A moonlet far from the center moves the camera projection of a ranged system.
+def test_a_moonlet_and_an_unnavigable_feature_do_not_move_the_auto_projection() -> None:
+    """The automatic choice reads the navigable features alone, as the navigator's view does.
 
-    The system holds a moonlet at radius 60 and no feature.  The camera is near enough that
-    the moonlet lands in different pixels in the two views, so the automatic choice must
-    read the moonlet's radius as the system's reach.
+    A small navigable ringlet leaves the system orthographic.  A moonlet at radius 40 and
+    an unnavigable ringlet at radius 36 would each reach far enough to be drawn in
+    perspective, which the navigator could not see, so they leave the choice alone.
     """
     near = {'sky_pixel_scale_arcsec': 2000.0}
     moonlet = {'a_px': 40.0, 'lam_deg': 90.0, 'amplitude': 1.0}
-    system = _system([], b_obs=30.0, moonlets=[moonlet], range_km=1.0e6)
+    system = _system(
+        [_ringlet(1.0, 1.0, 1.0, navigable=True), _ringlet(36.0, 2.0, 1.0)],
+        b_obs=30.0,
+        moonlets=[moonlet],
+        range_km=1.0e6,
+    )
 
     def drawn(mode: str) -> NDArrayFloatType:
         return render_scene(_scene(ring_system=system, detector=near, camera_projection=mode))[0]
 
-    np.testing.assert_array_equal(drawn('auto'), drawn('perspective'))
-    assert not np.array_equal(drawn('auto'), drawn('orthographic'))
+    np.testing.assert_array_equal(drawn('auto'), drawn('orthographic'))
+    assert not np.array_equal(drawn('auto'), drawn('perspective'))
 
 
-def test_the_auto_cutoff_of_a_ring_system_follows_the_render_grid() -> None:
-    """A finer render grid places an edge more finely and switches the same ring system.
+def test_the_auto_projection_of_a_navigable_ring_follows_the_navigator_not_the_render_grid() -> (
+    None
+):
+    """The automatic choice uses the navigator's fixed supersampling at any render grid.
 
-    The system's edge lies about 32 px out and the camera stands 10000 px away.  The gap
-    between the two views is under the cutoff of a grid 4 times finer than the detector
-    and over the cutoff of one 8 times finer.
+    The navigable ringlet's edge lies about 32 px out and the camera stands 10000 px away.
+    The gap between the two views is under the cutoff at the navigator's supersampling of 4,
+    so the system is orthographic at oversample 4 and at oversample 8.
     """
     near = {'sky_pixel_scale_arcsec': 20.6265}
-    system = _system([_ringlet(30.0, 4.0, 1.0)], b_obs=35.0, node=10.0, range_km=1.0e6)
+    system = _system(
+        [_ringlet(30.0, 4.0, 1.0, navigable=True)], b_obs=35.0, node=10.0, range_km=1.0e6
+    )
 
     def drawn(mode: str, oversample: int) -> NDArrayFloatType:
         scene = _scene(
@@ -892,7 +901,7 @@ def test_the_auto_cutoff_of_a_ring_system_follows_the_render_grid() -> None:
         return render_scene(scene)[0]
 
     np.testing.assert_array_equal(drawn('auto', 4), drawn('orthographic', 4))
-    np.testing.assert_array_equal(drawn('auto', 8), drawn('perspective', 8))
+    np.testing.assert_array_equal(drawn('auto', 8), drawn('orthographic', 8))
 
 
 def test_oversampled_interior_matches_detector_grid_render() -> None:
