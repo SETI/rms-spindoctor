@@ -904,3 +904,18 @@ def test_a_camera_within_the_terrains_tallest_height_is_refused() -> None:
     )
     with pytest.raises(ValueError, match='within the relief height'):
         silhouette_mask(grid, synthesize_relief_field(0.05, _CORR_DEG, 42))
+
+
+def test_a_camera_within_the_terrains_height_is_refused_when_the_disc_fills_the_frame() -> None:
+    """A radius-40 sphere at focal length 41 raises on a 24 px frame wholly inside its disc."""
+    size = 24
+    grid = project_ellipsoid(
+        (size, size),
+        (size / 2.0, size / 2.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(focal=41.0),
+    )
+    with pytest.raises(ValueError, match='within the relief height'):
+        silhouette_mask(grid, synthesize_relief_field(0.05, 15.0, 3))

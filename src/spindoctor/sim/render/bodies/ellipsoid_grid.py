@@ -721,6 +721,8 @@ def silhouette_mask(grid: EllipsoidProjection, field: ReliefField | None) -> NDA
     limb_dist_sq = grid.limb_distance_sq
     mask = limb_dist_sq < 1.0
     if field is not None:
+        # Checked before the band, so that a frame lying wholly inside the disc is refused too.
+        distance = relief_distance(grid, field)
         delta_cap = max(abs(field.h_min), abs(field.h_max)) * 1.001 + 1e-12
         low = max(0.0, 1.0 - delta_cap)
         high = 1.0 + delta_cap
@@ -730,9 +732,7 @@ def silhouette_mask(grid: EllipsoidProjection, field: ReliefField | None) -> NDA
             # Body-attached azimuth: the rotated-frame elliptical parametric
             # angle (identical to the image azimuth for a circular disc).
             phi = np.arctan2(grid.u_rot[band] / grid.semi_b, grid.v_rot[band] / grid.semi_a_outline)
-            delta = field.outline_delta(
-                phi, view=relief_view(grid), distance=relief_distance(grid, field)
-            )
+            delta = field.outline_delta(phi, view=relief_view(grid), distance=distance)
             mask[band] = e_band < 1.0 + delta
     return mask
 
