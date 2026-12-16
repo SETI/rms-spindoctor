@@ -10,6 +10,7 @@ filter the camera does not catalog is refused at validation and at render.
 
 import sys
 import types
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -477,6 +478,27 @@ def test_a_render_follows_the_spice_distance_that_becomes_available(
 
 
 @pytest.mark.usefixtures('sun_camera')
+def test_validation_leaves_the_warning_filters_alone(
+    monkeypatch: pytest.MonkeyPatch, recwarn: pytest.WarningsRecorder
+) -> None:
+    """Validating a timed scene without SPICE neither warns nor edits the warning filters."""
+    monkeypatch.setattr(sun_distance, '_spice_distance_au', lambda body, time_tdb: None)
+    before = list(warnings.filters)
+    validate_sim_params(_sun_scene(time='2008-01-01T00:00:00'))
+    assert warnings.filters == before
+    assert not [w for w in recwarn if w.category is SunDistanceTableWarning]
+
+
+def test_every_configured_moon_of_a_table_planet_resolves() -> None:
+    """Each moon in the satellite config of a planet with a row takes the planet's row."""
+    rows = {'SATURN', 'JUPITER', 'PLUTO'}
+    for planet, moons in DEFAULT_CONFIG.sky.satellites.items():
+        if planet in rows:
+            for moon in moons:
+                assert table_distance_au(moon) == table_distance_au(planet)
+
+
+@pytest.mark.usefixtures('sun_camera')
 def test_a_moon_takes_its_planets_distance() -> None:
     """Titan lacks a row of its own and takes Saturn's."""
     assert table_distance_au('titan') == table_distance_au('SATURN')
@@ -567,9 +589,11 @@ def test_every_body_in_the_albedo_table_has_a_distance_row() -> None:
 
 def test_a_timed_regression_scene_states_its_sun_distance() -> None:
     """A committed scene with a time states sun.distance_au, which kernels cannot change."""
-    scenes = Path(__file__).resolve().parents[1] / 'integration' / 'sim_scenes'
+    scenes = Path(__file__).resolve().parents[2] / 'integration' / 'sim_scenes'
+    paths = sorted(scenes.rglob('*.yaml'))
+    assert paths
     timed = []
-    for path in sorted(scenes.rglob('*.yaml')):
+    for path in paths:
         lines = path.read_text().splitlines()
         if any(line.startswith('time:') for line in lines) and not any(
             line.startswith('  distance_au:') for line in lines
