@@ -976,6 +976,32 @@ def test_an_orthographic_ribbon_covers_a_pixel_at_its_end_by_the_length_inside_i
     assert float(opacity[row, 78] / opacity[row, 77]) == pytest.approx(0.625, rel=1e-6)
 
 
+def test_the_planes_of_a_view_give_up_a_gap_once_whatever_the_sun() -> None:
+    """The transmission does not change with the Sun's elevation where the planes regroup.
+
+    Three bands of different thickness share a gap.  A Sun at 0.5 degrees and one at 1.5
+    degrees put the planes the view sees alike in different groups.  The gap is subtracted from
+    the whole system's optical depth once in both.
+    """
+
+    def transmission(sun_deg: float) -> NDArrayFloatType:
+        bands = [_ringlet(40.0, 20.0, 0.1, thickness_km=km) for km in (1.0, 2.0, 8.0)]
+        gap = dict(_ringlet(40.0, 4.0, 0.1), kind='gap')
+        return render_ring_mapping(
+            (96, 96),
+            _system([*bands, gap], b_obs=2.0, range_km=1.0e6),
+            km_per_pixel=1.0,
+            opening_deg_sun=sun_deg,
+            center_v=48.0,
+            center_u=48.0,
+            node_deg=0.0,
+            grid=RenderGrid((96, 96)),
+            projection=RingProjection(2.0, 0.0),
+        ).transmission
+
+    np.testing.assert_allclose(transmission(0.5), transmission(1.5), rtol=1e-9)
+
+
 def test_a_perspective_ribbon_is_the_same_in_small_batches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

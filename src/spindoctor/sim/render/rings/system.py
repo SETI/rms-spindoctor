@@ -215,7 +215,9 @@ def render_ring_system(
             tuple(i for g in seen_alike for i in g.feature_indices),
             inclination=max(g.inclination for g in seen_alike),
             draws_moonlets=any(g.draws_moonlets for g in seen_alike),
-            share=None,
+            share=_combined_share(
+                [share for g, share in zip(groups, shares, strict=True) if g in seen_alike]
+            ),
         )
         merge.multiply_transmission(combined.transmission)
     for index, height_km in ribbons.items():
@@ -250,6 +252,36 @@ def render_ring_system(
                 )
             )
     return replace(merge.result(), shadow_caster=shadow_caster)
+
+
+def _combined_share(
+    parts: list[Callable[..., NDArrayFloatType] | None],
+) -> Callable[..., NDArrayFloatType] | None:
+    """The share of a gap's depth that planes drawn together give up.
+
+    The planes that are drawn as one footprint give up the sum of their shares.  The other
+    planes of the system give up the rest.  The whole gap is then subtracted once.
+
+    Parameters:
+        parts: The share function of each plane of the footprint, or None for each plane of
+            a system that has one plane or no gap.
+
+    Returns:
+        The share function of the footprint, or None when the planes give up the whole depth.
+    """
+    functions = [part for part in parts if part is not None]
+    if len(functions) < len(parts):
+        return None
+
+    def combined(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """The footprint's share of a gap's depth at each point."""
+        total = np.zeros_like(r)
+        for function in functions:
+            total += function(r=r, lam=lam)
+        clipped: NDArrayFloatType = np.minimum(total, 1.0)
+        return clipped
+
+    return combined
 
 
 def _gap_depth_shares(
