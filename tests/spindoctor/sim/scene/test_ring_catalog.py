@@ -737,3 +737,23 @@ def test_a_circular_wave_hides_titan_out_to_where_its_optical_depth_fades() -> N
     inner, outer = _occlusion_annulus_km(wave)
     assert inner == pytest.approx(100.0)
     assert outer == pytest.approx(100.0 + 10.0 * math.log(1.0 / WAVE_OCCLUSION_TAU_FLOOR))
+
+
+def test_an_edge_wave_widens_the_occlusion_annulus_by_its_amplitude() -> None:
+    """An inward-filling edge with an edge wave of 10 px hides Titan out to 10 px past it."""
+    edge = {
+        'name': 'E',
+        'kind': 'edge',
+        'tau': 1.0,
+        'side': 'in',
+        'orbit': _orbit_px(
+            100.0,
+            edge_wave={
+                'amp_px': 10.0,
+                'wavelength_px': 200.0,
+                'edge_wave_damping_deg': 57.29577951308232,
+                'lam0_deg': 0.0,
+            },
+        ),
+    }
+    assert _occlusion_annulus_km(edge)[1] == pytest.approx(110.0)

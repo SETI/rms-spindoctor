@@ -525,7 +525,7 @@ def _radius_range_px(orbit: RingOrbit) -> tuple[float, float]:
     """The least and greatest radius that an orbit reaches, in ring-plane pixels.
 
     The renderer draws the mode-1 orbit as a conic whose extreme radii are ``a (1 - e)`` and
-    ``a (1 + e)``.  Each radial mode can add its amplitude to either.
+    ``a (1 + e)``.  Each radial mode and the edge wave can add its amplitude to either.
 
     Parameters:
         orbit: The edge's orbit, its radial fields in ring-plane pixels.
@@ -535,6 +535,8 @@ def _radius_range_px(orbit: RingOrbit) -> tuple[float, float]:
     """
     ecc = abs(orbit.ae / orbit.a) if orbit.a else 0.0
     swing = sum(abs(mode.amp) for mode in orbit.modes)
+    if orbit.edge_wave is not None:
+        swing += abs(orbit.edge_wave.amp)
     return max(0.0, orbit.a * (1.0 - ecc) - swing), orbit.a * (1.0 + ecc) + swing
 
 
