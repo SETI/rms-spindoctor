@@ -36,6 +36,7 @@ from spindoctor.sim.shared.lighting import (
     multi_term_phase,
     power_law_phase,
 )
+from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayFloatType
 
 _SAMPLES = 200_000
@@ -453,6 +454,50 @@ def test_a_ribbon_has_a_depth_where_the_system_has_a_range() -> None:
     assert maps.depth_km is not None
     assert bool(maps.mask.any())
     assert bool(np.all(np.isfinite(maps.depth_km[maps.mask])))
+
+
+def _ribbon_depth_offsets(b_obs: float, *, distance: float | None = None) -> NDArrayFloatType:
+    """The depth of a thick ringlet's ribbon in the column through the center, less the range."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 12.0, 1.0)], b_obs=b_obs, thickness_km=12.0, range_km=1.0e6),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+        projection=RingProjection(b_obs, 0.0, distance=distance),
+    )
+    assert maps.depth_km is not None
+    return np.where(maps.mask[:, 48], maps.depth_km[:, 48] - 1.0e6, np.nan)
+
+
+def test_an_edge_on_ribbon_is_in_front_of_the_ring_center_in_every_row() -> None:
+    """Seen exactly edge-on, the near arm is the front-most material of every covered row."""
+    offsets = _ribbon_depth_offsets(0.0)
+    covered = offsets[np.isfinite(offsets)]
+    assert covered.size > 0
+    assert float(np.max(covered)) < 0.0
+    assert float(np.ptp(covered)) < 0.1
+
+
+@pytest.mark.parametrize(('b_obs', 'far_only_row'), [(2.0, 40), (-2.0, 54)], ids=['north', 'south'])
+def test_a_ribbon_has_the_far_arm_only_where_the_near_arm_does_not_reach(
+    b_obs: float, far_only_row: int
+) -> None:
+    """A row that only the far arm's window reaches is behind the ring center, on the far side."""
+    offsets = _ribbon_depth_offsets(b_obs)
+    assert offsets[far_only_row] > 0.0
+    assert float(np.nanmin(offsets)) < 0.0
+
+
+def test_a_perspective_edge_on_ribbon_is_in_front_of_the_ring_center() -> None:
+    """In perspective the front-most material of a row seen edge-on is nearer than the center."""
+    offsets = _ribbon_depth_offsets(0.0, distance=1.0e5)
+    covered = offsets[np.isfinite(offsets)]
+    assert covered.size > 0
+    assert float(np.max(covered)) < 0.0
 
 
 def test_a_ribbon_thinner_than_its_height_along_the_line_of_sight_is_translucent() -> None:

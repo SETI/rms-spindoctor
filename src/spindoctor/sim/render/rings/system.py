@@ -22,7 +22,7 @@ from spindoctor.sim.render.rings.placement import (
     ring_shadow_caster,
 )
 from spindoctor.sim.render.rings.planes import PlaneGroup, plane_groups, ring_thickness_inclinations
-from spindoctor.sim.render.rings.render import RingSystemMaps, plane_depth_km, render_plane
+from spindoctor.sim.render.rings.render import RingSystemMaps, render_plane
 from spindoctor.sim.render.rings.ribbon import (
     feature_ribbon,
     ribbon_heights,
@@ -217,17 +217,8 @@ def render_ring_system(
                     depth_km=(
                         None
                         if ring_system.range_km is None
-                        else plane_depth_km(
-                            shape,
-                            center_v=center_v,
-                            center_u=center_u,
-                            projection=_floored_projection(
-                                projection, inclinations.features[index]
-                            ),
-                            grid=grid,
-                            km_per_pixel=km_per_pixel,
-                            range_km=float(ring_system.range_km),
-                        )
+                        else float(ring_system.range_km)
+                        - grid.to_detector(ribbon.toward_observer) * km_per_pixel
                     ),
                 )
             )

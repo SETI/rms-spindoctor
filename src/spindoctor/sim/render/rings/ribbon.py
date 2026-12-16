@@ -60,6 +60,8 @@ __all__ = [
 # The smallest sine of the opening angle that the ribbon's image rows are scaled by.  The two
 # arms of a plane seen exactly edge-on coincide at the line. This value reproduces that.
 _MIN_SIN_B = 1.0e-9
+# Arms that reach fewer rows than this from the ring's line coincide in the image.
+_COINCIDENT_ROWS = 1.0e-3
 # The longitude iterations that place each arm.  The arm's radius depends on its longitude and
 # the longitude on its radius.  The orbit's radius varies by far less than itself. Two
 # passes settle it.
@@ -93,11 +95,15 @@ class RibbonMaps:
         intensity: The emitted brightness of each pixel.
         transmission: The share of the light behind that passes each pixel.
         mask: The pixels that the ribbon covers.
+        toward_observer: Where the ribbon covers a pixel, how far the ribbon's front-most
+            material at the pixel lies toward the observer from the ring center's depth,
+            in render-grid ring-plane units.  Elsewhere 0.
     """
 
     intensity: NDArrayFloatType
     transmission: NDArrayFloatType
     mask: NDArrayBoolType
+    toward_observer: NDArrayFloatType
 
 
 def ribbon_height_km(feature: RingFeatureEntry, ring_system: RingSystem) -> float:
@@ -408,7 +414,7 @@ def _annulus_path(
     outer_at: Callable[[NDArrayFloatType], NDArrayFloatType],
     inner_range: tuple[float, float],
     outer_range: tuple[float, float],
-) -> NDArrayFloatType:
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """The length of each ray inside the slab ``|z| <= half_height`` and the annulus.
 
     The annulus is between the inner and the outer boundary. The length is the ray's
@@ -425,7 +431,8 @@ def _annulus_path(
         outer_range: The smallest and the largest radius of the outer boundary.
 
     Returns:
-        The path length of each ray.
+        ``(path, front)``: the path length of each ray, and the distance along the ray to
+        the first material it meets.  The front is meaningful where the path is positive.
     """
     slab = _slab_span(origin, direction, half_height)
     outer = _circle_span(origin, direction, radius_at=outer_at, radius_range=outer_range)
@@ -433,7 +440,13 @@ def _annulus_path(
     through = _span_overlap(slab, outer) - _span_overlap(slab, inner)
     length = np.sqrt(sum(component**2 for component in direction))
     path: NDArrayFloatType = np.maximum(through, 0.0) * length
-    return path
+    # The ray enters the slab and the outer boundary at ``entry``.  Where that point lies
+    # in the hole of the annulus, the first material is where the ray leaves the hole.
+    with np.errstate(invalid='ignore'):
+        entry = np.maximum(slab[0], outer[0])
+        in_hole = (inner[0] <= entry) & (entry < inner[1])
+        front = np.where(in_hole, inner[1], entry)
+    return path, np.where(np.isfinite(front), front, 0.0) * length
 
 
 def _perspective_ribbon(
@@ -512,7 +525,7 @@ def _perspective_ribbon(
                 (u_centers + probe_u)[np.newaxis, :],
                 projection=projection,
             )
-            path = _annulus_path(
+            path, _front = _annulus_path(
                 origin,
                 direction,
                 half_height=half_height,
@@ -528,6 +541,9 @@ def _perspective_ribbon(
     intensity = np.zeros(shape, dtype=np.float64)
     transmission = np.ones(shape, dtype=np.float64)
     mask = np.zeros(shape, dtype=np.bool_)
+    toward_observer = np.zeros(shape, dtype=np.float64)
+    assert projection.distance is not None
+    camera_focal = float(projection.distance)
     # The fine pass takes the candidate pixels a batch at a time.  That bounds the rays held
     # at once when the ribbon fills much of the frame.  Each batch reads the
     # multiple-scattering table by interpolation on each ray's own viewing cosine.
@@ -537,7 +553,7 @@ def _perspective_ribbon(
         dv = v_centers[batch_rows][:, np.newaxis] + sub_v[np.newaxis, :]
         du = u_centers[batch_cols][:, np.newaxis] + sub_u[np.newaxis, :]
         origin, direction = ring_sight_rays(dv, du, projection=projection)
-        path = _annulus_path(
+        path, front = _annulus_path(
             origin,
             direction,
             half_height=half_height,
@@ -573,9 +589,18 @@ def _perspective_ribbon(
         intensity[hit] = ray_emission.mean(axis=1)[painted]
         transmission[hit] = ray_transmission.mean(axis=1)[painted]
         mask[hit] = True
+        # A ray's front-most material lies at its distance from the camera.  The depth
+        # toward the observer is the camera's distance from the ring center less that.
+        reach = np.where(inside, camera_focal - front, 0.0)
+        toward_observer[hit] = (reach.sum(axis=1) / inside.sum(axis=1))[painted]
     if not bool(mask.any()):
         return None
-    return RibbonMaps(intensity=intensity, transmission=transmission, mask=mask)
+    return RibbonMaps(
+        intensity=intensity,
+        transmission=transmission,
+        mask=mask,
+        toward_observer=toward_observer,
+    )
 
 
 def _band_emission(
@@ -710,10 +735,15 @@ def feature_ribbon(
     # plane and at negative rows when it is south.  Each arm keeps its own chord.
     north = 0 if projection.opening_deg_obs >= 0.0 else 1
 
+    cos_b = math.cos(math.radians(projection.opening_deg_obs))
+    # The arm at positive rows lies at y of this sign.  A point's depth toward the observer
+    # is ``-y * cos(B)`` (see ring_los_depth).
+    y_sign_of_positive_rows = 1.0 if north == 0 else -1.0
+
     def chord_maps(
         along: NDArrayFloatType, center: NDArrayFloatType
-    ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-        """The window's overlap with the arms and the rows reached, at some positions."""
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+        """The window's overlap with the arms, the rows reached, and the front-most depth."""
         arm_low: list[NDArrayFloatType] = []
         arm_high: list[NDArrayFloatType] = []
         for sign in (1.0, -1.0):
@@ -742,10 +772,24 @@ def feature_ribbon(
         c, d = arm_low[1 - north], arm_high[1 - north]
         # The overlap of the window with each arm, summed over the pixel's rows: one arm
         # spans rows [a, b] and the other spans [-d, -c].
-        area = _overlap_integral(b, center, half_window, half_pixel)
-        area -= _overlap_integral(a, center, half_window, half_pixel)
-        area += _overlap_integral(-c, center, half_window, half_pixel)
-        area -= _overlap_integral(-d, center, half_window, half_pixel)
+        area_positive = _overlap_integral(b, center, half_window, half_pixel)
+        area_positive -= _overlap_integral(a, center, half_window, half_pixel)
+        area_negative = _overlap_integral(-c, center, half_window, half_pixel)
+        area_negative -= _overlap_integral(-d, center, half_window, half_pixel)
+        area = area_positive + area_negative
+        # Each arm's material lies at the middle of its chord.  The pixel's front-most
+        # material is the nearer of the arms that its window reaches.
+        toward_positive = -y_sign_of_positive_rows * 0.5 * (a + b) / sin_b * cos_b
+        toward_negative = y_sign_of_positive_rows * 0.5 * (c + d) / sin_b * cos_b
+        # Arms that reach less than a thousandth of a row from the line coincide in the
+        # image, so the near arm is in every row that has either.
+        coincide = np.maximum(b, d) < _COINCIDENT_ROWS
+        both = ((area_positive > 0.0) & (area_negative > 0.0)) | (coincide & (area > 0.0))
+        toward = np.where(
+            both,
+            np.maximum(toward_positive, toward_negative),
+            np.where(area_positive > 0.0, toward_positive, toward_negative),
+        )
         # The rows of the pixel that the band reaches: each arm's rows widened by the window.
         pos_low, pos_high = a - half_window, b + half_window
         neg_low, neg_high = -d - half_window, -c + half_window
@@ -762,9 +806,9 @@ def feature_ribbon(
             ),
             0.0,
         )
-        return area, np.minimum(covered, 1.0)
+        return area, np.minimum(covered, 1.0), toward
 
-    area, covered = chord_maps(along, center)
+    area, covered, toward = chord_maps(along, center)
     # A pixel that straddles an ansa has no chord at its center when the ribbon's end lies
     # within its half width.  Its chord is the mean over positions across the pixel.
     missed = ~((covered > 0.0) & (area > 0.0))
@@ -773,6 +817,10 @@ def feature_ribbon(
         sums = [chord_maps(along[missed] + offset, center[missed]) for offset in offsets]
         area[missed] = np.mean([m[0] for m in sums], axis=0)
         covered[missed] = np.mean([m[1] for m in sums], axis=0)
+        shares = [np.maximum(m[0], 0.0) for m in sums]
+        weight = np.sum(shares, axis=0)
+        weighted = np.sum([share * m[2] for share, m in zip(shares, sums, strict=True)], axis=0)
+        toward[missed] = np.where(weight > 0.0, weighted / np.where(weight > 0.0, weight, 1.0), 0.0)
     painted = (covered > 0.0) & (area > 0.0)
     if not bool(np.any(painted)):
         return None
@@ -796,4 +844,11 @@ def feature_ribbon(
     intensity[rows_hit, cols_hit] = share * emission
     transmission[rows_hit, cols_hit] = 1.0 - share * (1.0 - band_transmission)
     mask[rows_hit, cols_hit] = True
-    return RibbonMaps(intensity=intensity, transmission=transmission, mask=mask)
+    toward_observer = np.zeros(shape, dtype=np.float64)
+    toward_observer[rows_hit, cols_hit] = toward[painted]
+    return RibbonMaps(
+        intensity=intensity,
+        transmission=transmission,
+        mask=mask,
+        toward_observer=toward_observer,
+    )
