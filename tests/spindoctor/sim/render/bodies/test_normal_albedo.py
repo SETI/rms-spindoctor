@@ -15,8 +15,10 @@ import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
 from spindoctor.config.sections_models import AlbedoPhaseCurve
+from spindoctor.sim.render.bodies import render as render_module
 from spindoctor.sim.render.bodies.mesh import _mesh_disc_mean
 from spindoctor.sim.render.bodies.photometry import (
+    SCALED_DISC_MEAN_ANTI_ALIASING,
     effective_normal_albedo,
     shade_surface,
 )
@@ -516,6 +518,39 @@ def test_a_large_sphere_is_normalized_from_a_smaller_drawing() -> None:
     assert drawn == pytest.approx(
         effective_normal_albedo(lit, phase_angle=np.radians(60.0)), rel=0.01
     )
+
+
+def test_an_interactive_disc_mean_matches_the_full_drawing() -> None:
+    """An interactive caller gets the full drawing's mean of a 180 px RHEA."""
+    lit = lit_body(
+        disc_body(320.0, 320.0, 180.0, name='RHEA', limb_roughness_rms=0.0),
+        illumination_angle=0.0,
+        phase_angle=60.0,
+    )
+    grid = RenderGrid((640, 640))
+    assert ellipsoid_body_disc_mean(lit, grid=grid, interactive=True) == pytest.approx(
+        ellipsoid_body_disc_mean(lit, grid=grid), rel=0.01
+    )
+
+
+def test_a_body_reaching_exactly_the_reduced_size_is_drawn_with_the_reduced_sampling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A 256 px body with the default supersampling exceeds the budget and is drawn coarser."""
+    seen: list[float] = []
+
+    def record(spec: Any, roughness_rms: float, center_offset: Any, grid_factor: int) -> float:
+        seen.append(spec.anti_aliasing)
+        return 0.5
+
+    monkeypatch.setattr(render_module, '_smooth_disc_mean', record)
+    lit = lit_body(
+        disc_body(320.0, 320.0, 256.0, name='RHEA', limb_roughness_rms=0.0),
+        illumination_angle=0.0,
+        phase_angle=60.0,
+    )
+    ellipsoid_body_disc_mean(lit, grid=RenderGrid((640, 640)))
+    assert seen == [SCALED_DISC_MEAN_ANTI_ALIASING]
 
 
 def test_a_disc_too_dark_for_the_quotient_falls_back_to_the_table_albedo() -> None:

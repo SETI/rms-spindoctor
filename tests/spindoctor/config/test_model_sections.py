@@ -285,6 +285,24 @@ def test_a_phase_curve_negative_between_its_ends_is_refused(
         nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
 
 
+@pytest.mark.parametrize(
+    ('curve', 'message'),
+    [
+        ({'phase_max_deg': 5}, 'the smallest phase'),
+        ({'a2': -0.01}, 'must stay above 0'),
+    ],
+    ids=['range', 'coefficient'],
+)
+def test_a_phase_curve_failure_names_the_overriding_file(
+    nav_config_with: NavConfigWith, curve: dict[str, Any], message: str
+) -> None:
+    """A rule broken by one overridden key is reported against the override file."""
+    override = {'sky': {'bodies': {'albedo': {'RHEA': {'phase_curve': curve}}}}}
+    with pytest.raises(SchemaError, match=message) as info:
+        nav_config_with(override)
+    assert TEST_OVERRIDE_LABEL in str(info.value)
+
+
 def test_an_albedo_row_with_an_unknown_quantity_is_refused(
     nav_config_with: NavConfigWith,
 ) -> None:

@@ -197,6 +197,7 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
             grid=grid,
             shift_v=pointing.shift_v,
             shift_u=pointing.shift_u,
+            interactive=True,
         )
 
     try:

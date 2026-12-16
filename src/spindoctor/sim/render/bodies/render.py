@@ -1051,6 +1051,7 @@ def ellipsoid_disc_mean(
     grid_factor: int = 1,
     roughness_rms: float = 0.0,
     center_offset: tuple[float, float] = (0.0, 0.0),
+    interactive: bool = False,
 ) -> float:
     """The mean intensity over a smooth ellipsoid's projected disc, as the renderer shades it.
 
@@ -1066,6 +1067,9 @@ def ellipsoid_disc_mean(
         roughness_rms: The limb roughness RMS, a fraction of the radius.
         center_offset: How far the drawing's center lies past a pixel corner along v and
             u, in render pixels.
+        interactive: Whether the drawing is bounded for an interactive caller. Its
+            supersampling is the reduced one, and a body that reaches past the reduced
+            size is drawn at that size.
 
     Returns:
         The mean of the unit-albedo intensity over the projected disc, 0 when the disc is
@@ -1074,15 +1078,16 @@ def ellipsoid_disc_mean(
     reach = _outline_reach(spec)
     working = reach * (supersampling_scale(spec.anti_aliasing) if grid_factor == 1 else 1)
     scale = 1.0
-    if working > MAX_DISC_MEAN_WORKING_REACH_PX:
+    reduced = interactive or working > MAX_DISC_MEAN_WORKING_REACH_PX
+    if reduced:
         # A resolved body has the same mean at any size. A large one is drawn smaller.
-        scale = SCALED_DISC_MEAN_REACH_PX / reach
+        scale = min(1.0, SCALED_DISC_MEAN_REACH_PX / reach)
     drawing = replace(
         spec,
         semi_a_px=spec.semi_a_px * scale,
         semi_b_px=spec.semi_b_px * scale,
         semi_c_px=spec.semi_c_px * scale,
-        anti_aliasing=spec.anti_aliasing if scale == 1.0 else SCALED_DISC_MEAN_ANTI_ALIASING,
+        anti_aliasing=SCALED_DISC_MEAN_ANTI_ALIASING if reduced else spec.anti_aliasing,
         crater_fill=0.0,
         crater_seed=None,
         crater_turn=0.0,
@@ -1162,6 +1167,7 @@ def ellipsoid_body_disc_mean(
     grid: RenderGrid,
     shift_v: float = 0.0,
     shift_u: float = 0.0,
+    interactive: bool = False,
 ) -> float:
     """The mean intensity over a lit ellipsoid body's projected disc, as the render takes it.
 
@@ -1176,6 +1182,8 @@ def ellipsoid_body_disc_mean(
         shift_v: The v component of the planted offset turned by the roll, in render
             pixels, added to the body's center as the render adds it.
         shift_u: The u component of the same shift.
+        interactive: Whether to bound the drawing for an interactive caller (see
+            :func:`ellipsoid_disc_mean`).
 
     Returns:
         The mean of the unit-albedo intensity over the projected disc, 0 when it is dark.
@@ -1212,6 +1220,7 @@ def ellipsoid_body_disc_mean(
         grid_factor=grid.factor,
         roughness_rms=body.limb_roughness(),
         center_offset=_fraction_of_pixel(canvas.center),
+        interactive=interactive,
     )
 
 
