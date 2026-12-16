@@ -809,9 +809,9 @@ coefficients ``a0``, ``a1``, and ``a2`` with the source's uncertainty of each, t
 wavelength, the smallest and largest phase the fit covers, and the citation. The one form,
 ``quadratic_akimov``, is that of Filacchione et al. (2022, Icarus, section 4, equations 3
 to 8): a pixel's I/F is the Akimov disk function times ``a0 + a1 g + a2 g**2``, with the
-phase ``g`` in degrees. A load refuses a form that is not known, a key left out, and a
-range whose smallest phase is not below its largest, with the file and the path in the
-message. The navigator does not read the block.
+phase ``g`` in degrees. A load refuses a form that is not known, a key left out, a
+range whose smallest phase is not below its largest, and a polynomial that is not above 0
+everywhere in the range, with the file and the path in the message. The navigator does not read the block.
 
 Mimas, Enceladus, Tethys, Dione, and Rhea carry the curve from Tables .2 to .6 of
 Filacchione et al. (2022), the 549 nm row of each, measured by the VIMS visible channel.

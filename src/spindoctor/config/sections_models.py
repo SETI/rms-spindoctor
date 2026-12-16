@@ -133,12 +133,27 @@ class AlbedoPhaseCurve:
     source: Str
 
     def __post_init__(self) -> None:
-        """Refuse a phase range whose smallest phase is not below its largest."""
+        """Refuse a phase range that is empty or a polynomial that is not positive across it."""
         if self.phase_min_deg >= self.phase_max_deg:
             raise RuleError(
                 f'the smallest phase ({self.phase_min_deg} deg) must be below the largest '
                 f'({self.phase_max_deg} deg)',
                 at=('phase_min_deg',),
+            )
+        phases = [self.phase_min_deg, self.phase_max_deg]
+        if self.a2 > 0.0:
+            # The vertex of an upward parabola is the one interior minimum.
+            vertex = -self.a1 / (2.0 * self.a2)
+            if self.phase_min_deg < vertex < self.phase_max_deg:
+                phases.append(vertex)
+        lowest_deg = min(phases, key=lambda g: self.a0 + self.a1 * g + self.a2 * g * g)
+        lowest = self.a0 + self.a1 * lowest_deg + self.a2 * lowest_deg**2
+        if lowest <= 0.0:
+            raise RuleError(
+                f'the phase function a0 + a1 g + a2 g**2 must stay above 0 across '
+                f'{self.phase_min_deg} to {self.phase_max_deg} deg but reaches {lowest:g} '
+                f'at {lowest_deg:g} deg',
+                at=('a0',),
             )
 
 
