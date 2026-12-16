@@ -20,9 +20,10 @@ detector:
 # is 30 days after the catalog epoch.
 # The inner edge of the Huygens gap is the B ring's outer edge, 117,569 km with the m = 2 to 6
 # modes of its catalog orbit.  The outer edge of the gap (117,931 km) carries the same planted
-# modes.  The gap therefore keeps its 361 km width at every longitude.  The Huygens ringlet
-# (117,806 to 117,824 km, with a 27.8 km eccentricity) keeps its catalog modes.  At 250 km/px
-# the gap is 1.4 px wide and the ringlet is 0.07 px wide.  They are navigable features with
+# modes.  The gap therefore keeps a width of 336 to 387 km at every longitude.  The Huygens
+# ringlet (117,806 to 117,824 km, with a 27.8 km eccentricity) carries its catalog modes and the
+# same planted modes. It moves with the gap and stays between the gap's edges at every
+# longitude.  At 250 km/px the gap is 1.4 px wide and the ringlet is 0.07 px wide.  They are navigable features with
 # catalog edges.  They do not resolve.  The faint Cassini Division ringlet, 117,569 to
 # 122,050 km, is a concentric circle 18 px wide.  The lobed edge of the B ring crosses that
 # circle.  The circle gives the eye a reference for the modes.  The mode terms are catalog
@@ -213,6 +214,30 @@ ring_system:
         amp_km: 1.12
         peri_deg: 168.38
         pattern_speed_deg_per_day: 1132.158
+      - m: 2
+        amp_km: 1517.6
+        peri_deg: 117.29
+        pattern_speed_deg_per_day: 382.07925
+      - m: 2
+        amp_km: 1270.8
+        peri_deg: 164.83
+        pattern_speed_deg_per_day: 381.98729
+      - m: 3
+        amp_km: 1000.0
+        peri_deg: 22.06
+        pattern_speed_deg_per_day: 507.70626
+      - m: 4
+        amp_km: 1000.0
+        peri_deg: 7.52
+        pattern_speed_deg_per_day: 570.52601
+      - m: 5
+        amp_km: 1000.0
+        peri_deg: 66.45
+        pattern_speed_deg_per_day: 608.2082
+      - m: 6
+        amp_km: 1000.0
+        peri_deg: 99.17
+        pattern_speed_deg_per_day: 633.3236
       inclination_modes:
       - m: 1
         amp_km: 0.59
@@ -236,6 +261,30 @@ ring_system:
         amp_km: 0.71
         peri_deg: 26.4
         pattern_speed_deg_per_day: 606.07903
+      - m: 2
+        amp_km: 1517.6
+        peri_deg: 117.29
+        pattern_speed_deg_per_day: 382.07925
+      - m: 2
+        amp_km: 1270.8
+        peri_deg: 164.83
+        pattern_speed_deg_per_day: 381.98729
+      - m: 3
+        amp_km: 1000.0
+        peri_deg: 22.06
+        pattern_speed_deg_per_day: 507.70626
+      - m: 4
+        amp_km: 1000.0
+        peri_deg: 7.52
+        pattern_speed_deg_per_day: 570.52601
+      - m: 5
+        amp_km: 1000.0
+        peri_deg: 66.45
+        pattern_speed_deg_per_day: 608.2082
+      - m: 6
+        amp_km: 1000.0
+        peri_deg: 99.17
+        pattern_speed_deg_per_day: 633.3236
       inclination_modes:
       - m: 1
         amp_km: 0.58
