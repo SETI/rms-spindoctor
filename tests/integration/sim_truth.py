@@ -368,6 +368,19 @@ ROLL_MARGIN_DEG = 0.01
 ROLL_TOLERANCE_DEG = ROLL_WORST_ERROR_DEG + ROLL_MARGIN_DEG
 
 
+def angle_difference_deg(fitted_deg: float, planted_deg: float) -> float:
+    """Return the shortest absolute angle between two rotations, in degrees.
+
+    Parameters:
+        fitted_deg: The fitted rotation, in degrees.
+        planted_deg: The planted rotation, in degrees, which may lie outside one turn.
+
+    Returns:
+        The distance in ``[0, 180]`` between the two orientations.
+    """
+    return abs((fitted_deg - planted_deg + 180.0) % 360.0 - 180.0)
+
+
 def rotation_error_deg(result: NavResult, scene: dict[str, Any]) -> float:
     """Return the fused camera-rotation error, in degrees.
 
@@ -376,10 +389,12 @@ def rotation_error_deg(result: NavResult, scene: dict[str, Any]) -> float:
         scene: The validated scene mapping, which holds the planted ``offset_rotation_deg``.
 
     Returns:
-        The distance between the fitted rotation and the planted roll.
+        The shortest angle between the fitted rotation and the planted roll.
     """
     assert result.rotation_rad is not None
-    return abs(math.degrees(result.rotation_rad) - float(scene.get('offset_rotation_deg', 0.0)))
+    return angle_difference_deg(
+        math.degrees(result.rotation_rad), float(scene.get('offset_rotation_deg', 0.0))
+    )
 
 
 def offset_error_px(offset_px: tuple[float, float], scene: dict[str, Any]) -> float:

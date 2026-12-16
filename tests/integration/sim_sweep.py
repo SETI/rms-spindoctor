@@ -37,6 +37,7 @@ from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.validate import validate_sim_params
+from tests.integration.sim_truth import angle_difference_deg
 
 _SCENES_ROOT = Path(__file__).parent / 'sim_scenes'
 
@@ -535,7 +536,9 @@ def run_sweep_steps(
                 offset_error = math.hypot(
                     recovered_offset[0] - planted_v, recovered_offset[1] - planted_u
                 )
-            rotation_error = None if recovered_rot is None else abs(recovered_rot - planted_rot)
+            rotation_error = (
+                None if recovered_rot is None else angle_difference_deg(recovered_rot, planted_rot)
+            )
             rows.append(
                 SweepRow(
                     value=value,

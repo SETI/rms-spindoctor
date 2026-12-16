@@ -22,6 +22,7 @@ Navigation renders each scene and runs the full ensemble, so the module is
 """
 
 import functools
+import math
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -56,6 +57,7 @@ from tests.integration.sim_truth import (
     TRUTH_TOLERANCES,
     KnownErrorBand,
     OutlierDraw,
+    rotation_error_deg,
     validation_scene_paths,
 )
 
@@ -190,6 +192,13 @@ def test_a_scene_without_a_threshold_needs_a_fitted_rotation() -> None:
     result = SimpleNamespace(status='failed', rotation_rad=None)
     with pytest.raises(AssertionError, match='fitted no camera rotation'):
         assert_rotation_in_band(scene, cast(NavResult, result))
+
+
+def test_a_roll_past_one_turn_measures_the_short_way_round() -> None:
+    """A planted roll of 359.9 deg and a fitted roll of -0.071 deg differ by 0.029 deg."""
+    scene: dict[str, Any] = {'offset_rotation_deg': 359.9}
+    result = SimpleNamespace(rotation_rad=math.radians(-0.071))
+    assert rotation_error_deg(cast(NavResult, result), scene) == pytest.approx(0.029)
 
 
 @pytest.mark.parametrize('path', _SIGMA_CHECK_PATHS, ids=_SIGMA_CHECK_IDS)
