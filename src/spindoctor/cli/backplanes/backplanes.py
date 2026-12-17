@@ -154,6 +154,10 @@ def generate_backplanes_image_files(
                     snapshot, sim_truth = obs_class.from_file_with_truth(
                         image_path, extfov_margin_vu=(0, 0)
                     )
+                    if not snapshot.is_simulated:
+                        # A twin is a real frame, whose backplanes come from its own
+                        # geometry and not from the renderer's records.
+                        sim_truth = None
                 else:
                     obs = obs_class.from_file(
                         image_path, extfov_margin_vu=(0, 0), label=image_file.label_file_url

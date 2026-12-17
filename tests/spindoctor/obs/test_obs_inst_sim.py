@@ -1500,3 +1500,25 @@ def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() ->
             valid = ~(np.ma.getmaskarray(radius.mvals) | np.ma.getmaskarray(shifted.mvals))
             worst = max(worst, float(np.abs(edge_km - drawn_km)[valid].max()) / km)
     assert worst < _CATALOG_PARITY_TOLERANCE_PX
+
+
+def test_replacing_the_data_replaces_data_and_extended_data() -> None:
+    """After a replacement, the frame's data is the new array and extdata pads it."""
+    obs = ObsSim.from_file(
+        '/tmp/obs_sim_body.yaml', sim_params=_body_scene(), extfov_margin_vu=(4, 6)
+    )
+    new = np.full(obs.data.shape, 3.0)
+    obs.replace_data(new)
+    margin_v, margin_u = obs.extfov_margin_vu
+    assert np.array_equal(obs.data, new)
+    assert np.array_equal(
+        obs.extdata[margin_v : margin_v + _SIZE, margin_u : margin_u + _SIZE], new
+    )
+    assert obs.extdata[0, 0] == 0.0
+
+
+def test_replacing_the_data_refuses_a_different_shape() -> None:
+    """A replacement of another shape is refused, naming both shapes."""
+    obs = ObsSim.from_file('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
+    with pytest.raises(ValueError, match=r'\(10, 10\) differs from the frame shape \(96, 96\)'):
+        obs.replace_data(np.zeros((10, 10)))

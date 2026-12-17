@@ -5250,7 +5250,7 @@ Top-level fields
 A scene either sets a key or leaves it out to take its default. The
 :doc:`dev_guide_simulator_scene_schema` page lists every key of every block, with its
 type, range, default, side, and meaning: the top level, the ``optics``, ``detector``,
-``noise``, ``spk_error``, ``artifacts``, ``instrument_config``, ``sky_counts``, ``sun``, and
+``noise``, ``spk_error``, ``real_frame``, ``artifacts``, ``instrument_config``, ``sky_counts``, ``sun``, and
 ``expected`` blocks, each artifact mode's map, a ``bodies`` or ``stars`` entry, and the
 ``ring_system`` block with each kind of feature. The page is generated from the scene's
 types when the documentation is built, and lists exactly what the validator accepts.
@@ -6039,6 +6039,31 @@ parallax displacement scales as ``reference_range_km / range_km`` per object, so
 a scene that sets ``spk_error`` must give every body and ring a physical
 ``range_km`` -- the validator enforces this.
 
+.. _sim-real-frame:
+
+Real-frame block
+----------------
+
+The optional ``real_frame`` block (truth-side) makes the scene the simulated twin of a
+real frame. Its two keys, ``dataset`` and ``image``, are the two values ``sd_offset
+<dataset> <image>`` takes, and both are required when the block is present. The dataset
+is any registered dataset but ``sim``, and an unknown name is refused with the known
+names. An image name is the dataset's own, such as ``N1634226853`` for ``coiss_saturn``.
+
+A twin is a real frame with only its pixels replaced. ``ObsSim.from_file_with_truth``
+finds the image through the dataset the way ``sd_offset`` does and reads it with the
+dataset's own observation class, so the navigator runs on the real frame's geometry and
+pointing with the production models. The scene supplies only the pixels. The loader first
+checks that the scene's camera, frame size, and binning are those of the frame, and a
+scene that differs is refused with each difference named. It then renders the scene as an
+ordinary simulated frame is rendered, with the planted offset, and replaces the frame's
+pixels with the result. The returned observation is of the dataset's class and not an
+``ObsSim``, and it has no ``nav_params``. A scene without the block is navigated as an
+ordinary simulated frame.
+
+The drawing is not yet warped through the real camera: its pixels are those of the
+simulator's own flat camera, so a real camera's distortion is not in them.
+
 .. _sim-detector-block:
 
 Detector block
@@ -6508,7 +6533,7 @@ the ``ScenePanel`` protocol. After each panel edit it asks the artifacts panel t
 out the modes that
 the scene cannot use, since the camera, the detector model, and the quantization decide
 them. Every block is a panel: the scalar keys at the top level, ``spk_error``,
-``sky_counts``, ``expected``, ``detector``, ``noise``, ``optics``, ``oversample``,
+``real_frame``, ``sky_counts``, ``expected``, ``detector``, ``noise``, ``optics``, ``oversample``,
 ``artifacts``, each body, each ring feature, the ring system, and each star. Loading a
 scene keeps it as it is, and each panel loads its own keys from it, since the editor
 writes only the keys set by the operator. A new scene sets only the keys that a scene
@@ -6625,7 +6650,9 @@ object's panel through another.
      - The General tab's panels, every key generated from the field table: a
        ``TopLevelPanel`` of the scalar keys at the top level of the scene (``GENERAL_KEYS``,
        with the cameras of the instrument catalog and the planets as choices), the
-       ``spk_error`` panel, the ``sky_counts`` panel, and the test-only ``expected``
+       ``spk_error`` panel, the ``real_frame`` panel (its dataset is a choice from the registered
+       datasets other than ``sim``, and clearing both rows removes the block), the
+       ``sky_counts`` panel, and the test-only ``expected``
        panel. An unset noise seed shows the random seed, which the detector noise then
        follows. The ``spk_error`` displacement keys are grayed out while the reference
        range is left out, since the displacement scales with it, and the panel also shows

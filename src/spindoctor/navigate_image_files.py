@@ -334,6 +334,9 @@ def navigate_image_files(
                         MAIN_LOGGER.info('Wrote log to %s', image_log_path)
                     return False, metadata
                 snapshot_inst = cast(ObsSnapshotInst, snapshot)
+                # A simulated twin of a real frame loads as that frame's own observation
+                # class, so the metadata names the instrument that took the frame.
+                instrument = obs_class_to_inst_name(type(snapshot_inst))
                 try:
                     orchestrator = NavOrchestrator(
                         build_models_for_obs(snapshot_inst),
