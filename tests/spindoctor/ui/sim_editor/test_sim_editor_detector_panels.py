@@ -838,7 +838,8 @@ def test_a_stated_sun_distance_grays_out_the_body_row(model: Any) -> None:
 
 def test_a_set_filter_keeps_the_sun_scale_explanation_of_the_exposure(model: Any) -> None:
     """On a camera whose surface scale follows the Sun distance, the exposure row's reason
-    says so, and does not offer to clear the filter, which would leave the row disabled."""
+    names the Sun distance and does not offer to clear the filter: clearing it would leave the
+    row disabled."""
     model.apply_scene({**_COISS_NAC, 'detector': {'filter': 'CL1+CL2'}})
     model._detector_panel.show_effective(model.sim_params)
     row = model._detector_panel.controls.rows['exposure_ref_sec']

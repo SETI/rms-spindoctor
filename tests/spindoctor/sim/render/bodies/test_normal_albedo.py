@@ -617,7 +617,7 @@ def test_a_disc_drawn_with_no_light_falls_back_to_the_table_albedo() -> None:
 
 
 def test_the_disc_mean_is_that_of_a_distant_observer() -> None:
-    """A camera four radii from the body leaves the mean that sets its albedo unchanged."""
+    """A camera four radii from the body gives the disc mean of a distant observer."""
     spec = EllipsoidBodySpec(
         40.0, 40.0, 40.0, phase_angle=np.radians(60.0), photometric_law='lambert'
     )
