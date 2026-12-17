@@ -18,9 +18,10 @@ The Sun is far enough away that its rays are parallel, in the ring frame as in t
 camera frame, so the planet's shadow and the rays that cross the rings depend on the
 view only through where each pixel's line of sight meets the ring plane and the planet.
 A perspective view draws the rings along lines of sight from the camera, so the ring-plane
-point of a pixel is found along that line.  The body renderer draws the planet
-orthographically about its center, so its surface point under a pixel is found along the
-line parallel to ``w``, which puts the shadow on the surface that is drawn.
+point of a pixel is found along that line.  The body renderer draws the planet in the view
+the scene's camera projection gives it, in perspective or orthographically about its center,
+so its surface point under a pixel is found along the line that view draws.  The shadow
+then falls on the surface that is drawn.
 
 **The planet's shadow on the rings.**  The planet, an oblate spheroid whose pole is the
 ring pole, blocks sunlight in an elliptic cylinder that runs away from the Sun.  Write a
@@ -67,9 +68,11 @@ from spindoctor.sim.render.rings.profiles import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_ring import RingMoonlet
+from spindoctor.sim.shared.body_view import BodyView, view_axes
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
+    ring_camera_axes,
     ring_los_depth,
     ring_plane_from_sky,
     ring_sight_rays,
@@ -92,6 +95,7 @@ __all__ = [
     'footprint_sun_transmission',
     'planet_shadow_function',
     'planet_shadow_lit_fraction',
+    'planet_view_projection',
     'ring_frame',
     'ring_lit_share',
     'ring_plane_crossing',
@@ -346,11 +350,61 @@ class RingPlanet:
             has the geometric albedo ``2 A / 3``.  The scene planets follow the
             lunar-Lambert law, whose normal albedo is the geometric albedo.  The
             coefficient of a scene planet is therefore 1.5 times its normal albedo.
+        view: The pinhole camera that sees the planet, in render-grid pixels, or None when
+            the planet is drawn orthographically.
+        rotation_z_deg: The in-plane rotation the planet is drawn with, in degrees, roll
+            included.  It is read only when ``view`` is given.
+        sub_observer_lat_deg: The planet's sub-observer latitude, in degrees.  It is read
+            only when ``view`` is given.
     """
 
     name: str
     shape: Spheroid
     albedo: float
+    view: BodyView | None = None
+    rotation_z_deg: float = 0.0
+    sub_observer_lat_deg: float = 0.0
+
+
+def planet_view_projection(planet: RingPlanet, *, rings: RingProjection) -> RingProjection:
+    """Return the view in which the body renderer draws the planet, as a ring view.
+
+    The body renderer lifts the planet's pole direction in the image onto the plane
+    perpendicular to the line of sight to the planet's center.  A ring view lifts the
+    direction of the line of nodes instead.  The two agree on the optical axis and differ
+    off it.  This view takes the opening angle from the planet's sub-observer latitude.
+    Its node angle is the one whose lifted line of nodes is perpendicular to the lifted
+    pole, so its pole is the pole the body renderer draws.
+
+    Parameters:
+        planet: The planet.
+        rings: The view the rings are drawn in.  An orthographic planet has the view of
+            the rings, since there the two lifts are the same.
+
+    Returns:
+        The view of the planet.
+    """
+    view = planet.view
+    if view is None:
+        return RingProjection(rings.opening_deg_obs, rings.node_deg)
+    rotation = math.radians(planet.rotation_z_deg)
+    pole, _, toward = view_axes(view, math.cos(rotation), math.sin(rotation))
+    sight = (-toward[0], -toward[1], -toward[2])
+    nodes = (
+        sight[1] * pole[2] - sight[2] * pole[1],
+        sight[2] * pole[0] - sight[0] * pole[2],
+        sight[0] * pole[1] - sight[1] * pole[0],
+    )
+    # The image direction whose lift is the line of nodes lies in the (u, v) plane.
+    along_u = nodes[0] - nodes[2] * sight[0] / sight[2]
+    along_v = nodes[1] - nodes[2] * sight[1] / sight[2]
+    return RingProjection(
+        planet.sub_observer_lat_deg,
+        math.degrees(math.atan2(-along_v, along_u)),
+        distance=view.focal,
+        axis_dv=view.axis_dv,
+        axis_du=view.axis_du,
+    )
 
 
 def planet_shadow_function(
@@ -479,16 +533,17 @@ def spheroid_sky_points(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
     """Return the planet's surface point under each pixel, as the body renderer draws it.
 
-    The body renderer draws an ellipsoid orthographically about its center, whatever the
-    view the rings are drawn in, so each pixel's line of sight is parallel to the viewing
-    axis of the ring frame at the planet's center, even in a perspective view.  The point
-    is the line's nearer meeting with the spheroid.
+    The body renderer draws the planet in its own view.  That view can differ from the view
+    the rings are drawn in.  Each pixel's line of sight follows that view: parallel to the
+    viewing axis of the ring frame at the planet's center for an orthographic view, or
+    from the camera for a perspective one.  The point is the line's nearer meeting with
+    the spheroid.
 
     Parameters:
         dv: Pixel offsets from the planet's center along ``v``.
         du: The same pixels' offsets along ``u``.
-        projection: The view, with the planet's center at the ring center.  Only its
-            opening and node angles are read.
+        projection: The view in which the planet is drawn, with the planet's center at
+            the ring center.
         planet: The planet, in the unit of the offsets.
 
     Returns:
@@ -496,9 +551,8 @@ def spheroid_sky_points(
         line meets the planet.  Where it does not, the components are those of the
         line's closest approach to the planet's surface.
     """
-    drawn = RingProjection(projection.opening_deg_obs, projection.node_deg)
     scale = (planet.equatorial_radius, planet.equatorial_radius, planet.polar_radius)
-    origin, direction = ring_sight_rays(dv, du, projection=drawn)
+    origin, direction = ring_sight_rays(dv, du, projection=projection)
     start = [origin[i] / scale[i] for i in range(3)]
     along = [direction[i] / scale[i] for i in range(3)]
     leading = sum(component * component for component in along)
@@ -762,7 +816,9 @@ class RingShadowCaster:
     Parameters:
         planet_name: The upper-cased name of the planet the rings circle.
         frame: The ring frame, as the rings are drawn (with any camera roll).
-        projection: The view the rings are drawn in; the planet is drawn orthographically.
+        projection: The view the rings are drawn in.
+        planet_projection: The view in which the planet is drawn: the camera that sees the
+            planet in perspective, or the orthographic view.
         sun: The Sun's direction in the ring frame.
         planet: The planet, in render-grid units.
         field: The ring system's optical depth.
@@ -771,9 +827,45 @@ class RingShadowCaster:
     planet_name: str
     frame: RingFrame
     projection: RingProjection
+    planet_projection: RingProjection
     sun: RingSun
     planet: Spheroid
     field: RingTauField
+
+    def to_ring_frame(
+        self, x: NDArrayFloatType, y: NDArrayFloatType, z: NDArrayFloatType
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+        """Turn points from the planet's frame into the frame the rings and the Sun are in.
+
+        The planet is drawn in its own view, whose node angle can differ from the rings'
+        off the optical axis (see :func:`planet_view_projection`).  Both frames lie in the
+        same camera space at the planet's center, so a point keeps its camera-space position
+        and takes the coordinates along the rings' axes.  The axes are those the two views'
+        sight rays use.  They depend on the planet's offset from the optical axis.  The two
+        frames are the same when the planet is drawn in the rings' view.
+
+        Parameters:
+            x: The points' components along the planet frame's node axis.
+            y: The components along its plane axis.
+            z: The components along its pole.
+
+        Returns:
+            The components along the rings' node axis, plane axis, and pole.
+        """
+        planet_axes = ring_camera_axes(self.planet_projection)
+        ring_axes = ring_camera_axes(self.projection)
+        if planet_axes == ring_axes:
+            return x, y, z
+        along = [
+            sum(a * b for a, b in zip(ring, planet, strict=True))
+            for ring in ring_axes
+            for planet in planet_axes
+        ]
+        return (
+            along[0] * x + along[1] * y + along[2] * z,
+            along[3] * x + along[4] * y + along[5] * z,
+            along[6] * x + along[7] * y + along[8] * z,
+        )
 
     def transmission(
         self, dv: NDArrayFloatType, du: NDArrayFloatType, *, width: float = 1.0
@@ -796,8 +888,10 @@ class RingShadowCaster:
         result = np.ones(dv.shape, dtype=np.float64)
         if self.sun.mu0 == 0.0 or not self.field.placed:
             return result
-        x, y, z, hit = spheroid_sky_points(dv, du, projection=self.projection, planet=self.planet)
-        r, lam, crosses = ring_plane_crossing(x, y, z, sun=self.sun)
+        x, y, z, hit = spheroid_sky_points(
+            dv, du, projection=self.planet_projection, planet=self.planet
+        )
+        r, lam, crosses = ring_plane_crossing(*self.to_ring_frame(x, y, z), sun=self.sun)
         shaded = hit & crosses
         if not bool(np.any(shaded)):
             return result
@@ -838,9 +932,9 @@ class RingShadowCaster:
 
         def side_radius(side_dv: NDArrayFloatType, side_du: NDArrayFloatType) -> NDArrayFloatType:
             x, y, z, _ = spheroid_sky_points(
-                side_dv, side_du, projection=self.projection, planet=self.planet
+                side_dv, side_du, projection=self.planet_projection, planet=self.planet
             )
-            r, _, crosses = ring_plane_crossing(x, y, z, sun=self.sun)
+            r, _, crosses = ring_plane_crossing(*self.to_ring_frame(x, y, z), sun=self.sun)
             side: NDArrayFloatType = np.where(crosses, r, r_center)
             return side
 

@@ -49,15 +49,15 @@ exposure_sec: 0.1
 # camera's 350 px search window.  The roll is the camera's measured twist,
 # -0.0526 deg, planted with roll fitting off as the camera ships.
 #
-# The fused answer lands 0.17 to 0.23 px off over 24 draws, toward the Sun, at
-# medium tier on all of them.  The disc correlation lands 0.21 to 0.24 px off and
-# BodyLimbNav 0.15 to 0.26 px off, pulled toward the Sun by the Lambert template's
-# bias on the lunar-Lambert body (#1110).  All three are largest on random seed
-# 1212, whose band of lost slices covers rows 576-599 on the bottom limb.  No
-# expected block asserts the tier.  BodyBlobNav flags its answer on the draws whose
-# band crosses the disc, except on random seed 1212, where it lands 5.6 px off
-# without flagging it (#975); on the draws whose band misses the disc it lands 2.7
-# to 3.1 px off without flagging it.
+# The fused answer lands 0.40 to 0.47 px off on 23 of the 24 draws, toward the Sun, at
+# medium tier.  On random seed 1212 it lands 0.20 px off at low tier.  The disc
+# correlation lands 0.19 to 0.20 px off and BodyLimbNav 0.61 to 0.73 px off, pulled
+# toward the Sun by the Lambert template's bias on the lunar-Lambert body (#1110).  On
+# random seed 1212, whose band of lost slices covers rows 576-599 on the bottom limb,
+# BodyLimbNav flags its answer and the fused answer rests on the disc correlation.  No
+# expected block asserts the tier.  BodyBlobNav flags its answer on 13 draws.  It lands
+# 2.9 to 3.4 px off without flagging it on 10 draws and 1.9 px off on random seed 1212
+# (#975).
 #
 # On a Lambert surface, rendered with the same PSF, the fused answer lands 0.033 to
 # 0.065 px off over the committed draw and the 15 other random seeds, and at most
@@ -95,5 +95,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.337
-  known_offset_error_tol_px: 0.188
+  known_offset_error_px: 0.3353
+  known_offset_error_tol_px: 0.1848

@@ -22,9 +22,11 @@ from tests.spindoctor.sim.scenes import (
 
 from spindoctor.sim.render.radiance.compose import (
     LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO,
+    _place_bodies,
     _ring_planet,
     compose_scene_radiance,
 )
+from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
@@ -193,7 +195,14 @@ def _ring_planet_of_albedo(normal_albedo: float) -> float:
         planet='RHEA',
         range_km=1.0e6,
     )
-    planet = _ring_planet(parse_scene(scene, source='probe'), RenderGrid((_SIZE, _SIZE)))
+    frame = stage_frame(validate_sim_params(scene))
+    pointing = scene_pointing(frame.scene, frame.grid)
+    planet = _ring_planet(
+        parse_scene(scene, source='probe'),
+        RenderGrid((_SIZE, _SIZE)),
+        _place_bodies(frame, pointing),
+        roll_deg=pointing.roll_deg,
+    )
     assert planet is not None
     return planet.albedo
 

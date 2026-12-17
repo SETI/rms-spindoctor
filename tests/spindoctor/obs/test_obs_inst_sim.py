@@ -771,6 +771,21 @@ def test_a_scene_without_a_ring_planet_has_no_ring_key() -> None:
     assert obs.oops_ring_key('SATURN') is None
 
 
+def test_a_ring_system_that_auto_draws_orthographically_has_no_ring_key() -> None:
+    """Without a navigable feature the automatic rule draws the rings orthographically."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml', features=[])
+    obs = ObsSim.from_file('sim://ring_auto_ortho', sim_params=scene)
+    assert obs.oops_ring_key('SATURN') is None
+
+
+def test_a_forced_perspective_keeps_the_ring_key_without_a_navigable_feature() -> None:
+    """A scene that asks for perspective registers its ring plane whatever the reach."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml', features=[])
+    scene['camera_projection'] = 'perspective'
+    obs = ObsSim.from_file('sim://ring_forced_persp', sim_params=scene)
+    assert obs.oops_ring_key('SATURN') is not None
+
+
 def test_a_scene_without_a_ring_system_has_no_ring_key() -> None:
     """A scene of bodies alone has no ring key."""
     obs = ObsSim.from_file('sim://bodies', sim_params=_body_scene())
@@ -899,8 +914,44 @@ def test_an_off_axis_perspective_planet_and_ring_share_a_center_and_a_pole() -> 
     assert np.allclose(planet_pole, ring_pole, atol=1.0e-9)
 
 
-def test_a_body_that_is_not_the_ring_planet_sits_at_its_range_along_its_unnormalized_ray() -> None:
-    """A second body's oops position is its range as depth along the pixel's unnormalized ray."""
+def test_an_off_axis_ring_planets_limb_in_oops_matches_the_renderers_perspective_limb() -> None:
+    """An oblate ring planet 80 px off the axis in both directions has one limb in oops and drawn.
+
+    The planet's radii are (40, 80, 80) at focal length 200, with the ring opening at 20
+    degrees.  The oops body takes the turn that the renderer's view gives every body.  The two
+    silhouettes differ only by the pixels on the limb.
+    """
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    size = int(scene['size_v'])
+    scene['camera_projection'] = 'perspective'
+    scene['detector'] = {
+        **scene['detector'],
+        'sky_pixel_scale_arcsec': math.degrees(1 / 400.0) * 3600.0,
+    }
+    center = size / 2.0 + 80.0
+    scene['bodies'] = [
+        {
+            **scene['bodies'][0],
+            'center_v': center,
+            'center_u': center,
+            'semi_a_px': 40.0,
+            'semi_b_px': 80.0,
+            'semi_c_px': 80.0,
+        }
+    ]
+    scene['ring_system']['geometry'].update(center_v=center, center_u=center)
+    obs, truth = ObsSim.from_file_with_truth('sim://off_axis_ring_planet', sim_params=scene)
+    bp = Backplane(
+        obs, meshgrid=Meshgrid.for_fov(obs.fov, origin=(0.5, 0.5), limit=(size - 0.5,) * 2)
+    )
+    # oops lists the frame's pixels with u along the first axis.
+    hit = bp.where_intercepted(obs.oops_key('SATURN')).vals.reshape(size, size).T
+    drawn = truth.body_mask_map['SATURN']
+    assert int(np.count_nonzero(hit ^ drawn)) < 0.03 * int(np.count_nonzero(drawn))
+
+
+def test_a_body_that_is_not_the_ring_planet_sits_at_its_range_along_its_line_of_sight() -> None:
+    """A second body's oops position is its range along the line of sight through its pixel."""
     scene = _ring_scene('dense_rings/huygens_gap_catalog.yaml', planet='SATURN')
     planet = {
         'name': 'SATURN',
@@ -916,7 +967,7 @@ def test_a_body_that_is_not_the_ring_planet_sits_at_its_range_along_its_unnormal
     moon = dict(planet, name='MIMAS', center_v=-20000.0, center_u=30000.0, semi_a_px=8.0)
     moon.update(semi_b_px=8.0, semi_c_px=8.0, range_km=200.0)
     scene['bodies'] = [planet, moon]
-    obs = ObsSim.from_file('sim://unnormalized_ray', sim_params=scene)
+    obs = ObsSim.from_file('sim://line_of_sight', sim_params=scene)
     body_id = obs._oops_names['MIMAS'].body
     # The path is registered in the camera frame, so its position is not turned.
     position = np.asarray(OopsPath.as_path(body_id).event_at_time(0.0).pos.vals)
@@ -924,7 +975,7 @@ def test_a_body_that_is_not_the_ring_planet_sits_at_its_range_along_its_unnormal
     size_v, size_u = obs.data.shape
     assert position[0] / position[2] == pytest.approx((30000.0 - size_u / 2.0) * scale)
     assert position[1] / position[2] == pytest.approx((-20000.0 - size_v / 2.0) * scale)
-    assert position[2] == pytest.approx(200.0)
+    assert float(np.linalg.norm(position)) == pytest.approx(200.0)
 
 
 _REAL_SATURN_ANNULI = {'SATURN': [(74490.0, 91980.0), (91980.0, 117580.0)]}
@@ -934,6 +985,7 @@ _REAL_SATURN_ANNULI = {'SATURN': [(74490.0, 91980.0), (91980.0, 117580.0)]}
 def _centered_face_on_scene() -> dict[str, Any]:
     """A centered, face-on SATURN system at 1000 km/px with one ringlet at 150 px."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['camera_projection'] = 'perspective'
     binning = int(scene['detector']['binning'])
     ring_range_km = 1000.0 / resolve_frame_rad_per_px(scene['instrument'], binning)
     scene['ring_system']['range_km'] = ring_range_km
@@ -1029,6 +1081,7 @@ def test_an_off_center_face_on_ring_stays_within_the_edge_tolerance() -> None:
     face on, and the two agree through that tilt.
     """
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['camera_projection'] = 'perspective'
     scene['ring_system']['geometry'].update(
         center_v=-5000.0, center_u=256.0, opening_deg_obs=90.0, node_deg=0.0
     )
@@ -1064,7 +1117,7 @@ def test_the_ring_planet_and_its_ring_share_a_center_on_saturn_ring_shadow_wac()
 
 
 def test_a_body_other_than_the_ring_planet_sits_at_its_own_range() -> None:
-    """A second body sits at the depth its scene states as its range."""
+    """A second body sits at the distance that its scene states as its range."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     scene['bodies'].append(
         {
@@ -1079,7 +1132,7 @@ def test_a_body_other_than_the_ring_planet_sits_at_its_own_range() -> None:
     )
     obs = ObsSim.from_file('sim://other_scale', sim_params=scene)
     center = np.asarray(OopsPath.as_path(obs._oops_names['MIMAS'].body).event_at_time(0.0).pos.vals)
-    assert center[2] == pytest.approx(5.6e6)
+    assert float(np.linalg.norm(center)) == pytest.approx(5.6e6)
 
 
 def _fov_rad_per_px(obs: ObsSim) -> float:
@@ -1146,6 +1199,88 @@ def test_the_navigator_view_carries_the_plate_scale_and_the_ranges() -> None:
     assert obs.nav_params.bodies[0].range_km == 2.0e6
     truth_km = body_km_per_pixel(typed, 0, scene_readout(typed))
     assert obs.nav_params.body_km_per_pixel(0) == pytest.approx(truth_km, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    ('offset_v', 'offset_u'),
+    [(20.0, 0.0), (0.0, 15.0), (-12.0, 0.0), (0.0, -18.0), (20.0, -15.0)],
+    ids=['down', 'right', 'up', 'left', 'down-left'],
+)
+def test_the_navigator_body_view_follows_the_scene_projection(
+    offset_v: float, offset_u: float
+) -> None:
+    """A body of the scene is seen through the focal length of the plate scale, off the axis."""
+    scene = _body_scene()
+    scene['detector'] = {'sky_pixel_scale_arcsec': 500.0}
+    scene['bodies'][0]['center_v'] = _SIZE / 2.0 + offset_v
+    scene['bodies'][0]['center_u'] = _SIZE / 2.0 + offset_u
+    scene['camera_projection'] = 'perspective'
+    obs = ObsSim.from_file('sim://body_view', sim_params=scene)
+    assert obs.nav_params.bodies is not None
+    view = obs.body_view(obs.nav_params.bodies[0])
+    assert view is not None
+    assert view.focal == pytest.approx(1.0 / obs.nav_params.rad_per_px())
+    assert view.axis_dv == offset_v
+    assert view.axis_du == offset_u
+
+
+def test_the_navigator_body_view_is_orthographic_when_the_scene_asks() -> None:
+    """A scene that asks for the orthographic drawing leaves its bodies without a view."""
+    scene = _body_scene()
+    scene['camera_projection'] = 'orthographic'
+    obs = ObsSim.from_file('sim://body_view_ortho', sim_params=scene)
+    assert obs.nav_params.bodies is not None
+    assert obs.body_view(obs.nav_params.bodies[0]) is None
+
+
+def test_an_off_axis_ellipsoids_limb_in_oops_matches_the_renderers_perspective_limb() -> None:
+    """A radius-40 sphere 80 px off the axis at focal length 200 spans one set of columns.
+
+    The renderer draws it one focal length from the camera along its line of sight.  The
+    oops body sits at that distance as well.  The two silhouettes span the same rows and
+    columns.  They differ only by the pixels on the limb.
+    """
+    size = 272
+    scene = {
+        'size_v': size,
+        'size_u': size,
+        'instrument': 'coiss_nac',
+        'random_seed': 7,
+        'detector': {'sky_pixel_scale_arcsec': math.degrees(1.0 / 200.0) * 3600.0},
+        'camera_projection': 'perspective',
+        'bodies': [
+            {
+                'name': 'BALL',
+                'center_v': size / 2.0,
+                'center_u': size / 2.0 + 80.0,
+                'semi_a_px': 40.0,
+                'semi_b_px': 40.0,
+                'semi_c_px': 40.0,
+            }
+        ],
+    }
+    obs, truth = ObsSim.from_file_with_truth('sim://off_axis_limb', sim_params=scene)
+    bp = Backplane(
+        obs, meshgrid=Meshgrid.for_fov(obs.fov, origin=(0.5, 0.5), limit=(size - 0.5,) * 2)
+    )
+    # oops lists the frame's pixels with u along the first axis.
+    hit = bp.where_intercepted(obs.oops_key('BALL')).vals.reshape(size, size).T
+    drawn = truth.body_mask_map['BALL']
+    assert np.flatnonzero(hit.any(axis=0))[[0, -1]].tolist() == (
+        np.flatnonzero(drawn.any(axis=0))[[0, -1]].tolist()
+    )
+    assert np.flatnonzero(hit.any(axis=1))[[0, -1]].tolist() == (
+        np.flatnonzero(drawn.any(axis=1))[[0, -1]].tolist()
+    )
+    assert int(np.count_nonzero(hit ^ drawn)) < 0.03 * int(np.count_nonzero(drawn))
+
+
+def test_a_scene_forcing_orthographic_projection_has_no_ring_key() -> None:
+    """An oops ring plane would put the drawn edges elsewhere, so a forced view skips it."""
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene['camera_projection'] = 'orthographic'
+    obs = ObsSim.from_file('sim://ring_orthographic', sim_params=scene)
+    assert obs.oops_ring_key('SATURN') is None
 
 
 _CATALOG_PARITY_TOLERANCE_PX = 0.05

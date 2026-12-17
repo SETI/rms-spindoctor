@@ -33,6 +33,7 @@ from spindoctor.sim.render.rings.shadows import (
     RingShadowCaster,
     RingSun,
     RingTauField,
+    planet_view_projection,
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
@@ -42,7 +43,7 @@ from spindoctor.sim.scene.truth_ring import (
     RingFeatureStructure,
     RingSystem,
 )
-from spindoctor.sim.shared.ring import RingOrbit, longitude_sigma, ring_orbit
+from spindoctor.sim.shared.ring import RingOrbit, longitude_sigma, orbit_radial_bounds, ring_orbit
 from spindoctor.sim.shared.ring_layout import (
     RingFeatureLayout,
     band_outer_orbit,
@@ -263,36 +264,6 @@ def plane_depth_shares(
     return [share_of(index) for index in range(len(planes))]
 
 
-def orbit_radial_bounds(orbit: RingOrbit) -> tuple[float, float]:
-    """Global bounds of :func:`compute_orbit_radii` over all longitudes.
-
-    The mode-1 conic ranges over ``[a - ae, a + ae]`` exactly (pericenter to apocenter),
-    and every m >= 2 mode and the edge wave perturb the radius by at most their amplitude
-    in each direction, as does a kink.  The bounds hold at every epoch.  An edge's height
-    ``z`` is at most the sum of the inclination amplitudes.  It shifts the radius by
-    ``z * height_to_radius * sin(lam)`` and by ``z * height_per_radius`` times the radius
-    before that shift, which is at most ``a`` plus the reach of the other terms.
-
-    Parameters:
-        orbit: The parsed orbit model (any consistent radial units).
-
-    Returns:
-        ``(lo, hi)`` bounds on the orbit's edge radius, same units.
-    """
-    reach = orbit.ae + sum(abs(mode.amp) for mode in orbit.modes)
-    reach += sum(abs(kink.amp) for kink in orbit.kinks)
-    if orbit.edge_wave is not None:
-        reach += abs(orbit.edge_wave.amp)
-    heights = sum(abs(mode.amp) for mode in orbit.inclination_modes)
-    height_reach = 0.0
-    if orbit.height_to_radius != 0.0:
-        height_reach += heights * abs(orbit.height_to_radius)
-    if orbit.height_per_radius != 0.0:
-        height_reach += heights * abs(orbit.height_per_radius) * (orbit.a + reach)
-    reach += height_reach
-    return orbit.a - reach, orbit.a + reach
-
-
 def feature_radial_bounds(
     layout: RingFeatureLayout,
     orbit: RingOrbit,
@@ -352,7 +323,8 @@ def ring_shadow_caster(
         planet: The planet the rings circle, in render-grid units, or None.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         frame: The ring frame, as the rings are drawn.
-        projection: The view the planet's lines of sight follow.
+        projection: The view the rings are drawn in.  The planet's own view is the one
+            its renderer draws, from ``planet``.  An orthographic planet takes this view.
         sun: The Sun's direction in the ring frame.
         grid: The render grid.
         epoch: Ring epoch in TDB seconds.
@@ -380,6 +352,7 @@ def ring_shadow_caster(
         planet_name=planet.name,
         frame=frame,
         projection=projection,
+        planet_projection=planet_view_projection(planet, rings=projection),
         sun=sun,
         planet=planet.shape,
         field=RingTauField(

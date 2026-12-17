@@ -16,9 +16,11 @@ import math
 import numpy as np
 import pytest
 
+from spindoctor.sim.shared.body_view import BodyView, sight_turn
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
     ellipsoid_coverage,
+    ellipsoid_emission_cosines,
     ellipsoid_image_normals,
     project_ellipsoid,
     surface_unit_coords,
@@ -301,3 +303,93 @@ def test_coverage_is_the_share_of_subpixels_inside_the_limb() -> None:
         (32, 32), (16.0, 16.5), 10.0, semi_b_px=10.0, semi_c_px=10.0, anti_aliasing=1.0
     )
     assert float(ellipsoid_coverage(projection)[16, 26]) == 0.5
+
+
+def test_an_emission_cosine_follows_the_pixels_line_of_sight_off_the_body() -> None:
+    """A pixel's camera direction leans from the sight line to the center as its ray does.
+
+    The direction toward the camera is the reverse of the pixel's own ray.  Its component
+    along the line of sight to the body's center is the cosine of the angle between the two
+    rays.  That holds beyond the smooth limb as well, where raised terrain can be seen.
+    """
+    focal, axis_dv, axis_du = 80.0, 30.0, -20.0
+    projection = project_ellipsoid(
+        (96, 96),
+        (48.0, 48.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(focal, axis_dv, axis_du),
+    )
+    shape = projection.u_coords.shape
+    unit_z = np.ones(shape)
+    zeros = np.zeros(shape)
+    cosines = ellipsoid_emission_cosines(projection, (zeros, zeros, unit_z))
+    assert cosines is not None
+    ray_v = projection.v_coords + axis_dv
+    ray_u = projection.u_coords + axis_du
+    ray_length = np.sqrt(ray_v**2 + ray_u**2 + focal**2)
+    sight_length = math.sqrt(axis_dv**2 + axis_du**2 + focal**2)
+    expected = (ray_v * axis_dv + ray_u * axis_du + focal**2) / ray_length / sight_length
+    outside = projection.ellipse_dist_sq > 1.0
+    assert bool(outside.any())
+    np.testing.assert_allclose(cosines, expected, rtol=0.0, atol=1e-12)
+
+
+def test_the_emission_cosine_of_a_unit_normal_is_its_dot_with_the_direction_to_the_camera() -> None:
+    """A grid taller than a strip gives the cosine of a normal along the pixel's own ray.
+
+    The normal points back along the line of sight of its pixel.  Its emission cosine
+    is 1 on every row, including the rows past the first strip.
+    """
+    view = BodyView(80.0, 30.0, -20.0)
+    projection = project_ellipsoid(
+        (300, 40), (150.0, 20.0), 40.0, semi_b_px=40.0, semi_c_px=40.0, view=view
+    )
+    turn = sight_turn(view.axis_du, view.axis_dv, view.focal)
+    du_f = (projection.u_coords + view.axis_du) / view.focal
+    dv_f = (projection.v_coords + view.axis_dv) / view.focal
+    sight_v = turn[0, 1] * du_f + turn[1, 1] * dv_f + turn[2, 1]
+    sight_u = turn[0, 0] * du_f + turn[1, 0] * dv_f + turn[2, 0]
+    sight_z = turn[0, 2] * du_f + turn[1, 2] * dv_f + turn[2, 2]
+    length = np.sqrt(sight_v**2 + sight_u**2 + sight_z**2)
+    cosines = ellipsoid_emission_cosines(
+        projection, (-sight_v / length, -sight_u / length, sight_z / length)
+    )
+    assert cosines is not None
+    np.testing.assert_allclose(cosines, 1.0, rtol=0.0, atol=1e-12)
+
+
+def test_the_orthographic_view_has_no_emission_cosines_of_its_own() -> None:
+    """The orthographic projection returns None.  The caller takes the normal's z."""
+    projection = project_ellipsoid((8, 8), (4.0, 4.0), 3.0, semi_b_px=3.0, semi_c_px=3.0)
+    zeros = np.zeros((8, 8))
+    assert ellipsoid_emission_cosines(projection, (zeros, zeros, zeros)) is None
+
+
+@pytest.mark.parametrize(
+    ('focal', 'refused'),
+    [pytest.param(10.0, True, id='inside'), pytest.param(13.0, False, id='outside')],
+)
+def test_a_camera_inside_the_ellipsoid_is_refused(focal: float, refused: bool) -> None:
+    """A radius-12 sphere is refused from 10 px away and drawn from 13 px away.
+
+    From inside, a pixel's ray leaves the sphere through the far side.  The surface the
+    sight functions find on the near side lies behind the ray.
+
+    Parameters:
+        focal: The camera's distance from the sphere's center, in pixels.
+        refused: Whether the projection raises.
+    """
+
+    def project() -> None:
+        """Project the sphere seen from the camera."""
+        project_ellipsoid(
+            (8, 8), (4.0, 4.0), 12.0, semi_b_px=12.0, semi_c_px=12.0, view=BodyView(focal)
+        )
+
+    if refused:
+        with pytest.raises(ValueError, match='camera stands inside the ellipsoid'):
+            project()
+    else:
+        project()

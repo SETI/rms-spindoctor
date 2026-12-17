@@ -28,6 +28,7 @@ from spindoctor.sim.render.bodies.photometry import incidence_cosines
 from spindoctor.sim.render.bodies.relief import ReliefField, cast_shadows, synthesize_relief_field
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.shared.body_view import BodyView, view_project
 from spindoctor.sim.shared.ellipsoid import EllipsoidProjection, project_ellipsoid
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -421,6 +422,42 @@ def test_relief_normals_shade_a_lambert_disc() -> None:
     np.testing.assert_array_equal(np.sign(rendered_change), np.sign(expected_change[moved]))
 
 
+@pytest.mark.parametrize('axis', [(0.0, 0.0), (30.0, -20.0)], ids=['on_axis', 'off_axis'])
+def test_perspective_terrain_lies_on_the_line_of_sight_that_shows_it(
+    axis: tuple[float, float],
+) -> None:
+    """A pixel's terrain point projects back onto that pixel through the pinhole camera.
+
+    A sphere 40 px in radius is seen from 80 px, with 5% relief.  The terrain each pixel
+    shows is where the camera's own line through the pixel meets the surface, so
+    projecting that point lands within a tenth of a pixel of the pixel.  Lines of sight
+    parallel to the camera's axis put the point 1 px or more from the pixel for over a
+    third of the pixels tested.
+    """
+    field = synthesize_relief_field(0.05, _CORR_DEG, 3)
+    grid = project_ellipsoid(
+        (120, 120),
+        (60.0, 60.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(80.0, *axis),
+    )
+    assert grid.limb_dist_sq is not None
+    near = grid.limb_dist_sq < 0.5
+    shading = ellipsoid_relief.relief_shading(
+        grid, field, near, illumination_angle=0.7, phase_angle=0.6
+    )
+    surface = shading.seen * (1.0 + field.sample_points(shading.seen))[:, np.newaxis]
+    body = surface * np.array([grid.semi_a, grid.semi_b, grid.semi_c])
+    first, second, toward = grid.geometry.to_view(body[:, 0], body[:, 1], body[:, 2])
+    assert grid.view is not None
+    dv, du = view_project(grid.view, first, second, toward, cos_rz=grid.cos_rz, sin_rz=grid.sin_rz)
+    miss = np.hypot(dv - grid.v_coords[near], du - grid.u_coords[near])
+    assert int(near.sum()) > 1000
+    assert float(miss.max()) < 0.1
+
+
 def test_disc_terrain_is_read_where_the_line_of_sight_meets_it() -> None:
     """Each pixel reads the terrain where its line of sight first meets the surface.
 
@@ -776,3 +813,109 @@ def test_two_identical_bodies_get_independent_terrains() -> None:
     first = img[0:60, 0:60] > 0.0
     second = img[58:118, 58:118] > 0.0
     assert not np.array_equal(first, second)
+
+
+def test_relief_lowers_the_perspective_limb_as_well_as_it_raises_it() -> None:
+    """A sphere of half the focal length loses pixels where its relief drops the limb.
+
+    The smooth perspective limb is where the line of sight's closest approach is 1.  The
+    relief reads that distance.  A surface distance that stops at 0.75 there leaves no
+    pixel in the band below the limb.  The relief could then only add pixels.
+    """
+    size = 200
+    grid = project_ellipsoid(
+        (size, size),
+        (size / 2.0, size / 2.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(focal=80.0),
+    )
+    field = synthesize_relief_field(0.05, _CORR_DEG, 42)
+    smooth = silhouette_mask(grid, None)
+    rough = silhouette_mask(grid, field)
+    assert int(np.count_nonzero(smooth & ~rough)) > 20
+    assert int(np.count_nonzero(rough & ~smooth)) > 20
+
+
+def test_the_perspective_relief_limb_is_the_farthest_projection_through_the_pinhole() -> None:
+    """A sphere of half the focal length has the limb of the terrain's own projection.
+
+    Seen from twice the sphere's radius, the camera sees terrain at a latitude other than
+    the great circle's.  The limb at each azimuth is the farthest any terrain point
+    projects through the pinhole.  A brute-force sampling of the surface gives it.
+    """
+    radius, focal = 40.0, 80.0
+    field = synthesize_relief_field(0.05, _CORR_DEG, 42)
+    lat = np.radians(np.linspace(-90.0, 90.0, 1441))[:, np.newaxis]
+    lon = np.radians(np.linspace(0.0, 360.0, 2881))[np.newaxis, :]
+    points = np.stack(
+        [np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat) * np.ones_like(lon)],
+        axis=-1,
+    )
+    surface = (1.0 + field.sample_points(points))[..., np.newaxis] * points * radius
+    projected = focal * np.hypot(surface[..., 0], surface[..., 1]) / (focal - surface[..., 2])
+    azimuths = np.radians(np.arange(0.0, 360.0, 45.0))
+    expected = [
+        float(
+            projected[
+                np.abs(np.angle(np.exp(1j * (np.arctan2(surface[..., 1], surface[..., 0]) - a))))
+                < 0.01
+            ].max()
+        )
+        for a in azimuths
+    ]
+    delta = field.outline_delta(azimuths, distance=focal / radius)
+    got = focal * np.tan(np.arcsin((1.0 + delta) * radius / focal))
+    np.testing.assert_allclose(got, expected, atol=0.4)
+
+
+def test_the_perspective_relief_silhouette_reaches_the_terrains_farthest_projection() -> None:
+    """The relief silhouette of a nearby sphere reaches the farthest radius its terrain projects to.
+
+    The farthest projection of the field's terrain through the pinhole is 57.4 px.  The
+    orthographic outline of the same terrain would put it 3 px nearer.
+    """
+    size = 200
+    grid = project_ellipsoid(
+        (size, size),
+        (size / 2.0, size / 2.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(focal=80.0),
+    )
+    rough = silhouette_mask(grid, synthesize_relief_field(0.05, _CORR_DEG, 42))
+    rows, cols = np.nonzero(rough)
+    reach = np.hypot(rows + 0.5 - size / 2.0, cols + 0.5 - size / 2.0).max()
+    assert reach > 56.5
+
+
+def test_a_camera_within_the_terrains_tallest_height_is_refused() -> None:
+    """A sphere seen from within its relief's tallest height raises instead of an outline."""
+    size = 200
+    grid = project_ellipsoid(
+        (size, size),
+        (size / 2.0, size / 2.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(focal=44.0),
+    )
+    with pytest.raises(ValueError, match='within the relief height'):
+        silhouette_mask(grid, synthesize_relief_field(0.05, _CORR_DEG, 42))
+
+
+def test_a_camera_within_the_terrains_height_is_refused_when_the_disc_fills_the_frame() -> None:
+    """A radius-40 sphere at focal length 41 raises on a 24 px frame wholly inside its disc."""
+    size = 24
+    grid = project_ellipsoid(
+        (size, size),
+        (size / 2.0, size / 2.0),
+        40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        view=BodyView(focal=41.0),
+    )
+    with pytest.raises(ValueError, match='within the relief height'):
+        silhouette_mask(grid, synthesize_relief_field(0.05, 15.0, 3))

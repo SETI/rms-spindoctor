@@ -70,7 +70,7 @@ import numpy as np
 from scipy import ndimage
 
 from spindoctor.sim.shared.spherical_harmonics import draw_sh_coefficients, legendre_order_sums
-from spindoctor.support.stable_math import stable_matmul3
+from spindoctor.support.stable_math import stable_hypot, stable_matmul3
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -188,7 +188,11 @@ class ReliefField:
         return phi_nodes, values
 
     def outline_delta(
-        self, phi: NDArrayFloatType, *, view: tuple[float, float] = (0.0, 1.0)
+        self,
+        phi: NDArrayFloatType,
+        *,
+        view: tuple[float, float] = (0.0, 1.0),
+        distance: float | None = None,
     ) -> NDArrayFloatType:
         """The relief surface's outline displacement at azimuths ``phi`` (radians).
 
@@ -209,6 +213,11 @@ class ReliefField:
                 ``[0, 2*pi)``).
             view: The unit direction toward the observer in the field's frame,
                 as its ``x`` and ``z`` components (its ``y`` component is 0).
+            distance: The observer's distance from the field's center in units of the
+                unit sphere's radius, or None for an observer at infinity.  A nearby
+                observer sees the limb on a small circle shifted toward itself.  The
+                outline is then the farthest any surface point projects through the
+                observer's pinhole, scaled so that the smooth sphere's limb is 1.
 
         Returns:
             Fractional outline displacement values, same shape as ``phi``.
@@ -219,6 +228,14 @@ class ReliefField:
         if self.outline is None:
             raise ValueError('this field carries no outline envelope')
         wrapped = np.mod(np.asarray(phi, dtype=np.float64), 2.0 * np.pi)
+        if distance is not None:
+            if self.seed is None:
+                lons, envelope = _turned_outline_envelope(self, view, distance)
+            else:
+                lons, envelope = _cached_turned_outline(
+                    self.corr_deg, self.seed, self.rms, view, distance
+                )
+            return np.interp(wrapped, lons, envelope)
         if view[0] == 0.0:
             phi_nodes = np.linspace(0.0, 2.0 * np.pi, self.outline.size)
             return np.interp(wrapped, phi_nodes, self.outline)
@@ -547,28 +564,89 @@ def directions_about_view(
     )
 
 
+def _pinhole_extent(
+    radius: NDArrayFloatType, lat: NDArrayFloatType, distance: float
+) -> NDArrayFloatType:
+    """How far surface points project from the sight line's center through a pinhole.
+
+    A point at ``radius`` and latitude ``lat`` (measured from the plane perpendicular to
+    the line of sight, toward the observer) seen from ``distance`` projects to the
+    distance from the line of sight, ``distance`` times the sine of the angle it makes
+    with the line.  The smooth unit sphere's limb is 1 there.
+
+    Parameters:
+        radius: The points' distances from the center.
+        lat: Their latitudes, radians.
+        distance: The observer's distance from the center.
+
+    Returns:
+        The projected extent, the broadcast shape of the inputs.
+    """
+    across = radius * np.cos(lat)
+    return np.asarray(
+        distance * across / stable_hypot(across, distance - radius * np.sin(lat)), dtype=np.float64
+    )
+
+
+def _pinhole_lat_window(h_min: float, h_max: float, distance: float) -> tuple[float, float]:
+    """The latitudes where relief can set the outline seen from a nearby observer.
+
+    The outline at an azimuth is the farthest any latitude projects.  A latitude can set
+    it only when the highest terrain there projects at least as far as the lowest
+    terrain does at its own best latitude.  The projected extent of a surface rises and
+    then falls with latitude.  Those latitudes therefore make one interval.
+
+    Parameters:
+        h_min: The field's lowest relief.
+        h_max: The field's highest relief.
+        distance: The observer's distance from the center, above ``1 + h_max``.
+
+    Returns:
+        The lowest and highest latitude of the interval, radians.
+    """
+    if distance <= 1.0 + h_max:
+        raise ValueError(
+            f'the observer at {distance} is not outside the relief surface that reaches '
+            f'{1.0 + h_max}'
+        )
+    lats = np.linspace(-0.5 * np.pi, 0.5 * np.pi, 20001)
+    low = _pinhole_extent(np.full_like(lats, 1.0 + h_min), lats, distance)
+    high = _pinhole_extent(np.full_like(lats, 1.0 + h_max), lats, distance)
+    inside = np.nonzero(high >= low.max())[0]
+    return float(lats[inside[0]]), float(lats[inside[-1]])
+
+
 def _turned_outline_envelope(
-    field: ReliefField, view: tuple[float, float]
+    field: ReliefField, view: tuple[float, float], distance: float | None = None
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """The outline envelope for a line of sight turned away from the field's pole.
 
     The same envelope :func:`_outline_envelope` stores, at the same sample spacing,
     evaluated around the great circle perpendicular to ``view`` instead of the
-    field's equator.
+    field's equator.  For an observer at a finite distance, the outline is the farthest
+    projection through the observer's pinhole (:func:`_pinhole_extent`).
 
     Parameters:
         field: The relief realization.
         view: The unit direction toward the observer, its ``x`` and ``z``
             components in the field's frame.
+        distance: The observer's distance from the center in unit-sphere radii, or None
+            for an observer at infinity.
 
     Returns:
         The longitudes ``0 .. 2*pi`` inclusive around the turned limb, and the
         envelope less 1 at each.
     """
     n = field.grid.shape[0]
-    lat_cap = math.acos(min(1.0, (1.0 + field.h_min) / (1.0 + field.h_max)))
-    half_count = math.ceil(lat_cap / (2.0 * np.pi / n) * _OUTLINE_SAMPLES_PER_ROW)
-    lats = np.linspace(-lat_cap, lat_cap, 2 * half_count + 1)
+    if distance is None:
+        lat_cap = math.acos(min(1.0, (1.0 + field.h_min) / (1.0 + field.h_max)))
+        lat_low, lat_high = -lat_cap, lat_cap
+    else:
+        lat_low, lat_high = _pinhole_lat_window(field.h_min, field.h_max, distance)
+    half_count = math.ceil(
+        0.5 * (lat_high - lat_low) / (2.0 * np.pi / n) * _OUTLINE_SAMPLES_PER_ROW
+    )
+    lats = np.linspace(lat_low, lat_high, 2 * half_count + 1)
     lons = np.linspace(0.0, 2.0 * np.pi, _OUTLINE_NODES_PER_COLUMN * n + 1)
     cos_lat = np.cos(lats)[:, np.newaxis]
     envelope = np.empty(lons.size, dtype=np.float64)
@@ -576,14 +654,18 @@ def _turned_outline_envelope(
     for start in range(0, lons.size, chunk):
         lon = lons[start : start + chunk][np.newaxis, :]
         points = directions_about_view(lats[:, np.newaxis], lon, view)
-        radius = (1.0 + field.sample_points(points)) * cos_lat
+        height = 1.0 + field.sample_points(points)
+        if distance is None:
+            radius = height * cos_lat
+        else:
+            radius = _pinhole_extent(height, lats[:, np.newaxis], distance)
         envelope[start : start + chunk] = radius.max(axis=0)
     return lons, envelope - 1.0
 
 
 @lru_cache(maxsize=8)
 def _cached_turned_outline(
-    corr_deg: float, seed: int, rms: float, view: tuple[float, float]
+    corr_deg: float, seed: int, rms: float, view: tuple[float, float], distance: float | None = None
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """The turned outline envelope of a synthesized field, kept per field and view.
 
@@ -592,6 +674,7 @@ def _cached_turned_outline(
         seed: The realization seed.
         rms: The commanded RMS the unit realization is scaled by.
         view: The unit direction toward the observer, its ``x`` and ``z`` components.
+        distance: The observer's distance from the center in unit-sphere radii, or None.
 
     Returns:
         What :func:`_turned_outline_envelope` returns, as read-only arrays.
@@ -600,7 +683,7 @@ def _cached_turned_outline(
     field = ReliefField(
         grid=grid, rms=rms, corr_deg=corr_deg, h_min=float(grid.min()), h_max=float(grid.max())
     )
-    lons, envelope = _turned_outline_envelope(field, view)
+    lons, envelope = _turned_outline_envelope(field, view, distance)
     lons.flags.writeable = False
     envelope.flags.writeable = False
     return lons, envelope
@@ -803,7 +886,8 @@ def turned_from_sun(
     Parameters:
         points: ``(N, 3)`` parameter-space positions on the relief surface.
         sun: The unit sun direction in the same space, ``(3,)``.
-        view: The unit direction toward the observer in the same space, ``(3,)``.
+        view: The direction toward the observer in the same space, ``(3,)`` or one for
+            each point, ``(N, 3)``.
         field: The relief realization.
 
     Returns:
@@ -816,7 +900,8 @@ def turned_from_sun(
     length = 2.0 * np.pi / field.grid.shape[0] * _FACET_DIFFERENCE_CELLS
     here = field.depth_below(start)
     sun_hat = np.asarray(sun, dtype=np.float64) / float(np.linalg.norm(sun))
-    view_hat = np.asarray(view, dtype=np.float64) / float(np.linalg.norm(view))
+    view_hat = np.asarray(view, dtype=np.float64)
+    view_hat = view_hat / np.linalg.norm(view_hat, axis=-1, keepdims=True)
     toward_sun = (field.depth_below(start + length * sun_hat) - here) / length
     toward_view = (field.depth_below(start + length * view_hat) - here) / length
     return np.asarray((toward_sun > _FACET_TOLERANCE) & (toward_view < -_FACET_TOLERANCE))

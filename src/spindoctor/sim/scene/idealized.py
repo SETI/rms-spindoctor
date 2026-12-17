@@ -52,6 +52,7 @@ have, so mypy checks the information boundary.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -86,12 +87,15 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingSystem,
     PhaseAngle,
 )
+from spindoctor.sim.shared.body_view import BodyView, CameraProjection, uses_perspective
+from spindoctor.sim.shared.ellipsoid import supersampling_scale
 from spindoctor.sim.shared.lighting import body_light
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
     DEFAULT_MESH_N_LON,
     MeshBodySpec,
+    mesh_projected_reach_px,
 )
 from spindoctor.sim.shared.stars import DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
 
@@ -493,6 +497,53 @@ class IdealizedBody:
             float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
         )
 
+    def perspective_view(
+        self,
+        camera_projection: CameraProjection | None,
+        frame_shape_vu: tuple[int, int],
+        rad_per_px: float,
+    ) -> BodyView | None:
+        """The pinhole camera that sees the body, or None for the orthographic view.
+
+        The camera stands one focal length (the reciprocal of ``rad_per_px``) from the body's
+        center.  The body's offset from the frame center is its offset from the optical
+        axis.  The scene's camera projection decides outright for ``perspective`` and
+        ``orthographic``.  For ``auto`` the body's reach is its longest semi-axis, or for a
+        mesh its farthest projected vertex.  The rule is the one that the renderer applies
+        (:func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The navigator's view
+        omits the atmosphere.  A hazy body's reach here leaves out its haze.
+
+        Parameters:
+            camera_projection: The scene's ``camera_projection``, or None for ``auto``.
+            frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
+            rad_per_px: The angle one frame pixel spans, in radians, or 0 when unknown.
+
+        Returns:
+            The view, in frame pixels, or None for the orthographic view and for an unknown
+            pixel scale.
+        """
+        if rad_per_px <= 0.0:
+            return None
+        focal = 1.0 / rad_per_px
+        center_v, center_u = self.center_vu(frame_shape_vu)
+        axis_dv = center_v - frame_shape_vu[0] / 2.0
+        axis_du = center_u - frame_shape_vu[1] / 2.0
+        semi_axes_px = self.semi_axes_px()
+        mode: CameraProjection = 'auto' if camera_projection is None else camera_projection
+        reach = max(semi_axes_px)
+        # Only the automatic choice reads the reach.  An explicit mode skips the mesh.
+        if mode == 'auto' and self.effective_shape_model() == 'polyhedral_mesh':
+            reach = mesh_projected_reach_px(semi_axes_px, self.mesh_spec(), include_depth=True)
+        if not uses_perspective(
+            mode,
+            reach_px=reach,
+            offset_px=math.hypot(axis_dv, axis_du),
+            focal_px=focal,
+            supersampling=supersampling_scale(1.0),
+        ):
+            return None
+        return BodyView(focal, axis_dv, axis_du)
+
     def light_angles(
         self, sun: SceneSun | None, frame_shape_vu: tuple[int, int], rad_per_px: float
     ) -> tuple[float, float]:
@@ -617,6 +668,7 @@ class IdealizedScene:
             the exposure, in pixels.
         ring_system: The optical-depth ring system in the frame.
         sun: The direction of the Sun.
+        camera_projection: Whether bodies and the ring system are drawn in perspective.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -733,6 +785,17 @@ class IdealizedScene:
         'idealized',
         'The direction of the Sun. It lights the ring system and every body.',
         when_absent='the Sun behind the observer, at phase angle 0',
+    )
+    camera_projection: CameraProjection | None = optional(
+        'idealized',
+        'The projection setting of the pinhole camera: ``perspective`` draws every body and the '
+        'ring system through the line of sight of each pixel, ``orthographic`` draws each '
+        'about its own center as a camera infinitely far away does. ``auto`` draws an '
+        'object in perspective when the perspective drawing moves it from the orthographic '
+        'one by more than a subpixel of its drawing. The camera stands one focal length '
+        "(the reciprocal of the frame's plate scale) from each object's center. A ring "
+        'system without a range is drawn orthographically in ring-plane pixels.',
+        default='auto',
     )
 
     def __post_init__(self) -> None:
