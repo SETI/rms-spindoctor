@@ -8654,8 +8654,8 @@ below a threshold has its frames counted in the record and no value.
 
 .. code-block:: bash
 
-   /seti/newnav/capped-run.sh python -m util.sim_realism.sim_realism_filter_survey select
-   /seti/newnav/capped-run.sh python -m util.sim_realism.sim_realism_filter_survey measure
+   python -m util.sim_realism.sim_realism_filter_survey select
+   python -m util.sim_realism.sim_realism_filter_survey measure
 
 The ``measure`` step runs 3 worker processes and rewrites
 ``util/sim_realism/realism_results/filter_photometry.json``, which records the commit it
