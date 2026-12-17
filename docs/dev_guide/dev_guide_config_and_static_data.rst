@@ -777,7 +777,8 @@ white.
 The rows and their sources are as follows. Every value is a geometric albedo.
 
 - **Saturn**, 0.499 in V (0.549 um): Mallama, Krobusek, and Pavlov (2017, Icarus),
-  Table 7, with the wavelength from their Table 1.
+  Table 7, with the wavelength from their Table 1. The row also carries a Minnaert curve
+  measured on Cassini frames (see below), which a simulated Saturn disc takes.
 - **Mimas** 0.96, **Enceladus** 1.38, **Tethys** 1.23, **Dione** 1.00, and **Rhea** 0.95:
   Verbiscer, French, Showalter, and Helfenstein (2007, Science 315, 815), measured with
   the Hubble Space Telescope at true opposition. That paper is the primary source and was
@@ -808,10 +809,110 @@ Iapetus are drawn white unless a scene states ``normal_albedo``. A scene that gi
 name to a moon, such as a body called ``FAR`` or ``RUGGED``, is white as well, unless its
 comment identifies the moon and the scene states that moon's derived value.
 
-A row without a phase curve is a published number at one wavelength and one geometry. A
+A row that carries no curve is a published number at one wavelength and one geometry. A
 scene that renders such a body at another phase angle follows the law. The opposition surge
 of a scene is normalized to 1 at zero phase. The geometric albedo is therefore reproduced
 only at zero phase.
+
+**Minnaert curves.** A row may carry a ``minnaert_curve`` block, a
+:class:`~spindoctor.config.sections_models.AlbedoMinnaertCurve`, in place of a phase
+curve. A row carries one or the other. Its keys are the Minnaert exponent ``minnaert_k``, a
+list of phase bins, the smallest and largest phase the frames measured, the band, the
+wavelength, and the citation. Each bin holds its phase range, the coefficient ``K`` (the
+disc's I/F at normal incidence and emission, the law's coefficient), and the number of
+frames behind it. A load refuses a block with no bin, a bin whose lower edge is not below
+its upper edge, bins that overlap, and a measured range that does not lie in the first and
+last bins. A body that is a row with a curve and leaves its law out draws the Minnaert law
+at the curve's exponent, with ``K`` linear in phase between the bin centers. Outside the
+centers of the first and last bins, ``K`` holds the end bin's value inside the measured
+range. A phase outside the measured range is refused (see :ref:`the simulator guide <sim-minnaert-curves>`), since
+the curve is not extended beyond the frames. A body that states its own law other than the
+curve's, or its own ``normal_albedo``, is drawn as stated.
+
+Saturn's curve is the disc photometry measured in issue 1672 on Cassini ISS frames of the
+planet through CL1 and GRN (568 nm), 67 frames from both cameras at phases of 3.6 to 160.4
+degrees. The first 45 frames, 5 for each bin to 135 degrees, are wide-angle frames of the
+whole disc. The other 22 are narrow-angle and wide-angle frames of a lit crescent, chosen
+from the geometry summary tables for a phase of at least 118 degrees and pixels lit under 85
+degrees of incidence. Each frame's calibrated I/F is fitted with the Minnaert law at
+``k = 0.85``, which gives one ``K`` per frame, and a bin's ``K`` is the median of its frames.
+The fit leaves out pixels with the rings in front, the ring shadow, moons and moon shadows,
+saturated pixels, and a margin at the limb, and keeps pixels with incidence under 85 degrees
+and emission under 88 degrees. The frame set per bin is:
+
+.. list-table::
+   :widths: 30 20 20 30
+   :header-rows: 1
+
+   * - Phase bin (degrees)
+     - ``K``
+     - Frames
+     - Cameras
+   * - 0 to 15
+     - 0.605
+     - 5
+     - wide angle
+   * - 15 to 30
+     - 0.549
+     - 5
+     - wide angle
+   * - 30 to 45
+     - 0.500
+     - 5
+     - wide angle
+   * - 45 to 60
+     - 0.486
+     - 5
+     - wide angle
+   * - 60 to 75
+     - 0.470
+     - 5
+     - wide angle
+   * - 75 to 90
+     - 0.475
+     - 5
+     - wide angle
+   * - 90 to 105
+     - 0.498
+     - 5
+     - wide angle
+   * - 105 to 120
+     - 0.546
+     - 5
+     - wide angle
+   * - 120 to 135
+     - 0.630
+     - 5
+     - wide angle
+   * - 135 to 142.5
+     - 0.880
+     - 3
+     - narrow angle
+   * - 142.5 to 147.5
+     - 1.144
+     - 5
+     - both
+   * - 147.5 to 152.5
+     - 1.372
+     - 4
+     - narrow angle
+   * - 152.5 to 157.5
+     - 2.413
+     - 5
+     - both
+   * - 157.5 to 162.5
+     - 2.438
+     - 5
+     - narrow angle
+
+The coefficient rises steeply above 135 degrees, where the frames show a crescent. Each frame
+of the bins above 135 degrees shows part of the disc, and its fit extrapolates the law to
+normal incidence from the lit pixels, so the coefficient there describes the crescent's
+geometry. Two frames of the 120 to 135 degree bin show about a fifth of the disc, and one
+frame of the 0 to 15 degree bin has 70 percent of its disc saturated. The measured range is
+3.6 to 160.4 degrees. The summary tables list no frame above 163.7 degrees with a pixel lit
+under 85 degrees of incidence, and the frames from 161 to 163.7 degrees gave no measurement,
+because their crescent is too thin, saturates, or lost its limb fit.
 
 **Phase curves.** A row may carry a ``phase_curve`` block, a
 :class:`~spindoctor.config.sections_models.AlbedoPhaseCurve`. Its keys are the form, the

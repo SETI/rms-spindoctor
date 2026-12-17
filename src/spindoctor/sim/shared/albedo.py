@@ -22,15 +22,17 @@ from spindoctor.support.types import NDArrayFloatType
 
 if TYPE_CHECKING:
     # Imported for the annotation only: the configuration package imports the simulator.
-    from spindoctor.config.sections_models import AlbedoPhaseCurve
+    from spindoctor.config.sections_models import AlbedoMinnaertCurve, AlbedoPhaseCurve
 
 __all__ = [
     'DEFAULT_MINNAERT_K',
     'DEFAULT_PHOTOMETRIC_LAW',
     'MINNAERT_CEILING',
+    'UnmeasuredPhaseError',
     'derive_geometric_albedo',
     'derive_normal_albedo',
     'disc_nodes',
+    'minnaert_curve_albedo',
     'phase_curve_disc_reflectance',
     'zero_phase_disc_mean',
 ]
@@ -286,3 +288,39 @@ def phase_curve_disc_reflectance(curve: 'AlbedoPhaseCurve', phase_angle: float) 
     g_deg = min(max(abs(math.degrees(phase_angle)), curve.phase_min_deg), curve.phase_max_deg)
     function = curve.a0 + curve.a1 * g_deg + curve.a2 * g_deg**2
     return function * _akimov_disc_mean(math.radians(g_deg))
+
+
+class UnmeasuredPhaseError(ValueError):
+    """A phase at which a body's measured Minnaert curve has no measurement."""
+
+
+def minnaert_curve_albedo(curve: 'AlbedoMinnaertCurve', phase_angle: float, *, name: str) -> float:
+    """The Minnaert coefficient a measured curve gives at a phase.
+
+    The coefficient is interpolated linearly in phase between the centers of the curve's bins.
+    Between the end of the measured range and the nearest center it is that bin's value, since
+    frames of that bin lie there.  A phase outside the measured range is refused, never held at
+    the nearest value.
+
+    Parameters:
+        curve: The body's measured Minnaert curve.
+        phase_angle: The scene's phase angle, in radians.
+        name: The body's name, for the message of a refusal.
+
+    Returns:
+        The coefficient ``K`` of the law ``K * mu0**k * mu**(k - 1)``, with the curve's ``k``.
+
+    Raises:
+        UnmeasuredPhaseError: If the phase is outside the range that the curve's frames cover.
+    """
+    g_deg = abs(math.degrees(phase_angle))
+    if not curve.measured_phase_min_deg <= g_deg <= curve.measured_phase_max_deg:
+        raise UnmeasuredPhaseError(
+            f'{name} has no measured disc photometry at a phase of {g_deg:g} degrees: the '
+            f'measured frames cover {curve.measured_phase_min_deg:g} to '
+            f'{curve.measured_phase_max_deg:g} degrees ({curve.band}). Give the body a '
+            'normal_albedo of its own to draw it at this phase.'
+        )
+    centers = [0.5 * (item.phase_min_deg + item.phase_max_deg) for item in curve.bins]
+    values = [item.normal_albedo for item in curve.bins]
+    return float(np.interp(g_deg, centers, values))

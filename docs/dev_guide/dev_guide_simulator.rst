@@ -3569,7 +3569,9 @@ area element ``2 * mu * dmu``. It is 1 for Lommel-Seeliger and for the default
 lunar-Lambert law, because both are 1 everywhere on the disc at zero phase. It is 2/3 for
 Lambert. A Lambert disc of normal albedo 0.6 therefore has a geometric albedo of 0.4.
 A row that carries a phase curve sets the body's brightness at the scene's phase instead
-(see :ref:`the phase-curve paragraph below <sim-phase-curves>`). A row that gives a
+(see :ref:`the phase-curve paragraph below <sim-phase-curves>`). A row that carries a
+Minnaert curve sets the law and its coefficient from measured frames (see
+:ref:`the Minnaert-curve paragraph <sim-minnaert-curves>`). A row that gives a
 normal albedo is used as published. It is the body half of a radiometric
 scale that stars, bodies, and rings will share. A camera's filter table, its reference
 Sun distance, and the scene's Sun distance are its other parts. A matched realism
@@ -3601,22 +3603,41 @@ and the opposition surge is left out. Above 120 degrees the disc is as bright as
 degrees. The curve is a function of the phase alone. It sets the brightness of the disc,
 and the law sets its shape.
 
-The bodies with a curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Every other body
-keeps its law with one normal albedo at every phase: Saturn, Pallene, Phoebe, Io, Europa,
-Ganymede, Callisto, and each body that is not a row of the table.
+The bodies with a phase curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Saturn has a
+Minnaert curve (see the next paragraph). Every other body keeps its law with one normal
+albedo at every phase: Pallene, Phoebe, Io, Europa, Ganymede, Callisto, and each body that
+is not a row of the table.
 
-The check is a script over a record, not a fit. For each of seven real Cassini NAC frames
-of Rhea through CL1+CL2 (phase 19 to 34 degrees, 9 to 18 km/px), it renders a noiseless
-calibrated frame of Rhea at the frame's phase, scale, filter, and exposure, and compares
-the disc's median and 95th percentile I/F with the frame's CALIB values. The ratio of real
-to simulated brightness had a median of 0.47 at the median and 0.61 at the 95th percentile
-with the table's single normal albedo (0.95). With the curve it has a median of 0.86 at
-the median and 1.03 at the 95th percentile. The 95th percentile ratios of the seven frames
-fall between 0.97 and 1.14. The median ratios fall between 0.61 and 1.00. The frame with the
-0.15 s exposure saturated the simulated disc with the single albedo. Its "before" ratios
-compare against a clipped disc. The simulated disc is smooth. Its median and 95th
-percentile lie closer together than those of a real disc with surface markings. No
-parameter was chosen from these frames.
+.. _sim-minnaert-curves:
+
+**Minnaert curves.**  A body named SATURN that leaves ``photometric_law``, ``minnaert_k``,
+and ``normal_albedo`` out draws the Minnaert law with exponent 0.85 and a coefficient that
+depends on the scene's phase. The coefficient is the one measured on Cassini ISS frames of
+Saturn's disc through CL1 and GRN: a value per 15 degree bin of phase from 0 to 135 degrees
+and per bin of 5 degrees from 135 to 162.5 degrees, 67 frames in all, interpolated linearly
+between bin centers (see :ref:`config-body-albedo-table` for the values and the frames of
+each bin). The law is the Minnaert law ``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of
+the surface at normal incidence and emission. The coefficient takes the end bins' values
+between the end bins' centers and the ends of the measured range, 3.6 and 160.4 degrees. The
+renderer does not extend the curve. A Saturn disc at a phase outside that range raises
+``UnmeasuredPhaseError``, with a message that names the phase and the measured range and
+says to give the body a ``normal_albedo``. A body that states a ``normal_albedo``, or a law
+or exponent other than the row's, is drawn as stated and never refused. A scene that puts
+Saturn's disc below 3.6 degrees or above 160.4 degrees therefore states the albedo of its
+disc. A Saturn that states the default law takes the geometric-albedo derivation of the
+published 0.499 (the same as a row without a curve). The scene editor shows no derived
+albedo for a Saturn disc at an unmeasured phase.
+
+The check is a script over the measured frames. For each of the 20 whole-disc wide-angle
+frames of 27.6 to 131.3 degrees of phase, it integrates the Minnaert shading over a sphere
+at the frame's phase, multiplies by the curve's coefficient, and divides by the frame's
+mean I/F (its measured pixels plus a Minnaert fill where the frame cannot see). The ratio
+falls between 0.97 and 1.05, with a median of 1.01. The default lunar-Lambert law with the
+geometric albedo 0.499 gave 0.48 to 1.13, falling below 1 above 85 degrees of phase. Per
+frame, the curve's coefficient at the frame's phase divides the frame's own fitted
+coefficient to a median per bin of 0.96 to 1.06. The frames of the part-disc bins fall
+between 0.87 and 1.33 of it, because the curve is linear between bin centers while the
+coefficient rises steeply with phase there.
 
 No law is capped at 1. The body stages carry the brightness uncapped to the
 detector, which saturates at its full well. A scene's albedo spot brighter than 1

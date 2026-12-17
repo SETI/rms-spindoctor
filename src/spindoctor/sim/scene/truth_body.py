@@ -571,13 +571,16 @@ class Body(IdealizedBody):
     )
     photometric_law: PhotometricLaw | None = optional(
         'truth',
-        "An ellipsoid body's surface scattering law. The navigator's template is always "
-        'shaded with the Lambert law.',
+        "An ellipsoid body's surface scattering law. A body named in a row of the albedo "
+        "table that carries a Minnaert curve (Saturn) takes that row's law when this key is "
+        "left out. The navigator's template is always shaded with the Lambert law.",
         default=DEFAULT_PHOTOMETRIC_LAW,
     )
     minnaert_k: MinnaertK | None = optional(
         'truth',
-        'The Minnaert exponent, which only the ``minnaert`` law reads.',
+        'The Minnaert exponent, which only the ``minnaert`` law reads. A body whose row of '
+        "the albedo table carries a Minnaert curve takes the curve's exponent when this key "
+        'is left out.',
         default=DEFAULT_MINNAERT_K,
         editor=EditorHint(minimum=0.001, maximum=MAX_MINNAERT_K, decimals=3, step=0.05),
         label='Minnaert k',

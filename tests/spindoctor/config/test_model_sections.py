@@ -303,6 +303,86 @@ def test_a_phase_curve_failure_names_the_overriding_file(
     assert TEST_OVERRIDE_LABEL in str(info.value)
 
 
+_MINNAERT = {
+    'minnaert_k': 0.85,
+    'bins': [
+        {'phase_min_deg': 0, 'phase_max_deg': 15, 'normal_albedo': 0.6, 'frames': 5},
+        {'phase_min_deg': 15, 'phase_max_deg': 30, 'normal_albedo': 0.55, 'frames': 4},
+    ],
+    'measured_phase_min_deg': 3.6,
+    'measured_phase_max_deg': 28.0,
+    'band': 'test band',
+    'wavelength_nm': 568,
+    'source': 'test',
+}
+
+
+def _row_with_minnaert(**curve: Any) -> dict[str, Any]:
+    """An albedo row whose Minnaert curve is the test curve with ``curve`` applied."""
+    row = {'quantity': 'geometric_albedo', 'value': 0.5, 'band': 'V', 'source': 'test'}
+    return {**row, 'minnaert_curve': {**_MINNAERT, **curve}}
+
+
+def test_saturn_carries_a_measured_minnaert_curve() -> None:
+    """Saturn's row has one exponent, bins in increasing phase, and a frame count per bin."""
+    curve = Config().sky.bodies.albedo['SATURN'].minnaert_curve
+    assert curve is not None
+    assert curve.minnaert_k == 0.85
+    edges = [(item.phase_min_deg, item.phase_max_deg) for item in curve.bins]
+    assert edges == sorted(edges)
+    assert all(item.frames > 0 for item in curve.bins)
+
+
+def test_a_minnaert_curve_is_read_from_a_user_file(nav_config_with: NavConfigWith) -> None:
+    """A row with a well-formed Minnaert curve parses, and its bins are read."""
+    config = nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': _row_with_minnaert()}}}})
+    curve = config.sky.bodies.albedo['TITAN'].minnaert_curve
+    assert curve is not None
+    assert [item.normal_albedo for item in curve.bins] == [0.6, 0.55]
+
+
+@pytest.mark.parametrize(
+    ('curve', 'message'),
+    [
+        ({'bins': []}, 'at least one phase bin'),
+        (
+            {
+                'bins': [
+                    {'phase_min_deg': 15, 'phase_max_deg': 15, 'normal_albedo': 0.6, 'frames': 5}
+                ]
+            },
+            "the bin's lower edge",
+        ),
+        (
+            {
+                'bins': [
+                    {'phase_min_deg': 0, 'phase_max_deg': 20, 'normal_albedo': 0.6, 'frames': 5},
+                    {'phase_min_deg': 15, 'phase_max_deg': 30, 'normal_albedo': 0.5, 'frames': 4},
+                ]
+            },
+            'overlaps the bin before it',
+        ),
+        ({'measured_phase_min_deg': 20.0}, 'must lie in the first bin'),
+        ({'measured_phase_max_deg': 10.0}, 'must lie in the last bin'),
+    ],
+    ids=['empty', 'inverted_bin', 'overlap', 'start_outside', 'end_outside'],
+)
+def test_a_malformed_minnaert_curve_is_refused(
+    nav_config_with: NavConfigWith, curve: dict[str, Any], message: str
+) -> None:
+    """Bins that are empty, inverted, overlapping, or miss the measured range are refused."""
+    row = _row_with_minnaert(**curve)
+    with pytest.raises(SchemaError, match=message):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_a_row_with_both_curves_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A row carries a phase curve or a Minnaert curve, not both."""
+    row = {**_row_with_curve(), 'minnaert_curve': _MINNAERT}
+    with pytest.raises(SchemaError, match='a phase curve or a Minnaert curve, not both'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
 def test_an_albedo_row_with_an_unknown_quantity_is_refused(
     nav_config_with: NavConfigWith,
 ) -> None:

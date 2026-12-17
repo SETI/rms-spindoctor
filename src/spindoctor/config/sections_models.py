@@ -51,6 +51,8 @@ from spindoctor.schema import (
 )
 
 __all__ = [
+    'AlbedoMinnaertBin',
+    'AlbedoMinnaertCurve',
     'AlbedoPhaseCurve',
     'AlbedoPhaseCurveForm',
     'AlbedoQuantity',
@@ -160,6 +162,90 @@ class AlbedoPhaseCurve:
 
 
 @dataclass(frozen=True)
+class AlbedoMinnaertBin:
+    """One phase bin of a measured Minnaert curve.
+
+    Parameters:
+        phase_min_deg: The bin's lower edge, in degrees of phase.
+        phase_max_deg: The bin's upper edge, in degrees of phase.
+        normal_albedo: The Minnaert coefficient ``K`` that the frames of the bin give with
+            the curve's exponent held fixed: the surface's I/F where the Sun and the
+            observer are both overhead.
+        frames: How many frames the value comes from.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    phase_min_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    phase_max_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    normal_albedo: Positive
+    frames: PositiveInt
+
+
+@dataclass(frozen=True)
+class AlbedoMinnaertCurve:
+    """A body's measured Minnaert law: one exponent and a coefficient for each phase bin.
+
+    The coefficient at a phase is read from the bins by linear interpolation between the
+    bins' centers.  Between the measured range's end and the nearest center it is that bin's
+    value.  A phase outside the measured range has no value, and the simulator refuses a
+    disc there.
+
+    Parameters:
+        minnaert_k: The Minnaert exponent that every bin's coefficient was fitted with.
+        bins: The phase bins, in increasing phase, each with its coefficient and the number
+            of frames behind it.
+        measured_phase_min_deg: The smallest phase of any frame that the bins use.
+        measured_phase_max_deg: The largest phase of any frame that the bins use.
+        band: The filter and camera the frames were taken in, as the source calls them.
+        wavelength_nm: The wavelength of that band, in nm.
+        source: Where the values come from: the measurement, its frame set, and its masking.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    minnaert_k: Positive
+    bins: tuple[AlbedoMinnaertBin, ...]
+    measured_phase_min_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    measured_phase_max_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    band: Str
+    wavelength_nm: Positive
+    source: Str
+
+    def __post_init__(self) -> None:
+        """Refuse bins that are empty, overlap, or leave the measured range outside them."""
+        if not self.bins:
+            raise RuleError('the curve needs at least one phase bin', at=('bins',))
+        for index, item in enumerate(self.bins):
+            if item.phase_min_deg >= item.phase_max_deg:
+                raise RuleError(
+                    f"the bin's lower edge ({item.phase_min_deg} deg) must be below its upper "
+                    f'edge ({item.phase_max_deg} deg)',
+                    at=('bins', index),
+                )
+            if index > 0 and item.phase_min_deg < self.bins[index - 1].phase_max_deg:
+                raise RuleError(
+                    f'the bin starting at {item.phase_min_deg} deg overlaps the bin before it',
+                    at=('bins', index),
+                )
+        first, last = self.bins[0], self.bins[-1]
+        if not first.phase_min_deg <= self.measured_phase_min_deg < first.phase_max_deg:
+            raise RuleError(
+                f'the smallest measured phase ({self.measured_phase_min_deg} deg) must lie in '
+                'the first bin',
+                at=('measured_phase_min_deg',),
+                reads=(('measured_phase_min_deg',), ('bins',)),
+            )
+        if not last.phase_min_deg < self.measured_phase_max_deg <= last.phase_max_deg:
+            raise RuleError(
+                f'the largest measured phase ({self.measured_phase_max_deg} deg) must lie in '
+                'the last bin',
+                at=('measured_phase_max_deg',),
+                reads=(('measured_phase_max_deg',), ('bins',)),
+            )
+
+
+@dataclass(frozen=True)
 class BodyAlbedoEntry:
     """One body's entry in the albedo table: a published value and where it came from.
 
@@ -176,6 +262,10 @@ class BodyAlbedoEntry:
         phase_curve: The body's published phase curve, or None for a body that has none.
             A simulated body with a curve takes its disc-integrated brightness at the
             scene's phase from it.
+        minnaert_curve: The body's measured Minnaert law, or None for a body that has none.
+            A simulated body that leaves its law out takes this law, and a body that leaves
+            its normal albedo out takes the curve's coefficient at the scene's phase.  A row
+            carries a phase curve or a Minnaert curve, not both.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -186,6 +276,16 @@ class BodyAlbedoEntry:
     source: Str
     wavelength_nm: Positive | None = None
     phase_curve: AlbedoPhaseCurve | None = None
+    minnaert_curve: AlbedoMinnaertCurve | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse a row that carries both a phase curve and a Minnaert curve."""
+        if self.phase_curve is not None and self.minnaert_curve is not None:
+            raise RuleError(
+                'a row carries a phase curve or a Minnaert curve, not both',
+                at=('minnaert_curve',),
+                reads=(('phase_curve',), ('minnaert_curve',)),
+            )
 
 
 @dataclass(frozen=True)
