@@ -57,7 +57,7 @@ __all__ = [
 #: The number of equal-solid-angle elements that the planet's disc is divided into.
 N_ELEMENTS = 48
 # The number of ring points evaluated at once.  It bounds the temporaries.
-_CHUNK = 32768
+_CHUNK = 2048
 # The angle that successive elements turn by around the disc's center.
 _GOLDEN_ANGLE = math.pi * (3.0 - math.sqrt(5.0))
 
@@ -186,6 +186,16 @@ def planetshine_intensity(
         surface = np.maximum(incidence, 0.0) * planet.albedo
         # Each element lights the rings like a Sun of the strength I/F * dOmega / pi.
         strength = 2.0 * (1.0 - cos_edge)[:, np.newaxis] / N_ELEMENTS * surface
+        # A point that no lit element reaches has no planet light, and the rest of its work
+        # is the zero it would give.
+        lit_rows = np.flatnonzero(np.any(strength > 0.0, axis=1))
+        if lit_rows.size == 0:
+            continue
+        if lit_rows.size < chosen.size:
+            chosen, radii = chosen[lit_rows], radii[lit_rows]
+            cos_lam, sin_lam = cos_lam[lit_rows], sin_lam[lit_rows]
+            dir_x, dir_y, dir_z = dir_x[lit_rows], dir_y[lit_rows], dir_z[lit_rows]
+            strength = strength[lit_rows]
         if camera is None:
             toward = observer
         else:
@@ -213,11 +223,15 @@ def planetshine_intensity(
         phases: dict[float, NDArrayFloatType] = {}
         for albedo_over_4, response in laws:
             phase = phases.setdefault(response.inclination, np.zeros_like(angle))
-            phase += (
-                albedo_over_4
-                * _share_at(response, chosen)[:, np.newaxis]
-                * feature_phase(response.feature, angle)
-            )
+            share = _share_at(response, chosen)
+            # The law contributes zero where its share is 0, so it is evaluated only elsewhere.
+            supplied = np.flatnonzero(share)
+            if supplied.size:
+                phase[supplied] += (
+                    albedo_over_4
+                    * share[supplied, np.newaxis]
+                    * feature_phase(response.feature, angle[supplied])
+                )
         elevation = np.abs(dir_z)
         view = mu_array.flat[chosen][:, np.newaxis]
         total = np.zeros(chosen.size)

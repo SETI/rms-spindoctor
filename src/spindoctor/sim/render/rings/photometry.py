@@ -364,6 +364,10 @@ def _multiple_scattering_table(mu0: float, mu: float, lit: bool) -> NDArrayFloat
     return table
 
 
+# The number of points that the multiple-scattering interpolation works through at once.
+_MULTIPLE_BLOCK = 1_000_000
+
+
 def ring_multiple_scattering(
     tau: NDArrayFloatType,
     albedo: NDArrayFloatType,
@@ -397,28 +401,32 @@ def ring_multiple_scattering(
     if mu0 <= 0.0 or not bool(np.any(active)):
         return result
     table = _multiple_scattering_table(float(mu0), float(mu), lit)
-    position = np.clip(
-        (np.log10(tau[active]) - _TAU_LOG_RANGE[0]) * _TAU_PER_DECADE, 0.0, table.shape[0] - 1.0
-    )
-    below = np.floor(np.minimum(position, table.shape[0] - 1.000001)).astype(int)
-    along = position - below
-    single = albedo[active].clip(0.0, 1.0)
-    scale = single * (_ALBEDO_NODES.size - 1)
-    column = np.floor(np.minimum(scale, _ALBEDO_NODES.size - 1.000001)).astype(int)
-    # The light scattered more than once starts at the square of the albedo, so the table is
-    # interpolated in that square.  A small albedo then gives the square of its ratio to the
-    # first node and not the ratio itself.
+    # The points are worked through in blocks, which bounds the temporaries on a large grid.
+    where = np.flatnonzero(active)
     squares = _ALBEDO_NODES**2
-    across = (single**2 - squares[column]) / (squares[column + 1] - squares[column])
-    value = (
-        (1.0 - along) * (1.0 - across) * table[below, column]
-        + along * (1.0 - across) * table[below + 1, column]
-        + (1.0 - along) * across * table[below, column + 1]
-        + along * across * table[below + 1, column + 1]
-    )
-    thin = tau[active] < 10.0 ** _TAU_LOG_RANGE[0]
-    value[thin] *= tau[active][thin] / 10.0 ** _TAU_LOG_RANGE[0]
-    result[active] = value
+    for block in np.array_split(where, max(1, where.size // _MULTIPLE_BLOCK)):
+        tau_block = tau.flat[block]
+        position = np.clip(
+            (np.log10(tau_block) - _TAU_LOG_RANGE[0]) * _TAU_PER_DECADE, 0.0, table.shape[0] - 1.0
+        )
+        below = np.floor(np.minimum(position, table.shape[0] - 1.000001)).astype(int)
+        along = position - below
+        single = albedo.flat[block].clip(0.0, 1.0)
+        scale = single * (_ALBEDO_NODES.size - 1)
+        column = np.floor(np.minimum(scale, _ALBEDO_NODES.size - 1.000001)).astype(int)
+        # The light scattered more than once starts at the square of the albedo, so the table
+        # is interpolated in that square.  A small albedo then gives the square of its ratio to
+        # the first node and not the ratio itself.
+        across = (single**2 - squares[column]) / (squares[column + 1] - squares[column])
+        value = (
+            (1.0 - along) * (1.0 - across) * table[below, column]
+            + along * (1.0 - across) * table[below + 1, column]
+            + (1.0 - along) * across * table[below, column + 1]
+            + along * across * table[below + 1, column + 1]
+        )
+        thin = tau_block < 10.0 ** _TAU_LOG_RANGE[0]
+        value[thin] *= tau_block[thin] / 10.0 ** _TAU_LOG_RANGE[0]
+        result.flat[block] = value
     return result
 
 

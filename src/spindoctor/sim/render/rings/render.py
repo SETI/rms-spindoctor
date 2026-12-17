@@ -495,6 +495,7 @@ def render_plane(
     tau_supplied = None if responses is None else np.zeros(shape, dtype=np.float64)
     # The radial extent and the optical depth of each gap, where it can overlap a footprint.
     gaps_taken: list[_GapSpan] = []
+    with_gaps = any(f.kind == 'gap' for f in features)
     placed: list[PlacedFeature] = []
     slopes: SlopeMap | None = None
     # An inclination mode's height shows as a radial shift in the plane the pixels are
@@ -634,16 +635,20 @@ def render_plane(
                     weight = np.where(held, weight, reach_tau)
                     keep = weight > 0.0
                     parts = responses.setdefault(key, _ResponseParts(feature, feature_inclination))
-                    parts.pixels.append(box.flat(keep))
-                    parts.weights.append(weight[keep])
+                    # The flat indices fit 32 bits, which halves what a frame-sized feature holds.
+                    parts.pixels.append(box.flat(keep).astype(np.int32))
+                    kept_weight = weight[keep]
+                    parts.weights.append(kept_weight)
                     parts.held.append(held[keep])
                     parts.lit_weights.append(
-                        (weight if brightness is None else weight * brightness)[keep]
+                        kept_weight if brightness is None else (weight * brightness)[keep]
                     )
                     parts.reach_weights.append(reach_tau[keep])
-                    parts.reach.append(
-                        _Reach(covered_from[keep], covered_to[keep], 2.0 * half_footprint[keep])
-                    )
+                    # Only a gap reads the covered part of the footprint.
+                    if with_gaps:
+                        parts.reach.append(
+                            _Reach(covered_from[keep], covered_to[keep], 2.0 * half_footprint[keep])
+                        )
             band = feature_sloped_band(layout, bounds)
             if not cuts and band is None:
                 # A density wave has neither, and it reaches over most of the frame.
@@ -729,6 +734,7 @@ def render_plane(
         surviving = np.divide(
             tau_map, tau_supplied, out=np.ones(shape), where=tau_supplied > 0.0
         ).clip(0.0, 1.0)
+        tau_supplied = None
 
     # Propeller lobes are local density disturbances, so they modify the
     # composed tau before the photometry evaluates it.  Like the radial
@@ -936,6 +942,9 @@ def render_plane(
         )
         if sliver is not None and sliver.planetshine is not None:
             planetshine.flat[sliver.pixels] = sliver.planetshine
+    # The shares are spent, and each is the size of the grid.
+    surviving = None
+    responses = None
 
     # Azimuthal structure (modulation, seeded spokes)
     # is albedo/illumination structure: it scales the emitted intensity and
@@ -1043,8 +1052,9 @@ def render_plane(
     )
 
 
-# The entries that one block of the gaps' shares works through at once.
-_PIECE_BLOCK = 200_000
+# The number of array elements that one block of the gaps' shares works through at once: the
+# entries of the block times the cuts of each entry times the entries that it is compared with.
+_PIECE_WORK = 20_000_000
 
 # A share of a weight below this is the rounding of a gap that takes the whole of it.
 _ROUNDING = 1.0e-12
@@ -1172,7 +1182,8 @@ def _left_by_gaps(
         weight[mates], length, out=np.zeros(mates.size), where=length > 0.0
     )
     # Work through the entries in blocks, to bound the arrays of pieces.
-    for block in np.array_split(chosen, max(1, chosen.size // _PIECE_BLOCK)):
+    size = max(1, _PIECE_WORK // ((2 * low.shape[1] + 2 * len(gaps) + 2) * low.shape[1]))
+    for block in np.array_split(chosen, max(1, -(-chosen.size // size))):
         found = [lookup(block, gap) for gap in gaps]
         inner = np.stack([f[0] for f in found], axis=1)
         outer = np.stack([f[1] for f in found], axis=1)
@@ -1240,52 +1251,68 @@ def _response_shares(
         return []
     # A gap takes its optical depth once, from all the material in the part of the footprint
     # that it overlaps, and not from each feature separately.
-    every_left = _left_by_gaps(
-        np.concatenate([np.concatenate(part.pixels) for part in parts]),
-        np.concatenate([r.start for part in parts for r in part.reach]),
-        np.concatenate([r.stop for part in parts for r in part.reach]),
-        np.concatenate([np.concatenate(part.reach_weights) for part in parts]),
-        np.concatenate([r.footprint for part in parts for r in part.reach]),
-        gaps,
-    )
-    offset = 0
-    for part in parts:
-        pixels, inverse = np.unique(np.concatenate(part.pixels), return_inverse=True)
-        # A gap that takes the material at a pixel's center takes the same share of each
-        # feature's weight there.  A gap that takes the part of the footprint beyond a boundary
-        # takes its optical depth from the material over that part, which the features share.
-        flat = np.concatenate(part.pixels)
-        raw = np.concatenate(part.weights)
-        left = every_left[offset : offset + flat.size]
-        offset += flat.size
-        left = np.where(left < _ROUNDING, 0.0, left)
-        # A pixel whose center a gap clears keeps what the gap leaves of the part of the footprint
-        # that the feature covers.
-        held = np.concatenate(part.held)
-        center = surviving.flat[flat]
-        cleared = np.clip(
-            np.concatenate(part.reach_weights) * left / np.where(raw > 0.0, raw, 1.0), 0.0, 1.0
+    every_left: NDArrayFloatType | None = None
+    if gaps:
+        every_left = _left_by_gaps(
+            np.concatenate([np.concatenate(part.pixels) for part in parts]),
+            np.concatenate([r.start for part in parts for r in part.reach]),
+            np.concatenate([r.stop for part in parts for r in part.reach]),
+            np.concatenate([np.concatenate(part.reach_weights) for part in parts]),
+            np.concatenate([r.footprint for part in parts for r in part.reach]),
+            gaps,
         )
-        cleared = np.where(cleared < _ROUNDING, 0.0, cleared)
-        keep = np.where(held, np.where(center < _ROUNDING, cleared, center), left)
-        weights = np.zeros(pixels.size)
-        np.add.at(weights, inverse, np.concatenate(part.weights) * keep)
-        lit = np.zeros(pixels.size)
-        np.add.at(lit, inverse, np.concatenate(part.lit_weights) * keep)
-        merged.append((part.feature, part.inclination, pixels, weights, lit))
+    offset = 0
+    total = np.zeros(surviving.size)
+    # The dense accumulators of one part, cleared after each part.
+    weights = np.zeros(surviving.size)
+    lit = np.zeros(surviving.size)
+    touched = np.zeros(surviving.size, dtype=np.bool_)
+    for part in parts:
+        # Each batch is one feature's pixels, each once, so a pixel takes the batches' weights
+        # in the order of the batches.
+        for batch, flat in enumerate(part.pixels):
+            raw = part.weights[batch]
+            left: NDArrayFloatType = np.ones(flat.size)
+            if every_left is not None:
+                left = every_left[offset : offset + flat.size]
+                offset += flat.size
+                left = np.where(left < _ROUNDING, 0.0, left)
+            # A gap that takes the material at a pixel's center takes the same share of each
+            # feature's weight there.  A gap that takes the part of the footprint beyond a
+            # boundary takes its optical depth from the material over that part, which the
+            # features share.
+            # A pixel whose center a gap clears keeps what the gap leaves of the part of the
+            # footprint that the feature covers.
+            center = surviving.flat[flat]
+            cleared = np.clip(
+                part.reach_weights[batch] * left / np.where(raw > 0.0, raw, 1.0), 0.0, 1.0
+            )
+            cleared = np.where(cleared < _ROUNDING, 0.0, cleared)
+            keep = np.where(part.held[batch], np.where(center < _ROUNDING, cleared, center), left)
+            weights[flat] += raw * keep
+            lit[flat] += part.lit_weights[batch] * keep
+            touched[flat] = True
+        # The part's entries are spent, and a frame-sized feature's are the largest arrays here.
+        part.pixels.clear()
+        part.weights.clear()
+        part.lit_weights.clear()
+        part.held.clear()
+        part.reach_weights.clear()
+        pixels = np.flatnonzero(touched)
+        total[pixels] += weights[pixels]
+        merged.append((part.feature, part.inclination, pixels, weights[pixels], lit[pixels]))
+        weights.fill(0.0)
+        lit.fill(0.0)
+        touched.fill(False)
     if not merged:
         return []
-    every = np.unique(np.concatenate([pixels for _f, _i, pixels, _w, _l in merged]))
-    total = np.zeros(every.size)
-    for _f, _i, pixels, weights, _lit in merged:
-        total[np.searchsorted(every, pixels)] += weights
 
     # The brightness of a feature scales its light and leaves the share of the pixel's optical
     # depth that it supplies, as it does in the light of the Sun.
     # A pixel whose every weight a gap has taken away has no share to give.
     def share(pixels: NDArrayIntType, lit: NDArrayFloatType) -> NDArrayFloatType:
         """A part's light over the pixels' total weight, 0 where the total is 0."""
-        whole = total[np.searchsorted(every, pixels)]
+        whole = total[pixels]
         return np.divide(lit, whole, out=np.zeros_like(lit), where=whole > 0.0)
 
     return [
