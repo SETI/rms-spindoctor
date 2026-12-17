@@ -52,6 +52,7 @@ from spindoctor.sim.scene.truth_ring import DEFAULT_RING_PHASE_POWER_INDEX, Ring
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.sim.shared.lighting import (
     G_RING_PHASE_TERMS,
+    PhaseAngle,
     henyey_greenstein_phase,
     multi_term_phase,
     power_law_phase,
@@ -473,7 +474,7 @@ class RingPhotometry:
         return self.mu
 
 
-def feature_phase(feature: RingFeatureEntry, phase_angle: float) -> float:
+def feature_phase(feature: RingFeatureEntry, phase_angle: PhaseAngle) -> PhaseAngle:
     """Return a feature's phase function at a phase angle.
 
     A feature that states ``phase_g`` scatters as Henyey-Greenstein.  One that leaves it
@@ -482,10 +483,10 @@ def feature_phase(feature: RingFeatureEntry, phase_angle: float) -> float:
 
     Parameters:
         feature: The ring feature.
-        phase_angle: The phase angle in radians.
+        phase_angle: The phase angle in radians, one value or an array.
 
     Returns:
-        The phase function, with a mean of 1 over the sphere.
+        The phase function, with a mean of 1 over the sphere, of the shape of ``phase_angle``.
     """
     phase_g = feature.phase_g
     if phase_g is not None:

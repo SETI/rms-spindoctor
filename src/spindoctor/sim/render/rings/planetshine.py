@@ -28,7 +28,7 @@ where the observer sees the face that the element lights and diffusely transmitt
 the observer sees the other.  The phase angle of each element is the angle between its
 direction and the direction to the observer.  The phase function of
 a pixel is the mean of its features' phase functions, weighted by the share of the
-pixel's optical depth that each supplies, and tabulated over phase.
+pixel's optical depth that each supplies, and evaluated at each element's own phase angle.
 
 The planet's shape is a sphere here and its own shadow on the ring is not involved, since
 the planet's lit disc is what lights the ring.  The rings' shadow on the planet and the
@@ -58,8 +58,6 @@ __all__ = [
 N_ELEMENTS = 48
 # The number of ring points evaluated at once.  It bounds the temporaries.
 _CHUNK = 32768
-# The phase angles, in radians, that the phase function is tabulated at.
-_PHASE_GRID = np.linspace(0.0, math.pi, 1441)
 # The angle that successive elements turn by around the disc's center.
 _GOLDEN_ANGLE = math.pi * (3.0 - math.sqrt(5.0))
 
@@ -153,11 +151,7 @@ def planetshine_intensity(
     if pixels.size == 0:
         return result
     laws = [
-        (
-            float(declared_value(response.feature, 'albedo')) / 4.0,
-            np.array([feature_phase(response.feature, float(angle)) for angle in _PHASE_GRID]),
-            response,
-        )
+        (float(declared_value(response.feature, 'albedo')) / 4.0, response)
         for response in responses
     ]
     observer = frame.to_ring((0.0, 0.0, 1.0))
@@ -203,18 +197,26 @@ def planetshine_intensity(
             )
             span = np.sqrt(offset[0] ** 2 + offset[1] ** 2 + offset[2] ** 2)[:, np.newaxis]
             toward = tuple(component[:, np.newaxis] / span for component in offset)
-        cos_phase = np.clip(dir_x * toward[0] + dir_y * toward[1] + dir_z * toward[2], -1, 1)
-        angle = np.arccos(cos_phase)
+        # The angle from the cross product keeps its precision near 0 and pi, where the
+        # sharp phase laws peak.
+        angle = np.arctan2(
+            np.sqrt(
+                (dir_y * toward[2] - dir_z * toward[1]) ** 2
+                + (dir_z * toward[0] - dir_x * toward[2]) ** 2
+                + (dir_x * toward[1] - dir_y * toward[0]) ** 2
+            ),
+            dir_x * toward[0] + dir_y * toward[1] + dir_z * toward[2],
+        )
         # The ring's response at each element: the albedo and phase of the features at this
         # pixel, weighted by their shares of it.  Features of one inclination share a plane,
         # so each inclination sums its own response.
         phases: dict[float, NDArrayFloatType] = {}
-        for albedo_over_4, table, response in laws:
+        for albedo_over_4, response in laws:
             phase = phases.setdefault(response.inclination, np.zeros_like(angle))
             phase += (
                 albedo_over_4
                 * _share_at(response, chosen)[:, np.newaxis]
-                * np.interp(angle, _PHASE_GRID, table)
+                * feature_phase(response.feature, angle)
             )
         elevation = np.abs(dir_z)
         view = mu_array.flat[chosen][:, np.newaxis]

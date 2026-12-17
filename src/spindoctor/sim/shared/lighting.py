@@ -16,14 +16,19 @@ Every function takes explicit angles in radians and never reads a scene mapping.
 import functools
 import math
 from collections.abc import Sequence
+from typing import TypeVar
 
 import numpy as np
 from numpy.typing import NDArray
 from scipy.integrate import quad
 
+#: A phase angle in radians: one value or an array of them.
+PhaseAngle = TypeVar('PhaseAngle', float, NDArray[np.float64])
+
 __all__ = [
     'D68_PHASE_TERMS',
     'G_RING_PHASE_TERMS',
+    'PhaseAngle',
     'body_light',
     'camera_frame_light',
     'henyey_greenstein_phase',
@@ -241,8 +246,8 @@ def illumination_vector(
 
 
 def henyey_greenstein_phase(
-    g: float, phase_angle: float, *, denominator_floor: float = 0.0
-) -> float:
+    g: float, phase_angle: PhaseAngle, *, denominator_floor: float = 0.0
+) -> PhaseAngle:
     """The one-term Henyey-Greenstein phase function at a phase angle.
 
     ``P = (1 - g**2) / (1 + g**2 + 2*g*cos(phase))**1.5`` with the phase angle 0 at
@@ -253,27 +258,27 @@ def henyey_greenstein_phase(
 
     Parameters:
         g: Asymmetry parameter, strictly inside (-1, 1).
-        phase_angle: Phase angle in radians, [0, pi].
+        phase_angle: Phase angle in radians, [0, pi]; one value or an array.
         denominator_floor: Smallest value the denominator may take.  With the
             default 0 the function grows without bound as ``|g|`` approaches 1 and
             divides by zero once the denominator vanishes, which happens at phase pi
             for ``g`` near 1 and at phase 0 for ``g`` near -1.
 
     Returns:
-        The phase function value (positive).
+        The phase function value (positive), of the shape of ``phase_angle``.
     """
     # ``1 + g**2 + 2*g*cos(phase)`` is written as a square plus a nonnegative term so that
     # it keeps its precision where it nearly vanishes (``g`` near 1 at phase pi, or near
     # -1 at phase 0).
     half = 0.5 * phase_angle
     if g >= 0.0:
-        base = (1.0 - g) ** 2 + 4.0 * g * math.cos(half) ** 2
+        base = (1.0 - g) ** 2 + 4.0 * g * np.cos(half) ** 2
     else:
-        base = (1.0 + g) ** 2 - 4.0 * g * math.sin(half) ** 2
-    return float((1.0 - g * g) / max(base**1.5, denominator_floor))
+        base = (1.0 + g) ** 2 - 4.0 * g * np.sin(half) ** 2
+    return (1.0 - g * g) / np.maximum(base**1.5, denominator_floor)  # type: ignore[no-any-return]
 
 
-def multi_term_phase(terms: Sequence[tuple[float, float]], phase_angle: float) -> float:
+def multi_term_phase(terms: Sequence[tuple[float, float]], phase_angle: PhaseAngle) -> PhaseAngle:
     """The weighted sum of Henyey-Greenstein phase functions at a phase angle.
 
     ``P = sum(w_i * P_HG(g_i, phase))``, the form of Hedman and Stark (2015, ApJ 811, 67,
@@ -283,12 +288,12 @@ def multi_term_phase(terms: Sequence[tuple[float, float]], phase_angle: float) -
 
     Parameters:
         terms: The ``(g, weight)`` pairs, each ``g`` strictly inside (-1, 1).
-        phase_angle: Phase angle in radians, [0, pi].
+        phase_angle: Phase angle in radians, [0, pi]; one value or an array.
 
     Returns:
-        The phase function value (positive).
+        The phase function value (positive), of the shape of ``phase_angle``.
     """
-    return float(sum(w * henyey_greenstein_phase(g, phase_angle) for g, w in terms))
+    return sum(w * henyey_greenstein_phase(g, phase_angle) for g, w in terms)  # type: ignore[return-value]
 
 
 @functools.cache
@@ -306,7 +311,7 @@ def _power_law_norm(n: float) -> float:
     return float(2.0 / integral)
 
 
-def power_law_phase(n: float, phase_angle: float) -> float:
+def power_law_phase(n: float, phase_angle: PhaseAngle) -> PhaseAngle:
     """The power-law phase function of the main rings at a phase angle.
 
     ``P = c_n * (pi - phase)**n``, the empirical form of Poulet et al. (2000, Icarus 145,
@@ -319,9 +324,9 @@ def power_law_phase(n: float, phase_angle: float) -> float:
 
     Parameters:
         n: The power-law index, positive.
-        phase_angle: Phase angle in radians, [0, pi].
+        phase_angle: Phase angle in radians, [0, pi]; one value or an array.
 
     Returns:
-        The phase function value (nonnegative).
+        The phase function value (nonnegative), of the shape of ``phase_angle``.
     """
-    return float(_power_law_norm(n) * (math.pi - phase_angle) ** n)
+    return _power_law_norm(n) * (math.pi - phase_angle) ** n  # type: ignore[no-any-return]

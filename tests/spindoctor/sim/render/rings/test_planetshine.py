@@ -4,9 +4,11 @@ from typing import Any
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block, typed_ring_system
 
 from spindoctor.sim.render.rings import render as render_module
+from spindoctor.sim.render.rings.photometry import feature_phase
 from spindoctor.sim.render.rings.planetshine import FeatureResponse, planetshine_intensity
 from spindoctor.sim.render.rings.shadows import (
     RingFrame,
@@ -462,3 +464,32 @@ def test_a_moonlet_at_the_planets_shadow_edge_takes_the_pixels_lit_fraction() ->
         planet=planet,
     )
     assert float(maps.intensity.sum()) == pytest.approx(39.675, abs=5e-3)
+
+
+def test_the_phase_weight_of_a_sharp_law_is_its_closed_form_at_the_elements_angle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A law of g = 0.995 viewed from behind the planet is not interpolated from a table.
+
+    The camera lies on the far side of the ring point from the planet, so the elements' phase
+    angles are within 0.6 degrees of 180 degrees, where the law's forward peak is 0.3 degrees
+    wide.  The weight at every element equals the closed form.
+    """
+    g = 0.995
+    seen: list[tuple[NDArray[np.float64], NDArray[np.float64]]] = []
+
+    def spy(feature: RingFeatureEntry, angle: NDArray[np.float64]) -> NDArray[np.float64]:
+        """Record the angles and the weights, then return the weights."""
+        weight = feature_phase(feature, angle)
+        seen.append((angle, weight))
+        return weight
+
+    monkeypatch.setattr('spindoctor.sim.render.rings.planetshine.feature_phase', spy)
+    assert (
+        _intensity(100.0, RingSun(x=1.0, y=0.0, z=0.0), phase_g=g, camera=(1.0e6, 0.0, 0.0)) > 0.0
+    )
+    angle, weight = seen[0]
+    near = np.abs(np.pi - angle) < np.radians(0.1)
+    assert bool(np.any(near))
+    closed = (1.0 - g * g) / (1.0 + g * g + 2.0 * g * np.cos(angle)) ** 1.5
+    assert np.allclose(weight[near], closed[near], rtol=1e-9, atol=0.0)
