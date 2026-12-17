@@ -308,8 +308,8 @@ run_code_checks() {
     if [ "$RUN_INTEGRATION" = true ]; then
         pytest_marker_args+=("--ignore=tests/integration/test_sim_perf.py")
     fi
-    # loadfile keeps every test of one file on one worker; the default scheduling
-    # splits a file across processes and has crashed the PyQt6 workers.
+    # loadfile keeps every test of one file on one worker, so setup shared by a
+    # file's tests is built once; the default scheduling builds it on every worker.
     if python -m pytest tests -q --cov -n auto --dist=loadfile "${pytest_marker_args[@]}"; then
         print_success "Pytest passed"
     else
