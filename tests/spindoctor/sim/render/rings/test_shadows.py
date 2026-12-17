@@ -927,6 +927,31 @@ def test_a_sliver_ringlet_given_by_its_outer_orbit_covers_the_pixels_of_its_widt
     assert np.count_nonzero(maps.transmission < 1.0) == np.count_nonzero(twin.transmission < 1.0)
 
 
+def test_a_sliver_pixel_keeps_its_near_arm_depth_beside_a_much_finer_ringlet() -> None:
+    """An 8 px ringlet at 30 px keeps the depth of its near arm in the central pixel when a
+    0.1 px ringlet at 43 px adds many samples of similar opacity."""
+    depths = []
+    for features in (
+        [_ringlet(30.0, 8.0, 1.0)],
+        [_ringlet(30.0, 8.0, 1.0), _ringlet(43.0, 0.1, 1.0)],
+    ):
+        maps = render_ring_mapping(
+            (96, 96),
+            _system(features, b_obs=0.4, range_km=1.0e6),
+            center_v=48.6,
+            center_u=48.0,
+            projection=RingProjection(0.4, 0.0, distance=_WAC_DISTANCE_PX),
+            illumination_angle_deg=0.0,
+            phase_angle_deg=30.0,
+            km_per_pixel=1.0,
+            planet=None,
+        )
+        assert maps.depth_km is not None
+        depths.append(float(maps.depth_km[48, 48]) - 1.0e6)
+    assert depths[1] < -30.0
+    assert depths[1] == pytest.approx(depths[0], abs=10.0)
+
+
 def test_a_sliver_ring_is_as_deep_as_its_material_and_not_its_pixel_center() -> None:
     """The depth of a pixel that holds only a ring's near arm is that arm's, not the center
     ray's, which meets the ring plane inside the ring."""

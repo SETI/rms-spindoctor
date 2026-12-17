@@ -129,8 +129,8 @@ _SLIVER_ALONG = 8
 # each such feature holds at least this many of them across its radial width, up to a limit.
 _SLIVER_CELLS_PER_FEATURE = 2.0
 _SLIVER_ACROSS_MAX = 4096
-# A point counts toward a sliver pixel's depth where it holds at least this share of the
-# pixel's opacity.
+# A sliver pixel's depth is that of the nearest point at which the opacity summed from the
+# front reaches this share of the pixel's total.
 _SLIVER_DEPTH_SHARE = 1.0e-3
 # The band that holds a sliver's light is its minor axis times this, so that the samples
 # across it keep their share of a ring however thin the ring is.
@@ -1262,12 +1262,16 @@ def sliver_pixels(
         intensity[part] = (weight * light).sum(axis=1)
         opacity = weight * (1.0 - np.exp(-tau / mu))
         transmission[part] = 1.0 - opacity.sum(axis=1)
-        # The pixel is as deep as the nearest of its points that hold a share of its opacity,
-        # which is the material that an observer sees first.
+        # The pixel is as deep as the nearest point at which the opacity, summed from the
+        # front, reaches a share of the pixel's total, which is the material that an observer
+        # sees first.  The sum does not depend on how finely the pixel is sampled.
         opaque = opacity.sum(axis=1, keepdims=True)
-        counts = opacity > _SLIVER_DEPTH_SHARE * opaque
         points_depth = ring_los_depth(x, y, projection=projection)
-        los_depth[part] = np.where(counts, points_depth, -np.inf).max(axis=1)
+        front = np.argsort(-points_depth, axis=1)
+        summed = np.cumsum(np.take_along_axis(opacity, front, axis=1), axis=1)
+        reached = np.argmax(summed >= _SLIVER_DEPTH_SHARE * opaque, axis=1)
+        nearest = np.take_along_axis(points_depth, front, axis=1)[np.arange(flat.size), reached]
+        los_depth[part] = np.where(opaque[:, 0] > 0.0, nearest, -np.inf)
         covered[part] = ((tau > 0.0) & (weight > 0.0)).any(axis=1)
     los_depth[~np.isfinite(los_depth)] = np.nan
     return SliverPixels(
