@@ -48,6 +48,7 @@ from PyQt6.QtWidgets import (
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.render.bodies.photometry import (
     DiscMeanNotReproducibleError,
+    body_law,
     effective_normal_albedo,
 )
 from spindoctor.sim.render.bodies.render import ellipsoid_body_disc_mean
@@ -243,6 +244,8 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
     }
+    if body.effective_shape_model() != 'polyhedral_mesh':
+        values['photometric_law'], values['minnaert_k'] = body_law(body)
     normal_albedo = _rendered_normal_albedo(typed, index)
     if normal_albedo is not None:
         values['normal_albedo'] = normal_albedo

@@ -376,7 +376,10 @@ def test_a_named_body_in_the_shape_table_takes_the_scale_of_its_table_radii() ->
 def test_an_oblate_body_takes_its_scale_from_the_means() -> None:
     """SATURN's mean radius over its mean semi-axis gives 677.1 km per pixel."""
     scene = _body_scene()
-    scene['bodies'][0].update(name='SATURN', semi_a_px=80.3, semi_b_px=89.0, semi_c_px=89.0)
+    # A stated albedo keeps Saturn's measured curve, which has no value at phase 0, out of it.
+    scene['bodies'][0].update(
+        name='SATURN', semi_a_px=80.3, semi_b_px=89.0, semi_c_px=89.0, normal_albedo=0.5
+    )
     obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
     inventory = obs.inventory(['SATURN'], return_type='full')['SATURN']
     km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])

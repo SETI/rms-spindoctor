@@ -364,8 +364,18 @@ def test_a_minnaert_curve_is_read_from_a_user_file(nav_config_with: NavConfigWit
         ),
         ({'measured_phase_min_deg': 20.0}, 'must lie in the first bin'),
         ({'measured_phase_max_deg': 10.0}, 'must lie in the last bin'),
+        (
+            {
+                'bins': [
+                    {'phase_min_deg': 0, 'phase_max_deg': 15, 'normal_albedo': 0.6, 'frames': 5}
+                ],
+                'measured_phase_min_deg': 12.0,
+                'measured_phase_max_deg': 10.0,
+            },
+            'must not exceed',
+        ),
     ],
-    ids=['empty', 'inverted_bin', 'overlap', 'start_outside', 'end_outside'],
+    ids=['empty', 'inverted_bin', 'overlap', 'start_outside', 'end_outside', 'reversed_range'],
 )
 def test_a_malformed_minnaert_curve_is_refused(
     nav_config_with: NavConfigWith, curve: dict[str, Any], message: str

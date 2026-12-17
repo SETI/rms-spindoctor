@@ -290,6 +290,10 @@ def phase_curve_disc_reflectance(curve: 'AlbedoPhaseCurve', phase_angle: float) 
     return function * _akimov_disc_mean(math.radians(g_deg))
 
 
+#: The rounding, in degrees, that a phase stated in degrees picks up on its way through radians.
+_PHASE_ROUNDING_DEG = 1e-9
+
+
 class UnmeasuredPhaseError(ValueError):
     """A phase at which a body's measured Minnaert curve has no measurement."""
 
@@ -314,7 +318,10 @@ def minnaert_curve_albedo(curve: 'AlbedoMinnaertCurve', phase_angle: float, *, n
         UnmeasuredPhaseError: If the phase is outside the range that the curve's frames cover.
     """
     g_deg = abs(math.degrees(phase_angle))
-    if not curve.measured_phase_min_deg <= g_deg <= curve.measured_phase_max_deg:
+    # A phase stated in degrees comes back from radians within rounding of its value, so
+    # the ends of the range are matched to within that rounding.
+    low, high = curve.measured_phase_min_deg, curve.measured_phase_max_deg
+    if not low - _PHASE_ROUNDING_DEG <= g_deg <= high + _PHASE_ROUNDING_DEG:
         raise UnmeasuredPhaseError(
             f'{name} has no measured disc photometry at a phase of {g_deg:g} degrees: the '
             f'measured frames cover {curve.measured_phase_min_deg:g} to '

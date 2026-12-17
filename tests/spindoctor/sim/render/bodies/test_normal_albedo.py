@@ -679,6 +679,13 @@ def test_a_phase_outside_the_measured_range_is_refused_with_the_range(phase: flo
     assert f'cover {low:g} to {high:g} degrees' in str(caught.value)
 
 
+def test_a_measured_end_is_inside_the_range_after_the_trip_through_radians() -> None:
+    """A curve whose range starts at 7.5 deg gives a value at 7.5 deg, which radians round below."""
+    curve = replace(_saturn_curve(), measured_phase_min_deg=7.5)
+    albedo = minnaert_curve_albedo(curve, float(np.radians(7.5)), name='SATURN')
+    assert albedo == pytest.approx(curve.bins[0].normal_albedo)
+
+
 def test_a_body_named_saturn_draws_the_measured_minnaert_law() -> None:
     """A body named SATURN draws as one stating the law, the exponent, and the coefficient."""
     curve = _saturn_curve()

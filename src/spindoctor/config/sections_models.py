@@ -228,6 +228,13 @@ class AlbedoMinnaertCurve:
                     f'the bin starting at {item.phase_min_deg} deg overlaps the bin before it',
                     at=('bins', index),
                 )
+        if self.measured_phase_min_deg > self.measured_phase_max_deg:
+            raise RuleError(
+                f'the smallest measured phase ({self.measured_phase_min_deg} deg) must not exceed '
+                f'the largest ({self.measured_phase_max_deg} deg)',
+                at=('measured_phase_min_deg',),
+                reads=(('measured_phase_min_deg',), ('measured_phase_max_deg',)),
+            )
         first, last = self.bins[0], self.bins[-1]
         if not first.phase_min_deg <= self.measured_phase_min_deg < first.phase_max_deg:
             raise RuleError(

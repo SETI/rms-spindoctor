@@ -566,3 +566,18 @@ def test_a_normal_albedo_the_editor_cannot_reproduce_is_not_shown(
     body = disc_body(32.0, 32.0, radius, name='RHEA', **keys)
     values = body_effective_values(_crescent_scene(body, size=64, oversample=None), 0)
     assert 'normal_albedo' not in values
+
+
+def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
+    """SATURN with neither key set shows the measured curve's minnaert law and exponent 0.85."""
+    body = {
+        'name': 'SATURN',
+        'center_v': 50.0,
+        'center_u': 70.0,
+        'semi_a_px': 20.0,
+        'semi_b_px': 22.0,
+    }
+    scene = {**_FRAME, 'bodies': [body], 'sun': {'phase_angle': 30.0}}
+    shown = body_effective_values(scene, 0)
+    assert shown['photometric_law'] == 'minnaert'
+    assert shown['minnaert_k'] == pytest.approx(0.85)
