@@ -1170,8 +1170,9 @@ def sliver_pixels(
             longitudes, optical depths, viewing cosines, and each law's share of the optical
             depth, or None for no planetshine.
         azimuthal_factor: Gives the system's azimuthal brightness factor at ring-plane points
-            from their radii and longitudes, or None for a system without azimuthal structure.  It scales
-            each point's light, and its planetshine, where the point lies.
+            from their radii and longitudes, or None for a system without azimuthal
+            structure.  It scales each point's light, and its planetshine, where the point
+            lies.
 
     Returns:
         The integrated pixels, with the planet's light where ``planetshine_at`` is given.
