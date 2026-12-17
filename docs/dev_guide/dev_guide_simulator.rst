@@ -4672,8 +4672,10 @@ pixel are the means of the features there, weighted by their shares of the pixel
 evaluated at the angle between each element and the observer. A perspective view takes the
 observer's direction from each ring point to the camera. A pixel whose center lies
 outside every feature takes the shares of the features that reach its footprint. A gap takes its
-optical depth once from the total depth of the features over the part of the footprint that they
-cover, and the features share what is left. The
+optical depth once, piece by piece: the covered parts of the features and the gaps divide the
+footprint into pieces, and over each piece the gap takes its depth from the total depth of the
+features there, which the features share, so the features that cover a piece lose the same
+fraction of it. The
 planet's light adds to the shadowed sunlight. The face that the Sun does not light and the
 rings beside the planet's shadow gain it. A point in the planet's shadow does not, because no
 sunlit part of a sphere is in view from it. The rings' shadow on the planet and the light that

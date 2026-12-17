@@ -41,27 +41,21 @@ ring_epoch: 252460865.184
 # the camera ships.
 #
 # Measured outcome over 24 draws: success at medium confidence 0.78 on every draw, with
-# RingEdgeNav the only technique in the consensus.  On 23 draws the fused answer lies 4.544 to
-# 4.546 px from the planted offset at 100.0 to 101.5 times the reported sigma (#1502).  On
-# noise_seed 2202 the edge fit lands on its other minimum, 0.942 px from the planted offset at
-# 15.0 times the reported sigma: the fit has the two answers of #1502.  That draw is held to a
-# band of its own as an outlier.  The measurement covers the committed seed, random_seed 101, 202, ..., 1515,
-# and noise_seed 2101 to 2808: 24 distinct draws.  The fused error is held to a band and its
-# measure in sigmas to a band, each over the 23 other draws, with a margin of max(0.05 px, a
-# fifth of its spread) for the error and max(0.1, a fifth of its spread) for the sigmas.  The
-# outlier's band has the 0.05 px margin.
+# RingEdgeNav the only technique in the consensus.  The fused answer lies 4.544 to 4.545 px
+# from the planted offset at 100.0 to 101.1 times the reported sigma (#1502).  The measurement
+# covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808:
+# 24 distinct draws.  The fused error is held to a band and its measure in sigmas to a band,
+# with a margin of max(0.05 px, a fifth of its spread) for the error and max(0.1, a fifth of
+# its spread) for the sigmas.
 expected:
   status: success
   confidence_tier: medium
   techniques:
-    # The edge fit lands 4.54 px off on 23 of the 24 draws and 0.94 px off on noise_seed
-    # 2202.  The reported sigma does not cover the error (#1502).
+    # The edge fit lands 4.54 px off on every draw.  The reported sigma does not cover the
+    # error (#1502).
     fused:
-      known_error: {smallest: 4.544, largest: 4.546, margin: 0.05, low: 4.494, high: 4.596}
-      sigma_band: {smallest: 100.005, largest: 101.522, margin: 0.3034, low: 99.701, high: 101.826}
-      outliers:
-        - noise_seed: 2202
-          known_error: {smallest: 0.942, largest: 0.942, margin: 0.05, low: 0.892, high: 0.992}
+      known_error: {smallest: 4.544, largest: 4.545, margin: 0.05, low: 4.494, high: 4.595}
+      sigma_band: {smallest: 99.991, largest: 101.063, margin: 0.2144, low: 99.776, high: 101.278}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 30,164 px in equatorial radius.
