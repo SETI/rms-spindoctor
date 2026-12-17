@@ -22,11 +22,11 @@ exposure_sec: 0.3
 # / 672 = 38.06.  The A ring is a_px 122,170 / 672 = 181.8 with width (136,775 -
 # 122,170) / 672 = 21.73.
 #
-# The fused answer lands 0.451 to 0.462 px off over the 24 draws (the committed seed,
+# The fused answer lands 0.450 to 0.460 px off over the 24 draws (the committed seed,
 # random_seed 101 to 1515, and noise_seed 2101 to 2808), 0.38 to 0.39 of its reported
 # sigma.  The navigator's production ring model removes the shadowed pixels from the annulus
-# template and keeps the ring edges that lie inside the planet's shadow.  BodyDiscCorrelateNav lands 0.20 px off, BodyLimbNav 0.31 to 0.33 px,
-# and RingAnnulusNav 0.60 to 0.61 px.  BodyBlobNav lands 6.95 to 6.97 px off at confidence 0
+# template and keeps the ring edges that lie inside the planet's shadow.  BodyDiscCorrelateNav lands 0.17 px off, BodyLimbNav 0.33 to 0.34 px,
+# and RingAnnulusNav 0.59 to 0.61 px.  BodyBlobNav lands 6.91 to 6.93 px off at confidence 0
 # and does not flag it (#975).  The frame is a success at medium tier on every draw
 # (confidence 0.99).
 #
@@ -82,9 +82,9 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.460, worst_px: 0.462, spread_px: 0.011, margin_px: 0.1}
-      sigma_band: {smallest: 0.381, largest: 0.390, margin: 0.1, low: 0.281, high: 0.490}
+      tolerance: {error_px: 0.459, worst_px: 0.460, spread_px: 0.010, margin_px: 0.1}
+      sigma_band: {smallest: 0.377, largest: 0.386, margin: 0.1, low: 0.277, high: 0.486}
     RingAnnulusNav:
-      known_error: {smallest: 0.596, largest: 0.611, margin: 0.05, low: 0.546, high: 0.661}
+      known_error: {smallest: 0.591, largest: 0.607, margin: 0.05, low: 0.541, high: 0.657}
     BodyBlobNav:
-      known_error: {smallest: 6.947, largest: 6.965, margin: 0.05, low: 6.897, high: 7.015}
+      known_error: {smallest: 6.913, largest: 6.930, margin: 0.05, low: 6.863, high: 6.980}

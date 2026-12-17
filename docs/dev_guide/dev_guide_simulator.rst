@@ -4702,7 +4702,7 @@ light from behind them. The line stays bright when the observer is in the plane 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
 the lit face of the rings. Over 24 draws it is a success at medium tier every time, and
-the fused answer lands 0.451 to 0.462 px off. The navigator's production ring model
+the fused answer lands 0.450 to 0.460 px off. The navigator's production ring model
 removes the shadowed pixels from its rendered image and mask. The ring edges it samples for
 the edge fit are trimmed only where the planet hides them. Edges inside the shadow stay in that fit.
 
