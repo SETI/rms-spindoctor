@@ -1102,7 +1102,7 @@ def _sliver_across(field: RingTauField, half_width: float, projection: RingProje
     opening angle in ring-plane radius.  A feature narrower than a few of those cells can
     fall between the lattice's rows, so the cells grow until the narrowest feature holds
     :data:`_SLIVER_CELLS_PER_FEATURE` of them, up to a limit.  A feature's radial width is the
-    separation of its drawn boundaries, which leaves out the margin that the placement adds.
+    separation of its drawn boundaries, without the margin that the placement adds.
 
     Parameters:
         field: The ring system's optical depth.
@@ -1263,8 +1263,8 @@ def sliver_pixels(
         opacity = weight * (1.0 - np.exp(-tau / mu))
         transmission[part] = 1.0 - opacity.sum(axis=1)
         # The pixel is as deep as the nearest point at which the opacity, summed from the
-        # front, reaches a share of the pixel's total, which is the material that an observer
-        # sees first.  The sum does not depend on how finely the pixel is sampled.
+        # front, reaches a share of the pixel's total.  That is the material that an observer
+        # sees first, and the sum does not depend on how finely the pixel is sampled.
         opaque = opacity.sum(axis=1, keepdims=True)
         points_depth = ring_los_depth(x, y, projection=projection)
         front = np.argsort(-points_depth, axis=1)
