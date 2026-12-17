@@ -55,12 +55,12 @@ detector:
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 2
 # km/px over the NAC's plate scale.  It fails on every draw (confidence 0).  RingEdgeNav
-# answers 5.669 to 5.673 px from the planted offset: it follows the ringlet, which is drawn
+# answers 5.669 to 5.671 px from the planted offset: it follows the ringlet, which is drawn
 # eccentric while the navigator's orbit is circular (#1144).  The answer is flagged spurious
 # on every draw, and the ensemble refuses the frame.  The measurement covers the committed
 # seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws (the
 # noise seeds do not repeat the random seeds, because the random seed draws only the
-# detector noise).  The render clips 5.2% of the frame at the 4095 DN full well, against
+# detector noise).  The render clips 3.8% of the frame at the 4095 DN full well, against
 # 0.03% to 0.17% on five real frames at 0.46 s.
 expected:
   status: failed
@@ -70,7 +70,7 @@ expected:
     # dense_rings.  RingEdgeNav follows the eccentric ringlet and lands 5.67 px off.  It
     # flags the answer spurious on every draw, which is what refuses the frame (#1144).
     RingEdgeNav:
-      known_error: {smallest: 5.669, largest: 5.673, margin: 0.05, low: 5.619, high: 5.723}
+      known_error: {smallest: 5.669, largest: 5.671, margin: 0.05, low: 5.619, high: 5.721}
       spurious: true
 artifacts:
   instrument_defaults: true

@@ -41,18 +41,18 @@ detector:
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 10
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.915), 0.078 to 0.082 px from the planted offset at 0.15 to 0.16 times the reported
+# 0.915), 0.081 to 0.083 px from the planted offset at 0.15 to 0.16 times the reported
 # sigma, with RingAnnulusNav the only technique in the consensus.  The measurement covers
 # the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
 # distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws
 # only the detector noise).  The tolerance is the largest error plus max(0.05 px, a fifth of that
-# error): 0.132 px.
+# error): 0.133 px.
 expected:
   status: success
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.08, worst_px: 0.082, spread_px: 0.004, margin_px: 0.05}
+      tolerance: {error_px: 0.082, worst_px: 0.083, spread_px: 0.002, margin_px: 0.05}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 6,027 px in equatorial radius.

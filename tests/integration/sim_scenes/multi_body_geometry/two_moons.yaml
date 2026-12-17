@@ -45,9 +45,9 @@ offset_rotation_deg: 0.0
 # The confidence is 0.843, 0.007 under the high tier's 0.85 floor, so the scene is
 # marked as sitting on that threshold and pins no status or tier (#1418).
 expected:
-  max_success_error_px: 0.449
+  max_success_error_px: 0.448
   techniques:
     # BodyBlobNav answers far from the truth and does not flag these answers spurious
     # (#975).
     BodyBlobNav:
-      known_error: {smallest: 35.503, largest: 37.358, margin: 0.371, low: 35.131, high: 37.729}
+      known_error: {smallest: 36.102, largest: 37.374, margin: 0.2544, low: 35.847, high: 37.629}
