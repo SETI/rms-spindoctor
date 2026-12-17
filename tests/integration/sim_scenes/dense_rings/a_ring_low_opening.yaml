@@ -42,7 +42,7 @@ expected:
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.08, worst_px: 0.082, spread_px: 0.004, margin_px: 0.05}
+      tolerance: {error_px: 0.08, worst_px: 0.082, spread_px: 0.003, margin_px: 0.05}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 6,027 px in equatorial radius.
