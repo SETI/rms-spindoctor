@@ -80,7 +80,7 @@ def test_sweep_stepping_a_body_value_out_of_range_is_refused(tmp_path: Path) -> 
     path.write_text(text.replace('values: [1.0,', 'values: [-1.0,'))
     with pytest.raises(
         SimSceneValidationError,
-        match=r'\(value -1\.0\).*minnaert_k: expected a positive number',
+        match=r'\(value -1\.0\).*minnaert_k: expected a number in \(0, 2\]',
     ):
         build_sweep_params(load_sweep(path))
 
