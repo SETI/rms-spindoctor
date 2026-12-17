@@ -220,9 +220,13 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         _scene(
             [
                 _ellipsoid(
-                    # Saturn's albedo, as regression/banded_planet_transit.yaml, whose CL1+GRN and
-                    # 0.26 s are the scene defaults.
-                    normal_albedo=0.499,
+                    # Saturn's law, as regression/banded_planet_transit.yaml: Minnaert with k 0.85
+                    # and the coefficient measured at this phase, 0.5408 at 25 degrees (linear
+                    # between the 15 to 30 degree bin's 0.549 at 22.5 and the 30 to 45 degree
+                    # bin's 0.500 at 37.5).
+                    photometric_law='minnaert',
+                    minnaert_k=0.85,
+                    normal_albedo=0.5408,
                     semi_a_px=90.0,
                     semi_b_px=90.0,
                     semi_c_px=90.0,

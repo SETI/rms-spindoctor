@@ -2574,7 +2574,8 @@ machinery turns "must not be confidently wrong here" into a passing assertion.
 **The known-error check.** A small second family inverts the reading. In these scenes
 the measured behavior *is* a wrong offset, for a reason that is understood but
 not yet fixed. There are 25. In 13 of them an ellipsoid body shades with the
-default lunar-Lambert law, and the navigator's Lambert template pulls the answer
+default lunar-Lambert law, or with Saturn's measured Minnaert law in
+``banded_planet_transit``, and the navigator's Lambert template pulls the answer
 toward the Sun (see :ref:`sim-photometric-laws`): ``disc_subpixel_offset``,
 ``low_phase_limb_misconverge``, ``banded_planet_transit``, ``disc_structured_loss``
 and its adversarial twin, ``two_moons``, the full-frame discs
@@ -4691,7 +4692,7 @@ light from behind them, and the line stays bright when the observer is in the pl
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
 the lit face of the rings. Over 24 draws it is a success at medium tier every time, and
-the fused answer lands 0.316 to 0.318 px off. The navigator's production ring model
+the fused answer lands 0.314 to 0.315 px off. The navigator's production ring model
 removes the shadowed pixels from its rendered image and mask. The ring edges it samples for
 the edge fit are trimmed only where the planet hides them. Edges inside the shadow stay in that fit.
 

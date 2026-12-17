@@ -91,9 +91,9 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.316, worst_px: 0.318, spread_px: 0.002, margin_px: 0.07}
-      sigma_band: {smallest: 0.525, largest: 0.529, margin: 0.1, low: 0.425, high: 0.629}
+      tolerance: {error_px: 0.314, worst_px: 0.315, spread_px: 0.002, margin_px: 0.07}
+      sigma_band: {smallest: 0.518, largest: 0.522, margin: 0.1, low: 0.418, high: 0.622}
     RingAnnulusNav:
-      known_error: {smallest: 0.311, largest: 0.313, margin: 0.05, low: 0.261, high: 0.363}
+      known_error: {smallest: 0.312, largest: 0.315, margin: 0.05, low: 0.262, high: 0.365}
     BodyBlobNav:
-      known_error: {smallest: 5.887, largest: 5.962, margin: 0.05, low: 5.837, high: 6.012}
+      known_error: {smallest: 4.386, largest: 4.473, margin: 0.05, low: 4.336, high: 4.523}
