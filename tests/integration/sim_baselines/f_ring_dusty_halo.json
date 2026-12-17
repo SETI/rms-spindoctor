@@ -1,8 +1,8 @@
 {
-  "confidence": 0.19949999999999998,
-  "confidence_rank": "conflicted",
-  "offset_du_px": -12.400977085179386,
-  "offset_dv_px": 27.62358356731526,
+  "confidence": 0.9498879590172965,
+  "confidence_rank": "high",
+  "offset_du_px": -12.40451467508885,
+  "offset_dv_px": 27.62054477725606,
   "scene_name": "f_ring_dusty_halo",
-  "status": "conflicted"
+  "status": "success"
 }

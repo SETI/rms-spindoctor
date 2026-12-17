@@ -142,6 +142,7 @@ from spindoctor.sim.render.rings.shadows import (
     RingSun,
     RingTauField,
     planet_shadow_lit_fraction,
+    planet_view_projection,
     ring_frame,
     ring_sun,
     sun_direction,
@@ -959,7 +960,8 @@ def _shadow_caster(
         planet: The planet the rings circle, in render-grid units, or None.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         frame: The ring frame, as the rings are drawn.
-        projection: The view the planet's lines of sight follow.
+        projection: The view the rings are drawn in.  The planet's own view is the one
+            its renderer draws, from ``planet``.  An orthographic planet takes this view.
         sun: The Sun's direction in the ring frame.
         grid: The render grid.
         epoch: Ring epoch in TDB seconds.
@@ -987,6 +989,7 @@ def _shadow_caster(
         planet_name=planet.name,
         frame=frame,
         projection=projection,
+        planet_projection=planet_view_projection(planet, rings=projection),
         sun=sun,
         planet=planet.shape,
         field=RingTauField(

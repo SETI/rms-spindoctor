@@ -19,10 +19,16 @@ import numpy as np
 from scipy import ndimage
 
 from spindoctor.sim.render.bodies.relief import ReliefField, directions_about_view
-from spindoctor.support.stable_math import stable_hypot
+from spindoctor.support.stable_math import stable_hypot, stable_matmul3
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
-__all__ = ['points_on_sight_lines', 'settle_on_surface', 'visible_surface_directions']
+__all__ = [
+    'SightRays',
+    'pinhole_sight_rays',
+    'points_on_sight_lines',
+    'settle_on_surface',
+    'visible_surface_directions',
+]
 
 # The line-of-sight search (visible_surface_directions) steps down a meridian by
 # at least this fraction of a field grid cell, and then narrows the crossing step
@@ -55,10 +61,91 @@ _SETTLE_FIRST_STEP_CELLS = 1.0 / 4096.0
 _SETTLE_HALVINGS = 12
 
 
-class _SightLines:
-    """Parallel lines of sight through a relief field.
+@dataclass(frozen=True)
+class SightRays:
+    """Lines of sight that each have their own direction, as from a pinhole camera.
 
-    Each line of sight stays in one meridian plane about the direction toward the
+    Each line has a unit direction toward the observer, in the field's frame, and a
+    turned first axis ``x`` and a second axis ``y`` perpendicular to it.  The first
+    axis is ``(z, 0, -x) / sqrt(1 - y**2)`` for a direction ``(x, y, z)``, the turned
+    axis of a direction whose ``y`` component is 0.  The second is the direction's cross
+    product with the first.  A line's coordinates on those axes are
+    those of its closest approach to the body's center.  Along the line, the observer
+    stands ``depth`` from that point toward the observer.
+
+    Parameters:
+        toward: ``(N, 3)`` unit directions toward the observer.
+        depth: ``(N,)`` distances from each line's closest approach to the observer,
+            toward the observer along the line.
+    """
+
+    toward: NDArrayFloatType
+    depth: NDArrayFloatType
+
+    def axes(self) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The turned first and second axes of each line.
+
+        Returns:
+            Two ``(N, 3)`` arrays of unit vectors.
+        """
+        tx, ty, tz = self.toward[:, 0], self.toward[:, 1], self.toward[:, 2]
+        flat = np.sqrt(np.maximum(1.0 - ty * ty, 0.0))
+        degenerate = flat < 1e-12
+        first = np.stack(
+            [
+                np.where(degenerate, 1.0, tz / np.where(degenerate, 1.0, flat)),
+                np.zeros_like(tx),
+                np.where(degenerate, 0.0, -tx / np.where(degenerate, 1.0, flat)),
+            ],
+            axis=-1,
+        )
+        return first, np.cross(self.toward, first)
+
+    def take(self, which: NDArrayBoolType) -> 'SightRays':
+        """The lines selected by a boolean mask.
+
+        Parameters:
+            which: True for each line to keep.
+
+        Returns:
+            The selected lines.
+        """
+        return SightRays(self.toward[which], self.depth[which])
+
+
+def pinhole_sight_rays(
+    camera: tuple[float, float, float], directions: NDArrayFloatType
+) -> tuple[NDArrayFloatType, NDArrayFloatType, SightRays]:
+    """The lines of sight of a pinhole camera, and their closest approaches to the center.
+
+    Each line runs from the camera along ``-direction``, which makes the direction point
+    toward the observer.
+
+    Parameters:
+        camera: The camera's position in the field's frame.
+        directions: ``(N, 3)`` directions toward the camera of each line, of any length.
+
+    Returns:
+        The coordinates ``(x, y)`` of each line's closest approach to the center along its
+        turned axes (see :func:`visible_surface_directions`), and the lines.
+    """
+    toward = directions / np.maximum(np.linalg.norm(directions, axis=-1, keepdims=True), 1e-300)
+    position = np.asarray(camera, dtype=np.float64)
+    depth = stable_matmul3(toward, position)
+    rays = SightRays(toward=toward, depth=depth)
+    nearest = position - depth[:, np.newaxis] * toward
+    first, second = rays.axes()
+    return (
+        np.sum(nearest * first, axis=-1),
+        np.sum(nearest * second, axis=-1),
+        rays,
+    )
+
+
+class _SightLines:
+    """Lines of sight through a relief field, parallel or from one camera.
+
+    Each line of sight stays in one meridian plane about its direction toward the
     observer.  Latitude is measured from the plane perpendicular to that direction,
     toward the observer, so a line of sight at the distance ``rho`` from the axis
     through the body center lies at radius ``rho / cos(lat)``.
@@ -69,7 +156,9 @@ class _SightLines:
         y: The coordinates along the second axis, the same shape.
         field: The relief realization.
         view: The unit direction toward the observer, its ``x`` and ``z`` components
-            in the field's frame (its ``y`` component is 0).
+            in the field's frame (its ``y`` component is 0).  Used when ``rays`` is None.
+        rays: The lines of sight, each with its own direction, or None for lines all
+            /seti/newnav/capped-run.sh parallel to ``view``.
     """
 
     def __init__(
@@ -79,14 +168,17 @@ class _SightLines:
         field: ReliefField,
         *,
         view: tuple[float, float],
+        rays: SightRays | None = None,
     ) -> None:
         self.field = field
         self.rho = stable_hypot(x, y)
         self.phi = np.mod(np.arctan2(y, x), 2.0 * np.pi)
         self._view = view
+        self.rays = rays
+        self._axes = None if rays is None else (*rays.axes(), rays.toward)
         # Seen along the field's own pole, the meridians are the field's own.  There
         # the slope along a stretch is bounded by the row differences beside it.
-        self._along_pole = view[0] == 0.0
+        self._along_pole = rays is None and view[0] == 0.0
         # The larger of the row slopes in each grid column and the next, which is what
         # slope_bound reads.
         self._pair_slope: NDArrayFloatType | None = None
@@ -108,7 +200,32 @@ class _SightLines:
         Returns:
             ``(N, 3)`` unit directions.
         """
-        return directions_about_view(lat, self.phi[index], self._view)
+        return self._directions_at(lat, self.phi[index], index)
+
+    def _directions_at(
+        self, lat: NDArrayFloatType, phi: NDArrayFloatType, index: NDArrayIntType | None
+    ) -> NDArrayFloatType:
+        """The field-frame unit directions at latitudes and longitudes along lines of sight.
+
+        Parameters:
+            lat: One latitude for each line of sight.
+            phi: Their longitudes about their directions toward the observer.
+            index: The lines of sight, or None when they are all parallel.
+
+        Returns:
+            ``(N, 3)`` unit directions.
+        """
+        if self._axes is None:
+            return directions_about_view(lat, phi, self._view)
+        assert index is not None
+        first, second, toward = (axis[index] for axis in self._axes)
+        cos_lat = np.cos(lat)
+        return np.asarray(
+            (cos_lat * np.cos(phi))[:, np.newaxis] * first
+            + (cos_lat * np.sin(phi))[:, np.newaxis] * second
+            + np.sin(lat)[:, np.newaxis] * toward,
+            dtype=np.float64,
+        )
 
     def gap(self, lat: NDArrayFloatType, index: NDArrayIntType) -> NDArrayFloatType:
         """How far inside the relief surface lines of sight lie at latitudes.
@@ -120,10 +237,14 @@ class _SightLines:
         Returns:
             ``(1 + h) cos(lat) - rho``, positive inside the surface.
         """
-        return self.gap_along(lat, self.rho[index], self.phi[index])
+        return self.gap_along(lat, self.rho[index], self.phi[index], index)
 
     def gap_along(
-        self, lat: NDArrayFloatType, rho: NDArrayFloatType, phi: NDArrayFloatType
+        self,
+        lat: NDArrayFloatType,
+        rho: NDArrayFloatType,
+        phi: NDArrayFloatType,
+        index: NDArrayIntType,
     ) -> NDArrayFloatType:
         """How far inside the relief surface lines of sight lie, given their positions.
 
@@ -134,6 +255,7 @@ class _SightLines:
             lat: One latitude for each line of sight.
             rho: The lines of sight's distances from the axis through the body center.
             phi: Their longitudes about the view.
+            index: The lines of sight.
 
         Returns:
             ``(1 + h) cos(lat) - rho``, positive inside the surface.
@@ -141,7 +263,7 @@ class _SightLines:
         height = (
             self.field.sample(lat, phi)
             if self._along_pole
-            else self.field.sample_points(directions_about_view(lat, phi, self._view))
+            else self.field.sample_points(self._directions_at(lat, phi, index))
         )
         return np.asarray((1.0 + height) * np.cos(lat) - rho, dtype=np.float64)
 
@@ -432,6 +554,7 @@ def visible_surface_directions(
     field: ReliefField,
     *,
     view: tuple[float, float] = (0.0, 1.0),
+    rays: SightRays | None = None,
 ) -> NDArrayFloatType:
     """Where each line of sight first meets the relief surface, as unit directions.
 
@@ -446,6 +569,13 @@ def visible_surface_directions(
     ``g(lat) = (1 + h) cos(lat) - rho`` is positive, with ``h`` the height in the
     direction ``lat`` and ``phi`` point to (:func:`directions_about_view`).  The first
     point it meets is the highest latitude where ``g`` reaches 0.
+
+    A pinhole camera's lines of sight (``rays``, from :func:`pinhole_sight_rays`) are
+    not parallel, and each has its own direction toward the observer.  A line
+    then keeps to the meridian plane about its own direction, with ``x`` and ``y`` the
+    coordinates of its closest approach to the center.  The camera is on the line at
+    the latitude ``atan2(depth, rho)``, and the walk starts there when that lies below the
+    highest latitude the terrain can reach.
 
     The search walks down the meridian from the highest latitude the terrain can
     reach, ``acos(rho / (1 + h_max))``.  Each step is as long as the field's slope
@@ -468,7 +598,10 @@ def visible_surface_directions(
         y: The coordinates along the second axis, the same shape as ``x``.
         field: The relief realization.
         view: The unit direction toward the observer, its ``x`` and ``z`` components
-            in the field's frame (its ``y`` component is 0).
+            in the field's frame (its ``y`` component is 0).  Ignored when ``rays`` is
+            given.
+        rays: A pinhole camera's lines of sight, one for each element of ``x`` in its
+            raveled order, or None for lines of sight all parallel to ``view``.
 
     Returns:
         ``(..., 3)`` unit directions of the points seen in the field's frame,
@@ -483,6 +616,7 @@ def visible_surface_directions(
         np.asarray(y, dtype=np.float64).ravel(),
         field,
         view=view,
+        rays=rays,
     )
     rho = lines.rho
     top = 1.0 + field.h_max
@@ -492,6 +626,9 @@ def visible_surface_directions(
     # sight farther out can meet only terrain no lower than -lat_top.
     lat_top = np.arccos(np.minimum(rho / top, 1.0))
     lat_low = np.where(rho < bottom, np.arccos(np.minimum(rho / bottom, 1.0)), -lat_top)
+    if rays is not None:
+        # The camera stands on the line, and the line is not seen beyond it.
+        lat_top = np.minimum(lat_top, np.arctan2(np.maximum(rays.depth, 0.0), rho))
 
     # hi is the last latitude outside the surface and lo the first inside it.
     hi = lat_top.copy()
@@ -519,7 +656,7 @@ def visible_surface_directions(
     )
     while active.size:
         lat_a = walk.lat
-        g = lines.gap_along(lat_a, walk.rho, walk.phi)
+        g = lines.gap_along(lat_a, walk.rho, walk.phi, active)
         closer = g > walk.best_g
         walk.best_g[closer] = g[closer]
         walk.best_lat[closer] = lat_a[closer]
@@ -595,6 +732,7 @@ def points_on_sight_lines(
     surface: NDArrayFloatType,
     *,
     view: tuple[float, float] = (0.0, 1.0),
+    rays: SightRays | None = None,
 ) -> NDArrayFloatType:
     """Move surface points across the view onto the lines of sight that see them.
 
@@ -611,18 +749,31 @@ def points_on_sight_lines(
         surface: ``(N, 3)`` parameter-space positions of the surface points the lines
             of sight see, in the field's frame.
         view: The unit direction toward the observer, its ``x`` and ``z`` components
-            in the field's frame (its ``y`` component is 0).
+            in the field's frame (its ``y`` component is 0).  Ignored when ``rays`` is
+            given.
+        rays: The lines of sight, one for each point, or None for lines all parallel to
+            ``view``.
 
     Returns:
         ``(N, 3)`` positions on the lines of sight, in the field's frame.
     """
+    x_arr = np.asarray(x, dtype=np.float64)
+    y_arr = np.asarray(y, dtype=np.float64)
+    if rays is not None:
+        first, second = rays.axes()
+        toward = np.sum(surface * rays.toward, axis=-1)
+        return np.asarray(
+            x_arr[:, np.newaxis] * first
+            + y_arr[:, np.newaxis] * second
+            + toward[:, np.newaxis] * rays.toward,
+            dtype=np.float64,
+        )
     view_x, view_z = view
     toward = surface[:, 0] * view_x + surface[:, 2] * view_z
-    x_arr = np.asarray(x, dtype=np.float64)
     return np.stack(
         [
             x_arr * view_z + toward * view_x,
-            np.asarray(y, dtype=np.float64),
+            y_arr,
             toward * view_z - x_arr * view_x,
         ],
         axis=-1,
@@ -634,6 +785,7 @@ def settle_on_surface(
     field: ReliefField,
     *,
     view: tuple[float, float] = (0.0, 1.0),
+    rays: SightRays | None = None,
 ) -> NDArrayFloatType:
     """Move points on their lines of sight to where those lines cross the relief surface.
 
@@ -652,13 +804,20 @@ def settle_on_surface(
             frame.
         field: The relief realization.
         view: The unit direction toward the observer, its ``x`` and ``z`` components
-            in the field's frame (its ``y`` component is 0).
+            in the field's frame (its ``y`` component is 0).  Ignored when ``rays`` is
+            given.
+        rays: The lines of sight, one for each point, or None for lines all parallel to
+            ``view``.
 
     Returns:
         ``(N, 3)`` positions on the same lines of sight, at the surface.
     """
     start = np.asarray(points, dtype=np.float64)
-    toward = np.array([view[0], 0.0, view[1]])
+    toward = (
+        np.broadcast_to(np.array([view[0], 0.0, view[1]]), start.shape)
+        if rays is None
+        else rays.toward
+    )
     inside = field.depth_below(start) > 0.0
     # Inside the terrain the surface lies toward the observer; outside, away from it.
     sense = np.where(inside, 1.0, -1.0)
@@ -668,7 +827,7 @@ def settle_on_surface(
     length = cell * _SETTLE_FIRST_STEP_CELLS
     pending = np.arange(start.shape[0])
     while pending.size and length <= cell:
-        moved = start[pending] + (sense[pending] * length)[:, np.newaxis] * toward
+        moved = start[pending] + (sense[pending] * length)[:, np.newaxis] * toward[pending]
         crossed = (field.depth_below(moved) > 0.0) != inside[pending]
         far_end[pending[crossed]] = length
         near_end[pending[~crossed]] = length
@@ -678,11 +837,11 @@ def settle_on_surface(
     near, far = near_end[found], far_end[found]
     for _ in range(_SETTLE_HALVINGS):
         middle = 0.5 * (near + far)
-        moved = start[found] + (sense[found] * middle)[:, np.newaxis] * toward
+        moved = start[found] + (sense[found] * middle)[:, np.newaxis] * toward[found]
         crossed = (field.depth_below(moved) > 0.0) != inside[found]
         near = np.where(crossed, near, middle)
         far = np.where(crossed, middle, far)
     outside_end = np.where(inside[found], far, near)
     settled = start.copy()
-    settled[found] = start[found] + (sense[found] * outside_end)[:, np.newaxis] * toward
+    settled[found] = start[found] + (sense[found] * outside_end)[:, np.newaxis] * toward[found]
     return settled

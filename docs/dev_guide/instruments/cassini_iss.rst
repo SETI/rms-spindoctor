@@ -2159,24 +2159,24 @@ measured twist of +0.0115 degrees, and the wide angle scenes -0.0115 degrees.
 rings. Each has a pointing error of 21 to 34 px and the camera's measured twist
 of 0.0115 degrees, with roll fitting off as the camera ships.
 
-- ``keeler_gap_unlit_ansa`` draws the Keeler gap at 0.338 km/px on the unlit face,
-  near the ansa, beside 453 one-kilometer bins of a radial profile measured on a
-  library frame. The ring albedo of 0.90 puts the brightest bin and the median bin
-  at the frame's measured I/F. The detector settings are not the frame's. The scene
-  is shot through CL1+CL2 for 0.56 s, the median exposure of real frames of the
-  unlit face of the C to A rings at this ring opening, Sun elevation, and phase.
-  The edge fit lands 3.3 to 3.5 px off along the nearly straight edges and reports
-  a sigma near 0.1 px. With one uniform sheet in place of the profile it lands
-  about 1.2 px off, so the profile carries most of the error.
+- ``keeler_gap_unlit_ansa`` draws the Keeler gap on the unlit face, 28 degrees from
+  the ansa, from 250,000 km, beside 453 one-kilometer bins of a radial profile measured
+  on a library frame. The radial scale at the frame center is 1.46 km/px and the gap is
+  25 px wide. Its edges curve with a radius of about 7,000 px, bending 24 px across
+  the frame. The ring albedo of 0.90 puts the brightest bin and the median bin at the
+  frame's measured I/F. The detector settings are not the frame's. The scene is shot
+  through CL1+CL2 for 0.56 s, the median exposure of real frames of the unlit face of
+  the C to A rings at this ring opening, Sun elevation, and phase.
 - ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 345 px
   outside the A ring's edge and the Encke gap's central ringlet inside the gap.
   Neither pulls the fit.
 - ``a_ring_low_opening`` draws the same rings at a ring opening of 2.5 degrees.
   The edges become nested hairpins about the ansa, and along their arms the
   rings' radial direction is squeezed to about a twentieth of its length. The
-  Keeler gap, 3.7 px wide at the ansa, is under a pixel wide over most of its arc,
-  and fitting both of its edges puts the answer 0.91 to 0.99 px off at a sigma
-  under 0.06 px.
+  Keeler gap, 3.7 px wide at the ansa, is under a pixel wide over most of its arc.
+  The frame succeeds at medium confidence on every draw, 0.078 to 0.082 px off at
+  0.15 to 0.16 times its reported sigma. The annulus correlation is the only
+  technique in the consensus.
 - ``maxwell_hidden_eccentricity`` draws the Maxwell ringlet with its measured
   eccentricity while the navigator's orbit for it is circular. The fit follows the
   drawn ringlet, about 5 px inward of the circular orbit, and ends 6.8 px off at a
@@ -2190,9 +2190,12 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   edges whose B ring reads the saturation level. In the frame, 77% of the pixels read it.
 - ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
   ring catalog in km, with every radial and inclination mode of its edges, and draws
-  it in perspective from 333,000 km. The edge fit lands 0.96 to 0.98 px off on all
-  24 draws, along the direction in which these arcs determine the fit least, at a
-  sigma near 0.2 px. The structure that the navigator
+  it in perspective from 333,000 km. The edge fit lands in two groups. On 17 of the 24
+  draws, including the committed one, it lands 0.937 to 0.942 px off, at 13.9 to 15.0
+  times its reported sigma, a sigma of about 0.065 px. On the other 7 draws it lands
+  4.542 to 4.544 px off, at 98.6 to 99.8 times its reported sigma, a sigma of about
+  0.046 px. The committed draw's error lies along the direction in which these arcs
+  determine the fit least. The structure that the navigator
   is never told about moves the answer along that line: with the twist removed it
   lands 2.6 px off on the other side, with the ringlets' inclination modes removed
   (the navigator leaves them out, as the production ring model does) 4.3 px off, and

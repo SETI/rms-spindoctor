@@ -81,6 +81,43 @@ def _ucac4_window(monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs, **star: ob
     )
 
 
+def _edge_star_query(monkeypatch: pytest.MonkeyPatch, *, position_only: bool) -> list[Any]:
+    """Query one in-range YBSC star whose PSF window spills off the extended frame."""
+    obs = FakeObs(
+        data=np.zeros((100, 100), dtype=np.float64),
+        extfov_margin_vu=(0, 0),
+        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
+        star_max_vmag=8.0,
+        color_term=0.0,
+    )
+    obs.radec_to_uv = lambda _ra, _dec, _tfrac: (60.5, 1.5)
+    install_fake_catalogs(
+        monkeypatch, ybsc=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=5.0, b_v=0.0)]
+    )
+    return stars_in_extfov(
+        cast(Any, obs),
+        DEFAULT_CONFIG,
+        catalog_name='ybsc',
+        mag_min=0.0,
+        mag_max=8.0,
+        position_only=position_only,
+    )
+
+
+def test_stars_in_extfov_drops_an_edge_star_whose_psf_window_spills(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A star whose PSF window runs off the extended frame is dropped by default."""
+    assert _edge_star_query(monkeypatch, position_only=False) == []
+
+
+def test_stars_in_extfov_position_only_keeps_an_edge_star(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A position-only query keeps a star whose PSF window runs off the extended frame."""
+    assert len(_edge_star_query(monkeypatch, position_only=True)) == 1
+
+
 def test_find_stars_in_one_catalog_rejects_invalid_catalog_name(fake_obs: FakeObs) -> None:
     """An unknown catalog name raises ``ValueError`` naming the bad string."""
     obs: Any = fake_obs

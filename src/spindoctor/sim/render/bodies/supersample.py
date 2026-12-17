@@ -40,7 +40,7 @@ from spindoctor.sim.render.bodies.placement import (
 from spindoctor.sim.render.radiance.stars import point_deposit
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
-from spindoctor.sim.scene.truth_body import Body
+from spindoctor.sim.scene.truth_body import Body, LitBody
 from spindoctor.sim.shared.ellipsoid import outline_semi_a, supersampling_scale
 from spindoctor.support.types import NDArrayFloatType
 
@@ -163,7 +163,7 @@ def _block_mean(plane: NDArrayFloatType, factor: int) -> NDArrayFloatType:
 
 
 def place_supersampled(
-    body: Body,
+    body: LitBody,
     *,
     center_v: float,
     center_u: float,
@@ -240,7 +240,7 @@ def place_supersampled(
 
 def _draw_fine(
     *,
-    body: Body,
+    body: LitBody,
     center_v: float,
     center_u: float,
     reach_px: float,
@@ -293,6 +293,7 @@ def _draw_fine(
         semi_a_px=semi_a_px * factor,
         semi_b_px=semi_b_px * factor,
         semi_c_px=semi_c_px * factor,
+        view=None if body.view is None else body.view.scaled(factor),
     )
     fine = place(
         fine_body,

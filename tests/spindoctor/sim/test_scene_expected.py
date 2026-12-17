@@ -123,10 +123,21 @@ def test_validate_sim_params_accepts_threshold_adjacent_block() -> None:
     assert validate_sim_params(params) is params
 
 
-def test_validate_sim_params_rejects_threshold_adjacent_with_status() -> None:
-    """A threshold-adjacent block accepts any status, so it cannot also pin one."""
+def test_validate_sim_params_accepts_threshold_adjacent_with_success_status() -> None:
+    """A threshold-adjacent block may require a success at any tier."""
     params = _sim_params()
     params['expected'] = {'status': 'success', 'max_success_error_px': 0.5}
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_threshold_adjacent_with_failed_status() -> None:
+    """A threshold-adjacent block may pin a success but not a failure."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'failed',
+        'confidence_tier': 'failed',
+        'max_success_error_px': 0.5,
+    }
     with pytest.raises(SimSceneValidationError, match=r'cannot pin status'):
         validate_sim_params(params)
 
@@ -163,6 +174,40 @@ def test_validate_sim_params_accepts_technique_bands() -> None:
         'rank1_normal_error': _BAND,
     }
     assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_accepts_a_spurious_known_error() -> None:
+    """A technique whose known wrong answer is flagged spurious validates."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'BodyBlobNav': {'known_error': _BAND, 'spurious': True}},
+    }
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_spurious_without_a_known_error() -> None:
+    """A spurious flag without a known-error band is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'BodyBlobNav': {'spurious': True}},
+    }
+    with pytest.raises(
+        SimSceneValidationError, match=r'BodyBlobNav.*spurious without a known_error'
+    ):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_a_spurious_fused_entry() -> None:
+    """A fused result has no spurious flag. A fused entry that sets one is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'known_error': _BAND, 'spurious': True}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'fused entry cannot set spurious'):
+        validate_sim_params(params)
 
 
 def test_validate_sim_params_rejects_unknown_band_key() -> None:

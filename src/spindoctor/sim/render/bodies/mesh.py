@@ -55,6 +55,11 @@ from spindoctor.sim.scene.truth_body import (
     Body,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
+from spindoctor.sim.shared.body_view import (
+    UNBOUNDED_EXTENTS_PX,
+    WHOLE_GRID_PX,
+    BodyView,
+)
 from spindoctor.sim.shared.ellipsoid import supersampling_scale
 from spindoctor.sim.shared.mesh import (
     Mesh,
@@ -62,6 +67,7 @@ from spindoctor.sim.shared.mesh import (
     MeshBodySpec,
     make_irregular_mesh,
     mesh_envelope_outline_semi_axes,
+    mesh_perspective_extents_px,
     render_polyhedral_body,
 )
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -69,6 +75,8 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 __all__ = [
     'clear_mesh_shape_caches',
     'mesh_body_outline_shortest',
+    'mesh_body_perspective_extents',
+    'mesh_body_perspective_reach',
     'mesh_body_reach',
     'place_mesh_body',
     'render_single_mesh_body',
@@ -143,6 +151,7 @@ def _render_mesh_shape(
     relief_rms: float,
     relief_corr_deg: float,
     relief_seed: int,
+    view: BodyView | None = None,
 ) -> MeshBodyRender:
     """Draw an irregular mesh body shape and its coverage at the reference center.
 
@@ -163,6 +172,7 @@ def _render_mesh_shape(
         phase_angle=phase_angle,
         anti_aliasing=anti_aliasing,
         shading=shading,
+        view=view,
     )
 
 
@@ -196,6 +206,7 @@ def render_single_mesh_body(
     grid: RenderGrid,
     body_index: int = 0,
     margin: int = 0,
+    view: BodyView | None = None,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render one polyhedral-mesh body into the image in place.
 
@@ -224,6 +235,7 @@ def render_single_mesh_body(
             the canvas edges are aligned.
         body_index: Stable index of this body in the scene's body list.
         margin: How many pixels the image extends past the frame on each side.
+        view: The pinhole camera that sees the body, in render-grid pixels, or None.
 
     Returns:
         Tuple of (body_mask, body_info_dict) matching the ellipsoid path.
@@ -246,9 +258,11 @@ def render_single_mesh_body(
         body_index=body_index,
         margin=margin,
         box_drawing=False,
+        view=view,
     )
-    # A mesh body's pose is an arbitrary 3D rotation, so fall back to the
-    # bounding sphere of the ellipsoidal envelope for both image axes.
+    # A mesh body's pose is an arbitrary 3D rotation.  The orthographic inventory takes the
+    # bounding sphere of the ellipsoidal envelope for both image axes.  A perspective view
+    # gives the extents of the projected vertices.
     mesh_half_extent = max(semi_a_px, semi_b_px, semi_c_px)
     mask = composite_body(img, placed)
     return mask, body_info(
@@ -259,6 +273,17 @@ def render_single_mesh_body(
         half_extent_v=mesh_half_extent,
         half_extent_u=mesh_half_extent,
         range_km=body.range_km,
+        extents=(
+            None
+            if view is None
+            else mesh_body_perspective_extents(
+                body,
+                semi_axes_px=(semi_a_px, semi_b_px, semi_c_px),
+                view=view,
+                body_streams_seed=body_streams_seed,
+                body_index=body_index,
+            )
+        ),
     )
 
 
@@ -279,6 +304,7 @@ def place_mesh_body(
     body_index: int,
     margin: int,
     box_drawing: bool,
+    view: BodyView | None = None,
 ) -> PlacedBody:
     """Place one polyhedral-mesh body on the image.
 
@@ -300,6 +326,7 @@ def place_mesh_body(
         box_drawing: True when the image is a supersampled small body's box, whose
             drawing can hold millions of pixels, so it is kept with the large canvases
             and not with the shapes drawn on a frame.
+        view: The pinhole camera that sees the body, in the image's pixels, or None.
 
     Returns:
         The body on the image.  When a pose scatter is drawn, its extra info carries the
@@ -311,11 +338,24 @@ def place_mesh_body(
     relief_corr_deg = value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG)
     streams = _draw_mesh_streams(body, body_streams_seed=body_streams_seed, body_index=body_index)
     extra_info = {} if streams.drawn_deg is None else {'pose_scatter_drawn_deg': streams.drawn_deg}
-    reach = _mesh_reach(
-        streams,
-        semi_axes_px=(semi_a_px, semi_b_px, semi_c_px),
-        relief_rms=relief_rms,
-        relief_corr_deg=relief_corr_deg,
+    semi_axes_px = (semi_a_px, semi_b_px, semi_c_px)
+    # A perspective view reaches as far as the farthest projected vertex.  The fine-grid budget
+    # of a small body counts it that way.  The bounding sphere's image reaches farther.
+    reach = (
+        _mesh_reach(
+            streams,
+            semi_axes_px=semi_axes_px,
+            relief_rms=relief_rms,
+            relief_corr_deg=relief_corr_deg,
+        )
+        if view is None
+        else mesh_body_perspective_reach(
+            body,
+            semi_axes_px=semi_axes_px,
+            view=view,
+            body_streams_seed=body_streams_seed,
+            body_index=body_index,
+        )
     )
     canvas = body_canvas(
         (size_v, size_u),
@@ -350,6 +390,7 @@ def place_mesh_body(
         relief_rms=relief_rms,
         relief_corr_deg=relief_corr_deg,
         relief_seed=streams.relief_seed,
+        view=view,
     )
     placed = place_single_body(
         image_shape,
@@ -370,6 +411,7 @@ def place_mesh_body(
                 relief_corr_deg=relief_corr_deg,
                 relief_seed=streams.relief_seed,
                 center_offset=(canvas.center[0] % 1.0, canvas.center[1] % 1.0),
+                view=view,
             ),
         ),
         body_render.coverage,
@@ -394,6 +436,7 @@ def _mesh_disc_mean(
     relief_corr_deg: float,
     relief_seed: int,
     center_offset: tuple[float, float],
+    view: BodyView | None = None,
 ) -> float:
     """The mean intensity over a mesh body's whole projected disc, 0 for an empty disc.
 
@@ -413,6 +456,7 @@ def _mesh_disc_mean(
         relief_seed: The seed of the relief terrain.
         center_offset: How far the render's drawing center lies past a pixel corner along v
             and u, which the drawing here keeps so its samples fall where the render's do.
+        view: The pinhole camera that sees the body, in render pixels, or None.
 
     Returns:
         The mean of the unit-albedo intensity over the body's coverage.
@@ -437,6 +481,7 @@ def _mesh_disc_mean(
         relief_rms=relief_rms,
         relief_corr_deg=relief_corr_deg,
         relief_seed=relief_seed,
+        view=None if view is None else view.scaled(scale),
     )
     area = float(drawing.coverage.sum())
     return float(drawing.intensity.sum()) / area if area > 0.0 else 0.0
@@ -487,6 +532,78 @@ def mesh_body_reach(
         relief_rms=value_or(body.limb_relief_rms, 0.0),
         relief_corr_deg=value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG),
     )
+
+
+def mesh_body_perspective_extents(
+    body: Body,
+    *,
+    semi_axes_px: tuple[float, float, float],
+    view: BodyView,
+    body_streams_seed: int,
+    body_index: int,
+) -> tuple[float, float, float, float]:
+    """The rows and columns a mesh body's drawing spans in the perspective view.
+
+    The extents are those of the vertices that :func:`render_single_mesh_body` draws: the
+    mesh at its drawn pose scatter, with its relief applied.
+
+    Parameters:
+        body: The body.
+        semi_axes_px: The semi-axes a, b, and c of the body's ellipsoidal envelope, in
+            render pixels.
+        view: The camera, in render pixels.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: Stable index of this body in the scene's body list.
+
+    Returns:
+        The ``(v_min, v_max, u_min, u_max)`` offsets from the body's center.  A vertex at or
+        behind the camera's near plane leaves the image unbounded.  The offsets are
+        :data:`~spindoctor.sim.shared.body_view.UNBOUNDED_EXTENTS_PX`.
+    """
+    streams = _draw_mesh_streams(body, body_streams_seed=body_streams_seed, body_index=body_index)
+    mesh = _body_mesh(
+        streams.mesh,
+        relief_rms=value_or(body.limb_relief_rms, 0.0),
+        relief_corr_deg=value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG),
+        relief_seed=streams.relief_seed,
+    )
+    extents = mesh_perspective_extents_px(semi_axes_px, streams.mesh, view, mesh)
+    return UNBOUNDED_EXTENTS_PX if extents is None else extents
+
+
+def mesh_body_perspective_reach(
+    body: Body,
+    *,
+    semi_axes_px: tuple[float, float, float],
+    view: BodyView,
+    body_streams_seed: int,
+    body_index: int,
+) -> float:
+    """How far a mesh body's drawing reaches from its center's image in the perspective view.
+
+    The reach is that of the farthest projected vertex that :func:`render_single_mesh_body`
+    draws.  It is tighter than the reach of the bounding sphere that holds the mesh.
+
+    Parameters:
+        body: The body.
+        semi_axes_px: The semi-axes a, b, and c of the body's ellipsoidal envelope, in
+            render pixels.
+        view: The camera, in render pixels.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: Stable index of this body in the scene's body list.
+
+    Returns:
+        The reach, in render pixels, or :data:`~spindoctor.sim.shared.body_view.WHOLE_GRID_PX`
+        when a vertex is at or behind the camera's near plane.
+    """
+    extents = mesh_body_perspective_extents(
+        body,
+        semi_axes_px=semi_axes_px,
+        view=view,
+        body_streams_seed=body_streams_seed,
+        body_index=body_index,
+    )
+    return min(max(abs(edge) for edge in extents) + 1.0, WHOLE_GRID_PX)
 
 
 def mesh_body_outline_shortest(

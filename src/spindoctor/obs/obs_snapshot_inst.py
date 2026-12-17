@@ -1,18 +1,23 @@
 import sys
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from filecache import FCPath
+from oops.body import Body
 from oops.observation import Snapshot
 from starcat import StarCatalog
 
 from spindoctor.config import Config
 from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.support import star_catalogs
 from spindoctor.support.types import PathLike
 
 from .obs_inst import ObsInst
 from .obs_snapshot import ObsSnapshot
+
+if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from spindoctor.config.sections_rings import RingCatalog
 
 OopsBodyKey = str | tuple[str, str]
 """How a backplane names a body: its SPICE name, or its light source and body together."""
@@ -221,6 +226,29 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return f'{planet.lower()}:ring'
 
+    @property
+    def has_oops_rings(self) -> bool:
+        """True when the production ring model navigates this frame, as it does a real one."""
+        return True
+
+    def ring_catalog(
+        self, planet: str, configured: 'Mapping[str, RingCatalog]'
+    ) -> 'RingCatalog | None':
+        """The ring catalog that the ring model predicts a planet's rings from.
+
+        A real frame's rings are the planet's real ones. The configured catalog is the
+        catalog.
+
+        Parameters:
+            planet: The planet's name.
+            configured: Each planet's configured ring catalog, keyed by upper-cased SPICE
+                name.
+
+        Returns:
+            The configured catalog of the planet, or None when the configuration has none.
+        """
+        return configured.get(planet.upper())
+
     def ring_occlusion_annuli(
         self, planet: str, configured: Mapping[str, Sequence[tuple[float, float]]]
     ) -> Sequence[tuple[float, float]]:
@@ -274,6 +302,14 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return oops_range_km
 
+    def unregistered_bodies(self) -> list[IdealizedBody]:
+        """Every body that oops does not hold, whatever its range.
+
+        Returns:
+            An empty list, for a real frame, whose bodies are all in oops.
+        """
+        return []
+
     def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
         """The bodies that oops does not hold and that sit in front of a body.
 
@@ -286,6 +322,17 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return []
 
+    def body_view(self, body: IdealizedBody) -> BodyView | None:
+        """The pinhole camera that sees a body that oops does not hold.
+
+        Parameters:
+            body: One of the bodies that :meth:`nearer_unregistered_bodies` returns.
+
+        Returns:
+            None.  A real frame holds every body in oops.
+        """
+        return None
+
     def oops_surface_key(self, body_name: str) -> str:
         """The key of a body's surface alone, without its light source.
 
@@ -296,6 +343,20 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
             The key that names the body as the thing a ray hits.
         """
         return body_name
+
+    def oops_radius_km(self, body_name: str) -> float:
+        """The radius of a body that the navigation models treat as a sphere, in km.
+
+        A real frame's body is registered in oops under its SPICE name, with its
+        equatorial radius.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The radius, in km.
+        """
+        return float(Body.lookup(body_name).radius)  # type: ignore[no-untyped-call]
 
     def star_catalog_names(self, config: Config) -> tuple[StarCatalogName, ...]:
         """The catalogs the star model queries for this frame, most precise first.

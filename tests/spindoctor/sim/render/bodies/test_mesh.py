@@ -4,10 +4,12 @@ Each body's drawing is cached at the reference center until the cache is cleared
 """
 
 import numpy as np
+import pytest
 
 from spindoctor.sim.render.bodies import mesh as body_mesh
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.validate import parse_body
+from spindoctor.sim.shared.body_view import BodyView
 
 
 def _render_mesh_body() -> None:
@@ -43,3 +45,75 @@ def test_clear_mesh_shape_caches_empties_the_shape_cache() -> None:
     assert body_mesh._render_mesh_shape_cached.cache_info().currsize > 0
     body_mesh.clear_mesh_shape_caches()
     assert body_mesh._render_mesh_shape_cached.cache_info().currsize == 0
+
+
+def test_a_perspective_mesh_inventory_holds_its_projected_extent() -> None:
+    """A smooth radius-40 mesh at focal length 55 has inventory bounds that hold its mask."""
+    size = 192
+    params = {
+        'name': 'ball',
+        'shape_model': 'polyhedral_mesh',
+        'semi_a_px': 40.0,
+        'semi_b_px': 40.0,
+        'semi_c_px': 40.0,
+        'mesh_lumpiness': 0.0,
+    }
+    mask, info = body_mesh.render_single_mesh_body(
+        np.zeros((size, size)),
+        parse_body(params),
+        center_v=size / 2.0,
+        center_u=size / 2.0,
+        semi_a_px=40.0,
+        semi_b_px=40.0,
+        semi_c_px=40.0,
+        illumination_angle=0.0,
+        phase_angle=0.5,
+        anti_aliasing=0.0,
+        body_streams_seed=7,
+        body_index=0,
+        grid=RenderGrid((size, size)),
+        view=BodyView(55.0),
+    )
+    rows = np.flatnonzero(mask.any(axis=1))
+    inventory = info['inventory']
+    assert inventory['v_min_unclipped'] <= rows[0]
+    assert inventory['v_max_unclipped'] >= rows[-1] + 1
+
+
+def test_a_perspective_mesh_inventory_holds_the_scattered_pose_it_draws() -> None:
+    """A mesh drawn at a scattered pose has inventory bounds that hold its mask.
+
+    A smooth 15 x 65 x 15 mesh with a 30 degree pose scatter is not the mesh its scene
+    states.  The inventory takes the vertices of the mesh that is drawn.
+    """
+    size = 192
+    params = {
+        'name': 'slab',
+        'shape_model': 'polyhedral_mesh',
+        'semi_a_px': 15.0,
+        'semi_b_px': 65.0,
+        'semi_c_px': 15.0,
+        'mesh_lumpiness': 0.0,
+        'pose_scatter': {'sigma_deg': 30.0},
+    }
+    mask, info = body_mesh.render_single_mesh_body(
+        np.zeros((size, size)),
+        parse_body(params),
+        center_v=size / 2.0,
+        center_u=size / 2.0,
+        semi_a_px=15.0,
+        semi_b_px=65.0,
+        semi_c_px=15.0,
+        illumination_angle=0.0,
+        phase_angle=0.5,
+        anti_aliasing=0.0,
+        body_streams_seed=7,
+        body_index=0,
+        grid=RenderGrid((size, size)),
+        view=BodyView(200.0),
+    )
+    rows = np.flatnonzero(mask.any(axis=1))
+    inventory = info['inventory']
+    # The bounds are the vertices' own, so each lies within a pixel of the mask's edge.
+    assert inventory['v_min_unclipped'] == pytest.approx(rows[0], abs=1.0)
+    assert inventory['v_max_unclipped'] == pytest.approx(rows[-1] + 1, abs=1.0)

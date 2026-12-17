@@ -40,6 +40,7 @@ from spindoctor.sim.scene.fields import (
 )
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
+from spindoctor.sim.shared.body_view import BodyView
 
 __all__ = [
     'DEFAULT_ALBEDO_CORR_PX',
@@ -696,10 +697,13 @@ class LitBody(Body):
     Parameters:
         illumination_angle: The image-plane direction of the light, in degrees.
         phase_angle: The phase angle, in degrees.
+        view: The pinhole camera that sees the body, on the render grid, or None for the
+            orthographic view.
     """
 
     illumination_angle: float = 0.0
     phase_angle: float = 0.0
+    view: BodyView | None = None
 
     @classmethod
     def lit(cls, body: Body, *, illumination_angle: float, phase_angle: float) -> Self:
@@ -711,7 +715,7 @@ class LitBody(Body):
             phase_angle: The phase angle, in degrees.
 
         Returns:
-            The body, with every key of ``body`` and the two angles.
+            The body, with every key of ``body`` and the two angles, and with the view left out.
         """
         keys = {field.name: getattr(body, field.name) for field in fields(Body)}
         return cls(**keys, illumination_angle=illumination_angle, phase_angle=phase_angle)

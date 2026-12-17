@@ -54,40 +54,43 @@ detector:
 # twist, with roll fitting off as the camera ships.
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 2
-# km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.767).  RingEdgeNav answers 5.274 to 5.275 px from the planted offset at 141.8 to 141.9
-# times the reported sigma.  It follows the ringlet, which is drawn eccentric while the
-# navigator's orbit is circular.  It gives up the gap's correct edges.  The reported sigma
-# therefore does not cover the error (#1144).  RingAnnulusNav answers 4.389 px off and is
-# flagged spurious on every draw.  The fused answer is therefore RingEdgeNav's.  The
-# render clips 5.2% of the frame at the 4095 DN full well, against 0.03% to 0.17% on five
-# real frames at 0.46 s.  At 0.56 s the clip covers 88% of the lit pixels, hides the edge
-# that the eccentric ringlet pulls, and moves the answer to 2.79 px.  The measurement
-# covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808:
-# 24 distinct draws.  The random seed draws only the detector noise here.  The noise seeds
-# therefore do not repeat it.  Each band's ends sit outside the measured range by max(0.05
-# px, a fifth of the spread) for an error.  For the sigma multiple they sit outside it by
-# max(0.1, a fifth of the spread).
+# km/px over the NAC's plate scale.  It fails on every draw (confidence 0).  RingEdgeNav
+# answers 5.669 to 5.673 px from the planted offset: it follows the ringlet, which is drawn
+# eccentric while the navigator's orbit is circular (#1144).  The answer is flagged spurious
+# on every draw, and the ensemble refuses the frame.  The measurement covers the committed
+# seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws (the
+# noise seeds do not repeat the random seeds, because the random seed draws only the
+# detector noise).  The render clips 5.2% of the frame at the 4095 DN full well, against
+# 0.03% to 0.17% on five real frames at 0.46 s.
 expected:
-  status: success
-  confidence_tier: medium
-  known_offset_error_px: 5.274
-  known_offset_error_tol_px: 0.051
+  status: failed
+  status_reason: all_techniques_spurious
+  confidence_tier: failed
   techniques:
-    # The edge fit follows a ringlet drawn eccentric while the navigator's orbit is
-    # circular, 5.3 px off at 142 times the reported sigma (#1144).  The annulus
-    # correlation, pulled by the same ringlet, lands 4.4 px off and is flagged spurious.
-    fused:
-      sigma_band: {smallest: 141.842, largest: 141.914, margin: 0.1, low: 141.741, high: 142.015}
+    # dense_rings.  RingEdgeNav follows the eccentric ringlet and lands 5.67 px off.  It
+    # flags the answer spurious on every draw, which is what refuses the frame (#1144).
     RingEdgeNav:
-      known_error: {smallest: 5.274, largest: 5.275, margin: 0.05, low: 5.223, high: 5.325}
+      known_error: {smallest: 5.669, largest: 5.673, margin: 0.05, low: 5.619, high: 5.723}
+      spurious: true
 artifacts:
   instrument_defaults: true
-bodies: []
+# Saturn is the ring system's planet, at the ring center and 30,134 px in equatorial radius.
+# Its limb and its shadow lie outside the frame.
+bodies:
+- name: SATURN
+  center_v: 7354.162
+  center_u: -42729.71
+  semi_a_px: 27182.027
+  semi_b_px: 30134.03
+  semi_c_px: 30134.03
+  sub_observer_lat_deg: 14.0
+  rotation_z: 171.0
+  range_km: 333330.0
 sun:
   illumination_angle: 66.449068
   phase_angle: 40.0
 ring_system:
+  planet: SATURN
   # The range of the modeled frame: its scale of 2 km/px over the NAC's
   # plate scale of 6.00005 urad per pixel.
   range_km: 333330.0

@@ -1,8 +1,8 @@
 {
-  "confidence": 0.777545758479235,
+  "confidence": 0.7775700436525855,
   "confidence_rank": "medium",
-  "offset_du_px": -11.964869040494655,
-  "offset_dv_px": 18.06380350060268,
+  "offset_du_px": -11.971024540717558,
+  "offset_dv_px": 18.037494250963224,
   "scene_name": "huygens_gap_catalog",
   "status": "success"
 }

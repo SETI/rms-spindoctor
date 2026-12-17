@@ -348,12 +348,10 @@ sibling of each model family. These are used both by
 
 - :doc:`dev_guide_navigation_models_body_simulated`
 - :doc:`dev_guide_navigation_models_ring_simulated`
-- :doc:`dev_guide_navigation_models_titan_simulated`
 - :mod:`spindoctor.obs.sim_star_catalog`
 - :mod:`spindoctor.nav_model.simulated.body`
 - :mod:`spindoctor.nav_model.simulated.body_arcs`
 - :mod:`spindoctor.nav_model.simulated.rings`
-- :mod:`spindoctor.nav_model.simulated.titan`
 - :mod:`spindoctor.sim` — the scene schema, the image-side renderer, and the
   geometry helpers shared across the information boundary:
 

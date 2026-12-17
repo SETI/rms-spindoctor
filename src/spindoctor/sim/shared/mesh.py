@@ -29,9 +29,16 @@ not mark the silhouette.
 
 import math
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 import numpy as np
 
+from spindoctor.sim.shared.body_view import (
+    WHOLE_GRID_PX,
+    BodyView,
+    view_axis_depth,
+    view_project,
+)
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.sim.shared.spherical_harmonics import (
     degree_mean_square,
@@ -297,6 +304,7 @@ def _rasterize_faces(
     vertex_intensity: NDArrayFloatType | None,
     grid_size: tuple[int, int],
     origin: tuple[int, int],
+    inverse_depth: NDArrayFloatType | None = None,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """Z-buffer and shade a list of projected triangles.
 
@@ -325,6 +333,11 @@ def _rasterize_faces(
         grid_size: ``(height, width)`` of the grid.
         origin: ``(row, column)`` of the grid pixel whose top-left corner is the
             origin of ``px`` and ``py``.
+        inverse_depth: ``(N,)`` reciprocal of each vertex's distance along the camera's
+            optical axis, for a perspective view, or None for an orthographic one.  A
+            pinhole camera interpolates depth and shade across a face with the weights
+            ``w_i * q_i / sum(w_j * q_j)``.  Each weight is scaled by its vertex's
+            ``q``.  None keeps the screen-space weights.
 
     Returns:
         The ``(height, width)`` depth buffer (``-inf`` where no face covers a pixel)
@@ -359,6 +372,10 @@ def _rasterize_faces(
     x0, x1, x2 = x0[keep], x1[keep], x2[keep]
     y0, y1, y2 = y0[keep], y1[keep], y2[keep]
     d0, d1, d2 = ds[keep, 0], ds[keep, 1], ds[keep, 2]
+    q0 = q1 = q2 = None
+    if inverse_depth is not None:
+        qs = inverse_depth[faces[keep]]
+        q0, q1, q2 = qs[:, 0], qs[:, 1], qs[:, 2]
     area = area[keep]
     e0x, e0y = x1 - x0, y1 - y0
     e1x, e1y = x2 - x1, y2 - y1
@@ -430,6 +447,14 @@ def _rasterize_faces(
         cand_row, w0, w1, w2 = cand_row[sel], w0[sel], w1[sel], w2[sel]
         cand_face = row_face[cand_row]
         cand_pix = row_pix0[cand_row] + cand_u[sel]
+        if q0 is not None and q1 is not None and q2 is not None:
+            # Weight w0 belongs to the third vertex.  Weight w1 belongs to the first vertex.
+            # Weight w2 belongs to the second vertex.
+            w0 = w0 * q2[cand_face]
+            w1 = w1 * q0[cand_face]
+            w2 = w2 * q1[cand_face]
+            total = w0 + w1 + w2
+            w0, w1, w2 = w0 / total, w1 / total, w2 / total
         cand_depth = w0 * d2[cand_face] + w1 * d0[cand_face] + w2 * d1[cand_face]
 
         # A candidate must beat what the earlier batches left at its pixel; within the
@@ -462,6 +487,93 @@ def _rasterize_faces(
     return z_buffer, intensity
 
 
+# The distance of the plane that clips a mesh in perspective, as a fraction of the focal length.
+_NEAR_PLANE_FRACTION = 1.0e-3
+
+
+def _clip_faces_to_near_plane(
+    faces: NDArrayIntType,
+    axis_depth: NDArrayFloatType,
+    near: float,
+    vertex_data: NDArrayFloatType,
+) -> tuple[NDArrayIntType, NDArrayIntType, NDArrayFloatType, NDArrayFloatType]:
+    """Clip triangles to the half-space of the camera that lies beyond a near plane.
+
+    A vertex is kept when its distance along the optical axis exceeds ``near``.  A face
+    wholly beyond the plane is kept, a face wholly before it is dropped, and a face that
+    crosses it is cut along the plane into one triangle or two, with the cut's vertices
+    on the face's edges.  The new vertices carry the data of the edge's ends, interpolated
+    linearly in space.
+
+    Parameters:
+        faces: ``(M, 3)`` vertex indices.
+        axis_depth: ``(N,)`` each vertex's distance along the optical axis.
+        near: The distance of the clipping plane along the optical axis.
+        vertex_data: ``(N, K)`` per-vertex values to interpolate to the cut's vertices.
+
+    Returns:
+        Tuple of (faces, source, vertex_data, axis_depth): the clipped faces, the index of
+        the input face each came from, and the vertex data and axis depths extended by
+        the cut's vertices.
+    """
+    ahead = axis_depth[faces] > near
+    n_ahead = ahead.sum(axis=1)
+    n_vertices = vertex_data.shape[0]
+    new_data: list[NDArrayFloatType] = []
+    new_depth: list[NDArrayFloatType] = []
+    out_faces: list[NDArrayIntType] = []
+    out_source: list[NDArrayIntType] = []
+    count = n_vertices
+
+    def cut(
+        inside: NDArrayIntType, outside: NDArrayIntType
+    ) -> tuple[NDArrayIntType, NDArrayFloatType]:
+        """Add the vertices where edges from ``inside`` to ``outside`` cross the plane."""
+        nonlocal count
+        d_in = axis_depth[inside]
+        d_out = axis_depth[outside]
+        t = (d_in - near) / (d_in - d_out)
+        new_data.append(
+            vertex_data[inside] + t[:, np.newaxis] * (vertex_data[outside] - vertex_data[inside])
+        )
+        new_depth.append(np.full(inside.shape[0], near))
+        indices = np.arange(count, count + inside.shape[0])
+        count += inside.shape[0]
+        return indices, t
+
+    whole = np.nonzero(n_ahead == 3)[0]
+    out_faces.append(faces[whole])
+    out_source.append(whole)
+    for ahead_count in (1, 2):
+        rows = np.nonzero(n_ahead == ahead_count)[0]
+        if rows.size == 0:
+            continue
+        # Turn each face's corners so the lone corner (the one ahead of the plane for
+        # one corner ahead, the one behind it for two) comes first.
+        lone_ahead = ahead_count == 1
+        lone = np.argmax(ahead[rows] if lone_ahead else ~ahead[rows], axis=1)
+        corners = (lone[:, np.newaxis] + np.arange(3)) % 3
+        c0, c1, c2 = (faces[rows, corners[:, k]] for k in range(3))
+        if lone_ahead:
+            p01, _ = cut(c0, c1)
+            p02, _ = cut(c0, c2)
+            out_faces.append(np.stack([c0, p01, p02], axis=1))
+            out_source.append(rows)
+        else:
+            # Corner c0 is behind the plane. Corners c1 and c2 are ahead of it.
+            p10, _ = cut(c1, c0)
+            p20, _ = cut(c2, c0)
+            out_faces.append(np.stack([c1, c2, p20], axis=1))
+            out_faces.append(np.stack([c1, p20, p10], axis=1))
+            out_source.extend([rows, rows])
+    return (
+        np.concatenate(out_faces).astype(faces.dtype),
+        np.concatenate(out_source),
+        np.concatenate([vertex_data, *new_data]) if new_data else vertex_data,
+        np.concatenate([axis_depth, *new_depth]) if new_depth else axis_depth,
+    )
+
+
 def render_polyhedral_body(
     *,
     size: tuple[int, int],
@@ -474,6 +586,7 @@ def render_polyhedral_body(
     anti_aliasing: float = 1.0,
     shading: str = 'flat',
     with_lit: bool = False,
+    view: BodyView | None = None,
 ) -> MeshBodyRender:
     """Render a mesh body's [0, 1] brightness and its silhouette.
 
@@ -501,12 +614,18 @@ def render_polyhedral_body(
             interpolated).
         with_lit: Whether to also find the lit pixels by their mean angle of
             incidence, which rasterizes the faces a second time.
+        view: The pinhole camera that sees the body, in the ``size`` grid's pixels, or
+            None for the orthographic view.  Each vertex lands where its line to the
+            camera crosses the image plane (:func:`~spindoctor.sim.shared.body_view.view_project`).
+            The shading, the front faces, and the z-buffer keep the body-frame
+            geometry.
 
     Returns:
         The :class:`MeshBodyRender` on the ``size`` grid.
 
     Raises:
-        ValueError: On an unknown shading mode, or a center that is not finite.
+        ValueError: On an unknown shading mode, a center that is not finite, or a mesh with a
+            vertex at or behind the camera's plane.
     """
     if shading not in ('flat', 'gouraud'):
         raise ValueError(f"shading must be 'flat' or 'gouraud'; got {shading!r}")
@@ -527,16 +646,16 @@ def render_polyhedral_body(
     semi = np.array([semi_b, semi_a, semi_c])
     rot = _rotation_matrix(pose_euler_deg)
     verts_cam = stable_matmul3(mesh.vertices * semi, rot.T)
-    # Measure the projected vertices from the grid corner at or before the body center,
-    # never from the grid's own corner: the rounding of a vertex coordinate then
-    # depends only on where the body sits on the pixel grid, so a body draws the same
-    # pixels on a canvas of any size.
-    origin_v = math.floor(center[0] * aa_scale)
-    origin_u = math.floor(center[1] * aa_scale)
-    px = (center[1] * aa_scale - origin_u) + verts_cam[:, 0]
-    py = (center[0] * aa_scale - origin_v) + verts_cam[:, 1]
-    depth = verts_cam[:, 2]
-
+    # In perspective the pose's turn about the line of sight is the frame's in-plane
+    # rotation, as for an ellipsoid, so a planted roll turns the whole image rigidly.  The
+    # vertices are projected without that turn, through a frame that carries it.
+    cos_rz, sin_rz = 1.0, 0.0
+    verts_view = verts_cam
+    if view is not None:
+        cos_rz = math.cos(math.radians(pose_euler_deg[2]))
+        sin_rz = math.sin(math.radians(pose_euler_deg[2]))
+        pose_unturned = (pose_euler_deg[0], pose_euler_deg[1], 0.0)
+        verts_view = stable_matmul3(mesh.vertices * semi, _rotation_matrix(pose_unturned).T)
     p0 = verts_cam[mesh.faces[:, 0]]
     p1 = verts_cam[mesh.faces[:, 1]]
     p2 = verts_cam[mesh.faces[:, 2]]
@@ -568,17 +687,92 @@ def render_polyhedral_body(
         vertex_intensity = np.clip(vertex_cos, 0.0, 1.0)
         vertex_angle = np.arccos(np.clip(vertex_cos, -1.0, 1.0))
 
-    front = (unit_normals[:, 2] > 0.0) & (norm_mag > 1e-9)
+    faces = mesh.faces
+    source: NDArrayIntType = np.arange(faces.shape[0])
+    scaled_view = None if view is None else view.scaled(aa_scale)
+    if scaled_view is not None:
+        # A vertex at or behind the camera's plane has no image.  A face across that
+        # plane would fill the frame.  Such a mesh is refused.  A mesh wholly ahead of
+        # the plane is cut along a plane just ahead of the camera.
+        axis_depth = view_axis_depth(
+            scaled_view,
+            verts_view[:, 1],
+            verts_view[:, 0],
+            verts_view[:, 2],
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
+        )
+        if float(np.min(axis_depth)) <= 0.0:
+            raise ValueError(
+                'the mesh crosses the camera plane: its nearest vertex lies '
+                f'{-float(np.min(axis_depth)) / aa_scale:g} px behind it for a focal length '
+                f'of {scaled_view.focal / aa_scale:g} px'
+            )
+        near = _NEAR_PLANE_FRACTION * scaled_view.focal
+        if bool(np.any(axis_depth[faces] <= near)):
+            columns = [verts_cam, verts_view]
+            if vertex_intensity is not None and vertex_angle is not None:
+                columns += [vertex_intensity[:, np.newaxis], vertex_angle[:, np.newaxis]]
+            faces, source, data, _ = _clip_faces_to_near_plane(
+                faces, axis_depth, near, np.concatenate(columns, axis=1)
+            )
+            verts_cam = data[:, :3]
+            verts_view = data[:, 3:6]
+            if vertex_intensity is not None and vertex_angle is not None:
+                vertex_intensity = data[:, 6]
+                vertex_angle = data[:, 7]
+    # Measure the projected vertices from the grid corner at or before the body center,
+    # never from the grid's own corner: the rounding of a vertex coordinate then
+    # depends only on where the body sits on the pixel grid, so a body draws the same
+    # pixels on a canvas of any size.
+    origin_v = math.floor(center[0] * aa_scale)
+    origin_u = math.floor(center[1] * aa_scale)
+    inverse_depth: NDArrayFloatType | None = None
+    depth = verts_cam[:, 2]
+    if scaled_view is None:
+        vertex_du, vertex_dv = verts_cam[:, 0], verts_cam[:, 1]
+    else:
+        # Only the vertices of the faces left by the clipping are projected.  A vertex
+        # the clipping dropped can lie on or behind the camera's plane, where its
+        # projection divides by zero.  The body's center stands in for it.
+        used = np.zeros(verts_view.shape[0], dtype=bool)
+        used[faces] = True
+        verts_used = np.where(used[:, np.newaxis], verts_view, 0.0)
+        vertex_dv, vertex_du = view_project(
+            scaled_view,
+            verts_used[:, 1],
+            verts_used[:, 0],
+            verts_used[:, 2],
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
+        )
+        axis_depth = view_axis_depth(
+            scaled_view,
+            verts_used[:, 1],
+            verts_used[:, 0],
+            verts_used[:, 2],
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
+        )
+        inverse_depth = 1.0 / axis_depth
+        # The nearer face is the one closer along the camera's optical axis.  The body's
+        # own line of sight is a different axis.
+        depth = -axis_depth
+    px = (center[1] * aa_scale - origin_u) + vertex_du
+    py = (center[0] * aa_scale - origin_v) + vertex_dv
+
+    front = ((unit_normals[:, 2] > 0.0) & (norm_mag > 1e-9))[source]
     front_idx = np.nonzero(front)[0]
     z_buffer, intensity = _rasterize_faces(
         px=px,
         py=py,
         depth=depth,
-        faces=mesh.faces[front_idx],
-        face_intensity=face_intensity[front_idx],
+        faces=faces[front_idx],
+        face_intensity=face_intensity[source][front_idx],
         vertex_intensity=vertex_intensity,
         grid_size=(height, width),
         origin=(origin_v, origin_u),
+        inverse_depth=inverse_depth,
     )
 
     covered = np.isfinite(z_buffer)
@@ -590,11 +784,12 @@ def render_polyhedral_body(
             px=px,
             py=py,
             depth=depth,
-            faces=mesh.faces[front_idx],
-            face_intensity=np.arccos(np.clip(face_cos, -1.0, 1.0))[front_idx],
+            faces=faces[front_idx],
+            face_intensity=np.arccos(np.clip(face_cos, -1.0, 1.0))[source][front_idx],
             vertex_intensity=vertex_angle,
             grid_size=(height, width),
             origin=(origin_v, origin_u),
+            inverse_depth=inverse_depth,
         )
         angle_sum = angle.reshape(size_v, aa_scale, size_u, aa_scale).sum(axis=(1, 3))
         count = covered.reshape(size_v, aa_scale, size_u, aa_scale).sum(axis=(1, 3))
@@ -637,7 +832,10 @@ class MeshBodySpec:
     detail_octaves: int = 0
 
 
-def mesh_projected_reach_px(semi_axes_px: tuple[float, float, float], spec: MeshBodySpec) -> float:
+@lru_cache(maxsize=16)
+def mesh_projected_reach_px(
+    semi_axes_px: tuple[float, float, float], spec: MeshBodySpec, *, include_depth: bool = False
+) -> float:
     """Return how far a mesh body reaches from its center in the image plane.
 
     The farthest projected vertex, in pixels, of the mesh built from ``spec`` and
@@ -648,9 +846,15 @@ def mesh_projected_reach_px(semi_axes_px: tuple[float, float, float], spec: Mesh
     Parameters:
         semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
         spec: The mesh shape and pose.
+        include_depth: True to measure each vertex's distance from the center in space,
+            its depth along the line of sight included.  A perspective view moves a vertex
+            by its depth.  A body that is long along the line of sight reaches farther
+            than its image-plane reach says.
 
     Returns:
-        The largest image-plane distance of any vertex from the body center.
+        The largest distance of any vertex from the body center, in the image plane or
+        in space.  The result is cached by its arguments, since the navigator and the
+        renderer ask for the same mesh's reach again and again.
     """
     mesh = make_irregular_mesh(
         n_lat=spec.n_lat,
@@ -663,7 +867,111 @@ def mesh_projected_reach_px(semi_axes_px: tuple[float, float, float], spec: Mesh
     verts_cam = stable_matmul3(
         mesh.vertices * np.array([semi_b, semi_a, semi_c]), _rotation_matrix(spec.pose_euler_deg).T
     )
-    return float(np.max(stable_hypot(verts_cam[:, 0], verts_cam[:, 1])))
+    reach = stable_hypot(verts_cam[:, 0], verts_cam[:, 1])
+    if include_depth:
+        reach = stable_hypot(reach, verts_cam[:, 2])
+    return float(np.max(reach))
+
+
+def _mesh_vertex_images(
+    semi_axes_px: tuple[float, float, float],
+    spec: MeshBodySpec,
+    view: BodyView,
+    mesh: Mesh | None = None,
+) -> tuple[NDArrayFloatType, NDArrayFloatType] | None:
+    """Return the offsets of a mesh body's projected vertices from its center's image.
+
+    The vertices of the mesh (built from ``spec`` unless ``mesh`` is given) are scaled and
+    posed as :func:`render_polyhedral_body` does, then projected through ``view``.
+
+    Parameters:
+        semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
+        spec: The mesh shape and pose.
+        view: The camera, in the same pixels as ``semi_axes_px``.
+        mesh: The unit mesh to project, for a body whose relief reshaped it, or None for
+            the mesh that ``spec`` builds.
+
+    Returns:
+        ``(dv, du)``, one entry per vertex, or None when a vertex is at or behind the
+        renderer's near plane.  The renderer cuts such a mesh, and its image is unbounded.
+    """
+    if mesh is None:
+        mesh = make_irregular_mesh(
+            n_lat=spec.n_lat,
+            n_lon=spec.n_lon,
+            lumpiness=spec.lumpiness,
+            seed=spec.seed,
+            detail_octaves=spec.detail_octaves,
+        )
+    semi_a, semi_b, semi_c = semi_axes_px
+    pose = spec.pose_euler_deg
+    verts = stable_matmul3(
+        mesh.vertices * np.array([semi_b, semi_a, semi_c]),
+        _rotation_matrix((pose[0], pose[1], 0.0)).T,
+    )
+    cos_rz = math.cos(math.radians(pose[2]))
+    sin_rz = math.sin(math.radians(pose[2]))
+    depth = view_axis_depth(
+        view, verts[:, 1], verts[:, 0], verts[:, 2], cos_rz=cos_rz, sin_rz=sin_rz
+    )
+    if bool(np.any(depth <= _NEAR_PLANE_FRACTION * view.focal)):
+        return None
+    return view_project(view, verts[:, 1], verts[:, 0], verts[:, 2], cos_rz=cos_rz, sin_rz=sin_rz)
+
+
+def mesh_perspective_reach_px(
+    semi_axes_px: tuple[float, float, float], spec: MeshBodySpec, view: BodyView
+) -> float:
+    """Return how far a mesh body's image reaches from its center's image in perspective.
+
+    A mesh with every vertex ahead of the camera has its image inside the hull of its
+    projected vertices, whatever the camera's distance from the body's center.
+
+    Parameters:
+        semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
+        spec: The mesh shape and pose.
+        view: The camera, in the same pixels as ``semi_axes_px``.
+
+    Returns:
+        The largest distance of a projected vertex from the center's image, plus a pixel, or
+        :data:`~spindoctor.sim.shared.body_view.WHOLE_GRID_PX` when a vertex is at or
+        behind the near plane.
+    """
+    images = _mesh_vertex_images(semi_axes_px, spec, view)
+    if images is None:
+        return WHOLE_GRID_PX
+    return float(np.max(stable_hypot(images[1], images[0]))) + 1.0
+
+
+def mesh_perspective_extents_px(
+    semi_axes_px: tuple[float, float, float],
+    spec: MeshBodySpec,
+    view: BodyView,
+    mesh: Mesh | None = None,
+) -> tuple[float, float, float, float] | None:
+    """Return the rows and columns a mesh body's image spans in the perspective view.
+
+    Parameters:
+        semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
+        spec: The mesh shape and pose.
+        view: The camera, in the same pixels as ``semi_axes_px``.
+        mesh: The unit mesh to project, for a body whose relief reshaped it, or None for
+            the mesh that ``spec`` builds.
+
+    Returns:
+        ``(v_min, v_max, u_min, u_max)``, the extremes of the projected vertices' offsets
+        from the center's image, or None when a vertex is at or behind the near plane.
+    """
+    images = _mesh_vertex_images(semi_axes_px, spec, view, mesh)
+    if images is None:
+        return None
+    image_v, image_u = images
+    return (
+        float(np.min(image_v)),
+        float(np.max(image_v)),
+        float(np.min(image_u)),
+        float(np.max(image_u)),
+    )
 
 
 def render_mesh_body_image(
@@ -676,6 +984,7 @@ def render_mesh_body_image(
     phase_angle: float = 0.0,
     anti_aliasing: float = 1.0,
     with_lit: bool = False,
+    view: BodyView | None = None,
 ) -> MeshBodyRender:
     """Render an irregular mesh body from a :class:`MeshBodySpec`.
 
@@ -692,6 +1001,8 @@ def render_mesh_body_image(
         anti_aliasing: Limb supersampling control.
         with_lit: Whether to also find the lit pixels (see
             :func:`render_polyhedral_body`).
+        view: The pinhole camera that sees the body, in the ``size`` grid's pixels, or
+            None for the orthographic view.
 
     Returns:
         The :class:`MeshBodyRender` on the ``size`` grid.
@@ -713,6 +1024,7 @@ def render_mesh_body_image(
         phase_angle=phase_angle,
         anti_aliasing=anti_aliasing,
         with_lit=with_lit,
+        view=view,
     )
 
 

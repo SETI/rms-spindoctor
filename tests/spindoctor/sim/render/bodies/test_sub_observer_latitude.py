@@ -18,6 +18,7 @@ from spindoctor.sim.render.bodies import haze_geometry
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.validate import parse_body
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
     ellipsoid_image_normals,
@@ -365,3 +366,31 @@ def test_the_haze_box_gathers_an_edited_mask_afresh() -> None:
     box.gather(pixels)
     pixels[1, 1] = True
     assert box.gather(pixels)[2].size == 2
+
+
+def test_the_perspective_haze_column_latitude_is_continuous_across_the_limb() -> None:
+    """The latitude of the haze column does not jump where the line of sight leaves the disc.
+
+    A radius-40 sphere at focal length 80 is turned 60 degrees toward the observer.  Along
+    the row through its center, the limb's latitude sine is 0.5 sin 60 degrees, about 0.433,
+    and the pixels past the limb keep that value in place of the orthographic limb's 0.
+    """
+    tilt = math.radians(60.0)
+    geometry = EllipsoidGeometry(
+        semi_a=40.0, semi_b=40.0, semi_c=40.0, cos_lat=math.cos(tilt), sin_lat=math.sin(tilt)
+    )
+    box = haze_geometry.HazeBox(
+        slice(0, 200),
+        slice(0, 200),
+        center_v=100.5,
+        center_u=100.5,
+        geometry=geometry,
+        rotation_z=0.0,
+        semi_a_outline=40.0,
+        e_outer=1.5,
+        illumination=illumination_vector(illumination_angle=0.0, phase_angle=0.5),
+        view=BodyView(80.0),
+    )
+    row = box.column_latitude_sine()[100, 100:160]
+    assert float(np.max(np.abs(np.diff(row)))) < 0.1
+    assert float(row[-1]) == pytest.approx(0.5 * math.sin(tilt), abs=1e-6)

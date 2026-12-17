@@ -14,7 +14,7 @@ import itertools
 import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import oops
@@ -35,7 +35,6 @@ from spindoctor.obs.obs_snapshot_inst import (
 from spindoctor.obs.sim_oops_ring import (
     OopsRingNames,
     register_ring_system,
-    ring_frame_rotation,
     ring_system_of,
 )
 from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
@@ -58,8 +57,12 @@ from spindoctor.sim.scene.idealized import (
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
+from spindoctor.sim.shared.body_view import BodyView, sight_turn
 from spindoctor.sim.shared.lighting import camera_frame_light
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
+
+if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from spindoctor.config.sections_rings import RingCatalog
 
 
 @dataclasses.dataclass(frozen=True)
@@ -123,6 +126,10 @@ def _camera_matrix() -> NDArrayAnyType:
     return np.array([axis_u, np.cross(boresight, axis_u), boresight])
 
 
+_SECONDS_PER_DAY = 86400.0
+"""The seconds in a day, by which the scene's ring time becomes days of a pattern rate."""
+
+
 @dataclasses.dataclass(frozen=True)
 class OopsGeometry:
     """What a scene registers in oops: the camera, its observer, and the scene's bodies."""
@@ -176,7 +183,9 @@ def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
     return turn @ pole, turn @ axis_b, turn @ axis_c
 
 
-def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) -> OopsGeometry:
+def build_oops_geometry(
+    nav_params: NavigatorScene, size_v: int, size_u: int, *, config: Config | None = None
+) -> OopsGeometry:
     """Registers a camera, an observer, and each ellipsoid body with its light, in oops.
 
     Every value comes from the navigator's view of the scene.  Each body's light comes
@@ -190,13 +199,15 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
     :func:`~spindoctor.obs.sim_oops_ring.ring_system_of` returns registers its ring plane
     at the ring system's range, along the line of sight through the ring center.  The
     planet that carries the ring sits at its own range along the line of sight through its
-    pixel, as the ring center does, and has its pole turned with the ring pole; every
-    other body sits at its depth along the pixel's unnormalized ray.
+    pixel, as the ring center does.  Every body, that planet included, has its frame
+    carried onto its line of sight by the shortest turn.
 
     Parameters:
         nav_params: The navigator's view of the scene.
         size_v: Frame height, in pixels.
         size_u: Frame width, in pixels.
+        config: The configuration whose body-shape table gives a body's range when the scene
+            states none; the default configuration when None.
 
     The camera frame is a fixed turn of J2000 that points the boresight at
     :data:`_CAMERA_RA_DEC_DEG`.  Every path, light, and body frame is placed in it, so the
@@ -210,9 +221,9 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
     number = next(_OBSERVATION_COUNTER)
     bodies = list(nav_params.bodies or ())
     ellipsoids = [(i, b) for i, b in enumerate(bodies) if _is_ellipsoid(b)]
-    ring = ring_system_of(nav_params)
+    ring = ring_system_of(nav_params, size_v, size_u)
     scale = nav_params.rad_per_px()
-    distances = {index: nav_params.body_range_km(index) for index, _ in ellipsoids}
+    distances = {index: nav_params.body_range_km(index, config) for index, _ in ellipsoids}
     fov = oops.fov.FlatFOV((scale, scale), (size_u, size_v))
 
     velocity = (_REFERENCE_SPEED_KM_S, 0.0, 0.0)
@@ -229,15 +240,11 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
         center_u = body.center_u if body.center_u is not None else size_u / 2.0
         offset_u = (center_u - size_u / 2.0) * scale
         offset_v = (center_v - size_v / 2.0) * scale
-        is_ring_planet = ring is not None and name.upper() == str(ring.planet).upper()
-        if is_ring_planet:
-            # The ring planet sits `distance` from the camera along the line of sight through
-            # its pixel, the placement the ring center takes, so the two coincide.
-            sight = np.array([offset_u, offset_v, 1.0])
-            position = distance * sight / np.linalg.norm(sight)
-        else:
-            # Every other body sits at its depth along the pixel's unnormalized ray.
-            position = np.array([offset_u * distance, offset_v * distance, distance])
+        # Every body sits `distance` from the camera along the line of sight through its
+        # pixel, as the renderer's perspective view puts it.  The ring center is placed
+        # the same way.
+        sight = np.array([offset_u, offset_v, 1.0])
+        position = distance * sight / np.linalg.norm(sight)
         body_id = f'SIM{number}_BODY{index}'
         light_id = f'SIM{number}_LIGHT{index}'
         LinearPath((tuple(position), velocity), 0.0, 'SSB', frame=camera_id, path_id=body_id)
@@ -258,11 +265,10 @@ def build_oops_geometry(nav_params: NavigatorScene, size_v: int, size_u: int) ->
         LinearPath((tuple(light), velocity), 0.0, 'SSB', frame=camera_id, path_id=light_id)
         Body(light_id, light_id, camera_id)  # type: ignore[no-untyped-call]
         pole, axis_b, axis_c = _body_axes(body)
-        if ring is not None and is_ring_planet:
-            # The ring pole follows the line of sight to the ring center, so the planet
-            # that carries the ring turns with it.
-            turn = ring_frame_rotation(ring, scale, size_v, size_u)
-            pole, axis_b, axis_c = turn @ pole, turn @ axis_b, turn @ axis_c
+        # The body's frame, a ring planet's included, is carried onto its line of sight by
+        # the shortest turn, as the renderer's perspective view carries it.
+        turn = sight_turn(center_u - size_u / 2.0, center_v - size_v / 2.0, 1.0 / scale)
+        pole, axis_b, axis_c = turn @ pole, turn @ axis_b, turn @ axis_c
         # oops puts the pole on its frame's z axis and draws the radii as (x, y, z).  The
         # y axis is minus semi-axis b to keep the frame right handed.
         frame_id = f'SIM{number}_FRAME{index}'
@@ -446,6 +452,84 @@ class ObsSim(ObsSnapshotInst):
         """
         return self._oops_names[body_name.upper()].body
 
+    def oops_radius_km(self, body_name: str) -> float:
+        """The radius of a scene body that the navigation models treat as a sphere, in km.
+
+        The haze model fits one circular radius. That radius is the mean of the body's
+        two image-plane semi-axes at the body's km per pixel.  The radius that oops holds
+        for the body is the longest semi-axis.  A body whose narrower projected semi-axis is
+        under the stride of the haze model's symmetry search can fall between that search's
+        samples, so the mean radius would promise a surface sample that the body does not
+        have.  Such a body reports its narrower projected semi-axis, which the navigator
+        reads as narrower than its sampling stride.  The projection follows the sub-observer
+        latitude and is taken along the body's own sightline.  The ring planet's turn toward
+        the ring center is not part of that projection.
+
+        Parameters:
+            body_name: The body's name as the navigation models know it.
+
+        Returns:
+            The radius, in km.
+
+        Raises:
+            KeyError: The name is not a body registered in oops. Callers check
+                ``is_in_oops`` first.
+        """
+        names = self._oops_names[body_name.upper()]
+        for index, body in enumerate(self.nav_params.bodies or ()):
+            if body.name_at(index).upper() == body_name.upper():
+                semi_a = float(body.semi_a_px or 1.0)
+                semi_b = float(body.semi_b_px or semi_a)
+                semi_c = float(
+                    body.semi_c_px if body.semi_c_px is not None else min(semi_a, semi_b)
+                )
+                pole, axis_b, axis_c = _body_axes(body)
+                reach = np.array([semi_a * pole, semi_b * axis_b, semi_c * axis_c])
+                # The image plane at the body is perpendicular to its own sightline, the
+                # line through its pixel, so the semi-axes project along that line.
+                scale = self.nav_params.rad_per_px()
+                center_v = body.center_v if body.center_v is not None else self.data_shape_v / 2.0
+                center_u = body.center_u if body.center_u is not None else self.data_shape_u / 2.0
+                sight = np.array(
+                    [
+                        (center_u - self.data_shape_u / 2.0) * scale,
+                        (center_v - self.data_shape_v / 2.0) * scale,
+                        1.0,
+                    ]
+                )
+                sight /= np.linalg.norm(sight)
+                perpendicular = reach - np.outer(reach @ sight, sight)
+                projected = np.linalg.svd(perpendicular, compute_uv=False)[:2]
+                radius_px = float(projected.mean())
+                narrow_px = float(projected.min())
+                km_per_px = names.scene_range_km * self.nav_params.rad_per_px()
+                if narrow_px < self._symmetry_stride_px(radius_px, km_per_px):
+                    radius_px = narrow_px
+                return radius_px * km_per_px
+        raise KeyError(body_name)
+
+    def _symmetry_stride_px(self, radius_px: float, km_per_px: float) -> float:
+        """The sampling stride the haze model's symmetry search would use for a body.
+
+        The search samples a box around the haze envelope, strided to hold at most the
+        configured number of samples.  A body narrower than that stride can fall between
+        samples.  The estimate uses the mean radius, which gives the largest box.  It includes the
+        envelope search's slop and outward rounding.  It is never below the search's stride.
+
+        Parameters:
+            radius_px: The body's mean image-plane radius, in pixels.
+            km_per_px: The scene's scale at the body, in km per pixel.
+
+        Returns:
+            The stride, in pixels, at least 1.
+        """
+        # The navigation model module imports the obs package.  It cannot be imported at the top.
+        from spindoctor.nav_model.titan_geometry import envelope_stride_bound_px
+
+        titan = self.config.sky.titan
+        r_env_px = radius_px + titan.atmosphere_height / km_per_px
+        return float(envelope_stride_bound_px(r_env_px, titan.navigation.backplane_max_samples))
+
     def oops_ring_key(self, planet: str) -> str | None:
         """The backplane name of the scene's ring plane, when the scene registered one.
 
@@ -460,6 +544,62 @@ class ObsSim(ObsSnapshotInst):
         if ring is None or planet.upper() != ring.planet:
             return None
         return ring.key
+
+    @property
+    def has_oops_rings(self) -> bool:
+        """True when the production ring model navigates this scene's ring system.
+
+        That is when all three conditions hold: the scene registered a ring plane in oops, the
+        scene has a closest planet, and the configuration has a ring catalog for the ring
+        planet.  Otherwise this is False.  A feature with an ``edge_wave`` or a ramp is published as
+        its sharp edge, and the renderer draws the wave or the ramp.
+        """
+        ring = self._oops_ring
+        if ring is None or self.closest_planet is None:
+            return False
+        return self.ring_catalog(ring.planet, self.config.sky.rings.ring_features) is not None
+
+    def ring_catalog(
+        self, planet: str, configured: 'Mapping[str, RingCatalog]'
+    ) -> 'RingCatalog | None':
+        """The ring catalog of the scene's navigable features, read as a real catalog is.
+
+        The catalog holds the navigator's view of the ring system alone. The planted
+        orbit error never reaches it.  Its tuning numbers are the configured catalog's.  The
+        scene draws every longitude at its own time, whereas the production model evaluates
+        each pixel at the time light left that pixel.  The catalog therefore holds each phase
+        at the scene's time since its ring epoch and every pattern rate as zero.
+
+        Parameters:
+            planet: The planet's name.
+            configured: Each planet's configured ring catalog, keyed by upper-cased SPICE
+                name, from which the tuning numbers come.
+
+        Returns:
+            The scene's catalog when its ring system circles this planet and has a
+            registered ring plane, and the configuration has a catalog for the planet.
+            None otherwise.
+        """
+        ring = self._oops_ring
+        scene_ring = self.nav_params.ring_system
+        if ring is None or scene_ring is None or planet.upper() != ring.planet:
+            return None
+        base = configured.get(ring.planet)
+        if base is None:
+            return None
+        # The catalog module reads the ring configuration types, whose import loads the
+        # navigation techniques and so this package: it cannot be imported at the top.
+        from spindoctor.sim.scene.ring_catalog import scene_ring_catalog
+
+        time = self.nav_params.time
+        epoch = self.nav_params.ring_epoch
+        return scene_ring_catalog(
+            scene_ring,
+            km_per_pixel=self.nav_params.ring_km_per_pixel(),
+            configured=base,
+            epoch_et=float(self.midtime),
+            elapsed_days=(float(time or 0.0) - float(epoch or 0.0)) / _SECONDS_PER_DAY,
+        )
 
     def ring_occlusion_annuli(
         self, planet: str, configured: Mapping[str, Sequence[tuple[float, float]]]
@@ -530,6 +670,14 @@ class ObsSim(ObsSnapshotInst):
         found = cast(dict[str, Any], super().inventory(list(given.values()), *args, **kwargs))
         return {name: found[body_id] for name, body_id in given.items() if body_id in found}
 
+    def unregistered_bodies(self) -> list[IdealizedBody]:
+        """The scene's mesh bodies, whether or not they state a range.
+
+        Returns:
+            The mesh bodies, in scene order.
+        """
+        return [body for body in self.nav_params.bodies or () if not _is_ellipsoid(body)]
+
     def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
         """The scene's mesh bodies whose stated range is under the subject's.
 
@@ -544,11 +692,29 @@ class ObsSim(ObsSnapshotInst):
         """
         return [
             body
-            for body in self.nav_params.bodies or ()
-            if not _is_ellipsoid(body)
-            and body.range_km is not None
-            and body.range_km < subject_range_km
+            for body in self.unregistered_bodies()
+            if body.range_km is not None and body.range_km < subject_range_km
         ]
+
+    def body_view(self, body: IdealizedBody) -> BodyView | None:
+        """The pinhole camera that sees a body of the scene.
+
+        The view is the one that the renderer draws the body through.  The focal length is
+        the reciprocal of the frame's plate scale.  The scene's ``camera_projection``
+        applies the renderer's rule
+        (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.perspective_view`).
+
+        Parameters:
+            body: One body of the navigator's view.
+
+        Returns:
+            The view, or None for the orthographic view.
+        """
+        return body.perspective_view(
+            self.nav_params.camera_projection,
+            (int(self.data_shape_v), int(self.data_shape_u)),
+            self.nav_params.rad_per_px(),
+        )
 
     def body_range_km(self, body_name: str, oops_range_km: float) -> float:
         """The range of the body that oops holds, the unit a mesh body's range is in.
@@ -690,11 +856,11 @@ class ObsSim(ObsSnapshotInst):
         # underneath).  See spindoctor.sim.scene.boundary.build_nav_params.
         # The render validated the scene under the same label, so the typed scene comes
         # from the validation cache.
-        nav_params = build_nav_params(validate_scene(sim_params, source=label))
+        nav_params = build_nav_params(validate_scene(sim_params, source=label), config=config)
 
         # The frame's geometry is built in oops from the navigator's view alone, so the
         # production body model reads it as it reads a real frame's.
-        geometry = build_oops_geometry(nav_params, size_v, size_u)
+        geometry = build_oops_geometry(nav_params, size_v, size_u, config=config)
         snapshot = Snapshot(
             axes=('v', 'u'),
             cadence=oops.cadence.SnapCadence(0.0, 1.0),
@@ -709,12 +875,32 @@ class ObsSim(ObsSnapshotInst):
         # cataloged body's.  The observation holds that configuration, and the models
         # are built from it.
         config = scene_body_shape_config(config, nav_params)
+        # The configured annulus that hides Titan's haze is the real planet's main rings.  The
+        # annulus of a scene is the span of its navigable features, as its rings are its own.
+        # The catalog module reads the ring configuration types, whose import loads the
+        # navigation techniques and so this package: it cannot be imported at the top.
+        scene_ring = nav_params.ring_system
+        if geometry.ring is not None and scene_ring is not None:
+            from spindoctor.sim.scene.ring_catalog import scene_ring_occlusion_config
 
+            config = scene_ring_occlusion_config(
+                config, scene_ring, km_per_pixel=nav_params.ring_km_per_pixel()
+            )
+
+        # A scene whose rings circle a planet reports that planet as the closest, as a real
+        # frame of a planet's rings does.  A scene that states both agrees with itself.
+        closest_planet = sim_params.get('closest_planet')
+        if closest_planet is None and geometry.ring is not None:
+            closest_planet = geometry.ring.planet
+        # A real frame reports the planet's upper-cased SPICE name, by which the
+        # configuration keys its per-planet settings.
+        if closest_planet is not None:
+            closest_planet = closest_planet.upper()
         new_obs = ObsSim(
             snapshot,
             config=config,
             extfov_margin_vu=extfov_margin_vu,
-            closest_planet=sim_params.get('closest_planet'),
+            closest_planet=closest_planet,
             simulated=True,
         )
         new_obs._camera_block = inst_config

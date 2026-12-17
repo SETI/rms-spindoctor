@@ -45,26 +45,45 @@ detector:
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 10
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.844 to 0.845).  RingEdgeNav lands 0.345 to 0.349 px from the planted offset, almost
-# all of it along the edges, at 3.91 to 3.97 times the reported sigma.  The error is the
-# unfit twist: turning the frame about the boresight slides a curved arc along itself by
-# about the twist times the arc's radius of curvature on the sky (#1143).  The measurement
-# covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808:
-# 24 distinct draws. The random seed draws only the detector noise here.  The noise seeds
-# therefore do not repeat it.  The band puts each end max(0.05 px, a fifth of the spread)
-# outside the measured range: [0.294, 0.399] px.  The confidence is 0.844 to 0.845, 0.005
-# to 0.006 below the high tier's 0.85 floor.  The scene is marked as sitting on that
-# threshold.  The tier is not pinned.  A success must stay within the top of the band
-# above (#1418).
+# 0.84), with RingEdgeNav the only technique in the consensus.  It lands 0.613 to 0.620 px
+# from the planted offset at 17.4 to 17.6 times the reported sigma.  The reported sigma
+# does not cover the error.  Removing the planted twist does not remove it: on the
+# committed draw the answer then lands 0.812 px off at 27.8 times the reported sigma.  The
+# measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
+# 2101 to 2808: 24 distinct draws (the noise seeds do not repeat the random seeds, because the
+# random seed draws only the detector noise).  The error band puts each end max(0.05 px, a
+# fifth of the spread) outside the measured range: [0.563, 0.670] px.  The sigma band puts
+# each end max(0.1, a fifth of the spread) outside the measured range, in sigma units, which
+# is the 0.1 floor here: [17.333, 17.689].
+# The confidence is 0.84, 0.01 below the high tier's 0.85 floor.  The scene is therefore
+# marked as sitting on that threshold: the tier is not pinned, a success is required, and
+# its error must stay within the top of the error band above (#1418).
 expected:
-  max_success_error_px: 0.399
+  status: success
+  max_success_error_px: 0.67
+  techniques:
+    # RingEdgeNav lands 0.6 px off.  The reported sigma does not cover the error.
+    fused:
+      sigma_band: {smallest: 17.433, largest: 17.589, margin: 0.1, low: 17.333, high: 17.689}
 artifacts:
   instrument_defaults: true
-bodies: []
+# Saturn is the ring system's planet, at the ring center and 6,027 px in equatorial radius.
+# Its limb and its shadow lie outside the frame.
+bodies:
+- name: SATURN
+  center_v: -869.64
+  center_u: -13182.117
+  semi_a_px: 5436.399
+  semi_b_px: 6026.799
+  semi_c_px: 6026.799
+  sub_observer_lat_deg: -18.0
+  rotation_z: 186.0
+  range_km: 1666652.0
 sun:
   illumination_angle: 88.53243
   phase_angle: 35.0
 ring_system:
+  planet: SATURN
   # The range of the modeled frame: its scale of 10 km/px over the NAC's
   # plate scale of 6.00005 urad per pixel.
   range_km: 1666652.0

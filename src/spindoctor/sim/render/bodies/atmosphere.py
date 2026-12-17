@@ -140,6 +140,7 @@ from spindoctor.sim.render.bodies.haze_scattering import (
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
+from spindoctor.sim.shared.body_view import BodyView, perspective_reach_px
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
     outline_semi_a,
@@ -448,6 +449,54 @@ def _outer_scale(
     return 1.0 + _outer_altitude(spec, peak_glow=peak_glow) / r_mean
 
 
+def _halo_outer_scale(
+    spec: AtmosphereSpec, *, semi_a: float, semi_b: float, phase_angle: float
+) -> float:
+    """The normalized ellipse radius of a body's halo outer edge at a phase angle.
+
+    Parameters:
+        spec: The haze spec.
+        semi_a: Semi-axis a, along the pole, in grid pixels.
+        semi_b: Semi-axis b in grid pixels.
+        phase_angle: Phase angle in radians.
+
+    Returns:
+        The outer scale of :func:`_outer_scale`, for the body's mean apparent radius.
+    """
+    hg = _phase_factor(spec, phase_angle)
+    multiple = _multiple_table(spec, phase_angle)
+    return _outer_scale(spec, hg=hg, multiple=multiple, r_mean=0.5 * (semi_a + semi_b))
+
+
+def halo_bounding_radius(
+    spec: AtmosphereSpec,
+    *,
+    semi_a: float,
+    semi_b: float,
+    semi_c: float,
+    phase_angle: float,
+) -> float:
+    """The radius of a sphere about a body's center that holds its whole haze layer.
+
+    The layer's outer edge is the body's ellipsoid scaled out by the outer scale.  Its
+    farthest point lies the outer scale times the longest semi-axis away, depth included.
+
+    Parameters:
+        spec: The haze spec (pixel lengths on the grid).
+        semi_a: Semi-axis a, along the pole, in grid pixels.
+        semi_b: Semi-axis b in grid pixels.
+        semi_c: Semi-axis c in grid pixels.
+        phase_angle: Phase angle in radians.
+
+    Returns:
+        The radius, in grid pixels.
+    """
+    semi_a = max(semi_a, 1e-6)
+    semi_b = max(semi_b, 1e-6)
+    e_outer = _halo_outer_scale(spec, semi_a=semi_a, semi_b=semi_b, phase_angle=phase_angle)
+    return e_outer * max(semi_a, semi_b, semi_c)
+
+
 def halo_reach(
     spec: AtmosphereSpec,
     *,
@@ -457,6 +506,7 @@ def halo_reach(
     rotation_z: float,
     sub_observer_lat: float,
     phase_angle: float,
+    view: BodyView | None = None,
 ) -> tuple[float, float]:
     """How far a body's haze layer reaches from the body center along each image axis.
 
@@ -472,15 +522,19 @@ def halo_reach(
         rotation_z: In-plane rotation about the viewing axis, radians.
         sub_observer_lat: The sub-observer latitude, radians.
         phase_angle: Phase angle in radians.
+        view: The pinhole camera that sees the body, or None.  The reach is then the
+            image reach of the outer ellipsoid's bounding sphere, its depth included
+            (:func:`~spindoctor.sim.shared.body_view.perspective_reach_px`).
 
     Returns:
         The reach along v and along u, in grid pixels.
     """
     semi_a = max(semi_a, 1e-6)
     semi_b = max(semi_b, 1e-6)
-    hg = _phase_factor(spec, phase_angle)
-    multiple = _multiple_table(spec, phase_angle)
-    e_outer = _outer_scale(spec, hg=hg, multiple=multiple, r_mean=0.5 * (semi_a + semi_b))
+    e_outer = _halo_outer_scale(spec, semi_a=semi_a, semi_b=semi_b, phase_angle=phase_angle)
+    if view is not None:
+        radius = perspective_reach_px(e_outer * max(semi_a, semi_b, semi_c), view)
+        return radius, radius
     reach_a = e_outer * outline_semi_a(semi_a, semi_c, sub_observer_lat)
     reach_b = e_outer * semi_b
     cos_rz = abs(math.cos(rotation_z))
@@ -502,6 +556,7 @@ def apply_atmosphere(
     illumination_angle: float,
     phase_angle: float,
     silhouette: NDArrayFloatType,
+    view: BodyView | None = None,
 ) -> AtmosphereLayers:
     """Evaluate the haze layer over a reference-centered body radiance.
 
@@ -538,6 +593,9 @@ def apply_atmosphere(
         silhouette: The fraction of each pixel the body's solid outline covers at
             the reference center.  A pixel the outline covers takes on-disc haze
             even where it renders black.
+        view: The pinhole camera that sees the body, in grid pixels, or None for the
+            orthographic view.  The haze then follows the camera's lines of sight (see
+            :class:`~spindoctor.sim.render.bodies.haze_geometry.HazeBox`).
 
     Returns:
         The :class:`AtmosphereLayers`: the disc radiance, weighted by the coverage,
@@ -569,6 +627,7 @@ def apply_atmosphere(
         semi_a_outline=outline_semi_a(semi_a, semi_c, sub_observer_lat),
         e_outer=_outer_scale(spec, hg=hg, multiple=multiple, r_mean=r_mean),
         illumination=haze_illumination(spec.structure, illumination_angle, phase_angle),
+        view=view,
     )
     if box is None:
         return _clear_layers(out, emission, transmission)

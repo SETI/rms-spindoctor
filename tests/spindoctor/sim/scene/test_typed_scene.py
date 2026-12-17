@@ -627,6 +627,11 @@ def test_a_ring_planet_that_meets_every_rule_is_accepted() -> None:
             'rotation_z is 180 minus the node angle, 160.0 (modulo 360); got 180.0',
         ),
         (
+            ('closest_planet',),
+            'JUPITER',
+            "closest_planet: must be the ring planet, 'RHEA', or be left out; got 'JUPITER'",
+        ),
+        (
             ('bodies', 0, 'limb_relief_rms'),
             0.02,
             'bodies[0].limb_relief_rms: the ring planet is drawn without limb relief, so '
@@ -666,6 +671,13 @@ def test_a_mesh_ring_planet_is_refused() -> None:
     message = 'probe: bodies[0].shape_model: the ring planet is drawn as an ellipsoid'
     with pytest.raises(SimSceneValidationError, match=re.escape(message)):
         parse_scene(scene, source='probe')
+
+
+def test_a_closest_planet_that_is_the_ring_planet_is_accepted() -> None:
+    """A scene that states ``closest_planet`` as its ring planet, in any case, parses."""
+    scene = _ring_planet_scene()
+    scene['closest_planet'] = 'rhea'
+    assert parse_scene(scene, source='probe').closest_planet == 'rhea'
 
 
 def test_an_unnamed_body_takes_the_name_its_position_gives() -> None:

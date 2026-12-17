@@ -209,10 +209,14 @@ class NavModelRings(NavModelRingsBase):
         # stand-ins that don't expose those are not applicable.
         if not hasattr(obs, 'extdata_shape_vu') or not hasattr(obs, 'ext_bp'):
             return []
-        rings_config = config.sky.rings
-        if planet not in rings_config.ring_features:
+        if obs.ring_catalog(planet, config.sky.rings.ring_features) is None:
             return []
         return [cls(f'rings:{planet}', obs, config=config)]
+
+    @classmethod
+    def applies_to(cls, obs: ObsSnapshotInst) -> bool:
+        """Whether ``obs`` has rings that this model navigates, a real frame's or a scene's."""
+        return obs.has_oops_rings
 
     def create_model(self) -> None:
         """Run the four-pass filter, render surviving features, populate metadata."""
@@ -277,7 +281,7 @@ class NavModelRings(NavModelRingsBase):
         )
 
         rings_config = self._config.sky.rings
-        catalog = rings_config.ring_features.get(planet)
+        catalog = obs.ring_catalog(planet, rings_config.ring_features)
         if catalog is None:
             self._logger.info('No ring features configured for planet %s', planet)
             return

@@ -17,9 +17,10 @@ exposure_sec: 0.01
 # across, flattened to its real 0.902 polar ratio, with its C, B, and A rings at their
 # real radii relative to the planet, seen at a 20 degree opening.  The planet hides
 # the rings' far side and the rings cross in front of its near side.  The B and A
-# rings' edges are navigable; the faint C ring is not.  The ring system leaves out its
-# planet, so the frame shows the rings and Saturn without the shadows between them;
-# saturn_ring_shadow_wac draws them.
+# rings' edges are navigable; the faint C ring is not.  The ring system's planet is
+# Saturn. The planet and the rings shadow each other under the scene's Sun. The
+# navigator's production ring model hides the ring edges behind the planet and removes the
+# planet's shadow from the annulus template, as it does on a real frame.
 #
 # The rings' orbits are their inner edges, each drawn outward by its width at 672 km/px,
 # from the real radii that full_frame_cameras/vgiss_1_wac_saturn cites: inner edges of
@@ -29,21 +30,18 @@ exposure_sec: 0.01
 # / 672 = 38.06.  The A ring is a_px 122,170 / 672 = 181.8 with width (136,775 -
 # 122,170) / 672 = 21.73.
 #
-# RingEdgeNav carries the fused answer and lands 0.10 to 0.16 px off over the 24 draws,
-# 3.7 to 5.8 of its reported sigmas, above the 3 sigma limit, so the fused answer is held
-# to a band on that measure.  The simulated rings are about 4 times too faint against
-# Saturn (#895).
+# The fused answer lands 0.355 to 0.368 px off over the 24 draws, 0.27 to 0.28 of its
+# reported sigma.  RingAnnulusNav lands 0.37 to 0.38 px off.  The simulated rings are about
+# 4 times too faint against Saturn (#895).
 #
 # Saturn and the rings are lit by the scene's one Sun, at illumination 271.5634 and phase
 # 30 degrees, the Sun the rings were built from.
 #
 # The planet shades with the default lunar-Lambert law, which the navigator's
-# Lambert template does not match (#1110): BodyDiscCorrelateNav lands 0.36 px
-# off and BodyLimbNav 0.34 to 0.37 px off, both with wider sigmas.
-# BodyBlobNav lands 4.90 to 4.99 px off at confidence 0 and does not flag it (#975),
-# and RingAnnulusNav lands 0.03 px off.  The frame is a
-# success on all 24 draws, high-tier on 17 and medium-tier on 7, where the RingEdgeNav
-# confidence takes the 0.84 cap.
+# Lambert template does not match (#1110): BodyDiscCorrelateNav lands 0.37 px
+# off and BodyLimbNav 0.34 to 0.51 px off, both with wider sigmas.
+# BodyBlobNav lands 8.17 to 8.19 px off at confidence 0 and does not flag it (#975).  The
+# frame is a success at medium tier on all 24 draws (confidence 0.99).
 #
 # The pointing error is a WAC-sized one, pointing up and to the right, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.
@@ -59,12 +57,14 @@ bodies:
     semi_a_px: 80.9
     semi_b_px: 89.7
     semi_c_px: 89.7
-    sub_observer_lat_deg: -20.0
+    sub_observer_lat_deg: 20.0
+    rotation_z: 180.0
     range_km: 5600000.0
 sun:
   illumination_angle: 271.5634
   phase_angle: 30.0
 ring_system:
+  planet: SATURN
   range_km: 5600000.0
   geometry:
     center_v: 270.0
@@ -96,7 +96,9 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.136, worst_px: 0.158, spread_px: 0.056, margin_px: 0.05}
-      sigma_band: {smallest: 3.705, largest: 5.795, margin: 0.4181, low: 3.286, high: 6.213}
+      tolerance: {error_px: 0.365, worst_px: 0.368, spread_px: 0.013, margin_px: 0.08}
+      sigma_band: {smallest: 0.273, largest: 0.283, margin: 0.1, low: 0.173, high: 0.383}
+    RingAnnulusNav:
+      known_error: {smallest: 0.368, largest: 0.377, margin: 0.05, low: 0.318, high: 0.427}
     BodyBlobNav:
-      known_error: {smallest: 4.899, largest: 4.989, margin: 0.05, low: 4.848, high: 5.039}
+      known_error: {smallest: 8.174, largest: 8.187, margin: 0.05, low: 8.124, high: 8.237}

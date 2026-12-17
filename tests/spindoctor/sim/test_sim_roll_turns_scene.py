@@ -589,6 +589,44 @@ def test_quarter_roll_turns_the_craters_of_a_body_only_one_render_fits(
     assert np.abs(rolled[_ROLLED_SQUARE] - turned).max() <= _DN_TOLERANCE
 
 
+def test_quarter_roll_turns_the_craters_of_an_off_axis_perspective_body() -> None:
+    """A rolled off-axis body in perspective carries the unrolled body's craters.
+
+    The long body lies 50 px off the optical axis at focal length 100.  The rolled
+    render sizes its crater plane from the unrolled body.  Its craters sit where the
+    unrolled render's do, turned a quarter turn.
+    """
+    body = {
+        'name': 'B',
+        'center_v': 125.0,
+        'center_u': 75.0,
+        'semi_a_px': 50.0,
+        'semi_b_px': 25.0,
+        'semi_c_px': 25.0,
+        'photometric_law': 'lambert',
+        'crater_fill': 0.4,
+        'crater_max_radius': 0.2,
+    }
+    detector = dict(zero_bias())
+    detector['sky_pixel_scale_arcsec'] = math.degrees(1.0 / 100.0) * 3600.0
+    renders = []
+    for roll_deg in (0.0, 90.0):
+        params = frame_scene(
+            size=150,
+            seed=5,
+            exposure_sec=1.0,
+            noise=quiet_noise(),
+            detector=detector,
+            camera_projection='perspective',
+            bodies=[body],
+        )
+        params['offset_rotation_deg'] = roll_deg
+        img, _meta = render_scene(params)
+        renders.append(np.asarray(img, dtype=np.float64))
+    unrolled, rolled = renders
+    assert np.abs(rolled - np.rot90(unrolled, 1)).max() <= _DN_TOLERANCE
+
+
 _RAMP_SIZE = (96, 160)
 _RAMP_ROLL_DEG = 37.0
 

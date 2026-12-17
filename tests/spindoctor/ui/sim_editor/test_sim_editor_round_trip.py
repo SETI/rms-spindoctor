@@ -60,6 +60,7 @@ _FULL_SCENE: dict[str, Any] = {
     'closest_planet': 'SATURN',
     'time': 100.0,
     'ring_epoch': 50.0,
+    'camera_projection': 'perspective',
     'sky_counts': {'a': -3.0, 'b': 0.35, 'density_factor': 8.0, 'diffuse_e_per_px': 2.5},
     'star_catalog_scatter_px': 0.4,
     'sun': {'illumination_angle': 30.0, 'phase_angle': 20.0},

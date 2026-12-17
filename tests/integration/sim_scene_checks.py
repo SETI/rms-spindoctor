@@ -25,6 +25,7 @@ class module and the shared modules apply the same checks the same way.
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 from pathlib import Path
 from typing import Any
@@ -46,6 +47,7 @@ from tests.integration.sim_expected import (
     navigate_scene,
 )
 from tests.integration.sim_truth import (
+    FLAGGED_SPURIOUS,
     FUSED,
     KNOWN_ERRORS,
     OUTLIER_DRAWS,
@@ -85,7 +87,8 @@ def class_scene_paths(scene_class: str) -> list[Path]:
 def expects_success(scene: dict[str, Any]) -> bool:
     """True unless the scene's expected block declares a failed or conflicted outcome.
 
-    A scene on a threshold declares no outcome, so it is not expected to succeed.
+    A scene on a threshold declares no outcome unless it also sets ``status: success``.
+    Without that it is not expected to succeed.
     """
     expected = scene.get('expected')
     if not isinstance(expected, dict):
@@ -102,6 +105,20 @@ def has_known_error(scene: dict[str, Any]) -> bool:
 def success_paths(paths: list[Path]) -> list[Path]:
     """Return the scenes among ``paths`` expected to succeed."""
     return [p for p in paths if expects_success(load_sim_scene(p))]
+
+
+def sigma_check_paths(paths: list[Path]) -> list[Path]:
+    """Return the scenes among ``paths`` that the sigma check applies to.
+
+    These are the scenes expected to succeed and the threshold-adjacent scenes that declare a
+    sigma band.  The check holds a threshold-adjacent scene only on a draw that succeeds.
+    """
+    return [
+        p
+        for p in paths
+        if expects_success(load_sim_scene(p))
+        or (is_threshold_adjacent(load_sim_scene(p)) and p.stem in SIGMA_BANDS)
+    ]
 
 
 def fused_tolerance_paths(paths: list[Path]) -> list[Path]:
@@ -159,23 +176,26 @@ def assert_expected_outcome(scene: dict[str, Any], result: NavResult) -> None:
 def _assert_technique_matches_truth(
     scene: dict[str, Any], result: NavResult, technique: str
 ) -> None:
-    """Assert one technique's answer stays unflagged and passes its truth check."""
+    """Assert one technique's answer passes its truth check and carries its row's flag."""
     name = scene['scene_name']
     matches = [t for t in result.per_technique if t.technique_name == technique]
     assert matches, f'{name}: {technique} produced no technique result'
-    assert not matches[0].spurious, f'{name}: {technique} is flagged spurious'
+    if (name, technique) in FLAGGED_SPURIOUS:
+        assert matches[0].spurious, f'{name}: {technique} is not flagged spurious'
+    else:
+        assert not matches[0].spurious, f'{name}: {technique} is flagged spurious'
     assert_matches_truth(matches[0].offset_px, scene, technique)
 
 
 def assert_technique_in_band(scene: dict[str, Any], result: NavResult, technique: str) -> None:
-    """Assert one technique's known wrong answer stays unflagged and inside its band."""
+    """Assert one technique's known wrong answer stays in its band with its row's flag."""
     _assert_technique_matches_truth(scene, result, technique)
 
 
 def assert_technique_within_tolerance(
     scene: dict[str, Any], result: NavResult, technique: str
 ) -> None:
-    """Assert one technique's accurate answer stays unflagged and within its tolerance."""
+    """Assert one technique's accurate answer carries its row's flag and meets its tolerance."""
     _assert_technique_matches_truth(scene, result, technique)
 
 
@@ -213,8 +233,11 @@ def _navigate_outlier(scene: dict[str, Any], outlier: OutlierDraw) -> NavResult:
 def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: OutlierDraw) -> None:
     """Navigate one named outlier draw and assert its answer keeps the band recorded for it.
 
-    A single technique's answer must also stay unflagged, as on the scene's own draw.  A
-    scene with a ``max_success_error_px`` limit holds the draw's fused answer to it.
+    A draw's result holds the scene's expected status and confidence tier, since the
+    scene's measured outcome is the same on every draw.  The scene's known-error band is
+    the committed draw's, so the draw is held to its own recorded band instead.  A single
+    technique's answer must also carry its row's spurious flag, as on the scene's own draw.
+    A scene with a ``max_success_error_px`` limit holds the draw's fused answer to it.
 
     Parameters:
         scene: The validated scene mapping.
@@ -223,13 +246,13 @@ def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: Ou
     """
     result = _navigate_outlier(scene, outlier)
     expected = expected_from_scene(scene)
-    if expected is not None and expected.max_success_error_px is not None:
-        # A scene on the conflict threshold holds every draw's fused answer to the
-        # limit: conflicted is valid, and a success must land within it.
+    if expected is not None:
         planted = (float(scene.get('offset_v', 0.0)), float(scene.get('offset_u', 0.0)))
         assert_result_matches_expected(
             scene_name=f'{scene["scene_name"]} ({outlier.label})',
-            expected=expected,
+            expected=dataclasses.replace(
+                expected, known_offset_error_px=None, known_offset_error_tol_px=None
+            ),
             result=result,
             planted_offset_vu=planted,
         )
@@ -238,7 +261,10 @@ def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: Ou
         name = f'{scene["scene_name"]} ({outlier.label})'
         matches = [t for t in result.per_technique if t.technique_name == technique]
         assert matches, f'{name}: {technique} produced no technique result'
-        assert not matches[0].spurious, f'{name}: {technique} is flagged spurious'
+        flagged = (scene['scene_name'], technique) in FLAGGED_SPURIOUS
+        assert matches[0].spurious is flagged, (
+            f'{name}: {technique} spurious flag is {matches[0].spurious}, not {flagged}'
+        )
         offset = matches[0].offset_px
     assert_outlier_holds(offset, scene, technique, outlier)
 
@@ -250,6 +276,10 @@ def assert_within_sigma_multiple(scene: dict[str, Any], result: NavResult) -> No
     sigmas instead, so a fix leaves the band.
     """
     name = scene['scene_name']
+    if is_threshold_adjacent(scene) and result.status != 'success':
+        # A threshold-adjacent scene may fail or conflict.  The error of such a result
+        # cannot be measured.  The scene's other checks decide whether that outcome is allowed.
+        return
     assert result.offset_px is not None, f'{name}: navigation gave no offset'
     sigmas = error_in_sigmas(result, scene)
     if name in SIGMA_BANDS:
@@ -328,7 +358,7 @@ def scene_class_tests(module_file: str) -> type[object]:
     by_name = {p.stem: p for p in paths}
     fused = fused_tolerance_paths(paths)
     expected = expected_block_paths(paths)
-    sigma = success_paths(paths)
+    sigma = sigma_check_paths(paths)
     bands = technique_band_keys(paths)
     technique_tolerances = technique_tolerance_keys(paths)
     outliers = outlier_draw_cases(paths)
@@ -363,7 +393,7 @@ def scene_class_tests(module_file: str) -> type[object]:
             def test_known_technique_error_stays_in_its_band(
                 self, name: str, technique: str
             ) -> None:
-                """Each known wrong answer of one technique stays unflagged and in its band."""
+                """Each known wrong answer of one technique has its flag and stays in its band."""
                 scene = load_sim_scene(by_name[name])
                 assert_technique_in_band(scene, navigated(name), technique)
 
@@ -377,7 +407,7 @@ def scene_class_tests(module_file: str) -> type[object]:
             def test_technique_answer_is_within_its_truth_tolerance(
                 self, name: str, technique: str
             ) -> None:
-                """Each accurate answer of one technique stays unflagged and in its tolerance."""
+                """Each accurate answer of one technique has its flag and meets its tolerance."""
                 scene = load_sim_scene(by_name[name])
                 assert_technique_within_tolerance(scene, navigated(name), technique)
 

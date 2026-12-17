@@ -326,14 +326,19 @@ class Config:
     Parameters:
         overrides: Overrides held in memory, merged over the packaged files each time
             the configuration is read, and before any file :meth:`update_config` merges.
+        override_paths: The user override files that ``overrides`` came from, in order,
+            reported by :attr:`override_paths`.
     """
 
-    def __init__(self, *, overrides: Iterable[Layer] = ()) -> None:
+    def __init__(
+        self, *, overrides: Iterable[Layer] = (), override_paths: Iterable[str] = ()
+    ) -> None:
         """Make a configuration that reads nothing until a section is asked for."""
 
         self._base_overrides: tuple[Layer, ...] = tuple(overrides)
         self._overrides: tuple[Layer, ...] = self._base_overrides
-        self._override_paths: tuple[str, ...] = ()
+        self._base_override_paths: tuple[str, ...] = tuple(override_paths)
+        self._override_paths: tuple[str, ...] = self._base_override_paths
         self._nav_config: NavConfig | None = None
 
     @property
@@ -388,7 +393,7 @@ class Config:
         """
 
         if reread or self._nav_config is None:
-            self._install(self._base_overrides, ())
+            self._install(self._base_overrides, self._base_override_paths)
 
     def update_config(self, config_path: str | Path) -> None:
         """Merge a user override file over the configuration.
@@ -430,7 +435,7 @@ class Config:
 
         nav_config = self._nav_config
         if nav_config is None:
-            nav_config = self._install(self._base_overrides, ())
+            nav_config = self._install(self._base_overrides, self._base_override_paths)
         return nav_config
 
     def resolved_config_hash(self) -> str:

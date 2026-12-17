@@ -98,8 +98,10 @@ from spindoctor.sim.render.bodies.texture import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
+    ellipsoid_emission_cosines,
     ellipsoid_image_normals,
     project_ellipsoid,
     supersampling_scale,
@@ -159,6 +161,10 @@ class EllipsoidBodySpec:
         disc_texture: Banded zones/belts plus storm ovals, or None.
         transits: Transiting moon discs and cast shadows (texture on the
             rendered disc).
+        view: The pinhole camera that sees the body, in render-grid pixels, or None for
+            the orthographic view.  The surface, the limb, and the shading follow the
+            camera's lines of sight.  Relief and craters stay laid out on the detector
+            plane about the body's center.
     """
 
     semi_a_px: float
@@ -187,6 +193,7 @@ class EllipsoidBodySpec:
     albedo_texture: AlbedoTextureSpec | None = None
     disc_texture: DiscTextureSpec | None = None
     transits: tuple[TransitSpec, ...] = ()
+    view: BodyView | None = None
 
 
 @dataclass(frozen=True)
@@ -388,6 +395,7 @@ def _detector_projection(
         semi_c_px=grid.to_detector(spec.semi_c_px),
         rotation_z=spec.rotation_z,
         sub_observer_lat=spec.sub_observer_lat,
+        view=None if spec.view is None else spec.view.scaled(grid.to_detector(1.0)),
     )
 
 
@@ -436,6 +444,7 @@ def _project_box(
             rotation_z=spec.rotation_z,
             sub_observer_lat=spec.sub_observer_lat,
             anti_aliasing=anti_aliasing,
+            view=spec.view,
         )
 
     if rows is None or cols is None:
@@ -556,6 +565,26 @@ def _crater_slopes(
     )
 
 
+def _emission_cosines(
+    grid: EllipsoidProjection,
+    normals: tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+) -> NDArrayFloatType:
+    """The emission cosine per pixel: the normal's component toward each pixel's camera.
+
+    The orthographic view looks along ``z``.  The cosine is then ``normal_z`` itself.  A
+    pinhole camera looks at each surface point along its own line.
+
+    Parameters:
+        grid: The geometry the normals are on.
+        normals: The unit normals ``(v, u, z)`` per pixel.
+
+    Returns:
+        The emission cosines.  In the orthographic view this is the ``z`` array itself.
+    """
+    cosines = ellipsoid_emission_cosines(grid, normals)
+    return normals[2] if cosines is None else cosines
+
+
 def _apply_law(
     cos_i: NDArrayFloatType, normal_z: NDArrayFloatType, spec: EllipsoidBodySpec
 ) -> NDArrayFloatType:
@@ -570,7 +599,8 @@ def _apply_law(
 
     Parameters:
         cos_i: Incidence cosine per pixel (negative on the night side).
-        normal_z: The normal's toward-observer component per pixel.  It is clamped in
+        normal_z: The emission cosine per pixel: the normal's component toward the
+            observer, or toward the camera at the pixel's surface point.  It is clamped in
             place, which saves a working-grid array; the callers read it no further.
         spec: The body spec (law, Minnaert exponent, and surge are read).
 
@@ -650,7 +680,7 @@ def _shade_disc(
         # A cast shadow is night: the law renders it black like the far side of
         # the terminator.
         np.copyto(cos_i, -1.0, where=shadowed)
-    intensity = _apply_law(cos_i, normal_z, spec)
+    intensity = _apply_law(cos_i, _emission_cosines(grid, (normal_v, normal_u, normal_z)), spec)
     factor = _texture_factor(grid, spec, scale=scale)
     return _apply_surface_textures(intensity, grid, spec, field, factor=factor, scale=scale)
 
@@ -747,7 +777,9 @@ def _shade_disc_with_detector_detail(
     )
     if band_shadowed is not None:
         np.copyto(cos_i, -1.0, where=band_shadowed)
-    intensity = _apply_law(cos_i, normal_z, spec)
+    intensity = _apply_law(
+        cos_i, _emission_cosines(work_grid, (normal_v, normal_u, normal_z)), spec
+    )
     # The texture factor is cheap to evaluate, and its spots and storms have sharp
     # edges, so it is evaluated on the working grid, where a sampled edge cannot
     # move the light.
@@ -872,7 +904,8 @@ def _crater_layout(
     the area of a crater of the largest radius, between 0 and 1000.  The pixels are
     those of the detector grid, or of the crater plane when the grid holds only part
     of the body.  A body turned by a planted roll counts and draws among the pixels
-    of the unrolled body's plane inside the unrolled body.
+    of the unrolled body's plane inside the unrolled body.  A perspective body's camera
+    offset is turned back with it.
 
     Parameters:
         grid: The detector-grid geometry the craters are carved on.
@@ -889,6 +922,9 @@ def _crater_layout(
     draw_grid = grid
     if spec.crater_turn != 0.0:
         rows, cols = grid.ellipse_dist_sq.shape
+        view = grid.view
+        if view is not None:
+            view = view.unrolled(spec.crater_turn)
         draw_grid = project_ellipsoid(
             (rows, cols),
             grid.center,
@@ -897,6 +933,7 @@ def _crater_layout(
             semi_c_px=grid.semi_c,
             rotation_z=spec.rotation_z + spec.crater_turn,
             sub_observer_lat=spec.sub_observer_lat,
+            view=view,
         )
         plane = plane or CraterPlane(shape=(rows, cols), origin=(0, 0))
     if plane is None:

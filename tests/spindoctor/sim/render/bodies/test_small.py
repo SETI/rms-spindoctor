@@ -9,6 +9,7 @@ image as a star at the same place.
 """
 
 import math
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -48,7 +49,7 @@ from spindoctor.sim.render.optics.stage import apply_optics
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import RenderGrid, SimFrame, new_sim_frame
-from spindoctor.sim.scene.validate import parse_body
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import supersampling_scale
 
 _SIZE = 32
@@ -172,7 +173,7 @@ def test_a_body_too_small_for_the_capped_fine_grid_is_a_point_mass_at_its_center
         return PlacedBody(light=light, coverage=BodyCoverage(box[0], box[1], np.zeros(image_shape)))
 
     placed = place_supersampled(
-        parse_body(disc_body(_CENTER_V, _CENTER_U, 0.05)),
+        lit_body(disc_body(_CENTER_V, _CENTER_U, 0.05)),
         center_v=_CENTER_V,
         center_u=_CENTER_U,
         reach_px=11_500.0,
@@ -380,6 +381,8 @@ def test_an_ellipsoid_long_along_the_line_of_sight_is_drawn_by_its_outline() -> 
                 'semi_c_px': 8.0 * scale,
             },
         )
+        # The large body is 3,200 px deep.  A perspective camera would foreshorten it.
+        scene['camera_projection'] = 'orthographic'
         return float(np.sum(_frame(scene).signal))
 
     assert light(1.0, _SIZE) == pytest.approx(light(400.0, 2 * _SIZE) / 400.0**2, rel=0.02)
@@ -456,6 +459,216 @@ def test_a_lumpy_small_mesh_body_is_drawn_whole() -> None:
         return float(np.sum(_frame(scene).signal))
 
     assert light(1.0, _SIZE) == pytest.approx(light(10.0, 5 * _SIZE) / 100.0, rel=5e-3)
+
+
+def test_a_small_mesh_in_perspective_sizes_its_box_by_the_projected_reach() -> None:
+    """A smooth mesh sphere of radius 7 at focal length 8337 and offset 4168 reaches 9.75 px.
+
+    The box that holds the drawing is sized from this reach, the farthest projected vertex
+    plus the margin of its extents, which is larger than the radius the orthographic drawing
+    reaches.
+    """
+    raw = disc_body(64.0, 64.0, 7.0, shape_model='polyhedral_mesh', mesh_lumpiness=0.0)
+    body = replace(lit_body(raw), view=BodyView(8337.0, 4168.0, 0.0))
+    reach, body_reach = render_module._small_body_reach(
+        body, body_streams_seed=1, body_index=0, grid=RenderGrid((128, 128), 1)
+    )
+    flat, _ = render_module._small_body_reach(
+        lit_body(raw), body_streams_seed=1, body_index=0, grid=RenderGrid((128, 128), 1)
+    )
+    assert reach == pytest.approx(9.753254, abs=1e-5)
+    assert body_reach == pytest.approx(reach)
+    assert reach > flat + 1.0
+
+
+def test_a_perspective_mesh_canvas_is_sized_by_its_projected_reach(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A smooth mesh needle of semi-axes 0.05, 0.05, and 7 at focal length 8 reaches 1.1 px.
+
+    The needle's bounding sphere reaches 7 px of the 8 px focal length.  Its image
+    reaches 14.5 px.  Its projected vertices stay within 1.1 px of its center.  The canvas
+    is sized by the vertices, as the fine grid's budget of a small body is.
+    """
+    reaches: list[float] = []
+
+    def recording_canvas(*args: Any, **kwargs: Any) -> BodyCanvas:
+        """The canvas ``body_canvas`` gives, its reach recorded."""
+        reaches.append(kwargs['reach_v'])
+        return body_canvas(*args, **kwargs)
+
+    monkeypatch.setattr(body_mesh, 'body_canvas', recording_canvas)
+    raw = {
+        'name': 'B',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 0.05,
+        'semi_b_px': 0.05,
+        'semi_c_px': 7.0,
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
+    }
+    body_mesh.place_mesh_body(
+        (128, 128),
+        lit_body(raw),
+        center_v=64.0,
+        center_u=64.0,
+        semi_a_px=0.05,
+        semi_b_px=0.05,
+        semi_c_px=7.0,
+        illumination_angle=0.0,
+        phase_angle=0.0,
+        anti_aliasing=1.0,
+        body_streams_seed=1,
+        grid=RenderGrid((128, 128), 1),
+        body_index=0,
+        margin=0,
+        box_drawing=False,
+        view=BodyView(8.0),
+    )
+    assert max(reaches) == pytest.approx(1.10195, abs=1e-4)
+
+
+def test_a_flat_perspective_ellipsoid_wider_than_the_camera_distance_has_a_finite_reach() -> None:
+    """A disc of semi-axes 10000, 10000, and 100 at focal length 8337 reaches about 10000 px.
+
+    Its crater plane is sized from this reach, so a sentinel reach would enumerate a plane
+    of two billion columns.
+    """
+    raw = {
+        'name': 'B',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 10000.0,
+        'semi_b_px': 10000.0,
+        'semi_c_px': 100.0,
+    }
+    body = replace(lit_body(raw), view=BodyView(8337.0))
+    reach_v, reach_u = render_module._ellipsoid_reach(body, None, relief_seed=0)
+    assert reach_v == reach_u
+    assert 10000.0 < reach_v < 10100.0
+
+
+def test_a_needle_ellipsoid_near_the_camera_reaches_by_its_own_cone() -> None:
+    """A needle of semi-axes 2, 2, and 999.99 at focal length 1000 reaches a few pixels.
+
+    Its bounding sphere nearly touches the camera and reaches 223,605 px.  A fine box
+    drawn to that reach would be hundreds of thousands of pixels wide.  The body's own cone
+    is far narrower.
+    """
+    raw = {
+        'name': 'B',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 2.0,
+        'semi_b_px': 2.0,
+        'semi_c_px': 999.99,
+    }
+    body = replace(lit_body(raw), view=BodyView(1000.0))
+    reach_v, reach_u = render_module._ellipsoid_reach(body, None, relief_seed=0)
+    assert reach_v == reach_u
+    assert reach_v < 1000.0
+
+
+def test_a_small_body_whose_perspective_image_is_unbounded_is_drawn_on_the_frame() -> None:
+    """A radius-7 ellipsoid 10 px from the camera and 20 px off the axis has an unbounded image.
+
+    Its cone of sight crosses the horizon, so its reach is the whole-grid marker.  The body
+    is drawn as a large one is, on the part of its image held by the frame.  A fine box of
+    the marker's size is not allocated.
+    """
+    image = np.zeros((128, 128))
+    body = replace(lit_body(disc_body(64.0, 64.0, 7.0)), view=BodyView(10.0, 20.0, 0.0))
+    mask, _info = render_single_body(
+        image,
+        body,
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=1,
+        grid=RenderGrid(image.shape),
+        psf_sigma=0.0,
+    )
+    assert mask.any()
+    assert float(image.sum()) > 0.0
+
+
+def test_a_small_mesh_across_the_camera_plane_is_refused() -> None:
+    """A radius-7 mesh 10 px from the camera and 20 px off the axis reaches behind the camera."""
+    image = np.zeros((128, 128))
+    keys: dict[str, Any] = {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.0}
+    body = replace(lit_body(disc_body(64.0, 64.0, 7.0, **keys)), view=BodyView(10.0, 20.0, 0.0))
+    with pytest.raises(ValueError, match='mesh crosses the camera plane'):
+        render_single_body(
+            image,
+            body,
+            0.0,
+            shift_u=0.0,
+            body_streams_seed=1,
+            grid=RenderGrid(image.shape),
+            psf_sigma=0.0,
+        )
+
+
+def test_a_small_body_whose_perspective_image_is_huge_is_refused() -> None:
+    """A radius-7 body 10 px from the camera and 10.2 px off the axis is refused."""
+    image = np.zeros((128, 128))
+    body = replace(lit_body(disc_body(64.0, 64.0, 7.0)), view=BodyView(10.0, 10.2, 0.0))
+    with pytest.raises(ValueError, match='too close to the camera'):
+        render_single_body(
+            image,
+            body,
+            0.0,
+            shift_u=0.0,
+            body_streams_seed=1,
+            grid=RenderGrid(image.shape),
+            psf_sigma=0.0,
+        )
+
+
+def test_a_haze_the_camera_does_not_bound_keeps_the_solid_bodys_coverage() -> None:
+    """A 0.05 px sphere under a haze reaching the camera keeps the coverage a far camera gives.
+
+    The camera stands 20 px from the body, so the haze's bounding sphere reaches it.  The
+    haze is not bounded in the image.  The sphere itself is bounded and is drawn on its own
+    fine grid.  Its coverage is that of the same body seen from 100,000 px, where the haze is
+    bounded.
+    """
+
+    def coverage(focal: float) -> float:
+        """The summed coverage of the hazy sphere seen from ``focal`` px."""
+        image = np.zeros((_SIZE, _SIZE))
+        haze = {'scale_height_px': 2.0, 'tau_ref': 1.0}
+        body = replace(lit_body(disc_body(16.0, 16.0, 0.05, atmosphere=haze)), view=BodyView(focal))
+        _mask, info = render_single_body(
+            image, body, 0.0, shift_u=0.0, body_streams_seed=1, grid=RenderGrid(image.shape)
+        )
+        return float(np.sum(info['coverage'].coverage))
+
+    assert coverage(20.0) > 0.0
+    assert coverage(20.0) == pytest.approx(coverage(100_000.0), rel=1e-6)
+
+
+def test_an_unbounded_small_body_with_craters_lays_them_out_on_the_frame() -> None:
+    """A radius-7 body 10 px from the camera with craters is drawn without a huge plane.
+
+    Its reach is the whole-grid marker.  The craters are laid out on the frame, since a
+    plane of the marker's size would need billions of rows.
+    """
+    image = np.zeros((128, 128))
+    body = replace(
+        lit_body(disc_body(64.0, 64.0, 7.0, crater_fill=0.5, crater_scale_km=1.0)),
+        view=BodyView(10.0, 20.0, 0.0),
+    )
+    mask, _info = render_single_body(
+        image,
+        body,
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=1,
+        grid=RenderGrid(image.shape),
+        psf_sigma=0.0,
+    )
+    assert mask.any()
 
 
 def test_a_thin_mesh_seen_face_on_spreads_its_light_over_its_outline() -> None:
