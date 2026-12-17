@@ -1122,6 +1122,49 @@ def _taken_by_gaps(pixels: NDArrayIntType, reach: _Reach, gaps: list[_GapSpan]) 
     return taken
 
 
+def _material_in_reach(
+    pixels: NDArrayIntType,
+    start: NDArrayFloatType,
+    stop: NDArrayFloatType,
+    weight: NDArrayFloatType,
+) -> NDArrayFloatType:
+    """The optical depth of all features over the part of a footprint that one covers.
+
+    Each entry is one feature's covered part of one pixel's footprint.  Its depth over that
+    part is the entry's own weight plus, from each other entry of the same pixel, the weight
+    that the other has per unit of radius times the length where the two parts overlap.
+
+    Parameters:
+        pixels: The flat grid index of each entry's pixel.
+        start: The smallest radius of each entry's covered part.
+        stop: The largest radius of each entry's covered part.
+        weight: The feature's tau weight over each entry's covered part.
+
+    Returns:
+        The total depth over each entry's covered part, weighted as ``weight`` is.
+    """
+    order = np.argsort(pixels, kind='stable')
+    pixel, low, high, own = pixels[order], start[order], stop[order], weight[order]
+    length = high - low
+    density = np.divide(own, length, out=np.zeros_like(own), where=length > 0.0)
+    total = own.copy()
+    # Entries of one pixel are adjacent, so each shift pairs the entries that many apart.
+    for shift in range(1, pixel.size):
+        same = pixel[shift:] == pixel[:-shift]
+        if not bool(np.any(same)):
+            break
+        overlap = np.clip(
+            np.minimum(high[shift:], high[:-shift]) - np.maximum(low[shift:], low[:-shift]),
+            0.0,
+            None,
+        )
+        total[:-shift] += np.where(same, density[shift:] * overlap, 0.0)
+        total[shift:] += np.where(same, density[:-shift] * overlap, 0.0)
+    result = np.empty_like(total)
+    result[order] = total
+    return result
+
+
 def _response_shares(
     parts: list[_ResponseParts], surviving: NDArrayFloatType, gaps: list[_GapSpan]
 ) -> list[FeatureResponse]:
@@ -1136,8 +1179,8 @@ def _response_shares(
         surviving: At each pixel, the share of the material at its center that no gap takes
             away.  A weight that comes from material at the center is scaled by it.
         gaps: Where each gap lies at the pixels it can reach.  A weight that comes from the
-            footprint's reach is reduced by the optical depth that the gaps take from the part
-            of the footprint that the feature covers.
+            footprint's reach is reduced by the share of the material over the part of the
+            footprint that the feature covers, all features' together, that the gaps take.
 
     Returns:
         One response for each part.  A pixel's shares are the weights of the parts at the
@@ -1146,22 +1189,34 @@ def _response_shares(
     merged: list[
         tuple[RingFeatureEntry, float, NDArrayIntType, NDArrayFloatType, NDArrayFloatType]
     ] = []
+    parts = [part for part in parts if part.pixels]
+    if not parts:
+        return []
+    # A gap takes its optical depth once, from all the material in the part of the footprint
+    # that it overlaps, and not from each feature separately.
+    material = _material_in_reach(
+        np.concatenate([np.concatenate(part.pixels) for part in parts]),
+        np.concatenate([r.start for part in parts for r in part.reach]),
+        np.concatenate([r.stop for part in parts for r in part.reach]),
+        np.concatenate([np.concatenate(part.reach_weights) for part in parts]),
+    )
+    offset = 0
     for part in parts:
-        if not part.pixels:
-            continue
         pixels, inverse = np.unique(np.concatenate(part.pixels), return_inverse=True)
         # A gap that takes the material at a pixel's center takes the same share of each
         # feature's weight there.  A gap that takes the part of the footprint beyond a boundary
-        # takes its optical depth from the weight that the footprint's reach gave.
+        # takes its optical depth from the material over that part, which the features share.
         flat = np.concatenate(part.pixels)
         raw = np.concatenate(part.weights)
+        in_reach = material[offset : offset + flat.size]
+        offset += flat.size
         taken = np.concatenate(
             [
                 _taken_by_gaps(pixels_of_batch, reach, gaps)
                 for pixels_of_batch, reach in zip(part.pixels, part.reach, strict=True)
             ]
         )
-        left = np.clip(1.0 - taken / raw, 0.0, 1.0)
+        left = np.clip(1.0 - taken / np.where(in_reach > 0.0, in_reach, 1.0), 0.0, 1.0)
         # A gap that covers all of the covered part leaves the rounding of the two lengths.
         left = np.where(left < _ROUNDING, 0.0, left)
         # A pixel whose center a gap clears keeps what the gap leaves of the part of the footprint
@@ -1169,7 +1224,7 @@ def _response_shares(
         held = np.concatenate(part.held)
         center = surviving.flat[flat]
         cleared = np.clip(
-            (np.concatenate(part.reach_weights) - taken) / np.where(raw > 0.0, raw, 1.0), 0.0, 1.0
+            np.concatenate(part.reach_weights) * left / np.where(raw > 0.0, raw, 1.0), 0.0, 1.0
         )
         cleared = np.where(cleared < _ROUNDING, 0.0, cleared)
         keep = np.where(held, np.where(center < _ROUNDING, cleared, center), left)

@@ -466,6 +466,23 @@ def test_a_moonlet_at_the_planets_shadow_edge_takes_the_pixels_lit_fraction() ->
     assert float(maps.intensity.sum()) == pytest.approx(39.675, abs=5e-3)
 
 
+def test_a_gap_takes_its_depth_once_from_the_material_of_coincident_features() -> None:
+    """Two tau 0.5 ringlets under a tau 0.75 gap light an edge pixel as one tau 0.25 ringlet.
+
+    The ringlets and the gap cover the same radii.  The pixel's center lies outside them, and
+    its footprint covers half of the ringlets' width.  The gap takes 0.75 once from their
+    total depth of 1, so the pixel keeps what tau 0.25 gives.  It does not take 0.75 from each
+    ringlet's 0.5 and leave the pixel dark.
+    """
+    ringlet = dict(_band(34.25, 0.5), tau=0.5)
+    gap = dict(ringlet, kind='gap', tau=0.75)
+    thin = dict(ringlet, tau=0.25)
+    under_gap = _dark_face_maps([ringlet, dict(ringlet), gap])
+    alone = _dark_face_maps([thin])
+    assert float(alone[48, 90]) > 1e-5
+    assert float(under_gap[48, 90]) == pytest.approx(float(alone[48, 90]), rel=1e-6)
+
+
 def test_the_phase_weight_of_a_sharp_law_is_its_closed_form_at_the_elements_angle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
