@@ -879,3 +879,93 @@ def test_planetshine_on_a_sliver_ring_follows_the_ring_and_not_the_pixel_center(
     first, second = _planetshine_sum(48.4), _planetshine_sum(48.7)
     assert first > 0.0
     assert abs(second / first - 1.0) < 0.1
+
+
+_WAC_DISTANCE_PX = 16800.0
+_LIT_PLANET = RingPlanet(
+    name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=1.0
+)
+_DARK_PLANET = replace(_LIT_PLANET, albedo=0.0)
+
+
+def _planet_light(
+    features: list[dict[str, Any]], *, b_obs: float = 0.4, center_v: float = 48.5
+) -> float:
+    """Return the planet's light on sliver ringlets seen from a wide-angle camera's distance."""
+    kwargs: dict[str, Any] = {
+        'b_obs': b_obs,
+        'features': features,
+        'center': (center_v, 48.0),
+        'distance': _WAC_DISTANCE_PX,
+        'phase_angle_deg': 20.0,
+    }
+    lit = _sliver_maps(planet=_LIT_PLANET, **kwargs)
+    dark = _sliver_maps(planet=_DARK_PLANET, **kwargs)
+    return float(np.sum(lit.intensity - dark.intensity))
+
+
+def test_a_sliver_ringlet_narrower_than_a_cell_is_not_lost_between_samples() -> None:
+    """A tau 1 ringlet 0.3 px wide at 0.4 degrees covers every column of its length."""
+    maps = _sliver_maps(b_obs=0.4, features=[_ringlet(34.0, 0.3, 1.0)], distance=_WAC_DISTANCE_PX)
+    empty = np.sum(np.sum(1.0 - maps.transmission, axis=0)[30:66] == 0.0)
+    assert int(empty) == 0
+
+
+def test_a_sliver_ring_is_as_deep_as_its_material_and_not_its_pixel_center() -> None:
+    """The depth of a pixel that holds only a ring's near arm is that arm's, not the center
+    ray's, which meets the ring plane inside the ring."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(38.0, 8.0, 1.0)], b_obs=0.4, range_km=1.0e6),
+        center_v=48.6,
+        center_u=48.0,
+        projection=RingProjection(0.4, 0.0, distance=_WAC_DISTANCE_PX),
+        illumination_angle_deg=0.0,
+        phase_angle_deg=30.0,
+        km_per_pixel=1.0,
+        planet=None,
+    )
+    assert maps.depth_km is not None
+    assert float(maps.depth_km[48, 48]) - 1.0e6 < -30.0
+
+
+def test_planetshine_on_a_ringlet_survives_the_pixel_center_missing_it() -> None:
+    """A ringlet at 0.0004 degrees keeps its planetshine when the center moves by half a
+    pixel, although every pixel center then misses the ringlet."""
+    first = _planet_light([_ringlet(34.0, 8.0, 1.0)], b_obs=0.0004, center_v=48.5)
+    second = _planet_light([_ringlet(34.0, 8.0, 1.0)], b_obs=0.0004, center_v=48.0)
+    assert first > 0.0
+    assert second == pytest.approx(first, rel=0.1)
+
+
+def test_a_gap_in_a_sliver_ringlet_does_not_dim_its_planetshine_twice() -> None:
+    """A tau 1 ringlet with a tau 0.5 gap over it has the planetshine of a tau 0.5 ringlet."""
+    gap = {
+        'kind': 'gap',
+        'tau': 0.5,
+        'width_px': 8.0,
+        'orbit': {'a_px': 34.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    thin = _planet_light([_ringlet(34.0, 8.0, 0.5)])
+    gapped = _planet_light([_ringlet(34.0, 8.0, 1.0), gap])
+    assert gapped == pytest.approx(thin, rel=0.02)
+
+
+def test_azimuthal_modulation_on_a_sliver_ringlet_follows_the_ringlet() -> None:
+    """The m=2 modulation scales the light at the ringlet's own longitudes, so moving the center
+    by a tenth of a pixel moves the central column's light by under 20%."""
+    modulation = {'modulation': {'m': 2, 'amplitude': 0.8, 'brightness_peak_longitude_deg': 0.0}}
+    columns = []
+    for center_v in (48.5, 48.4):
+        maps = render_ring_mapping(
+            (96, 96),
+            _system([_ringlet(34.0, 8.0, 1.0)], b_obs=0.4, azimuthal=modulation),
+            center_v=center_v,
+            center_u=48.0,
+            projection=RingProjection(0.4, 0.0, distance=_WAC_DISTANCE_PX),
+            illumination_angle_deg=0.0,
+            phase_angle_deg=30.0,
+            planet=None,
+        )
+        columns.append(float(np.sum(maps.intensity[:, 48])))
+    assert columns[1] == pytest.approx(columns[0], rel=0.2)

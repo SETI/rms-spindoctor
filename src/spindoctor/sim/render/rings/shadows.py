@@ -70,6 +70,7 @@ from spindoctor.sim.scene.truth_ring import RingMoonlet
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
+    ring_los_depth,
     ring_plane_from_sky,
     ring_sight_rays,
     ring_view_axes,
@@ -124,6 +125,13 @@ _SLIVER_PX = 4.0
 # The samples across the band that a sliver fills in a pixel, and along the line of nodes.
 _SLIVER_ACROSS = 96
 _SLIVER_ALONG = 8
+# A feature that the lattice's cells across the band cannot resolve gets more cells, so that
+# each such feature holds at least this many of them across its radial width, up to a limit.
+_SLIVER_CELLS_PER_FEATURE = 2.0
+_SLIVER_ACROSS_MAX = 4096
+# A point counts toward a sliver pixel's depth where it holds at least this share of the
+# pixel's opacity.
+_SLIVER_DEPTH_SHARE = 1.0e-3
 # The band that holds a sliver's light is its minor axis times this, so that the samples
 # across it keep their share of a ring however thin the ring is.
 _SLIVER_BAND_SCALE = 1.5
@@ -962,6 +970,8 @@ class SliverPixels:
         transmission: Each pixel's transmission, within 0 and 1.
         covered: Whether any of the pixel's points carries optical depth.
         planetshine: Each pixel's planetshine, or None where it was not asked for.
+        los_depth: Each pixel's line-of-sight depth in the ring plane, taken at its nearest
+            point that holds a share of its opacity, or NaN where no point carries opacity.
     """
 
     pixels: NDArrayIntType
@@ -969,6 +979,7 @@ class SliverPixels:
     transmission: NDArrayFloatType
     covered: NDArrayBoolType
     planetshine: NDArrayFloatType | None
+    los_depth: NDArrayFloatType
 
 
 def sliver_candidates(
@@ -1028,6 +1039,10 @@ def sliver_half_width(minor_axis_px: float) -> float:
     return _SLIVER_BAND_SCALE * max(minor_axis_px, 0.0)
 
 
+AzimuthalFactor = Callable[[NDArrayFloatType, NDArrayFloatType], NDArrayFloatType]
+"""Gives the system's azimuthal brightness factor at ring-plane points, from their radii and
+longitudes."""
+
 PlanetshineAt = Callable[
     [
         NDArrayFloatType,
@@ -1071,17 +1086,41 @@ def _sample_planetshine(
         if item.brightness is not None:
             positive = positive * item.brightness(r=flat_r[sel], lam=flat_lam[sel])
         shares[law][sel] += positive
-    surviving = np.divide(
-        np.clip(tau.ravel(), 0.0, None),
-        supplied,
-        out=np.zeros(flat_r.shape),
-        where=supplied > 0.0,
-    ).clip(0.0, 1.0)
-    scale = np.divide(surviving, supplied, out=np.zeros(flat_r.shape), where=supplied > 0.0)
+    # The sampled optical depth includes the gaps and propellers, so the shares of the laws
+    # sum to one where any feature supplies light.
+    scale = np.divide(1.0, supplied, out=np.zeros(flat_r.shape), where=supplied > 0.0)
     light = planetshine_at(
         flat_r, flat_lam, tau.ravel(), mu.ravel(), [share * scale for share in shares]
     )
     return light.reshape(r.shape)
+
+
+def _sliver_across(field: RingTauField, half_width: float, projection: RingProjection) -> int:
+    """Return the lattice's cells across the band, enough to resolve the narrowest feature.
+
+    A cell across the band spans its share of the band's width divided by the sine of the
+    opening angle in ring-plane radius.  A feature narrower than a few of those cells can
+    fall between the lattice's rows, so the cells grow until the narrowest feature holds
+    :data:`_SLIVER_CELLS_PER_FEATURE` of them, up to a limit.
+
+    Parameters:
+        field: The ring system's optical depth.
+        half_width: The half width of the band about the line of nodes.
+        projection: The view on the render grid.
+
+    Returns:
+        The number of cells across the band.
+    """
+    widths = [
+        float(item.hi - item.lo if item.layout.width is None else item.layout.width)
+        for item in field.placed
+    ]
+    positive = [width for width in widths if width > 0.0]
+    mu = abs(math.sin(math.radians(projection.opening_deg_obs)))
+    if not positive or mu <= 0.0:
+        return _SLIVER_ACROSS
+    needed = math.ceil(_SLIVER_CELLS_PER_FEATURE * 2.0 * half_width / (mu * min(positive)))
+    return int(min(max(needed, _SLIVER_ACROSS), _SLIVER_ACROSS_MAX))
 
 
 def sliver_pixels(
@@ -1100,6 +1139,7 @@ def sliver_pixels(
     phase_angle: float,
     law_of_item: Sequence[int | None] = (),
     planetshine_at: PlanetshineAt | None = None,
+    azimuthal_factor: AzimuthalFactor | None = None,
 ) -> SliverPixels:
     """Integrate the pixels of a ring system seen edge-on over samples of the pixel.
 
@@ -1129,6 +1169,9 @@ def sliver_pixels(
         planetshine_at: Gives the planet's light at ring-plane points, from their radii,
             longitudes, optical depths, viewing cosines, and each law's share of the optical
             depth, or None for no planetshine.
+        azimuthal_factor: Gives the system's azimuthal brightness factor at ring-plane points
+            from their radii and longitudes, or None for a system without azimuthal structure.  It scales
+            each point's light, and its planetshine, where the point lies.
 
     Returns:
         The integrated pixels, with the planet's light where ``planetshine_at`` is given.
@@ -1140,13 +1183,15 @@ def sliver_pixels(
     )
     reach = 0.5 * (abs(cos) + abs(sin))
     # The lattice's cells across the band and along the line of nodes, as shares of each.
-    across = (np.arange(_SLIVER_ACROSS) + 0.5) / _SLIVER_ACROSS
+    cells = _sliver_across(field, half_width, projection)
+    across = (np.arange(cells) + 0.5) / cells
     along = (np.arange(_SLIVER_ALONG) + 0.5) / _SLIVER_ALONG
-    batch = max(1, _SLIVER_BATCH_SAMPLES // (_SLIVER_ALONG * _SLIVER_ACROSS))
+    batch = max(1, _SLIVER_BATCH_SAMPLES // (_SLIVER_ALONG * cells))
     intensity = np.zeros(pixels.size)
     transmission = np.ones(pixels.size)
     covered = np.zeros(pixels.size, dtype=np.bool_)
     shine = np.zeros(pixels.size)
+    los_depth = np.full(pixels.size, np.nan)
     for start in range(0, pixels.size, batch):
         flat = pixels[start : start + batch]
         rows, cols = np.divmod(flat, candidates.shape[1])
@@ -1167,7 +1212,7 @@ def sliver_pixels(
         offset_v = -offset_along * sin + offset_across[:, :, np.newaxis] * cos
         offset_u = offset_along * cos + offset_across[:, :, np.newaxis] * sin
         # Each point stands for the cell of its row's chord and the band's share.
-        cell = chord * (band / _SLIVER_ACROSS)[:, np.newaxis] / _SLIVER_ALONG
+        cell = chord * (band / cells)[:, np.newaxis] / _SLIVER_ALONG
         weight = np.broadcast_to(cell[:, :, np.newaxis], offset_v.shape).reshape(flat.size, -1)
         # The chords' midpoint sum can pass the pixel's area by a little; no pixel holds more.
         weight = weight / np.maximum(weight.sum(axis=1, keepdims=True), 1.0)
@@ -1185,6 +1230,9 @@ def sliver_pixels(
         if planet is not None:
             with np.errstate(invalid='ignore'):
                 light = light * (planet_shadow_function(r, lam, sun=sun, planet=planet) >= 0.0)
+        factor = None if azimuthal_factor is None else azimuthal_factor(r, lam)
+        if factor is not None:
+            light = light * factor
         part = slice(start, start + flat.size)
         if planetshine_at is not None:
             # The planet's light varies slowly, so one in _SHINE_STRIDE of each pixel's
@@ -1203,13 +1251,28 @@ def sliver_pixels(
                 planetshine_at,
                 phase_angle=phase_angle,
             )
+            if factor is not None:
+                light_chosen = light_chosen * factor[chosen]
             picked = np.bincount(owner, weights=weight[chosen], minlength=flat.size)
             total = np.bincount(owner, weights=weight[chosen] * light_chosen, minlength=flat.size)
             mean = np.divide(total, picked, out=np.zeros(flat.size), where=picked > 0.0)
             shine[part] = mean * (weight * held).sum(axis=1)
         intensity[part] = (weight * light).sum(axis=1)
-        transmission[part] = 1.0 - (weight * (1.0 - np.exp(-tau / mu))).sum(axis=1)
+        opacity = weight * (1.0 - np.exp(-tau / mu))
+        transmission[part] = 1.0 - opacity.sum(axis=1)
+        # The pixel is as deep as the nearest of its points that hold a share of its opacity,
+        # which is the material that an observer sees first.
+        opaque = opacity.sum(axis=1, keepdims=True)
+        counts = opacity > _SLIVER_DEPTH_SHARE * opaque
+        points_depth = ring_los_depth(x, y, projection=projection)
+        los_depth[part] = np.where(counts, points_depth, -np.inf).max(axis=1)
         covered[part] = ((tau > 0.0) & (weight > 0.0)).any(axis=1)
+    los_depth[~np.isfinite(los_depth)] = np.nan
     return SliverPixels(
-        pixels, intensity, transmission, covered, None if planetshine_at is None else shine
+        pixels,
+        intensity,
+        transmission,
+        covered,
+        None if planetshine_at is None else shine,
+        los_depth,
     )

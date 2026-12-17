@@ -159,6 +159,7 @@ from spindoctor.sim.render.rings.profiles import (
     feature_tau,
 )
 from spindoctor.sim.render.rings.shadows import (
+    AzimuthalFactor,
     RingPlanet,
     RingShadowCaster,
     RingSun,
@@ -814,22 +815,38 @@ def render_plane(
     sliver_outer = max((item.hi for item in placed), default=0.0) - footprint_margin
     sliver_width = sliver_half_width(sliver_outer * mu)
     sliver: SliverPixels | None = None
-    if sliver_width > 0.0:
-        law_parts = list((responses or {}).values())
-        key_index = {key: index for index, key in enumerate(responses or {})}
-        law_of_item = [
-            None
-            if item.layout.subtracts or responses is None
-            else key_index.get(
-                (
-                    float(declared_value(item.feature, 'albedo')),
-                    item.feature.phase_g,
-                    bool(declared_value(item.feature, 'dusty')),
-                    feature_inclination,
-                )
+    azimuthal = ring_system.azimuthal
+    azimuthal_at: AzimuthalFactor | None = None
+    if azimuthal is not None:
+
+        def azimuthal_at(
+            r_points: NDArrayFloatType, lam_points: NDArrayFloatType
+        ) -> NDArrayFloatType:
+            """Return the azimuthal brightness factor at ring-plane points."""
+            return azimuthal_intensity_factor(
+                azimuthal, r=r_points, lam=lam_points, grid=grid, spokes_seed=spokes_seed
             )
-            for item, feature_inclination in zip(placed, feature_inclinations, strict=True)
-        ]
+
+    if sliver_width > 0.0:
+        # The planet's light weighs each albedo and phase law of the placed emitting features,
+        # whether or not any pixel center holds the feature.
+        law_features: list[tuple[RingFeatureEntry, float]] = []
+        key_index: dict[_ResponseKey, int] = {}
+        law_of_item: list[int | None] = []
+        for item, feature_inclination in zip(placed, feature_inclinations, strict=True):
+            if item.layout.subtracts or responses is None:
+                law_of_item.append(None)
+                continue
+            key = (
+                float(declared_value(item.feature, 'albedo')),
+                item.feature.phase_g,
+                bool(declared_value(item.feature, 'dusty')),
+                feature_inclination,
+            )
+            if key not in key_index:
+                key_index[key] = len(law_features)
+                law_features.append((item.feature, feature_inclination))
+            law_of_item.append(key_index[key])
 
         def planetshine_at(
             r_points: NDArrayFloatType,
@@ -851,8 +868,8 @@ def render_plane(
                 frame=ring_frame(projection),
                 planet=planet,
                 responses=[
-                    FeatureResponse(part.feature, part.inclination, indices, share)
-                    for part, share in zip(law_parts, shares, strict=True)
+                    FeatureResponse(feature, inclination, indices, share)
+                    for (feature, inclination), share in zip(law_features, shares, strict=True)
                 ],
                 observer_elevation_sign=math.copysign(1.0, b_obs),
                 camera=_camera_position(projection),
@@ -880,6 +897,7 @@ def render_plane(
             phase_angle=phase_angle,
             law_of_item=law_of_item,
             planetshine_at=planetshine_at if responses is not None and planet is not None else None,
+            azimuthal_factor=azimuthal_at,
         )
         intensity.flat[sliver.pixels] = sliver.intensity
         transmission.flat[sliver.pixels] = sliver.transmission
@@ -912,11 +930,13 @@ def render_plane(
     # Azimuthal structure (modulation, seeded spokes)
     # is albedo/illumination structure: it scales the emitted intensity and
     # leaves the optical depth -- and so the transmission -- untouched.
-    azimuthal = ring_system.azimuthal
     if azimuthal is not None:
         azimuthal_factor = azimuthal_intensity_factor(
             azimuthal, r=r, lam=lam, grid=grid, spokes_seed=spokes_seed
         )
+        if sliver is not None:
+            # The sampled pixels have the factor in their light, at the points that hold it.
+            azimuthal_factor.flat[sliver.pixels] = 1.0
         intensity *= azimuthal_factor
         if planetshine is not None:
             planetshine *= azimuthal_factor
@@ -997,6 +1017,12 @@ def render_plane(
             km_per_pixel=km_per_pixel,
             range_km=float(range_km),
         )
+        if sliver is not None:
+            # A sampled pixel is as deep as the material that covers it, not as its center ray.
+            found = np.isfinite(sliver.los_depth)
+            depth_km.flat[sliver.pixels[found]] = (
+                float(range_km) - grid.to_detector(sliver.los_depth[found]) * km_per_pixel
+            )
 
     return RingSystemMaps(
         intensity=intensity,
