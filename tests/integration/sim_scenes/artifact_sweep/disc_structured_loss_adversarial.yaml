@@ -6,9 +6,11 @@ size_u: 220
 random_seed: 7
 exposure_sec: 0.26
 # The scene is shot through CL1 + GRN for 0.26 s, the filter and exposure of a typical
-# full-resolution NAC frame of Rhea at about 17 km/px and phase 0 to 60 degrees: the most
-# common broadband combination and its median exposure among 66 real frames (Cassini ISS
-# index tables, gain state 2).
+# full-resolution NAC frame of Rhea at about 17.0 km per pixel, matched to the scene's
+# phase of 30 degrees. The windows are 0 to 60 degrees in phase and a factor of 2 either
+# way in pixel scale. Among 33 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + GRN is the most common broadband combination and 0.26 s is
+# its median exposure.
 detector:
   filter: CL1+GRN
 # The adversarial sibling of disc_structured_loss: the same missing-line and
@@ -17,8 +19,10 @@ detector:
 # is the worst-case placement of a survivable loss; the disc correlation
 # still navigates because the surviving disc edge remains well-conditioned.  The
 # body shades with the default lunar-Lambert law, and the navigator's Lambert
-# template pulls the answer 0.38 to 0.44 px toward the Sun (#1110), which the expected
-# block holds to a band.
+# template pulls the answer 0.39 to 0.47 px toward the Sun (#1110).  The expected
+# block holds that pull to a band.  On random_seed 303 the disc correlation lands 11.2 px
+# off and is flagged spurious.  The frame drops to low tier with the fused answer 0.42 px off.
+# The other 23 draws are medium-tier successes.
 # The loss pattern is a stress axis, not a real form.  A real Cassini frame loses
 # groups of whole lines when packets are lost on the way to the ground, and the
 # ends of every second line when line pairs will not compress enough (the
@@ -49,5 +53,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.4325
-  known_offset_error_tol_px: 0.0905
+  known_offset_error_px: 0.429
+  known_offset_error_tol_px: 0.09

@@ -165,7 +165,7 @@ def test_named_body_explicit_roughness_overrides_the_published_one() -> None:
 
 def test_unlisted_body_stays_smooth() -> None:
     """A body whose name has no published roughness renders as a smooth one."""
-    np.testing.assert_array_equal(_middle_row(None, name='Hyperion'), _middle_row(0.0))
+    np.testing.assert_array_equal(_middle_row(None, name='Epimetheus'), _middle_row(0.0))
 
 
 def test_clear_ellipsoid_shape_caches_empties_the_shape_cache() -> None:

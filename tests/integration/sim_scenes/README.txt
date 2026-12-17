@@ -195,13 +195,16 @@ out.
   offset_v, offset_u (float, opt)    planted pointing offset (px) the navigator
                                      must recover (default 0.0)
   offset_rotation_deg (float, opt)   planted boresight roll (deg, default 0.0)
-  midtime_utc      (str, optional)   ISO timestamp, informational
   closest_planet   (str, optional)   ring-model planet (default SATURN)
-  time, ring_epoch (float, opt)      TDB seconds for ring calculations
+  time, ring_epoch (float|str, opt)  TDB seconds, or a UTC ISO date-time string, for ring
+                                     calculations and the Sun distance
   bodies           (list, optional)  per-body params (see below)
   sun              (mapping, opt)    the Sun's direction (illumination_angle,
                                      phase_angle), which lights every body
-                                     and the ring system
+                                     and the ring system, and its distance
+                                     (distance_au, or distance_body), which scales
+                                     the surface radiance of a camera whose filter
+                                     table states a reference Sun distance
   ring_system      (mapping, opt)    the optical-depth ring system: a shared
                                      geometry block (center_v/u, opening_deg_obs,
                                      node_deg), optional range_km (per-pixel

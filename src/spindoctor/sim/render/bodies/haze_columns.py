@@ -349,8 +349,8 @@ class HazeColumns:
         # above-limb band takes, so that column is continuous across the solid limb.
         # (A detached shell adds to the tangent column only, so a shell reaching down
         # to the surface still leaves a step of half its own depth there.)  A slab of
-        # depth tau_vert_in at the reflecting angles breaks that join: on
-        # haze_limb_base it darkens the disc's last pixel by 15% sunward and 18% on
+        # depth tau_vert_in at the reflecting angles breaks that join: on a
+        # body under a generic haze it darkens the disc's last pixel by 15% sunward and 18% on
         # the dark side, a step at the limb.  mu_r / mu_s is about 1.08 at the median
         # of Titan's disc and reaches 4 at the limb, but Titan's column is deep
         # enough that the two conventions differ by under 0.07% on the committed

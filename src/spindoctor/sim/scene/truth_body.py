@@ -64,6 +64,7 @@ __all__ = [
     'DEFAULT_TRANSIT_RADIUS_PX',
     'MAX_LIMB_RELIEF_RMS',
     'MAX_LIMB_ROUGHNESS_RMS',
+    'MAX_MINNAERT_K',
     'MIN_LIMB_RELIEF_CORR_DEG',
     'PHOTOMETRIC_LAWS',
     'Body',
@@ -106,7 +107,10 @@ DEFAULT_LIMB_RELIEF_CORR_DEG = 15.0
 DEFAULT_PHOTOMETRIC_LAW: PhotometricLaw = 'lunar_lambert'
 #: The Minnaert exponent when a body leaves ``minnaert_k`` out.
 DEFAULT_MINNAERT_K = 0.5
-#: The normal albedo of a body that leaves ``normal_albedo`` out: a white surface.
+#: The largest Minnaert exponent a body may state.
+MAX_MINNAERT_K = 2.0
+#: The normal albedo of a body that leaves ``normal_albedo`` out and is not a row of the
+#: albedo table: a white surface.
 DEFAULT_NORMAL_ALBEDO = 1.0
 #: The opposition surge's width, in degrees of phase, when the block leaves it out.
 DEFAULT_SURGE_WIDTH_DEG = 6.0
@@ -157,6 +161,9 @@ MIN_LIMB_RELIEF_CORR_DEG = 1.0
 LimbReliefRms = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_LIMB_RELIEF_RMS))]
 #: A limb-roughness RMS, a fraction of the body radius.
 LimbRoughnessRms = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_LIMB_ROUGHNESS_RMS))]
+#: A Minnaert exponent: positive, and no larger than the physical range the editor offers,
+#: so the zero-phase disc mean stays above floating-point underflow.
+MinnaertK = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_MINNAERT_K, low_open=True))]
 #: A limb-relief correlation length, in degrees of arc.
 LimbReliefCorrDeg = Annotated[Float, AfterValidator(FloatWithin(MIN_LIMB_RELIEF_CORR_DEG))]
 #: The exponent of the crater radii's power law, which normalizes only above 1.
@@ -568,11 +575,11 @@ class Body(IdealizedBody):
         'shaded with the Lambert law.',
         default=DEFAULT_PHOTOMETRIC_LAW,
     )
-    minnaert_k: Positive | None = optional(
+    minnaert_k: MinnaertK | None = optional(
         'truth',
         'The Minnaert exponent, which only the ``minnaert`` law reads.',
         default=DEFAULT_MINNAERT_K,
-        editor=EditorHint(minimum=0.001, maximum=2.0, decimals=3, step=0.05),
+        editor=EditorHint(minimum=0.001, maximum=MAX_MINNAERT_K, decimals=3, step=0.05),
         label='Minnaert k',
     )
     normal_albedo: Positive | None = optional(
@@ -580,8 +587,8 @@ class Body(IdealizedBody):
         "The surface's normal albedo: its I/F when lit and viewed head-on at zero phase, "
         "where every scattering law is 1, so it multiplies the law's value. The "
         "navigator's template is always shaded at unit brightness.",
-        default=DEFAULT_NORMAL_ALBEDO,
-        editor=EditorHint(minimum=0.001, maximum=2.0, decimals=3, step=0.01),
+        when_absent='the value derived from the albedo table for a body named in it, else 1',
+        editor=EditorHint(minimum=0.001, maximum=4.0, decimals=3, step=0.01),
         label='Normal albedo',
     )
     opposition_surge: BodyOppositionSurge | None = optional(

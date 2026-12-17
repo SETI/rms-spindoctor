@@ -64,7 +64,6 @@ __all__ = [
 # The electron-chain keys a CCD entry carries.
 _CCD_REQUIRED: tuple[str, ...] = (
     'full_well_e',
-    'signal_full_scale_e',
     'gain_e_per_dn_by_state',
     'default_gain_state',
     'read_noise_e',
@@ -231,10 +230,13 @@ class VidiconChain:
 class Detector:
     """An entry's detector block: the values of its detector chain.
 
-    Every entry states the first nine keys.  A CCD entry also states its electron
-    chain: the full well, nominal surface scale, gain table, default gain state, read
-    noise, and dark current.  A vidicon entry states its ``vidicon`` chain.  The other
-    keys are optional.
+    Every entry states the first eight keys.  A CCD entry also states its electron
+    chain: the full well, gain table, default gain state, read noise, and dark current.
+    An entry whose filter table states a reference Sun distance leaves out
+    ``exposure_ref_sec`` and ``signal_full_scale_e``, since the table and the Sun
+    distance set its surface scale.  Every other entry states ``exposure_ref_sec``, and
+    a CCD entry states its nominal surface scale, ``signal_full_scale_e``.  A vidicon
+    entry states its ``vidicon`` chain.  The other keys are optional.
 
     Parameters:
         detector_model: The chain the detector stage renders with.
@@ -300,7 +302,6 @@ class Detector:
     __pydantic_config__ = SCHEMA_CONFIG
 
     detector_model: DetectorModel
-    exposure_ref_sec: ExposureRefSec
     bias_dn: BiasDn | BiasTable
     saturation_dn: SaturationDn
     full_well_dn: FullWellDn
@@ -308,6 +309,7 @@ class Detector:
     missing_data_rate: MissingDataRate
     quantization: QuantizationMode
     cosmic_ray_events_per_pixel_per_sec: CosmicRayEventsPerPixelPerSec
+    exposure_ref_sec: ExposureRefSec | None = None
     bias_ls8b_dn: BiasTable | None = None
     full_well_e: Positive | None = None
     signal_full_scale_e: Positive | None = None

@@ -142,7 +142,7 @@ a field is refused as an unknown key, with the file that set it. The matching
   :doc:`dev_guide_orchestrator_ensemble`) and ``reliability_gate`` (a
   :class:`~spindoctor.feature.reliability.FeatureReliabilityGate`).
 - ``sky.bodies`` — :class:`~spindoctor.config.sections_models.BodiesSection`. A key of
-  ``geometric_albedo`` is a body's SPICE name and must be in upper case. Its ``shape``
+  ``albedo`` is a body's SPICE name and must be in upper case. Its ``shape``
   key is the body-shape table: one
   :class:`~spindoctor.config.sections_models.BodyShapeEntry` per body, keyed by the
   body's SPICE name. Every key of an entry is optional, and a key that the entry leaves
@@ -219,7 +219,7 @@ misspelled or in lower case, so such a key is refused at load. That rule reads t
 sections, so :class:`~spindoctor.config.sections.NavConfig` checks it. The message
 gives the key and the file that last set either it or ``sky.planets``.
 
-Two mappings are keyed by body: ``sky.bodies.geometric_albedo`` and ``sky.bodies.shape``. For the
+Two mappings are keyed by body: ``sky.bodies.albedo`` and ``sky.bodies.shape``. For the
 same reason, each of their keys must be in upper case, as SPICE spells it, and the loader
 refuses a key that is not. One rule in :class:`~spindoctor.config.sections.NavConfig`
 checks both mappings, so both give the same message.
@@ -754,6 +754,82 @@ as smooth ellipsoids, so the ``max_phase_irregularity_factor`` term is fitted on
 blob row, with the regular moons' factors sitting near zero.  The sim-anchored confidence coefficients and this table form
 one system: a developer who revises a residual here should re-run that calibration
 (see ``util/calibration/README.md``).
+
+.. _config-body-albedo-table:
+
+Body-albedo table: sources
+--------------------------
+
+``sky.bodies.albedo`` (``config_145_sky_body_albedo.yaml``) holds one published albedo for
+each body that the simulator draws by name. The navigator's body model reads the same rows
+when ``sky.bodies.use_albedo`` is true. It scales a body by the geometric albedo of its row.
+That is the published value for a geometric albedo, and the value derived by the photometric
+law (see :ref:`sim-photometric-laws`) for a normal albedo. A body without a row is not
+scaled. Each row is a
+:class:`~spindoctor.config.sections_models.BodyAlbedoEntry` with the quantity, the
+published value, the band, the wavelength when the source states one, the citation, and
+an optional phase curve (see below).
+A simulated body whose ``name`` is a row and that leaves ``normal_albedo`` out takes the
+normal albedo derived from the row (see :ref:`sim-photometric-laws`). The values are read
+from the documents below and are never typed from memory. A body without a row stays
+white.
+
+The rows and their sources are as follows. Every value is a geometric albedo.
+
+- **Saturn**, 0.499 in V (0.549 um): Mallama, Krobusek, and Pavlov (2017, Icarus),
+  Table 7, with the wavelength from their Table 1.
+- **Mimas** 0.96, **Enceladus** 1.38, **Tethys** 1.23, **Dione** 1.00, and **Rhea** 0.95:
+  Verbiscer, French, Showalter, and Helfenstein (2007, Science 315, 815), measured with
+  the Hubble Space Telescope at true opposition. That paper is the primary source and was
+  not read. The values were read from Filacchione et al. (2022, Icarus, section 4), which
+  quotes them to two decimals. The text read does not give the band.
+- **Pallene**, 0.47 at 611 nm: Thomas et al. (2013, Icarus 226, 999), Table 5, from the
+  phase curves of Hedman et al. (2010).
+- **Phoebe**, 0.0856 in V: Miller et al. (2011, Icarus 212, 819), read from the abstract.
+- **Io** 0.621452, **Europa** 0.660793, **Ganymede** 0.428328, and **Callisto**
+  0.182535, in the Cassini ISS CL1/GRN filters at 568 nm: Mayorga, Charbonneau, and
+  Thorngren (2020), Table 5, where each value is the constant term of the fitted phase
+  curve, the geometric albedo at zero phase.
+
+Hyperion's row takes the geometric albedo 0.44 of Verbiscer et al. (2018), as a secondary
+source quotes it. The primary source was not read. Three published values disagree. The row is replaced
+when a primary source is read. Janus's row takes the geometric albedo 0.71 that a secondary
+source cites from Verbiscer et al. (2007), with the band not stated. Its primary source was not
+read either, and the row is replaced when one is read. Janus's row also carries the phase curve
+of Mimas, the nearest of the five midsize moons in orbit, with every coefficient multiplied by
+0.71 / 0.96, the ratio of the two geometric albedos. The curve stands in for a Janus curve until
+the primary source of one is read. Hyperion's row carries the phase
+curve of Rhea, the nearest of the five midsize moons in orbit, with every coefficient multiplied
+by 0.44 / 0.95, as a stand-in until the primary source of a Hyperion curve is read.
+
+The following bodies have no row because none of the sources read covers them. Titan
+keeps its haze model, since the simulator draws the haze and not a surface. Epimetheus and
+Iapetus are drawn white unless a scene states ``normal_albedo``. A scene that gives a generic
+name to a moon, such as a body called ``FAR`` or ``RUGGED``, is white as well, unless its
+comment identifies the moon and the scene states that moon's derived value.
+
+A row without a phase curve is a published number at one wavelength and one geometry. A
+scene that renders such a body at another phase angle follows the law. The opposition surge
+of a scene is normalized to 1 at zero phase. The geometric albedo is therefore reproduced
+only at zero phase.
+
+**Phase curves.** A row may carry a ``phase_curve`` block, a
+:class:`~spindoctor.config.sections_models.AlbedoPhaseCurve`. Its keys are the form, the
+coefficients ``a0``, ``a1``, and ``a2`` with the source's uncertainty of each, the band, the
+wavelength, the smallest and largest phase the fit covers, and the citation. The one form,
+``quadratic_akimov``, is that of Filacchione et al. (2022, Icarus, section 4, equations 3
+to 8): a pixel's I/F is the Akimov disk function times ``a0 + a1 g + a2 g**2``, with the
+phase ``g`` in degrees. A load refuses a form that is not known, a key left out, a
+range whose smallest phase is not below its largest, and a polynomial that is not above 0
+everywhere in the range, with the file and the path in the message. The navigator does not read the block.
+
+Mimas, Enceladus, Tethys, Dione, and Rhea carry the curve from Tables .2 to .6 of
+Filacchione et al. (2022), the 549 nm row of each, measured by the VIMS visible channel.
+The paper fits phases from 10 to 120 degrees and does not model the opposition surge. The
+text of its section 4 gives the Mimas albedo at 549 nm as 0.63. Its Table .2 gives
+0.649537. The block carries the table's coefficients. The paper's per-pixel fit is not
+disc-integrated: the simulator forms the disc's mean I/F from the curve (see
+:ref:`the simulator guide <sim-phase-curves>`).
 
 Anti-hallucination procedure
 ----------------------------

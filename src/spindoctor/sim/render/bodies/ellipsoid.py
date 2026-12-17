@@ -84,7 +84,10 @@ from spindoctor.sim.render.bodies.ellipsoid_relief import (
     relief_normals,
     relief_resolved_on_detector_grid,
 )
-from spindoctor.sim.render.bodies.photometry import incidence_cosines, shade_surface
+from spindoctor.sim.render.bodies.photometry import (
+    incidence_cosines,
+    shade_surface,
+)
 from spindoctor.sim.render.bodies.relief import ReliefField, synthesize_relief_field
 from spindoctor.sim.render.bodies.texture import (
     AlbedoTextureSpec,

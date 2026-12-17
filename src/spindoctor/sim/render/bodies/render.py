@@ -13,6 +13,7 @@ the smooth Lambert ellipsoid).
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 from typing import Any, TypedDict
@@ -41,7 +42,13 @@ from spindoctor.sim.render.bodies.mesh import (
     place_mesh_body,
     render_single_mesh_body,
 )
-from spindoctor.sim.render.bodies.photometry import scale_by_normal_albedo
+from spindoctor.sim.render.bodies.photometry import (
+    MAX_DISC_MEAN_WORKING_REACH_PX,
+    SCALED_DISC_MEAN_ANTI_ALIASING,
+    SCALED_DISC_MEAN_REACH_PX,
+    DiscMeanNotReproducibleError,
+    scale_by_normal_albedo,
+)
 from spindoctor.sim.render.bodies.placement import (
     LARGE_DRAWINGS_KEPT,
     BodyCanvas,
@@ -96,6 +103,7 @@ from spindoctor.sim.shared.body_view import (
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
     outline_half_extents,
+    outline_semi_a,
     supersampling_scale,
 )
 from spindoctor.sim.shared.mesh import mesh_projected_reach_px
@@ -108,6 +116,8 @@ __all__ = [
     'ROUGHNESS_NODE_SPACING_PX',
     'ROUGHNESS_REACH_SIGMAS',
     'clear_ellipsoid_shape_caches',
+    'ellipsoid_body_disc_mean',
+    'ellipsoid_disc_mean',
     'perspective_view',
     'render_single_body',
     'resolve_scene_body',
@@ -409,9 +419,10 @@ def _render_large_ellipsoid_cached(
 
 
 def clear_ellipsoid_shape_caches() -> None:
-    """Drop the cached ellipsoid body shapes (test/tooling helper)."""
+    """Drop the cached ellipsoid body shapes and disc means (test/tooling helper)."""
     _render_ellipsoid_shape_cached.cache_clear()
     _render_large_ellipsoid_cached.cache_clear()
+    _smooth_disc_mean.cache_clear()
 
 
 def render_single_body(
@@ -833,7 +844,20 @@ def _place_ellipsoid_body(
         )
     )
     body_shape, halo = _apply_body_atmosphere(
-        ellipsoid_render, body, atmosphere_spec, center=canvas.center
+        ellipsoid_render,
+        body,
+        atmosphere_spec,
+        center=canvas.center,
+        # The mean is taken over a drawing sampled as this render samples the body, with its
+        # roughness and its center's place in a pixel, so a thin crescent of a sphere is
+        # normalized like any other.
+        disc_mean=partial(
+            ellipsoid_disc_mean,
+            ellipsoid_spec,
+            grid_factor=grid.factor,
+            roughness_rms=roughness_rms,
+            center_offset=_fraction_of_pixel(canvas.center),
+        ),
     )
     if ring_shadow is not None:
         body_shape = _ring_shadowed(
@@ -1192,12 +1216,209 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
     )
 
 
+def _fraction_of_pixel(center: tuple[float, float]) -> tuple[float, float]:
+    """Where a drawing's center lies within a pixel of its canvas.
+
+    Parameters:
+        center: The center (v, u) in pixel corner coordinates, on a canvas whose edges lie
+            on pixel boundaries.
+
+    Returns:
+        The distance of each coordinate past a pixel corner, in [0, 1).
+    """
+    return center[0] % 1.0, center[1] % 1.0
+
+
+def ellipsoid_disc_mean(
+    spec: EllipsoidBodySpec,
+    *,
+    grid_factor: int = 1,
+    roughness_rms: float = 0.0,
+    center_offset: tuple[float, float] = (0.0, 0.0),
+    interactive: bool = False,
+) -> float:
+    """The mean intensity over a smooth ellipsoid's projected disc, as the renderer shades it.
+
+    The body is drawn whole by :func:`_draw_ellipsoid`, the function that draws it in the
+    render, with the same spec, grid factor, supersampling, and roughness.  Its craters,
+    texture, and transits are left out.  The mean is taken over the solid silhouette, and
+    the night side counts as 0.  The body is drawn as a distant observer sees it, whatever
+    the camera's range: a published phase curve is the reflectance of that whole disc, and
+    the albedo derived from it is a property of the surface.  The center sits where the
+    render's drawing puts it within a pixel. The samples then fall where the render's do.
+
+    Parameters:
+        spec: The body's spec, on the render grid.
+        grid_factor: The factor of the render grid the body is drawn on.
+        roughness_rms: The limb roughness RMS, a fraction of the radius.
+        center_offset: How far the drawing's center lies past a pixel corner along v and
+            u, in render pixels.
+        interactive: Whether the drawing is bounded for an interactive caller. Its working
+            reach is held to the reduced size, and a drawing past it takes the reduced
+            sampling and size. A body within it is drawn as the render draws it.
+
+    Returns:
+        The mean of the unit-albedo intensity over the projected disc, 0 when the disc is
+        dark.
+    """
+    reach = _outline_reach(spec)
+    working = reach * (supersampling_scale(spec.anti_aliasing) if grid_factor == 1 else 1)
+    scale = 1.0
+    budget = SCALED_DISC_MEAN_REACH_PX if interactive else MAX_DISC_MEAN_WORKING_REACH_PX
+    reduced = working > budget
+    if reduced:
+        # A resolved body has the same mean at any size. A large one is drawn smaller.
+        scale = min(1.0, SCALED_DISC_MEAN_REACH_PX / reach)
+    drawing = replace(
+        spec,
+        semi_a_px=spec.semi_a_px * scale,
+        semi_b_px=spec.semi_b_px * scale,
+        semi_c_px=spec.semi_c_px * scale,
+        view=None,
+        anti_aliasing=SCALED_DISC_MEAN_ANTI_ALIASING if reduced else spec.anti_aliasing,
+        crater_fill=0.0,
+        crater_seed=None,
+        crater_turn=0.0,
+        albedo_texture=None,
+        disc_texture=None,
+        transits=(),
+    )
+    return _smooth_disc_mean(
+        drawing, roughness_rms, center_offset, grid_factor if scale == 1.0 else 1
+    )
+
+
+def _outline_reach(spec: EllipsoidBodySpec) -> float:
+    """How far a smooth ellipsoid's projected outline reaches from its center, in pixels.
+
+    The axis along the line of sight adds no reach. A body seen end-on takes a small
+    drawing.
+
+    Parameters:
+        spec: The spec of the ellipsoid.
+
+    Returns:
+        The larger of the outline's two semi-axes.
+    """
+    return max(
+        outline_semi_a(spec.semi_a_px, spec.semi_c_px, spec.sub_observer_lat), spec.semi_b_px
+    )
+
+
+@lru_cache(maxsize=64)
+def _smooth_disc_mean(
+    spec: EllipsoidBodySpec,
+    roughness_rms: float,
+    center_offset: tuple[float, float],
+    grid_factor: int,
+) -> float:
+    """The silhouette mean of one smooth, sized ellipsoid drawing (see the public function).
+
+    Parameters:
+        spec: The smooth spec, sized for the drawing.
+        roughness_rms: The limb roughness RMS, a fraction of the radius.
+        center_offset: How far the drawing's center lies past a pixel corner, in render
+            pixels.
+        grid_factor: The factor of the grid the drawing is on. It sets how many detector
+            pixels the radius spans. That decides which roughness heights are drawn.
+
+    Returns:
+        The mean intensity over the silhouette.
+    """
+    # The canvas side is even, to keep the center's place within a pixel.  It also spans a
+    # whole number of detector pixels, as a frame on the grid does.
+    step = grid_factor if grid_factor % 2 == 0 else 2 * grid_factor
+    # The drawing reaches past the radius by the roughness heights, as the body's own does.
+    radius = _outline_reach(spec)
+    lift = 1.0 + ROUGHNESS_REACH_SIGMAS * roughness_rms
+    if spec.limb_relief_rms > 0.0:
+        field = synthesize_relief_field(
+            spec.limb_relief_rms, spec.limb_relief_corr_deg, spec.relief_seed
+        )
+        lift += max(abs(field.h_min), abs(field.h_max))
+    side = step * math.ceil((2 * math.ceil(radius * lift) + 8) / step)
+    drawing = _draw_ellipsoid(
+        (side, side),
+        (side / 2.0 + center_offset[0], side / 2.0 + center_offset[1]),
+        None,
+        spec,
+        RenderGrid((math.ceil(side / grid_factor),) * 2, grid_factor),
+        roughness_rms,
+    )
+    area = float(drawing.silhouette.sum())
+    return float(drawing.intensity.sum()) / area if area > 0.0 else 0.0
+
+
+def ellipsoid_body_disc_mean(
+    body: LitBody,
+    *,
+    grid: RenderGrid,
+    shift_v: float = 0.0,
+    shift_u: float = 0.0,
+    interactive: bool = False,
+) -> float:
+    """The mean intensity over a lit ellipsoid body's projected disc, as the render takes it.
+
+    The body is taken as :func:`render_single_body` draws it on a frame at ``grid``, placed
+    so that its drawing is the frame itself.  Its random surface detail is left out of the
+    mean and its limb roughness is included.
+
+    Parameters:
+        body: The lit body as the render takes it: its lengths and center on the render
+            grid, its atmosphere resolved, and its roll applied.
+        grid: The render grid of the render, whose detector shape is the frame's.
+        shift_v: The v component of the planted offset turned by the roll, in render
+            pixels, added to the body's center as the render adds it.
+        shift_u: The u component of the same shift.
+        interactive: Whether to bound the drawing for an interactive caller (see
+            :func:`ellipsoid_disc_mean`).
+
+    Returns:
+        The mean of the unit-albedo intensity over the projected disc, 0 when it is dark.
+
+    Raises:
+        DiscMeanNotReproducibleError: If the render draws the body on a fine grid of its own
+            (a small body), on a canvas that depends on where the body lies in the frame, or
+            with limb relief, whose terrain comes from a seed that the caller does not have.
+    """
+    if is_small_body(body):
+        raise DiscMeanNotReproducibleError('A small body is drawn on a fine grid of its own.')
+    if value_or(body.limb_relief_rms, 0.0) > 0.0:
+        raise DiscMeanNotReproducibleError("The limb relief is drawn from the body's own seed.")
+    seeds = _SurfaceSeeds(crater_seed=None, relief_seed=0, albedo_seed=0)
+    reach_v, reach_u = _ellipsoid_reach(
+        body,
+        atmosphere_spec_from_block(body.atmosphere, grid=grid),
+        relief_seed=0,
+    )
+    canvas = body_canvas(
+        grid.shape,
+        center_v=(grid.shape[0] / 2.0 if body.center_v is None else body.center_v) + shift_v,
+        center_u=(grid.shape[1] / 2.0 if body.center_u is None else body.center_u) + shift_u,
+        reach_v=reach_v,
+        reach_u=reach_u,
+        grid=grid,
+    )
+    if canvas.is_empty or not canvas.on_frame:
+        raise DiscMeanNotReproducibleError(
+            'The body is drawn on a canvas that follows its position.'
+        )
+    return ellipsoid_disc_mean(
+        _ellipsoid_spec(body, seeds, roll_deg=0.0),
+        grid_factor=grid.factor,
+        roughness_rms=body.limb_roughness(),
+        center_offset=_fraction_of_pixel(canvas.center),
+        interactive=interactive,
+    )
+
+
 def _apply_body_atmosphere(
     ellipsoid_render: EllipsoidBodyRender,
     body: LitBody,
     atmosphere_spec: AtmosphereSpec | None,
     *,
     center: tuple[float, float],
+    disc_mean: Callable[[], float] | None,
 ) -> tuple[NDArrayFloatType, HaloScreen | None]:
     """Add a body's haze layer to its reference-centered drawing.
 
@@ -1214,12 +1435,19 @@ def _apply_body_atmosphere(
         atmosphere_spec: The body's haze spec on the render grid, or None for a body
             without an atmosphere.
         center: The reference center (v, u) on the canvas, where the body was drawn.
+        disc_mean: A function that gives the mean of the body's smooth shading over its
+            projected disc, or None for a sphere's closed-form mean.
 
     Returns:
         The body's opaque intensity and its halo screen, or its scaled surface
         intensity and None for a body without an atmosphere.
     """
-    surface = scale_by_normal_albedo(ellipsoid_render.intensity, body)
+    surface = scale_by_normal_albedo(
+        ellipsoid_render.intensity,
+        body,
+        phase_angle=float(np.radians(body.phase_angle)),
+        disc_mean=disc_mean,
+    )
     if atmosphere_spec is None:
         return surface, None
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()

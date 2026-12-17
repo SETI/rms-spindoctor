@@ -9,7 +9,13 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, settings_for, typed_scene, zero_bias
+from tests.spindoctor.sim.scenes import (
+    frame_scene,
+    nominal_exposure_sec,
+    settings_for,
+    typed_scene,
+    zero_bias,
+)
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.render.detector import chain
@@ -23,7 +29,7 @@ def _disc(instrument: str, *, size: int = 64, **extra: Any) -> dict[str, Any]:
         instrument=instrument,
         size=size,
         seed=3,
-        exposure_sec=1.0,
+        exposure_sec=nominal_exposure_sec(instrument),
         bodies=[
             {
                 'name': 'B',

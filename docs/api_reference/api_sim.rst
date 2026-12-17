@@ -213,6 +213,11 @@ spindoctor.sim.shared
 
 .. automodule:: spindoctor.sim.shared
 
+.. automodule:: spindoctor.sim.shared.albedo
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.shared.ellipsoid
    :members:
    :undoc-members:

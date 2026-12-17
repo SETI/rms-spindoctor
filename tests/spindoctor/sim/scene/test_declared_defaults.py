@@ -47,7 +47,7 @@ _RINGLET = {
 # decides whether such a key matters (a ghost's amplitude, a star in view) is on.
 _BASE = frame_scene(
     size=48,
-    exposure_sec=0.5,
+    exposure_sec=0.1,
     time=864000.0,
     ring_epoch=345600.0,
     offset_v=1.3,

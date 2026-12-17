@@ -78,25 +78,24 @@ exposure_sec: 3.8
 # left.  The roll is the camera's measured twist, +0.0115 deg, planted with roll
 # fitting off as the camera ships.
 #
-# The fused answer lands 0.032 to 0.36 px off over 24 distinct draws, at high
-# confidence on 14 and medium on 10, within 1.2 of its reported sigmas, and
-# follows the star refinement (0.031 to 0.37 px off).  The worst draw is
-# noise_seed 101.  The disc correlation lands 0.074 to 0.17 px off, pulled toward
+# The fused answer lands 0.024 to 0.28 px off over 24 distinct draws, at high
+# confidence on 12 and medium on 12, within 0.93 of its reported sigmas, and
+# follows the star refinement (0.016 to 0.30 px off).  The worst draw is
+# random_seed 101.  The disc correlation lands 0.063 to 0.17 px off, pulled toward
 # the Sun by the Lambert template's bias on the lunar-Lambert body (#1110).  On the
 # committed seed four groups cross the disc and the disc correlation lands 0.16 px
-# off, against 0.074 px without the groups: it correlates the lost lines as zeros
-# (#1164).  The stars hold the fused answer at 0.14 px off with the groups or
-# without them.
+# off, because it correlates the lost lines as zeros (#1164).  The stars hold the
+# fused answer at 0.085 px off.
 #
 # StarFieldFromCatalogNav returns spurious on every draw (#1146): the hot pixels
 # and cosmic rays crowd the faint stars out of the 30 sources it matches, and on a
 # Lambert surface it landed 0.08 px off on the committed seed only with both
-# turned off.  StarUniqueMatchNav lands 0.02 to 0.23 px off on 15 of the draws and
-# returns spurious on the other 9.  BodyBlobNav drops the body where lost groups
+# turned off.  StarUniqueMatchNav lands 0.014 to 0.65 px off on 18 of the draws and
+# returns spurious on the other 6.  BodyBlobNav drops the body where lost groups
 # across the disc would move its centroid by more than 1% of the radius: it
-# returns spurious on the committed seed and its 8 noise draws and on random seeds
-# 707, 1010, 1212, and 1414, and lands 9.3 to 11.3 px off the gibbous disc without
-# flagging it on the other 11 random seeds (#975, #1207).  sim_truth has no band
+# returns spurious on the committed seed, its 8 noise draws, and random seeds
+# 707, 1010, 1212, and 1414.  On the other 11 random seeds it lands 5.4 to 8.0 px off
+# the gibbous disc without flagging it (#975, #1207).  sim_truth has no band
 # for it.
 artifacts:
   instrument_defaults: true
@@ -131,11 +130,11 @@ stars:
 offset_v: -27.71
 offset_u: -12.38
 offset_rotation_deg: 0.0115
-# The confidence is 0.802 to 0.945 over the draws: 13 of 24 are high tier and 11 medium.
+# The confidence is 0.781 to 0.930 over the draws: 12 of 24 are high tier and 12 medium.
 # The scene is marked as sitting on the high tier's 0.85 floor, and a success must stay
-# within the fused truth tolerance, 0.361 + 0.08 px (#1418).
+# within the fused truth tolerance, 0.282 + 0.06 px (#1418).
 expected:
-  max_success_error_px: 0.334
+  max_success_error_px: 0.342
   techniques:
     # mixed_defects.  The seed also places the lost lines and blocks, so the 16 seeds
     # cover 16 placements of the damage; every noise_seed draw also lies inside each
@@ -143,10 +142,9 @@ expected:
     # lunar-Lambert and carry a known error in their expected blocks (#1110).  On the
     # gibbous Iapetus of coiss_nac_stars_moon_lost_lines, rendered through the real
     # frame's CL1+UV3 at its gain state, the fused answer follows the star refinement on
-    # every draw; the worst, a noise draw of the first measurement (noise_seed 101),
-    # lands 0.361 px off.  On the committed seed
+    # every draw; the worst, random_seed 101, lands 0.282 px off.  On the committed seed
     # four groups cross the disc, and the disc correlation, which correlates the lost
-    # lines as zeros (#1164), lands 0.163 px off against 0.074 px without them; the
-    # stars hold the fused answer at 0.141 px with the groups and 0.143 px without them.
+    # lines as zeros (#1164), lands 0.159 px off; the stars hold the fused answer at
+    # 0.085 px.
     fused:
-      tolerance: {error_px: 0.141, worst_px: 0.361, spread_px: 0.330, margin_px: 0.08}
+      tolerance: {error_px: 0.085, worst_px: 0.282, spread_px: 0.259, margin_px: 0.06}

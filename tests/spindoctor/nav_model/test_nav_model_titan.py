@@ -1219,6 +1219,7 @@ def _plant_meshes(
     titan_scene_range_km: float,
     *,
     box_vu: tuple[int, int, int, int] = (55, 65, 95, 105),
+    views: list[Any] | None = None,
 ) -> None:
     """Give the observation mesh bodies and a scene range for Titan.
 
@@ -1228,13 +1229,18 @@ def _plant_meshes(
         titan_scene_range_km: The scene range of Titan, a different number from its oops range.
         box_vu: The rows and columns, first and last, of every mesh body's silhouette in the
             frame.
+        views: A list that receives the view each silhouette is drawn with, or None.
     """
     meshes = [SimpleNamespace(range_km=range_km) for range_km in mesh_ranges_km]
 
     def all_meshes(self: FakeObs) -> list[Any]:
         return meshes
 
-    def silhouette(mesh: Any, shape: tuple[int, int], *, margin_vu: tuple[int, int]) -> Any:
+    def silhouette(
+        mesh: Any, shape: tuple[int, int], *, margin_vu: tuple[int, int], view: Any
+    ) -> Any:
+        if views is not None:
+            views.append(view)
         drawn = np.zeros((shape[0] + 2 * margin_vu[0], shape[1] + 2 * margin_vu[1]), dtype=bool)
         v_first, v_last, u_first, u_last = box_vu
         drawn[
@@ -1247,7 +1253,23 @@ def _plant_meshes(
     monkeypatch.setattr(
         FakeObs, 'body_range_km', lambda self, name, oops_range_km: titan_scene_range_km
     )
+    monkeypatch.setattr(FakeObs, 'body_view', lambda self, body: ('view of', body))
     monkeypatch.setattr(geometry_module, 'predicted_silhouette', silhouette)
+
+
+def test_mesh_body_silhouette_uses_the_scene_view_of_that_body(
+    scene: type[_SceneBackplane], nav_config_with: NavConfigWith, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A mesh body's outline is drawn with its own view, perspective where the scene has one."""
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = None
+    scene.ring_radius_at_u = None
+    views: list[Any] = []
+    _plant_meshes(monkeypatch, [5.0e5], 7.0e5, views=views)
+    obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
+    _geometry(obs, _titan_only_config(nav_config_with))
+    mesh = FakeObs.unregistered_bodies(obs)[0]
+    assert views == [('view of', mesh)]
 
 
 def test_mesh_bodies_are_compared_with_titans_scene_range(

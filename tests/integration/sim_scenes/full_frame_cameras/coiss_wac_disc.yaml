@@ -39,14 +39,11 @@ sun:
 offset_v: 6.83
 offset_u: -11.29
 offset_rotation_deg: -0.0115
-# The disc correlation lands 0.28 px off but discards that answer on every draw
+# The disc correlation lands 0.24 to 0.25 px off but discards that answer on every draw
 # (#1147).  The correlation marks any answer within 2 px of its search window's edge
 # spurious, and the WAC window is 13 px, so every answer past 11 px on an axis is
-# thrown away; real WAC errors reach 12.4 px.  The limb fit carries the frame alone.  Over
-# 24 draws the error is 0.513 to 0.519 px, toward the Sun.  The draws are the committed
-# seeds, 15 values of random_seed from 101 to 1515, and 8 values of noise_seed from 2101
-# to 2808.  Every draw is at low tier, and the error is 0.20 times its reported sigma
-# on each.
+# thrown away; real WAC errors reach 12.4 px.  The limb fit carries the frame alone,
+# 0.51 to 0.52 px off over 24 draws toward the Sun, at low tier with a 2.6 px sigma.
 # The Lambert template's bias on the lunar-Lambert body (#1110) adds to that error.
 # The block holds
 # the low tier, so a fix that keeps the disc answer fails here until the block is
@@ -58,5 +55,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.5162
-  known_offset_error_tol_px: 0.0532
+  known_offset_error_px: 0.516
+  known_offset_error_tol_px: 0.053

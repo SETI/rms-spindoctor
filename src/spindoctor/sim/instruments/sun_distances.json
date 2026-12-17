@@ -1,0 +1,91 @@
+{
+  "rows": [
+    {
+      "body": "SATURN",
+      "distance_au": 9.577799530598726,
+      "epoch_end": "2017-09-15",
+      "epoch_start": "2004-07-01",
+      "samples": 4826,
+      "window": "the Cassini orbital tour"
+    },
+    {
+      "body": "JUPITER",
+      "distance_au": 5.106306240351542,
+      "epoch_end": "2003-09-21",
+      "epoch_start": "1995-12-07",
+      "samples": 2847,
+      "window": "the Galileo orbital tour"
+    },
+    {
+      "body": "PLUTO",
+      "distance_au": 32.908444218032805,
+      "epoch_end": "2015-07-15",
+      "epoch_start": "2015-07-14",
+      "samples": 2,
+      "window": "the New Horizons flyby day"
+    }
+  ],
+  "satellites": {
+    "JUPITER": [
+      "ADRASTEA",
+      "AMALTHEA",
+      "CALLISTO",
+      "EUROPA",
+      "GANYMEDE",
+      "IO",
+      "METIS",
+      "THEBE"
+    ],
+    "PLUTO": [
+      "CHARON",
+      "HYDRA",
+      "KERBEROS",
+      "NIX",
+      "STYX"
+    ],
+    "SATURN": [
+      "ATLAS",
+      "CALYPSO",
+      "DAPHNIS",
+      "DIONE",
+      "ENCELADUS",
+      "EPIMETHEUS",
+      "HELENE",
+      "HYPERION",
+      "IAPETUS",
+      "JANUS",
+      "MIMAS",
+      "PALLENE",
+      "PAN",
+      "PANDORA",
+      "PHOEBE",
+      "PROMETHEUS",
+      "RHEA",
+      "TELESTO",
+      "TETHYS",
+      "TITAN"
+    ]
+  },
+  "spk_kernels": [
+    "de442.bsp",
+    "jup341.bsp",
+    "jup347.bsp",
+    "jup365.bsp",
+    "mar099.bsp",
+    "nep098_part-1.bsp",
+    "nep098_part-2.bsp",
+    "nep098_part-3.bsp",
+    "nep104.bsp",
+    "plu060.bsp",
+    "sat393-rocks_pan.bsp",
+    "sat393.bsp",
+    "sat393_daphnis.bsp",
+    "sat415.bsp",
+    "sat428.bsp",
+    "sat441.bsp",
+    "sat456.bsp",
+    "ura184_part-1.bsp",
+    "ura184_part-2.bsp",
+    "ura184_part-3.bsp"
+  ]
+}

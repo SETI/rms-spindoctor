@@ -76,22 +76,28 @@ def test_a_scene_full_well_replaces_the_ccd_well_through_the_gain() -> None:
 
 def test_a_ccd_frame_takes_the_nominal_surface_scale_of_its_entry() -> None:
     """Without a scene override, a signal of 1.0 deposits the entry's declared charge."""
-    dp = settings_for(disc_scene('coiss_nac')).detector
-    assert dp.signal_full_scale_e == 55.0e3
+    dp = settings_for(disc_scene('gossi')).detector
+    assert dp.signal_full_scale_e == 54.0e3
 
 
 def test_a_scene_full_well_leaves_an_unclipped_surface_unchanged() -> None:
     """The well sets only where pixels clip: a deeper well renders a dim disc alike."""
-    plain, _ = render_scene(disc_scene('coiss_nac'))
-    deep, _ = render_scene(disc_scene('coiss_nac', detector={'full_well_dn': 4000.0}))
+    plain, _ = render_scene(disc_scene('gossi'))
+    deep, _ = render_scene(disc_scene('gossi', detector={'full_well_dn': 4000.0}))
     np.testing.assert_array_equal(deep, plain)
 
 
 def test_a_scene_signal_fraction_takes_that_fraction_of_the_well() -> None:
     """A scene's signal_full_scale_frac takes its fraction of the well on a CCD camera."""
-    scene = disc_scene('coiss_nac', detector={'signal_full_scale_frac': 0.4})
+    scene = disc_scene('gossi', detector={'signal_full_scale_frac': 0.4})
     dp = settings_for(scene).detector
     assert dp.signal_full_scale_e == pytest.approx(0.4 * dp.full_well_e)
+
+
+def test_a_vidicon_override_of_a_sun_scaled_camera_resolves_a_detector_view() -> None:
+    """A Cassini scene on the vidicon chain resolves without a reference exposure."""
+    scene = disc_scene('coiss_nac', detector={'detector_model': 'vidicon'})
+    assert settings_for(scene).detector.detector_model == 'vidicon'
 
 
 def test_a_scene_full_well_replaces_the_vidicon_full_scale() -> None:

@@ -4,7 +4,15 @@ instrument: coiss_nac
 size_v: 256
 size_u: 256
 random_seed: 31
-exposure_sec: 1.0
+exposure_sec: 0.38
+# The scene is shot through CL1 + GRN for 0.38 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 10.0 km per pixel, matched to the scene's
+# phase of 35 degrees. The window is a factor of 2 in pixel scale and 5 to 65 degrees in
+# phase. Among 52 real frames in that window (Cassini ISS PDS3 index tables, gain state
+# 2), CL1 + GRN is the most common broadband combination and 0.38 s is its median
+# exposure.
+detector:
+  filter: CL1+GRN
 # A lit body with limb relief under a whole-scene PSF and an off-center
 # radial stray-light bump.  The explicit PSF activates oversample 4, so
 # this is the catalog's pin on the ellipsoid renderer's oversampled
@@ -20,18 +28,18 @@ exposure_sec: 1.0
 # Measured behavior: all three body techniques survive the blur and the
 # sloped background, but the fused offset is (1.42, -1.49) against the
 # planted (2.37, -1.62), a miss of 0.96 px, mostly in v, toward the Sun.  The
-# limb fit lands 1.14 to 1.17 px from the planted value over the 16 noise draws
+# limb fit lands 1.14 to 1.18 px from the planted value over the 16 noise draws
 # below.  The body shades with the default lunar-Lambert law, and the
 # navigator's Lambert template pulls both answers toward the Sun (#1110); on a
 # Lambert surface the limb fit landed 0.66 to 0.70 px off.  Each pixel reads the
 # terrain where its line of sight meets the relief (#875), which sets the shading
 # near the limb that both the limb fit and the correlation follow.  The disc
-# correlation lands 0.95 px off.  Its high-pass refinement does not stop at
+# correlation lands 0.96 px off.  Its high-pass refinement does not stop at
 # a window edge: the surface's own maximum lies that far off, because the smooth
 # Lambert template carries neither the relief shading the frame does (#1050) nor
 # the lunar-Lambert limb.  The ensemble fuses the limb fit and the correlation as one
 # witness and takes the correlation's offset, so the scene pins a
-# medium-confidence success whose error is the correlation's.
+# low-confidence success whose error is the correlation's.
 # Known error: over 16 draws of the detector noise alone (the committed draw
 # and noise_seed 101, 202, ..., 1515), which keep this scene's limb relief,
 # the fused error is 0.957 px on every draw (spread 0.000 px).  Each end of the
@@ -43,6 +51,10 @@ exposure_sec: 1.0
 # lies depends on the relief drawn (#1050).
 bodies:
   - name: RUGGED
+    # RUGGED stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.498807 that table_phase_curve_albedo gives a body
+    # named RHEA at this scene's 35 degree phase, from Rhea's phase curve in the albedo table.
+    normal_albedo: 0.498807
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 128.0
@@ -70,9 +82,9 @@ offset_u: -1.62
 offset_rotation_deg: 0.0
 expected:
   status: success
-  confidence_tier: medium
+  confidence_tier: low
   known_offset_error_px: 0.9565
   known_offset_error_tol_px: 0.0505
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 1.014, largest: 1.173, margin: 0.05, low: 0.964, high: 1.223}
+      known_error: {smallest: 2.697, largest: 2.846, margin: 0.05, low: 2.646, high: 2.897}

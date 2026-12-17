@@ -252,14 +252,14 @@ class NavConfig:
     """The navigator configuration, parsed: one field for each top-level group or section.
 
     Each field is named as the files write it, so the key path of a problem found while
-    parsing starts at the group's name, as in ``sky.bodies.geometric_albedo``.  The whole
+    parsing starts at the group's name, as in ``sky.bodies.albedo``.  The whole
     merged configuration is parsed into it, so a top-level key that is not a field is
     refused as an unknown key.
 
     A mapping keyed by planet must name only planets of ``sky.planets``, as SPICE spells
     them, so a key in lower case or misspelled is refused rather than left unread.  A
-    mapping keyed by body, ``sky.bodies.geometric_albedo`` or ``sky.bodies.shape``, must
-    spell each body in upper case, for the same reason.
+    mapping keyed by body, ``sky.bodies.albedo`` or ``sky.bodies.shape``, must spell each
+    body in upper case, for the same reason.
 
     The ``instruments``, ``navigation``, and ``products`` groups are declared here by base
     types, which leave out what the registries and the camera files add, so this class is
@@ -293,7 +293,7 @@ class NavConfig:
         """
         sky = self.sky
         keyed_by_body: tuple[tuple[tuple[str, ...], Iterable[str]], ...] = (
-            (('sky', 'bodies', 'geometric_albedo'), sky.bodies.geometric_albedo),
+            (('sky', 'bodies', 'albedo'), sky.bodies.albedo),
             (('sky', 'bodies', 'shape'), sky.bodies.shape),
         )
         for at, bodies in keyed_by_body:

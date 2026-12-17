@@ -51,6 +51,10 @@ def _scene(bodies: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
         'offset_v': 0.0,
         'offset_u': 0.0,
         'noise': {'poisson': True, 'read_noise_dn': 3.0},
+        # CL1+GRN for 0.26 s: the filter and median exposure of the real NAC frames of Rhea
+        # behind artifact_sweep/disc_structured_loss.yaml.
+        'detector': {'filter': 'CL1+GRN'},
+        'exposure_sec': 0.26,
         'bodies': bodies,
         'sun': {'illumination_angle': 25.0, 'phase_angle': 35.0},
     }
@@ -66,6 +70,9 @@ def _ellipsoid(**over: Any) -> dict[str, Any]:
         'semi_a_px': 80.0,
         'semi_b_px': 60.0,
         'semi_c_px': 55.0,
+        # Rhea's albedo at 30 degrees of phase, as in mutual_event/mutual_half.yaml; the
+        # exposure above is that of the Rhea disc scene, which takes the same albedo by name.
+        'normal_albedo': 0.514093,
     }
     body.update(over)
     return body
@@ -147,7 +154,13 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
     ),
     (
         'crescent_body',
-        _scene([_mesh()], sun={'illumination_angle': 25.0, 'phase_angle': 130.0}),
+        _scene(
+            [_mesh()],
+            sun={'illumination_angle': 25.0, 'phase_angle': 130.0},
+            # CL1+CL2 for 0.68 s, from algorithmic_invariants/planted_offset_blob_mesh_crescent.
+            exposure_sec=0.68,
+            detector={'filter': 'CL1+CL2'},
+        ),
         {'gamma': 1.4},
     ),
     (
@@ -160,6 +173,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         _scene(
             [_ellipsoid(limb_relief_rms=0.035, limb_relief_corr_deg=10.0)],
             sun={'illumination_angle': 25.0, 'phase_angle': 125.0},
+            # CL1+CL2 for 0.68 s, from algorithmic_invariants/planted_offset_blob_mesh_crescent.
+            exposure_sec=0.68,
+            detector={'filter': 'CL1+CL2'},
         ),
         {'gamma': 1.4},
     ),
@@ -175,6 +191,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                 )
             ],
             sun={'illumination_angle': 90.0, 'phase_angle': 40.0},
+            # The exposure of atmosphere/titan_haze_limb.yaml, which states no filter.
+            exposure_sec=0.25,
+            detector={},
         ),
         {'gamma': 1.2},
     ),
@@ -190,6 +209,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                 )
             ],
             sun={'illumination_angle': 90.0, 'phase_angle': 150.0},
+            # The exposure of atmosphere/titan_crescent_horns.yaml, which states no filter.
+            exposure_sec=0.0735,
+            detector={},
         ),
         {'gamma': 1.5},
     ),
@@ -198,6 +220,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         _scene(
             [
                 _ellipsoid(
+                    # Saturn's albedo, as regression/banded_planet_transit.yaml, whose CL1+GRN and
+                    # 0.26 s are the scene defaults.
+                    normal_albedo=0.499,
                     semi_a_px=90.0,
                     semi_b_px=90.0,
                     semi_c_px=90.0,
@@ -261,6 +286,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                 ),
             ],
             sun={'illumination_angle': 20.0, 'phase_angle': 30.0},
+            # CL1+CL2 for 0.08 s, from mutual_event/mutual_half.yaml.
+            exposure_sec=0.08,
+            detector={'filter': 'CL1+CL2'},
         ),
         {'gamma': 1.1},
     ),
@@ -268,6 +296,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         'rings',
         _scene(
             [],
+            # CL1+CL2 for 0.38 s, the filter and exposure of ring_system/orbit_error_ringlet.yaml.
+            exposure_sec=0.38,
+            detector={'filter': 'CL1+CL2'},
             ring_system={
                 'geometry': {
                     'center_v': 110.0,
@@ -303,6 +334,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         _scene(
             [],
             random_seed=11,
+            # CL1+CL2 for 0.26 s, the filter and exposure of ring_system/edge_wave_gap.yaml.
+            exposure_sec=0.26,
+            detector={'filter': 'CL1+CL2'},
             ring_system={
                 'geometry': {
                     'center_v': 110.0,
@@ -344,6 +378,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         _scene(
             [],
             random_seed=12,
+            # CL1+CL2 for 0.38 s, the filter and exposure of ring_system/mmode_ringlet.yaml.
+            exposure_sec=0.38,
+            detector={'filter': 'CL1+CL2'},
             ring_system={
                 'geometry': {
                     'center_v': 110.0,
@@ -373,6 +410,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         _scene(
             [],
             random_seed=13,
+            # CL1+CL2 for 0.38 s, the filter and exposure of ring_system/spoked_sheet.yaml.
+            exposure_sec=0.38,
+            detector={'filter': 'CL1+CL2'},
             ring_system={
                 'geometry': {
                     'center_v': 110.0,
@@ -408,6 +448,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         _scene(
             [],
             random_seed=14,
+            # CL1+CL2 for 0.38 s, the filter and exposure of ring_system/moonlet_propeller.yaml.
+            exposure_sec=0.38,
+            detector={'filter': 'CL1+CL2'},
             ring_system={
                 'geometry': {
                     'center_v': 110.0,
@@ -452,24 +495,26 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         'ring_planet_shadows',
         _scene(
             [
-                _ellipsoid(
-                    name='SATURN',
-                    center_v=270.0,
-                    center_u=250.0,
-                    semi_a_px=80.3,
-                    semi_b_px=89.0,
-                    semi_c_px=89.0,
-                    range_km=5600000.0,
-                    sub_observer_lat_deg=20.0,
-                    rotation_z=180.0,
-                )
+                # Saturn takes its albedo from the body table by name.
+                {
+                    'name': 'SATURN',
+                    'center_v': 270.0,
+                    'center_u': 250.0,
+                    'semi_a_px': 80.3,
+                    'semi_b_px': 89.0,
+                    'semi_c_px': 89.0,
+                    'range_km': 5600000.0,
+                    'sub_observer_lat_deg': 20.0,
+                    'rotation_z': 180.0,
+                }
             ],
             instrument='coiss_wac',
             size_v=512,
             size_u=512,
-            exposure_sec=0.3,
+            # CL1+BL1 for 0.06 s, binned 2 by 2, from mixed_content/saturn_ring_shadow_wac.yaml.
+            exposure_sec=0.06,
             artifacts={'instrument_defaults': True},
-            detector={'binning': 2},
+            detector={'filter': 'CL1+BL1', 'binning': 2},
             sun={'illumination_angle': 80.0, 'phase_angle': 50.0},
             ring_system={
                 'planet': 'SATURN',
@@ -485,7 +530,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                         'name': 'C_RING',
                         'kind': 'ringlet',
                         'tau': 0.1,
-                        'albedo': 2.0,
                         'width_px': 25.2,
                         'orbit': {'a_px': 123.5},
                     },
@@ -493,7 +537,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                         'name': 'B_RING',
                         'kind': 'ringlet',
                         'tau': 1.5,
-                        'albedo': 2.0,
                         'width_px': 37.7,
                         'orbit': {'a_px': 154.8},
                     },
@@ -501,7 +544,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                         'name': 'A_RING',
                         'kind': 'ringlet',
                         'tau': 0.6,
-                        'albedo': 2.0,
                         'width_px': 21.8,
                         'orbit': {'a_px': 191.1},
                     },
@@ -573,8 +615,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                 'read_noise_dn': 8.0,
                 'cosmic_ray_events_per_pixel_per_sec': 0.0006,
             },
-            detector={'missing_data_rate': 0.01},
-            exposure_sec=2.0,
+            # CL1+GRN for 0.38 s, from noise_sweep/clean_disc_readnoise_04.yaml.
+            detector={'filter': 'CL1+GRN', 'missing_data_rate': 0.01},
+            exposure_sec=0.38,
         ),
         {'gamma': 1.3, 'high_percentile': 99.7},
     ),
