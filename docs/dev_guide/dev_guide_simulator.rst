@@ -4671,8 +4671,9 @@ transmitted where the observer sees the other face. The phase function and albed
 pixel are the means of the features there, weighted by their shares of the pixel's emission,
 evaluated at the angle between each element and the observer. A perspective view takes the
 observer's direction from each ring point to the camera. A pixel whose center lies
-outside every feature takes the shares of the features that reach its footprint, less the optical depth that
-a gap takes from the part of the footprint they cover. The
+outside every feature takes the shares of the features that reach its footprint. A gap takes its
+optical depth once from the total depth of the features over the part of the footprint that they
+cover, and the features share what is left. The
 planet's light adds to the shadowed sunlight. The face that the Sun does not light and the
 rings beside the planet's shadow gain it. A point in the planet's shadow does not, because no
 sunlit part of a sphere is in view from it. The rings' shadow on the planet and the light that
@@ -5514,7 +5515,8 @@ that isotropy slightly overestimates the multiple scattering of backscattering r
 reads the mean albedo of the features that cover it, weighted by their optical depth. A perspective
 view reads the multiple scattering at one viewing cosine, the one at the ring center. The
 term is the same for any part of the plane that the grid covers. A feature's brightness
-modulation scales the single-scattering terms and leaves the multiple scattering as it is. A pixel
+modulation scales the multiple scattering as it scales the single-scattering terms, by its mean
+over the optical depth, and leaves the albedo and optical depth that the term reads as they are. A pixel
 that a boundary cuts takes the term at the optical depth of each piece of its footprint, like
 the single-scattering forms. The planet's light on the rings has single scattering only.
 
