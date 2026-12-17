@@ -8,6 +8,7 @@ from numpy.typing import NDArray
 from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block, typed_ring_system
 
 from spindoctor.sim.render.rings import render as render_module
+from spindoctor.sim.render.rings.footprint import DepthShare
 from spindoctor.sim.render.rings.photometry import feature_phase
 from spindoctor.sim.render.rings.planetshine import FeatureResponse, planetshine_intensity
 from spindoctor.sim.render.rings.shadows import (
@@ -493,6 +494,7 @@ def _left(
         np.array([gap[0]]),
         np.array([gap[1]]),
         np.array([gap[2]]),
+        np.array([0.0]),
     )
     return list(
         render_module._left_by_gaps(
@@ -525,6 +527,77 @@ def test_a_gap_over_half_of_a_feature_shares_the_part_that_the_other_covers() ->
     whole, half = _left([(0.0, 1.0, 1.0), (0.5, 1.0, 1.0)], (0.0, 0.5, 0.5))
     assert whole == pytest.approx(0.75, rel=1e-12)
     assert half == pytest.approx(1.0, rel=1e-12)
+
+
+def test_a_plane_gives_up_its_share_of_a_gap_over_each_piece() -> None:
+    """A plane that holds half of the depth under a tau 1 gap over [0.2, 0.4] loses half of it.
+
+    The plane carries a tau 1 feature over [0, 0.4] and a tau 2 feature over [0, 0.2].  Another
+    plane carries tau 1 over [0.2, 0.4], so the plane's share of the gap is 0.5 there.  The
+    wider feature keeps its whole weight over [0, 0.2] and half over [0.2, 0.4], which is 0.75.
+    """
+
+    def share(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """The plane's share: half between the other plane's boundaries, else all."""
+        return np.where((r >= 0.2) & (r < 0.4), 0.5, 1.0)
+
+    def edges(lam: NDArrayFloatType) -> list[NDArrayFloatType]:
+        """The other plane's boundaries."""
+        return [np.full(lam.shape, 0.2), np.full(lam.shape, 0.4)]
+
+    span = render_module._GapSpan(
+        np.array([7]), np.array([0.2]), np.array([0.4]), np.array([1.0]), np.array([0.3])
+    )
+    left = render_module._left_by_gaps(
+        np.full(2, 7),
+        np.zeros(2),
+        np.array([0.4, 0.2]),
+        np.array([0.4, 0.4]),
+        np.ones(2),
+        [span],
+        share=DepthShare(share, edges),
+    )
+    assert left[0] == pytest.approx(0.75, rel=1e-12)
+    assert left[1] == pytest.approx(1.0, rel=1e-12)
+
+
+def test_the_blocks_of_entries_are_sized_by_the_gaps_they_compare_with(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Entries that 40 gaps overlap are worked in blocks of at most 5, at the same result.
+
+    The block holds an array of its entries by pieces by gaps, so the 40 gaps and not the one
+    material of each pixel bound the block.
+    """
+    count, gap_count = 12, 40
+    pixels = np.arange(count)
+    rng = np.random.default_rng(3)
+    spans = [
+        render_module._GapSpan(
+            pixels,
+            rng.uniform(0.0, 0.5, count),
+            rng.uniform(0.5, 1.0, count),
+            rng.uniform(0.1, 0.5, count),
+            np.zeros(count),
+        )
+        for _ in range(gap_count)
+    ]
+    arguments = (pixels, np.zeros(count), np.ones(count), np.ones(count), np.ones(count), spans)
+    whole = render_module._left_by_gaps(*arguments)
+    sizes: list[int] = []
+    real_split = np.array_split
+
+    def spy(points: Any, parts: int) -> list[Any]:
+        """Record the size of each block, then split."""
+        blocks: list[Any] = real_split(points, parts)
+        sizes.extend(len(block) for block in blocks)
+        return blocks
+
+    monkeypatch.setattr(render_module, '_PIECE_WORK', 20_000)
+    monkeypatch.setattr(np, 'array_split', spy)
+    split = render_module._left_by_gaps(*arguments)
+    assert max(sizes) <= 5
+    assert split.tolist() == whole.tolist()
 
 
 def test_gaps_that_reach_no_pixel_leave_every_share_whole() -> None:

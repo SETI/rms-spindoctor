@@ -241,12 +241,14 @@ class _GapSpan:
         inner: The gap's inner radius at each pixel's longitude.
         outer: The gap's outer radius at each pixel's longitude.
         tau: The gap's optical depth at each pixel's longitude.
+        lam: The ring-plane longitude of each pixel's center, in radians.
     """
 
     pixels: NDArrayIntType
     inner: NDArrayFloatType
     outer: NDArrayFloatType
     tau: NDArrayFloatType
+    lam: NDArrayFloatType
 
 
 @dataclass(frozen=True)
@@ -605,6 +607,7 @@ def render_plane(
                             bounds.inner,
                             bounds.outer,
                             np.broadcast_to(gap_tau, r_sel.shape),
+                            lam_sel,
                         )
                     )
                 if not layout.subtracts:
@@ -935,7 +938,9 @@ def render_plane(
             responses=(
                 []
                 if surviving is None
-                else _response_shares(list((responses or {}).values()), surviving, gaps_taken)
+                else _response_shares(
+                    list((responses or {}).values()), surviving, gaps_taken, depth_share=depth_share
+                )
             ),
             observer_elevation_sign=math.copysign(1.0, b_obs),
             camera=_camera_position(projection),
@@ -1119,6 +1124,8 @@ def _left_by_gaps(
     weight: NDArrayFloatType,
     footprint: NDArrayFloatType,
     gaps: list[_GapSpan],
+    *,
+    share: Callable[..., NDArrayFloatType] | None = None,
 ) -> NDArrayFloatType:
     """The share of each feature's covered part that the gaps leave.
 
@@ -1126,7 +1133,9 @@ def _left_by_gaps(
     pixel's entries and the gaps divide the radii into pieces, in each of which the material
     and the gaps' depth are constant.  A gap takes its depth once from the material over a
     piece, and the entries share what it takes in proportion to their own material there.
-    Only a pixel that a gap overlaps is worked out.
+    When the entries are one plane of several, the plane gives up its share of the gap's depth
+    over each piece, and the boundaries that step the share cut the pieces too.  Only a pixel
+    that a gap overlaps is worked out.
 
     Parameters:
         pixels: The flat grid index of each entry's pixel.
@@ -1135,6 +1144,8 @@ def _left_by_gaps(
         weight: The feature's tau weight over each entry's covered part.
         footprint: The radial length of each entry's whole footprint.
         gaps: Where each gap lies at the pixels it can reach.
+        share: The share of a gap's depth that the plane gives up at ring-plane radii and
+            longitudes (see :func:`plane_depth_shares`), or None to give up all of it.
 
     Returns:
         The share of each entry's weight that is left, 1 where no gap overlaps the entry's
@@ -1145,25 +1156,27 @@ def _left_by_gaps(
         return left
 
     def lookup(pick: NDArrayIntType, gap: _GapSpan) -> tuple[NDArrayFloatType, ...]:
-        """The gap's inner radius, outer radius, and depth per unit of radius at some entries."""
+        """The gap's inner radius, outer radius, depth per unit of radius, and longitude."""
         where = np.minimum(np.searchsorted(gap.pixels, pixels[pick]), gap.pixels.size - 1)
         found = gap.pixels[where] == pixels[pick]
         return (
             gap.inner[where],
             gap.outer[where],
             np.where(found, gap.tau[where] / footprint[pick], 0.0),
+            gap.lam[where],
         )
 
     # An entry that no gap overlaps keeps all its weight.  The material of the other entries of
     # its pixel matters only to an entry that a gap overlaps.
     reached = np.zeros(pixels.shape, dtype=np.bool_)
+    longitude = np.zeros(pixels.shape)
     for gap in gaps:
         # Only an entry within the gap's whole radial extent can be overlapped.
         near = np.flatnonzero((stop > gap.inner.min()) & (start < gap.outer.max()) & ~reached)
-        lower, upper, depth = lookup(near, gap)
-        reached[near] = (depth > 0.0) & (
-            np.minimum(stop[near], upper) > np.maximum(start[near], lower)
-        )
+        lower, upper, depth, lam = lookup(near, gap)
+        hit = (depth > 0.0) & (np.minimum(stop[near], upper) > np.maximum(start[near], lower))
+        reached[near] = hit
+        longitude[near[hit]] = lam[hit]
     chosen = np.flatnonzero(reached)
     if chosen.size == 0:
         return left
@@ -1181,8 +1194,13 @@ def _left_by_gaps(
     density[group, column] = np.divide(
         weight[mates], length, out=np.zeros(mates.size), where=length > 0.0
     )
-    # Work through the entries in blocks, to bound the arrays of pieces.
-    size = max(1, _PIECE_WORK // ((2 * low.shape[1] + 2 * len(gaps) + 2) * low.shape[1]))
+    # Work through the entries in blocks, to bound the arrays of pieces.  The largest arrays
+    # hold a value for each entry, piece, and mate or gap.
+    steps = 0
+    if isinstance(share, DepthShare):
+        steps = len(share.edge_radii(longitude[chosen[:1]]))
+    pieces = 2 * low.shape[1] + 2 * len(gaps) + steps + 2
+    size = max(1, _PIECE_WORK // (pieces * max(low.shape[1], len(gaps))))
     for block in np.array_split(chosen, max(1, -(-chosen.size // size))):
         found = [lookup(block, gap) for gap in gaps]
         inner = np.stack([f[0] for f in found], axis=1)
@@ -1198,7 +1216,10 @@ def _left_by_gaps(
             np.take_along_axis(takes, keep, axis=1), np.take_along_axis(depth, keep, axis=1), 0.0
         )
         mine = np.searchsorted(mate_pixels, pixels[block])
-        cuts = np.concatenate([low[mine], high[mine], inner, outer, own_low, own_high], axis=1)
+        stepped = [low[mine], high[mine], inner, outer, own_low, own_high]
+        if isinstance(share, DepthShare):
+            stepped.extend(radius[:, None] for radius in share.edge_radii(longitude[block]))
+        cuts = np.concatenate(stepped, axis=1)
         cuts = np.sort(np.clip(cuts, own_low, own_high))
         middle = ((cuts[:, :-1] + cuts[:, 1:]) / 2.0)[:, :, None]
         material = np.sum(
@@ -1211,6 +1232,11 @@ def _left_by_gaps(
             * depth[:, None],
             axis=2,
         )
+        if share is not None:
+            across = middle[:, :, 0]
+            taken = taken * share(
+                r=across, lam=np.broadcast_to(longitude[block, None], across.shape)
+            )
         kept = np.clip(1.0 - taken / np.where(material > 0.0, material, 1.0), 0.0, 1.0)
         covered = (own_high - own_low)[:, 0]
         left[block] = np.divide(
@@ -1223,7 +1249,11 @@ def _left_by_gaps(
 
 
 def _response_shares(
-    parts: list[_ResponseParts], surviving: NDArrayFloatType, gaps: list[_GapSpan]
+    parts: list[_ResponseParts],
+    surviving: NDArrayFloatType,
+    gaps: list[_GapSpan],
+    *,
+    depth_share: Callable[..., NDArrayFloatType] | None = None,
 ) -> list[FeatureResponse]:
     """Each part's share of a pixel's emission, for the planet's light.
 
@@ -1238,6 +1268,8 @@ def _response_shares(
         gaps: Where each gap lies at the pixels it can reach.  A weight that comes from the
             footprint's reach is reduced by the share of the material over the part of the
             footprint that the feature covers, all features' together, that the gaps take.
+        depth_share: The share of a gap's depth that the plane gives up at ring-plane radii and
+            longitudes, or None to give up all of it.
 
     Returns:
         One response for each part.  A pixel's shares are the weights of the parts at the
@@ -1260,6 +1292,7 @@ def _response_shares(
             np.concatenate([np.concatenate(part.reach_weights) for part in parts]),
             np.concatenate([r.footprint for part in parts for r in part.reach]),
             gaps,
+            share=depth_share,
         )
     offset = 0
     total = np.zeros(surviving.size)
