@@ -93,8 +93,8 @@ from spindoctor.sim.scene.truth_body import (
     Body,
 )
 from spindoctor.sim.shared.albedo import (
-    UnmeasuredPhaseError,
     MINNAERT_CEILING,
+    UnmeasuredPhaseError,
     derive_normal_albedo,
     disc_nodes,
     minnaert_curve_albedo,
