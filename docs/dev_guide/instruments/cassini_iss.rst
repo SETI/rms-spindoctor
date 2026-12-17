@@ -2166,7 +2166,8 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   the frame. The ring albedo of 0.90 puts the brightest bin and the median bin at the
   frame's measured I/F. The detector settings are not the frame's. The scene is shot
   through CL1+CL2 for 0.56 s, the median exposure of real frames of the unlit face of
-  the C to A rings at this ring opening, Sun elevation, and phase.
+  the C to A rings at this ring opening, Sun elevation, and phase. The edge fit lands
+  1.591 to 1.617 px off at 30.2 to 32.1 times its reported sigma.
 - ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 345 px
   outside the A ring's edge and the Encke gap's central ringlet inside the gap.
   Neither pulls the fit.
@@ -2174,26 +2175,24 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   The edges become nested hairpins about the ansa, and along their arms the
   rings' radial direction is squeezed to about a twentieth of its length. The
   Keeler gap, 3.7 px wide at the ansa, is under a pixel wide over most of its arc.
-  The frame succeeds at medium confidence on every draw, 0.078 to 0.082 px off at
+  The frame succeeds at medium confidence on every draw, 0.081 to 0.083 px off at
   0.15 to 0.16 times its reported sigma. The annulus correlation is the only
   technique in the consensus.
 - ``maxwell_hidden_eccentricity`` draws the Maxwell ringlet with its measured
   eccentricity while the navigator's orbit for it is circular. The fit follows the
-  drawn ringlet, about 5 px inward of the circular orbit, and ends 6.8 px off at a
-  sigma under 0.1 px. The annulus correlation, pulled by the same ringlet, lands
-  8.95 px off without flagging it. The ensemble does not count the two answers as
-  disagreeing, so the frame is returned as a success at high confidence, 6.8 px
-  off.
+  drawn ringlet, about 5 px inward of the circular orbit, and lands 5.669 to 5.671 px
+  off. It flags the answer spurious on every draw, and the ensemble refuses the frame.
 - In ``b_ring_saturated_plateau`` a 2 s exposure through CL1 and CL2 saturates the B ring
   into a flat plateau beside the Huygens gap, with the Herschel and Russell gaps in the
   Cassini Division beyond it. The exposure is the median of the real frames of these
   edges whose B ring reads the saturation level. In the frame, 77% of the pixels read it.
+  The edge fit lands 3.768 to 4.448 px off at 110 to 156 times its reported sigma.
 - ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
   ring catalog in km, with every radial and inclination mode of its edges, and draws
-  it in perspective from 333,000 km. The edge fit lands in two groups. On 17 of the 24
-  draws, including the committed one, it lands 0.937 to 0.942 px off, at 13.9 to 15.0
-  times its reported sigma, a sigma of about 0.065 px. On the other 7 draws it lands
-  4.542 to 4.544 px off, at 98.6 to 99.8 times its reported sigma, a sigma of about
+  it in perspective from 333,000 km. The edge fit lands in two groups. On 18 of the 24
+  draws, including the committed one, it lands 0.937 to 0.942 px off, at 13.9 to 15.1
+  times its reported sigma, a sigma of about 0.065 px. On the other 6 draws it lands
+  4.542 to 4.543 px off, at 98.9 to 99.5 times its reported sigma, a sigma of about
   0.046 px. The committed draw's error lies along the direction in which these arcs
   determine the fit least. The structure that the navigator
   is never told about moves the answer along that line: with the twist removed it

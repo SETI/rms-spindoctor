@@ -2595,7 +2595,7 @@ other twelve:
   maximum of its high-pass surface, pulled by the template bias.
 - In ``mutual_deep``, the far body's crescent and the template bias pull the disc
   correlation.
-- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.61 px off along curved edges that
+- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.59 to 1.62 px off along curved edges that
   bend 24 px across the frame.
 - In ``a_ring_edge_f_ring``, the unfit camera twist slides the curved edges along
   themselves.
@@ -2616,9 +2616,9 @@ other twelve:
   is withheld, and the limb fit runs on the crescent of the large moon instead. Both
   moons are lit by the scene's one Sun, at 90 degrees illumination and 90 degrees phase.
   The frame is a low-confidence success on all 24 draws, with a confidence of 0.58. The
-  limb fit, which carries the fused answer, lands 11.56 to 11.70 px off with a roll near
-  0. The blob lands 12.20 to 12.23 px off, and the terminator fit is flagged spurious on
-  every draw and lands 2.9 to 38.6 px off.
+  limb fit, which carries the fused answer, lands 11.57 to 11.71 px off with a roll near
+  0. The blob lands 12.20 to 12.25 px off, and the terminator fit is flagged spurious on
+  every draw and lands 2.9 to 63.9 px off.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
 answer as correct behavior. So the scene also declares the known error in one of two
@@ -2629,8 +2629,8 @@ a ``known_error`` band in the ``fused`` entry under ``expected.techniques``, as
 of the truth checks: the scene's own draw and 23 more. On ``textured_moon_offset`` and
 ``relief_psf_stray_light`` the 23 are all noise draws. Each end of the band sits outside
 the measured range by a margin of 0.05 px or a fifth of the spread, whichever is
-larger. On ``orbit_error_ringlet`` the error is 3.118 to 3.131 px over the 24 draws, and
-the declared pair runs from 3.063 to 3.196 px. The assertion fails in *both* directions. A
+larger. On ``orbit_error_ringlet`` the error is 3.118 to 3.147 px over the 24 draws, and
+the declared pair runs from 3.068 to 3.197 px. The assertion fails in *both* directions. A
 regression that worsens the error fails. A genuine fix that shrinks the error
 also fails loudly, which prompts a deliberate re-measurement of the known error,
 or retirement of the check, instead of a silent behavior change. The success the
@@ -4409,7 +4409,7 @@ scene that registers a ring plane in oops, predicts the boundaries without the e
 The catalog scene ``mmode_ringlet`` pins that the planted pointing offset is recovered
 through m-modes under inclined projection. The scene ``edge_wave_gap`` pins two results
 under an edge wave: the fused answer lands 0.950 px from the planted offset, while the
-ring-edge technique alone is 50.479 to 50.485 px off and is not flagged spurious. The scene
+ring-edge technique alone is 50.478 to 50.485 px off and is not flagged spurious. The scene
 therefore does not show the edge fit recovering the edge wave.
 
 Planted orbit error and the navigable subset
@@ -4670,7 +4670,7 @@ light from behind them, and the line stays bright when the observer is in the pl
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
 the lit face of the rings. Over 24 draws it is a success at medium tier every time, and
-the fused answer lands 0.427 to 0.453 px off. The navigator's production ring model
+the fused answer lands 0.316 to 0.318 px off. The navigator's production ring model
 removes the shadowed pixels from its rendered image and mask. The ring edges it samples for
 the edge fit are trimmed only where the planet hides them. Edges inside the shadow stay in that fit.
 
