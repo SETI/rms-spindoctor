@@ -743,9 +743,9 @@ def _count_step(scene: dict[str, Any], line: LineGeometry | None) -> float:
     The calibration divides each column by the exposure less the column's shutter offset,
     so a count is a different I/F in each column.  The line's largest count, in the columns
     that it crosses and the columns beside it that its profile samples, is the one rounding that
-    its brightest value can carry.  A profile samples up to :data:`PEAK_WINDOW_PX` from the
-    line across it, along the line's perpendicular, and interpolates between neighboring
-    pixels.
+    its brightest value can carry.  A profile samples up to :data:`WING_PX` from the line
+    across it, along the line's perpendicular, and interpolates between neighboring pixels.
+    The peak is net of the median background of those samples, so the wings' columns count.
 
     Parameters:
         scene: A scene of :func:`build_scene`, at the exposure that is rendered.
@@ -763,7 +763,7 @@ def _count_step(scene: dict[str, Any], line: LineGeometry | None) -> float:
     if line is not None:
         ends = [line.center_uv[0] + line.direction_uv[0] * s for s in line.s_range]
         # The perpendicular's column component is the line direction's row component.
-        reach = math.ceil(PEAK_WINDOW_PX * abs(line.direction_uv[1])) + 1
+        reach = math.ceil(WING_PX * abs(line.direction_uv[1])) + 1
         first = int(np.clip(math.floor(min(ends)) - reach, 0, size_u - 1))
         last = int(np.clip(math.ceil(max(ends)) + reach, first + 1, size_u))
         divisor = divisor[first:last]

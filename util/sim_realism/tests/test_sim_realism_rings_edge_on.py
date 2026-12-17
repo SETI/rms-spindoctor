@@ -29,6 +29,7 @@ from util.sim_realism.sim_realism_rings_edge_on import (
 )
 from util.sim_realism.sim_realism_rings_edge_on_profile import (
     PEAK_WINDOW_PX,
+    WING_PX,
     BinStats,
     LineGeometry,
     LineStats,
@@ -933,7 +934,7 @@ def test_the_count_step_is_not_the_calibration_without_the_offset() -> None:
 
 
 def test_the_count_step_covers_the_columns_that_the_profile_samples_beside_the_line() -> None:
-    """A vertical line's count is that of the columns within the profile's reach of it."""
+    """A vertical line's count is that of the columns within the profile's wings of it."""
     scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
     dp = resolve_render_settings(parse_scene(scene)).detector
     offset = dp.shutter_offset_sec(int(scene['size_u']))
@@ -946,9 +947,10 @@ def test_the_count_step_covers_the_columns_that_the_profile_samples_beside_the_l
         radius_of_s=lambda s: math.nan,
         km_per_px=24.0,
     )
-    reach = PEAK_WINDOW_PX + 1
+    reach = WING_PX + 1
+    peak_reach = PEAK_WINDOW_PX + 1
     wide = float(offset[column - reach : column + reach + 1].max())
-    crossed = float(offset[column : column + 2].max())
-    assert wide > crossed
+    peak = float(offset[column - peak_reach : column + peak_reach + 1].max())
+    assert wide > peak
     expected = 1.0 / (dp.calibration_scale_dn_per_s_per_if * (float(scene['exposure_sec']) - wide))
     assert edge_on._count_step(scene, line) == pytest.approx(expected, rel=1e-12)
