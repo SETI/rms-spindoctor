@@ -43,9 +43,9 @@ ring_epoch: 252460865.184
 # Measured outcome over 24 draws: success at medium confidence 0.78 on every draw, with
 # RingEdgeNav the only technique in the consensus.  On 23 draws the fused answer lies 4.544 to
 # 4.546 px from the planted offset at 100.0 to 101.5 times the reported sigma (#1502).  On
-# noise_seed 2202 the edge fit lands on a different minimum, 0.942 px from the planted offset at
-# 15.0 times the reported sigma.  That draw is held to a band of its own as an outlier; no issue
-# yet explains it.  The measurement covers the committed seed, random_seed 101, 202, ..., 1515,
+# noise_seed 2202 the edge fit lands on its other minimum, 0.942 px from the planted offset at
+# 15.0 times the reported sigma: the fit has the two answers of #1502.  That draw is held to a
+# band of its own as an outlier.  The measurement covers the committed seed, random_seed 101, 202, ..., 1515,
 # and noise_seed 2101 to 2808: 24 distinct draws.  The fused error is held to a band and its
 # measure in sigmas to a band, each over the 23 other draws, with a margin of max(0.05 px, a
 # fifth of its spread) for the error and max(0.1, a fifth of its spread) for the sigmas.  The
