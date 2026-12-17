@@ -8310,7 +8310,9 @@ of most filters to split the exponents by filter. It does not hold a frame of ei
 **Which frames.**  The ``select`` step reads the summary tables and the PDS3 index of each
 volume of the holdings and writes ``filter_photometry_frames.json``. It keeps at most 6
 moon frames for each camera and filter. It keeps at most 6 planet frames for each camera,
-filter, and planet. The moon frames are spread over the moons in turn and over phase. A moon
+filter, and planet, and only a planet frame whose summary table gives pixels lit from an
+incidence of 20 degrees or less to one of 70 degrees or more, so that every frame covers
+the disc's range of shading. The moon frames are spread over the moons in turn and over phase. A moon
 with one slot takes the frame that adds the most phase coverage. The planet frames sit at
 the times nearest to evenly spaced times from the first frame of the group to the last.
 A long stretch with few frames counts as much as a dense one. The cohort's calibrated

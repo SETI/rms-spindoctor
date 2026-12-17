@@ -1928,7 +1928,9 @@ volume of the PDS3 holdings. These are volumes 1001 to 1009 of ``COISS_1xxx`` an
 2116 of ``COISS_2xxx``. It keeps the full-frame products of the filters that the camera's
 catalog lists. A moon frame shows Mimas, Enceladus, Tethys, Dione, Rhea, or Iapetus at least
 100 px across, at a phase angle of 10 to 140 degrees. A planet frame shows Saturn or Jupiter
-with a disc radius of 150 to 600 px, at a phase angle under 80 degrees. For each camera and
+with a disc radius of 150 to 600 px, at a phase angle under 80 degrees, and with pixels lit
+from an incidence of 20 degrees or less to one of 70 degrees or more, read from the same
+summary table, so that a frame covers the disc's range of shading. For each camera and
 filter, at most 6 moon frames are kept, taking the moons in turn and spreading phase over
 the picks. For each camera, filter, and planet, at most 6 planet frames are kept, at the
 times nearest to evenly spaced times from the first frame to the last. The cohort's
