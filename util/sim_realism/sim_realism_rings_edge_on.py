@@ -96,8 +96,11 @@ from spindoctor.sim.instruments.resolvers import (
     canonical_filter,
     cataloged_filters,
 )
+from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.shadows import RingSun, ring_frame, ring_sun, sun_direction
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -734,10 +737,32 @@ def _line_top(image: NDArrayFloatType, line: LineGeometry | None) -> float:
     return float(image.max())
 
 
-def _count_step(image: NDArrayFloatType) -> float:
-    """Return the smallest step between the distinct values of a quantized image."""
-    values = np.unique(image)
-    return float(np.diff(values).min()) if values.size > 1 else 0.0
+def _count_step(scene: dict[str, Any], line: LineGeometry | None) -> float:
+    """Return one detector count, in the image's units, at the calibration of the line.
+
+    The calibration divides each column by the exposure less the column's shutter offset,
+    so a count is a different I/F in each column.  The line's largest count, in the columns
+    that it crosses, is the one rounding that its brightest value can carry.
+
+    Parameters:
+        scene: A scene of :func:`build_scene`, at the exposure that is rendered.
+        line: The ring line's geometry, or None for the whole frame.
+
+    Returns:
+        The I/F of one count, or 1 for a frame that stays in DN.
+    """
+    dp = resolve_render_settings(parse_scene(scene)).detector
+    size_u = int(scene['size_u'])
+    calibration = calibration_map(dp, size_u=size_u)
+    if calibration is None:
+        return 1.0
+    divisor = np.broadcast_to(np.asarray(calibration.dn_per_if, dtype=np.float64), (size_u,))
+    if line is not None:
+        ends = [line.center_uv[0] + line.direction_uv[0] * s for s in line.s_range]
+        first = int(np.clip(math.floor(min(ends)), 0, size_u - 1))
+        last = int(np.clip(math.ceil(max(ends)), first + 1, size_u))
+        divisor = divisor[first:last]
+    return float(1.0 / divisor.min())
 
 
 def render_resolved(
@@ -750,7 +775,8 @@ def render_resolved(
     calibrated I/F does not depend on the exposure.  A longer exposure resolves the
     line without changing it.  A longer exposure clips the line when its brightest value
     falls below that fraction of the previous exposure's by more than the previous
-    exposure's count step.  A rounding of the line to whole counts accounts for one step.
+    exposure's count step.  A rounding of the line to whole counts accounts for one count,
+    at the calibration of the line's own columns (:func:`_count_step`).
 
     Parameters:
         scene: A scene of :func:`build_scene`.
@@ -779,7 +805,7 @@ def render_resolved(
             break
         best, best_scale = image, scale
         brightest = top
-        step = _count_step(image)
+        step = _count_step(longer, line)
     if best_scale == _EXPOSURE_SCALES[0] and top < _CLIPPED_FRACTION * brightest - step:
         return _render_shorter(scene, line, best, brightest)
     return best, best_scale
@@ -815,7 +841,7 @@ def _render_shorter(
         rendered, _meta = render_scene(shorter)
         image = np.asarray(rendered, float)
         brighter = _line_top(image, line)
-        if top >= _CLIPPED_FRACTION * brighter - _count_step(image):
+        if top >= _CLIPPED_FRACTION * brighter - _count_step(shorter, line):
             return best, best_scale
         best, best_scale, top = image, scale, brighter
     raise NoUsableProfileError('the line clips at every exposure that was tried')

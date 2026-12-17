@@ -46,7 +46,8 @@ from spindoctor.sim.render.rings.shadows import (
     sun_direction,
     sun_for_ring_elevation,
 )
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayFloatType
 
@@ -815,9 +816,25 @@ def _quantizing_render(true_line: float, count_step_at_unit_exposure: float, cli
     return render
 
 
+def _install_quantizer(
+    patch: pytest.MonkeyPatch, true_line: float, count_step_at_unit_exposure: float, clip_if: float
+) -> None:
+    """Replace the renderer and the count step with those of a quantizing detector."""
+    patch.setattr(
+        edge_on,
+        'render_scene',
+        _quantizing_render(true_line, count_step_at_unit_exposure, clip_if),
+    )
+    patch.setattr(
+        edge_on,
+        '_count_step',
+        lambda scene, line: count_step_at_unit_exposure / float(scene['exposure_sec']),
+    )
+
+
 def test_render_resolved_recovers_a_line_below_one_count(monkeypatch: pytest.MonkeyPatch) -> None:
     """A line of half a count at the frame's exposure is measured at a longer exposure."""
-    monkeypatch.setattr(edge_on, 'render_scene', _quantizing_render(0.004, 0.0085, 1e9))
+    _install_quantizer(monkeypatch, 0.004, 0.0085, 1e9)
     true_peak = 0.004
     image, scale = render_resolved({'exposure_sec': 1.0})
     assert scale == 4096.0
@@ -828,7 +845,7 @@ def test_render_resolved_does_not_read_one_count_of_rounding_as_clipping(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A line of 0.76 counts that rounds up to one is not clipped at the next exposure."""
-    monkeypatch.setattr(edge_on, 'render_scene', _quantizing_render(0.0065, 0.0085, 1e9))
+    _install_quantizer(monkeypatch, 0.0065, 0.0085, 1e9)
     image, scale = render_resolved({'exposure_sec': 1.0})
     assert scale == 4096.0
     assert float(image.max()) == pytest.approx(0.0065, rel=1e-3)
@@ -858,7 +875,7 @@ def test_render_resolved_steps_down_from_a_clipped_exposure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A line that clips at a long exposure is rendered at the longest one that does not."""
-    monkeypatch.setattr(edge_on, 'render_scene', _quantizing_render(0.5, 1e-6, 100.0))
+    _install_quantizer(monkeypatch, 0.5, 1e-6, 100.0)
     _image, scale = render_resolved({'exposure_sec': 1.0})
     assert scale == 64.0
 
@@ -866,7 +883,7 @@ def test_render_resolved_steps_down_from_a_clipped_exposure(
 def test_render_resolved_shortens_the_exposure_of_a_line_that_clips_at_its_own() -> None:
     """A line that the frame's own exposure clips is rendered at a shorter one."""
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(edge_on, 'render_scene', _quantizing_render(0.5, 1e-6, 0.3))
+        _install_quantizer(patch, 0.5, 1e-6, 0.3)
         image, scale = render_resolved({'exposure_sec': 1.0})
     assert scale == 0.125
     assert float(image.max()) == pytest.approx(0.5, rel=1e-3)
@@ -875,7 +892,7 @@ def test_render_resolved_shortens_the_exposure_of_a_line_that_clips_at_its_own()
 def test_render_resolved_keeps_the_own_exposure_of_a_line_that_does_not_clip() -> None:
     """A line that clips only at a longer exposure stays at the frame's own."""
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(edge_on, 'render_scene', _quantizing_render(0.5, 1e-6, 0.6))
+        _install_quantizer(patch, 0.5, 1e-6, 0.6)
         _image, scale = render_resolved({'exposure_sec': 1.0})
     assert scale == 1.0
 
@@ -883,7 +900,7 @@ def test_render_resolved_keeps_the_own_exposure_of_a_line_that_does_not_clip() -
 def test_render_resolved_reports_a_line_that_clips_at_every_exposure() -> None:
     """A line that no tried exposure resolves is reported, not returned clipped."""
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(edge_on, 'render_scene', _quantizing_render(0.5, 1e-9, 1e-4))
+        _install_quantizer(patch, 0.5, 1e-9, 1e-4)
         with pytest.raises(NoUsableProfileError, match='clips at every exposure'):
             render_resolved({'exposure_sec': 1.0})
 
@@ -892,3 +909,23 @@ def test_a_bin_of_unknown_radius_is_removed_by_the_radius_range() -> None:
     """A bin whose radius is NaN lies in no radius range, so the range leaves none."""
     with pytest.raises(NoUsableProfileError, match='no bin of the line'):
         summarize_bins([_bin(math.nan, 0.9)], radius_range_km=main_ring_extent_km())
+
+
+def test_the_count_step_is_one_count_at_the_calibration_of_the_line() -> None:
+    """A camera with a shutter offset has the count of its longest-offset column."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
+    dp = resolve_render_settings(parse_scene(scene)).detector
+    offset = dp.shutter_offset_sec(int(scene['size_u']))
+    assert offset is not None
+    expected = 1.0 / (
+        dp.calibration_scale_dn_per_s_per_if * (float(scene['exposure_sec']) - float(offset.max()))
+    )
+    assert edge_on._count_step(scene, None) == pytest.approx(expected, rel=1e-12)
+
+
+def test_the_count_step_is_not_the_calibration_without_the_offset() -> None:
+    """The offset shortens the collecting time, so a count is more than 1 / (scale * exposure)."""
+    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
+    dp = resolve_render_settings(parse_scene(scene)).detector
+    without_offset = 1.0 / (dp.calibration_scale_dn_per_s_per_if * float(scene['exposure_sec']))
+    assert edge_on._count_step(scene, None) > without_offset
