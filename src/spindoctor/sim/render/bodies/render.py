@@ -24,6 +24,7 @@ from spindoctor.sim.render.bodies.atmosphere import (
     HaloScreen,
     apply_atmosphere,
     atmosphere_spec_from_block,
+    halo_bounding_radius,
     halo_reach,
 )
 from spindoctor.sim.render.bodies.ellipsoid import (
@@ -34,6 +35,8 @@ from spindoctor.sim.render.bodies.ellipsoid import (
 from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane
 from spindoctor.sim.render.bodies.mesh import (
     mesh_body_outline_shortest,
+    mesh_body_perspective_extents,
+    mesh_body_perspective_reach,
     mesh_body_reach,
     place_mesh_body,
     render_single_mesh_body,
@@ -50,6 +53,7 @@ from spindoctor.sim.render.bodies.placement import (
 )
 from spindoctor.sim.render.bodies.relief import synthesize_relief_field
 from spindoctor.sim.render.bodies.supersample import (
+    FINE_GRID_MAX_PIXELS,
     budgeted_anti_aliasing,
     is_small_body,
     place_supersampled,
@@ -79,7 +83,22 @@ from spindoctor.sim.scene.truth_body import (
     LitBody,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
-from spindoctor.sim.shared.ellipsoid import outline_half_extents
+from spindoctor.sim.shared.body_view import (
+    UNBOUNDED_EXTENTS_PX,
+    WHOLE_GRID_PX,
+    BodyView,
+    CameraProjection,
+    perspective_extents_of_ellipsoid_px,
+    perspective_reach_of_ellipsoid_px,
+    perspective_reach_px,
+    uses_perspective,
+)
+from spindoctor.sim.shared.ellipsoid import (
+    EllipsoidGeometry,
+    outline_half_extents,
+    supersampling_scale,
+)
+from spindoctor.sim.shared.mesh import mesh_projected_reach_px
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -89,6 +108,7 @@ __all__ = [
     'ROUGHNESS_NODE_SPACING_PX',
     'ROUGHNESS_REACH_SIGMAS',
     'clear_ellipsoid_shape_caches',
+    'perspective_view',
     'render_single_body',
     'resolve_scene_body',
     'roughness_nodes',
@@ -173,6 +193,77 @@ def scaled_body(
         range_km=range_km,
         anti_aliasing=0.0 if preview else value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING),
     )
+
+
+def perspective_view(
+    body: LitBody,
+    *,
+    mode: CameraProjection,
+    focal_px: float,
+    axis_dv: float,
+    axis_du: float,
+    grid: RenderGrid,
+) -> BodyView | None:
+    """The camera that sees a body, or None when the body is drawn orthographically.
+
+    ``mode`` decides outright for ``perspective`` and ``orthographic``.  ``auto`` draws the
+    body in perspective when the closed-form bound on the gap between the two views, times
+    the safety factor, reaches half of a fine pixel of the body's drawing (see
+    :func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The bound's reach is the
+    body's largest extent: its semi-axes, its haze layer's outer edge along every
+    axis, depth included, or its mesh's farthest vertex.  The fine pixel is the default
+    anti-aliasing supersample of the detector grid.  The body's own anti-aliasing
+    setting and the render grid's factor do not enter, since the navigator cannot read
+    them.  The navigator's view of the body
+    (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.perspective_view`) applies the
+    same rule to the body's semi-axes alone, since haze stays out of the navigator's
+    inputs.  A hazy body near the cutoff can therefore be drawn in perspective and
+    navigated orthographically.
+
+    Parameters:
+        body: The body, lit and on the render grid.
+        mode: The scene's camera projection.
+        focal_px: The camera's focal length, in render-grid pixels.
+        axis_dv: The body center's v minus the optical axis's v, in render-grid pixels.
+        axis_du: The body center's u minus the optical axis's u, in render-grid pixels.
+        grid: The render grid.
+
+    Returns:
+        The view, in render-grid pixels, or None for the orthographic view.
+    """
+    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    reach = max(semi_a_px, semi_b_px, semi_c_px)
+    # Only the automatic choice reads the reach.  An explicit mode skips the mesh.
+    if mode == 'auto' and body.shape_model == 'polyhedral_mesh':
+        reach = mesh_projected_reach_px(
+            (semi_a_px, semi_b_px, semi_c_px), body.mesh_spec(), include_depth=True
+        )
+    elif mode == 'auto':
+        atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
+        if atmosphere_spec is not None:
+            phase_angle = float(np.radians(body.phase_angle))
+            # The halo's bounding sphere, its depth included, holds the layer at any roll.  The
+            # rectangle that bounds the layer on the canvas turns with the roll.  It is left out
+            # of the choice.
+            reach = max(
+                reach,
+                halo_bounding_radius(
+                    atmosphere_spec,
+                    semi_a=semi_a_px,
+                    semi_b=semi_b_px,
+                    semi_c=semi_c_px,
+                    phase_angle=phase_angle,
+                ),
+            )
+    if not uses_perspective(
+        mode,
+        reach_px=grid.to_detector(reach),
+        offset_px=grid.to_detector(math.hypot(axis_dv, axis_du)),
+        focal_px=grid.to_detector(focal_px),
+        supersampling=supersampling_scale(DEFAULT_ANTI_ALIASING),
+    ):
+        return None
+    return BodyView(focal_px, axis_dv, axis_du)
 
 
 def _reference_center(size_v: int, size_u: int) -> tuple[float, float]:
@@ -401,10 +492,21 @@ def render_single_body(
     center_v = (size_v / 2.0 if body.center_v is None else body.center_v) + shift_v
     center_u = (size_u / 2.0 if body.center_u is None else body.center_u) + shift_u
 
-    if is_small_body(body):
-        reach_px, body_reach_px = _small_body_reach(
+    small_reach = (
+        _small_body_reach(
             body, body_streams_seed=body_streams_seed, body_index=body_index, grid=grid
         )
+        if is_small_body(body)
+        else None
+    )
+    if small_reach is not None and WHOLE_GRID_PX > small_reach[1] > 0.5 * FINE_GRID_MAX_PIXELS**0.5:
+        raise ValueError('a small body seen in perspective is too close to the camera to draw')
+    # A body whose perspective image is not bounded by the camera lacks a box to be drawn on.
+    # It is drawn as a large body is, on the part of its image held by the frame.  A halo that
+    # the camera does not bound leaves the solid body's bounded box to be drawn on its own
+    # fine grid.
+    if small_reach is not None and small_reach[1] < WHOLE_GRID_PX:
+        reach_px, body_reach_px = small_reach
         placed = place_supersampled(
             body,
             shortest_semi_axis_px=_small_body_shortest_semi_axis(
@@ -456,6 +558,7 @@ def render_single_body(
             box_drawing=False,
         )
     half_extent_v, half_extent_u = _inventory_half_extents(body)
+    extents = _perspective_extents(body, body_streams_seed=body_streams_seed, body_index=body_index)
     mask = composite_body(img, placed)
     return mask, body_info(
         placed,
@@ -465,6 +568,7 @@ def render_single_body(
         half_extent_v=half_extent_v,
         half_extent_u=half_extent_u,
         range_km=body.range_km,
+        extents=extents,
     )
 
 
@@ -477,6 +581,7 @@ class _MeshArguments(TypedDict):
     illumination_angle: float
     phase_angle: float
     anti_aliasing: float
+    view: BodyView | None
 
 
 def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
@@ -487,8 +592,8 @@ def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
         grid: The render grid.
 
     Returns:
-        The semi-axes, the light's azimuth and the phase angle in radians, and the
-        silhouette's anti-aliasing, as keywords of
+        The semi-axes, the light's azimuth and the phase angle in radians, the
+        silhouette's anti-aliasing, and the view, as keywords of
         :func:`~spindoctor.sim.render.bodies.mesh.render_single_mesh_body`.
     """
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
@@ -505,7 +610,49 @@ def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
         anti_aliasing=(
             value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING) if grid.factor == 1 else 0.0
         ),
+        view=body.view,
     )
+
+
+def _perspective_extents(
+    body: LitBody, *, body_streams_seed: int, body_index: int
+) -> tuple[float, float, float, float] | None:
+    """The rows and columns a body's silhouette spans, when it is seen in perspective.
+
+    Parameters:
+        body: The body, on the render grid.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: Stable index of this body in the scene's body list.
+
+    Returns:
+        The silhouette's ``(v_min, v_max, u_min, u_max)`` offsets from the body's center, in
+        render-grid pixels.  None for a body in the orthographic view.  A silhouette that the
+        camera does not bound has the box
+        :data:`~spindoctor.sim.shared.body_view.UNBOUNDED_EXTENTS_PX`.  A mesh body's are those
+        of its projected vertices.
+    """
+    if body.view is None:
+        return None
+    if body.shape_model == 'polyhedral_mesh':
+        return mesh_body_perspective_extents(
+            body,
+            semi_axes_px=body.semi_axes_px(),
+            view=body.view,
+            body_streams_seed=body_streams_seed,
+            body_index=body_index,
+        )
+    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
+    rotation_z = math.radians(value_or(body.rotation_z, 0.0))
+    extents = perspective_extents_of_ellipsoid_px(
+        EllipsoidGeometry(
+            semi_a_px, semi_b_px, semi_c_px, math.cos(sub_observer_lat), math.sin(sub_observer_lat)
+        ),
+        body.view,
+        cos_rz=math.cos(rotation_z),
+        sin_rz=math.sin(rotation_z),
+    )
+    return UNBOUNDED_EXTENTS_PX if extents is None else extents
 
 
 def _inventory_half_extents(body: LitBody) -> tuple[float, float]:
@@ -654,8 +801,13 @@ def _place_ellipsoid_body(
     if roll_deg != 0.0 and crater_fill > 0.0:
         # A rolled body lays its craters out where the unrolled body lays them, on
         # the unrolled body's frame or plane, and then turns them.
+        # The reach is that of the unrolled body, with its view unrolled as well.
         unrolled_reach = _ellipsoid_reach(
-            replace(body, rotation_z=value_or(body.rotation_z, 0.0) + roll_deg),
+            replace(
+                body,
+                rotation_z=value_or(body.rotation_z, 0.0) + roll_deg,
+                view=None if body.view is None else body.view.unrolled(math.radians(roll_deg)),
+            ),
             atmosphere_spec,
             relief_seed=seeds.relief_seed,
         )
@@ -746,8 +898,8 @@ def _small_body_shortest_semi_axis(
     """The shortest semi-axis of a small mesh body's posed outline, or None.
 
     A mesh's third axis is its depth at zero pose, not its shortest outline axis, so the
-    posed envelope says how resolved the body is.  An ellipsoid's outline is known from
-    its own fields, so it returns None.
+    posed envelope says how resolved the body is.  An ellipsoid's outline is known from its
+    own fields, so it returns None.
 
     Parameters:
         body: The body, on the render grid.
@@ -757,14 +909,14 @@ def _small_body_shortest_semi_axis(
     Returns:
         The shortest semi-axis in render pixels, or None to take it from the body.
     """
-    if body.shape_model != 'polyhedral_mesh':
-        return None
-    return mesh_body_outline_shortest(
-        body,
-        semi_axes_px=body.semi_axes_px(),
-        body_streams_seed=body_streams_seed,
-        body_index=body_index,
-    )
+    if body.shape_model == 'polyhedral_mesh':
+        return mesh_body_outline_shortest(
+            body,
+            semi_axes_px=body.semi_axes_px(),
+            body_streams_seed=body_streams_seed,
+            body_index=body_index,
+        )
+    return None
 
 
 def _small_body_reach(
@@ -775,7 +927,9 @@ def _small_body_reach(
     An ellipsoid's drawing reaches as far as its outline, its relief, and its halo do,
     and its outline as far as the outline and the relief do.  A mesh body has no halo,
     so both reaches are those of its mesh's farthest vertex, its lumps and relief
-    included (:func:`~spindoctor.sim.render.bodies.mesh.mesh_body_reach`).
+    included (:func:`~spindoctor.sim.render.bodies.mesh.mesh_body_reach`).  A mesh body seen
+    in perspective reaches as far as its farthest projected vertex does
+    (:func:`~spindoctor.sim.render.bodies.mesh.mesh_body_perspective_reach`).
 
     Parameters:
         body: The body, on the render grid.
@@ -788,12 +942,21 @@ def _small_body_reach(
         its halo included, and of the outline alone, in render pixels.
     """
     if body.shape_model == 'polyhedral_mesh':
-        reach = mesh_body_reach(
-            body,
-            semi_axes_px=body.semi_axes_px(),
-            body_streams_seed=body_streams_seed,
-            body_index=body_index,
-        )
+        if body.view is None:
+            reach = mesh_body_reach(
+                body,
+                semi_axes_px=body.semi_axes_px(),
+                body_streams_seed=body_streams_seed,
+                body_index=body_index,
+            )
+        else:
+            reach = mesh_body_perspective_reach(
+                body,
+                semi_axes_px=body.semi_axes_px(),
+                view=body.view,
+                body_streams_seed=body_streams_seed,
+                body_index=body_index,
+            )
         return reach, reach
     seeds = _surface_seeds(body, body_streams_seed=body_streams_seed, body_index=body_index)
     atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
@@ -855,7 +1018,9 @@ def _ellipsoid_reach(
     The outline is the ellipse the shared projection draws (see
     :func:`~spindoctor.sim.shared.ellipsoid.outline_half_extents`).  Relief can lift
     the limb by the field's largest height, and a haze layer reaches out to its outer
-    edge.
+    edge.  In perspective the reach is the smaller of two bounds, the bounding sphere's
+    and the body's own tangent cone's
+    (:func:`~spindoctor.sim.shared.body_view.perspective_reach_of_ellipsoid_px`).
 
     Parameters:
         body: The body, scaled to the render grid.
@@ -887,6 +1052,26 @@ def _ellipsoid_reach(
     )
     reach_v = lift * half_v
     reach_u = lift * half_u
+    if body.view is not None:
+        # The camera sees the depth axis too.  Two bounds hold the image: the body's bounding
+        # sphere and the body's own tangent cone.  For a needle or a flat body the cone is far
+        # tighter, because the sphere can reach billions of pixels or reach the camera while
+        # the camera is outside the body.  The reach is the smaller bound.
+        reach_v = reach_u = min(
+            perspective_reach_px(lift * max(semi_a_px, semi_b_px, semi_c_px), body.view),
+            perspective_reach_of_ellipsoid_px(
+                EllipsoidGeometry(
+                    lift * semi_a_px,
+                    lift * semi_b_px,
+                    lift * semi_c_px,
+                    math.cos(sub_observer_lat),
+                    math.sin(sub_observer_lat),
+                ),
+                body.view,
+                cos_rz=math.cos(rotation_z),
+                sin_rz=math.sin(rotation_z),
+            ),
+        )
     if atmosphere_spec is not None:
         halo_v, halo_u = halo_reach(
             atmosphere_spec,
@@ -896,6 +1081,7 @@ def _ellipsoid_reach(
             rotation_z=rotation_z,
             sub_observer_lat=sub_observer_lat,
             phase_angle=math.radians(body.phase_angle),
+            view=body.view,
         )
         reach_v = max(reach_v, halo_v)
         reach_u = max(reach_u, halo_u)
@@ -1002,6 +1188,7 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
         albedo_texture=albedo_spec_from_block(body.albedo_texture, seed=seeds.albedo_seed),
         disc_texture=disc_texture_spec_from_block(body.disc_texture),
         transits=transit_specs_from_block(body.transits),
+        view=body.view,
     )
 
 
@@ -1051,6 +1238,7 @@ def _apply_body_atmosphere(
         illumination_angle=float(np.radians(body.illumination_angle)),
         phase_angle=float(np.radians(body.phase_angle)),
         silhouette=ellipsoid_render.silhouette,
+        view=body.view,
     )
     return layers.disc, layers.halo
 

@@ -37,7 +37,7 @@ from spindoctor.sim.render.bodies.atmosphere import (
 )
 from spindoctor.sim.render.bodies.haze import HazeStructure
 from spindoctor.sim.render.bodies.haze_columns import tangent_optical_depth
-from spindoctor.sim.render.bodies.render import render_single_body
+from spindoctor.sim.render.bodies.render import perspective_view, render_single_body
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -806,9 +806,16 @@ def test_ring_behind_the_halo_shows_through_attenuated() -> None:
 def test_ring_in_front_screens_the_halo() -> None:
     """A ring nearer than the body screens the halo glow behind it."""
     body = _compose_body(range_km=1.0e6)
-    both = _compose_scene(bodies=[body], ring_system=_compose_ring_system(5.0e5)).signal
-    ring_only = _compose_scene(ring_system=_compose_ring_system(5.0e5)).signal
-    body_only = _compose_scene(bodies=[body]).signal
+    # The ring's per-pixel depth, where it passes in front of the halo, is a perspective one.
+    both = _compose_scene(
+        bodies=[body],
+        ring_system=_compose_ring_system(5.0e5),
+        camera_projection='perspective',
+    ).signal
+    ring_only = _compose_scene(
+        ring_system=_compose_ring_system(5.0e5), camera_projection='perspective'
+    ).signal
+    body_only = _compose_scene(bodies=[body], camera_projection='perspective').signal
     # Full-coverage mid-band pixel: the ring transmits exp(-tau/mu). The ring is drawn in
     # perspective, so mu is that of the pixel's ray, within 1e-5 of sin 30 degrees.
     mu = ring_view_mu(
@@ -919,3 +926,33 @@ def test_a_hemispheric_amplitude_scales_the_bright_halo_uncapped() -> None:
     pixel = np.unravel_index(int(np.argmax(poleward)), plain.shape)
     assert float(plain[pixel]) > 1.0
     assert float(scaled[pixel]) == pytest.approx(1.5 * float(plain[pixel]), rel=1e-12)
+
+
+@pytest.mark.parametrize('roll_deg', [0.0, 45.0, 90.0])
+def test_a_planted_roll_does_not_change_the_projection_a_haze_chooses(roll_deg: float) -> None:
+    """An on-axis sphere under a thin haze is drawn orthographically at every planted roll.
+
+    The haze's bounding sphere decides the projection.  The rectangle that bounds the
+    haze on the canvas grows with the roll.  It does not enter the choice.
+
+    Parameters:
+        roll_deg: The body's in-plane rotation, in degrees.
+    """
+    body = lit_body(
+        disc_body(
+            64.0,
+            64.0,
+            20.0,
+            rotation_z=roll_deg,
+            atmosphere={'scale_height_px': 1.0, 'tau_ref': 1.0},
+        )
+    )
+    view = perspective_view(
+        body,
+        mode='auto',
+        focal_px=10_000.0,
+        axis_dv=0.0,
+        axis_du=0.0,
+        grid=RenderGrid((128, 128)),
+    )
+    assert view is None

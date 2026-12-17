@@ -27,16 +27,18 @@ from oops.frame import Cmatrix
 from oops.path import LinearPath
 from oops.surface import RingPlane
 
-from spindoctor.sim.scene.idealized import IdealizedScene
+from spindoctor.sim.scene.idealized import IdealizedScene, NavigatorScene
 from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem
+from spindoctor.sim.shared.body_view import uses_perspective
+from spindoctor.sim.shared.ellipsoid import supersampling_scale
 from spindoctor.sim.shared.lighting import illumination_vector
+from spindoctor.sim.shared.ring_layout import ring_height_shift, ring_system_reach_px
 from spindoctor.support.types import NDArrayAnyType
 
 __all__ = [
     'RING_EDGE_TOLERANCE_PX',
     'OopsRingNames',
     'register_ring_system',
-    'ring_frame_rotation',
     'ring_system_of',
 ]
 
@@ -67,22 +69,45 @@ class OopsRingNames:
     """The camera's distance from the ring center, in ring-plane pixels."""
 
 
-def ring_system_of(scene: IdealizedScene) -> IdealizedRingSystem | None:
+def ring_system_of(scene: NavigatorScene, size_v: int, size_u: int) -> IdealizedRingSystem | None:
     """The scene's ring system when oops can hold it, else None.
 
     Parameters:
         scene: The navigator's view of the scene.
+        size_v: Frame height, in pixels.
+        size_u: Frame width, in pixels.
 
     Returns:
         The ring system when it sets its planet, that planet is one of the scene's
-        ellipsoid bodies, it sets its range, and it is not edge-on (an edge-on
-        system has no plane to project onto); None otherwise.
+        ellipsoid bodies, it sets its range, it is drawn in a projection that a
+        pinhole camera's ring plane matches, and it is not edge-on (an edge-on system has
+        no plane to project onto); None otherwise.  A scene that forces the
+        orthographic projection draws its rings in ring-plane pixels, which an oops
+        ring plane cannot reproduce.  A scene on the automatic projection takes the
+        rule that the renderer and the ring prediction apply, from the reach of the
+        navigable features.
     """
     ring = scene.ring_system
     if ring is None or ring.planet is None or ring.range_km is None:
         return None
-    if ring.geometry.opening_deg_obs == 0.0:
+    if ring.geometry.opening_deg_obs == 0.0 or scene.camera_projection == 'orthographic':
         return None
+    scale = scene.rad_per_px()
+    if scale > 0.0:
+        center_v, center_u = ring.geometry.center_vu((size_v, size_u))
+        in_perspective = uses_perspective(
+            scene.camera_projection or 'auto',
+            reach_px=ring_system_reach_px(
+                ring.features or (),
+                km_per_pixel=scene.ring_km_per_pixel(),
+                height_shift=ring_height_shift(float(ring.geometry.opening_deg_obs), 1.0 / scale),
+            ),
+            offset_px=math.hypot(center_v - size_v / 2.0, center_u - size_u / 2.0),
+            focal_px=1.0 / scale,
+            supersampling=supersampling_scale(1.0),
+        )
+        if not in_perspective:
+            return None
     drawn = {
         body.name_at(index).upper()
         for index, body in enumerate(scene.bodies or ())
@@ -139,33 +164,6 @@ def ring_sight(ring: IdealizedRingSystem, scale: float, size_v: int, size_u: int
     return unit
 
 
-def ring_frame_rotation(
-    ring: IdealizedRingSystem, scale: float, size_v: int, size_u: int
-) -> NDArrayAnyType:
-    """The turn that carries the ring frame's on-axis axes onto its off-axis axes.
-
-    The ring pole follows the line of sight to the ring center, so a ring center off the
-    boresight tips the pole.  The planet that carries the ring applies this turn to its
-    own pole and semi-axes, which keeps its pole equal to the ring pole.
-
-    Parameters:
-        ring: A system that :func:`ring_system_of` returned.
-        scale: The frame's angular scale, in radians per pixel.
-        size_v: Frame height, in pixels.
-        size_u: Frame width, in pixels.
-
-    Returns:
-        The 3 x 3 rotation matrix, which is the identity for a ring center on the
-        boresight.
-    """
-    geometry = ring.geometry
-    args = (geometry.opening_deg_obs, geometry.node_deg or 0.0)
-    on_axis = np.array(_ring_axes(*args, np.array([0.0, 0.0, 1.0])))
-    off_axis = np.array(_ring_axes(*args, ring_sight(ring, scale, size_v, size_u)))
-    turn: NDArrayAnyType = off_axis.T @ on_axis
-    return turn
-
-
 def register_ring_system(
     ring: IdealizedRingSystem,
     scene: IdealizedScene,
@@ -184,8 +182,7 @@ def register_ring_system(
     third axis is the pole and whose first axis is the ascending node, both from the
     published geometry.  The planet is the scene's ellipsoid body of that name, which
     carries the ring plane as its ``ring_body``.  The planet's center and the ring center sit
-    at the same distance along the same line of sight, and the planet's axes are turned by
-    :func:`ring_frame_rotation`, so its pole is the ring pole off the boresight as on it.
+    at the same distance along the same line of sight.
     Lengths are km: one ring-plane pixel is
     the range times ``scale`` km at the ring center, so a backplane reads radii in km.
 

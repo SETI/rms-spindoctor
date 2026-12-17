@@ -11,6 +11,13 @@ from typing import cast
 import numpy as np
 
 from spindoctor.sim.render.bodies.haze import latitude_sine
+from spindoctor.sim.shared.body_view import (
+    BodyView,
+    perspective_reach_px,
+    view_limb_latitude_sine,
+    view_sight,
+    view_sight_points,
+)
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
     surface_normals,
@@ -117,6 +124,8 @@ def disc_cosines(
     illum_v: float,
     illum_u: float,
     illum_z: float,
+    focal: float | None = None,
+    scale: float | NDArrayFloatType = 1.0,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """Cosines of the emission and incidence angles at on-disc haze pixels.
 
@@ -128,6 +137,10 @@ def disc_cosines(
     cosine is ``sqrt(1 - e2)``, which equals the normal's component toward the
     observer, and it is computed that way.
 
+    A pinhole camera at ``focal`` looks at each surface point along its own line, so
+    the emission cosine is the normal's dot product with the direction from the point to
+    the camera.  The surface point is the body's point under the pixel, times ``scale``.
+
     Parameters:
         v_rot: Rotated-frame first-axis coordinate of each pixel.
         u_rot: Rotated-frame second-axis coordinate of each pixel.
@@ -138,6 +151,9 @@ def disc_cosines(
         illum_v: V component of the unit illumination direction.
         illum_u: U component of the unit illumination direction.
         illum_z: Z component of the unit illumination direction.
+        focal: The camera's distance from the body center, or None for the orthographic
+            view.
+        scale: The size of the scaled body relative to the body, for the camera's line.
 
     Returns:
         ``(cos(emission), cos(incidence))`` per pixel; the incidence cosine is
@@ -147,7 +163,20 @@ def disc_cosines(
         v_rot, u_rot, e2, geometry=geometry, cos_rz=cos_rz, sin_rz=sin_rz
     )
     incidence = cast(NDArrayFloatType, normal_v * illum_v + normal_u * illum_u + normal_z * illum_z)
-    if geometry.semi_a == geometry.semi_b == geometry.semi_c:
+    if focal is not None:
+        x, y, z = surface_unit_coords(v_rot, u_rot, e2, geometry=geometry)
+        first, second, toward = geometry.to_view(
+            x * geometry.semi_a, y * geometry.semi_b, z * geometry.semi_c
+        )
+        point_v = (first * cos_rz + second * sin_rz) * scale
+        point_u = (-first * sin_rz + second * cos_rz) * scale
+        away_z = focal - toward * scale
+        length = np.maximum(np.sqrt(point_v**2 + point_u**2 + away_z**2), 1e-12)
+        emission = cast(
+            NDArrayFloatType,
+            (-normal_v * point_v - normal_u * point_u + normal_z * away_z) / length,
+        )
+    elif geometry.semi_a == geometry.semi_b == geometry.semi_c:
         emission = cast(NDArrayFloatType, np.sqrt(np.maximum(1.0 - e2, 0.0)))
     else:
         emission = normal_z
@@ -166,6 +195,9 @@ def limb_incidence(
     sin_rz: float,
     illum_v: float,
     illum_u: float,
+    illum_z: float = 0.0,
+    view: BodyView | None = None,
+    scale: float | NDArrayFloatType = 1.0,
 ) -> NDArrayFloatType:
     """The incidence cosine of the limb point at each pixel's azimuth on the outline.
 
@@ -178,6 +210,14 @@ def limb_incidence(
     outline passes it.  On a sphere the normal points along the line itself, and it is
     computed that way.
 
+    In a perspective view the limb is where the lines of sight touch the body.  The
+    normal there tilts toward the camera.  In the coordinates where the ellipsoid is the
+    unit sphere, the camera stands ``D`` from the center.  The limb normal makes the
+    angle ``acos(scale / D)`` with the camera's direction, where ``scale`` is the size of
+    the layer relative to the body (1 for the body itself).  Its azimuth is that of the
+    orthographic limb normal.  The normal's component toward the camera then enters the
+    incidence through ``illum_z``.
+
     Parameters:
         v_ctr: Each pixel's v coordinate relative to the body center, before rotation.
         u_ctr: Each pixel's u coordinate relative to the body center, before rotation.
@@ -189,11 +229,29 @@ def limb_incidence(
         sin_rz: Sine of the in-plane rotation.
         illum_v: V component of the unit illumination direction.
         illum_u: U component of the unit illumination direction.
+        illum_z: Z component of the unit illumination direction.  It matters only with
+            a view.
+        view: The pinhole camera that sees the body, or None for the orthographic view.
+        scale: The size of the layer whose limb it is, relative to the body, one value or one
+            per pixel.  It matters only with a view, where scaling a body changes the
+            tilt of its limb normal toward the camera.
 
     Returns:
         The incidence cosine per pixel, negative where the limb faces away from the
         light.
     """
+    if view is not None:
+        return _perspective_limb_incidence(
+            v_rot,
+            u_rot,
+            e2,
+            geometry=geometry,
+            view=view,
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
+            illumination=(illum_v, illum_u, illum_z),
+            scale=scale,
+        )
     if geometry.semi_a == geometry.semi_b == geometry.semi_c:
         rho = np.maximum(stable_hypot(v_ctr, u_ctr), 1e-9)
         return cast(NDArrayFloatType, (v_ctr * illum_v + u_ctr * illum_u) / rho)
@@ -203,6 +261,61 @@ def limb_incidence(
         v_rot, u_rot, np.maximum(e2, 1.0), geometry=geometry, cos_rz=cos_rz, sin_rz=sin_rz
     )
     return cast(NDArrayFloatType, normal_v * illum_v + normal_u * illum_u)
+
+
+def _perspective_limb_incidence(
+    v_rot: NDArrayFloatType,
+    u_rot: NDArrayFloatType,
+    e2: NDArrayFloatType,
+    *,
+    geometry: EllipsoidGeometry,
+    view: BodyView,
+    cos_rz: float,
+    sin_rz: float,
+    illumination: tuple[float, float, float],
+    scale: float | NDArrayFloatType = 1.0,
+) -> NDArrayFloatType:
+    """The incidence cosine of the perspective limb at each pixel's azimuth.
+
+    Parameters:
+        v_rot: Each pixel's coordinate along the rotated first axis.
+        u_rot: Each pixel's coordinate along the rotated second axis.
+        e2: Each pixel's squared normalized outline distance.
+        geometry: The body's shape and orientation.
+        view: The pinhole camera that sees the body.
+        cos_rz: Cosine of the in-plane rotation.
+        sin_rz: Sine of the in-plane rotation.
+        illumination: The unit illumination direction, ``(v, u, z)``.
+        scale: The size of the layer relative to the body, one value or one per pixel.
+
+    Returns:
+        The incidence cosine per pixel.
+    """
+    semi = np.array([geometry.semi_a, geometry.semi_b, geometry.semi_c])
+    rim_v, rim_u, _rim_z = surface_normals(
+        v_rot, u_rot, np.maximum(e2, 1.0), geometry=geometry, cos_rz=cos_rz, sin_rz=sin_rz
+    )
+    first = rim_v * cos_rz - rim_u * sin_rz
+    second = rim_v * sin_rz + rim_u * cos_rz
+    body = np.stack(geometry.to_body(first, second, np.zeros_like(first)), axis=-1)
+    # The coordinates in which the ellipsoid is the unit sphere.
+    rim = body * semi
+    camera = np.array(geometry.to_body(0.0, 0.0, view.focal)) / semi
+    distance = float(np.linalg.norm(camera))
+    toward_camera = camera / distance
+    across = rim - np.sum(rim * toward_camera, axis=-1, keepdims=True) * toward_camera
+    across /= np.maximum(np.linalg.norm(across, axis=-1, keepdims=True), 1e-12)
+    cos_tilt = np.minimum(np.asarray(scale, dtype=np.float64) / distance, 1.0)[..., np.newaxis]
+    normal = cos_tilt * toward_camera + np.sqrt(1.0 - cos_tilt**2) * across
+    normal = normal / semi
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    first, second, toward = geometry.to_view(normal[..., 0], normal[..., 1], normal[..., 2])
+    normal_v = first * cos_rz + second * sin_rz
+    normal_u = -first * sin_rz + second * cos_rz
+    return cast(
+        NDArrayFloatType,
+        normal_v * illumination[0] + normal_u * illumination[1] + toward * illumination[2],
+    )
 
 
 def scaled_body_cosines(
@@ -218,6 +331,8 @@ def scaled_body_cosines(
     illum_v: float,
     illum_u: float,
     illum_z: float,
+    scaled_sight: tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType] | None = None,
+    focal: float | None = None,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """The emission and incidence cosines on the body scaled by ``scale``.
 
@@ -240,23 +355,33 @@ def scaled_body_cosines(
         illum_v: V component of the unit illumination direction.
         illum_u: U component of the unit illumination direction.
         illum_z: Z component of the unit illumination direction.
+        scaled_sight: The coordinates and squared outline distance of the line of sight
+            through each pixel on the scaled body, from
+            :func:`~spindoctor.sim.shared.body_view.view_sight_points`, or None in the
+            orthographic view, where they are the body's own divided by the scale.
+        focal: The camera's distance from the body center in a perspective view, or
+            None for the orthographic view.
 
     Returns:
         ``(cos(emission), cos(incidence))`` per pixel, as new arrays.
     """
     scale_px = np.asarray(scale, dtype=np.float64)
-    e2_scaled = e2 / (scale_px * scale_px)
+    v_scaled: NDArrayFloatType
+    u_scaled: NDArrayFloatType
+    e2_scaled: NDArrayFloatType
+    if scaled_sight is None:
+        e2_scaled = e2 / (scale_px * scale_px)
+        v_scaled = v_rot / scale_px
+        u_scaled = u_rot / scale_px
+    else:
+        v_scaled, u_scaled, e2_scaled = scaled_sight
     on_disc = e2_scaled < 1.0
     if not on_disc.any():
         return np.zeros_like(e2_scaled), limb_incidence.copy()
     everywhere = bool(on_disc.all())
-    if scale_px.ndim and not everywhere:
-        scale_on = scale_px[on_disc]
-    else:
-        scale_on = scale_px
     disc_mu, disc_mu0 = disc_cosines(
-        (v_rot if everywhere else v_rot[on_disc]) / scale_on,
-        (u_rot if everywhere else u_rot[on_disc]) / scale_on,
+        v_scaled if everywhere else v_scaled[on_disc],
+        u_scaled if everywhere else u_scaled[on_disc],
         e2_scaled if everywhere else e2_scaled[on_disc],
         geometry=geometry,
         cos_rz=cos_rz,
@@ -264,6 +389,8 @@ def scaled_body_cosines(
         illum_v=illum_v,
         illum_u=illum_u,
         illum_z=illum_z,
+        focal=focal,
+        scale=scale_px if everywhere or scale_px.ndim == 0 else scale_px[on_disc],
     )
     if everywhere:
         return disc_mu, disc_mu0
@@ -298,6 +425,12 @@ class HazeBox:
         e_outer: The normalized ellipse radius of the halo's outer edge (1 on the
             limb).
         illumination: The unit vector toward the light, ``(v, u, z)``.
+        view: The pinhole camera that sees the body, or None for the orthographic view.
+            With a view, ``v_rot``, ``u_rot``, and ``e2`` are the coordinates of
+            :func:`~spindoctor.sim.shared.body_view.view_sight`.  The squared radius of a
+            pixel is then the squared closest approach of its line of sight to the body
+            center in the ellipsoid's normalized coordinates.  It is 1 on the limb and
+            ``e_outer**2`` on the halo's outer edge.
     """
 
     def __init__(
@@ -312,6 +445,7 @@ class HazeBox:
         semi_a_outline: float,
         e_outer: float,
         illumination: tuple[float, float, float],
+        view: BodyView | None = None,
     ) -> None:
         """Turn the box's coordinates into the body's frame."""
         self.rows = rows
@@ -332,9 +466,23 @@ class HazeBox:
         self.sin_rz = math.sin(rotation_z)
         self.e_outer = e_outer
         self.illumination = illumination
-        self.v_rot = self.v_ctr * self.cos_rz - self.u_ctr * self.sin_rz
-        self.u_rot = self.v_ctr * self.sin_rz + self.u_ctr * self.cos_rz
-        self.e2 = (self.v_rot / semi_a_outline) ** 2 + (self.u_rot / geometry.semi_b) ** 2
+        self.view = view
+        self.v_rot: NDArrayFloatType
+        self.u_rot: NDArrayFloatType
+        self.e2: NDArrayFloatType
+        if view is None:
+            self.v_rot = self.v_ctr * self.cos_rz - self.u_ctr * self.sin_rz
+            self.u_rot = self.v_ctr * self.sin_rz + self.u_ctr * self.cos_rz
+            self.e2 = (self.v_rot / semi_a_outline) ** 2 + (self.u_rot / geometry.semi_b) ** 2
+        else:
+            self.v_rot, self.u_rot, self.e2, _limb = view_sight(
+                self.v_ctr[:, 0],
+                self.u_ctr[0, :],
+                view=view,
+                geometry=geometry,
+                cos_rz=self.cos_rz,
+                sin_rz=self.sin_rz,
+            )
         self._gathered: dict[tuple[tuple[int, ...], bytes], tuple[NDArrayFloatType, ...]] = {}
 
     @classmethod
@@ -349,6 +497,7 @@ class HazeBox:
         semi_a_outline: float,
         e_outer: float,
         illumination: tuple[float, float, float],
+        view: BodyView | None = None,
     ) -> 'HazeBox | None':
         """The haze box of a body on a grid, from the bounding box of its outer band.
 
@@ -361,18 +510,31 @@ class HazeBox:
             semi_a_outline: The outline's semi-axis along the pole, in grid pixels.
             e_outer: The normalized ellipse radius of the halo's outer edge.
             illumination: The unit vector toward the light, ``(v, u, z)``.
+            view: The pinhole camera that sees the body, or None.  The box then grows by
+                the radial stretch of the view and by the gap bound.  It holds every
+                pixel whose ``e2`` is at most ``e_outer**2``.
 
         Returns:
             The box, or None when the outer band misses the grid.
         """
+        reach_a = e_outer * semi_a_outline
+        reach_b = e_outer * geometry.semi_b
+        cos_rz = math.cos(rotation_z)
+        sin_rz = math.sin(rotation_z)
+        if view is not None:
+            # The camera sees the whole outer ellipsoid, its depth included.  The box is the
+            # circle that holds it, whatever the body's rotation.
+            outer = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
+            reach_a = reach_b = perspective_reach_px(e_outer * max(outer), view)
+            cos_rz, sin_rz = 1.0, 0.0
         box = band_bbox(
             shape,
             center_v=center_v,
             center_u=center_u,
-            reach_a=e_outer * semi_a_outline,
-            reach_b=e_outer * geometry.semi_b,
-            cos_rz=math.cos(rotation_z),
-            sin_rz=math.sin(rotation_z),
+            reach_a=reach_a,
+            reach_b=reach_b,
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
         )
         if box is None:
             return None
@@ -385,7 +547,30 @@ class HazeBox:
             semi_a_outline=semi_a_outline,
             e_outer=e_outer,
             illumination=illumination,
+            view=view,
         )
+
+    def column_latitude_sine(self) -> NDArrayFloatType:
+        """The sine of the latitude of the haze column each box pixel sees.
+
+        A pixel off the disc takes the latitude of the limb point its line of sight touches
+        in the perspective view.  The latitude is continuous across the limb.
+
+        Returns:
+            The sine of latitude over the box, in [-1, 1].
+        """
+        sine = column_latitude_sine(self.v_rot, self.u_rot, self.e2, geometry=self.geometry)
+        if self.view is None:
+            return sine
+        limb = view_limb_latitude_sine(
+            self.v_ctr[:, 0],
+            self.u_ctr[0, :],
+            view=self.view,
+            geometry=self.geometry,
+            cos_rz=self.cos_rz,
+            sin_rz=self.sin_rz,
+        )
+        return cast(NDArrayFloatType, np.where(self.e2 >= 1.0, limb, sine))
 
     def centered(self, pixels: NDArrayBoolType) -> tuple[NDArrayFloatType, NDArrayFloatType]:
         """The v and u from the body center of some box pixels.
@@ -428,6 +613,8 @@ class HazeBox:
                 sin_rz=self.sin_rz,
                 illum_v=self.illumination[0],
                 illum_u=self.illumination[1],
+                illum_z=self.illumination[2],
+                view=self.view,
             )
             self._gathered[key] = (v_rot_px, u_rot_px, e2_px, limb_mu0)
         return self._gathered[key]
@@ -445,6 +632,36 @@ class HazeBox:
             The emission and incidence cosines, in the pixels' array order.
         """
         v_rot_px, u_rot_px, e2_px, limb_mu0 = self.gather(pixels)
+        scaled_sight = None
+        if self.view is not None and not (np.ndim(scale) == 0 and scale == 1.0):
+            # In perspective the scaled body's point under a pixel is not the body's point
+            # divided by the scale.  The line of sight meets the scaled body itself.  The
+            # limb normal of the scaled body tilts toward the camera by its own angle.
+            v_px, u_px = self.centered(pixels)
+            limb_mu0 = limb_incidence(
+                v_px,
+                u_px,
+                v_rot_px,
+                u_rot_px,
+                e2_px,
+                geometry=self.geometry,
+                cos_rz=self.cos_rz,
+                sin_rz=self.sin_rz,
+                illum_v=self.illumination[0],
+                illum_u=self.illumination[1],
+                illum_z=self.illumination[2],
+                view=self.view,
+                scale=scale,
+            )
+            scaled_sight = view_sight_points(
+                v_px,
+                u_px,
+                view=self.view,
+                geometry=self.geometry,
+                cos_rz=self.cos_rz,
+                sin_rz=self.sin_rz,
+                scale=scale,
+            )
         return scaled_body_cosines(
             v_rot_px,
             u_rot_px,
@@ -457,4 +674,6 @@ class HazeBox:
             illum_v=self.illumination[0],
             illum_u=self.illumination[1],
             illum_z=self.illumination[2],
+            scaled_sight=scaled_sight,
+            focal=None if self.view is None else self.view.focal,
         )

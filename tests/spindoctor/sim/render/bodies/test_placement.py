@@ -8,6 +8,7 @@ inside and outside a 64-pixel frame and compare the light, its center, and the
 halo with that unclipped reference.
 """
 
+import math
 from typing import Any
 
 import numpy as np
@@ -29,6 +30,7 @@ from spindoctor.sim.render.bodies.placement import (
 )
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid
 from spindoctor.support.types import NDArrayFloatType
 
@@ -350,6 +352,93 @@ def test_crater_plane_counts_a_pixel_on_the_limb_of_a_long_thin_outline() -> Non
     )
     _, count = crater_plane_site(CraterPlane(shape=shape, origin=(0, 0)), grid)
     assert count == 1
+
+
+@pytest.mark.parametrize(
+    ('semi', 'focal', 'axis', 'rotation_z', 'sub_observer_lat'),
+    [
+        pytest.param((30.0, 24.0, 18.0), 120.0, (0.0, 0.0), 0.0, 0.0, id='on_axis'),
+        pytest.param((30.0, 24.0, 18.0), 90.0, (40.0, -25.0), 1.1, 0.5, id='off_axis'),
+        pytest.param((40.0, 38.0, 0.8), 150.0, (60.0, 30.0), 2.3, -0.9, id='flat'),
+        pytest.param((60.0, 5.0, 3.0), 300.0, (-80.0, 10.0), 0.4, 0.2, id='elongated'),
+        pytest.param((7.0, 7.0, 7.0), 10.0, (20.0, 0.0), 0.0, 0.0, id='cone_crosses_horizon'),
+    ],
+)
+def test_crater_plane_counts_a_perspective_outline_as_testing_every_pixel_does(
+    semi: tuple[float, float, float],
+    focal: float,
+    axis: tuple[float, float],
+    rotation_z: float,
+    sub_observer_lat: float,
+) -> None:
+    """The count of a plane's pixels inside a perspective outline equals the full test.
+
+    Parameters:
+        semi: The body's semi-axes in pixels.
+        focal: The camera's focal length in pixels.
+        axis: The body center's v and u offsets from the optical axis.
+        rotation_z: The in-plane rotation in radians.
+        sub_observer_lat: The sub-observer latitude in radians.
+    """
+    shape = (151, 163)
+    grid = project_ellipsoid(
+        shape,
+        (71.3, 80.6),
+        semi[0],
+        semi_b_px=semi[1],
+        semi_c_px=semi[2],
+        rotation_z=rotation_z,
+        sub_observer_lat=sub_observer_lat,
+        view=BodyView(focal, axis[0], axis[1]),
+    )
+    _, count = crater_plane_site(CraterPlane(shape=shape, origin=(0, 0)), grid)
+    assert count == int(np.count_nonzero(grid.ellipse_dist_sq < 1.0))
+
+
+def test_crater_plane_counts_a_far_thin_perspective_body_as_testing_every_pixel_does() -> None:
+    """A body 1e9 semi-axes from the camera is counted by testing pixels, not by roots.
+
+    The semi-axes (0.1, 15, 0.0001) at a focal length of 1e5 put the camera so far from
+    the body, in semi-axes, that the conic's coefficients cancel to rounding.  The roots
+    then count pixels that the exact test rejects.  A crater center drawn among them
+    would never be found.
+    """
+    shape = (64, 64)
+    grid = project_ellipsoid(
+        shape,
+        (31.7, 32.3),
+        0.1,
+        semi_b_px=15.0,
+        semi_c_px=0.0001,
+        rotation_z=math.pi / 4,
+        sub_observer_lat=math.pi / 4,
+        view=BodyView(100000.0),
+    )
+    _, count = crater_plane_site(CraterPlane(shape=shape, origin=(0, 0)), grid)
+    assert count == int(np.count_nonzero(grid.ellipse_dist_sq < 1.0))
+
+
+def test_crater_plane_counts_a_huge_perspective_plane_without_testing_its_pixels() -> None:
+    """A sphere 1e6 px in radius, seen from 1.5e7 px, covers a disc a plane of 4e12 pixels holds.
+
+    The outline's radius is ``focal * R / sqrt(focal**2 - R**2)``.  Testing every pixel of
+    the plane would take hours and gigabytes.  A count that returns is a bounded one.
+    """
+    side = 2_100_000
+    radius, focal = 1.0e6, 1.5e7
+    grid = project_ellipsoid(
+        (64, 64),
+        (32.0, 32.0),
+        radius,
+        semi_b_px=radius,
+        semi_c_px=radius,
+        view=BodyView(focal),
+    )
+    _, count = crater_plane_site(
+        CraterPlane(shape=(side, side), origin=(side // 2 - 32, side // 2 - 32)), grid
+    )
+    outline = focal * radius / math.sqrt(focal**2 - radius**2)
+    assert count == pytest.approx(math.pi * outline**2, rel=1e-4)
 
 
 @pytest.mark.parametrize(

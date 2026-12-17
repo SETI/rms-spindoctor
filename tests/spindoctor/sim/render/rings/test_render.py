@@ -40,7 +40,12 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
-from spindoctor.sim.shared.ring import RingInclinationMode, RingOrbit, compute_orbit_radii
+from spindoctor.sim.shared.ring import (
+    RingInclinationMode,
+    RingOrbit,
+    compute_orbit_radii,
+    orbit_radial_bounds,
+)
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_plane_from_sky,
@@ -238,7 +243,7 @@ def test_radial_bounds_take_in_a_perspective_height_shift() -> None:
         height_per_radius=q,
     )
     radii = compute_orbit_radii(np.linspace(0.0, 2.0 * math.pi, 3601), orbit, epoch=0.0, time=0.0)
-    lo, hi = placement_module.orbit_radial_bounds(orbit)
+    lo, hi = orbit_radial_bounds(orbit)
     assert float(np.max(radii)) <= hi
     assert lo <= float(np.min(radii))
 
@@ -702,7 +707,8 @@ def test_the_planet_shadow_darkens_a_moonlet_in_it() -> None:
 
 def _scene(**extra: Any) -> dict[str, Any]:
     """A minimal noiseless 96x96 scene."""
-    return validate_sim_params(frame_scene(size=96, seed=3, exposure_sec=1.0, **extra))
+    keys: dict[str, Any] = {'camera_projection': 'perspective', **extra}
+    return validate_sim_params(frame_scene(size=96, seed=3, exposure_sec=1.0, **keys))
 
 
 def _body_at_center(range_km: float) -> dict[str, Any]:
@@ -830,6 +836,72 @@ def test_planted_offset_translates_the_ring_system() -> None:
     base, _m0 = render_scene(_scene(ring_system=ring_system))
     shifted, _m1 = render_scene(_scene(ring_system=ring_system, offset_v=5.0, offset_u=-3.0))
     np.testing.assert_allclose(shifted[5:, :-3], base[: 96 - 5, 3:], atol=1e-12)
+
+
+def test_a_ranged_ring_system_forced_orthographic_is_drawn_as_one_without_a_range() -> None:
+    """An orthographic scene draws a ranged ring system as a system without a range is drawn.
+
+    A ranged system is drawn in perspective whenever the scene does not ask for the
+    orthographic view, so forcing that view moves it.  The camera is near enough that the
+    two views differ.
+    """
+    near = {'sky_pixel_scale_arcsec': 2000.0}
+    ranged = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=35.0, node=10.0, range_km=1.0e6)
+    plain = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=35.0, node=10.0)
+    orthographic, _ = render_scene(
+        _scene(ring_system=ranged, detector=near, camera_projection='orthographic')
+    )
+    perspective, _ = render_scene(_scene(ring_system=ranged, detector=near))
+    without_range, _ = render_scene(_scene(ring_system=plain, detector=near))
+    np.testing.assert_array_equal(orthographic, without_range)
+    assert not np.array_equal(orthographic, perspective)
+
+
+def test_a_moonlet_and_an_unnavigable_feature_do_not_move_the_auto_projection() -> None:
+    """The automatic choice reads the navigable features alone, as the navigator's view does.
+
+    A small navigable ringlet leaves the system orthographic.  A moonlet at radius 40 and
+    an unnavigable ringlet at radius 36 would each reach far enough to be drawn in
+    perspective, which the navigator could not see, so they leave the choice alone.
+    """
+    near = {'sky_pixel_scale_arcsec': 2000.0}
+    moonlet = {'a_px': 40.0, 'lam_deg': 90.0, 'amplitude': 1.0}
+    system = _system(
+        [_ringlet(1.0, 1.0, 1.0, navigable=True), _ringlet(36.0, 2.0, 1.0)],
+        b_obs=30.0,
+        moonlets=[moonlet],
+        range_km=1.0e6,
+    )
+
+    def drawn(mode: str) -> NDArrayFloatType:
+        return render_scene(_scene(ring_system=system, detector=near, camera_projection=mode))[0]
+
+    np.testing.assert_array_equal(drawn('auto'), drawn('orthographic'))
+    assert not np.array_equal(drawn('auto'), drawn('perspective'))
+
+
+def test_the_auto_projection_of_a_navigable_ring_follows_the_navigator_not_the_render_grid() -> (
+    None
+):
+    """The automatic choice uses the navigator's fixed supersampling at any render grid.
+
+    The navigable ringlet's edge lies about 32 px out and the camera stands 10000 px away.
+    The gap between the two views is under the cutoff at the navigator's supersampling of 4,
+    so the system is orthographic at oversample 4 and at oversample 8.
+    """
+    near = {'sky_pixel_scale_arcsec': 20.6265}
+    system = _system(
+        [_ringlet(30.0, 4.0, 1.0, navigable=True)], b_obs=35.0, node=10.0, range_km=1.0e6
+    )
+
+    def drawn(mode: str, oversample: int) -> NDArrayFloatType:
+        scene = _scene(
+            ring_system=system, detector=near, camera_projection=mode, oversample=oversample
+        )
+        return render_scene(scene)[0]
+
+    np.testing.assert_array_equal(drawn('auto', 4), drawn('orthographic', 4))
+    np.testing.assert_array_equal(drawn('auto', 8), drawn('orthographic', 8))
 
 
 def test_oversampled_interior_matches_detector_grid_render() -> None:

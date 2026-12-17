@@ -23,6 +23,12 @@ from typing import TypeVar, cast
 
 import numpy as np
 
+from spindoctor.sim.shared.body_view import (
+    BodyView,
+    camera_inside_ellipsoid,
+    sight_turn,
+    view_sight,
+)
 from spindoctor.sim.shared.inplace import result_array
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -33,6 +39,7 @@ __all__ = [
     'EllipsoidGeometry',
     'EllipsoidProjection',
     'ellipsoid_coverage',
+    'ellipsoid_emission_cosines',
     'ellipsoid_image_normals',
     'lambert_from_normals',
     'outline_half_extents',
@@ -90,6 +97,12 @@ class EllipsoidProjection:
         ellipse_dist_sq: The squared normalized ellipse distance of each pixel,
             ``(v_rot / semi_a_outline)**2 + (u_rot / semi_b)**2``, which is 1 on the
             limb.
+        limb_dist_sq: The squared normalized distance that places the limb, or None for
+            the orthographic view, where it is ``ellipse_dist_sq``.  In perspective it is
+            the squared distance of each line of sight's closest approach to the center,
+            which is 1 on the limb and varies without a jump across it.
+        view: The pinhole camera that sees the body, in this grid's pixels, or None for
+            the orthographic view.
     """
 
     aa_scale: int
@@ -107,6 +120,13 @@ class EllipsoidProjection:
     v_rot: NDArrayFloatType
     u_rot: NDArrayFloatType
     ellipse_dist_sq: NDArrayFloatType
+    limb_dist_sq: NDArrayFloatType | None = None
+    view: BodyView | None = None
+
+    @property
+    def limb_distance_sq(self) -> NDArrayFloatType:
+        """The squared normalized distance that places the limb and its relief band."""
+        return self.ellipse_dist_sq if self.limb_dist_sq is None else self.limb_dist_sq
 
     def crop(self, rows: slice, cols: slice) -> 'EllipsoidProjection':
         """The part of the projection inside a box on its grid.
@@ -131,6 +151,7 @@ class EllipsoidProjection:
             v_rot=self.v_rot[rows, cols],
             u_rot=self.u_rot[rows, cols],
             ellipse_dist_sq=self.ellipse_dist_sq[rows, cols],
+            limb_dist_sq=None if self.limb_dist_sq is None else self.limb_dist_sq[rows, cols],
         )
 
     def surface_unit_coords(
@@ -507,6 +528,34 @@ def _arrays_of_one_kind(components: tuple[NDArrayFloatType, ...]) -> bool:
     )
 
 
+def _outline_distance_sq(
+    v_rot: NDArrayFloatType, u_rot: NDArrayFloatType, semi_a_outline: float, semi_b: float
+) -> NDArrayFloatType:
+    """The squared normalized distance of each pixel from the outline's center.
+
+    The projected outline is the ellipse ``(v_rot/a_outline)^2 + (u_rot/b)^2 = 1``.  The
+    second term is built in place a strip of rows at a time.  That gives the same bits as
+    the plain expression without a grid-sized temporary.
+
+    Parameters:
+        v_rot: Each pixel's coordinate along the rotated first axis, in pixels.
+        u_rot: Each pixel's coordinate along the rotated second axis, in pixels.
+        semi_a_outline: The outline's semi-axis along the first axis.
+        semi_b: The outline's semi-axis along the second axis.
+
+    Returns:
+        The squared distance, 1 on the outline.
+    """
+    ellipse_dist_sq = v_rot / semi_a_outline
+    np.square(ellipse_dist_sq, out=ellipse_dist_sq)
+    for start in range(0, v_rot.shape[0], _STRIP_ROWS):
+        rows = slice(start, start + _STRIP_ROWS)
+        across = u_rot[rows] / semi_b
+        np.square(across, out=across)
+        ellipse_dist_sq[rows] += across
+    return ellipse_dist_sq
+
+
 def project_ellipsoid(
     size: tuple[int, int],
     center: tuple[float, float],
@@ -517,6 +566,7 @@ def project_ellipsoid(
     rotation_z: float = 0.0,
     sub_observer_lat: float = 0.0,
     anti_aliasing: float = 0.0,
+    view: BodyView | None = None,
 ) -> EllipsoidProjection:
     """Project an ellipsoid onto a pixel grid.
 
@@ -545,9 +595,18 @@ def project_ellipsoid(
         anti_aliasing: Anti-aliasing amount in [0, 1].  Above 0 the grid is
             supersampled by ``int(1 + 3 * anti_aliasing)`` along each axis, up to 4;
             at 0 it is the ``size`` grid itself.
+        view: The pinhole camera that sees the body, in the ``size`` grid's pixels, or
+            None for the orthographic view, the camera at an infinite
+            distance.  A view replaces ``v_rot``, ``u_rot``, and ``ellipse_dist_sq``
+            with the coordinates that :func:`view_sight` gives.  Every reader of the
+            projection then sees the surface that the camera sees.  A camera inside
+            the body is refused.
 
     Returns:
         The :class:`EllipsoidProjection` on the supersampled grid.
+
+    Raises:
+        ValueError: The camera stands inside the ellipsoid.
     """
     size_v, size_u = size
     aa_scale = supersampling_scale(anti_aliasing)
@@ -572,19 +631,29 @@ def project_ellipsoid(
     # Apply rotation_z (in-plane rotation around z-axis, clockwise)
     cos_rz = float(np.cos(rotation_z))
     sin_rz = float(np.sin(rotation_z))
-    v_rot = (v_axis * cos_rz)[:, np.newaxis] - (u_axis * sin_rz)[np.newaxis, :]
-    u_rot = (v_axis * sin_rz)[:, np.newaxis] + (u_axis * cos_rz)[np.newaxis, :]
-
-    # The projected outline is the ellipse (v_rot/a_outline)^2 + (u_rot/b)^2 = 1.
-    # Built in place, the second term a strip of rows at a time, which gives the same
-    # bits as the plain expression with no grid-sized temporary.
-    ellipse_dist_sq = v_rot / semi_a_outline
-    np.square(ellipse_dist_sq, out=ellipse_dist_sq)
-    for start in range(0, shape[0], _STRIP_ROWS):
-        rows = slice(start, start + _STRIP_ROWS)
-        across = u_rot[rows] / semi_b
-        np.square(across, out=across)
-        ellipse_dist_sq[rows] += across
+    cos_lat = float(np.cos(sub_observer_lat))
+    sin_lat = float(np.sin(sub_observer_lat))
+    if view is not None:
+        geometry = EllipsoidGeometry(semi_a, semi_b, semi_c, cos_lat, sin_lat)
+        if camera_inside_ellipsoid(view.scaled(aa_scale), geometry):
+            raise ValueError(
+                f'the camera stands inside the ellipsoid: a focal length of {view.focal:g} px '
+                f'does not exceed the radius toward the camera of semi-axes '
+                f'({semi_a_px:g}, {semi_b_px:g}, {semi_c_px:g}) px'
+            )
+        v_rot, u_rot, ellipse_dist_sq, limb_dist_sq = view_sight(
+            v_axis,
+            u_axis,
+            view=view.scaled(aa_scale),
+            geometry=geometry,
+            cos_rz=cos_rz,
+            sin_rz=sin_rz,
+        )
+    else:
+        limb_dist_sq = None
+        v_rot = (v_axis * cos_rz)[:, np.newaxis] - (u_axis * sin_rz)[np.newaxis, :]
+        u_rot = (v_axis * sin_rz)[:, np.newaxis] + (u_axis * cos_rz)[np.newaxis, :]
+        ellipse_dist_sq = _outline_distance_sq(v_rot, u_rot, semi_a_outline, semi_b)
 
     return EllipsoidProjection(
         aa_scale=aa_scale,
@@ -595,14 +664,59 @@ def project_ellipsoid(
         semi_a_outline=semi_a_outline,
         cos_rz=cos_rz,
         sin_rz=sin_rz,
-        cos_lat=float(np.cos(sub_observer_lat)),
-        sin_lat=float(np.sin(sub_observer_lat)),
+        cos_lat=cos_lat,
+        sin_lat=sin_lat,
         v_coords=np.broadcast_to(v_axis[:, np.newaxis], shape),
         u_coords=np.broadcast_to(u_axis[np.newaxis, :], shape),
         v_rot=v_rot,
         u_rot=u_rot,
         ellipse_dist_sq=ellipse_dist_sq,
+        limb_dist_sq=limb_dist_sq,
+        view=None if view is None else view.scaled(aa_scale),
     )
+
+
+def ellipsoid_emission_cosines(
+    projection: EllipsoidProjection,
+    normals: tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+) -> NDArrayFloatType | None:
+    """The emission cosine of each pixel's surface point, seen by a pinhole camera.
+
+    A pinhole camera sees each surface point along its own line.  The emission cosine of a
+    point is its normal's dot product with the unit direction from the point toward the
+    camera, the reverse of the pixel's line of sight.  That holds whatever surface the
+    line meets.  Raised terrain beyond the smooth limb is seen along it too.  The
+    orthographic view has the one direction ``(0, 0, 1)``.  Its emission cosine is the
+    normal's ``z`` itself.  The directions are built a strip of rows at a time.  Only
+    the result is grid-sized.
+
+    Parameters:
+        projection: The ellipsoid's projection onto the grid.
+        normals: The unit normals ``(v, u, z)`` per pixel, in image coordinates.
+
+    Returns:
+        The emission cosines on the projection's grid, or None for the orthographic view.
+    """
+    view = projection.view
+    if view is None:
+        return None
+    turn = sight_turn(view.axis_du, view.axis_dv, view.focal)
+    normal_v, normal_u, normal_z = normals
+    cosines: NDArrayFloatType = np.empty(normal_z.shape, dtype=np.float64)
+    for start in range(0, cosines.shape[0], _STRIP_ROWS):
+        rows = slice(start, start + _STRIP_ROWS)
+        du_f = (projection.u_coords[rows] + view.axis_du) / view.focal
+        dv_f = (projection.v_coords[rows] + view.axis_dv) / view.focal
+        along_v = turn[0, 1] * du_f + turn[1, 1] * dv_f + turn[2, 1]
+        along_u = turn[0, 0] * du_f + turn[1, 0] * dv_f + turn[2, 0]
+        toward = turn[0, 2] * du_f + turn[1, 2] * dv_f + turn[2, 2]
+        length = np.sqrt(along_v**2 + along_u**2 + toward**2)
+        cosines[rows] = (
+            normal_v[rows] * (-along_v / length)
+            + normal_u[rows] * (-along_u / length)
+            + normal_z[rows] * (toward / length)
+        )
+    return cosines
 
 
 def ellipsoid_image_normals(

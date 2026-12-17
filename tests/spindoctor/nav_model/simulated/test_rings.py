@@ -15,12 +15,14 @@ import pytest
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.composition import compose_template_features
 from spindoctor.feature.geometry import RingEdgePolyline
+from spindoctor.nav_model.simulated import rings as rings_module
 from spindoctor.nav_model.simulated.predicted_ring import create_predicted_ring_feature
 from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.schema import parse
 from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
+from spindoctor.sim.shared import ring_layout
 from spindoctor.sim.shared.ring_projection import RingProjection
 
 _SIZE = 220
@@ -541,3 +543,182 @@ def test_an_outer_edge_takes_its_own_declared_uncertainty(
     assert [float(g.sigma_orbit_radial_px) for g in edges if isinstance(g, RingEdgePolyline)] == (
         pytest.approx([envelope] * len(edges), rel=1e-3)
     )
+
+
+@pytest.mark.parametrize(
+    ('projection', 'expected'),
+    [('auto', False), ('perspective', True), ('orthographic', False)],
+)
+def test_a_ranged_ring_system_follows_the_scenes_projection(
+    projection: str, expected: bool
+) -> None:
+    """The navigator predicts a ranged system as the renderer draws it, by the scene's rule.
+
+    A face-on ringlet 85 px out, seen by a narrow-angle camera, differs by far less than a
+    subpixel between the two views.  The ``auto`` rule predicts it orthographically.
+    """
+    system = {**_ring_system(), 'range_km': 1.0e6}
+    obs = ObsSim.from_file(
+        '/tmp/ring_sim.json',
+        sim_params={
+            'size_v': _SIZE,
+            'size_u': _SIZE,
+            'instrument': 'coiss_nac',
+            'random_seed': 1,
+            'ring_system': system,
+            'camera_projection': projection,
+        },
+    )
+    model = NavModelRingsSimulated(
+        'rings', obs, 'SATURN', _typed_feature(_feature_params()), _typed_system(system)
+    )
+    assert model._in_perspective(0.0, 0.0) is expected
+
+
+def _off_axis_ring_model(projection: str) -> NavModelRingsSimulated:
+    """The simulated model of a ringlet seen by a wide-angle camera far off the optical axis.
+
+    The ring system's center is 60 px below and 50 px right of the frame center.  The
+    ring opens 35 degrees.  The two views draw it over visibly different pixels.
+    """
+    feature = _feature_params()
+    feature['orbit']['a_px'] = 80.0
+    system = {
+        **_ring_system(),
+        'range_km': 1.0e6,
+        'geometry': {
+            'center_v': _SIZE / 2.0 + 60.0,
+            'center_u': _SIZE / 2.0 + 50.0,
+            'opening_deg_obs': 35.0,
+            'node_deg': 20.0,
+        },
+        'features': [feature],
+    }
+    obs = ObsSim.from_file(
+        '/tmp/ring_sim.json',
+        sim_params={
+            'size_v': _SIZE,
+            'size_u': _SIZE,
+            'instrument': 'coiss_wac',
+            'random_seed': 1,
+            'ring_system': system,
+            'camera_projection': projection,
+        },
+    )
+    model = NavModelRingsSimulated(
+        'rings', obs, 'SATURN', _typed_feature(feature), _typed_system(system)
+    )
+    model.create_model()
+    return model
+
+
+def _predicted_mask(model: NavModelRingsSimulated) -> np.ndarray:
+    """The mask a model predicted, on the extended field of view."""
+    assert model._prediction is not None
+    return np.asarray(model._prediction.mask)
+
+
+def _reference_mask(model: NavModelRingsSimulated, *, perspective: bool) -> np.ndarray:
+    """The mask of the model's ringlet drawn straight through one view."""
+    margin = int(model.obs.extfov_margin_v)
+    center_v = _SIZE / 2.0 + 60.0
+    center_u = _SIZE / 2.0 + 50.0
+    projection = RingProjection(
+        35.0,
+        20.0,
+        distance=(model._subject_range_km / model._km_per_pixel) if perspective else None,
+        axis_dv=60.0,
+        axis_du=50.0,
+    )
+    prediction = create_predicted_ring_feature(
+        (_SIZE + 2 * margin, _SIZE + 2 * margin),
+        model._feature_params,
+        center_v=center_v + margin,
+        center_u=center_u + margin,
+        projection=projection,
+        km_per_pixel=model._km_per_pixel,
+        time=model._time,
+        epoch=model._epoch,
+    )
+    return np.asarray(prediction.mask)
+
+
+def test_the_two_views_predict_a_wide_angle_off_axis_ring_over_different_pixels() -> None:
+    """The perspective and orthographic drawings of this ringlet differ by over 100 pixels."""
+    model = _off_axis_ring_model('auto')
+    differing = _reference_mask(model, perspective=True) != _reference_mask(
+        model, perspective=False
+    )
+    assert int(np.count_nonzero(differing)) > 100
+
+
+@pytest.mark.parametrize(
+    ('projection', 'perspective'),
+    [('auto', True), ('perspective', True), ('orthographic', False)],
+)
+def test_the_predicted_ring_covers_the_pixels_of_the_view_the_scene_asks_for(
+    projection: str, perspective: bool
+) -> None:
+    """The prediction equals the ringlet drawn through the view the scene's rule picks.
+
+    The ``auto`` rule picks perspective for this wide-angle camera and ring.
+    """
+    model = _off_axis_ring_model(projection)
+    np.testing.assert_array_equal(
+        _predicted_mask(model), _reference_mask(model, perspective=perspective)
+    )
+
+
+def test_the_system_reach_is_computed_once_for_every_feature_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Building the models of a two-feature system evaluates the system's reach once."""
+    calls: list[int] = []
+    real = ring_layout.ring_system_reach_px
+
+    def counting(*args: Any, **kwargs: Any) -> float:
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(rings_module, 'ring_system_reach_px', counting)
+    second = {**_feature_params(), 'name': 'OTHER'}
+    system = {**_ring_system(), 'range_km': 1.0e6, 'features': [_feature_params(), second]}
+    obs = ObsSim.from_file(
+        '/tmp/ring_sim.json',
+        sim_params={
+            'size_v': _SIZE,
+            'size_u': _SIZE,
+            'instrument': 'coiss_nac',
+            'random_seed': 1,
+            'ring_system': system,
+            'camera_projection': 'auto',
+        },
+    )
+    models = NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    assert len(models) == 2
+    assert len(calls) == 1
+
+
+def test_an_explicit_projection_never_evaluates_the_system_reach(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A scene that asks for perspective decides the projection without the reach."""
+
+    def refuse(*args: Any, **kwargs: Any) -> float:
+        raise AssertionError('the reach was evaluated')
+
+    monkeypatch.setattr(rings_module, 'ring_system_reach_px', refuse)
+    system = {**_ring_system(), 'range_km': 1.0e6}
+    obs = ObsSim.from_file(
+        '/tmp/ring_sim.json',
+        sim_params={
+            'size_v': _SIZE,
+            'size_u': _SIZE,
+            'instrument': 'coiss_nac',
+            'random_seed': 1,
+            'ring_system': system,
+            'camera_projection': 'perspective',
+        },
+    )
+    models = NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    assert cast(NavModelRingsSimulated, models[0])._in_perspective(0.0, 0.0) is True

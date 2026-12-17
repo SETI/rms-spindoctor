@@ -26,11 +26,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
-from spindoctor.sim.shared.ring import RingOrbit, ring_length_px, ring_orbit
+from spindoctor.sim.shared.ring import RingOrbit, orbit_radial_bounds, ring_length_px, ring_orbit
+from spindoctor.sim.shared.ring_projection import RingProjection
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.sim.scene.idealized_ring import (
@@ -58,6 +59,8 @@ __all__ = [
     'RingWave',
     'band_outer_orbit',
     'ring_feature_layout',
+    'ring_height_shift',
+    'ring_system_reach_px',
 ]
 
 WAVE_UNDERFLOW_DAMPINGS: float = 750.0
@@ -435,3 +438,69 @@ def band_outer_orbit(
     if layout.width is None:
         return None
     return orbit.widened(layout.width)
+
+
+def ring_height_shift(opening_deg_obs: float, focal_px: float) -> tuple[float, float]:
+    """How a height shows as a radial shift, for the reach that selects a projection.
+
+    The shift is that of the perspective view at the focal length, which holds the
+    orthographic view's shift.
+
+    Parameters:
+        opening_deg_obs: The observer's ring opening angle in degrees.
+        focal_px: The focal length in ring-plane pixels.
+
+    Returns:
+        ``(p, q)`` as in :meth:`RingProjection.height_shift`, or ``(0, 0)`` for an edge-on
+        view, where a height does not shift the radius.
+    """
+    if math.sin(math.radians(opening_deg_obs)) == 0.0:
+        return 0.0, 0.0
+    distance = focal_px if math.isfinite(focal_px) and focal_px > 0.0 else None
+    return RingProjection(opening_deg_obs, 0.0, distance=distance).height_shift()
+
+
+def ring_system_reach_px(
+    features: tuple[IdealizedRingFeatureEntry, ...],
+    *,
+    km_per_pixel: float,
+    height_shift: tuple[float, float] = (0.0, 0.0),
+) -> float:
+    """How far a ring system's farthest edge lies from its center, in ring-plane pixels.
+
+    The reach of a feature is the farthest radius that its catalog orbit, or its band's
+    outer edge, can take at any longitude and epoch.  It includes the eccentricity, the
+    radial modes, the edge wave, and the height of the edge as the view shifts it.  It
+    adds the outward reach of the feature's profile (an envelope's tail, a density
+    wave's train) to the orbit's largest radius.  The drawn feature's planted orbit error
+    and kinks are not part of the catalog orbit, so the reach leaves them out.  The
+    renderer and the navigator both read the catalog orbit and the layout.  Both pick the
+    same projection.
+
+    Parameters:
+        features: The ring system's features.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+        height_shift: The view's ``(p, q)`` of :func:`ring_height_shift`, which turns the
+            inclination modes' heights into radial shifts.
+
+    Returns:
+        The largest radius, infinite when a feature's profile has no outer end, or 0 for a
+        system without a feature.
+    """
+    reach = 0.0
+    for feature in features:
+        orbit = ring_orbit(feature.orbit, km_per_pixel=km_per_pixel)
+        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+        outer = band_outer_orbit(
+            feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda edge: edge
+        )
+        # The profile drawn about the orbit reaches the layout's outward reach past the
+        # orbit's largest radius.  A sheet that fills outward has an infinite reach.
+        profile_reach = layout.outward_reach
+        for edge, extra in ((orbit, profile_reach), (outer, 0.0)):
+            if edge is not None:
+                shifted = replace(
+                    edge, height_to_radius=height_shift[0], height_per_radius=height_shift[1]
+                )
+                reach = max(reach, orbit_radial_bounds(shifted)[1] + extra)
+    return reach

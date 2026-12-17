@@ -5,8 +5,11 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, stage_frame
 
 from spindoctor.sim.instruments.passbands import Passband
+from spindoctor.sim.render.bodies import atmosphere
+from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.bodies.titan_haze import (
     TITAN_MEAN_RADIUS_KM,
     effective_titan_haze,
@@ -14,11 +17,15 @@ from spindoctor.sim.render.bodies.titan_haze import (
     tangent_depth_at_reference,
 )
 from spindoctor.sim.render.bodies.titan_haze_table import TITAN_HAZE_ROWS
+from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.radiance import compose
+from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.scene.declare import set_mapping
 from spindoctor.sim.scene.rules_body import TITAN_HAZE_SPAN_NM
 from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.validate import parse_body
+from spindoctor.sim.shared.body_view import BodyView
 
 
 def _passband(wavelengths: list[float], weights: list[float]) -> Passband:
@@ -167,3 +174,60 @@ def test_the_recorded_haze_has_the_column_keys_and_no_model_name() -> None:
     recorded = set_mapping(resolved)['atmosphere']
     assert 'haze_model' not in recorded
     assert set(recorded) == set(HAZE_MODEL_KEYS)
+
+
+def _haze_scene(*, titan: bool, **keys: Any) -> dict[str, Any]:
+    """A frame with a body of radius 85 px.  The body takes Titan's haze when ``titan`` is set."""
+    body = disc_body(200.0, 200.0, 85.0, range_km=1.0e6)
+    if titan:
+        body['atmosphere'] = {'haze_model': 'titan'}
+    return frame_scene(
+        instrument='coiss_wac',
+        size=400,
+        detector={'sky_pixel_scale_arcsec': 2.29},
+        bodies=[body],
+        **keys,
+    )
+
+
+def _placed_view(scene: dict[str, Any]) -> Any:
+    """The view that the renderer draws the scene's one body through."""
+    frame = stage_frame(scene)
+    return compose._place_bodies(frame, scene_pointing(frame.scene, frame.grid))[0].body.view
+
+
+def test_auto_counts_titans_haze_in_the_reach_of_the_body() -> None:
+    """The haze that Titan's model adds to a body takes the body past the auto cutoff."""
+    assert _placed_view(_haze_scene(titan=False)) is None
+    assert _placed_view(_haze_scene(titan=True)) is not None
+
+
+def test_titans_haze_is_drawn_through_the_bodys_view(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The haze of a body in perspective receives the body's own view.
+
+    The renderer's haze call is wrapped to record the view it is given.  A body that
+    the scene draws in perspective hands its pinhole view to the haze.  One drawn
+    orthographically hands it none.
+    """
+    seen: list[BodyView | None] = []
+    real = atmosphere.apply_atmosphere
+
+    def recording(*args: Any, **kwargs: Any) -> Any:
+        seen.append(kwargs['view'])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(body_render, 'apply_atmosphere', recording)
+    near = {'sky_pixel_scale_arcsec': 500.0}
+    for projection in ('perspective', 'orthographic'):
+        body = disc_body(120.0, 60.0, 30.0, range_km=1.0e6)
+        body['atmosphere'] = {'haze_model': 'titan'}
+        scene = frame_scene(
+            bodies=[body],
+            camera_projection=projection,
+            instrument='coiss_wac',
+            size=160,
+            detector=near,
+        )
+        render_scene(scene, source='test')
+    assert isinstance(seen[0], BodyView)
+    assert seen[-1] is None

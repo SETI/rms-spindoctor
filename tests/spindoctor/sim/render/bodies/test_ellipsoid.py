@@ -30,7 +30,8 @@ from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.shared.ellipsoid import project_ellipsoid
+from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.ellipsoid import ellipsoid_image_normals, project_ellipsoid
 from spindoctor.support.types import NDArrayFloatType
 
 
@@ -444,3 +445,100 @@ def test_cratered_body_renders_on_a_one_pixel_axis(
         phase_angle=0.3,
     )
     assert float(create_ellipsoid_body(size, center, spec, grid).sum()) > 0.0
+
+
+def test_the_emission_cosine_follows_each_pixels_ray_in_perspective() -> None:
+    """The emission cosine is the normal's component toward the camera along the pixel's ray.
+
+    A sphere of radius 30 seen from 90 px has the normal component ``z`` of 0.6 where the
+    line of sight 30.5 px from the axis meets it.  That line makes a shallower angle with
+    the normal.  The cosine is the dot product with the direction back to the camera.
+    """
+    radius, focal, size = 30.0, 90.0, 128
+    grid = project_ellipsoid(
+        (size, size),
+        (size / 2.0, size / 2.0),
+        radius,
+        semi_b_px=radius,
+        semi_c_px=radius,
+        view=BodyView(focal),
+    )
+    normals = ellipsoid_image_normals(grid)
+    emission = ellipsoid._emission_cosines(grid, normals)
+    row, col = size // 2, size // 2 + 30
+    offset_v, offset_u = 0.5, 30.5
+    camera = np.array([0.0, 0.0, focal])
+    ray = np.array([offset_v, offset_u, -focal])
+    ray /= np.linalg.norm(ray)
+    along = float(camera @ ray)
+    near = -along - math.sqrt(along**2 - (camera @ camera - radius**2))
+    point = camera + near * ray
+    expected = float((point / radius) @ -ray)
+    assert emission[row, col] == pytest.approx(expected, abs=1e-6)
+    assert emission[row, col] < normals[2][row, col]
+
+
+def _perspective_crater_count(turn: float, *, offset_vu: tuple[float, float]) -> int:
+    """The crater count of a sphere of radius 30 at focal length 90 turned by a roll.
+
+    The body sits ``offset_vu`` off the optical axis before the roll.  The roll turns that
+    offset about the boresight as it turns the body.
+
+    Parameters:
+        turn: The planted roll, in radians.
+        offset_vu: The unrolled body's offset from the optical axis, in pixels.
+
+    Returns:
+        The number of crater sites.
+    """
+    size, radius = 128, 30.0
+    cos_turn, sin_turn = math.cos(turn), math.sin(turn)
+    view = BodyView(
+        90.0,
+        cos_turn * offset_vu[0] - sin_turn * offset_vu[1],
+        sin_turn * offset_vu[0] + cos_turn * offset_vu[1],
+    )
+    spec = EllipsoidBodySpec(
+        semi_a_px=radius,
+        semi_b_px=radius,
+        semi_c_px=radius,
+        crater_fill=1.0,
+        crater_max_radius=0.25,
+        crater_seed=1,
+        view=view,
+        rotation_z=-turn,
+        crater_turn=turn,
+    )
+    grid = project_ellipsoid(
+        (size, size),
+        (size / 2.0, size / 2.0),
+        radius,
+        semi_b_px=radius,
+        semi_c_px=radius,
+        rotation_z=-turn,
+        view=view,
+    )
+    return ellipsoid._crater_layout(grid, spec, None).count
+
+
+def test_a_rolled_perspective_body_keeps_its_crater_count() -> None:
+    """A roll rotates the same crater realization.  The perspective outline sets the count.
+
+    The sphere of radius 30 at focal length 90 has 56 crater sites without a roll.  Only 50 sit
+    inside the orthographic outline.  The same sphere turned by a roll draws among the
+    sites of the unrolled body.
+    """
+    assert _perspective_crater_count(0.0, offset_vu=(0.0, 0.0)) == 56
+    assert _perspective_crater_count(math.radians(30.0), offset_vu=(0.0, 0.0)) == 56
+
+
+def test_an_off_axis_rolled_perspective_body_counts_in_the_unrolled_view() -> None:
+    """The roll turns the camera offset with the body, so the unrolled layout turns it back.
+
+    The sphere stands 40 px off the optical axis, where the perspective outline is not
+    circular.  The count of the rolled body is the count of the unrolled one.
+    """
+    offset = (40.0, 15.0)
+    unrolled = _perspective_crater_count(0.0, offset_vu=offset)
+    assert _perspective_crater_count(math.radians(30.0), offset_vu=offset) == unrolled
+    assert _perspective_crater_count(math.radians(-110.0), offset_vu=offset) == unrolled

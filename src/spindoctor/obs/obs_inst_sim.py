@@ -35,7 +35,6 @@ from spindoctor.obs.obs_snapshot_inst import (
 from spindoctor.obs.sim_oops_ring import (
     OopsRingNames,
     register_ring_system,
-    ring_frame_rotation,
     ring_system_of,
 )
 from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
@@ -58,6 +57,7 @@ from spindoctor.sim.scene.idealized import (
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
+from spindoctor.sim.shared.body_view import BodyView, sight_turn
 from spindoctor.sim.shared.lighting import camera_frame_light
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
@@ -199,8 +199,8 @@ def build_oops_geometry(
     :func:`~spindoctor.obs.sim_oops_ring.ring_system_of` returns registers its ring plane
     at the ring system's range, along the line of sight through the ring center.  The
     planet that carries the ring sits at its own range along the line of sight through its
-    pixel, as the ring center does, and has its pole turned with the ring pole; every
-    other body sits at its depth along the pixel's unnormalized ray.
+    pixel, as the ring center does.  Every body, that planet included, has its frame
+    carried onto its line of sight by the shortest turn.
 
     Parameters:
         nav_params: The navigator's view of the scene.
@@ -221,7 +221,7 @@ def build_oops_geometry(
     number = next(_OBSERVATION_COUNTER)
     bodies = list(nav_params.bodies or ())
     ellipsoids = [(i, b) for i, b in enumerate(bodies) if _is_ellipsoid(b)]
-    ring = ring_system_of(nav_params)
+    ring = ring_system_of(nav_params, size_v, size_u)
     scale = nav_params.rad_per_px()
     distances = {index: nav_params.body_range_km(index, config) for index, _ in ellipsoids}
     fov = oops.fov.FlatFOV((scale, scale), (size_u, size_v))
@@ -240,15 +240,11 @@ def build_oops_geometry(
         center_u = body.center_u if body.center_u is not None else size_u / 2.0
         offset_u = (center_u - size_u / 2.0) * scale
         offset_v = (center_v - size_v / 2.0) * scale
-        is_ring_planet = ring is not None and name.upper() == str(ring.planet).upper()
-        if is_ring_planet:
-            # The ring planet sits `distance` from the camera along the line of sight through
-            # its pixel, the placement the ring center takes, so the two coincide.
-            sight = np.array([offset_u, offset_v, 1.0])
-            position = distance * sight / np.linalg.norm(sight)
-        else:
-            # Every other body sits at its depth along the pixel's unnormalized ray.
-            position = np.array([offset_u * distance, offset_v * distance, distance])
+        # Every body sits `distance` from the camera along the line of sight through its
+        # pixel, as the renderer's perspective view puts it.  The ring center is placed
+        # the same way.
+        sight = np.array([offset_u, offset_v, 1.0])
+        position = distance * sight / np.linalg.norm(sight)
         body_id = f'SIM{number}_BODY{index}'
         light_id = f'SIM{number}_LIGHT{index}'
         LinearPath((tuple(position), velocity), 0.0, 'SSB', frame=camera_id, path_id=body_id)
@@ -269,11 +265,10 @@ def build_oops_geometry(
         LinearPath((tuple(light), velocity), 0.0, 'SSB', frame=camera_id, path_id=light_id)
         Body(light_id, light_id, camera_id)  # type: ignore[no-untyped-call]
         pole, axis_b, axis_c = _body_axes(body)
-        if ring is not None and is_ring_planet:
-            # The ring pole follows the line of sight to the ring center, so the planet
-            # that carries the ring turns with it.
-            turn = ring_frame_rotation(ring, scale, size_v, size_u)
-            pole, axis_b, axis_c = turn @ pole, turn @ axis_b, turn @ axis_c
+        # The body's frame, a ring planet's included, is carried onto its line of sight by
+        # the shortest turn, as the renderer's perspective view carries it.
+        turn = sight_turn(center_u - size_u / 2.0, center_v - size_v / 2.0, 1.0 / scale)
+        pole, axis_b, axis_c = turn @ pole, turn @ axis_b, turn @ axis_c
         # oops puts the pole on its frame's z axis and draws the radii as (x, y, z).  The
         # y axis is minus semi-axis b to keep the frame right handed.
         frame_id = f'SIM{number}_FRAME{index}'
@@ -700,6 +695,26 @@ class ObsSim(ObsSnapshotInst):
             for body in self.unregistered_bodies()
             if body.range_km is not None and body.range_km < subject_range_km
         ]
+
+    def body_view(self, body: IdealizedBody) -> BodyView | None:
+        """The pinhole camera that sees a body of the scene.
+
+        The view is the one that the renderer draws the body through.  The focal length is
+        the reciprocal of the frame's plate scale.  The scene's ``camera_projection``
+        applies the renderer's rule
+        (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.perspective_view`).
+
+        Parameters:
+            body: One body of the navigator's view.
+
+        Returns:
+            The view, or None for the orthographic view.
+        """
+        return body.perspective_view(
+            self.nav_params.camera_projection,
+            (int(self.data_shape_v), int(self.data_shape_u)),
+            self.nav_params.rad_per_px(),
+        )
 
     def body_range_km(self, body_name: str, oops_range_km: float) -> float:
         """The range of the body that oops holds, the unit a mesh body's range is in.

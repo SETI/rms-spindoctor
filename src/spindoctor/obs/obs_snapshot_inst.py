@@ -9,6 +9,7 @@ from starcat import StarCatalog
 
 from spindoctor.config import Config
 from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.support import star_catalogs
 from spindoctor.support.types import PathLike
 
@@ -320,6 +321,17 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
             An empty list, for a real frame, whose bodies are all in oops.
         """
         return []
+
+    def body_view(self, body: IdealizedBody) -> BodyView | None:
+        """The pinhole camera that sees a body that oops does not hold.
+
+        Parameters:
+            body: One of the bodies that :meth:`nearer_unregistered_bodies` returns.
+
+        Returns:
+            None.  A real frame holds every body in oops.
+        """
+        return None
 
     def oops_surface_key(self, body_name: str) -> str:
         """The key of a body's surface alone, without its light source.
