@@ -4,7 +4,15 @@ instrument: coiss_wac
 size_v: 512
 size_u: 512
 random_seed: 7
-exposure_sec: 0.3
+exposure_sec: 0.06
+# The scene is shot through CL1 + BL1 for 0.06 s, the filter and exposure of a typical WAC
+# frame, read out summed 2 by 2, of the lit face of the whole ring system, matched to the
+# scene's ring opening of 20 degrees, Sun elevation of 20.1724 degrees (the Sun and the
+# observer on the same side of the ring plane), and phase of 50 degrees. The windows are
+# plus or minus 90 degrees in phase, 12 degrees in each ring angle, and a factor of 4 in
+# pixel scale. The frames show the ring system from inside 92,000 km to beyond 137,000 km.
+# Among 42 real frames in those windows (Cassini ISS PDS3 index tables, gain state 2), CL1
+# + BL1 is the most common broadband combination and 0.06 s is its median exposure.
 # A whole-system frame on the Cassini WAC read out summed 2 by 2 (SUM2), with the
 # planet's shadow across the rings: the Saturn and the C, B, and A rings of
 # saturn_rings_wac, with the ring system's planet set to SATURN.  Saturn's pole is the
@@ -22,21 +30,22 @@ exposure_sec: 0.3
 # / 672 = 38.06.  The A ring is a_px 122,170 / 672 = 181.8 with width (136,775 -
 # 122,170) / 672 = 21.73.
 #
-# RingEdgeNav carries the fused answer and lands 0.08 to 0.26 px off over the 24 draws, 1.8 to
-# 7.5 of its reported sigmas, so the fused answer is held to a band on that measure. The
+# RingEdgeNav carries the fused answer and lands 0.08 to 0.18 px off over the 24 draws, 1.9 to
+# 5.5 of its reported sigmas, so the fused answer is held to a band on that measure. The
 # navigator's simulated ring model predicts the ring edges inside the shadow as well (#897).
-# BodyDiscCorrelateNav lands 0.20 px off, BodyLimbNav 0.31 to 0.33 px, and
-# RingAnnulusNav 0.01 to 0.03 px.  BodyBlobNav lands 7.66 to 7.68 px off at confidence 0 and
-# does not flag it (#975).  The frame is a success on every draw, high-tier on 23 of the 24
+# BodyDiscCorrelateNav lands 0.40 px off, BodyLimbNav 0.34 to 0.35 px, and
+# RingAnnulusNav 0.01 px.  BodyBlobNav lands 5.79 to 5.86 px off at confidence 0 and
+# does not flag it (#975).  The frame is a success on every draw, high-tier on 21 of the 24
 # draws (the committed seed, random_seed 101 to 1515, and noise_seed 2101 to 2808).  On
-# random_seed 808 the RingEdgeNav confidence takes the 0.84 cap and the fused frame is
-# medium tier at 0.84.
+# random_seed 202 and 1313 and noise_seed 2404 the RingEdgeNav confidence takes the 0.84 cap
+# and the fused frame is medium tier at 0.84.
 #
 # The pointing error is a WAC-sized one, pointing down and to the left, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.
 artifacts:
   instrument_defaults: true
 detector:
+  filter: CL1+BL1
   binning: 2
 sun:
   illumination_angle: 80.0
@@ -84,7 +93,7 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.146, worst_px: 0.257, spread_px: 0.181, margin_px: 0.06}
-      sigma_band: {smallest: 1.804, largest: 7.516, margin: 1.142, low: 0.661, high: 8.659}
+      tolerance: {error_px: 0.135, worst_px: 0.182, spread_px: 0.099, margin_px: 0.05}
+      sigma_band: {smallest: 1.946, largest: 5.455, margin: 0.7017, low: 1.244, high: 6.157}
     BodyBlobNav:
-      known_error: {smallest: 7.655, largest: 7.677, margin: 0.05, low: 7.604, high: 7.728}
+      known_error: {smallest: 5.792, largest: 5.862, margin: 0.05, low: 5.741, high: 5.913}

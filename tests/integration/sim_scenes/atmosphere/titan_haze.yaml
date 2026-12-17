@@ -4,7 +4,7 @@ instrument: coiss_nac
 size_v: 360
 size_u: 360
 random_seed: 7
-exposure_sec: 5.68
+exposure_sec: 0.2442
 # The exposure puts the haze's peak 2117 DN above the sky, 52% of the 12-bit
 # range, where the cohort frames at this phase put it: W1552216540 (CL1+RED),
 # W1552216646 (CL1+VIO), and W1822132529 (CL1+BL1), at 60.6 to 63.1 deg, peak
@@ -68,9 +68,9 @@ expected:
   status: success
   confidence_tier: medium
   techniques:
-    # atmosphere.  titan_haze's haze-symmetry fit lands 0.49 to 0.54 px off along the
+    # atmosphere.  titan_haze's haze-symmetry fit lands 0.95 to 1.03 px off along the
     # sun axis, toward the night side; the error grows with the rendered scale height.
     # titan_haze_limb (#1190) carries a known error in its expected block, and
     # titan_crescent_horns and its noiseless twin fail.
     fused:
-      tolerance: {error_px: 1.009, worst_px: 1.017, spread_px: 0.068, margin_px: 0.21}
+      tolerance: {error_px: 1.008, worst_px: 1.027, spread_px: 0.079, margin_px: 0.21}

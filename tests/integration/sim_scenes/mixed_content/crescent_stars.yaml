@@ -6,9 +6,10 @@ size_u: 512
 random_seed: 7
 exposure_sec: 0.68
 # The scene is shot through CL1 + CL2 for 0.68 s, the filter and exposure of a typical NAC
-# star-plus-small-moon astrometry frame (unresolved moons, stars in the field): the most
-# common broadband combination and its median exposure among 5902 real frames (Cassini ISS
-# index tables, gain state 2).
+# star-plus-small-moon astrometry frame (unresolved moons, stars in the field). The window
+# is 105 to 165 degrees in phase. Among 532 real frames in that window (Cassini ISS PDS3
+# index tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.68
+# s is its median exposure.
 # A crescent and a sparse star field on a Cassini NAC frame read out summed 2 by 2
 # (SUM2), the camera's 512 px readout: Tethys 120 px across at 135 degrees phase, lit
 # from the left, with seven stars whose magnitudes, 8.9 to 10.7, were chosen for this
@@ -17,12 +18,12 @@ exposure_sec: 0.68
 #
 # At 135 deg phase about 15% of the disc is lit, under the 0.4 lit fraction the body
 # model needs before it emits a BODY_DISC, so BodyDiscCorrelateNav does not run.
-# BodyLimbNav navigates the crescent's lit limb, 0.34 to 0.55 px off.  With the star
+# BodyLimbNav navigates the crescent's lit limb, 1.15 px off.  With the star
 # zero point measured on real frames (#1294), all three star techniques navigate on
-# the stars: StarFieldFromCatalogNav lands 0.03 to 0.05 px off, StarUniqueMatchNav
-# 0.01 to 0.05 px, and StarRefineNav 0.01 to 0.08 px.  The fused answer follows the
-# stars at high confidence, 0.04 to 0.05 px from the truth over the 24 draws, within
-# 0.13 of its reported sigmas.  At 135 deg phase the default lunar-Lambert law is
+# the stars: StarFieldFromCatalogNav lands 0.04 to 0.06 px off, StarUniqueMatchNav
+# 0.03 to 0.08 px, and StarRefineNav 0.03 to 0.08 px.  The fused answer follows the
+# stars at high confidence, 0.07 to 0.09 px from the truth over the 24 draws, within
+# 0.22 of its reported sigmas.  At 135 deg phase the default lunar-Lambert law is
 # Lambert's, so the body shades as the navigator's template does.
 #
 # The body's normal_albedo, 0.234, is the median I/F of Tethys in N1633925572, 126 px
@@ -66,10 +67,10 @@ expected:
   status: success
   techniques:
     # mixed_content.  In stars_body_ephemeris_error the body sits 1.81 px from where the
-    # stars put it, and the fused answer lies between the two, 0.11 to 0.26 px from the
-    # truth; the tolerance stays well below the body techniques' own 1.7 to 1.8 px
+    # stars put it, and the fused answer lies between the two, 0.10 to 0.27 px from the
+    # truth; the tolerance stays well below the body techniques' own 1.7 to 2.2 px
     # errors.  In crescent_stars the fused answer follows the stars.
     # moon_over_ring_sheet follows the moon.
     # saturn_rings_wac follows its ring edges.
     fused:
-      tolerance: {error_px: 0.047, worst_px: 0.055, spread_px: 0.019, margin_px: 0.05}
+      tolerance: {error_px: 0.074, worst_px: 0.089, spread_px: 0.02, margin_px: 0.05}

@@ -4,8 +4,8 @@ instrument: coiss_nac
 size_v: 260
 size_u: 260
 random_seed: 7
-exposure_sec: 1.67
-# The exposure puts the ring of light 2782 DN above the sky, 68% of the 12-bit
+exposure_sec: 0.0735
+# The exposure puts the ring of light 2784 DN above the sky, 68% of the 12-bit
 # range, where the cohort frame nearest this phase puts it: W1721822901 (CL1+CL2,
 # 149.2 deg) peaks 2787 DN above its sky.  The read noise is the camera's own,
 # 12 e- at the 30 e-/DN of gain state 2, which is 0.4 DN.
@@ -39,7 +39,7 @@ offset_rotation_deg: 0.0
 # light is the haze's own, and at 155 deg phase that is the ring of light, which
 # peaks at 0.43 of a white disc lit face-on about 7 px above the solid limb.
 # At this phase the haze defeats every body technique.  The ring of light drags
-# the lit-weighted blob centroid 53.70 to 53.71 px from the planted offset.  The
+# the lit-weighted blob centroid 55.84 to 56.97 px from the planted offset.  The
 # predicted TERMINATOR_ARC is emitted but never fitted: with its reliability
 # computed as the SPICE-backed model does (visible-arc fraction ~1.0, the albedo
 # penalty, and the sin(155 deg) = 0.42 phase cap), it scores 0.26 against the
@@ -47,7 +47,7 @@ offset_rotation_deg: 0.0
 # About 5% of the disc is lit at 155 deg, under the 0.4 lit fraction the body
 # model needs before it emits a BODY_DISC, so the disc correlation does not run.
 # The limb fit runs against the solid limb that the ring of light hides, lands
-# 10.08 to 10.16 px off, and flags that answer spurious.  With the blob left alone,
+# 9.56 to 9.58 px off, and flags that answer spurious.  With the blob left alone,
 # the frame fails, its final confidence under the threshold, on all 24 distinct
 # draws (the committed seed, random_seed 101 to 1515, and noise_seed 2101 to 2808;
 # the detector noise is the only random content, so the noise seeds do not repeat the
@@ -62,4 +62,4 @@ expected:
   status_reason: final_confidence_below_threshold
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 55.838, largest: 56.970, margin: 0.2264, low: 55.611, high: 57.197}
+      known_error: {smallest: 55.842, largest: 56.973, margin: 0.2262, low: 55.615, high: 57.2}

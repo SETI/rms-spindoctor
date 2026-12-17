@@ -2824,7 +2824,7 @@ band ``low``. The loader refuses an unknown or missing key and a limit that lies
 the measured range.
 
 A *model-mismatch* sweep uses this harness to characterize one render-vs-navigate
-disagreement. Each but ``atmosphere_haze_albedo`` starts from a
+disagreement. Each starts from a
 **self-consistency floor** -- the value at which
 the rendered image equals the navigator's own model, so the floor point measures
 reproducibility, not accuracy -- and walks the mismatch up; the
@@ -2832,7 +2832,7 @@ recovery-error-vs-mismatch curve is the product. The floor is equality with the
 navigator's configuration (for the PSF axis, a pure Gaussian at the instrument's
 ``star_psf_sigma`` with the wing weight at zero; for the photometric axis,
 Minnaert ``k = 1``, which is exactly Lambert; for the ephemeris and smear axes, a
-zero planted error). The base bodies of the PSF, ephemeris, and haze sweeps state
+zero planted error). The base bodies of the PSF and ephemeris sweeps state
 the Lambert law, the navigator's own, so their floors carry no photometric
 mismatch. So do the base bodies of the noise, exposure, phase, range, offset, and
 missing-line sweeps, ``regular_sphere_base``, ``regular_sphere_calib_base``,
@@ -2863,22 +2863,6 @@ sweeps and their floors:
   while the navigator predicts point sources.
 - ``ring_orbit_error`` -- a navigable ringlet's rendered orbit displaced radially
   off the catalog orbit.
-- ``atmosphere_haze`` -- a haze softens the limb the navigator predicts as hard,
-  dims the surface beneath it, and lifts the level it reflects from. The base
-  scene's haze is a generic one, thinner and far more extended than Titan's, so
-  the walk from a clear limb to a thick haze is resolved. The sweep drives a
-  ``HAZEMOON`` body, so it measures haze-BLIND body navigation; the haze
-  solar-symmetry fit has its own base scene and offset sweeps.
-- ``atmosphere_haze_albedo`` -- the same haze column at ``tau_ref`` 4 over the
-  same body with its surface painted black, and the haze ``albedo`` walked up from
-  0. The only light in the frame is the haze's own, so the sweep measures how
-  bright the haze must be before the body navigates on its edge. Its base scene,
-  ``haze_limb_black_base``, blackens the surface with a single
-  ``albedo_texture`` spot of albedo factor 0 that covers the whole sphere. At
-  albedo 0 the frame is blank and every draw fails. At albedo 0.15 and
-  0.3 every draw answers, within 0.26 px of the truth. At albedo 0.6 every draw
-  lands 0.34 to 0.40 px off. This axis has no self-consistency floor, since its
-  first step leaves nothing to navigate on.
 
 The remaining Section 8 axes are covered by pre-existing sweeps
 (``noise_read_noise`` and its calibrated twin ``noise_read_noise_calib``, the
