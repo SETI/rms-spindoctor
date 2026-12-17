@@ -590,8 +590,8 @@ def _cell_cdf(x: NDArrayFloatType, across: float, along: float) -> NDArrayFloatT
         distance / long_side,
         0.5 - tail * tail / (2.0 * long_side * short_side),
     )
-    share = 0.5 + np.sign(x) * above
-    return np.clip(share, 0.0, 1.0)
+    clipped: NDArrayFloatType = np.clip(0.5 + np.sign(x) * above, 0.0, 1.0)
+    return clipped
 
 
 def _cell_share(
