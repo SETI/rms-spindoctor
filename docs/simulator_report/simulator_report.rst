@@ -3163,16 +3163,16 @@ Every sweep above renders raw DN. Three sweeps drive the calibrated path
 instead: ``regular_sphere_calib_base`` is the raw base's sphere and planted
 offset rendered as a Cassini NAC CALIB product through the full instrument chain
 (``instrument_defaults``: shot, read, and readout-dark noise, hot pixels, cosmic
-rays, and the calibration residual) in the CL1+GRN filter, at 0.1 s so the disc
-peaks near 40,000 e-. The exposure sweep runs from 1 s down to 5 ms, the shortest
+rays, and the calibration residual) in the CL1+GRN filter, at 0.26 s, the median
+exposure of the real frames of its target class in its phase window. The exposure sweep runs from 1 s down to 5 ms, the shortest
 exposure the camera commands. The camera's shutter exposes each pixel for about 2.7 ms
 less than the commanded exposure, so over that range the light falls by a factor of
 only about 420. The sweep's base, ``regular_sphere_calib_dim_base``, is the same scene
 with a disc 3% as bright, so that the walk reaches the navigability cliff: its disc
 peaks near 12,000 e- at 1 s. At a tenth as bright, the limb fit still recovered the
 5 ms frame. The dark current and cosmic rays collect
-over the whole exposure, so the 1 s step carries ten times the base's; it still
-recovers on every noise draw.
+over the whole exposure. The 1 s step therefore carries about 3.8 times the base's,
+and it recovers on every noise draw.
 
 .. list-table:: Calibrated sweeps, with the raw twin where there is one
    :header-rows: 1
