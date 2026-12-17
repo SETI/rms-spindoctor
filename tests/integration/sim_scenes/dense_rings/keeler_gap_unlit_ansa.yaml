@@ -4,7 +4,7 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 23
-exposure_sec: 3.8
+exposure_sec: 0.56
 # The Keeler gap at real scale on the unlit face, near the ansa, with the
 # measured radial profile of the A ring beside it and only the gap's two
 # cataloged edges known to the navigator.
@@ -42,46 +42,41 @@ exposure_sec: 3.8
 # two-dimensional rather than rank-1.  The planted twist, +0.0115 deg, is
 # the NAC's measured twist, with roll fitting off as the camera ships.
 #
-# The brightness.  The scene renders through the frame's own CL1+IR3, at
-# the frame's exposure and gain state.  An albedo of 0.90 puts the brightest
-# bin at the frame's measured I/F, 0.0995, and the median bin at 0.0729
-# against 0.0733 measured.  The ring then reads 466 to 819 DN (5th to 99th
-# percentile, median 625 DN) against the raw frame's 410 to 818 DN (median
-# 630 DN).  The photometry is single scattering, which leaves out the light
-# the ring scatters more than once, so the albedo that matches an unlit ring
-# is high.
+# The brightness.  The scene is shot through CL1 + CL2 for 0.56 s, the filter and exposure
+# of a typical full-resolution NAC frame of the unlit face of Saturn's C to A ring,
+# matched to the scene's ring opening of 12.83 degrees, Sun elevation of 26.67 degrees
+# (the Sun and the observer on opposite sides of the ring plane), and phase of 82.1
+# degrees. The windows are plus or minus 60 degrees in phase and 6 degrees in each ring
+# angle. The frames cover ring radii of 74,000 to 137,000 km. Among 67 real frames in
+# those windows (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is the most
+# common broadband combination and 0.56 s is its median exposure.  An albedo of 0.90 puts
+# the brightest bin at the frame's measured I/F, 0.0995, and the median bin at 0.0729
+# against 0.0733 measured.  The photometry is single scattering, which leaves out the
+# light the ring scatters more than once, so the albedo that matches an unlit ring is
+# high.
 #
-# Measured outcome (2026-11-29): RingEdgeNav answers 3.40 px from the
-# planted offset, almost all of it along the edge, with a reported sigma of
-# 0.036 to 0.127 px: 28 sigma.  This is the along-edge error on nearly
-# straight edges at sub-pixel sigma (#755).  The along-edge answer is weakly
-# determined, so the twist does not simply slide it: with the twist
-# removed the committed draw is 2.37 px off along the edge (25 sigma), and
-# a twist of -0.01 deg moves it to 4.22 px off on the other side.  With one
-# uniform sheet in place of the measured profile the committed draw is
-# 1.20 px off with the twist and 1.38 px without, so the profile beside
-# the edges carries most of the error.  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
-# draws (the random seed draws only the detector noise here, so the noise seeds
-# do not repeat it).  The error is 3.316 to
-# 3.641 px and 27.2 to 39.0 sigma.  The confidence is 0.84 on every draw,
-# just under the high tier's 0.85 floor, so the tier is medium on all 24
-# and is not asserted.  The band puts each end max(0.05 px, a fifth of the
-# spread) outside the measured range: [3.250, 3.707] px.  The confidence of 0.84 to
-# 0.90 straddles the high tier's 0.85 floor on the 2 of 24 draws that reach it, so the
-# scene is marked as sitting on that threshold: no tier is pinned, and a success must
-# stay within the top of the band (#1418).
+# Measured outcome: RingEdgeNav answers 3.338 to 3.531 px from the planted offset, almost
+# all of it along the edge, at 26.8 to 32.5 times the reported sigma.  This is the
+# along-edge error on nearly straight edges at sub-pixel sigma (#755).  The along-edge
+# answer is weakly determined.  The twist therefore does not simply slide it.  The
+# measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
+# 2101 to 2808: 24 distinct draws.  The random seed draws only the detector noise here.
+# The noise seeds therefore do not repeat it.  The band puts each end max(0.05 px, a fifth
+# of the spread) outside the measured range: [3.287, 3.581] px.  All 24 draws succeed at
+# medium tier with a confidence of 0.84, 0.01 below the high tier's 0.85 floor.  The scene
+# is marked as sitting on that threshold.  The tier is not pinned.  A success must stay
+# within the top of the band (#1418).
 expected:
-  max_success_error_px: 3.707
+  max_success_error_px: 3.581
   techniques:
-    # dense_rings.  RingEdgeNav lands about 3.4 px off along nearly straight edges at a
-    # sigma of 0.036 to 0.127 px (#755).
+    # dense_rings.  RingEdgeNav lands about 3.3 to 3.5 px off along nearly straight edges at a
+    # sigma of 26.8 to 32.5 times its reported value (#755).
     fused:
-      sigma_band: {smallest: 27.186, largest: 38.989, margin: 2.3606, low: 24.825, high: 41.350}
+      sigma_band: {smallest: 26.802, largest: 32.542, margin: 1.148, low: 25.653, high: 33.690}
 artifacts:
   instrument_defaults: true
 detector:
-  filter: CL1+IR3
+  filter: CL1+CL2
 bodies: []
 sun:
   illumination_angle: 52.240694

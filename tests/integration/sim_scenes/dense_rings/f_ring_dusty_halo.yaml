@@ -4,13 +4,27 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 29
-exposure_sec: 0.22
+exposure_sec: 1.2
 # Saturn's F ring alone, at 2.0 km/px across and 2.6 km/px radially, seen from the unlit
 # face at phase 156 deg: the narrow core, two strands, and the wide dust envelope with no
 # edge.  The point is to see that structure on a full 1024 x 1024 narrow-angle frame.  The
 # navigator knows the background stars and one cataloged ring feature, the core (a
 # ringlet).  It is not told of the strands or the envelope, which are drawn and have
 # no catalog entry, so a ring fit has no edge to take from them.
+#
+# The scene is shot through CL1 + CL2 for 1.2 s, the filter and exposure of a typical
+# full-resolution NAC frame of the unlit face of Saturn's F ring, matched to the scene's
+# ring opening of 49.5 degrees, Sun elevation of 26.7 degrees (the Sun and the observer on
+# opposite sides of the ring plane), and phase of 156 degrees. The windows are plus or
+# minus 90 degrees in phase and 12 degrees in each ring angle. The frames cover ring radii
+# of 120,000 to 145,000 km. Among 46 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 1.2 s is
+# its median exposure.  The I/F figures below were measured on frames of 220 ms and 560 ms.
+# At 1.2 s the core reaches 7,230 DN before the detector clips it at 4095 DN, along all
+# 5,677 clipped pixels of the frame's width, so the calibrated core peak reads far
+# below the 0.106 to 0.170 measured.  Of 14 real frames of this class at 1.2 s, 13 clip at most 34 pixels and one
+# clips 2,787, so the scene's core is brighter than most frames at this exposure.  The
+# exposure is kept because it is the class median.
 #
 # Geometry and its source.  Calibrated Cassini NAC frames N1862691489 and N1870725911
 # (clear filters CL1+CL2, 12-bit, full frame; exposures 560 ms and 220 ms, of which the
@@ -73,27 +87,25 @@ exposure_sec: 0.22
 #
 # Planted offset, and the camera's twist, are those of a_ring_edge_f_ring.
 #
-# Measured outcome (2026-12-11): conflicted on every draw, with the reason
-# conflicted_techniques and a fused confidence of 0.1995.  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
-# draws.  The two star techniques agree and 13 of the 14 stars are matched on every draw:
-# StarFieldFromCatalogNav lands 0.010 to 0.025 px from the planted offset at confidence 0.95,
-# and StarUniqueMatchNav lands 0.051 to 0.088 px at confidence 0.80.  RingEdgeNav answers
-# 16.6 to 29.4 px from the planted offset at confidence 0.750 to 0.751, not flagged spurious,
-# and the ensemble excludes it from the consensus.  The fit has no edge to take on the
-# strands or the envelope, which the catalog does not hold, so it locks onto the core alone,
-# a ringlet that only fixes the offset across the ring, and the reading along the ring is not
-# constrained by the frame (on the committed draw the 25 px lie along the ring).  RingAnnulusNav
-# and StarRefineNav are flagged spurious on every draw (15.4 to 18.4 and 30.3 px off).  The
+# Measured outcome: conflicted on every draw, with the reason conflicted_techniques and a
+# fused confidence of 0.1995.  The measurement covers the committed seed, random_seed 101,
+# 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The two star techniques
+# agree: StarFieldFromCatalogNav lands 0.010 to 0.031 px from the planted offset and
+# StarUniqueMatchNav lands 0.053 to 0.097 px.  RingEdgeNav answers 10.1 to 28.0 px from
+# the planted offset and is not flagged spurious.  The ensemble excludes it from the
+# consensus.  The strands and the envelope are edgeless.  The catalog does not hold them.
+# The fit locks onto the core alone, a ringlet that fixes the offset only across the ring.
+# The frame does not constrain the reading along the ring.  RingAnnulusNav and
+# StarRefineNav are flagged spurious on every draw (17.4 to 18.4 and 30.3 px off).  The
 # conflict is therefore the navigator's own: a confident ring answer that the stars
-# contradict.  The fused offset takes the star answer, 0.0097 to 0.0251 px (0.032 to 0.086 sigma) from the planted
-# offset, but the status stays conflicted.
+# contradict.  The fused offset takes the star answer, 0.010 to 0.031 px (0.03 to 0.10
+# sigma) from the planted offset, but the status stays conflicted.
 #
 # expected band: the status and tier are pinned, because the outcome is the same on all 24
-# draws.  A conflicted result carries no known-error check (the schema allows that check on a
-# success only), so the spreads above stand as the record.  Each end of the fused-error band
-# would sit max(0.05 px, a fifth of the spread) outside the measured range, 0.0154 px wide:
-# 0 to 0.075 px.
+# draws.  The schema allows a known-error check on a success only.  A conflicted result
+# therefore has none.  The spreads above stand as the record.  Each end of the
+# fused-error band would sit max(0.05 px, a fifth of the spread) outside the measured
+# range, 0.0211 px wide: 0 to 0.082 px.
 expected:
   status: conflicted
   confidence_tier: conflicted

@@ -4,7 +4,15 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 37
-exposure_sec: 12.0
+exposure_sec: 2.0
+# The scene is shot through CL1 + CL2 for 2.0 s, the filter and exposure of the real
+# full-resolution NAC frames of Saturn's lit face that span the B ring's outer edge and
+# the Cassini Division and read a saturated B ring.  Of 1298 such frames (gain state 2,
+# Cassini ISS PDS3 index tables, numbered volumes only), 66 have at least 1% of their
+# pixels at the saturation level, read from the frames' pixels.  Of those, 65 are CL1 + CL2,
+# the most common broadband combination.  Their median exposure is 2.0 s.
+detector:
+  filter: CL1+CL2
 # The B ring's outer edge, the Huygens gap, and the inner Cassini Division
 # at 4 km/px, lit, near the ansa, in a long exposure that saturates the B
 # ring into a flat plateau, the way an exposure set for the faint Cassini
@@ -40,33 +48,33 @@ exposure_sec: 12.0
 # illustrative, not measured.
 #
 # Geometry: B = +15 deg to the observer and +24 deg to the Sun (the lit
-# face), phase 30 deg, so the edges are curved arcs.  The 12 s exposure
-# fills the B ring to about 1.5 full wells, so the B ring and the Huygens
-# ringlet read a flat 3685 to 3688 DN, the Division about 790 DN, and the
-# Herschel ringlet about 2,300 DN.  The camera's column bloom (4 px)
-# spills the excess along columns, which here run along the edges, so the
-# bloom plays no part: with it off the error moves only 0.303 to 0.292 px.
+# face), phase 30 deg, so the edges are curved arcs.  The 2.0 s exposure
+# drives 77% of the pixels to the 4095 DN full well.  The camera's column
+# bloom (4 px) spills the excess along columns, which here run along the
+# edges.
 # The planted twist, +0.0115 deg, is the NAC's measured twist, with roll
 # fitting off as the camera ships.
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 4
-# km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.693 to 0.694), with RingEdgeNav 0.843 to 0.862 px from the planted offset at 16.5 to 17.1
-# times the reported sigma.  RingAnnulusNav is 1.487 px off and flagged spurious.  The
-# saturated edge reads farther out than the same edge unsaturated, and the unfit twist slides
-# the arcs along themselves (#1145, #1143).  The measurement covers the committed seed,
-# random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws (the random
-# seed draws only the detector noise here, so the noise seeds do not repeat it).  The band
-# puts each end max(0.05 px, a fifth of the spread) outside the measured range: [0.793,
-# 0.913] px.  The confidence is 0.693, below the high tier's 0.85 floor, and the tier is not
-# pinned.
+# km/px over the NAC's plate scale.  The B ring reads the 4095 DN ceiling while the
+# Cassini Division and the sky between the arcs read below it.  The image classifier does
+# not call the frame overexposed.  It succeeds at medium tier on every draw (confidence
+# 0.688), with RingEdgeNav 4.177 to 4.197 px from the planted offset at 70.8 to 74.5 times
+# the reported sigma, the only technique in the consensus.  The frame is confidently
+# wrong.  RingAnnulusNav is 1.803 px off and flagged spurious on every draw.  The scene
+# keeps its purpose, a plateau at the full well.  The measurement does not isolate the
+# cause of the 4 px miss.  The measurement covers the committed seed, random_seed 101,
+# 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.
 expected:
-  max_success_error_px: 0.913
+  status: success
+  confidence_tier: medium
+  known_offset_error_px: 4.187
+  known_offset_error_tol_px: 0.061
   techniques:
-    # The saturated edge reads farther out than the same edge unsaturated, and the
-    # reported sigma does not cover it (#1145).
+    # The edge fit lands 4.2 px off at 71 to 74 times the reported sigma on a
+    # plateau at the full well.
     fused:
-      sigma_band: {smallest: 16.494, largest: 17.126, margin: 0.1264, low: 16.367, high: 17.253}
+      sigma_band: {smallest: 70.752, largest: 74.460, margin: 0.7416, low: 70.010, high: 75.202}
 artifacts:
   instrument_defaults: true
 bodies: []

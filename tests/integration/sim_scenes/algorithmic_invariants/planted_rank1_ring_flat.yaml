@@ -5,10 +5,13 @@ size_v: 220
 size_u: 220
 random_seed: 7
 exposure_sec: 0.38
-# The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
-# full-resolution NAC frame of the lit face of Saturn's C to A ring: the most common
-# broadband combination and its median exposure among 4604 real frames (Cassini ISS index
-# tables, gain state 2).
+# The scene is shot through CL1 + CL2 for 0.38 s.  The scene leaves its Sun unstated.  A
+# face-on Sun at a phase of 0 degrees does not occur among the real frames.  The exposure
+# is therefore the phase-only choice from the record: the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C to A ring, at any phase, within
+# a window of 0 to 180 degrees.  Among 2302 real frames in that window (Cassini ISS PDS3
+# index tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.38
+# s is its median exposure.
 detector:
   filter: CL1+CL2
 # A flat (rank-1) face-on ring_system ringlet: the ring center sits
@@ -54,18 +57,21 @@ offset_u: -1.6
 offset_rotation_deg: 0.0
 expected:
   status: success
+  confidence_tier: medium
   techniques:
     # RingEdgeNav lands 51.8 px off along the straight edge, the unobservable axis
     # (#755).
     RingEdgeNav:
-      known_error: {smallest: 51.754, largest: 51.760, margin: 0.05, low: 51.703, high: 51.810}
+      known_error: {smallest: 51.755, largest: 51.756, margin: 0.05, low: 51.705, high: 51.807}
     # The observable component misses by 0.46 px against a 0.095 px sigma (#873).
     fused:
-      sigma_band: {smallest: 4.823, largest: 4.879, margin: 0.1, low: 4.722, high: 4.980}
+      sigma_band: {smallest: 4.837, largest: 4.855, margin: 0.1, low: 4.737, high: 4.955}
   # The rank-1 flat-ring scene misses its planted shift along the one observable axis, the
   # edge normal, by about 0.46 px (#873).  The render puts both edges on their radii.  The
   # predicted edges' vertices sit at border-pixel centers (#1092), and along these straight
   # edges, which run parallel to the v axis, the in-frame vertices the fit uses, 220 on
   # each edge, sit 0.460 px toward lower u on average; the fit inherits that.  The band
-  # holds that component's magnitude.
-  rank1_normal_error: {smallest: 0.4591, largest: 0.4615, margin: 0.05, low: 0.409, high: 0.512}
+  # holds that component's magnitude.  The fused full-vector error is 2.788 px: the
+  # hypotenuse of the observable component and the planted 2.75 px of the unobservable
+  # v axis.  The minimum-norm answer leaves that axis at 0.
+  rank1_normal_error: {smallest: 0.4601, largest: 0.4609, margin: 0.05, low: 0.410, high: 0.511}

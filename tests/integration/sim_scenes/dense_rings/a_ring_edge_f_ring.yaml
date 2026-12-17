@@ -6,9 +6,13 @@ size_u: 1024
 random_seed: 29
 exposure_sec: 0.38
 # The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
-# full-resolution NAC frame of the lit face of Saturn's A ring: the most common broadband
-# combination and its median exposure among 1788 real frames (Cassini ISS index tables,
-# gain state 2).
+# full-resolution NAC frame of the lit face of Saturn's A ring, matched to the scene's
+# ring opening of 18 degrees, Sun elevation of 10.5 degrees (the Sun and the observer on
+# the same side of the ring plane), and phase of 35 degrees. The windows are plus or minus
+# 90 degrees in phase and 12 degrees in each ring angle. The frames cover ring radii of
+# 122,000 to 137,000 km. Among 177 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.38 s is
+# its median exposure.
 detector:
   filter: CL1+CL2
 # The outer A ring at 10 km/px, lit, near the ansa, with the F ring drawn at
@@ -41,17 +45,17 @@ detector:
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 10
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.844 to 0.845), with RingEdgeNav 0.344 to 0.348 px from the planted offset, almost all of
-# it along the edges, at 3.90 to 3.96 times the reported sigma.  The error is the unfit
-# twist: turning the frame about the boresight slides a curved arc along itself by about the
-# twist times the arc's radius of curvature on the sky (#1143).  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
-# draws (the random seed draws only the detector noise here, so the noise seeds do not
-# repeat it).  The band puts each end max(0.05 px, a fifth of the spread) outside the
-# measured range: [0.293, 0.399] px.
-# The confidence is 0.844, 0.006 below the high tier's 0.85 floor, so the scene is marked as
-# sitting on that threshold: the tier is not pinned, and a success must stay within the top
-# of the band above (#1418).
+# 0.844 to 0.845).  RingEdgeNav lands 0.345 to 0.349 px from the planted offset, almost
+# all of it along the edges, at 3.91 to 3.97 times the reported sigma.  The error is the
+# unfit twist: turning the frame about the boresight slides a curved arc along itself by
+# about the twist times the arc's radius of curvature on the sky (#1143).  The measurement
+# covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808:
+# 24 distinct draws. The random seed draws only the detector noise here.  The noise seeds
+# therefore do not repeat it.  The band puts each end max(0.05 px, a fifth of the spread)
+# outside the measured range: [0.294, 0.399] px.  The confidence is 0.844 to 0.845, 0.005
+# to 0.006 below the high tier's 0.85 floor.  The scene is marked as sitting on that
+# threshold.  The tier is not pinned.  A success must stay within the top of the band
+# above (#1418).
 expected:
   max_success_error_px: 0.399
 artifacts:

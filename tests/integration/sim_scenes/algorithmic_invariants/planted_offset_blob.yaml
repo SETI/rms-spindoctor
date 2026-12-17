@@ -4,7 +4,14 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 7
-exposure_sec: 1.0
+exposure_sec: 0.38
+# The scene is shot through CL1 + GRN for 0.38 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 30.6 km per pixel, matched to the scene's
+# phase of 30 degrees, within a window of 0 to 90 degrees. Among 80 real frames in that
+# window (Cassini ISS PDS3 index tables, gain state 2), CL1 + GRN is the most common
+# broadband combination and 0.38 s is its median exposure.
+detector:
+  filter: CL1+GRN
 # This body emits both a BODY_DISC and the BODY_BLOB feature that
 # NavModelBodySimulated now produces.  The disc correlation navigates the full
 # ensemble, but the dedicated blob-only test pins BodyBlobNav to the BODY_BLOB
@@ -28,8 +35,12 @@ artifacts:
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
+# Measured outcome over 24 draws: success at medium tier.  The fused answer lands 0.406 to
+# 0.408 px from the planted offset at 0.50 times the reported sigma.  Each technique lands
+# off the planted offset by: the disc correlation 0.408 to 0.411 px, the limb fit 0.386
+# px, and the blob 0.052 to 0.057 px.
 expected:
   status: success
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 0.051, largest: 0.057, margin: 0.05, low: 0.001, high: 0.107}
+      tolerance: {error_px: 0.055, worst_px: 0.057, spread_px: 0.004, margin_px: 0.05}

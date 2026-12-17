@@ -4,7 +4,14 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 7
-exposure_sec: 1.0
+exposure_sec: 0.18
+# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
+# full-resolution NAC frame of Janus at about 1.5 km per pixel, matched to the scene's
+# phase of 30 degrees, within a window of 0 to 90 degrees. Among 63 real frames in that
+# window (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is the most common
+# broadband combination and 0.18 s is its median exposure.
+detector:
+  filter: CL1+CL2
 # The matched-mesh fixture: mesh vs mesh, same pose.  A well-resolved irregular
 # (mesh) body at low phase whose render and navigation geometry are the same mesh + pose, so
 # the resolved-mesh limb path is exact by construction.  NavModelBodySimulated
@@ -50,14 +57,18 @@ artifacts:
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
+# Measured outcome over 24 draws: success at medium tier.  The fused answer lands 0.108 to
+# 0.117 px from the planted offset at 0.11 to 0.12 times the reported sigma.  The disc
+# correlation lands 0.069 to 0.076 px off, the limb fit 0.359 to 0.392 px, and the blob
+# 0.669 to 0.673 px.
 expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.116, worst_px: 0.120, spread_px: 0.011, margin_px: 0.05}
+      tolerance: {error_px: 0.116, worst_px: 0.117, spread_px: 0.008, margin_px: 0.05}
     # algorithmic_invariants, one technique navigated alone.  StarRefineNav is read from
     # the fused run, because it needs the pass-1 prior.  The ellipsoid full-disc blob and
     # limb scenes, and the 120 deg crescents, carry a known error instead (see
     # KNOWN_ERRORS).
     BodyLimbNav:
-      tolerance: {error_px: 0.366, worst_px: 0.393, spread_px: 0.033, margin_px: 0.08}
+      tolerance: {error_px: 0.366, worst_px: 0.392, spread_px: 0.033, margin_px: 0.08}
