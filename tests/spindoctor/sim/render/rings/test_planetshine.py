@@ -545,6 +545,10 @@ def test_a_plane_gives_up_its_share_of_a_gap_over_each_piece() -> None:
         """The other plane's boundaries."""
         return [np.full(lam.shape, 0.2), np.full(lam.shape, 0.4)]
 
+    def depth(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """The plane's optical depth: 3 over [0, 0.2], 1 over [0.2, 0.4]."""
+        return np.where(r < 0.2, 3.0, 1.0)
+
     span = render_module._GapSpan(
         np.array([7]), np.array([0.2]), np.array([0.4]), np.array([1.0]), np.array([0.3])
     )
@@ -555,10 +559,106 @@ def test_a_plane_gives_up_its_share_of_a_gap_over_each_piece() -> None:
         np.array([0.4, 0.4]),
         np.ones(2),
         [span],
-        share=DepthShare(share, edges),
+        share=DepthShare(share, edges, depth),
     )
     assert left[0] == pytest.approx(0.75, rel=1e-12)
     assert left[1] == pytest.approx(1.0, rel=1e-12)
+
+
+def test_a_gap_removes_a_ramp_from_the_depth_that_the_ramp_holds_over_each_piece() -> None:
+    """A tau 2 gap removes a ramp that rises from 0 to 1 beside a plane of tau 1.
+
+    At the ramp's midpoint the plane holds 0.5 of the 1.5 under the gap, which is a third, so
+    the gap takes 2/3 from a material of 0.5 there, which is all of it.  The ramp's nominal
+    material of 1 would leave a third.
+    """
+
+    def depth(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """The ramp's optical depth."""
+        return r
+
+    def share(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """The ramp's share of the depth under the gap."""
+        return r / (r + 1.0)
+
+    def edges(lam: NDArrayFloatType) -> list[NDArrayFloatType]:
+        """The ramp has no boundary inside the footprint."""
+        return []
+
+    span = render_module._GapSpan(
+        np.array([7]), np.array([0.0]), np.array([1.0]), np.array([2.0]), np.array([0.3])
+    )
+    left = render_module._left_by_gaps(
+        np.array([7]),
+        np.array([0.0]),
+        np.array([1.0]),
+        np.array([1.0]),
+        np.ones(1),
+        [span],
+        share=DepthShare(share, edges, depth),
+    )
+    assert left[0] == pytest.approx(0.0, abs=1e-12)
+
+
+def test_the_share_left_does_not_depend_on_which_entries_share_a_block(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Entries that overlap one gap and entries that overlap two leave the same shares in any block.
+
+    The share of the gap's depth is 1/(1 + 4 r), so it changes with radius and an extra cut
+    would change the answer.  The first pixel is overlapped by one gap and the others by two,
+    so a block that holds the first with another pads the first's gaps.
+    """
+
+    def depth(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """A plane of tau 1 everywhere."""
+        return np.ones_like(r)
+
+    def share(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """The plane's share, which falls with radius."""
+        return 1.0 / (1.0 + 4.0 * r)
+
+    def edges(lam: NDArrayFloatType) -> list[NDArrayFloatType]:
+        """The plane's features have no boundary inside the footprints."""
+        return []
+
+    count = 5
+    pixels = np.arange(count)
+    first = render_module._GapSpan(
+        pixels, np.zeros(count), np.full(count, 0.9), np.full(count, 1.0), np.zeros(count)
+    )
+    second = render_module._GapSpan(
+        pixels[1:],
+        np.full(count - 1, 0.5),
+        np.full(count - 1, 0.8),
+        np.full(count - 1, 1.0),
+        np.zeros(count - 1),
+    )
+    arguments = (pixels, np.zeros(count), np.ones(count), np.ones(count), np.ones(count))
+    gaps = [first, second]
+    whole = render_module._left_by_gaps(*arguments, gaps, share=DepthShare(share, edges, depth))
+    real_split = np.array_split
+    for size in (1, 2, 3):
+
+        def spy(points: Any, parts: int, size: int = size) -> list[Any]:
+            """Split into blocks of the given size."""
+            blocks: list[Any] = real_split(points, range(size, len(points), size))
+            return blocks
+
+        monkeypatch.setattr(np, 'array_split', spy)
+        split = render_module._left_by_gaps(*arguments, gaps, share=DepthShare(share, edges, depth))
+        assert split.tolist() == whole.tolist()
+    monkeypatch.undo()
+    alone = render_module._left_by_gaps(
+        pixels[:1],
+        np.zeros(1),
+        np.ones(1),
+        np.ones(1),
+        np.ones(1),
+        [first],
+        share=DepthShare(share, edges, depth),
+    )
+    assert whole[0] == pytest.approx(alone[0], rel=1e-14)
 
 
 def test_the_blocks_of_entries_are_sized_by_the_gaps_they_compare_with(

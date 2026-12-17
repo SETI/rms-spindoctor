@@ -259,7 +259,11 @@ def plane_depth_shares(
             np.divide(held[index], whole, out=result, where=whole > 0.0)
             return result
 
-        return DepthShare(share, edges)
+        def depth(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+            """The optical depth that the plane holds at each point."""
+            return carried(planes[index], r, lam)
+
+        return DepthShare(share, edges, depth)
 
     return [share_of(index) for index in range(len(planes))]
 

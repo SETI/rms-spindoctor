@@ -113,20 +113,28 @@ class DepthShare:
         share: The share at ring-plane radii and longitudes, as keywords ``r`` and ``lam``, in
             render-grid units and radians.
         edges: The radii of the carrying features' boundaries at ring-plane longitudes.
+        carried: The optical depth that the plane holds at ring-plane radii and longitudes, as
+            keywords ``r`` and ``lam``.  The share is this depth over the depth of all planes.
     """
 
     def __init__(
         self,
         share: Callable[..., NDArrayFloatType],
         edges: Callable[[NDArrayFloatType], list[NDArrayFloatType]],
+        carried: Callable[..., NDArrayFloatType],
     ) -> None:
-        """Hold the share and the function that finds where it steps."""
+        """Hold the share, the function that finds where it steps, and the depth it divides."""
         self._share = share
         self._edges = edges
+        self._carried = carried
 
     def __call__(self, *, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
         """The share at each point."""
         return self._share(r=r, lam=lam)
+
+    def depth(self, *, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """The optical depth that the plane holds at each point."""
+        return self._carried(r=r, lam=lam)
 
     def edge_radii(self, lam: NDArrayFloatType) -> list[NDArrayFloatType]:
         """The radii of the carrying features' boundaries, one array per boundary.

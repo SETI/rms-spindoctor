@@ -291,7 +291,14 @@ def _combined_share(parts: list[DepthShare | None]) -> DepthShare | None:
         clipped: NDArrayFloatType = np.minimum(total, 1.0)
         return clipped
 
-    return DepthShare(combined, edges)
+    def held(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """The optical depth that the footprint's planes hold together at each point."""
+        total = np.zeros_like(r)
+        for function in functions:
+            total += function.depth(r=r, lam=lam)
+        return total
+
+    return DepthShare(combined, edges, held)
 
 
 def _gap_depth_shares(

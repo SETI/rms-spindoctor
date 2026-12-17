@@ -1212,9 +1212,11 @@ def _left_by_gaps(
         keep = np.argsort(~takes, axis=1, kind='stable')[:, : int(takes.sum(axis=1).max())]
         inner = np.take_along_axis(inner, keep, axis=1)
         outer = np.take_along_axis(outer, keep, axis=1)
-        depth = np.where(
-            np.take_along_axis(takes, keep, axis=1), np.take_along_axis(depth, keep, axis=1), 0.0
-        )
+        active = np.take_along_axis(takes, keep, axis=1)
+        depth = np.where(active, np.take_along_axis(depth, keep, axis=1), 0.0)
+        # A padded gap overlaps no part of the entry, so its radii become the entry's own lower end.
+        inner = np.where(active, inner, own_low)
+        outer = np.where(active, outer, own_low)
         mine = np.searchsorted(mate_pixels, pixels[block])
         stepped = [low[mine], high[mine], inner, outer, own_low, own_high]
         if isinstance(share, DepthShare):
@@ -1234,9 +1236,13 @@ def _left_by_gaps(
         )
         if share is not None:
             across = middle[:, :, 0]
-            taken = taken * share(
-                r=across, lam=np.broadcast_to(longitude[block, None], across.shape)
-            )
+            where_at = np.broadcast_to(longitude[block, None], across.shape)
+            taken = taken * share(r=across, lam=where_at)
+            if isinstance(share, DepthShare):
+                # The plane's depth over the piece is what its share divides, and so what a
+                # gap takes from.  A ramp's nominal depth is not.
+                local = share.depth(r=across, lam=where_at) / footprint[block, None]
+                material = np.where(material > 0.0, local, 0.0)
         kept = np.clip(1.0 - taken / np.where(material > 0.0, material, 1.0), 0.0, 1.0)
         covered = (own_high - own_low)[:, 0]
         left[block] = np.divide(
