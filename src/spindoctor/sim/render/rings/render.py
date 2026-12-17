@@ -1099,70 +1099,90 @@ def _covered_part(
     return start, stop
 
 
-def _taken_by_gaps(pixels: NDArrayIntType, reach: _Reach, gaps: list[_GapSpan]) -> NDArrayFloatType:
-    """The optical depth that the gaps take from the covered part of each footprint.
-
-    Parameters:
-        pixels: The flat grid indices of the pixels.
-        reach: The part of each pixel's footprint that a feature covers.
-        gaps: Where each gap lies at the pixels it can reach.
-
-    Returns:
-        At each pixel, the gaps' optical depth times the share of the footprint where a gap
-        overlaps the covered part.
-    """
-    taken = np.zeros(pixels.shape)
-    for gap in gaps:
-        where = np.minimum(np.searchsorted(gap.pixels, pixels), gap.pixels.size - 1)
-        found = gap.pixels[where] == pixels
-        start = np.maximum(reach.start, gap.inner[where])
-        stop = np.minimum(reach.stop, gap.outer[where])
-        overlap = np.clip(stop - start, 0.0, None)
-        taken += np.where(found, gap.tau[where] * overlap / reach.footprint, 0.0)
-    return taken
-
-
-def _material_in_reach(
+def _left_by_gaps(
     pixels: NDArrayIntType,
     start: NDArrayFloatType,
     stop: NDArrayFloatType,
     weight: NDArrayFloatType,
+    footprint: NDArrayFloatType,
+    gaps: list[_GapSpan],
 ) -> NDArrayFloatType:
-    """The optical depth of all features over the part of a footprint that one covers.
+    """The share of each feature's covered part that the gaps leave.
 
-    Each entry is one feature's covered part of one pixel's footprint.  Its depth over that
-    part is the entry's own weight plus, from each other entry of the same pixel, the weight
-    that the other has per unit of radius times the length where the two parts overlap.
+    Each entry is one feature's covered part of one pixel's footprint.  The covered parts of a
+    pixel's entries and the gaps divide the radii into pieces, in each of which the material
+    and the gaps' depth are constant.  A gap takes its depth once from the material over a
+    piece, and the entries share what it takes in proportion to their own material there.
+    Only a pixel that a gap overlaps is worked out.
 
     Parameters:
         pixels: The flat grid index of each entry's pixel.
         start: The smallest radius of each entry's covered part.
         stop: The largest radius of each entry's covered part.
         weight: The feature's tau weight over each entry's covered part.
+        footprint: The radial length of each entry's whole footprint.
+        gaps: Where each gap lies at the pixels it can reach.
 
     Returns:
-        The total depth over each entry's covered part, weighted as ``weight`` is.
+        The share of each entry's weight that is left, 1 where no gap overlaps the entry's
+        pixel.
     """
-    order = np.argsort(pixels, kind='stable')
-    pixel, low, high, own = pixels[order], start[order], stop[order], weight[order]
-    length = high - low
-    density = np.divide(own, length, out=np.zeros_like(own), where=length > 0.0)
-    total = own.copy()
-    # Entries of one pixel are adjacent, so each shift pairs the entries that many apart.
-    for shift in range(1, pixel.size):
-        same = pixel[shift:] == pixel[:-shift]
-        if not bool(np.any(same)):
-            break
-        overlap = np.clip(
-            np.minimum(high[shift:], high[:-shift]) - np.maximum(low[shift:], low[:-shift]),
-            0.0,
-            None,
-        )
-        total[:-shift] += np.where(same, density[shift:] * overlap, 0.0)
-        total[shift:] += np.where(same, density[:-shift] * overlap, 0.0)
-    result = np.empty_like(total)
-    result[order] = total
-    return result
+    left = np.ones(pixels.shape)
+    if not gaps or pixels.size == 0:
+        return left
+    # Each gap's inner and outer radius and its depth per unit of radius, at each entry.
+    inner = np.zeros((pixels.size, len(gaps)))
+    outer = np.zeros((pixels.size, len(gaps)))
+    depth = np.zeros((pixels.size, len(gaps)))
+    for k, gap in enumerate(gaps):
+        where = np.minimum(np.searchsorted(gap.pixels, pixels), gap.pixels.size - 1)
+        found = gap.pixels[where] == pixels
+        inner[:, k] = gap.inner[where]
+        outer[:, k] = gap.outer[where]
+        depth[:, k] = np.where(found, gap.tau[where] / footprint, 0.0)
+    reached = np.any(
+        (depth > 0.0) & (np.minimum(stop[:, None], outer) > np.maximum(start[:, None], inner)),
+        axis=1,
+    )
+    chosen = np.flatnonzero(np.isin(pixels, pixels[reached]))
+    if chosen.size == 0:
+        return left
+    # The entries of one pixel, padded to the same count, are the material at each of its
+    # entries.
+    order = chosen[np.argsort(pixels[chosen], kind='stable')]
+    group = np.unique(pixels[order], return_inverse=True)[1]
+    first = np.searchsorted(group, np.arange(group.max() + 1))
+    column = np.arange(order.size) - first[group]
+    low = np.zeros((group.max() + 1, column.max() + 1))
+    high = np.zeros(low.shape)
+    density = np.zeros(low.shape)
+    length = stop[order] - start[order]
+    low[group, column] = start[order]
+    high[group, column] = stop[order]
+    density[group, column] = np.divide(
+        weight[order], length, out=np.zeros(order.size), where=length > 0.0
+    )
+    own_low, own_high = start[order, None], stop[order, None]
+    cuts = np.concatenate([low[group], high[group], inner[order], outer[order]], axis=1)
+    cuts = np.sort(np.clip(np.concatenate([cuts, own_low, own_high], axis=1), own_low, own_high))
+    middle = ((cuts[:, :-1] + cuts[:, 1:]) / 2.0)[:, :, None]
+    piece = np.diff(cuts, axis=1)
+    material = np.sum(
+        np.where((low[group][:, None] <= middle) & (middle < high[group][:, None]), 1.0, 0.0)
+        * density[group][:, None],
+        axis=2,
+    )
+    taken = np.sum(
+        np.where((inner[order][:, None] <= middle) & (middle < outer[order][:, None]), 1.0, 0.0)
+        * depth[order][:, None],
+        axis=2,
+    )
+    kept = np.clip(1.0 - taken / np.where(material > 0.0, material, 1.0), 0.0, 1.0)
+    covered = stop[order] - start[order]
+    left[order] = np.divide(
+        np.sum(piece * kept, axis=1), covered, out=np.ones(order.size), where=covered > 0.0
+    )
+    return left
 
 
 def _response_shares(
@@ -1194,11 +1214,13 @@ def _response_shares(
         return []
     # A gap takes its optical depth once, from all the material in the part of the footprint
     # that it overlaps, and not from each feature separately.
-    material = _material_in_reach(
+    every_left = _left_by_gaps(
         np.concatenate([np.concatenate(part.pixels) for part in parts]),
         np.concatenate([r.start for part in parts for r in part.reach]),
         np.concatenate([r.stop for part in parts for r in part.reach]),
         np.concatenate([np.concatenate(part.reach_weights) for part in parts]),
+        np.concatenate([r.footprint for part in parts for r in part.reach]),
+        gaps,
     )
     offset = 0
     for part in parts:
@@ -1208,16 +1230,8 @@ def _response_shares(
         # takes its optical depth from the material over that part, which the features share.
         flat = np.concatenate(part.pixels)
         raw = np.concatenate(part.weights)
-        in_reach = material[offset : offset + flat.size]
+        left = every_left[offset : offset + flat.size]
         offset += flat.size
-        taken = np.concatenate(
-            [
-                _taken_by_gaps(pixels_of_batch, reach, gaps)
-                for pixels_of_batch, reach in zip(part.pixels, part.reach, strict=True)
-            ]
-        )
-        left = np.clip(1.0 - taken / np.where(in_reach > 0.0, in_reach, 1.0), 0.0, 1.0)
-        # A gap that covers all of the covered part leaves the rounding of the two lengths.
         left = np.where(left < _ROUNDING, 0.0, left)
         # A pixel whose center a gap clears keeps what the gap leaves of the part of the footprint
         # that the feature covers.

@@ -483,6 +483,60 @@ def test_a_gap_takes_its_depth_once_from_the_material_of_coincident_features() -
     assert float(under_gap[48, 90]) == pytest.approx(float(alone[48, 90]), rel=1e-6)
 
 
+def _left(
+    covered: list[tuple[float, float, float]], gap: tuple[float, float, float]
+) -> list[float]:
+    """The share that a unit-footprint gap leaves of each (start, stop, tau) covered part."""
+    count = len(covered)
+    span = render_module._GapSpan(
+        np.array([7]),
+        np.array([gap[0]]),
+        np.array([gap[1]]),
+        np.array([gap[2]]),
+    )
+    return list(
+        render_module._left_by_gaps(
+            np.full(count, 7),
+            np.array([c[0] for c in covered]),
+            np.array([c[1] for c in covered]),
+            np.array([c[2] * (c[1] - c[0]) for c in covered]),
+            np.ones(count),
+            [span],
+        )
+    )
+
+
+def test_a_gap_over_part_of_two_partly_overlapping_features_takes_it_from_the_material_there() -> (
+    None
+):
+    """Features over [0.05, 0.45] and [0.05, 0.25] keep equal weight under a gap over [0.25, 0.45].
+
+    The gap lies where only the wider feature is, so it takes from that feature alone.  The
+    wider one keeps half of its length and the narrower one all of its own, which are the
+    same weight.
+    """
+    wide, narrow = _left([(0.05, 0.45, 1.0), (0.05, 0.25, 1.0)], (0.25, 0.45, 1.0))
+    assert wide * 0.4 == pytest.approx(narrow * 0.2, rel=1e-12)
+    assert wide == pytest.approx(0.5, rel=1e-12)
+
+
+def test_a_gap_over_half_of_a_feature_shares_the_part_that_the_other_covers() -> None:
+    """A tau 0.5 gap over [0, 0.5] leaves 0.75 of a feature over [0, 1] beside one over [0.5, 1]."""
+    whole, half = _left([(0.0, 1.0, 1.0), (0.5, 1.0, 1.0)], (0.0, 0.5, 0.5))
+    assert whole == pytest.approx(0.75, rel=1e-12)
+    assert half == pytest.approx(1.0, rel=1e-12)
+
+
+def test_gaps_that_reach_no_pixel_leave_every_share_whole() -> None:
+    """Pixels that no gap overlaps keep all of their weight, and so do planes without gaps."""
+    covered = [(0.0, 1.0, 1.0)]
+    assert _left(covered, (2.0, 3.0, 1.0)) == [1.0]
+    none = render_module._left_by_gaps(
+        np.array([7]), np.array([0.0]), np.array([1.0]), np.array([1.0]), np.ones(1), []
+    )
+    assert none.tolist() == [1.0]
+
+
 def test_the_phase_weight_of_a_sharp_law_is_its_closed_form_at_the_elements_angle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
