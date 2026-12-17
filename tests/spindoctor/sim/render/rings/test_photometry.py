@@ -14,6 +14,7 @@ from tests.spindoctor.sim.scenes import (
     ring_system_block,
 )
 
+from spindoctor.sim.render.rings import photometry as photometry_module
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings import ribbon as ribbon_module
 from spindoctor.sim.render.rings import system as system_module
@@ -809,6 +810,29 @@ def test_a_ray_beside_the_eccentric_boundary_misses_it() -> None:
         radius_range=(6.0, 14.0),
     )
     assert float(start[0, 0]) > float(end[0, 0])
+
+
+def test_the_multiple_scattering_blocks_never_exceed_the_block_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """19 points with a block size of 10 are worked in blocks of at most 10, at the same result."""
+    tau = np.linspace(0.1, 3.0, 19)
+    albedo = np.full(19, 0.5)
+    whole = ring_multiple_scattering(tau, albedo, 0.3, 0.4, lit=True)
+    sizes: list[int] = []
+    real_split = np.array_split
+
+    def spy(points: Any, count: int) -> list[Any]:
+        """Record the size of each block, then split."""
+        blocks: list[Any] = real_split(points, count)
+        sizes.extend(len(block) for block in blocks)
+        return blocks
+
+    monkeypatch.setattr(photometry_module, '_MULTIPLE_BLOCK', 10)
+    monkeypatch.setattr(np, 'array_split', spy)
+    split = ring_multiple_scattering(tau, albedo, 0.3, 0.4, lit=True)
+    assert max(sizes) <= 10
+    assert split.tolist() == whole.tolist()
 
 
 def _edge_on_maps(thickness_km: float | None) -> render_module.RingSystemMaps:

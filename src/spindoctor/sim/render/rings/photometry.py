@@ -404,7 +404,7 @@ def ring_multiple_scattering(
     # The points are worked through in blocks, which bounds the temporaries on a large grid.
     where = np.flatnonzero(active)
     squares = _ALBEDO_NODES**2
-    for block in np.array_split(where, max(1, where.size // _MULTIPLE_BLOCK)):
+    for block in np.array_split(where, max(1, -(-where.size // _MULTIPLE_BLOCK))):
         tau_block = tau.flat[block]
         position = np.clip(
             (np.log10(tau_block) - _TAU_LOG_RANGE[0]) * _TAU_PER_DECADE, 0.0, table.shape[0] - 1.0
