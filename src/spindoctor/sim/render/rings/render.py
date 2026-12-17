@@ -1043,6 +1043,9 @@ def render_plane(
     )
 
 
+# The entries that one block of the gaps' shares works through at once.
+_PIECE_BLOCK = 200_000
+
 # A share of a weight below this is the rounding of a gap that takes the whole of it.
 _ROUNDING = 1.0e-12
 
@@ -1130,58 +1133,81 @@ def _left_by_gaps(
     left = np.ones(pixels.shape)
     if not gaps or pixels.size == 0:
         return left
-    # Each gap's inner and outer radius and its depth per unit of radius, at each entry.
-    inner = np.zeros((pixels.size, len(gaps)))
-    outer = np.zeros((pixels.size, len(gaps)))
-    depth = np.zeros((pixels.size, len(gaps)))
-    for k, gap in enumerate(gaps):
-        where = np.minimum(np.searchsorted(gap.pixels, pixels), gap.pixels.size - 1)
-        found = gap.pixels[where] == pixels
-        inner[:, k] = gap.inner[where]
-        outer[:, k] = gap.outer[where]
-        depth[:, k] = np.where(found, gap.tau[where] / footprint, 0.0)
-    reached = np.any(
-        (depth > 0.0) & (np.minimum(stop[:, None], outer) > np.maximum(start[:, None], inner)),
-        axis=1,
-    )
-    chosen = np.flatnonzero(np.isin(pixels, pixels[reached]))
+
+    def lookup(pick: NDArrayIntType, gap: _GapSpan) -> tuple[NDArrayFloatType, ...]:
+        """The gap's inner radius, outer radius, and depth per unit of radius at some entries."""
+        where = np.minimum(np.searchsorted(gap.pixels, pixels[pick]), gap.pixels.size - 1)
+        found = gap.pixels[where] == pixels[pick]
+        return (
+            gap.inner[where],
+            gap.outer[where],
+            np.where(found, gap.tau[where] / footprint[pick], 0.0),
+        )
+
+    # An entry that no gap overlaps keeps all its weight.  The material of the other entries of
+    # its pixel matters only to an entry that a gap overlaps.
+    reached = np.zeros(pixels.shape, dtype=np.bool_)
+    for gap in gaps:
+        # Only an entry within the gap's whole radial extent can be overlapped.
+        near = np.flatnonzero((stop > gap.inner.min()) & (start < gap.outer.max()) & ~reached)
+        lower, upper, depth = lookup(near, gap)
+        reached[near] = (depth > 0.0) & (
+            np.minimum(stop[near], upper) > np.maximum(start[near], lower)
+        )
+    chosen = np.flatnonzero(reached)
     if chosen.size == 0:
         return left
-    # The entries of one pixel, padded to the same count, are the material at each of its
-    # entries.
-    order = chosen[np.argsort(pixels[chosen], kind='stable')]
-    group = np.unique(pixels[order], return_inverse=True)[1]
-    first = np.searchsorted(group, np.arange(group.max() + 1))
-    column = np.arange(order.size) - first[group]
-    low = np.zeros((group.max() + 1, column.max() + 1))
+    # The entries of each such pixel, padded to the same count, give the material at each entry.
+    mates = np.flatnonzero(np.isin(pixels, pixels[chosen]))
+    mates = mates[np.argsort(pixels[mates], kind='stable')]
+    mate_pixels, group = np.unique(pixels[mates], return_inverse=True)
+    column = np.arange(mates.size) - np.searchsorted(group, np.arange(mate_pixels.size))[group]
+    low = np.zeros((mate_pixels.size, column.max() + 1))
     high = np.zeros(low.shape)
     density = np.zeros(low.shape)
-    length = stop[order] - start[order]
-    low[group, column] = start[order]
-    high[group, column] = stop[order]
+    length = stop[mates] - start[mates]
+    low[group, column] = start[mates]
+    high[group, column] = stop[mates]
     density[group, column] = np.divide(
-        weight[order], length, out=np.zeros(order.size), where=length > 0.0
+        weight[mates], length, out=np.zeros(mates.size), where=length > 0.0
     )
-    own_low, own_high = start[order, None], stop[order, None]
-    cuts = np.concatenate([low[group], high[group], inner[order], outer[order]], axis=1)
-    cuts = np.sort(np.clip(np.concatenate([cuts, own_low, own_high], axis=1), own_low, own_high))
-    middle = ((cuts[:, :-1] + cuts[:, 1:]) / 2.0)[:, :, None]
-    piece = np.diff(cuts, axis=1)
-    material = np.sum(
-        np.where((low[group][:, None] <= middle) & (middle < high[group][:, None]), 1.0, 0.0)
-        * density[group][:, None],
-        axis=2,
-    )
-    taken = np.sum(
-        np.where((inner[order][:, None] <= middle) & (middle < outer[order][:, None]), 1.0, 0.0)
-        * depth[order][:, None],
-        axis=2,
-    )
-    kept = np.clip(1.0 - taken / np.where(material > 0.0, material, 1.0), 0.0, 1.0)
-    covered = stop[order] - start[order]
-    left[order] = np.divide(
-        np.sum(piece * kept, axis=1), covered, out=np.ones(order.size), where=covered > 0.0
-    )
+    # Work through the entries in blocks, to bound the arrays of pieces.
+    for block in np.array_split(chosen, max(1, chosen.size // _PIECE_BLOCK)):
+        found = [lookup(block, gap) for gap in gaps]
+        inner = np.stack([f[0] for f in found], axis=1)
+        outer = np.stack([f[1] for f in found], axis=1)
+        depth = np.stack([f[2] for f in found], axis=1)
+        own_low, own_high = start[block, None], stop[block, None]
+        # Only the gaps that overlap an entry cut its covered part.
+        takes = (depth > 0.0) & (np.minimum(own_high, outer) > np.maximum(own_low, inner))
+        keep = np.argsort(~takes, axis=1, kind='stable')[:, : int(takes.sum(axis=1).max())]
+        inner = np.take_along_axis(inner, keep, axis=1)
+        outer = np.take_along_axis(outer, keep, axis=1)
+        depth = np.where(
+            np.take_along_axis(takes, keep, axis=1), np.take_along_axis(depth, keep, axis=1), 0.0
+        )
+        mine = np.searchsorted(mate_pixels, pixels[block])
+        cuts = np.concatenate([low[mine], high[mine], inner, outer, own_low, own_high], axis=1)
+        cuts = np.sort(np.clip(cuts, own_low, own_high))
+        middle = ((cuts[:, :-1] + cuts[:, 1:]) / 2.0)[:, :, None]
+        material = np.sum(
+            np.where((low[mine][:, None] <= middle) & (middle < high[mine][:, None]), 1.0, 0.0)
+            * density[mine][:, None],
+            axis=2,
+        )
+        taken = np.sum(
+            np.where((inner[:, None] <= middle) & (middle < outer[:, None]), 1.0, 0.0)
+            * depth[:, None],
+            axis=2,
+        )
+        kept = np.clip(1.0 - taken / np.where(material > 0.0, material, 1.0), 0.0, 1.0)
+        covered = (own_high - own_low)[:, 0]
+        left[block] = np.divide(
+            np.sum(np.diff(cuts, axis=1) * kept, axis=1),
+            covered,
+            out=np.ones(block.size),
+            where=covered > 0.0,
+        )
     return left
 
 
