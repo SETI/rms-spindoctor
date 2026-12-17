@@ -130,8 +130,7 @@ jobs:
           # OOPS_RESOURCES; run them locally against a local copy of the
           # oops resources directory.
           # loadfile keeps each test file on one xdist worker, so setup shared by a
-          # file's tests (the SPICE kernel pool, the C-matrix cache, the render check's
-          # renders) is built once.  Default scheduling builds it on every worker that
+          # file's tests (the SPICE kernel pool, the C-matrix cache) is built once.  Default scheduling builds it on every worker that
           # runs part of the file, which costs time and memory.
           # The marker expression replaces the default from addopts, because a
           # -m flag replaces addopts' own rather than adding to it.  It skips

@@ -188,8 +188,8 @@ postgres"]``, so a plain ``pytest`` runs the default tier alone; pass ``-m ""``
    pytest --cov                                # with coverage
 
 ``pytest-xdist`` must run with ``--dist=loadfile``, which keeps each test file on one
-worker. Setup that a file shares across its tests, such as the SPICE kernel pool, the
-C-matrix cache, and the renders of the render check, is then built once. The default
+worker. Setup that a file shares across its tests, such as the SPICE kernel pool and the
+C-matrix cache, is then built once. The default
 scheduling builds it again on every worker that runs part of the file, which costs time
 and memory. Run it
 at ``-n 4``, never ``-n auto``, and pin the BLAS / OpenMP thread counts first:
