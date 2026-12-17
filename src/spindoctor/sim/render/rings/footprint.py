@@ -200,6 +200,7 @@ def accumulate_feature(
     phase_angle: float,
     brightness: NDArrayFloatType | None = None,
     albedo_weighted: NDArrayFloatType | None = None,
+    gain_weighted: NDArrayFloatType | None = None,
     depth_share: NDArrayFloatType | None = None,
 ) -> None:
     """Add one feature's tau to the composed tau and its photometry to the weights.
@@ -221,6 +222,10 @@ def accumulate_feature(
             depth alone.
         albedo_weighted: The tau-weighted sum of the albedo ``A``, updated in place at
             ``sel``, or None when the caller does not need it.
+        gain_weighted: The tau-weighted sum of the brightness factor, 1 for a feature of
+            uniform brightness, updated in place at ``sel``, or None when the caller does
+            not need it.  Its mean scales the multiple scattering, whose albedo and
+            optical depth stay the physical ones.
         depth_share: For a gap, the fraction of its tau taken from this plane at the
             selected points, or None for all of it.
     """
@@ -236,6 +241,8 @@ def accumulate_feature(
     ap_weight[sel] += positive
     if albedo_weighted is not None:
         albedo_weighted[sel] += positive * albedo
+    if gain_weighted is not None:
+        gain_weighted[sel] += positive if brightness is None else positive * brightness
     # Scaled in place once the weight has it; ap * positive, to the last bit.
     positive *= ap
     if brightness is not None:
@@ -460,6 +467,7 @@ def integrate_linear_pixels(
     linear: LinearPixels,
     ap: NDArrayFloatType,
     albedo: NDArrayFloatType,
+    gain: NDArrayFloatType,
     *,
     photometry: RingPhotometry,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
@@ -469,6 +477,8 @@ def integrate_linear_pixels(
         linear: The pixels, their center optical depth, and their slope.
         ap: Each pixel's ``A/4 * P`` factor at its center.
         albedo: Each pixel's mean albedo at its center.
+        gain: Each pixel's mean brightness factor at its center, which scales the multiple
+            scattering.
         photometry: The viewing geometry.
 
     Returns:
@@ -497,7 +507,7 @@ def integrate_linear_pixels(
             photometry.mu0,
             lit=photometry.lit,
         )
-        emission[part] = covered * (ap[part] * factor + multiple)
+        emission[part] = covered * (ap[part] * factor + multiple * gain[part])
         pixel_transmission[part] = covered * transmission + (1.0 - covered)
         pixel_mask[part] = covered > 0.0
     return emission, pixel_transmission, pixel_mask
@@ -581,7 +591,9 @@ def _evaluate(
     photometry: RingPhotometry,
     epoch: float,
     time: float,
-) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+) -> tuple[
+    NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayFloatType
+]:
     """The unclipped composed tau and the photometric weights at a set of points.
 
     Each feature is tested against its radial bounds at the pixel center, as on the
@@ -592,6 +604,7 @@ def _evaluate(
     ap_weighted = np.zeros(r_point.shape, dtype=np.float64)
     ap_weight = np.zeros(r_point.shape, dtype=np.float64)
     albedo_weighted = np.zeros(r_point.shape, dtype=np.float64)
+    gain_weighted = np.zeros(r_point.shape, dtype=np.float64)
     by_radius = np.argsort(r_center, kind='stable')
     sorted_radius = r_center[by_radius]
     for item in placed:
@@ -626,17 +639,18 @@ def _evaluate(
                 else item.brightness(r=r_center[sel], lam=lam_point[sel])
             ),
             albedo_weighted=albedo_weighted,
+            gain_weighted=gain_weighted,
             depth_share=(
                 None
                 if item.depth_share is None
                 else item.depth_share(r=r_point[sel], lam=lam_point[sel])
             ),
         )
-    return tau, ap_weighted, ap_weight, albedo_weighted
+    return tau, ap_weighted, ap_weight, albedo_weighted, gain_weighted
 
 
 def _ap(ap_weighted: NDArrayFloatType, ap_weight: NDArrayFloatType) -> NDArrayFloatType:
-    """The tau-weighted mean of ``A/4 * P`` or of the albedo, or 0 where no feature emits."""
+    """The tau-weighted mean of ``A/4 * P``, albedo, or brightness, or 0 where none emits."""
     result: NDArrayFloatType = np.divide(
         ap_weighted,
         ap_weight,
@@ -880,7 +894,7 @@ def _cell_integrals(
     r_center = grid.r.ravel()[pixel]
     r_point = r_center + offset * grid.radial_scale.ravel()[pixel]
     lam_point = grid.lam.ravel()[pixel]
-    signed, ap_weighted, ap_weight, albedo_weighted = _evaluate(
+    signed, ap_weighted, ap_weight, albedo_weighted, gain_weighted = _evaluate(
         r_center, r_point, lam_point, placed, photometry=photometry, epoch=epoch, time=time
     )
     # The clipped tau the constant cells read, and the unclipped tau the linear cells
@@ -925,7 +939,8 @@ def _cell_integrals(
         lit=photometry.lit,
     )
     emission[constant] = length[constant] * (
-        _ap(ap_weighted[at], ap_weight[at]) * factor + multiple
+        _ap(ap_weighted[at], ap_weight[at]) * factor
+        + multiple * _ap(gain_weighted[at], ap_weight[at])
     )
     transmission[constant] = length[constant] * np.exp(-tau_mid / mu_mid)
     covered[constant] = length[constant] * (tau_mid > 0.0)
@@ -956,7 +971,13 @@ def _cell_integrals(
         photometry.mu0,
         lit=photometry.lit,
     )
-    emission[linear] = cell_length * fraction_covered * (ap_mid * mean_factor + multiple_mid)
+    gain_mid = _ap(
+        0.5 * (gain_weighted[at_q1] + gain_weighted[at_q3]),
+        0.5 * (ap_weight[at_q1] + ap_weight[at_q3]),
+    )
+    emission[linear] = (
+        cell_length * fraction_covered * (ap_mid * mean_factor + multiple_mid * gain_mid)
+    )
     transmission[linear] = cell_length * (
         fraction_covered * mean_transmission + (1.0 - fraction_covered)
     )

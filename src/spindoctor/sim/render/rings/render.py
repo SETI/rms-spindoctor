@@ -485,6 +485,7 @@ def render_plane(
     ap_weighted = np.zeros(shape, dtype=np.float64)
     ap_weight = np.zeros(shape, dtype=np.float64)
     albedo_weighted = np.zeros(shape, dtype=np.float64)
+    gain_weighted = np.zeros(shape, dtype=np.float64)
     # The tau weight of each distinct albedo and phase law, for the planet's light.  A planet
     # of zero albedo has none, and the bookkeeping that the weights need is skipped.
     responses: dict[_ResponseKey, _ResponseParts] | None = (
@@ -575,6 +576,7 @@ def render_plane(
                 sel=sel,
                 phase_angle=phase_angle,
                 albedo_weighted=albedo_weighted[sub_v, sub_u],
+                gain_weighted=gain_weighted[sub_v, sub_u],
                 depth_share=(
                     None if item.depth_share is None else item.depth_share(r=r_sel, lam=lam_sel)
                 ),
@@ -765,11 +767,15 @@ def render_plane(
     )
     albedo_map = albedo_weighted
     np.divide(albedo_map, ap_weight, out=albedo_map, where=emitting)
+    gain_map = gain_weighted
+    np.divide(gain_map, ap_weight, out=gain_map, where=emitting)
     intensity = ring_reflection_factor(tau_map, view_mu, mu0, lit=lit)
     intensity *= ap_map
     # Light that scattered more than once is sunlight.  The planet's shadow takes it away with
     # the single scattering.
-    intensity += ring_multiple_scattering(tau_map, albedo_map, photometry.multiple_mu, mu0, lit=lit)
+    multiple = ring_multiple_scattering(tau_map, albedo_map, photometry.multiple_mu, mu0, lit=lit)
+    multiple *= gain_map
+    intensity += multiple
     transmission: NDArrayFloatType = np.negative(tau_map)
     transmission /= view_mu
     np.exp(transmission, out=transmission)
@@ -784,7 +790,11 @@ def render_plane(
     if split.linear.pixels.size:
         pixels = split.linear.pixels
         emission, linear_transmission, linear_mask = integrate_linear_pixels(
-            split.linear, ap_map.flat[pixels], albedo_map.flat[pixels], photometry=photometry
+            split.linear,
+            ap_map.flat[pixels],
+            albedo_map.flat[pixels],
+            gain_map.flat[pixels],
+            photometry=photometry,
         )
         intensity.flat[pixels] = emission
         transmission.flat[pixels] = linear_transmission

@@ -655,8 +655,10 @@ class RingTauField:
 
     def mean_photometry(
         self, r: NDArrayFloatType, lam: NDArrayFloatType, *, phase_angle: float
-    ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-        """Return the means of ``A/4 * P`` and of the albedo over the optical depth at points.
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+        """Return the means of ``A/4 * P``, the albedo, and the brightness at points.
+
+        Each is a mean over the optical depth.
 
         The means are the ones that the rendered rings take: each feature's albedo and phase
         factor, scaled by its brightness, weighted by its positive optical depth.
@@ -667,13 +669,15 @@ class RingTauField:
             phase_angle: The phase angle in radians.
 
         Returns:
-            The mean ``A/4 * P`` and the mean albedo at each point, 0 where no feature has
-            optical depth.
+            The mean ``A/4 * P``, the mean albedo, and the mean brightness factor at each
+            point, 0 where no feature has optical depth.  The brightness scales the multiple
+            scattering.
         """
         tau = np.zeros_like(r)
         ap_weighted = np.zeros_like(r)
         ap_weight = np.zeros_like(r)
         albedo_weighted = np.zeros_like(r)
+        gain_weighted = np.zeros_like(r)
         for item, sel, contribution in self._contributions(r, lam):
             accumulate_feature(
                 item,
@@ -687,6 +691,7 @@ class RingTauField:
                 if item.brightness is None
                 else item.brightness(r=r[sel], lam=lam[sel]),
                 albedo_weighted=albedo_weighted,
+                gain_weighted=gain_weighted,
                 depth_share=None
                 if item.depth_share is None
                 else item.depth_share(r=r[sel], lam=lam[sel]),
@@ -697,7 +702,10 @@ class RingTauField:
         mean_albedo: NDArrayFloatType = np.divide(
             albedo_weighted, ap_weight, out=np.zeros_like(r), where=ap_weight > 0.0
         )
-        return mean_ap, mean_albedo
+        mean_gain: NDArrayFloatType = np.divide(
+            gain_weighted, ap_weight, out=np.zeros_like(r), where=ap_weight > 0.0
+        )
+        return mean_ap, mean_albedo, mean_gain
 
     def mean_ap(
         self, r: NDArrayFloatType, lam: NDArrayFloatType, *, phase_angle: float
@@ -1316,13 +1324,13 @@ def sliver_pixels(
         du = (pu[:, np.newaxis, np.newaxis] + offset_u).reshape(flat.size, -1)
         r, lam, x, y = ring_plane_from_sky(dv, du, projection=projection)
         tau = field.tau(r.ravel(), lam.ravel()).reshape(r.shape)
-        ap, albedo = (
+        ap, albedo, gain = (
             part.reshape(r.shape)
             for part in field.mean_photometry(r.ravel(), lam.ravel(), phase_angle=phase_angle)
         )
         mu = ring_view_cosine(x, y, projection=projection)
         light = ring_reflection_factor(tau, mu, mu0, lit=face_lit) * ap
-        light = light + ring_multiple_scattering(tau, albedo, multiple_mu, mu0, lit=face_lit)
+        light = light + gain * ring_multiple_scattering(tau, albedo, multiple_mu, mu0, lit=face_lit)
         if planet is not None:
             with np.errstate(invalid='ignore'):
                 light = light * (planet_shadow_function(r, lam, sun=sun, planet=planet) >= 0.0)

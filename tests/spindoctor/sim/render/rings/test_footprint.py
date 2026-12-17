@@ -1212,3 +1212,61 @@ def test_perspective_view_far_above_the_band_draws_the_plane() -> None:
     """At 30 degrees in perspective a 6 px tall ringlet is the plane and not a band."""
     maps = _edge_on_maps_in_view(6.0, b_obs=30.0, distance=300.0)
     assert int(np.flatnonzero(maps.mask.any(axis=1)).size) > 30
+
+
+def _modulated_ringlet_maps(amplitude: float, a_px: float) -> NDArrayFloatType:
+    """Render a lit ringlet of tau 2 whose brightness has the modulation ``amplitude``."""
+    structure = {'azimuthal': {'modulation': {'amplitude': amplitude}}}
+    ringlet = {
+        'kind': 'ringlet',
+        'tau': 2.0,
+        'width_px': 8.0,
+        'albedo': 0.5,
+        'phase_g': 0.0,
+        'structure': structure,
+        'orbit': {'a_px': a_px, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    return render_ring_mapping(
+        (96, 96),
+        ring_system_block(48.0, 48.0, [ringlet], opening_deg_obs=60.0),
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=90.0,
+        phase_angle_deg=60.0,
+    ).intensity
+
+
+def test_a_ringlet_of_full_modulation_is_dark_at_its_dark_longitude_on_the_plane_path() -> None:
+    """The brightness factor scales the multiple scattering with the single scattering.
+
+    The modulation ``1 + cos(lam)`` is 0 at the longitude 180 degrees, which is the row 48,
+    left of the center, in this view.  The ringlet's interior pixels there are drawn as the
+    plane.
+    """
+    steady = _modulated_ringlet_maps(0.0, 30.0)
+    dark = _modulated_ringlet_maps(1.0, 30.0)
+    assert float(steady[48, 12]) > 0.05
+    assert float(dark[48, 12]) < 1e-3 * float(steady[48, 12])
+
+
+def test_a_ringlet_of_full_modulation_is_dark_at_its_dark_longitude_on_the_footprint_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pixel that the ringlet's edge cuts is integrated by footprint, and is dark as well."""
+    cut: list[int] = []
+    original = footprint_module.integrate_footprints
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        """Record the pixels that the footprint integration returns, and return them."""
+        result = original(*args, **kwargs)
+        cut.append(int(result[0].size))
+        return result
+
+    monkeypatch.setattr('spindoctor.sim.render.rings.render.integrate_footprints', spy)
+    steady = _modulated_ringlet_maps(0.0, 30.5)
+    dark = _modulated_ringlet_maps(1.0, 30.5)
+    assert max(cut) > 0
+    assert float(steady[48, 9]) > 0.02
+    assert float(dark[48, 9]) < 1e-3 * float(steady[48, 9])
