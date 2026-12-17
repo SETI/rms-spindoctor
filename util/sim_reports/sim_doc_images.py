@@ -495,17 +495,18 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         'ring_planet_shadows',
         _scene(
             [
-                _ellipsoid(
-                    name='SATURN',
-                    center_v=270.0,
-                    center_u=250.0,
-                    semi_a_px=80.3,
-                    semi_b_px=89.0,
-                    semi_c_px=89.0,
-                    range_km=5600000.0,
-                    sub_observer_lat_deg=20.0,
-                    rotation_z=180.0,
-                )
+                # Saturn takes its albedo from the body table by name.
+                {
+                    'name': 'SATURN',
+                    'center_v': 270.0,
+                    'center_u': 250.0,
+                    'semi_a_px': 80.3,
+                    'semi_b_px': 89.0,
+                    'semi_c_px': 89.0,
+                    'range_km': 5600000.0,
+                    'sub_observer_lat_deg': 20.0,
+                    'rotation_z': 180.0,
+                }
             ],
             instrument='coiss_wac',
             size_v=512,
@@ -529,7 +530,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                         'name': 'C_RING',
                         'kind': 'ringlet',
                         'tau': 0.1,
-                        'albedo': 2.0,
                         'width_px': 25.2,
                         'orbit': {'a_px': 123.5},
                     },
@@ -537,7 +537,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                         'name': 'B_RING',
                         'kind': 'ringlet',
                         'tau': 1.5,
-                        'albedo': 2.0,
                         'width_px': 37.7,
                         'orbit': {'a_px': 154.8},
                     },
@@ -545,7 +544,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                         'name': 'A_RING',
                         'kind': 'ringlet',
                         'tau': 0.6,
-                        'albedo': 2.0,
                         'width_px': 21.8,
                         'orbit': {'a_px': 191.1},
                     },
