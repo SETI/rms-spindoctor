@@ -1,0 +1,253 @@
+# Published surface albedo of each body, in sky.bodies.albedo.  Schema (the
+# type is BodyAlbedoEntry, in spindoctor/config/sections_models.py):
+#
+#   <BODY_NAME>:                     # the body's SPICE name in upper case
+#     quantity: geometric_albedo | normal_albedo
+#     value: float                   # the published number, as the source gives it
+#     band: str                      # the filter or band, as the source calls it
+#     wavelength_nm: float           # only when the source read states one
+#     source: str                    # authors, year, journal, table or passage
+#     phase_curve:                   # optional: a published disc-integrated phase curve
+#       form: quadratic_akimov       # pixel I/F = Akimov disk function * (a0 + a1 g + a2 g**2)
+#       a0: float                    # equigonal albedo at zero phase
+#       a1: float                    # per degree of phase g
+#       a2: float                    # per square degree of phase g
+#       sigma_a0: float              # the source's uncertainty of each coefficient
+#       sigma_a1: float
+#       sigma_a2: float
+#       band: str                    # the band the curve was fitted in
+#       wavelength_nm: float
+#       phase_min_deg: float         # the phase range the fit covers
+#       phase_max_deg: float
+#       source: str                  # authors, year, journal, table
+#
+# A load refuses a phase_curve whose form is not quadratic_akimov, one that leaves out a
+# key, and one whose smallest phase is not below its largest, with the file and the path.
+#
+# A simulated body whose row has a phase_curve that leaves out normal_albedo takes its
+# brightness at the scene's phase from the curve: the disc's mean I/F is the curve's value
+# there (see spindoctor.sim.shared.albedo.phase_curve_disc_reflectance).  The law spreads
+# it over the disc.  A phase outside phase_min_deg to phase_max_deg takes the value at the
+# nearest end of the range.  The navigator reads only quantity and value.
+#
+# A simulated body whose name is a row here and that leaves out normal_albedo takes the
+# normal albedo derived from its row by the simulator's photometric law (see
+# spindoctor.sim.render.bodies.photometry.table_normal_albedo).  A scene that states
+# normal_albedo, 1.0 included, overrides the row.  A body that is not a row stays white.
+#
+# The navigator's body model reads the same rows when sky.bodies.use_albedo is true.  It
+# scales a body's brightness by the geometric albedo of its row.  That is the published
+# value for a geometric_albedo row, and the value derived by the same law for a
+# normal_albedo row (spindoctor.sim.shared.albedo.derive_geometric_albedo).  A body that
+# is not a row is not scaled.
+#
+# Every value was read from the document named in its source during the session that
+# populated the table, with one exception.  The five Verbiscer et al. values were read
+# through a later paper that quotes them, and Phoebe's from the published abstract.
+# Hyperion's row was taken from a secondary source that quotes Verbiscer et al. 2018.  The
+# Janus row was taken from a secondary source that cites Verbiscer et al. 2007.  The primary
+# source of each was not read (operator choice 2026-12-15, #1652).
+#
+# The five midsize moons carry the curve of Filacchione et al. 2022, Tables .2 to .6, at
+# 549 nm.  The fit covers 10 to 120 degrees of phase (sections 3 and 4) and does not model
+# the opposition surge.  Janus carries Mimas's curve and Hyperion Rhea's, each scaled to the
+# body's own geometric albedo, as a stand-in.  Every other row keeps the law at one normal albedo at every phase.
+#
+# Bodies without a row, because none of the sources read covers them: Titan (the
+# simulator draws its haze, not a surface), Epimetheus, and Iapetus (both
+# terrains).
+
+sky:
+  bodies:
+    albedo:
+      SATURN:
+        quantity: geometric_albedo
+        value: 0.499
+        band: V (Johnson-Cousins)
+        wavelength_nm: 549
+        source: 'Mallama, Krobusek, and Pavlov 2017, Icarus (arXiv:1609.05048), Table 7 (geometric albedos), V column; effective wavelength 0.549 um from their Table 1'
+      # The five midsize moons: Verbiscer, French, Showalter, and Helfenstein 2007, Science
+      # 315, 815, HST at true opposition.  The values were read from Filacchione et al. 2022
+      # (arXiv:2111.15541, Icarus, section 4), which quotes them to two decimals as the
+      # geometric albedo p.  The text read does not give the band or wavelength.
+      MIMAS:
+        quantity: geometric_albedo
+        value: 0.96
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.649537
+          a1: -0.00595072
+          a2: 1.42732e-05
+          sigma_a0: 0.0413843
+          sigma_a1: 0.00227855
+          sigma_a2: 3.12055e-05
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .2 (Mimas photometric parameters), the 549 nm row; the fitted phase range from sections 3 and 4'
+      ENCELADUS:
+        quantity: geometric_albedo
+        value: 1.38
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.887595
+          a1: -0.00197692
+          a2: -3.33943e-05
+          sigma_a0: 0.0275526
+          sigma_a1: 0.000854473
+          sigma_a2: 6.51879e-06
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .3 (Enceladus photometric parameters), the 549 nm row; the fitted phase range from sections 3 and 4'
+      TETHYS:
+        quantity: geometric_albedo
+        value: 1.23
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.736281
+          a1: -0.00310144
+          a2: -1.41087e-05
+          sigma_a0: 0.0308483
+          sigma_a1: 0.000910277
+          sigma_a2: 5.96401e-06
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .4 (Tethys photometric parameters), the 549 nm row; the fitted phase range from sections 3 and 4'
+      DIONE:
+        quantity: geometric_albedo
+        value: 1.00
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.649476
+          a1: -0.00356622
+          a2: -6.79378e-06
+          sigma_a0: 0.025856
+          sigma_a1: 0.000799496
+          sigma_a2: 5.56309e-06
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .5 (Dione photometric parameters), the 549 nm row; the fitted phase range from sections 3 and 4'
+      RHEA:
+        quantity: geometric_albedo
+        value: 0.95
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Filacchione et al. 2022, Icarus (arXiv:2111.15541), section 4, which quotes it'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.596226
+          a1: -0.00310465
+          a2: -4.49371e-06
+          sigma_a0: 0.0470739
+          sigma_a1: 0.0012707
+          sigma_a2: 8.18182e-06
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .6 (Rhea photometric parameters), the 549 nm row; the fitted phase range from sections 3 and 4'
+      PALLENE:
+        quantity: geometric_albedo
+        value: 0.47
+        band: Cassini ISS NAC CL1-CL2
+        wavelength_nm: 611
+        source: 'Thomas et al. 2013, Icarus 226, 999, Table 5 (geometric albedo, 611 nm, from the phase curves of Hedman et al. 2010; quoted uncertainty 0.11)'
+      # Hyperion: three published values disagree (Verbiscer et al. 2018, geometric albedo
+      # 0.44 +- 0.13; Thomas and Veverka 1985, normal reflectance 0.21 in the clear filter;
+      # Tholen and Zellner 1983, geometric albedo 0.19 to 0.25).  None was read.  The row
+      # takes the Verbiscer et al. value, the same group as the five midsize moons, until a
+      # primary source is read (#1652).
+      HYPERION:
+        quantity: geometric_albedo
+        value: 0.44
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, French, Showalter, and Helfenstein 2018, in Enceladus and the Icy Moons of Saturn (University of Arizona Press), as quoted by a secondary source; quoted uncertainty 0.13; primary source not read'
+        # The phase curve is Rhea's published curve (Filacchione et al. 2022), the nearest of
+        # the five midsize moons in orbit, used as a stand-in for a Hyperion curve.  Every
+        # coefficient and uncertainty is Rhea's times 0.44 / 0.95, the ratio of the two
+        # geometric albedos.  A Hyperion curve replaces it when its primary source is read.
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.276147
+          a1: -0.00143794
+          a2: -2.0813e-06
+          sigma_a0: 0.0218026
+          sigma_a1: 0.000588535
+          sigma_a2: 3.78947e-06
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Rhea curve of Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .6, the 549 nm row, with each coefficient multiplied by 0.44 / 0.95; a stand-in for a Hyperion curve, primary Hyperion curve not read; the fitted phase range from sections 3 and 4'
+      # Janus: the geometric albedo 0.71 +- 0.02, as a secondary source quotes it from
+      # Verbiscer et al. 2007.  The primary source was not read (#1652).  The phase curve is
+      # Mimas's published curve (Filacchione et al. 2022), the nearest of the five midsize
+      # moons in orbit, used as a stand-in for a Janus curve.  Every coefficient and
+      # uncertainty is Mimas's times 0.71 / 0.96, the ratio of the two geometric albedos, so
+      # the curve has Mimas's shape at Janus's albedo.  A Janus curve replaces it when its
+      # primary source is read.
+      JANUS:
+        quantity: geometric_albedo
+        value: 0.71
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer et al. 2007, as cited by the Wikipedia infobox of Janus (moon), band not stated; quoted uncertainty 0.02; primary source not read'
+        phase_curve:
+          form: quadratic_akimov
+          a0: 0.480387
+          a1: -0.00440105
+          a2: 1.05562e-05
+          sigma_a0: 0.0306071
+          sigma_a1: 0.00168518
+          sigma_a2: 2.30791e-05
+          band: VIMS-VIS
+          wavelength_nm: 549
+          phase_min_deg: 10
+          phase_max_deg: 120
+          source: 'Mimas curve of Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .2, the 549 nm row, with each coefficient multiplied by 0.71 / 0.96; a stand-in for a Janus curve, primary Janus curve not read; the fitted phase range from sections 3 and 4'
+      PHOEBE:
+        quantity: geometric_albedo
+        value: 0.0856
+        band: V
+        source: 'Miller, Verbiscer, Chanover, Holtzman, and Helfenstein 2011, Icarus 212, 819, abstract (V-band geometric albedo 0.0856 +- 0.0023, from the 2005 opposition)'
+      # The four Galilean moons: Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467),
+      # Table 5.  Each constant term is the fitted phase curve at zero phase, which they
+      # define as the geometric albedo.  Cassini ISS CL1/GRN, effective wavelength 568 nm
+      # for the wide-angle camera (569 nm for the narrow-angle camera, their Table 2).
+      IO:
+        quantity: geometric_albedo
+        value: 0.621452
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
+      EUROPA:
+        quantity: geometric_albedo
+        value: 0.660793
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
+      GANYMEDE:
+        quantity: geometric_albedo
+        value: 0.428328
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'
+      CALLISTO:
+        quantity: geometric_albedo
+        value: 0.182535
+        band: Cassini ISS CL1/GRN
+        wavelength_nm: 568
+        source: 'Mayorga, Charbonneau, and Thorngren 2020 (arXiv:2009.05467), Table 5, constant term of the CL1GRN phase-curve polynomial'

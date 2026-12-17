@@ -59,8 +59,6 @@ _TRUTH_SAMPLES: dict[str, Any] = {
         'bias_dn': 12.0,
         'saturation_dn': 4000.0,
         'full_well_dn': 3900.0,
-        'signal_full_scale_frac': 0.4,
-        'exposure_ref_sec': 1.0,
         'quantization': 'exact',
         'missing_data_rate': 0.01,
         'star_color_mag_per_bv': 0.3,
@@ -694,7 +692,7 @@ def test_star_limit_is_independent_of_scene_noise() -> None:
         'poisson': False,
         'read_noise_dn': 250.0,
     }
-    scene_noisy['detector'] = {'bias_dn': 0.0, 'signal_full_scale_frac': 0.01}
+    scene_noisy['detector'] = {'bias_dn': 0.0}
     obs_quiet = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=scene_quiet)
     obs_noisy = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=scene_noisy)
     assert obs_noisy.star_max_usable_vmag() == obs_quiet.star_max_usable_vmag()

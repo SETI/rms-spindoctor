@@ -303,7 +303,8 @@ entirely for a body whose predicted outline covers less area than
 ``sky.bodies.min_bounding_box_area`` pixels. ``sky.bodies.use_lambert`` controls whether the
 silhouette is shaded at all or rendered as a flat disc. Applying each body's own
 reflectivity when computing brightness is off by default; turning on ``sky.bodies.use_albedo``
-enables it, and the values it then uses come from ``sky.bodies.geometric_albedo``.
+enables it. Each body listed in the albedo table, ``sky.bodies.albedo``, is then scaled by its
+geometric albedo, and a body that is not listed is not scaled.
 
 Ring Navigation Model
 ---------------------

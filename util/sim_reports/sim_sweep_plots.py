@@ -218,65 +218,48 @@ class _MismatchAxis(NamedTuple):
         name: The sweep's name.
         xlabel: The x-axis label.
         title: The panel title.
-        has_floor: Whether the sweep's first value is a self-consistency floor, the
-            rendered image equal to the navigator's own model.
     """
 
     name: str
     xlabel: str
     title: str
-    has_floor: bool
 
 
 # The Section 8 model-mismatch axes.  Each walks one render-vs-navigate mismatch into
-# the mismatched regime; the recovery-error-vs-mismatch curve is the product.  All but
-# one start from a self-consistency floor, whose point is drawn distinctly and labeled.
-# The haze brightness axis has none: its first step, a haze that adds no light over a
-# black body, leaves a blank frame, and an offset recovered there is a lock on noise.
+# the mismatched regime; the recovery-error-vs-mismatch curve is the product.  Each
+# starts from a self-consistency floor, whose point is drawn distinctly and labeled.
 _MISMATCH_AXES = [
-    _MismatchAxis('psf_limb_mismatch', 'rendered PSF sigma (px)', 'PSF core mismatch (limb)', True),
+    _MismatchAxis('psf_limb_mismatch', 'rendered PSF sigma (px)', 'PSF core mismatch (limb)'),
     _MismatchAxis(
-        'psf_limb_wings', 'rendered PSF wing energy fraction', 'PSF wing mismatch (limb)', True
+        'psf_limb_wings', 'rendered PSF wing energy fraction', 'PSF wing mismatch (limb)'
     ),
     _MismatchAxis(
-        'photometric_minnaert_mismatch',
-        'Minnaert k (1.0 = Lambert)',
-        'Photometric mismatch (disc)',
-        True,
+        'photometric_minnaert_mismatch', 'Minnaert k (1.0 = Lambert)', 'Photometric mismatch (disc)'
+    ),
+    _MismatchAxis('spk_parallax_error', 'planted parallax shift (px)', 'Spacecraft ephemeris'),
+    _MismatchAxis('differential_smear', 'star trail length (px)', 'Differential smear (stars)'),
+    _MismatchAxis(
+        'jitter_limb_mismatch', 'pointing jitter sigma along v (px)', 'Pointing jitter (limb)'
     ),
     _MismatchAxis(
-        'spk_parallax_error', 'planted parallax shift (px)', 'Spacecraft ephemeris', True
+        'jitter_star_steps', 'second pointing position offset (px)', 'Pointing steps (stars)'
     ),
-    _MismatchAxis(
-        'differential_smear', 'star trail length (px)', 'Differential smear (stars)', True
-    ),
-    _MismatchAxis(
-        'jitter_limb_mismatch', 'pointing jitter sigma along v (px)', 'Pointing jitter (limb)', True
-    ),
-    _MismatchAxis(
-        'jitter_star_steps', 'second pointing position offset (px)', 'Pointing steps (stars)', True
-    ),
-    _MismatchAxis(
-        'ring_orbit_error', 'planted ring radial error (px)', 'Ring ephemeris (edge)', True
-    ),
-    _MismatchAxis('atmosphere_haze', 'haze reference optical depth', 'Atmosphere (limb)', True),
-    _MismatchAxis('atmosphere_haze_albedo', 'haze albedo', 'Haze brightness (limb)', False),
+    _MismatchAxis('ring_orbit_error', 'planted ring radial error (px)', 'Ring ephemeris (edge)'),
 ]
 
 
-def _floor_point(axis: _MismatchAxis, rows: list[dict[str, Any]]) -> tuple[float, float] | None:
+def _floor_point(rows: list[dict[str, Any]]) -> tuple[float, float] | None:
     """The point to mark as an axis's self-consistency floor, if it has one.
 
     Parameters:
-        axis: The mismatch axis.
         rows: The sweep's result rows, in sweep order.
 
     Returns:
         The first step's value and its recovered-offset error, drawn no lower than
-        ``_MISMATCH_ERROR_DISPLAY_FLOOR_PX``, or None when the axis has no floor or its
-        first step recovered no offset.
+        ``_MISMATCH_ERROR_DISPLAY_FLOOR_PX``, or None when its first step recovered no
+        offset.
     """
-    if not axis.has_floor or not rows or rows[0].get('offset_error_px') is None:
+    if not rows or rows[0].get('offset_error_px') is None:
         return None
     return rows[0]['value'], max(rows[0]['offset_error_px'], _MISMATCH_ERROR_DISPLAY_FLOOR_PX)
 
@@ -285,7 +268,7 @@ def _mismatch_axes_figure() -> None:
     """Grid the Section 8 recovery-error-vs-mismatch curves, floor point labeled.
 
     One panel per mismatch axis: recovered-offset error versus the swept
-    mismatch parameter.  On an axis with a floor, the zero-mismatch point (equality
+    mismatch parameter.  The zero-mismatch point (equality
     with the navigator's configuration) is drawn as the self-consistency floor -- a
     bound on reproducibility, not accuracy -- and a failed step (the navigability cliff)
     is annotated on the axis rather than plotted.  An error below
@@ -311,7 +294,7 @@ def _mismatch_axes_figure() -> None:
         if solved:
             xs, ys = zip(*solved, strict=True)
             ax.plot(xs, ys, marker='o', ms=4, lw=1.2, color='tab:blue', label='recovery error')
-        floor = _floor_point(axis, rows)
+        floor = _floor_point(rows)
         if floor is not None:
             ax.plot(
                 [floor[0]],

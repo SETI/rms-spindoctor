@@ -733,7 +733,7 @@ class Scene(IdealizedScene):
                 listed=self.ring_system,
                 km_per_pixel=ring_km_per_pixel(self, scene_readout(self)),
                 epoch=float(declared_value(self, 'ring_epoch')),
-                time=float(declared_value(self, 'time')),
+                time=value_or(self.time_tdb, 0.0),
             )
         except RuleError as error:
             raise RuleError(

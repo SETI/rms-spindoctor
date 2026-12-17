@@ -4,11 +4,15 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 7
-exposure_sec: 0.38
-# The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
-# full-resolution NAC frame of the lit face of Saturn's C to A ring: the most common
-# broadband combination and its median exposure among 4604 real frames (Cassini ISS index
-# tables, gain state 2).
+exposure_sec: 0.22
+# The scene is shot through CL1 + CL2 for 0.22 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C to A ring, matched to the
+# scene's ring opening of 28 degrees, Sun elevation of 20 degrees (the Sun and the
+# observer on the same side of the ring plane), and phase of 8 degrees. The windows are
+# plus or minus 60 degrees in phase and 6 degrees in each ring angle. The frames cover
+# ring radii of 74,000 to 137,000 km. Among 321 real frames in those windows (Cassini ISS
+# PDS3 index tables, gain state 2), CL1 + CL2 is the most common broadband combination and
+# 0.22 s is its median exposure.
 detector:
   filter: CL1+CL2
 # A planted roll on an inclined ringlet far from the boresight.  The ringlet's center
@@ -42,9 +46,9 @@ offset_v: 1.73
 offset_u: 2.21
 offset_rotation_deg: -1.24
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  RingEdgeNav fits the roll within 0.03 deg and lands within 0.125 px;
-# RingAnnulusNav does not report an angle, is converted with that roll, and lands within 0.114 px.
-# The fused answer lands within 0.125 px at high confidence, 0.44 to 0.56 sigmas of its
+# 2101 to 2808).  RingEdgeNav fits the roll within 0.03 deg and lands within 0.116 px;
+# RingAnnulusNav does not report an angle, is converted with that roll, and lands within 0.098 px.
+# The fused answer lands within 0.116 px at high confidence, 0.48 to 0.52 sigmas of its
 # reported covariance.  A render with the roll applied by hand to the ring's center and
 # node matches this one pixel for pixel.  Each tolerance's margin is max(0.05 px, a fifth
 # of its largest error).
@@ -53,8 +57,8 @@ expected:
   confidence_tier: high
   techniques:
     fused:
-      tolerance: {error_px: 0.112, worst_px: 0.113, spread_px: 0.005, margin_px: 0.05}
+      tolerance: {error_px: 0.113, worst_px: 0.116, spread_px: 0.009, margin_px: 0.05}
     RingEdgeNav:
-      tolerance: {error_px: 0.112, worst_px: 0.113, spread_px: 0.005, margin_px: 0.05}
+      tolerance: {error_px: 0.113, worst_px: 0.116, spread_px: 0.009, margin_px: 0.05}
     RingAnnulusNav:
-      tolerance: {error_px: 0.091, worst_px: 0.093, spread_px: 0.007, margin_px: 0.05}
+      tolerance: {error_px: 0.091, worst_px: 0.098, spread_px: 0.013, margin_px: 0.05}

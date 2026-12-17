@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "medium",
-  "offset_du_px": -1.4831670493054259,
-  "offset_dv_px": 1.456816067549798,
+  "offset_du_px": -1.483167049304666,
+  "offset_dv_px": 1.4568160675493647,
   "scene_name": "planted_offset_shapemismatch",
   "status": "success"
 }

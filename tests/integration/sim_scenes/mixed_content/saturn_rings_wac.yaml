@@ -4,7 +4,15 @@ instrument: coiss_wac
 size_v: 512
 size_u: 512
 random_seed: 7
-exposure_sec: 0.3
+exposure_sec: 0.01
+# The scene is shot through CL1 + GRN for 0.01 s, the filter and exposure of a typical WAC
+# frame, read out summed 2 by 2, of the lit face of the whole ring system, matched to the
+# scene's ring opening of 20 degrees, Sun elevation of 18 degrees (the Sun and the
+# observer on the same side of the ring plane), and phase of 30 degrees. The windows are
+# plus or minus 180 degrees in phase, 24 degrees in each ring angle, and a factor of 8 in
+# pixel scale. The frames show the ring system from inside 92,000 km to beyond 137,000 km.
+# Among 77 real frames in those windows (Cassini ISS PDS3 index tables, gain state 2), CL1
+# + GRN is the most common broadband combination and 0.01 s is its median exposure.
 # A whole-system frame on the Cassini WAC read out summed 2 by 2 (SUM2): Saturn 179 px
 # across, flattened to its real 0.902 polar ratio, with its C, B, and A rings at their
 # real radii relative to the planet, seen at a 20 degree opening.  The planet hides
@@ -22,24 +30,25 @@ exposure_sec: 0.3
 # / 672 = 38.06.  The A ring is a_px 122,170 / 672 = 181.8 with width (136,775 -
 # 122,170) / 672 = 21.73.
 #
-# The fused answer lands 0.309 to 0.320 px off over the 24 draws, 0.25 to 0.26 of its
-# reported sigma.  RingAnnulusNav lands 0.32 px off.  The simulated rings are about
+# The fused answer lands 0.121 to 0.128 px off over the 24 draws, 0.21 to 0.22 of its
+# reported sigma.  RingAnnulusNav lands 0.11 px off.  The simulated rings are about
 # 4 times too faint against Saturn (#895).
 #
 # Saturn and the rings are lit by the scene's one Sun, at illumination 271.5634 and phase
 # 30 degrees, the Sun the rings were built from.
 #
 # The planet shades with the default lunar-Lambert law, which the navigator's
-# Lambert template does not match (#1110): BodyDiscCorrelateNav lands 0.37 px
-# off and BodyLimbNav 0.34 to 0.51 px off, both with wider sigmas.
-# BodyBlobNav lands 7.71 to 7.72 px off at confidence 0 and does not flag it (#975).  The
-# frame is a success at medium tier on all 24 draws (confidence 0.99).
+# Lambert template does not match (#1110): BodyDiscCorrelateNav lands 0.32 to 0.33 px
+# off and BodyLimbNav 0.25 to 0.40 px off, both with wider sigmas.
+# BodyBlobNav lands 5.97 to 6.00 px off at confidence 0 and does not flag it (#975).  The
+# frame is a success at medium tier on all 24 draws (confidence 0.91).
 #
 # The pointing error is a WAC-sized one, pointing up and to the right, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.
 artifacts:
   instrument_defaults: true
 detector:
+  filter: CL1+GRN
   binning: 2
 bodies:
   - name: SATURN
@@ -87,9 +96,9 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.315, worst_px: 0.320, spread_px: 0.011, margin_px: 0.07}
-      sigma_band: {smallest: 0.250, largest: 0.260, margin: 0.1, low: 0.150, high: 0.360}
+      tolerance: {error_px: 0.125, worst_px: 0.128, spread_px: 0.007, margin_px: 0.05}
+      sigma_band: {smallest: 0.206, largest: 0.215, margin: 0.1, low: 0.106, high: 0.315}
     RingAnnulusNav:
-      known_error: {smallest: 0.318, largest: 0.325, margin: 0.05, low: 0.268, high: 0.375}
+      known_error: {smallest: 0.109, largest: 0.113, margin: 0.05, low: 0.059, high: 0.163}
     BodyBlobNav:
-      known_error: {smallest: 7.662, largest: 7.678, margin: 0.05, low: 7.612, high: 7.728}
+      known_error: {smallest: 5.973, largest: 6.002, margin: 0.05, low: 5.923, high: 6.052}

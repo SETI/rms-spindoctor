@@ -4,13 +4,15 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 31
-exposure_sec: 0.18
-# The scene is shot through CL1 + CL2 for 0.18 s, the filter of a typical NAC frame of the
-# lit face of Saturn's C ring and the 10th percentile of the exposures of its 580 real
-# frames (Cassini ISS index tables, gain state 2).  At the median, 0.56 s, the lit C ring
-# fills the well and 9% of the pixels sit at the 4095 DN ceiling, which defeats this scene's
-# purpose, so it takes a short exposure that real C ring frames use.  At 0.18 s the brightest
-# pixel is 2094 DN and 0.2% of the pixels are within 1% of it.
+exposure_sec: 0.46
+# The scene is shot through CL1 + CL2 for 0.46 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C ring, matched to the scene's
+# ring opening of 14 degrees, Sun elevation of 20 degrees (the Sun and the observer on the
+# same side of the ring plane), and phase of 40 degrees. The windows are plus or minus 90
+# degrees in phase and 12 degrees in each ring angle. The frames cover ring radii of
+# 74,000 to 92,500 km. Among 68 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.46 s is
+# its median exposure.
 detector:
   filter: CL1+CL2
 # The Maxwell gap and ringlet in the C ring at 2 km/px, lit, near the ansa,
@@ -43,10 +45,8 @@ detector:
 #   it, 88,701.89 to 88,719.24 km (tau 0.3, illustrative), whose edges
 #   cross 179 to 261 px arcs in the frame's corner.  They are drawn but not
 #   known to the navigator.  The ringlet's outer edge sits 1.9 px inside
-#   the gap's outer edge.  With both navigable, the frame with the ringlet
-#   drawn circular and the twist removed lands 0.68 px off at 12 sigma
-#   instead of 0.09 px, a separate failure (#1152) that would mix with the
-#   hidden eccentricity this scene holds.
+#   the gap's outer edge.  Making both navigable would add a separate failure
+#   (#1152) that would mix with the hidden eccentricity this scene holds.
 #
 # Geometry: B = +14 deg to the observer and +20 deg to the Sun (the lit
 # face), phase 40 deg, frame longitudes -3.3 to +3.0 deg, so the edges are
@@ -55,12 +55,13 @@ detector:
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 2
 # km/px over the NAC's plate scale.  It fails on every draw (confidence 0).  RingEdgeNav
-# answers 5.669 to 5.673 px from the planted offset: it follows the ringlet, which is drawn
+# answers 5.669 to 5.671 px from the planted offset: it follows the ringlet, which is drawn
 # eccentric while the navigator's orbit is circular (#1144).  The answer is flagged spurious
 # on every draw, and the ensemble refuses the frame.  The measurement covers the committed
 # seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws (the
 # noise seeds do not repeat the random seeds, because the random seed draws only the
-# detector noise).
+# detector noise).  The render clips 3.8% of the frame at the 4095 DN full well, against
+# 0.03% to 0.17% on five real frames at 0.46 s.
 expected:
   status: failed
   status_reason: all_techniques_spurious
@@ -69,7 +70,7 @@ expected:
     # dense_rings.  RingEdgeNav follows the eccentric ringlet and lands 5.67 px off.  It
     # flags the answer spurious on every draw, which is what refuses the frame (#1144).
     RingEdgeNav:
-      known_error: {smallest: 5.668, largest: 5.672, margin: 0.05, low: 5.618, high: 5.722}
+      known_error: {smallest: 5.669, largest: 5.671, margin: 0.05, low: 5.619, high: 5.721}
       spurious: true
 artifacts:
   instrument_defaults: true

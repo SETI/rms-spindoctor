@@ -4,7 +4,17 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 41
-exposure_sec: 1.0
+exposure_sec: 0.18
+# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's A ring, matched to the scene's
+# ring opening of 2.5 degrees, Sun elevation of 12 degrees (the Sun and the observer on
+# the same side of the ring plane), and phase of 40 degrees. The windows are plus or minus
+# 90 degrees in phase and 12 degrees in each ring angle. The frames cover ring radii of
+# 122,000 to 137,000 km. Among 47 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.18 s is
+# its median exposure.
+detector:
+  filter: CL1+CL2
 # The outer A ring and the F ring at 10 km/px seen at a ring opening of 2.5
 # deg, lit, with the ansa in the middle of the frame and the navigator told
 # only about the cataloged edges.
@@ -25,24 +35,24 @@ exposure_sec: 1.0
 # run nearly along the line of nodes, the ring's radial direction squeezed
 # by sin(B) across them.  The frame spans ring longitudes -44 to +40 deg,
 # and most of it is sky.  The faint F ring brightens at this opening,
-# because a ring's slant optical depth grows as 1/sin(B).  The 1 s exposure
-# puts the A ring at about 640 DN.  The planted twist, +0.0115 deg, is the
-# NAC's measured twist, with roll fitting off as the camera ships.
+# because a ring's slant optical depth grows as 1/sin(B).  The A ring reads
+# about 2,600 DN at the exposure, under the 4095 DN full well.  The planted twist,
+# +0.0115 deg, is the NAC's measured twist, with roll fitting off as the camera ships.
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 10
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.915), 0.078 to 0.082 px from the planted offset at 0.15 to 0.16 times the reported
+# 0.915), 0.081 to 0.083 px from the planted offset at 0.15 to 0.16 times the reported
 # sigma, with RingAnnulusNav the only technique in the consensus.  The measurement covers
 # the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
 # distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws
 # only the detector noise).  The tolerance is the largest error plus max(0.05 px, a fifth of that
-# error): 0.132 px.
+# error): 0.133 px.
 expected:
   status: success
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.08, worst_px: 0.082, spread_px: 0.003, margin_px: 0.05}
+      tolerance: {error_px: 0.082, worst_px: 0.083, spread_px: 0.002, margin_px: 0.05}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 6,027 px in equatorial radius.

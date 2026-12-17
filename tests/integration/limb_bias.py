@@ -141,6 +141,10 @@ def build_body_scene(
         A flat ``sim_params`` mapping ready for :class:`ObsSim`.
     """
     center = size_px / 2.0
+    # Exposure and filter: the sphere is Rhea at about 10 to 13 km per pixel and a phase of
+    # 30 degrees, shot through CL1 + GRN for 0.26 s, the median exposure of the full-resolution
+    # NAC frames of Rhea in that class (the rule used by the planted_offset_limb scene).  The
+    # sphere stays under the 12-bit ceiling at that exposure.
     scene: dict[str, Any] = {
         'schema_version': 2,
         'scene_name': 'limb_bias_probe',
@@ -148,7 +152,8 @@ def build_body_scene(
         'size_v': size_px,
         'size_u': size_px,
         'random_seed': 7,
-        'exposure_sec': 1.0,
+        'exposure_sec': 0.26,
+        'detector': {'filter': 'CL1+GRN'},
         'bodies': [
             {
                 'name': 'RHEA',

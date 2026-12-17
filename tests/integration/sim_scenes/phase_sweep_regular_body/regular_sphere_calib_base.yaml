@@ -4,12 +4,16 @@ instrument: coiss_calib_nac
 size_v: 220
 size_u: 220
 random_seed: 7
-exposure_sec: 0.1
-# The calibrated twin of regular_sphere_base: the same sphere and planted
-# offset, rendered as a Cassini NAC CALIB product through the full instrument
-# chain (shot, read, and readout-dark noise, hot pixels, cosmic rays, the
-# calibration residual) in the CL1+GRN filter.  At 0.1 s, of which the shutter
-# leaves 97.3 ms of light, the disc peaks near 40,000 e-, well under the full well.
+exposure_sec: 0.26
+# The calibrated twin of regular_sphere_base: the same sphere and planted offset, rendered
+# as a Cassini NAC CALIB product through the full instrument chain (shot, read, and
+# readout-dark noise, hot pixels, cosmic rays, the calibration residual).  The scene is
+# shot through CL1 + GRN for 0.26 s, the filter and exposure of a typical full-resolution
+# NAC frame of Rhea at about 17.0 km per pixel, matched to the scene's phase of 30
+# degrees, within a window of 0 to 60 degrees. Among 33 real frames in that window
+# (Cassini ISS PDS3 index tables, gain state 2), CL1 + GRN is the most common broadband
+# combination and 0.26 s is its median exposure.  The shutter takes about 2.7 ms off the
+# exposure.
 # The calibrated sweeps drive it the way the raw sweeps drive the base, in read
 # noise and a fine offset; the exposure sweep drives its dimmer twin,
 # regular_sphere_calib_dim_base.

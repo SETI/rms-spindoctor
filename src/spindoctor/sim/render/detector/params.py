@@ -34,7 +34,13 @@ fraction of the DN full scale a signal of 1.0 fills.  A scene
 ``detector.full_well_dn`` sets the well of either chain in DN; the CCD chain converts it
 to electrons through the resolved gain.  A scene
 ``detector.filter`` replaces the reference exposure with the one the filter's
-measured throughput implies (:mod:`spindoctor.sim.instruments.resolvers`).
+measured throughput implies (:mod:`spindoctor.sim.instruments.resolvers`).  On a camera
+whose filter table states a reference Sun distance, every scene does so, with the
+camera's clear combination when it sets no filter, and the rate follows the inverse
+square of the scene's Sun distance
+(:mod:`spindoctor.sim.instruments.sun_distance`).  Such a camera's entry leaves out
+``signal_full_scale_e`` and ``exposure_ref_sec``. A signal of 1.0 deposits that rate over a
+reference exposure of one second.
 """
 
 from __future__ import annotations
@@ -48,6 +54,7 @@ import numpy as np
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import PROBABILITY, mode_scene_map
 from spindoctor.sim.instruments.resolvers import (
+    has_surface_scale,
     instrument_default_modes,
     mode_available,
     resolve_calibrated_sky_if,
@@ -59,9 +66,11 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_filter_throughput,
     resolve_mode_with_catalog,
     resolve_native_frame_size_px,
+    resolve_surface_rate,
     shutter_offset_profile,
 )
 from spindoctor.sim.instruments.schema_detector import Detector
+from spindoctor.sim.instruments.sun_distance import resolve_sun_distance_au
 from spindoctor.sim.render.detector.sqrt_lut import DownlinkCurve, resolve_sqrt_lut
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
@@ -102,7 +111,8 @@ class DetectorParams:
             scale, or the scene's ``signal_full_scale_frac`` times the full well when
             the scene sets one.
         exposure_ref_sec: Exposure the signal scale references; a scene
-            ``detector.filter`` derives it from the filter's throughput.
+            ``detector.filter`` derives it from the filter's throughput.  One second for
+            a camera whose filter table states a reference Sun distance.
         exposure_sec: The scene exposure, as commanded.  The calibration divides by it;
             whatever the frame collects follows :attr:`integration_sec`.
         gain_state: The selected gain state: the scene's, else the readout mode's
@@ -442,25 +452,27 @@ def _resolve_detector_modes(
     return modes
 
 
-def _filter_exposure_ref(*, instrument: str | None, filter_name: str, scale_e: float) -> float:
-    """The reference exposure at which a signal of 1.0 deposits ``scale_e`` via a filter.
-
-    The filter's measured throughput is the electrons per second one native
-    pixel collects at I/F 1.0, so the reference exposure is the charge a signal
-    of 1.0 stands for divided by that rate.  The forward chain and the
-    derived calibration scale both read the reference exposure, so the raw DN
-    and the calibrated DN-to-I/F scale follow the filter together.
+def _scene_sun_distance_au(scene: Scene, detector_model: str) -> float | None:
+    """The scene's Sun distance, in AU, or None for a frame with no Sun-scaled surface.
 
     Parameters:
-        instrument: The sim instrument name.
-        filter_name: The scene's ``detector.filter``, which the scene validator has
-            checked the camera catalogs.
-        scale_e: The charge a signal of 1.0 deposits over the reference exposure.
+        scene: The typed scene.
+        detector_model: The detector model that the frame renders with.
 
     Returns:
-        The reference exposure in seconds.
+        The distance that :func:`~spindoctor.sim.instruments.sun_distance.resolve_sun_distance_au`
+        resolves from the scene's ``sun`` block and ``time``, for a CCD frame of a camera
+        whose filter table states a reference Sun distance.
     """
-    return scale_e / resolve_filter_throughput(instrument, filter_name)
+    if not has_surface_scale(scene.instrument, detector_model=detector_model):
+        return None
+    sun = scene.sun
+    return resolve_sun_distance_au(
+        scene.instrument,
+        distance_au=None if sun is None else sun.distance_au,
+        distance_body=None if sun is None else sun.distance_body,
+        time_tdb=scene.time_tdb,
+    )
 
 
 def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> DetectorParams:
@@ -497,7 +509,13 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
     random_seed = scene.random_seed
 
     chain = _resolve_signal_chain(
-        detector_block, detector_defaults, instrument=instrument, binning=binning
+        detector_block,
+        detector_defaults,
+        instrument=instrument,
+        binning=binning,
+        sun_distance_au=_scene_sun_distance_au(
+            scene, str(value_or(detector_block.detector_model, detector_defaults.detector_model))
+        ),
     )
     noise = _resolve_noise(
         scene.noise or Noise(),
@@ -605,6 +623,7 @@ def _resolve_signal_chain(
     *,
     instrument: str | None,
     binning: int,
+    sun_distance_au: float | None,
 ) -> _SignalChain:
     """Resolve the chain, its gain, its well, and the charge a signal of 1.0 deposits.
 
@@ -613,6 +632,8 @@ def _resolve_signal_chain(
         detector_defaults: The instrument's detector defaults in the scene's readout mode.
         instrument: The sim instrument name, for the catalog lookups.
         binning: The readout mode's binning factor.
+        sun_distance_au: The scene's distance from the Sun, in AU, for a camera whose
+            filter table states a reference Sun distance, else None.
 
     Returns:
         The :class:`DetectorParams` fields ``detector_model``, ``exposure_ref_sec``,
@@ -621,9 +642,6 @@ def _resolve_signal_chain(
         ``signal_full_scale_e``, keyed by name.
     """
     detector_model = str(value_or(detector_block.detector_model, detector_defaults.detector_model))
-    exposure_ref_sec = float(
-        value_or(detector_block.exposure_ref_sec, detector_defaults.exposure_ref_sec)
-    )
     signal_full_scale_frac = float(
         value_or(detector_block.signal_full_scale_frac, detector_defaults.signal_full_scale_frac)
     )
@@ -635,18 +653,32 @@ def _resolve_signal_chain(
     full_well_e = detector_defaults.full_well_e
     if full_well_e is None or detector_block.full_well_dn is not None:
         full_well_e = full_well_dn * gain_e_per_dn
-    # The charge a signal of 1.0 deposits over the reference exposure: the entry's
-    # nominal surface scale, so the well moves only where pixels clip, or the
-    # fraction of the well a scene asks for.
-    entry_scale_e = detector_defaults.signal_full_scale_e
-    if entry_scale_e is None or detector_block.signal_full_scale_frac is not None:
-        signal_full_scale_e = signal_full_scale_frac * full_well_e
-    else:
-        signal_full_scale_e = entry_scale_e
-    if detector_block.filter is not None:
-        exposure_ref_sec = _filter_exposure_ref(
-            instrument=instrument, filter_name=detector_block.filter, scale_e=signal_full_scale_e
+    if sun_distance_au is not None:
+        # A camera whose filter table states a reference Sun distance leaves out the
+        # reference exposure.  A signal of 1.0 deposits the surface rate over one second.
+        signal_full_scale_e = resolve_surface_rate(
+            instrument, detector_block.filter, sun_distance_au=sun_distance_au
         )
+        exposure_ref_sec = 1.0
+    else:
+        # The charge a signal of 1.0 deposits over the reference exposure: the entry's
+        # nominal surface scale, so the well moves only where pixels clip, or the
+        # fraction of the well a scene asks for.
+        entry_scale_e = detector_defaults.signal_full_scale_e
+        if entry_scale_e is None or detector_block.signal_full_scale_frac is not None:
+            signal_full_scale_e = signal_full_scale_frac * full_well_e
+        else:
+            signal_full_scale_e = entry_scale_e
+        # A camera with a Sun-scaled surface leaves out the reference exposure.  Only a
+        # vidicon override of that camera reaches here, and the vidicon chain ignores it.
+        entry_ref_sec = detector_defaults.exposure_ref_sec
+        if entry_ref_sec is None:
+            entry_ref_sec = 1.0
+        exposure_ref_sec = float(value_or(detector_block.exposure_ref_sec, entry_ref_sec))
+        if detector_block.filter is not None:
+            exposure_ref_sec = signal_full_scale_e / resolve_filter_throughput(
+                instrument, detector_block.filter
+            )
     return {
         'detector_model': detector_model,
         'exposure_ref_sec': exposure_ref_sec,

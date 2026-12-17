@@ -3,7 +3,10 @@
 Five sections of the navigator configuration are parsed here:
 
 - ``bodies`` (:class:`BodiesSection`): how a body is rendered, when it emits a blob,
-  how its label is placed, and its shape table.  The ``bodies.shape`` table
+  and how its label is placed.  Its ``albedo`` table (:class:`BodyAlbedoEntry`) holds the
+  published surface albedo of each body, keyed by the body's SPICE name in upper case.
+  Each entry holds the published value with its quantity, wavelength, and citation.  The
+  simulator and the navigator's body model read the one table.  Its ``shape`` table
   (:class:`BodyShapeEntry`) has one entry per body,
   keyed by the body's SPICE name in upper case.  Its values are static data taken from
   published shape fits, and each one carries a citation in the entry's ``_sources``
@@ -21,7 +24,7 @@ Five sections of the navigator configuration are parsed here:
 
 A mapping keyed by planet must name only planets of the ``planets`` section.  That rule
 reads two sections, so :class:`~spindoctor.config.sections.NavConfig` checks it.  It
-also checks that each key of ``sky.bodies.geometric_albedo`` is in upper case, under the
+also checks that each key of ``sky.bodies.albedo`` is in upper case, under the
 rule it applies to each key of ``sky.bodies.shape``.
 
 Every field without a default is a key whose value lives in the packaged YAML only.
@@ -48,7 +51,11 @@ from spindoctor.schema import (
 )
 
 __all__ = [
+    'AlbedoPhaseCurve',
+    'AlbedoPhaseCurveForm',
+    'AlbedoQuantity',
     'BodiesSection',
+    'BodyAlbedoEntry',
     'BodyShapeEntry',
     'FeatureEmissionSection',
     'ResidualBasis',
@@ -78,6 +85,107 @@ ShapeClass = Literal['regular', 'irregular', 'highly_irregular', 'unknown']
 #: How a body's ellipsoid residual was obtained: a published limb fit, the IAU table, or an
 #: estimate.
 ResidualBasis = Literal['limb_fit', 'iau_table', 'estimate']
+
+
+#: The kind of albedo a published value is: the geometric albedo at zero phase, or the
+#: normal albedo of the surface.
+AlbedoQuantity = Literal['geometric_albedo', 'normal_albedo']
+
+#: The form of a published phase curve.  ``quadratic_akimov`` is the form of Filacchione et
+#: al. 2022: pixel I/F is the Akimov disk function times ``a0 + a1 g + a2 g**2``, with the
+#: phase ``g`` in degrees.
+AlbedoPhaseCurveForm = Literal['quadratic_akimov']
+
+
+@dataclass(frozen=True)
+class AlbedoPhaseCurve:
+    """A published phase curve: how a body's brightness falls with phase angle.
+
+    Parameters:
+        form: The curve's functional form (see :data:`AlbedoPhaseCurveForm`).
+        a0: The constant term, the equigonal albedo at zero phase.
+        a1: The linear term, per degree of phase.
+        a2: The quadratic term, per square degree of phase.
+        sigma_a0: The source's uncertainty of ``a0``.
+        sigma_a1: The source's uncertainty of ``a1``.
+        sigma_a2: The source's uncertainty of ``a2``.
+        band: The filter or band the curve was fitted in, as the source calls it.
+        wavelength_nm: The wavelength of that band, in nm.
+        phase_min_deg: The smallest phase, in degrees, that the fit covers.
+        phase_max_deg: The largest phase, in degrees, that the fit covers.
+        source: The citation: authors, year, journal, and the table the values were read
+            from.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    form: AlbedoPhaseCurveForm
+    a0: Positive
+    a1: Float
+    a2: Float
+    sigma_a0: NonNeg
+    sigma_a1: NonNeg
+    sigma_a2: NonNeg
+    band: Str
+    wavelength_nm: Positive
+    phase_min_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    phase_max_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    source: Str
+
+    def __post_init__(self) -> None:
+        """Refuse a phase range that is empty or a polynomial that is not positive across it."""
+        if self.phase_min_deg >= self.phase_max_deg:
+            raise RuleError(
+                f'the smallest phase ({self.phase_min_deg} deg) must be below the largest '
+                f'({self.phase_max_deg} deg)',
+                at=('phase_min_deg',),
+                reads=(('phase_min_deg',), ('phase_max_deg',)),
+            )
+        phases = [self.phase_min_deg, self.phase_max_deg]
+        if self.a2 > 0.0:
+            # The vertex of an upward parabola is the one interior minimum.
+            vertex = -self.a1 / (2.0 * self.a2)
+            if self.phase_min_deg < vertex < self.phase_max_deg:
+                phases.append(vertex)
+        lowest_deg = min(phases, key=lambda g: self.a0 + self.a1 * g + self.a2 * g * g)
+        lowest = self.a0 + self.a1 * lowest_deg + self.a2 * lowest_deg**2
+        if lowest <= 0.0:
+            raise RuleError(
+                f'the phase function a0 + a1 g + a2 g**2 must stay above 0 across '
+                f'{self.phase_min_deg} to {self.phase_max_deg} deg but reaches {lowest:g} '
+                f'at {lowest_deg:g} deg',
+                at=('a0',),
+                reads=(('a0',), ('a1',), ('a2',), ('phase_min_deg',), ('phase_max_deg',)),
+            )
+
+
+@dataclass(frozen=True)
+class BodyAlbedoEntry:
+    """One body's entry in the albedo table: a published value and where it came from.
+
+    Parameters:
+        quantity: What the published value is, ``geometric_albedo`` (the disc-integrated
+            brightness at zero phase relative to a Lambert disc of the same cross section)
+            or ``normal_albedo`` (the surface's I/F lit and viewed head-on at zero phase).
+        value: The published value.
+        band: The filter or band the value was measured in, as the source calls it.
+        source: The citation: authors, year, journal, and the table or passage the value
+            was read from.
+        wavelength_nm: The wavelength the source gives for the band, in nm.  A key left out
+            is read as None, for a source that does not state a wavelength.
+        phase_curve: The body's published phase curve, or None for a body that has none.
+            A simulated body with a curve takes its disc-integrated brightness at the
+            scene's phase from it.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    quantity: AlbedoQuantity
+    value: Positive
+    band: Str
+    source: Str
+    wavelength_nm: Positive | None = None
+    phase_curve: AlbedoPhaseCurve | None = None
 
 
 @dataclass(frozen=True)
@@ -146,10 +254,11 @@ class BodiesSection:
         oversample_maximum: The largest oversampling factor along each axis.
         blob_max_overflow_fraction: The largest share of a body's silhouette that may
             fall outside the sensor for the body to emit a blob.
-        geometric_albedo: Each body's geometric albedo, keyed by SPICE name in upper
-            case; the model of a body left out is not scaled.
+        albedo: The published albedo of each body, keyed by SPICE name in upper case.
+            The body model of a body left out is not scaled.
         use_lambert: Whether the body model is shaded by Lambert's law.
-        use_albedo: Whether the body model is scaled by ``geometric_albedo``.
+        use_albedo: Whether the body model is scaled by the body's geometric albedo, taken
+            from ``albedo``.
         label_mask_enlarge: The distance, in pixels, around a body that a label of
             another feature avoids.
         label_limb_color: The color of the body outline in the overlay.
@@ -175,7 +284,7 @@ class BodiesSection:
     oversample_edge_limit: PositiveInt
     oversample_maximum: PositiveInt
     blob_max_overflow_fraction: Unit
-    geometric_albedo: dict[Str, NonNeg]
+    albedo: dict[Str, BodyAlbedoEntry]
     use_lambert: Bool
     use_albedo: Bool
     label_mask_enlarge: PositiveInt

@@ -607,9 +607,8 @@ same artifact defaults as its raw counterpart.
 
 **Full well.** ``full_well_e`` is 150,000 e- for ``coiss_nac`` and 131,000 e- for
 ``coiss_wac``, and a summed pixel holds the wells of its block. The well sets only
-where a pixel clips. A surface in a scene that does not set a filter collects the entry's
-``signal_full_scale_e`` per second at I/F 1.0: 55,000 e- for ``coiss_nac`` and
-47,500 e- for ``coiss_wac``. A clipped star reads
+where a pixel clips. The entries do not state a surface scale of their own. The filter
+table and the Sun distance set it (see the Sun distance paragraph below). A clipped star reads
 the lower of the well and the 4095 DN ADC clip. On ``coiss_nac`` the well comes first
 at gain state 1, 95 e-/DN, where a full frame clips at 1,599 DN, and at gain state 0,
 233 e-/DN, where a full frame clips at 664 DN and a 2x2 summed frame at 2,595 DN. The
@@ -1568,6 +1567,52 @@ times the polarizer combination's entry over the clear combination's. The entry'
 A raw frame's electrons follow the polarizer combination's own entry, and a
 calibrated frame through a combination without a polarizer divides by its own.
 
+**Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
+throughput table at that Sun distance. The reference distance is 9.04 AU for
+``coiss_nac`` and 9.13 AU for ``coiss_wac``. A surface at another distance collects the
+table rate times the square of the ratio of the reference distance to the surface's
+distance. A scene's Sun distance therefore sets its surface scale for every filter, and a
+scene that sets none takes the clear combination CL1+CL2. A scene states its
+distance with ``sun.distance_au``, or selects a body with ``sun.distance_body`` and takes
+that body's heliocentric distance. A scene that leaves out both takes Saturn's, the
+entry's ``filters.default_sun_distance_body``. The distance of a body comes from SPICE
+at the scene's ``time`` when the scene states one and oops has the body's ephemeris
+loaded. Otherwise it is the mean in ``sun_distances.json`` beside the instrument
+entries. ``util/sun_distance/build_sun_distance_table.py`` builds it from SPICE
+with the epoch window and the kernels of each row. The mean for Saturn is 9.578 AU
+over the Cassini orbital tour, 2004-07-01 to 2017-09-15. A scene that states a time
+and takes the mean receives a warning, because the table's mean can differ from the
+frame's distance. A calibrated frame divides by the same rate. Its I/F does not
+depend on the Sun distance, as with CISSCAL. The star zero point does not depend on it
+either.
+
+A scene states its observation time in ``time``, as TDB seconds or as a UTC ISO
+date-time string such as ``2008-01-01T12:00:00``. The scene converts the string to TDB
+seconds when it reads the scene. Every consumer sees one number. ``ring_epoch`` takes the same two forms.
+
+**Table against zero point.** The throughput table and the star zero point are separate
+measurements of one surface. A native pixel of angular area omega that sees a surface
+of I/F 1.0 collects the Sun's light, the zero point times
+``10 ** (0.4 * 26.76)`` for the Sun's V magnitude of -26.76 (Willmer 2018, ApJS 236,
+47), times omega over pi, at the Sun distance. Both zero points are for a star of
+B - V 0.65. No color term enters. The test in ``tests/spindoctor/sim/instruments``
+requires the ratio of the table's clear-combination rate to that rate to lie within
+0.25 of 1 for each camera whose entry states a reference distance. The band holds the table's fit scatter of about 15 percent,
+the zero point's 0.029 magnitude for the narrow angle camera and 0.012 magnitude for
+the wide angle camera, and the Sun's 0.02 magnitude. A table value that is 40 percent
+off, a zero point 0.3 magnitude fainter or 0.35 magnitude brighter, and a reference
+distance 15 percent off each leave the band. The reference distance is fitted by
+``fit`` in ``util/star_photometry/cassini_iss_star_zero_points.py`` from each star's
+raw rate and calibrated rate. The two differ by the square of the ratio of the frame's
+Sun distance to the reference distance. The fit uses 519 stars on 54 frames for the narrow
+angle camera and 303 stars on 25 frames for the wide angle camera. The median distances are
+9.043 AU with a standard error of 0.021 AU for the narrow angle camera and 9.126 AU with
+a standard error of 0.041 AU for the wide angle camera. The errors come from resampling
+whole frames. The entries state the distances to the hundredth of an AU.
+
+At the mean Saturn distance of 9.578 AU, a surface collects 0.891 of the table's rate on the
+narrow angle camera and 0.909 on the wide angle camera.
+
 **Artifact-mode availability.** Each raw entry's ``artifact_modes.offered``
 lists its modes, and the calibrated entries inherit the list. The simulator
 guide's mode tables (:ref:`sim-telemetry-modes` and :ref:`sim-detector-modes`)
@@ -2037,9 +2082,9 @@ The Titan scenes are exposed from these frames. The haze's peak stands 1933,
 (W1552216646, W1552216540, and W1822132529), a median of 2150 DN, and 2787 DN
 above it on W1721822901 at 149.2 deg, the cohort frame nearest 155 deg. The
 low-phase scenes ``titan_haze`` (60 deg) and ``titan_haze_limb`` (40 deg) take
-5.68 s and 5.81 s, which put their haze's peak 2117 and 2114 DN above the sky, and
-``titan_crescent_horns`` and its noiseless twin (155 deg) take 1.67 s, which puts
-the ring of light 2782 DN above it. The noisy scenes carry the narrow angle
+0.2442 s and 0.25 s, which put their haze's peak 2117 and 2114 DN above the sky, and
+``titan_crescent_horns`` and its noiseless twin (155 deg) take 0.0735 s, which puts
+the ring of light 2784 DN above it. The noisy scenes carry the narrow angle
 camera's read noise, 12 e-, which is 0.4 DN at the 30 e-/DN of gain state 2.
 
 Every other catalog scene on the narrow angle camera that renders without the
@@ -2118,10 +2163,11 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   the ansa, from 250,000 km, beside 453 one-kilometer bins of a radial profile measured
   on a library frame. The radial scale at the frame center is 1.46 km/px and the gap is
   25 px wide. Its edges curve with a radius of about 7,000 px, bending 24 px across
-  the frame. It renders through that frame's CL1+IR3 filters at the frame's measured ring
-  brightness, with a ring albedo of 0.90. Its median ring DN is 649 against the raw
-  frame's 630. The edge fit lands 1.593 to 1.616 px off at 30.1 to 31.9 times its
-  reported sigma, a sigma of about 0.05 px.
+  the frame. The ring albedo of 0.90 puts the brightest bin and the median bin at the
+  frame's measured I/F. The detector settings are not the frame's. The scene is shot
+  through CL1+CL2 for 0.56 s, the median exposure of real frames of the unlit face of
+  the C to A rings at this ring opening, Sun elevation, and phase. The edge fit lands
+  1.591 to 1.617 px off at 30.2 to 32.1 times its reported sigma.
 - ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 345 px
   outside the A ring's edge and the Encke gap's central ringlet inside the gap.
   Neither pulls the fit.
@@ -2129,24 +2175,30 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   The edges become nested hairpins about the ansa, and along their arms the
   rings' radial direction is squeezed to about a twentieth of its length. The
   Keeler gap, 3.7 px wide at the ansa, is under a pixel wide over most of its arc.
-  The frame succeeds at medium confidence on every draw, 0.078 to 0.082 px off at
+  The frame succeeds at medium confidence on every draw, 0.081 to 0.083 px off at
   0.15 to 0.16 times its reported sigma. The annulus correlation is the only
   technique in the consensus.
 - ``maxwell_hidden_eccentricity`` draws the Maxwell ringlet with its measured
   eccentricity while the navigator's orbit for it is circular. The fit follows the
-  drawn ringlet, about 5 px inward of the circular orbit, and ends 5.3 px off at a
-  sigma under 0.1 px. The annulus correlation, pulled by the same ringlet, lands
-  5.7 px off and is flagged spurious. The frame is returned as a medium-confidence
-  success, 5.3 px off.
-- In ``b_ring_saturated_plateau`` a 12 s exposure saturates the B ring into a flat
-  plateau beside the Huygens gap, with the Herschel and Russell gaps in the
-  Cassini Division beyond it. The saturated edge reads farther out than the same
-  edge unsaturated. The edge fit lands 1.230 to 1.348 px off, at 47.9 to 49.7 times its
-  reported sigma.
+  drawn ringlet, about 5 px inward of the circular orbit, and lands 5.669 to 5.671 px
+  off. It flags the answer spurious on every draw, and the ensemble refuses the frame.
+- In ``b_ring_saturated_plateau`` a 2 s exposure through CL1 and CL2 saturates the B ring
+  into a flat plateau beside the Huygens gap, with the Herschel and Russell gaps in the
+  Cassini Division beyond it. The exposure is the median of the real frames of these
+  edges whose B ring reads the saturation level. In the frame, 77% of the pixels read it.
+  The edge fit lands 3.768 to 4.448 px off at 110 to 156 times its reported sigma.
 - ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
   ring catalog in km, with every radial and inclination mode of its edges, and draws
-  it in perspective from 333,000 km. The edge fit lands 4.544 to 4.545 px off on
-  every draw, at 100.0 to 101.1 times its reported sigma, a sigma of about 0.045 px.
+  it in perspective from 333,000 km. The edge fit lands in two groups. On 18 of the 24
+  draws, including the committed one, it lands 0.937 to 0.942 px off, at 13.9 to 15.1
+  times its reported sigma, a sigma of about 0.065 px. On the other 6 draws it lands
+  4.542 to 4.543 px off, at 98.9 to 99.5 times its reported sigma, a sigma of about
+  0.046 px. The committed draw's error lies along the direction in which these arcs
+  determine the fit least. The structure that the navigator
+  is never told about moves the answer along that line: with the twist removed it
+  lands 2.6 px off on the other side, with the ringlets' inclination modes removed
+  (the navigator leaves them out, as the production ring model does) 4.3 px off, and
+  with both removed 5.6 px off.
 
 The perspective projection is written in the simulator and tested against the ring
 geometry that oops computes for a real frame. For W1592117070, a wide-angle view

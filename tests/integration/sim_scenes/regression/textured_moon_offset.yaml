@@ -4,7 +4,15 @@ instrument: coiss_nac
 size_v: 256
 size_u: 256
 random_seed: 23
-exposure_sec: 1.0
+exposure_sec: 0.38
+# The scene is shot through CL1 + GRN for 0.38 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 10.0 km per pixel, matched to the scene's
+# phase of 35 degrees. The window is a factor of 2 in pixel scale and 5 to 65 degrees in
+# phase. Among 52 real frames in that window (Cassini ISS PDS3 index tables, gain state
+# 2), CL1 + GRN is the most common broadband combination and 0.38 s is its median
+# exposure.
+detector:
+  filter: CL1+GRN
 # An icy moon with a multiplicative albedo texture: band-limited noise
 # (rms 0.25, correlation 12 px on the disc) plus a dark and a bright
 # circular albedo spot.  The texture is truth-side, so the disc correlation
@@ -53,12 +61,12 @@ expected:
   status: success
   confidence_tier: medium
   techniques:
-    # Measured on the 16 noise draws, which keep the albedo texture: 0.079 to 0.083 px.
+    # Measured on the 16 noise draws, which keep the albedo texture: 0.079 px.
     # The Lambert template's pull toward the Sun (#1110) partly offsets the texture's
     # pull, which left 0.362 to 0.370 px on a Lambert surface at the same albedo.
     fused:
-      tolerance: {error_px: 0.079, worst_px: 0.083, spread_px: 0.005, margin_px: 0.05}
+      tolerance: {error_px: 0.079, worst_px: 0.079, spread_px: 0.0, margin_px: 0.05}
     # These two are measured on the 16 noise draws, which keep the albedo texture and
     # the limb relief.  The blob's spread is 0.007 px.
     BodyBlobNav:
-      known_error: {smallest: 0.397, largest: 0.404, margin: 0.05, low: 0.347, high: 0.454}
+      known_error: {smallest: 0.406, largest: 0.41, margin: 0.05, low: 0.355, high: 0.46}

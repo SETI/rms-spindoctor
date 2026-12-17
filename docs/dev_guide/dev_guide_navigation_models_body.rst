@@ -415,7 +415,7 @@ bodies block
 
 Every key that ``config_130_sky_bodies.yaml`` sets under ``bodies`` is listed below, with the
 class that reads it. The section also holds two tables keyed by body. The albedo table,
-``bodies.geometric_albedo``, is one of those keys and is set in that file. The shape table,
+``bodies.albedo``, is set in ``config_145_sky_body_albedo.yaml``. The shape table,
 ``bodies.shape``, is set in ``config_140_sky_body_shape.yaml``. Both tables are described in
 :doc:`dev_guide_config_and_static_data`. Several keys are read by classes other than
 :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`. The section is parsed at load
@@ -444,11 +444,15 @@ returns 18 keys, which matches the 18 bullets here.
   that clipping alone produces reaches the centroid bias budget in the blob covariance
   (see `Feature emission gates`_). A value outside ``[0, 1]`` is refused at load. Consumed
   by :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`.
-- ``geometric_albedo`` — dict[str, float], per-body table (dimensionless). Per-body
-  geometric albedo applied to the rendered brightness image when ``use_albedo`` is enabled,
-  keyed by the body's SPICE name in upper case; a key in lower case is refused at load.
-  Entries default to bright icy moons (0.6-1.0); Phoebe (0.08), Iapetus (0.275), and Saturn
-  (0.342) are the notable dark exceptions. Consumed by
+- ``albedo`` — dict[str, :class:`~spindoctor.config.sections_models.BodyAlbedoEntry`],
+  per-body table of published albedos, keyed by the body's SPICE name in upper case; a key
+  in lower case is refused at load. The same table is read by the simulator. The body model
+  scales the rendered brightness image by the geometric albedo of a body's row when
+  ``use_albedo`` is enabled: the published value for a ``geometric_albedo`` row, and the
+  value that
+  :func:`~spindoctor.sim.shared.albedo.derive_geometric_albedo` derives under the default
+  photometric law for a ``normal_albedo`` row. The sources of the rows are in
+  :ref:`config-body-albedo-table`. Consumed by
   :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`.
 - ``use_lambert`` — bool, default ``true`` (dimensionless). When true the predicted
   brightness image is the per-pixel Lambert cosine of the incidence angle plus a small floor
@@ -456,8 +460,8 @@ returns 18 keys, which matches the 18 bullets here.
   the silhouette is rendered as a flat disc, each pixel holding the share of it the body
   covers. Consumed by
   :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`.
-- ``use_albedo`` — bool, default ``false`` (dimensionless). When true and the body has an
-  entry in ``geometric_albedo``, the rendered brightness is multiplied by that albedo.
+- ``use_albedo`` — bool, default ``false`` (dimensionless). When true and the body has a
+  row in ``albedo``, the rendered brightness is multiplied by that row's geometric albedo.
   Distinguishes bright icy moons from dark bodies in multi-body composites. Consumed by
   :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`.
 - ``label_mask_enlarge`` — int, default ``10`` px. Pixels around a body to avoid for label
@@ -706,8 +710,8 @@ Call path traced through
    and the body is at least partly lit. With ``use_lambert`` false the silhouette is rendered
    as a flat disc holding each pixel's covered share; a body that has no lit pixel is rendered as
    a binary mask with a small offset so empty body pixels remain non-zero. When ``use_albedo`` is
-   true and the body has a ``geometric_albedo`` entry, the brightness image is multiplied by
-   the albedo.
+   true and the body has an ``albedo`` row, the brightness image is multiplied by
+   the row's geometric albedo.
 5. Discrete masks are walked by the private polyline-sampler helper to produce per-vertex
    polylines (vertex position, outward normal, incidence, km-per-pixel). The lit-and-in-FOV
    pixels are counted to compute ``visible_lit_fraction`` and ``overflow_fraction``.

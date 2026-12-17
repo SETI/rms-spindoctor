@@ -335,18 +335,19 @@ def test_the_idle_timer_starts_the_full_render(qapp: QApplication) -> None:
     assert np.array_equal(window.display.current_image, _full(window))
 
 
-def test_editing_the_midtime_still_ends_on_the_full_render(qapp: QApplication) -> None:
-    """A midtime typed before the idle timer fires still ends on the scene's full render.
+def test_editing_the_time_ends_on_the_full_render(qapp: QApplication) -> None:
+    """A time typed before the idle timer fires ends on the scene's full render.
 
-    The midtime changes no pixel, but the full render is shown only for the scene being
-    edited, so the edit has to draw a new preview and restart the idle timer.
+    The time of a scene without rings changes no pixel, but the full render is shown only
+    for the scene being edited, so the edit has to draw a new preview and restart the idle
+    timer.
     """
     window: Any = CreateSimulatedImageModel(full_render_delay_sec=0.0)
     _set_scene(window)
     window._updater.immediate_update()
-    row = window._general_panel.controls.all_rows()['midtime_utc']
+    row = window._general_panel.controls.all_rows()['time']
     row.set_check.click()
-    row.editor.setText('2005-01-01T00:00:00')
+    row.editor.setValue(315576066.184)
     row.editor.editingFinished.emit()
     process_until(lambda: window.display.image_kind_label.text() == 'Full render')
     assert window.display.displayed_params == window.sim_params

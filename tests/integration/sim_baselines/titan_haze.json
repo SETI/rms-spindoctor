@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8724721687996888,
+  "confidence": 0.8724759289600593,
   "confidence_rank": "medium",
-  "offset_du_px": -1.539740055316231,
-  "offset_dv_px": 0.3556581680654164,
+  "offset_du_px": -1.5366119081140992,
+  "offset_dv_px": 0.3557888028847314,
   "scene_name": "titan_haze",
   "status": "success"
 }

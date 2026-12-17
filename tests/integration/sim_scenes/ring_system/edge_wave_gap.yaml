@@ -4,11 +4,15 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 11
-exposure_sec: 0.38
-# The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
-# full-resolution NAC frame of the lit face of Saturn's C to A ring: the most common
-# broadband combination and its median exposure among 4604 real frames (Cassini ISS index
-# tables, gain state 2).
+exposure_sec: 0.26
+# The scene is shot through CL1 + CL2 for 0.26 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C to A ring, matched to the
+# scene's ring opening of 50 degrees, Sun elevation of 50 degrees (the Sun and the
+# observer on the same side of the ring plane), and phase of 0 degrees. The windows are
+# plus or minus 180 degrees in phase and 24 degrees in each ring angle. The frames cover
+# ring radii of 74,000 to 137,000 km. Among 89 real frames in those windows (Cassini ISS
+# PDS3 index tables, gain state 2), CL1 + CL2 is the most common broadband combination and
+# 0.26 s is its median exposure.
 detector:
   filter: CL1+CL2
 # The Keeler gap at the outer edge of the A ring at 2 km/px (range 333,333 km), viewed
@@ -70,14 +74,14 @@ offset_v: 1.2
 offset_u: -0.9
 offset_rotation_deg: 0.0
 # Measured outcome: success at medium tier on every draw (confidence 0.662 to 0.668).
-# RingEdgeNav answers 50.479 to 50.485 px from the planted offset and is not flagged
+# RingEdgeNav answers 50.478 to 50.485 px from the planted offset and is not flagged
 # spurious.  The fused answer lands 0.950 px from the planted offset at 0.05 to 0.06 times
 # the reported sigma.  Its covariance is wide in that direction.  The measurement covers
 # the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
 # distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws
 # only the detector noise).  The tolerance is the largest error plus max(0.05 px, a fifth of that
 # error): 1.14 px.  The band on the RingEdgeNav answer puts each end 0.05 px outside its
-# measured range: [50.429, 50.535] px.
+# measured range: [50.428, 50.535] px.
 expected:
   status: success
   confidence_tier: medium
@@ -85,4 +89,4 @@ expected:
     fused:
       tolerance: {error_px: 0.95, worst_px: 0.95, spread_px: 0.0, margin_px: 0.19}
     RingEdgeNav:
-      known_error: {smallest: 50.479, largest: 50.485, margin: 0.05, low: 50.429, high: 50.535}
+      known_error: {smallest: 50.478, largest: 50.485, margin: 0.05, low: 50.428, high: 50.535}

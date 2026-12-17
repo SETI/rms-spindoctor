@@ -460,7 +460,8 @@ Sharing code is fine; sharing information is not
 ------------------------------------------------
 
 Both sides deliberately call the same geometry helpers and the same idealized types --
-:mod:`spindoctor.sim.shared.ellipsoid`, :mod:`spindoctor.sim.shared.lighting`,
+:mod:`spindoctor.sim.shared.albedo`, :mod:`spindoctor.sim.shared.ellipsoid`,
+:mod:`spindoctor.sim.shared.lighting`,
 :mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`,
 :mod:`spindoctor.sim.shared.ring_layout`, :mod:`spindoctor.sim.shared.ring_projection`,
 and :mod:`spindoctor.sim.shared.stars`.
@@ -1301,7 +1302,10 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
    limb-brightened law or a bright albedo spot can carry it above 1, and the full
    well in step 4 saturates it as a real camera does. A scene that sets a filter (see
    :ref:`sim-detector-block`) sets ``exposure_ref_sec`` from the filter's
-   measured throughput, so a signal of 1.0 collects that filter's electrons.
+   measured throughput, so a signal of 1.0 collects that filter's electrons. A camera
+   whose filter table states a reference Sun distance does not state a reference exposure.
+   A signal of 1.0 deposits the table's rate at the scene's Sun distance over one
+   second, with the clear combination when the scene sets no filter.
 2. **Point sources.** The point-source plane (``frame.point_e``) carries the
    stars: for a CCD it is electrons, added after the intensive conversion and
    before Poisson so it never passes through the signal scale; for the Voyager
@@ -1914,7 +1918,8 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - The detector chain. The ``noise`` and ``cosmic_rays`` groups turn its noise on;
        the rest applies to every frame. Every entry states
-       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``,
+       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec`` (left out by a
+       camera whose filter table states a reference Sun distance),
        ``bias_dn`` (one value, or a value for each gain state that a real frame used;
        a camera with a table may add ``bias_ls8b_dn``, the table of the 8LSB frames),
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
@@ -1924,7 +1929,8 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``cosmic_ray_events_per_pixel_per_sec``. ``full_well_dn`` is the DN full scale of
        the vidicon chain. A ``ccd`` entry also
        states the electron chain (``full_well_e``, ``signal_full_scale_e``, the charge
-       a signal of 1.0 deposits in a native pixel over the reference exposure,
+       a signal of 1.0 deposits in a native pixel over the reference exposure, left out
+       by a camera whose filter table states a reference Sun distance,
        ``gain_e_per_dn_by_state``,
        ``default_gain_state``, ``read_noise_e``, and ``dark_current_e_per_sec``); a
        ``vidicon`` entry states the ``vidicon`` read-noise sub-map, which only a vidicon
@@ -2614,9 +2620,9 @@ other twelve:
   is withheld, and the limb fit runs on the crescent of the large moon instead. Both
   moons are lit by the scene's one Sun, at 90 degrees illumination and 90 degrees phase.
   The frame is a low-confidence success on all 24 draws, with a confidence of 0.58. The
-  limb fit, which carries the fused answer, lands 11.56 to 11.70 px off with a roll near
-  0. The blob lands 12.20 to 12.23 px off, and the terminator fit is flagged spurious on
-  every draw and lands 2.9 to 38.6 px off.
+  limb fit, which carries the fused answer, lands 11.57 to 11.71 px off with a roll near
+  0. The blob lands 12.20 to 12.25 px off, and the terminator fit is flagged spurious on
+  every draw and lands 2.9 to 63.9 px off.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
 answer as correct behavior. So the scene also declares the known error in one of two
@@ -2627,8 +2633,8 @@ a ``known_error`` band in the ``fused`` entry under ``expected.techniques``, as
 of the truth checks: the scene's own draw and 23 more. On ``textured_moon_offset`` and
 ``relief_psf_stray_light`` the 23 are all noise draws. Each end of the band sits outside
 the measured range by a margin of 0.05 px or a fifth of the spread, whichever is
-larger. On ``orbit_error_ringlet`` the error is 3.118 to 3.131 px over the 24 draws, and
-the declared pair runs from 3.063 to 3.196 px. The assertion fails in *both* directions. A
+larger. On ``orbit_error_ringlet`` the error is 3.118 to 3.147 px over the 24 draws, and
+the declared pair runs from 3.068 to 3.197 px. The assertion fails in *both* directions. A
 regression that worsens the error fails. A genuine fix that shrinks the error
 also fails loudly, which prompts a deliberate re-measurement of the known error,
 or retirement of the check, instead of a silent behavior change. The success the
@@ -2835,7 +2841,7 @@ band ``low``. The loader refuses an unknown or missing key and a limit that lies
 the measured range.
 
 A *model-mismatch* sweep uses this harness to characterize one render-vs-navigate
-disagreement. Each but ``atmosphere_haze_albedo`` starts from a
+disagreement. Each starts from a
 **self-consistency floor** -- the value at which
 the rendered image equals the navigator's own model, so the floor point measures
 reproducibility, not accuracy -- and walks the mismatch up; the
@@ -2843,7 +2849,7 @@ recovery-error-vs-mismatch curve is the product. The floor is equality with the
 navigator's configuration (for the PSF axis, a pure Gaussian at the instrument's
 ``star_psf_sigma`` with the wing weight at zero; for the photometric axis,
 Minnaert ``k = 1``, which is exactly Lambert; for the ephemeris and smear axes, a
-zero planted error). The base bodies of the PSF, ephemeris, and haze sweeps state
+zero planted error). The base bodies of the PSF and ephemeris sweeps state
 the Lambert law, the navigator's own, so their floors carry no photometric
 mismatch. So do the base bodies of the noise, exposure, phase, range, offset, and
 missing-line sweeps, ``regular_sphere_base``, ``regular_sphere_calib_base``,
@@ -2874,22 +2880,6 @@ sweeps and their floors:
   while the navigator predicts point sources.
 - ``ring_orbit_error`` -- a navigable ringlet's rendered orbit displaced radially
   off the catalog orbit.
-- ``atmosphere_haze`` -- a haze softens the limb the navigator predicts as hard,
-  dims the surface beneath it, and lifts the level it reflects from. The base
-  scene's haze is a generic one, thinner and far more extended than Titan's, so
-  the walk from a clear limb to a thick haze is resolved. The sweep drives a
-  ``HAZEMOON`` body, so it measures haze-BLIND body navigation; the haze
-  solar-symmetry fit has its own base scene and offset sweeps.
-- ``atmosphere_haze_albedo`` -- the same haze column at ``tau_ref`` 4 over the
-  same body with its surface painted black, and the haze ``albedo`` walked up from
-  0. The only light in the frame is the haze's own, so the sweep measures how
-  bright the haze must be before the body navigates on its edge. Its base scene,
-  ``haze_limb_black_base``, blackens the surface with a single
-  ``albedo_texture`` spot of albedo factor 0 that covers the whole sphere. At
-  albedo 0 the frame is blank and every draw fails. At albedo 0.15 and
-  0.3 every draw answers, within 0.26 px of the truth. At albedo 0.6 every draw
-  lands 0.34 to 0.40 px off. This axis has no self-consistency floor, since its
-  first step leaves nothing to navigate on.
 
 The remaining Section 8 axes are covered by pre-existing sweeps
 (``noise_read_noise`` and its calibrated twin ``noise_read_noise_calib``, the
@@ -3564,12 +3554,73 @@ navigator's predicted mesh shares.
 **Normal albedo.**  A body's ``normal_albedo`` (truth) sets how bright its surface
 is: its I/F when lit and viewed head-on at zero phase. The law is 1 there, so the
 surface renders as ``normal_albedo`` times the law, times the opposition surge and
-any texture. The default, 1, is a white surface. The key scales an ellipsoid and a
+any texture. The key scales an ellipsoid and a
 mesh body alike, and leaves a haze layer's glow as it is, since the haze is not the
-surface. It must be a positive, finite number. It is the body half of a radiometric
-scale that stars, bodies, and rings will share. A Sun distance and measured star zero
-points are its other parts, and they are not yet in the schema. A matched realism
+surface. It must be a positive, finite number.
+
+A body that leaves the key out takes its value from the albedo table when its ``name``
+is a row of the table, compared without regard to case. A body that is not a row of the
+table is a white surface, a normal albedo of 1. A stated ``normal_albedo`` overrides
+the table, 1.0 included. A scene that wants a white Rhea states ``normal_albedo: 1.0``.
+Each row of the table holds a published value with its quantity, band, and citation
+(see :ref:`config-body-albedo-table`). Every row is a geometric albedo, the disc's
+brightness at zero phase relative to a Lambert disc of the same cross section. The
+renderer derives the normal albedo from it
+(:func:`~spindoctor.sim.shared.albedo.derive_normal_albedo`) with the body's own law: the geometric
+albedo divided by the law's mean over the projected disc at zero phase, where
+``mu0 = mu``. That mean is the quadrature of the law's own shading function over the
+area element ``2 * mu * dmu``. It is 1 for Lommel-Seeliger and for the default
+lunar-Lambert law, because both are 1 everywhere on the disc at zero phase. It is 2/3 for
+Lambert. A Lambert disc of normal albedo 0.6 therefore has a geometric albedo of 0.4.
+A row that carries a phase curve sets the body's brightness at the scene's phase instead
+(see :ref:`the phase-curve paragraph below <sim-phase-curves>`). A row that gives a
+normal albedo is used as published. It is the body half of a radiometric
+scale that stars, bodies, and rings will share. A camera's filter table, its reference
+Sun distance, and the scene's Sun distance are its other parts. A matched realism
 scene sets it from the real frame's disc (see :ref:`sim-realism-limb-peak`).
+
+.. _sim-phase-curves:
+
+**Phase curves.**  A body that is a row of the albedo table, that has a ``phase_curve`` in
+the row, and that leaves ``normal_albedo`` out takes its disc-integrated brightness at the
+scene's phase from the curve. The curve is that of Filacchione et al. (2022), the Akimov
+disk function times ``a0 + a1 g + a2 g**2``. The disc's reflectance at phase ``g`` is the
+polynomial times the disk function's mean over the projected disc, a mean I/F over the disc
+(its value at zero phase is ``a0``). The renderer then scales the law so that the drawn
+disc has that mean I/F: the normal albedo at the scene's phase is the curve's reflectance
+divided by the law's mean over the disc at that phase, the surge included. The mean is
+taken over the body's own projected disc, from a drawing of the body at the scene's
+geometry with the limb sampled as the render samples it. The drawing shows the body as a
+distant observer sees it, in a perspective scene too, because the curve describes the whole
+disc seen from far away and the albedo belongs to the surface. A smooth ellipsoid, a sphere
+included, and a mesh body each have their own drawing. A
+body at 180 degrees of phase has a dark disc and a mean of 0. A mean of 0 cannot divide the
+curve's reflectance. The body takes the albedo derived from the table's value instead. The
+law spreads the brightness over the disc. A stated ``normal_albedo`` overrides the curve, as
+it overrides the rest of the row.
+
+The fit covers 10 to 120 degrees of phase. A scene outside that range takes the curve's
+value at the nearest end of it. Below 10 degrees the disc is as bright as at 10 degrees,
+and the opposition surge is left out. Above 120 degrees the disc is as bright as at 120
+degrees. The curve is a function of the phase alone. It sets the brightness of the disc,
+and the law sets its shape.
+
+The bodies with a curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Every other body
+keeps its law with one normal albedo at every phase: Saturn, Pallene, Phoebe, Io, Europa,
+Ganymede, Callisto, and each body that is not a row of the table.
+
+The check is a script over a record, not a fit. For each of seven real Cassini NAC frames
+of Rhea through CL1+CL2 (phase 19 to 34 degrees, 9 to 18 km/px), it renders a noiseless
+calibrated frame of Rhea at the frame's phase, scale, filter, and exposure, and compares
+the disc's median and 95th percentile I/F with the frame's CALIB values. The ratio of real
+to simulated brightness had a median of 0.47 at the median and 0.61 at the 95th percentile
+with the table's single normal albedo (0.95). With the curve it has a median of 0.86 at
+the median and 1.03 at the 95th percentile. The 95th percentile ratios of the seven frames
+fall between 0.97 and 1.14. The median ratios fall between 0.61 and 1.00. The frame with the
+0.15 s exposure saturated the simulated disc with the single albedo. Its "before" ratios
+compare against a clipped disc. The simulated disc is smooth. Its median and 95th
+percentile lie closer together than those of a real disc with surface markings. No
+parameter was chosen from these frames.
 
 No law is capped at 1. The body stages carry the brightness uncapped to the
 detector, which saturates at its full well. A scene's albedo spot brighter than 1
@@ -4362,7 +4413,7 @@ scene that registers a ring plane in oops, predicts the boundaries without the e
 The catalog scene ``mmode_ringlet`` pins that the planted pointing offset is recovered
 through m-modes under inclined projection. The scene ``edge_wave_gap`` pins two results
 under an edge wave: the fused answer lands 0.950 px from the planted offset, while the
-ring-edge technique alone is 50.479 to 50.485 px off and is not flagged spurious. The scene
+ring-edge technique alone is 50.478 to 50.485 px off and is not flagged spurious. The scene
 therefore does not show the edge fit recovering the edge wave.
 
 Planted orbit error and the navigable subset
@@ -4705,7 +4756,7 @@ light from behind them. The line stays bright when the observer is in the plane 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
 the lit face of the rings. Over 24 draws it is a success at medium tier every time, and
-the fused answer lands 0.450 to 0.460 px off. The navigator's production ring model
+the fused answer lands 0.316 to 0.318 px off. The navigator's production ring model
 removes the shadowed pixels from its rendered image and mask. The ring edges it samples for
 the edge fit are trimmed only where the planet hides them. Edges inside the shadow stay in that fit.
 
@@ -4932,9 +4983,9 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :align: center
 
    A planet and its rings on a Cassini WAC frame, drawn in perspective from 20 degrees
-   above the ring plane with the Sun at a phase angle of 50 degrees. The rings are
-   bright enough to read at about half the brightness of the planet's lit disc, and the
-   display stretch leaves the planet's shading unclipped. The planet is lit from the
+   above the ring plane with the Sun at a phase angle of 50 degrees. The rings read at
+   less than a quarter of the level of the planet's sunlit side, where the detector
+   saturates. The planet is lit from the
    right, so its shadow falls across the far side of the rings to its left and cuts each
    ring short at a different longitude. The rings shadow the planet in a dark band just
    south of them.
@@ -5390,8 +5441,8 @@ refuses them (see :ref:`sim-mesh-appearance`). The mesh renderer reads ``shading
 ``pose_scatter``, and an ellipsoid body refuses them. Both read the relief keys,
 ``normal_albedo``, and ``anti_aliasing``. A body that leaves ``photometric_law`` out
 shades with the lunar-Lambert law (see :ref:`sim-photometric-laws`), and its
-``normal_albedo``, 1 when left out, multiplies the law's value; the haze layer's glow
-does not take it.
+``normal_albedo``, 1 when left out of a body that is not a row of the albedo table,
+multiplies the law's value. The haze layer's glow does not take it.
 
 .. note::
 
@@ -6170,9 +6221,17 @@ Cassini ISS chapter <coiss-filter-throughputs>`). Setting a filter on a camera w
 one the table doesn't list, is a validation error, and so is setting ``filter``
 together with ``exposure_ref_sec``.
 
-A scene that doesn't name a filter keeps the nominal scale its instrument entry
-declares (``signal_full_scale_e``). For the NAC that is 55,000 e-/s per I/F, close to
-its IR3 and HAL filters; for the WAC it is 47,500, close to its MT3 filter. The filter
+A camera whose filter table states ``reference_sun_distance_au`` takes its surface rate
+from that table and the scene's Sun distance. The rate is the filter's table value times
+the square of the ratio of the reference distance to the scene's Sun distance. A scene
+that doesn't name a filter takes the clear combination. The Cassini cameras state 9.04 AU
+for the NAC and 9.13 AU for the WAC. Each is the median distance, over the stars of the
+star zero point fit, at which the table's rate for a surface agrees with the stars'
+calibrated rates (see :ref:`the Cassini ISS chapter <coiss-filter-throughputs>`). A
+scene sets its Sun distance with ``sun.distance_au`` or ``sun.distance_body``. A scene
+that leaves out both takes the camera's default body, Saturn for Cassini. A camera without a
+reference distance keeps the nominal scale its instrument entry declares
+(``signal_full_scale_e``). The filter
 also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: the
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
 haze whose block sets its own keys does not depend on the filter, and neither do body

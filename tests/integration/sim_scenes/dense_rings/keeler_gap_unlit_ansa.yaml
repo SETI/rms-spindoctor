@@ -4,7 +4,7 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 23
-exposure_sec: 3.8
+exposure_sec: 0.56
 # The Keeler gap on the unlit face, 28 deg from the ansa, with the
 # measured radial profile of the A ring beside it and only the gap's two
 # cataloged edges known to the navigator.
@@ -55,23 +55,27 @@ exposure_sec: 3.8
 # at the Sun's 26.7 deg elevation, ends about 120,000 km from its center,
 # short of the gap at 136,500 km.  No shadow falls in the frame.
 #
-# The brightness.  The scene renders through the frame's own CL1+IR3, at
-# the frame's exposure and gain state.  An albedo of 0.90 puts the brightest
-# bin at the frame's measured I/F, 0.0995, and the median bin at 0.0729
-# against 0.0733 measured.  The ring then reads 479 to 901 DN (5th to 99th
-# percentile, median 649 DN) against the raw frame's 410 to 818 DN (median
-# 630 DN).  The photometry is single scattering, which leaves out the light
-# the ring scatters more than once, so the albedo that matches an unlit ring
-# is high.
+# The brightness.  The scene is shot through CL1 + CL2 for 0.56 s, the filter and exposure
+# of a typical full-resolution NAC frame of the unlit face of Saturn's C to A ring,
+# matched to the scene's ring opening of 12.83 degrees, Sun elevation of 26.67 degrees
+# (the Sun and the observer on opposite sides of the ring plane), and phase of 82.1
+# degrees. The windows are plus or minus 60 degrees in phase and 6 degrees in each ring
+# angle. The frames cover ring radii of 74,000 to 137,000 km. Among 67 real frames in
+# those windows (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is the most
+# common broadband combination and 0.56 s is its median exposure.  An albedo of 0.90 puts
+# the brightest bin at the frame's measured I/F, 0.0995, and the median bin at 0.0729
+# against 0.0733 measured.  The photometry is single scattering, which leaves out the
+# light the ring scatters more than once, so the albedo that matches an unlit ring is
+# high.
 #
-# Measured outcome: success at medium tier on every draw (confidence 0.840), with
-# RingEdgeNav the only technique in the consensus.  It lands 1.592 to 1.616 px from the
-# planted offset at 30.1 to 31.9 times the reported sigma.  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
-# draws.  The error band puts each end max(0.05 px, a fifth of the spread) outside the
-# measured range, which is the 0.05 px floor here: [1.542, 1.666] px.  The sigma band puts
-# each end max(0.1, a fifth of the spread) outside the measured range of 30.091 to 31.854,
-# in sigma units, which is a fifth of the spread, 0.3526, here: [29.738, 32.207].
+# Measured outcome: the frame succeeds at medium tier on every draw (confidence 0.840),
+# with RingEdgeNav the only technique in the consensus.  It lands 1.591 to 1.617 px from
+# the planted offset at 30.2 to 32.1 times the reported sigma.  The reported sigma does not
+# cover the error (#755).  The measurement covers the committed seed, random_seed 101,
+# 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The error band puts
+# each end 0.05 px outside the measured range: [1.541, 1.667] px.  The sigma band puts
+# each end a fifth of the spread outside the measured range, in sigma units: [29.847,
+# 32.449].
 expected:
   status: success
   confidence_tier: medium
@@ -79,14 +83,14 @@ expected:
     # dense_rings.  RingEdgeNav lands 1.6 px off.  The reported sigma does not cover the
     # error (#755).
     RingEdgeNav:
-      known_error: {smallest: 1.592, largest: 1.616, margin: 0.05, low: 1.542, high: 1.666}
+      known_error: {smallest: 1.591, largest: 1.617, margin: 0.05, low: 1.541, high: 1.667}
     fused:
-      known_error: {smallest: 1.592, largest: 1.616, margin: 0.05, low: 1.542, high: 1.666}
-      sigma_band: {smallest: 30.091, largest: 31.854, margin: 0.3526, low: 29.738, high: 32.207}
+      known_error: {smallest: 1.591, largest: 1.617, margin: 0.05, low: 1.541, high: 1.667}
+      sigma_band: {smallest: 30.219, largest: 32.077, margin: 0.3716, low: 29.847, high: 32.449}
 artifacts:
   instrument_defaults: true
 detector:
-  filter: CL1+IR3
+  filter: CL1+CL2
 bodies:
 - name: SATURN
   center_v: -1558.837

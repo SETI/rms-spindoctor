@@ -24,13 +24,19 @@ its truth-key upgrades, none of which the navigator's prediction consumes:
   records it in the render truth.
 """
 
+import math
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Any
 
 import numpy as np
 
-from spindoctor.sim.render.bodies.photometry import scale_by_normal_albedo
+from spindoctor.sim.render.bodies.photometry import (
+    MAX_DISC_MEAN_WORKING_REACH_PX,
+    SCALED_DISC_MEAN_ANTI_ALIASING,
+    SCALED_DISC_MEAN_REACH_PX,
+    scale_by_normal_albedo,
+)
 from spindoctor.sim.render.bodies.placement import (
     LARGE_DRAWINGS_KEPT,
     PlacedBody,
@@ -54,6 +60,7 @@ from spindoctor.sim.shared.body_view import (
     WHOLE_GRID_PX,
     BodyView,
 )
+from spindoctor.sim.shared.ellipsoid import supersampling_scale
 from spindoctor.sim.shared.mesh import (
     Mesh,
     MeshBodyRender,
@@ -179,6 +186,7 @@ def clear_mesh_shape_caches() -> None:
     """Drop the cached mesh body shapes and meshes (test/tooling helper)."""
     _render_mesh_shape_cached.cache_clear()
     _render_large_mesh_cached.cache_clear()
+    _mesh_disc_mean.cache_clear()
     _body_mesh.cache_clear()
 
 
@@ -386,13 +394,94 @@ def place_mesh_body(
     )
     placed = place_single_body(
         image_shape,
-        scale_by_normal_albedo(body_render.intensity, body),
+        scale_by_normal_albedo(
+            body_render.intensity,
+            body,
+            phase_angle=phase_angle,
+            law='lambert',
+            disc_mean=lambda: _mesh_disc_mean(
+                streams.mesh,
+                reach=reach,
+                semi_axes_px=(semi_a_px, semi_b_px, semi_c_px),
+                illumination_angle=illumination_angle,
+                phase_angle=phase_angle,
+                anti_aliasing=anti_aliasing,
+                shading=value_or(body.shading, DEFAULT_SHADING),
+                relief_rms=relief_rms,
+                relief_corr_deg=relief_corr_deg,
+                relief_seed=streams.relief_seed,
+                center_offset=(canvas.center[0] % 1.0, canvas.center[1] % 1.0),
+            ),
+        ),
         body_render.coverage,
         center_v=center_v,
         center_u=center_u,
         canvas=canvas,
     )
     return replace(placed, extra_info=extra_info)
+
+
+@lru_cache(maxsize=30)
+def _mesh_disc_mean(
+    spec: MeshBodySpec,
+    *,
+    reach: float,
+    semi_axes_px: tuple[float, float, float],
+    illumination_angle: float,
+    phase_angle: float,
+    anti_aliasing: float,
+    shading: str,
+    relief_rms: float,
+    relief_corr_deg: float,
+    relief_seed: int,
+    center_offset: tuple[float, float],
+) -> float:
+    """The mean intensity over a mesh body's whole projected disc, 0 for an empty disc.
+
+    The body is drawn complete on a canvas of its own, with the render's sampling, as a
+    distant observer sees it. The mean does not depend on how the frame crops the body, on
+    where the body sits, or on the camera's range.
+
+    Parameters:
+        spec: The mesh shape and pose.
+        reach: The farthest the body's drawing extends from its center, in pixels.
+        semi_axes_px: The envelope's semi-axes ``(a, b, c)`` in pixels.
+        illumination_angle: Image-plane light azimuth in radians.
+        phase_angle: Phase angle in radians.
+        anti_aliasing: Limb supersampling control, as the render draws the body.
+        shading: ``'flat'`` or ``'gouraud'``.
+        relief_rms: The limb relief RMS (0 for none).
+        relief_corr_deg: The relief correlation length, degrees of arc.
+        relief_seed: The seed of the relief terrain.
+        center_offset: How far the render's drawing center lies past a pixel corner along v
+            and u, which the drawing here keeps so its samples fall where the render's do.
+
+    Returns:
+        The mean of the unit-albedo intensity over the body's coverage.
+    """
+    scale = 1.0
+    if reach * supersampling_scale(anti_aliasing) > MAX_DISC_MEAN_WORKING_REACH_PX:
+        # A resolved body has the same mean at any size. A large one is drawn smaller.
+        scale = SCALED_DISC_MEAN_REACH_PX / reach
+        anti_aliasing = SCALED_DISC_MEAN_ANTI_ALIASING
+    side = 2 * math.ceil(reach * scale) + 8
+    drawing = _render_mesh_shape(
+        (side, side),
+        (side / 2.0 + center_offset[0], side / 2.0 + center_offset[1]),
+        semi_axes_px[0] * scale,
+        semi_b_px=semi_axes_px[1] * scale,
+        semi_c_px=semi_axes_px[2] * scale,
+        spec=spec,
+        illumination_angle=illumination_angle,
+        phase_angle=phase_angle,
+        anti_aliasing=anti_aliasing,
+        shading=shading,
+        relief_rms=relief_rms,
+        relief_corr_deg=relief_corr_deg,
+        relief_seed=relief_seed,
+    )
+    area = float(drawing.coverage.sum())
+    return float(drawing.intensity.sum()) / area if area > 0.0 else 0.0
 
 
 @dataclass(frozen=True)

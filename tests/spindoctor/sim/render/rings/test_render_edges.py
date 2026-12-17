@@ -289,7 +289,7 @@ def test_half_covered_pixel_passes_half_the_background() -> None:
 def test_rendered_scene_edge_lands_on_its_radius_at_oversample_4() -> None:
     """Through the whole render at oversample 4, a lone edge lands on its radius."""
     system, authored = _placed_system([_edge(2.0)], phase=0.3)
-    scene = frame_scene(size=_SIZE, seed=3, exposure_sec=1.0, ring_system=system, oversample=4)
+    scene = frame_scene(size=_SIZE, seed=3, ring_system=system, oversample=4)
     image, _meta = render_scene(scene)
     error = _edge_position(np.asarray(image, dtype=np.float64), 'u', authored) - authored
     assert abs(error) < _TOLERANCE_PX

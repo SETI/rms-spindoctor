@@ -4,7 +4,15 @@ instrument: coiss_nac
 size_v: 256
 size_u: 256
 random_seed: 42
-exposure_sec: 1.0
+exposure_sec: 0.08
+# The scene is shot through CL1 + CL2 for 0.08 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 4.2 km per pixel, the real moon that stands
+# in for the scene's fictional Far body, matched to the scene's phase of 30 degrees. The
+# windows are 0 to 60 degrees in phase and a factor of 2 either way in pixel scale. Among
+# 160 real frames in those windows (Cassini ISS PDS3 index tables, gain state 2), CL1 +
+# CL2 is the most common broadband combination and 0.08 s is its median exposure.
+detector:
+  filter: CL1+CL2
 # Mutual event, near-total occultation: a larger near body (radius 65 px)
 # 15 px off the far body's center hides almost all of it.  Rendered truth
 # (body_occlusion): FAR visible_fraction ~0.09, occluded limb arc ~206 deg
@@ -21,16 +29,21 @@ exposure_sec: 1.0
 # (#1050).  Both bodies shade with the default lunar-Lambert law, and the
 # navigator's Lambert template pulls the answer toward the Sun (#1110): the disc
 # correlation lands 0.45 px off and sets a medium-tier success alone, since the
-# limb fit, 0.21 to 0.23 px off, flags itself spurious on every draw.  On Lambert
+# limb fit, 0.51 to 0.54 px off, flags itself spurious on every draw.  On Lambert
 # bodies the disc correlation landed 0.25 px off, within 0.012 px without FAR in
 # the scene, and the limb fit flagged itself spurious on every draw too.
 # Known error: over the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 101, 202, ..., 808, the fused error runs 0.445 to 0.452 px.  Each end
-# of the band sits a margin of max(0.05 px, a fifth of the spread) = 0.05 px
-# outside, giving [0.394, 0.502] px.  A worse miss fails, and so does a fix that
-# brings the error under 0.394 px.
+# noise_seed 2101 to 2808, the fused error is 0.451 px on every draw (spread under
+# 0.001 px).  Each end of the band sits a margin of max(0.05 px, a fifth of the
+# spread) = 0.05 px outside, giving [0.401, 0.502] px.  A worse miss fails, and so
+# does a fix that brings the error under 0.401 px.
 bodies:
   - name: FAR
+    # FAR stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.514093 that table_phase_curve_albedo
+    # gives a body named RHEA at this scene's 30 degree phase, from Rhea's phase
+    # curve in the albedo table.
+    normal_albedo: 0.514093
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 95.0
@@ -39,6 +52,11 @@ bodies:
     semi_c_px: 60.0
     range_km: 700000.0
   - name: NEAR
+    # NEAR stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.514093 that table_phase_curve_albedo
+    # gives a body named RHEA at this scene's 30 degree phase, from Rhea's phase
+    # curve in the albedo table.
+    normal_albedo: 0.514093
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 110.0
@@ -61,4 +79,4 @@ expected:
   known_offset_error_tol_px: 0.0505
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 6.058, largest: 6.144, margin: 0.05, low: 6.007, high: 6.195}
+      known_error: {smallest: 6.055, largest: 6.142, margin: 0.05, low: 6.005, high: 6.192}

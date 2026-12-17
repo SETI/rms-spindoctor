@@ -170,10 +170,12 @@ def _probe_outlier(
     """Stub the navigation of a probe scene and return it with its outlier draw.
 
     The technique row sits at 0.5 px, inside the draw's band of 0.4 to 0.6 px.  The fused
-    answer sits at ``fused_u`` px.  The scene declares BodyBlobNav spurious.
+    answer sits at ``fused_u`` px.  The scene declares BodyBlobNav spurious.  The
+    cache of navigated outlier draws starts empty, so that each probe navigates its own stub.
     """
     row = SimpleNamespace(technique_name='BodyBlobNav', spurious=spurious, offset_px=(0.5, 0.0))
     result = SimpleNamespace(per_technique=[row], offset_px=(0.0, fused_u))
+    monkeypatch.setattr(sim_scene_checks, '_OUTLIER_RESULTS', {})
     monkeypatch.setattr(sim_scene_checks, 'navigate_scene', lambda scene: result)
     monkeypatch.setattr(sim_scene_checks, 'FLAGGED_SPURIOUS', frozenset({('probe', 'BodyBlobNav')}))
     band = KnownErrorBand(smallest=0.5, largest=0.5, margin=0.1, low=0.4, high=0.6)
