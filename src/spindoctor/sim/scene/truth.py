@@ -21,6 +21,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator
 
+from spindoctor.dataset import dataset_names
 from spindoctor.schema import (
     SCHEMA_CONFIG,
     Bool,
@@ -32,7 +33,14 @@ from spindoctor.schema import (
     RuleError,
     Str,
 )
-from spindoctor.sim.scene.declare import EditorHint, IntWithin, declared_value, optional, required
+from spindoctor.schema.errors import RangeError
+from spindoctor.sim.scene.declare import (
+    EditorHint,
+    IntWithin,
+    declared_value,
+    optional,
+    required,
+)
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
 from spindoctor.sim.scene.idealized import (
     FrameReadout,
@@ -60,6 +68,8 @@ __all__ = [
     'ExpectedTier',
     'ExpectedTolerance',
     'NoiseSeed',
+    'RealDataset',
+    'RealFrame',
     'Scene',
     'SpkError',
     'Star',
@@ -197,6 +207,48 @@ class SpkError:
         when_absent='no displacement',
         editor=EditorHint(minimum=0.0, maximum=1.0e9, decimals=2, step=100.0),
     )
+
+
+def _real_dataset(value: str) -> str:
+    """Return a dataset name that holds real frames, else raise the range error."""
+    names = [name for name in dataset_names() if name != 'sim']
+    if value not in names:
+        raise RangeError(f'one of {", ".join(names)}')
+    return value
+
+
+#: The name of a dataset that holds real frames, which is any registered dataset but ``sim``.
+RealDataset = Annotated[Str, AfterValidator(_real_dataset)]
+
+
+@dataclass(frozen=True, kw_only=True)
+class RealFrame:
+    """The real frame a scene is the simulated twin of.
+
+    The two values are the ones ``sd_offset`` takes: the dataset's name and the image's
+    name.  The loader reads the frame through the dataset's own observation class and
+    replaces its pixels with the scene's drawing, and the navigator is given that frame.
+
+    Parameters:
+        dataset: The name of the dataset that holds the frame, such as ``coiss_saturn``.
+        image: The frame's image name, such as ``N1497129020``.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    dataset: RealDataset = required(
+        'truth', 'The name of the dataset that holds the real frame, such as ``coiss_saturn``.'
+    )
+    image: Str = required('truth', "The real frame's image name, such as ``N1497129020``.")
+
+    def __post_init__(self) -> None:
+        """Refuse an empty image name.
+
+        Raises:
+            RuleError: If the image name is empty.
+        """
+        if not self.image:
+            raise RuleError('expected a non-empty string', at='image')
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -559,6 +611,7 @@ class Scene(IdealizedScene):
         detector: The detector values the scene replaces.
         noise: The detector noise.
         spk_error: The planted spacecraft-ephemeris error.
+        real_frame: The real frame the scene is the simulated twin of.
         artifacts: The defects the scene plants, one map per artifact mode.
         bodies: The bodies in the frame, with their truth keys.
         stars: The catalog stars in the frame, with their truth keys.
@@ -635,6 +688,13 @@ class Scene(IdealizedScene):
         'truth',
         'A planted spacecraft-ephemeris error, which moves each object by parallax.',
         when_absent='no parallax error',
+    )
+    real_frame: RealFrame | None = optional(
+        'truth',
+        'The real frame the scene is the simulated twin of. The navigator reads that frame '
+        "through its own observation class and is given the scene's drawing in place of its "
+        'pixels.',
+        when_absent='an ordinary simulated frame',
     )
     artifacts: Artifacts | None = optional(
         'truth',

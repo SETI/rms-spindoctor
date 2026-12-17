@@ -40,7 +40,7 @@ from spindoctor.sim.scene.declare import (
     typed_blocks,
     union_tag,
 )
-from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth import RealDataset, Scene
 
 __all__ = ['scene_reference', 'write_scene_reference']
 
@@ -53,6 +53,7 @@ _ALIAS_WORDS: tuple[tuple[Any, str, str], ...] = (
     (PositiveInt, 'a positive integer', 'positive integers'),
     (NonNegInt, 'a non-negative integer', 'non-negative integers'),
     (NonEmptyStr, 'a non-empty string', 'non-empty strings'),
+    (RealDataset, 'a dataset name other than ``sim``', 'dataset names other than ``sim``'),
     (Float, 'a number', 'numbers'),
     (MarkerValue, 'a number, or NaN written ``.nan`` or ``NaN``', 'numbers or NaN'),
     (FloatOrNan, 'a number or NaN', 'numbers or NaN'),
