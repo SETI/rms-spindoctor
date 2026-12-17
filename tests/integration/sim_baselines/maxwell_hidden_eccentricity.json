@@ -1,8 +1,8 @@
 {
-  "confidence": 0.7670711513290749,
-  "confidence_rank": "medium",
-  "offset_du_px": -14.31898464084255,
-  "offset_dv_px": -16.73203164307881,
+  "confidence": 0.0,
+  "confidence_rank": "failed",
+  "offset_du_px": null,
+  "offset_dv_px": null,
   "scene_name": "maxwell_hidden_eccentricity",
-  "status": "success"
+  "status": "failed"
 }
