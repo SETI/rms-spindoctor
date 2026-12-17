@@ -3586,7 +3586,9 @@ polynomial times the disk function's mean over the projected disc, a mean I/F ov
 disc has that mean I/F: the normal albedo at the scene's phase is the curve's reflectance
 divided by the law's mean over the disc at that phase, the surge included. The mean is
 taken over the body's own projected disc, from a drawing of the body at the scene's
-geometry with the limb sampled as the render samples it. A smooth ellipsoid, a sphere
+geometry with the limb sampled as the render samples it. The drawing shows the body as a
+distant observer sees it, in a perspective scene too, because the curve describes the whole
+disc seen from far away and the albedo belongs to the surface. A smooth ellipsoid, a sphere
 included, and a mesh body each have their own drawing. A
 body at 180 degrees of phase has a dark disc and a mean of 0. A mean of 0 cannot divide the
 curve's reflectance. The body takes the albedo derived from the table's value instead. The

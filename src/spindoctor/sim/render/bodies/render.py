@@ -1242,8 +1242,10 @@ def ellipsoid_disc_mean(
     The body is drawn whole by :func:`_draw_ellipsoid`, the function that draws it in the
     render, with the same spec, grid factor, supersampling, and roughness.  Its craters,
     texture, and transits are left out.  The mean is taken over the solid silhouette, and
-    the night side counts as 0.  The center sits where the render's drawing puts it within
-    a pixel. The samples then fall where the render's do.
+    the night side counts as 0.  The body is drawn as a distant observer sees it, whatever
+    the camera's range: a published phase curve is the reflectance of that whole disc, and
+    the albedo derived from it is a property of the surface.  The center sits where the
+    render's drawing puts it within a pixel. The samples then fall where the render's do.
 
     Parameters:
         spec: The body's spec, on the render grid.
@@ -1272,7 +1274,7 @@ def ellipsoid_disc_mean(
         semi_a_px=spec.semi_a_px * scale,
         semi_b_px=spec.semi_b_px * scale,
         semi_c_px=spec.semi_c_px * scale,
-        view=None if spec.view is None else spec.view.scaled(scale),
+        view=None,
         anti_aliasing=SCALED_DISC_MEAN_ANTI_ALIASING if reduced else spec.anti_aliasing,
         crater_fill=0.0,
         crater_seed=None,
@@ -1298,25 +1300,6 @@ def _outline_reach(spec: EllipsoidBodySpec) -> float:
     Returns:
         The larger of the outline's two semi-axes.
     """
-    if spec.view is not None:
-        # The camera sees the depth axis too, so the outline reaches as far as the smaller of
-        # the bounding sphere's and the body's own tangent cone's image (see
-        # :func:`_ellipsoid_reach`).
-        return min(
-            perspective_reach_px(max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px), spec.view),
-            perspective_reach_of_ellipsoid_px(
-                EllipsoidGeometry(
-                    spec.semi_a_px,
-                    spec.semi_b_px,
-                    spec.semi_c_px,
-                    math.cos(spec.sub_observer_lat),
-                    math.sin(spec.sub_observer_lat),
-                ),
-                spec.view,
-                cos_rz=math.cos(spec.rotation_z),
-                sin_rz=math.sin(spec.rotation_z),
-            ),
-        )
     return max(
         outline_semi_a(spec.semi_a_px, spec.semi_c_px, spec.sub_observer_lat), spec.semi_b_px
     )

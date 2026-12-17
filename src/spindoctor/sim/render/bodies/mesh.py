@@ -411,7 +411,6 @@ def place_mesh_body(
                 relief_corr_deg=relief_corr_deg,
                 relief_seed=streams.relief_seed,
                 center_offset=(canvas.center[0] % 1.0, canvas.center[1] % 1.0),
-                view=view,
             ),
         ),
         body_render.coverage,
@@ -436,12 +435,12 @@ def _mesh_disc_mean(
     relief_corr_deg: float,
     relief_seed: int,
     center_offset: tuple[float, float],
-    view: BodyView | None = None,
 ) -> float:
     """The mean intensity over a mesh body's whole projected disc, 0 for an empty disc.
 
-    The body is drawn complete on a canvas of its own, with the render's sampling. The mean
-    does not depend on how the frame crops the body or on where the body sits.
+    The body is drawn complete on a canvas of its own, with the render's sampling, as a
+    distant observer sees it. The mean does not depend on how the frame crops the body, on
+    where the body sits, or on the camera's range.
 
     Parameters:
         spec: The mesh shape and pose.
@@ -456,7 +455,6 @@ def _mesh_disc_mean(
         relief_seed: The seed of the relief terrain.
         center_offset: How far the render's drawing center lies past a pixel corner along v
             and u, which the drawing here keeps so its samples fall where the render's do.
-        view: The pinhole camera that sees the body, in render pixels, or None.
 
     Returns:
         The mean of the unit-albedo intensity over the body's coverage.
@@ -481,7 +479,6 @@ def _mesh_disc_mean(
         relief_rms=relief_rms,
         relief_corr_deg=relief_corr_deg,
         relief_seed=relief_seed,
-        view=None if view is None else view.scaled(scale),
     )
     area = float(drawing.coverage.sum())
     return float(drawing.intensity.sum()) / area if area > 0.0 else 0.0

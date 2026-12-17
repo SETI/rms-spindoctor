@@ -16,6 +16,7 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
 from spindoctor.config.sections_models import AlbedoPhaseCurve
 from spindoctor.sim.render.bodies import render as render_module
+from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec
 from spindoctor.sim.render.bodies.mesh import _mesh_disc_mean
 from spindoctor.sim.render.bodies.photometry import (
     SCALED_DISC_MEAN_ANTI_ALIASING,
@@ -27,6 +28,7 @@ from spindoctor.sim.render.bodies.render import (
     _smooth_disc_mean,
     clear_ellipsoid_shape_caches,
     ellipsoid_body_disc_mean,
+    ellipsoid_disc_mean,
     render_single_body,
 )
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
@@ -46,6 +48,7 @@ from spindoctor.sim.shared.albedo import (
     phase_curve_disc_reflectance,
     zero_phase_disc_mean,
 )
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 64
@@ -611,3 +614,11 @@ def test_a_disc_drawn_with_no_light_falls_back_to_the_table_albedo() -> None:
         _ellipsoid(normal_albedo=table_albedo, **keys), illumination=0.0, phase=179.0
     )
     assert np.array_equal(drawn, stated)
+
+
+def test_the_disc_mean_is_that_of_a_distant_observer() -> None:
+    """A camera four radii from the body leaves the mean that sets its albedo unchanged."""
+    spec = EllipsoidBodySpec(
+        40.0, 40.0, 40.0, phase_angle=np.radians(60.0), photometric_law='lambert'
+    )
+    assert ellipsoid_disc_mean(replace(spec, view=BodyView(160.0))) == ellipsoid_disc_mean(spec)

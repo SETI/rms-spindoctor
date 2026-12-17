@@ -355,10 +355,10 @@ def table_phase_curve_albedo(
     The body's row of the albedo table carries the curve.  The albedo is the curve's
     disc-integrated reflectance at the scene's phase
     (:func:`~spindoctor.sim.shared.albedo.phase_curve_disc_reflectance`) divided by the mean
-    over the projected disc of the body's law at that phase, surge included, so the disc as
-    rendered has the curve's reflectance.  A fully backlit disc (180 degrees of phase) is
-    dark, and a smooth shading of it can hold small interpolated intensities that the
-    division would amplify, so the phase decides before any mean is taken.  The caller uses
+    over the projected disc of the body's law at that phase, surge included, so the disc has
+    the curve's reflectance as a distant observer sees it.  A fully backlit disc (180 degrees
+    of phase) is dark, and a smooth shading of it can hold small interpolated intensities that
+    the division would amplify, so the phase decides before any mean is taken.  The caller uses
     the albedo derived from the table's value.
 
     Parameters:
