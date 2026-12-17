@@ -1101,7 +1101,8 @@ def _sliver_across(field: RingTauField, half_width: float, projection: RingProje
     A cell across the band spans its share of the band's width divided by the sine of the
     opening angle in ring-plane radius.  A feature narrower than a few of those cells can
     fall between the lattice's rows, so the cells grow until the narrowest feature holds
-    :data:`_SLIVER_CELLS_PER_FEATURE` of them, up to a limit.
+    :data:`_SLIVER_CELLS_PER_FEATURE` of them, up to a limit.  A feature's radial width is the
+    separation of its drawn boundaries, which leaves out the margin that the placement adds.
 
     Parameters:
         field: The ring system's optical depth.
@@ -1112,10 +1113,10 @@ def _sliver_across(field: RingTauField, half_width: float, projection: RingProje
         The number of cells across the band.
     """
     widths = [
-        float(item.hi - item.lo if item.layout.width is None else item.layout.width)
+        item.layout.width if item.outer_orbit is None else item.outer_orbit.a - item.orbit.a
         for item in field.placed
     ]
-    positive = [width for width in widths if width > 0.0]
+    positive = [float(width) for width in widths if width is not None and width > 0.0]
     mu = abs(math.sin(math.radians(projection.opening_deg_obs)))
     if not positive or mu <= 0.0:
         return _SLIVER_ACROSS

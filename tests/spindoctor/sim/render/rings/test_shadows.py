@@ -911,6 +911,22 @@ def test_a_sliver_ringlet_narrower_than_a_cell_is_not_lost_between_samples() -> 
     assert int(empty) == 0
 
 
+def test_a_sliver_ringlet_given_by_its_outer_orbit_covers_the_pixels_of_its_width_twin() -> None:
+    """A tau 1 ringlet from 34 to 34.3 px at 0.4 degrees covers the same pixels whether it is
+    given by its width or by its outer orbit."""
+    by_orbit = _ringlet(34.0, 0.3, 1.0)
+    del by_orbit['width_px']
+    by_orbit['outer_orbit'] = {
+        'a_px': 34.3,
+        'ae_px': 0.0,
+        'long_peri_deg': 0.0,
+        'rate_peri_deg_per_day': 0.0,
+    }
+    twin = _sliver_maps(b_obs=0.4, features=[_ringlet(34.0, 0.3, 1.0)], distance=_WAC_DISTANCE_PX)
+    maps = _sliver_maps(b_obs=0.4, features=[by_orbit], distance=_WAC_DISTANCE_PX)
+    assert np.count_nonzero(maps.transmission < 1.0) == np.count_nonzero(twin.transmission < 1.0)
+
+
 def test_a_sliver_ring_is_as_deep_as_its_material_and_not_its_pixel_center() -> None:
     """The depth of a pixel that holds only a ring's near arm is that arm's, not the center
     ray's, which meets the ring plane inside the ring."""
