@@ -258,7 +258,7 @@ and the row that affects no current scene (#1057) are deferred and are in the De
 | #1214 | **Done (PR #1241).** **Affects no current scene.** A frame under 10 pixels on a side is refused at validation with a message naming the key and the size, and the scene editor's size controls stop at the same 10: the distortion margin grows steeply as the frame shrinks (hundreds of thousands of pixels at 1 by 1), so the renderer asked for terabytes |
 | #1056 | **Done (PR #1104).** Lit-only simulated limb |
 | #1538 | **Closed (superseded by #1607).** Draw the visible-arc silhouette at the body's sub-pixel center |
-| #1606 | **Open, in progress (Priority 2 Essential).** One plate scale per frame, and kilometers per pixel from the range; part 1 of #1534. Geometry, scenes, bands, and the editor are committed; the final scene pass and the PR body remain |
+| #1606 | **Done (PR #1626).** One plate scale per frame, and kilometers per pixel from the range; part 1 of #1534. Geometry, scenes, bands, and the editor are committed; the final scene pass and the PR body remain |
 | #1534 | **Open (Priority 3 Important).** Bodies and rings in kilometers, with every pixel size derived from the camera; part 2 follows #1606 (sizes in kilometers, pixel sizes removed) |
 | #1182 | **Open, on hold (operator 2026-12-10; survey table posted 2026-12-10); kept open to implement numba (operator 2026-12-13).** Survey slow routines for compiling with numba; the 2 s and 20 s render targets of #1127 wait on compiling the relief walk and the march |
 | #1398 | **Open; code starts after #1534 merges (the scene Sun is in PRs #1544 and #1550).** **Affects every simulated moon near a giant planet; the four crescent scenes cannot test a navigator that predicts night-side light until it lands (operator 2026-11-30).** Simulated night sides are black everywhere, where real ones facing a planet are lit by planetshine (a few percent of the dayside for the inner Saturnian moons). Draw it from the scene geometry for every system, zero on the far hemisphere and in shadow, with cited planet albedos |
@@ -449,12 +449,23 @@ gap affects, from the critique's population counts.
 | #1567 | **Done (PR #1587).** Integrate ring pixel footprints in two dimensions |
 | #1568 | **Done (PR #1578).** Sweep ring thickness on edge-on scenes |
 | #1262 | **Closed, not planned: the 0.41 px is LORRI's real camera twist, which the simulator draws correctly.** Both LORRI star-field scenes navigate with a steady 0.41 px error |
-| #1554 | **Open, in progress (Priority 3 Important).** One radiometric scale: the remaining scenes (PR S), the scale, ring albedo, and Voyager (rest of #895) |
+| #1554 | **Open, in progress (Priority 3 Important); the scale (PR #1633), #1647, #1651, and regeneration batch 1 (PR #1657) are on the integration branch, with batches 2 and 3 in PRs #1661 and #1662.** One radiometric scale: the remaining scenes (PR S), the scale, ring albedo, and Voyager (rest of #895) |
 | #1636 | **Open (Priority 4 Useful); after #1554.** Give bodies per-filter photometry from the filter survey |
-| #1639 | **Open, in review as PR #1642 (Priority 3 Important).** Move the body shape table under `sky.bodies` (the albedo table joins it as `sky.bodies.albedo` in #1554) |
-| #1527 | **Open, in review as PR #1632 (Priority 2 Essential).** Draw ellipsoid bodies in perspective in scenes that state a range; ellipsoid bodies only |
-| #1592 | **Open (Priority 2 Essential); closes into #1527 once #1606 merges.** Draw scenes that state a range in perspective |
-| #1570 | **Open, in progress (Priority 3 Important); the measurement tool is in review as PR #1630, and the ring photometry PR follows.** Edge-on ring brightness from real Cassini frames |
+| #1639 | **Done (PR #1642).** Move the body shape table under `sky.bodies` (the albedo table joins it as `sky.bodies.albedo` in #1554) |
+| #1527 | **Done (PR #1632).** Draw ellipsoid bodies in perspective in scenes that state a range; ellipsoid bodies only |
+| #1592 | **Done (PR #1632).** Draw scenes that state a range in perspective |
+| #1570 | **Open, in progress (Priority 3 Important); the measurement tool and the ring photometry are in PR #1630, and #1646 carries the frames outside the measured band.** Edge-on ring brightness from real Cassini frames |
+| #1646 | **Open (Priority 3 Important); after PR #1630 merges.** Edge-on rings: the high-phase frames and the ribbon terms |
+| #1647 | **On the integration branch (PR #1648); closes when that branch reaches `main`.** Moon brightness at phase from published phase curves |
+| #1649 | **Done (PR #1650).** Pull-request tests are sharded on one Python version |
+| #1651 | **On the integration branch (PR #1653); closes when that branch reaches `main`.** Ring and Hyperion brightness against real frames |
+| #1652 | **Open (Priority 4 Useful).** Read a primary source for Hyperion's albedo |
+| #1658 | **Open (Priority 3 Important).** Shade mesh bodies with the law their albedo row assumes |
+| #1659 | **Done (PR #1660).** The render-diff check is split across files |
+| #1664 | **Open (Priority 4 Useful).** Share a density wave's lobes across ring plane groups |
+| #1666 | **Open (Priority 4 Useful); after #789.** Plant Saturn's limb haze for the visible-limb model |
+| #1667 | **Open (Priority 3 Important).** Draw an off-axis ring plane and its planet about one pole |
+| #1672 | **Open (Priority 3 Important).** **Affects `mixed_content/banded_planet_transit`.** A banded planet renders about twice as bright as real Saturn on the radiometric scale of #1554 |
 | #1521 | **Open, in progress in the ring photometry PR of #1570 (Priority 5 Minor).** Ring shadow and ring emission over one pixel footprint |
 | #1523 | **Open (Priority 5 Minor).** Ring shadow on the planet per anti-aliasing sample at the limb |
 | #1524 | **Open, in progress in the ring photometry PR of #1570 (Priority 4 Useful).** Planetshine on the rings, unlit face and planet shadow |
@@ -539,7 +550,9 @@ it cannot be measured there.
 | #1591 | **Done (PR #1596).** CI does not collect the tests under util/ |
 | #1593 | **Closed (operator 2026-12-13; PR #1599 closed): the navigator has no shape model.** Mesh bodies go to the production model as ellipsoids (#1607), and the ray caster moves to the image side with cast shadows (#1608) |
 | #1529 | **Closed (superseded by #1607).** Mesh occluders in the production model's prediction |
-| #1598 | **Open, in progress (Priority 2 Essential); after #1606.** Navigate simulated ring and Titan frames with the production models; the design is settled and the ring stand-in is deleted too |
+| #1598 | **Open, in progress (Priority 2 Essential); the production models merged with PR #1637, and PR #1638 carries the rest: the ring stand-in deleted and every ring scene physical.** Navigate simulated ring and Titan frames with the production models; the design is settled and the ring stand-in is deleted too |
+| #1543 | **Open (Priority 4 Useful).** **Affects no committed scene.** The production body geometry takes one kilometers-per-pixel scale for every body in a frame |
+| #1654 | **Open (Priority 3 Important).** Generate the simulator report's numbers from its records |
 | #918 | **Open (Priority 2 Essential); after #1527.** Render simulated frames from a real frame's geometry and navigate them with production models |
 | #1607 | **Open (Priority 2 Essential); after #1606.** Navigate mesh bodies as ellipsoids with the production body model |
 | #1608 | **Open (Priority 4 Useful); after #1606 (range and plate scale for the pinhole camera).** Draw mesh bodies with a ray caster that casts shadows |
@@ -629,7 +642,7 @@ retired and retained library classes.
 | #1184 | **Done (PR #1185).** Committed baselines and contact sheets drifted from main's own output by up to 0.008 px (below the 0.02 px check); regenerated |
 | #1313 | **Done.** **Affects the report only.** The star-regime figure, its caption, and the star-field technique guide said the bright star field navigates to about 0.005 px; regenerated from a fresh run of `star_offset_fine` and `star_offset_fine_bright`, the dim field recovers to a median 0.016 px (0.005 to 0.019) and the bright field to 0.059 px (0.037 to 0.076). At the Cassini zero point every bright-field star saturates at the simulator's NAC full well (about 3,690 DN raw at gain state 2; real gain-2 stars clip at 4095 DN, so that well is low, #854) and the dim field's two brightest reach it, and both fields keep the moment centroid, which a flat-topped core biases by a few hundredths of a pixel: rendered without the full well and converter limit both fields recover to under 0.001 px, and the dim field one magnitude fainter to 0.002 px. The bright stars saturate on the real camera too, so the scenes keep their stars and their comments now say what they draw; the bias is navigator behavior, handed to the navigator session as #1337 |
 | #1362 | **Done.** The star-regime figure, its caption, the report's table rows, summary bullet, and text, and the star-field guide restated from a fresh run of `star_offset_fine` and `star_offset_fine_bright` after the navigator's saturated-star fit (#1348) and the simulator's real full wells (#1354): medians 0.0009 px (dim) and 0.0012 px (bright). The navigator's #1361 holds the plan rows this issue named |
-| #1477 | **Open, in review (PR #1609).** A `galactic_latitude_deg` key in the `sky_counts` block, so a scene names its field's latitude and gets the fitted count law (#921) instead of copying `a` and `b` from the table by hand, with its editor control; PR #1609 is approved and queued once CI is green |
+| #1477 | **Done (PR #1609).** A `galactic_latitude_deg` key in the `sky_counts` block, so a scene names its field's latitude and gets the fitted count law (#921) instead of copying `a` and `b` from the table by hand, with its editor control; PR #1609 is approved and queued once CI is green |
 | #1611 | **Done (PR #1619).** Mark the editor row that holds a refused value |
 | #1573 | **Open (Priority 3 Important); after #1606, #1607, and #1598 merge, so the sweeps run once.** Rerun the report sweeps on current main |
 | #1635 | **Open (Priority 3 Important); after #1573.** Assert the offset sweeps with measured bands |
@@ -637,6 +650,7 @@ retired and retained library classes.
 | #1122 | **Open (Priority 5 Minor).** **Affects no scene; test scheduling.** With one Qt application per test session, the tests may not need `--dist=loadfile`; check on CI before dropping the rule |
 | #1342 | **Done (PR #1627).** An unnamed ring feature is named by its position in the scene's full feature list on the simulator side and in the navigable-only list on the navigator side, so a scene with unique names can give the navigator two ring models with one name |
 | #1622 | **Open (Priority 4 Useful).** Read every time field as either TDB seconds or an ISO 8601 UTC string, converted once at load, and drop the unused scene key `midtime_utc` |
+| #1671 | **Open (Priority 4 Useful).** Let the scene editor take ISO dates in its `time` and `ring_epoch` fields |
 | #1268 | **Open (Priority 4 Useful).** Fold small single-importer modules and test files into their owners (the simulator's share of a survey that found about 20 of 140 new Python files that should not be separate) |
 | #914, the rest | **Open (Priority 3 Important); after #1606, #1534, #1607, and #1598.** User chapter around a complete scene, developer guide split, and one schema reference. The schema reference page is generated from the typed scene's field metadata by #1024. |
 
