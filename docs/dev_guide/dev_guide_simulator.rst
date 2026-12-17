@@ -4879,9 +4879,9 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :align: center
 
    A planet and its rings on a Cassini WAC frame, drawn in perspective from 20 degrees
-   above the ring plane with the Sun at a phase angle of 50 degrees. The rings are
-   bright enough to read at about half the brightness of the planet's lit disc, and the
-   display stretch leaves the planet's shading unclipped. The planet is lit from the
+   above the ring plane with the Sun at a phase angle of 50 degrees. The rings read at
+   less than a quarter of the level of the planet's sunlit side, where the detector
+   saturates. The planet is lit from the
    right, so its shadow falls across the far side of the rings to its left and cuts each
    ring short at a different longitude. The rings shadow the planet in a dark band just
    south of them.
