@@ -42,6 +42,7 @@ from oops import Pair
 
 from spindoctor.config import Config
 from spindoctor.dataset import dataset_name_to_class, dataset_name_to_inst_name
+from spindoctor.dataset.dataset import ImageFile
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.sim.instruments.catalog import load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
@@ -58,6 +59,7 @@ __all__ = [
     'observation_camera',
     'planted_turn',
     'scene_camera',
+    'select_image_files',
     'twin_camera_map',
 ]
 
@@ -192,6 +194,26 @@ def check_scene_matches_frame(
         raise ValueError('the scene does not describe its real frame: ' + '; '.join(differences))
 
 
+def select_image_files(real_frame: RealFrame, *, config: Config) -> list[ImageFile]:
+    """The images a dataset holds under the name a scene's ``real_frame`` gives.
+
+    The name is selected as ``sd_offset`` selects an image named on its command line.
+
+    Parameters:
+        real_frame: The scene's ``real_frame`` block.
+        config: The navigation configuration.
+
+    Returns:
+        The selected images, which are one when the name picks out one image.
+    """
+    dataset = dataset_name_to_class(real_frame.dataset)(config=config)
+    parser = argparse.ArgumentParser()
+    dataset.add_selection_arguments(parser)
+    arguments = parser.parse_args([real_frame.image])
+    batches = list(dataset.yield_image_files_from_arguments(arguments))
+    return [file for batch in batches for file in batch.image_files]
+
+
 def load_real_frame(real_frame: RealFrame, *, config: Config) -> ObsSnapshotInst:
     """Read the real frame a scene names, as ``sd_offset`` reads it.
 
@@ -212,12 +234,7 @@ def load_real_frame(real_frame: RealFrame, *, config: Config) -> ObsSnapshotInst
     # imported at the top.
     from spindoctor.obs import inst_name_to_obs_class
 
-    dataset = dataset_name_to_class(real_frame.dataset)(config=config)
-    parser = argparse.ArgumentParser()
-    dataset.add_selection_arguments(parser)
-    arguments = parser.parse_args([real_frame.image])
-    batches = list(dataset.yield_image_files_from_arguments(arguments))
-    image_files = [file for batch in batches for file in batch.image_files]
+    image_files = select_image_files(real_frame, config=config)
     if len(image_files) != 1:
         raise ValueError(
             f'dataset {real_frame.dataset!r} holds {len(image_files)} images named '

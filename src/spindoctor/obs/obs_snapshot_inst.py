@@ -1,5 +1,6 @@
 import sys
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
 from filecache import FCPath
@@ -115,6 +116,22 @@ def _exists(path: FCPath) -> bool:
     return True
 
 
+@dataclass(frozen=True)
+class TwinFrameSettings:
+    """The settings of a real frame that its simulated twin states beside the camera.
+
+    Parameters:
+        filter_name: The frame's filter combination as the simulator's instrument entry
+            spells it, or None when the camera has no filter or the observation does not
+            report it.
+        gain_state: The frame's gain state as the instrument entry numbers it, or None
+            when the camera has none or the observation does not report it.
+    """
+
+    filter_name: str | None = None
+    gain_state: int | None = None
+
+
 class HostLabel:
     """Mix-in for an observation whose host keeps the image's metadata on the snapshot.
 
@@ -133,6 +150,15 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
     """Mix-in of ObsSnapshot and ObsInst."""
 
     _abstract = True
+
+    def twin_frame_settings(self) -> TwinFrameSettings:
+        """The filter and gain state that a simulated twin of this frame states.
+
+        Returns:
+            The settings; an instrument that reports them overrides this method, and the
+            default reports neither.
+        """
+        return TwinFrameSettings()
 
     @classmethod
     def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:

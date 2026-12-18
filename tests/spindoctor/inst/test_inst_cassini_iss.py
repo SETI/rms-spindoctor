@@ -1102,3 +1102,10 @@ def test_a_cassini_iss_label_is_beside_its_image_with_the_suffix_lbl() -> None:
     """A Cassini ISS image file's label has the image's name and the suffix .LBL."""
     image = FCPath('volume/data/N1454725799_1_CALIB.IMG')
     assert ObsCassiniISS.label_files(image) == (FCPath('volume/data/N1454725799_1_CALIB.LBL'),)
+
+
+def test_a_cassini_twin_states_the_frames_filter_pair_and_gain_mode() -> None:
+    """The twin's settings are the filter pair joined by ``+`` and the gain mode number."""
+    settings = _star_obs(filter2='IRP0', gain_mode=1).twin_frame_settings()
+    assert settings.filter_name == 'CL1+IRP0'
+    assert settings.gain_state == 1

@@ -6103,6 +6103,36 @@ its displacement at the position the camera map gives.
 
 The renderer's records, such as the body masks, describe the drawing before the warp.
 
+**The generator.** ``sd_create_sim_twin`` (``spindoctor.cli.sd_create_sim_twin``) writes a
+twin's scene file from the real observation, which ``load_real_frame`` loads. The scene
+builder (``spindoctor.sim.twin.build_twin_scene``) takes the camera from the observation:
+the simulated instrument whose navigator link names the observation's configuration
+section and camera, the frame size, the exposure, the midtime as ``time``, the readout
+binning, the filter and gain state that the observation reports
+(``ObsSnapshotInst.twin_frame_settings``; only the Cassini cameras report them), and the
+plate scale at the optical axis, taken through the navigator's own direction, as
+``detector.sky_pixel_scale_arcsec``, so that ``FlatCamera.of_scene`` reads it. The scene
+turns on the instrument's own signal chain (``artifacts: {instrument_defaults: true}``),
+because a frame with no noise gives the navigator no noise level and no features, and
+its seed is a hash of the image name.
+
+The stars are the realism match's selection (``spindoctor.sim.twin_stars``): the
+navigator's catalog reduction down to the twin's faint cutoff with no cap, less the stars
+behind a body or an opaque ring. The realism match places them by their distorted
+predicted pixels moved by the verified offset. A twin's generator places each by its
+line of sight in the camera frame at the SPICE pointing, apparent and with proper motion
+as the star model has it, through ``FlatCamera.flat_from_los``. No planted offset or roll
+enters the position, since the loader applies them as the camera turn. A star is kept
+when its predicted pixel moved by the planted offset is in the frame, which is where the
+real frame shows it. The entry carries the catalog name, magnitude, and spectral class.
+
+The planted offset comes from the navigation record, read through the same pointing
+source that ``sd_backplanes`` uses: a record whose navigation succeeded and whose offset
+is usable gives ``offset_v`` and ``offset_u``, and any other gives zero, with a log line
+carrying the reason. Bodies and rings in view are not drawn; the generator logs them
+per image (``undrawn_in_view``). The ring test samples the frame every 16 pixels for a
+point on the ring plane inside the planet's ring catalog.
+
 .. _sim-detector-block:
 
 Detector block

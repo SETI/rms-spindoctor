@@ -53,6 +53,42 @@ generation.
 Most scene settings are optional. To use a setting's default, leave the setting out of
 the file.
 
+The twin of a real image
+========================
+
+``sd_create_sim_twin`` writes the scene file of a simulated twin for each real image you
+select. It takes a dataset name and that dataset's selection arguments, as ``sd_offset``
+does, and writes one file per selected image, named for the image, into the output
+directory.
+
+.. code-block:: bash
+
+   /seti/newnav/capped-run.sh sd_create_sim_twin coiss_saturn W1580760393 --output-dir twins
+
+A twin's scene identifies the real image it copies in its ``real_frame`` setting, and it
+states the real frame's camera, size, exposure, time, filter, and gain state, and the
+catalog stars in its field of view. When a twin is navigated, SpinDoctor reads the real frame's
+camera model and pointing as it does for the real image, and replaces the frame's pixels
+with the simulated picture. The navigated offset can then be compared with the pointing
+error that the scene plants, which is known exactly.
+
+``--output-dir`` sets the directory for the scene files and is required; it is created if
+it does not exist. A file that is already there is replaced. ``--nav-results-root`` sets
+the root of the results tree that holds the images' navigation records. With it, each image's navigated
+offset becomes its twin's planted pointing error, so the twin looks like the real image.
+An image whose record has no usable offset gets a zero offset, and the run log says why.
+That covers an image that was never navigated as well as one whose navigation failed. Without the option every
+twin plants a zero offset. The planted roll is always zero. ``--config-file`` and the
+logging options behave as they do for ``sd_offset``.
+
+A twin holds stars only. Each star is placed where its line of sight falls in the real
+camera, as an ideal camera without distortion would show it, and the twin is then warped
+through the real camera model when it is loaded. A star hidden behind a body or an opaque
+ring in the real image is left out. The twin does not draw bodies or rings, so the twin of
+a frame that a planet or its rings fill is a sky of stars with the planet and rings
+missing. The run log lists, for each image, the bodies and the rings in view that its twin
+does not draw.
+
 The scene editor
 ================
 

@@ -14,7 +14,7 @@ from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
-from .obs_snapshot_inst import HostLabel, ObsSnapshotInst
+from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings
 
 # SCLK01_MODULI_82 and SCLK01_OFFSETS_82 of the Cassini spacecraft clock kernel,
 # $OOPS_RESOURCES/SPICE/Cassini/SCLK/cas00172.tsc: whole seconds, then 1/256-second ticks.
@@ -521,6 +521,16 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             mask[:, margin_u : margin_u + count] = False
             mask[:, margin_u + width - count : margin_u + width] = False
         return mask
+
+    def twin_frame_settings(self) -> TwinFrameSettings:
+        """The frame's filter pair, joined by ``+``, and its gain state number.
+
+        Returns:
+            The settings, as the simulated Cassini cameras' entries spell and number them.
+        """
+        return TwinFrameSettings(
+            filter_name=f'{self.filter1}+{self.filter2}', gain_state=int(self.gain_mode)
+        )
 
     def star_max_usable_vmag(self) -> float:
         """Returns the faintest camera magnitude of a catalog star the star model uses.
