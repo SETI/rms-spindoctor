@@ -23,6 +23,7 @@ from util.sim_realism.sim_realism_rings_edge_on import (
     measure_frame,
     pinhole_uv,
     render_resolved,
+    saturn_normal_albedo,
     scene_line,
     scene_sun,
     summarize_real_frame,
@@ -49,6 +50,7 @@ from spindoctor.sim.render.rings.shadows import (
     sun_for_ring_elevation,
 )
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.fields import body_albedo_row
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayFloatType
@@ -435,6 +437,56 @@ def test_build_scene_keeps_the_real_suns_phase_angle() -> None:
     assert build_scene(frame)['sun']['phase_angle'] == pytest.approx(_SUN_PHASE_DEG, abs=1e-6)
 
 
+def _saturn_curve() -> Any:
+    """Return Saturn's measured Minnaert curve from the albedo table."""
+    entry = body_albedo_row('SATURN')
+    assert entry is not None
+    assert entry.minnaert_curve is not None
+    return entry.minnaert_curve
+
+
+def _bin_value_at(phase_deg: float) -> float:
+    """Return the coefficient of the curve's bin that holds a phase, read from the row."""
+    return float(
+        next(
+            item.normal_albedo
+            for item in _saturn_curve().bins
+            if item.phase_min_deg <= phase_deg <= item.phase_max_deg
+        )
+    )
+
+
+def test_build_scene_leaves_saturns_albedo_to_the_measured_curve() -> None:
+    """At a phase inside the curve's measured range, Saturn states no normal albedo."""
+    scene = build_scene(_frame(saturn_uv=(500.0, 500.0), radius_in_frame_km=(90000.0, 118000.0)))
+    assert 'normal_albedo' not in scene['bodies'][0]
+
+
+def test_build_scene_holds_saturns_albedo_at_the_end_of_the_measured_range() -> None:
+    """At 175 degrees, past the measured range, Saturn takes the coefficient at its end."""
+    illumination, phase = sun_for_ring_elevation(
+        opening_deg_obs=0.0054, opening_deg_sun=-2.0, node_deg=290.0, phase_angle_deg=175.0
+    )
+    sun = ring_sun(
+        sun_direction(illumination_angle_deg=illumination, phase_angle_deg=phase),
+        ring_frame(RingProjection(0.0054, 290.0)),
+    )
+    frame = _frame(
+        saturn_uv=(500.0, 500.0),
+        radius_in_frame_km=(90000.0, 118000.0),
+        sun_ring=(sun.x, sun.y, sun.z),
+    )
+    expected = _bin_value_at(_saturn_curve().measured_phase_max_deg)
+    assert build_scene(frame)['bodies'][0]['normal_albedo'] == pytest.approx(expected)
+
+
+def test_saturn_albedo_below_the_measured_range_is_held_at_its_start() -> None:
+    """Below the measured range, Saturn takes the coefficient at the range's start."""
+    curve = _saturn_curve()
+    expected = _bin_value_at(curve.measured_phase_min_deg)
+    assert saturn_normal_albedo(0.5 * curve.measured_phase_min_deg) == pytest.approx(expected)
+
+
 def test_build_scene_mirror_sun_has_another_longitude() -> None:
     """The mirror image of the real Sun puts the Sun at another ring longitude."""
     kept = _frame(saturn_uv=(500.0, 500.0), radius_in_frame_km=(90000.0, 118000.0))
@@ -514,15 +566,6 @@ def test_build_scene_always_draws_saturn_at_the_ring_center() -> None:
         assert body['name'] == 'SATURN'
         assert (body['center_v'], body['center_u']) == (geometry['center_v'], geometry['center_u'])
         assert scene['ring_system']['planet'] == 'SATURN'
-
-
-def test_build_scene_gives_saturn_its_geometric_albedo() -> None:
-    """Saturn's normal albedo is the fact sheet's geometric albedo, 0.499.
-
-    The render turns it into the Lambert coefficient of the planet's light on the rings.
-    """
-    scene = build_scene(_frame(saturn_uv=(2500.0, 6100.0), radius_in_frame_km=(74000.0, 110000.0)))
-    assert scene['bodies'][0]['normal_albedo'] == pytest.approx(0.499)
 
 
 def test_build_scene_of_a_summed_frame_sets_the_binning_and_the_native_scale() -> None:

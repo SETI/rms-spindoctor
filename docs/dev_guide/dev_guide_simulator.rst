@@ -8545,11 +8545,13 @@ to the six frames.
   :math:`n = 1.8`. The twin's F ring is dusty and scatters by the three-term fit of Hedman
   and Stark (2015, ApJ 811, 67) to the G ring (:ref:`the ring phase function <sim-ring-phase>`).
 - Light from the planet. Poulet et al. (section III.2.1) identify it as the dominant light of
-  the unlit face. The twin gives Saturn the NASA Planetary Fact Sheet geometric albedo 0.499
-  as its normal albedo. The render draws Saturn's disc, and lights the rings, with the
-  Minnaert law of exponent 0.85 that Saturn's row of the albedo table carries, and with that
-  normal albedo at every phase in place of the row's measured coefficients
-  (:ref:`sim-ring-structure` gives the planet's light).
+  the unlit face. The render draws Saturn's disc, and lights the rings, with the Minnaert law
+  of exponent 0.85 that Saturn's row of the albedo table carries. At a phase inside the range
+  that the row's frames cover, the twin states no albedo for Saturn, so the render takes the
+  row's measured coefficients. Past that range, as at the phase of 175 degrees of two of the
+  six frames, the twin states the coefficient at the nearest end of the range, read from the
+  row. No frame past the range has a usable lit pixel, so the curve is held there and not
+  extended (:ref:`sim-ring-structure` gives the planet's light).
 - Multiple scattering, isotropic, from Poulet et al. (Eqs. 5 and 6) (:ref:`the multiple scattering <sim-ring-multiple>`).
 
 **Held-out frames and the band.** The terms are fixed from published values. Their agreement

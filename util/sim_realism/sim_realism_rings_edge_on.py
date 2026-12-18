@@ -100,7 +100,9 @@ from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.shadows import RingSun, ring_frame, ring_sun, sun_direction
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.fields import body_albedo_row
 from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.sim.shared.albedo import minnaert_curve_albedo
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -113,6 +115,7 @@ __all__ = [
     'pinhole_uv',
     'read_real_frame',
     'render_resolved',
+    'saturn_normal_albedo',
     'scene_line',
     'scene_sun',
     'summarize_real_frame',
@@ -150,9 +153,6 @@ _SHORTER_EXPOSURE_SCALES = (0.125, 0.015625, 0.001953125)
 # Saturn's equatorial and polar radii, in km, for a frame that has the planet in view.
 _SATURN_EQUATORIAL_KM = 60268.0
 _SATURN_POLAR_KM = 54364.0
-# Saturn's geometric albedo, 0.499, from the NASA Planetary Fact Sheet (D. R. Williams,
-# https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html).
-_SATURN_GEOMETRIC_ALBEDO = 0.499
 
 # The calibrated release that the frames are read from.  The holdings carry three
 # calibrations of each frame.  They differ by several percent in I/F.
@@ -496,6 +496,36 @@ def _scene_sun(frame: RealFrame) -> tuple[float, float]:
     )
 
 
+def saturn_normal_albedo(phase_deg: float) -> float | None:
+    """Return the normal albedo the twin states for Saturn at a phase, or None.
+
+    Inside the phase range that the frames of Saturn's measured Minnaert curve cover, the
+    twin states nothing, so the renderer draws the disc and the planetshine with the curve.
+    Outside it the renderer refuses a disc that states no albedo, so the twin states the
+    curve's coefficient at the nearest end of the measured range.  The range and the
+    coefficient are read from Saturn's row of the albedo table.
+
+    Parameters:
+        phase_deg: The scene's phase angle, in degrees.
+
+    Returns:
+        None inside the measured range, else the coefficient at its nearest end.
+    """
+    entry = body_albedo_row('SATURN')
+    curve = None if entry is None else entry.minnaert_curve
+    if curve is None:
+        raise ValueError("Saturn's row of the albedo table has no measured Minnaert curve")
+    low, high = curve.measured_phase_min_deg, curve.measured_phase_max_deg
+    if low <= phase_deg <= high:
+        return None
+    # This holds the nearest measured value: no frame below the range was taken, and none
+    # above it has a usable lit pixel, so the curve is not extended past its frames.  The
+    # coefficient climbs steeply toward the forward-scattering end, and an extension of
+    # that climb would be a value no frame supports.
+    end = low if phase_deg < low else high
+    return minnaert_curve_albedo(curve, math.radians(end), name='SATURN')
+
+
 def build_scene(frame: RealFrame) -> dict[str, Any]:
     """Build the scene that matches a real frame's camera, geometry, and rings.
 
@@ -507,9 +537,10 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
     has it as well.  An orbit's ``a_px`` is the ring's inner edge.  Its
     ``width_px`` runs outward from there.  The detector's filter is the frame's own.  The
     camera's catalog gives the scene's signal scale for that filter.  Saturn is
-    always drawn, with its published geometric albedo, because it lights the rings and its
-    shadow falls on them.  The ring center is Saturn's pixel for a pinhole camera of the
-    frame's pointing, range, and plate scale (:func:`pinhole_uv`).  The renderer draws the rings
+    always drawn, because it lights the rings and its shadow falls on them.  It takes its
+    measured photometry, with the albedo of :func:`saturn_normal_albedo`.  The ring center
+    is Saturn's pixel for a pinhole camera of the frame's pointing, range, and plate scale
+    (:func:`pinhole_uv`).  The renderer draws the rings
     through such a camera.  The frame's own prediction of that pixel includes a distortion
     model that is not valid far outside the frame.  The Sun's direction is the real one, read
     from the frame.  A line that the real Sun puts partly in Saturn's shadow is partly in
@@ -582,9 +613,11 @@ def build_scene(frame: RealFrame) -> dict[str, Any]:
             'sub_observer_lat_deg': frame.obs_elev_deg,
             'rotation_z': (180 - frame.node_deg) % 360,
             'range_km': frame.range_km,
-            'normal_albedo': _SATURN_GEOMETRIC_ALBEDO,
         }
     ]
+    saturn_albedo = saturn_normal_albedo(phase)
+    if saturn_albedo is not None:
+        bodies[0]['normal_albedo'] = saturn_albedo
     scene: dict[str, Any] = {
         'schema_version': 2,
         'scene_name': f'rings_edge_on_{frame.frame_id.lower()}',
