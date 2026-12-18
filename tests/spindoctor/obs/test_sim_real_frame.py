@@ -7,6 +7,7 @@ model predicts it on the real frame.
 """
 
 import math
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -16,9 +17,11 @@ from oops.fov import FlatFOV, PolynomialFOV
 from tests.config import REQUIRES_EXTERNAL_DATA
 from tests.spindoctor.sim.scenes import frame_scene
 
+import spindoctor.obs
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
 from spindoctor.obs.obs_inst_cassini_iss import ObsCassiniISS
+from spindoctor.obs import sim_real_frame
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.obs.sim_real_frame import (
     FlatCamera,
@@ -303,3 +306,61 @@ def test_a_twins_stars_land_where_the_star_model_predicts_them() -> None:
         f'rms {math.sqrt(float(np.mean(errors**2))):.4f} px'
     )
     assert float(errors.max()) <= _PLACEMENT_TOLERANCE_PX
+
+
+class _FakeDataset:
+    """A dataset that selects nothing and records the arguments it is parsed with."""
+
+    seen: list[Any] = []
+
+    def __init__(self, *, config: Any) -> None:
+        pass
+
+    def add_selection_arguments(self, parser: Any) -> None:
+        parser.add_argument('img_name', nargs='*')
+        parser.add_argument('--choose-random-images', type=int)
+
+    def yield_image_files_from_arguments(self, arguments: Any) -> Any:
+        _FakeDataset.seen.append(arguments)
+        return iter(())
+
+
+@pytest.mark.parametrize('name', ['-h', '--help', '--choose-random-images=1'])
+def test_an_image_name_is_never_read_as_an_option(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A name that looks like an option selects nothing and fails as an unknown image."""
+    monkeypatch.setattr(sim_real_frame, 'dataset_name_to_class', lambda dataset: _FakeDataset)
+    _FakeDataset.seen = []
+    with pytest.raises(ValueError, match='holds 0 images named'):
+        load_real_frame(RealFrame(dataset='fake', image=name), config=DEFAULT_CONFIG)
+    assert _FakeDataset.seen[0].img_name == [name]
+    assert _FakeDataset.seen[0].choose_random_images is None
+
+
+def test_the_extended_fov_margin_reaches_the_real_observation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A caller that asks for a margin gets it, and one that does not leaves it unset."""
+    calls: list[dict[str, Any]] = []
+
+    class _Obs:
+        @classmethod
+        def from_file(cls, path: Any, **kwargs: Any) -> '_Obs':
+            calls.append(kwargs)
+            return cls()
+
+    image_file = SimpleNamespace(
+        resolve_image_url=lambda: SimpleNamespace(absolute=lambda: 'x'),
+        label_file_url=None,
+        extra_params={},
+    )
+    monkeypatch.setattr(sim_real_frame, 'select_image_files', lambda *a, **k: [image_file])
+    monkeypatch.setattr(sim_real_frame, 'dataset_name_to_inst_name', lambda name: 'inst')
+    monkeypatch.setattr(sim_real_frame, 'ObsSnapshotInst', object)
+    monkeypatch.setattr(spindoctor.obs, 'inst_name_to_obs_class', lambda name: _Obs)
+    frame = RealFrame(dataset='fake', image='N1')
+    load_real_frame(frame, config=DEFAULT_CONFIG, extfov_margin_vu=(0, 0))
+    load_real_frame(frame, config=DEFAULT_CONFIG)
+    assert calls[0]['extfov_margin_vu'] == (0, 0)
+    assert 'extfov_margin_vu' not in calls[1]

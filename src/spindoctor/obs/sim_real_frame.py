@@ -211,12 +211,17 @@ def select_image_files(real_frame: RealFrame, *, config: Config) -> list[ImageFi
     dataset = dataset_name_to_class(real_frame.dataset)(config=config)
     parser = argparse.ArgumentParser()
     dataset.add_selection_arguments(parser)
-    arguments = parser.parse_args([real_frame.image])
+    arguments = parser.parse_args(['--', real_frame.image])
     batches = list(dataset.yield_image_files_from_arguments(arguments))
     return [file for batch in batches for file in batch.image_files]
 
 
-def load_real_frame(real_frame: RealFrame, *, config: Config) -> ObsSnapshotInst:
+def load_real_frame(
+    real_frame: RealFrame,
+    *,
+    config: Config,
+    extfov_margin_vu: tuple[int, int] | None = None,
+) -> ObsSnapshotInst:
     """Read the real frame a scene names, as ``sd_offset`` reads it.
 
     The dataset finds the image by name from its holdings, and the dataset's observation
@@ -225,6 +230,8 @@ def load_real_frame(real_frame: RealFrame, *, config: Config) -> ObsSnapshotInst
     Parameters:
         real_frame: The scene's ``real_frame`` block.
         config: The navigation configuration.
+        extfov_margin_vu: The extended field of view margin to give the observation, or
+            None for the camera's configured margin.
 
     Returns:
         The real observation, with its own pixels.
@@ -238,16 +245,29 @@ def load_real_frame(real_frame: RealFrame, *, config: Config) -> ObsSnapshotInst
             f'dataset {real_frame.dataset!r} holds {len(image_files)} images named '
             f'{real_frame.image!r}, not one'
         )
-    return read_image_file(image_files[0], dataset_name=real_frame.dataset, config=config)
+    return read_image_file(
+        image_files[0],
+        dataset_name=real_frame.dataset,
+        config=config,
+        extfov_margin_vu=extfov_margin_vu,
+    )
 
 
-def read_image_file(image_file: ImageFile, *, dataset_name: str, config: Config) -> ObsSnapshotInst:
+def read_image_file(
+    image_file: ImageFile,
+    *,
+    dataset_name: str,
+    config: Config,
+    extfov_margin_vu: tuple[int, int] | None = None,
+) -> ObsSnapshotInst:
     """Read one image of a dataset with the dataset's observation class.
 
     Parameters:
         image_file: The image, as the dataset enumerated it.
         dataset_name: The dataset's name.
         config: The navigation configuration.
+        extfov_margin_vu: The extended field of view margin to give the observation, or
+            None for the camera's configured margin.
 
     Returns:
         The real observation, with its own pixels.
@@ -257,10 +277,14 @@ def read_image_file(image_file: ImageFile, *, dataset_name: str, config: Config)
     from spindoctor.obs import inst_name_to_obs_class
 
     obs_class = inst_name_to_obs_class(dataset_name_to_inst_name(dataset_name))
+    margin: dict[str, Any] = {}
+    if extfov_margin_vu is not None:
+        margin['extfov_margin_vu'] = extfov_margin_vu
     obs = obs_class.from_file(
         image_file.resolve_image_url().absolute(),
         config=config,
         label=image_file.label_file_url,
+        **margin,
         **image_file.extra_params,
     )
     if not isinstance(obs, ObsSnapshotInst):

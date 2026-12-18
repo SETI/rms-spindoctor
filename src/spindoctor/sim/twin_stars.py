@@ -39,7 +39,7 @@ from oops import Meshgrid
 from oops.backplane import Backplane
 
 from spindoctor.config import DEFAULT_CONFIG, Config
-from spindoctor.config.sections_models import StarsSection
+from spindoctor.config.sections import SkyGroup
 from spindoctor.nav_model.stars.catalog import reduce_catalogs
 from spindoctor.nav_model.stars.conflicts import _conflict_body_list, _ring_opaque_fraction
 from spindoctor.obs import ObsSnapshotInst
@@ -291,9 +291,12 @@ class _UncappedConfig:
         self._config = config
 
     @property
-    def stars(self) -> StarsSection:
-        """The star settings with no cap on the number of stars kept."""
-        return dataclasses.replace(self._config.sky.stars, max_stars=sys.maxsize)
+    def sky(self) -> SkyGroup:
+        """The sky group, whose star settings have no cap on the number of stars kept."""
+        sky = self._config.sky
+        return dataclasses.replace(
+            sky, stars=dataclasses.replace(sky.stars, max_stars=sys.maxsize)
+        )
 
     def __getattr__(self, name: str) -> Any:
         """Every other setting of the wrapped config."""
@@ -301,7 +304,7 @@ class _UncappedConfig:
 
 
 def select_twin_stars(
-    obs: ObsSnapshotInst, *, instrument: str, exposure_sec: float
+    obs: ObsSnapshotInst, *, instrument: str, exposure_sec: float, config: Config = DEFAULT_CONFIG
 ) -> TwinStarSelection:
     """The catalog stars for one real star frame's twin.
 
@@ -315,6 +318,8 @@ def select_twin_stars(
         obs: The real observation.
         instrument: The sim instrument the frame is matched against.
         exposure_sec: The real frame's exposure in seconds.
+        config: The navigation configuration the catalog reduction and the hidden-star
+            test read.
 
     Returns:
         The selection; its star list is empty when no catalog star qualifies.
@@ -322,8 +327,8 @@ def select_twin_stars(
     size_vu = (int(obs.data_shape_vu[0]), int(obs.data_shape_vu[1]))
     cutoff = twin_faint_cutoff_vmag(instrument, exposure_sec, size_vu)
     deep_obs = cast(ObsSnapshotInst, _DeepCatalogObs(obs, cutoff))
-    stars = reduce_catalogs(deep_obs, cast(Config, _UncappedConfig(DEFAULT_CONFIG)))
-    hidden = stars_behind_a_body_or_ring(obs, DEFAULT_CONFIG, stars)
+    stars = reduce_catalogs(deep_obs, cast(Config, _UncappedConfig(config)))
+    hidden = stars_behind_a_body_or_ring(obs, config, stars)
     kept: list[CatalogStar] = []
     seen: set[tuple[str, int]] = set()
     for star, is_hidden in zip(stars, hidden, strict=True):

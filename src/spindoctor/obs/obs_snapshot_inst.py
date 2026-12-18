@@ -151,6 +151,11 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
 
     _abstract = True
 
+    # True on a real frame whose pixels a simulated twin has replaced.  The twin loader
+    # sets it; a manual-navigation library entry is operator truth for the real pixels,
+    # which a twin does not hold.
+    is_sim_twin: bool = False
+
     def twin_frame_settings(self) -> TwinFrameSettings:
         """The filter and gain state that a simulated twin of this frame states.
 

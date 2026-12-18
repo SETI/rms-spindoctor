@@ -118,3 +118,40 @@ def test_the_selection_keeps_each_visible_star_above_the_cutoff_once(
     selection = select_twin_stars(obs, instrument='coiss_nac', exposure_sec=1.0)  # type: ignore[arg-type]
     assert selection.stars == [bright, other]
     assert selection.faint_cutoff_vmag == 15.0
+
+
+def test_the_uncapped_config_lifts_the_cap_where_the_reduction_reads_it() -> None:
+    """The reduction reads ``sky.stars.max_stars``, and the wrapper reports no cap there."""
+    wrapped = twin_stars._UncappedConfig(DEFAULT_CONFIG)
+    assert DEFAULT_CONFIG.sky.stars.max_stars < 1_000_000
+    assert wrapped.sky.stars.max_stars > 1_000_000_000
+
+
+def test_the_uncapped_config_keeps_every_other_setting() -> None:
+    """Only the cap changes, in the star settings and everywhere else."""
+    wrapped = twin_stars._UncappedConfig(DEFAULT_CONFIG)
+    assert wrapped.sky.planets == DEFAULT_CONFIG.sky.planets
+    assert wrapped.sky.stars.proper_motion == DEFAULT_CONFIG.sky.stars.proper_motion
+    assert wrapped.sky.stars.body_conflict_margin == DEFAULT_CONFIG.sky.stars.body_conflict_margin
+
+
+def test_the_selection_uses_the_supplied_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The reduction and the hidden-star test both read the caller's config."""
+    seen: dict[str, Any] = {}
+
+    def reduce(obs: Any, config: Any) -> list[Any]:
+        seen['reduce'] = config
+        return []
+
+    def hidden(obs: Any, config: Any, listed: Any) -> list[bool]:
+        seen['hidden'] = config
+        return []
+
+    monkeypatch.setattr(twin_stars, 'twin_faint_cutoff_vmag', lambda *args: 15.0)
+    monkeypatch.setattr(twin_stars, 'reduce_catalogs', reduce)
+    monkeypatch.setattr(twin_stars, 'stars_behind_a_body_or_ring', hidden)
+    mine = SimpleNamespace(sky=SimpleNamespace(stars=SimpleNamespace(max_stars=3)))
+    obs = SimpleNamespace(data_shape_vu=_NAC_FULL)
+    select_twin_stars(obs, instrument='coiss_nac', exposure_sec=1.0, config=mine)  # type: ignore[arg-type]
+    assert seen['hidden'] is mine
+    assert seen['reduce']._config is mine

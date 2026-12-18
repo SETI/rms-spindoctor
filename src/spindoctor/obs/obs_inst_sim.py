@@ -837,7 +837,7 @@ class ObsSim(ObsSnapshotInst):
         real_frame = validate_scene(sim_params, source=label).real_frame
         twin = None
         if real_frame is not None:
-            twin = load_real_frame(real_frame, config=config)
+            twin = load_real_frame(real_frame, config=config, extfov_margin_vu=extfov_margin_vu)
             check_scene_matches_frame(sim_params, twin, config)
 
         logger.debug('Rendering combined simulated model')
@@ -857,6 +857,7 @@ class ObsSim(ObsSnapshotInst):
 
         if twin is not None:
             twin.replace_data(img_rendered)
+            twin.is_sim_twin = True
             # The real frame is not an ObsSim: see the Returns section.
             return cast('ObsSim', twin), truth
 

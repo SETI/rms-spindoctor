@@ -324,7 +324,7 @@ def build_twin_scene(
         'offset_u': float(planted_offset_vu[1]),
         'real_frame': {'dataset': real_frame.dataset, 'image': real_frame.image},
     }
-    selection = select_twin_stars(obs, instrument=instrument, exposure_sec=exposure)
+    selection = select_twin_stars(obs, instrument=instrument, exposure_sec=exposure, config=config)
     scene['stars'] = _star_entries(
         obs,
         selection.stars,
