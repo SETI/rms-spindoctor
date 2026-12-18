@@ -77,7 +77,8 @@ _SLIVER_DEPTH_SHARE = 1.0e-3
 # across it keep their share of a ring however thin the ring is.
 _SLIVER_BAND_SCALE = 1.5
 # The pixels that may hold a sliver lie within this multiple of the system's outer radius,
-# plus this many pixels, along the line of nodes.
+# or of the farthest that its projected outer circle reaches along the line of nodes in
+# perspective, plus this many pixels, along the line.
 _SLIVER_EXTENT_SCALE = 1.5
 _SLIVER_EXTENT_MARGIN_PX = 2.0
 # Of a pixel's points that carry optical depth, one in this many is evaluated for the planet's
@@ -440,7 +441,7 @@ def sliver_candidates(
     outer_radius: float,
     center_v: float,
     center_u: float,
-    node_deg: float,
+    projection: RingProjection,
 ) -> NDArrayBoolType:
     """Return the pixels whose squares can hold a sliver, from the ring geometry alone.
 
@@ -450,15 +451,26 @@ def sliver_candidates(
         outer_radius: The outermost ring's radius, in render pixels.
         center_v: The ring center's v on the render grid.
         center_u: The ring center's u on the render grid.
-        node_deg: The sky position angle of the line of nodes.
+        projection: The view on the render grid.  In perspective the outer circle's projected
+            points, with the camera's offset from the ring center, bound the pixels along
+            the line of nodes.
 
     Returns:
         A mask of the pixels within the band's width of the line of nodes and within the
         rings' reach along it, with a pixel's own reach added.
     """
-    cos, sin = math.cos(math.radians(node_deg)), math.sin(math.radians(node_deg))
+    node = math.radians(projection.node_deg)
+    cos, sin = math.cos(node), math.sin(node)
     reach = 0.5 * (abs(cos) + abs(sin))
-    along_limit = _SLIVER_EXTENT_SCALE * outer_radius + _SLIVER_EXTENT_MARGIN_PX + reach
+    if projection.perspective:
+        along_outer, _ = _projected_circle(outer_radius, projection)
+        along_low = _SLIVER_EXTENT_SCALE * float(np.min(along_outer))
+        along_high = _SLIVER_EXTENT_SCALE * float(np.max(along_outer))
+        along_low -= _SLIVER_EXTENT_MARGIN_PX + reach
+        along_high += _SLIVER_EXTENT_MARGIN_PX + reach
+    else:
+        along_limit = _SLIVER_EXTENT_SCALE * outer_radius + _SLIVER_EXTENT_MARGIN_PX + reach
+        along_low, along_high = -along_limit, along_limit
     mask = np.zeros(shape, dtype=np.bool_)
     pu = np.arange(shape[1]) + PIXEL_CENTER_TO_CORNER_PX - center_u
     for first in range(0, shape[0], _SLIVER_STRIP_ROWS):
@@ -466,8 +478,35 @@ def sliver_candidates(
         pv = (rows + PIXEL_CENTER_TO_CORNER_PX - center_v)[:, np.newaxis]
         across = pv * cos + pu[np.newaxis, :] * sin
         along = -pv * sin + pu[np.newaxis, :] * cos
-        mask[rows] = (np.abs(across) <= half_width + reach) & (np.abs(along) <= along_limit)
+        mask[rows] = (
+            (np.abs(across) <= half_width + reach) & (along >= along_low) & (along <= along_high)
+        )
     return mask
+
+
+def _projected_circle(
+    radius: float, projection: RingProjection
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """Return points of a ring-plane circle's perspective projection along and across the line.
+
+    A camera inside the circle sees part of the ring behind it, where the projection is not
+    finite, and those points come back as infinite or NaN.
+
+    Parameters:
+        radius: The circle's radius, in render pixels.
+        projection: The perspective view on the render grid.
+
+    Returns:
+        The points' positions along the line of nodes and across it, from the ring center's
+        position, with the camera's offset included.
+    """
+    lam = np.linspace(0.0, 2.0 * math.pi, _SLIVER_RING_POINTS, endpoint=False)
+    node = math.radians(projection.node_deg)
+    with np.errstate(divide='ignore', invalid='ignore', over='ignore'):
+        dv, du = ring_sky_from_plane(np.full(lam.shape, radius), lam, projection=projection)
+        along = -dv * math.sin(node) + du * math.cos(node)
+        across = dv * math.cos(node) + du * math.sin(node)
+    return along, across
 
 
 def sliver_half_width(outer_radius: float, projection: RingProjection) -> float:
@@ -495,16 +534,8 @@ def sliver_half_width(outer_radius: float, projection: RingProjection) -> float:
     if not projection.perspective:
         minor_axis_px = abs(math.sin(math.radians(projection.opening_deg_obs))) * outer_radius
     else:
-        lam = np.linspace(0.0, 2.0 * math.pi, _SLIVER_RING_POINTS, endpoint=False)
-        node = math.radians(projection.node_deg)
-        # A camera inside the ring's radius sees part of the ring behind it, where the
-        # projection is not finite; such a ring is not a sliver.
-        with np.errstate(divide='ignore', invalid='ignore', over='ignore'):
-            dv, du = ring_sky_from_plane(
-                np.full(lam.shape, outer_radius), lam, projection=projection
-            )
-            across = np.abs(dv * math.cos(node) + du * math.sin(node))
-        minor_axis_px = float(np.max(across)) if np.isfinite(across).all() else math.inf
+        _, across = _projected_circle(outer_radius, projection)
+        minor_axis_px = float(np.max(np.abs(across))) if np.isfinite(across).all() else math.inf
     if not minor_axis_px < _SLIVER_PX:
         return 0.0
     return _SLIVER_BAND_SCALE * max(minor_axis_px, 0.0)

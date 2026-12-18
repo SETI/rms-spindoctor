@@ -922,7 +922,7 @@ def render_plane(
                 outer_radius=sliver_outer,
                 center_v=center_v,
                 center_u=center_u,
-                node_deg=projection.node_deg,
+                projection=projection,
             ),
             half_width=sliver_width,
             field=RingTauField(tuple(placed), tuple(moonlets), grid, epoch, time),

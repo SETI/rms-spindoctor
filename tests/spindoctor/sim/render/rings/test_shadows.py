@@ -31,7 +31,7 @@ from spindoctor.sim.render.rings.shadows import (
     sun_direction,
     sun_for_ring_elevation,
 )
-from spindoctor.sim.render.rings.sliver import sliver_half_width
+from spindoctor.sim.render.rings.sliver import sliver_candidates, sliver_half_width
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid
@@ -997,6 +997,21 @@ def test_a_perspective_sliver_band_holds_the_near_arm() -> None:
     projection = RingProjection(0.003, 0.0, distance=_WAC_DISTANCE_PX)
     band = sliver_half_width(8400.0, projection)
     assert band == pytest.approx(1.5 * 0.88, rel=0.05)
+
+
+def test_a_close_perspective_sliver_has_candidates_out_to_its_projected_horizon() -> None:
+    """A ring of radius 30 px seen from 33 px at 0.1 degrees projects to 72 px along the line
+    of nodes, where a bound of 1.5 times the radius stopped at 47.5 px."""
+    projection = RingProjection(0.1, 0.0, distance=33.0)
+    mask = sliver_candidates(
+        (96, 256),
+        half_width=sliver_half_width(30.0, projection),
+        outer_radius=30.0,
+        center_v=48.0,
+        center_u=128.0,
+        projection=projection,
+    )
+    assert bool(mask[48, 128 + 70])
 
 
 def _sliver_maps(
