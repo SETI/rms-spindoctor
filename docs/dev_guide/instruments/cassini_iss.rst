@@ -2186,8 +2186,8 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   CL1+CL2 for 0.38 s, the median exposure of 124 real frames of the whole ringlet on the
   lit face. The single-scattering albedos of the C ring sheet (0.24) and of the ringlet
   (0.43) are fitted to the calibrated I/F of the two of those frames nearest the scene's
-  ring angles, the sheet and the ringlet separately. The ringlet peaks at 2,290 DN and no
-  pixel reaches the full well, as on the real frames. The fit follows the drawn ringlet,
+  ring angles, the sheet and the ringlet separately. The ringlet peaks at 2,290 DN, under
+  the 4,095 DN full well, as on the real frames. The fit follows the drawn ringlet,
   about 5 px inward of the circular orbit, and lands 5.671 to 5.675 px off. The navigator
   flags the answer as spurious on every draw, and the ensemble refuses the frame.
 - In ``b_ring_saturated_plateau`` a 2 s exposure through CL1 and CL2 saturates the B ring
