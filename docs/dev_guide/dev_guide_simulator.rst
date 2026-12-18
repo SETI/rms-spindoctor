@@ -7301,8 +7301,10 @@ frame's image id, so the whole match is deterministic: re-running the runner
 reproduces every simulated frame and every statistic bit for bit.
 
 A star frame's matched scene holds the catalog stars in the real frame's field
-of view (``util.sim_realism.sim_realism_twin_stars``).  The navigator's star
-catalog reduction runs on the real frame and predicts where each star falls.
+of view.  The navigator's star
+catalog reduction runs on the real frame and predicts where each star falls
+(``spindoctor.sim.twin_stars`` chooses the stars, and
+``util.sim_realism.sim_realism_twin_stars`` places them).
 Each star is then moved by the frame's operator-verified offset to where it
 appears in the real image, and it keeps its catalog magnitude.  The offset is a
 correction to the pointing given by the SPICE kernels furnished when the real

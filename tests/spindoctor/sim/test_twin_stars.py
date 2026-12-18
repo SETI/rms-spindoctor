@@ -1,0 +1,120 @@
+"""Tests for the catalog stars a simulated twin holds."""
+
+from dataclasses import dataclass
+from types import SimpleNamespace
+from typing import Any
+
+import numpy as np
+import pytest
+from oops.fov import FlatFOV
+
+from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.sim import twin_stars
+from spindoctor.sim.twin_stars import (
+    select_twin_stars,
+    stars_behind_a_body_or_ring,
+    twin_faint_cutoff_vmag,
+    twin_star_name,
+)
+
+_NAC_FULL = (1024, 1024)
+
+
+@dataclass
+class _Star:
+    """A navigator catalog star record carrying the fields a twin's star list reads."""
+
+    v: float
+    u: float
+    vmag: float | None = 9.0
+    unique_number: int | None = 7
+    catalog_name: str = 'ucac4'
+    spectral_class: str | None = 'K0'
+
+
+class _FakeBackplane:
+    """A backplane over a fake Saturn frame, read at the meshgrid's samples.
+
+    Saturn's disc covers every sample left of u = 300, and the B ring covers every
+    sample past v = 900.  Every other sample lies on the ring plane outside the opaque
+    annuli, at 150,000 km, where nothing hides a star.  The answers depend only on
+    where a sample lies, never on what the star records carry.
+    """
+
+    def __init__(self, obs: Any, meshgrid: Any) -> None:
+        del obs
+        uv = np.asarray(meshgrid.uv.vals, dtype=np.float64)
+        self._u = uv[..., 0]
+        self._v = uv[..., 1]
+
+    def where_intercepted(self, body_name: str) -> SimpleNamespace:
+        """Saturn's disc, and no other body."""
+        on_disc = self._u < 300.0 if body_name == 'SATURN' else np.zeros(self._u.shape, bool)
+        return SimpleNamespace(vals=on_disc)
+
+    def ring_radius(self, ring_target: str) -> SimpleNamespace:
+        """The B ring's radius past v = 900, and 150,000 km short of it."""
+        del ring_target
+        return SimpleNamespace(vals=np.where(self._v > 900.0, 100_000.0, 150_000.0), mask=False)
+
+
+def _saturn_frame() -> Any:
+    """A fake observation of Saturn with a 1024 pixel flat field of view."""
+    return SimpleNamespace(
+        fov=FlatFOV((1e-5, 1e-5), _NAC_FULL),
+        closest_planet='SATURN',
+        candidate_bodies=lambda config: ['SATURN'],
+        is_in_oops=lambda name: True,
+    )
+
+
+def test_the_twin_faint_cutoff_is_a_finite_magnitude_for_a_nac_frame() -> None:
+    """The cutoff resolves a typed scene end to end for a full NAC frame."""
+    cutoff = twin_faint_cutoff_vmag('coiss_nac', 1.0, _NAC_FULL)
+    assert np.isfinite(cutoff)
+    assert cutoff > 5.0
+
+
+def test_stars_behind_the_planet_or_an_opaque_ring_are_hidden(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A star on the disc or on the B ring is hidden; one on open ring plane is not."""
+    monkeypatch.setattr(twin_stars, 'Backplane', _FakeBackplane)
+    stars = [_Star(v=500.0, u=100.0), _Star(v=500.0, u=600.0), _Star(v=980.0, u=600.0)]
+    hidden = stars_behind_a_body_or_ring(_saturn_frame(), DEFAULT_CONFIG, stars)
+    assert hidden == [True, False, True]
+
+
+def test_a_frame_with_no_stars_hides_none() -> None:
+    """An empty star list gives an empty answer without building a backplane."""
+    assert stars_behind_a_body_or_ring(_saturn_frame(), DEFAULT_CONFIG, []) == []
+
+
+def test_a_twin_star_is_named_by_its_catalog_and_number() -> None:
+    """The scene name is the upper-case catalog, a hyphen, and the catalog number."""
+    assert twin_star_name(_Star(v=0.0, u=0.0, unique_number=123, catalog_name='ucac4')) == (
+        'UCAC4-123'
+    )
+
+
+def test_the_selection_keeps_each_visible_star_above_the_cutoff_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A hidden star, a repeat, and a star fainter than the cutoff are all left out."""
+    bright = _Star(v=10.0, u=20.0, vmag=8.0, unique_number=1)
+    repeat = _Star(v=10.0, u=20.0, vmag=8.0, unique_number=1)
+    faint = _Star(v=30.0, u=40.0, vmag=16.0, unique_number=2)
+    behind = _Star(v=50.0, u=60.0, vmag=7.0, unique_number=3)
+    other = _Star(v=70.0, u=80.0, vmag=9.0, unique_number=4)
+    stars = [bright, repeat, faint, behind, other]
+    monkeypatch.setattr(twin_stars, 'twin_faint_cutoff_vmag', lambda *args: 15.0)
+    monkeypatch.setattr(twin_stars, 'reduce_catalogs', lambda obs, config: stars)
+    monkeypatch.setattr(
+        twin_stars,
+        'stars_behind_a_body_or_ring',
+        lambda obs, config, listed: [star is behind for star in listed],
+    )
+    obs = SimpleNamespace(data_shape_vu=_NAC_FULL)
+    selection = select_twin_stars(obs, instrument='coiss_nac', exposure_sec=1.0)  # type: ignore[arg-type]
+    assert selection.stars == [bright, other]
+    assert selection.faint_cutoff_vmag == 15.0
