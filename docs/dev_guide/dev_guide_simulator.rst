@@ -8618,7 +8618,7 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
      - 112
      - lit
      - 0.414
-     - 0.5
+     - 0.501
    * - ``N1517574799_1``
      - 112
      - lit
