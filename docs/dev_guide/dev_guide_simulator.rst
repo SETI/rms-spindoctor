@@ -6103,6 +6103,21 @@ its displacement at the position the camera map gives.
 
 The renderer's records, such as the body masks, describe the drawing before the warp.
 
+**The editor's background.** The scene editor can mix the loaded real frame into its
+picture (``spindoctor.ui.sim_editor.real_background``). ``RealFrameLoader``, a
+``LatestRequestRunner``, reads the frame with ``load_real_frame`` on a worker thread and
+caches each by dataset and image name, so a frame is read once per session. The editor
+checks the loaded frame against the scene with ``check_scene_matches_frame`` on each
+request and reports a mismatch in the status bar without showing the frame. A failed load
+turns the checkbox off with the failure's first line. The real frame aligns with the frame
+the navigator reads, so the verdict render, which already renders that frame off the UI
+thread, now hands the frame back (``NavigatedFrame``), and the display blends the real frame
+with it, each stretched by the editor's own stretch (``blend_images``). For a twin, the
+verdict render goes through ``render_navigated_frame``, the function the twin loader renders
+through, so both build the same camera map; until the frame is loaded, or when it cannot be,
+the render is the ordinary one and the units line says the frame is drawn without the real
+camera. The background changes no scene key, and the PNG export never contains it.
+
 **The generator.** ``sd_create_sim_twin`` (``spindoctor.cli.sd_create_sim_twin``) writes a
 twin's scene file from the real observation, which ``load_real_frame`` loads. The scene
 builder (``spindoctor.sim.twin.build_twin_scene``) takes the camera from the observation:

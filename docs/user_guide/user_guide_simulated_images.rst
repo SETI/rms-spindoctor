@@ -63,7 +63,7 @@ directory.
 
 .. code-block:: bash
 
-   /seti/newnav/capped-run.sh sd_create_sim_twin coiss_saturn W1580760393 --output-dir twins
+   sd_create_sim_twin coiss_saturn W1580760393 --output-dir twins
 
 A twin's scene identifies the real image it copies in its ``real_frame`` setting, and it
 states the real frame's camera, size, exposure, time, filter, and gain state, and the
@@ -152,6 +152,33 @@ before it starts the full render. The default is 1 second.
 .. code-block:: bash
 
    sd_create_simulated_image --full-render-delay 2.5 /path/to/scene.yaml
+
+A scene that names a real image, as the twin of a real image does, can show that image
+behind the picture. The "Real frame" box beside the display options is available only
+while the scene names a real image, and a slider next to it sets how much of the real
+frame shows through the simulated image, from none of it to all of it. The simulated
+image covers every pixel, so the real frame is mixed into it. Each of the two is
+stretched on its own, because they need not share units.
+
+Turning the box on reads the real frame from its dataset in the background, which can
+take several seconds because it reads the spacecraft's kernels. The editor reads each
+frame once and keeps it until you close the editor. If the frame cannot be read, because
+the dataset's files are missing, the image does not exist, or the kernels are missing,
+the status bar says why and the box turns itself off. Once the frame is read, the status
+bar also names any difference between the scene and the frame: a different camera, frame
+size, or binning. The real frame is not shown while the scene differs from it.
+
+The real frame lines up with the frame the navigator reads, not with the editor's usual
+picture, which leaves out the planted offset and roll. While the real frame is on, the
+editor therefore shows the navigated frame, drawn in the background as it is for the
+verdict, and mixes the real frame into it. Until that frame has been drawn, the picture
+stays as it was, and the status bar says the real frame is waiting. The navigated frame
+of a twin is drawn through the real camera's distortion, so its stars land where the real
+camera puts them. Until the real frame has been read, or when it cannot be read, the
+editor draws a twin without the real camera, and the status line says so.
+
+The real frame is a display aid only. It changes no setting of the scene, it is not
+saved with the scene, and a saved PNG image never contains it.
 
 Each body has a tab of its own, with a page for each part of the body: Shape, Mesh,
 Surface, Textures, Atmosphere, and Navigator. Each setting has a checkbox that says

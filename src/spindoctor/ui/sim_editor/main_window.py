@@ -17,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import (
     QApplication,
@@ -26,11 +27,13 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QPushButton,
     QScrollArea,
+    QSlider,
     QStatusBar,
     QVBoxLayout,
     QWidget,
 )
 
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.ui.sim_editor.artifacts_tab import ArtifactsPanel, build_artifacts_tab
 from spindoctor.ui.sim_editor.detector import build_detector_panel, build_noise_panel
 from spindoctor.ui.sim_editor.full_render import FullRender, render_full_frame
@@ -46,11 +49,16 @@ from spindoctor.ui.sim_editor.global_fields import (
     build_sun_panel,
 )
 from spindoctor.ui.sim_editor.optics import build_optics_panel, build_oversample_panel
+from spindoctor.ui.sim_editor.real_background import (
+    LoadedFrame,
+    load_background,
+    real_frame_key,
+)
 from spindoctor.ui.sim_editor.render_display import RenderDisplay
 from spindoctor.ui.sim_editor.scene_io import SceneFiles
 from spindoctor.ui.sim_editor.scene_panel import ScenePanel
 from spindoctor.ui.sim_editor.tabs import ObjectTabs
-from spindoctor.ui.sim_editor.verdict import navigated_frame_summary
+from spindoctor.ui.sim_editor.verdict import NavigatedFrame, navigated_frame
 from spindoctor.ui.sim_editor.widgets import ParameterUpdater
 
 # How long the editor waits after an edit before it runs the full render.
@@ -60,6 +68,8 @@ DEFAULT_FULL_RENDER_DELAY_SEC = 1.0
 MAX_FULL_RENDER_DELAY_SEC = (2**31 - 1) / 1000.0
 # How long the status bar shows a message from an object panel, in milliseconds.
 STATUS_MESSAGE_MS = 8000
+# The real-frame slider runs from 0 (none of the real frame) to this (all of it).
+REAL_WEIGHT_STEPS = 100
 
 
 class CreateSimulatedImageModel(QMainWindow):
@@ -70,7 +80,10 @@ class CreateSimulatedImageModel(QMainWindow):
         *,
         full_render_delay_sec: float = DEFAULT_FULL_RENDER_DELAY_SEC,
         full_render_work: Callable[[dict[str, Any]], FullRender] = render_full_frame,
-        verdict_work: Callable[[dict[str, Any]], str] = navigated_frame_summary,
+        verdict_work: Callable[
+            [dict[str, Any], ObsSnapshotInst | None], NavigatedFrame
+        ] = navigated_frame,
+        real_frame_work: Callable[[dict[str, Any]], LoadedFrame] = load_background,
     ) -> None:
         """Initialize the data model, build the UI, and render the first frame.
 
@@ -81,7 +94,10 @@ class CreateSimulatedImageModel(QMainWindow):
             full_render_work: The function that the full render's worker thread calls
                 with its copy of the scene.
             verdict_work: The function that the verdict's worker thread calls with its
-                copy of the scene.
+                copy of the scene and the real observation to warp a twin through, or
+                None.
+            real_frame_work: The function that the real-frame loader's worker thread
+                calls with its copy of the scene.
         """
         super().__init__()
         # The docs call this tool the sd_create_simulated_image scene editor.
@@ -107,6 +123,9 @@ class CreateSimulatedImageModel(QMainWindow):
             full_render_delay_sec=full_render_delay_sec,
             full_render_work=full_render_work,
             verdict_work=verdict_work,
+            real_frame_work=real_frame_work,
+            show_message=self._show_message,
+            on_background_refused=self._clear_real_background_check,
         )
         self._updater.update_requested.connect(self.display.update_image)
         self.psf_preview = PsfPreview(scene=self._scene)
@@ -252,6 +271,22 @@ class CreateSimulatedImageModel(QMainWindow):
         )
         self._saturation_overlay_check.toggled.connect(self.display.set_saturation_overlay)
         vis_row.addWidget(self._saturation_overlay_check)
+        self._real_background_check = QCheckBox('Real frame')
+        self._real_background_check.setToolTip(
+            'Mix the real frame the scene names into the picture.  The picture then shows '
+            'the frame the navigator reads, with the planted offset and roll.  Display only: '
+            'it changes no scene key and no saved image.'
+        )
+        self._real_background_check.toggled.connect(self._on_real_background_toggled)
+        vis_row.addWidget(self._real_background_check)
+        self._real_weight_slider = QSlider(Qt.Orientation.Horizontal)
+        self._real_weight_slider.setRange(0, REAL_WEIGHT_STEPS)
+        self._real_weight_slider.setValue(REAL_WEIGHT_STEPS // 2)
+        self._real_weight_slider.setToolTip('How much of the real frame shows: none to all.')
+        self._real_weight_slider.setMaximumWidth(120)
+        self._real_weight_slider.valueChanged.connect(self._on_real_weight_changed)
+        vis_row.addWidget(self._real_weight_slider)
+        self._show_real_frame_controls()
         vis_row.addStretch()
         exit_btn = QPushButton('Exit')
         exit_btn.clicked.connect(self.close)
@@ -279,6 +314,7 @@ class CreateSimulatedImageModel(QMainWindow):
             panel.load(scene)
         self.object_tabs.rebuild()
         self.psf_preview.refresh()
+        self._show_real_frame_controls()
         self._updater.immediate_update()
 
     def _on_panel_edited(self, panel: ScenePanel) -> None:
@@ -293,6 +329,7 @@ class CreateSimulatedImageModel(QMainWindow):
         # The camera, the detector model, and the binning decide which artifact modes the
         # scene can use, and the camera decides the PSF shown by the preview.
         self._artifacts_panel.show_availability(self.sim_params)
+        self._show_real_frame_controls()
         if panel is self._general_panel:
             self.psf_preview.refresh()
         self._updater.request_update()
@@ -315,6 +352,39 @@ class CreateSimulatedImageModel(QMainWindow):
         """
         self.object_tabs.reload_object(kind, data_index)
         self._updater.immediate_update()
+
+    def _show_real_frame_controls(self) -> None:
+        """Offer the real-frame checkbox only while the scene names a real frame.
+
+        A scene that has lost its ``real_frame`` turns the background off.  The slider
+        works only while the background is on.
+        """
+        named = real_frame_key(self.sim_params) is not None
+        if not named and self._real_background_check.isChecked():
+            self._real_background_check.setChecked(False)
+        self._real_background_check.setEnabled(named)
+        self._real_weight_slider.setEnabled(self._real_background_check.isChecked())
+
+    def _on_real_background_toggled(self, shown: bool) -> None:
+        """Show or hide the real frame, and enable the slider to match.
+
+        Parameters:
+            shown: True if the checkbox is checked.
+        """
+        self._real_weight_slider.setEnabled(shown)
+        self.display.set_real_background(shown)
+
+    def _on_real_weight_changed(self, value: int) -> None:
+        """Set how much of the real frame shows through the picture.
+
+        Parameters:
+            value: The slider's position, 0 through :data:`REAL_WEIGHT_STEPS`.
+        """
+        self.display.set_real_weight(value / REAL_WEIGHT_STEPS)
+
+    def _clear_real_background_check(self) -> None:
+        """Uncheck the real-frame checkbox, after the display turned the background off."""
+        self._real_background_check.setChecked(False)
 
     def _show_message(self, text: str) -> None:
         """Show a sentence in the status bar."""
