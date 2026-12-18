@@ -54,7 +54,8 @@ def navigated_frame(sim_params: dict[str, Any], real_obs: ObsSnapshotInst | None
     validated before it renders, as it is for every render, so this function raises for
     a scene that fails validation.  The text is
     :func:`~spindoctor.ui.sim_editor.frame_status.frame_units_summary` of that frame
-    under the scene's resolved instrument block.
+    under the scene's resolved instrument block, or under the real observation's own
+    block for a twin, as the navigator classifies the frame.
 
     Parameters:
         sim_params: The scene mapping.  The caller owns it; it is only read.
@@ -69,7 +70,9 @@ def navigated_frame(sim_params: dict[str, Any], real_obs: ObsSnapshotInst | None
         SimSceneValidationError: If the scene fails validation.
     """
     image, _ = render_navigated_frame(sim_params, real_obs)
-    inst_config = scene_camera_block(DEFAULT_CONFIG, sim_params)
+    inst_config = (
+        scene_camera_block(DEFAULT_CONFIG, sim_params) if real_obs is None else real_obs.inst_config
+    )
     return NavigatedFrame(summary=frame_units_summary(image, inst_config), image=image)
 
 

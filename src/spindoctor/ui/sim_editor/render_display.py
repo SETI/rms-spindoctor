@@ -97,6 +97,8 @@ SATURATION_FAILED_TEXT = 'Saturated: unknown, the full render failed'
 NO_VERDICT_TEXT = 'no verdict, the full render failed'
 # What the units line adds for a twin whose frame was drawn without its real camera.
 NO_REAL_CAMERA_TEXT = 'drawn without the real camera'
+# What the status bar says when a click would select in the warped real-frame view.
+NAVIGATED_VIEW_NO_SELECTION_TEXT = 'Selection is off while the real frame is shown'
 
 
 def _dn_to_display_uint8(image: Any) -> Any:
@@ -188,6 +190,10 @@ class RenderDisplay:
         self._panels = panels
         self._on_select = on_select
         self._on_moved = on_moved
+        self._show_message = show_message
+        # Whether the picture on screen is the navigated frame (warped and offset) mixed
+        # with the real frame, whose pixels are not where the scene puts its objects.
+        self.showing_navigated_view = False
 
         # The picture on screen, and the renderer's metadata for it.
         self.current_image: np.ndarray | None = None
@@ -582,6 +588,7 @@ class RenderDisplay:
         # With the real frame ready, the picture is the navigated frame (the one that
         # carries the planted error and a twin's camera) mixed with the real frame.
         blended = self.background.blended(_dn_to_display_uint8)
+        self.showing_navigated_view = blended is not None
         if blended is None:
             img_uint8 = _dn_to_display_uint8(self.current_image)
             source = self.current_image
@@ -623,7 +630,9 @@ class RenderDisplay:
         painter = QPainter(pixmap)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.drawImage(0, 0, qimage)
-        if self.show_visual_aids:
+        # The marks sit at the scene's positions, which are not where the navigated
+        # frame draws its objects, so they are left off while it is shown.
+        if self.show_visual_aids and not self.showing_navigated_view:
             # A scene states every position as a pixel corner and a QPainter
             # coordinate is the same measure, so these marks take the scene value
             # itself: no conversion, and no rounding either, or the mark for a
@@ -688,6 +697,10 @@ class RenderDisplay:
             img_v: Cursor V position in pixel corner coordinates.
             img_u: Cursor U position in pixel corner coordinates.
         """
+        if self.showing_navigated_view:
+            self.selected_model_key = None
+            self._show_message(NAVIGATED_VIEW_NO_SELECTION_TEXT)
+            return
         # The masks belong to the displayed picture, so the hit test reads the
         # scene that produced it.
         shown = self.displayed_params

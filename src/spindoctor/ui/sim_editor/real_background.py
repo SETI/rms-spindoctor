@@ -169,7 +169,33 @@ class RealFrameLoader(LatestRequestRunner):
         """
         super().__init__(parent, work=work, description='Real frame load')
         self._frames: dict[RealFrameKey, LoadedFrame] = {}
+        self._pending: RealFrameKey | None = None
         self.ready.connect(self._store)
+        self.failed.connect(self._clear_pending)
+
+    def request(self, sim_params: dict[str, Any]) -> None:
+        """Ask for the frame a scene names, unless that frame is already being read.
+
+        A request supersedes the running one, whose result is then discarded, so a
+        second request for the frame in flight would only start its read over.
+
+        Parameters:
+            sim_params: The scene mapping.
+        """
+        key = real_frame_key(sim_params)
+        if key is not None and key == self._pending:
+            return
+        self._pending = key
+        super().request(sim_params)
+
+    def cancel(self) -> None:
+        """Drop the waiting request and the result of the running one."""
+        self._pending = None
+        super().cancel()
+
+    def _clear_pending(self, *args: Any) -> None:
+        """Forget the frame in flight, because its read has ended."""
+        self._pending = None
 
     def cached(self, scene: Mapping[str, Any]) -> LoadedFrame | None:
         """The frame a scene names, if it has been read.
@@ -186,6 +212,7 @@ class RealFrameLoader(LatestRequestRunner):
     def _store(self, scene: dict[str, Any], loaded: LoadedFrame) -> None:
         """Keep a finished load under the frame its scene named."""
         key = real_frame_key(scene)
+        self._pending = None
         if key is not None:
             self._frames[key] = loaded
 
@@ -249,14 +276,25 @@ class RealBackground:
 
         Turning it on starts the load if the frame has not been read, and the navigated
         frame's render; the real frame shows when both are in.  A scene that names no
-        real frame refuses it.
+        real frame refuses it.  Turning it off forgets the real camera and renders the
+        navigated frame again without it, so the status line says so.
 
         Parameters:
             shown: True to show the real frame.
         """
         self.shown = shown
         if not shown:
+            # The picture no longer uses the real camera, so the camera state goes, and
+            # the status line is described again by a render drawn without it.
+            self.verdict_obs = None
+            self._navigated = None
+            self._navigated_scene = None
+            self._navigated_with_real = False
             self._redraw()
+            if real_frame_key(self._scene()) is not None and (
+                self._displayed_scene() == self._scene()
+            ):
+                self.request_verdict()
             return
         if real_frame_key(self._scene()) is None:
             self._refuse('The scene names no real frame.')

@@ -294,9 +294,7 @@ class _UncappedConfig:
     def sky(self) -> SkyGroup:
         """The sky group, whose star settings have no cap on the number of stars kept."""
         sky = self._config.sky
-        return dataclasses.replace(
-            sky, stars=dataclasses.replace(sky.stars, max_stars=sys.maxsize)
-        )
+        return dataclasses.replace(sky, stars=dataclasses.replace(sky.stars, max_stars=sys.maxsize))
 
     def __getattr__(self, name: str) -> Any:
         """Every other setting of the wrapped config."""

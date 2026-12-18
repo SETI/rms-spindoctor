@@ -8,7 +8,7 @@ model predicts it on the real frame.
 
 import math
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pytest
@@ -20,8 +20,8 @@ from tests.spindoctor.sim.scenes import frame_scene
 import spindoctor.obs
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
-from spindoctor.obs.obs_inst_cassini_iss import ObsCassiniISS
 from spindoctor.obs import sim_real_frame
+from spindoctor.obs.obs_inst_cassini_iss import ObsCassiniISS
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.obs.sim_real_frame import (
     FlatCamera,
@@ -311,7 +311,7 @@ def test_a_twins_stars_land_where_the_star_model_predicts_them() -> None:
 class _FakeDataset:
     """A dataset that selects nothing and records the arguments it is parsed with."""
 
-    seen: list[Any] = []
+    seen: ClassVar[list[Any]] = []
 
     def __init__(self, *, config: Any) -> None:
         pass

@@ -322,3 +322,72 @@ def test_the_navigated_frame_is_the_render_with_the_planted_offset() -> None:
     frame = navigated_frame(scene, None)
     expected, _ = render_scene(scene, ignore_offset=False)
     assert np.array_equal(frame.image, expected)
+
+
+def test_a_request_for_the_frame_being_read_does_not_read_it_again(qapp: QApplication) -> None:
+    """Repeated requests during one read call the loader once, and a later one is cached."""
+    gate = threading.Event()
+    calls: list[dict[str, Any]] = []
+
+    def slow(sim_params: dict[str, Any]) -> LoadedFrame:
+        calls.append(sim_params['real_frame'])
+        gate.wait(timeout=10.0)
+        return _fake_loaded()
+
+    loader = RealFrameLoader(None, work=slow)
+    loader.request(_twin_scene())
+    process_until(lambda: bool(calls))
+    loader.request(_twin_scene(offset_u=1.0))
+    loader.request(_twin_scene(offset_u=2.0))
+    gate.set()
+    process_until(lambda: not loader.is_busy)
+    assert len(calls) == 1
+    assert loader.cached(_twin_scene()) is not None
+
+
+def test_a_frame_whose_read_failed_can_be_requested_again(qapp: QApplication) -> None:
+    """A failed read leaves nothing in flight, so the next request reads it again."""
+    stubs = _Stubs(ValueError('no such image'))
+    loader = RealFrameLoader(None, work=stubs.load)
+    loader.request(_twin_scene())
+    process_until(lambda: not loader.is_busy)
+    loader.request(_twin_scene())
+    process_until(lambda: not loader.is_busy)
+    assert len(stubs.loads) == 2
+
+
+def test_the_warped_view_turns_selection_and_marks_off(qapp: QApplication) -> None:
+    """With the real frame shown, a click selects nothing and says why; off restores it."""
+    model = _editor(qapp, _Stubs(_fake_loaded()))
+    _turn_on(model)
+    display = model.display
+    assert display.showing_navigated_view
+    display.selected_model_key = ('star', 0)
+    display.select_model_at(10.0, 10.0)
+    assert display.selected_model_key is None
+    assert _message(model) == 'Selection is off while the real frame is shown'
+    model._real_background_check.setChecked(False)
+    assert not display.showing_navigated_view
+
+
+def test_selection_works_again_once_the_background_is_off(qapp: QApplication) -> None:
+    """With the real frame hidden, a click is a hit test and says nothing about selection."""
+    model = _editor(qapp, _Stubs(_fake_loaded()))
+    _turn_on(model)
+    model._real_background_check.setChecked(False)
+    wait_for_background_renders(model)
+    model.statusBar().showMessage('')
+    model.display.select_model_at(10.0, 10.0)
+    assert _message(model) == ''
+
+
+def test_turning_the_background_off_brings_back_the_missing_camera_note(
+    qapp: QApplication,
+) -> None:
+    """The camera state is forgotten, so the status line says the camera is not in the render."""
+    model = _editor(qapp, _Stubs(_fake_loaded()))
+    _turn_on(model)
+    model._real_background_check.setChecked(False)
+    wait_for_background_renders(model)
+    assert model.display.background.verdict_obs is None
+    assert model.display.units_label.text() == f'stub summary; {NO_REAL_CAMERA_TEXT}'

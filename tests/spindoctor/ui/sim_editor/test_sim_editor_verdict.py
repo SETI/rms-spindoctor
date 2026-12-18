@@ -680,3 +680,26 @@ def test_units_label_tooltip_leaves_out_the_planted_roll(model: Any) -> None:
     expected = resolve_render_settings(parse_scene(unrolled), preview=True)
     assert expected.margin_px != resolve_render_settings(parse_scene(unrolled)).margin_px
     assert f'frame margin {expected.margin_px} px' in model.display.units_label.toolTip()
+
+
+def test_a_twin_is_classified_under_its_real_observations_camera_block(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With a real observation, the status line reads its block, as the navigator does."""
+    blocks: list[Any] = []
+    monkeypatch.setattr(
+        verdict_module, 'render_navigated_frame', lambda *a, **k: (np.zeros((4, 4)), {})
+    )
+
+    def summary(image: Any, block: Any) -> str:
+        blocks.append(block)
+        return 'text'
+
+    monkeypatch.setattr(verdict_module, 'frame_units_summary', summary)
+    real_block = object()
+    real = type('Real', (), {'inst_config': real_block})()
+    scene = {'instrument': 'coiss_nac', 'size_v': 4, 'size_u': 4}
+    verdict_module.navigated_frame(scene, real)  # type: ignore[arg-type]
+    verdict_module.navigated_frame(scene, None)
+    assert blocks[0] is real_block
+    assert blocks[1] is not real_block
