@@ -850,8 +850,14 @@ def render_plane(
     # A ring system seen edge-on is a sliver within each pixel that holds it.  The
     # radial footprint and the shadow's few samples lose its light as it crosses the pixel
     # grid, so these pixels take the mean over many points of the pixel, shadow included.
+    # A gap or a trough lies in material that another feature supplies, and the sliver's
+    # extent is that of the features that supply optical depth.
     sliver_outer = (
-        max((item.hi for item in placed if not item.troughs_only), default=0.0) - footprint_margin
+        max(
+            (item.hi for item in placed if not (item.troughs_only or item.layout.subtracts)),
+            default=0.0,
+        )
+        - footprint_margin
     )
     sliver_width = sliver_half_width(sliver_outer, projection)
     sliver: SliverPixels | None = None

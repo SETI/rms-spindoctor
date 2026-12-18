@@ -458,6 +458,19 @@ def test_a_wave_trough_is_shared_by_the_material_that_the_planes_carry() -> None
     assert float(share[0]) == pytest.approx(1.0 / 1.2, rel=1e-3)
 
 
+def test_a_gap_outside_all_material_does_not_turn_the_sliver_off() -> None:
+    """A ringlet seen at 0.5 degrees renders alike with a gap of tau 1 at 600 px as with a gap of
+    no depth at 40 px.
+
+    The gap lies outside all material.  Counted in the ring system's extent, it put the
+    minor axis at 5.4 px, over the limit of 4, and the ringlet took the footprint's pixels.
+    """
+    ringlet = _ringlet(30.0, 8.0, 1.0)
+    alone = _gap_scene(ringlet, _gap(40.0, 4.0, 0.0), b_obs=0.5)
+    gapped = _gap_scene(ringlet, _gap(600.0, 20.0, 1.0), b_obs=0.5)
+    assert np.array_equal(gapped.transmission, alone.transmission)
+
+
 def _edge_on_ribbon_light(*extra: dict[str, Any]) -> float:
     """The summed intensity of a ringlet 30 to 34 px, 2 km thick, seen edge-on with ``extra``."""
     maps = render_ring_mapping(

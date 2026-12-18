@@ -4754,8 +4754,10 @@ included. Each point has its own optical depth, viewing
 cosine, and shadow, and the pixel's shadow share is then the mean over the points. In the
 orthographic view the minor axis is the outermost ring's radius times the sine of the
 opening. In perspective it is the farthest that the outermost ring's projected points lie
-from the line, which is the near arm's distance. Where the camera lies inside the outermost
-ring's radius, the system is not a sliver.
+from the line, which is the near arm's distance. The outermost ring is the outer edge of the
+last feature that supplies optical depth, and a gap or a trough lies in that material, so it
+lengthens nothing. Where the camera lies inside the outermost ring's radius, the system is not
+a sliver.
 
 The 96 rows across the band grow to as many as 4096 where the narrowest feature needs them.
 The optical depth is zero outside every feature's radial span, so each pixel's rows lie only
