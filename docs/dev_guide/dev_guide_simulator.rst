@@ -2578,7 +2578,8 @@ machinery turns "must not be confidently wrong here" into a passing assertion.
 **The known-error check.** A small second family inverts the reading. In these scenes
 the measured behavior *is* a wrong offset, for a reason that is understood but
 not yet fixed. There are 25. In 13 of them an ellipsoid body shades with the
-default lunar-Lambert law, and the navigator's Lambert template pulls the answer
+default lunar-Lambert law, or with Saturn's measured Minnaert law in
+``banded_planet_transit``, and the navigator's Lambert template pulls the answer
 toward the Sun (see :ref:`sim-photometric-laws`): ``disc_subpixel_offset``,
 ``low_phase_limb_misconverge``, ``banded_planet_transit``, ``disc_structured_loss``
 and its adversarial twin, ``two_moons``, the full-frame discs
@@ -3573,7 +3574,9 @@ area element ``2 * mu * dmu``. It is 1 for Lommel-Seeliger and for the default
 lunar-Lambert law, because both are 1 everywhere on the disc at zero phase. It is 2/3 for
 Lambert. A Lambert disc of normal albedo 0.6 therefore has a geometric albedo of 0.4.
 A row that carries a phase curve sets the body's brightness at the scene's phase instead
-(see :ref:`the phase-curve paragraph below <sim-phase-curves>`). A row that gives a
+(see :ref:`the phase-curve paragraph below <sim-phase-curves>`). A row that carries a
+Minnaert curve sets the law and its coefficient from measured frames (see
+:ref:`the Minnaert-curve paragraph <sim-minnaert-curves>`). A row that gives a
 normal albedo is used as published. It is the body half of a radiometric
 scale that stars, bodies, and rings will share. A camera's filter table, its reference
 Sun distance, and the scene's Sun distance are its other parts. A matched realism
@@ -3605,22 +3608,54 @@ and the opposition surge is left out. Above 120 degrees the disc is as bright as
 degrees. The curve is a function of the phase alone. It sets the brightness of the disc,
 and the law sets its shape.
 
-The bodies with a curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Every other body
-keeps its law with one normal albedo at every phase: Saturn, Pallene, Phoebe, Io, Europa,
-Ganymede, Callisto, and each body that is not a row of the table.
+The bodies with a phase curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Saturn has a
+Minnaert curve (see the next paragraph). Every other body keeps its law with one normal
+albedo at every phase: Pallene, Phoebe, Io, Europa, Ganymede, Callisto, and each body that
+is not a row of the table.
 
-The check is a script over a record, not a fit. For each of seven real Cassini NAC frames
-of Rhea through CL1+CL2 (phase 19 to 34 degrees, 9 to 18 km/px), it renders a noiseless
-calibrated frame of Rhea at the frame's phase, scale, filter, and exposure, and compares
-the disc's median and 95th percentile I/F with the frame's CALIB values. The ratio of real
-to simulated brightness had a median of 0.47 at the median and 0.61 at the 95th percentile
-with the table's single normal albedo (0.95). With the curve it has a median of 0.86 at
-the median and 1.03 at the 95th percentile. The 95th percentile ratios of the seven frames
-fall between 0.97 and 1.14. The median ratios fall between 0.61 and 1.00. The frame with the
-0.15 s exposure saturated the simulated disc with the single albedo. Its "before" ratios
-compare against a clipped disc. The simulated disc is smooth. Its median and 95th
-percentile lie closer together than those of a real disc with surface markings. No
-parameter was chosen from these frames.
+.. _sim-minnaert-curves:
+
+**Minnaert curves.**  A row of the albedo table may carry a measured Minnaert curve: one
+Minnaert exponent ``k`` and a coefficient ``K`` for each bin of phase, fitted on frames of
+the body through one band (see :ref:`config-body-albedo-table` for the block's keys). The
+law is the Minnaert law ``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of the surface at
+normal incidence and emission. A body named by such a row that leaves ``photometric_law``,
+``minnaert_k``, and ``normal_albedo`` out draws the Minnaert law at the curve's exponent,
+with ``K`` interpolated linearly in phase between bin centers. Between the centers of the
+first and last bins and the ends of the measured range, ``K`` takes the end bin's value.
+The renderer does not extend the curve. A disc at a phase outside the measured range is
+refused with a ``SimSceneValidationError`` whose message names the phase and the measured
+range and says to give the body a ``normal_albedo``. A body that states a
+``normal_albedo``, or a law or exponent other than the row's, is drawn as stated and never
+refused, so a scene that puts the disc outside the measured range states the albedo of its
+disc. A body that states the default law takes the geometric-albedo derivation of the
+row's ``value``, as for a row without a curve. The scene editor shows no derived albedo for
+a disc at an unmeasured phase.
+
+The curve is used as measured in every filter and on every camera: the renderer converts
+the I/F to DN through the scene's filter, but neither ``K`` nor ``k`` depends on it. A disc
+drawn through a filter far from the curve's band therefore takes that band's brightness and
+limb darkening.
+
+Saturn is the one body with a curve. Its exponent is 0.85, and its coefficients are the
+ones measured on Cassini ISS frames of Saturn's disc through CL1 and GRN (568 nm): a value
+per 15 degree bin of phase from 0 to 135 degrees, one bin from 135 to 142.5 degrees, and a
+value per 5 degree bin from 142.5 to 162.5 degrees, 67 frames in all, with a measured range
+of 3.6 to 160.4 degrees. A Saturn that states the default law takes the geometric-albedo
+derivation of the published 0.499. Saturn's reflectance and limb darkening vary with
+wavelength, so a Saturn drawn through another filter, such as a blue or a methane-band
+filter, or through CL1 and CL2, is drawn with its green-light photometry.
+
+The check is a script over the measured frames. For each of the 20 whole-disc wide-angle
+frames of 27.6 to 131.3 degrees of phase, it integrates the Minnaert shading over a sphere
+at the frame's phase, multiplies by the curve's coefficient, and divides by the frame's
+mean I/F (its measured pixels plus a Minnaert fill where the frame cannot see). The ratio
+falls between 0.97 and 1.05, with a median of 1.01. The default lunar-Lambert law with the
+geometric albedo 0.499 gave 0.48 to 1.13, falling below 1 above 85 degrees of phase. Per
+frame, the curve's coefficient at the frame's phase divides the frame's own fitted
+coefficient to a median per bin of 0.96 to 1.06. The frames of the part-disc bins fall
+between 0.87 and 1.33 of it, because the curve is linear between bin centers while the
+coefficient rises steeply with phase there.
 
 No law is capped at 1. The body stages carry the brightness uncapped to the
 detector, which saturates at its full well. A scene's albedo spot brighter than 1
@@ -4756,7 +4791,7 @@ light from behind them. The line stays bright when the observer is in the plane 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
 the lit face of the rings. Over 24 draws it is a success at medium tier every time, and
-the fused answer lands 0.316 to 0.318 px off. The navigator's production ring model
+the fused answer lands 0.314 to 0.315 px off. The navigator's production ring model
 removes the shadowed pixels from its rendered image and mask. The ring edges it samples for
 the edge fit are trimmed only where the planet hides them. Edges inside the shadow stay in that fit.
 
@@ -8652,7 +8687,9 @@ of most filters to split the exponents by filter. It does not hold a frame of ei
 **Which frames.**  The ``select`` step reads the summary tables and the PDS3 index of each
 volume of the holdings and writes ``filter_photometry_frames.json``. It keeps at most 6
 moon frames for each camera and filter. It keeps at most 6 planet frames for each camera,
-filter, and planet. The moon frames are spread over the moons in turn and over phase. A moon
+filter, and planet, and only a planet frame whose summary table gives pixels lit from an
+incidence of 20 degrees or less to one of 70 degrees or more, so that every frame covers
+the disc's range of shading. The moon frames are spread over the moons in turn and over phase. A moon
 with one slot takes the frame that adds the most phase coverage. The planet frames sit at
 the times nearest to evenly spaced times from the first frame of the group to the last.
 A long stretch with few frames counts as much as a dense one. The cohort's calibrated

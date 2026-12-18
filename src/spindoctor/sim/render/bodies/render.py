@@ -47,6 +47,7 @@ from spindoctor.sim.render.bodies.photometry import (
     SCALED_DISC_MEAN_ANTI_ALIASING,
     SCALED_DISC_MEAN_REACH_PX,
     DiscMeanNotReproducibleError,
+    body_law,
     scale_by_normal_albedo,
 )
 from spindoctor.sim.render.bodies.placement import (
@@ -83,8 +84,6 @@ from spindoctor.sim.scene.truth_body import (
     DEFAULT_CRATER_POWER_LAW_EXPONENT,
     DEFAULT_CRATER_RELIEF_SCALE,
     DEFAULT_LIMB_RELIEF_CORR_DEG,
-    DEFAULT_MINNAERT_K,
-    DEFAULT_PHOTOMETRIC_LAW,
     DEFAULT_SURGE_WIDTH_DEG,
     Body,
     LitBody,
@@ -1180,6 +1179,7 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
     """
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     surge = body.opposition_surge
+    photometric_law, minnaert_k = body_law(body)
     return EllipsoidBodySpec(
         semi_a_px=semi_a_px,
         semi_b_px=semi_b_px,
@@ -1201,8 +1201,8 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
         limb_relief_rms=value_or(body.limb_relief_rms, 0.0),
         limb_relief_corr_deg=value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG),
         relief_seed=seeds.relief_seed,
-        photometric_law=value_or(body.photometric_law, DEFAULT_PHOTOMETRIC_LAW),
-        minnaert_k=value_or(body.minnaert_k, DEFAULT_MINNAERT_K),
+        photometric_law=photometric_law,
+        minnaert_k=minnaert_k,
         surge_amplitude=0.0 if surge is None else value_or(surge.amplitude, 0.0),
         surge_width_deg=(
             DEFAULT_SURGE_WIDTH_DEG

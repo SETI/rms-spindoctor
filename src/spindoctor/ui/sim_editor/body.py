@@ -48,6 +48,7 @@ from PyQt6.QtWidgets import (
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.render.bodies.photometry import (
     DiscMeanNotReproducibleError,
+    body_law,
     effective_normal_albedo,
 )
 from spindoctor.sim.render.bodies.render import ellipsoid_body_disc_mean
@@ -56,7 +57,11 @@ from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import ELLIPSOID_UNSUPPORTED_KEYS, MESH_UNSUPPORTED_KEYS
+from spindoctor.sim.scene.fields import (
+    ELLIPSOID_UNSUPPORTED_KEYS,
+    MESH_UNSUPPORTED_KEYS,
+    body_albedo_row,
+)
 from spindoctor.sim.scene.idealized import (
     BODY_SHAPE_KEYS,
     DEFAULT_SHAPE_MODEL,
@@ -182,7 +187,8 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
         The body's own normal albedo, or the value the render derives from the albedo table
         for the scene's phase and the body's disc, or None when the render derives it from
         a drawing that the editor cannot reproduce (a mesh body, a small body, a body with limb
-        relief, or a body whose canvas follows its position).
+        relief, or a body whose canvas follows its position), or when the body's row of the
+        albedo table has no measurement at the scene's phase (the render refuses that disc).
     """
     grid = resolve_render_settings(scene, preview=False).grid
     pointing = scene_pointing(scene, grid)
@@ -207,7 +213,7 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
             law='lambert' if lit.shape_model == 'polyhedral_mesh' else None,
             disc_mean=disc_mean,
         )
-    except DiscMeanNotReproducibleError:
+    except (DiscMeanNotReproducibleError, SimSceneValidationError):
         return None
 
 
@@ -238,6 +244,8 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
     }
+    if body.effective_shape_model() != 'polyhedral_mesh':
+        values['photometric_law'], values['minnaert_k'] = body_law(body)
     normal_albedo = _rendered_normal_albedo(typed, index)
     if normal_albedo is not None:
         values['normal_albedo'] = normal_albedo
@@ -339,7 +347,9 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
             _reasons(reasons, _ELLIPSOID_ONLY_KEYS, _MESH_REASON, prefix=prefix)
         else:
             _reasons(reasons, _MESH_ONLY_KEYS, _ELLIPSOID_REASON, prefix=prefix)
-    if (body.get('photometric_law') or DEFAULT_PHOTOMETRIC_LAW) != 'minnaert':
+    row = body_albedo_row(body.get('name'))
+    row_law = 'minnaert' if row is not None and row.minnaert_curve is not None else None
+    if (body.get('photometric_law') or row_law or DEFAULT_PHOTOMETRIC_LAW) != 'minnaert':
         reasons.setdefault('minnaert_k', 'Only the minnaert law reads this key.')
     atmosphere = body.get('atmosphere')
     if isinstance(atmosphere, Mapping) and atmosphere.get('haze_model') is not None:

@@ -15,7 +15,11 @@ quantities in every filter of the simulator's catalog:
 **Selecting frames.**  ``select`` reads each volume's moon, Saturn, and Jupiter summary
 tables and index.  A moon frame shows one of the six mid-sized moons at least 100 px
 across at a phase angle of 10 to 140 degrees.  A planet frame shows the disc between 150
-and 600 px in radius at a phase angle under 80 degrees.  Only full-frame products of a
+and 600 px in radius at a phase angle under 80 degrees, and covers the incidence range of a lit
+disc: the summary table's smallest incidence in the frame is at most 20 degrees and its
+largest at least 70.  A frame of a part of the disc, such as a patch near the terminator,
+lacks the sub-solar region where the surface is brightest, and a scene's exposure that
+follows such frames saturates the whole disc.  Only full-frame products of a
 filter the simulator catalogs are kept.  Each camera and filter keeps at most 6 moon
 frames, spread over the moons and the phase angles.  Each camera, filter, and planet keeps
 at most 6 planet frames, at the times nearest to evenly spaced times over the mission.  The
@@ -46,7 +50,6 @@ cannot grow from frame to frame.
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import math
 import os
@@ -63,6 +66,7 @@ from typing import Any
 import numpy as np
 import scipy.ndimage
 from filecache import FCPath
+from pdstable import PdsTable
 from util.sim_realism.disc_profile import DISC_CLEARANCE_PX, select_disc_pixels
 from util.sim_realism.filter_photometry import (
     BAND_WAVENUMBER_GRID,
@@ -127,6 +131,10 @@ _MOON_MIN_DIAMETER_PX = 100.0
 _MOON_PHASE_RANGE_DEG = (10.0, 140.0)
 _PLANET_RADIUS_RANGE_PX = (150.0, 600.0)
 _PLANET_MAX_PHASE_DEG = 80.0
+# A planet frame's summary table must give an incidence range that covers a lit disc: its
+# smallest incidence at most the first value and its largest at least the second, in degrees.
+_PLANET_LOWEST_INCIDENCE_DEG = 20.0
+_PLANET_HIGHEST_INCIDENCE_DEG = 70.0
 _MOON_FRAMES_PER_FILTER = 6
 _PLANET_FRAMES_PER_FILTER = 6
 
@@ -142,16 +150,21 @@ _PLANET_CLEARANCE_PX = 6.0
 _MIN_LATITUDE_SPAN_DEG = 40.0
 _MIN_PLANET_PIXELS = 20_000
 
+# The summary table's columns the selection reads.
+_SUMMARY_COLUMNS = [
+    'FILE_SPECIFICATION_NAME',
+    'TARGET_NAME',
+    'CENTER_RESOLUTION',
+    'CENTER_PHASE_ANGLE',
+    'MINIMUM_INCIDENCE_ANGLE',
+    'MAXIMUM_INCIDENCE_ANGLE',
+]
+
 _VOLUMES = [('COISS_1xxx', n) for n in range(1001, 1010)] + [
     ('COISS_2xxx', n) for n in range(2001, 2117)
 ]
 
 _FILTER_PATTERN = re.compile(r'"(\w{2,5})\s*","(\w{2,5})\s*".*?"(ISS[NW]A)\s*","(\w+)\s*"')
-
-
-def _columns(label: FCPath) -> list[str]:
-    """The column names of a PDS3 table, in order."""
-    return re.findall(r'^\s+NAME\s+=\s+(\S+)', label.read_text(), re.M)
 
 
 def _frame_id(spec: str) -> str:
@@ -161,43 +174,55 @@ def _frame_id(spec: str) -> str:
 
 
 def _summary_candidates(directory: FCPath, volume: str) -> dict[str, dict[str, Any]]:
-    """The frames of one volume whose summary tables say they suit the survey."""
+    """The frames of one volume whose summary tables say they suit the survey.
+
+    Parameters:
+        directory: The volume's directory in the PDS3 ``metadata`` tree.
+        volume: The volume's name.
+
+    Returns:
+        The frames by image ID, each with its target, size in pixels, phase, and kind.  A
+        planet frame is kept only when its incidence range covers a lit disc.
+    """
     found: dict[str, dict[str, Any]] = {}
     for kind in ('moon', 'saturn', 'jupiter'):
         label = directory / f'{volume}_{kind}_summary.lbl'
-        try:
-            names = _columns(label)
-        except FileNotFoundError:
+        if not label.exists():
             continue
-        with (directory / f'{volume}_{kind}_summary.tab').open('r') as stream:
-            for row in csv.reader(stream):
-                entry = dict(zip(names, (cell.strip() for cell in row), strict=False))
-                target = entry['TARGET_NAME']
-                resolution = float(entry['CENTER_RESOLUTION'])
-                phase = float(entry['CENTER_PHASE_ANGLE'])
-                if resolution <= 0.0:
-                    continue
-                if kind == 'moon' and target in _MOON_RADIUS_KM:
-                    size = 2.0 * _MOON_RADIUS_KM[target] / resolution
-                    ok = (
-                        size >= _MOON_MIN_DIAMETER_PX
-                        and _MOON_PHASE_RANGE_DEG[0] <= phase < _MOON_PHASE_RANGE_DEG[1]
-                    )
-                elif kind != 'moon' and target == kind.upper():
-                    size = _PLANET_RADIUS_KM[target] / resolution
-                    ok = (
-                        _PLANET_RADIUS_RANGE_PX[0] <= size <= _PLANET_RADIUS_RANGE_PX[1]
-                        and phase < _PLANET_MAX_PHASE_DEG
-                    )
-                else:
-                    continue
-                if ok:
-                    found[_frame_id(entry['FILE_SPECIFICATION_NAME'])] = {
-                        'target': target,
-                        'size_px': round(size, 1),
-                        'phase_deg': phase,
-                        'kind': 'moon' if kind == 'moon' else 'planet',
-                    }
+        table = PdsTable(label, columns=_SUMMARY_COLUMNS)
+        values = table.column_values
+        masks = table.column_masks
+        for row, spec in enumerate(values['FILE_SPECIFICATION_NAME']):
+            target = str(values['TARGET_NAME'][row])
+            resolution = float(values['CENTER_RESOLUTION'][row])
+            phase = float(values['CENTER_PHASE_ANGLE'][row])
+            if masks['CENTER_RESOLUTION'][row] or resolution <= 0.0:
+                continue
+            if kind == 'moon' and target in _MOON_RADIUS_KM:
+                size = 2.0 * _MOON_RADIUS_KM[target] / resolution
+                ok = (
+                    size >= _MOON_MIN_DIAMETER_PX
+                    and _MOON_PHASE_RANGE_DEG[0] <= phase < _MOON_PHASE_RANGE_DEG[1]
+                )
+            elif kind != 'moon' and target == kind.upper():
+                size = _PLANET_RADIUS_KM[target] / resolution
+                ok = (
+                    _PLANET_RADIUS_RANGE_PX[0] <= size <= _PLANET_RADIUS_RANGE_PX[1]
+                    and phase < _PLANET_MAX_PHASE_DEG
+                    and not masks['MINIMUM_INCIDENCE_ANGLE'][row]
+                    and not masks['MAXIMUM_INCIDENCE_ANGLE'][row]
+                    and values['MINIMUM_INCIDENCE_ANGLE'][row] <= _PLANET_LOWEST_INCIDENCE_DEG
+                    and values['MAXIMUM_INCIDENCE_ANGLE'][row] >= _PLANET_HIGHEST_INCIDENCE_DEG
+                )
+            else:
+                continue
+            if ok:
+                found[_frame_id(str(spec))] = {
+                    'target': target,
+                    'size_px': round(size, 1),
+                    'phase_deg': phase,
+                    'kind': 'moon' if kind == 'moon' else 'planet',
+                }
     return found
 
 
