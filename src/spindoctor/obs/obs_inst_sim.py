@@ -40,7 +40,7 @@ from spindoctor.obs.sim_oops_ring import (
 from spindoctor.obs.sim_real_frame import (
     check_scene_matches_frame,
     load_real_frame,
-    twin_camera_map,
+    render_navigated_frame,
 )
 from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
 from spindoctor.schema import parse
@@ -51,7 +51,6 @@ from spindoctor.sim.instruments.navigator_link import (
     scene_body_shape_config,
     scene_camera_block,
 )
-from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.idealized import (
@@ -842,12 +841,7 @@ class ObsSim(ObsSnapshotInst):
             check_scene_matches_frame(sim_params, twin, config)
 
         logger.debug('Rendering combined simulated model')
-        img_rendered, meta = render_scene(
-            sim_params,
-            source=label,
-            ignore_offset=twin is not None,
-            camera_map=None if twin is None else twin_camera_map(twin, sim_params),
-        )
+        img_rendered, meta = render_navigated_frame(sim_params, twin, source=label)
         size_v = int(sim_params['size_v'])
         size_u = int(sim_params['size_u'])
 

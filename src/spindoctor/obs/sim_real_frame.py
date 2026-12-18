@@ -46,6 +46,7 @@ from spindoctor.dataset.dataset import ImageFile
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.sim.instruments.catalog import load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.support.types import NDArrayFloatType
 
@@ -58,6 +59,7 @@ __all__ = [
     'los_inverting_fov',
     'observation_camera',
     'planted_turn',
+    'render_navigated_frame',
     'scene_camera',
     'select_image_files',
     'twin_camera_map',
@@ -526,4 +528,35 @@ def twin_camera_map(obs: ObsSnapshotInst, sim_params: Mapping[str, Any]) -> Twin
             roll_deg=float(sim_params.get('offset_rotation_deg') or 0.0),
         ),
         flat=FlatCamera.of_scene(sim_params),
+    )
+
+
+def render_navigated_frame(
+    sim_params: dict[str, Any],
+    twin: ObsSnapshotInst | None,
+    *,
+    source: str = 'sim_params',
+) -> tuple[NDArrayFloatType, dict[str, Any]]:
+    """Render the frame the navigator reads, for an ordinary scene or a twin.
+
+    An ordinary scene renders with its planted offset and roll.  A twin renders without
+    them and is warped through its real camera model turned by them (see
+    :func:`twin_camera_map`).  The loader of a twin and the scene editor's navigated
+    frame both render through this function, so they cannot disagree.
+
+    Parameters:
+        sim_params: The scene mapping.
+        twin: The real observation the scene's ``real_frame`` names, or None to render
+            the scene as an ordinary one.
+        source: The label the scene's validation reports and caches under.
+
+    Returns:
+        The image and the renderer's metadata, as
+        :func:`~spindoctor.sim.render.driver.render_scene` returns them.
+    """
+    return render_scene(
+        sim_params,
+        source=source,
+        ignore_offset=twin is not None,
+        camera_map=None if twin is None else twin_camera_map(twin, sim_params),
     )
