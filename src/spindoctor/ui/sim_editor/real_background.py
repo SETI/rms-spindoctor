@@ -170,6 +170,8 @@ class RealFrameLoader(LatestRequestRunner):
         super().__init__(parent, work=work, description='Real frame load')
         self._frames: dict[RealFrameKey, LoadedFrame] = {}
         self._pending: RealFrameKey | None = None
+        #: The frame whose read failed last, or None before any failure.
+        self.failed_key: RealFrameKey | None = None
         self.ready.connect(self._store)
         self.failed.connect(self._clear_pending)
 
@@ -194,7 +196,12 @@ class RealFrameLoader(LatestRequestRunner):
         super().cancel()
 
     def _clear_pending(self, *args: Any) -> None:
-        """Forget the frame in flight, because its read has ended."""
+        """Forget the frame in flight, because its read has ended.
+
+        This slot is connected to ``failed`` before any other, so by the time another
+        slot of ``failed`` runs, :attr:`failed_key` names the frame whose read failed.
+        """
+        self.failed_key = self._pending
         self._pending = None
 
     def cached(self, scene: Mapping[str, Any]) -> LoadedFrame | None:
@@ -426,7 +433,12 @@ class RealBackground:
     def _failed(self, error: str) -> None:
         """Turn the real frame off, and say in the status bar why it could not be read.
 
+        A failure of a frame other than the one the edited scene names is ignored: the
+        user has moved on to another frame, and its background is not affected.
+
         Parameters:
             error: ``'<ExceptionType>: <message>'`` from the failed load.
         """
+        if self.loader.failed_key != real_frame_key(self._scene()):
+            return
         self._refuse(f'Real frame not loaded: {short_error(error)}')

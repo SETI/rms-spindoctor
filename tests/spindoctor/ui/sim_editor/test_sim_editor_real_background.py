@@ -42,6 +42,7 @@ from spindoctor.sim.twin import build_twin_scene
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.real_background import (
     LoadedFrame,
+    RealBackground,
     RealFrameLoader,
     blend_images,
     real_frame_key,
@@ -354,6 +355,57 @@ def test_a_frame_whose_read_failed_can_be_requested_again(qapp: QApplication) ->
     loader.request(_twin_scene())
     process_until(lambda: not loader.is_busy)
     assert len(stubs.loads) == 2
+
+
+def _slow_failing_background(
+    qapp: QApplication, current: dict[str, Any]
+) -> tuple[RealBackground, threading.Event, list[str]]:
+    """A shown background whose loader fails on a gate, and what it was told to refuse."""
+    gate = threading.Event()
+    refused: list[str] = []
+
+    def failing(sim_params: dict[str, Any]) -> LoadedFrame:
+        gate.wait(timeout=10.0)
+        raise ValueError('no such image')
+
+    background = RealBackground(
+        None,
+        work=failing,
+        scene=lambda: current,
+        displayed_scene=lambda: current,
+        start_verdict=lambda scene: None,
+        show_message=refused.append,
+        on_refused=lambda: refused.append('refused'),
+        redraw=lambda: None,
+    )
+    background.shown = True
+    return background, gate, refused
+
+
+def test_a_load_failure_for_another_frame_leaves_the_background_on(qapp: QApplication) -> None:
+    """The user went back to another frame while this one's read ran, so its failure is ignored."""
+    current = _twin_scene()
+    background, gate, refused = _slow_failing_background(qapp, current)
+    other = _twin_scene(real_frame={'dataset': 'coiss_saturn', 'image': 'W1580760393'})
+    background.loader.request(other)
+    gate.set()
+    process_until(lambda: not background.loader.is_busy)
+    assert background.loader.failed_key == ('coiss_saturn', 'W1580760393')
+    assert background.shown
+    assert refused == []
+
+
+def test_a_load_failure_for_the_current_frame_turns_the_background_off(
+    qapp: QApplication,
+) -> None:
+    """The failure names the frame the edited scene names, so the background is refused."""
+    current = _twin_scene()
+    background, gate, refused = _slow_failing_background(qapp, current)
+    background.loader.request(current)
+    gate.set()
+    process_until(lambda: not background.loader.is_busy)
+    assert not background.shown
+    assert refused[0] == 'Real frame not loaded: ValueError: no such image'
 
 
 def test_the_warped_view_turns_selection_and_marks_off(qapp: QApplication) -> None:
