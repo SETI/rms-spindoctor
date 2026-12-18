@@ -4754,7 +4754,10 @@ ring's radius, the system is not a sliver.
 
 The 96 rows across the band grow to as many as 4096 where the narrowest feature needs them.
 The optical depth is zero outside every feature's radial span, so each pixel's rows lie only
-in the parts of the band that a span reaches. Half of a pixel's rows are divided evenly among
+in the parts of the band that a span reaches. Each span's circles project to two arms, cut at
+the circle's extreme points along the line of nodes, so that each arm has one offset across the
+line at each position along it. In perspective those points are not at ring longitudes 0 and 180
+degrees. Half of a pixel's rows are divided evenly among
 those parts and half in proportion to their lengths. A ringlet thousands of times narrower
 than the band therefore keeps rows of its own, and its light and coverage are kept however
 far it lies from the other features. The planet's light is evaluated at one in eight of the

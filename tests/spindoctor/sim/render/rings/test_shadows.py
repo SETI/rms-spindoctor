@@ -1048,6 +1048,19 @@ def test_a_sliver_ring_in_perspective_keeps_the_coverage_of_its_near_arm() -> No
     assert float(np.sum(1.0 - maps.transmission[47:49, 48])) == pytest.approx(0.405, abs=0.015)
 
 
+def test_a_perspective_sliver_ring_keeps_its_coverage_near_the_ansae() -> None:
+    """An opaque ring from 37 to 38 px, seen at 0.3 degrees from 76 px, covers 0.1153 of the
+    pixel at row 48, column 90 by direct inverse projection.
+
+    The arms split at longitudes 0 and pi interleaved two branches of the near arm, and the
+    pixel held 0.0738.
+    """
+    maps = _sliver_maps(
+        b_obs=0.3, features=[_ringlet(37.0, 1.0, 50.0)], center=(48.0, 48.0), distance=76.0
+    )
+    assert float(1.0 - maps.transmission[48, 90]) == pytest.approx(0.1153, abs=0.01)
+
+
 def test_a_sliver_ring_thinner_than_the_sample_interval_is_not_erased() -> None:
     """A tau 1 ringlet at 0.0004 degrees keeps the summed opacity of 0.01333 that its radial
     footprint gives."""

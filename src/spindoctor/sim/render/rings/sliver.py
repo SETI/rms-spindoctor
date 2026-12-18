@@ -156,19 +156,29 @@ def _circle_arms(radius: float, projection: RingProjection, cos: float, sin: flo
 
     Returns:
         The circle's two arms, each cut where the circle is at its farthest along the line.
+        In perspective those places are the extrema of the projected along-coordinate, which
+        are not at longitudes 0 and pi, so each arm is single-valued in that coordinate.
     """
-    along_arms: list[NDArrayFloatType] = []
-    across_arms: list[NDArrayFloatType] = []
-    for start in (0.0, math.pi):
-        lam = start + np.linspace(0.0, math.pi, _ARM_POINTS + 1)
-        dv, du = ring_sky_from_plane(np.full(lam.shape, radius), lam, projection=projection)
-        along = -dv * sin + du * cos
-        across = dv * cos + du * sin
-        finite = np.isfinite(along) & np.isfinite(across)
-        order = np.argsort(along[finite])
-        along_arms.append(along[finite][order])
-        across_arms.append(across[finite][order])
-    return CircleArms((along_arms[0], along_arms[1]), (across_arms[0], across_arms[1]))
+    lam = np.linspace(0.0, 2.0 * math.pi, 2 * _ARM_POINTS, endpoint=False)
+    dv, du = ring_sky_from_plane(np.full(lam.shape, radius), lam, projection=projection)
+    along = -dv * sin + du * cos
+    across = dv * cos + du * sin
+    finite = np.isfinite(along) & np.isfinite(across)
+    along, across = along[finite], across[finite]
+    # Rolling the circle to start at its smallest along splits it at the extrema, with the
+    # arm that returns to the start closed by the first point.
+    start = int(np.argmin(along))
+    along, across = np.roll(along, -start), np.roll(across, -start)
+    stop = int(np.argmax(along))
+    along, across = np.append(along, along[0]), np.append(across, across[0])
+    arms_along: list[NDArrayFloatType] = []
+    arms_across: list[NDArrayFloatType] = []
+    for first, last in ((0, stop + 1), (len(along) - 1, stop - 1)):
+        step = 1 if last > first else -1
+        index = np.arange(first, last, step)
+        arms_along.append(along[index])
+        arms_across.append(across[index])
+    return CircleArms((arms_along[0], arms_along[1]), (arms_across[0], arms_across[1]))
 
 
 def _feature_intervals(
