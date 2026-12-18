@@ -77,6 +77,7 @@ from spindoctor.sim.shared.ring_projection import (
     ring_los_depth,
     ring_plane_from_sky,
     ring_sight_rays,
+    ring_sky_from_plane,
     ring_view_axes,
     ring_view_cosine,
 )
@@ -127,6 +128,8 @@ _SHARE_VARIATION_MIN = 1.0e-3
 # A ring system whose projected minor axis is narrower than this many render pixels is a sliver:
 # every pixel that holds its light spans thousands of ring-plane pixels across the ring.
 _SLIVER_PX = 4.0
+# The points of the outermost ring from which a perspective view finds the ring's minor axis.
+_SLIVER_RING_POINTS = 720
 # The samples across the band that a sliver fills in a pixel, and along the line of nodes.
 _SLIVER_ACROSS = 96
 _SLIVER_ALONG = 8
@@ -1119,21 +1122,36 @@ def sliver_candidates(
     return mask
 
 
-def sliver_half_width(minor_axis_px: float) -> float:
+def sliver_half_width(outer_radius: float, projection: RingProjection) -> float:
     """Return the half width of the band that holds a ring system seen edge-on, or 0.
 
     A ring system whose projected minor axis is a fraction of a pixel puts all of its light
     in a sliver of each pixel that holds it, while the pixel spans thousands of ring-plane
     pixels across the ring.  The radial footprint and a few samples of the pixel place such a
-    sliver by the pixel grid as it moves across it.
+    sliver by the pixel grid as it moves across it.  The minor axis is the outermost ring's
+    farthest distance from the line of nodes: ``outer_radius * sin(B)`` in the orthographic
+    view, and in perspective the farthest of the ring's projected points, where the near arm
+    lies farther out than the far arm.
 
     Parameters:
-        minor_axis_px: The half minor axis of the system's outermost ring, in render pixels.
+        outer_radius: The outermost ring's radius, in render pixels.
+        projection: The view on the render grid.
 
     Returns:
         The half width, in render pixels, of the band about the line of nodes that holds the
-        light, or 0 where the ring system is not a sliver.
+        light, or 0 where the ring system is not a sliver, which includes rings without an
+        outer edge.
     """
+    if not math.isfinite(outer_radius):
+        return 0.0
+    if not projection.perspective:
+        minor_axis_px = abs(math.sin(math.radians(projection.opening_deg_obs))) * outer_radius
+    else:
+        lam = np.linspace(0.0, 2.0 * math.pi, _SLIVER_RING_POINTS, endpoint=False)
+        dv, du = ring_sky_from_plane(np.full(lam.shape, outer_radius), lam, projection=projection)
+        node = math.radians(projection.node_deg)
+        across = np.abs(dv * math.cos(node) + du * math.sin(node))
+        minor_axis_px = float(np.max(across)) if np.isfinite(across).all() else math.inf
     if not minor_axis_px < _SLIVER_PX:
         return 0.0
     return _SLIVER_BAND_SCALE * max(minor_axis_px, 0.0)

@@ -980,12 +980,21 @@ def test_a_sliver_ring_keeps_its_light_under_a_sub_pixel_tilt(planet: RingPlanet
 
 def test_a_ring_that_is_not_a_sliver_keeps_the_radial_footprint() -> None:
     """A ring seen at 30 degrees is not a sliver, so the radial footprint integrates it."""
-    assert shadows_module.sliver_half_width(30.0 * math.sin(math.radians(30.0))) == 0.0
+    assert shadows_module.sliver_half_width(30.0, RingProjection(30.0, 0.0)) == 0.0
 
 
 def test_a_sliver_ring_has_a_band_one_and_a_half_times_its_minor_axis() -> None:
     """A ring whose half minor axis is a quarter pixel has a band of 0.375 px either side."""
-    assert shadows_module.sliver_half_width(0.25) == pytest.approx(0.375)
+    projection = RingProjection(math.degrees(math.asin(0.25 / 100.0)), 0.0)
+    assert shadows_module.sliver_half_width(100.0, projection) == pytest.approx(0.375)
+
+
+def test_a_perspective_sliver_band_holds_the_near_arm() -> None:
+    """Seen from a distance of 16800 px at 0.003 degrees, a ring of radius 8400 px reaches
+    0.88 px past the line of nodes on its near side, where the orthographic minor axis is 0.44."""
+    projection = RingProjection(0.003, 0.0, distance=_WAC_DISTANCE_PX)
+    band = shadows_module.sliver_half_width(8400.0, projection)
+    assert band == pytest.approx(1.5 * 0.88, rel=0.05)
 
 
 def _sliver_maps(
@@ -1019,6 +1028,22 @@ def test_a_sliver_ring_in_perspective_is_integrated_along_its_whole_length() -> 
     """
     maps = _sliver_maps(b_obs=0.4, features=[_ringlet(34.0, 8.0, 1.0)], distance=4000.0)
     assert float(np.sum(1.0 - maps.transmission)) > 11.5
+
+
+def test_a_sliver_ring_in_perspective_keeps_the_coverage_of_its_near_arm() -> None:
+    """An opaque ring from 6300 to 8400 px, seen at 0.003 degrees from 16800 px, covers 0.405
+    of the two pixels of column 48 that its near arm crosses by direct inverse projection.
+
+    The orthographic minor axis put the near arm outside the sampled band, and the pixels
+    held 0.326.
+    """
+    maps = _sliver_maps(
+        b_obs=0.003,
+        features=[_ringlet(6300.0, 2100.0, 50.0)],
+        center=(47.31583, 48.0),
+        distance=_WAC_DISTANCE_PX,
+    )
+    assert float(np.sum(1.0 - maps.transmission[47:49, 48])) == pytest.approx(0.405, abs=0.015)
 
 
 def test_a_sliver_ring_thinner_than_the_sample_interval_is_not_erased() -> None:

@@ -832,7 +832,7 @@ def render_plane(
     # radial footprint and the shadow's few samples lose its light as it crosses the pixel
     # grid, so these pixels take the mean over many points of the pixel, shadow included.
     sliver_outer = max((item.hi for item in placed), default=0.0) - footprint_margin
-    sliver_width = sliver_half_width(sliver_outer * mu)
+    sliver_width = sliver_half_width(sliver_outer, projection)
     sliver: SliverPixels | None = None
     azimuthal = ring_system.azimuthal
     azimuthal_at: AzimuthalFactor | None = None

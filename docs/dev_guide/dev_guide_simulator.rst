@@ -4739,7 +4739,9 @@ of ring-plane pixels across the rings, so the radial footprint and the 8 by 8 gr
 band's light by the pixel grid and not by where the rings are. The pixels within the band's width of the line
 of nodes, and within the rings' reach along it, are integrated over 96 by 8 points of the part of
 each pixel that lies within 1.5 times the minor axis of the line. Each point has its own optical
-depth, viewing cosine, and shadow, and the pixel's shadow share is then the mean over the points. The
+depth, viewing cosine, and shadow, and the pixel's shadow share is then the mean over the points. In a
+perspective view the minor axis is the farthest that the outermost ring's projected points lie from the line,
+which is the near arm's distance, larger than the orthographic one. The
 planet's light is evaluated at one in eight of the points that carry optical depth. The cross-line integral of the light changes by under 1%
 when the line of nodes tilts by 0.003 degrees.
 
