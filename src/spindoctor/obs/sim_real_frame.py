@@ -48,6 +48,7 @@ from spindoctor.sim.instruments.catalog import load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.truth import RealFrame
+from spindoctor.support.stable_math import stable_matmul3
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -58,6 +59,7 @@ __all__ = [
     'load_real_frame',
     'los_inverting_fov',
     'observation_camera',
+    'on_axis_plate_scale_arcsec',
     'planted_turn',
     'render_navigated_frame',
     'scene_camera',
@@ -73,6 +75,9 @@ _NEWTON_ITERATIONS = 12
 _JACOBIAN_STEP_PX = 1e-3
 # The map evaluates at most this many positions at a time, which bounds its memory.
 _MAP_CHUNK = 1 << 20
+# A scene's plate scale matches the frame's when it is within this fraction; the twin writes
+# the value rounded to six decimals of an arcsecond.
+_PLATE_SCALE_RTOL = 1e-6
 
 #: A camera as the configuration names it: its section, and its name inside a section that
 #: holds several cameras (None for a section that is one camera's block).
@@ -175,8 +180,8 @@ def check_scene_matches_frame(
         config: The configuration the observation was built with.
 
     Raises:
-        ValueError: If the camera, the frame size, or the binning differs; the message
-            names each difference.
+        ValueError: If the camera, the frame size, the binning, or a plate scale the
+            scene sets differs; the message names each difference.
     """
     camera, native_size = scene_camera(sim_params.get('instrument'))
     scene_binning = int((sim_params.get('detector') or {}).get('binning') or 1)
@@ -192,6 +197,17 @@ def check_scene_matches_frame(
         scene_binning=scene_binning,
         observation_binning=observation_binning,
     )
+    # The twin's stars are drawn at the frame's own plate scale, and the renderer carries
+    # each star's flux through the camera map as a per-pixel value, so a different drawing
+    # scale would change the stars' summed signal.
+    scene_scale = (sim_params.get('detector') or {}).get('sky_pixel_scale_arcsec')
+    if scene_scale is not None:
+        frame_scale = on_axis_plate_scale_arcsec(obs, binning=observation_binning or 1)
+        if abs(float(scene_scale) - frame_scale) > _PLATE_SCALE_RTOL * frame_scale:
+            differences.append(
+                f'the scene sets a plate scale of {float(scene_scale):.6f} arcsec per pixel, '
+                f"but the frame's on-axis plate scale is {frame_scale:.6f}"
+            )
     if differences:
         raise ValueError('the scene does not describe its real frame: ' + '; '.join(differences))
 
@@ -432,6 +448,37 @@ def los_inverting_fov(fov: Any, vu: NDArrayFloatType) -> NDArrayFloatType:
         chunk = vu[start : start + _MAP_CHUNK]
         los[start : start + _MAP_CHUNK, :2] = _xy_from_uv_inverting(fov, chunk[:, ::-1])
     return los
+
+
+def on_axis_plate_scale_arcsec(obs: ObsSnapshotInst, *, binning: int) -> float:
+    """The real camera's plate scale at its optical axis, per native detector pixel.
+
+    The scale is the angle between the lines of sight half a frame pixel either side of
+    the boresight, averaged over the two axes, taken through the navigator's own
+    direction from pixel to line of sight (see :func:`los_inverting_fov`).
+
+    Parameters:
+        obs: The real observation.
+        binning: The readout binning of the frame, so that a binned pixel's angle is divided
+            by it.
+
+    Returns:
+        The plate scale in arcseconds per native pixel.
+    """
+    v0, u0 = obs.boresight_vu
+    samples = np.array(
+        [[v0 - 0.5, u0], [v0 + 0.5, u0], [v0, u0 - 0.5], [v0, u0 + 0.5]], dtype=np.float64
+    )
+    los = los_inverting_fov(obs.fov, samples)
+    along_v = _angle_between(los[0], los[1])
+    along_u = _angle_between(los[2], los[3])
+    rad_per_px = (along_v + along_u) / 2.0
+    return math.degrees(rad_per_px) * 3600.0 / float(binning)
+
+
+def _angle_between(a: NDArrayFloatType, b: NDArrayFloatType) -> float:
+    """The angle between two directions, in radians, whether or not they are unit vectors."""
+    return float(np.arctan2(np.linalg.norm(np.cross(a, b)), stable_matmul3(a[None, :], b)[0]))
 
 
 def _rotation_between(start: NDArrayFloatType, end: NDArrayFloatType) -> NDArrayFloatType:

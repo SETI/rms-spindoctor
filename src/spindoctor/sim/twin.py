@@ -19,7 +19,6 @@ drawn at its flat position lands where the real frame would show it at that poin
 error.  The real frame's distorted predicted pixels are never used for placement.
 """
 
-import math
 import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -36,8 +35,8 @@ from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_real_frame import (
     CameraKey,
     FlatCamera,
-    los_inverting_fov,
     observation_camera,
+    on_axis_plate_scale_arcsec,
     scene_camera,
 )
 from spindoctor.sim.instruments.catalog import load_instrument_catalog, sim_instrument_names
@@ -48,13 +47,11 @@ from spindoctor.sim.twin_stars import (
     select_twin_stars,
     twin_star_name,
 )
-from spindoctor.support.stable_math import stable_matmul3
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'TwinScene',
     'build_twin_scene',
-    'on_axis_plate_scale_arcsec',
     'rings_in_view',
     'sim_instrument_for_camera',
     'undrawn_in_view',
@@ -110,38 +107,6 @@ def sim_instrument_for_camera(camera: CameraKey | None) -> str:
 def _link(instrument: str) -> CameraKey:
     """The camera a simulated instrument emulates, as a configuration section and name."""
     return scene_camera(instrument)[0]
-
-
-def on_axis_plate_scale_arcsec(obs: ObsSnapshotInst, *, binning: int) -> float:
-    """The real camera's plate scale at its optical axis, per native detector pixel.
-
-    The scale is the angle between the lines of sight half a frame pixel either side of
-    the boresight, averaged over the two axes, taken through the navigator's own
-    direction from pixel to line of sight (see
-    :func:`~spindoctor.obs.sim_real_frame.los_inverting_fov`).
-
-    Parameters:
-        obs: The real observation.
-        binning: The readout binning of the frame, so that a binned pixel's angle is divided
-            by it.
-
-    Returns:
-        The plate scale in arcseconds per native pixel.
-    """
-    v0, u0 = obs.boresight_vu
-    samples = np.array(
-        [[v0 - 0.5, u0], [v0 + 0.5, u0], [v0, u0 - 0.5], [v0, u0 + 0.5]], dtype=np.float64
-    )
-    los = los_inverting_fov(obs.fov, samples)
-    along_v = _angle_between(los[0], los[1])
-    along_u = _angle_between(los[2], los[3])
-    rad_per_px = (along_v + along_u) / 2.0
-    return math.degrees(rad_per_px) * 3600.0 / float(binning)
-
-
-def _angle_between(a: NDArrayFloatType, b: NDArrayFloatType) -> float:
-    """The angle between two directions, in radians, whether or not they are unit vectors."""
-    return float(np.arctan2(np.linalg.norm(np.cross(a, b)), stable_matmul3(a[None, :], b)[0]))
 
 
 def _camera_los(

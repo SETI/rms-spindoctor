@@ -99,6 +99,29 @@ def test_the_scene_camera_is_the_catalog_navigator_camera() -> None:
     assert native_size == 1024
 
 
+def _plate_scale_check(monkeypatch: pytest.MonkeyPatch, detector: dict[str, float]) -> None:
+    """Check a calibrated narrow-angle scene against a frame whose plate scale is 1e-4 rad."""
+    monkeypatch.setattr(sim_real_frame, 'observation_camera', lambda obs, config: _NAC)
+    obs = SimpleNamespace(
+        fov=FlatFOV((1e-4, 1e-4), (64, 64)), boresight_vu=(32.0, 32.0), data_shape_vu=(1024, 1024)
+    )
+    scene = {'instrument': 'coiss_calib_nac', 'size_v': 1024, 'size_u': 1024, 'detector': detector}
+    sim_real_frame.check_scene_matches_frame(scene, obs, DEFAULT_CONFIG)  # type: ignore[arg-type]
+
+
+def test_a_scene_with_the_frames_plate_scale_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A plate scale the scene states within a millionth of the frame's is not a difference."""
+    _plate_scale_check(monkeypatch, {'sky_pixel_scale_arcsec': round(math.degrees(1e-4) * 3600, 6)})
+
+
+def test_a_scene_with_another_plate_scale_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A plate-scale override differing from the frame's is refused with both values named."""
+    with pytest.raises(
+        ValueError, match=r'plate scale of 1\.500000 .* on-axis plate scale is 20\.6'
+    ):
+        _plate_scale_check(monkeypatch, {'sky_pixel_scale_arcsec': 1.5})
+
+
 # A 64-pixel test camera: 1e-4 rad per pixel, its optical axis at the frame center.
 _SCALE = 1e-4
 _SIZE = 64

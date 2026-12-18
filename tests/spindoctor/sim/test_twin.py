@@ -19,15 +19,15 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.obs.sim_real_frame import FlatCamera, load_real_frame
+from spindoctor.obs.sim_real_frame import (
+    FlatCamera,
+    load_real_frame,
+    on_axis_plate_scale_arcsec,
+)
 from spindoctor.sim import twin
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.scene.validate import validate_sim_params
-from spindoctor.sim.twin import (
-    build_twin_scene,
-    on_axis_plate_scale_arcsec,
-    sim_instrument_for_camera,
-)
+from spindoctor.sim.twin import build_twin_scene, sim_instrument_for_camera
 
 _STAR_FRAME = {'dataset': 'coiss_saturn', 'image': 'W1580760393'}
 _PLANTED_OFFSET = (5.0, -3.0)
