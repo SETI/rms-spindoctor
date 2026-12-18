@@ -20,8 +20,8 @@ from tests.spindoctor.sim.scenes import (
     star_entry,
 )
 
+from spindoctor.sim.render.bodies.photometry import SurfaceReflectance
 from spindoctor.sim.render.radiance.compose import (
-    LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO,
     _place_bodies,
     _ring_planet,
     compose_scene_radiance,
@@ -174,14 +174,15 @@ def test_the_bodies_and_rings_layers_sum_to_the_composite() -> None:
     np.testing.assert_allclose(layers.bodies + layers.rings, frame.signal, atol=1e-12)
 
 
-def _ring_planet_of_albedo(normal_albedo: float) -> float:
-    """Return the Lambert coefficient that the render gives a ring planet of this albedo."""
+def _ring_planet_surface(**keys: Any) -> SurfaceReflectance:
+    """Return the surface that the render gives a ring planet named SATURN with ``keys``."""
     scene = body_scene(
         body={
+            'name': 'SATURN',
             'range_km': 1.0e6,
             'sub_observer_lat_deg': 30.0,
             'rotation_z': 160.0,
-            'normal_albedo': normal_albedo,
+            **keys,
         }
     )
     scene['sun'] = {'illumination_angle': 70.0, 'phase_angle': 40.0}
@@ -192,7 +193,7 @@ def _ring_planet_of_albedo(normal_albedo: float) -> float:
         [ringlet],
         opening_deg_obs=30.0,
         node_deg=20.0,
-        planet='RHEA',
+        planet='SATURN',
         range_km=1.0e6,
     )
     frame = stage_frame(validate_sim_params(scene))
@@ -204,23 +205,46 @@ def _ring_planet_of_albedo(normal_albedo: float) -> float:
         roll_deg=pointing.roll_deg,
     )
     assert planet is not None
-    return planet.albedo
+    return planet.surface
 
 
-def test_the_ring_planet_coefficient_is_one_and_a_half_times_the_normal_albedo() -> None:
-    """The Lambert coefficient of the ring planet is 3/2 of the body's geometric albedo."""
-    assert _ring_planet_of_albedo(0.4) == pytest.approx(0.6)
+def _coefficient_at(surface: SurfaceReflectance, phase_deg: float) -> float:
+    """Return a surface's coefficient at a phase, in degrees."""
+    return float(np.interp(phase_deg, surface.phase_deg, surface.coefficient))
 
 
-def test_a_lambert_sphere_of_the_ring_planet_coefficient_has_the_geometric_albedo() -> None:
-    """Quadrature of the zero-phase disc of I/F = A * mu returns the body's albedo."""
-    coefficient = _ring_planet_of_albedo(0.4)
-    steps = 200000
-    mu = (np.arange(steps) + 0.5) / steps
-    geometric = float(np.sum(2.0 * coefficient * mu * mu) / steps)
-    assert geometric == pytest.approx(0.4, rel=1e-6)
+def test_a_ring_planet_that_states_nothing_takes_its_table_rows_minnaert_law() -> None:
+    """Saturn's row carries a measured Minnaert curve of exponent 0.85."""
+    surface = _ring_planet_surface()
+    assert (surface.law, surface.minnaert_k) == ('minnaert', 0.85)
 
 
-def test_the_lambert_coefficient_factor_is_three_halves() -> None:
-    """The factor from a geometric albedo to a Lambert coefficient is 3/2."""
-    assert LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO == 1.5
+@pytest.mark.parametrize(
+    ('phase_deg', 'expected'),
+    [
+        # Between the 30 to 45 and 45 to 60 degree bins' centers, 37.5 and 52.5 degrees.
+        (40.0, 0.5 + (0.486 - 0.5) * 2.5 / 15.0),
+        # The 147.5 to 152.5 degree bin's center.
+        (150.0, 1.372),
+        # Above the measured range, 160.4 degrees, the last bin's value is held.
+        (175.0, 2.438),
+    ],
+    ids=['scene_phase', 'high_phase', 'past_the_range'],
+)
+def test_a_ring_planet_that_states_nothing_takes_its_curves_coefficient_at_each_phase(
+    phase_deg: float, expected: float
+) -> None:
+    """The coefficient follows Saturn's measured curve at every phase, not only the scene's."""
+    assert _coefficient_at(_ring_planet_surface(), phase_deg) == pytest.approx(expected)
+
+
+def test_a_ring_planet_that_states_its_albedo_takes_it_at_every_phase() -> None:
+    """A stated normal albedo replaces the table's curve, with the row's law kept."""
+    surface = _ring_planet_surface(normal_albedo=0.4)
+    assert set(surface.coefficient) == {0.4}
+
+
+def test_a_ring_planet_that_states_its_law_takes_it() -> None:
+    """A stated Lambert law replaces the row's Minnaert law."""
+    surface = _ring_planet_surface(photometric_law='lambert')
+    assert surface.law == 'lambert'

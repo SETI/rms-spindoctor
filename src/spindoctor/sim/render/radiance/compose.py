@@ -58,6 +58,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_integration_sec,
     resolve_star_flux_zero_point,
 )
+from spindoctor.sim.render.bodies.photometry import body_surface
 from spindoctor.sim.render.bodies.render import perspective_view, resolve_scene_body, scaled_body
 from spindoctor.sim.render.radiance.compositing import (
     Composite,
@@ -82,7 +83,7 @@ from spindoctor.sim.scene.idealized import (
     ring_km_per_pixel,
 )
 from spindoctor.sim.scene.truth import Scene, scene_binning, scene_readout
-from spindoctor.sim.scene.truth_body import DEFAULT_NORMAL_ALBEDO, LitBody
+from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.seeds import derive_effect_seed
@@ -94,19 +95,10 @@ from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
-    'LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO',
     'compose_scene_radiance',
     'place_scene_body',
     'sky_star_faint_cutoff_mag',
 ]
-
-# A Lambert sphere has I/F = A * cos(incidence).  At zero phase the view cosine equals the
-# incidence cosine mu.  The projected area of the disc is 2 pi R^2 mu dmu.  The disc's
-# flux relative to a flat white disc is 2 A times the integral of mu^2 dmu from 0 to 1,
-# which is 2 A / 3.  The geometric albedo is therefore p = 2 A / 3 (Tatum and Fairbairn,
-# Planetary Photometry, Chapter 2).  The coefficient A of a planet with geometric
-# albedo p is 3 p / 2.
-LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO = 1.5
 
 
 @dataclass(frozen=True)
@@ -555,10 +547,10 @@ def _ring_planet(
 ) -> RingPlanet | None:
     """Return the ring system's planet, in render-grid units.
 
-    The scene planets follow the lunar-Lambert law, whose normal albedo is the geometric
-    albedo.  The planet's light on the rings follows a Lambert sphere, whose geometric
-    albedo is two thirds of its Lambert coefficient.  The planet's coefficient is therefore
-    :data:`LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO` times the body's normal albedo.
+    The planet lights its rings with the photometry its disc is drawn with
+    (:func:`~spindoctor.sim.render.bodies.photometry.body_surface`): its law and exponent,
+    and its normal albedo at each phase, which a body that states none takes from its row
+    of the albedo table.
 
     The scene's rules put the planet at the ring system's center, with its pole on the
     ring pole and a circular equator, so its polar semi-axis ``semi_a_px`` and its
@@ -583,12 +575,11 @@ def _ring_planet(
             shape = Spheroid(
                 equatorial_radius=grid.to_render(semi_b), polar_radius=grid.to_render(semi_a)
             )
-            geometric_albedo = float(value_or(body.normal_albedo, DEFAULT_NORMAL_ALBEDO))
             placed = next(item for item in bodies if item.index == index)
             return RingPlanet(
                 name=name,
                 shape=shape,
-                albedo=LAMBERT_COEFFICIENT_PER_GEOMETRIC_ALBEDO * geometric_albedo,
+                surface=body_surface(placed.body),
                 view=placed.body.view,
                 rotation_z_deg=float(declared_value(body, 'rotation_z')) - roll_deg,
                 sub_observer_lat_deg=float(declared_value(body, 'sub_observer_lat_deg')),

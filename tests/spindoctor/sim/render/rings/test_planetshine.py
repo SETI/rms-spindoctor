@@ -7,6 +7,7 @@ import pytest
 from numpy.typing import NDArray
 from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block, typed_ring_system
 
+from spindoctor.sim.render.bodies.photometry import SurfaceReflectance, _disc_mean_of_law
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.footprint import DepthShare
 from spindoctor.sim.render.rings.photometry import feature_phase
@@ -23,7 +24,9 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 _RADIUS = 1.0
 _FRAME = RingFrame(node_axis=(1.0, 0.0, 0.0), plane_axis=(0.0, 1.0, 0.0), pole=(0.0, 0.0, 1.0))
 _PLANET = RingPlanet(
-    name='P', shape=Spheroid(equatorial_radius=_RADIUS, polar_radius=_RADIUS), albedo=0.6
+    name='P',
+    shape=Spheroid(equatorial_radius=_RADIUS, polar_radius=_RADIUS),
+    surface=SurfaceReflectance.uniform(0.6),
 )
 _RING_ALBEDO = 0.5
 
@@ -62,6 +65,7 @@ def _intensity(
     inclination: float = 0.3,
     phase_g: float = 0.0,
     camera: tuple[float, float, float] | None = None,
+    planet: RingPlanet = _PLANET,
 ) -> float:
     """The planetshine on one thick ring point at ``radius`` along the node, seen face-on."""
     return float(
@@ -73,7 +77,7 @@ def _intensity(
             mu=1.0,
             sun=sun,
             frame=_FRAME,
-            planet=_PLANET,
+            planet=planet,
             responses=[
                 FeatureResponse(_feature(phase_g), inclination, np.array([0]), np.array([1.0]))
             ],
@@ -96,6 +100,53 @@ def test_a_distant_planet_lights_a_thick_ring_by_its_solid_angle() -> None:
     radius = 50.0
     expected = _RING_ALBEDO / 4.0 * (_RADIUS / radius) ** 2 * 0.6 * (2.0 / 3.0) * 0.3 / 1.3
     assert _intensity(radius, RingSun(x=1.0, y=0.0, z=0.0)) == pytest.approx(expected, rel=0.03)
+
+
+def _distant_ratio(surface: SurfaceReflectance, sun: RingSun) -> float:
+    """The light of a distant planet of ``surface`` over that of a Lambert one of albedo 0.6."""
+    planet = RingPlanet(
+        name='P', shape=Spheroid(equatorial_radius=_RADIUS, polar_radius=_RADIUS), surface=surface
+    )
+    return _intensity(50.0, sun, planet=planet) / _intensity(50.0, sun)
+
+
+def test_a_distant_minnaert_planet_outshines_a_lambert_one_by_its_disc_mean() -> None:
+    """At zero phase a Minnaert disc averages ``2 / (2k + 1)`` of its albedo, Lambert's 2/3.
+
+    The Minnaert law ``mu**(2k - 1)`` at zero phase, over the projected disc, averages
+    ``2 / (2k + 1)``.  With k = 0.85 the planet sends ``3 / 2.7`` of a Lambert planet's light.
+    """
+    surface = SurfaceReflectance.uniform(0.6, law='minnaert', minnaert_k=0.85)
+    ratio = _distant_ratio(surface, RingSun(x=1.0, y=0.0, z=0.0))
+    assert ratio == pytest.approx(3.0 / 2.7, rel=0.01)
+
+
+def test_a_distant_minnaert_planet_at_quadrature_follows_its_disc_mean_there() -> None:
+    """At 90 degrees of phase the ratio is that of the laws' means over the half-lit disc."""
+    surface = SurfaceReflectance.uniform(0.6, law='minnaert', minnaert_k=0.85)
+    ratio = _distant_ratio(surface, RingSun(x=0.0, y=1.0, z=0.0))
+    quadrature = np.pi / 2.0
+    expected = _disc_mean_of_law('minnaert', quadrature, 0.85, 0.0, 6.0) / _disc_mean_of_law(
+        'lambert', quadrature, 0.85, 0.0, 6.0
+    )
+    assert ratio == pytest.approx(expected, rel=0.02)
+
+
+def test_the_planets_coefficient_is_read_at_the_phase_the_ring_point_sees() -> None:
+    """A coefficient falling from 1.2 at 0 degrees to 0 at 180 is 0.6 at quadrature.
+
+    The distant ring point sees the planet at the phase between the Sun and the ring point,
+    which is 90 degrees for a Sun along the plane axis.
+    """
+    surface = SurfaceReflectance(
+        law='lambert',
+        minnaert_k=0.5,
+        phase_deg=(0.0, 180.0),
+        coefficient=(1.2, 0.0),
+        blend=(0.0, 0.0),
+    )
+    ratio = _distant_ratio(surface, RingSun(x=0.0, y=1.0, z=0.0))
+    assert ratio == pytest.approx(1.0, rel=0.01)
 
 
 def test_a_camera_above_the_point_gives_the_orthographic_light() -> None:
@@ -162,7 +213,9 @@ def _scene(albedo: float, *, sun_elevation_deg: float) -> tuple[NDArrayFloatType
         opening_deg_obs=60.0,
     )
     planet = RingPlanet(
-        name='P', shape=Spheroid(equatorial_radius=14.0, polar_radius=14.0), albedo=albedo
+        name='P',
+        shape=Spheroid(equatorial_radius=14.0, polar_radius=14.0),
+        surface=SurfaceReflectance.uniform(albedo),
     )
     maps = render_ring_mapping(
         (96, 96),
@@ -222,7 +275,9 @@ def _dark_face_maps(bands: list[dict[str, object]], **keys: Any) -> NDArrayFloat
     """Render ``bands`` on the face that the Sun leaves dark, lit by a planet of albedo 0.6."""
     block = ring_system_block(48.0, 48.0, bands, opening_deg_obs=60.0, **keys)
     planet = RingPlanet(
-        name='P', shape=Spheroid(equatorial_radius=14.0, polar_radius=14.0), albedo=0.6
+        name='P',
+        shape=Spheroid(equatorial_radius=14.0, polar_radius=14.0),
+        surface=SurfaceReflectance.uniform(0.6),
     )
     return render_ring_mapping(
         (96, 96),
@@ -451,7 +506,9 @@ def test_a_moonlet_at_the_planets_shadow_edge_takes_the_pixels_lit_fraction() ->
     moonlet = {'a_px': 20.0, 'lam_deg': 52.0, 'amplitude': 1.0, 'radius_px': 2.5}
     block = ring_system_block(48.0, 48.0, [band], opening_deg_obs=60.0, moonlets=[moonlet])
     planet = RingPlanet(
-        name='P', shape=Spheroid(equatorial_radius=14.0, polar_radius=14.0), albedo=0.0
+        name='P',
+        shape=Spheroid(equatorial_radius=14.0, polar_radius=14.0),
+        surface=SurfaceReflectance.uniform(0.0),
     )
     maps = render_ring_mapping(
         (96, 96),

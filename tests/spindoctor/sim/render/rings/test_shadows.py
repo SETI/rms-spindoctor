@@ -11,6 +11,7 @@ from tests.spindoctor.sim.scenes import (
     ring_system_block,
 )
 
+from spindoctor.sim.render.bodies.photometry import SurfaceReflectance
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings import shadows as shadows_module
 from spindoctor.sim.render.rings.shadows import (
@@ -42,12 +43,15 @@ from spindoctor.sim.shared.ring_projection import (
 from spindoctor.support.types import NDArrayFloatType
 
 # Saturn's equatorial and polar radii, in km.
+# A planet that reflects no light, and one that reflects all of it as a Lambert surface.
+_DARK = SurfaceReflectance.uniform(0.0)
+_WHITE = SurfaceReflectance.uniform(1.0)
 _SATURN_RE = 60268.0
 _SATURN_RP = 54364.0
 _SPHERE = Spheroid(equatorial_radius=_SATURN_RE, polar_radius=_SATURN_RE)
 _OBLATE = Spheroid(equatorial_radius=_SATURN_RE, polar_radius=_SATURN_RP)
 _SHADOW_PLANET = RingPlanet(
-    name='SATURN', shape=Spheroid(equatorial_radius=12.0, polar_radius=11.0), albedo=0.0
+    name='SATURN', shape=Spheroid(equatorial_radius=12.0, polar_radius=11.0), surface=_DARK
 )
 # A ramp whose optical depth rises from 0 at radius 10 to 2 at radius 40, where it
 # steps back to 0.
@@ -223,7 +227,7 @@ def test_the_caster_meets_an_oblate_planet_off_axis_where_the_body_renderer_draw
     planet = RingPlanet(
         name='P',
         shape=Spheroid(equatorial_radius=300.0, polar_radius=200.0),
-        albedo=0.5,
+        surface=SurfaceReflectance.uniform(0.5),
         view=view,
         rotation_z_deg=135.0,
         sub_observer_lat_deg=20.0,
@@ -268,7 +272,7 @@ def test_sun_behind_the_observer_stands_at_the_opening_angle_off_the_optical_axi
 def _band_planet() -> tuple[RingPlanet, dict[str, float]]:
     """A ringlet from 30 to 34 px of optical depth 0.5 around a 20 px sphere."""
     return RingPlanet(
-        name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=0.0
+        name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), surface=_DARK
     ), {
         'inner': 30.0,
         'outer': 34.0,
@@ -828,7 +832,7 @@ def _edge_on_planet_maps() -> render_module.RingSystemMaps:
         illumination_angle_deg=0.0,
         phase_angle_deg=30.0,
         planet=RingPlanet(
-            name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=0.0
+            name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), surface=_DARK
         ),
     )
 
@@ -961,7 +965,9 @@ def _sliver_flux(node_deg: float, planet: RingPlanet | None) -> float:
     'planet',
     [
         None,
-        RingPlanet(name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=0.0),
+        RingPlanet(
+            name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), surface=_DARK
+        ),
     ],
     ids=['unshadowed', 'shadowed'],
 )
@@ -1040,13 +1046,13 @@ def _planetshine_sum(center_v: float) -> float:
     }
     lit = _sliver_maps(
         planet=RingPlanet(
-            name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=1.0
+            name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), surface=_WHITE
         ),
         **kwargs,
     )
     dark = _sliver_maps(
         planet=RingPlanet(
-            name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=0.0
+            name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), surface=_DARK
         ),
         **kwargs,
     )
@@ -1062,9 +1068,9 @@ def test_planetshine_on_a_sliver_ring_follows_the_ring_and_not_the_pixel_center(
 
 _WAC_DISTANCE_PX = 16800.0
 _LIT_PLANET = RingPlanet(
-    name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), albedo=1.0
+    name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0), surface=_WHITE
 )
-_DARK_PLANET = replace(_LIT_PLANET, albedo=0.0)
+_DARK_PLANET = replace(_LIT_PLANET, surface=_DARK)
 
 
 def _planet_light(

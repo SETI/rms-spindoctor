@@ -12,13 +12,23 @@ lies in the ring plane. The disc is half above the plane and half below it. The 
 lights the north face from its northern half and the south face from its southern half.
 The disc is divided into :data:`N_ELEMENTS` elements of equal solid angle. The ray from
 the ring point through an element meets the sphere at a surface point whose normal ``n``
-gives the Sun's incidence there, ``mu0_p = n . sun`` where positive.  The surface is a
-Lambert surface of the planet's Lambert coefficient ``A``
-(:attr:`~spindoctor.sim.render.rings.shadows.RingPlanet.albedo`).  The element has the I/F
-``A * mu0_p``.  A planet's night side is dark.  A point in the planet's shadow is
-a point from which no sunlit part of a sphere is in view.  The shadow stays dark in this
-light.  The rings beside the shadow and the rings on the face that the Sun does not light
-receive it.
+gives the Sun's incidence there, ``mu0_p = n . sun`` where positive, and the emission toward
+the ring point, ``mu_p = -n . d`` for the element's direction ``d``.  The angle between the
+Sun and ``-d`` is the phase at which the ring point sees that surface point.  The element has
+the I/F of the planet's surface
+(:attr:`~spindoctor.sim.render.rings.shadows.RingPlanet.surface`) at those cosines and that
+phase: for a scene planet, the law and exponent its disc is drawn with, and the coefficient
+its disc would be drawn with at that phase.  Saturn's measured Minnaert law is therefore
+``K(alpha_p) * mu0_p**0.85 * mu_p**-0.15``, with the coefficient of its measured curve at the
+element's own phase, which runs from near 0 to near 180 degrees over the ring points of one
+scene while the scene's own phase is one value.  Read at the scene's phase instead, the
+coefficient would brighten the median ring pixel's planetshine on ``saturn_rings_wac`` (phase
+30 degrees) by 4% and leave the pixels beside the planet's shadow, which see only its
+high-phase crescent, with 0.22 times theirs, and would dim the planetshine on
+``keeler_gap_unlit_ansa`` (phase 82 degrees) by 3.5%.  A planet's night side is dark.  A
+point in the planet's shadow is a point from which no sunlit part of a sphere is in view.
+The shadow stays dark in this light.  The rings beside the shadow and the rings on the face
+that the Sun does not light receive it.
 
 **The rings' response.**  An element of solid angle ``dOmega`` and I/F ``L`` lights the
 rings like a Sun of strength ``L * dOmega / pi``, in the element's direction.  The ring
@@ -32,9 +42,7 @@ pixel's optical depth that each supplies, and evaluated at each element's own ph
 
 The planet's shape is a sphere here and its own shadow on the ring is not involved, since
 the planet's lit disc is what lights the ring.  The rings' shadow on the planet and the
-light that the rings scatter back to the planet are left out.  So is the dependence of the
-planet's phase function on the angle at which a ring point sees the surface: the surface
-is Lambert, where a body drawn in an image follows the photometric law of its own scene.
+light that the rings scatter back to the planet are left out.
 """
 
 import math
@@ -183,7 +191,13 @@ def planetshine_intensity(
         hit_y = radii[:, np.newaxis] * sin_lam[:, np.newaxis] + length * dir_y
         hit_z = length * dir_z
         incidence = (hit_x * sun.x + hit_y * sun.y + hit_z * sun.z) / radius
-        surface = np.maximum(incidence, 0.0) * planet.albedo
+        # The surface point sends its light back along the element's direction, toward the
+        # ring point: that gives its emission cosine and its phase.
+        emission = -(hit_x * dir_x + hit_y * dir_y + hit_z * dir_z) / radius
+        surface_phase = np.arccos(
+            np.clip(-(dir_x * sun.x + dir_y * sun.y + dir_z * sun.z), -1.0, 1.0)
+        )
+        surface = planet.surface.reflectance(incidence, emission, surface_phase)
         # Each element lights the rings like a Sun of the strength I/F * dOmega / pi.
         strength = 2.0 * (1.0 - cos_edge)[:, np.newaxis] / N_ELEMENTS * surface
         # A point that no lit element reaches has no planet light, and the rest of its work

@@ -73,10 +73,15 @@ that Minnaert law (:func:`body_law`), and a body that also leaves ``normal_albed
 takes the curve's coefficient at the scene's phase as its normal albedo
 (:func:`table_minnaert_albedo`).  The measurement covers a range of phase.  A disc drawn at
 a phase outside it is refused, with a message that names the phase and the measured range.
+
+:func:`body_surface` gives a body's surface as the light it sends in any direction, which a
+ring system's planet lights its rings with: the body's own law and exponent, and the normal
+albedo and surge factor that the functions above give it at each phase of a table.
 """
 
 import math
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import cast
 
@@ -105,7 +110,10 @@ from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
+    'SURFACE_PHASE_STEP_DEG',
+    'SurfaceReflectance',
     'body_law',
+    'body_surface',
     'effective_normal_albedo',
     'incidence_cosines',
     'lunar_lambert_blend',
@@ -546,3 +554,148 @@ def scale_by_normal_albedo(
     if normal_albedo == 1.0:
         return intensity
     return np.asarray(intensity * normal_albedo, dtype=np.float64)
+
+
+#: The spacing, in degrees of phase, of the table :func:`body_surface` gives a body's
+#: coefficient in.  A measured Minnaert curve is linear between its bins' centers, which lie on
+#: quarter degrees, and the table is linear between its own nodes, so between those of its
+#: nodes that a bin's center does not fall on it departs from the curve by at most an eighth of
+#: a degree times the change of slope there: under 0.003 in the coefficient on Saturn's curve.
+SURFACE_PHASE_STEP_DEG = 0.5
+
+
+@dataclass(frozen=True)
+class SurfaceReflectance:
+    """A body's surface I/F toward any direction: its law, and its coefficient at each phase.
+
+    The I/F at a surface point is the coefficient at the point's own phase times the law's
+    value, :func:`shade_surface` without its surge, at the point's incidence and emission
+    cosines.  The coefficient is the body's normal albedo times its opposition-surge factor.
+    The lunar-Lambert law's blend is read at the point's phase too.
+
+    Parameters:
+        law: One of :data:`~spindoctor.sim.scene.truth_body.PHOTOMETRIC_LAWS`.
+        minnaert_k: The Minnaert exponent, read by ``law='minnaert'`` only.
+        phase_deg: The phases of the table, in degrees, increasing from 0 to 180.
+        coefficient: The coefficient at each phase of the table.
+        blend: The lunar-Lambert blend at each phase of the table, read by
+            ``law='lunar_lambert'`` only.
+    """
+
+    law: str
+    minnaert_k: float
+    phase_deg: tuple[float, ...]
+    coefficient: tuple[float, ...]
+    blend: tuple[float, ...]
+
+    @classmethod
+    def uniform(
+        cls, albedo: float, *, law: str = 'lambert', minnaert_k: float = DEFAULT_MINNAERT_K
+    ) -> 'SurfaceReflectance':
+        """A surface of one normal albedo at every phase, without a surge.
+
+        Parameters:
+            albedo: The normal albedo.
+            law: The law, any but ``lunar_lambert``, whose blend depends on the phase.
+            minnaert_k: The Minnaert exponent, read by ``law='minnaert'`` only.
+
+        Returns:
+            The surface.
+
+        Raises:
+            ValueError: If the law is ``lunar_lambert``.
+        """
+        if law == 'lunar_lambert':
+            raise ValueError('a lunar-Lambert surface has a blend that depends on the phase')
+        return cls(
+            law=law,
+            minnaert_k=minnaert_k,
+            phase_deg=(0.0, 180.0),
+            coefficient=(albedo, albedo),
+            blend=(0.0, 0.0),
+        )
+
+    @property
+    def reflects(self) -> bool:
+        """Whether the surface reflects any light at some phase."""
+        return max(self.coefficient) > 0.0
+
+    def reflectance(
+        self,
+        cos_incidence: NDArrayFloatType,
+        cos_emission: NDArrayFloatType,
+        phase_angle: NDArrayFloatType,
+    ) -> NDArrayFloatType:
+        """The surface's I/F at points of given incidence, emission, and phase.
+
+        Parameters:
+            cos_incidence: ``mu0`` at each point (negative values are night side).
+            cos_emission: ``mu`` at each point; > 0 marks a point that faces the direction.
+            phase_angle: The phase angle at each point, in radians.
+
+        Returns:
+            The I/F at each point, 0 on the night side and where the surface faces away.
+        """
+        phase_deg = np.degrees(np.abs(phase_angle))
+        coefficient = np.interp(phase_deg, self.phase_deg, self.coefficient)
+        if self.law != 'lunar_lambert':
+            shaded = shade_surface(
+                cos_incidence, cos_emission, law=self.law, minnaert_k=self.minnaert_k
+            )
+            return cast(NDArrayFloatType, coefficient * shaded)
+        blend = np.interp(phase_deg, self.phase_deg, self.blend)
+        seeliger = shade_surface(cos_incidence, cos_emission, law='lommel_seeliger')
+        lambert = shade_surface(cos_incidence, cos_emission, law='lambert')
+        return cast(NDArrayFloatType, coefficient * (blend * seeliger + (1.0 - blend) * lambert))
+
+
+def body_surface(body: Body) -> SurfaceReflectance:
+    """A body's surface as the light it sends in any direction, as its disc is drawn.
+
+    The law and exponent are :func:`body_law`'s, Lambert for a mesh body as the mesh renderer
+    draws it.  The coefficient at each phase of the table is
+    :func:`effective_normal_albedo`'s at that phase, with the mean over a sphere's disc for a
+    row with a phase curve, times :func:`surge_factor`'s.  A scene that states the body's
+    ``normal_albedo``, law, or exponent therefore has them here.
+
+    A measured Minnaert curve has no coefficient outside its measured range.  There the table
+    holds the coefficient at the nearest phase it has, since a point the planet lights its rings
+    from at such a phase lies within 20 degrees of grazing both to the Sun and to the ring point
+    (the phase is at most the sum of the incidence and the emission).  Such points send 0.13% of
+    the planetshine of the scene ``saturn_rings_wac``, all of it to the 1.2% of its ring pixels
+    beside the planet's shadow, and none of that of ``keeler_gap_unlit_ansa``.
+
+    Parameters:
+        body: The body.
+
+    Returns:
+        The body's surface.
+    """
+    law, minnaert_k = body_law(body)
+    if body.effective_shape_model() == 'polyhedral_mesh':
+        law = 'lambert'
+    surge = body.opposition_surge
+    amplitude = 0.0 if surge is None else value_or(surge.amplitude, 0.0)
+    width_deg = (
+        DEFAULT_SURGE_WIDTH_DEG
+        if surge is None
+        else value_or(surge.width_deg, DEFAULT_SURGE_WIDTH_DEG)
+    )
+    phase_deg = np.linspace(0.0, 180.0, round(180.0 / SURFACE_PHASE_STEP_DEG) + 1)
+    coefficient = np.full(phase_deg.shape, np.nan)
+    for index, degrees in enumerate(phase_deg):
+        phase = math.radians(degrees)
+        try:
+            albedo = effective_normal_albedo(body, phase_angle=phase, law=law)
+        except SimSceneValidationError:
+            continue
+        coefficient[index] = albedo * surge_factor(phase, amplitude=amplitude, width_deg=width_deg)
+    measured = np.isfinite(coefficient)
+    coefficient = np.interp(phase_deg, phase_deg[measured], coefficient[measured])
+    return SurfaceReflectance(
+        law=law,
+        minnaert_k=minnaert_k,
+        phase_deg=tuple(float(value) for value in phase_deg),
+        coefficient=tuple(float(value) for value in coefficient),
+        blend=tuple(lunar_lambert_blend(math.radians(degrees)) for degrees in phase_deg),
+    )

@@ -4743,15 +4743,27 @@ depth, viewing cosine, and shadow, and the pixel's shadow share is then the mean
 planet's light is evaluated at one in eight of the points that carry optical depth. The cross-line integral of the light changes by under 1%
 when the line of nodes tilts by 0.003 degrees.
 
-The planet also lights the rings, whatever its position. The planet is a Lambert sphere
-with I/F equal to a coefficient times the cosine of the Sun's incidence. The geometric albedo
-of such a sphere is two thirds of the coefficient. Under the default lunar-Lambert law the
-body's normal albedo is its geometric albedo. The coefficient is therefore 1.5 times the
-normal albedo of the body. A ring point sees its disc. Half of the disc is above the ring plane and half is below it.
-The renderer divides the disc into 48 elements of equal solid angle. The ray from the ring
-point through an element meets the sphere at a point whose incidence from the Sun gives the
-element's I/F. The element lights the ring like a Sun of strength ``I/F * dOmega / pi`` in
-the element's direction. The ring answers with the single-scattering forms of the Sun's
+The planet also lights the rings, whatever its position. A ring point sees its disc. Half of
+the disc is above the ring plane and half is below it. The renderer divides the disc into 48
+elements of equal solid angle. The ray from the ring point through an element meets the sphere
+at a point whose incidence from the Sun, emission toward the ring point, and phase (the angle
+between the Sun and the ring point, seen from that point) give the element's I/F. The I/F is
+the planet's surface photometry, the same that draws its disc: the body's law and exponent,
+and the normal albedo its disc would be drawn with at the element's own phase, from the
+body's own ``normal_albedo`` or else from its row of the albedo table. Saturn's row carries
+the measured Minnaert curve, so Saturn lights its rings with the Minnaert law of exponent 0.85
+and the curve's coefficient at each element's phase. That phase runs from near 0 to near 180
+degrees over the ring points of one frame, while the frame's own phase is one value. On
+``saturn_rings_wac`` (phase 30 degrees), taking the coefficient at the frame's phase instead
+brightens the median ring pixel's planetshine by 4% and the 99th percentile's by 10%, and
+leaves the pixels beside the planet's shadow, which see only the planet's high-phase crescent,
+with 0.22 times theirs. On ``keeler_gap_unlit_ansa`` (phase 82 degrees) it dims the
+planetshine by 3.5%. Where an element's phase lies outside the curve's measured range, 3.6 to
+160.4 degrees, the coefficient at the nearest end of the range is held. Such an element lies
+within 20 degrees of grazing both to the Sun and to the ring point. Those elements send 0.13%
+of the planetshine of ``saturn_rings_wac``, all of it to the 1.2% of its ring pixels beside
+the planet's shadow, and none of that of ``keeler_gap_unlit_ansa``. The element lights the
+ring like a Sun of strength ``I/F * dOmega / pi`` in the element's direction. The ring answers with the single-scattering forms of the Sun's
 light, reflected where the observer sees the face that the element lights and diffusely
 transmitted where the observer sees the other face. The phase function and albedo of each
 pixel are the means of the features there, weighted by their shares of the pixel's emission,
@@ -4765,8 +4777,7 @@ fraction of it. The
 planet's light adds to the shadowed sunlight. The face that the Sun does not light and the
 rings beside the planet's shadow gain it. A point in the planet's shadow does not, because no
 sunlit part of a sphere is in view from it. The rings' shadow on the planet and the light that
-the rings scatter back to the planet are left out. A body's own photometric law does not
-enter. The surface is Lambert.
+the rings scatter back to the planet are left out.
 
 The rings' shadow on the planet follows the ray from each visible surface point
 toward the Sun. A point on the far side of the ring plane from the Sun keeps
@@ -8535,10 +8546,10 @@ to the six frames.
   and Stark (2015, ApJ 811, 67) to the G ring (:ref:`the ring phase function <sim-ring-phase>`).
 - Light from the planet. Poulet et al. (section III.2.1) identify it as the dominant light of
   the unlit face. The twin gives Saturn the NASA Planetary Fact Sheet geometric albedo 0.499
-  as its normal albedo. The render lights the rings with a Lambert sphere, whose geometric
-  albedo is two thirds of its Lambert coefficient (Tatum and Fairbairn, *Planetary
-  Photometry*, Chapter 2). It uses the coefficient 0.7485, 1.5 times the normal albedo. The
-  drawn disc keeps the normal albedo 0.499.
+  as its normal albedo. The render draws Saturn's disc, and lights the rings, with the
+  Minnaert law of exponent 0.85 that Saturn's row of the albedo table carries, and with that
+  normal albedo at every phase in place of the row's measured coefficients
+  (:ref:`sim-ring-structure` gives the planet's light).
 - Multiple scattering, isotropic, from Poulet et al. (Eqs. 5 and 6) (:ref:`the multiple scattering <sim-ring-multiple>`).
 
 **Held-out frames and the band.** The terms are fixed from published values. Their agreement

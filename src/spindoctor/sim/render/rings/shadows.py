@@ -58,6 +58,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from spindoctor.sim.render.bodies.photometry import SurfaceReflectance
 from spindoctor.sim.render.rings.clutter import propeller_tau_factor
 from spindoctor.sim.render.rings.footprint import PlacedFeature, accumulate_feature
 from spindoctor.sim.render.rings.photometry import ring_multiple_scattering, ring_reflection_factor
@@ -344,12 +345,9 @@ class RingPlanet:
     Parameters:
         name: The planet's upper-cased body name.
         shape: The planet's radii, in render-grid units.
-        albedo: The Lambert coefficient ``A`` of the planet.  The planet reflects light onto
-            the rings as a Lambert sphere with I/F = ``A`` times the cosine of the Sun's
-            incidence (see :mod:`spindoctor.sim.render.rings.planetshine`).  Such a sphere
-            has the geometric albedo ``2 A / 3``.  The scene planets follow the
-            lunar-Lambert law, whose normal albedo is the geometric albedo.  The
-            coefficient of a scene planet is therefore 1.5 times its normal albedo.
+        surface: The planet's surface photometry, which gives the I/F of the light it
+            reflects onto the rings (see :mod:`spindoctor.sim.render.rings.planetshine`).  A
+            scene planet's is the law and coefficient its disc is drawn with.
         view: The pinhole camera that sees the planet, in render-grid pixels, or None when
             the planet is drawn orthographically.
         rotation_z_deg: The in-plane rotation the planet is drawn with, in degrees, roll
@@ -360,7 +358,7 @@ class RingPlanet:
 
     name: str
     shape: Spheroid
-    albedo: float
+    surface: SurfaceReflectance
     view: BodyView | None = None
     rotation_z_deg: float = 0.0
     sub_observer_lat_deg: float = 0.0

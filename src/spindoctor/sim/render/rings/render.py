@@ -491,7 +491,7 @@ def render_plane(
     # The tau weight of each distinct albedo and phase law, for the planet's light.  A planet
     # of zero albedo has none, and the bookkeeping that the weights need is skipped.
     responses: dict[_ResponseKey, _ResponseParts] | None = (
-        {} if planet is not None and planet.albedo > 0.0 else None
+        {} if planet is not None and planet.surface.reflects else None
     )
     # The optical depth that the features supply before any gap takes some away.
     tau_supplied = None if responses is None else np.zeros(shape, dtype=np.float64)
@@ -925,7 +925,7 @@ def render_plane(
     # The light that the planet reflects onto the rings.  The planet's shadow does not
     # take it away.
     planetshine: NDArrayFloatType | None = None
-    if planet is not None and planet.albedo > 0.0:
+    if planet is not None and planet.surface.reflects:
         planetshine = planetshine_intensity(
             tau_map,
             transmission,
