@@ -4,15 +4,38 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 31
-exposure_sec: 0.46
-# The scene is shot through CL1 + CL2 for 0.46 s, the filter and exposure of a typical
-# full-resolution NAC frame of the lit face of Saturn's C ring, matched to the scene's
-# ring opening of 14 degrees, Sun elevation of 20 degrees (the Sun and the observer on the
-# same side of the ring plane), and phase of 40 degrees. The windows are plus or minus 90
-# degrees in phase and 12 degrees in each ring angle. The frames cover ring radii of
-# 74,000 to 92,500 km. Among 68 real frames in those windows (Cassini ISS PDS3 index
-# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.46 s is
-# its median exposure.
+exposure_sec: 0.38
+# The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
+# full-resolution NAC frame of the whole Maxwell ringlet on the lit face of Saturn's C ring.
+# The frames are selected from the Cassini ISS ring summary and index tables (COISS_2xxx):
+# NAC, gain state 2 (29 e/DN), shutter enabled, a radius range that holds the whole ringlet
+# (87,480 to 87,539 km), the finest radial resolution at most 5 km/px (the ringlet at least
+# 12 px wide; the scene is at 2 km/px), and the Sun and the observer on the same side of the
+# ring plane.  The windows are the scene's geometry plus or minus 12 degrees in each ring
+# angle (observer 14 degrees, Sun 20 degrees) and plus or minus 90 degrees in phase (40
+# degrees).  Of the 203 frames that pass, CL1 + CL2 is the most common filter combination,
+# 124 frames (all full-size) in 15 sequences, and 0.38 s is its median exposure (43 of the
+# 124 frames); the median of the 15 sequence medians is also 0.38 s.  The real ringlet does
+# not saturate: its radial profile peaks at 2,233 to 3,188 DN on five of those frames at
+# phases 21 to 49 degrees.
+#
+# The C ring's brightness is matched to the two of those frames nearest the scene's ring
+# angles, in their calibrated I/F (radial profiles in 2 km bins; the ringlet at its peak,
+# the sheet as the median over 86,900 to 87,300 km):
+# - N1532374017 (0.38 s, phase 21.4 deg, observer 14.7 deg, Sun 16.6 deg): ringlet 0.168,
+#   sheet 0.049;
+# - N1495331371 (0.32 s, phase 33.3 deg, observer 10.7 deg, Sun 21.6 deg): ringlet 0.154,
+#   sheet 0.052.
+# The optical depths stay as drawn (the sheet 0.1, the ringlet 1.5), and the single-scattering
+# albedos are fitted, the sheet and the ringlet separately, by the renderer's photometry (the
+# main rings' power-law phase function and the multiple-scattering term) at each frame's own
+# geometry, with the planetshine taken out in the share a render of this scene gives it (13%
+# of the sheet, 4% of the ringlet).  The two frames give the sheet 0.252 and 0.231 and the
+# ringlet 0.47 and 0.40; their means are taken, rounded: the sheet 0.24 and the ringlet 0.43.
+# The plateau and the Bond ringlet are C ring material of illustrative optical depth and take
+# the sheet's albedo.  At the scene's geometry the render gives the sheet I/F 0.040 and the
+# ringlet 0.140 (contrast 3.5, against 3.0 and 3.4 on the two frames), and at 0.38 s the
+# ringlet peaks at 2,290 DN, with no pixel at the 4,095 DN full well.
 detector:
   filter: CL1+CL2
 # The Maxwell gap and ringlet in the C ring at 2 km/px, lit, near the ansa,
@@ -60,8 +83,8 @@ detector:
 # on every draw, and the ensemble refuses the frame.  The measurement covers the committed
 # seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws (the
 # noise seeds do not repeat the random seeds, because the random seed draws only the
-# detector noise).  The render clips 3.8% of the frame at the 4095 DN full well, against
-# 0.03% to 0.17% on five real frames at 0.46 s.
+# detector noise).  The render's brightest pixel is 2,370 DN, so no pixel reaches the 4,095
+# DN full well.
 expected:
   status: failed
   status_reason: all_techniques_spurious
@@ -100,7 +123,7 @@ ring_system:
     opening_deg_obs: 14.0
     node_deg: 9.0
   features:
-    - {name: C_RING, kind: ringlet, tau: 0.1, width_px: 1600.0, albedo: 0.9, orbit: {a_px: 43000.0}}
+    - {name: C_RING, kind: ringlet, tau: 0.1, width_px: 1600.0, albedo: 0.24, orbit: {a_px: 43000.0}}
     - name: MAXWELL_GAP
       kind: gap
       tau: 0.1
@@ -111,7 +134,7 @@ ring_system:
       kind: ringlet
       tau: 1.5
       width_px: 29.535
-      albedo: 0.9
+      albedo: 0.43
       navigable: true
       orbit: {a_px: 43740.145}
       orbit_error: {delta_ae_px: 19.2375, delta_long_peri_deg: 75.0}
@@ -120,11 +143,11 @@ ring_system:
       side: out
       tau: 0.3
       width_px: 75.0
-      albedo: 0.9
+      albedo: 0.24
       navigable: true
       orbit: {a_px: 44221.368}
     - {kind: gap, tau: 0.1, width_px: 18.515, orbit: {a_px: 44343.005}}
-    - {kind: ringlet, tau: 0.3, width_px: 8.675, albedo: 0.9, orbit: {a_px: 44350.945}}
+    - {kind: ringlet, tau: 0.3, width_px: 8.675, albedo: 0.24, orbit: {a_px: 44350.945}}
 offset_v: -21.37
 offset_u: -16.83
 offset_rotation_deg: 0.0115
