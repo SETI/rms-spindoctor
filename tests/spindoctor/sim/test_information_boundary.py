@@ -70,6 +70,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
         'hot_pixels': {'pixel_fraction': 0.001, 'rate_e_per_sec': 40000.0},
     },
     'spk_error': {'dv_px': 0.8, 'du_px': -0.4, 'reference_range_km': 100000.0},
+    'real_frame': {'dataset': 'coiss_saturn', 'image': 'N1497129020'},
     'star_catalog_scatter_px': 3.0,
     'bodies.crater_fill': 0.4,
     'bodies.crater_min_radius': 0.06,
@@ -322,6 +323,18 @@ def _truth_exercising_scene() -> dict[str, Any]:
     return validate_sim_params(scene, source='boundary_probe')
 
 
+def _simulated_probe_scene() -> dict[str, Any]:
+    """The probe scene without its real frame, for the probe's simulated observation.
+
+    A scene that sets a ``real_frame`` loads as that frame's own observation, whose
+    navigator never sees the scene; that boundary is tested with the twin loader.  The
+    probe observation here is the simulated one, built from every other truth key.
+    """
+    scene = _truth_exercising_scene()
+    scene.pop('real_frame')
+    return scene
+
+
 def _nav(scene: dict[str, Any]) -> NavigatorScene:
     """The navigator view of a scene mapping.
 
@@ -563,7 +576,7 @@ def test_non_navigable_envelope_is_clutter_only() -> None:
 
 def test_obs_sim_exposes_only_the_navigator_view() -> None:
     """ObsSim publishes nav_params and no renderer star records."""
-    obs = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=_truth_exercising_scene())
+    obs = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=_simulated_probe_scene())
     for truth_key in TRUTH_KEYS:
         if '.' in truth_key:
             objects, leaf = _addressed_values(obs.nav_params, truth_key)
@@ -615,7 +628,7 @@ def _navigator_side() -> tuple[dict[str, Any], list[object]]:
         The full scene, and the observation followed by every model the production
         factory builds for it.
     """
-    scene = _truth_exercising_scene()
+    scene = _simulated_probe_scene()
     obs = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=scene)
     return scene, [obs, *build_models_for_obs(obs)]
 
@@ -684,8 +697,8 @@ def test_star_limit_is_independent_of_scene_noise() -> None:
     that plants noise different from the published values gets a
     detection limit that does not match the scene's noise, by design.
     """
-    scene_quiet = _truth_exercising_scene()
-    scene_noisy = _truth_exercising_scene()
+    scene_quiet = _simulated_probe_scene()
+    scene_noisy = _simulated_probe_scene()
     scene_noisy['noise'] = {
         'poisson': False,
         'read_noise_dn': 250.0,

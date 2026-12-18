@@ -37,6 +37,11 @@ from spindoctor.obs.sim_oops_ring import (
     register_ring_system,
     ring_system_of,
 )
+from spindoctor.obs.sim_real_frame import (
+    check_scene_matches_frame,
+    load_real_frame,
+    render_navigated_frame,
+)
 from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
 from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import (
@@ -46,7 +51,6 @@ from spindoctor.sim.instruments.navigator_link import (
     scene_body_shape_config,
     scene_camera_block,
 )
-from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.idealized import (
@@ -780,11 +784,16 @@ class ObsSim(ObsSnapshotInst):
                 scene file is when it loads.
 
         Returns:
-            The :class:`ObsSim` wrapping the rendered scene, with the rendered image as
-            ``data`` and the navigator view as ``nav_params``, and the scene's
-            :class:`SimTruth`.  The observation's ``image_abspath`` is the local file the
-            scene was read from, or, for a scene supplied in memory, ``path`` rendered
-            absolute without any storage being touched.
+            For a scene that sets a ``real_frame``: the real frame's own observation,
+            of the dataset's observation class and not an :class:`ObsSim`, whose pixels
+            are the scene's drawing warped through the real camera model and the planted
+            pointing error; and the scene's :class:`SimTruth`, whose records describe the
+            drawing before the warp.  For any other scene: the :class:`ObsSim` wrapping
+            the rendered scene, with the rendered image as ``data`` and the navigator
+            view as ``nav_params``; and the scene's :class:`SimTruth`.  The observation's
+            ``image_abspath`` is the local file from which the scene was read, or, for a scene
+            supplied in memory, ``path`` rendered absolute without any storage being
+            touched.
 
         Raises:
             ~spindoctor.sim.scene.errors.SimSceneValidationError: If the scene fails
@@ -820,10 +829,37 @@ class ObsSim(ObsSnapshotInst):
         # label too, so it reuses the check instead of running it again.  A scene
         # supplied in memory keeps the label its caller gave.
         label = str(abspath) if provided_sim_params is None else str(scene_path)
+
+        # A twin is a real frame with only its pixels replaced: the navigator is given the
+        # frame's own observation, and the drawing is all the scene contributes.  The
+        # drawing leaves out the planted offset and roll; the render warps it through the real
+        # camera model turned by them (see spindoctor.obs.sim_real_frame).
+        real_frame = validate_scene(sim_params, source=label).real_frame
+        twin = None
+        if real_frame is not None:
+            twin = load_real_frame(real_frame, config=config, extfov_margin_vu=extfov_margin_vu)
+            check_scene_matches_frame(sim_params, twin, config)
+
         logger.debug('Rendering combined simulated model')
-        img_rendered, meta = render_scene(sim_params, source=label)
+        img_rendered, meta = render_navigated_frame(sim_params, twin, source=label)
         size_v = int(sim_params['size_v'])
         size_u = int(sim_params['size_u'])
+
+        # The full scene and the renderer's records go back beside the observation, not on
+        # it, so a navigator model holding the observation cannot reach them (#310).
+        truth = SimTruth(
+            scene=sim_params,
+            inventory=meta.get('inventory', {}),
+            body_order_near_to_far=meta.get('order_near_to_far', []),
+            body_index_map=meta.get('body_index_map'),
+            body_mask_map=meta.get('body_mask_map', {}),
+        )
+
+        if twin is not None:
+            twin.replace_data(img_rendered)
+            twin.is_sim_twin = True
+            # The real frame is not an ObsSim: see the Returns section.
+            return cast('ObsSim', twin), truth
 
         # Settings are a pure function of the scene, so resolving them again gives what
         # the render used. The observation logs them because it holds the logger.
@@ -916,16 +952,6 @@ class ObsSim(ObsSnapshotInst):
             for line in render_lines:
                 new_obs.logger.debug(line)
 
-        # The full scene and the renderer's records go back beside the
-        # observation, never on it, so a navigator model holding the
-        # observation cannot reach them (#310).
-        truth = SimTruth(
-            scene=sim_params,
-            inventory=meta.get('inventory', {}),
-            body_order_near_to_far=meta.get('order_near_to_far', []),
-            body_index_map=meta.get('body_index_map'),
-            body_mask_map=meta.get('body_mask_map', {}),
-        )
         return new_obs, truth
 
     def star_min_usable_vmag(self) -> float:

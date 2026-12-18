@@ -12,7 +12,7 @@ from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, PathLike
 
-from .obs_snapshot_inst import HostLabel, ObsSnapshotInst
+from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings
 
 # SCLK01_MODULI_77 and SCLK01_OFFSETS_77 of the Galileo spacecraft clock kernel,
 # $OOPS_RESOURCES/SPICE/Galileo/SCLK/mk00062a.tsc: the RIM count, then its 91 MOD91
@@ -190,6 +190,23 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
             The minimum usable magnitude for stars in this observation.
         """
         return 0.0
+
+    def twin_frame_settings(self) -> TwinFrameSettings:
+        """The frame's gain state number, which a simulated twin states.
+
+        The simulated ``gossi`` instrument numbers its gain states as the label's
+        ``GAIN_MODE_ID`` spellings are ordered: 0 is ``400K``, 1 is ``100K``, 2 is ``40K``,
+        and 3 is ``10K``.  The instrument has no filter table, so the frame's filter is not
+        reported; a filter would only add a note that it is not cataloged.
+
+        Returns:
+            The settings; the gain state is None for a label that does not give a known gain
+            state.
+        """
+        gain_item = self.dict.get('GAIN_MODE_ID', None)
+        if gain_item not in _GAIN_STATES:
+            return TwinFrameSettings()
+        return TwinFrameSettings(gain_state=_GAIN_STATES.index(gain_item))
 
     def star_max_usable_vmag(self) -> float:
         """Returns the faintest camera magnitude of a catalog star the star model uses.

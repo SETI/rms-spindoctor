@@ -24,6 +24,16 @@ render of its own, which runs off the UI thread beside the full render
 (:mod:`spindoctor.ui.sim_editor.verdict`).  Until the summary arrives, the status
 bar says the verdict is pending.  When validation refuses a scene, the last valid
 picture stays on screen and the status bar shows the reason in place of a verdict.
+
+For a scene that sets a ``real_frame``, the picture can show the real frame mixed in.
+The panel owns a :class:`~spindoctor.ui.sim_editor.real_background.RealBackground`,
+which keeps the on/off state, the weight, the loader, and the blend, and calls back
+into the panel to render and redraw.  The real frame lines up with the
+navigated frame, not with the offset-free picture.  While the real frame is on, the
+panel therefore shows the navigated frame, handed back by the verdict render, and mixes
+the real frame into it.  Each is stretched on its own.  A twin's verdict render goes through
+the real camera model once the real frame is loaded.
+
 A preview that fails on a valid scene opens an error dialog.
 """
 
@@ -47,6 +57,7 @@ from PyQt6.QtWidgets import (
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_camera import CameraBlock
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import scene_camera_block
 from spindoctor.sim.render.driver import render_scene
@@ -58,12 +69,17 @@ from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import parse_scene, validate_scene
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.ui.common import ZoomPanController
-from spindoctor.ui.sim_editor.frame_status import frame_units_name, has_planted_offset
+from spindoctor.ui.sim_editor.frame_status import (
+    frame_units_name,
+    has_planted_offset,
+    short_error,
+)
 from spindoctor.ui.sim_editor.full_render import FullRender, FullRenderRunner, render_full_frame
+from spindoctor.ui.sim_editor.real_background import LoadedFrame, RealBackground, real_frame_key
 from spindoctor.ui.sim_editor.ring import scene_ring_features
 from spindoctor.ui.sim_editor.scene_panel import ScenePanel
 from spindoctor.ui.sim_editor.star import star_position
-from spindoctor.ui.sim_editor.verdict import VerdictRunner
+from spindoctor.ui.sim_editor.verdict import NavigatedFrame, VerdictRunner
 from spindoctor.ui.sim_editor.widgets import ImageLabel
 
 # The status line's words before the cursor is over the picture.
@@ -79,26 +95,10 @@ SATURATION_FAILED_TEXT = 'Saturated: unknown, the full render failed'
 # The units line's words, after the units name, once an offset-free scene's full
 # render has failed: that render was the one its verdict would have come from.
 NO_VERDICT_TEXT = 'no verdict, the full render failed'
-# The most characters of a failure message the status bar shows.  A traceback's
-# message can be long, and a permanent status-bar widget grows to fit its text.
-FAILURE_TEXT_MAX_CHARS = 80
-
-
-def _short_error(error: str) -> str:
-    """Return the first line of a failure message, shortened to fit the status bar.
-
-    Parameters:
-        error: The failure message.
-
-    Returns:
-        Its first line, cut to :data:`FAILURE_TEXT_MAX_CHARS` characters, ending in
-        ``...`` when cut.
-    """
-    lines = error.splitlines()
-    line = lines[0] if lines else ''
-    if len(line) <= FAILURE_TEXT_MAX_CHARS:
-        return line
-    return line[: FAILURE_TEXT_MAX_CHARS - 3] + '...'
+# What the units line adds for a twin whose frame was drawn without its real camera.
+NO_REAL_CAMERA_TEXT = 'drawn without the real camera'
+# What the status bar says when a click would select in the warped real-frame view.
+NAVIGATED_VIEW_NO_SELECTION_TEXT = 'Selection is off while the real frame is shown'
 
 
 def _dn_to_display_uint8(image: Any) -> Any:
@@ -155,7 +155,10 @@ class RenderDisplay:
         on_moved: Callable[[str, int], None],
         full_render_delay_sec: float,
         full_render_work: Callable[[dict[str, Any]], FullRender],
-        verdict_work: Callable[[dict[str, Any]], str],
+        verdict_work: Callable[[dict[str, Any], ObsSnapshotInst | None], NavigatedFrame],
+        real_frame_work: Callable[[dict[str, Any]], LoadedFrame],
+        show_message: Callable[[str], None],
+        on_background_refused: Callable[[], None],
     ) -> None:
         """Build the picture panel and its status-bar labels, without rendering.
 
@@ -174,13 +177,29 @@ class RenderDisplay:
             full_render_work: The function that the full render's worker thread calls
                 with its copy of the scene.
             verdict_work: The function that the verdict's worker thread calls with its
-                copy of the scene.
+                copy of the scene and the real observation through which to warp a twin,
+                or None.
+            real_frame_work: The function that the real-frame loader's worker thread
+                calls with its copy of the scene.
+            show_message: Shows a sentence in the status bar.
+            on_background_refused: Called when the real-frame background turns itself
+                off, so the window can clear its checkbox.
         """
         self._parent = parent
         self._scene = scene
         self._panels = panels
         self._on_select = on_select
         self._on_moved = on_moved
+        self._show_message = show_message
+        # Whether the picture on screen is the navigated frame (warped and offset) mixed
+        # with the real frame, whose pixels are not where the scene puts its objects.
+        self.showing_navigated_view = False
+        # What the cursor readout samples while the navigated view is shown: the pixels
+        # on screen, which are not current_image's, and the words naming their source.  None
+        # reads current_image.
+        self._cursor_source: np.ndarray | None = None
+        self._cursor_kind = ''
+        self._cursor_is_display_level = False
 
         # The picture on screen, and the renderer's metadata for it.
         self.current_image: np.ndarray | None = None
@@ -205,9 +224,21 @@ class RenderDisplay:
         self._zoom_sharp = True
 
         # The navigated frame's verdict renders off the UI thread (see verdict.py).
-        self.verdict_runner = VerdictRunner(parent, work=verdict_work)
+        self._verdict_work = verdict_work
+        self.verdict_runner = VerdictRunner(parent, work=self._run_verdict)
         self.verdict_runner.ready.connect(self._show_verdict)
         self.verdict_runner.failed.connect(self._show_verdict_failure)
+        # The real frame behind the picture, with which the navigated frame blends.
+        self.background = RealBackground(
+            parent,
+            work=real_frame_work,
+            scene=scene,
+            displayed_scene=lambda: self.displayed_params,
+            start_verdict=self.verdict_runner.request,
+            show_message=show_message,
+            on_refused=on_background_refused,
+            redraw=self.display_image,
+        )
         # Each edit draws the fast preview.  Once the editor has been idle for the
         # delay, the full render runs off the UI thread (see full_render.py).
         self.full_render_runner = FullRenderRunner(parent, work=full_render_work)
@@ -406,8 +437,8 @@ class RenderDisplay:
         """
         if self.displayed_params != self._scene():
             return
-        if has_planted_offset(self._scene()):
-            self.verdict_runner.request(self._scene())
+        if self._reads_navigated_frame(self._scene()):
+            self.background.request_verdict()
         if self._showing_full_render:
             return
         self.full_render_runner.request(self._scene())
@@ -420,7 +451,7 @@ class RenderDisplay:
         one, the verdict runner describes the navigated frame instead.
 
         Parameters:
-            scene: The worker's copy of the scene it rendered.
+            scene: The worker's copy of the scene that it rendered.
             result: The full render.
         """
         if scene != self._scene():
@@ -429,8 +460,8 @@ class RenderDisplay:
             self._set_image_kind(PREVIEW_TEXT)
             return
         self._show_picture(result.image, result.meta, scene, full_render=True)
-        if not has_planted_offset(scene):
-            self.units_label.setText(result.units_summary)
+        if not self._reads_navigated_frame(scene):
+            self.units_label.setText(self._with_camera_note(result.units_summary, scene))
 
     def _show_full_render_failure(self, error: str) -> None:
         """Report a failed full render in the status bar.
@@ -445,9 +476,9 @@ class RenderDisplay:
         """
         self._full_render_failed = True
         self._set_image_kind(
-            f'{PREVIEW_TEXT} (full render failed: {_short_error(error)})', detail=error
+            f'{PREVIEW_TEXT} (full render failed: {short_error(error)})', detail=error
         )
-        if not has_planted_offset(self.displayed_params):
+        if not self._reads_navigated_frame(self.displayed_params):
             units = frame_units_name(self._inst_config(self.displayed_params))
             self.units_label.setText(f'{units}: {NO_VERDICT_TEXT}')
         self.display_image()
@@ -464,15 +495,64 @@ class RenderDisplay:
         """
         return scene_camera_block(DEFAULT_CONFIG, scene)
 
-    def _show_verdict(self, scene: dict[str, Any], summary: str) -> None:
+    def _show_verdict(self, scene: dict[str, Any], frame: NavigatedFrame) -> None:
         """Show the navigated frame's summary, if its scene is current.
 
+        With the real frame on, the navigated frame also becomes what the real frame
+        blends with, and the picture redraws.
+
         Parameters:
-            scene: The worker's copy of the scene it rendered.
-            summary: The status text for that scene's navigated frame.
+            scene: The worker's copy of the scene that it rendered.
+            frame: The scene's navigated frame and its status text.
         """
-        if scene == self._scene():
-            self.units_label.setText(summary)
+        if scene != self._scene():
+            return
+        self.units_label.setText(self._with_camera_note(frame.summary, scene))
+        self.background.note_navigated(scene, frame.image)
+        if self.background.shown:
+            self.display_image()
+
+    # ---- The real frame behind the picture ----
+    def _reads_navigated_frame(self, scene: dict[str, Any]) -> bool:
+        """Whether the status line comes from the navigated frame's own render.
+
+        That is the case when the scene plants an offset, and when the real frame is on
+        for a scene that has one, since the real frame blends with that render.
+
+        Parameters:
+            scene: The scene mapping.
+
+        Returns:
+            True if the verdict runner describes the frame.
+        """
+        return has_planted_offset(scene) or self.background.wants_real(scene)
+
+    def _with_camera_note(self, text: str, scene: dict[str, Any]) -> str:
+        """Add that a twin's frame is drawn without its real camera, when it is.
+
+        Parameters:
+            text: The status line.
+            scene: The scene that the line describes.
+
+        Returns:
+            The line, with the note after it for a scene that sets a real frame while
+            the real camera is not in the render.
+        """
+        if real_frame_key(scene) is None or self.background.verdict_obs is not None:
+            return text
+        return f'{text}; {NO_REAL_CAMERA_TEXT}'
+
+    def _run_verdict(self, sim_params: dict[str, Any]) -> NavigatedFrame:
+        """Render the navigated frame, on the worker thread.
+
+        Parameters:
+            sim_params: The worker's copy of the scene.
+
+        Returns:
+            The navigated frame, drawn through the real camera when a loaded real frame
+            was set for the request.
+        """
+        return self._verdict_work(sim_params, self.background.verdict_obs)
 
     def _show_verdict_failure(self, error: str) -> None:
         """Report a failed navigated-frame render in the status bar.
@@ -483,7 +563,7 @@ class RenderDisplay:
         Parameters:
             error: ``'<ExceptionType>: <message>'`` from the failed render.
         """
-        self.units_label.setText(f'verdict render failed: {_short_error(error)}')
+        self.units_label.setText(f'verdict render failed: {short_error(error)}')
 
     def set_saturation_overlay(self, shown: bool) -> None:
         """Show or hide the saturation overlay, redrawing the picture without a render.
@@ -511,13 +591,30 @@ class RenderDisplay:
         if self.current_image is None:
             return
         shown = self.displayed_params
-        img_uint8 = _dn_to_display_uint8(self.current_image)
+        # With the real frame ready, the picture is the navigated frame (the one that
+        # carries the planted error and a twin's camera) mixed with the real frame.
+        blended = self.background.blended(_dn_to_display_uint8)
+        entering_navigated_view = blended is not None and not self.showing_navigated_view
+        self.showing_navigated_view = blended is not None
+        if entering_navigated_view:
+            # The navigated view cannot select or move objects, so a selection or a
+            # right-drag in progress from the ordinary view ends here.
+            self.selected_model_key = None
+            self._right_drag_active = False
+            self.last_drag_img_vu = None
+        if blended is None:
+            img_uint8 = _dn_to_display_uint8(self.current_image)
+            source = self.current_image
+            self._set_cursor_source(None, '', display_level=False)
+        else:
+            img_uint8, source = blended
+            self._set_cursor_source_of_blend(img_uint8, source)
         height, width = img_uint8.shape
         saturation_dn = self.current_saturation_dn()
         overlay = self.show_saturation_overlay and saturation_dn is not None
         if overlay and self._showing_full_render:
             rgb = np.repeat(img_uint8[:, :, np.newaxis], 3, axis=2)
-            sat_mask = self.current_image >= saturation_dn
+            sat_mask = source >= saturation_dn
             rgb[sat_mask] = (255, 0, 0)
             rgb = np.ascontiguousarray(rgb, dtype=np.uint8)
             qimage = QImage(
@@ -548,7 +645,9 @@ class RenderDisplay:
         painter = QPainter(pixmap)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.drawImage(0, 0, qimage)
-        if self.show_visual_aids:
+        # The marks sit at the scene's positions, which are not where the navigated
+        # frame draws its objects, so they are left off while it is shown.
+        if self.show_visual_aids and not self.showing_navigated_view:
             # A scene states every position as a pixel corner and a QPainter
             # coordinate is the same measure, so these marks take the scene value
             # itself: no conversion, and no rounding either, or the mark for a
@@ -582,6 +681,44 @@ class RenderDisplay:
         if viewport is not None:
             viewport.repaint()
 
+    def _set_cursor_source(
+        self, image: np.ndarray | None, kind: str, *, display_level: bool
+    ) -> None:
+        """Choose the pixels the cursor readout samples.
+
+        Parameters:
+            image: The pixels on screen, in the units reported by the readout, or None for
+                the simulated image, ``current_image``.
+            kind: The words that identify the source in the readout; empty for the simulated
+                image.
+            display_level: True when ``image`` is the 8-bit display level of a blend
+                rather than a frame's own values.
+        """
+        self._cursor_source = image
+        self._cursor_kind = kind
+        self._cursor_is_display_level = display_level
+
+    def _set_cursor_source_of_blend(self, mixed: np.ndarray, navigated: np.ndarray) -> None:
+        """Choose the readout's pixels for the navigated view as the weight shows it.
+
+        With none of the real frame showing, the picture is the navigated frame, in the
+        simulated image's units; with all of it, the real frame, in its own units; between,
+        the mix of the two stretches, which has no units but its display level.
+
+        Parameters:
+            mixed: The 8-bit mix on screen.
+            navigated: The navigated frame it was made from.
+        """
+        weight = self.background.weight
+        if weight <= 0.0:
+            self._set_cursor_source(navigated, ' (simulated frame)', display_level=False)
+            return
+        real = self.background.real_pixels(navigated)
+        if weight >= 1.0 and real is not None:
+            self._set_cursor_source(real, ' (real frame, its own units)', display_level=False)
+            return
+        self._set_cursor_source(mixed, ' (blend of simulated and real frames)', display_level=True)
+
     def _update_display(self) -> None:
         """Rescale the base pixmap to the current zoom and show it."""
         if self.base_pixmap is None:
@@ -613,6 +750,10 @@ class RenderDisplay:
             img_v: Cursor V position in pixel corner coordinates.
             img_u: Cursor U position in pixel corner coordinates.
         """
+        if self.showing_navigated_view:
+            self.selected_model_key = None
+            self._show_message(NAVIGATED_VIEW_NO_SELECTION_TEXT)
+            return
         # The masks belong to the displayed picture, so the hit test reads the
         # scene that produced it.
         shown = self.displayed_params
@@ -698,7 +839,13 @@ class RenderDisplay:
         self.selected_model_key = None
 
     def move_selected_by(self, img_v: float, img_u: float) -> None:
-        """Drag the currently selected object to follow the cursor."""
+        """Drag the currently selected object to follow the cursor.
+
+        Every object stays in place while the navigated view is shown: its objects are
+        not where the scene puts them.
+        """
+        if self.showing_navigated_view:
+            return
         if self.last_drag_img_vu is None or self.selected_model_key is None:
             self.last_drag_img_vu = (img_v, img_u)
             return
@@ -845,20 +992,29 @@ class RenderDisplay:
         """Update the status bar with the cursor's (v, u) and pixel value.
 
         The printed position is the continuous pixel corner one; the sampled pixel
-        is the one containing it, which is its floor.
+        is the one containing it, which is its floor.  The value is the picture's own:
+        while the navigated view is shown it comes from the navigated frame, the real
+        frame, or the blend, whichever is on screen, and the readout labels the source
+        (the blend gives its 8-bit display level, which has no units).
 
         Parameters:
             label_pos: Cursor position in label coordinates.
         """
         self.zoom_label.setText(f'Zoom: {self.zoom_factor:.2f}x')
-        if self.current_image is None:
+        pixels = self.current_image if self._cursor_source is None else self._cursor_source
+        if pixels is None:
             self.status_label.setText(NO_CURSOR_TEXT)
             return
         img_v, img_u = self.label_pos_to_image_vu(label_pos)
-        height, width = self.current_image.shape
+        height, width = pixels.shape
         if 0 <= img_v < height and 0 <= img_u < width:
-            val = self.current_image[int(img_v), int(img_u)]
-            self.status_label.setText(f'V, U: {img_v:8.2f}, {img_u:8.2f}  Value: {val:9.6f}')
+            val = pixels[int(img_v), int(img_u)]
+            where = f'V, U: {img_v:8.2f}, {img_u:8.2f}'
+            if self._cursor_is_display_level:
+                text = f'{where}  Display level: {int(val):3d} of 255{self._cursor_kind}'
+            else:
+                text = f'{where}  Value: {val:9.6f}{self._cursor_kind}'
+            self.status_label.setText(text)
         else:
             self.status_label.setText(NO_CURSOR_TEXT)
 

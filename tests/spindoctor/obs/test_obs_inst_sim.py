@@ -22,6 +22,7 @@ import math
 import re
 import warnings
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
@@ -31,6 +32,7 @@ from oops.backplane import Backplane
 from oops.frame import Frame
 from oops.path import Path as OopsPath
 from starcat import Star
+from tests.spindoctor.sim.scenes import frame_scene
 
 from spindoctor.config import IMAGE_LOGGER
 from spindoctor.config.logging_config import LogLevels, set_log_levels
@@ -39,6 +41,7 @@ from spindoctor.nav_model.rings.ring_render_context import RingsRenderContext
 from spindoctor.nav_model.stars.conflicts import _check_one_star
 from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
 from spindoctor.nav_model.stars.smeared_psf import compute_smear_vector_px
+from spindoctor.obs import obs_inst_sim
 from spindoctor.obs.obs_inst_sim import ObsSim, _body_axes
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_oops_ring import _ring_axes
@@ -1500,3 +1503,52 @@ def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() ->
             valid = ~(np.ma.getmaskarray(radius.mvals) | np.ma.getmaskarray(shifted.mvals))
             worst = max(worst, float(np.abs(edge_km - drawn_km)[valid].max()) / km)
     assert worst < _CATALOG_PARITY_TOLERANCE_PX
+
+
+def test_replacing_the_data_replaces_data_and_extended_data() -> None:
+    """After a replacement, the frame's data is the new array and extdata pads it."""
+    obs = ObsSim.from_file(
+        '/tmp/obs_sim_body.yaml', sim_params=_body_scene(), extfov_margin_vu=(4, 6)
+    )
+    new = np.full(obs.data.shape, 3.0)
+    obs.replace_data(new)
+    margin_v, margin_u = obs.extfov_margin_vu
+    assert np.array_equal(obs.data, new)
+    assert np.array_equal(
+        obs.extdata[margin_v : margin_v + _SIZE, margin_u : margin_u + _SIZE], new
+    )
+    assert obs.extdata[0, 0] == 0.0
+
+
+def test_replacing_the_data_refuses_a_different_shape() -> None:
+    """A replacement of another shape is refused with a message that gives both shapes."""
+    obs = ObsSim.from_file('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
+    with pytest.raises(ValueError, match=r'\(10, 10\) differs from the frame shape \(96, 96\)'):
+        obs.replace_data(np.zeros((10, 10)))
+
+
+def test_a_twin_is_marked_and_given_the_callers_margin(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The loaded real frame carries the twin mark, and the caller's margin reaches its load."""
+    loads: list[Any] = []
+    real = SimpleNamespace(is_sim_twin=False, replace_data=lambda image: None)
+
+    def load(real_frame: Any, *, config: Any, extfov_margin_vu: Any = None) -> Any:
+        loads.append(extfov_margin_vu)
+        return real
+
+    monkeypatch.setattr(obs_inst_sim, 'load_real_frame', load)
+    monkeypatch.setattr(obs_inst_sim, 'check_scene_matches_frame', lambda *args: None)
+    monkeypatch.setattr(
+        obs_inst_sim, 'render_navigated_frame', lambda *args, **kwargs: (np.zeros((16, 16)), {})
+    )
+    scene = frame_scene(
+        instrument='coiss_nac',
+        size=16,
+        real_frame={'dataset': 'coiss_saturn', 'image': 'N1634226853'},
+    )
+    obs, _truth = ObsSim.from_file_with_truth(
+        '/tmp/twin.yaml', sim_params=scene, extfov_margin_vu=(0, 0)
+    )
+    assert cast(Any, obs) is real
+    assert real.is_sim_twin
+    assert loads == [(0, 0)]

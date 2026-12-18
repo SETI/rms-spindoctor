@@ -2,11 +2,11 @@
 
 The scalar keys at the top level of the scene (image size, planted offset and roll,
 exposure, seeds, camera, timing, the star catalog scatter, and the star smear), the Sun, the
-background sky, the planted spacecraft-ephemeris error, and the test-only expected
-outcome.  Each panel
-is generated from the scene's field table.  The tab also holds :class:`PsfPreview`, an
-inset of the camera's star PSF, and :class:`TruthDeclarationsPanel`, the list of paths
-the scene declares equal to their published values, each with a remove button.
+background sky, the planted spacecraft-ephemeris error, the real frame of a simulated twin,
+and the test-only expected outcome.  Each panel is generated from the scene's field table.
+The tab also holds :class:`PsfPreview`, an inset of the camera's star PSF, and
+:class:`TruthDeclarationsPanel`, the list of paths the scene declares equal to their
+published values, each with a remove button.
 """
 
 import dataclasses
@@ -29,6 +29,7 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.dataset import dataset_names
 from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT, sim_instrument_names
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.instruments.resolvers import (
@@ -41,7 +42,7 @@ from spindoctor.sim.scene.declare import declaration_of, scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import DEFAULT_BINNING
 from spindoctor.sim.scene.idealized import SceneSun
-from spindoctor.sim.scene.truth import Expected, SpkError
+from spindoctor.sim.scene.truth import Expected, RealFrame, SpkError
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_echo import stale_truth_declarations
 from spindoctor.sim.scene.truth_sky import SkyCounts, sky_counts_law
@@ -531,6 +532,33 @@ def build_spk_error_panel(
         title='Spacecraft ephemeris error',
         unavailable=spk_error_unused_keys,
         related_refusals=True,
+    )
+
+
+def build_real_frame_panel(
+    scene: Callable[[], dict[str, Any]], on_edit: Callable[['BlockPanel'], None]
+) -> BlockPanel:
+    """Build the ``real_frame`` panel: the real frame of which the scene is the twin.
+
+    The dataset is a choice from the registered datasets that hold real frames.  Clearing
+    both rows removes the block, and a block with only one of them is refused with the
+    reason shown.
+
+    Parameters:
+        scene: Returns the scene being edited.
+        on_edit: Called with the panel after each edit of its controls.
+
+    Returns:
+        The panel.
+    """
+    return BlockPanel(
+        'real_frame',
+        RealFrame,
+        effective=lambda _scene: {},
+        scene=scene,
+        on_edit=on_edit,
+        title='Real frame (simulated twin)',
+        choices={'dataset': lambda _scene: [name for name in dataset_names() if name != 'sim']},
     )
 
 

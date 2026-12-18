@@ -9,7 +9,9 @@ order chosen to mirror image formation:
    form the image of the time-averaged radiance.  The drift is the scene's
    motion, so a planted camera roll turns it with the scene.
 2. **Distortion** warps the geometric image: the residual field-position error
-   the navigator does not correct maps where each point of the scene lands.
+   the navigator does not correct maps where each point of the scene lands.  A
+   simulated twin of a real frame is warped here through the real camera model as
+   well, in the same resampling (see :mod:`~spindoctor.sim.render.optics.distortion`).
 3. **PSF** blurs the mapped image by the aperture's core-plus-wing kernel; the
    limb, ring-edge, and star profiles all inherit it.
 4. **Ghosts** add displaced, defocused, low-amplitude copies of the formed
@@ -39,7 +41,11 @@ from typing import cast
 
 import numpy as np
 
-from spindoctor.sim.render.optics.distortion import apply_distortion, distortion_reach_px
+from spindoctor.sim.render.optics.distortion import (
+    CameraMap,
+    apply_distortion,
+    distortion_reach_px,
+)
 from spindoctor.sim.render.optics.ghosts import apply_ghosts, ghost_reach_px
 from spindoctor.sim.render.optics.psf import apply_psf
 from spindoctor.sim.render.optics.smear import apply_smear, smear_reach_px
@@ -61,6 +67,7 @@ def optics_margin_px(
     psf_truncation_px: int | None,
     distortion: OpticsDistortion | None,
     grid: RenderGrid,
+    camera_map: CameraMap | None = None,
 ) -> int:
     """How far past the frame the optics stage reads light, in detector pixels.
 
@@ -77,7 +84,9 @@ def optics_margin_px(
     widened by the other three reaches, which holds every pixel the stages after it
     read, plus the two pixels its cubic spline reads.  Its spline also responds to
     the plane's edge, so the distortion adds 27 render-grid pixels, across which that
-    response falls below 4e-16.
+    response falls below 4e-16.  A simulated twin's camera map is part of the
+    distortion's warp, so its displacement, a planted pointing offset included, adds to
+    the distortion's reach.
 
     Parameters:
         optics: The scene's typed ``optics`` block, or None when it has none.
@@ -87,6 +96,7 @@ def optics_margin_px(
             when the render applies no PSF.
         distortion: The resolved distortion block the render applies, or None.
         grid: The render grid, which carries the frame's detector size.
+        camera_map: A simulated twin's camera map, or None.
 
     Returns:
         The margin, in detector pixels.
@@ -100,12 +110,13 @@ def optics_margin_px(
     ghosts = optics.ghosts if optics is not None else None
     if ghosts:
         reach += ghost_reach_px(ghosts, grid=grid)
-    if distortion is not None:
+    if distortion is not None or camera_map is not None:
         reach += distortion_reach_px(
             distortion,
             random_seed,
             margin=reach,
             grid=grid,
+            camera_map=camera_map,
         )
     return math.ceil(grid.to_detector(reach))
 
@@ -254,13 +265,15 @@ def apply_optics(frame: SimFrame) -> None:
     if settings.smear:
         apply_smear(frame, smear=settings.smear, roll_deg=roll_deg)
 
-    # The settings leave out the residual warp on the editor's fast preview: it moves
-    # light by under a pixel for most cameras, and it is one of the slowest steps.
-    if settings.distortion is not None:
+    # The settings leave out the residual warp and a twin's camera map on the editor's
+    # fast preview: the residual moves light by under a pixel for most cameras, and the
+    # warp is one of the slowest steps.
+    if settings.distortion is not None or settings.camera_map is not None:
         apply_distortion(
             frame,
             random_seed=scene.random_seed,
             distortion=settings.distortion,
+            camera_map=settings.camera_map,
         )
 
     if settings.psf is not None:

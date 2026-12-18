@@ -22,11 +22,13 @@ from tests.spindoctor.sim.scenes import (
     settings_for,
     stage_frame,
     star_entry,
+    typed_scene,
 )
 
 from spindoctor.sim.instruments.resolvers import resolve_psf_truncation_px
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.pipeline import STAGES
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 
 # The Cassini narrow-angle camera's catalog kernel, in detector pixels.
@@ -209,6 +211,44 @@ def test_margin_leaves_out_the_distortion_in_the_preview() -> None:
     scene = frame_scene(optics={'psf': _NAC_PSF, 'distortion': distortion})
     margin = settings_for(scene, preview=True).margin_px
     assert margin == resolve_psf_truncation_px('coiss_nac')
+
+
+_TWIN_FRAME = {'dataset': 'coiss_saturn', 'image': 'W1580760393'}
+
+
+def _shift_map(v: np.ndarray, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """A camera map that reads every position from 30 pixels down and 20 to the left."""
+    return v + 30.0, u - 20.0
+
+
+def test_a_twin_takes_no_camera_residual_distortion() -> None:
+    """A twin is drawn through the navigator's camera model, so the default residual is off."""
+    scene = frame_scene(instrument='coiss_calib_wac', artifacts={'instrument_defaults': ['optics']})
+    assert settings_for(scene).distortion is not None
+    assert settings_for({**scene, 'real_frame': _TWIN_FRAME}).distortion is None
+
+
+def test_a_twin_applies_an_explicit_distortion_block() -> None:
+    """A twin's explicit residual is distortion the navigator does not model."""
+    distortion = {'k1': 0.01, 'k2': 0.0, 'nonradial_rms_px': 0.0}
+    scene = frame_scene(instrument='coiss_calib_wac', real_frame=_TWIN_FRAME)
+    resolved = settings_for({**scene, 'optics': {'distortion': distortion}}).distortion
+    assert resolved is not None
+    assert resolved.k1 == 0.01
+
+
+def test_the_margin_covers_a_camera_maps_shift() -> None:
+    """Light moved 30 pixels by a camera map reaches the frame from inside the margin."""
+    settings = resolve_render_settings(typed_scene(frame_scene()), camera_map=_shift_map)
+    assert settings.margin_px >= 30
+
+
+def test_the_preview_applies_no_camera_map() -> None:
+    """The editor's fast preview skips the twin's warp along with the residual."""
+    settings = resolve_render_settings(
+        typed_scene(frame_scene()), preview=True, camera_map=_shift_map
+    )
+    assert settings.camera_map is None
 
 
 def test_distortion_margin_covers_the_psf_reach() -> None:

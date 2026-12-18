@@ -1018,6 +1018,7 @@ class DataSetPDS3(DataSet):
                     index_file_row=row,
                     camera=self.camera_from_index_row(row),
                     results_path_stub=results_path_stub,
+                    image_name=img_name,
                     image_url_resolver=self._image_url_from_label,
                 )
                 return imagefile, False

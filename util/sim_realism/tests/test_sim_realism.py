@@ -52,10 +52,7 @@ from util.sim_realism.sim_realism_support import (
     prepare_frame_features,
     twin_body_model,
 )
-from util.sim_realism.sim_realism_twin_stars import (
-    twin_faint_cutoff_vmag,
-    twin_star_entries,
-)
+from util.sim_realism.sim_realism_twin_stars import twin_star_entries
 
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import (
@@ -154,50 +151,18 @@ class _FakeStar:
     conflicts: str = ''
     unique_number: int | None = 7
     catalog_name: str = 'ucac4'
+    spectral_class: str | None = 'G2'
 
 
 def _entries(stars: list[_FakeStar], offset_vu: tuple[float, float] = (0.0, 0.0)) -> list[Any]:
-    """The twin entries of ``stars`` in a 1024-pixel frame with a V 15.5 cutoff."""
-    return twin_star_entries(stars, offset_vu=offset_vu, size_vu=_NAC_FULL, faint_cutoff_vmag=15.5)
-
-
-def test_the_twin_faint_cutoff_is_a_finite_magnitude_for_a_nac_frame() -> None:
-    """The cutoff resolves a typed scene end to end for a full NAC frame."""
-    cutoff = twin_faint_cutoff_vmag('coiss_nac', 1.0, _NAC_FULL)
-    assert np.isfinite(cutoff)
-    assert cutoff > 5.0
+    """The twin entries of ``stars`` in a 1024-pixel frame."""
+    return twin_star_entries(stars, offset_vu=offset_vu, size_vu=_NAC_FULL)
 
 
 def test_a_twin_star_sits_at_its_prediction_moved_by_the_verified_offset() -> None:
     """A star predicted at (v, u) appears at (v + dv, u + du)."""
     (entry,) = _entries([_FakeStar(v=100.0, u=200.0)], offset_vu=(3.5, -33.75))
     assert (entry['v'], entry['u']) == (103.5, 166.25)
-
-
-class _FakeBackplane:
-    """A backplane over a fake Saturn frame, read at the meshgrid's samples.
-
-    Saturn's disc covers every sample left of u = 300, and the B ring covers every
-    sample past v = 900.  Every other sample lies on the ring plane outside the opaque
-    annuli, at 150,000 km, where nothing hides a star.  The answers depend only on
-    where a sample lies, never on what the star records carry.
-    """
-
-    def __init__(self, obs: Any, meshgrid: Any) -> None:
-        del obs
-        uv = np.asarray(meshgrid.uv.vals, dtype=np.float64)
-        self._u = uv[..., 0]
-        self._v = uv[..., 1]
-
-    def where_intercepted(self, body_name: str) -> SimpleNamespace:
-        """Saturn's disc, and no other body."""
-        on_disc = self._u < 300.0 if body_name == 'SATURN' else np.zeros(self._u.shape, bool)
-        return SimpleNamespace(vals=on_disc)
-
-    def ring_radius(self, ring_target: str) -> SimpleNamespace:
-        """The B ring's radius past v = 900, and 150,000 km short of it."""
-        del ring_target
-        return SimpleNamespace(vals=np.where(self._v > 900.0, 100_000.0, 150_000.0), mask=False)
 
 
 def test_matched_scene_is_deterministic() -> None:

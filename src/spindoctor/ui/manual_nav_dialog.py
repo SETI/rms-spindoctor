@@ -901,7 +901,20 @@ class ManualNavDialog(QDialog):
         PNG is only an orientation aid (so a future reviewer skimming
         the sidecar directory can see the scene at a glance); it is not
         consumed by any test or downstream tool.
+
+        An observation that is a simulated twin of a real frame holds synthetic pixels
+        under the real frame's name, so an offset picked on them is not truth for that
+        frame: the export is refused with a message.
         """
+        if getattr(self._obs, 'is_sim_twin', False):
+            QMessageBox.warning(
+                self,
+                'Library entry not saved',
+                'This image is a simulated twin of a real frame.  An offset picked on its '
+                'synthetic pixels is not operator-verified truth for the real image, so it '
+                'cannot be saved as a library entry.',
+            )
+            return
         draft = infer_obs_metadata(self._obs)
         suggested_name = f'{draft.image_id or "TODO"}.yaml'
         path_str, _selected_filter = QFileDialog.getSaveFileName(
