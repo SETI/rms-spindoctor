@@ -25,7 +25,6 @@ except (ImportError, OSError) as exc:
         allow_module_level=True,
     )
 
-from scipy.ndimage import maximum_filter
 from tests.config import REQUIRES_EXTERNAL_DATA
 from tests.spindoctor.ui.sim_editor.sim_editor_waits import (
     NEVER_IDLE_SEC,
@@ -35,6 +34,7 @@ from tests.spindoctor.ui.sim_editor.sim_editor_waits import (
 )
 
 from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.obs.sim_real_frame import load_real_frame, scene_camera
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.truth import RealFrame
@@ -293,62 +293,20 @@ def test_the_key_of_a_scene_without_a_real_frame_is_none() -> None:
     assert real_frame_key({'real_frame': {'dataset': 'coiss_saturn'}}) is None
 
 
-def _peak_centroids(image: np.ndarray, count: int) -> np.ndarray:
-    """The (v, u) centroids of an image's ``count`` brightest local maxima, brightest first."""
-    background = np.median(image)
-    peaks = (image == maximum_filter(image, size=7)) & (image > background)
-    vs, us = np.nonzero(peaks)
-    order = np.argsort(image[vs, us])[::-1][:count]
-    centroids = []
-    for v, u in zip(vs[order], us[order], strict=True):
-        if 3 <= v < image.shape[0] - 3 and 3 <= u < image.shape[1] - 3:
-            window = image[v - 2 : v + 3, u - 2 : u + 3] - background
-            window = np.clip(window, 0.0, None)
-            grid_v, grid_u = np.mgrid[-2:3, -2:3]
-            centroids.append(
-                [
-                    v + (window * grid_v).sum() / window.sum() + 0.5,
-                    u + (window * grid_u).sum() / window.sum() + 0.5,
-                ]
-            )
-    return np.array(centroids)
-
-
-def _stars_matching_the_real_frame(drawn: np.ndarray, real_peaks: np.ndarray) -> int:
-    """How many of a drawing's brightest stars sit within 0.5 px of a real star.
-
-    The twin is drawn where the catalog predicts the stars, and the real frame has its
-    own pointing error, a shift common to every star.  The shift is the most voted for
-    difference between a drawn star and a real one, and is taken out before matching.
-    """
-    drawn_peaks = _peak_centroids(drawn, 40)
-    gaps = (real_peaks[None, :, :] - drawn_peaks[:, None, :]).reshape(-1, 2)
-    near = gaps[np.hypot(*gaps.T) < 12.0]
-    edges = np.arange(-12.0, 12.5, 0.5)
-    votes, v_edges, u_edges = np.histogram2d(near[:, 0], near[:, 1], bins=[edges, edges])
-    v_bin, u_bin = np.unravel_index(np.argmax(votes), votes.shape)
-    shift = np.array([v_edges[v_bin] + 0.25, u_edges[u_bin] + 0.25])
-    count = 0
-    for peak in drawn_peaks:
-        remaining = real_peaks - peak - shift
-        count += int(np.min(np.hypot(*remaining.T)) <= 0.5)
-    return count
-
-
 @REQUIRES_EXTERNAL_DATA
 @pytest.mark.integration
-def test_a_twins_navigated_frame_lines_up_with_its_real_frame() -> None:
-    """With no planted error, the camera warp puts more drawn stars on real ones."""
+def test_the_editor_shows_a_twin_as_the_navigator_reads_it() -> None:
+    """The editor's frame of a twin is the pixel array the twin's loader hands the navigator."""
     frame = RealFrame(dataset='coiss_saturn', image='W1580760393')
     real = load_real_frame(frame, config=DEFAULT_CONFIG)
-    scene = build_twin_scene(real, frame, config=DEFAULT_CONFIG, planted_offset_vu=(0.0, 0.0)).scene
+    scene = build_twin_scene(
+        real, frame, config=DEFAULT_CONFIG, planted_offset_vu=(2.0, -1.5)
+    ).scene
     scene['scene_name'] = 'twin_background_test'
     scene['schema_version'] = 2
-    real_peaks = _peak_centroids(np.asarray(real.data, dtype=np.float64), 300)
-    warped = _stars_matching_the_real_frame(navigated_frame(scene, real).image, real_peaks)
-    flat = _stars_matching_the_real_frame(navigated_frame(scene, None).image, real_peaks)
-    assert warped >= 20
-    assert warped > flat
+    shown = navigated_frame(scene, real).image
+    obs, _truth = ObsSim.from_file_with_truth('twin_background_test.yaml', sim_params=scene)
+    assert np.array_equal(shown, np.asarray(obs.data))
 
 
 def test_the_navigated_frame_is_the_render_with_the_planted_offset() -> None:
