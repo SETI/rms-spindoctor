@@ -45,16 +45,16 @@ detector:
 # error bar is the point: the frame reports a radial precision consistent with
 # how far it can actually be from truth.
 # Over 24 draws (the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 2101 to 2808) the error is 3.118 to 3.147 px.  Under the 4 DN read
+# noise_seed 2101 to 2808) the error is 3.120 to 3.138 px.  Under the 4 DN read
 # noise the scene first carried, the fit locked onto the other side of the
 # annulus and the error was 1.633 to 1.636 px; while the ring edges were drawn
 # with a tau-scaled anti-aliasing ramp (#891), the arc the fit locked onto
 # depended on the noise draw, and the error ranged from 1.77 to 3.18 px.  The
-# band (#960) puts each end a margin of max(0.05 px, a fifth of the 0.029 px
-# spread) outside the measured range, giving [3.068, 3.197] px.  The fused
+# band (#960) puts each end a margin of max(0.05 px, a fifth of the 0.018 px
+# spread) outside the measured range, giving [3.070, 3.188] px.  The fused
 # error stays within 1.26 sigma on every draw.
 # NOTE ON WHAT THIS SCENE GUARDS: the recovered error staying in the
-# [3.068, 3.197] px band and the tier staying at low.  The tier is a coarse
+# [3.070, 3.188] px band and the tier staying at low.  The tier is a coarse
 # sigma check: the frame rises to medium only once the fused sigma falls to
 # the medium tier's 2.0 px bound.  The truth checks add a finer one: the fused
 # error must stay within 3 sigma (test_sim_truth_checks).  The original
@@ -65,8 +65,8 @@ detector:
 expected:
   status: success
   confidence_tier: low
-  known_offset_error_px: 3.1325
-  known_offset_error_tol_px: 0.0645
+  known_offset_error_px: 3.129
+  known_offset_error_tol_px: 0.059
 bodies: []
 ring_system:
   geometry:

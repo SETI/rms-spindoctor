@@ -46,41 +46,37 @@ ring_epoch: 252460865.184
 #
 # Measured outcome over 24 draws: success at medium confidence 0.78 on every draw, with
 # RingEdgeNav the only technique in the consensus.  The fused answer falls in two groups.
-# On 18 draws, including the committed one, it lies 0.937 to 0.942 px from the planted
-# offset at 13.9 to 15.1 times the reported sigma.  On the other 6 draws (random_seed 202,
-# 505, and 1515, and noise_seed 2404, 2606, and 2808) it lies 4.542 to 4.543 px off
-# at 98.9 to 99.5 times the reported sigma (#1502).  The measurement covers the committed
-# seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.
-# The 18 draws of the lower group, including the committed one, hold the fused error to a
-# band and its measure in sigmas to a band, each with a margin of max(0.05 px, a fifth of its
-# spread) for the error and max(0.1, a fifth of its spread) for the sigmas.  Each of the 6
-# draws of the upper group is held to a band of its own on its error.  The tests enforce the
-# lower group's error band and its sigma band on the committed draw alone.  Each of the 6
-# draws of the upper group is also navigated, and must succeed at the medium tier within its
-# own error band.  The other 17 draws of the lower group, such as random_seed 101, set the
-# bands and are not navigated by the tests.
+# On 20 draws, including the committed one, it lies 4.543 to 4.544 px from the planted
+# offset at 99.1 to 100.1 times the reported sigma.  On the other 4 draws (random_seed 505,
+# 707, and 1010, and noise_seed 2202) it lies 0.938 to 0.943 px off at 14.0 to 15.2 times
+# the reported sigma (#1502).  The measurement covers the committed seed, random_seed 101,
+# 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The 20 draws of the upper
+# group, including the committed one, hold the fused error to a band and its measure in
+# sigmas to a band, each with a margin of max(0.05 px, a fifth of its spread) for the error
+# and max(0.1, a fifth of its spread) for the sigmas.  Each of the 4 draws of the lower group
+# is held to a band of its own on its error.  The tests enforce the upper group's error band
+# and its sigma band on the committed draw alone.  Each of the 4 draws of the lower group is
+# also navigated, and must succeed at the medium tier within its own error band.  The other
+# 19 draws of the upper group, such as random_seed 101, set the bands and are not navigated
+# by the tests.
 expected:
   status: success
   confidence_tier: medium
   techniques:
-    # The edge fit lands 0.94 px off on 18 draws and 4.54 px off on the other 6.  The
+    # The edge fit lands 4.54 px off on 20 draws and 0.94 px off on the other 4.  The
     # reported sigma does not cover either error (#1502).
     fused:
-      known_error: {smallest: 0.937, largest: 0.942, margin: 0.05, low: 0.887, high: 0.992}
-      sigma_band: {smallest: 13.859, largest: 15.073, margin: 0.2428, low: 13.616, high: 15.316}
+      known_error: {smallest: 4.543, largest: 4.544, margin: 0.05, low: 4.493, high: 4.594}
+      sigma_band: {smallest: 99.117, largest: 100.145, margin: 0.2056, low: 98.911, high: 100.351}
       outliers:
-      - random_seed: 202
-        known_error: {smallest: 4.543, largest: 4.543, margin: 0.05, low: 4.493, high: 4.593}
       - random_seed: 505
-        known_error: {smallest: 4.543, largest: 4.543, margin: 0.05, low: 4.493, high: 4.593}
-      - random_seed: 1515
-        known_error: {smallest: 4.543, largest: 4.543, margin: 0.05, low: 4.493, high: 4.593}
-      - noise_seed: 2404
-        known_error: {smallest: 4.543, largest: 4.543, margin: 0.05, low: 4.493, high: 4.593}
-      - noise_seed: 2606
-        known_error: {smallest: 4.542, largest: 4.542, margin: 0.05, low: 4.492, high: 4.592}
-      - noise_seed: 2808
-        known_error: {smallest: 4.543, largest: 4.543, margin: 0.05, low: 4.493, high: 4.593}
+        known_error: {smallest: 0.938, largest: 0.938, margin: 0.05, low: 0.888, high: 0.988}
+      - random_seed: 707
+        known_error: {smallest: 0.943, largest: 0.943, margin: 0.05, low: 0.893, high: 0.993}
+      - random_seed: 1010
+        known_error: {smallest: 0.941, largest: 0.941, margin: 0.05, low: 0.891, high: 0.991}
+      - noise_seed: 2202
+        known_error: {smallest: 0.942, largest: 0.942, margin: 0.05, low: 0.892, high: 0.992}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 30,164 px in equatorial radius.

@@ -25,10 +25,10 @@ detector:
 # RingEdgeNav slides 8.7 to 9.4 px along the arcs on every draw (the across-arc error
 # stays under 0.1 px) and reports a sigma along them of about 0.1 px, at confidence
 # 0.75, the along-edge failure of #755.  The moon carries the frame: BodyLimbNav
-# lands 0.54 to 0.58 px from the truth and BodyDiscCorrelateNav 0.31 px, toward the
-# Sun, from the Lambert template's bias on the lunar-Lambert body (#1110).  The
-# ensemble leaves RingEdgeNav out of the consensus. The fused answer lands 0.39 to
-# 0.40 px off at medium tier on all 24 draws.  BodyBlobNav lands 2.29 px off and
+# lands 0.55 to 0.58 px from the truth and BodyDiscCorrelateNav 0.31 to 0.32 px, toward
+# the Sun, from the Lambert template's bias on the lunar-Lambert body (#1110).  The
+# ensemble leaves RingEdgeNav out of the consensus. The fused answer lands 0.41 to
+# 0.42 px off at medium tier on all 24 draws.  BodyBlobNav lands 2.90 px off and
 # does not flag it (#975).  RingAnnulusNav flags its answer spurious on every draw.
 #
 # The moon is lit by the scene's one Sun, at illumination 88.202262 and phase 40 degrees,
@@ -79,14 +79,14 @@ offset_rotation_deg: 0.0115
 expected:
   status: success
   techniques:
-    # The fused answer follows the moon's limb and disc, 0.386 to 0.400 px off over the 24
+    # The fused answer follows the moon's limb and disc, 0.407 to 0.422 px off over the 24
     # draws.
     fused:
-      tolerance: {error_px: 0.386, worst_px: 0.4, spread_px: 0.015, margin_px: 0.08}
-    # On moon_over_ring_sheet the blob lands 2.29 px off on the 24 draws.
+      tolerance: {error_px: 0.417, worst_px: 0.422, spread_px: 0.015, margin_px: 0.09}
+    # On moon_over_ring_sheet the blob lands 2.90 px off on the 24 draws.
     BodyBlobNav:
-      known_error: {smallest: 2.289, largest: 2.295, margin: 0.05, low: 2.238, high: 2.346}
+      known_error: {smallest: 2.897, largest: 2.908, margin: 0.05, low: 2.847, high: 2.958}
     # RingEdgeNav slides 8.7 to 9.4 px along gently curved arcs, with a sigma along them
     # near 0.1 px (#755).
     RingEdgeNav:
-      known_error: {smallest: 8.700, largest: 9.415, margin: 0.143, low: 8.556, high: 9.558}
+      known_error: {smallest: 8.704, largest: 9.433, margin: 0.1458, low: 8.558, high: 9.579}

@@ -2600,7 +2600,7 @@ other twelve:
   maximum of its high-pass surface, pulled by the template bias.
 - In ``mutual_deep``, the far body's crescent and the template bias pull the disc
   correlation.
-- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.59 to 1.62 px off along curved edges that
+- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.52 to 1.54 px off along curved edges that
   bend 24 px across the frame.
 - In ``a_ring_edge_f_ring``, the unfit camera twist slides the curved edges along
   themselves.
@@ -2634,8 +2634,8 @@ a ``known_error`` band in the ``fused`` entry under ``expected.techniques``, as
 of the truth checks: the scene's own draw and 23 more. On ``textured_moon_offset`` and
 ``relief_psf_stray_light`` the 23 are all noise draws. Each end of the band sits outside
 the measured range by a margin of 0.05 px or a fifth of the spread, whichever is
-larger. On ``orbit_error_ringlet`` the error is 3.118 to 3.147 px over the 24 draws, and
-the declared pair runs from 3.068 to 3.197 px. The assertion fails in *both* directions. A
+larger. On ``orbit_error_ringlet`` the error is 3.120 to 3.138 px over the 24 draws, and
+the declared pair runs from 3.070 to 3.188 px. The assertion fails in *both* directions. A
 regression that worsens the error fails. A genuine fix that shrinks the error
 also fails loudly, which prompts a deliberate re-measurement of the known error,
 or retirement of the check, instead of a silent behavior change. The success the
@@ -4802,7 +4802,7 @@ light from behind them. The line stays bright when the observer is in the plane 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
 the lit face of the rings. Over 24 draws it is a success at medium tier every time, and
-the fused answer lands 0.314 to 0.315 px off. The navigator's production ring model
+the fused answer lands 0.173 to 0.175 px off. The navigator's production ring model
 removes the shadowed pixels from its rendered image and mask. The ring edges it samples for
 the edge fit are trimmed only where the planet hides them. Edges inside the shadow stay in that fit.
 

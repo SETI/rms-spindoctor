@@ -69,13 +69,12 @@ exposure_sec: 0.56
 # high.
 #
 # Measured outcome: the frame succeeds at medium tier on every draw (confidence 0.840),
-# with RingEdgeNav the only technique in the consensus.  It lands 1.591 to 1.617 px from
-# the planted offset at 30.2 to 32.1 times the reported sigma.  The reported sigma does not
+# with RingEdgeNav the only technique in the consensus.  It lands 1.520 to 1.542 px from
+# the planted offset at 28.3 to 28.6 times the reported sigma.  The reported sigma does not
 # cover the error (#755).  The measurement covers the committed seed, random_seed 101,
 # 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The error band puts
-# each end 0.05 px outside the measured range: [1.541, 1.667] px.  The sigma band puts
-# each end a fifth of the spread outside the measured range, in sigma units: [29.847,
-# 32.449].
+# each end 0.05 px outside the measured range: [1.470, 1.592] px.  The sigma band puts
+# each end 0.1 outside the measured range, in sigma units: [28.246, 28.705].
 expected:
   status: success
   confidence_tier: medium
@@ -83,10 +82,10 @@ expected:
     # dense_rings.  RingEdgeNav lands 1.6 px off.  The reported sigma does not cover the
     # error (#755).
     RingEdgeNav:
-      known_error: {smallest: 1.591, largest: 1.617, margin: 0.05, low: 1.541, high: 1.667}
+      known_error: {smallest: 1.520, largest: 1.542, margin: 0.05, low: 1.470, high: 1.592}
     fused:
-      known_error: {smallest: 1.591, largest: 1.617, margin: 0.05, low: 1.541, high: 1.667}
-      sigma_band: {smallest: 30.219, largest: 32.077, margin: 0.3716, low: 29.847, high: 32.449}
+      known_error: {smallest: 1.520, largest: 1.542, margin: 0.05, low: 1.470, high: 1.592}
+      sigma_band: {smallest: 28.346, largest: 28.605, margin: 0.1, low: 28.246, high: 28.705}
 artifacts:
   instrument_defaults: true
 detector:

@@ -301,5 +301,5 @@ The image shows the band 2.5 px outside the prediction. A uniform radial error d
 closed ring rather than translating it, yet the robust fit still locks onto one side and
 absorbs part of the error into the offset. The declared sigma reaches both techniques'
 covariance, so the scene expects a success at the low confidence tier with an offset error
-between 1.583 and 1.686 px. The range covers the errors measured over 16 noise seeds, plus
+between 3.070 and 3.188 px. The range covers the errors measured over 24 draws, plus
 a margin. The fused sigma of about 2.5 px covers how far the result can be from the truth.
