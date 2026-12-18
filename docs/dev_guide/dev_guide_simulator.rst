@@ -3614,14 +3614,15 @@ is not a row of the table.
 **Minnaert curves.**  A body named SATURN that leaves ``photometric_law``, ``minnaert_k``,
 and ``normal_albedo`` out draws the Minnaert law with exponent 0.85 and a coefficient that
 depends on the scene's phase. The coefficient is the one measured on Cassini ISS frames of
-Saturn's disc through CL1 and GRN: a value per 15 degree bin of phase from 0 to 135 degrees
-and per bin of 5 degrees from 135 to 162.5 degrees, 67 frames in all, interpolated linearly
+Saturn's disc through CL1 and GRN: a value per 15 degree bin of phase from 0 to 135 degrees,
+one bin from 135 to 142.5 degrees, and a value per 5 degree bin from 142.5 to 162.5 degrees,
+67 frames in all, interpolated linearly
 between bin centers (see :ref:`config-body-albedo-table` for the values and the frames of
 each bin). The law is the Minnaert law ``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of
 the surface at normal incidence and emission. The coefficient takes the end bins' values
 between the end bins' centers and the ends of the measured range, 3.6 and 160.4 degrees. The
-renderer does not extend the curve. A Saturn disc at a phase outside that range raises
-``UnmeasuredPhaseError``, with a message that names the phase and the measured range and
+renderer does not extend the curve. A Saturn disc at a phase outside that range is refused
+with a ``SimSceneValidationError`` whose message names the phase and the measured range and
 says to give the body a ``normal_albedo``. A body that states a ``normal_albedo``, or a law
 or exponent other than the row's, is drawn as stated and never refused. A scene that puts
 Saturn's disc below 3.6 degrees or above 160.4 degrees therefore states the albedo of its
