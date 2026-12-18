@@ -6133,8 +6133,8 @@ observation's own camera block, as the navigator does. While the blend shows, th
 pixels are the navigated render, warped and offset, so the scene's positions are not where
 its objects appear: the visual-aid marks are hidden and a right-click selects no object, and
 the status bar says "Selection is off while the real frame is shown". When the blend becomes
-the picture, any selection and right-drag in progress end, and a drag moves nothing while it
-shows. The cursor readout samples the pixels on screen, with the source named after the
+the picture, any selection and right-drag in progress end, and a drag leaves every object
+in place while it shows. The cursor readout samples the pixels on screen, with the source named after the
 value: the navigated frame at weight 0, the real frame in its own units at weight 1, and
 between them the blend's 8-bit display level, which has no units. The offset-free image
 (``current_image``) stays what the PNG export saves. Turning the background off restores

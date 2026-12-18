@@ -841,8 +841,8 @@ class RenderDisplay:
     def move_selected_by(self, img_v: float, img_u: float) -> None:
         """Drag the currently selected object to follow the cursor.
 
-        Nothing moves while the navigated view is shown: its objects are not where the
-        scene puts them.
+        Every object stays in place while the navigated view is shown: its objects are
+        not where the scene puts them.
         """
         if self.showing_navigated_view:
             return

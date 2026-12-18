@@ -443,7 +443,7 @@ def test_entering_the_navigated_view_ends_a_selection_and_a_right_drag(
 def test_no_object_moves_while_the_navigated_view_is_shown_and_all_move_after(
     qapp: QApplication,
 ) -> None:
-    """A drag does nothing on the navigated view, and works again once the background is off."""
+    """A drag leaves objects in place on the navigated view and works when the background is off."""
     model = _editor(qapp, _Stubs(_fake_loaded()))
     _turn_on(model)
     display = model.display
