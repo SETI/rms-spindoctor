@@ -230,18 +230,31 @@ def load_real_frame(real_frame: RealFrame, *, config: Config) -> ObsSnapshotInst
     Raises:
         ValueError: If the dataset does not hold exactly one image of that name.
     """
-    # The registry lives in the package that imports this module, so it cannot be
-    # imported at the top.
-    from spindoctor.obs import inst_name_to_obs_class
-
     image_files = select_image_files(real_frame, config=config)
     if len(image_files) != 1:
         raise ValueError(
             f'dataset {real_frame.dataset!r} holds {len(image_files)} images named '
             f'{real_frame.image!r}, not one'
         )
-    image_file = image_files[0]
-    obs_class = inst_name_to_obs_class(dataset_name_to_inst_name(real_frame.dataset))
+    return read_image_file(image_files[0], dataset_name=real_frame.dataset, config=config)
+
+
+def read_image_file(image_file: ImageFile, *, dataset_name: str, config: Config) -> ObsSnapshotInst:
+    """Read one image of a dataset with the dataset's observation class.
+
+    Parameters:
+        image_file: The image, as the dataset enumerated it.
+        dataset_name: The dataset's name.
+        config: The navigation configuration.
+
+    Returns:
+        The real observation, with its own pixels.
+    """
+    # The registry lives in the package that imports this module, so it cannot be
+    # imported at the top.
+    from spindoctor.obs import inst_name_to_obs_class
+
+    obs_class = inst_name_to_obs_class(dataset_name_to_inst_name(dataset_name))
     obs = obs_class.from_file(
         image_file.resolve_image_url().absolute(),
         config=config,

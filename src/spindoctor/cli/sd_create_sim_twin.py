@@ -10,7 +10,7 @@ import argparse
 import os
 import sys
 import traceback
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import cast
 
 from filecache import FileCache
@@ -32,7 +32,7 @@ from spindoctor.config import (
 from spindoctor.config.program_names import SD_CREATE_SIM_TWIN
 from spindoctor.dataset import dataset_name_to_class, dataset_names
 from spindoctor.dataset.dataset import DataSet, ImageFile
-from spindoctor.obs.sim_real_frame import load_real_frame, select_image_files
+from spindoctor.obs.sim_real_frame import read_image_file
 from spindoctor.sim.scene.io import save_sim_scene
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.twin import build_twin_scene
@@ -110,40 +110,6 @@ def parse_args(command_list: list[str]) -> argparse.Namespace:
     return cmdparser.parse_args(command_list[1:])
 
 
-def selection_name(dataset_name: str, image_file: ImageFile, *, config: Config) -> str:
-    """The name that selects one image from its dataset, as a user types it.
-
-    The image's file name is not always that name: a calibrated Cassini image's file name
-    carries suffixes that the selection does not take.  The candidates are the file's stem
-    and then the stem with its last underscore-separated part dropped, again and again; the
-    name is the first candidate that selects this one image and no other.
-
-    Parameters:
-        dataset_name: The dataset's selection name.
-        image_file: The image.
-        config: The configuration.
-
-    Returns:
-        The image name.
-
-    Raises:
-        ValueError: If no candidate selects this one image.
-    """
-    stem = PurePosixPath(image_file.image_file_name).stem
-    candidates = [stem]
-    while '_' in candidates[-1]:
-        candidates.append(candidates[-1].rsplit('_', 1)[0])
-    for candidate in candidates:
-        selected = select_image_files(
-            RealFrame(dataset=dataset_name, image=candidate), config=config
-        )
-        if len(selected) == 1 and selected[0].label_file_url == image_file.label_file_url:
-            return candidate
-    raise ValueError(
-        f'no image name selects {image_file.image_file_name} alone: tried {candidates}'
-    )
-
-
 def planted_offset(
     pointing_source: PointingSource | None, image_file: ImageFile
 ) -> tuple[tuple[float, float], str | None]:
@@ -186,13 +152,20 @@ def write_twin(
 
     Returns:
         The scene file's path, ``<image name>.yaml`` in the directory.
+
+    Raises:
+        ValueError: If the dataset gave the image no name.
     """
-    image_name = selection_name(dataset_name, image_file, config=config)
+    image_name = image_file.image_name
+    if image_name is None:
+        raise ValueError(
+            f'dataset {dataset_name!r} gives no image name for {image_file.image_file_name}'
+        )
     real_frame = RealFrame(dataset=dataset_name, image=image_name)
     offset, reason = planted_offset(pointing_source, image_file)
     if reason is not None:
         MAIN_LOGGER.warning('%s: planting a zero offset: %s', image_name, reason)
-    obs = load_real_frame(real_frame, config=config)
+    obs = read_image_file(image_file, dataset_name=dataset_name, config=config)
     twin = build_twin_scene(obs, real_frame, config=config, planted_offset_vu=offset)
     for note in twin.notes:
         MAIN_LOGGER.warning('%s: %s', image_name, note)

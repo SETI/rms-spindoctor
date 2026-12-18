@@ -15,13 +15,20 @@ from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.twin import TwinScene
 
 
-def _image(name: str = 'N1634226853_1_CALIB', record: dict[str, Any] | None = None) -> ImageFile:
-    """An image whose files carry ``name`` and whose navigation record is ``record``."""
+def _image(
+    name: str = 'N1634226853_1_CALIB',
+    record: dict[str, Any] | None = None,
+    *,
+    image_name: str | None = 'N1634226853',
+) -> ImageFile:
+    """An image whose files carry ``name``, whose dataset calls it ``image_name``, and whose
+    navigation record is ``record``."""
     return ImageFile(
         image_file_url=FCPath(f'/holdings/{name}.IMG'),
         label_file_url=FCPath(f'/holdings/{name}.lblx'),
         results_path_stub=f'COISS_2xxx/{name}',
         nav_record=record,
+        image_name=image_name,
     )
 
 
@@ -53,45 +60,6 @@ def test_an_unknown_dataset_is_refused(capsys: pytest.CaptureFixture[str]) -> No
     with pytest.raises(SystemExit):
         sd_create_sim_twin.parse_args(['not_a_dataset', '--output-dir', 'out'])
     assert 'Unknown dataset "not_a_dataset"' in capsys.readouterr().out
-
-
-def test_the_image_name_is_the_first_candidate_that_selects_the_image_alone(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The file stem's suffixes are dropped until the selection finds exactly this image."""
-    image = _image()
-    asked: list[str] = []
-
-    def select(real_frame: RealFrame, *, config: object) -> list[ImageFile]:
-        asked.append(real_frame.image)
-        return [image] if real_frame.image == 'N1634226853' else []
-
-    monkeypatch.setattr(sd_create_sim_twin, 'select_image_files', select)
-    name = sd_create_sim_twin.selection_name('coiss_saturn', image, config=DEFAULT_CONFIG)
-    assert name == 'N1634226853'
-    assert asked == ['N1634226853_1_CALIB', 'N1634226853_1', 'N1634226853']
-
-
-def test_a_name_that_selects_other_images_too_is_passed_over(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A candidate that selects two images does not name either of them."""
-    image = _image('N1634226853_1')
-    other = _image('N1634226853_2')
-
-    def select(real_frame: RealFrame, *, config: object) -> list[ImageFile]:
-        return [image, other] if real_frame.image == 'N1634226853' else [image]
-
-    monkeypatch.setattr(sd_create_sim_twin, 'select_image_files', select)
-    name = sd_create_sim_twin.selection_name('coiss_saturn', image, config=DEFAULT_CONFIG)
-    assert name == 'N1634226853_1'
-
-
-def test_an_image_no_name_selects_alone_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """When every candidate selects nothing the error lists what was tried."""
-    monkeypatch.setattr(sd_create_sim_twin, 'select_image_files', lambda *args, **kwargs: [])
-    with pytest.raises(ValueError, match=r"tried \['N1_2', 'N1'\]"):
-        sd_create_sim_twin.selection_name('coiss_saturn', _image('N1_2'), config=DEFAULT_CONFIG)
 
 
 def test_with_no_navigation_results_every_offset_is_zero() -> None:
@@ -150,8 +118,7 @@ def test_a_twin_is_written_to_a_file_named_for_the_image(
         seen['offset'] = planted_offset_vu
         return TwinScene(scene=scene, undrawn=['TITAN', 'rings'], notes=[])
 
-    monkeypatch.setattr(sd_create_sim_twin, 'selection_name', lambda *args, **kwargs: 'N1634226853')
-    monkeypatch.setattr(sd_create_sim_twin, 'load_real_frame', lambda *args, **kwargs: object())
+    monkeypatch.setattr(sd_create_sim_twin, 'read_image_file', lambda *args, **kwargs: object())
     monkeypatch.setattr(sd_create_sim_twin, 'build_twin_scene', build)
     image = _image(record={'status': 'success', 'offset': [1.0, 2.0]})
     path = sd_create_sim_twin.write_twin(
@@ -165,3 +132,15 @@ def test_a_twin_is_written_to_a_file_named_for_the_image(
     assert load_sim_scene(path)['real_frame'] == {'dataset': 'coiss_saturn', 'image': 'N1634226853'}
     assert seen['offset'] == (1.0, 2.0)
     assert 'in view and not drawn by the twin: TITAN, rings' in capsys.readouterr().out
+
+
+def test_an_image_its_dataset_gave_no_name_is_refused(tmp_path: Path) -> None:
+    """An image built without the dataset's name for it cannot name its twin's real frame."""
+    with pytest.raises(ValueError, match=r'gives no image name for N1634226853_1_CALIB\.IMG'):
+        sd_create_sim_twin.write_twin(
+            _image(image_name=None),
+            dataset_name='coiss_saturn',
+            config=DEFAULT_CONFIG,
+            pointing_source=None,
+            output_dir=tmp_path,
+        )
