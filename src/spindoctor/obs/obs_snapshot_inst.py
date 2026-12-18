@@ -161,7 +161,9 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
 
         Returns:
             The settings; an instrument that reports them overrides this method, and the
-            default reports no settings.
+            default reports no settings.  Cassini ISS and Galileo SSI override it.  Voyager
+            ISS and New Horizons LORRI do not, because their simulated instruments have
+            neither a filter table nor more than one gain state.
         """
         return TwinFrameSettings()
 

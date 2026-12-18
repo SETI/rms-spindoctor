@@ -44,6 +44,21 @@ def _star_obs(
     )
 
 
+@pytest.mark.parametrize(('gain', 'state'), [('400K', 0), ('100K', 1), ('40K', 2), ('10K', 3)])
+def test_a_galileo_twin_states_the_gain_state_number_of_the_labels_gain_mode(
+    gain: str, state: int
+) -> None:
+    """Each ``GAIN_MODE_ID`` is the state the ``gossi`` instrument numbers it as."""
+    settings = _star_obs(gain=gain).twin_frame_settings()
+    assert settings.gain_state == state
+    assert settings.filter_name is None
+
+
+def test_a_galileo_twin_states_no_gain_for_a_label_without_a_known_one() -> None:
+    """A label whose gain mode is not one of the camera's leaves the gain state unstated."""
+    assert _star_obs(gain='7K').twin_frame_settings().gain_state is None
+
+
 @REQUIRES_EXTERNAL_DATA
 def test_galileo_ssi_basic() -> None:
     obs = obstgossi.ObsGalileoSSI.from_file(URL_GALILEO_SSI_IO_01)

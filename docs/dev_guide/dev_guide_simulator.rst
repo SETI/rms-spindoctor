@@ -6140,15 +6140,23 @@ builder (``spindoctor.sim.twin.build_twin_scene``) takes the camera from the obs
 the simulated instrument whose navigator link names the observation's configuration
 section and camera, the frame size, the exposure, the midtime as ``time``, the readout
 binning, the filter and gain state that the observation reports
-(``ObsSnapshotInst.twin_frame_settings``; only the Cassini cameras report them), and the
+(``ObsSnapshotInst.twin_frame_settings``; the Cassini cameras report both, from the filter
+pair and the gain mode, and Galileo SSI reports its gain state from the label's
+``GAIN_MODE_ID``, numbered as the ``gossi`` entry numbers its gain states; the Voyager and
+LORRI entries have no filter table and one gain state, so those frames report none), and the
 plate scale at the optical axis, taken through the navigator's own direction, as
-``detector.sky_pixel_scale_arcsec``, so that ``FlatCamera.of_scene`` reads it. The scene
+``detector.sky_pixel_scale_arcsec``, so that ``FlatCamera.of_scene`` reads it. A twin's
+stars are drawn at that scale and each star's flux crosses the camera map as a per-pixel
+value, so ``check_scene_matches_frame`` refuses a scene whose
+``detector.sky_pixel_scale_arcsec`` differs from the frame's on-axis plate scale by more
+than a millionth, and the message names both values. The scene
 turns on the instrument's own signal chain (``artifacts: {instrument_defaults: true}``),
 because a frame with no noise gives the navigator no noise level and no features, and
 its seed is a hash of the image name.
 
 The stars are the realism match's selection (``spindoctor.sim.twin_stars``): the
-navigator's catalog reduction down to the twin's faint cutoff with no cap, less the stars
+navigator's catalog reduction down to the twin's faint cutoff with no cap and no bright
+bound, less the stars
 behind a body or an opaque ring. The realism match places them by their distorted
 predicted pixels moved by the verified offset. A twin's generator places each by its
 line of sight in the camera frame at the SPICE pointing, apparent and with proper motion
