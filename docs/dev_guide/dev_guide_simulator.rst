@@ -167,6 +167,9 @@ relative to ``sim/render/``):
        perturbed orbits, projected through the shared opening-angle
        geometry and lit by the single-scattering closed forms, drawn into
        the per-pixel intensity, transmission, and depth maps of one plane.
+   * - ``rings/sliver.py``
+     - The integration of the pixels of a ring system seen edge-on over a lattice
+       of points across the band about the line of nodes.
    * - ``rings/system.py``
      - The ring-system renderer: groups the features into planes, draws the
        ribbons, shares each gap's depth among the planes, and composites the
@@ -4736,7 +4739,8 @@ would dim a pixel again where a ring edge and the shadow's edge run nearly paral
 the pixel's ring material lies in the lit part. A pixel whose samples all emit alike keeps the
 shadow's own lit fraction.
 
-A ring system seen within a few pixels of edge-on, with a projected minor axis under four render
+A ring system seen within a few pixels of edge-on (:mod:`spindoctor.sim.render.rings.sliver`),
+with a projected minor axis under four render
 pixels, lies in a thin band about its line of nodes. A pixel that holds the band spans thousands
 of ring-plane pixels across the rings, so the radial footprint and the 8 by 8 grid place the
 band's light by the pixel grid and not by where the rings are. The pixels within the band's width of the line

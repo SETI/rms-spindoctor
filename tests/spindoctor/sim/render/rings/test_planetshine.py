@@ -8,6 +8,7 @@ from numpy.typing import NDArray
 from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block, typed_ring_system
 
 from spindoctor.sim.render.bodies.photometry import SurfaceReflectance, _disc_mean_of_law
+from spindoctor.sim.render.rings import planetshine as planetshine_module
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.footprint import DepthShare
 from spindoctor.sim.render.rings.photometry import feature_phase
@@ -398,8 +399,8 @@ def test_a_planet_that_emits_no_light_skips_the_footprint_bookkeeping(
 ) -> None:
     """A render without planetshine skips building the covered footprints and the gap spans."""
     built: list[str] = []
-    real_span = render_module._GapSpan
-    real_cover = render_module._covered_part
+    real_span = planetshine_module.GapSpan
+    real_cover = planetshine_module.covered_part
 
     def span(*args: Any) -> Any:
         """Record a gap's span, then build it."""
@@ -411,8 +412,8 @@ def test_a_planet_that_emits_no_light_skips_the_footprint_bookkeeping(
         built.append('cover')
         return real_cover(*args)
 
-    monkeypatch.setattr(render_module, '_GapSpan', span)
-    monkeypatch.setattr(render_module, '_covered_part', cover)
+    monkeypatch.setattr(render_module, 'GapSpan', span)
+    monkeypatch.setattr(render_module, 'covered_part', cover)
     bands = [_band(34.25, 0.5), dict(_band(38.0, 0.5), kind='gap')]
     block = ring_system_block(48.0, 48.0, bands, opening_deg_obs=60.0)
     render_ring_mapping(
@@ -546,7 +547,7 @@ def _left(
 ) -> list[float]:
     """The share that a unit-footprint gap leaves of each (start, stop, tau) covered part."""
     count = len(covered)
-    span = render_module._GapSpan(
+    span = planetshine_module.GapSpan(
         np.array([7]),
         np.array([gap[0]]),
         np.array([gap[1]]),
@@ -554,7 +555,7 @@ def _left(
         np.array([0.0]),
     )
     return list(
-        render_module._left_by_gaps(
+        planetshine_module.left_by_gaps(
             np.full(count, 7),
             np.array([c[0] for c in covered]),
             np.array([c[1] for c in covered]),
@@ -606,10 +607,10 @@ def test_a_plane_gives_up_its_share_of_a_gap_over_each_piece() -> None:
         """The plane's optical depth: 3 over [0, 0.2], 1 over [0.2, 0.4]."""
         return np.where(r < 0.2, 3.0, 1.0)
 
-    span = render_module._GapSpan(
+    span = planetshine_module.GapSpan(
         np.array([7]), np.array([0.2]), np.array([0.4]), np.array([1.0]), np.array([0.3])
     )
-    left = render_module._left_by_gaps(
+    left = planetshine_module.left_by_gaps(
         np.full(2, 7),
         np.zeros(2),
         np.array([0.4, 0.2]),
@@ -642,10 +643,10 @@ def test_a_gap_removes_a_ramp_from_the_depth_that_the_ramp_holds_over_each_piece
         """The ramp has no boundary inside the footprint."""
         return []
 
-    span = render_module._GapSpan(
+    span = planetshine_module.GapSpan(
         np.array([7]), np.array([0.0]), np.array([1.0]), np.array([2.0]), np.array([0.3])
     )
-    left = render_module._left_by_gaps(
+    left = planetshine_module.left_by_gaps(
         np.array([7]),
         np.array([0.0]),
         np.array([1.0]),
@@ -681,10 +682,10 @@ def test_the_share_left_does_not_depend_on_which_entries_share_a_block(
 
     count = 5
     pixels = np.arange(count)
-    first = render_module._GapSpan(
+    first = planetshine_module.GapSpan(
         pixels, np.zeros(count), np.full(count, 0.9), np.full(count, 1.0), np.zeros(count)
     )
-    second = render_module._GapSpan(
+    second = planetshine_module.GapSpan(
         pixels[1:],
         np.full(count - 1, 0.5),
         np.full(count - 1, 0.8),
@@ -693,7 +694,7 @@ def test_the_share_left_does_not_depend_on_which_entries_share_a_block(
     )
     arguments = (pixels, np.zeros(count), np.ones(count), np.ones(count), np.ones(count))
     gaps = [first, second]
-    whole = render_module._left_by_gaps(*arguments, gaps, share=DepthShare(share, edges, depth))
+    whole = planetshine_module.left_by_gaps(*arguments, gaps, share=DepthShare(share, edges, depth))
     real_split = np.array_split
     for size in (1, 2, 3):
 
@@ -703,10 +704,12 @@ def test_the_share_left_does_not_depend_on_which_entries_share_a_block(
             return blocks
 
         monkeypatch.setattr(np, 'array_split', spy)
-        split = render_module._left_by_gaps(*arguments, gaps, share=DepthShare(share, edges, depth))
+        split = planetshine_module.left_by_gaps(
+            *arguments, gaps, share=DepthShare(share, edges, depth)
+        )
         assert split.tolist() == whole.tolist()
     monkeypatch.undo()
-    alone = render_module._left_by_gaps(
+    alone = planetshine_module.left_by_gaps(
         pixels[:1],
         np.zeros(1),
         np.ones(1),
@@ -730,7 +733,7 @@ def test_the_blocks_of_entries_are_sized_by_the_gaps_they_compare_with(
     pixels = np.arange(count)
     rng = np.random.default_rng(3)
     spans = [
-        render_module._GapSpan(
+        planetshine_module.GapSpan(
             pixels,
             rng.uniform(0.0, 0.5, count),
             rng.uniform(0.5, 1.0, count),
@@ -740,7 +743,7 @@ def test_the_blocks_of_entries_are_sized_by_the_gaps_they_compare_with(
         for _ in range(gap_count)
     ]
     arguments = (pixels, np.zeros(count), np.ones(count), np.ones(count), np.ones(count), spans)
-    whole = render_module._left_by_gaps(*arguments)
+    whole = planetshine_module.left_by_gaps(*arguments)
     sizes: list[int] = []
     real_split = np.array_split
 
@@ -750,9 +753,9 @@ def test_the_blocks_of_entries_are_sized_by_the_gaps_they_compare_with(
         sizes.extend(len(block) for block in blocks)
         return blocks
 
-    monkeypatch.setattr(render_module, '_PIECE_WORK', 20_000)
+    monkeypatch.setattr(planetshine_module, '_PIECE_WORK', 20_000)
     monkeypatch.setattr(np, 'array_split', spy)
-    split = render_module._left_by_gaps(*arguments)
+    split = planetshine_module.left_by_gaps(*arguments)
     assert max(sizes) <= 5
     assert split.tolist() == whole.tolist()
 
@@ -761,7 +764,7 @@ def test_gaps_that_reach_no_pixel_leave_every_share_whole() -> None:
     """Pixels that no gap overlaps keep all of their weight, and so do planes without gaps."""
     covered = [(0.0, 1.0, 1.0)]
     assert _left(covered, (2.0, 3.0, 1.0)) == [1.0]
-    none = render_module._left_by_gaps(
+    none = planetshine_module.left_by_gaps(
         np.array([7]), np.array([0.0]), np.array([1.0]), np.array([1.0]), np.ones(1), []
     )
     assert none.tolist() == [1.0]

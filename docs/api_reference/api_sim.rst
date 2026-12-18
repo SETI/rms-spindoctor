@@ -458,6 +458,11 @@ spindoctor.sim.render.rings
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.render.rings.sliver
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 spindoctor.sim.render.optics
 ----------------------------
 

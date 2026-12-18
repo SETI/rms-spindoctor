@@ -13,6 +13,7 @@ factor, which scales the light, not the optical depth.
 
 import functools
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -49,13 +50,17 @@ from spindoctor.sim.shared.ring_layout import (
     band_outer_orbit,
     ring_feature_layout,
 )
-from spindoctor.sim.shared.ring_projection import RingProjection
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
+    'BoxIndex',
     'RadialReach',
+    'concat_float',
+    'concat_int',
+    'exact_radius_of',
     'feature_spokes_seed',
     'pixel_floor_radius',
     'place_feature',
@@ -445,3 +450,78 @@ class RadialReach:
         if rows.size == 0 or columns.size == 0:
             return None
         return slice(int(rows[0]), int(rows[-1]) + 1), slice(int(columns[0]), int(columns[-1]) + 1)
+
+
+def exact_radius_of(
+    center_v: float, center_u: float, projection: RingProjection
+) -> Callable[[NDArrayFloatType, NDArrayFloatType], NDArrayFloatType] | None:
+    """The true ring-plane radius at grid positions, for a view that needs it.
+
+    Parameters:
+        center_v: Ring-system center v on the render grid.
+        center_u: Ring-system center u on the render grid.
+        projection: The view on the render grid.
+
+    Returns:
+        A function from ``(v, u)`` positions in pixel-center indices to the radius there
+        through the shared inverse projection, for a perspective view; None for an
+        orthographic one, whose neighbor model is exact.
+    """
+    if not projection.perspective:
+        return None
+
+    def radius_at(v: NDArrayFloatType, u: NDArrayFloatType) -> NDArrayFloatType:
+        r, _lam, _x, _y = ring_plane_from_sky(
+            v + PIXEL_CENTER_TO_CORNER_PX - center_v,
+            u + PIXEL_CENTER_TO_CORNER_PX - center_u,
+            projection=projection,
+        )
+        return r
+
+    return radius_at
+
+
+@dataclass
+class BoxIndex:
+    """Converts selections inside one feature's bounding box to flat grid indices.
+
+    Parameters:
+        sel: The feature's selected pixels within its box.
+        sub_v: The box's row slice.
+        sub_u: The box's column slice.
+        size_u: The render grid's width.
+    """
+
+    sel: NDArrayBoolType
+    sub_v: slice
+    sub_u: slice
+    size_u: int
+    _selected: NDArrayIntType | None = None
+
+    def flat(self, mask: NDArrayBoolType) -> NDArrayIntType:
+        """Return the flat grid index of each selected pixel where ``mask`` is True.
+
+        Parameters:
+            mask: One entry per selected pixel, in selection order.
+
+        Returns:
+            The flat indices into the render grid.
+        """
+        if self._selected is None:
+            self._selected = np.flatnonzero(self.sel)
+        local = self._selected[mask]
+        box_width = self.sub_u.stop - self.sub_u.start
+        rows = self.sub_v.start + local // box_width
+        cols = self.sub_u.start + local % box_width
+        flat: NDArrayIntType = rows * self.size_u + cols
+        return flat
+
+
+def concat_int(parts: list[NDArrayIntType]) -> NDArrayIntType:
+    """Concatenate index arrays, or return an empty one."""
+    return np.concatenate(parts) if parts else np.zeros(0, dtype=np.int64)
+
+
+def concat_float(parts: list[NDArrayFloatType]) -> NDArrayFloatType:
+    """Concatenate float arrays, or return an empty one."""
+    return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float64)

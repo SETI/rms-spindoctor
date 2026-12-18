@@ -35,6 +35,7 @@ from spindoctor.sim.render.rings.footprint import (
 from spindoctor.sim.render.rings.photometry import (
     ring_reflection_factor,
 )
+from spindoctor.sim.render.rings.placement import exact_radius_of
 from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.rings.system import render_ring_system
 from spindoctor.sim.render.stages import RenderGrid
@@ -775,7 +776,7 @@ def test_a_perspective_pixel_whose_model_reaches_past_its_candidates_is_straight
         scale,
         np.array([12]),
         np.array([np.inf]),
-        exact_radius=render_module._exact_radius_of(center, center, view),
+        exact_radius=exact_radius_of(center, center, view),
     )
     assert 12 not in curved.pixels
 

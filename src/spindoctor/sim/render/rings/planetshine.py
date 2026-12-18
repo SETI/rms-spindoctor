@@ -43,23 +43,39 @@ pixel's optical depth that each supplies, and evaluated at each element's own ph
 The planet's shape is a sphere here and its own shadow on the ring is not involved, since
 the planet's lit disc is what lights the ring.  The rings' shadow on the planet and the
 light that the rings scatter back to the planet are left out.
+
+**The features' shares.**  :func:`~spindoctor.sim.render.rings.render.render_plane` weighs, for
+each albedo and phase law, the pixels that the plane's features cover.  A gap takes its optical
+depth once, from all the material in the part of a pixel's footprint that it overlaps, so the
+shares are reduced by what the gaps leave.  :func:`covered_part` finds the part of a footprint
+that a feature covers, :func:`left_by_gaps` the share of it that the gaps leave, and
+:func:`response_shares` the responses that the planet's light is computed from.
 """
 
 import math
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 
 import numpy as np
 
+from spindoctor.sim.render.rings.footprint import DepthShare
 from spindoctor.sim.render.rings.photometry import feature_phase, ring_scattering_factor
+from spindoctor.sim.render.rings.profiles import FeatureBoundaries
 from spindoctor.sim.render.rings.shadows import RingFrame, RingPlanet, RingSun
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry
-from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
     'N_ELEMENTS',
     'FeatureResponse',
+    'GapSpan',
+    'Reach',
+    'ResponseParts',
+    'covered_part',
+    'left_by_gaps',
     'planetshine_intensity',
+    'response_shares',
 ]
 
 #: The number of equal-solid-angle elements into which the planet's disc is divided.
@@ -258,3 +274,372 @@ def planetshine_intensity(
             total += np.sum(strength * phase * factor, axis=1)
         result.flat[chosen] = total
     return result
+
+
+# The number of array elements that one block of the gaps' shares works through at once: the
+# entries of the block times the cuts of each entry times the entries that it is compared with.
+_PIECE_WORK = 20_000_000
+
+
+# A share of a weight below this is the rounding of a gap that takes the whole of it.
+_ROUNDING = 1.0e-12
+
+
+@dataclass(frozen=True)
+class GapSpan:
+    """Where a gap lies at the pixels of a strip of the grid that it can reach.
+
+    Parameters:
+        pixels: The flat grid indices of the pixels, in increasing order.
+        inner: The gap's inner radius at each pixel's longitude.
+        outer: The gap's outer radius at each pixel's longitude.
+        tau: The gap's optical depth at each pixel's longitude.
+        lam: The ring-plane longitude of each pixel's center, in radians.
+    """
+
+    pixels: NDArrayIntType
+    inner: NDArrayFloatType
+    outer: NDArrayFloatType
+    tau: NDArrayFloatType
+    lam: NDArrayFloatType
+
+
+@dataclass(frozen=True)
+class Reach:
+    """The part of a pixel's footprint that a feature covers though it misses the center.
+
+    Parameters:
+        start: The smallest radius of the covered part.
+        stop: The largest radius of the covered part.
+        footprint: The radial length of the whole footprint.
+    """
+
+    start: NDArrayFloatType
+    stop: NDArrayFloatType
+    footprint: NDArrayFloatType
+
+
+@dataclass
+class ResponseParts:
+    """The pixels that the features of one albedo, phase law, and inclination weigh or lie beside.
+
+    Parameters:
+        feature: A feature that has the albedo and the phase law.
+        inclination: The sine of the least elevation of the features' own plane.
+        pixels: The flat grid indices of each batch of pixels.
+        weights: The tau weight of the features at each batch's pixels.  A pixel whose center
+            lies outside a feature but whose footprint reaches its boundary takes the weight
+            that the feature has over the covered part of the footprint.
+        lit_weights: The weights of each batch scaled by the features' brightness.
+        held: For each batch, which pixels have the feature's own material at their center.
+            The material that a gap takes from the pixel's center takes the same share of
+            those weights.
+        reach_weights: For each batch, the weight that the feature has over the part of the
+            footprint that it covers.
+        reach: For each batch, the part of the footprint that the feature covers.
+    """
+
+    feature: RingFeatureEntry
+    inclination: float
+    pixels: list[NDArrayIntType] = field(default_factory=list)
+    weights: list[NDArrayFloatType] = field(default_factory=list)
+    lit_weights: list[NDArrayFloatType] = field(default_factory=list)
+    held: list[NDArrayBoolType] = field(default_factory=list)
+    reach_weights: list[NDArrayFloatType] = field(default_factory=list)
+    reach: list[Reach] = field(default_factory=list)
+
+
+def covered_part(
+    contribution: NDArrayFloatType,
+    r: NDArrayFloatType,
+    half: NDArrayFloatType,
+    bounds: FeatureBoundaries,
+    breakpoints: list[NDArrayFloatType],
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The radii between which a feature covers a pixel's footprint.
+
+    A band covers the footprint between its two boundaries.  A feature with one boundary
+    covers the footprint on the side of the boundary that holds the pixel's center, or on the
+    other side where the center is outside the feature, as far as the footprint reaches.
+
+    Parameters:
+        contribution: The feature's optical depth at each pixel's center.
+        r: The radius of each pixel's center.
+        half: Half the radial length of each pixel's footprint.
+        bounds: The feature's orbit radii at each pixel's longitude.
+        breakpoints: The radii where the feature's optical depth steps or bends.
+
+    Returns:
+        The smallest and largest radius of the covered part, which are equal where the
+        feature covers none of it.
+    """
+    if bounds.outer is not None:
+        start = np.maximum(bounds.inner, r - half)
+        stop = np.minimum(bounds.outer, r + half)
+        return start, np.maximum(stop, start)
+    start = np.zeros(r.shape)
+    stop = np.zeros(r.shape)
+    best = np.zeros(r.shape)
+    held = contribution > 0.0
+    for r_break in breakpoints:
+        above = r_break > r
+        low = np.where(
+            above,
+            np.where(held, r - half, r_break),
+            np.where(held, np.maximum(r_break, r - half), r - half),
+        )
+        high = np.where(
+            above,
+            np.where(held, np.minimum(r_break, r + half), r + half),
+            np.where(held, r + half, r_break),
+        )
+        share = np.clip(high - low, 0.0, None)
+        nearer = share > best
+        start = np.where(nearer, low, start)
+        stop = np.where(nearer, high, stop)
+        best = np.maximum(best, share)
+    return start, stop
+
+
+def left_by_gaps(
+    pixels: NDArrayIntType,
+    start: NDArrayFloatType,
+    stop: NDArrayFloatType,
+    weight: NDArrayFloatType,
+    footprint: NDArrayFloatType,
+    gaps: list[GapSpan],
+    *,
+    share: Callable[..., NDArrayFloatType] | None = None,
+) -> NDArrayFloatType:
+    """The share of each feature's covered part that the gaps leave.
+
+    Each entry is one feature's covered part of one pixel's footprint.  The covered parts of a
+    pixel's entries and the gaps divide the radii into pieces, in each of which the material
+    and the gaps' depth are constant.  A gap takes its depth once from the material over a
+    piece, and the entries share what it takes in proportion to their own material there.
+    When the entries are one plane of several, the plane gives up its share of the gap's depth
+    over each piece, and the boundaries that step the share cut the pieces too.  Only a pixel
+    that a gap overlaps is worked out.
+
+    Parameters:
+        pixels: The flat grid index of each entry's pixel.
+        start: The smallest radius of each entry's covered part.
+        stop: The largest radius of each entry's covered part.
+        weight: The feature's tau weight over each entry's covered part.
+        footprint: The radial length of each entry's whole footprint.
+        gaps: Where each gap lies at the pixels that it can reach.
+        share: The share of a gap's depth that the plane gives up at ring-plane radii and
+            longitudes (see :func:`plane_depth_shares`), or None to give up all of it.
+
+    Returns:
+        The share of each entry's weight that is left, 1 where no gap overlaps the entry's
+        pixel.
+    """
+    left = np.ones(pixels.shape)
+    if not gaps or pixels.size == 0:
+        return left
+
+    def lookup(pick: NDArrayIntType, gap: GapSpan) -> tuple[NDArrayFloatType, ...]:
+        """The gap's inner radius, outer radius, depth per unit of radius, and longitude."""
+        where = np.minimum(np.searchsorted(gap.pixels, pixels[pick]), gap.pixels.size - 1)
+        found = gap.pixels[where] == pixels[pick]
+        return (
+            gap.inner[where],
+            gap.outer[where],
+            np.where(found, gap.tau[where] / footprint[pick], 0.0),
+            gap.lam[where],
+        )
+
+    # An entry that no gap overlaps keeps all its weight.  The material of the other entries of
+    # its pixel matters only to an entry that a gap overlaps.
+    reached = np.zeros(pixels.shape, dtype=np.bool_)
+    longitude = np.zeros(pixels.shape)
+    for gap in gaps:
+        # Only an entry within the gap's whole radial extent can be overlapped.
+        near = np.flatnonzero((stop > gap.inner.min()) & (start < gap.outer.max()) & ~reached)
+        lower, upper, depth, lam = lookup(near, gap)
+        hit = (depth > 0.0) & (np.minimum(stop[near], upper) > np.maximum(start[near], lower))
+        reached[near] = hit
+        longitude[near[hit]] = lam[hit]
+    chosen = np.flatnonzero(reached)
+    if chosen.size == 0:
+        return left
+    # The entries of each such pixel, padded to the same count, give the material at each entry.
+    mates = np.flatnonzero(np.isin(pixels, pixels[chosen]))
+    mates = mates[np.argsort(pixels[mates], kind='stable')]
+    mate_pixels, group = np.unique(pixels[mates], return_inverse=True)
+    column = np.arange(mates.size) - np.searchsorted(group, np.arange(mate_pixels.size))[group]
+    low = np.zeros((mate_pixels.size, column.max() + 1))
+    high = np.zeros(low.shape)
+    density = np.zeros(low.shape)
+    length = stop[mates] - start[mates]
+    low[group, column] = start[mates]
+    high[group, column] = stop[mates]
+    density[group, column] = np.divide(
+        weight[mates], length, out=np.zeros(mates.size), where=length > 0.0
+    )
+    # Work through the entries in blocks, to bound the arrays of pieces.  The largest arrays
+    # hold a value for each entry, piece, and mate or gap.
+    steps = 0
+    if isinstance(share, DepthShare):
+        steps = len(share.edge_radii(longitude[chosen[:1]]))
+    pieces = 2 * low.shape[1] + 2 * len(gaps) + steps + 2
+    size = max(1, _PIECE_WORK // (pieces * max(low.shape[1], len(gaps))))
+    for block in np.array_split(chosen, max(1, -(-chosen.size // size))):
+        found = [lookup(block, gap) for gap in gaps]
+        inner = np.stack([f[0] for f in found], axis=1)
+        outer = np.stack([f[1] for f in found], axis=1)
+        depth = np.stack([f[2] for f in found], axis=1)
+        own_low, own_high = start[block, None], stop[block, None]
+        # Only the gaps that overlap an entry cut its covered part.
+        takes = (depth > 0.0) & (np.minimum(own_high, outer) > np.maximum(own_low, inner))
+        keep = np.argsort(~takes, axis=1, kind='stable')[:, : int(takes.sum(axis=1).max())]
+        inner = np.take_along_axis(inner, keep, axis=1)
+        outer = np.take_along_axis(outer, keep, axis=1)
+        active = np.take_along_axis(takes, keep, axis=1)
+        depth = np.where(active, np.take_along_axis(depth, keep, axis=1), 0.0)
+        # A padded gap does not overlap any part of the entry, so its radii become the
+        # entry's own lower end.
+        inner = np.where(active, inner, own_low)
+        outer = np.where(active, outer, own_low)
+        mine = np.searchsorted(mate_pixels, pixels[block])
+        stepped = [low[mine], high[mine], inner, outer, own_low, own_high]
+        if isinstance(share, DepthShare):
+            stepped.extend(radius[:, None] for radius in share.edge_radii(longitude[block]))
+        cuts = np.concatenate(stepped, axis=1)
+        cuts = np.sort(np.clip(cuts, own_low, own_high))
+        middle = ((cuts[:, :-1] + cuts[:, 1:]) / 2.0)[:, :, None]
+        material = np.sum(
+            np.where((low[mine][:, None] <= middle) & (middle < high[mine][:, None]), 1.0, 0.0)
+            * density[mine][:, None],
+            axis=2,
+        )
+        taken = np.sum(
+            np.where((inner[:, None] <= middle) & (middle < outer[:, None]), 1.0, 0.0)
+            * depth[:, None],
+            axis=2,
+        )
+        if share is not None:
+            across = middle[:, :, 0]
+            where_at = np.broadcast_to(longitude[block, None], across.shape)
+            taken = taken * share(r=across, lam=where_at)
+            if isinstance(share, DepthShare):
+                # The plane's depth over the piece is what its share divides, and so what a
+                # gap takes from.  A ramp's nominal depth is not.
+                local = share.depth(r=across, lam=where_at) / footprint[block, None]
+                material = np.where(material > 0.0, local, 0.0)
+        kept = np.clip(1.0 - taken / np.where(material > 0.0, material, 1.0), 0.0, 1.0)
+        covered = (own_high - own_low)[:, 0]
+        left[block] = np.divide(
+            np.sum(np.diff(cuts, axis=1) * kept, axis=1),
+            covered,
+            out=np.ones(block.size),
+            where=covered > 0.0,
+        )
+    return left
+
+
+def response_shares(
+    parts: list[ResponseParts],
+    surviving: NDArrayFloatType,
+    gaps: list[GapSpan],
+    *,
+    depth_share: Callable[..., NDArrayFloatType] | None = None,
+) -> list[FeatureResponse]:
+    """Each part's share of a pixel's emission, for the planet's light.
+
+    A part stores only the pixels that it weighs, so the storage follows the pixels that the
+    features cover and not the grid, however many laws there are.
+
+    Parameters:
+        parts: For each distinct albedo and phase law, a feature that has it, the pixels
+            that its features weigh, and their weights.
+        surviving: At each pixel, the share of the material at its center that no gap takes
+            away.  A weight that comes from material at the center is scaled by it.
+        gaps: Where each gap lies at the pixels that it can reach.  A weight that comes from the
+            footprint's reach is reduced by the share of the material over the part of the
+            footprint that the feature covers, all features' together, that the gaps take.
+        depth_share: The share of a gap's depth that the plane gives up at ring-plane radii and
+            longitudes, or None to give up all of it.
+
+    Returns:
+        One response for each part.  A pixel's shares are the weights of the parts at the
+        pixel over their sum.
+    """
+    merged: list[
+        tuple[RingFeatureEntry, float, NDArrayIntType, NDArrayFloatType, NDArrayFloatType]
+    ] = []
+    parts = [part for part in parts if part.pixels]
+    if not parts:
+        return []
+    # A gap takes its optical depth once, from all the material in the part of the footprint
+    # that it overlaps, and not from each feature separately.
+    every_left: NDArrayFloatType | None = None
+    if gaps:
+        every_left = left_by_gaps(
+            np.concatenate([np.concatenate(part.pixels) for part in parts]),
+            np.concatenate([r.start for part in parts for r in part.reach]),
+            np.concatenate([r.stop for part in parts for r in part.reach]),
+            np.concatenate([np.concatenate(part.reach_weights) for part in parts]),
+            np.concatenate([r.footprint for part in parts for r in part.reach]),
+            gaps,
+            share=depth_share,
+        )
+    offset = 0
+    total = np.zeros(surviving.size)
+    # The dense accumulators of one part, cleared after each part.
+    weights = np.zeros(surviving.size)
+    lit = np.zeros(surviving.size)
+    touched = np.zeros(surviving.size, dtype=np.bool_)
+    for part in parts:
+        # Each batch is one feature's pixels, each once, so a pixel takes the batches' weights
+        # in the order of the batches.
+        for batch, flat in enumerate(part.pixels):
+            raw = part.weights[batch]
+            left: NDArrayFloatType = np.ones(flat.size)
+            if every_left is not None:
+                left = every_left[offset : offset + flat.size]
+                offset += flat.size
+                left = np.where(left < _ROUNDING, 0.0, left)
+            # A gap that takes the material at a pixel's center takes the same share of each
+            # feature's weight there.  A gap that takes the part of the footprint beyond a
+            # boundary takes its optical depth from the material over that part, which the
+            # features share.
+            # A pixel whose center a gap clears keeps what the gap leaves of the part of the
+            # footprint that the feature covers.
+            center = surviving.flat[flat]
+            cleared = np.clip(
+                part.reach_weights[batch] * left / np.where(raw > 0.0, raw, 1.0), 0.0, 1.0
+            )
+            cleared = np.where(cleared < _ROUNDING, 0.0, cleared)
+            keep = np.where(part.held[batch], np.where(center < _ROUNDING, cleared, center), left)
+            weights[flat] += raw * keep
+            lit[flat] += part.lit_weights[batch] * keep
+            touched[flat] = True
+        # The part's entries are spent, and a frame-sized feature's are the largest arrays here.
+        part.pixels.clear()
+        part.weights.clear()
+        part.lit_weights.clear()
+        part.held.clear()
+        part.reach_weights.clear()
+        pixels = np.flatnonzero(touched)
+        total[pixels] += weights[pixels]
+        merged.append((part.feature, part.inclination, pixels, weights[pixels], lit[pixels]))
+        weights.fill(0.0)
+        lit.fill(0.0)
+        touched.fill(False)
+    if not merged:
+        return []
+
+    # The brightness of a feature scales its light and leaves the share of the pixel's optical
+    # depth that it supplies, as it does in the light of the Sun.
+    # A pixel whose every weight a gap has taken away has no share to give.
+    def share(pixels: NDArrayIntType, lit: NDArrayFloatType) -> NDArrayFloatType:
+        """A part's light over the pixels' total weight, 0 where the total is 0."""
+        whole = total[pixels]
+        return np.divide(lit, whole, out=np.zeros_like(lit), where=whole > 0.0)
+
+    return [
+        FeatureResponse(feature, inclination, pixels, share(pixels, lit))
+        for feature, inclination, pixels, _weights, lit in merged
+    ]

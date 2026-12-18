@@ -31,6 +31,7 @@ from spindoctor.sim.render.rings.shadows import (
     sun_direction,
     sun_for_ring_elevation,
 )
+from spindoctor.sim.render.rings.sliver import sliver_half_width
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid
@@ -981,20 +982,20 @@ def test_a_sliver_ring_keeps_its_light_under_a_sub_pixel_tilt(planet: RingPlanet
 
 def test_a_ring_that_is_not_a_sliver_keeps_the_radial_footprint() -> None:
     """A ring seen at 30 degrees is not a sliver, so the radial footprint integrates it."""
-    assert shadows_module.sliver_half_width(30.0, RingProjection(30.0, 0.0)) == 0.0
+    assert sliver_half_width(30.0, RingProjection(30.0, 0.0)) == 0.0
 
 
 def test_a_sliver_ring_has_a_band_one_and_a_half_times_its_minor_axis() -> None:
     """A ring whose half minor axis is a quarter pixel has a band of 0.375 px either side."""
     projection = RingProjection(math.degrees(math.asin(0.25 / 100.0)), 0.0)
-    assert shadows_module.sliver_half_width(100.0, projection) == pytest.approx(0.375)
+    assert sliver_half_width(100.0, projection) == pytest.approx(0.375)
 
 
 def test_a_perspective_sliver_band_holds_the_near_arm() -> None:
     """Seen from a distance of 16800 px at 0.003 degrees, a ring of radius 8400 px reaches
     0.88 px past the line of nodes on its near side, where the orthographic minor axis is 0.44."""
     projection = RingProjection(0.003, 0.0, distance=_WAC_DISTANCE_PX)
-    band = shadows_module.sliver_half_width(8400.0, projection)
+    band = sliver_half_width(8400.0, projection)
     assert band == pytest.approx(1.5 * 0.88, rel=0.05)
 
 
