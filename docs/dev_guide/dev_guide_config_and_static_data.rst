@@ -827,7 +827,8 @@ at the curve's exponent, with ``K`` linear in phase between the bin centers. Out
 centers of the first and last bins, ``K`` holds the end bin's value inside the measured
 range. A phase outside the measured range is refused (see :ref:`the simulator guide <sim-minnaert-curves>`), since
 the curve is not extended beyond the frames. A body that states its own law other than the
-curve's, or its own ``normal_albedo``, is drawn as stated.
+curve's, or its own ``normal_albedo``, is drawn as stated. The curve is used unchanged in
+every filter and on every camera, whatever its own band.
 
 Saturn's curve is the disc photometry measured in issue 1672 on Cassini ISS frames of the
 planet through CL1 and GRN (568 nm), 67 frames from both cameras at phases of 3.6 to 160.4

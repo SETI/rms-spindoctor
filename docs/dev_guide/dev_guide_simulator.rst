@@ -3611,24 +3611,36 @@ is not a row of the table.
 
 .. _sim-minnaert-curves:
 
-**Minnaert curves.**  A body named SATURN that leaves ``photometric_law``, ``minnaert_k``,
-and ``normal_albedo`` out draws the Minnaert law with exponent 0.85 and a coefficient that
-depends on the scene's phase. The coefficient is the one measured on Cassini ISS frames of
-Saturn's disc through CL1 and GRN: a value per 15 degree bin of phase from 0 to 135 degrees,
-one bin from 135 to 142.5 degrees, and a value per 5 degree bin from 142.5 to 162.5 degrees,
-67 frames in all, interpolated linearly
-between bin centers (see :ref:`config-body-albedo-table` for the values and the frames of
-each bin). The law is the Minnaert law ``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of
-the surface at normal incidence and emission. The coefficient takes the end bins' values
-between the end bins' centers and the ends of the measured range, 3.6 and 160.4 degrees. The
-renderer does not extend the curve. A Saturn disc at a phase outside that range is refused
-with a ``SimSceneValidationError`` whose message names the phase and the measured range and
-says to give the body a ``normal_albedo``. A body that states a ``normal_albedo``, or a law
-or exponent other than the row's, is drawn as stated and never refused. A scene that puts
-Saturn's disc below 3.6 degrees or above 160.4 degrees therefore states the albedo of its
-disc. A Saturn that states the default law takes the geometric-albedo derivation of the
-published 0.499 (the same as a row without a curve). The scene editor shows no derived
-albedo for a Saturn disc at an unmeasured phase.
+**Minnaert curves.**  A row of the albedo table may carry a measured Minnaert curve: one
+Minnaert exponent ``k`` and a coefficient ``K`` for each bin of phase, fitted on frames of
+the body through one band (see :ref:`config-body-albedo-table` for the block's keys). The
+law is the Minnaert law ``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of the surface at
+normal incidence and emission. A body named by such a row that leaves ``photometric_law``,
+``minnaert_k``, and ``normal_albedo`` out draws the Minnaert law at the curve's exponent,
+with ``K`` interpolated linearly in phase between bin centers. Between the centers of the
+first and last bins and the ends of the measured range, ``K`` takes the end bin's value.
+The renderer does not extend the curve. A disc at a phase outside the measured range is
+refused with a ``SimSceneValidationError`` whose message names the phase and the measured
+range and says to give the body a ``normal_albedo``. A body that states a
+``normal_albedo``, or a law or exponent other than the row's, is drawn as stated and never
+refused, so a scene that puts the disc outside the measured range states the albedo of its
+disc. A body that states the default law takes the geometric-albedo derivation of the
+row's ``value``, as for a row without a curve. The scene editor shows no derived albedo for
+a disc at an unmeasured phase.
+
+The curve is used as measured in every filter and on every camera: the renderer converts
+the I/F to DN through the scene's filter, but neither ``K`` nor ``k`` depends on it. A disc
+drawn through a filter far from the curve's band therefore takes that band's brightness and
+limb darkening.
+
+Saturn is the one body with a curve. Its exponent is 0.85, and its coefficients are the
+ones measured on Cassini ISS frames of Saturn's disc through CL1 and GRN (568 nm): a value
+per 15 degree bin of phase from 0 to 135 degrees, one bin from 135 to 142.5 degrees, and a
+value per 5 degree bin from 142.5 to 162.5 degrees, 67 frames in all, with a measured range
+of 3.6 to 160.4 degrees. A Saturn that states the default law takes the geometric-albedo
+derivation of the published 0.499. Saturn's reflectance and limb darkening vary with
+wavelength, so a Saturn drawn through another filter, such as a blue or a methane-band
+filter, or through CL1 and CL2, is drawn with its green-light photometry.
 
 The check is a script over the measured frames. For each of the 20 whole-disc wide-angle
 frames of 27.6 to 131.3 degrees of phase, it integrates the Minnaert shading over a sphere
