@@ -6055,14 +6055,53 @@ finds the image through the dataset the way ``sd_offset`` does and reads it with
 dataset's own observation class, so the navigator runs on the real frame's geometry and
 pointing with the production models. The scene supplies only the pixels. The loader first
 checks that the scene's camera, frame size, and binning are those of the frame, and a
-scene that differs is refused with each difference named. It then renders the scene as an
-ordinary simulated frame is rendered, with the planted offset, and replaces the frame's
-pixels with the result. The returned observation is of the dataset's class and not an
-``ObsSim``, and it has no ``nav_params``. A scene without the block is navigated as an
-ordinary simulated frame.
+scene that differs is refused with each difference named. It then renders the scene with
+the real camera model and replaces the frame's pixels with the result. The returned
+observation is of the dataset's class and not an ``ObsSim``, and it has no
+``nav_params``. A scene without the block is navigated as an ordinary simulated frame.
 
-The drawing is not yet warped through the real camera: its pixels are those of the
-simulator's own flat camera, so a real camera's distortion is not in them.
+**The warp.** The scene is drawn through the simulator's flat camera
+(``spindoctor.obs.sim_real_frame.FlatCamera``), a pinhole camera at the scene's plate
+scale whose optical axis falls on the frame center. The drawing leaves out the planted
+offset and roll.
+Its projection uses the oops camera frame (+Z the optical axis, +X toward increasing u,
++Y toward increasing v) and the scene's pixel corner coordinates, and it is the one
+projection between a line of sight and a drawing position, for the renderer and for
+anything that writes a twin's scene. The drawing is then resampled once, at the optics
+stage, where the residual distortion is applied (see :ref:`sim-optics-stage`), so it
+comes before the PSF and before every detector step. The render is handed a camera map,
+and each pixel of the render grid takes the drawing's value at the position the map
+gives it: where the pixel's own line of sight through the real camera model, turned by
+the planted pointing error, falls in the flat camera. That one resampling applies the
+camera's distortion, the planted offset, and the planted roll together. A render with a
+camera map is not cached, and the editor's fast preview applies none.
+
+**The navigator's direction.** The navigator predicts a detector position from a line of
+sight with the field of view's ``uv_from_los``, and a camera model's two directions need
+not agree: a Cassini wide-angle pixel taken to its line of sight and back lands up to
+0.057 pixels away. The map therefore inverts the navigator's own direction. For each
+pixel it finds the line of sight that ``uv_from_los`` maps onto that pixel, by Newton's
+method from ``los_from_uv``, to within 1e-9 pixels.
+
+**The camera turn.** The planted ``offset_v``, ``offset_u``, and ``offset_rotation_deg``
+become a turn of the camera (``planted_turn``): a tilt that moves the image of the
+optical axis, the boresight, by exactly ``(offset_v, offset_u)``, followed by a roll
+about the real optical axis that turns the frame about the boresight from +v toward +u.
+That is the navigator's convention for an offset with a rotation, in which a feature
+predicted at ``x`` is found at ``B + R (x - B + d)`` for the boresight ``B``. The scene's
+planted values stay the truth the navigator is graded against. A turn of a real camera is
+a pixel shift only at the boresight: elsewhere in the field the camera's distortion and
+the projection move a feature by a little more or less, so a large planted offset leaves
+a field-dependent residual that a translation fit cannot remove.
+
+**Residual distortion.** The camera's measured residual distortion, which the ``optics``
+group of ``instrument_defaults`` turns on, stands for what the navigator's camera model
+leaves out. A twin is drawn through that model itself, so the residual is not applied to
+a twin. An explicit ``optics.distortion`` block in a twin's scene is applied, as
+distortion the navigator does not model: it is composed into the same resampling, taking
+its displacement at the position the camera map gives.
+
+The renderer's records, such as the body masks, describe the drawing before the warp.
 
 .. _sim-detector-block:
 

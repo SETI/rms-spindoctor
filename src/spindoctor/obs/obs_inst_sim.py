@@ -39,8 +39,8 @@ from spindoctor.obs.sim_oops_ring import (
 )
 from spindoctor.obs.sim_real_frame import (
     check_scene_matches_frame,
-    draw_twin_pixels,
     load_real_frame,
+    twin_camera_map,
 )
 from spindoctor.obs.sim_star_catalog import SimStarCatalog, build_sim_star_catalog
 from spindoctor.schema import parse
@@ -787,8 +787,9 @@ class ObsSim(ObsSnapshotInst):
         Returns:
             For a scene that names a ``real_frame``, the real frame's own observation,
             of the dataset's observation class and not an :class:`ObsSim`, with the
-            scene's drawing as its pixels (not yet warped through the real camera), and
-            the scene's :class:`SimTruth`.  Otherwise,
+            scene's drawing, warped through the real camera model and the planted
+            pointing error, as its pixels, and the scene's :class:`SimTruth`, whose
+            records describe the drawing before the warp.  Otherwise,
             the :class:`ObsSim` wrapping the rendered scene, with the rendered image as
             ``data`` and the navigator view as ``nav_params``, and the scene's
             :class:`SimTruth`.  The observation's ``image_abspath`` is the local file the
@@ -829,8 +830,24 @@ class ObsSim(ObsSnapshotInst):
         # label too, so it reuses the check instead of running it again.  A scene
         # supplied in memory keeps the label its caller gave.
         label = str(abspath) if provided_sim_params is None else str(scene_path)
+
+        # A twin is a real frame with only its pixels replaced: the navigator is given the
+        # frame's own observation, and the drawing is all the scene contributes.  The
+        # drawing has no planted offset or roll; the render warps it through the real
+        # camera model turned by them (see spindoctor.obs.sim_real_frame).
+        real_frame = validate_scene(sim_params, source=label).real_frame
+        twin = None
+        if real_frame is not None:
+            twin = load_real_frame(real_frame, config=config)
+            check_scene_matches_frame(sim_params, twin, config)
+
         logger.debug('Rendering combined simulated model')
-        img_rendered, meta = render_scene(sim_params, source=label)
+        img_rendered, meta = render_scene(
+            sim_params,
+            source=label,
+            ignore_offset=twin is not None,
+            camera_map=None if twin is None else twin_camera_map(twin, sim_params),
+        )
         size_v = int(sim_params['size_v'])
         size_u = int(sim_params['size_u'])
 
@@ -844,13 +861,8 @@ class ObsSim(ObsSnapshotInst):
             body_mask_map=meta.get('body_mask_map', {}),
         )
 
-        # A twin is a real frame with only its pixels replaced: the navigator is given the
-        # frame's own observation, and the drawing is all the scene contributes.
-        real_frame = validate_scene(sim_params, source=label).real_frame
-        if real_frame is not None:
-            twin = load_real_frame(real_frame, config=config)
-            check_scene_matches_frame(sim_params, twin, config)
-            twin.replace_data(draw_twin_pixels(img_rendered, twin))
+        if twin is not None:
+            twin.replace_data(img_rendered)
             # The real frame is not an ObsSim: see the Returns section.
             return cast('ObsSim', twin), truth
 
