@@ -1109,3 +1109,10 @@ def test_a_cassini_twin_states_the_frames_filter_pair_and_gain_mode() -> None:
     settings = _star_obs(filter2='IRP0', gain_mode=1).twin_frame_settings()
     assert settings.filter_name == 'CL1+IRP0'
     assert settings.gain_state == 1
+
+
+def test_a_cassini_frame_reporting_no_gain_gives_a_twin_no_gain_state() -> None:
+    """An observation whose label gives no gain leaves the twin's gain state unstated."""
+    settings = _star_obs(gain_mode=None).twin_frame_settings()
+    assert settings.filter_name == 'CL1+CL2'
+    assert settings.gain_state is None

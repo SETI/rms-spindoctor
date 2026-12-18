@@ -526,10 +526,13 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         """The frame's filter pair, joined by ``+``, and its gain state number.
 
         Returns:
-            The settings, as the simulated Cassini cameras' entries spell and number them.
+            The settings, as the simulated Cassini cameras' entries spell and number them;
+            the gain state is None for a frame whose label gives no gain.
         """
+        gain_mode = getattr(self, 'gain_mode', None)
         return TwinFrameSettings(
-            filter_name=f'{self.filter1}+{self.filter2}', gain_state=int(self.gain_mode)
+            filter_name=f'{self.filter1}+{self.filter2}',
+            gain_state=None if gain_mode is None else int(gain_mode),
         )
 
     def star_max_usable_vmag(self) -> float:
