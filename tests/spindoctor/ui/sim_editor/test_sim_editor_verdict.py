@@ -699,7 +699,7 @@ def test_a_twin_is_classified_under_its_real_observations_camera_block(
     real_block = object()
     real = type('Real', (), {'inst_config': real_block})()
     scene = {'instrument': 'coiss_nac', 'size_v': 4, 'size_u': 4}
-    verdict_module.navigated_frame(scene, real)  # type: ignore[arg-type]
+    verdict_module.navigated_frame(scene, real)
     verdict_module.navigated_frame(scene, None)
     assert blocks[0] is real_block
     assert blocks[1] is not real_block
