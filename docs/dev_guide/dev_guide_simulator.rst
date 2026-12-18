@@ -2600,7 +2600,7 @@ other twelve:
   maximum of its high-pass surface, pulled by the template bias.
 - In ``mutual_deep``, the far body's crescent and the template bias pull the disc
   correlation.
-- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.52 to 1.54 px off along curved edges that
+- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.54 to 1.55 px off along curved edges that
   bend 24 px across the frame.
 - In ``a_ring_edge_f_ring``, the unfit camera twist slides the curved edges along
   themselves.

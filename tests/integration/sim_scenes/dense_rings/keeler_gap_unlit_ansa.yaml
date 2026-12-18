@@ -18,9 +18,9 @@ exposure_sec: 0.56
 # I/F in 1 km bins of ring radius, 136,283 to 136,736 km: 453 bins, each a
 # non-navigable ringlet 1 km wide.  Each bin's tau sits on the low-tau
 # side of the unlit single-scattering law for this geometry, scaled so the
-# brightest bin is at 98% of that law's peak, so the drawn brightness
-# follows the measured I/F.  These tau values are therefore not the ring's
-# optical depths.  On the frame, the gap's inner edge falls within 1 km of
+# brightest bin is at 98% of that law's peak, so the single-scattered
+# brightness follows the shape of the measured I/F.  These tau values are
+# therefore not the ring's optical depths.  On the frame, the gap's inner edge falls within 1 km of
 # its cataloged radius and the outer edge rises about 3 km inside it.
 #
 # The cataloged edges, from config_171_sky_rings_saturn.yaml.  The gap's inner
@@ -62,30 +62,30 @@ exposure_sec: 0.56
 # degrees. The windows are plus or minus 60 degrees in phase and 6 degrees in each ring
 # angle. The frames cover ring radii of 74,000 to 137,000 km. Among 67 real frames in
 # those windows (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is the most
-# common broadband combination and 0.56 s is its median exposure.  An albedo of 0.90 puts
-# the brightest bin at the frame's measured I/F, 0.0995, and the median bin at 0.0729
-# against 0.0733 measured.  The photometry is single scattering, which leaves out the
-# light the ring scatters more than once, so the albedo that matches an unlit ring is
-# high.
+# common broadband combination and 0.56 s is its median exposure.  An albedo of 0.63 puts
+# the median bin at 0.0728 against the frame's measured 0.0733.  The render adds the light
+# the ring scatters more than once, which grows with tau, so the brightest bins gain the
+# most: the brightest bin reads 0.112 against 0.0995 measured, 13% high, and no single
+# albedo matches both.  The median is matched because it stands for most of the bins.
 #
 # Measured outcome: the frame succeeds at medium tier on every draw (confidence 0.840),
-# with RingEdgeNav the only technique in the consensus.  It lands 1.520 to 1.542 px from
-# the planted offset at 28.3 to 28.6 times the reported sigma.  The reported sigma does not
+# with RingEdgeNav the only technique in the consensus.  It lands 1.540 to 1.549 px from
+# the planted offset at 28.2 to 28.8 times the reported sigma.  The reported sigma does not
 # cover the error (#755).  The measurement covers the committed seed, random_seed 101,
 # 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The error band puts
-# each end 0.05 px outside the measured range: [1.470, 1.592] px.  The sigma band puts
-# each end 0.1 outside the measured range, in sigma units: [28.246, 28.705].
+# each end 0.05 px outside the measured range: [1.490, 1.599] px.  The sigma band puts
+# each end 0.1 outside the measured range, in sigma units: [28.117, 28.868].
 expected:
   status: success
   confidence_tier: medium
   techniques:
-    # dense_rings.  RingEdgeNav lands 1.6 px off.  The reported sigma does not cover the
+    # dense_rings.  RingEdgeNav lands 1.5 px off.  The reported sigma does not cover the
     # error (#755).
     RingEdgeNav:
-      known_error: {smallest: 1.520, largest: 1.542, margin: 0.05, low: 1.470, high: 1.592}
+      known_error: {smallest: 1.540, largest: 1.549, margin: 0.05, low: 1.490, high: 1.599}
     fused:
-      known_error: {smallest: 1.520, largest: 1.542, margin: 0.05, low: 1.470, high: 1.592}
-      sigma_band: {smallest: 28.346, largest: 28.605, margin: 0.1, low: 28.246, high: 28.705}
+      known_error: {smallest: 1.540, largest: 1.549, margin: 0.05, low: 1.490, high: 1.599}
+      sigma_band: {smallest: 28.217, largest: 28.768, margin: 0.1, low: 28.117, high: 28.868}
 artifacts:
   instrument_defaults: true
 detector:
@@ -122,2719 +122,2719 @@ ring_system:
   - kind: ringlet
     tau: 0.119
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136283.0
   - kind: ringlet
     tau: 0.1041
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136284.0001
   - kind: ringlet
     tau: 0.0829
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136284.9999
   - kind: ringlet
     tau: 0.0631
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136286.0001
   - kind: ringlet
     tau: 0.0563
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136286.9999
   - kind: ringlet
     tau: 0.062
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136288.0
   - kind: ringlet
     tau: 0.0811
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136288.9998
   - kind: ringlet
     tau: 0.105
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136290.0
   - kind: ringlet
     tau: 0.1219
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136291.0001
   - kind: ringlet
     tau: 0.1295
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136291.9999
   - kind: ringlet
     tau: 0.1277
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136293.0001
   - kind: ringlet
     tau: 0.1109
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136293.9999
   - kind: ringlet
     tau: 0.0867
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136295.0
   - kind: ringlet
     tau: 0.0807
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136296.0002
   - kind: ringlet
     tau: 0.0846
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136297.0
   - kind: ringlet
     tau: 0.1041
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136298.0001
   - kind: ringlet
     tau: 0.1197
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136298.9999
   - kind: ringlet
     tau: 0.1148
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136300.0
   - kind: ringlet
     tau: 0.112
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136300.9998
   - kind: ringlet
     tau: 0.1057
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136302.0
   - kind: ringlet
     tau: 0.1079
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136303.0001
   - kind: ringlet
     tau: 0.1108
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136303.9999
   - kind: ringlet
     tau: 0.1115
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136305.0001
   - kind: ringlet
     tau: 0.1175
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136305.9999
   - kind: ringlet
     tau: 0.1196
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136307.0
   - kind: ringlet
     tau: 0.1188
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136308.0002
   - kind: ringlet
     tau: 0.1178
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136309.0
   - kind: ringlet
     tau: 0.1176
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136310.0001
   - kind: ringlet
     tau: 0.1193
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136310.9999
   - kind: ringlet
     tau: 0.1189
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136312.0001
   - kind: ringlet
     tau: 0.118
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136312.9999
   - kind: ringlet
     tau: 0.1183
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136314.0
   - kind: ringlet
     tau: 0.1185
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136315.0001
   - kind: ringlet
     tau: 0.1189
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136316.0
   - kind: ringlet
     tau: 0.1196
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136317.0001
   - kind: ringlet
     tau: 0.1204
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136317.9999
   - kind: ringlet
     tau: 0.1205
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136319.0
   - kind: ringlet
     tau: 0.1183
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136319.9998
   - kind: ringlet
     tau: 0.1178
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136321.0
   - kind: ringlet
     tau: 0.1174
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136322.0001
   - kind: ringlet
     tau: 0.1187
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136322.9999
   - kind: ringlet
     tau: 0.1198
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136324.0001
   - kind: ringlet
     tau: 0.1185
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136324.9999
   - kind: ringlet
     tau: 0.1189
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136326.0
   - kind: ringlet
     tau: 0.1192
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136327.0002
   - kind: ringlet
     tau: 0.1192
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136328.0
   - kind: ringlet
     tau: 0.1191
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136329.0001
   - kind: ringlet
     tau: 0.1184
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136329.9999
   - kind: ringlet
     tau: 0.1179
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136331.0001
   - kind: ringlet
     tau: 0.1189
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136331.9999
   - kind: ringlet
     tau: 0.1213
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136333.0
   - kind: ringlet
     tau: 0.1236
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136334.0001
   - kind: ringlet
     tau: 0.1217
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136334.9999
   - kind: ringlet
     tau: 0.1134
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136336.0001
   - kind: ringlet
     tau: 0.1108
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136336.9999
   - kind: ringlet
     tau: 0.1134
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136338.0
   - kind: ringlet
     tau: 0.1187
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136338.9998
   - kind: ringlet
     tau: 0.1177
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136340.0
   - kind: ringlet
     tau: 0.1157
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136341.0001
   - kind: ringlet
     tau: 0.1163
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136341.9999
   - kind: ringlet
     tau: 0.1202
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136343.0001
   - kind: ringlet
     tau: 0.1197
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136343.9999
   - kind: ringlet
     tau: 0.1201
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136345.0
   - kind: ringlet
     tau: 0.1201
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136346.0002
   - kind: ringlet
     tau: 0.1203
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136347.0
   - kind: ringlet
     tau: 0.1205
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136348.0001
   - kind: ringlet
     tau: 0.1203
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136348.9999
   - kind: ringlet
     tau: 0.1196
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136350.0
   - kind: ringlet
     tau: 0.1197
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136350.9999
   - kind: ringlet
     tau: 0.1197
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136352.0
   - kind: ringlet
     tau: 0.1188
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136353.0001
   - kind: ringlet
     tau: 0.1172
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136353.9999
   - kind: ringlet
     tau: 0.1157
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136355.0001
   - kind: ringlet
     tau: 0.1174
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136355.9999
   - kind: ringlet
     tau: 0.12
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136357.0
   - kind: ringlet
     tau: 0.1212
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136358.0002
   - kind: ringlet
     tau: 0.1184
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136359.0
   - kind: ringlet
     tau: 0.1173
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136360.0001
   - kind: ringlet
     tau: 0.1178
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136360.9999
   - kind: ringlet
     tau: 0.119
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136362.0001
   - kind: ringlet
     tau: 0.1182
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136362.9999
   - kind: ringlet
     tau: 0.1182
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136364.0
   - kind: ringlet
     tau: 0.1179
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136365.0001
   - kind: ringlet
     tau: 0.1179
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136366.0
   - kind: ringlet
     tau: 0.1183
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136367.0001
   - kind: ringlet
     tau: 0.1182
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136367.9999
   - kind: ringlet
     tau: 0.1175
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136369.0
   - kind: ringlet
     tau: 0.1174
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136369.9998
   - kind: ringlet
     tau: 0.1172
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136371.0
   - kind: ringlet
     tau: 0.1162
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136372.0001
   - kind: ringlet
     tau: 0.1138
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136372.9999
   - kind: ringlet
     tau: 0.1129
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136374.0001
   - kind: ringlet
     tau: 0.1151
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136374.9999
   - kind: ringlet
     tau: 0.1169
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136376.0
   - kind: ringlet
     tau: 0.1131
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136377.0002
   - kind: ringlet
     tau: 0.1087
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136378.0
   - kind: ringlet
     tau: 0.1049
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136379.0001
   - kind: ringlet
     tau: 0.0986
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136379.9999
   - kind: ringlet
     tau: 0.0911
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136381.0001
   - kind: ringlet
     tau: 0.0894
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136381.9999
   - kind: ringlet
     tau: 0.0959
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136383.0
   - kind: ringlet
     tau: 0.109
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136384.0001
   - kind: ringlet
     tau: 0.1207
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136384.9999
   - kind: ringlet
     tau: 0.1275
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136386.0001
   - kind: ringlet
     tau: 0.1301
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136386.9999
   - kind: ringlet
     tau: 0.1299
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136388.0
   - kind: ringlet
     tau: 0.1266
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136388.9998
   - kind: ringlet
     tau: 0.1194
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136390.0
   - kind: ringlet
     tau: 0.1032
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136391.0001
   - kind: ringlet
     tau: 0.0724
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136391.9999
   - kind: ringlet
     tau: 0.054
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136393.0001
   - kind: ringlet
     tau: 0.0653
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136393.9999
   - kind: ringlet
     tau: 0.1044
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136395.0
   - kind: ringlet
     tau: 0.1249
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136396.0002
   - kind: ringlet
     tau: 0.1172
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136397.0
   - kind: ringlet
     tau: 0.0918
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136398.0001
   - kind: ringlet
     tau: 0.0888
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136398.9999
   - kind: ringlet
     tau: 0.1073
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136400.0
   - kind: ringlet
     tau: 0.1132
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136400.9999
   - kind: ringlet
     tau: 0.1103
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136402.0
   - kind: ringlet
     tau: 0.1129
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136403.0001
   - kind: ringlet
     tau: 0.114
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136403.9999
   - kind: ringlet
     tau: 0.116
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136405.0001
   - kind: ringlet
     tau: 0.1171
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136405.9999
   - kind: ringlet
     tau: 0.1158
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136407.0
   - kind: ringlet
     tau: 0.1133
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136407.9998
   - kind: ringlet
     tau: 0.1099
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136409.0
   - kind: ringlet
     tau: 0.1101
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136410.0001
   - kind: ringlet
     tau: 0.1148
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136410.9999
   - kind: ringlet
     tau: 0.1165
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136412.0001
   - kind: ringlet
     tau: 0.1137
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136412.9999
   - kind: ringlet
     tau: 0.1133
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136414.0
   - kind: ringlet
     tau: 0.1141
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136415.0002
   - kind: ringlet
     tau: 0.1137
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136416.0
   - kind: ringlet
     tau: 0.1147
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136417.0001
   - kind: ringlet
     tau: 0.1141
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136417.9999
   - kind: ringlet
     tau: 0.1133
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136419.0
   - kind: ringlet
     tau: 0.1142
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136419.9998
   - kind: ringlet
     tau: 0.1143
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136421.0
   - kind: ringlet
     tau: 0.1137
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136422.0001
   - kind: ringlet
     tau: 0.1129
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136422.9999
   - kind: ringlet
     tau: 0.1112
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136424.0001
   - kind: ringlet
     tau: 0.1091
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136424.9999
   - kind: ringlet
     tau: 0.1055
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136426.0
   - kind: ringlet
     tau: 0.1052
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136427.0002
   - kind: ringlet
     tau: 0.1097
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136428.0
   - kind: ringlet
     tau: 0.1094
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136429.0001
   - kind: ringlet
     tau: 0.1077
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136429.9999
   - kind: ringlet
     tau: 0.1131
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136431.0001
   - kind: ringlet
     tau: 0.1172
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136431.9999
   - kind: ringlet
     tau: 0.1145
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136433.0
   - kind: ringlet
     tau: 0.106
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136434.0001
   - kind: ringlet
     tau: 0.1041
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136434.9999
   - kind: ringlet
     tau: 0.1115
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136436.0001
   - kind: ringlet
     tau: 0.1125
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136436.9999
   - kind: ringlet
     tau: 0.1115
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136438.0
   - kind: ringlet
     tau: 0.1122
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136438.9998
   - kind: ringlet
     tau: 0.1111
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136440.0
   - kind: ringlet
     tau: 0.1108
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136441.0001
   - kind: ringlet
     tau: 0.1114
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136441.9999
   - kind: ringlet
     tau: 0.1099
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136443.0001
   - kind: ringlet
     tau: 0.107
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136443.9999
   - kind: ringlet
     tau: 0.1085
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136445.0
   - kind: ringlet
     tau: 0.1121
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136446.0002
   - kind: ringlet
     tau: 0.1123
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136447.0
   - kind: ringlet
     tau: 0.1106
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136448.0001
   - kind: ringlet
     tau: 0.108
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136448.9999
   - kind: ringlet
     tau: 0.1051
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136450.0001
   - kind: ringlet
     tau: 0.1069
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136450.9999
   - kind: ringlet
     tau: 0.1086
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136452.0
   - kind: ringlet
     tau: 0.1028
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136453.0001
   - kind: ringlet
     tau: 0.0902
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136453.9999
   - kind: ringlet
     tau: 0.0744
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136455.0001
   - kind: ringlet
     tau: 0.0645
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136455.9999
   - kind: ringlet
     tau: 0.0645
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136457.0
   - kind: ringlet
     tau: 0.0738
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136457.9998
   - kind: ringlet
     tau: 0.0946
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136459.0
   - kind: ringlet
     tau: 0.111
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136460.0001
   - kind: ringlet
     tau: 0.117
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136460.9999
   - kind: ringlet
     tau: 0.1179
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136462.0001
   - kind: ringlet
     tau: 0.1162
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136462.9999
   - kind: ringlet
     tau: 0.1104
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136464.0
   - kind: ringlet
     tau: 0.0936
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136465.0002
   - kind: ringlet
     tau: 0.0657
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136466.0
   - kind: ringlet
     tau: 0.0715
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136467.0001
   - kind: ringlet
     tau: 0.1024
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136467.9999
   - kind: ringlet
     tau: 0.1154
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136469.0
   - kind: ringlet
     tau: 0.118
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136469.9998
   - kind: ringlet
     tau: 0.1175
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136471.0
   - kind: ringlet
     tau: 0.1158
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136472.0001
   - kind: ringlet
     tau: 0.1159
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136472.9999
   - kind: ringlet
     tau: 0.1165
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136474.0001
   - kind: ringlet
     tau: 0.1151
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136474.9999
   - kind: ringlet
     tau: 0.1128
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136476.0
   - kind: ringlet
     tau: 0.1107
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136477.0002
   - kind: ringlet
     tau: 0.1098
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136478.0
   - kind: ringlet
     tau: 0.1095
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136479.0001
   - kind: ringlet
     tau: 0.1109
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136479.9999
   - kind: ringlet
     tau: 0.1117
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136481.0001
   - kind: ringlet
     tau: 0.1116
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136481.9999
   - kind: ringlet
     tau: 0.1099
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136483.0
   - kind: ringlet
     tau: 0.0819
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136484.0001
   - kind: ringlet
     tau: 0.0166
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136485.0
   - kind: ringlet
     tau: 0.0066
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136486.0001
   - kind: ringlet
     tau: 0.0055
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136486.9999
   - kind: ringlet
     tau: 0.005
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136488.0
   - kind: ringlet
     tau: 0.0047
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136488.9998
   - kind: ringlet
     tau: 0.0045
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136490.0
   - kind: ringlet
     tau: 0.0044
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136491.0001
   - kind: ringlet
     tau: 0.0043
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136491.9999
   - kind: ringlet
     tau: 0.0042
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136493.0001
   - kind: ringlet
     tau: 0.0042
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136493.9999
   - kind: ringlet
     tau: 0.0041
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136495.0
   - kind: ringlet
     tau: 0.0041
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136496.0002
   - kind: ringlet
     tau: 0.0041
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136497.0
   - kind: ringlet
     tau: 0.0041
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136498.0001
   - kind: ringlet
     tau: 0.0041
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136498.9999
   - kind: ringlet
     tau: 0.0041
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136500.0001
   - kind: ringlet
     tau: 0.0042
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136500.9999
   - kind: ringlet
     tau: 0.0042
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136502.0
   - kind: ringlet
     tau: 0.0042
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136503.0001
   - kind: ringlet
     tau: 0.0043
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136503.9999
   - kind: ringlet
     tau: 0.0044
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136505.0001
   - kind: ringlet
     tau: 0.0046
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136505.9999
   - kind: ringlet
     tau: 0.0048
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136507.0
   - kind: ringlet
     tau: 0.0051
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136507.9998
   - kind: ringlet
     tau: 0.0057
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136509.0
   - kind: ringlet
     tau: 0.0065
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136510.0001
   - kind: ringlet
     tau: 0.0077
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136510.9999
   - kind: ringlet
     tau: 0.0094
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136512.0001
   - kind: ringlet
     tau: 0.0122
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136512.9999
   - kind: ringlet
     tau: 0.016
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136514.0
   - kind: ringlet
     tau: 0.0214
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136515.0002
   - kind: ringlet
     tau: 0.0302
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136516.0
   - kind: ringlet
     tau: 0.0363
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136517.0001
   - kind: ringlet
     tau: 0.049
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136517.9999
   - kind: ringlet
     tau: 0.0714
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136519.0
   - kind: ringlet
     tau: 0.1024
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136519.9999
   - kind: ringlet
     tau: 0.1454
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136521.0
   - kind: ringlet
     tau: 0.1045
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136522.0001
   - kind: ringlet
     tau: 0.0579
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136522.9999
   - kind: ringlet
     tau: 0.027
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136524.0001
   - kind: ringlet
     tau: 0.0579
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136524.9999
   - kind: ringlet
     tau: 0.1551
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136526.0
   - kind: ringlet
     tau: 0.1838
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136527.0002
   - kind: ringlet
     tau: 0.1752
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136528.0
   - kind: ringlet
     tau: 0.1802
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136529.0001
   - kind: ringlet
     tau: 0.1736
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136529.9999
   - kind: ringlet
     tau: 0.1733
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136531.0001
   - kind: ringlet
     tau: 0.1783
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136531.9999
   - kind: ringlet
     tau: 0.1818
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136533.0
   - kind: ringlet
     tau: 0.1771
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136534.0001
   - kind: ringlet
     tau: 0.1708
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136535.0
   - kind: ringlet
     tau: 0.17
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136536.0001
   - kind: ringlet
     tau: 0.1822
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136536.9999
   - kind: ringlet
     tau: 0.181
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136538.0
   - kind: ringlet
     tau: 0.1731
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136538.9998
   - kind: ringlet
     tau: 0.1755
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136540.0
   - kind: ringlet
     tau: 0.1743
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136541.0001
   - kind: ringlet
     tau: 0.1763
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136541.9999
   - kind: ringlet
     tau: 0.1768
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136543.0001
   - kind: ringlet
     tau: 0.1772
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136543.9999
   - kind: ringlet
     tau: 0.1795
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136545.0
   - kind: ringlet
     tau: 0.1859
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136546.0002
   - kind: ringlet
     tau: 0.1896
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136547.0
   - kind: ringlet
     tau: 0.1881
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136548.0001
   - kind: ringlet
     tau: 0.1723
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136548.9999
   - kind: ringlet
     tau: 0.1574
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136550.0001
   - kind: ringlet
     tau: 0.1801
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136550.9999
   - kind: ringlet
     tau: 0.1794
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136552.0
   - kind: ringlet
     tau: 0.1782
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136553.0001
   - kind: ringlet
     tau: 0.1791
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136553.9999
   - kind: ringlet
     tau: 0.1766
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136555.0001
   - kind: ringlet
     tau: 0.1816
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136555.9999
   - kind: ringlet
     tau: 0.1733
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136557.0
   - kind: ringlet
     tau: 0.1686
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136557.9998
   - kind: ringlet
     tau: 0.1717
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136559.0
   - kind: ringlet
     tau: 0.1832
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136560.0001
   - kind: ringlet
     tau: 0.1832
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136560.9999
   - kind: ringlet
     tau: 0.1635
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136562.0001
   - kind: ringlet
     tau: 0.1222
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136562.9999
   - kind: ringlet
     tau: 0.1078
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136564.0
   - kind: ringlet
     tau: 0.0785
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136565.0002
   - kind: ringlet
     tau: 0.0598
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136566.0
   - kind: ringlet
     tau: 0.078
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136567.0001
   - kind: ringlet
     tau: 0.1058
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136567.9999
   - kind: ringlet
     tau: 0.1302
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136569.0
   - kind: ringlet
     tau: 0.1495
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136569.9999
   - kind: ringlet
     tau: 0.1627
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136571.0
   - kind: ringlet
     tau: 0.1667
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136572.0001
   - kind: ringlet
     tau: 0.1605
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136572.9999
   - kind: ringlet
     tau: 0.1436
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136574.0001
   - kind: ringlet
     tau: 0.1035
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136574.9999
   - kind: ringlet
     tau: 0.0511
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136576.0
   - kind: ringlet
     tau: 0.1018
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136576.9998
   - kind: ringlet
     tau: 0.1829
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136578.0
   - kind: ringlet
     tau: 0.1989
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136579.0001
   - kind: ringlet
     tau: 0.1566
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136579.9999
   - kind: ringlet
     tau: 0.1209
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136581.0001
   - kind: ringlet
     tau: 0.1966
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136581.9999
   - kind: ringlet
     tau: 0.1747
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136583.0
   - kind: ringlet
     tau: 0.1926
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136584.0002
   - kind: ringlet
     tau: 0.1903
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136585.0
   - kind: ringlet
     tau: 0.2023
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136586.0001
   - kind: ringlet
     tau: 0.2063
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136586.9999
   - kind: ringlet
     tau: 0.1921
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136588.0
   - kind: ringlet
     tau: 0.1601
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136588.9998
   - kind: ringlet
     tau: 0.1806
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136590.0
   - kind: ringlet
     tau: 0.1718
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136591.0001
   - kind: ringlet
     tau: 0.166
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136591.9999
   - kind: ringlet
     tau: 0.1828
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136593.0001
   - kind: ringlet
     tau: 0.188
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136593.9999
   - kind: ringlet
     tau: 0.1849
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136595.0
   - kind: ringlet
     tau: 0.1839
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136596.0002
   - kind: ringlet
     tau: 0.1969
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136597.0
   - kind: ringlet
     tau: 0.1892
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136598.0001
   - kind: ringlet
     tau: 0.1721
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136598.9999
   - kind: ringlet
     tau: 0.166
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136600.0001
   - kind: ringlet
     tau: 0.1749
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136600.9999
   - kind: ringlet
     tau: 0.185
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136602.0
   - kind: ringlet
     tau: 0.1915
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136603.0001
   - kind: ringlet
     tau: 0.1823
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136603.9999
   - kind: ringlet
     tau: 0.185
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136605.0001
   - kind: ringlet
     tau: 0.1707
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136605.9999
   - kind: ringlet
     tau: 0.1654
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136607.0
   - kind: ringlet
     tau: 0.1449
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136607.9998
   - kind: ringlet
     tau: 0.1279
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136609.0
   - kind: ringlet
     tau: 0.184
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136610.0001
   - kind: ringlet
     tau: 0.2164
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136610.9999
   - kind: ringlet
     tau: 0.1895
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136612.0001
   - kind: ringlet
     tau: 0.1552
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136612.9999
   - kind: ringlet
     tau: 0.1633
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136614.0
   - kind: ringlet
     tau: 0.1619
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136615.0002
   - kind: ringlet
     tau: 0.1799
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136616.0
   - kind: ringlet
     tau: 0.1771
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136617.0001
   - kind: ringlet
     tau: 0.1911
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136617.9999
   - kind: ringlet
     tau: 0.1893
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136619.0001
   - kind: ringlet
     tau: 0.1971
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136619.9999
   - kind: ringlet
     tau: 0.1907
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136621.0
   - kind: ringlet
     tau: 0.173
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136622.0001
   - kind: ringlet
     tau: 0.1859
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136622.9999
   - kind: ringlet
     tau: 0.2198
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136624.0001
   - kind: ringlet
     tau: 0.2084
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136624.9999
   - kind: ringlet
     tau: 0.1795
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136626.0
   - kind: ringlet
     tau: 0.1981
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136626.9998
   - kind: ringlet
     tau: 0.2051
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136628.0
   - kind: ringlet
     tau: 0.1981
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136629.0001
   - kind: ringlet
     tau: 0.2124
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136629.9999
   - kind: ringlet
     tau: 0.2031
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136631.0001
   - kind: ringlet
     tau: 0.2032
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136631.9999
   - kind: ringlet
     tau: 0.2001
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136633.0
   - kind: ringlet
     tau: 0.191
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136634.0002
   - kind: ringlet
     tau: 0.188
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136635.0
   - kind: ringlet
     tau: 0.2195
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136636.0001
   - kind: ringlet
     tau: 0.2281
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136636.9999
   - kind: ringlet
     tau: 0.199
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136638.0
   - kind: ringlet
     tau: 0.1747
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136638.9998
   - kind: ringlet
     tau: 0.1867
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136640.0
   - kind: ringlet
     tau: 0.1578
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136641.0001
   - kind: ringlet
     tau: 0.1523
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136641.9999
   - kind: ringlet
     tau: 0.1377
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136643.0001
   - kind: ringlet
     tau: 0.1488
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136643.9999
   - kind: ringlet
     tau: 0.1403
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136645.0
   - kind: ringlet
     tau: 0.1394
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136646.0002
   - kind: ringlet
     tau: 0.1775
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136647.0
   - kind: ringlet
     tau: 0.2082
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136648.0001
   - kind: ringlet
     tau: 0.2166
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136648.9999
   - kind: ringlet
     tau: 0.2165
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136650.0001
   - kind: ringlet
     tau: 0.2101
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136650.9999
   - kind: ringlet
     tau: 0.1938
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136652.0
   - kind: ringlet
     tau: 0.1765
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136653.0001
   - kind: ringlet
     tau: 0.1513
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136654.0
   - kind: ringlet
     tau: 0.1174
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136655.0001
   - kind: ringlet
     tau: 0.0709
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136655.9999
   - kind: ringlet
     tau: 0.0331
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136657.0
   - kind: ringlet
     tau: 0.0559
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136657.9998
   - kind: ringlet
     tau: 0.1245
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136659.0
   - kind: ringlet
     tau: 0.1773
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136660.0001
   - kind: ringlet
     tau: 0.1859
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136660.9999
   - kind: ringlet
     tau: 0.1441
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136662.0001
   - kind: ringlet
     tau: 0.0802
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136662.9999
   - kind: ringlet
     tau: 0.1532
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136664.0
   - kind: ringlet
     tau: 0.1983
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136665.0002
   - kind: ringlet
     tau: 0.1728
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136666.0
   - kind: ringlet
     tau: 0.2185
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136667.0001
   - kind: ringlet
     tau: 0.2193
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136667.9999
   - kind: ringlet
     tau: 0.2153
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136669.0001
   - kind: ringlet
     tau: 0.2235
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136669.9999
   - kind: ringlet
     tau: 0.2392
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136671.0
   - kind: ringlet
     tau: 0.2258
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136672.0001
   - kind: ringlet
     tau: 0.1887
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136672.9999
   - kind: ringlet
     tau: 0.19
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136674.0001
   - kind: ringlet
     tau: 0.1846
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136674.9999
   - kind: ringlet
     tau: 0.1943
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136676.0
   - kind: ringlet
     tau: 0.2004
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136676.9998
   - kind: ringlet
     tau: 0.1938
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136678.0
   - kind: ringlet
     tau: 0.1858
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136679.0001
   - kind: ringlet
     tau: 0.151
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136679.9999
   - kind: ringlet
     tau: 0.1587
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136681.0001
   - kind: ringlet
     tau: 0.1953
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136681.9999
   - kind: ringlet
     tau: 0.179
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136683.0
   - kind: ringlet
     tau: 0.204
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136684.0002
   - kind: ringlet
     tau: 0.2189
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136685.0
   - kind: ringlet
     tau: 0.2212
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136686.0001
   - kind: ringlet
     tau: 0.2287
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136686.9999
   - kind: ringlet
     tau: 0.225
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136688.0
   - kind: ringlet
     tau: 0.2075
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136688.9999
   - kind: ringlet
     tau: 0.1319
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136690.0
   - kind: ringlet
     tau: 0.092
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136691.0001
   - kind: ringlet
     tau: 0.1575
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136691.9999
   - kind: ringlet
     tau: 0.1452
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136693.0001
   - kind: ringlet
     tau: 0.1191
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136693.9999
   - kind: ringlet
     tau: 0.1332
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136695.0
   - kind: ringlet
     tau: 0.1364
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136696.0002
   - kind: ringlet
     tau: 0.1459
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136697.0
   - kind: ringlet
     tau: 0.1445
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136698.0001
   - kind: ringlet
     tau: 0.1394
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136698.9999
   - kind: ringlet
     tau: 0.182
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136700.0001
   - kind: ringlet
     tau: 0.167
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136700.9999
   - kind: ringlet
     tau: 0.1262
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136702.0
   - kind: ringlet
     tau: 0.1467
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136703.0001
   - kind: ringlet
     tau: 0.1928
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136704.0
   - kind: ringlet
     tau: 0.2305
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136705.0001
   - kind: ringlet
     tau: 0.2391
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136705.9999
   - kind: ringlet
     tau: 0.2457
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136707.0
   - kind: ringlet
     tau: 0.246
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136707.9998
   - kind: ringlet
     tau: 0.2427
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136709.0
   - kind: ringlet
     tau: 0.2431
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136710.0001
   - kind: ringlet
     tau: 0.2502
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136710.9999
   - kind: ringlet
     tau: 0.2475
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136712.0001
   - kind: ringlet
     tau: 0.2354
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136712.9999
   - kind: ringlet
     tau: 0.2282
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136714.0
   - kind: ringlet
     tau: 0.2261
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136715.0002
   - kind: ringlet
     tau: 0.1968
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136716.0
   - kind: ringlet
     tau: 0.1458
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136717.0001
   - kind: ringlet
     tau: 0.1013
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136717.9999
   - kind: ringlet
     tau: 0.1301
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136719.0001
   - kind: ringlet
     tau: 0.1954
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136719.9999
   - kind: ringlet
     tau: 0.224
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136721.0
   - kind: ringlet
     tau: 0.2319
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136722.0001
   - kind: ringlet
     tau: 0.2306
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136722.9999
   - kind: ringlet
     tau: 0.2207
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136724.0001
   - kind: ringlet
     tau: 0.2027
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136724.9999
   - kind: ringlet
     tau: 0.1778
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136726.0
   - kind: ringlet
     tau: 0.1304
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136726.9998
   - kind: ringlet
     tau: 0.0557
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136728.0
   - kind: ringlet
     tau: 0.0245
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136729.0001
   - kind: ringlet
     tau: 0.0376
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136729.9999
   - kind: ringlet
     tau: 0.0785
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136731.0001
   - kind: ringlet
     tau: 0.1243
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136731.9999
   - kind: ringlet
     tau: 0.1469
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136733.0
   - kind: ringlet
     tau: 0.1443
     width_km: 0.9998
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136734.0002
   - kind: ringlet
     tau: 0.1232
     width_km: 1.0001
-    albedo: 0.9
+    albedo: 0.63
     orbit:
       a_km: 136735.0
 offset_v: -17.37
