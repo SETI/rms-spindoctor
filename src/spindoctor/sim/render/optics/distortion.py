@@ -15,6 +15,16 @@ scene is resampled there by cubic interpolation.  The non-radial term adds a
 seeded, smooth 2-D displacement field (its own RNG stream) at the commanded
 RMS amplitude.
 
+A simulated twin of a real frame (a scene that names a ``real_frame``) is drawn through
+the simulator's flat camera, and the same stage warps the drawing through the real
+camera model.  The render is then handed a camera map: for each detector position of the
+frame, the position in the flat drawing that the real camera, turned by the planted
+pointing error, sees there.  The warp reads the drawing at the mapped position, and an
+explicit residual distortion block is composed after the map: the residual displacement
+is taken at the mapped position, as content the navigator's camera model does not hold.
+The map is evaluated at the render grid's own pixel positions, so an oversampled render
+resamples the drawing at each of its sub-pixels.
+
 The stage runs before the PSF, so a plane is usually zero away from the bodies,
 rings, and stars, and the warp resamples only the lit parts.  Lit pixels are
 grouped into clusters, and each cluster is warped on its own crop, with a margin
@@ -34,6 +44,7 @@ diffuse sky has lit everywhere is warped that way, and gains nothing.
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -55,7 +66,15 @@ from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
 
-__all__ = ['apply_distortion', 'clear_distortion_caches', 'distortion_reach_px']
+__all__ = ['CameraMap', 'apply_distortion', 'clear_distortion_caches', 'distortion_reach_px']
+
+#: A simulated twin's camera map.  Called with arrays of detector positions ``(v, u)``, in
+#: pixel corner coordinates of the frame (its first pixel spans 0 to 1 along each axis),
+#: it returns the positions in the flat drawing that the real camera sees there, in the
+#: same coordinates and with the same shape.
+CameraMap = Callable[
+    [NDArrayFloatType, NDArrayFloatType], tuple[NDArrayFloatType, NDArrayFloatType]
+]
 
 # Control-grid resolution of the non-radial wander before it is smoothly
 # upsampled to the render grid: a handful of points keeps the field low-order
@@ -80,6 +99,13 @@ _SPLINE_REACH_PX = 2
 # stages read.
 _EDGE_PREFILTER_PX = 27
 
+# A camera map's displacement is bounded from its values on a lattice this many detector
+# pixels apart, plus every pixel of the lattice's edge rows and columns.  A camera's
+# distortion and a planted turn bend the displacement by far under a pixel between
+# lattice points, and the bound adds a pixel for it.
+_MAP_LATTICE_DETECTOR_PX = 8
+_MAP_LATTICE_SLACK_PX = 1
+
 
 @dataclass(frozen=True)
 class _Warp:
@@ -94,8 +120,14 @@ class _Warp:
         k2: Radial coefficient of ``rho^4``.
         field_v: The non-radial wander along v over the render grid, or None.
         field_u: The non-radial wander along u over the render grid, or None.
-        reach: How far, in render-grid pixels, an output crop extends past its
-            input crop.
+        reach: How far, in render-grid pixels, the warp moves light in any direction,
+            including the pixels the cubic spline reads.
+        reach_v: How far an output crop extends before and after its input crop along
+            v, in render-grid pixels; ``(reach, reach)`` without a camera map.
+        reach_u: The same along u.
+        camera_map: The twin's camera map, or None.
+        margin: How many render-grid pixels the plane extends past the frame.
+        factor: The render grid's oversampling factor.
     """
 
     shape: tuple[int, int]
@@ -107,6 +139,16 @@ class _Warp:
     field_v: NDArrayFloatType | None
     field_u: NDArrayFloatType | None
     reach: int
+    reach_v: tuple[int, int]
+    reach_u: tuple[int, int]
+    camera_map: CameraMap | None = None
+    margin: int = 0
+    factor: int = 1
+
+    @property
+    def has_residual(self) -> bool:
+        """Whether the warp carries a residual distortion besides any camera map."""
+        return self.k1 != 0.0 or self.k2 != 0.0 or self.field_v is not None
 
 
 def clear_distortion_caches() -> None:
@@ -201,8 +243,79 @@ def _source_coords(
     Returns:
         The ``(2, rows, columns)`` source positions.
     """
+    if warp.camera_map is not None:
+        return _mapped_source_coords(warp, out_v, out_u, origin_v, origin_u)
     rv = (np.arange(out_v.start, out_v.stop, dtype=np.float64) - warp.center_v)[:, np.newaxis]
     ru = (np.arange(out_u.start, out_u.stop, dtype=np.float64) - warp.center_u)[np.newaxis, :]
+    coords = np.empty((2, out_v.stop - out_v.start, out_u.stop - out_u.start))
+    _radial_source(warp, rv, ru, coords)
+    if warp.field_v is not None and warp.field_u is not None:
+        coords[0] += warp.field_v[out_v, out_u]
+        coords[1] += warp.field_u[out_v, out_u]
+    # Subtracting a whole number from a coordinate is exact, so a crop indexes the
+    # same positions the whole frame would.
+    coords[0] -= origin_v
+    coords[1] -= origin_u
+    return coords
+
+
+def _mapped_source_coords(
+    warp: _Warp, out_v: slice, out_u: slice, origin_v: int, origin_u: int
+) -> NDArrayFloatType:
+    """Source positions through a twin's camera map, relative to an input crop.
+
+    Each output pixel's center goes to the detector's pixel corner coordinates, through
+    the camera map to the flat drawing, and back to the plane's pixel centric render
+    coordinates.  A residual distortion then moves the mapped position by its own
+    displacement there.
+
+    Parameters:
+        warp: The resolved warp, which carries a camera map.
+        out_v: Output rows.
+        out_u: Output columns.
+        origin_v: The input crop's first row; the positions are measured from it.
+        origin_u: The input crop's first column; the positions are measured from it.
+
+    Returns:
+        The ``(2, rows, columns)`` source positions.
+    """
+    assert warp.camera_map is not None
+    half = PIXEL_CENTER_TO_CORNER_PX
+    det_v = (np.arange(out_v.start, out_v.stop, dtype=np.float64) + half - warp.margin) / (
+        warp.factor
+    )
+    det_u = (np.arange(out_u.start, out_u.stop, dtype=np.float64) + half - warp.margin) / (
+        warp.factor
+    )
+    grid_v, grid_u = np.meshgrid(det_v, det_u, indexing='ij')
+    flat_v, flat_u = warp.camera_map(grid_v, grid_u)
+    coords = np.empty((2, *grid_v.shape))
+    coords[0] = np.asarray(flat_v) * warp.factor - half + warp.margin
+    coords[1] = np.asarray(flat_u) * warp.factor - half + warp.margin
+    if warp.has_residual:
+        mapped = coords.copy()
+        _radial_source(warp, mapped[0] - warp.center_v, mapped[1] - warp.center_u, coords)
+        if warp.field_v is not None and warp.field_u is not None:
+            # The wander is a smooth field over the plane, read at the mapped position;
+            # past the plane it repeats its edge value, as it does past the frame.
+            coords[0] += ndimage.map_coordinates(warp.field_v, mapped, order=1, mode='nearest')
+            coords[1] += ndimage.map_coordinates(warp.field_u, mapped, order=1, mode='nearest')
+    coords[0] -= origin_v
+    coords[1] -= origin_u
+    return coords
+
+
+def _radial_source(
+    warp: _Warp, rv: NDArrayFloatType, ru: NDArrayFloatType, coords: NDArrayFloatType
+) -> None:
+    """Write the radial warp's source positions for positions relative to the center.
+
+    Parameters:
+        warp: The resolved warp.
+        rv: The positions' v from the optical center, broadcastable against ``ru``.
+        ru: The positions' u from the optical center.
+        coords: The ``(2, rows, columns)`` array the source positions are written into.
+    """
     # factor = 1 + k1 * rho2 + k2 * rho2**2 and center + r * factor, built in place:
     # over a whole oversampled frame a fresh temporary costs more than the arithmetic
     # in it.  Every step is the IEEE operation of the plain expression, so the
@@ -215,19 +328,26 @@ def _source_coords(
     factor += 1.0
     factor += quartic
     del quartic
-    coords = np.empty((2, out_v.stop - out_v.start, out_u.stop - out_u.start))
     np.multiply(rv, factor, out=coords[0])
     coords[0] += warp.center_v
     np.multiply(ru, factor, out=coords[1])
     coords[1] += warp.center_u
-    if warp.field_v is not None and warp.field_u is not None:
-        coords[0] += warp.field_v[out_v, out_u]
-        coords[1] += warp.field_u[out_v, out_u]
-    # Subtracting a whole number from a coordinate is exact, so a crop indexes the
-    # same positions the whole frame would.
-    coords[0] -= origin_v
-    coords[1] -= origin_u
-    return coords
+
+
+def _output_slice(span: slice, reach: tuple[int, int], size: int) -> slice:
+    """The output pixels an input span's light can reach, clipped to ``[0, size)``.
+
+    Parameters:
+        span: The input crop's rows or columns.
+        reach: How far the output extends before and after the span; either may be
+            negative when a camera map moves all light one way.
+        size: The plane's extent along the axis.
+
+    Returns:
+        The output slice, empty when the light leaves the plane.
+    """
+    start = min(max(span.start - reach[0], 0), size)
+    return slice(start, max(start, min(span.stop + reach[1], size)))
 
 
 def _warp_crop(
@@ -253,8 +373,11 @@ def _warp_crop(
         The output rows and columns the crop's light can reach, and the warped
         values there.
     """
-    out_v = widen_slice(in_v, warp.reach, warp.shape[0])
-    out_u = widen_slice(in_u, warp.reach, warp.shape[1])
+    out_v = _output_slice(in_v, warp.reach_v, warp.shape[0])
+    out_u = _output_slice(in_u, warp.reach_u, warp.shape[1])
+    if out_v.stop == out_v.start or out_u.stop == out_u.start:
+        # A camera map has carried the crop's light off the plane.
+        return out_v, out_u, np.zeros((out_v.stop - out_v.start, out_u.stop - out_u.start))
     coeffs = ndimage.spline_filter(crop, order=3, output=np.float64, mode='constant')
     coords = _source_coords(warp, out_v, out_u, in_v.start, in_u.start)
     values = ndimage.map_coordinates(
@@ -281,11 +404,19 @@ def _warp_plane(plane: NDArrayFloatType, warp: _Warp) -> None:
     # A crop's cost is the area it is interpolated over: the crop widened by the
     # reach.  Once those areas add up to the frame's, one whole-frame warp is cheaper.
     outputs = [
-        (widen_slice(v, warp.reach, size_v), widen_slice(u, warp.reach, size_u)) for v, u in crops
+        (_output_slice(v, warp.reach_v, size_v), _output_slice(u, warp.reach_u, size_u))
+        for v, u in crops
     ]
     if sum((v.stop - v.start) * (u.stop - u.start) for v, u in outputs) >= size_v * size_u:
         whole_v, whole_u = slice(0, size_v), slice(0, size_u)
-        _warp_crop(plane, whole_v, whole_u, warp, output=plane)
+        if warp.camera_map is None:
+            _warp_crop(plane, whole_v, whole_u, warp, output=plane)
+            return
+        # A camera map that moves all light one way leaves a band of the plane that no
+        # light reaches, outside the output box.
+        out_v, out_u, values = _warp_crop(plane, whole_v, whole_u, warp)
+        plane[:] = 0.0
+        plane[out_v, out_u] = values
         return
     # Every crop is warped before the plane is written, so each reads the plane as it
     # was, without a copy of the whole plane.
@@ -302,27 +433,32 @@ def apply_distortion(
     frame: SimFrame,
     *,
     random_seed: int,
-    distortion: OpticsDistortion,
+    distortion: OpticsDistortion | None,
+    camera_map: CameraMap | None = None,
 ) -> None:
-    """Warp the signal and point-source planes by the residual distortion.
+    """Warp the signal and point-source planes by a twin's camera map and the residual.
 
     A disabled block (all-zero radial coefficients and no non-radial wander) is
     a true no-op, so a scene that names a distortion block without amplitude
     renders bit-identically to one without it.  The center and the non-radial
-    amplitude are in detector pixels and convert to the frame's render grid.
+    amplitude are in detector pixels and convert to the frame's render grid.  A
+    camera map, when given, is applied with the residual composed after it (see the
+    module docstring).
 
     Parameters:
         frame: The frame whose planes are warped in place.
         random_seed: The scene's ``random_seed``, which seeds
             the non-radial field's stream.
         distortion: The resolved distortion block (see
-            :class:`~spindoctor.sim.render.settings.RenderSettings`).
+            :class:`~spindoctor.sim.render.settings.RenderSettings`), or None.
+        camera_map: A simulated twin's camera map, or None.
     """
     warp = _resolve_warp(
         distortion,
         random_seed,
         margin=frame.margin,
         grid=frame.grid,
+        camera_map=camera_map,
     )
     if warp is None:
         return
@@ -336,8 +472,9 @@ def distortion_reach_px(
     *,
     margin: int,
     grid: RenderGrid,
+    camera_map: CameraMap | None = None,
 ) -> int:
-    """How far the residual distortion moves light, in render-grid pixels.
+    """How far the residual distortion and any camera map move light, in render-grid pixels.
 
     The warp moves light farther the farther it lies from the optical center, so the
     reach is measured over the frame widened by ``margin``: the pixels the stages
@@ -348,11 +485,12 @@ def distortion_reach_px(
         random_seed: The scene's ``random_seed``, which seeds the non-radial field.
         margin: How far past the frame the reach is measured, in render-grid pixels.
         grid: The render grid, which carries the frame's size.
+        camera_map: A simulated twin's camera map, or None.
 
     Returns:
         The reach, including the pixels the cubic spline reads and the pixels that
         keep the prefilter's response to the plane's edge away from the frame; 0
-        when the block is disabled.
+        when the block is disabled and there is no camera map.
     """
     warp = _resolve_warp(
         distortion,
@@ -360,8 +498,46 @@ def distortion_reach_px(
         margin=margin,
         grid=grid,
         with_field=False,
+        camera_map=camera_map,
     )
     return 0 if warp is None else warp.reach + _EDGE_PREFILTER_PX
+
+
+def _map_displacement_bounds(
+    camera_map: CameraMap, shape: tuple[int, int], *, margin: int, factor: int
+) -> tuple[float, float, float, float]:
+    """Bound a camera map's displacement over a plane, in render-grid pixels.
+
+    The map is evaluated on a lattice over the plane, with every pixel of its edge
+    rows and columns, and the bounds are widened by a pixel (see
+    ``_MAP_LATTICE_SLACK_PX``).
+
+    Parameters:
+        camera_map: The twin's camera map.
+        shape: The plane's shape on the render grid.
+        margin: How many render-grid pixels the plane extends past the frame.
+        factor: The render grid's oversampling factor.
+
+    Returns:
+        The smallest and largest displacement along v, then along u.
+    """
+    step = _MAP_LATTICE_DETECTOR_PX * factor
+    rows = np.unique(np.append(np.arange(0, shape[0], step), shape[0] - 1)).astype(np.float64)
+    cols = np.unique(np.append(np.arange(0, shape[1], step), shape[1] - 1)).astype(np.float64)
+    plane_v, plane_u = np.meshgrid(rows, cols, indexing='ij')
+    half = PIXEL_CENTER_TO_CORNER_PX
+    flat_v, flat_u = camera_map(
+        (plane_v + half - margin) / factor, (plane_u + half - margin) / factor
+    )
+    shift_v = (np.asarray(flat_v) * factor - half + margin) - plane_v
+    shift_u = (np.asarray(flat_u) * factor - half + margin) - plane_u
+    slack = _MAP_LATTICE_SLACK_PX * factor
+    return (
+        float(np.min(shift_v)) - slack,
+        float(np.max(shift_v)) + slack,
+        float(np.min(shift_u)) - slack,
+        float(np.max(shift_u)) + slack,
+    )
 
 
 def _resolve_warp(
@@ -371,8 +547,9 @@ def _resolve_warp(
     margin: int,
     grid: RenderGrid,
     with_field: bool = True,
+    camera_map: CameraMap | None = None,
 ) -> _Warp | None:
-    """Resolve a distortion block into the warp over a plane with a margin.
+    """Resolve a distortion block and any camera map into the warp over a plane.
 
     The optical center, the normalizing radius, and the non-radial field belong to
     the frame.  The plane extends ``margin`` pixels past it on each side, where the
@@ -386,17 +563,23 @@ def _resolve_warp(
         grid: The render grid, which carries the frame's size.
         with_field: Whether to spread the non-radial field over the plane; without it
             the warp carries only its reach, which is all the margin needs.
+        camera_map: A simulated twin's camera map, or None.
 
     Returns:
-        The warp, or None when the block is absent or disabled.
+        The warp, or None when the block is absent or disabled and there is no camera
+        map.
     """
-    if distortion is None:
-        return None
-    k1 = float(declared_value(distortion, 'k1'))
-    k2 = float(declared_value(distortion, 'k2'))
-    nonradial_rms = float(declared_value(distortion, 'nonradial_rms_px'))
+    k1 = 0.0
+    k2 = 0.0
+    nonradial_rms = 0.0
+    if distortion is not None:
+        k1 = float(declared_value(distortion, 'k1'))
+        k2 = float(declared_value(distortion, 'k2'))
+        nonradial_rms = float(declared_value(distortion, 'nonradial_rms_px'))
     if k1 == 0.0 and k2 == 0.0 and nonradial_rms == 0.0:
-        return None
+        if camera_map is None:
+            return None
+        distortion = None
 
     size_v, size_u = grid.shape
     detector_v, detector_u = grid.detector_shape
@@ -407,18 +590,35 @@ def _resolve_warp(
     # the way.  The default is the frame's own center, which lands on
     # (size - 1) / 2 by the same route.  The frame starts ``margin`` pixels into
     # the plane.
+    center_v_px = detector_v / 2.0 if distortion is None else distortion.center_v
+    center_u_px = detector_u / 2.0 if distortion is None else distortion.center_u
     center_v = (
-        grid.to_render(float(value_or(distortion.center_v, detector_v / 2.0)))
+        grid.to_render(float(value_or(center_v_px, detector_v / 2.0)))
         - PIXEL_CENTER_TO_CORNER_PX
         + margin
     )
     center_u = (
-        grid.to_render(float(value_or(distortion.center_u, detector_u / 2.0)))
+        grid.to_render(float(value_or(center_u_px, detector_u / 2.0)))
         - PIXEL_CENTER_TO_CORNER_PX
         + margin
     )
     rho_ref = 0.5 * float(stable_hypot(size_v, size_u))
-    largest = _largest_radial_displacement(shape, center_v, center_u, rho_ref, k1, k2)
+
+    # A camera map moves light first, so the residual acts on positions as far past
+    # the plane as the map reaches.
+    bounds = (0.0, 0.0, 0.0, 0.0)
+    map_reach = 0
+    if camera_map is not None:
+        bounds = _map_displacement_bounds(camera_map, shape, margin=margin, factor=grid.factor)
+        map_reach = math.ceil(max(abs(bound) for bound in bounds))
+    largest = _largest_radial_displacement(
+        (shape[0] + 2 * map_reach, shape[1] + 2 * map_reach),
+        center_v + map_reach,
+        center_u + map_reach,
+        rho_ref,
+        k1,
+        k2,
+    )
 
     field_v: NDArrayFloatType | None = None
     field_u: NDArrayFloatType | None = None
@@ -432,6 +632,24 @@ def _resolve_warp(
             field_u = np.pad(frame_field_u, margin, mode='edge')
         largest += float(np.sqrt(np.max(frame_field_v**2 + frame_field_u**2)))
 
+    if camera_map is None:
+        reach = math.ceil(largest) + _SPLINE_REACH_PX
+        reach_v = reach_u = (reach, reach)
+    else:
+        # An output pixel reads the source its displacement points at, so an input crop
+        # lights the output pixels the displacement carries back to it: from the
+        # largest displacement before the crop to the smallest after it.
+        low_v, high_v, low_u, high_u = bounds
+        reach_v = (
+            math.ceil(high_v + largest) + _SPLINE_REACH_PX,
+            math.ceil(largest - low_v) + _SPLINE_REACH_PX,
+        )
+        reach_u = (
+            math.ceil(high_u + largest) + _SPLINE_REACH_PX,
+            math.ceil(largest - low_u) + _SPLINE_REACH_PX,
+        )
+        reach = max(abs(value) for value in (*reach_v, *reach_u))
+
     return _Warp(
         shape=shape,
         center_v=center_v,
@@ -441,5 +659,10 @@ def _resolve_warp(
         k2=k2,
         field_v=field_v,
         field_u=field_u,
-        reach=math.ceil(largest) + _SPLINE_REACH_PX,
+        reach=reach,
+        reach_v=reach_v,
+        reach_u=reach_u,
+        camera_map=camera_map,
+        margin=margin,
+        factor=grid.factor,
     )
