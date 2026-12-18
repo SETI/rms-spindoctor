@@ -1002,7 +1002,7 @@ def test_a_real_frame_block_refuses_a_missing_field(missing: str) -> None:
 
 
 def test_a_real_frame_block_refuses_an_unknown_dataset_and_names_the_known_ones() -> None:
-    """An unknown dataset name is refused with the names a block may use."""
+    """An unknown dataset name is refused with the names that a block may use."""
     params = _sim_params()
     params['real_frame'] = {'dataset': 'no_such_dataset', 'image': 'N1497129020'}
     with pytest.raises(

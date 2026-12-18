@@ -9,11 +9,12 @@ The frame is read through its dataset and observation class
 (:func:`~spindoctor.obs.sim_real_frame.load_real_frame`), which reads SPICE and takes
 seconds, so :class:`RealFrameLoader` runs it on a worker thread, as a
 :class:`~spindoctor.ui.sim_editor.worker.LatestRequestRunner`.  The loader keeps every
-frame it has read, by dataset and image name, so a frame is read once per editing
+frame that it has read, by dataset and image name, so a frame is read once per editing
 session however often the scene changes.
 
 :class:`RealBackground` is what the picture panel owns: whether the real frame is on, its
-weight, the loader, the real observation a twin's navigated frame is drawn through, and
+weight, the loader, the real observation through which a twin's navigated frame is
+drawn, and
 the blend.  It reaches the panel only through callbacks, so it does not hold a widget.
 
 This module does not change any scene key or saved product: the background is on screen only.
@@ -52,7 +53,7 @@ RealFrameKey = tuple[str, str]
 
 @dataclass(frozen=True)
 class LoadedFrame:
-    """A real frame the editor has read.
+    """A real frame that the editor has read.
 
     Parameters:
         obs: The real observation, with its camera model and pointing.
@@ -217,7 +218,7 @@ class RealFrameLoader(LatestRequestRunner):
         return None if key is None else self._frames.get(key)
 
     def _store(self, scene: dict[str, Any], loaded: LoadedFrame) -> None:
-        """Keep a finished load under the frame its scene named."""
+        """Keep a finished load under the frame set by its scene."""
         key = real_frame_key(scene)
         self._pending = None
         if key is not None:
@@ -228,8 +229,8 @@ class RealBackground:
     """The state and rules of the real frame behind the picture, for the picture panel.
 
     The panel owns one.  It keeps whether the real frame is on, how much of it shows,
-    the loader, the real observation the latest navigated-frame request warps a twin
-    through, and the navigated frame the real frame blends with.  It asks the panel,
+    the loader, the real observation through which the latest navigated-frame request
+    warps a twin, and the navigated frame with which the real frame blends.  It asks the panel,
     through the callbacks given at construction, for the edited scene and the scene on
     screen, to start the navigated-frame render, to say something in the status bar, to
     redraw, and to tell the window when it turned itself off.
@@ -251,7 +252,7 @@ class RealBackground:
 
         Parameters:
             parent: The owning Qt object (the editor window).
-            work: The function the loader's worker thread calls with its copy of the
+            work: The function that the loader's worker thread calls with its copy of the
                 scene.
             scene: Returns the edited scene.
             displayed_scene: Returns the scene that produced the picture on screen.
@@ -272,7 +273,7 @@ class RealBackground:
         self.loader = RealFrameLoader(parent, work=work)
         self.loader.ready.connect(self._loaded)
         self.loader.failed.connect(self._failed)
-        #: The real observation the latest request warps a twin through, or None.
+        #: The real observation through which the latest request warps a twin, or None.
         self.verdict_obs: ObsSnapshotInst | None = None
         self._navigated: NDArrayFloatType | None = None
         self._navigated_scene: dict[str, Any] | None = None
@@ -284,7 +285,7 @@ class RealBackground:
         Turning it on starts the load if the frame has not been read, and the navigated
         frame's render; the real frame shows when both are in.  A scene that has no
         real frame refuses it.  Turning it off forgets the real camera and renders the
-        navigated frame again without it, so the status line states it.
+        navigated frame again without it, and the status line then reports that.
 
         Parameters:
             shown: True to show the real frame.
@@ -292,7 +293,7 @@ class RealBackground:
         self.shown = shown
         if not shown:
             # The picture does not use the real camera, so the camera state goes, and
-            # the status line is described again by a render drawn without it.
+            # the status line is rebuilt from a render drawn without it.
             self.verdict_obs = None
             self._navigated = None
             self._navigated_scene = None
@@ -333,7 +334,7 @@ class RealBackground:
         """Keep a finished navigated frame, to blend the real frame into.
 
         Parameters:
-            scene: The worker's copy of the scene it rendered.
+            scene: The worker's copy of the scene that it rendered.
             image: The navigated frame.
         """
         self._navigated = image
@@ -391,7 +392,7 @@ class RealBackground:
         """The loaded real frame's pixels, with non-finite values set to zero.
 
         Parameters:
-            navigated: The navigated frame the real frame is shown with.
+            navigated: The navigated frame with which the real frame is shown.
 
         Returns:
             The pixels of the frame that the scene on screen refers to, or None when it is not

@@ -160,7 +160,7 @@ def test_the_manual_pass_records_the_published_facts(
 def test_the_manual_pass_names_the_instrument_of_the_loaded_observation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The instrument is that of the class the observation loaded as, as in the automatic path."""
+    """The instrument comes from the class of the loaded observation, as in the automatic path."""
     monkeypatch.setitem(obs_package._INST_NAME_TO_OBS_CLASS_MAPPING, 'coiss', _Snapshot)
     document = _manual_document(tmp_path, monkeypatch)
     assert document['observation']['instrument'] == 'coiss'

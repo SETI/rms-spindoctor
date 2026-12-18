@@ -223,7 +223,7 @@ def test_a_cropped_camera_map_warp_matches_the_whole_frame_warp() -> None:
 
 
 def test_a_point_source_lands_where_the_camera_map_says() -> None:
-    """On an oversampled grid, light at x lands where the map reads x back from."""
+    """On an oversampled grid, light at x lands at the position that the map takes to x."""
     frame = stage_frame({'random_seed': 7}, shape=(40, 50), oversample=2)
     # Render pixel (40, 50) is centered on detector position (20.25, 25.25).
     frame.signal[40, 50] = 1.0

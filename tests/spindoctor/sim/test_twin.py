@@ -74,7 +74,7 @@ def test_the_plate_scale_is_per_native_pixel() -> None:
 
 @dataclass
 class _Star:
-    """A navigator catalog star record carrying the fields a twin places a star from."""
+    """A navigator catalog star record carrying the fields from which a twin places a star."""
 
     v: float
     u: float

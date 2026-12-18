@@ -29,9 +29,9 @@ For a scene that sets a ``real_frame``, the picture can show the real frame mixe
 The panel owns a :class:`~spindoctor.ui.sim_editor.real_background.RealBackground`,
 which keeps the on/off state, the weight, the loader, and the blend, and calls back
 into the panel to render and redraw.  The real frame lines up with the
-navigated frame, not with the offset-free picture, so with the real frame on the panel
-shows the navigated frame, which the verdict render hands back, and mixes the real
-frame into it.  Each is stretched on its own.  A twin's verdict render goes through
+navigated frame, not with the offset-free picture.  While the real frame is on, the
+panel therefore shows the navigated frame, handed back by the verdict render, and mixes
+the real frame into it.  Each is stretched on its own.  A twin's verdict render goes through
 the real camera model once the real frame is loaded.
 
 A preview that fails on a valid scene opens an error dialog.
@@ -177,8 +177,8 @@ class RenderDisplay:
             full_render_work: The function that the full render's worker thread calls
                 with its copy of the scene.
             verdict_work: The function that the verdict's worker thread calls with its
-                copy of the scene and the real observation to warp a twin through, or
-                None.
+                copy of the scene and the real observation through which to warp a twin,
+                or None.
             real_frame_work: The function that the real-frame loader's worker thread
                 calls with its copy of the scene.
             show_message: Shows a sentence in the status bar.
@@ -195,7 +195,7 @@ class RenderDisplay:
         # with the real frame, whose pixels are not where the scene puts its objects.
         self.showing_navigated_view = False
         # What the cursor readout samples while the navigated view is shown: the pixels
-        # on screen, which are not current_image's, and the words that say so.  None
+        # on screen, which are not current_image's, and the words naming their source.  None
         # reads current_image.
         self._cursor_source: np.ndarray | None = None
         self._cursor_kind = ''
@@ -228,7 +228,7 @@ class RenderDisplay:
         self.verdict_runner = VerdictRunner(parent, work=self._run_verdict)
         self.verdict_runner.ready.connect(self._show_verdict)
         self.verdict_runner.failed.connect(self._show_verdict_failure)
-        # The real frame behind the picture, which the navigated frame blends with.
+        # The real frame behind the picture, with which the navigated frame blends.
         self.background = RealBackground(
             parent,
             work=real_frame_work,
@@ -451,7 +451,7 @@ class RenderDisplay:
         one, the verdict runner describes the navigated frame instead.
 
         Parameters:
-            scene: The worker's copy of the scene it rendered.
+            scene: The worker's copy of the scene that it rendered.
             result: The full render.
         """
         if scene != self._scene():
@@ -502,7 +502,7 @@ class RenderDisplay:
         blends with, and the picture redraws.
 
         Parameters:
-            scene: The worker's copy of the scene it rendered.
+            scene: The worker's copy of the scene that it rendered.
             frame: The scene's navigated frame and its status text.
         """
         if scene != self._scene():

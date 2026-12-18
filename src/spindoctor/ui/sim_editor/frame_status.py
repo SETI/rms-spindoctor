@@ -34,7 +34,7 @@ __all__ = [
     'short_error',
 ]
 
-# The most characters of a failure message the status bar shows.  A traceback's
+# The most characters of a failure message that the status bar shows.  A traceback's
 # message can be long, and a permanent status-bar widget grows to fit its text.
 FAILURE_TEXT_MAX_CHARS = 80
 

@@ -99,7 +99,7 @@ def parse_args(command_list: list[str]) -> argparse.Namespace:
         '--output-dir',
         type=str,
         required=True,
-        help="""Directory the scene files are written to, one <image name>.yaml per image.
+        help="""Directory for the scene files, one <image name>.yaml per image.
         It is created if it does not exist.""",
     )
 
@@ -122,9 +122,9 @@ def planted_offset(
         image_file: The image.
 
     Returns:
-        The ``(dv, du)`` offset in pixels, and the reason the offset is zero when the
-        records were asked for and the image's gives none, which includes an image no
-        record exists for (None otherwise).
+        The ``(dv, du)`` offset in pixels, and, when the records were asked for and the
+        image has no record or its record has no usable offset, the reason the offset is
+        zero (None otherwise).
     """
     if pointing_source is None:
         return (0.0, 0.0), None
@@ -149,7 +149,7 @@ def write_twin(
         dataset_name: The dataset's selection name.
         config: The configuration.
         pointing_source: Where the navigation records are read, or None for a zero offset.
-        output_dir: The directory the scene file goes in.
+        output_dir: The directory for the scene file.
 
     Returns:
         The scene file's path, ``<image name>.yaml`` in the directory.

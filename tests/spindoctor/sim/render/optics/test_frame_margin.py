@@ -238,7 +238,7 @@ def test_a_twin_applies_an_explicit_distortion_block() -> None:
 
 
 def test_the_margin_covers_a_camera_maps_shift() -> None:
-    """Light a camera map moves 30 pixels reaches the frame from inside the margin."""
+    """Light moved 30 pixels by a camera map reaches the frame from inside the margin."""
     settings = resolve_render_settings(typed_scene(frame_scene()), camera_map=_shift_map)
     assert settings.margin_px >= 30
 

@@ -223,9 +223,9 @@ RealDataset = Annotated[Str, AfterValidator(_real_dataset)]
 
 @dataclass(frozen=True, kw_only=True)
 class RealFrame:
-    """The real frame a scene is the simulated twin of.
+    """The real frame of which a scene is the simulated twin.
 
-    The two values are the ones ``sd_offset`` takes: the dataset's name and the image's
+    The two values are the ones taken by ``sd_offset``: the dataset's name and the image's
     name.  The loader reads the frame through the dataset's own observation class and
     replaces its pixels with the scene's drawing, and the navigator is given that frame.
 
@@ -611,7 +611,7 @@ class Scene(IdealizedScene):
         detector: The detector values the scene replaces.
         noise: The detector noise.
         spk_error: The planted spacecraft-ephemeris error.
-        real_frame: The real frame the scene is the simulated twin of.
+        real_frame: The real frame of which the scene is the simulated twin.
         artifacts: The defects the scene plants, one map per artifact mode.
         bodies: The bodies in the frame, with their truth keys.
         stars: The catalog stars in the frame, with their truth keys.
@@ -691,7 +691,7 @@ class Scene(IdealizedScene):
     )
     real_frame: RealFrame | None = optional(
         'truth',
-        'The real frame the scene is the simulated twin of. The navigator reads that frame '
+        'The real frame of which the scene is the simulated twin. The navigator reads that frame '
         "through its own observation class and is given the scene's drawing in place of its "
         'pixels.',
         when_absent='an ordinary simulated frame',

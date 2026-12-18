@@ -538,7 +538,7 @@ def build_spk_error_panel(
 def build_real_frame_panel(
     scene: Callable[[], dict[str, Any]], on_edit: Callable[['BlockPanel'], None]
 ) -> BlockPanel:
-    """Build the panel of the real frame the scene is the simulated twin of, ``real_frame``.
+    """Build the ``real_frame`` panel: the real frame of which the scene is the twin.
 
     The dataset is a choice from the registered datasets that hold real frames.  Clearing
     both rows removes the block, and a block with only one of them is refused with the

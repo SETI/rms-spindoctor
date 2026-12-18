@@ -94,8 +94,8 @@ class CreateSimulatedImageModel(QMainWindow):
             full_render_work: The function that the full render's worker thread calls
                 with its copy of the scene.
             verdict_work: The function that the verdict's worker thread calls with its
-                copy of the scene and the real observation to warp a twin through, or
-                None.
+                copy of the scene and the real observation through which to warp a twin,
+                or None.
             real_frame_work: The function that the real-frame loader's worker thread
                 calls with its copy of the scene.
         """

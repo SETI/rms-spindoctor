@@ -56,7 +56,7 @@ def test_navigation_results_are_off_unless_named() -> None:
 
 
 def test_an_unknown_dataset_is_refused(capsys: pytest.CaptureFixture[str]) -> None:
-    """A dataset name that no dataset has lists the valid ones."""
+    """An unknown dataset name is refused with a list of the valid ones."""
     with pytest.raises(SystemExit):
         sd_create_sim_twin.parse_args(['not_a_dataset', '--output-dir', 'out'])
     assert 'Unknown dataset "not_a_dataset"' in capsys.readouterr().out

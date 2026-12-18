@@ -96,7 +96,7 @@ class _Stubs:
         return self.loaded
 
     def verdict(self, sim_params: dict[str, Any], real_obs: Any) -> NavigatedFrame:
-        """Record the real observation the render was given; return a ramp frame."""
+        """Record the real observation that the render was given; return a ramp frame."""
         self.verdict_obs.append(real_obs)
         self.verdict_thread = threading.current_thread()
         ramp = np.arange(SIZE * SIZE, dtype=np.float64).reshape(SIZE, SIZE)
@@ -225,7 +225,7 @@ def test_the_background_mixes_the_real_frame_into_the_navigated_frame(
 def test_the_navigated_render_is_given_the_real_observation_once_it_is_loaded(
     qapp: QApplication,
 ) -> None:
-    """The render after the load is handed the real observation, to warp a twin through."""
+    """The render after the load is handed the real observation through which to warp a twin."""
     stubs = _Stubs(_fake_loaded())
     model = _editor(qapp, stubs)
     _turn_on(model)
@@ -265,7 +265,7 @@ def test_a_twin_without_its_frame_is_drawn_without_the_real_camera(qapp: QApplic
 def test_the_status_line_drops_the_note_once_the_real_camera_is_in_the_render(
     qapp: QApplication,
 ) -> None:
-    """With the real frame loaded and on, the render carries the camera and no note."""
+    """With the real frame loaded and on, the render has the camera and the line has no note."""
     model = _editor(qapp, _Stubs(_fake_loaded()))
     _turn_on(model)
     assert model.display.units_label.text() == 'stub summary'
@@ -298,7 +298,7 @@ def test_the_key_of_a_scene_without_a_real_frame_is_none() -> None:
 @REQUIRES_EXTERNAL_DATA
 @pytest.mark.integration
 def test_the_editor_shows_a_twin_as_the_navigator_reads_it() -> None:
-    """The editor's frame of a twin is the pixel array the twin's loader hands the navigator."""
+    """The editor's frame of a twin is the array that its loader hands to the navigator."""
     frame = RealFrame(dataset='coiss_saturn', image='W1580760393')
     real = load_real_frame(frame, config=DEFAULT_CONFIG)
     scene = build_twin_scene(
@@ -426,7 +426,7 @@ def test_the_warped_view_turns_selection_and_marks_off(qapp: QApplication) -> No
 def test_entering_the_navigated_view_ends_a_selection_and_a_right_drag(
     qapp: QApplication,
 ) -> None:
-    """A drag held while the real frame arrives is over, and so is the selection."""
+    """A drag held when the real frame arrives ends, and so does the selection."""
     model = _editor(qapp, _Stubs(_fake_loaded()))
     model.display.update_image()
     display = model.display

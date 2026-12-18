@@ -6045,141 +6045,152 @@ Real-frame block
 ----------------
 
 The optional ``real_frame`` block (truth-side) makes the scene the simulated twin of a
-real frame. Its two keys, ``dataset`` and ``image``, are the two values ``sd_offset
-<dataset> <image>`` takes, and both are required when the block is present. The dataset
-is any registered dataset but ``sim``, and an unknown name is refused with a list of the
-known names. An image name is the dataset's own, such as ``N1634226853`` for ``coiss_saturn``.
+real frame. Its two keys, ``dataset`` and ``image``, are the two values taken by
+``sd_offset <dataset> <image>``, and both are required when the block is present. The
+dataset is any registered dataset but ``sim``, and an unknown name is refused with a list
+of the known names. An image name is the dataset's own, such as ``N1634226853`` for
+``coiss_saturn``.
 
 A twin is a real frame with only its pixels replaced. ``ObsSim.from_file_with_truth``
 finds the image through the dataset the way ``sd_offset`` does and reads it with the
 dataset's own observation class, so the navigator runs on the real frame's geometry and
 pointing with the production models. The scene supplies only the pixels. The loader first
 checks that the scene's camera, frame size, and binning are those of the frame, and a
-scene that differs is refused with each difference named. It then renders the scene with
+scene that differs is refused with each difference listed. It then renders the scene with
 the real camera model and replaces the frame's pixels with the result. The returned
 observation is of the dataset's class and not an ``ObsSim``, and it has no
 ``nav_params``. A scene without the block is navigated as an ordinary simulated frame.
-The image name is passed to the dataset as a positional argument (after ``--``), so a name
-that looks like an option is not taken as an option: it is refused as an unknown image. The caller's
+
+The image name is passed to the dataset as a positional argument (after ``--``), so a
+name that looks like an option is refused as an unknown image. The caller's
 ``extfov_margin_vu`` is passed to the real observation's ``from_file``, so a caller that
 asks for ``(0, 0)`` gets it. The loader marks the observation as a twin
-(``ObsSnapshotInst.is_sim_twin``), because its image name and URL are the real frame's while
-its pixels are synthetic: the manual navigation dialog refuses to export a library entry for
-it, since an offset picked on those pixels is not operator-verified truth for the real
-image. The manual and automatic passes identify the instrument from the class of the loaded
-observation, through ``obs_to_inst_name``, so a Cassini twin records ``coiss``.
+(``ObsSnapshotInst.is_sim_twin``), because its image name and URL are the real frame's
+while its pixels are synthetic. The manual navigation dialog refuses to export a library
+entry for a twin, since an offset picked on those pixels is not operator-verified truth
+for the real image. The manual and automatic passes identify the instrument from the
+class of the loaded observation, through ``obs_to_inst_name``, so a Cassini twin records
+``coiss``.
 
 **The warp.** The scene is drawn through the simulator's flat camera
 (``spindoctor.obs.sim_real_frame.FlatCamera``), a pinhole camera at the scene's plate
 scale whose optical axis falls on the frame center. The drawing leaves out the planted
-offset and roll.
-Its projection uses the oops camera frame (+Z the optical axis, +X toward increasing u,
-+Y toward increasing v) and the scene's pixel corner coordinates, and it is the one
-projection between a line of sight and a drawing position, for the renderer and for
-anything that writes a twin's scene. The drawing is then resampled once, at the optics
-stage, where the residual distortion is applied (see :ref:`sim-optics-stage`), so it
-comes before the PSF and before every detector step. The render is handed a camera map,
-and each pixel of the render grid takes the drawing's value at the position the map
-gives it: where the pixel's own line of sight through the real camera model, turned by
-the planted pointing error, falls in the flat camera. That one resampling applies the
-camera's distortion, the planted offset, and the planted roll together. A render with a
-camera map is not cached, and the editor's fast preview applies none.
+offset and roll. The flat camera uses the oops camera frame (+Z the optical axis, +X
+toward increasing u, +Y toward increasing v) and the scene's pixel corner coordinates.
+The renderer and the twin generator both use it to go between a line of sight and a
+drawing position.
+
+The drawing is resampled once, at the optics stage, where the residual distortion is
+applied (see :ref:`sim-optics-stage`), so the resampling comes before the PSF and before
+every detector step. The render is handed a camera map. Each pixel of the render grid
+takes the drawing's value at the position given by the map: the point where the pixel's
+own line of sight through the real camera model, turned by the planted pointing error,
+falls in the flat camera. That one resampling applies the camera's distortion, the
+planted offset, and the planted roll together. A render with a camera map is not cached,
+and the editor's fast preview does not use one.
 
 **The navigator's direction.** The navigator predicts a detector position from a line of
 sight with the field of view's ``uv_from_los``, and a camera model's two directions need
-not agree: a Cassini wide-angle pixel taken to its line of sight and back lands up to
-0.057 pixels away. The map therefore inverts the navigator's own direction. For each
-pixel it finds the line of sight that ``uv_from_los`` maps onto that pixel, by Newton's
-method from ``los_from_uv``, to within 1e-9 pixels.
+not agree exactly: a pixel taken to its line of sight and back can land a few hundredths
+of a pixel away. The map therefore inverts the navigator's own direction. For each pixel
+it finds the line of sight that ``uv_from_los`` maps onto that pixel, by Newton's method
+from ``los_from_uv``, to within 1e-9 pixels.
 
 **The camera turn.** The planted ``offset_v``, ``offset_u``, and ``offset_rotation_deg``
 become a turn of the camera (``planted_turn``): a tilt that moves the image of the
 optical axis, the boresight, by exactly ``(offset_v, offset_u)``, followed by a roll
 about the real optical axis that turns the frame about the boresight from +v toward +u.
 That is the navigator's convention for an offset with a rotation, in which a feature
-predicted at ``x`` is found at ``B + R (x - B + d)`` for the boresight ``B``. The scene's
-planted values stay the truth the navigator is graded against. A turn of a real camera is
-a pixel shift only at the boresight: elsewhere in the field the camera's distortion and
-the projection move a feature by a little more or less, so a large planted offset leaves
-a field-dependent residual that a translation fit cannot remove.
+predicted at ``x`` is found at ``B + R (x - B + d)`` for the boresight ``B``. The navigator
+is graded against the scene's planted values. A turn of a real camera is a pure pixel
+shift only at the boresight. Elsewhere in the field the camera's distortion and the
+projection move a feature by a little more or less, so a large planted offset leaves a
+residual that varies across the field and that a translation fit cannot remove.
 
 **Residual distortion.** The camera's measured residual distortion, which the ``optics``
 group of ``instrument_defaults`` turns on, stands for what the navigator's camera model
 leaves out. A twin is drawn through that model itself, so the residual is not applied to
 a twin. An explicit ``optics.distortion`` block in a twin's scene is applied, as
-distortion the navigator does not model: it is composed into the same resampling, taking
-its displacement at the position the camera map gives.
+distortion that the navigator does not model. It is composed into the same resampling and
+takes its displacement at the position given by the camera map.
 
 The renderer's records, such as the body masks, describe the drawing before the warp.
 
 **The editor's background.** The scene editor can mix the loaded real frame into its
 picture (``spindoctor.ui.sim_editor.real_background``). ``RealFrameLoader``, a
 ``LatestRequestRunner``, reads the frame with ``load_real_frame`` on a worker thread and
-caches each by dataset and image name, so a frame is read once per session. The editor
-checks the loaded frame against the scene with ``check_scene_matches_frame`` on each
-request and reports a mismatch in the status bar without showing the frame. A failed load
-turns the checkbox off with the failure's first line, when the failed frame is the one the
-edited scene sets; the loader records which frame failed (``failed_key``), and a failure of
-a frame the user has since left is ignored. The real frame aligns with the frame
-read by the navigator, so the verdict render, which renders that frame off the UI
-thread, hands the frame back (``NavigatedFrame``), and the display blends the real frame
-with it, each stretched by the editor's own stretch (``blend_images``). For a twin, the
-verdict render goes through ``render_navigated_frame``, the function the twin loader renders
-through, so both build the same camera map; until the frame is loaded, or when it cannot be,
-the render is the ordinary one and the units line says the frame is drawn without the real
-camera. A request for the frame that is being read is not repeated, because a new request
-would discard the running one. The status line classifies a twin under the real
-observation's own camera block, as the navigator does. While the blend shows, the displayed
-pixels are the navigated render, warped and offset, so the scene's positions are not where
-its objects appear: the visual-aid marks are hidden and a right-click does not select an object, and
-the status bar says "Selection is off while the real frame is shown". When the blend becomes
-the picture, any selection and right-drag in progress end, and a drag leaves every object
-in place while it shows. The cursor readout samples the pixels on screen, with the source named after the
-value: the navigated frame at weight 0, the real frame in its own units at weight 1, and
-between them the blend's 8-bit display level, which has no units. The offset-free image
-(``current_image``) stays what the PNG export saves. Turning the background off restores
-selection and dragging, forgets the real camera, and renders the status line again without
-it.
-The background does not change any scene key, and the PNG export does not contain it.
+caches each frame by dataset and image name, so a frame is read once per session. On each
+request the editor checks the loaded frame against the scene with
+``check_scene_matches_frame``. If they differ, the status bar reports the difference and
+the frame is not shown.
+
+If a load fails and the failed frame is the one set in the edited scene, the checkbox
+turns off and the status bar shows the first line of the failure. The loader records which
+frame failed (``failed_key``), and a failure of a frame that the user has since left is
+ignored. A request for the frame that is being read is not repeated, because a new request
+would discard the running one.
+
+The real frame lines up with the frame read by the navigator. The verdict render draws
+that frame off the UI thread and hands it back (``NavigatedFrame``), and the display
+blends the real frame with it, each stretched by the editor's own stretch
+(``blend_images``). For a twin, the verdict render goes through
+``render_navigated_frame``, which is also used by the twin loader, so both build the same
+camera map. Until the frame is loaded, or when it cannot be loaded, the render is the
+ordinary one, and the units line says that the frame is drawn without the real camera.
+The status line classifies a twin under the real observation's own camera block, as the
+navigator does.
+
+While the blend shows, the displayed pixels are the navigated render, warped and offset,
+so the scene's objects do not appear at their scene positions. The visual-aid marks are
+hidden, a right-click does not select an object, and the status bar says "Selection is
+off while the real frame is shown". When the blend becomes the picture, any selection and
+right-drag in progress end, and a drag does not move any object while the blend shows.
+The cursor readout samples the pixels on screen and shows their source after the value:
+the navigated frame at weight 0, the real frame in its own units at weight 1, and between
+them the blend's 8-bit display level, which has no units. The PNG export saves the
+offset-free image (``current_image``). Turning the background off restores selection and
+dragging, forgets the real camera, and renders the status line again without it. The
+background does not change any scene key, and the PNG export does not contain it.
 
 **The generator.** ``sd_create_sim_twin`` (``spindoctor.cli.sd_create_sim_twin``) writes a
-twin's scene file from the real observation, which ``load_real_frame`` loads. The scene
-builder (``spindoctor.sim.twin.build_twin_scene``) takes the camera from the observation:
-the simulated instrument whose navigator link identifies the observation's configuration
-section and camera, the frame size, the exposure, the midtime as ``time``, the readout
-binning, the filter and gain state that the observation reports
-(``ObsSnapshotInst.twin_frame_settings``; the Cassini cameras report both, from the filter
-pair and the gain mode, and Galileo SSI reports its gain state from the label's
-``GAIN_MODE_ID``, numbered as the ``gossi`` entry numbers its gain states; the Voyager and
-LORRI entries have no filter table and one gain state, so those frames report none), and the
-plate scale at the optical axis, taken through the navigator's own direction, as
-``detector.sky_pixel_scale_arcsec``, so that ``FlatCamera.of_scene`` reads it. A twin's
-stars are drawn at that scale and each star's flux crosses the camera map as a per-pixel
-value, so ``check_scene_matches_frame`` refuses a scene whose
-``detector.sky_pixel_scale_arcsec`` differs from the frame's on-axis plate scale by more
-than a millionth, and the message gives both values. The scene
-turns on the instrument's own signal chain (``artifacts: {instrument_defaults: true}``),
-because a frame without noise leaves the navigator without a noise level or features, and
-its seed is a hash of the image name.
+twin's scene file from the real observation, which is loaded by ``load_real_frame``. The
+scene builder (``spindoctor.sim.twin.build_twin_scene``) takes these from the
+observation:
+
+- the simulated instrument whose navigator link points to the observation's configuration
+  section and camera;
+- the frame size, the exposure, the midtime as ``time``, and the readout binning;
+- the filter and gain state, from ``ObsSnapshotInst.twin_frame_settings``, which an
+  instrument's observation class overrides when its simulated entry has a filter table or
+  more than one gain state (the default leaves both unset);
+- the plate scale at the optical axis, taken through the navigator's own direction, as
+  ``detector.sky_pixel_scale_arcsec``, which is read by ``FlatCamera.of_scene``.
+
+A twin's stars are drawn at that scale, and the camera map resamples their flux as a value
+per pixel. ``check_scene_matches_frame`` therefore refuses a scene whose ``detector.sky_pixel_scale_arcsec`` differs from the
+frame's on-axis plate scale by more than a millionth, and its message gives both values.
+The scene turns on the instrument's own signal chain (``artifacts: {instrument_defaults:
+true}``), because the navigator needs a noise level and features, which a frame without
+noise lacks. The scene's seed is a hash of the image name.
 
 The stars are the realism match's selection (``spindoctor.sim.twin_stars``): the
-navigator's catalog reduction down to the twin's faint cutoff without a cap or a bright
-bound, less the stars
-behind a body or an opaque ring. The realism match places them by their distorted
-predicted pixels moved by the verified offset. A twin's generator places each by its
-line of sight in the camera frame at the SPICE pointing, apparent and including proper
-motion as computed by the star model, through ``FlatCamera.flat_from_los``. The planted
-offset and roll are not part of the position, since the loader applies them as the camera
-turn. A star is kept
-when its predicted pixel moved by the planted offset is in the frame, which is where the
-real frame shows it. The entry carries the catalog name, magnitude, and spectral class.
+navigator's catalog reduction down to the twin's faint cutoff, without a cap or a bright
+bound, less the stars behind a body or an opaque ring. The realism match places each star
+at its distorted predicted pixel moved by the verified offset. The twin generator instead
+places each star by its line of sight in the camera frame at the SPICE pointing,
+apparent and including proper motion as computed by the star model, through
+``FlatCamera.flat_from_los``. The planted offset and roll are not part of that position,
+because the loader applies them as the camera turn. A star is kept when its predicted
+pixel moved by the planted offset is in the frame, which is where the real frame shows it.
+Each star's entry carries the catalog name, magnitude, and spectral class.
 
-The planted offset comes from the navigation record, read through the same pointing
-source that ``sd_backplanes`` uses: a record whose navigation succeeded and whose offset
-is usable gives ``offset_v`` and ``offset_u``, and any other gives zero, with a log line
-carrying the reason. Bodies and rings in view are not drawn; the generator logs them
-per image (``undrawn_in_view``). The ring test samples the frame every 16 pixels for a
-point on the ring plane inside the planet's ring catalog.
+The planted offset comes from the navigation record, read through the same pointing source
+that ``sd_backplanes`` uses. A record whose navigation succeeded and whose offset is usable
+gives ``offset_v`` and ``offset_u``. Any other record gives zero, and a log line gives the
+reason. Bodies and rings in view are not drawn, and the generator logs them for each image
+(``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
+every 16 pixels for a point on the ring plane within the radii of the planet's ring
+catalog.
 
 .. _sim-detector-block:
 

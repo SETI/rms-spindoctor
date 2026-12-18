@@ -22,7 +22,7 @@ _NAC_FULL = (1024, 1024)
 
 @dataclass
 class _Star:
-    """A navigator catalog star record carrying the fields a twin's star list reads."""
+    """A navigator catalog star record carrying the fields read by a twin's star list."""
 
     v: float
     u: float
@@ -53,7 +53,7 @@ class _FakeBackplane:
         return SimpleNamespace(vals=on_disc)
 
     def ring_radius(self, ring_target: str) -> SimpleNamespace:
-        """The B ring's radius past v = 900, and 150,000 km short of it."""
+        """The B ring's radius at samples past v = 900, and 150,000 km at the others."""
         del ring_target
         return SimpleNamespace(vals=np.where(self._v > 900.0, 100_000.0, 150_000.0), mask=False)
 
@@ -137,7 +137,7 @@ def test_the_uncapped_config_lifts_the_cap_where_the_reduction_reads_it() -> Non
 
 
 def test_the_uncapped_config_keeps_every_other_setting() -> None:
-    """Only the cap changes, in the star settings and everywhere else."""
+    """The cap is the only setting that changes, among the star settings and elsewhere."""
     wrapped = twin_stars._UncappedConfig(DEFAULT_CONFIG)
     assert wrapped.sky.planets == DEFAULT_CONFIG.sky.planets
     assert wrapped.sky.stars.proper_motion == DEFAULT_CONFIG.sky.stars.proper_motion

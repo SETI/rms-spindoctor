@@ -160,10 +160,10 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """The filter and gain state that a simulated twin of this frame states.
 
         Returns:
-            The settings; an instrument that reports them overrides this method, and the
-            default does not report any settings.  Cassini ISS and Galileo SSI override it.  Voyager
-            ISS and New Horizons LORRI do not, because their simulated instruments have
-            no filter table and one gain state.
+            The settings.  This default leaves both unset.  An instrument whose
+            simulated entry has a filter table or several gain states overrides it, as
+            Cassini ISS and Galileo SSI do.  Voyager ISS and New Horizons LORRI do not,
+            because their simulated instruments have no filter table and one gain state.
         """
         return TwinFrameSettings()
 

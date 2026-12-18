@@ -110,7 +110,7 @@ def _plate_scale_check(monkeypatch: pytest.MonkeyPatch, detector: dict[str, floa
 
 
 def test_a_scene_with_the_frames_plate_scale_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A plate scale the scene states within a millionth of the frame's is not a difference."""
+    """A plate scale stated by the scene within a millionth of the frame's is not a difference."""
     _plate_scale_check(monkeypatch, {'sky_pixel_scale_arcsec': round(math.degrees(1e-4) * 3600, 6)})
 
 

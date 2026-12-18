@@ -80,7 +80,7 @@ class RenderSettings:
         psf_jitter: The pointing track folded into the PSF kernel, or None.
         distortion: The residual distortion block the optics stage applies, or None
             when the render applies none.
-        camera_map: The camera map a simulated twin is warped through, or None (see
+        camera_map: The camera map through which a simulated twin is warped, or None (see
             :mod:`~spindoctor.sim.render.optics.distortion`).
         smear: The scene's motion-smear entries, which the optics stage applies; empty
             for a scene without smear.
@@ -214,7 +214,7 @@ def resolve_render_settings(
     when ``instrument_defaults`` turns on the ``optics`` group, else none.  The
     distortion follows the same rule with ``optics.distortion`` and the camera's
     measured residual, except that a simulated twin takes only an explicit block (see
-    :func:`_resolve_distortion`); the fast preview applies none, and no camera map.
+    :func:`_resolve_distortion`); the fast preview leaves out both it and the camera map.
     The detector's noise, cosmic
     rays, and artifact modes follow their own groups (see
     :func:`~spindoctor.sim.render.detector.params.resolve_detector_params`).  An
@@ -227,7 +227,7 @@ def resolve_render_settings(
         scene: The typed scene, which carries the validator's checks of the camera's
             catalog.
         preview: Whether the render is the scene editor's fast preview.
-        camera_map: The camera map a simulated twin is warped through, or None.
+        camera_map: The camera map through which a simulated twin is warped, or None.
 
     Returns:
         The render's settings.
@@ -344,8 +344,8 @@ def _resolve_distortion(scene: Scene, *, optics_defaults: bool) -> OpticsDistort
 
     A simulated twin (a scene that sets a ``real_frame``) is warped through the
     navigator's own camera model, so the camera's measured residual, which stands for
-    what that model leaves out, is not applied to it.  An explicit block is: it is
-    distortion the navigator does not model, composed after the camera map.
+    what that model leaves out, is not applied to it.  An explicit block is applied, as
+    distortion that the navigator does not model, composed after the camera map.
 
     Parameters:
         scene: The typed scene.

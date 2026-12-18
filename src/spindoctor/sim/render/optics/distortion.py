@@ -21,7 +21,7 @@ camera model.  The render is then handed a camera map: for each detector positio
 frame, the position in the flat drawing that the real camera, turned by the planted
 pointing error, sees there.  The warp reads the drawing at the mapped position, and an
 explicit residual distortion block is composed after the map: the residual displacement
-is taken at the mapped position, as content the navigator's camera model does not hold.
+is taken at the mapped position, as content that the navigator's camera model lacks.
 The map is evaluated at the render grid's own pixel positions, so an oversampled render
 resamples the drawing at each of its sub-pixels.
 

@@ -1,14 +1,14 @@
-"""The real frame a simulated twin is navigated through.
+"""The real frame through which a simulated twin is navigated.
 
 A scene that sets a ``real_frame`` is the simulated twin of that frame: the navigator
 reads the real image through its own observation class, with ordinary oops geometry and
 the production models, and is handed the scene's drawing in place of the frame's pixels.
 :func:`load_real_frame` finds and reads the frame, :func:`check_scene_matches_frame`
 refuses a scene that does not describe the frame's camera, size, and binning, and
-:func:`twin_camera_map` builds the map the renderer warps the drawing through.
+:func:`twin_camera_map` builds the map through which the renderer warps the drawing.
 
-The scene is drawn through the simulator's flat camera (:class:`FlatCamera`), with no
-planted offset and no roll.  The renderer's optics stage then resamples the drawing
+The scene is drawn through the simulator's flat camera (:class:`FlatCamera`), without
+the planted offset or roll.  The renderer's optics stage then resamples the drawing
 once, before the PSF and every detector step: each detector pixel takes the drawing's
 value where its own line of sight through the real camera model, turned by the planted
 pointing error, falls in the flat camera.  That one resampling applies the camera's
@@ -27,8 +27,8 @@ optical axis's image, the boresight, by exactly the planted ``(offset_v, offset_
 and a roll about the real optical axis, the camera's +Z axis, then turns the frame about
 the boresight by ``offset_rotation_deg``, from +v toward +u.  That is the navigator's
 convention for an offset with a rotation, a feature predicted at ``x`` found at
-``B + R (x - B + d)``, and the scene's planted values stay the truth the navigator is
-graded against.
+``B + R (x - B + d)``, and the navigator is graded against the scene's planted
+values.
 """
 
 import argparse
@@ -68,7 +68,7 @@ __all__ = [
 ]
 
 # Newton's method stops once every pixel lands within this distance of its target; a
-# camera model's polynomial evaluates to about 1e-12 pixels.
+# camera model's polynomial is evaluated to a precision of about 1e-12 pixels.
 _NEWTON_TOLERANCE_PX = 1e-9
 _NEWTON_ITERATIONS = 12
 # The numerical Jacobian steps by this fraction of a pixel's angular size.
@@ -144,7 +144,7 @@ def scene_camera(instrument: str | None) -> tuple[CameraKey, int | None]:
 
     Returns:
         The camera's section and name in the configuration, and the instrument's native
-        full-frame size in pixels, or None when it states none.
+        full-frame size in pixels, or None when the instrument does not state one.
     """
     entry = load_instrument_catalog().entry(instrument)
     navigator = entry.navigator
@@ -180,8 +180,8 @@ def check_scene_matches_frame(
         config: The configuration the observation was built with.
 
     Raises:
-        ValueError: If the camera, the frame size, the binning, or a plate scale the
-            scene sets differs; the message gives each difference.
+        ValueError: If the camera, the frame size, the binning, or a plate scale set by
+            the scene differs; the message gives each difference.
     """
     camera, native_size = scene_camera(sim_params.get('instrument'))
     scene_binning = int((sim_params.get('detector') or {}).get('binning') or 1)
@@ -310,11 +310,11 @@ def read_image_file(
 
 @dataclass(frozen=True)
 class FlatCamera:
-    """The simulator's flat camera, which a twin's scene is drawn through.
+    """The simulator's flat camera, through which a twin's scene is drawn.
 
-    This is the one projection between a line of sight and a position in the drawing,
-    for the renderer's camera map and for anything that writes a twin's scene.  It is a
-    pinhole camera with these conventions:
+    The renderer's camera map and the twin generator both use it to go between a line
+    of sight and a position in the drawing.  It is a pinhole camera with these
+    conventions:
 
     - The camera frame is the oops camera frame: +Z is the optical axis, +X points
       toward increasing u, and +Y toward increasing v.
@@ -430,7 +430,7 @@ def _xy_from_uv_inverting(fov: Any, uv: NDArrayFloatType) -> NDArrayFloatType:
 
 
 def los_inverting_fov(fov: Any, vu: NDArrayFloatType) -> NDArrayFloatType:
-    """The camera-frame lines of sight the navigator maps to detector positions.
+    """The camera-frame lines of sight that the navigator maps to detector positions.
 
     For each position ``p`` this is the line of sight ``L`` with ``fov.uv_from_los(L)``
     equal to ``p``, the exact inverse of the navigator's forward direction.
@@ -509,10 +509,10 @@ def planted_turn(
 ) -> NDArrayFloatType:
     """The planted pointing error as a turn of the camera.
 
-    The turned camera sees a direction the unturned one saw along ``L`` at
-    ``M.T @ L``, where ``M`` is the returned matrix.  The turn is a tilt that carries
-    the optical axis to the line of sight the navigator maps to the boresight moved by
-    ``(offset_v, offset_u)``, followed by a roll about the turned camera's optical axis.
+    A direction seen along ``L`` by the unturned camera is seen along ``M.T @ L`` by the
+    turned camera, where ``M`` is the returned matrix.  The turn is a tilt, followed by a
+    roll about the turned camera's optical axis.  The tilt carries the optical axis to the
+    line of sight that the navigator maps to the boresight plus ``(offset_v, offset_u)``.
     The roll turns the image about the boresight by ``roll_deg`` from +v toward +u: in
     the camera frame, whose +X is +u and +Y is +v, that is a turn about +Z by
     ``-roll_deg``.
@@ -542,9 +542,9 @@ def planted_turn(
 
 @dataclass(frozen=True)
 class TwinCameraMap:
-    """The map a twin's drawing is warped through: detector position to drawing position.
+    """The map through which a twin's drawing is warped, from detector to drawing position.
 
-    A detector position ``p`` takes the line of sight the navigator maps to it (see
+    A detector position ``p`` takes the line of sight that the navigator maps to it (see
     :func:`los_inverting_fov`), turned into the unturned camera by the planted turn, and
     projected into the drawing by the flat camera.
 
@@ -552,7 +552,7 @@ class TwinCameraMap:
         fov: The real camera's oops field of view.
         turn: The planted turn, from the turned camera's frame to the unturned one's
             (see :func:`planted_turn`).
-        flat: The flat camera the scene is drawn through.
+        flat: The flat camera through which the scene is drawn.
     """
 
     fov: Any
@@ -562,7 +562,7 @@ class TwinCameraMap:
     def __call__(
         self, v: NDArrayFloatType, u: NDArrayFloatType
     ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-        """The drawing positions the real camera sees at detector positions.
+        """The drawing positions seen by the real camera at detector positions.
 
         Parameters:
             v: Detector rows, in pixel corner coordinates.
@@ -619,7 +619,7 @@ def render_navigated_frame(
         sim_params: The scene mapping.
         twin: The real observation the scene's ``real_frame`` identifies, or None to render
             the scene as an ordinary one.
-        source: The label the scene's validation reports and caches under.
+        source: The label under which the scene's validation reports and caches.
 
     Returns:
         The image and the renderer's metadata, as

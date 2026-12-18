@@ -1,7 +1,7 @@
 """The navigated frame's verdict, rendered off the UI thread.
 
 The editor's picture is offset-free, but the status bar reports the navigator's
-verdict on the frame the navigator reads, with the planted offset applied.  That
+verdict on the frame read by the navigator, with the planted offset applied.  That
 frame needs a full render of its own, so :class:`VerdictRunner` runs it on a worker
 thread, as a :class:`~spindoctor.ui.sim_editor.worker.LatestRequestRunner`.  The
 editor asks for it at the same moment as the full render of the picture, once the
@@ -45,7 +45,7 @@ class NavigatedFrame:
 
 
 def navigated_frame(sim_params: dict[str, Any], real_obs: ObsSnapshotInst | None) -> NavigatedFrame:
-    """Render the frame the navigator reads and describe it for the status bar.
+    """Render the frame read by the navigator and describe it for the status bar.
 
     The frame carries the planted offset and roll.  An ordinary scene applies them in
     its render.  With ``real_obs``, the scene is a twin: it renders as the twin loader

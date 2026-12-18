@@ -65,29 +65,29 @@ directory.
 
    sd_create_sim_twin coiss_saturn W1580760393 --output-dir twins
 
-A twin's scene identifies the real image it copies in its ``real_frame`` setting, and it
-states the real frame's camera, size, exposure, time, filter, and gain state, and the
-catalog stars in its field of view. When a twin is navigated, SpinDoctor reads the real frame's
-camera model and pointing as it does for the real image, and replaces the frame's pixels
-with the simulated picture. The navigated offset can then be compared with the pointing
-error that the scene plants, which is known exactly.
+The ``real_frame`` setting of a twin's scene gives the real image that the twin copies.
+The scene also states the real frame's camera, size, exposure, time, filter, and gain
+state, and the catalog stars in its field of view. When a twin is navigated, SpinDoctor
+reads the real frame's camera model and pointing as it does for the real image, and
+replaces the frame's pixels with the simulated picture. The navigated offset can then be
+compared with the pointing error planted by the scene, which is known exactly.
 
 ``--output-dir`` sets the directory for the scene files and is required; it is created if
-it does not exist. A file that exists there is replaced. ``--nav-results-root`` sets
-the root of the results tree that holds the images' navigation records. With it, each image's navigated
-offset becomes its twin's planted pointing error, so the twin looks like the real image.
-An image whose record has no usable offset gets a zero offset, and the run log says why.
-That covers an image that was never navigated as well as one whose navigation failed. Without the option every
-twin plants a zero offset. The planted roll is always zero. ``--config-file`` and the
-logging options behave as they do for ``sd_offset``.
+it does not exist. A file that exists there is replaced. ``--nav-results-root`` sets the
+root of the results tree that holds the images' navigation records. With it, each image's
+navigated offset becomes its twin's planted pointing error, so the twin looks like the
+real image. If an image's record has no usable offset, because the image was never
+navigated or its navigation failed, its twin plants a zero offset, and the run log says
+why. Without the option, every twin plants a zero offset. The planted roll is always
+zero. ``--config-file`` and the logging options behave as they do for ``sd_offset``.
 
 A twin holds stars only. Each star is placed where its line of sight falls in the real
 camera, as an ideal camera without distortion would show it, and the twin is then warped
 through the real camera model when it is loaded. A star hidden behind a body or an opaque
 ring in the real image is left out. The twin does not draw bodies or rings, so the twin of
-a frame that a planet or its rings fill is a sky of stars with the planet and rings
-missing. The run log lists, for each image, the bodies and the rings in view that its twin
-does not draw.
+a frame filled by a planet or its rings is a sky of stars with the planet and rings
+missing. For each image, the run log lists the bodies and rings in view that the twin does
+not draw.
 
 The scene editor
 ================
@@ -153,9 +153,9 @@ before it starts the full render. The default is 1 second.
 
    sd_create_simulated_image --full-render-delay 2.5 /path/to/scene.yaml
 
-A scene that has a ``real_frame`` setting, as the twin of a real image does, can show that image
-behind the picture. The "Real frame" box beside the display options is available only
-while the scene has a ``real_frame`` setting, and a slider next to it sets how much of the real
+If a scene has a ``real_frame`` setting, as the twin of a real image does, the editor can
+show that real image behind the picture. The "Real frame" box beside the display options
+is available only for such a scene. A slider next to the box sets how much of the real
 frame shows through the simulated image, from none of it to all of it. The simulated
 image covers every pixel, so the real frame is mixed into it. Each of the two is
 stretched on its own, because they need not share units.
@@ -165,8 +165,8 @@ take several seconds because it reads the spacecraft's kernels. The editor reads
 frame once and keeps it until you close the editor. If the frame cannot be read, because
 the dataset's files are missing, the image does not exist, or the kernels are missing,
 the status bar says why and the box turns itself off. Once the frame is read, the status
-bar also reports any difference between the scene and the frame: a different camera, frame
-size, or binning. The real frame is not shown while the scene differs from it.
+bar also reports any difference between the scene and the frame: a different camera,
+frame size, or binning. The real frame is not shown while the scene differs from it.
 
 The real frame lines up with the frame read by the navigator, not with the editor's usual
 picture, which leaves out the planted offset and roll. While the real frame is on, the
@@ -174,21 +174,22 @@ editor therefore shows the navigated frame, drawn in the background as it is for
 verdict, and mixes the real frame into it. Until that frame has been drawn, the picture
 stays as it was, and the status bar says the real frame is waiting. The navigated frame
 of a twin is drawn through the real camera's distortion, so its stars land where the real
-camera puts them. Until the real frame has been read, or when it cannot be read, the
-editor draws a twin without the real camera, and the status line states it.
+camera puts them. Until the real frame has been read, or if it cannot be read, the editor
+draws a twin without the real camera, and the status line says that the twin is drawn
+without it.
 
 Objects in the navigated frame sit where the planted offset and the camera put them, not
-where the scene states them. While the real frame is on, the editor therefore hides the
-marks for bodies, stars, and the ring center, and a right-click does not select an object; the status
-bar says "Selection is off while the real frame is shown". Turning the box off brings both
-back.
+where the scene places them. While the real frame is on, the editor therefore hides the
+marks for bodies, stars, and the ring center, and a right-click does not select an
+object. The status bar says "Selection is off while the real frame is shown". Turning the
+box off brings back both the marks and selection.
 
 A twin's picture holds simulated pixels under the real image's name. The manual
 navigation dialog therefore does not save a library entry for it, because an offset picked
 on those pixels is not a verified result for the real image.
 
-The real frame is a display aid only. It does not change any setting of the scene, it is not
-saved with the scene, and a saved PNG image never contains it.
+The real frame is a display aid only. It does not change any setting of the scene, it is
+not saved with the scene, and a saved PNG image never contains it.
 
 Each body has a tab of its own, with a page for each part of the body: Shape, Mesh,
 Surface, Textures, Atmosphere, and Navigator. Each setting has a checkbox that says

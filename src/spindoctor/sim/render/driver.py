@@ -29,7 +29,7 @@ wall-clock or global RNG state is consulted, and two renders of the same
 scene are bit-identical on one machine.
 
 The scene editor renders on up to three threads at once (its fast preview on the
-UI thread, and its full render and the frame the navigator reads on two workers),
+UI thread, and its full render and the frame read by the navigator on two workers),
 which relies on three properties of the render path: every render builds its own
 frame, parameter dict, and RNG streams; the ``lru_cache`` tables stay coherent
 under concurrent calls; and no caller writes into a cached value (this function
@@ -169,7 +169,7 @@ def render_scene(
             test, sweep, and baseline, uses the full render.
         source: The label that begins each validation error message, such as
             the path of the scene file the parameters came from.
-        camera_map: The camera map a simulated twin is warped through at the optics
+        camera_map: The camera map through which a simulated twin is warped at the optics
             stage, or None.  A twin is rendered with ``ignore_offset``, because the
             map carries the planted offset and roll as a turn of the camera.  The fast
             preview does not apply a map, and a render with a map is not cached.

@@ -48,7 +48,7 @@ def _star_obs(
 def test_a_galileo_twin_states_the_gain_state_number_of_the_labels_gain_mode(
     gain: str, state: int
 ) -> None:
-    """Each ``GAIN_MODE_ID`` is the state the ``gossi`` instrument numbers it as."""
+    """Each ``GAIN_MODE_ID`` maps to the gain state number of the ``gossi`` instrument."""
     settings = _star_obs(gain=gain).twin_frame_settings()
     assert settings.gain_state == state
     assert settings.filter_name is None

@@ -2,8 +2,8 @@
 
 A twin of a real frame draws the catalog stars in the frame's field of view.  This module
 chooses which stars: the same selection serves the realism match's star twins and the
-scene files ``sd_create_sim_twin`` writes, so the two cannot disagree about what a twin
-holds.  Where the stars sit in a twin is each caller's own affair.
+scene files written by ``sd_create_sim_twin``, so the two cannot disagree about what a
+twin holds.  Each caller places the stars in its own twins.
 
 The list comes from the navigator's own catalog reduction on the real observation, so
 the twin is reproducible from the real frame: the catalogs and the SPICE kernels are
@@ -64,11 +64,11 @@ _STARS_PER_BACKPLANE = 2000
 
 
 class CatalogStar(Protocol):
-    """The fields of a navigator star record that a twin's star list reads.
+    """The fields of a navigator star record that are read by a twin's star list.
 
     ``v`` and ``u`` are the predicted position in pixel corner coordinates in the
     nominal frame, ``vmag`` is the catalog magnitude, and ``spectral_class`` is the
-    catalog's class for the star, or None when it gives none.
+    catalog's class for the star, or None when the catalog does not give one.
     """
 
     unique_number: int | None
@@ -116,9 +116,9 @@ def twin_faint_cutoff_vmag(instrument: str, exposure_sec: float, size_vu: tuple[
     nominal read noise, taken as at least 1, over the core of the twin's PSF, which
     covers at least one pixel.  That is a signal-to-noise ratio of 1 even with every
     electron in the core and a dark sky, while a star technique needs several times
-    that to find a star.  So the cutoff includes every star the simulated camera could
-    show through the clear filter.  A filter only dims stars, so no filter shows a star
-    the clear filter can't, and the cutoff doesn't depend on the frame's filter.
+    that to find a star.  So the cutoff includes every star that the simulated camera could
+    show through the clear filter.  A filter only dims stars, so a filter cannot show a
+    star that the clear filter can't, and the cutoff doesn't depend on the frame's filter.
 
     Parameters:
         instrument: The sim instrument the frame is matched against.
@@ -128,7 +128,7 @@ def twin_faint_cutoff_vmag(instrument: str, exposure_sec: float, size_vu: tuple[
     Returns:
         The cutoff magnitude.
     """
-    # The scene keys that set the cutoff, as the twin's scene states them, with no
+    # The scene keys that set the cutoff, as the twin's scene states them, without a
     # filter.  The resolver also reads the frame size and the seed; the cutoff does
     # not depend on the seed, so any fixed one serves.
     clear_scene = parse_scene(
@@ -209,7 +209,7 @@ def _stars_hidden_in_one_backplane(
         obs: The real observation.
         stars: The stars of this batch.
         margin: The window's half-width in pixels.
-        body_list: The bodies a window sample must not intercept.
+        body_list: The bodies that a window sample must not intercept.
         annuli: The closest planet's opaque ``(inner_km, outer_km)`` annuli; empty when
             rings don't hide stars.
         min_opaque_fraction: The fraction of a window's ring-plane samples that must be
@@ -268,7 +268,7 @@ class _DeepCatalogObs:
     limit is the faintest star worth navigating on, and the clear filter can show stars
     fainter than it, so the twin's list asks for its own cutoff.  The reduction also
     drops stars brighter than the observation's bright bound, which the navigator sets
-    to leave out stars it cannot use, and a twin draws every star that the sky holds, so the
+    to leave out stars that it cannot use.  A twin draws every star in the sky, so the
     twin's list has no bright bound.  Every other attribute is the real observation's.
     """
 
@@ -327,8 +327,8 @@ def select_twin_stars(
         obs: The real observation.
         instrument: The sim instrument the frame is matched against.
         exposure_sec: The real frame's exposure in seconds.
-        config: The navigation configuration the catalog reduction and the hidden-star
-            test read.
+        config: The navigation configuration, read by the catalog reduction and the
+            hidden-star test.
 
     Returns:
         The selection; its star list is empty when no catalog star qualifies.

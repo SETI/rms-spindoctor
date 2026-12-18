@@ -4,7 +4,7 @@ A scene that sets a ``real_frame`` is the twin of that frame (see
 :mod:`spindoctor.obs.sim_real_frame`): the renderer draws it through the simulator's flat
 camera, and the loader warps the drawing through the real camera model.  This module
 writes such a scene from the real observation, so that the twin holds what the real
-frame holds, drawn where the real frame's lines of sight say.
+frame holds, each object drawn where its line of sight falls in the real frame.
 
 What a stage-1 twin holds is the camera and its settings, the planted pointing error, and
 the catalog stars (see :mod:`spindoctor.sim.twin_stars`).  Bodies and rings in view are not
@@ -13,8 +13,8 @@ frame for a whole one.
 
 Every star is placed by its line of sight in the real camera frame at the SPICE pointing,
 through the flat camera's projection
-(:meth:`~spindoctor.obs.sim_real_frame.FlatCamera.flat_from_los`).  The positions carry no
-planted offset and no roll: the loader applies those as a turn of the camera, so a star
+(:meth:`~spindoctor.obs.sim_real_frame.FlatCamera.flat_from_los`).  The positions leave
+out the planted offset and roll: the loader applies those as a turn of the camera, so a star
 drawn at its flat position lands where the real frame would show it at that pointing
 error.  The real frame's distorted predicted pixels are never used for placement.
 """
@@ -57,8 +57,8 @@ __all__ = [
     'undrawn_in_view',
 ]
 
-# The ring-plane samples that decide whether rings are in view lie every this many
-# pixels, which is fine enough to find a ring a few hundred pixels wide.
+# The ring-plane samples that decide whether rings are in view are this many pixels
+# apart, which is fine enough to find a ring a few hundred pixels wide.
 _RING_SAMPLE_STEP_PX = 16
 
 
@@ -70,8 +70,8 @@ class TwinScene:
         scene: The scene mapping, which validates as written.
         undrawn: What is in view in the real frame and not drawn in the twin: each body by
             name, and the rings when a ring is in view.
-        notes: What the scene states less than the real frame, such as a filter the
-            instrument does not catalog.
+        notes: What the real frame records and the scene does not state, such as a
+            filter that the instrument does not catalog.
     """
 
     scene: dict[str, Any]
@@ -84,8 +84,8 @@ def sim_instrument_for_camera(camera: CameraKey | None) -> str:
 
     Parameters:
         camera: The camera's configuration section and name, as
-            :func:`~spindoctor.obs.sim_real_frame.observation_camera` gives them; None for a
-            camera that no configuration block describes.
+            :func:`~spindoctor.obs.sim_real_frame.observation_camera` gives them; None when
+            no configuration block describes the camera.
 
     Returns:
         The instrument whose navigator link identifies that section and camera.
@@ -246,7 +246,7 @@ def build_twin_scene(
 
     Parameters:
         obs: The real observation, loaded as the scene's ``real_frame`` loads it.
-        real_frame: The dataset and image name that load the observation.
+        real_frame: The dataset and image name that identify the observation.
         config: The configuration the observation was built with.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels; the twin's
             stars appear at the flat positions turned by it.  The roll is zero.
@@ -255,8 +255,8 @@ def build_twin_scene(
         The scene and what it leaves out.
 
     Raises:
-        ValueError: If no simulated instrument emulates the frame's camera, or the frame
-            has no positive exposure.
+        ValueError: If no simulated instrument emulates the frame's camera, or the frame's
+            exposure is not positive.
     """
     instrument = sim_instrument_for_camera(observation_camera(obs, config))
     entry = load_instrument_catalog().entry(instrument)

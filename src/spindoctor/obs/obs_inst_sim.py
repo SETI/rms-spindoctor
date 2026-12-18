@@ -784,16 +784,16 @@ class ObsSim(ObsSnapshotInst):
                 scene file is when it loads.
 
         Returns:
-            For a scene that sets a ``real_frame``, the real frame's own observation,
-            of the dataset's observation class and not an :class:`ObsSim`, with the
-            scene's drawing, warped through the real camera model and the planted
-            pointing error, as its pixels, and the scene's :class:`SimTruth`, whose
-            records describe the drawing before the warp.  Otherwise,
-            the :class:`ObsSim` wrapping the rendered scene, with the rendered image as
-            ``data`` and the navigator view as ``nav_params``, and the scene's
-            :class:`SimTruth`.  The observation's ``image_abspath`` is the local file the
-            scene was read from, or, for a scene supplied in memory, ``path`` rendered
-            absolute without any storage being touched.
+            For a scene that sets a ``real_frame``: the real frame's own observation,
+            of the dataset's observation class and not an :class:`ObsSim`, whose pixels
+            are the scene's drawing warped through the real camera model and the planted
+            pointing error; and the scene's :class:`SimTruth`, whose records describe the
+            drawing before the warp.  For any other scene: the :class:`ObsSim` wrapping
+            the rendered scene, with the rendered image as ``data`` and the navigator
+            view as ``nav_params``; and the scene's :class:`SimTruth`.  The observation's
+            ``image_abspath`` is the local file from which the scene was read, or, for a scene
+            supplied in memory, ``path`` rendered absolute without any storage being
+            touched.
 
         Raises:
             ~spindoctor.sim.scene.errors.SimSceneValidationError: If the scene fails
