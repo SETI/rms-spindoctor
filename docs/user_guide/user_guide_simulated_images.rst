@@ -172,7 +172,7 @@ normally draws it. The editor therefore hides the marks for bodies, stars, and t
 center, and objects cannot be selected or dragged while the box is on. Turn the box off to
 edit the scene.
 
-The real image is only for comparison. It changes no setting, and it is not saved with the
+The real image is only for comparison. It does not change any setting, and it is not saved with the
 scene or in a saved PNG image.
 
 A twin has simulated pixels under the real image's name, so the manual navigation dialog
