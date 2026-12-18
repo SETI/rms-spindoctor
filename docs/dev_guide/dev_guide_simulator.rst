@@ -4545,18 +4545,18 @@ ring plane. The test is :math:`|\sin B| \le 2 \, \text{inclination}`. It is
 equivalent to :math:`R |\sin B| \le H`: the far arm of the largest ring lies within one height of the
 ring plane. The ringlet is then a band of its height :math:`H` and not a plane. A ringlet
 with an arc, clumps, or azimuthal modulation, a ringlet in a system with azimuthal
-modulation, and a ringlet that a gap or a density wave of optical depth above zero crosses are planes. The band has one optical depth and
+modulation, and a ringlet crossed by a gap or a density wave of nonzero optical depth are planes.
+The band has one optical depth and
 one brightness at every longitude, and a gap cannot lower its depth. Two coincident planes of
 different thickness are drawn as one plane where the view and the Sun are higher above the
 ring plane than both thicknesses, so that a gap takes its depth from their sum once. Planes that
 stay separate share a gap's depth. At each point under the gap, a plane gives up the fraction of
 the gap's depth that equals its share of the optical depth there. The planes together give up
 the gap's depth once. A pixel that the edge of another plane's material cuts takes the
-gap's share on each side of the edge. A density wave's negative lobes take optical depth the
-same way: the wave's plane keeps its positive lobes, and every plane receives the troughs and gives up
-its share of them, so a trough clears a sheet drawn in another plane and the planes together give up
-its depth once. The band is
-what the lines of sight see through a ribbon of that height. A line of sight crosses the
+gap's share on each side of the edge. A density wave's troughs take optical depth the same
+way. The wave's own plane keeps its crests, every plane receives its troughs and gives up its
+share of them, and the planes together give up each trough's depth once, so a trough clears a
+sheet drawn in another plane. The band is what the lines of sight see through a ribbon of that height. A line of sight crosses the
 annulus over two arms, each with its own length :math:`L`. A narrow kink or a high-order mode in an edge can cut the line
 of sight into more arms. The search for the edge samples the line finely enough to meet each one. The slab has the
 ringlet's normal optical depth over :math:`H`. The optical depth along the line of sight
@@ -4740,22 +4740,25 @@ the pixel's ring material lies in the lit part. A pixel whose samples all emit a
 shadow's own lit fraction.
 
 A ring system seen within a few pixels of edge-on (:mod:`spindoctor.sim.render.rings.sliver`),
-with a projected minor axis under four render
-pixels, lies in a thin band about its line of nodes. A pixel that holds the band spans thousands
-of ring-plane pixels across the rings, so the radial footprint and the 8 by 8 grid place the
-band's light by the pixel grid and not by where the rings are. The pixels within the band's width of the line
-of nodes, and within the rings' reach along it, are integrated over 96 by 8 points of the part of
-each pixel that lies within 1.5 times the minor axis of the line. Each point has its own optical
-depth, viewing cosine, and shadow, and the pixel's shadow share is then the mean over the points. The
-96 rows across the band grow to as many as 4096 where the narrowest feature needs them, and the
-rows lie only where a feature's radial span can reach: the optical depth is exactly zero outside every
-span, so each pixel's rows are divided among the intervals of the band that the spans cover. Half of the
-rows are divided evenly among a pixel's intervals and half follow the intervals' lengths, so a ringlet
-thousands of times narrower than the band keeps rows of its own and its light and coverage survive
-however far it lies from the other features. In a
-perspective view the minor axis is the farthest that the outermost ring's projected points lie from the line,
-which is the near arm's distance, larger than the orthographic one. The
-planet's light is evaluated at one in eight of the points that carry optical depth. The cross-line integral of the light changes by under 1%
+with a projected minor axis under four render pixels, lies in a thin band about its line of
+nodes. A pixel that holds the band spans thousands of ring-plane pixels across the rings, so
+the radial footprint and the 8 by 8 grid place the band's light by the pixel grid and not by
+where the rings are. The pixels within the band's width of the line of nodes, and within the
+rings' reach along it, are integrated over 96 by 8 points of the part of each pixel that lies
+within 1.5 times the minor axis of the line. Each point has its own optical depth, viewing
+cosine, and shadow, and the pixel's shadow share is then the mean over the points. In the
+orthographic view the minor axis is the outermost ring's radius times the sine of the
+opening. In perspective it is the farthest that the outermost ring's projected points lie
+from the line, which is the near arm's distance. Where the camera lies inside the outermost
+ring's radius, the system is not a sliver.
+
+The 96 rows across the band grow to as many as 4096 where the narrowest feature needs them.
+The optical depth is zero outside every feature's radial span, so each pixel's rows lie only
+in the parts of the band that a span reaches. Half of a pixel's rows are divided evenly among
+those parts and half in proportion to their lengths. A ringlet thousands of times narrower
+than the band therefore keeps rows of its own, and its light and coverage are kept however
+far it lies from the other features. The planet's light is evaluated at one in eight of the
+points that carry optical depth. The cross-line integral of the light changes by under 1%
 when the line of nodes tilts by 0.003 degrees.
 
 The planet also lights the rings, whatever its position. A ring point sees its disc. Half of
