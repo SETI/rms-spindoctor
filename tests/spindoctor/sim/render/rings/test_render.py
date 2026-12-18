@@ -442,7 +442,7 @@ def _edge_on_ribbon_light(*extra: dict[str, Any]) -> float:
 
 
 def test_a_gap_of_no_depth_leaves_a_ribbon_a_ribbon() -> None:
-    """A gap of optical depth 0 across a thick edge-on ringlet changes nothing."""
+    """A gap of optical depth 0 leaves the render of a thick edge-on ringlet as it is."""
     assert _edge_on_ribbon_light(_gap(31.0, 1.0, 0.0)) == pytest.approx(
         _edge_on_ribbon_light(), rel=1e-12
     )
