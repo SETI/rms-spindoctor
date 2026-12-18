@@ -1,6 +1,6 @@
 """The real frame behind the editor's picture: loading it, checking it, and blending it.
 
-A scene that names a ``real_frame`` is the simulated twin of a real image.  The editor
+A scene that sets a ``real_frame`` is the simulated twin of a real image.  The editor
 can show that image behind the picture, as a display aid: a checkbox turns it on, and a
 slider sets how much of it shows through the simulated image.  The simulated image
 covers every pixel, so the real frame is mixed into it, not drawn under it.
@@ -14,9 +14,9 @@ session however often the scene changes.
 
 :class:`RealBackground` is what the picture panel owns: whether the real frame is on, its
 weight, the loader, the real observation a twin's navigated frame is drawn through, and
-the blend.  It reaches the panel only through callbacks, so it holds no widget.
+the blend.  It reaches the panel only through callbacks, so it does not hold a widget.
 
-This module changes no scene key and no saved product: the background is on screen only.
+This module does not change any scene key or saved product: the background is on screen only.
 """
 
 from collections.abc import Callable, Mapping
@@ -64,7 +64,7 @@ class LoadedFrame:
 
 
 def real_frame_key(scene: Mapping[str, Any]) -> RealFrameKey | None:
-    """The real frame a scene names, as the editor keys its cache.
+    """The real frame that a scene refers to, as the editor keys its cache.
 
     Parameters:
         scene: The scene mapping, which may be incomplete.
@@ -84,37 +84,37 @@ def real_frame_key(scene: Mapping[str, Any]) -> RealFrameKey | None:
 
 
 def load_background(sim_params: dict[str, Any]) -> LoadedFrame:
-    """Read the real frame a scene names, through its dataset and observation class.
+    """Read the real frame that a scene refers to, through its dataset and observation class.
 
     This is the loader's work function, so it runs on a worker thread.
 
     Parameters:
-        sim_params: The scene mapping, whose ``real_frame`` block names the frame.
+        sim_params: The scene mapping, whose ``real_frame`` block identifies the frame.
 
     Returns:
         The frame.
 
     Raises:
-        ValueError: If the scene names no frame, or the dataset does not hold exactly
+        ValueError: If the scene has no real frame, or the dataset does not hold exactly
             one image of that name.
         RuleError: If the scene's ``real_frame`` block is refused.
     """
     if real_frame_key(sim_params) is None:
-        raise ValueError('the scene names no real frame')
+        raise ValueError('the scene has no real frame')
     block = parse(RealFrame, sim_params['real_frame'], source='real_frame')
     obs = load_real_frame(block, config=DEFAULT_CONFIG)
     return LoadedFrame(obs=obs, image=np.asarray(obs.data, dtype=np.float64))
 
 
 def frame_mismatch(scene: Mapping[str, Any], loaded: LoadedFrame) -> str | None:
-    """Say how a scene fails to describe the frame it names.
+    """Say how a scene fails to describe the frame it refers to.
 
     Parameters:
         scene: The scene mapping.
-        loaded: The frame the scene names.
+        loaded: The frame that the scene refers to.
 
     Returns:
-        A sentence naming each camera, size, or binning difference, or None when the
+        A sentence listing each camera, size, or binning difference, or None when the
         scene describes the frame.
     """
     try:
@@ -164,8 +164,8 @@ class RealFrameLoader(LatestRequestRunner):
 
         Parameters:
             parent: The owning Qt object (the editor window).
-            work: The function that reads the frame the worker's copy of the scene
-                names.
+            work: The function that reads the frame that the worker's copy of
+                the scene refers to.
         """
         super().__init__(parent, work=work, description='Real frame load')
         self._frames: dict[RealFrameKey, LoadedFrame] = {}
@@ -176,7 +176,7 @@ class RealFrameLoader(LatestRequestRunner):
         self.failed.connect(self._clear_pending)
 
     def request(self, sim_params: dict[str, Any]) -> None:
-        """Ask for the frame a scene names, unless that frame is being read.
+        """Ask for the frame that a scene refers to, unless that frame is being read.
 
         A request supersedes the running one, whose result is then discarded, so a
         second request for the frame in flight would only start its read over.
@@ -199,19 +199,19 @@ class RealFrameLoader(LatestRequestRunner):
         """Forget the frame in flight, because its read has ended.
 
         This slot is connected to ``failed`` before any other, so by the time another
-        slot of ``failed`` runs, :attr:`failed_key` names the frame whose read failed.
+        slot of ``failed`` runs, :attr:`failed_key` identifies the frame whose read failed.
         """
         self.failed_key = self._pending
         self._pending = None
 
     def cached(self, scene: Mapping[str, Any]) -> LoadedFrame | None:
-        """The frame a scene names, if it has been read.
+        """The frame that a scene refers to, if it has been read.
 
         Parameters:
             scene: The scene mapping.
 
         Returns:
-            The frame, or None when the scene names none or it has not been read.
+            The frame, or None when the scene has no real frame or it has not been read.
         """
         key = real_frame_key(scene)
         return None if key is None else self._frames.get(key)
@@ -247,7 +247,7 @@ class RealBackground:
         on_refused: Callable[[], None],
         redraw: Callable[[], None],
     ) -> None:
-        """Create the background, off, with no frame read.
+        """Create the background, off, before any frame is read.
 
         Parameters:
             parent: The owning Qt object (the editor window).
@@ -282,7 +282,7 @@ class RealBackground:
         """Show or hide the real frame behind the picture.
 
         Turning it on starts the load if the frame has not been read, and the navigated
-        frame's render; the real frame shows when both are in.  A scene that names no
+        frame's render; the real frame shows when both are in.  A scene that has no
         real frame refuses it.  Turning it off forgets the real camera and renders the
         navigated frame again without it, so the status line states it.
 
@@ -304,7 +304,7 @@ class RealBackground:
                 self.request_verdict()
             return
         if real_frame_key(self._scene()) is None:
-            self._refuse('The scene names no real frame.')
+            self._refuse('The scene has no real frame.')
             return
         if self._displayed_scene() == self._scene():
             self.request_verdict()
@@ -319,13 +319,13 @@ class RealBackground:
         self._redraw()
 
     def wants_real(self, scene: Mapping[str, Any]) -> bool:
-        """Whether the real frame is on for a scene that names one.
+        """Whether the real frame is on for a scene that has one.
 
         Parameters:
             scene: The scene mapping.
 
         Returns:
-            True when the real frame is on and the scene names a frame.
+            True when the real frame is on and the scene has a frame.
         """
         return self.shown and real_frame_key(scene) is not None
 
@@ -394,7 +394,7 @@ class RealBackground:
             navigated: The navigated frame the real frame is shown with.
 
         Returns:
-            The pixels of the frame the scene on screen names, or None when it is not
+            The pixels of the frame that the scene on screen refers to, or None when it is not
             loaded or has another shape than the navigated frame.
         """
         loaded = self.loader.cached(self._displayed_scene())
@@ -439,7 +439,7 @@ class RealBackground:
         """Render the navigated frame again, once the real frame is read.
 
         Parameters:
-            scene: The worker's copy of the scene it read the frame for.
+            scene: The worker's copy of the scene whose frame it read.
             loaded: The frame.
         """
         if self.shown and self._displayed_scene() == self._scene():
@@ -448,7 +448,7 @@ class RealBackground:
     def _failed(self, error: str) -> None:
         """Turn the real frame off, and say in the status bar why it could not be read.
 
-        A failure of a frame other than the one the edited scene names is ignored: the
+        A failure of a frame other than the one that the edited scene refers to is ignored: the
         user has moved on to another frame, and its background is not affected.
 
         Parameters:

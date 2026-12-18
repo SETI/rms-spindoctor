@@ -6047,8 +6047,8 @@ Real-frame block
 The optional ``real_frame`` block (truth-side) makes the scene the simulated twin of a
 real frame. Its two keys, ``dataset`` and ``image``, are the two values ``sd_offset
 <dataset> <image>`` takes, and both are required when the block is present. The dataset
-is any registered dataset but ``sim``, and an unknown name is refused with the known
-names. An image name is the dataset's own, such as ``N1634226853`` for ``coiss_saturn``.
+is any registered dataset but ``sim``, and an unknown name is refused with a list of the
+known names. An image name is the dataset's own, such as ``N1634226853`` for ``coiss_saturn``.
 
 A twin is a real frame with only its pixels replaced. ``ObsSim.from_file_with_truth``
 finds the image through the dataset the way ``sd_offset`` does and reads it with the
@@ -6060,14 +6060,14 @@ the real camera model and replaces the frame's pixels with the result. The retur
 observation is of the dataset's class and not an ``ObsSim``, and it has no
 ``nav_params``. A scene without the block is navigated as an ordinary simulated frame.
 The image name is passed to the dataset as a positional argument (after ``--``), so a name
-that looks like an option selects no image and is refused as an unknown image. The caller's
-``extfov_margin_vu`` is given to the real observation's ``from_file``, so a caller that asks
-for ``(0, 0)`` gets it. The loader marks the observation as a twin
+that looks like an option is not taken as an option: it is refused as an unknown image. The caller's
+``extfov_margin_vu`` is passed to the real observation's ``from_file``, so a caller that
+asks for ``(0, 0)`` gets it. The loader marks the observation as a twin
 (``ObsSnapshotInst.is_sim_twin``), because its image name and URL are the real frame's while
 its pixels are synthetic: the manual navigation dialog refuses to export a library entry for
 it, since an offset picked on those pixels is not operator-verified truth for the real
-image. The manual and automatic passes name the instrument from the class the observation
-loaded as, through ``obs_to_inst_name``, so a Cassini twin records ``coiss``.
+image. The manual and automatic passes identify the instrument from the class of the loaded
+observation, through ``obs_to_inst_name``, so a Cassini twin records ``coiss``.
 
 **The warp.** The scene is drawn through the simulator's flat camera
 (``spindoctor.obs.sim_real_frame.FlatCamera``), a pinhole camera at the scene's plate
@@ -6119,9 +6119,9 @@ caches each by dataset and image name, so a frame is read once per session. The 
 checks the loaded frame against the scene with ``check_scene_matches_frame`` on each
 request and reports a mismatch in the status bar without showing the frame. A failed load
 turns the checkbox off with the failure's first line, when the failed frame is the one the
-edited scene names; the loader records which frame failed (``failed_key``), and a failure of
+edited scene sets; the loader records which frame failed (``failed_key``), and a failure of
 a frame the user has since left is ignored. The real frame aligns with the frame
-the navigator reads, so the verdict render, which renders that frame off the UI
+read by the navigator, so the verdict render, which renders that frame off the UI
 thread, hands the frame back (``NavigatedFrame``), and the display blends the real frame
 with it, each stretched by the editor's own stretch (``blend_images``). For a twin, the
 verdict render goes through ``render_navigated_frame``, the function the twin loader renders
@@ -6131,7 +6131,7 @@ camera. A request for the frame that is being read is not repeated, because a ne
 would discard the running one. The status line classifies a twin under the real
 observation's own camera block, as the navigator does. While the blend shows, the displayed
 pixels are the navigated render, warped and offset, so the scene's positions are not where
-its objects appear: the visual-aid marks are hidden and a right-click selects no object, and
+its objects appear: the visual-aid marks are hidden and a right-click does not select an object, and
 the status bar says "Selection is off while the real frame is shown". When the blend becomes
 the picture, any selection and right-drag in progress end, and a drag leaves every object
 in place while it shows. The cursor readout samples the pixels on screen, with the source named after the
@@ -6140,12 +6140,12 @@ between them the blend's 8-bit display level, which has no units. The offset-fre
 (``current_image``) stays what the PNG export saves. Turning the background off restores
 selection and dragging, forgets the real camera, and renders the status line again without
 it.
-The background changes no scene key, and the PNG export never contains it.
+The background does not change any scene key, and the PNG export does not contain it.
 
 **The generator.** ``sd_create_sim_twin`` (``spindoctor.cli.sd_create_sim_twin``) writes a
 twin's scene file from the real observation, which ``load_real_frame`` loads. The scene
 builder (``spindoctor.sim.twin.build_twin_scene``) takes the camera from the observation:
-the simulated instrument whose navigator link names the observation's configuration
+the simulated instrument whose navigator link identifies the observation's configuration
 section and camera, the frame size, the exposure, the midtime as ``time``, the readout
 binning, the filter and gain state that the observation reports
 (``ObsSnapshotInst.twin_frame_settings``; the Cassini cameras report both, from the filter
@@ -6157,19 +6157,20 @@ plate scale at the optical axis, taken through the navigator's own direction, as
 stars are drawn at that scale and each star's flux crosses the camera map as a per-pixel
 value, so ``check_scene_matches_frame`` refuses a scene whose
 ``detector.sky_pixel_scale_arcsec`` differs from the frame's on-axis plate scale by more
-than a millionth, and the message names both values. The scene
+than a millionth, and the message gives both values. The scene
 turns on the instrument's own signal chain (``artifacts: {instrument_defaults: true}``),
-because a frame with no noise gives the navigator no noise level and no features, and
+because a frame without noise leaves the navigator without a noise level or features, and
 its seed is a hash of the image name.
 
 The stars are the realism match's selection (``spindoctor.sim.twin_stars``): the
-navigator's catalog reduction down to the twin's faint cutoff with no cap and no bright
+navigator's catalog reduction down to the twin's faint cutoff without a cap or a bright
 bound, less the stars
 behind a body or an opaque ring. The realism match places them by their distorted
 predicted pixels moved by the verified offset. A twin's generator places each by its
-line of sight in the camera frame at the SPICE pointing, apparent and with proper motion
-as the star model has it, through ``FlatCamera.flat_from_los``. No planted offset or roll
-enters the position, since the loader applies them as the camera turn. A star is kept
+line of sight in the camera frame at the SPICE pointing, apparent and including proper
+motion as computed by the star model, through ``FlatCamera.flat_from_los``. The planted
+offset and roll are not part of the position, since the loader applies them as the camera
+turn. A star is kept
 when its predicted pixel moved by the planted offset is in the frame, which is where the
 real frame shows it. The entry carries the catalog name, magnitude, and spectral class.
 

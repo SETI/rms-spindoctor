@@ -32,7 +32,7 @@ __all__ = ['NavigatedFrame', 'VerdictRunner', 'navigated_frame']
 
 @dataclass(frozen=True)
 class NavigatedFrame:
-    """The frame the navigator reads, and its status line.
+    """The frame read by the navigator, and its status line.
 
     Parameters:
         summary: The status bar's line for the frame: its units, value range, marker
@@ -59,7 +59,7 @@ def navigated_frame(sim_params: dict[str, Any], real_obs: ObsSnapshotInst | None
 
     Parameters:
         sim_params: The scene mapping.  The caller owns it; it is only read.
-        real_obs: The real observation the scene's ``real_frame`` names, which has
+        real_obs: The real observation the scene's ``real_frame`` identifies, which has
             been checked against the scene, or None to render the scene without the
             real camera.
 

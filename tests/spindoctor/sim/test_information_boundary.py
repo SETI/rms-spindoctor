@@ -326,7 +326,7 @@ def _truth_exercising_scene() -> dict[str, Any]:
 def _simulated_probe_scene() -> dict[str, Any]:
     """The probe scene without its real frame, for the probe's simulated observation.
 
-    A scene that names a ``real_frame`` loads as that frame's own observation, whose
+    A scene that sets a ``real_frame`` loads as that frame's own observation, whose
     navigator never sees the scene; that boundary is tested with the twin loader.  The
     probe observation here is the simulated one, built from every other truth key.
     """

@@ -784,7 +784,7 @@ class ObsSim(ObsSnapshotInst):
                 scene file is when it loads.
 
         Returns:
-            For a scene that names a ``real_frame``, the real frame's own observation,
+            For a scene that sets a ``real_frame``, the real frame's own observation,
             of the dataset's observation class and not an :class:`ObsSim`, with the
             scene's drawing, warped through the real camera model and the planted
             pointing error, as its pixels, and the scene's :class:`SimTruth`, whose
@@ -832,7 +832,7 @@ class ObsSim(ObsSnapshotInst):
 
         # A twin is a real frame with only its pixels replaced: the navigator is given the
         # frame's own observation, and the drawing is all the scene contributes.  The
-        # drawing has no planted offset or roll; the render warps it through the real
+        # drawing leaves out the planted offset and roll; the render warps it through the real
         # camera model turned by them (see spindoctor.obs.sim_real_frame).
         real_frame = validate_scene(sim_params, source=label).real_frame
         twin = None
@@ -845,7 +845,7 @@ class ObsSim(ObsSnapshotInst):
         size_v = int(sim_params['size_v'])
         size_u = int(sim_params['size_u'])
 
-        # The full scene and the renderer's records go back beside the observation, never on
+        # The full scene and the renderer's records go back beside the observation, not on
         # it, so a navigator model holding the observation cannot reach them (#310).
         truth = SimTruth(
             scene=sim_params,

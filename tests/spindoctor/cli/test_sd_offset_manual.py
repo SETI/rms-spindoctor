@@ -123,7 +123,7 @@ def _accepted(obs: Any) -> NavResult:
 
 
 def _manual_document(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """Run the manual pass on the stand-in image and read the document it writes."""
+    """Run the manual pass on the stand-in image and read the document that it writes."""
     image = tmp_path / 'image_0001.img'
     image.write_bytes(b'\x00')
     image_file = ImageFile(

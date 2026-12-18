@@ -40,7 +40,7 @@ from spindoctor.sim.twin import build_twin_scene
 from spindoctor.support.misc import log_run_environment
 
 PROGRAM_NAME = SD_CREATE_SIM_TWIN
-"""Program identity: names the main log directory and the
+"""Program identity: selects the main log directory and the
 ``deployment.logging.programs`` configuration block for this program."""
 
 DATASET: DataSet | None = None
@@ -68,7 +68,7 @@ def parse_args(command_list: list[str]) -> argparse.Namespace:
     cmdparser = argparse.ArgumentParser(
         description='Simulated Twin Scene Writer',
         epilog="""Writes one scene file per selected image. The scene is the simulated twin of
-                  the real image: it names the image as its real frame, holds the camera's
+                  the real image: it sets the image as its real frame, holds the camera's
                   settings and the catalog stars in the image's field of view, and plants
                   a pointing error of zero or of the image's navigated offset.""",
     )
@@ -89,7 +89,7 @@ def parse_args(command_list: list[str]) -> argparse.Namespace:
         default=None,
         help="""Root directory for prior navigation metadata files (_metadata.json). When
         given, each image's navigated offset becomes its twin's planted pointing error, so
-        the twin looks like the real image; an image with no usable offset gets a zero one.
+        the twin looks like the real image; an image that has no usable offset gets a zero one.
         Without it every twin plants a zero offset.""",
     )
 
@@ -155,12 +155,12 @@ def write_twin(
         The scene file's path, ``<image name>.yaml`` in the directory.
 
     Raises:
-        ValueError: If the dataset gave the image no name.
+        ValueError: If the dataset did not give the image a name.
     """
     image_name = image_file.image_name
     if image_name is None:
         raise ValueError(
-            f'dataset {dataset_name!r} gives no image name for {image_file.image_file_name}'
+            f'dataset {dataset_name!r} did not give an image name for {image_file.image_file_name}'
         )
     real_frame = RealFrame(dataset=dataset_name, image=image_name)
     # The navigation-record reader and the frame loader log through the image logger, so the
@@ -233,7 +233,7 @@ def main() -> None:
                         output_dir=output_dir,
                     )
                 except Exception as exc:
-                    # Each twin is its own image's work with no cross-image state, so one
+                    # Each twin is its own image's work without cross-image state, so one
                     # image's failure is that image's failure and not the run's.
                     MAIN_LOGGER.exception(
                         'Failed to write the twin of %s: %s',

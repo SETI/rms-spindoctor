@@ -25,7 +25,7 @@ render of its own, which runs off the UI thread beside the full render
 bar says the verdict is pending.  When validation refuses a scene, the last valid
 picture stays on screen and the status bar shows the reason in place of a verdict.
 
-For a scene that names a ``real_frame``, the picture can show the real frame mixed in.
+For a scene that sets a ``real_frame``, the picture can show the real frame mixed in.
 The panel owns a :class:`~spindoctor.ui.sim_editor.real_background.RealBackground`,
 which keeps the on/off state, the weight, the loader, and the blend, and calls back
 into the panel to render and redraw.  The real frame lines up with the
@@ -517,7 +517,7 @@ class RenderDisplay:
         """Whether the status line comes from the navigated frame's own render.
 
         That is the case when the scene plants an offset, and when the real frame is on
-        for a scene that names one, since the real frame blends with that render.
+        for a scene that has one, since the real frame blends with that render.
 
         Parameters:
             scene: The scene mapping.
@@ -532,10 +532,10 @@ class RenderDisplay:
 
         Parameters:
             text: The status line.
-            scene: The scene the line describes.
+            scene: The scene that the line describes.
 
         Returns:
-            The line, with the note after it for a scene that names a real frame while
+            The line, with the note after it for a scene that sets a real frame while
             the real camera is not in the render.
         """
         if real_frame_key(scene) is None or self.background.verdict_obs is not None:
@@ -687,9 +687,9 @@ class RenderDisplay:
         """Choose the pixels the cursor readout samples.
 
         Parameters:
-            image: The pixels on screen, in the units the readout reports, or None for
+            image: The pixels on screen, in the units reported by the readout, or None for
                 the simulated image, ``current_image``.
-            kind: The words naming the source in the readout; empty for the simulated
+            kind: The words that identify the source in the readout; empty for the simulated
                 image.
             display_level: True when ``image`` is the 8-bit display level of a blend
                 rather than a frame's own values.
@@ -994,7 +994,7 @@ class RenderDisplay:
         The printed position is the continuous pixel corner one; the sampled pixel
         is the one containing it, which is its floor.  The value is the picture's own:
         while the navigated view is shown it comes from the navigated frame, the real
-        frame, or the blend, whichever is on screen, and the readout names the source
+        frame, or the blend, whichever is on screen, and the readout labels the source
         (the blend gives its 8-bit display level, which has no units).
 
         Parameters:

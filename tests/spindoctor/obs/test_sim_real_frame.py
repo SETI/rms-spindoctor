@@ -57,7 +57,7 @@ def test_a_scene_that_describes_its_frame_has_no_differences() -> None:
 
 
 def test_a_different_camera_is_named_on_both_sides() -> None:
-    """A scene of another camera names the scene's camera and the frame's."""
+    """A scene of another camera gives the scene's camera and the frame's."""
     differences = _differences(scene_camera=('cassini_iss_calib', 'wac'))
     assert differences == [
         'the scene emulates camera cassini_iss_calib.wac, but the frame was taken by '
@@ -66,18 +66,18 @@ def test_a_different_camera_is_named_on_both_sides() -> None:
 
 
 def test_an_unidentified_frame_camera_is_a_difference() -> None:
-    """A frame whose camera block is no configured camera's is a difference."""
+    """A frame whose camera block is not a configured camera's is a difference."""
     assert 'an unidentified camera' in _differences(observation_camera=None)[0]
 
 
 def test_a_different_frame_size_is_named() -> None:
-    """A scene of another size names both sizes."""
+    """A scene of another size gives both sizes."""
     differences = _differences(scene_shape_vu=(512, 512))
     assert differences == ['the scene is 512 x 512 pixels (v x u), but the frame is 1024 x 1024']
 
 
 def test_a_different_binning_is_named() -> None:
-    """A scene binned differently from the frame names both binnings."""
+    """A scene binned differently from the frame gives both binnings."""
     assert _differences(scene_binning=2) == ['the scene is binned 2, but the frame is binned 1']
 
 
@@ -332,7 +332,7 @@ def test_a_twins_stars_land_where_the_star_model_predicts_them() -> None:
 
 
 class _FakeDataset:
-    """A dataset that selects no image and records the arguments it is parsed with."""
+    """A dataset that does not select an image and records the arguments it is parsed with."""
 
     seen: ClassVar[list[Any]] = []
 
@@ -352,7 +352,7 @@ class _FakeDataset:
 def test_an_image_name_is_never_read_as_an_option(
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A name that looks like an option selects no image and is refused as an unknown image."""
+    """A name that looks like an option is not taken as an option and is refused as unknown."""
     monkeypatch.setattr(sim_real_frame, 'dataset_name_to_class', lambda dataset: _FakeDataset)
     _FakeDataset.seen = []
     with pytest.raises(ValueError, match='holds 0 images named'):

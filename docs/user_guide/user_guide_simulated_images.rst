@@ -153,9 +153,9 @@ before it starts the full render. The default is 1 second.
 
    sd_create_simulated_image --full-render-delay 2.5 /path/to/scene.yaml
 
-A scene that names a real image, as the twin of a real image does, can show that image
+A scene that has a ``real_frame`` setting, as the twin of a real image does, can show that image
 behind the picture. The "Real frame" box beside the display options is available only
-while the scene names a real image, and a slider next to it sets how much of the real
+while the scene has a ``real_frame`` setting, and a slider next to it sets how much of the real
 frame shows through the simulated image, from none of it to all of it. The simulated
 image covers every pixel, so the real frame is mixed into it. Each of the two is
 stretched on its own, because they need not share units.
@@ -165,10 +165,10 @@ take several seconds because it reads the spacecraft's kernels. The editor reads
 frame once and keeps it until you close the editor. If the frame cannot be read, because
 the dataset's files are missing, the image does not exist, or the kernels are missing,
 the status bar says why and the box turns itself off. Once the frame is read, the status
-bar also names any difference between the scene and the frame: a different camera, frame
+bar also reports any difference between the scene and the frame: a different camera, frame
 size, or binning. The real frame is not shown while the scene differs from it.
 
-The real frame lines up with the frame the navigator reads, not with the editor's usual
+The real frame lines up with the frame read by the navigator, not with the editor's usual
 picture, which leaves out the planted offset and roll. While the real frame is on, the
 editor therefore shows the navigated frame, drawn in the background as it is for the
 verdict, and mixes the real frame into it. Until that frame has been drawn, the picture
@@ -179,7 +179,7 @@ editor draws a twin without the real camera, and the status line states it.
 
 Objects in the navigated frame sit where the planted offset and the camera put them, not
 where the scene states them. While the real frame is on, the editor therefore hides the
-marks for bodies, stars, and the ring center, and a right-click selects no object; the status
+marks for bodies, stars, and the ring center, and a right-click does not select an object; the status
 bar says "Selection is off while the real frame is shown". Turning the box off brings both
 back.
 
@@ -187,7 +187,7 @@ A twin's picture holds simulated pixels under the real image's name. The manual
 navigation dialog therefore does not save a library entry for it, because an offset picked
 on those pixels is not a verified result for the real image.
 
-The real frame is a display aid only. It changes no setting of the scene, it is not
+The real frame is a display aid only. It does not change any setting of the scene, it is not
 saved with the scene, and a saved PNG image never contains it.
 
 Each body has a tab of its own, with a page for each part of the body: Shape, Mesh,

@@ -335,7 +335,7 @@ def navigate_image_files(
                     return False, metadata
                 snapshot_inst = cast(ObsSnapshotInst, snapshot)
                 # A simulated twin of a real frame loads as that frame's own observation
-                # class, so the metadata names the instrument that took the frame.
+                # class, so the metadata identifies the instrument that took the frame.
                 instrument = obs_to_inst_name(snapshot_inst)
                 try:
                     orchestrator = NavOrchestrator(

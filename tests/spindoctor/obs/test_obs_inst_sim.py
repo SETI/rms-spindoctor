@@ -1521,7 +1521,7 @@ def test_replacing_the_data_replaces_data_and_extended_data() -> None:
 
 
 def test_replacing_the_data_refuses_a_different_shape() -> None:
-    """A replacement of another shape is refused, naming both shapes."""
+    """A replacement of another shape is refused with a message that gives both shapes."""
     obs = ObsSim.from_file('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
     with pytest.raises(ValueError, match=r'\(10, 10\) differs from the frame shape \(96, 96\)'):
         obs.replace_data(np.zeros((10, 10)))

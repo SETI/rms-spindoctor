@@ -1012,7 +1012,7 @@ def test_a_real_frame_block_refuses_an_unknown_dataset_and_names_the_known_ones(
 
 
 def test_a_real_frame_block_refuses_the_sim_dataset() -> None:
-    """The sim dataset holds no real frames, so a block may not name it."""
+    """The sim dataset does not hold any real frames, so a block may not use it."""
     params = _sim_params()
     params['real_frame'] = {'dataset': 'sim', 'image': 'N1497129020'}
     with pytest.raises(SimSceneValidationError, match=r'real_frame\.dataset: expected one of'):
@@ -1020,7 +1020,7 @@ def test_a_real_frame_block_refuses_the_sim_dataset() -> None:
 
 
 def test_a_real_frame_block_refuses_an_empty_image_name() -> None:
-    """An empty image name names no frame, so a block may not carry one."""
+    """An empty image name does not identify a frame, so a block may not carry one."""
     params = _sim_params()
     params['real_frame'] = {'dataset': 'coiss_saturn', 'image': ''}
     with pytest.raises(

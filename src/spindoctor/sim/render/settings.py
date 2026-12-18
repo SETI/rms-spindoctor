@@ -342,7 +342,7 @@ def _resolve_distortion(scene: Scene, *, optics_defaults: bool) -> OpticsDistort
     measured residual distortion: the radial ``k1`` and ``k2`` coefficients and the
     non-radial wander RMS from the star-field distortion analysis.
 
-    A simulated twin (a scene that names a ``real_frame``) is warped through the
+    A simulated twin (a scene that sets a ``real_frame``) is warped through the
     navigator's own camera model, so the camera's measured residual, which stands for
     what that model leaves out, is not applied to it.  An explicit block is: it is
     distortion the navigator does not model, composed after the camera map.

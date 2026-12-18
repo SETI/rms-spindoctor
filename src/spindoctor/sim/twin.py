@@ -1,6 +1,6 @@
 """The scene file of a simulated twin of a real frame.
 
-A scene that names a ``real_frame`` is the twin of that frame (see
+A scene that sets a ``real_frame`` is the twin of that frame (see
 :mod:`spindoctor.obs.sim_real_frame`): the renderer draws it through the simulator's flat
 camera, and the loader warps the drawing through the real camera model.  This module
 writes such a scene from the real observation, so that the twin holds what the real
@@ -8,7 +8,7 @@ frame holds, drawn where the real frame's lines of sight say.
 
 What a stage-1 twin holds is the camera and its settings, the planted pointing error, and
 the catalog stars (see :mod:`spindoctor.sim.twin_stars`).  Bodies and rings in view are not
-drawn, and :func:`undrawn_in_view` names them so that nobody mistakes the twin of a body
+drawn, and :func:`undrawn_in_view` lists them so that nobody mistakes the twin of a body
 frame for a whole one.
 
 Every star is placed by its line of sight in the real camera frame at the SPICE pointing,
@@ -88,7 +88,7 @@ def sim_instrument_for_camera(camera: CameraKey | None) -> str:
             camera that no configuration block describes.
 
     Returns:
-        The instrument whose navigator link names that section and camera.
+        The instrument whose navigator link identifies that section and camera.
 
     Raises:
         ValueError: If no simulated instrument, or more than one, emulates the camera.
@@ -196,7 +196,7 @@ def _star_entries(
 
     A star is kept when its predicted pixel, moved by the planted offset, is in the frame,
     which is where the real frame shows it.  Its entry states the flat position of its line
-    of sight, which carries no offset and none of the camera's distortion.
+    of sight, which does not carry an offset or any of the camera's distortion.
 
     Parameters:
         obs: The real observation.
@@ -265,7 +265,7 @@ def build_twin_scene(
     binning = native // shape_vu[0] if native is not None and native % shape_vu[0] == 0 else 1
     exposure = float(obs.texp)
     if not exposure > 0.0:
-        raise ValueError(f'the frame states no positive exposure ({exposure})')
+        raise ValueError(f'the frame does not state a positive exposure ({exposure})')
     notes: list[str] = []
     detector: dict[str, Any] = {
         'sky_pixel_scale_arcsec': round(on_axis_plate_scale_arcsec(obs, binning=binning), 6)
@@ -289,7 +289,7 @@ def build_twin_scene(
         'exposure_sec': exposure,
         'time': float(obs.midtime),
         # The instrument's own signal chain, as the realism match's twins state it: a
-        # frame with no noise gives the navigator no noise level and no features.
+        # frame without noise leaves the navigator without a noise level or features.
         'artifacts': {'instrument_defaults': True},
         'detector': detector,
         'offset_v': float(planted_offset_vu[0]),

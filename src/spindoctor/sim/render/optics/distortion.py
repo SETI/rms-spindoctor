@@ -15,7 +15,7 @@ scene is resampled there by cubic interpolation.  The non-radial term adds a
 seeded, smooth 2-D displacement field (its own RNG stream) at the commanded
 RMS amplitude.
 
-A simulated twin of a real frame (a scene that names a ``real_frame``) is drawn through
+A simulated twin of a real frame (a scene that sets a ``real_frame``) is drawn through
 the simulator's flat camera, and the same stage warps the drawing through the real
 camera model.  The render is then handed a camera map: for each detector position of the
 frame, the position in the flat drawing that the real camera, turned by the planted

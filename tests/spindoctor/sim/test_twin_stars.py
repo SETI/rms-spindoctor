@@ -38,7 +38,7 @@ class _FakeBackplane:
     Saturn's disc covers every sample left of u = 300, and the B ring covers every
     sample past v = 900.  Every other sample lies on the ring plane outside the opaque
     annuli, at 150,000 km, where no body or ring hides a star.  The answers depend only on
-    where a sample lies, never on what the star records carry.
+    where a sample lies.
     """
 
     def __init__(self, obs: Any, meshgrid: Any) -> None:
@@ -121,7 +121,7 @@ def test_the_selection_keeps_each_visible_star_above_the_cutoff_once(
 
 
 def test_the_deep_catalog_observation_has_no_bright_bound_and_the_callers_faint_one() -> None:
-    """A twin draws every star the sky holds, so the wrapper drops the navigator's bound."""
+    """A twin draws every star that the sky holds, so the wrapper drops the navigator's bound."""
     obs = SimpleNamespace(star_min_usable_vmag=lambda: 0.0, star_max_usable_vmag=lambda: 12.0)
     wrapped = twin_stars._DeepCatalogObs(obs, 15.0)  # type: ignore[arg-type]
     assert wrapped.star_min_usable_vmag() < -26.8
@@ -130,7 +130,7 @@ def test_the_deep_catalog_observation_has_no_bright_bound_and_the_callers_faint_
 
 
 def test_the_uncapped_config_lifts_the_cap_where_the_reduction_reads_it() -> None:
-    """The reduction reads ``sky.stars.max_stars``, and the wrapper reports no cap there."""
+    """The reduction reads ``sky.stars.max_stars``, and the wrapper does not report a cap there."""
     wrapped = twin_stars._UncappedConfig(DEFAULT_CONFIG)
     assert DEFAULT_CONFIG.sky.stars.max_stars < 1_000_000
     assert wrapped.sky.stars.max_stars > 1_000_000_000

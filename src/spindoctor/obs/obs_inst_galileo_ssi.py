@@ -200,7 +200,7 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
         reported; a filter would only add a note that it is not cataloged.
 
         Returns:
-            The settings; the gain state is None for a label that gives no known gain
+            The settings; the gain state is None for a label that does not give a known gain
             state.
         """
         gain_item = self.dict.get('GAIN_MODE_ID', None)

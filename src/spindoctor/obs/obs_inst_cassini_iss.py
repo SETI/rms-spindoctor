@@ -527,7 +527,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
 
         Returns:
             The settings, as the simulated Cassini cameras' entries spell and number them;
-            the gain state is None for a frame whose label gives no gain.
+            the gain state is None for a frame whose label does not give a gain.
         """
         gain_mode = getattr(self, 'gain_mode', None)
         return TwinFrameSettings(

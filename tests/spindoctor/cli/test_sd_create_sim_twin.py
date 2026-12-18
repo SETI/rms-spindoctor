@@ -33,7 +33,7 @@ def _image(
 
 
 def test_the_output_directory_is_required(capsys: pytest.CaptureFixture[str]) -> None:
-    """A run without an output directory is refused, naming the option."""
+    """A run without an output directory is refused with a message that gives the option."""
     with pytest.raises(SystemExit):
         sd_create_sim_twin.parse_args(['coiss_saturn', 'N1634226853'])
     assert '--output-dir' in capsys.readouterr().err
@@ -63,7 +63,7 @@ def test_an_unknown_dataset_is_refused(capsys: pytest.CaptureFixture[str]) -> No
 
 
 def test_with_no_navigation_results_every_offset_is_zero() -> None:
-    """A run that names no results root plants zero and has no reason to report."""
+    """A run that has no results root plants zero and has no reason to report."""
     assert sd_create_sim_twin.planted_offset(None, _image()) == ((0.0, 0.0), None)
 
 
@@ -76,7 +76,7 @@ def test_a_usable_navigated_offset_is_planted() -> None:
 
 
 def test_a_failed_navigation_plants_zero_and_says_why() -> None:
-    """A record of a navigation that did not succeed supplies no offset."""
+    """A record of a navigation that did not succeed does not supply an offset."""
     image = _image(record={'status': 'failed', 'offset': [4.5, -3.25]})
     offset, reason = sd_create_sim_twin.planted_offset(FilePointingSource(None), image)
     assert offset == (0.0, 0.0)
@@ -84,7 +84,7 @@ def test_a_failed_navigation_plants_zero_and_says_why() -> None:
 
 
 def test_a_record_without_an_offset_plants_zero_and_says_why() -> None:
-    """A successful record that holds no offset plants zero."""
+    """A successful record that does not hold an offset plants zero."""
     image = _image(record={'status': 'success'})
     offset, reason = sd_create_sim_twin.planted_offset(FilePointingSource(None), image)
     assert offset == (0.0, 0.0)
@@ -92,7 +92,7 @@ def test_a_record_without_an_offset_plants_zero_and_says_why() -> None:
 
 
 def test_an_image_nothing_navigated_plants_zero_and_says_why(tmp_path: Path) -> None:
-    """With no record under the root, the offset is zero."""
+    """Without a record under the root, the offset is zero."""
     offset, reason = sd_create_sim_twin.planted_offset(
         FilePointingSource(FCPath(tmp_path)), _image()
     )
@@ -166,8 +166,10 @@ def test_a_missing_navigation_record_gives_a_zero_offset_twin_under_strict_scope
 
 
 def test_an_image_its_dataset_gave_no_name_is_refused(tmp_path: Path) -> None:
-    """An image built without the dataset's name for it cannot name its twin's real frame."""
-    with pytest.raises(ValueError, match=r'gives no image name for N1634226853_1_CALIB\.IMG'):
+    """An image built without the dataset's name for it cannot be given a twin."""
+    with pytest.raises(
+        ValueError, match=r'did not give an image name for N1634226853_1_CALIB\.IMG'
+    ):
         sd_create_sim_twin.write_twin(
             _image(image_name=None),
             dataset_name='coiss_saturn',

@@ -172,7 +172,7 @@ def render_scene(
         camera_map: The camera map a simulated twin is warped through at the optics
             stage, or None.  A twin is rendered with ``ignore_offset``, because the
             map carries the planted offset and roll as a turn of the camera.  The fast
-            preview applies no map, and a render with a map is not cached.
+            preview does not apply a map, and a render with a map is not cached.
 
     Returns:
         A tuple containing the image and metadata.  For a render with a camera map,

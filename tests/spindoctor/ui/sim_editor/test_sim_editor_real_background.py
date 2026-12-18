@@ -1,6 +1,6 @@
 """The scene editor's real-frame background: its checkbox, loader, cache, and blend.
 
-A scene that names a ``real_frame`` can show that real frame mixed into the picture.
+A scene that sets a ``real_frame`` can show that real frame mixed into the picture.
 These tests replace the loader and the navigated-frame render with stand-ins, so no
 holdings are read and no real scene renders; the blend is a pure function on arrays.
 
@@ -56,7 +56,7 @@ BINNING = 4
 
 
 def _twin_scene(**extra: Any) -> dict[str, Any]:
-    """A small scene of a Cassini NAC frame that names its real frame."""
+    """A small scene of a Cassini NAC frame that sets its real frame."""
     return {
         'instrument': 'coiss_nac',
         'size_v': SIZE,
@@ -280,7 +280,7 @@ def test_the_background_changes_no_scene_key(qapp: QApplication) -> None:
 
 
 def test_the_loader_keeps_each_frame_under_its_dataset_and_image(qapp: QApplication) -> None:
-    """The cache answers for the frame a scene names, and for no other."""
+    """The cache answers for the frame that a scene refers to, and for no other."""
     stubs = _Stubs(_fake_loaded())
     loader = RealFrameLoader(None, work=stubs.load)
     loader.request(_twin_scene())
@@ -291,7 +291,7 @@ def test_the_loader_keeps_each_frame_under_its_dataset_and_image(qapp: QApplicat
 
 
 def test_the_key_of_a_scene_without_a_real_frame_is_none() -> None:
-    """A scene with no real_frame block, or a half-set one, names no frame."""
+    """A scene with no real_frame block, or a half-set one, has no frame."""
     assert real_frame_key({'real_frame': {'dataset': 'coiss_saturn'}}) is None
 
 
@@ -312,7 +312,7 @@ def test_the_editor_shows_a_twin_as_the_navigator_reads_it() -> None:
 
 
 def test_the_navigated_frame_is_the_render_with_the_planted_offset() -> None:
-    """The render hands back the frame the navigator reads, not just its summary."""
+    """The render hands back the frame read by the navigator, not just its summary."""
     scene = {
         'instrument': 'generic',
         'size_v': 64,
@@ -348,7 +348,7 @@ def test_a_request_for_the_frame_being_read_does_not_read_it_again(qapp: QApplic
 
 
 def test_a_frame_whose_read_failed_can_be_requested_again(qapp: QApplication) -> None:
-    """A failed read leaves no request in flight, so the next request reads it again."""
+    """A failed read does not leave a request in flight, so the next request reads it again."""
     stubs = _Stubs(ValueError('no such image'))
     loader = RealFrameLoader(None, work=stubs.load)
     loader.request(_twin_scene())
@@ -399,7 +399,7 @@ def test_a_load_failure_for_another_frame_leaves_the_background_on(qapp: QApplic
 def test_a_load_failure_for_the_current_frame_turns_the_background_off(
     qapp: QApplication,
 ) -> None:
-    """The failure names the frame the edited scene names, so the background is refused."""
+    """The failure identifies the frame of the edited scene, so the background is refused."""
     current = _twin_scene()
     background, gate, refused = _slow_failing_background(qapp, current)
     background.loader.request(current)
@@ -410,7 +410,7 @@ def test_a_load_failure_for_the_current_frame_turns_the_background_off(
 
 
 def test_the_warped_view_turns_selection_and_marks_off(qapp: QApplication) -> None:
-    """With the real frame shown, a click selects no object and says why; off restores it."""
+    """With the real frame shown, a click does not select an object and says why; off undoes it."""
     model = _editor(qapp, _Stubs(_fake_loaded()))
     _turn_on(model)
     display = model.display
@@ -484,7 +484,7 @@ def test_the_cursor_readout_samples_the_source_on_screen_and_names_it(
 
 
 def test_selection_works_again_once_the_background_is_off(qapp: QApplication) -> None:
-    """With the real frame hidden, a click is a hit test with no selection message."""
+    """With the real frame hidden, a click is a hit test without a selection message."""
     model = _editor(qapp, _Stubs(_fake_loaded()))
     _turn_on(model)
     model._real_background_check.setChecked(False)

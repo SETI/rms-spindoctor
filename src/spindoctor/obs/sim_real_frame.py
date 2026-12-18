@@ -1,6 +1,6 @@
 """The real frame a simulated twin is navigated through.
 
-A scene that names a ``real_frame`` is the simulated twin of that frame: the navigator
+A scene that sets a ``real_frame`` is the simulated twin of that frame: the navigator
 reads the real image through its own observation class, with ordinary oops geometry and
 the production models, and is handed the scene's drawing in place of the frame's pixels.
 :func:`load_real_frame` finds and reads the frame, :func:`check_scene_matches_frame`
@@ -79,7 +79,7 @@ _MAP_CHUNK = 1 << 20
 # the value rounded to six decimals of an arcsecond.
 _PLATE_SCALE_RTOL = 1e-6
 
-#: A camera as the configuration names it: its section, and its name inside a section that
+#: A camera as the configuration identifies it: its section, and its name inside a section that
 #: holds several cameras (None for a section that is one camera's block).
 CameraKey = tuple[str, str | None]
 
@@ -103,7 +103,7 @@ def frame_differences(
         observation_shape_vu: The real frame's pixel array shape, as (rows, columns).
         scene_binning: The scene's readout binning.
         observation_binning: The real frame's binning, or None when the observation's
-            camera states no native frame size to derive it from.
+            camera does not state a native frame size to derive it from.
 
     Returns:
         One sentence per difference; empty when the scene describes the frame.
@@ -172,16 +172,16 @@ def observation_camera(obs: ObsSnapshotInst, config: Config) -> CameraKey | None
 def check_scene_matches_frame(
     sim_params: Mapping[str, Any], obs: ObsSnapshotInst, config: Config
 ) -> None:
-    """Refuse a scene that does not describe the real frame it names.
+    """Refuse a scene that does not describe the real frame it refers to.
 
     Parameters:
-        sim_params: The scene mapping, which names its instrument and frame size.
-        obs: The real observation the scene's ``real_frame`` names.
+        sim_params: The scene mapping, which sets its instrument and frame size.
+        obs: The real observation the scene's ``real_frame`` identifies.
         config: The configuration the observation was built with.
 
     Raises:
         ValueError: If the camera, the frame size, the binning, or a plate scale the
-            scene sets differs; the message names each difference.
+            scene sets differs; the message gives each difference.
     """
     camera, native_size = scene_camera(sim_params.get('instrument'))
     scene_binning = int((sim_params.get('detector') or {}).get('binning') or 1)
@@ -213,7 +213,7 @@ def check_scene_matches_frame(
 
 
 def select_image_files(real_frame: RealFrame, *, config: Config) -> list[ImageFile]:
-    """The images a dataset holds under the name a scene's ``real_frame`` gives.
+    """The images a dataset holds under the name given by a scene's ``real_frame``.
 
     The name is selected as ``sd_offset`` selects an image named on its command line.
 
@@ -238,7 +238,7 @@ def load_real_frame(
     config: Config,
     extfov_margin_vu: tuple[int, int] | None = None,
 ) -> ObsSnapshotInst:
-    """Read the real frame a scene names, as ``sd_offset`` reads it.
+    """Read the real frame that a scene refers to, as ``sd_offset`` reads it.
 
     The dataset finds the image by name from its holdings, and the dataset's observation
     class reads it.
@@ -259,7 +259,7 @@ def load_real_frame(
     if len(image_files) != 1:
         raise ValueError(
             f'dataset {real_frame.dataset!r} holds {len(image_files)} images named '
-            f'{real_frame.image!r}, not one'
+            f'{real_frame.image!r}; exactly one is required'
         )
     return read_image_file(
         image_files[0],
@@ -608,7 +608,7 @@ def render_navigated_frame(
     *,
     source: str = 'sim_params',
 ) -> tuple[NDArrayFloatType, dict[str, Any]]:
-    """Render the frame the navigator reads, for an ordinary scene or a twin.
+    """Render the frame read by the navigator, for an ordinary scene or a twin.
 
     An ordinary scene renders with its planted offset and roll.  A twin renders without
     them and is warped through its real camera model turned by them (see
@@ -617,7 +617,7 @@ def render_navigated_frame(
 
     Parameters:
         sim_params: The scene mapping.
-        twin: The real observation the scene's ``real_frame`` names, or None to render
+        twin: The real observation the scene's ``real_frame`` identifies, or None to render
             the scene as an ordinary one.
         source: The label the scene's validation reports and caches under.
 

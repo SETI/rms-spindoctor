@@ -273,9 +273,9 @@ class CreateSimulatedImageModel(QMainWindow):
         vis_row.addWidget(self._saturation_overlay_check)
         self._real_background_check = QCheckBox('Real frame')
         self._real_background_check.setToolTip(
-            'Mix the real frame the scene names into the picture.  The picture then shows '
-            'the frame the navigator reads, with the planted offset and roll.  Display only: '
-            'it changes no scene key and no saved image.'
+            'Mix the real frame of the scene into the picture.  The picture then shows '
+            'the frame read by the navigator, with the planted offset and roll.  Display only: '
+            'it does not change any scene key or saved image.'
         )
         self._real_background_check.toggled.connect(self._on_real_background_toggled)
         vis_row.addWidget(self._real_background_check)
@@ -354,7 +354,7 @@ class CreateSimulatedImageModel(QMainWindow):
         self._updater.immediate_update()
 
     def _show_real_frame_controls(self) -> None:
-        """Offer the real-frame checkbox only while the scene names a real frame.
+        """Offer the real-frame checkbox only while the scene has a real frame.
 
         A scene that has lost its ``real_frame`` turns the background off.  The slider
         works only while the background is on.

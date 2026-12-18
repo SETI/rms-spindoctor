@@ -129,7 +129,7 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
 
     model_source = 'spice'
 
-    # A twin states no filter or gain for this camera, so ``twin_frame_settings`` is the
+    # A twin does not state a filter or gain for this camera, so ``twin_frame_settings`` is the
     # base method's: the simulated ``vgiss_*`` instruments have no filter table, and one gain
     # state, LOW, whose regime every frame renders in.
 

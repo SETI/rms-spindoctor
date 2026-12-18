@@ -49,18 +49,18 @@ _RECOVERY_TOLERANCE_PX = 0.1
 def test_a_real_camera_is_emulated_by_the_instrument_that_names_it(
     camera: tuple[str, str | None], instrument: str
 ) -> None:
-    """The instrument is the one whose navigator link names the camera's section and name."""
+    """The instrument is the one whose navigator link identifies the camera's section and name."""
     assert sim_instrument_for_camera(camera) == instrument
 
 
 def test_a_camera_no_instrument_emulates_is_refused() -> None:
-    """A camera with no simulated instrument is named in the refusal."""
+    """A camera without a simulated instrument is named in the refusal."""
     with pytest.raises(ValueError, match=r'no simulated instrument emulates camera nowhere\.x'):
         sim_instrument_for_camera(('nowhere', 'x'))
 
 
 def test_an_unidentified_camera_is_refused() -> None:
-    """A frame whose camera block is no configured camera's has no instrument."""
+    """A frame whose camera block is not a configured camera's has no instrument."""
     with pytest.raises(ValueError, match='an unidentified camera'):
         sim_instrument_for_camera(None)
 
@@ -121,7 +121,7 @@ def _small_angle_los(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_star_is_drawn_at_the_flat_camera_position_of_its_line_of_sight(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The entry's position is the flat projection, with no offset or distortion in it."""
+    """The entry's position is the flat projection, without an offset or distortion in it."""
     _small_angle_los(monkeypatch)
     star = _Star(v=480.0, u=530.0, ra_pm=0.002, dec_pm=-0.003)
     (entry,) = _place([star], offset_vu=(5.0, -3.0))
@@ -166,7 +166,7 @@ def test_proper_motion_chooses_the_catalog_position(monkeypatch: pytest.MonkeyPa
 
 
 def test_a_scene_with_no_stars_has_no_entries() -> None:
-    """With no star in the frame the star list is empty and no star is projected."""
+    """Without a star in the frame the star list is empty and no star is projected."""
     assert _place([]) == []
 
 

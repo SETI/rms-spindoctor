@@ -268,7 +268,7 @@ class _DeepCatalogObs:
     limit is the faintest star worth navigating on, and the clear filter can show stars
     fainter than it, so the twin's list asks for its own cutoff.  The reduction also
     drops stars brighter than the observation's bright bound, which the navigator sets
-    to leave out stars it cannot use, and a twin draws every star the sky holds, so the
+    to leave out stars it cannot use, and a twin draws every star that the sky holds, so the
     twin's list has no bright bound.  Every other attribute is the real observation's.
     """
 
@@ -318,7 +318,7 @@ def select_twin_stars(
     """The catalog stars for one real star frame's twin.
 
     The navigator's catalog reduction runs on the real observation down to
-    :func:`twin_faint_cutoff_vmag`, with no cap on the number of stars, and
+    :func:`twin_faint_cutoff_vmag`, without a cap on the number of stars, and
     :func:`stars_behind_a_body_or_ring` leaves out the stars hidden behind a body or a
     ring.  A star listed more than once under the same catalog and catalog number is kept
     once, and a star fainter than the cutoff is left out.  The caller places the stars.

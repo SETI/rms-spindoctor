@@ -161,7 +161,7 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
 
         Returns:
             The settings; an instrument that reports them overrides this method, and the
-            default reports no settings.  Cassini ISS and Galileo SSI override it.  Voyager
+            default does not report any settings.  Cassini ISS and Galileo SSI override it.  Voyager
             ISS and New Horizons LORRI do not, because their simulated instruments have
             no filter table and one gain state.
         """
