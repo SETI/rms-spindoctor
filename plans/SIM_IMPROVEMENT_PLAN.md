@@ -466,6 +466,7 @@ gap affects, from the critique's population counts.
 | #1666 | **Open (Priority 4 Useful); after #789.** Plant Saturn's limb haze for the visible-limb model |
 | #1667 | **Open (Priority 3 Important).** Draw an off-axis ring plane and its planet about one pole |
 | #1672 | **Open (Priority 3 Important).** **Affects `mixed_content/banded_planet_transit`.** A banded planet renders about twice as bright as real Saturn on the radiometric scale of #1554 |
+| #1679 | **Open (Priority 3 Important); after #1672.** Measure Saturn's photometry in the other filters, since the CL1+GRN curve of #1672 is used unchanged in every filter |
 | #1521 | **Open, in progress in the ring photometry PR of #1570 (Priority 5 Minor).** Ring shadow and ring emission over one pixel footprint |
 | #1523 | **Open (Priority 5 Minor).** Ring shadow on the planet per anti-aliasing sample at the limb |
 | #1524 | **Open, in progress in the ring photometry PR of #1570 (Priority 4 Useful).** Planetshine on the rings, unlit face and planet shadow |
