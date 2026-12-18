@@ -145,9 +145,12 @@ def render_ring_system(
         km_per_pixel=km_per_pixel,
     )
     # A gap takes its optical depth from the material that it crosses, whatever plane that
-    # material is drawn in, so every plane receives the gaps of the others.  Planes of a system that
-    # has several share each gap's depth (see plane_depth_shares).
+    # material is drawn in, so every plane receives the gaps of the others.  A density wave's
+    # negative lobes take optical depth in the same way, so every plane receives the troughs of
+    # the waves of the others.  Planes of a system that has several share each gap's depth and
+    # each trough's (see plane_depth_shares).
     gaps = tuple(i for i, f in enumerate(all_features) if f.kind == 'gap' and i not in ribbons)
+    waves = tuple(i for i, f in enumerate(all_features) if f.kind == 'wave' and i not in ribbons)
     merge = _PlaneMerge()
     view_sine = abs(math.sin(math.radians(projection.opening_deg_obs)))
     groups = plane_groups(
@@ -157,7 +160,7 @@ def render_ring_system(
         groups,
         all_features,
         skip=set(ribbons),
-        has_gaps=bool(gaps),
+        has_gaps=bool(gaps or waves),
         grid=grid,
         km_per_pixel=km_per_pixel,
         projection=projection,
@@ -176,9 +179,10 @@ def render_ring_system(
         draws_moonlets: bool,
         share: DepthShare | None,
     ) -> RingSystemMaps:
-        """Render the plane of the given features, with the gaps of the others."""
+        """Render the plane of the given features, with the gaps and wave troughs of the others."""
         own = tuple(i for i in indices_in if i not in ribbons)
-        indices = own + tuple(i for i in gaps if i not in own)
+        troughs = tuple(i for i in waves if i not in own)
+        indices = own + tuple(i for i in gaps if i not in own) + troughs
         return render_plane(
             shape,
             ring_system,
@@ -200,6 +204,7 @@ def render_ring_system(
             grid=grid,
             spokes_seed=spokes_seed,
             depth_share=share,
+            troughs=frozenset(troughs),
         )
 
     for group, share in zip(groups, shares, strict=True):
@@ -313,13 +318,13 @@ def _gap_depth_shares(
     epoch: float,
     time: float,
 ) -> list[DepthShare | None]:
-    """The share of a gap's depth that each plane gives up.
+    """The share of a gap's depth, or of a wave's troughs, that each plane gives up.
 
     Parameters:
         groups: The planes of the system.
         features: The system's features.
         skip: The positions of the features that are drawn as ribbons.
-        has_gaps: Whether any gap is drawn in a plane.
+        has_gaps: Whether any gap or density wave is drawn in a plane.
         grid: The render grid.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         projection: The view on the render grid.

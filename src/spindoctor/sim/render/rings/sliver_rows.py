@@ -157,7 +157,7 @@ def _feature_intervals(
     ends: list[NDArrayFloatType] = []
     full_start, full_end = low, high
     for item in placed:
-        if item.layout.subtracts:
+        if item.layout.subtracts or item.troughs_only:
             continue
         if not (math.isfinite(item.span_hi) and item.span_hi > 0.0):
             starts += [full_start, full_start]

@@ -401,6 +401,31 @@ def test_a_gap_of_another_thickness_clears_the_sheet_it_crosses() -> None:
     assert float(maps.transmission[48, 86]) == pytest.approx(math.exp(-1.0), rel=1e-6)
 
 
+def _wave(a: float, tau: float, wavelength: float, damping: float) -> dict[str, Any]:
+    """A zero-thickness density wave launched at radius ``a``."""
+    return {
+        'kind': 'wave',
+        'tau': tau,
+        'wavelength_px': wavelength,
+        'density_wave_damping_px': damping,
+        'orbit': {'a_px': a, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+
+
+def test_a_wave_trough_clears_a_sheet_drawn_in_another_plane() -> None:
+    """A wave's negative lobe takes optical depth from a thick sheet, as a gap does.
+
+    A tau 0.8 sheet 16 km thick seen at 5 degrees is a plane of its own, apart from a wave
+    of no thickness launched at 20 px with an amplitude of 1.  The trough at 27.5 px is 0.93
+    deep and clears the sheet.  The crest at 22.5 px adds to it and the sheet stays opaque.
+    """
+    maps = _gap_scene(
+        _ringlet(10.0, 50.0, 0.8, thickness_km=16.0), _wave(20.0, 1.0, 10.0, 100.0), b_obs=5.0
+    )
+    assert float(maps.transmission[48, 75]) > 0.99
+    assert float(maps.transmission[48, 70]) < 0.01
+
+
 def test_plane_groups_give_the_moonlets_to_the_thickest_plane() -> None:
     """Features group by inclination, thickest first.  The first group draws the moonlets."""
     groups = plane_groups(

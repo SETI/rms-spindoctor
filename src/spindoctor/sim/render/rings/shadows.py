@@ -60,7 +60,11 @@ import numpy as np
 
 from spindoctor.sim.render.bodies.photometry import SurfaceReflectance
 from spindoctor.sim.render.rings.clutter import propeller_tau_factor
-from spindoctor.sim.render.rings.footprint import PlacedFeature, accumulate_feature
+from spindoctor.sim.render.rings.footprint import (
+    PlacedFeature,
+    accumulate_feature,
+    wave_with_shared_troughs,
+)
 from spindoctor.sim.render.rings.photometry import ring_multiple_scattering, ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import (
     feature_boundaries,
@@ -620,7 +624,10 @@ class RingTauField:
                     contribution = contribution * item.depth_share(r=r[sel], lam=lam[sel])
                 total[sel] -= contribution
             else:
-                total[sel] += contribution
+                share = (
+                    None if item.depth_share is None else item.depth_share(r=r[sel], lam=lam[sel])
+                )
+                total[sel] += wave_with_shared_troughs(item, contribution, share)
         clipped: NDArrayFloatType = np.clip(total, 0.0, None)
         for moonlet in self.moonlets:
             propeller = moonlet.propeller
@@ -1198,7 +1205,7 @@ def _sample_planetshine(
     supplied = np.zeros(flat_r.shape)
     for item, sel, contribution in field._contributions(flat_r, flat_lam):
         law = law_of_item[position[id(item)]] if position[id(item)] < len(law_of_item) else None
-        if item.layout.subtracts or law is None:
+        if item.layout.subtracts or item.troughs_only or law is None:
             continue
         positive = np.clip(contribution, 0.0, None)
         supplied[sel] += positive

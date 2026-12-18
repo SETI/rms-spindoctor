@@ -4549,7 +4549,10 @@ ring plane than both thicknesses, so that a gap takes its depth from their sum o
 stay separate share a gap's depth. At each point under the gap, a plane gives up the fraction of
 the gap's depth that equals its share of the optical depth there. The planes together give up
 the gap's depth once. A pixel that the edge of another plane's material cuts takes the
-gap's share on each side of the edge. The band is
+gap's share on each side of the edge. A density wave's negative lobes take optical depth the
+same way: the wave's plane keeps its positive lobes, and every plane receives the troughs and gives up
+its share of them, so a trough clears a sheet drawn in another plane and the planes together give up
+its depth once. The band is
 what the lines of sight see through a ribbon of that height. A line of sight crosses the
 annulus over two arms, each with its own length :math:`L`. A narrow kink or a high-order mode in an edge can cut the line
 of sight into more arms. The search for the edge samples the line finely enough to meet each one. The slab has the

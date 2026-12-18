@@ -78,6 +78,7 @@ __all__ = [
     'integrate_footprints',
     'integrate_linear_pixels',
     'split_sloped_pixels',
+    'wave_with_shared_troughs',
 ]
 
 CURVED_CELLS: int = 32
@@ -173,6 +174,9 @@ class PlacedFeature:
             the footprint margin that ``lo`` adds.
         span_hi: The largest render-grid radius where the feature can carry tau, without
             the footprint margin that ``hi`` adds.
+        troughs_only: Whether the feature is drawn for the negative lobes of a density wave
+            alone, in a plane other than the wave's own.  It gives up no positive optical
+            depth and no light.
     """
 
     feature: RingFeatureEntry
@@ -186,6 +190,7 @@ class PlacedFeature:
     depth_share: Callable[..., NDArrayFloatType] | None = None
     span_lo: float = 0.0
     span_hi: float = float('inf')
+    troughs_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -201,6 +206,35 @@ class RingGrid:
     r: NDArrayFloatType
     lam: NDArrayFloatType
     radial_scale: NDArrayFloatType
+
+
+def wave_with_shared_troughs(
+    item: PlacedFeature, contribution: NDArrayFloatType, depth_share: NDArrayFloatType | None
+) -> NDArrayFloatType:
+    """Return a feature's optical depth with a density wave's troughs shared among the planes.
+
+    A wave's negative lobes take optical depth from the material that they cross, whatever plane
+    that material is drawn in, as a gap does, so each plane gives up its share of the trough.
+    The positive lobes belong to the wave's own plane.  A feature that is not a wave, or a wave
+    in a system of one plane, keeps its optical depth as it is.
+
+    Parameters:
+        item: The placed feature.
+        contribution: The feature's tau at the selected points.
+        depth_share: The fraction of a trough that this plane gives up at the selected points,
+            or None for all of it.
+
+    Returns:
+        The optical depth that the plane takes from the feature at the points.
+    """
+    if item.layout.wave is None or (depth_share is None and not item.troughs_only):
+        return contribution
+    troughs = np.minimum(contribution, 0.0)
+    if depth_share is not None:
+        troughs = troughs * depth_share
+    if item.troughs_only:
+        return troughs
+    return np.maximum(contribution, 0.0) + troughs
 
 
 def accumulate_feature(
@@ -240,12 +274,13 @@ def accumulate_feature(
             uniform brightness, updated in place at ``sel``, or None when the caller does
             not need it.  Its mean scales the multiple scattering, whose albedo and
             optical depth stay the physical ones.
-        depth_share: For a gap, the fraction of its tau taken from this plane at the
-            selected points, or None for all of it.
+        depth_share: For a gap, or for the troughs of a density wave, the fraction of its tau
+            taken from this plane at the selected points, or None for all of it.
     """
     if item.layout.subtracts:
         tau[sel] -= contribution if depth_share is None else contribution * depth_share
         return
+    contribution = wave_with_shared_troughs(item, contribution, depth_share)
     tau[sel] += contribution
     feature = item.feature
     albedo = float(declared_value(feature, 'albedo'))

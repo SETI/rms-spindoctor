@@ -379,6 +379,7 @@ def render_plane(
     grid: RenderGrid,
     spokes_seed: int,
     depth_share: Callable[..., NDArrayFloatType] | None = None,
+    troughs: frozenset[int] = frozenset(),
 ) -> RingSystemMaps:
     """Render the features and moonlets that share one plane inclination.
 
@@ -409,8 +410,10 @@ def render_plane(
         spokes_seed: Seed for the azimuthal spoke field's realization.
         depth_share: The fraction of a gap's optical depth that this plane gives up at
             ring-plane radii and longitudes, or None to give up all of it.  A system of
-            several planes passes one so that a gap's depth comes off the material of the
-            planes once between them.
+            several planes passes one so that a gap's depth, and the depth of a density wave's
+            troughs, comes off the material of the planes once between them.
+        troughs: The positions, in the system's list, of the density waves that the plane draws
+            for their negative lobes alone because their positive lobes belong to another plane.
 
     Returns:
         The plane's maps, without a shadow caster.
@@ -527,8 +530,10 @@ def render_plane(
             margin=footprint_margin,
             spokes_seed=feature_spokes_seed(spokes_seed, index) if _draws_spokes(feature) else 0,
         )
-        if depth_share is not None and item.layout.subtracts:
+        if depth_share is not None and (item.layout.subtracts or item.layout.wave is not None):
             item = replace(item, depth_share=depth_share)
+        if index in troughs:
+            item = replace(item, troughs_only=True)
         layout, orbit, outer_orbit, lo, hi = (
             item.layout,
             item.orbit,
@@ -594,7 +599,7 @@ def render_plane(
             box = _BoxIndex(sel=sel, sub_v=sub_v, sub_u=sub_u, size_u=size_u)
             if responses is not None and tau_supplied is not None:
                 everywhere = box.flat(np.ones(r_sel.shape, dtype=np.bool_))
-                if not layout.subtracts:
+                if not layout.subtracts and not item.troughs_only:
                     tau_supplied.flat[everywhere] += np.clip(contribution, 0.0, None)
                 half_footprint = FOOTPRINT_HALF_WIDTH_PX * scale_sel
                 if layout.subtracts and bounds.outer is not None and float(layout.tau) > 0.0:
@@ -610,7 +615,7 @@ def render_plane(
                             lam_sel,
                         )
                     )
-                if not layout.subtracts:
+                if not layout.subtracts and not item.troughs_only:
                     weight = np.clip(contribution, 0.0, None)
                     held = weight > 0.0
                     # The part of the footprint that the feature covers.  A pixel whose
@@ -831,7 +836,9 @@ def render_plane(
     # A ring system seen edge-on is a sliver within each pixel that holds it.  The
     # radial footprint and the shadow's few samples lose its light as it crosses the pixel
     # grid, so these pixels take the mean over many points of the pixel, shadow included.
-    sliver_outer = max((item.hi for item in placed), default=0.0) - footprint_margin
+    sliver_outer = (
+        max((item.hi for item in placed if not item.troughs_only), default=0.0) - footprint_margin
+    )
     sliver_width = sliver_half_width(sliver_outer, projection)
     sliver: SliverPixels | None = None
     azimuthal = ring_system.azimuthal
@@ -853,7 +860,7 @@ def render_plane(
         key_index: dict[_ResponseKey, int] = {}
         law_of_item: list[int | None] = []
         for item, feature_inclination in zip(placed, feature_inclinations, strict=True):
-            if item.layout.subtracts or responses is None:
+            if item.layout.subtracts or item.troughs_only or responses is None:
                 law_of_item.append(None)
                 continue
             key = (
