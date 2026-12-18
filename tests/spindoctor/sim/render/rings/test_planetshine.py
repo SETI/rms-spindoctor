@@ -396,7 +396,7 @@ def test_a_narrow_bright_band_that_a_gap_removes_leaves_no_light_beside_a_dark_b
 def test_a_planet_that_emits_no_light_skips_the_footprint_bookkeeping(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Without planetshine, neither a feature's covered footprint nor a gap's span is built."""
+    """A render without planetshine skips building the covered footprints and the gap spans."""
     built: list[str] = []
     real_span = render_module._GapSpan
     real_cover = render_module._covered_part
