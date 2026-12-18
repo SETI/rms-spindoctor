@@ -134,6 +134,37 @@ def test_a_twin_is_written_to_a_file_named_for_the_image(
     assert 'in view and not drawn by the twin: TITAN, rings' in capsys.readouterr().out
 
 
+def test_a_missing_navigation_record_gives_a_zero_offset_twin_under_strict_scope(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, strict_log_scope: None
+) -> None:
+    """The record reader logs through the image logger, so it runs inside an image scope."""
+    scene = {
+        'instrument': 'coiss_calib_wac',
+        'size_v': 64,
+        'size_u': 64,
+        'random_seed': 1,
+        'real_frame': {'dataset': 'coiss_saturn', 'image': 'N1634226853'},
+        'stars': [],
+    }
+    seen: dict[str, Any] = {}
+
+    def build(obs: object, real_frame: RealFrame, *, config: object, planted_offset_vu: Any) -> Any:
+        seen['offset'] = planted_offset_vu
+        return TwinScene(scene=scene, undrawn=[], notes=[])
+
+    monkeypatch.setattr(sd_create_sim_twin, 'read_image_file', lambda *args, **kwargs: object())
+    monkeypatch.setattr(sd_create_sim_twin, 'build_twin_scene', build)
+    path = sd_create_sim_twin.write_twin(
+        _image(),
+        dataset_name='coiss_saturn',
+        config=DEFAULT_CONFIG,
+        pointing_source=FilePointingSource(FCPath(tmp_path / 'results')),
+        output_dir=tmp_path,
+    )
+    assert path.exists()
+    assert seen['offset'] == (0.0, 0.0)
+
+
 def test_an_image_its_dataset_gave_no_name_is_refused(tmp_path: Path) -> None:
     """An image built without the dataset's name for it cannot name its twin's real frame."""
     with pytest.raises(ValueError, match=r'gives no image name for N1634226853_1_CALIB\.IMG'):

@@ -27,6 +27,7 @@ from spindoctor.config import (
     MAIN_LOGGER,
     Config,
     build_run_logging,
+    image_scope,
     load_default_and_user_config,
 )
 from spindoctor.config.program_names import SD_CREATE_SIM_TWIN
@@ -162,27 +163,30 @@ def write_twin(
             f'dataset {dataset_name!r} gives no image name for {image_file.image_file_name}'
         )
     real_frame = RealFrame(dataset=dataset_name, image=image_name)
-    offset, reason = planted_offset(pointing_source, image_file)
-    if reason is not None:
-        MAIN_LOGGER.warning('%s: planting a zero offset: %s', image_name, reason)
-    obs = read_image_file(image_file, dataset_name=dataset_name, config=config)
-    twin = build_twin_scene(obs, real_frame, config=config, planted_offset_vu=offset)
-    for note in twin.notes:
-        MAIN_LOGGER.warning('%s: %s', image_name, note)
-    if twin.undrawn:
-        MAIN_LOGGER.warning(
-            '%s: in view and not drawn by the twin: %s', image_name, ', '.join(twin.undrawn)
+    # The navigation-record reader and the frame loader log through the image logger, so the
+    # whole image's work runs inside one image scope, as every per-image program's does.
+    with image_scope():
+        offset, reason = planted_offset(pointing_source, image_file)
+        if reason is not None:
+            MAIN_LOGGER.warning('%s: planting a zero offset: %s', image_name, reason)
+        obs = read_image_file(image_file, dataset_name=dataset_name, config=config)
+        twin = build_twin_scene(obs, real_frame, config=config, planted_offset_vu=offset)
+        for note in twin.notes:
+            MAIN_LOGGER.warning('%s: %s', image_name, note)
+        if twin.undrawn:
+            MAIN_LOGGER.warning(
+                '%s: in view and not drawn by the twin: %s', image_name, ', '.join(twin.undrawn)
+            )
+        path = output_dir / f'{image_name}.yaml'
+        save_sim_scene(twin.scene, path)
+        MAIN_LOGGER.info(
+            '%s: wrote %s (%d stars, planted offset (%.3f, %.3f))',
+            image_name,
+            path.as_posix(),
+            len(twin.scene['stars']),
+            offset[0],
+            offset[1],
         )
-    path = output_dir / f'{image_name}.yaml'
-    save_sim_scene(twin.scene, path)
-    MAIN_LOGGER.info(
-        '%s: wrote %s (%d stars, planted offset (%.3f, %.3f))',
-        image_name,
-        path.as_posix(),
-        len(twin.scene['stars']),
-        offset[0],
-        offset[1],
-    )
     return path
 
 
