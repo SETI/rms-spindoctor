@@ -288,8 +288,8 @@ def build_twin_scene(
         'random_seed': zlib.crc32(real_frame.image.encode('utf-8')) & 0x7FFFFFFF,
         'exposure_sec': exposure,
         'time': float(obs.midtime),
-        # The instrument's own signal chain, as the realism match's twins state it: a
-        # frame without noise leaves the navigator without a noise level or features.
+        # The camera's cataloged optics, noise, cosmic rays, and artifact modes, which
+        # every real frame from the camera carries.
         'artifacts': {'instrument_defaults': True},
         'detector': detector,
         'offset_v': float(planted_offset_vu[0]),
