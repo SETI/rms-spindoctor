@@ -177,6 +177,16 @@ of a twin is drawn through the real camera's distortion, so its stars land where
 camera puts them. Until the real frame has been read, or when it cannot be read, the
 editor draws a twin without the real camera, and the status line says so.
 
+Objects in the navigated frame sit where the planted offset and the camera put them, not
+where the scene states them. While the real frame is on, the editor therefore hides the
+marks for bodies, stars, and the ring center, and a right-click selects nothing; the status
+bar says "Selection is off while the real frame is shown". Turning the box off brings both
+back.
+
+A twin's picture holds simulated pixels under the real image's name. The manual
+navigation dialog therefore does not save a library entry for it, because an offset picked
+on those pixels is not a verified result for the real image.
+
 The real frame is a display aid only. It changes no setting of the scene, it is not
 saved with the scene, and a saved PNG image never contains it.
 

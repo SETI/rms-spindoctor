@@ -204,9 +204,15 @@ def undrawn_in_view(obs: ObsSnapshotInst, config: Config) -> list[str]:
         config: The configuration.
 
     Returns:
-        The names of the bodies in view, then ``rings`` when rings are in view.
+        The names of the bodies on the detector, then ``rings`` when rings are in view.
     """
-    names = [name for name, _entry in bodies_in_extfov(obs, config=config)]
+    # The extended field of view includes the navigator's padding, where a body is not in
+    # the frame the twin replaces.
+    names = [
+        name
+        for name, entry in bodies_in_extfov(obs, config=config)
+        if obs.inventory_body_in_fov(entry)
+    ]
     if rings_in_view(obs, config):
         names.append('rings')
     return names

@@ -6059,6 +6059,15 @@ scene that differs is refused with each difference named. It then renders the sc
 the real camera model and replaces the frame's pixels with the result. The returned
 observation is of the dataset's class and not an ``ObsSim``, and it has no
 ``nav_params``. A scene without the block is navigated as an ordinary simulated frame.
+The image name is passed to the dataset as a positional argument (after ``--``), so a name
+that looks like an option selects nothing and fails as an unknown image. The caller's
+``extfov_margin_vu`` is given to the real observation's ``from_file``, so a caller that asks
+for ``(0, 0)`` gets it. The loader marks the observation as a twin
+(``ObsSnapshotInst.is_sim_twin``), because its image name and URL are the real frame's while
+its pixels are synthetic: the manual navigation dialog refuses to export a library entry for
+it, since an offset picked on those pixels is not operator-verified truth for the real
+image. The manual and automatic passes name the instrument from the class the observation
+loaded as, through ``obs_to_inst_name``, so a Cassini twin records ``coiss``.
 
 **The warp.** The scene is drawn through the simulator's flat camera
 (``spindoctor.obs.sim_real_frame.FlatCamera``), a pinhole camera at the scene's plate
@@ -6116,7 +6125,14 @@ with it, each stretched by the editor's own stretch (``blend_images``). For a tw
 verdict render goes through ``render_navigated_frame``, the function the twin loader renders
 through, so both build the same camera map; until the frame is loaded, or when it cannot be,
 the render is the ordinary one and the units line says the frame is drawn without the real
-camera. The background changes no scene key, and the PNG export never contains it.
+camera. A request for the frame already being read is not repeated, because a new request
+would discard the running one. The status line classifies a twin under the real
+observation's own camera block, as the navigator does. While the blend shows, the displayed
+pixels are the navigated render, warped and offset, so the scene's positions are not where
+its objects appear: the visual-aid marks are hidden and a right-click selects nothing, and
+the status bar says "Selection is off while the real frame is shown". Turning the background
+off restores both, forgets the real camera, and renders the status line again without it.
+The background changes no scene key, and the PNG export never contains it.
 
 **The generator.** ``sd_create_sim_twin`` (``spindoctor.cli.sd_create_sim_twin``) writes a
 twin's scene file from the real observation, which ``load_real_frame`` loads. The scene

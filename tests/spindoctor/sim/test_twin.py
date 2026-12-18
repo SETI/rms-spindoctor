@@ -196,3 +196,17 @@ def test_a_twin_with_a_planted_offset_is_navigated_back_to_it() -> None:
     )
     print(f'{len(scene["stars"])} stars, offset {result.offset_px}, error {error:.4f} px')
     assert error <= _RECOVERY_TOLERANCE_PX
+
+
+def test_a_body_only_in_the_padding_is_not_reported_as_undrawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a body that overlaps the detector is named, and rings follow the bodies."""
+    inside = {'name': 'inside'}
+    padding = {'name': 'padding'}
+    monkeypatch.setattr(
+        twin, 'bodies_in_extfov', lambda obs, config: [('TITAN', inside), ('RHEA', padding)]
+    )
+    monkeypatch.setattr(twin, 'rings_in_view', lambda obs, config: True)
+    obs = SimpleNamespace(inventory_body_in_fov=lambda entry: entry is inside)
+    assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == ['TITAN', 'rings']  # type: ignore[arg-type]

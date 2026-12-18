@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 from filecache import FCPath
 
+from spindoctor import obs as obs_package
 from spindoctor.cli import sd_offset
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.logging_config import LogLevels, LogSinks, RunLogging
@@ -121,10 +122,8 @@ def _accepted(obs: Any) -> NavResult:
     )
 
 
-def test_the_manual_pass_records_the_published_facts(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The manual pass's document records what the observation's host publishes."""
+def _manual_document(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Run the manual pass on the stand-in image and read the document it writes."""
     image = tmp_path / 'image_0001.img'
     image.write_bytes(b'\x00')
     image_file = ImageFile(
@@ -147,5 +146,21 @@ def test_the_manual_pass_records_the_published_facts(
         run_logging,
         write_output_files=True,
     )
-    document = json.loads((tmp_path / 'results' / 'image_0001_metadata.json').read_text())
+    return json.loads((tmp_path / 'results' / 'image_0001_metadata.json').read_text())  # type: ignore[no-any-return]
+
+
+def test_the_manual_pass_records_the_published_facts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The manual pass's document records what the observation's host publishes."""
+    document = _manual_document(tmp_path, monkeypatch)
     assert document['observation']['exposure_time'] == 0.5
+
+
+def test_the_manual_pass_names_the_instrument_of_the_loaded_observation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The instrument is that of the class the observation loaded as, as in the automatic path."""
+    monkeypatch.setitem(obs_package._INST_NAME_TO_OBS_CLASS_MAPPING, 'coiss', _Snapshot)
+    document = _manual_document(tmp_path, monkeypatch)
+    assert document['observation']['instrument'] == 'coiss'

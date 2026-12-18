@@ -48,7 +48,7 @@ from spindoctor.navigate_image_files import (
     navigate_image_files,
     write_summary_png,
 )
-from spindoctor.obs import ObsSnapshotInst, inst_name_to_obs_class, obs_class_to_inst_name
+from spindoctor.obs import ObsSnapshotInst, inst_name_to_obs_class, obs_to_inst_name
 from spindoctor.support.file import json_as_string
 from spindoctor.support.memory import reset_peak_resident
 from spindoctor.support.misc import log_run_environment
@@ -320,7 +320,7 @@ def _run_manual_pass(
                     result,
                     image_url,
                     image_name,
-                    instrument=obs_class_to_inst_name(obs_class),
+                    instrument=obs_to_inst_name(obs),
                     camera=obs.camera,
                     shutter_mode=obs.shutter_mode,
                     image_shape=(int(obs.data.shape[0]), int(obs.data.shape[1])),
