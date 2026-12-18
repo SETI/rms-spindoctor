@@ -8547,8 +8547,8 @@ shadow in the twin. The twin is rendered through the camera's optics without noi
 frame the tool straightens the line and measures the peak I/F across it, its full width at
 half maximum, and ``Z``, the cross-line integral of the I/F in km. It also records the range
 of ring-plane radii that the line covers and the ring that its brightest bin falls on. The
-medians of a real frame take only the bins within the main rings' radii, because the scan of
-the line starts inside the planet's disc. The record is ``util/sim_realism/realism_results/rings_edge_on.json``. It holds the real and
+medians of a real frame and of its twin take only the bins within the main rings' radii, because
+the scan of the line starts inside the planet's disc. The record is ``util/sim_realism/realism_results/rings_edge_on.json``. It holds the real and
 simulated numbers for each frame and their ratios, with the commit that made it. A frame
 whose rendered line cannot be profiled is recorded with a status that identifies the
 line, along with its real numbers and geometry. The record leaves out the simulated summary

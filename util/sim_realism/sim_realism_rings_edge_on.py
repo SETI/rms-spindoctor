@@ -942,7 +942,7 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
         sim_bins = measure_line(
             np.asarray(image, float), scene_line(scene, ansa_side=frame.ansa_side)
         )
-        sim = summarize_bins(sim_bins, like=real)
+        sim = summarize_bins(sim_bins, radius_range_km=main_ring_extent_km(), like=real)
     except NoUsableProfileError:
         # A line that clips at every exposure, or does not give a bin, leaves the real numbers.
         pass

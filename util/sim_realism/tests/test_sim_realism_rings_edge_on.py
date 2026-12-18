@@ -821,6 +821,24 @@ def test_measure_frame_matches_the_real_bins_to_the_simulated_ones(
     assert record['real']['n_used'] == record['sim']['n_used']
 
 
+def test_measure_frame_keeps_the_simulated_bins_on_the_main_rings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A simulated bin inside the main rings' inner edge is out of the medians, as a real one is.
+
+    The real frame holds no ridge, so the simulated line is not matched to real bins.  It
+    starts at 73000 km, and its bins before 74500 km are not ring profiles.
+    """
+    ridge = _ridge_frame()
+    line = dataclasses.replace(ridge.line, radius_of_s=lambda s: 73000.0 + 5.0 * s)
+    frame = dataclasses.replace(ridge, image=np.full_like(ridge.image, _BACKGROUND), line=line)
+    monkeypatch.setattr(edge_on, 'read_real_frame', lambda frame_id: frame)
+    monkeypatch.setattr(edge_on, 'render_resolved', lambda scene, line=None: (ridge.image, 1.0))
+    monkeypatch.setattr(edge_on, 'scene_line', lambda scene, *, ansa_side: line)
+    record = measure_frame('N1517574799_1')
+    assert record['sim']['radius_range_km'][0] >= main_ring_extent_km()[0]
+
+
 def test_measure_frame_keeps_the_real_numbers_when_the_sim_clips_at_every_exposure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
