@@ -465,20 +465,20 @@ def test_no_object_moves_while_the_navigated_view_is_shown_and_all_move_after(
 def test_the_cursor_readout_samples_the_source_on_screen_and_names_it(
     qapp: QApplication,
 ) -> None:
-    """The navigated frame, the real frame, and the blend each report their own pixel."""
+    """The simulated frame, the real frame, and the blend each report their own pixel."""
     model = _editor(qapp, _Stubs(_fake_loaded()))
     _turn_on(model)
     display = model.display
     display.zoom_factor = 1.0
     model._real_weight_slider.setValue(0)
     display.update_status_bar(QPointF(0.5, 0.5))
-    assert 'Value: 65280.000000 (navigated frame)' in display.status_label.text()
+    assert 'Value: 65280.000000 (simulated frame)' in display.status_label.text()
     model._real_weight_slider.setValue(100)
     display.update_status_bar(QPointF(0.5, 0.5))
     assert 'Value:  0.000000 (real frame, its own units)' in display.status_label.text()
     model._real_weight_slider.setValue(50)
     display.update_status_bar(QPointF(0.5, 0.5))
-    assert 'Display level: 127 of 255 (blend of navigated and real frames)' in (
+    assert 'Display level: 127 of 255 (blend of simulated and real frames)' in (
         display.status_label.text()
     )
 

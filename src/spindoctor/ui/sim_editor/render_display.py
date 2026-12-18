@@ -711,13 +711,13 @@ class RenderDisplay:
         """
         weight = self.background.weight
         if weight <= 0.0:
-            self._set_cursor_source(navigated, ' (navigated frame)', display_level=False)
+            self._set_cursor_source(navigated, ' (simulated frame)', display_level=False)
             return
         real = self.background.real_pixels(navigated)
         if weight >= 1.0 and real is not None:
             self._set_cursor_source(real, ' (real frame, its own units)', display_level=False)
             return
-        self._set_cursor_source(mixed, ' (blend of navigated and real frames)', display_level=True)
+        self._set_cursor_source(mixed, ' (blend of simulated and real frames)', display_level=True)
 
     def _update_display(self) -> None:
         """Rescale the base pixmap to the current zoom and show it."""

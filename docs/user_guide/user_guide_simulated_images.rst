@@ -153,43 +153,31 @@ before it starts the full render. The default is 1 second.
 
    sd_create_simulated_image --full-render-delay 2.5 /path/to/scene.yaml
 
-If a scene has a ``real_frame`` setting, as the twin of a real image does, the editor can
-show that real image behind the picture. The "Real frame" box beside the display options
-is available only for such a scene. A slider next to the box sets how much of the real
-frame shows through the simulated image, from none of it to all of it. The simulated
-image covers every pixel, so the real frame is mixed into it. Each of the two is
-stretched on its own, because they need not share units.
+If a scene has a ``real_frame`` setting, as the twin of a real image does, the "Real
+frame" box beside the display options shows the real image together with the simulated
+one. The slider next to the box sets the mix, from all simulated to all real. Each image is
+stretched on its own, since the two need not be in the same units.
 
-Turning the box on reads the real frame from its dataset in the background, which can
-take several seconds because it reads the spacecraft's kernels. The editor reads each
-frame once and keeps it until you close the editor. If the frame cannot be read, because
-the dataset's files are missing, the image does not exist, or the kernels are missing,
-the status bar says why and the box turns itself off. Once the frame is read, the status
-bar also reports any difference between the scene and the frame: a different camera,
-frame size, or binning. The real frame is not shown while the scene differs from it.
+The first time you turn the box on, the editor reads the real image, which can take
+several seconds. It keeps the image until you close the editor. If the image cannot be
+read, or if the scene's camera, frame size, or binning differs from the real image's, the
+status bar says why and the real image is not shown.
 
-The real frame lines up with the frame read by the navigator, not with the editor's usual
-picture, which leaves out the planted offset and roll. While the real frame is on, the
-editor therefore shows the navigated frame, drawn in the background as it is for the
-verdict, and mixes the real frame into it. Until that frame has been drawn, the picture
-stays as it was, and the status bar says the real frame is waiting. The navigated frame
-of a twin is drawn through the real camera's distortion, so its stars land where the real
-camera puts them. Until the real frame has been read, or if it cannot be read, the editor
-draws a twin without the real camera, and the status line says that the twin is drawn
-without it.
+The editor normally draws each object at its position in the scene and leaves out the
+scene's planted pointing error. With the box on, it draws the simulated image the way the
+navigator sees it instead: shifted and turned by the planted pointing error and drawn
+through the real camera's distortion, so its stars and features fall where the real camera
+put them. The two images then line up, but every object moves away from where the editor
+normally draws it. The editor therefore hides the marks for bodies, stars, and the ring
+center, and objects cannot be selected or dragged while the box is on. Turn the box off to
+edit the scene.
 
-Objects in the navigated frame sit where the planted offset and the camera put them, not
-where the scene places them. While the real frame is on, the editor therefore hides the
-marks for bodies, stars, and the ring center, and a right-click does not select an
-object. The status bar says "Selection is off while the real frame is shown". Turning the
-box off brings back both the marks and selection.
+The real image is only for comparison. It changes no setting, and it is not saved with the
+scene or in a saved PNG image.
 
-A twin's picture holds simulated pixels under the real image's name. The manual
-navigation dialog therefore does not save a library entry for it, because an offset picked
-on those pixels is not a verified result for the real image.
-
-The real frame is a display aid only. It does not change any setting of the scene, it is
-not saved with the scene, and a saved PNG image never contains it.
+A twin has simulated pixels under the real image's name, so the manual navigation dialog
+does not save a library entry for it: an offset picked on those pixels is not a verified
+result for the real image.
 
 Each body has a tab of its own, with a page for each part of the body: Shape, Mesh,
 Surface, Textures, Atmosphere, and Navigator. Each setting has a checkbox that says

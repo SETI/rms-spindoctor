@@ -6194,8 +6194,8 @@ hidden, a right-click does not select an object, and the status bar says "Select
 off while the real frame is shown". When the blend becomes the picture, any selection and
 right-drag in progress end, and a drag does not move any object while the blend shows.
 The cursor readout samples the pixels on screen and shows their source after the value:
-the navigated frame at weight 0, the real frame in its own units at weight 1, and between
-them the blend's 8-bit display level, which has no units. The PNG export saves the
+the simulated frame (the navigated render) at weight 0, the real frame in its own units at
+weight 1, and between them the blend's 8-bit display level, which has no units. The PNG export saves the
 offset-free image (``current_image``). Turning the background off restores selection and
 dragging, forgets the real camera, and renders the status line again without it. The
 background does not change any scene key, and the PNG export does not contain it.

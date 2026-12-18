@@ -356,7 +356,7 @@ class RealBackground:
         self.verdict_obs = None if loaded is None else loaded.obs
         if loaded is not None:
             self._show_message(
-                'Rendering the navigated frame; the real frame shows when it is done.'
+                'Rendering the simulated frame; the real frame shows when it is done.'
             )
         self._start_verdict(scene)
 
