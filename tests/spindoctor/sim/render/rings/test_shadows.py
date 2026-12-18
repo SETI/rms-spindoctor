@@ -39,6 +39,7 @@ from spindoctor.sim.shared.ring_projection import (
     ring_camera_axes,
     ring_plane_from_sky,
     ring_sight_rays,
+    ring_sky_from_plane,
 )
 from spindoctor.support.types import NDArrayFloatType
 
@@ -1119,6 +1120,31 @@ def test_a_sliver_ringlet_narrower_than_a_cell_is_not_lost_between_samples() -> 
     maps = _sliver_maps(b_obs=0.4, features=[_ringlet(34.0, 0.3, 1.0)], distance=_WAC_DISTANCE_PX)
     empty = np.sum(np.sum(1.0 - maps.transmission, axis=0)[30:66] == 0.0)
     assert int(empty) == 0
+
+
+@pytest.mark.parametrize('distance', [None, _WAC_DISTANCE_PX], ids=['orthographic', 'perspective'])
+def test_a_sliver_ringlet_far_narrower_than_the_lattice_cap_is_not_lost(
+    distance: float | None,
+) -> None:
+    """A tau 1 ringlet 0.3 px wide at radius 3000 px and 0.002 degrees covers every column.
+
+    Its band across the line of nodes is 1e-5 px, under a thousandth of the spacing of the
+    4096 rows that a pixel's band holds, and the whole of the frame's coverage is 2.0e-3 from the
+    two arms.
+    """
+    projection = RingProjection(0.002, 0.0, distance=distance)
+    arm_dv, _ = ring_sky_from_plane(
+        np.array([3000.15]), np.array([-math.pi / 2.0]), projection=projection
+    )
+    maps = _sliver_maps(
+        b_obs=0.002,
+        features=[_ringlet(3000.0, 0.3, 1.0)],
+        center=(48.3 - float(arm_dv[0]), 48.0),
+        distance=distance,
+    )
+    opacity = 1.0 - maps.transmission
+    assert int(np.sum(np.sum(opacity, axis=0)[30:66] == 0.0)) == 0
+    assert float(np.sum(opacity)) == pytest.approx(2.0e-3, rel=0.2)
 
 
 def test_a_sliver_ringlet_given_by_its_outer_orbit_covers_the_pixels_of_its_width_twin() -> None:

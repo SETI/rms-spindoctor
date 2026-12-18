@@ -165,6 +165,7 @@ def place_feature(
         prepare=functools.partial(prepare, feature=feature, outer=True),
     )
     lo, hi = feature_radial_bounds(layout, orbit, outer_orbit, margin=margin)
+    span_lo, span_hi = feature_radial_bounds(layout, orbit, outer_orbit, margin=0.0)
     structure = feature.structure
     return PlacedFeature(
         feature=feature,
@@ -173,6 +174,8 @@ def place_feature(
         outer_orbit=outer_orbit,
         lo=lo,
         hi=hi,
+        span_lo=span_lo,
+        span_hi=span_hi,
         structure=None if structure is None else feature_structure(structure),
         brightness=(
             None

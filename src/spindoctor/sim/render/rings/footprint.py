@@ -169,6 +169,10 @@ class PlacedFeature:
             gap's optical depth that this plane gives up at ring-plane radii and longitudes
             (``r`` and ``lam``, in render-grid units and radians), or None to give up all
             of it.
+        span_lo: The smallest render-grid radius where the feature can carry tau, without
+            the footprint margin that ``lo`` adds.
+        span_hi: The largest render-grid radius where the feature can carry tau, without
+            the footprint margin that ``hi`` adds.
     """
 
     feature: RingFeatureEntry
@@ -180,6 +184,8 @@ class PlacedFeature:
     structure: FeatureStructure | None = None
     brightness: Callable[..., NDArrayFloatType] | None = None
     depth_share: Callable[..., NDArrayFloatType] | None = None
+    span_lo: float = 0.0
+    span_hi: float = float('inf')
 
 
 @dataclass(frozen=True)

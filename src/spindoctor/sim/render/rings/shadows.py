@@ -67,6 +67,7 @@ from spindoctor.sim.render.rings.profiles import (
     feature_breakpoint_radii,
     feature_tau,
 )
+from spindoctor.sim.render.rings.sliver_rows import CircleArms, sliver_rows
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_ring import RingMoonlet
 from spindoctor.sim.shared.body_view import BodyView, view_axes
@@ -1302,9 +1303,8 @@ def sliver_pixels(
         math.sin(math.radians(projection.node_deg)),
     )
     reach = 0.5 * (abs(cos) + abs(sin))
-    # The lattice's cells across the band and along the line of nodes, as shares of each.
+    # The lattice's rows across the band, and its points along the line of nodes.
     cells = _sliver_across(field, half_width, projection)
-    across = (np.arange(cells) + 0.5) / cells
     along = (np.arange(_SLIVER_ALONG) + 0.5) / _SLIVER_ALONG
     batch = max(1, _SLIVER_BATCH_SAMPLES // (_SLIVER_ALONG * cells))
     intensity = np.zeros(pixels.size)
@@ -1312,6 +1312,7 @@ def sliver_pixels(
     covered = np.zeros(pixels.size, dtype=np.bool_)
     shine = np.zeros(pixels.size)
     los_depth = np.full(pixels.size, np.nan)
+    arms: dict[float, CircleArms] = {}
     for start in range(0, pixels.size, batch):
         flat = pixels[start : start + batch]
         rows, cols = np.divmod(flat, candidates.shape[1])
@@ -1321,18 +1322,29 @@ def sliver_pixels(
         distance = pv * cos + pu * sin
         low = np.maximum(-reach, -half_width - distance)
         high = np.minimum(reach, half_width - distance)
-        band = np.maximum(high - low, 0.0)
-        # Each lattice row lies across the line at ``offset_across`` and holds the chord of
-        # the pixel's square along the line there.
-        offset_across = low[:, np.newaxis] + across[np.newaxis, :] * band[:, np.newaxis]
+        # Each lattice row lies across the line at ``offset_across``, within the part of the
+        # band that the features' radial spans reach, and holds the chord of the pixel's square
+        # along the line there.
+        lattice = sliver_rows(
+            field.placed,
+            projection,
+            along_center=-pv * sin + pu * cos,
+            across_center=distance,
+            reach=reach,
+            low=low,
+            high=high,
+            cells=cells,
+            arms=arms,
+        )
+        offset_across = lattice.offset
         chord_low, chord_high = _square_chord(offset_across, cos, sin)
         chord = np.maximum(chord_high - chord_low, 0.0)
         chord_low = np.where(chord > 0.0, chord_low, 0.0)
         offset_along = chord_low[:, :, np.newaxis] + along * chord[:, :, np.newaxis]
         offset_v = -offset_along * sin + offset_across[:, :, np.newaxis] * cos
         offset_u = offset_along * cos + offset_across[:, :, np.newaxis] * sin
-        # Each point stands for the cell of its row's chord and the band's share.
-        cell = chord * (band / cells)[:, np.newaxis] / _SLIVER_ALONG
+        # Each point stands for the cell of its row's chord and the row's width.
+        cell = chord * lattice.width / _SLIVER_ALONG
         weight = np.broadcast_to(cell[:, :, np.newaxis], offset_v.shape).reshape(flat.size, -1)
         # The chords' midpoint sum can pass the pixel's area by a little; no pixel holds more.
         weight = weight / np.maximum(weight.sum(axis=1, keepdims=True), 1.0)

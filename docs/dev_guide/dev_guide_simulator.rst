@@ -4739,7 +4739,13 @@ of ring-plane pixels across the rings, so the radial footprint and the 8 by 8 gr
 band's light by the pixel grid and not by where the rings are. The pixels within the band's width of the line
 of nodes, and within the rings' reach along it, are integrated over 96 by 8 points of the part of
 each pixel that lies within 1.5 times the minor axis of the line. Each point has its own optical
-depth, viewing cosine, and shadow, and the pixel's shadow share is then the mean over the points. In a
+depth, viewing cosine, and shadow, and the pixel's shadow share is then the mean over the points. The
+96 rows across the band grow to as many as 4096 where the narrowest feature needs them, and the
+rows lie only where a feature's radial span can reach: the optical depth is exactly zero outside every
+span, so each pixel's rows are divided among the intervals of the band that the spans cover. Half of the
+rows are divided evenly among a pixel's intervals and half follow the intervals' lengths, so a ringlet
+thousands of times narrower than the band keeps rows of its own and its light and coverage survive
+however far it lies from the other features. In a
 perspective view the minor axis is the farthest that the outermost ring's projected points lie from the line,
 which is the near arm's distance, larger than the orthographic one. The
 planet's light is evaluated at one in eight of the points that carry optical depth. The cross-line integral of the light changes by under 1%
