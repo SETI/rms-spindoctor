@@ -330,7 +330,7 @@ def test_the_planets_light_reaches_a_pixel_that_a_ring_edge_covers_beside_its_ce
 
 
 def test_a_zero_optical_depth_band_beside_a_ring_does_not_share_its_edge_planetshine() -> None:
-    """A transparent band of another albedo holds no material, so it does not share the edge."""
+    """A band of another albedo at optical depth 0 does not share the edge of a bright band."""
     bright = _band(34.25, 0.5)
     black = dict(_band(42.25, 0.1), tau=0.0)
     alone = _dark_face_maps([bright])
