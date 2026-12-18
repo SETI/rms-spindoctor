@@ -132,7 +132,7 @@ def _turn_on(model: Any) -> None:
     model.display.update_image()
     model._real_background_check.setChecked(True)
     wait_for_background_renders(model)
-    process_until(lambda: not model.display.real_frame_loader.is_busy)
+    process_until(lambda: not model.display.background.loader.is_busy)
     wait_for_background_renders(model)
 
 
@@ -213,9 +213,9 @@ def test_the_background_mixes_the_real_frame_into_the_navigated_frame(
     _turn_on(model)
     navigated = stubs.verdict(_twin_scene(), None).image
     model._real_weight_slider.setValue(0)
-    low, _ = model.display._blended_stretch()
+    low, _ = model.display.background.blended(_dn_to_display_uint8)
     model._real_weight_slider.setValue(100)
-    high, _ = model.display._blended_stretch()
+    high, _ = model.display.background.blended(_dn_to_display_uint8)
     assert np.array_equal(low, _dn_to_display_uint8(navigated))
     assert np.array_equal(high, _dn_to_display_uint8(_fake_loaded().image))
 

@@ -12,6 +12,10 @@ seconds, so :class:`RealFrameLoader` runs it on a worker thread, as a
 frame it has read, by dataset and image name, so a frame is read once per editing
 session however often the scene changes.
 
+:class:`RealBackground` is what the picture panel owns: whether the real frame is on, its
+weight, the loader, the real observation a twin's navigated frame is drawn through, and
+the blend.  It reaches the panel only through callbacks, so it holds no widget.
+
 Nothing here changes a scene key or a saved product: the background is on screen only.
 """
 
@@ -28,10 +32,12 @@ from spindoctor.obs.sim_real_frame import check_scene_matches_frame, load_real_f
 from spindoctor.schema import parse
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.support.types import NDArrayFloatType, NDArrayUint8Type
+from spindoctor.ui.sim_editor.frame_status import short_error
 from spindoctor.ui.sim_editor.worker import LatestRequestRunner
 
 __all__ = [
     'LoadedFrame',
+    'RealBackground',
     'RealFrameKey',
     'RealFrameLoader',
     'blend_images',
@@ -182,3 +188,207 @@ class RealFrameLoader(LatestRequestRunner):
         key = real_frame_key(scene)
         if key is not None:
             self._frames[key] = loaded
+
+
+class RealBackground:
+    """The state and rules of the real frame behind the picture, for the picture panel.
+
+    The panel owns one.  It keeps whether the real frame is on, how much of it shows,
+    the loader, the real observation the latest navigated-frame request warps a twin
+    through, and the navigated frame the real frame blends with.  It asks the panel,
+    through the callbacks given at construction, for the edited scene and the scene on
+    screen, to start the navigated-frame render, to say something in the status bar, to
+    redraw, and to tell the window when it turned itself off.
+    """
+
+    def __init__(
+        self,
+        parent: QObject | None,
+        *,
+        work: Callable[[dict[str, Any]], LoadedFrame],
+        scene: Callable[[], dict[str, Any]],
+        displayed_scene: Callable[[], dict[str, Any]],
+        start_verdict: Callable[[dict[str, Any]], None],
+        show_message: Callable[[str], None],
+        on_refused: Callable[[], None],
+        redraw: Callable[[], None],
+    ) -> None:
+        """Create the background, off, with nothing read.
+
+        Parameters:
+            parent: The owning Qt object (the editor window).
+            work: The function the loader's worker thread calls with its copy of the
+                scene.
+            scene: Returns the edited scene.
+            displayed_scene: Returns the scene that produced the picture on screen.
+            start_verdict: Starts the navigated-frame render of a scene.
+            show_message: Shows a sentence in the status bar.
+            on_refused: Called when the background turns itself off, so the window can
+                clear its checkbox.
+            redraw: Redraws the picture.
+        """
+        self._scene = scene
+        self._displayed_scene = displayed_scene
+        self._start_verdict = start_verdict
+        self._show_message = show_message
+        self._on_refused = on_refused
+        self._redraw = redraw
+        self.shown = False
+        self.weight = 0.5
+        self.loader = RealFrameLoader(parent, work=work)
+        self.loader.ready.connect(self._loaded)
+        self.loader.failed.connect(self._failed)
+        #: The real observation the latest request warps a twin through, or None.
+        self.verdict_obs: ObsSnapshotInst | None = None
+        self._navigated: NDArrayFloatType | None = None
+        self._navigated_scene: dict[str, Any] | None = None
+        self._navigated_with_real = False
+
+    def set_shown(self, shown: bool) -> None:
+        """Show or hide the real frame behind the picture.
+
+        Turning it on starts the load if the frame has not been read, and the navigated
+        frame's render; the real frame shows when both are in.  A scene that names no
+        real frame refuses it.
+
+        Parameters:
+            shown: True to show the real frame.
+        """
+        self.shown = shown
+        if not shown:
+            self._redraw()
+            return
+        if real_frame_key(self._scene()) is None:
+            self._refuse('The scene names no real frame.')
+            return
+        if self._displayed_scene() == self._scene():
+            self.request_verdict()
+
+    def set_weight(self, weight: float) -> None:
+        """Set how much of the real frame shows through the picture.
+
+        Parameters:
+            weight: 0 for none of it and 1 for all of it.
+        """
+        self.weight = weight
+        self._redraw()
+
+    def wants_real(self, scene: Mapping[str, Any]) -> bool:
+        """Whether the real frame is on for a scene that names one.
+
+        Parameters:
+            scene: The scene mapping.
+
+        Returns:
+            True when the real frame is on and the scene names a frame.
+        """
+        return self.shown and real_frame_key(scene) is not None
+
+    def note_navigated(self, scene: dict[str, Any], image: NDArrayFloatType) -> None:
+        """Keep a finished navigated frame, to blend the real frame into.
+
+        Parameters:
+            scene: The worker's copy of the scene it rendered.
+            image: The navigated frame.
+        """
+        self._navigated = image
+        self._navigated_scene = scene
+        self._navigated_with_real = self.verdict_obs is not None
+
+    def request_verdict(self) -> None:
+        """Render the navigated frame, loading the real frame first if it is needed.
+
+        With the real frame on and not yet read, its load starts and the render goes
+        ahead without the real camera; the load's end renders it again.  Until the
+        navigated frame arrives, the picture stays as it is and the real frame waits.
+        """
+        scene = self._scene()
+        loaded = self._usable_frame(scene) if self.shown else None
+        if self.shown and loaded is None and self.loader.cached(scene) is None:
+            self._show_message('Loading the real frame...')
+            self.loader.request(scene)
+        self.verdict_obs = None if loaded is None else loaded.obs
+        if loaded is not None:
+            self._show_message(
+                'Rendering the navigated frame; the real frame shows when it is done.'
+            )
+        self._start_verdict(scene)
+
+    def blended(
+        self, stretch: Callable[[Any], NDArrayUint8Type]
+    ) -> tuple[NDArrayUint8Type, NDArrayFloatType] | None:
+        """The real frame mixed into the navigated frame, when both are ready.
+
+        Parameters:
+            stretch: Turns an image into its 8-bit display stretch.
+
+        Returns:
+            The 8-bit mix and the navigated frame it was made from, or None when the
+            real frame is off, is not loaded, was not used for the latest navigated
+            frame, or the navigated frame is not that of the scene on screen.
+        """
+        navigated = self._navigated
+        displayed = self._displayed_scene()
+        if (
+            not self.shown
+            or navigated is None
+            or self._navigated_scene != displayed
+            or not self._navigated_with_real
+        ):
+            return None
+        loaded = self.loader.cached(displayed)
+        if loaded is None or loaded.image.shape != navigated.shape:
+            return None
+        real = np.nan_to_num(loaded.image, nan=0.0, posinf=0.0, neginf=0.0)
+        mixed = blend_images(stretch(navigated), stretch(real), self.weight)
+        return mixed, navigated
+
+    def _usable_frame(self, scene: dict[str, Any]) -> LoadedFrame | None:
+        """The loaded real frame for a scene, if the scene describes it.
+
+        A mismatch of camera, size, or binning is reported in the status bar.
+
+        Parameters:
+            scene: The scene mapping.
+
+        Returns:
+            The cached frame, or None when none is loaded or the scene does not
+            describe it.
+        """
+        loaded = self.loader.cached(scene)
+        if loaded is None:
+            return None
+        mismatch = frame_mismatch(scene, loaded)
+        if mismatch is not None:
+            self._show_message(f'Real frame not shown: {mismatch}')
+            return None
+        return loaded
+
+    def _refuse(self, text: str) -> None:
+        """Turn the real frame off, and say why in the status bar.
+
+        Parameters:
+            text: The reason.
+        """
+        self.shown = False
+        self._show_message(text)
+        self._on_refused()
+        self._redraw()
+
+    def _loaded(self, scene: dict[str, Any], loaded: LoadedFrame) -> None:
+        """Render the navigated frame again, now that the real frame is read.
+
+        Parameters:
+            scene: The worker's copy of the scene it read the frame for.
+            loaded: The frame.
+        """
+        if self.shown and self._displayed_scene() == self._scene():
+            self.request_verdict()
+
+    def _failed(self, error: str) -> None:
+        """Turn the real frame off, and say in the status bar why it could not be read.
+
+        Parameters:
+            error: ``'<ExceptionType>: <message>'`` from the failed load.
+        """
+        self._refuse(f'Real frame not loaded: {short_error(error)}')

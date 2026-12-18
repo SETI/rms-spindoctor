@@ -372,7 +372,7 @@ class CreateSimulatedImageModel(QMainWindow):
             shown: True if the checkbox is checked.
         """
         self._real_weight_slider.setEnabled(shown)
-        self.display.set_real_background(shown)
+        self.display.background.set_shown(shown)
 
     def _on_real_weight_changed(self, value: int) -> None:
         """Set how much of the real frame shows through the picture.
@@ -380,7 +380,7 @@ class CreateSimulatedImageModel(QMainWindow):
         Parameters:
             value: The slider's position, 0 through :data:`REAL_WEIGHT_STEPS`.
         """
-        self.display.set_real_weight(value / REAL_WEIGHT_STEPS)
+        self.display.background.set_weight(value / REAL_WEIGHT_STEPS)
 
     def _clear_real_background_check(self) -> None:
         """Uncheck the real-frame checkbox, after the display turned the background off."""

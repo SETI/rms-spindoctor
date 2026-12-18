@@ -31,7 +31,12 @@ __all__ = [
     'frame_units_summary',
     'has_planted_offset',
     'read_frame_as_navigator',
+    'short_error',
 ]
+
+# The most characters of a failure message the status bar shows.  A traceback's
+# message can be long, and a permanent status-bar widget grows to fit its text.
+FAILURE_TEXT_MAX_CHARS = 80
 
 
 @dataclass(frozen=True)
@@ -122,6 +127,23 @@ def has_planted_offset(sim_params: Mapping[str, Any]) -> bool:
         is non-zero, so the navigated frame differs from an offset-free preview.
     """
     return any(float(sim_params.get(key, 0.0)) != 0.0 for key in PLANTED_POINTING_KEYS)
+
+
+def short_error(error: str) -> str:
+    """Return the first line of a failure message, shortened to fit the status bar.
+
+    Parameters:
+        error: The failure message.
+
+    Returns:
+        Its first line, cut to :data:`FAILURE_TEXT_MAX_CHARS` characters, ending in
+        ``...`` when cut.
+    """
+    lines = error.splitlines()
+    line = lines[0] if lines else ''
+    if len(line) <= FAILURE_TEXT_MAX_CHARS:
+        return line
+    return line[: FAILURE_TEXT_MAX_CHARS - 3] + '...'
 
 
 def frame_units_summary(image: NDArrayFloatType, inst_config: CameraBlock) -> str:
