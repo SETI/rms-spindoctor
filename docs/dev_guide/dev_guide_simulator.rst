@@ -6118,7 +6118,9 @@ picture (``spindoctor.ui.sim_editor.real_background``). ``RealFrameLoader``, a
 caches each by dataset and image name, so a frame is read once per session. The editor
 checks the loaded frame against the scene with ``check_scene_matches_frame`` on each
 request and reports a mismatch in the status bar without showing the frame. A failed load
-turns the checkbox off with the failure's first line. The real frame aligns with the frame
+turns the checkbox off with the failure's first line, when the failed frame is the one the
+edited scene names; the loader records which frame failed (``failed_key``), and a failure of
+a frame the user has since left is ignored. The real frame aligns with the frame
 the navigator reads, so the verdict render, which renders that frame off the UI
 thread, hands the frame back (``NavigatedFrame``), and the display blends the real frame
 with it, each stretched by the editor's own stretch (``blend_images``). For a twin, the
@@ -6130,8 +6132,14 @@ would discard the running one. The status line classifies a twin under the real
 observation's own camera block, as the navigator does. While the blend shows, the displayed
 pixels are the navigated render, warped and offset, so the scene's positions are not where
 its objects appear: the visual-aid marks are hidden and a right-click selects no object, and
-the status bar says "Selection is off while the real frame is shown". Turning the background
-off restores both, forgets the real camera, and renders the status line again without it.
+the status bar says "Selection is off while the real frame is shown". When the blend becomes
+the picture, any selection and right-drag in progress end, and a drag moves nothing while it
+shows. The cursor readout samples the pixels on screen, with the source named after the
+value: the navigated frame at weight 0, the real frame in its own units at weight 1, and
+between them the blend's 8-bit display level, which has no units. The offset-free image
+(``current_image``) stays what the PNG export saves. Turning the background off restores
+selection and dragging, forgets the real camera, and renders the status line again without
+it.
 The background changes no scene key, and the PNG export never contains it.
 
 **The generator.** ``sd_create_sim_twin`` (``spindoctor.cli.sd_create_sim_twin``) writes a

@@ -381,12 +381,27 @@ class RealBackground:
             or not self._navigated_with_real
         ):
             return None
-        loaded = self.loader.cached(displayed)
-        if loaded is None or loaded.image.shape != navigated.shape:
+        real = self.real_pixels(navigated)
+        if real is None:
             return None
-        real = np.nan_to_num(loaded.image, nan=0.0, posinf=0.0, neginf=0.0)
         mixed = blend_images(stretch(navigated), stretch(real), self.weight)
         return mixed, navigated
+
+    def real_pixels(self, navigated: NDArrayFloatType) -> NDArrayFloatType | None:
+        """The loaded real frame's pixels, with non-finite values set to zero.
+
+        Parameters:
+            navigated: The navigated frame the real frame is shown with.
+
+        Returns:
+            The pixels of the frame the scene on screen names, or None when it is not
+            loaded or has another shape than the navigated frame.
+        """
+        loaded = self.loader.cached(self._displayed_scene())
+        if loaded is None or loaded.image.shape != navigated.shape:
+            return None
+        real: NDArrayFloatType = np.nan_to_num(loaded.image, nan=0.0, posinf=0.0, neginf=0.0)
+        return real
 
     def _usable_frame(self, scene: dict[str, Any]) -> LoadedFrame | None:
         """The loaded real frame for a scene, if the scene describes it.

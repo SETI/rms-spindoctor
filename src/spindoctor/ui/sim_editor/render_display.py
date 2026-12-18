@@ -194,6 +194,12 @@ class RenderDisplay:
         # Whether the picture on screen is the navigated frame (warped and offset) mixed
         # with the real frame, whose pixels are not where the scene puts its objects.
         self.showing_navigated_view = False
+        # What the cursor readout samples while the navigated view is shown: the pixels
+        # on screen, which are not current_image's, and the words that say so.  None
+        # reads current_image.
+        self._cursor_source: np.ndarray | None = None
+        self._cursor_kind = ''
+        self._cursor_is_display_level = False
 
         # The picture on screen, and the renderer's metadata for it.
         self.current_image: np.ndarray | None = None
@@ -588,12 +594,21 @@ class RenderDisplay:
         # With the real frame ready, the picture is the navigated frame (the one that
         # carries the planted error and a twin's camera) mixed with the real frame.
         blended = self.background.blended(_dn_to_display_uint8)
+        entering_navigated_view = blended is not None and not self.showing_navigated_view
         self.showing_navigated_view = blended is not None
+        if entering_navigated_view:
+            # The navigated view cannot select or move objects, so a selection or a
+            # right-drag in progress from the ordinary view ends here.
+            self.selected_model_key = None
+            self._right_drag_active = False
+            self.last_drag_img_vu = None
         if blended is None:
             img_uint8 = _dn_to_display_uint8(self.current_image)
             source = self.current_image
+            self._set_cursor_source(None, '', display_level=False)
         else:
             img_uint8, source = blended
+            self._set_cursor_source_of_blend(img_uint8, source)
         height, width = img_uint8.shape
         saturation_dn = self.current_saturation_dn()
         overlay = self.show_saturation_overlay and saturation_dn is not None
@@ -665,6 +680,44 @@ class RenderDisplay:
         viewport = self._scroll_area.viewport()
         if viewport is not None:
             viewport.repaint()
+
+    def _set_cursor_source(
+        self, image: np.ndarray | None, kind: str, *, display_level: bool
+    ) -> None:
+        """Choose the pixels the cursor readout samples.
+
+        Parameters:
+            image: The pixels on screen, in the units the readout reports, or None for
+                the simulated image, ``current_image``.
+            kind: The words naming the source in the readout; empty for the simulated
+                image.
+            display_level: True when ``image`` is the 8-bit display level of a blend
+                rather than a frame's own values.
+        """
+        self._cursor_source = image
+        self._cursor_kind = kind
+        self._cursor_is_display_level = display_level
+
+    def _set_cursor_source_of_blend(self, mixed: np.ndarray, navigated: np.ndarray) -> None:
+        """Choose the readout's pixels for the navigated view as the weight shows it.
+
+        With none of the real frame showing, the picture is the navigated frame, in the
+        simulated image's units; with all of it, the real frame, in its own units; between,
+        the mix of the two stretches, which has no units but its display level.
+
+        Parameters:
+            mixed: The 8-bit mix on screen.
+            navigated: The navigated frame it was made from.
+        """
+        weight = self.background.weight
+        if weight <= 0.0:
+            self._set_cursor_source(navigated, ' (navigated frame)', display_level=False)
+            return
+        real = self.background.real_pixels(navigated)
+        if weight >= 1.0 and real is not None:
+            self._set_cursor_source(real, ' (real frame, its own units)', display_level=False)
+            return
+        self._set_cursor_source(mixed, ' (blend of navigated and real frames)', display_level=True)
 
     def _update_display(self) -> None:
         """Rescale the base pixmap to the current zoom and show it."""
@@ -786,7 +839,13 @@ class RenderDisplay:
         self.selected_model_key = None
 
     def move_selected_by(self, img_v: float, img_u: float) -> None:
-        """Drag the currently selected object to follow the cursor."""
+        """Drag the currently selected object to follow the cursor.
+
+        Nothing moves while the navigated view is shown: its objects are not where the
+        scene puts them.
+        """
+        if self.showing_navigated_view:
+            return
         if self.last_drag_img_vu is None or self.selected_model_key is None:
             self.last_drag_img_vu = (img_v, img_u)
             return
@@ -933,20 +992,29 @@ class RenderDisplay:
         """Update the status bar with the cursor's (v, u) and pixel value.
 
         The printed position is the continuous pixel corner one; the sampled pixel
-        is the one containing it, which is its floor.
+        is the one containing it, which is its floor.  The value is the picture's own:
+        while the navigated view is shown it comes from the navigated frame, the real
+        frame, or the blend, whichever is on screen, and the readout names the source
+        (the blend gives its 8-bit display level, which has no units).
 
         Parameters:
             label_pos: Cursor position in label coordinates.
         """
         self.zoom_label.setText(f'Zoom: {self.zoom_factor:.2f}x')
-        if self.current_image is None:
+        pixels = self.current_image if self._cursor_source is None else self._cursor_source
+        if pixels is None:
             self.status_label.setText(NO_CURSOR_TEXT)
             return
         img_v, img_u = self.label_pos_to_image_vu(label_pos)
-        height, width = self.current_image.shape
+        height, width = pixels.shape
         if 0 <= img_v < height and 0 <= img_u < width:
-            val = self.current_image[int(img_v), int(img_u)]
-            self.status_label.setText(f'V, U: {img_v:8.2f}, {img_u:8.2f}  Value: {val:9.6f}')
+            val = pixels[int(img_v), int(img_u)]
+            where = f'V, U: {img_v:8.2f}, {img_u:8.2f}'
+            if self._cursor_is_display_level:
+                text = f'{where}  Display level: {int(val):3d} of 255{self._cursor_kind}'
+            else:
+                text = f'{where}  Value: {val:9.6f}{self._cursor_kind}'
+            self.status_label.setText(text)
         else:
             self.status_label.setText(NO_CURSOR_TEXT)
 

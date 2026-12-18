@@ -18,6 +18,7 @@ import pytest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
+    from PyQt6.QtCore import QPointF
     from PyQt6.QtWidgets import QApplication, QMessageBox
 except (ImportError, OSError) as exc:
     pytest.skip(
@@ -420,6 +421,66 @@ def test_the_warped_view_turns_selection_and_marks_off(qapp: QApplication) -> No
     assert _message(model) == 'Selection is off while the real frame is shown'
     model._real_background_check.setChecked(False)
     assert not display.showing_navigated_view
+
+
+def test_entering_the_navigated_view_ends_a_selection_and_a_right_drag(
+    qapp: QApplication,
+) -> None:
+    """A drag held while the real frame arrives is over, and so is the selection."""
+    model = _editor(qapp, _Stubs(_fake_loaded()))
+    model.display.update_image()
+    display = model.display
+    display.selected_model_key = ('star', 0)
+    display._right_drag_active = True
+    display.last_drag_img_vu = (1.0, 1.0)
+    _turn_on(model)
+    assert display.showing_navigated_view
+    assert display.selected_model_key is None
+    assert not display._right_drag_active
+    assert display.last_drag_img_vu is None
+
+
+def test_no_object_moves_while_the_navigated_view_is_shown_and_all_move_after(
+    qapp: QApplication,
+) -> None:
+    """A drag does nothing on the navigated view, and works again once the background is off."""
+    model = _editor(qapp, _Stubs(_fake_loaded()))
+    _turn_on(model)
+    display = model.display
+    scene = model.sim_params
+    scene['stars'] = [{'v': 10.0, 'u': 10.0}]
+    display._on_moved = lambda kind, idx: None
+    display.selected_model_key = ('star', 0)
+    display.last_drag_img_vu = (1.0, 1.0)
+    display.move_selected_by(5.0, 5.0)
+    assert scene['stars'][0]['v'] == 10.0
+    model._real_background_check.setChecked(False)
+    wait_for_background_renders(model)
+    display.selected_model_key = ('star', 0)
+    display.last_drag_img_vu = (1.0, 1.0)
+    display.move_selected_by(5.0, 5.0)
+    assert scene['stars'][0]['v'] == 14.0
+
+
+def test_the_cursor_readout_samples_the_source_on_screen_and_names_it(
+    qapp: QApplication,
+) -> None:
+    """The navigated frame, the real frame, and the blend each report their own pixel."""
+    model = _editor(qapp, _Stubs(_fake_loaded()))
+    _turn_on(model)
+    display = model.display
+    display.zoom_factor = 1.0
+    model._real_weight_slider.setValue(0)
+    display.update_status_bar(QPointF(0.5, 0.5))
+    assert 'Value: 65280.000000 (navigated frame)' in display.status_label.text()
+    model._real_weight_slider.setValue(100)
+    display.update_status_bar(QPointF(0.5, 0.5))
+    assert 'Value:  0.000000 (real frame, its own units)' in display.status_label.text()
+    model._real_weight_slider.setValue(50)
+    display.update_status_bar(QPointF(0.5, 0.5))
+    assert 'Display level: 127 of 255 (blend of navigated and real frames)' in (
+        display.status_label.text()
+    )
 
 
 def test_selection_works_again_once_the_background_is_off(qapp: QApplication) -> None:
