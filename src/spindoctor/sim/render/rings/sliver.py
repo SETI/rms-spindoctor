@@ -486,9 +486,14 @@ def sliver_half_width(outer_radius: float, projection: RingProjection) -> float:
         minor_axis_px = abs(math.sin(math.radians(projection.opening_deg_obs))) * outer_radius
     else:
         lam = np.linspace(0.0, 2.0 * math.pi, _SLIVER_RING_POINTS, endpoint=False)
-        dv, du = ring_sky_from_plane(np.full(lam.shape, outer_radius), lam, projection=projection)
         node = math.radians(projection.node_deg)
-        across = np.abs(dv * math.cos(node) + du * math.sin(node))
+        # A camera inside the ring's radius sees part of the ring behind it, where the
+        # projection is not finite; such a ring is not a sliver.
+        with np.errstate(divide='ignore', invalid='ignore', over='ignore'):
+            dv, du = ring_sky_from_plane(
+                np.full(lam.shape, outer_radius), lam, projection=projection
+            )
+            across = np.abs(dv * math.cos(node) + du * math.sin(node))
         minor_axis_px = float(np.max(across)) if np.isfinite(across).all() else math.inf
     if not minor_axis_px < _SLIVER_PX:
         return 0.0
