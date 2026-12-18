@@ -426,6 +426,28 @@ def test_a_wave_trough_clears_a_sheet_drawn_in_another_plane() -> None:
     assert float(maps.transmission[48, 70]) < 0.01
 
 
+def _edge_on_ribbon_light(*extra: dict[str, Any]) -> float:
+    """The summed intensity of a ringlet 30 to 34 px, 2 km thick, seen edge-on with ``extra``."""
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 4.0, 1.0, thickness_km=2.0), *extra], b_obs=0.0, range_km=1.0e6),
+        km_per_pixel=1.0,
+        opening_deg_sun=30.0,
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        grid=RenderGrid((96, 96)),
+    )
+    return float(np.sum(maps.intensity))
+
+
+def test_a_gap_of_no_depth_leaves_a_ribbon_a_ribbon() -> None:
+    """A gap of optical depth 0 across a thick edge-on ringlet changes nothing."""
+    assert _edge_on_ribbon_light(_gap(31.0, 1.0, 0.0)) == pytest.approx(
+        _edge_on_ribbon_light(), rel=1e-12
+    )
+
+
 def test_plane_groups_give_the_moonlets_to_the_thickest_plane() -> None:
     """Features group by inclination, thickest first.  The first group draws the moonlets."""
     groups = plane_groups(

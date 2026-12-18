@@ -4542,7 +4542,7 @@ ring plane. The test is :math:`|\sin B| \le 2 \, \text{inclination}`. It is
 equivalent to :math:`R |\sin B| \le H`: the far arm of the largest ring lies within one height of the
 ring plane. The ringlet is then a band of its height :math:`H` and not a plane. A ringlet
 with an arc, clumps, or azimuthal modulation, a ringlet in a system with azimuthal
-modulation, and a ringlet that a gap crosses are planes. The band has one optical depth and
+modulation, and a ringlet that a gap or a density wave of optical depth above zero crosses are planes. The band has one optical depth and
 one brightness at every longitude, and a gap cannot lower its depth. Two coincident planes of
 different thickness are drawn as one plane where the view and the Sun are higher above the
 ring plane than both thicknesses, so that a gap takes its depth from their sum once. Planes that

@@ -181,7 +181,8 @@ def ribbons_clear_of_gaps(
 
     A gap takes optical depth from the material that it crosses.  So do the negative lobes of a
     density wave.  The ribbon has one constant depth that a gap or a wave cannot lower, so a
-    ringlet whose radial band meets either is drawn as a plane, where they are subtracted.
+    ringlet whose radial band meets either is drawn as a plane, where they are subtracted.  A
+    gap or a wave of no optical depth takes none away and leaves the ribbon as it is.
     A propeller stirs the material about its moonlet's orbit, which a ribbon of constant
     depth cannot show, so a ringlet whose band meets a propeller's radial reach is drawn as
     a plane too.
@@ -213,7 +214,11 @@ def ribbons_clear_of_gaps(
         placed = place(index)
         return placed.lo, placed.hi
 
-    gap_bands = [band(i) for i, f in enumerate(features) if f.kind in ('gap', 'wave')]
+    gap_bands = [
+        band(i)
+        for i, f in enumerate(features)
+        if f.kind in ('gap', 'wave') and place(i).layout.tau > 0.0
+    ]
     # A propeller's lobes reach their offset plus the width of the Gaussian tails.
     for moonlet in ring_system.moonlets or ():
         if moonlet.propeller is not None:
