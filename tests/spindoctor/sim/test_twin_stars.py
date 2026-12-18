@@ -120,6 +120,15 @@ def test_the_selection_keeps_each_visible_star_above_the_cutoff_once(
     assert selection.faint_cutoff_vmag == 15.0
 
 
+def test_the_deep_catalog_observation_has_no_bright_bound_and_the_callers_faint_one() -> None:
+    """A twin draws every star the sky holds, so the wrapper drops the navigator's bound."""
+    obs = SimpleNamespace(star_min_usable_vmag=lambda: 0.0, star_max_usable_vmag=lambda: 12.0)
+    wrapped = twin_stars._DeepCatalogObs(obs, 15.0)  # type: ignore[arg-type]
+    assert wrapped.star_min_usable_vmag() < -26.8
+    assert wrapped.star_max_usable_vmag() == 15.0
+    assert obs.star_min_usable_vmag() == 0.0
+
+
 def test_the_uncapped_config_lifts_the_cap_where_the_reduction_reads_it() -> None:
     """The reduction reads ``sky.stars.max_stars``, and the wrapper reports no cap there."""
     wrapped = twin_stars._UncappedConfig(DEFAULT_CONFIG)

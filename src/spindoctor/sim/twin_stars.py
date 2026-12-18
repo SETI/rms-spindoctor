@@ -256,13 +256,20 @@ def _stars_hidden_in_one_backplane(
     return [bool(flag) for flag in hidden]
 
 
+# A bright bound that no star reaches: the Sun is magnitude -26.7.  It is finite because the
+# catalog reduction adds a margin to it and hands it to the catalog query.
+_NO_BRIGHT_BOUND_VMAG = -30.0
+
+
 class _DeepCatalogObs:
-    """A real observation whose faintest usable star magnitude is set by the caller.
+    """A real observation whose usable star magnitude range is set for a twin.
 
     The navigator's catalog reduction stops at the observation's own faint limit.  That
     limit is the faintest star worth navigating on, and the clear filter can show stars
-    fainter than it, so the twin's list asks for its own cutoff.  Every other attribute
-    is the real observation's.
+    fainter than it, so the twin's list asks for its own cutoff.  The reduction also
+    drops stars brighter than the observation's bright bound, which the navigator sets
+    to leave out stars it cannot use, and a twin draws every star the sky holds, so the
+    twin's list has no bright bound.  Every other attribute is the real observation's.
     """
 
     def __init__(self, obs: ObsSnapshotInst, faint_vmag: float) -> None:
@@ -272,6 +279,10 @@ class _DeepCatalogObs:
     def star_max_usable_vmag(self) -> float:
         """The caller's faint cutoff."""
         return self._faint_vmag
+
+    def star_min_usable_vmag(self) -> float:
+        """No bright bound: the twin keeps the brightest stars."""
+        return _NO_BRIGHT_BOUND_VMAG
 
     def __getattr__(self, name: str) -> Any:
         """Every other attribute of the real observation."""
