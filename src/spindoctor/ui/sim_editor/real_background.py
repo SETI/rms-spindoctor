@@ -16,7 +16,7 @@ session however often the scene changes.
 weight, the loader, the real observation a twin's navigated frame is drawn through, and
 the blend.  It reaches the panel only through callbacks, so it holds no widget.
 
-Nothing here changes a scene key or a saved product: the background is on screen only.
+This module changes no scene key and no saved product: the background is on screen only.
 """
 
 from collections.abc import Callable, Mapping
@@ -127,7 +127,7 @@ def frame_mismatch(scene: Mapping[str, Any], loaded: LoadedFrame) -> str | None:
 def blend_images(
     simulated: NDArrayUint8Type, real: NDArrayUint8Type, weight: float
 ) -> NDArrayUint8Type:
-    """Mix two stretched images, each already scaled to 0 through 255.
+    """Mix two stretched images, each scaled to 0 through 255 beforehand.
 
     The two images are stretched separately before they are mixed, because the real
     frame and the simulated image need not share units.
@@ -174,7 +174,7 @@ class RealFrameLoader(LatestRequestRunner):
         self.failed.connect(self._clear_pending)
 
     def request(self, sim_params: dict[str, Any]) -> None:
-        """Ask for the frame a scene names, unless that frame is already being read.
+        """Ask for the frame a scene names, unless that frame is being read.
 
         A request supersedes the running one, whose result is then discarded, so a
         second request for the frame in flight would only start its read over.
@@ -240,7 +240,7 @@ class RealBackground:
         on_refused: Callable[[], None],
         redraw: Callable[[], None],
     ) -> None:
-        """Create the background, off, with nothing read.
+        """Create the background, off, with no frame read.
 
         Parameters:
             parent: The owning Qt object (the editor window).
@@ -277,14 +277,14 @@ class RealBackground:
         Turning it on starts the load if the frame has not been read, and the navigated
         frame's render; the real frame shows when both are in.  A scene that names no
         real frame refuses it.  Turning it off forgets the real camera and renders the
-        navigated frame again without it, so the status line says so.
+        navigated frame again without it, so the status line states it.
 
         Parameters:
             shown: True to show the real frame.
         """
         self.shown = shown
         if not shown:
-            # The picture no longer uses the real camera, so the camera state goes, and
+            # The picture does not use the real camera, so the camera state goes, and
             # the status line is described again by a render drawn without it.
             self.verdict_obs = None
             self._navigated = None
@@ -414,7 +414,7 @@ class RealBackground:
         self._redraw()
 
     def _loaded(self, scene: dict[str, Any], loaded: LoadedFrame) -> None:
-        """Render the navigated frame again, now that the real frame is read.
+        """Render the navigated frame again, once the real frame is read.
 
         Parameters:
             scene: The worker's copy of the scene it read the frame for.

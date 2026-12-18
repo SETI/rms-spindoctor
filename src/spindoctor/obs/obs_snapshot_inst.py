@@ -161,7 +161,7 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
 
         Returns:
             The settings; an instrument that reports them overrides this method, and the
-            default reports neither.
+            default reports no settings.
         """
         return TwinFrameSettings()
 

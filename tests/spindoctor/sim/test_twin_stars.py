@@ -37,7 +37,7 @@ class _FakeBackplane:
 
     Saturn's disc covers every sample left of u = 300, and the B ring covers every
     sample past v = 900.  Every other sample lies on the ring plane outside the opaque
-    annuli, at 150,000 km, where nothing hides a star.  The answers depend only on
+    annuli, at 150,000 km, where no body or ring hides a star.  The answers depend only on
     where a sample lies, never on what the star records carry.
     """
 

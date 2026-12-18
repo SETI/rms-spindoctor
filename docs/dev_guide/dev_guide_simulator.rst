@@ -6060,7 +6060,7 @@ the real camera model and replaces the frame's pixels with the result. The retur
 observation is of the dataset's class and not an ``ObsSim``, and it has no
 ``nav_params``. A scene without the block is navigated as an ordinary simulated frame.
 The image name is passed to the dataset as a positional argument (after ``--``), so a name
-that looks like an option selects nothing and fails as an unknown image. The caller's
+that looks like an option selects no image and is refused as an unknown image. The caller's
 ``extfov_margin_vu`` is given to the real observation's ``from_file``, so a caller that asks
 for ``(0, 0)`` gets it. The loader marks the observation as a twin
 (``ObsSnapshotInst.is_sim_twin``), because its image name and URL are the real frame's while
@@ -6119,17 +6119,17 @@ caches each by dataset and image name, so a frame is read once per session. The 
 checks the loaded frame against the scene with ``check_scene_matches_frame`` on each
 request and reports a mismatch in the status bar without showing the frame. A failed load
 turns the checkbox off with the failure's first line. The real frame aligns with the frame
-the navigator reads, so the verdict render, which already renders that frame off the UI
-thread, now hands the frame back (``NavigatedFrame``), and the display blends the real frame
+the navigator reads, so the verdict render, which renders that frame off the UI
+thread, hands the frame back (``NavigatedFrame``), and the display blends the real frame
 with it, each stretched by the editor's own stretch (``blend_images``). For a twin, the
 verdict render goes through ``render_navigated_frame``, the function the twin loader renders
 through, so both build the same camera map; until the frame is loaded, or when it cannot be,
 the render is the ordinary one and the units line says the frame is drawn without the real
-camera. A request for the frame already being read is not repeated, because a new request
+camera. A request for the frame that is being read is not repeated, because a new request
 would discard the running one. The status line classifies a twin under the real
 observation's own camera block, as the navigator does. While the blend shows, the displayed
 pixels are the navigated render, warped and offset, so the scene's positions are not where
-its objects appear: the visual-aid marks are hidden and a right-click selects nothing, and
+its objects appear: the visual-aid marks are hidden and a right-click selects no object, and
 the status bar says "Selection is off while the real frame is shown". Turning the background
 off restores both, forgets the real camera, and renders the status line again without it.
 The background changes no scene key, and the PNG export never contains it.

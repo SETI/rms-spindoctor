@@ -231,7 +231,7 @@ def _star_entries(
 
     A star is kept when its predicted pixel, moved by the planted offset, is in the frame,
     which is where the real frame shows it.  Its entry states the flat position of its line
-    of sight, which carries neither the offset nor the camera's distortion.
+    of sight, which carries no offset and none of the camera's distortion.
 
     Parameters:
         obs: The real observation.

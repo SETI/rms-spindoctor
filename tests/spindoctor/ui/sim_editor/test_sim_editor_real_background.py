@@ -346,7 +346,7 @@ def test_a_request_for_the_frame_being_read_does_not_read_it_again(qapp: QApplic
 
 
 def test_a_frame_whose_read_failed_can_be_requested_again(qapp: QApplication) -> None:
-    """A failed read leaves nothing in flight, so the next request reads it again."""
+    """A failed read leaves no request in flight, so the next request reads it again."""
     stubs = _Stubs(ValueError('no such image'))
     loader = RealFrameLoader(None, work=stubs.load)
     loader.request(_twin_scene())
@@ -357,7 +357,7 @@ def test_a_frame_whose_read_failed_can_be_requested_again(qapp: QApplication) ->
 
 
 def test_the_warped_view_turns_selection_and_marks_off(qapp: QApplication) -> None:
-    """With the real frame shown, a click selects nothing and says why; off restores it."""
+    """With the real frame shown, a click selects no object and says why; off restores it."""
     model = _editor(qapp, _Stubs(_fake_loaded()))
     _turn_on(model)
     display = model.display
@@ -371,7 +371,7 @@ def test_the_warped_view_turns_selection_and_marks_off(qapp: QApplication) -> No
 
 
 def test_selection_works_again_once_the_background_is_off(qapp: QApplication) -> None:
-    """With the real frame hidden, a click is a hit test and says nothing about selection."""
+    """With the real frame hidden, a click is a hit test with no selection message."""
     model = _editor(qapp, _Stubs(_fake_loaded()))
     _turn_on(model)
     model._real_background_check.setChecked(False)

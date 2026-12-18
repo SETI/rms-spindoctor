@@ -18,7 +18,7 @@ A star that lies behind a body or an opaque ring in the real frame is left out, 
 the real frame can't show it and the twin has no body or ring to hide it.  The test is
 the navigator's (``mark_body_and_ring_conflicts``), with the same bodies, the same window
 of ``stars.body_conflict_margin`` pixels around the star, the same opaque annuli, and the
-same opaque fraction.  The navigator skips a star that already carries a conflict, such
+same opaque fraction.  The navigator skips a star that carries a conflict, such
 as ``'STAR'`` for a star that overlaps another, because any conflict keeps the star out
 of navigation.  In a dense field most stars carry ``'STAR'``, so the twin tests every
 star itself.  The navigator builds one small backplane per star.  The twin puts the
@@ -153,7 +153,7 @@ def stars_behind_a_body_or_ring(
     """Which stars lie behind a body or an opaque ring in the real frame.
 
     The rule is the navigator's body and ring check, applied to every star whatever
-    conflict it already carries.  A star's window is the grid of samples one pixel
+    conflict it carries.  A star's window is the grid of samples one pixel
     apart from ``stars.body_conflict_margin`` pixels before the star to the same
     distance past it, along each axis, as the navigator builds it.  The star is hidden
     when any window sample intercepts the closest planet or one of its satellites.

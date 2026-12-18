@@ -73,7 +73,7 @@ with the simulated picture. The navigated offset can then be compared with the p
 error that the scene plants, which is known exactly.
 
 ``--output-dir`` sets the directory for the scene files and is required; it is created if
-it does not exist. A file that is already there is replaced. ``--nav-results-root`` sets
+it does not exist. A file that exists there is replaced. ``--nav-results-root`` sets
 the root of the results tree that holds the images' navigation records. With it, each image's navigated
 offset becomes its twin's planted pointing error, so the twin looks like the real image.
 An image whose record has no usable offset gets a zero offset, and the run log says why.
@@ -175,11 +175,11 @@ verdict, and mixes the real frame into it. Until that frame has been drawn, the 
 stays as it was, and the status bar says the real frame is waiting. The navigated frame
 of a twin is drawn through the real camera's distortion, so its stars land where the real
 camera puts them. Until the real frame has been read, or when it cannot be read, the
-editor draws a twin without the real camera, and the status line says so.
+editor draws a twin without the real camera, and the status line states it.
 
 Objects in the navigated frame sit where the planted offset and the camera put them, not
 where the scene states them. While the real frame is on, the editor therefore hides the
-marks for bodies, stars, and the ring center, and a right-click selects nothing; the status
+marks for bodies, stars, and the ring center, and a right-click selects no object; the status
 bar says "Selection is off while the real frame is shown". Turning the box off brings both
 back.
 

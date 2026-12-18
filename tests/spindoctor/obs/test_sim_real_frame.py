@@ -144,7 +144,7 @@ def _optical_axis_image(fov: Any, turn: np.ndarray) -> np.ndarray:
 
 
 def test_the_flat_projection_round_trips() -> None:
-    """A drawing position taken to its line of sight and back is unchanged."""
+    """A drawing position taken to its line of sight and back returns to itself."""
     vu = np.array([[0.0, 0.0], [12.25, 50.5], [-30.0, 90.0], [32.0, 32.0]])
     assert np.allclose(_FLAT.flat_from_los(_FLAT.los_from_flat(vu)), vu, rtol=0.0, atol=1e-11)
 
@@ -309,7 +309,7 @@ def test_a_twins_stars_land_where_the_star_model_predicts_them() -> None:
 
 
 class _FakeDataset:
-    """A dataset that selects nothing and records the arguments it is parsed with."""
+    """A dataset that selects no image and records the arguments it is parsed with."""
 
     seen: ClassVar[list[Any]] = []
 
@@ -329,7 +329,7 @@ class _FakeDataset:
 def test_an_image_name_is_never_read_as_an_option(
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A name that looks like an option selects nothing and fails as an unknown image."""
+    """A name that looks like an option selects no image and is refused as an unknown image."""
     monkeypatch.setattr(sim_real_frame, 'dataset_name_to_class', lambda dataset: _FakeDataset)
     _FakeDataset.seen = []
     with pytest.raises(ValueError, match='holds 0 images named'):

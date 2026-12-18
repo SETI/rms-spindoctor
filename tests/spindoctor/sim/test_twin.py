@@ -166,7 +166,7 @@ def test_proper_motion_chooses_the_catalog_position(monkeypatch: pytest.MonkeyPa
 
 
 def test_a_scene_with_no_stars_has_no_entries() -> None:
-    """With nothing in the frame the star list is empty and nothing is projected."""
+    """With no star in the frame the star list is empty and no star is projected."""
     assert _place([]) == []
 
 
