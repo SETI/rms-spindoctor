@@ -202,8 +202,10 @@ def plane_depth_shares(
 
     A gap takes its depth from the material that it crosses, whatever plane that material is
     drawn in.  Each plane gives up the share of the gap's depth that it holds of the
-    optical depth under the gap.  The shares add to 1.  The planes together give up the
-    gap's depth once.  At a point that none of the planes reach, each plane's share is 1.
+    optical depth under the gap, counting only the positive part of each feature, so that a
+    wave's troughs do not lower the weight of the plane that draws them.  The shares add to 1.
+    The planes together give up the gap's depth once.  At a point that none of the planes
+    reach, each plane's share is 1.
 
     Parameters:
         planes: For each plane, the placed features that add optical depth (every kind
@@ -218,9 +220,17 @@ def plane_depth_shares(
     """
 
     def carried(
-        items: list[PlacedFeature], r: NDArrayFloatType, lam: NDArrayFloatType
+        items: list[PlacedFeature],
+        r: NDArrayFloatType,
+        lam: NDArrayFloatType,
+        *,
+        troughs: bool = True,
     ) -> NDArrayFloatType:
-        """The optical depth that a plane's features add at each point, clipped at zero."""
+        """The optical depth that a plane's features add at each point, clipped at zero.
+
+        With ``troughs`` False, each feature adds only its positive part, which is the
+        material that a trough or a gap can take from.
+        """
         total = np.zeros_like(r)
         for item in items:
             sel = (r >= item.lo) & (r <= item.hi)
@@ -234,7 +244,8 @@ def plane_depth_shares(
                 time=time,
                 structure=item.structure,
             )
-            total[sel] += feature_tau(item.layout, r[sel], bounds)
+            contribution = feature_tau(item.layout, r[sel], bounds)
+            total[sel] += contribution if troughs else np.clip(contribution, 0.0, None)
         clipped: NDArrayFloatType = np.clip(total, 0.0, None)
         return clipped
 
@@ -259,7 +270,7 @@ def plane_depth_shares(
 
         def share(*, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
             """The plane's share of a gap's depth at each point."""
-            held = [carried(items, r, lam) for items in planes]
+            held = [carried(items, r, lam, troughs=False) for items in planes]
             whole = np.zeros_like(r)
             for part in held:
                 whole += part

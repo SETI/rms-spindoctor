@@ -22,6 +22,7 @@ from tests.spindoctor.sim.scenes import (
     ring_view_mu,
     stage_frame,
     star_entry,
+    typed_ring_feature,
     typed_ring_system,
 )
 
@@ -30,6 +31,7 @@ from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings import ribbon as ribbon_module
 from spindoctor.sim.render.rings import system as system_module
+from spindoctor.sim.render.rings.placement import place_feature, plane_depth_shares
 from spindoctor.sim.render.rings.planes import (
     PlaneGroup,
     PlaneInclinations,
@@ -424,6 +426,36 @@ def test_a_wave_trough_clears_a_sheet_drawn_in_another_plane() -> None:
     )
     assert float(maps.transmission[48, 75]) > 0.99
     assert float(maps.transmission[48, 70]) < 0.01
+
+
+def test_a_wave_trough_is_shared_by_the_material_that_the_planes_carry() -> None:
+    """A trough is apportioned by the positive material of each plane, troughs left out.
+
+    One plane carries a tau 1 sheet and a wave whose trough at 27.5 px is 0.93 deep, and
+    another carries a tau 0.2 sheet.  The first plane's share is 1 / 1.2.  Weighing it by its
+    own optical depth after the trough, 0.07, gave 0.26 and took more than the other sheet had.
+    """
+    grid = RenderGrid((96, 96))
+    planes = [
+        [
+            place_feature(
+                typed_ring_feature(feature),
+                grid=grid,
+                km_per_pixel=1.0,
+                height_to_radius=0.0,
+                height_per_radius=0.0,
+                margin=0.0,
+            )
+            for feature in features
+        ]
+        for features in (
+            [_ringlet(10.0, 50.0, 1.0), _wave(20.0, 1.0, 10.0, 100.0)],
+            [_ringlet(10.0, 50.0, 0.2)],
+        )
+    ]
+    shares = plane_depth_shares(planes, epoch=0.0, time=0.0)
+    share = shares[0](r=np.array([27.5]), lam=np.array([0.0]))
+    assert float(share[0]) == pytest.approx(1.0 / 1.2, rel=1e-3)
 
 
 def _edge_on_ribbon_light(*extra: dict[str, Any]) -> float:

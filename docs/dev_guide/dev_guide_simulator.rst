@@ -4551,7 +4551,9 @@ one brightness at every longitude, and a gap cannot lower its depth. Two coincid
 different thickness are drawn as one plane where the view and the Sun are higher above the
 ring plane than both thicknesses, so that a gap takes its depth from their sum once. Planes that
 stay separate share a gap's depth. At each point under the gap, a plane gives up the fraction of
-the gap's depth that equals its share of the optical depth there. The planes together give up
+the gap's depth that equals its share of the optical depth there, counted as the positive
+part of each feature, so a wave's troughs do not lower the weight of the plane that draws
+them. The planes together give up
 the gap's depth once. A pixel that the edge of another plane's material cuts takes the
 gap's share on each side of the edge. A density wave's troughs take optical depth the same
 way. The wave's own plane keeps its crests, every plane receives its troughs and gives up its

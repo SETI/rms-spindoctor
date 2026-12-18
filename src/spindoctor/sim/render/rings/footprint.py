@@ -115,7 +115,8 @@ class DepthShare:
             render-grid units and radians.
         edges: The radii of the carrying features' boundaries at ring-plane longitudes.
         carried: The optical depth that the plane holds at ring-plane radii and longitudes, as
-            keywords ``r`` and ``lam``.  The share is this depth over the depth of all planes.
+            keywords ``r`` and ``lam``, with the troughs of its waves taken off.  The share is the
+            positive material of the plane over that of all planes.
     """
 
     def __init__(
