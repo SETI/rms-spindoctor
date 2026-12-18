@@ -353,7 +353,7 @@ def test_differential_smear_layers_keep_the_rings_shadow_on_the_planet() -> None
 
 
 def _gap(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]:
-    """A gap that takes ``tau`` from the material it crosses."""
+    """A gap that takes ``tau`` from the material that it crosses."""
     feature = _ringlet(a, width, tau, **extra)
     feature['kind'] = 'gap'
     return feature
@@ -529,7 +529,7 @@ def test_plane_groups_of_a_system_without_features_is_one_plane() -> None:
 
 
 def test_plane_groups_of_a_system_without_features_or_moonlets_draws_none() -> None:
-    """A system without features and without moonlets has one plane that draws no moonlet."""
+    """A system without features and without moonlets has one plane that does not draw a moonlet."""
     groups = plane_groups(
         PlaneInclinations(features=(), system=0.2), has_moonlets=False, view_sine=0.0, sun_sine=0.0
     )
@@ -648,7 +648,7 @@ def test_the_transmission_of_touching_bands_does_not_depend_on_the_sun() -> None
 def test_an_opaque_moonlet_hides_the_light_of_every_plane_under_it() -> None:
     """Where a dark moonlet covers a pixel, the light of the ring planes under it is hidden.
 
-    The moonlet is drawn with the thicker plane, and the thinner ringlet it sits in is another
+    The moonlet is drawn with the thicker plane, and the thinner ringlet in which it sits is another
     plane.  Each pixel fully covered by the moonlet has zero transmission and zero light.
     """
     moonlet = {'a_px': 34.0, 'lam_deg': 0.0, 'amplitude': 0.0, 'radius_px': 2.0}
@@ -1000,7 +1000,7 @@ def _edge_on_maps(thickness_km: float | None) -> render_module.RingSystemMaps:
 
 
 def _band_height(maps: render_module.RingSystemMaps, column: int) -> float:
-    """The opacity of a column summed over its rows: the height of the band it crosses."""
+    """The opacity of a column summed over its rows: the height of the band that it crosses."""
     return float(np.sum(1.0 - maps.transmission[:, column]))
 
 
@@ -1176,7 +1176,7 @@ def test_edge_on_line_thinner_than_a_pixel_ends_at_the_outer_edge() -> None:
 
 
 def test_edge_on_system_with_no_thickness_draws_nothing() -> None:
-    """A plane of thickness 0 seen exactly edge-on has no width and covers no pixel."""
+    """A plane of thickness 0 seen exactly edge-on has zero width and does not cover a pixel."""
     maps = _edge_on_maps(0.0)
     assert bool(np.all(np.isfinite(maps.intensity)))
     assert bool(np.all(np.isfinite(maps.transmission)))
@@ -1191,7 +1191,7 @@ def test_edge_on_system_that_leaves_thickness_out_is_a_thin_plane() -> None:
 
 
 def test_moonlet_only_system_lit_edge_on_stays_finite() -> None:
-    """A system with only moonlets, with the Sun in the ring plane, emits no ring light."""
+    """A system with only moonlets, with the Sun in the ring plane, does not emit ring light."""
     moonlet = {'a_px': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
     maps = render_ring_mapping(
         (96, 96),

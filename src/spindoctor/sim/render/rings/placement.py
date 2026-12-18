@@ -192,7 +192,7 @@ def plane_depth_shares(
 ) -> list[DepthShare]:
     """Divide a gap's optical depth among the planes that carry optical depth under it.
 
-    A gap takes its depth from the material it crosses, whatever plane that material is
+    A gap takes its depth from the material that it crosses, whatever plane that material is
     drawn in.  Each plane gives up the share of the gap's depth that it holds of the
     optical depth under the gap.  The shares add to 1.  The planes together give up the
     gap's depth once.  At a point that none of the planes reach, each plane's share is 1.
@@ -212,7 +212,7 @@ def plane_depth_shares(
     def carried(
         items: list[PlacedFeature], r: NDArrayFloatType, lam: NDArrayFloatType
     ) -> NDArrayFloatType:
-        """The optical depth a plane's features add at each point, clipped at zero."""
+        """The optical depth that a plane's features add at each point, clipped at zero."""
         total = np.zeros_like(r)
         for item in items:
             sel = (r >= item.lo) & (r <= item.hi)
@@ -327,8 +327,8 @@ def ring_shadow_caster(
         planet: The planet the rings circle, in render-grid units, or None.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         frame: The ring frame, as the rings are drawn.
-        projection: The view the rings are drawn in.  The planet's own view is the one
-            its renderer draws, from ``planet``.  An orthographic planet takes this view.
+        projection: The view in which the rings are drawn.  The planet's own view is the
+            one drawn by its renderer, from ``planet``.  An orthographic planet takes this view.
         sun: The Sun's direction in the ring frame.
         grid: The render grid.
         epoch: Ring epoch in TDB seconds.

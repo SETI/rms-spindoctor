@@ -32,11 +32,11 @@ exposure_sec: 0.06
 #
 # The fused answer lands 0.173 to 0.175 px off over the 24 draws (the committed seed,
 # random_seed 101 to 1515, and noise_seed 2101 to 2808), 0.29 to 0.30 of its reported
-# sigma.  The navigator's production ring model removes the shadowed pixels from the annulus
-# template and keeps the ring edges that lie inside the planet's shadow.  BodyDiscCorrelateNav lands 0.30 px off, BodyLimbNav 0.36 to 0.37 px,
-# and RingAnnulusNav 0.16 px.  BodyBlobNav lands 3.18 to 3.36 px off at confidence 0
-# and does not flag it (#975).  The frame is a success at medium tier on every draw
-# (confidence 0.91).
+# sigma.  The navigator's production ring model removes the shadowed pixels from the
+# annulus template and keeps the ring edges that lie inside the planet's shadow.
+# BodyDiscCorrelateNav lands 0.30 px off, BodyLimbNav 0.36 to 0.37 px, and RingAnnulusNav
+# 0.16 px.  BodyBlobNav lands 3.18 to 3.36 px off at confidence 0 and does not flag it
+# (#975).  The frame is a success at medium tier on every draw (confidence 0.91).
 #
 # The pointing error is a WAC-sized one, pointing down and to the left, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.

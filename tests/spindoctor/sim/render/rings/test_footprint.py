@@ -1,4 +1,4 @@
-"""How ring pixels are sorted for integration, and that batching changes no value.
+"""How ring pixels are sorted for integration, and that batching does not change any value.
 
 Also the footprint bounds of a feature, the face-on annulus mix, the per-pixel slant path of a
 perspective view, and the ribbon of an edge-on ringlet.
@@ -425,7 +425,7 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
 
 
 def test_feature_entirely_off_grid_contributes_nothing() -> None:
-    """A feature whose projected annulus misses the frame renders no tau."""
+    """A feature whose projected annulus misses the frame does not render any tau."""
     system = _system([_ringlet(5000.0, 10.0, 2.0)])
     maps = render_ring_mapping(
         (96, 96), system, center_v=48.0, center_u=48.0, node_deg=0.0, grid=RenderGrid((96, 96))
@@ -598,7 +598,7 @@ class _SlantView:
     """A perspective view's ring-plane coordinates and viewing cosines, per pixel.
 
     Parameters:
-        r: The ring-plane radius each pixel center sees.
+        r: The ring-plane radius that each pixel center sees.
         scale: The radial scale there.
         mu: The cosine of the angle between each pixel's line of sight and the ring
             plane's normal, from the camera's position written out here.
@@ -668,7 +668,7 @@ def test_a_perspective_ringlet_emits_at_each_pixels_own_viewing_cosine() -> None
 
 
 def test_a_perspective_edge_pixel_transmits_along_its_own_slant_path() -> None:
-    """A pixel the ringlet's inner edge cuts mixes its own ``exp(-tau / mu)`` by coverage.
+    """A pixel that the ringlet's inner edge cuts mixes its own ``exp(-tau / mu)`` by coverage.
 
     The footprint runs one pixel radially, so the edge at radius 8 leaves the fraction
     ``0.5 - (8 - r) / scale`` of it in the band.  Near the ring center the radius curves
@@ -712,7 +712,7 @@ def test_a_perspective_ramp_transmits_along_each_pixels_own_slant_path() -> None
 
 
 def test_a_perspective_ramp_step_pixel_transmits_along_its_own_slant_path() -> None:
-    """A pixel the ramp's outer step cuts passes its own mean on each side of the step.
+    """A pixel that the ramp's outer step cuts passes its own mean on each side of the step.
 
     Inside the step the optical depth rises with the ramp; beyond it the footprint
     passes everything.  Each side is sampled densely and weighted by its length.
@@ -758,7 +758,7 @@ def test_a_perspective_pixel_whose_square_holds_the_ring_center_edge_keeps_the_c
 
 
 def test_a_perspective_pixel_whose_model_reaches_past_its_candidates_is_straight() -> None:
-    """A pixel whose modeled square holds radii its true square does not stays straight.
+    """A pixel whose modeled square holds radii outside its true square stays straight.
 
     The view is B = 30 degrees at node 60 degrees from 4 px, and the pixel is (2, 2) of a
     5 by 5 grid centered on (1.5, 1.5).  The neighbor model puts the square's smallest
@@ -923,7 +923,7 @@ def test_a_perspective_ribbon_has_the_same_opacity_across_the_sampling_spacing(
 
 
 def test_an_eccentric_perspective_ribbon_renders_without_a_floating_point_error() -> None:
-    """Pixels admitted by the coarse bounds and reached by no ray are left out of every mean."""
+    """Pixels that the coarse bounds admit but no ray reaches are left out of every mean."""
     feature = _ringlet(30.0, 4.0, 1.0)
     feature['orbit']['ae_px'] = 8.0
     with np.errstate(all='raise'):
@@ -1049,8 +1049,8 @@ def test_the_planes_of_a_view_give_up_a_gap_once_whatever_the_sun() -> None:
     """The transmission does not change with the Sun's elevation where the planes regroup.
 
     Three bands of different thickness share a gap.  A Sun at 0.5 degrees and one at 1.5
-    degrees put the planes the view sees alike in different groups.  The gap is subtracted from
-    the whole system's optical depth once in both.
+    degrees sort the planes into different groups, although the view sees the same planes.
+    The gap is subtracted from the whole system's optical depth once in both.
     """
 
     def transmission(sun_deg: float) -> NDArrayFloatType:
@@ -1186,7 +1186,7 @@ def test_a_perspective_ribbon_at_long_range_has_the_light_of_the_orthographic_ri
 
 
 def _band_height(maps: render_module.RingSystemMaps, column: int) -> float:
-    """The opacity of a column summed over its rows: the height of the band it crosses."""
+    """The opacity of a column summed over its rows: the height of the band that it crosses."""
     return float(np.sum(1.0 - maps.transmission[:, column]))
 
 

@@ -4494,7 +4494,7 @@ Vertical thickness and edge-on views
 Each feature has a vertical thickness, ``thickness_km``, which the system's own
 ``thickness_km`` supplies when the feature sets none. The renderer turns the thickness of
 each feature into its inclination: the sine of the least elevation above the ring plane
-that the feature is drawn at. It is ``thickness / (2 R)``, with ``R`` the largest radius, over
+at which the feature is drawn. It is ``thickness / (2 R)``, with ``R`` the largest radius, over
 longitude, that any feature's drawn orbit or its band's outer orbit reaches. The drawn orbit
 has its planted orbit error, modes, edge wave, and kinks applied, at the scene's time. At that elevation an ellipse of radius
 ``R`` has a minor axis as wide as the thickness. Every feature converts at the same ``R``.
@@ -4739,7 +4739,7 @@ of ring-plane pixels across the rings, so the radial footprint and the 8 by 8 gr
 band's light by the pixel grid and not by where the rings are. The pixels within the band's width of the line
 of nodes, and within the rings' reach along it, are integrated over 96 by 8 points of the part of
 each pixel that lies within 1.5 times the minor axis of the line. Each point has its own optical
-depth, viewing cosine, and shadow, and the pixel's shadow share is then the mean itself. The
+depth, viewing cosine, and shadow, and the pixel's shadow share is then the mean over the points. The
 planet's light is evaluated at one in eight of the points that carry optical depth. The cross-line integral of the light changes by under 1%
 when the line of nodes tilts by 0.003 degrees.
 
@@ -4748,21 +4748,21 @@ the disc is above the ring plane and half is below it. The renderer divides the 
 elements of equal solid angle. The ray from the ring point through an element meets the sphere
 at a point whose incidence from the Sun, emission toward the ring point, and phase (the angle
 between the Sun and the ring point, seen from that point) give the element's I/F. The I/F is
-the planet's surface photometry, the same that draws its disc: the body's law and exponent,
-and the normal albedo its disc would be drawn with at the element's own phase, from the
+the planet's surface photometry, the same photometry that draws its disc: the body's law and
+exponent, and the normal albedo with which its disc would be drawn at the element's own phase, from the
 body's own ``normal_albedo`` or else from its row of the albedo table. Saturn's row carries
 the measured Minnaert curve, so Saturn lights its rings with the Minnaert law of exponent 0.85
 and the curve's coefficient at each element's phase. That phase runs from near 0 to near 180
 degrees over the ring points of one frame, while the frame's own phase is one value. On
 ``saturn_rings_wac`` (phase 30 degrees), taking the coefficient at the frame's phase instead
 brightens the median ring pixel's planetshine by 4% and the 99th percentile's by 10%, and
-leaves the pixels beside the planet's shadow, which see only the planet's high-phase crescent,
-with 0.22 times theirs. On ``keeler_gap_unlit_ansa`` (phase 82 degrees) it dims the
+gives the pixels beside the planet's shadow, which see only the planet's high-phase crescent,
+0.22 times their planetshine. On ``keeler_gap_unlit_ansa`` (phase 82 degrees) it dims the
 planetshine by 3.5%. Where an element's phase lies outside the curve's measured range, 3.6 to
 160.4 degrees, the coefficient at the nearest end of the range is held. Such an element lies
 within 20 degrees of grazing both to the Sun and to the ring point. Those elements send 0.13%
 of the planetshine of ``saturn_rings_wac``, all of it to the 1.2% of its ring pixels beside
-the planet's shadow, and none of that of ``keeler_gap_unlit_ansa``. The element lights the
+the planet's shadow, and none of the planetshine of ``keeler_gap_unlit_ansa``. The element lights the
 ring like a Sun of strength ``I/F * dOmega / pi`` in the element's direction. The ring answers with the single-scattering forms of the Sun's
 light, reflected where the observer sees the face that the element lights and diffusely
 transmitted where the observer sees the other face. The phase function and albedo of each
@@ -5634,7 +5634,7 @@ feature that leaves it out scatters as the main rings do, with the power law of 
 Here :math:`\alpha` is the phase angle, 0 at opposition. The symbol :math:`n` is a positive index.
 The constant :math:`c_n` normalizes the integral of :math:`P` over :math:`4\pi`
 steradians to :math:`4\pi`. :math:`P` then has the mean 1 that the Henyey-Greenstein
-function has. The simulator uses :math:`n = 1.8`, the value Poulet et al. fit to the
+function has. The simulator uses :math:`n = 1.8`, the value that Poulet et al. fit to the
 B ring at 0.89 micrometers with a single-scattering albedo of 0.55. Their value and
 normalization give a geometric albedo of 0.42. They quote about 0.4. The power
 law is largest at opposition and falls to zero at a phase angle of :math:`\pi`. It has
@@ -8547,7 +8547,7 @@ to the six frames.
 - Light from the planet. Poulet et al. (section III.2.1) identify it as the dominant light of
   the unlit face. The render draws Saturn's disc, and lights the rings, with the Minnaert law
   of exponent 0.85 that Saturn's row of the albedo table carries. At a phase inside the range
-  that the row's frames cover, the twin states no albedo for Saturn, so the render takes the
+  that the row's frames cover, the twin does not state an albedo for Saturn, so the render takes the
   row's measured coefficients. Past that range, as at the phase of 175 degrees of two of the
   six frames, the twin states the coefficient at the nearest end of the range, read from the
   row. No frame past the range has a usable lit pixel, so the curve is held there and not
@@ -8592,8 +8592,8 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
    * - ``N1517518204_1``
      - 113
      - unlit
-     - 0.507
-     - 0.698
+     - 0.5
+     - 0.689
    * - ``N1517519449_1``
      - 113
      - unlit
@@ -8602,23 +8602,23 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
    * - ``N1517573902_1``
      - 112
      - lit
-     - 0.419
-     - 0.507
+     - 0.414
+     - 0.5
    * - ``N1517574799_1``
      - 112
      - lit
-     - 0.363
-     - 0.398
+     - 0.378
+     - 0.433
    * - ``N1635781254_1``
      - 175
      - lit
-     - 0.0466*
-     - 0.0558*
+     - 0.0485*
+     - 0.0578*
    * - ``W1635782096_1``
      - 175
      - unlit
-     - 0.0702*
-     - 0.202*
+     - 0.0726*
+     - 0.209*
 
 **The held-out frames**
 
@@ -8633,51 +8633,51 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
    * - ``N1517620295_1``
      - 111
      - lit
-     - 0.72
-     - 0.79
+     - 0.712
+     - 0.78
    * - ``N1520963744_1``
      - 111
      - lit
-     - 1.11
-     - 1.49
+     - 1.05
+     - 1.37
    * - ``W1517462085_1``
      - 114
      - unlit
-     - 0.33
-     - 0.329
+     - 0.307
+     - 0.307
    * - ``W1517670010_1``
      - 110
      - lit
-     - 0.869
-     - 0.707
+     - 0.871
+     - 0.709
    * - ``W1517693050_1``
      - 110
      - lit
-     - 1.29
-     - 0.895
+     - 1.31
+     - 0.931
    * - ``W1517750531_1``
      - 109
      - lit
-     - 1.79
-     - 0.755
+     - 1.8
+     - 0.757
    * - ``W1517781251_1``
      - 109
      - lit
      - 2.07
-     - 0.987
+     - 0.99
    * - ``W1517833331_1``
      - 108
      - lit
      - 1.54
      - 1.19
 
-The band over the 8 measured held-out frames: Z ratio 0.33 to 2.07, peak ratio 0.329 to 1.49. The band spans a factor of 6.3 in ``Z`` and of 4.5 in the peak.
+The band over the 8 measured held-out frames: Z ratio 0.307 to 2.07, peak ratio 0.307 to 1.37. The band spans a factor of 6.7 in ``Z`` and of 4.5 in the peak.
 
 The four distant frames of the six lie at 112 and 113 degrees of phase, and the two others
 at 175 degrees. The held-out frames lie between 108 and 114 degrees. The band therefore
 describes frames near 112 degrees. Four of the six frames have both ratios inside it:
 ``N1517518204_1``, ``N1517519449_1``, ``N1517573902_1``, and ``N1517574799_1``. The two frames
-at 175 degrees have ``Z`` ratios of 0.0466 and 0.0702 and peak ratios of 0.0558 and 0.202.
+at 175 degrees have ``Z`` ratios of 0.0485 and 0.0726 and peak ratios of 0.0578 and 0.209.
 Each lies below the band in both quantities. Two sequences have candidates above
 160 degrees of ring phase. One is the sequence of the six. In the other, the ring line lies
 83 to 108 pixels outside each of 8 frames, and it crosses 0 pixels of the main rings in the

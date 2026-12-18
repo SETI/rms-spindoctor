@@ -291,7 +291,7 @@ def test_summarize_bins_keeps_a_radius_range() -> None:
 
 
 def test_summarize_bins_refuses_a_range_that_holds_no_bin() -> None:
-    """A radius range that excludes every bin leaves no bins to take the medians of."""
+    """A radius range that excludes every bin leaves the medians without a bin, and raises."""
     with pytest.raises(NoUsableProfileError, match='no bin of the line gave a usable profile'):
         summarize_bins([_bin(100000.0, 0.1)], radius_range_km=(1.0, 2.0))
 
@@ -306,7 +306,7 @@ def test_summarize_bins_on_the_main_rings_leaves_out_the_planets_disc() -> None:
 
 
 def test_summarize_bins_names_the_ring_of_the_brightest_bin() -> None:
-    """The peak feature is the ring that the brightest bin falls on."""
+    """The peak feature is the ring on which the brightest bin falls."""
     bins = [_bin(100000.0, 0.1), _bin(140200.0, 0.9)]
     assert summarize_bins(bins).peak_feature == 'F_RING'
 
@@ -457,7 +457,7 @@ def _bin_value_at(phase_deg: float) -> float:
 
 
 def test_build_scene_leaves_saturns_albedo_to_the_measured_curve() -> None:
-    """At a phase inside the curve's measured range, Saturn states no normal albedo."""
+    """At a phase inside the curve's measured range, Saturn does not state a normal albedo."""
     scene = build_scene(_frame(saturn_uv=(500.0, 500.0), radius_in_frame_km=(90000.0, 118000.0)))
     assert 'normal_albedo' not in scene['bodies'][0]
 
@@ -851,7 +851,7 @@ def _quantizing_render(true_line: float, count_step_at_unit_exposure: float, cli
     """Return a stand-in for the renderer that quantizes and clips like the detector."""
 
     def render(scene: dict[str, Any]) -> tuple[NDArrayFloatType, dict[str, Any]]:
-        """Return the quantized and clipped image of the scene, and no metadata."""
+        """Return the quantized and clipped image of the scene, without metadata."""
         step = count_step_at_unit_exposure / float(scene['exposure_sec'])
         image = true_line * np.linspace(0.5, 1.0, 256).reshape(16, 16)
         image = np.rint(image / step) * step
@@ -951,7 +951,7 @@ def test_render_resolved_reports_a_line_that_clips_at_every_exposure() -> None:
 
 
 def test_a_bin_of_unknown_radius_is_removed_by_the_radius_range() -> None:
-    """A bin whose radius is NaN lies in no radius range, so the range leaves none."""
+    """A bin whose radius is NaN lies outside every radius range, so the range removes it."""
     with pytest.raises(NoUsableProfileError, match='no bin of the line'):
         summarize_bins([_bin(math.nan, 0.9)], radius_range_km=main_ring_extent_km())
 

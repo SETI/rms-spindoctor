@@ -250,7 +250,7 @@ def test_band_is_the_range_of_the_ratios() -> None:
 
 
 def test_band_leaves_out_a_frame_without_a_ratio() -> None:
-    """A frame that gave no ratio counts as a frame and not as a measured one."""
+    """A frame that did not give a ratio counts as a frame and not as a measured one."""
     band = held_out_band({'a': _entry(0.2, 0.5), 'b': {'sim_over_real': None}})
     assert (band['n_measured'], band['n_frames']) == (1, 2)
 

@@ -43,7 +43,7 @@ from spindoctor.sim.shared.ring_projection import (
 from spindoctor.support.types import NDArrayFloatType
 
 # Saturn's equatorial and polar radii, in km.
-# A planet that reflects no light, and one that reflects all of it as a Lambert surface.
+# A planet that does not reflect light, and one that reflects all of it as a Lambert surface.
 _DARK = SurfaceReflectance.uniform(0.0)
 _WHITE = SurfaceReflectance.uniform(1.0)
 _SATURN_RE = 60268.0
@@ -672,7 +672,7 @@ def test_ring_lit_share_keeps_all_the_ring_light_when_the_ring_lies_in_the_lit_h
     """A pixel whose ring material all lies outside the shadow is not dimmed again.
 
     The Sun is in the ring plane along the node, so the shadow behind the planet ends at
-    y = 6.  The ring begins at that same line.  The pixel the line crosses is half in
+    y = 6.  The ring begins at that same line.  The pixel that the line crosses is half in
     shadow, but its ring material is all lit.  The product of the two coverages (one half
     again) would dim it wrongly.
     """
@@ -707,7 +707,7 @@ def test_ring_lit_share_weighs_a_pixel_by_the_light_each_feature_emits() -> None
 
     The optical depth is 1 everywhere.  Below the line y = 6 the feature is black.  Above it
     the feature is bright, and the shadow of the planet ends at the same line.  The pixel
-    the line crosses holds bright material only in the lit part.  It keeps all its light.
+    that the line crosses holds bright material only in the lit part.  It keeps all its light.
     """
     view = RingProjection(90.0, 0.0)
     sun = RingSun(x=1.0, y=0.0, z=0.0)
@@ -868,7 +868,7 @@ def _shadow_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
 
 
 def test_the_planet_shadow_darkens_the_rings_on_the_anti_sun_side() -> None:
-    """A ring pixel on the anti-Sun line, well inside the shadow, receives no sunlight.
+    """A ring pixel on the anti-Sun line, well inside the shadow, does not receive sunlight.
 
     At radius 28 and ring longitude 153.4 degrees the pixel lies at (dv, du) = (-6.3, -25.0)
     from the center, 12 px from the shadow's edges on either side.
@@ -911,12 +911,12 @@ def _moonlet_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
 
 
 def test_a_moonlet_only_system_casts_no_shadow_on_its_planet() -> None:
-    """A planet with moonlets and no ring features gets no shadow from its rings."""
+    """A planet that has moonlets and no ring features does not get a shadow from its rings."""
     assert _moonlet_maps(_SHADOW_PLANET).shadow_caster is None
 
 
 def test_the_planet_shadow_darkens_a_moonlet_in_it() -> None:
-    """A moonlet in the planet's shadow, in a system of no features, receives no sunlight."""
+    """A moonlet in the planet's shadow, in a system without features, does not receive sunlight."""
     assert float(np.max(_moonlet_maps(None).intensity)) > 0.0
     assert float(np.max(_moonlet_maps(_SHADOW_PLANET).intensity)) == 0.0
 

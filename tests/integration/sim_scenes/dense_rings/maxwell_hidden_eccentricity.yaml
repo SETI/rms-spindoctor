@@ -29,13 +29,14 @@ exposure_sec: 0.38
 # The optical depths stay as drawn (the sheet 0.1, the ringlet 1.5), and the single-scattering
 # albedos are fitted, the sheet and the ringlet separately, by the renderer's photometry (the
 # main rings' power-law phase function and the multiple-scattering term) at each frame's own
-# geometry, with the planetshine taken out in the share a render of this scene gives it (13%
-# of the sheet, 4% of the ringlet).  The two frames give the sheet 0.252 and 0.231 and the
-# ringlet 0.47 and 0.40; their means are taken, rounded: the sheet 0.24 and the ringlet 0.43.
+# geometry, with the planetshine taken out in the share that a render of this scene gives
+# it (13% of the sheet, 4% of the ringlet).  The two frames give the sheet 0.252 and 0.231
+# and the ringlet 0.47 and 0.40; their means are taken, rounded: the sheet 0.24 and the
+# ringlet 0.43.
 # The plateau and the Bond ringlet are C ring material of illustrative optical depth and take
 # the sheet's albedo.  At the scene's geometry the render gives the sheet I/F 0.040 and the
 # ringlet 0.140 (contrast 3.5, against 3.0 and 3.4 on the two frames), and at 0.38 s the
-# ringlet peaks at 2,290 DN, with no pixel at the 4,095 DN full well.
+# ringlet peaks at 2,290 DN, and no pixel reaches the 4,095 DN full well.
 detector:
   filter: CL1+CL2
 # The Maxwell gap and ringlet in the C ring at 2 km/px, lit, near the ansa,

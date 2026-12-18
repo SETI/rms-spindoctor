@@ -330,7 +330,7 @@ def test_the_planets_light_reaches_a_pixel_that_a_ring_edge_covers_beside_its_ce
 
 
 def test_a_zero_optical_depth_band_beside_a_ring_does_not_share_its_edge_planetshine() -> None:
-    """A transparent band of another albedo has no material, so it takes no share of the edge."""
+    """A transparent band of another albedo holds no material, so it does not share the edge."""
     bright = _band(34.25, 0.5)
     black = dict(_band(42.25, 0.1), tau=0.0)
     alone = _dark_face_maps([bright])
@@ -396,7 +396,7 @@ def test_a_narrow_bright_band_that_a_gap_removes_leaves_no_light_beside_a_dark_b
 def test_a_planet_that_emits_no_light_skips_the_footprint_bookkeeping(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Without planetshine, no feature's covered footprint and no gap's span is built."""
+    """Without planetshine, neither a feature's covered footprint nor a gap's span is built."""
     built: list[str] = []
     real_span = render_module._GapSpan
     real_cover = render_module._covered_part
@@ -432,7 +432,7 @@ def test_a_planet_that_emits_no_light_skips_the_footprint_bookkeeping(
 
 
 def test_a_band_away_from_its_arc_does_not_share_the_edge_planetshine() -> None:
-    """A black band whose arc lies at other longitudes takes no share of the bright band's edge."""
+    """A black band whose arc lies at other longitudes gets none of the bright band's edge."""
     bright = _band(34.25, 0.5)
     black = dict(_band(42.25, 0.1), structure={'lon_start_deg': 120.0, 'lon_end_deg': 180.0})
     alone = _dark_face_maps([bright])

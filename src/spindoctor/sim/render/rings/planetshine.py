@@ -12,23 +12,23 @@ lies in the ring plane. The disc is half above the plane and half below it. The 
 lights the north face from its northern half and the south face from its southern half.
 The disc is divided into :data:`N_ELEMENTS` elements of equal solid angle. The ray from
 the ring point through an element meets the sphere at a surface point whose normal ``n``
-gives the Sun's incidence there, ``mu0_p = n . sun`` where positive, and the emission toward
-the ring point, ``mu_p = -n . d`` for the element's direction ``d``.  The angle between the
-Sun and ``-d`` is the phase at which the ring point sees that surface point.  The element has
-the I/F of the planet's surface
-(:attr:`~spindoctor.sim.render.rings.shadows.RingPlanet.surface`) at those cosines and that
-phase: for a scene planet, the law and exponent its disc is drawn with, and the coefficient
-its disc would be drawn with at that phase.  Saturn's measured Minnaert law is therefore
-``K(alpha_p) * mu0_p**0.85 * mu_p**-0.15``, with the coefficient of its measured curve at the
-element's own phase, which runs from near 0 to near 180 degrees over the ring points of one
-scene while the scene's own phase is one value.  Read at the scene's phase instead, the
-coefficient would brighten the median ring pixel's planetshine on ``saturn_rings_wac`` (phase
-30 degrees) by 4% and leave the pixels beside the planet's shadow, which see only its
-high-phase crescent, with 0.22 times theirs, and would dim the planetshine on
-``keeler_gap_unlit_ansa`` (phase 82 degrees) by 3.5%.  A planet's night side is dark.  A
-point in the planet's shadow is a point from which no sunlit part of a sphere is in view.
-The shadow stays dark in this light.  The rings beside the shadow and the rings on the face
-that the Sun does not light receive it.
+gives the Sun's incidence there, ``mu0_p = n . sun`` where positive, and the emission
+toward the ring point, ``mu_p = -n . d`` for the element's direction ``d``.  The angle
+between the Sun and ``-d`` is the phase at which the ring point sees that surface point.
+The element has the I/F of the planet's surface
+(:attr:`~spindoctor.sim.render.rings.shadows.RingPlanet.surface`) at those cosines and
+that phase: for a scene planet, the law and exponent with which its disc is drawn, and the
+coefficient with which its disc would be drawn at that phase.  Saturn's measured Minnaert
+law is therefore ``K(alpha_p) * mu0_p**0.85 * mu_p**-0.15``, with the coefficient of its
+measured curve at the element's own phase, which runs from near 0 to near 180 degrees over
+the ring points of one scene while the scene's own phase is one value.  Read at the
+scene's phase instead, the coefficient would brighten the median ring pixel's planetshine
+on ``saturn_rings_wac`` (phase 30 degrees) by 4%, would give the pixels beside the
+planet's shadow, which see only its high-phase crescent, 0.22 times their planetshine, and
+would dim the planetshine on ``keeler_gap_unlit_ansa`` (phase 82 degrees) by 3.5%.  A
+planet's night side is dark.  A point in the planet's shadow is a point from which no
+sunlit part of a sphere is in view. The shadow stays dark in this light.  The rings beside
+the shadow and the rings on the face that the Sun does not light receive it.
 
 **The rings' response.**  An element of solid angle ``dOmega`` and I/F ``L`` lights the
 rings like a Sun of strength ``L * dOmega / pi``, in the element's direction.  The ring
@@ -62,11 +62,11 @@ __all__ = [
     'planetshine_intensity',
 ]
 
-#: The number of equal-solid-angle elements that the planet's disc is divided into.
+#: The number of equal-solid-angle elements into which the planet's disc is divided.
 N_ELEMENTS = 48
 # The number of ring points evaluated at once.  It bounds the temporaries.
 _CHUNK = 2048
-# The angle that successive elements turn by around the disc's center.
+# The angle by which successive elements turn around the disc's center.
 _GOLDEN_ANGLE = math.pi * (3.0 - math.sqrt(5.0))
 
 
@@ -76,10 +76,10 @@ class FeatureResponse:
 
     Parameters:
         feature: A feature that has the albedo and the phase law.
-        inclination: The sine of the least elevation of the plane the features are drawn at.
+        inclination: The sine of the least elevation of the plane in which the features are drawn.
             The planet's light reaches them at that elevation and above.
-        pixels: The flat grid indices, ascending and distinct, of the pixels that the law
-            supplies any of.
+        pixels: The flat grid indices, ascending and distinct, of the pixels where the law
+            supplies any optical depth.
         weight: At each of those pixels, the share of the pixel's optical depth that the
             features of this albedo and phase law supply, times their brightness.  The share
             is 0 at every other pixel.

@@ -38,7 +38,7 @@ __all__ = [
     'summarize_bins',
 ]
 
-# The ring features a scene draws, as (center km, width km, optical depth).  A feature's
+# The ring features that a scene draws, as (center km, width km, optical depth).  A feature's
 # inner edge is its center less half its width.  The F ring's width is its core.
 RING_CATALOG: dict[str, tuple[float, float, float]] = {
     'C_RING': (83300.0, 17600.0, 0.1),
@@ -88,7 +88,7 @@ class LineGeometry:
     """Where a ring line lies in a frame.
 
     Parameters:
-        center_uv: The pixel ``(u, v)`` that the along-line coordinate is counted from, in
+        center_uv: The pixel ``(u, v)`` from which the along-line coordinate is counted, in
             corner coordinates, where the center of array element ``(row, column)`` is at
             ``(column + 0.5, row + 0.5)``.  The scene's ring center and the observation's
             ``uv`` have this convention.

@@ -444,7 +444,7 @@ def _ringlet(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]
 
 
 def _gap(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]:
-    """A gap that takes ``tau`` from the material it crosses."""
+    """A gap that takes ``tau`` from the material that it crosses."""
     feature = _ringlet(a, width, tau, **extra)
     feature['kind'] = 'gap'
     return feature
@@ -853,5 +853,5 @@ def _edge_on_maps(thickness_km: float | None) -> render_module.RingSystemMaps:
 
 
 def _band_height(maps: render_module.RingSystemMaps, column: int) -> float:
-    """The opacity of a column summed over its rows: the height of the band it crosses."""
+    """The opacity of a column summed over its rows: the height of the band that it crosses."""
     return float(np.sum(1.0 - maps.transmission[:, column]))

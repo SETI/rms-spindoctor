@@ -140,21 +140,21 @@ F_RING_THICKNESS_KM = 21.0
 
 # The ring-plane radii, in km, at which a frame's predicted line is sampled.
 _RADIUS_SCAN_KM = (60000.0, 141000.0, 200)
-# The exposure multipliers that a twin is rendered at, the smallest first.  A calibrated
+# The exposure multipliers at which a twin is rendered, the smallest first.  A calibrated
 # frame is quantized to whole detector counts.  One count is a large step of I/F at
 # a short exposure.  A line fainter than half a count renders as the sky floor, so the
 # twin is rendered at the longest exposure that does not clip the line.  I/F does not
-# depend on the exposure.  A render whose brightest value falls below this fraction of
-# the brightest value of the previous exposure is clipped by the detector's full well.
+# depend on the exposure.  A render whose brightest value falls below _CLIPPED_FRACTION
+# of the brightest value of the previous exposure is clipped by the detector's full well.
 _EXPOSURE_SCALES = (1.0, 8.0, 64.0, 512.0, 4096.0)
 _CLIPPED_FRACTION = 0.8
-# The shorter exposures that a line is rendered at when it clips at the frame's own exposure.
+# The shorter exposures at which a line is rendered when it clips at the frame's own exposure.
 _SHORTER_EXPOSURE_SCALES = (0.125, 0.015625, 0.001953125)
 # Saturn's equatorial and polar radii, in km, for a frame that has the planet in view.
 _SATURN_EQUATORIAL_KM = 60268.0
 _SATURN_POLAR_KM = 54364.0
 
-# The calibrated release that the frames are read from.  The holdings carry three
+# The calibrated release from which the frames are read.  The holdings carry three
 # calibrations of each frame.  They differ by several percent in I/F.
 _CALIBRATED_RELEASE = 'COISS_2xxx_v2'
 
@@ -214,7 +214,7 @@ class RealFrame:
 def _find_calibrated(frame_id: str) -> FCPath:
     """Return the path of a frame's calibrated product in the PDS3 holdings.
 
-    The holdings hold each volume's frames in directories named for the first and last
+    The holdings keep each volume's frames in directories named for the first and last
     spacecraft clock count that they cover.  The search lists only the directories whose
     range holds the frame's clock count.
 
@@ -321,7 +321,7 @@ def _line_of_nodes_deg(obs: Any, observer_unit: NDArrayFloatType, pole: NDArrayF
 def _one_ansa(near: NDArrayBoolType, sides: NDArrayFloatType) -> NDArrayBoolType:
     """Keep the points of the ansa that has more of them in the window.
 
-    The twin's line is one ansa, so the real line it is compared with is one ansa too.
+    The twin's line is one ansa, so the real line with which it is compared is one ansa too.
 
     Parameters:
         near: Whether each point of the predicted line falls in the window about the frame.
@@ -497,13 +497,13 @@ def _scene_sun(frame: RealFrame) -> tuple[float, float]:
 
 
 def saturn_normal_albedo(phase_deg: float) -> float | None:
-    """Return the normal albedo the twin states for Saturn at a phase, or None.
+    """Return the normal albedo that the twin states for Saturn at a phase, or None.
 
-    Inside the phase range that the frames of Saturn's measured Minnaert curve cover, the
-    twin states nothing, so the renderer draws the disc and the planetshine with the curve.
-    Outside it the renderer refuses a disc that states no albedo, so the twin states the
-    curve's coefficient at the nearest end of the measured range.  The range and the
-    coefficient are read from Saturn's row of the albedo table.
+    Inside the phase range covered by the frames of Saturn's measured Minnaert curve, the
+    twin does not state an albedo, so the renderer draws the disc and the planetshine with
+    the curve.  Outside that range the renderer refuses a disc without an albedo, so the
+    twin states the curve's coefficient at the nearest end of the measured range.  The
+    range and the coefficient are read from Saturn's row of the albedo table.
 
     Parameters:
         phase_deg: The scene's phase angle, in degrees.
@@ -521,7 +521,7 @@ def saturn_normal_albedo(phase_deg: float) -> float | None:
     # This holds the nearest measured value: no frame below the range was taken, and none
     # above it has a usable lit pixel, so the curve is not extended past its frames.  The
     # coefficient climbs steeply toward the forward-scattering end, and an extension of
-    # that climb would be a value no frame supports.
+    # that climb would be a value that no frame supports.
     end = low if phase_deg < low else high
     return minnaert_curve_albedo(curve, math.radians(end), name='SATURN')
 
@@ -810,9 +810,9 @@ def render_resolved(
 
     The detector quantizes to whole counts.  At the exposure of a bright frame one count
     can exceed the I/F of a faint ring line.  Such a line renders as the sky floor.  The
-    calibrated I/F does not depend on the exposure.  A longer exposure resolves the
-    line without changing it.  A longer exposure clips the line when its brightest value
-    falls below that fraction of the previous exposure's by more than the previous
+    calibrated I/F does not depend on the exposure.  A longer exposure resolves the line
+    without changing it.  A longer exposure clips the line when its brightest value falls
+    below ``_CLIPPED_FRACTION`` of the previous exposure's by more than the previous
     exposure's count step.  A rounding of the line to whole counts accounts for one count,
     at the calibration of the line's own columns (:func:`_count_step`).
 
@@ -823,7 +823,7 @@ def render_resolved(
             the brightest value of the whole image is used.
 
     Returns:
-        The rendered I/F image and the factor that the exposure was multiplied by.  A line that
+        The rendered I/F image and the factor by which the exposure was multiplied.  A line that
         clips at the scene's own exposure is rendered at a shorter one.
 
     Raises:
@@ -866,7 +866,7 @@ def _render_shorter(
         top: The line's brightest value in that render.
 
     Returns:
-        The rendered I/F image and the factor that the exposure was multiplied by.
+        The rendered I/F image and the factor by which the exposure was multiplied.
 
     Raises:
         NoUsableProfileError: When the line is brighter at every shorter exposure that was
@@ -944,7 +944,7 @@ def measure_frame(frame_id: str) -> dict[str, Any]:
         )
         sim = summarize_bins(sim_bins, like=real)
     except NoUsableProfileError:
-        # A line that clips at every exposure, or gives no bin, leaves the real numbers.
+        # A line that clips at every exposure, or does not give a bin, leaves the real numbers.
         pass
     if real is not None and sim is not None:
         # Both lines take their medians over the radial intervals that they share.

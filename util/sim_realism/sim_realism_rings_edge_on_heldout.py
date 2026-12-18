@@ -366,7 +366,7 @@ def held_out_band(frames: dict[str, dict[str, Any]]) -> dict[str, Any]:
 
     Returns:
         The number of frames in the band, and for ``z_km`` and ``peak`` the smallest and
-        largest ratio.  A frame that gave no ratio, or whose ratio of one statistic is
+        largest ratio.  A frame that did not give a ratio, or whose ratio of one statistic is
         undefined, is left out of the band of that statistic.
     """
     ratios = [e['sim_over_real'] for e in frames.values() if e.get('sim_over_real') is not None]

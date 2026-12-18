@@ -1,7 +1,7 @@
 """Image-side optical-depth ring-system renderer: the planes of a system, composed.
 
 :func:`render_ring_system` draws the ``ring_system`` scene block.  It groups the features
-by the elevation they are drawn at, draws each group as one plane with
+by the elevation at which they are drawn, draws each group as one plane with
 :func:`~spindoctor.sim.render.rings.render.render_plane`, draws a ringlet that is a ribbon
 with :mod:`spindoctor.sim.render.rings.ribbon`, shares each gap's optical depth among the
 planes that carry material under it, and composites the planes into the per-pixel
@@ -144,8 +144,8 @@ def render_ring_system(
         grid=grid,
         km_per_pixel=km_per_pixel,
     )
-    # A gap takes its optical depth from the material it crosses, whatever plane that is
-    # drawn in, so every plane receives the gaps of the others.  Planes of a system that
+    # A gap takes its optical depth from the material that it crosses, whatever plane that
+    # material is drawn in, so every plane receives the gaps of the others.  Planes of a system that
     # has several share each gap's depth (see plane_depth_shares).
     gaps = tuple(i for i, f in enumerate(all_features) if f.kind == 'gap' and i not in ribbons)
     merge = _PlaneMerge()
@@ -481,7 +481,7 @@ def _floored_projection(projection: RingProjection, inclination: float) -> RingP
 
     Parameters:
         projection: The view on the render grid.
-        inclination: The sine of the least elevation the plane is drawn at.
+        inclination: The sine of the least elevation at which the plane is drawn.
 
     Returns:
         The view itself where its opening angle is at least the elevation.  Where it is

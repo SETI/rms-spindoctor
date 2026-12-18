@@ -74,8 +74,8 @@ takes the curve's coefficient at the scene's phase as its normal albedo
 (:func:`table_minnaert_albedo`).  The measurement covers a range of phase.  A disc drawn at
 a phase outside it is refused, with a message that names the phase and the measured range.
 
-:func:`body_surface` gives a body's surface as the light it sends in any direction, which a
-ring system's planet lights its rings with: the body's own law and exponent, and the normal
+:func:`body_surface` gives a body's surface as the light it sends in any direction, with which
+a ring system's planet lights its rings: the body's own law and exponent, and the normal
 albedo and surge factor that the functions above give it at each phase of a table.
 """
 
@@ -556,8 +556,8 @@ def scale_by_normal_albedo(
     return np.asarray(intensity * normal_albedo, dtype=np.float64)
 
 
-#: The spacing, in degrees of phase, of the table :func:`body_surface` gives a body's
-#: coefficient in.  A measured Minnaert curve is linear between its bins' centers, which lie on
+#: The spacing, in degrees of phase, of the table in which :func:`body_surface` gives a
+#: body's coefficient.  A measured Minnaert curve is linear between its bins' centers, which lie on
 #: quarter degrees, and the table is linear between its own nodes, so between those of its
 #: nodes that a bin's center does not fall on it departs from the curve by at most an eighth of
 #: a degree times the change of slope there: under 0.003 in the coefficient on Saturn's curve.
@@ -658,12 +658,13 @@ def body_surface(body: Body) -> SurfaceReflectance:
     row with a phase curve, times :func:`surge_factor`'s.  A scene that states the body's
     ``normal_albedo``, law, or exponent therefore has them here.
 
-    A measured Minnaert curve has no coefficient outside its measured range.  There the table
-    holds the coefficient at the nearest phase it has, since a point the planet lights its rings
-    from at such a phase lies within 20 degrees of grazing both to the Sun and to the ring point
-    (the phase is at most the sum of the incidence and the emission).  Such points send 0.13% of
-    the planetshine of the scene ``saturn_rings_wac``, all of it to the 1.2% of its ring pixels
-    beside the planet's shadow, and none of that of ``keeler_gap_unlit_ansa``.
+    A measured Minnaert curve has no coefficient outside its measured range.  There the
+    table holds the coefficient at the nearest phase it has, since a point from which the
+    planet lights its rings at such a phase lies within 20 degrees of grazing both to the
+    Sun and to the ring point (the phase is at most the sum of the incidence and the
+    emission).  Such points send 0.13% of the planetshine of the scene
+    ``saturn_rings_wac``, all of it to the 1.2% of its ring pixels beside the planet's
+    shadow, and none of the planetshine of ``keeler_gap_unlit_ansa``.
 
     Parameters:
         body: The body.

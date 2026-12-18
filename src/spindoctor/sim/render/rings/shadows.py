@@ -19,8 +19,8 @@ camera frame, so the planet's shadow and the rays that cross the rings depend on
 view only through where each pixel's line of sight meets the ring plane and the planet.
 A perspective view draws the rings along lines of sight from the camera, so the ring-plane
 point of a pixel is found along that line.  The body renderer draws the planet in the view
-the scene's camera projection gives it, in perspective or orthographically about its center,
-so its surface point under a pixel is found along the line that view draws.  The shadow
+given by the scene's camera projection, in perspective or orthographically about its center,
+so its surface point under a pixel is found along the line drawn in that view.  The shadow
 then falls on the surface that is drawn.
 
 **The planet's shadow on the rings.**  The planet, an oblate spheroid whose pole is the
@@ -31,7 +31,7 @@ equatorial radius, ``Rp`` the polar radius, ``B`` the Sun's elevation above the 
 plane, and ``1 - k = sin(B)**2 (Re/Rp)**2 / (cos(B)**2 + sin(B)**2 (Re/Rp)**2)``.  For a
 sphere ``1 - k`` is ``sin(B)**2``, and at ``B = 0`` the shadow is the strip
 ``|b| < Re``, whose half-width in longitude at radius ``r`` is ``asin(Re / r)``.  A
-pixel the shadow's boundary cuts through is lit by the fraction of it outside the
+pixel that the shadow's boundary cuts through is lit by the fraction of it outside the
 shadow, from its signed distance to the boundary in pixels.
 
 **Rings seen edge-on.**  A ring system whose projected minor axis is under
@@ -117,8 +117,8 @@ Vec3 = tuple[float, float, float]
 # batch holds one radius per boundary per pixel, so a batch of this size keeps the
 # temporaries near 30 MB for a ring system of 500 boundaries.
 _FOOTPRINT_BATCH = 8192
-# The sub-pixel samples along each side of a pixel that the shadow and the ring emission are
-# integrated over together, and the pixels integrated at a time.
+# The sub-pixel samples along each side of a pixel over which the shadow and the ring emission
+# are integrated together, and the pixels integrated at a time.
 _SHARE_SAMPLES = 8
 _SHARE_BATCH = 2048
 # The relative spread of the samples' weights below which they emit alike.  The pixel then
@@ -347,10 +347,10 @@ class RingPlanet:
         shape: The planet's radii, in render-grid units.
         surface: The planet's surface photometry, which gives the I/F of the light it
             reflects onto the rings (see :mod:`spindoctor.sim.render.rings.planetshine`).  A
-            scene planet's is the law and coefficient its disc is drawn with.
+            scene planet's is the law and coefficient with which its disc is drawn.
         view: The pinhole camera that sees the planet, in render-grid pixels, or None when
             the planet is drawn orthographically.
-        rotation_z_deg: The in-plane rotation the planet is drawn with, in degrees, roll
+        rotation_z_deg: The in-plane rotation with which the planet is drawn, in degrees, roll
             included.  It is read only when ``view`` is given.
         sub_observer_lat_deg: The planet's sub-observer latitude, in degrees.  It is read
             only when ``view`` is given.
@@ -627,14 +627,14 @@ class RingTauField:
     def _contributions(
         self, r: NDArrayFloatType, lam: NDArrayFloatType
     ) -> Iterator[tuple[PlacedFeature, NDArrayBoolType, NDArrayFloatType]]:
-        """Yield each placed feature's optical depth at the points its radial range holds.
+        """Yield each placed feature's optical depth at the points that its radial range holds.
 
         Parameters:
             r: One-dimensional ring-plane radii, in render-grid units.
             lam: The points' longitudes from the ascending node, in radians.
 
         Returns:
-            For each feature that holds a point, the feature, the mask of the points it holds,
+            For each feature that holds a point, the feature, the mask of the points that it holds,
             and its optical depth at them.
         """
         for item in self.placed:
@@ -1102,8 +1102,8 @@ def sliver_candidates(
         node_deg: The sky position angle of the line of nodes.
 
     Returns:
-        A mask of the pixels within the band's width, and within the rings' reach along the
-        line of nodes, of the line, with a pixel's own reach added.
+        A mask of the pixels within the band's width of the line of nodes and within the
+        rings' reach along it, with a pixel's own reach added.
     """
     cos, sin = math.cos(math.radians(node_deg)), math.sin(math.radians(node_deg))
     reach = 0.5 * (abs(cos) + abs(sin))
@@ -1247,7 +1247,7 @@ def sliver_pixels(
     Each pixel takes the mean over a lattice of points in the part of its square that lies
     within ``half_width`` of the line of nodes, which is where the rings are.  The lattice is
     aligned with the line.  A point has the ring light of its own optical depth and viewing
-    cosine, which is the planet's shadow where the point lies in it, and the transmission
+    cosine, darkened by the planet's shadow where the point lies in it, and the transmission
     of its own optical depth.  The mean is exact in the limit of many points whatever the
     pixel's footprint, so a sliver that crosses the pixel grid keeps its light.
 
@@ -1261,7 +1261,7 @@ def sliver_pixels(
         projection: The view on the render grid.
         sun: The Sun's direction in the ring frame.
         planet: The planet, in render-grid units, or None for no shadow.
-        multiple_mu: The viewing cosine that the multiple-scattering table is read at.
+        multiple_mu: The viewing cosine at which the multiple-scattering table is read.
         mu0: The sine of the Sun's elevation, the cosine that the light takes.
         face_lit: Whether the observer sees the face that the Sun lights.
         phase_angle: The phase angle in radians.

@@ -547,9 +547,9 @@ def _ring_planet(
 ) -> RingPlanet | None:
     """Return the ring system's planet, in render-grid units.
 
-    The planet lights its rings with the photometry its disc is drawn with
+    The planet lights its rings with the photometry used to draw its disc
     (:func:`~spindoctor.sim.render.bodies.photometry.body_surface`): its law and exponent,
-    and its normal albedo at each phase, which a body that states none takes from its row
+    and its normal albedo at each phase, which a body that does not state one takes from its row
     of the albedo table.
 
     The scene's rules put the planet at the ring system's center, with its pole on the

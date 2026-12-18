@@ -9,7 +9,7 @@ normal, ``mu0 = |sin B_sun|``, the observer on the lit face iff
   with the limit ``A/4 * P * (tau/mu) * exp(-tau/mu)`` when ``|mu0 - mu| < 1e-6``.
 
 With the Sun in the ring plane, ``mu0 = 0``, both forms take their limit, 0: the rings
-emit nothing.  The renderer gives a system with a vertical thickness a positive ``mu0``
+do not emit light.  The renderer gives a system with a vertical thickness a positive ``mu0``
 (:func:`~spindoctor.sim.render.rings.planes.ring_thickness_inclinations`).  Both
 forms turn it into a nearly invisible plane.
 
@@ -72,8 +72,8 @@ __all__ = [
 # Below this |mu0 - mu| the unlit closed form is numerically indeterminate (0/0) and
 # the analytic limit replaces it.
 _UNLIT_MU_MATCH_TOL: float = 1e-6
-# The albedos, and the optical depths per decade, that the multiple-scattering table is
-# solved at.  Between them the table is interpolated linearly in the albedo and in the
+# The albedos, and the optical depths per decade, at which the multiple-scattering table
+# is solved.  Between them the table is interpolated linearly in the albedo and in the
 # logarithm of tau.  Below the table's smallest tau the term is scaled in proportion to tau,
 # and above its largest the term takes the largest tau's value.
 _ALBEDO_NODES = np.linspace(0.0, 1.0, 11)
@@ -432,7 +432,7 @@ def ring_multiple_scattering(
 
 @dataclass(frozen=True)
 class RingPhotometry:
-    """The viewing geometry the single-scattering closed forms read.
+    """The viewing geometry that the single-scattering closed forms read.
 
     Parameters:
         mu: The cosine of the angle between the line of sight and the ring plane's
@@ -442,7 +442,7 @@ class RingPhotometry:
         mu0: ``|sin B_sun|``.
         lit: Whether the observer sees the lit face.
         phase_angle: The phase angle in radians.
-        reference_mu: The one viewing cosine that the multiple-scattering table is read at,
+        reference_mu: The one viewing cosine at which the multiple-scattering table is read,
             or None to read the median of the map.  A render passes the cosine at the ring
             center.  It is the same for any part of the plane that the grid covers.
     """
@@ -455,7 +455,7 @@ class RingPhotometry:
 
     @functools.cached_property
     def multiple_mu(self) -> float:
-        """The one viewing cosine that the multiple-scattering table is read at.
+        """The one viewing cosine at which the multiple-scattering table is read.
 
         Orthographically it is the cosine itself.  In perspective it is ``reference_mu``
         when that is given.  Otherwise it is the median of the map's positive finite values.

@@ -1,7 +1,7 @@
 """The ring planes of a system: one per distinct vertical thickness.
 
 The vertical thickness of a ring feature (``thickness_km``) sets the least elevation,
-above the ring plane, that the feature is drawn at.  A plane seen edge-on is a
+above the ring plane, at which the feature is drawn.  A plane seen edge-on is a
 line of that thickness and not a curve of zero width.  The thickness converts to an
 elevation at the system's largest drawn radius, ``thickness / (2 * R)``.  At that elevation
 the system's outermost ellipse is as wide as the thickness.  Every feature converts at the
@@ -32,7 +32,7 @@ __all__ = [
 
 @dataclass(frozen=True)
 class PlaneInclinations:
-    """The sine of the least elevation each feature is drawn at.
+    """The sine of the least elevation at which each feature is drawn.
 
     Parameters:
         features: One value for each feature of the system, in order.
@@ -49,9 +49,9 @@ class PlaneInclinations:
 def ring_thickness_inclinations(
     ring_system: RingSystem, *, km_per_pixel: float, epoch: float = 0.0, time: float = 0.0
 ) -> PlaneInclinations:
-    """The sine of the least elevation, above the ring plane, each feature is drawn at.
+    """The sine of the least elevation, above the ring plane, at which each feature is drawn.
 
-    A feature's thickness is its own ``thickness_km``, or the system's when it sets none.
+    A feature's thickness is its own ``thickness_km``, or the system's when it does not set one.
     Its value is ``thickness / (2 * R)`` with ``R`` the largest radius, over longitude, of
     any feature's drawn orbit (the catalog orbit with its planted orbit error, modes, edge
     wave, and kinks applied) or its band's outer orbit, at the scene's time.  A plane lit
@@ -111,7 +111,7 @@ class PlaneGroup:
     """The features drawn together as one plane.
 
     Parameters:
-        inclination: The sine of the least elevation the plane is drawn at.
+        inclination: The sine of the least elevation at which the plane is drawn.
         feature_indices: The position in the system's list of each feature of the plane.
         draws_moonlets: Whether the plane draws the system's moonlets.
     """
@@ -128,14 +128,14 @@ def plane_groups(
     view_sine: float,
     sun_sine: float,
 ) -> list[PlaneGroup]:
-    """Group a system's features by the elevation they are drawn at.
+    """Group a system's features by the elevation at which they are drawn.
 
     The features of one thickness share a plane.  Features of different thicknesses also
     share one where the view and the Sun are both at least as high above the ring plane
     as every one of those thicknesses.  The floors then leave every angle as it is.  The
     planes are drawn at the same angles, and one plane takes each gap's optical depth once.  The
     group keeps the largest inclination of its members.  The moonlets are drawn with the
-    plane of the largest elevation, the one the system's thickest feature has.  A system
+    plane of the largest elevation, that of the system's thickest feature.  A system
     without features is one plane at the system's own elevation.
 
     Parameters:
@@ -152,7 +152,7 @@ def plane_groups(
         return [PlaneGroup(inclinations.system, (), has_moonlets)]
 
     def angles(value: float) -> tuple[float, float, bool]:
-        """The elevations of the view and the Sun that a plane of this inclination draws at."""
+        """The elevations of the view and the Sun at which a plane of this inclination draws."""
         # A plane of positive thickness takes the lit form when it is seen or lit exactly
         # edge-on.  Where the view and the Sun are both off the plane, the form is the same
         # for every inclination.

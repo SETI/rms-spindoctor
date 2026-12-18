@@ -2187,8 +2187,8 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   (0.43) are fitted to the calibrated I/F of the two of those frames nearest the scene's
   ring angles, the sheet and the ringlet separately. The ringlet peaks at 2,290 DN and no
   pixel reaches the full well, as on the real frames. The fit follows the drawn ringlet,
-  about 5 px inward of the circular orbit, and lands 5.671 to 5.675 px off. It flags the
-  answer spurious on every draw, and the ensemble refuses the frame.
+  about 5 px inward of the circular orbit, and lands 5.671 to 5.675 px off. The navigator
+  flags the answer as spurious on every draw, and the ensemble refuses the frame.
 - In ``b_ring_saturated_plateau`` a 2 s exposure through CL1 and CL2 saturates the B ring
   into a flat plateau beside the Huygens gap, with the Herschel and Russell gaps in the
   Cassini Division beyond it. The exposure is the median of the real frames of these
@@ -2222,9 +2222,8 @@ it out. Removing the twist does not bring the answer onto the planted offset: on
 committed draw ``a_ring_edge_f_ring`` lands 0.811 px off at 27.8 times its reported
 sigma, against 0.618 px at 17.5 with the twist. The twist is not what puts the other
 scenes above three sigma. With the twist removed, the saturated B ring sits at 7.9
-sigma, the Keeler gap at 27.6 sigma, and the Huygens gap at 11.1 sigma (0.92 px off),
-the low opening at 0.14 sigma, and the hidden eccentricity fails as it does with
-the twist. Where the along-edge answer
+sigma, the Keeler gap at 27.6 sigma, the Huygens gap at 11.1 sigma (0.92 px off), and
+the low opening at 0.14 sigma. The hidden eccentricity fails as it does with the twist. Where the along-edge answer
 is weakly determined, as at the Keeler gap, the twist moves it by more than a
 slide would, in a direction that depends on the twist's sign. Rendering and
 navigating one of these frames takes 6 to 40 seconds.

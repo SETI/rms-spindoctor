@@ -10,12 +10,12 @@ has the equivalent photometric thickness ``Z = H * A / 4 * P``. Poulet et al. (2
 
 The ribbon's material has the normal optical depth ``tau`` over its height ``H``. A line of
 sight that runs a length ``L`` through the annulus meets ``tau * L / H``. Every ribbon is drawn
-from the lines of sight through a grid of points over each pixel, in the orthographic view and
-in the perspective view alike. A line of sight meets up to two arms of an annulus, the one
+from the lines of sight through a grid of points over each pixel, in both the orthographic
+and the perspective view. A line of sight meets up to two arms of an annulus, the one
 that it enters first and the one beyond the hole. Each arm has its own length and height.
 
 A line of sight stands for a square cell of the pixel. The cell's lines of sight differ in
-height across the ribbon by a trapezoid-shaped spread that the image axes set. The share of
+height across the ribbon by a trapezoidal spread, set by the image axes. The share of
 the cell whose lines meet the slab is the cell's mass over the heights at which a line meets
 it. All ribbons of a scene are drawn together. The cell's heights are cut at every boundary of
 every arm. The light of each piece passes the arms that hold it in the order of their depth.
@@ -116,7 +116,7 @@ def ribbon_height_km(feature: RingFeatureEntry, ring_system: RingSystem) -> floa
     brightness at every longitude.  A ringlet that fills an arc, holds clumps, or has
     azimuthal modulation of its own or of the system is therefore drawn as a plane.  So is a
     ringlet whose orbit or outer orbit has inclination modes.  A ribbon's height is its own
-    ``thickness_km``, or the ring system's when it sets none.
+    ``thickness_km``, or the ring system's when it does not set one.
 
     Parameters:
         feature: The ring feature.
@@ -177,9 +177,9 @@ def ribbons_clear_of_gaps(
     grid: RenderGrid,
     km_per_pixel: float,
 ) -> dict[int, float]:
-    """The ribbons that no gap, no density wave, and no propeller of the system overlaps.
+    """The ribbons that are not overlapped by any gap, density wave, or propeller of the system.
 
-    A gap takes optical depth from the material it crosses.  So do the negative lobes of a
+    A gap takes optical depth from the material that it crosses.  So do the negative lobes of a
     density wave.  The ribbon has one constant depth that a gap or a wave cannot lower, so a
     ringlet whose radial band meets either is drawn as a plane, where they are subtracted.
     A propeller stirs the material about its moonlet's orbit, which a ribbon of constant
@@ -193,7 +193,7 @@ def ribbons_clear_of_gaps(
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
 
     Returns:
-        The ribbons whose radial bands no gap or wave reaches.
+        The ribbons whose radial bands are not reached by any gap or wave.
     """
     features = ring_system.features or ()
 
@@ -322,7 +322,7 @@ def _circle_span(
         origin: The rays' origins in the ring frame.
         direction: The rays' directions.
         radius_at: The boundary's radius at each longitude.
-        radius_range: The smallest and the largest radius the boundary reaches.
+        radius_range: The smallest and the largest radius that the boundary reaches.
         angular_scale: The narrowest longitude extent of a perturbation of the boundary, in
             radians.
 
@@ -503,7 +503,7 @@ def _annulus_path(
     """The length of each ray inside the slab ``|z| <= half_height`` and the annulus.
 
     The annulus is between the inner and the outer boundary.  A ray that crosses its hole
-    meets two arms of material, the one it enters first and the one beyond the hole.  The
+    meets two arms of material, the one that it enters first and the one beyond the hole.  The
     arms keep their own lengths, since they lie at different heights.  A boundary with a
     narrow perturbation can cut a ray into more arms.
 
@@ -663,8 +663,8 @@ class RibbonSpec:
     Parameters:
         feature: The ringlet.
         height_km: The ribbon's height, from :func:`ribbon_height_km`.
-        inclination: The sine of the least elevation of the feature's plane. A Sun lower than
-            it lights the ribbon as if it stood at it.
+        inclination: The sine of the least elevation of the feature's plane. A Sun lower
+            than that elevation lights the ribbon as if it stood at that elevation.
     """
 
     feature: RingFeatureEntry
@@ -681,7 +681,7 @@ class _Slab:
         item: The ringlet as placed.
         height_px: The ribbon's height in render-grid pixels.
         inclination: The sine of the least elevation of the feature's plane.
-        half_height: Half the height of the slab that its lines of sight are traced through.
+        half_height: Half the height of the slab through which its lines of sight are traced.
             It reaches every line that any point of a pixel's cell can bring to the ribbon.
         bounds_at: The ringlet's inner and outer radii at each longitude.
         angular_scale: The narrowest longitude extent of a perturbation of the ringlet's edges,
@@ -766,7 +766,7 @@ def _place_slab(
         margin=0.0,
     )
     if float(item.layout.tau) <= 0.0:
-        # A ribbon of zero optical depth is transparent and dark, so it covers no pixel.
+        # A ribbon of zero optical depth is transparent and dark, so it does not cover any pixel.
         return None
     height_px = grid.to_render(spec.height_km / km_per_pixel)
     # A line is traced through a slab wide enough for any point of its cell to reach the
@@ -834,7 +834,7 @@ def _candidate_pixels(
 
     Every line of a pixel is traced through the ribbon's slab and its widest annulus.  An
     orthographic view first drops the pixels whose lines pass too far from the slab to
-    cross it at any depth the annulus reaches.
+    cross it at any depth that the annulus reaches.
     """
     rows_all, cols_all = np.indices(shape).reshape(2, -1)
     if not projection.perspective:
@@ -963,7 +963,7 @@ def _slab_arms(
 def _compose_arms(
     arms: Sequence[tuple[NDArrayFloatType, ...]], cell: _Cell
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-    """The emission and the transmission of each ray, over its cell and the arms it meets.
+    """The emission and the transmission of each ray, over its cell and the arms that it meets.
 
     The cell's heights are cut at every boundary of every arm.  Within a piece the same arms
     are met.  The light of the piece passes them from the nearest to the farthest.  The

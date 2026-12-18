@@ -65,10 +65,10 @@ Poulet et al. (2000, Icarus 145, 147-165, Eq. 9),
 :func:`~spindoctor.sim.shared.lighting.power_law_phase`.
 
 A ring feature has a vertical thickness (``thickness_km``).  It sets the feature's inclination:
-the sine of the least elevation the feature is drawn at, ``thickness / (2 * outermost
+the sine of the least elevation at which the feature is drawn, ``thickness / (2 * outermost
 radius)`` (:func:`~spindoctor.sim.render.rings.planes.ring_thickness_inclinations`).  An
 opening angle below it is drawn at it.  A ring plane seen exactly edge-on is therefore a line of
-the thickness, whose pixels the footprint integration weighs by the area they cover.  The
+the thickness, whose pixels the footprint integration weighs by the area that they cover.  The
 features of each distinct inclination are drawn as one plane at that inclination.  The
 planes composite.  A thick feature does not widen a thin one.  With the Sun exactly in
 the ring plane the rings take the inclination as the Sun's elevation.  This draws them
@@ -228,7 +228,7 @@ class RingSystemMaps:
 
 
 # The albedo, the Henyey-Greenstein asymmetry, and the dusty flag that set a feature's phase law,
-# and the sine of the least elevation the feature's own thickness gives its plane.
+# and the sine of the least elevation that the feature's own thickness gives its plane.
 _ResponseKey = tuple[float, float | None, bool, float]
 
 
@@ -276,7 +276,7 @@ class _ResponseParts:
         pixels: The flat grid indices of each batch of pixels.
         weights: The tau weight of the features at each batch's pixels.  A pixel whose center
             lies outside a feature but whose footprint reaches its boundary takes the weight
-            the feature has over the covered part of the footprint.
+            that the feature has over the covered part of the footprint.
         lit_weights: The weights of each batch scaled by the features' brightness.
         held: For each batch, which pixels have the feature's own material at their center.
             The material that a gap takes from the pixel's center takes the same share of
@@ -311,7 +311,7 @@ def _depth_from_xy(
 
     Parameters:
         xy: The in-plane x and y coordinates of each pixel.
-        projection: The view the plane is drawn in.
+        projection: The view in which the plane is drawn.
         grid: The render grid.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         range_km: The range of the ring system's center.
@@ -340,7 +340,7 @@ def plane_depth_km(
         shape: The render-grid shape.
         center_v: Ring-system center v on the render grid.
         center_u: Ring-system center u on the render grid.
-        projection: The view the plane is drawn in.
+        projection: The view in which the plane is drawn.
         grid: The render grid.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
         range_km: The range of the ring system's center.
@@ -391,11 +391,11 @@ def render_plane(
             feature's spoke field.
         feature_inclinations: The sine of the least elevation of each feature's own plane, in
             the order of ``features``.  The planet's light reaches a feature at the elevations
-            of the feature's own plane and not those of the plane it is drawn with.
+            of the feature's own plane and not those of the plane with which it is drawn.
         moonlets: The system's moonlets.  Each one's propeller changes the optical depth of
             every plane it reaches.
         draws_moonlets: Whether the plane draws the moonlets' discs.
-        inclination: The sine of the least elevation the plane is drawn at.
+        inclination: The sine of the least elevation at which the plane is drawn.
         center_v: Ring-system center v on the render grid.
         center_u: Ring-system center u on the render grid.
         projection: The view on the render grid.
@@ -585,7 +585,7 @@ def render_plane(
                 ),
             )
             breakpoints = feature_breakpoint_radii(layout, bounds)
-            # A gap's share of a plane steps at the boundaries of the material it crosses, so
+            # A gap's share of a plane steps at the boundaries of the material that it crosses, so
             # these cut the footprint of a pixel beside them as well.
             cuts = breakpoints
             if isinstance(item.depth_share, DepthShare):
@@ -1143,7 +1143,7 @@ def _left_by_gaps(
         stop: The largest radius of each entry's covered part.
         weight: The feature's tau weight over each entry's covered part.
         footprint: The radial length of each entry's whole footprint.
-        gaps: Where each gap lies at the pixels it can reach.
+        gaps: Where each gap lies at the pixels that it can reach.
         share: The share of a gap's depth that the plane gives up at ring-plane radii and
             longitudes (see :func:`plane_depth_shares`), or None to give up all of it.
 
@@ -1214,7 +1214,8 @@ def _left_by_gaps(
         outer = np.take_along_axis(outer, keep, axis=1)
         active = np.take_along_axis(takes, keep, axis=1)
         depth = np.where(active, np.take_along_axis(depth, keep, axis=1), 0.0)
-        # A padded gap overlaps no part of the entry, so its radii become the entry's own lower end.
+        # A padded gap does not overlap any part of the entry, so its radii become the
+        # entry's own lower end.
         inner = np.where(active, inner, own_low)
         outer = np.where(active, outer, own_low)
         mine = np.searchsorted(mate_pixels, pixels[block])
@@ -1271,7 +1272,7 @@ def _response_shares(
             that its features weigh, and their weights.
         surviving: At each pixel, the share of the material at its center that no gap takes
             away.  A weight that comes from material at the center is scaled by it.
-        gaps: Where each gap lies at the pixels it can reach.  A weight that comes from the
+        gaps: Where each gap lies at the pixels that it can reach.  A weight that comes from the
             footprint's reach is reduced by the share of the material over the part of the
             footprint that the feature covers, all features' together, that the gaps take.
         depth_share: The share of a gap's depth that the plane gives up at ring-plane radii and

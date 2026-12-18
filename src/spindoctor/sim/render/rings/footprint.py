@@ -223,7 +223,7 @@ def accumulate_feature(
         tau: The composed tau, updated in place at ``sel``.
         ap_weighted: The tau-weighted sum of ``A/4 * P``, updated in place at ``sel``.
         ap_weight: The sum of the positive tau, updated in place at ``sel``.
-        sel: The points ``contribution`` belongs to, as a mask or as indices.
+        sel: The points to which ``contribution`` belongs, as a mask or as indices.
         phase_angle: The phase angle in radians.
         brightness: The feature's brightness factor at the selected points, or None for a
             feature of uniform brightness.  It scales ``A/4 * P`` and leaves the optical
