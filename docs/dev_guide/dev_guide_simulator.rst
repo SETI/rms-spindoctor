@@ -4747,16 +4747,16 @@ nodes. A pixel that holds the band spans thousands of ring-plane pixels across t
 the radial footprint and the 8 by 8 grid place the band's light by the pixel grid and not by
 where the rings are. The pixels within the band's width of the line of nodes, and within the
 rings' reach along it, are integrated over 96 by 8 points of the part of each pixel that lies
-within 1.5 times the minor axis of the line. The reach is 1.5 times the outermost ring's radius
-in the orthographic view. In perspective it is 1.5 times the farthest that the outermost ring's
+within 1.5 times the minor axis of the line. The rings' reach along the line is 1.5 times the
+outermost ring's radius in the orthographic view. In perspective it is 1.5 times the farthest that the outermost ring's
 projected points lie along the line on each side, with the camera's offset from the ring center
 included. Each point has its own optical depth, viewing
 cosine, and shadow, and the pixel's shadow share is then the mean over the points. In the
 orthographic view the minor axis is the outermost ring's radius times the sine of the
 opening. In perspective it is the farthest that the outermost ring's projected points lie
 from the line, which is the near arm's distance. The outermost ring is the outer edge of the
-last feature that supplies optical depth, and a gap or a trough lies in that material, so it
-lengthens nothing. Where the camera lies inside the outermost ring's radius, the system is not
+last feature that supplies optical depth. A gap or a trough lies within that material, so it
+leaves the outermost ring where it is. Where the camera lies inside the outermost ring's radius, the system is not
 a sliver.
 
 The 96 rows across the band grow to as many as 4096 where the narrowest feature needs them.
