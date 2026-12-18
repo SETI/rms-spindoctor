@@ -48,6 +48,7 @@ from spindoctor.sim.twin_stars import (
     select_twin_stars,
     twin_star_name,
 )
+from spindoctor.support.stable_math import stable_matmul3
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -140,7 +141,7 @@ def on_axis_plate_scale_arcsec(obs: ObsSnapshotInst, *, binning: int) -> float:
 
 def _angle_between(a: NDArrayFloatType, b: NDArrayFloatType) -> float:
     """The angle between two directions, in radians, whether or not they are unit vectors."""
-    return float(np.arctan2(np.linalg.norm(np.cross(a, b)), a @ b))
+    return float(np.arctan2(np.linalg.norm(np.cross(a, b)), stable_matmul3(a[None, :], b)[0]))
 
 
 def _camera_los(
