@@ -2167,10 +2167,11 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   25 px wide. Its edges curve with a radius of about 7,000 px, bending 24 px across
   the frame. The ring albedo of 0.63 puts the median bin at the frame's measured I/F.
   Light that the rings scatter more than once adds the most to the brightest bins, so
-  the brightest bin reads 13% above the frame's. The detector settings are not the frame's. The scene is shot
-  through CL1+CL2 for 0.56 s, the median exposure of real frames of the unlit face of
-  the C to A rings at this ring opening, Sun elevation, and phase. The edge fit lands
-  1.540 to 1.549 px off at 28.2 to 28.8 times its reported sigma.
+  the brightest bin reads 13% above the frame's. The detector settings are not the
+  frame's. The scene is shot through CL1+CL2 for 0.56 s, the median exposure of real
+  frames of the unlit face of the C to A rings at this ring opening, Sun elevation, and
+  phase. The edge fit lands 1.540 to 1.549 px off, at 28.2 to 28.8 times its reported
+  sigma.
 - ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 345 px
   outside the A ring's edge and the Encke gap's central ringlet inside the gap.
   Neither pulls the fit.
@@ -2186,15 +2187,15 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   CL1+CL2 for 0.38 s, the median exposure of 124 real frames of the whole ringlet on the
   lit face. The single-scattering albedos of the C ring sheet (0.24) and of the ringlet
   (0.43) are fitted to the calibrated I/F of the two of those frames nearest the scene's
-  ring angles, the sheet and the ringlet separately. The ringlet peaks at 2,290 DN, under
-  the 4,095 DN full well, as on the real frames. The fit follows the drawn ringlet,
+  ring angles, each fitted on its own. The ringlet peaks at 2,290 DN, under the 4,095 DN
+  full well, as it does on the real frames. The fit follows the drawn ringlet,
   about 5 px inward of the circular orbit, and lands 5.671 to 5.675 px off. The navigator
   flags the answer as spurious on every draw, and the ensemble refuses the frame.
 - In ``b_ring_saturated_plateau`` a 2 s exposure through CL1 and CL2 saturates the B ring
   into a flat plateau beside the Huygens gap, with the Herschel and Russell gaps in the
   Cassini Division beyond it. The exposure is the median of the real frames of these
   edges whose B ring reads the saturation level. In the frame, 77% of the pixels read it.
-  The edge fit lands 0.759 to 0.956 px off at 7.6 to 42.0 times its reported sigma.
+  The edge fit lands 0.759 to 0.956 px off, at 7.6 to 42.0 times its reported sigma.
 - ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
   ring catalog in km, with every radial and inclination mode of its edges, and draws
   it in perspective from 333,000 km. The edge fit lands in two groups. On 20 of the 24
@@ -2219,15 +2220,15 @@ code cannot cancel out of every simulated test.
 Turning a frame about the boresight slides a curved ring edge along itself by
 about the twist angle times the edge's radius of curvature on the sky. For the A
 ring at 10 km/px that is about 0.26 px, and the navigator's reported sigma leaves
-it out. Removing the twist does not bring the answer onto the planted offset: on the
-committed draw ``a_ring_edge_f_ring`` lands 0.811 px off at 27.8 times its reported
-sigma, against 0.618 px at 17.5 with the twist. The twist is not what puts the other
-scenes above three sigma. With the twist removed, the saturated B ring sits at 7.9
-sigma, the Keeler gap at 26.7 sigma, the Huygens gap at 11.1 sigma (0.92 px off), and
-the low opening at 0.14 sigma. The hidden eccentricity fails as it does with the twist. Where the along-edge answer
-is weakly determined, as at the Keeler gap, the twist moves it by more than a
-slide would, in a direction that depends on the twist's sign. Rendering and
-navigating one of these frames takes 6 to 40 seconds.
+it out. Removing the twist does not bring the answer onto the planted offset. On the
+committed draw, ``a_ring_edge_f_ring`` lands 0.618 px off with the twist, at 17.5 times
+its reported sigma, and 0.811 px off without it, at 27.8 times. The twist is not what puts
+the other scenes above three sigma. With the twist removed, the saturated B ring sits at
+7.9 sigma, the Keeler gap at 26.7 sigma, and the Huygens gap at 11.1 sigma (0.92 px off),
+and the low opening stays at 0.14 sigma. The hidden eccentricity fails as it does with the
+twist. Where the along-edge answer is weakly determined, as at the Keeler gap, the twist
+moves it by more than a slide would, in a direction that depends on the twist's sign.
+Rendering and navigating one of these frames takes 6 to 40 seconds.
 
 **Mixed-defect guard scenes.** Two narrow angle scenes in the ``mixed_defects``
 scene class (see :ref:`sim-mixed-defects`) carry the raw chain with the defects
