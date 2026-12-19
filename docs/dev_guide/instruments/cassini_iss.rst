@@ -2224,8 +2224,8 @@ it out. Removing the twist does not bring the answer onto the planted offset. On
 committed draw, ``a_ring_edge_f_ring`` lands 0.618 px off with the twist, at 17.5 times
 its reported sigma, and 0.811 px off without it, at 27.8 times. The twist is not what puts
 the other scenes above three sigma. With the twist removed, the saturated B ring sits at
-7.9 sigma, the Keeler gap at 26.7 sigma, and the Huygens gap at 11.1 sigma (0.92 px off),
-and the low opening stays at 0.14 sigma. The hidden eccentricity fails as it does with the
+7.9 sigma, the Keeler gap at 26.7 sigma, the Huygens gap at 11.1 sigma (0.92 px off), and
+the low opening at 0.14 sigma. The hidden eccentricity fails as it does with the
 twist. Where the along-edge answer is weakly determined, as at the Keeler gap, the twist
 moves it by more than a slide would, in a direction that depends on the twist's sign.
 Rendering and navigating one of these frames takes 6 to 40 seconds.

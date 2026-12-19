@@ -4559,10 +4559,10 @@ plane that draws it, in both their emission and their weight in the mean.
 Two rules treat planes of different floors together:
 
 - Where the view and the Sun are both at least as high above the ring plane as every
-  floor, the floors change neither angle. Features of different thicknesses are then drawn
-  as one plane, so that a gap takes its depth from their sum once.
-- Planes whose floors all lie at or below the observer's :math:`|B|` are seen at the
-  same angle and differ only in how the Sun lights them. Their transmission comes from one
+  floor, the floors leave both angles as they are. Features of different thicknesses are then
+  drawn as one plane, so that a gap takes its depth from their sum once.
+- Planes whose floors all lie at or below the observer's opening angle :math:`|B|` are seen
+  at the same angle and differ only in how the Sun lights them. Their transmission comes from one
   footprint drawn with all their features, so the seam between two touching planes does not
   depend on the Sun.
 
@@ -4618,7 +4618,8 @@ same material, so the ribbon takes the lit form whatever the sign of the Sun's e
 The planet's shadow, the light of the planet, arcs, clumps, and azimuthal structure are not
 drawn on a ribbon.
 
-Both views draw every ribbon of a scene together, from a grid of rays through each pixel,
+The orthographic and the perspective views both draw every ribbon of a scene together, from
+a grid of rays through each pixel,
 so two ribbons that overlap in the image count their shared coverage once.
 
 **What navigation sees.** An edge-on line constrains one direction, across the line. It
@@ -4862,8 +4863,8 @@ Those elements send 0.13% of the planetshine of ``saturn_rings_wac``, all of it 
 of its ring pixels beside the planet's shadow, and none of the planetshine of
 ``keeler_gap_unlit_ansa``.
 
-The rings' shadow on the planet and the light that the rings scatter back to the planet are
-left out.
+The planetshine leaves out the rings' own shadow on the planet and the light that the rings
+scatter back to the planet.
 
 The rings' shadow on the planet follows the ray from each visible surface point
 toward the Sun. A point on the far side of the ring plane from the Sun keeps

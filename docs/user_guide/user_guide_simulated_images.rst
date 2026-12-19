@@ -658,22 +658,23 @@ each pixel it covers. With the Sun exactly in the ring plane and the observer ab
 the rings are drawn nearly invisible; when the observer is in the plane too, the line
 stays bright.
 
-Each feature is drawn as if seen at least high enough above the ring plane that the
-outermost edge of the whole system would look as tall as that feature's thickness. Seen
-exactly edge-on, each feature is therefore a flattened ellipse. Its height is the feature's
-thickness times its radius over the radius of the system's outermost edge.
+A ring feature with a thickness keeps some height however close to edge-on it is seen. The
+simulator draws it as if the observer were just high enough above the ring plane for the
+system's outermost edge to look as tall as the feature's thickness. Seen exactly edge-on, a
+feature is therefore a flattened ellipse. The ellipse's height is the feature's thickness
+times its radius, divided by the radius of the system's outermost edge.
 
-A ringlet that has a thickness looks different near edge-on. It draws as a band of material
-as tall as its thickness, along its whole length. It does so while the outermost edge of the
-system, seen at the scene's opening angle, is at most twice as tall as the ringlet's
-thickness. At a larger opening angle the ringlet draws as an ellipse, like any other
-feature. These ringlets draw as an ellipse at every opening angle:
+A ringlet with a thickness draws differently very near edge-on: as a band as tall as its
+thickness along its whole length. It draws as a band while the system's outermost edge, seen
+at the scene's opening angle, is at most twice as tall as the ringlet's thickness. At a larger
+opening angle it draws as an ellipse, like any other feature. These ringlets draw as an
+ellipse at every opening angle:
 
-* a ringlet limited to an arc, or with clumps or its own brightness variation;
+* a ringlet limited to an arc, or with clumps, or whose brightness varies along it;
 * every ringlet of a ring system that has azimuthal structure;
 * a ringlet whose orbit has an inclination mode;
-* a ringlet crossed by a gap or a wave train whose optical depth is above zero, or by a
-  moonlet's propeller.
+* a ringlet crossed by a gap or a density wave of nonzero optical depth, or by a moonlet's
+  propeller.
 
 For example, take a ring system whose ``range_km`` gives 10 km per pixel, with its outermost
 edge at ``a_px`` of 100 (1,000 km) and a ``thickness_km`` of 40. Seen exactly edge-on, the
@@ -681,10 +682,9 @@ line is 4 pixels tall at the center of the system, and an edge at ``a_px`` of 50
 ellipse 2 pixels tall. A ringlet of that thickness draws as a band 4 pixels tall while the
 opening angle is below about 2.3 degrees.
 
-The brightness of the simulated line has been compared with real frames of Saturn's rings
-seen nearly edge-on. Near 112 degrees of phase, the simulated line is between about a third
-of and twice the real brightness. Near 175 degrees of phase, it is about 5 to 20 times
-fainter than the real line.
+Compared with real frames of Saturn's rings seen nearly edge-on, the simulated line is
+between about a third of and twice the real brightness near 112 degrees of phase, and about 5
+to 20 times fainter than the real line near 175 degrees.
 
 .. code-block:: yaml
 
