@@ -99,15 +99,6 @@ sunlight on each body comes from one direction for the whole frame, so a shadow 
 body casts on another, the shadow of the planet on a moon, and the planet's light on a
 moon's night side are left out.
 
-When the body that looks largest from the spacecraft, among the planet nearest the camera
-and its moons, lies outside the frame, the twin draws its glare: a smooth brightening of
-the background that rises in a straight ramp toward the body. The ramp's direction comes
-from the real geometry. Its strength does not, so it is measured from the background of
-the real image, and the run log gives the body, the ramp's direction, its rise across the
-frame, and how far the real background departs from a straight ramp. When that body is in
-the frame, the twin does not draw glare. A planted roll turns the ramp with the scene,
-since the glare comes from the body's direction in the sky.
-
 The scene editor
 ================
 

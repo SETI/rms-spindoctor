@@ -29,13 +29,6 @@ own, and its notes name a body that the albedo table does not list.  The Sun's d
 is the one from the closest planet's center, or from the first body when the planet is
 not on the detector, and it lights every body, so each body's sub-solar point is the
 real one to within the Sun's parallax across the system.
-
-When the largest body in apparent size is off the detector, its light scattered in the
-camera is drawn as glare: the scene's linear stray-light ramp, rising toward that body.
-The ramp's direction follows from the geometry, the direction of the body's line of
-sight in the image plane.  Its level does not, so the generator measures it from the real
-frame's sky (:func:`fit_glare_ramp`) and states it, and the notes give how well the ramp
-fits that sky.
 """
 
 import math
@@ -59,12 +52,9 @@ from spindoctor.obs.sim_real_frame import (
     on_axis_plate_scale_arcsec,
     scene_camera,
 )
-from spindoctor.schema import parse
 from spindoctor.sim.instruments.catalog import load_instrument_catalog, sim_instrument_names
 from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
-from spindoctor.sim.render.detector.params import calibration_map
-from spindoctor.sim.render.settings import resolve_render_settings
-from spindoctor.sim.scene.truth import RealFrame, Scene
+from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.shared.body_view import sight_turn
 from spindoctor.sim.twin_stars import (
     CatalogStar,
@@ -75,35 +65,20 @@ from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'BodyGeometry',
-    'GlareFit',
     'TwinScene',
     'body_entry',
     'body_orientation_deg',
     'build_twin_scene',
-    'fit_glare_ramp',
-    'glare_source',
-    'image_direction_deg',
     'observed_bodies',
-    'ramp_amplitude',
     'rings_in_view',
     'sim_instrument_for_camera',
     'sun_angles_deg',
     'undrawn_in_view',
-    'units_per_signal',
 ]
 
 # The ring-plane samples that decide whether rings are in view are this many pixels
 # apart, which is fine enough to find a ring a few hundred pixels wide.
 _RING_SAMPLE_STEP_PX = 16
-
-# The glare fit reads the real sky in square blocks this many pixels wide, each the
-# clipped mean of its pixels, so that stars and cosmic rays drop out of each block and a
-# block on a body drops out of the fit.
-_GLARE_BLOCK_PX = 25
-# A pixel, or a block, further than this many robust sigmas from the median, or from the
-# fit, is left out, and the clipping is repeated this many times.
-_GLARE_CLIP_SIGMA = 3.0
-_GLARE_CLIP_PASSES = 5
 
 
 @dataclass(frozen=True)
@@ -482,235 +457,6 @@ def _star_entries(
     return entries
 
 
-def image_direction_deg(los: NDArrayFloatType) -> float:
-    """The direction in the image toward a line of sight, as the stray-light ramp states it.
-
-    Parameters:
-        los: The line of sight in the camera frame (+X along u, +Y along v, +Z along the
-            optical axis); it need not be a unit vector, and it may point behind the
-            camera.
-
-    Returns:
-        The direction of the line of sight's image-plane part, in degrees from +v toward
-        +u, in ``[0, 360)``.
-    """
-    return math.degrees(math.atan2(float(los[0]), float(los[1]))) % 360.0
-
-
-def glare_source(obs: ObsSnapshotInst, on_detector: Sequence[str]) -> str | None:
-    """The body whose glare a twin draws: the largest in apparent size, when off the detector.
-
-    The candidates are the closest planet and the bodies oops lists as its children.
-
-    Parameters:
-        obs: The real observation.
-        on_detector: The bodies on the detector.
-
-    Returns:
-        The largest candidate in apparent angular radius, or None when it is on the
-        detector or the observation has no closest planet.
-    """
-    planet = obs.closest_planet
-    if planet is None:
-        return None
-    candidates = [Body.as_body(planet), *Body.as_body(planet).children]
-    sizes: dict[str, float] = {}
-    for body in candidates:
-        radii = getattr(body.surface, 'radii', None)
-        if radii is None:
-            continue
-        distance = float(np.linalg.norm(observed_bodies(obs, [body.name])[0].center_km))
-        sizes[body.name] = max(float(radius) for radius in radii) / distance
-    if not sizes:
-        return None
-    largest = max(sizes, key=lambda name: sizes[name])
-    return None if largest in on_detector else largest
-
-
-@dataclass(frozen=True)
-class GlareFit:
-    """A linear ramp fitted to a frame's sky along a stated direction.
-
-    Parameters:
-        slope_per_px: The rise per pixel along the direction, in the frame's units.
-        level: The fitted sky level at the frame's corner where the ramp is lowest.
-        residual_rms: The root mean square of the kept blocks' residuals from the ramp.
-        block_noise: The median standard error of a block's mean, which is the residual
-            a ramp that fits the sky exactly would leave.
-        blocks: How many blocks the fit kept.
-    """
-
-    slope_per_px: float
-    level: float
-    residual_rms: float
-    block_noise: float
-    blocks: int
-
-
-def _clipped_block_means(blocks: NDArrayFloatType) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-    """The clipped mean of each block's pixels and its standard error.
-
-    Parameters:
-        blocks: The pixels, with each block's pixels along the last axis.
-
-    Returns:
-        The means and the standard errors, in the shape of the leading axes.
-    """
-    values = np.array(blocks, dtype=np.float64)
-    for _ in range(_GLARE_CLIP_PASSES):
-        median = np.nanmedian(values, axis=-1, keepdims=True)
-        sigma = 1.4826 * np.nanmedian(np.abs(values - median), axis=-1, keepdims=True)
-        # A block of integer DN can hold one value in most of its pixels; its spread
-        # then stands for the robust sigma.
-        sigma = np.where(sigma > 0.0, sigma, np.nanstd(values, axis=-1, keepdims=True))
-        values = np.where(np.abs(blocks - median) <= _GLARE_CLIP_SIGMA * sigma, blocks, np.nan)
-    count = np.sum(~np.isnan(values), axis=-1)
-    means = np.nanmean(values, axis=-1)
-    errors = np.nanstd(values, axis=-1) / np.sqrt(np.maximum(count, 1))
-    return means, errors
-
-
-def fit_glare_ramp(
-    image: NDArrayFloatType, direction_deg: float, *, block_px: int = _GLARE_BLOCK_PX
-) -> GlareFit:
-    """Fit a linear ramp along a direction to a frame's sky.
-
-    The frame is cut into square blocks, each the clipped mean of its pixels, and the
-    block means are fitted by a level and a slope along the direction, by least squares
-    repeated with the blocks far from the fit left out, so that a block on a body or a
-    bright star drops out.
-
-    Parameters:
-        image: The frame.
-        direction_deg: The direction the ramp rises toward, in degrees from +v toward +u.
-        block_px: The width of a block, in pixels.
-
-    Returns:
-        The fit.
-    """
-    size_v, size_u = image.shape
-    rows, cols = size_v // block_px, size_u // block_px
-    blocks = (
-        np.asarray(image[: rows * block_px, : cols * block_px], dtype=np.float64)
-        .reshape(rows, block_px, cols, block_px)
-        .transpose(0, 2, 1, 3)
-        .reshape(rows, cols, block_px * block_px)
-    )
-    means, errors = _clipped_block_means(blocks)
-    theta = math.radians(direction_deg)
-    center_v = (np.arange(rows, dtype=np.float64) + 0.5) * block_px
-    center_u = (np.arange(cols, dtype=np.float64) + 0.5) * block_px
-    # Measured from the frame corner where the ramp is lowest, in pixel corner coordinates.
-    low = min(0.0, math.cos(theta) * size_v) + min(0.0, math.sin(theta) * size_u)
-    along = (
-        math.cos(theta) * center_v[:, np.newaxis] + math.sin(theta) * center_u[np.newaxis, :]
-    ).ravel() - low
-    sky = means.ravel()
-    design = np.stack([np.ones_like(along), along], axis=-1)
-    keep = np.isfinite(sky)
-    coefficients = np.zeros(2)
-    for _ in range(_GLARE_CLIP_PASSES):
-        coefficients = np.linalg.lstsq(design[keep], sky[keep], rcond=None)[0]
-        residual = sky - design @ coefficients
-        sigma = 1.4826 * float(np.median(np.abs(residual[keep] - np.median(residual[keep]))))
-        if sigma == 0.0:
-            # The kept blocks lie on the ramp, so no block is far from it.
-            break
-        keep = np.isfinite(sky) & (np.abs(residual) <= _GLARE_CLIP_SIGMA * sigma)
-    residual = sky - design @ coefficients
-    return GlareFit(
-        slope_per_px=float(coefficients[1]),
-        level=float(coefficients[0]),
-        residual_rms=float(np.sqrt(np.mean(residual[keep] ** 2))),
-        block_noise=float(np.median(errors.ravel()[keep])),
-        blocks=int(np.sum(keep)),
-    )
-
-
-def units_per_signal(scene: dict[str, Any]) -> float:
-    """How many of the frame's units a scene signal of 1.0 adds to a pixel.
-
-    A calibrated frame is in I/F, which is the signal's own unit.  A raw CCD frame adds
-    the charge a signal of 1.0 deposits, over the gain.
-
-    Parameters:
-        scene: The scene mapping.
-
-    Returns:
-        The frame's units per unit signal.
-
-    Raises:
-        ValueError: If the frame is raw DN from a vidicon, whose DN the signal does not
-            set in proportion.
-    """
-    settings = resolve_render_settings(parse(Scene, scene, source='twin'))
-    detector = settings.detector
-    if calibration_map(detector, size_u=int(scene['size_u'])) is not None:
-        return 1.0
-    if detector.detector_model != 'ccd':
-        raise ValueError(f'a raw {detector.detector_model} frame states no units per signal')
-    return detector.electrons_per_signal / detector.gain_e_per_dn
-
-
-def ramp_amplitude(
-    slope_per_px: float, direction_deg: float, *, shape_vu: tuple[int, int], factor: int
-) -> float:
-    """The stray-light amplitude whose linear ramp rises by a slope per detector pixel.
-
-    The renderer spans its ramp from 0 to the amplitude over the pixel centers of the
-    frame on its render grid, ``factor`` render pixels to a detector pixel.
-
-    Parameters:
-        slope_per_px: The rise per detector pixel along the direction.
-        direction_deg: The ramp's direction, in degrees from +v toward +u.
-        shape_vu: The frame's rows and columns, in detector pixels.
-        factor: The render grid's oversampling factor.
-
-    Returns:
-        The amplitude, in the units of the slope.
-    """
-    theta = math.radians(direction_deg)
-    span_px = (shape_vu[0] - 1.0 / factor) * abs(math.cos(theta)) + (
-        shape_vu[1] - 1.0 / factor
-    ) * abs(math.sin(theta))
-    return slope_per_px * span_px
-
-
-def _glare_block(
-    obs: ObsSnapshotInst, scene: dict[str, Any], *, source: str
-) -> tuple[dict[str, Any] | None, str]:
-    """The stray-light block of a twin's glare, and the note that describes its fit.
-
-    Parameters:
-        obs: The real observation.
-        scene: The twin's scene so far.
-        source: The body whose glare is drawn.
-
-    Returns:
-        The block, or None when the real sky does not rise toward the body, and the note.
-    """
-    los = observed_bodies(obs, [source])[0].center_km
-    direction = image_direction_deg(los)
-    off_axis = math.degrees(math.acos(float(los[2]) / float(np.linalg.norm(los))))
-    fit = fit_glare_ramp(np.asarray(obs.data, dtype=np.float64), direction)
-    shape_vu = (int(scene['size_v']), int(scene['size_u']))
-    rise = ramp_amplitude(fit.slope_per_px, direction, shape_vu=shape_vu, factor=1)
-    note = (
-        f'glare from {source}, {off_axis:.1f} deg from the optical axis, toward '
-        f'{direction:.2f} deg: the real sky rises {rise:.4g} across the frame along it, and '
-        f'the ramp leaves a residual of {fit.residual_rms:.4g} over {fit.blocks} blocks '
-        f'against a block noise of {fit.block_noise:.4g}'
-    )
-    if fit.slope_per_px <= 0.0:
-        return None, f'{note}; the sky falls toward {source}, so the twin does not draw glare'
-    factor = resolve_render_settings(parse(Scene, scene, source='twin')).grid.factor
-    amplitude = ramp_amplitude(
-        fit.slope_per_px / units_per_signal(scene), direction, shape_vu=shape_vu, factor=factor
-    )
-    block = {'amplitude': amplitude, 'direction_deg': round(direction, 5)}
-    return block, note
-
-
 def build_twin_scene(
     obs: ObsSnapshotInst,
     real_frame: RealFrame,
@@ -718,7 +464,7 @@ def build_twin_scene(
     config: Config,
     planted_offset_vu: tuple[float, float] = (0.0, 0.0),
 ) -> TwinScene:
-    """The scene of a real frame's twin: its pointing error, stars, bodies, Sun, and glare.
+    """The scene of a real frame's twin: its camera, pointing error, stars, bodies, and Sun.
 
     Parameters:
         obs: The real observation, loaded as the scene's ``real_frame`` loads it.
@@ -804,10 +550,4 @@ def build_twin_scene(
                     f'{name} has no row in the albedo table and is drawn with the default '
                     'albedo and photometric law'
                 )
-    glare_body = glare_source(obs, names)
-    if glare_body is not None:
-        block, note = _glare_block(obs, scene, source=glare_body)
-        notes.append(note)
-        if block is not None:
-            scene['optics'] = {'stray_light': block}
     return TwinScene(scene=scene, undrawn=undrawn_in_view(obs, config), notes=notes)

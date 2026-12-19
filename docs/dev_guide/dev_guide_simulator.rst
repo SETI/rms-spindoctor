@@ -5191,9 +5191,7 @@ The roll turns:
   turns: the rolled ramp is the unrolled ramp turned about the frame center, with the
   same slope and the same value there. Where the turned frame reaches past the span
   the unrolled ramp was scaled to, the ramp continues the same line, and where that line falls
-  below zero it is clipped to zero, since light is never negative. A simulated twin's
-  ramp turns the same way, read through the twin's camera map (see *Glare and the planted
-  turn* under :ref:`sim-real-frame`);
+  below zero it is clipped to zero, since light is never negative;
 - the ``sky_counts`` background field. The turned frame also shows sky beyond the
   unrolled frame's corners. The sky beyond the frame is drawn in fixed tiles at the
   same density, each from its own stream, and the rolled sky is the unrolled sky
@@ -6046,9 +6044,7 @@ scene.
 
 ``optics.stray_light`` is the smooth scattered-light field, applied last, before the
 detector stage: a ``linear`` ramp or a ``radial`` bump. It exercises the navigator's
-source-image background filter. A simulated twin's linear ramp is read through the twin's
-camera map, and the twin generator states one for the glare of a bright body off the
-frame (see :ref:`sim-real-frame`).
+source-image background filter.
 
 .. _sim-spk-error:
 
@@ -6158,129 +6154,6 @@ Rings in view are not drawn, and the generator logs them for each image
 (``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
 every 16 pixels for a point on the ring plane within the radii of the planet's ring
 catalog.
-
-**Glare.** When the largest body in apparent size is off the detector, the generator
-draws its glare with the scene's linear stray-light ramp (:ref:`the stray-light block <sim-stray-light>`). The
-candidates are the closest planet and the bodies oops lists as its children
-(``glare_source``), each sized by its largest radius over its distance. When the largest
-is on the detector, the twin does not draw glare. The ramp rises toward the body: its
-``direction_deg`` is the direction of the image-plane part of the body's apparent line of
-sight in the camera frame (``image_direction_deg``), which is defined for a body behind
-the camera as well. The geometry does not give the ramp's level, so the generator
-measures it from the real frame (``fit_glare_ramp``). The frame is cut into blocks 25
-pixels wide, each the 3-sigma clipped mean of its pixels, so that stars and cosmic rays
-drop out, and the block means are fitted by a level and a slope along the direction, by
-least squares repeated five times with the blocks more than 3 robust sigmas from the fit
-left out, so that a block on a body drops out. The slope becomes the ramp's
-``amplitude``: it is divided by the frame units that a signal of 1.0 adds to a pixel
-(``units_per_signal``: 1 for a calibrated frame in I/F, and for a raw CCD frame the
-electrons a signal of 1.0 deposits over the gain) and multiplied by the span of the
-renderer's ramp across the frame (``ramp_amplitude``). The block states a slope, and the
-twin's sky level at the frame's dim corner is the twin's own detector level. The
-generator's notes give the body, its angle from the optical axis, the direction, the rise
-across the frame, and the residual the ramp leaves against the block noise. When the sky
-falls toward the body, the twin does not draw glare, and the note gives the reason.
-
-*Glare and the planted turn.* Glare comes from the body's real direction through the real
-optics, so it is fixed to the sky, as the drawing is, and a planted pointing error turns
-it with the scene. A twin renders without its planted offset and roll, which its camera
-map applies, so the optics stage reads a twin's linear ramp through the camera map
-(``twin_drawing_positions``): each pixel takes the ramp's value at its drawing position,
-measured from the frame center's drawing position, with the unrolled ramp's value at the
-frame center. The ramp then turns with a planted roll exactly as an ordinary scene's does
-(see :ref:`the planted roll <sim-planted-roll>`), the real camera's distortion bends it as it bends the
-scene, and a planted offset, which moves the whole drawing, leaves it where it is, as on
-an ordinary scene. The radial bump belongs to the camera and stays on the detector. The
-generator plants a zero roll, so a generated twin's ramp lies on the detector as the real
-frame shows it.
-
-*The glare frames of the image library.* The library holds seven frames with glare: five
-Galileo SSI frames of the Pleiades from the 1990 Earth flyby (``C00598xx``, two in
-``scattered_light`` and three in ``negative_cases``) and two Voyager 1 wide-angle frames
-of Saturn (``scattered_light``). The table gives each frame's fit at the planted offset
-the generator would use: the library's verified offset where it has one, and zero
-otherwise. The rise and the residuals are in the frame's units, DN for Galileo SSI and I/F
-for Voyager ISS; the amplitude is in the scene's signal units.
-
-.. list-table::
-   :header-rows: 1
-
-   * - Frame
-     - Camera
-     - Glare source
-     - Rise across the frame
-     - Amplitude
-     - Residual
-     - Block noise
-   * - ``C0059893300R``
-     - Galileo SSI
-     - Earth, 149.6 deg off axis
-     - 1.865
-     - 0.00270
-     - 0.438
-     - 0.042
-   * - ``C0059894800R``
-     - Galileo SSI
-     - Earth, 149.9 deg off axis
-     - 1.924
-     - 0.00278
-     - 0.372
-     - 0.042
-   * - ``C0059895800R``
-     - Galileo SSI
-     - Earth, 149.6 deg off axis
-     - 1.861
-     - 0.00269
-     - 0.408
-     - 0.042
-   * - ``C0059897400R``
-     - Galileo SSI
-     - Earth, 149.9 deg off axis
-     - 1.906
-     - 0.00551
-     - 0.389
-     - 0.042
-   * - ``C0059899900R``
-     - Galileo SSI
-     - Earth, 149.7 deg off axis
-     - 1.897
-     - 0.00274
-     - 0.422
-     - 0.042
-   * - ``C3446143``
-     - Voyager 1 ISS wide angle
-     - Saturn, on the detector
-     - --
-     - --
-     - 0.0011 (free plane)
-     - 0.00012
-   * - ``C3448723``
-     - Voyager 1 ISS wide angle
-     - Saturn, on the detector
-     - --
-     - --
-     - 0.0010 (free plane)
-     - 0.00012
-
-The ramp fits none of the seven skies to the block noise. On the Galileo frames it leaves
-about nine times the block noise. Their sky's contours curve, its darkest part lies along
-the top edge and the top-right corner, and a plane fitted in any direction rises most
-steeply near 333 degrees, about 46 degrees from the Earth's direction, and leaves six
-times the block noise. The Earth and the Moon lie about 150 degrees from the optical axis,
-behind the camera, where their light cannot reach the optics directly. The sky rises by
-the same 1.9 DN in the 50 ms frame (``C0059897400R``) as in the 100 ms frames, so its rise
-does not grow with the exposure as light through the optics would, which suggests a
-pattern of the detector or its readout; the twin of the 50 ms frame states twice the
-amplitude to match it. On the Voyager frames Saturn is on the detector, 0.3 degrees from
-the optical axis, so the twin does not draw glare. Their sky is a mottled glow from 0.001
-to 0.011 I/F, which a plane in any direction, or a bump centered on Saturn, leaves at
-eight times the block noise or more. The shapes these frames show are a matter for a
-stray-light model of their own; the ramp is the only one the scene states.
-
-On ``C0059894800R`` at its verified offset, the glare the twin draws, the render less the
-render without the block, rises along the Earth's direction by 0.0019264 DN per pixel
-against the real sky's 0.0019272. The twin's own sky, without the block, falls by 0.00037
-DN per pixel along that direction, so the whole twin's sky rises by 0.00156 DN per pixel, 19 percent below the real one.
 
 The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
 frame of Dione (``N1488823805``), with no planted error and the body drawn as a uniform
