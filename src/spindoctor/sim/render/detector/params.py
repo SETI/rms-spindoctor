@@ -236,6 +236,20 @@ class DetectorParams:
         """The time the frame collects light: the exposure plus the extra integration."""
         return self.exposure_sec + self.extra_integration_sec
 
+    @property
+    def electrons_per_signal(self) -> float:
+        """The charge a frame pixel collects from a signal of 1.0, in electrons.
+
+        A signal of 1.0 deposits ``signal_full_scale_e`` electrons in a native pixel
+        when the frame integrates for the reference exposure; a binned frame pixel sums
+        ``binning**2`` native pixels of it.
+        """
+        return (
+            self.signal_full_scale_e
+            * self.binning**2
+            * (self.integration_sec / self.exposure_ref_sec if self.exposure_ref_sec > 0.0 else 1.0)
+        )
+
     def shutter_offset_sec(self, size_u: int) -> NDArrayFloatType | None:
         """The shutter offset of each column of a frame ``size_u`` pixels wide.
 
