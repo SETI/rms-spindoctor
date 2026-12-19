@@ -27,8 +27,10 @@ from spindoctor.obs.sim_real_frame import (
     FlatCamera,
     load_real_frame,
     on_axis_plate_scale_arcsec,
+    render_navigated_frame,
 )
 from spindoctor.sim import twin
+from spindoctor.sim.render.optics.stage import apply_stray_light
 from spindoctor.sim.scene.idealized import SceneSun
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.scene.validate import parse_body, validate_sim_params
@@ -548,3 +550,103 @@ def test_a_body_twin_renders_byte_for_byte_again(body_twin: tuple[Any, dict[str,
     first = ObsSim.from_file('/tmp/twin.yaml', sim_params=copy.deepcopy(scene))
     second = ObsSim.from_file('/tmp/twin.yaml', sim_params=copy.deepcopy(scene))
     assert np.asarray(first.data).tobytes() == np.asarray(second.data).tobytes()
+
+
+@pytest.mark.parametrize(
+    ('los', 'expected'),
+    [
+        ((0.0, 1.0, 1.0), 0.0),
+        ((1.0, 0.0, 1.0), 90.0),
+        ((0.0, -1.0, -1.0), 180.0),
+        ((-1.0, 0.0, 5.0), 270.0),
+    ],
+)
+def test_the_glare_direction_is_the_line_of_sights_direction_in_the_image(
+    los: tuple[float, float, float], expected: float
+) -> None:
+    """The ramp's direction is the image-plane direction of the line of sight, from +v."""
+    assert twin.image_direction_deg(np.array(los)) == pytest.approx(expected)
+
+
+_SKY_SIZE = 400
+_SKY_LEVEL = 10.0
+_SKY_SLOPE = 0.004
+_SKY_DIRECTION_DEG = 30.0
+# The block noise of a 400 x 400 sky at unit pixel noise, read in 25-pixel blocks, gives
+# the slope a standard error near 0.4 percent and the level one near 0.02.
+_SLOPE_TOLERANCE = 0.02
+_LEVEL_TOLERANCE = 0.1
+
+
+def _synthetic_sky() -> np.ndarray:
+    """A ramped sky with noise, bright stars, and a bright disc on it."""
+    rng = np.random.default_rng(918)
+    vv, uu = np.mgrid[0:_SKY_SIZE, 0:_SKY_SIZE].astype(np.float64) + 0.5
+    theta = math.radians(_SKY_DIRECTION_DEG)
+    low = min(0.0, math.sin(theta) * _SKY_SIZE) + min(0.0, math.cos(theta) * _SKY_SIZE)
+    sky: np.ndarray = _SKY_LEVEL + _SKY_SLOPE * (math.cos(theta) * vv + math.sin(theta) * uu - low)
+    sky += rng.normal(0.0, 1.0, sky.shape)
+    for v, u in rng.integers(0, _SKY_SIZE, size=(60, 2)):
+        sky[v, u] += 500.0
+    sky[np.hypot(vv - 300.0, uu - 100.0) < 30.0] += 200.0
+    return sky
+
+
+def test_the_glare_fit_recovers_the_skys_slope() -> None:
+    """The fit finds a ramped sky's slope through noise, stars, and a body."""
+    fit = twin.fit_glare_ramp(_synthetic_sky(), _SKY_DIRECTION_DEG)
+    assert fit.slope_per_px == pytest.approx(_SKY_SLOPE, rel=_SLOPE_TOLERANCE)
+
+
+def test_the_glare_fit_recovers_the_skys_level() -> None:
+    """The fit finds the sky's level at the frame corner where the ramp is lowest."""
+    fit = twin.fit_glare_ramp(_synthetic_sky(), _SKY_DIRECTION_DEG)
+    assert fit.level == pytest.approx(_SKY_LEVEL, abs=_LEVEL_TOLERANCE)
+
+
+def test_the_glare_fit_of_a_ramp_leaves_the_block_noise() -> None:
+    """On a sky that is a ramp, the fit's residual is the block noise."""
+    fit = twin.fit_glare_ramp(_synthetic_sky(), _SKY_DIRECTION_DEG)
+    assert fit.residual_rms == pytest.approx(fit.block_noise, rel=0.25)
+
+
+@pytest.mark.parametrize('direction_deg', [0.0, 30.0, 135.0, 287.0])
+def test_a_ramp_amplitude_draws_the_fitted_slope(direction_deg: float) -> None:
+    """The amplitude stated for a slope makes the renderer's ramp rise by that slope."""
+    amplitude = twin.ramp_amplitude(0.003, direction_deg, shape_vu=(200, 300), factor=1)
+    img = np.zeros((200, 300), dtype=np.float64)
+    apply_stray_light(img, amplitude=amplitude, direction_deg=direction_deg, model='linear')
+    fit = twin.fit_glare_ramp(img, direction_deg)
+    assert fit.slope_per_px == pytest.approx(0.003, rel=1e-9)
+
+
+# Galileo SSI's frame of the Pleiades during the 1990 Earth flyby, with its glare, at the
+# offset the library verified; the Earth is the largest body in view and off the frame.
+_GLARE_FRAME = {'dataset': 'gossi', 'image': 'C0059894800R'}
+_GLARE_OFFSET = (115.5226, 229.4083)
+_GLARE_SOURCE = 'EARTH'
+# Set before measuring: the slope's standard error from the real frame's block noise is
+# under half a percent, and the twin's shot noise and 8-bit quantization add as much.
+_GLARE_SLOPE_TOLERANCE = 0.02
+
+
+@pytest.mark.integration
+@REQUIRES_EXTERNAL_DATA
+def test_a_glare_twin_draws_the_real_frames_ramp_toward_the_bright_body() -> None:
+    """A glare frame's twin rises toward the Earth by the real sky's slope."""
+    real = load_real_frame(RealFrame(**_GLARE_FRAME), config=DEFAULT_CONFIG)
+    scene = build_twin_scene(
+        real, RealFrame(**_GLARE_FRAME), config=DEFAULT_CONFIG, planted_offset_vu=_GLARE_OFFSET
+    ).scene
+    scene['scene_name'] = 'glare_twin_test'
+    scene['schema_version'] = 2
+    validate_sim_params(scene)
+    stray = scene['optics']['stray_light']
+    earth = twin.observed_bodies(real, [_GLARE_SOURCE])[0].center_km
+    assert stray['direction_deg'] == pytest.approx(twin.image_direction_deg(earth), abs=1e-4)
+    real_fit = twin.fit_glare_ramp(np.asarray(real.data, dtype=np.float64), stray['direction_deg'])
+    with_glare, _ = render_navigated_frame(scene, real)
+    without_glare, _ = render_navigated_frame({**scene, 'optics': {}}, real)
+    drawn = twin.fit_glare_ramp(with_glare - without_glare, stray['direction_deg'])
+    print(f'real slope {real_fit.slope_per_px:.6g}, drawn {drawn.slope_per_px:.6g}')
+    assert drawn.slope_per_px == pytest.approx(real_fit.slope_per_px, rel=_GLARE_SLOPE_TOLERANCE)

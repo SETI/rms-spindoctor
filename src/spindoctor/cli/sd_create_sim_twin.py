@@ -69,8 +69,9 @@ def parse_args(command_list: list[str]) -> argparse.Namespace:
         description='Simulated Twin Scene Writer',
         epilog="""Writes one scene file per selected image. The scene is the simulated twin of
                   the real image: it sets the image as its real frame, holds the camera's
-                  settings and the catalog stars in the image's field of view, and plants
-                  a pointing error of zero or of the image's navigated offset.""",
+                  settings, the catalog stars, the bodies, and the Sun of the image's field
+                  of view, and the glare of a bright body outside it, and plants a pointing
+                  error of zero or of the image's navigated offset.""",
     )
 
     # Environment
