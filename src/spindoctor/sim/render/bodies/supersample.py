@@ -41,7 +41,11 @@ from spindoctor.sim.render.radiance.stars import point_deposit
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import Body, LitBody
-from spindoctor.sim.shared.ellipsoid import outline_semi_a, supersampling_scale
+from spindoctor.sim.shared.ellipsoid import (
+    oriented_geometry,
+    outline_semi_a,
+    supersampling_scale,
+)
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -116,6 +120,17 @@ def _outline_semi_axes(body: Body) -> tuple[float, float]:
     if body.shape_model == 'polyhedral_mesh':
         return max(semi_a, semi_b, semi_c), min(semi_a, semi_b, semi_c)
     sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
+    sub_observer_lon = math.radians(value_or(body.sub_observer_lon_deg, 0.0))
+    if sub_observer_lon != 0.0:
+        geometry, _outline_turn = oriented_geometry(
+            semi_a,
+            semi_b,
+            semi_c,
+            sub_observer_lat=sub_observer_lat,
+            sub_observer_lon=sub_observer_lon,
+        )
+        outline = geometry.outline_semi_axes
+        return max(outline), min(outline)
     projected_a = outline_semi_a(semi_a, semi_c, sub_observer_lat)
     return max(projected_a, semi_b), min(projected_a, semi_b)
 

@@ -44,8 +44,9 @@ MAX_LIMB_ROUGHNESS_RMS = 0.01
 # surface texture, the ellipsoid-frame atmosphere halo (whose geometry is
 # built from rotation_z / sub_observer_lat_deg around the ellipse, which a mesh's
 # arbitrary Euler pose and lumpy limb do not follow), and the ellipsoid's
-# sub-observer latitude (a mesh body is turned by its Euler pose instead).  A mesh body giving one
-# of these a value would silently render without it, so the validator refuses
+# sub-observer latitude and longitude (a mesh body is turned by its Euler pose
+# instead).  A mesh body giving one of these a value would silently render
+# without it, so the validator refuses
 # all of them on a mesh body.  A mesh body's appearance vocabulary is shading,
 # limb_relief_*, mesh_detail_octaves, and pose_scatter.  The sim editor reads this
 # table too:
@@ -65,6 +66,7 @@ MESH_UNSUPPORTED_KEYS: tuple[str, ...] = (
     'crater_relief_scale',
     'limb_roughness_rms',
     'sub_observer_lat_deg',
+    'sub_observer_lon_deg',
 )
 
 

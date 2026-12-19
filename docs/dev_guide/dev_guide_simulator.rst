@@ -3789,12 +3789,13 @@ prediction consumes:
 The non-Lambert photometric laws, opposition surge, crater carving, limb
 roughness, the surface-texture and transit families, and the atmosphere halo are
 ellipsoid-path features; a mesh body carries the relief, shading, detail, and
-pose-scatter keys. The scene validator *rejects* each of fourteen ellipsoid-only
+pose-scatter keys. The scene validator *rejects* each of fifteen ellipsoid-only
 keys on a ``polyhedral_mesh`` body: the appearance keys ``atmosphere``,
 ``photometric_law``, ``minnaert_k``, ``opposition_surge``, ``albedo_texture``,
 ``disc_texture``, ``transits``, ``crater_fill``, ``crater_min_radius``,
 ``crater_max_radius``, ``crater_power_law_exponent``, ``crater_relief_scale``, and
-``limb_roughness_rms``, and ``sub_observer_lat_deg``, since a mesh body is turned by its ``pose_euler_deg``
+``limb_roughness_rms``, and the orientation keys ``sub_observer_lat_deg`` and
+``sub_observer_lon_deg``, since a mesh body is turned by its ``pose_euler_deg``
 instead. The mesh renderer
 would silently ignore these keys, and a scene that asks for an effect must render
 it or fail loudly. The list is ``MESH_UNSUPPORTED_KEYS`` in
@@ -5369,17 +5370,35 @@ floor only when a tiny body's halo or a very large image holds the factor down. 
 :mod:`spindoctor.sim.render.bodies.supersample` holds the size rule, the box layout, and
 the averaging.
 
-Ellipsoid bodies read ``rotation_z`` and ``sub_observer_lat_deg``. The body's pole is
-semi-axis a, and its north pole, where latitudes are positive, is the end of semi-axis
-a that points along +v before ``rotation_z`` turns it. ``sub_observer_lat_deg`` is the
-latitude of the point on the body directly below the observer, from -90 to 90 degrees.
-A positive value tips the north pole toward the observer, who then sees the northern
-hemisphere, as in a real Saturn or Jupiter frame whose sub-observer latitude is
-positive. The ellipsoid turns as a solid body: its outline foreshortens along the pole
-to ``sqrt((a cos lat)^2 + (c sin lat)^2)``, so a sphere stays the same circle at any
+Ellipsoid bodies read ``rotation_z``, ``sub_observer_lat_deg``, and
+``sub_observer_lon_deg``. The body's pole is semi-axis a, and its north pole, where
+latitudes are positive, is the end of semi-axis a that points along +v before
+``rotation_z`` turns it. ``sub_observer_lat_deg`` is the latitude of the point on the
+body directly below the observer, from -90 to 90 degrees. A positive value tips the
+north pole toward the observer, who then sees the northern hemisphere, as in a real
+Saturn or Jupiter frame whose sub-observer latitude is positive. The ellipsoid turns as
+a solid body: its outline foreshortens along the pole to
+``sqrt((a cos lat)^2 + (c sin lat)^2)``, so a sphere stays the same circle at any
 latitude, the shading and the haze follow the turned surface, and latitude bands curve
 across the disc. The navigator's predicted body turns the same way, through the same
-projection. Mesh bodies (``shape_model: polyhedral_mesh``) instead read the idealized
+projection.
+
+``sub_observer_lon_deg`` turns the body about its pole before the latitude tips it.
+At 0 the end of semi-axis c faces an observer who sees the body equator-on; a
+longitude carries the point below the observer from the end of semi-axis c toward the
+end of semi-axis b, so a longitude of 90 degrees shows semi-axis c across the disc. A
+triaxial moon needs it: its long axis points at its planet, and the face the observer
+sees depends on where the moon is in its orbit. The outline of a body turned both ways
+is an ellipse whose axes need not lie along the pole's image, so
+:func:`~spindoctor.sim.shared.ellipsoid.oriented_geometry` turns the projection's frame
+in the image onto the outline's own axes and carries the whole rotation from the body
+frame in the geometry. The image side, the navigator's predicted outline, and the oops
+body frame of a simulated observation all take the turn. A body turned about its pole
+refuses the keys whose drawing still assumes a pole that only the latitude tips: the
+``atmosphere``, ``limb_relief_rms``, ``crater_fill``, ``albedo_texture``,
+``disc_texture``, and ``transits`` keys (``UNTURNED_ONLY_KEYS`` in
+:mod:`spindoctor.sim.scene.truth_body`). The planet of a ring system keeps the
+longitude at 0, since its equator is a circle. Mesh bodies (``shape_model: polyhedral_mesh``) instead read the idealized
 mesh keys and ``pose_euler_deg``; 64 latitude bands and 128 longitude divisions hide the
 facets on a large body.
 

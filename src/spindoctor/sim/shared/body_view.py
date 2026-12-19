@@ -755,13 +755,7 @@ def _sight_block(
         returns them.
     """
     semi = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
-    semi_a_outline = (
-        geometry.semi_a
-        if geometry.sin_lat == 0.0
-        else float(
-            stable_hypot(geometry.semi_a * geometry.cos_lat, geometry.semi_c * geometry.sin_lat)
-        )
-    )
+    semi_a_outline, semi_b_outline = geometry.outline_semi_axes
     (cam_x, cam_y, cam_z), (dx, dy, dz) = view_sight_directions(
         dv, du, view=view, geometry=geometry, cos_rz=cos_rz, sin_rz=sin_rz
     )
@@ -783,7 +777,7 @@ def _sight_block(
     point_y = (closest_y - back * dy) / norm * semi[1]
     point_z = (closest_z - back * dz) / norm * semi[2]
     first, second, _toward = geometry.to_view(point_x, point_y, point_z)
-    outline_sq = (first / semi_a_outline) ** 2 + (second / geometry.semi_b) ** 2
+    outline_sq = (first / semi_a_outline) ** 2 + (second / semi_b_outline) ** 2
     # A line of sight is a ray from the camera.  Its line meets the body behind the camera
     # when the ray points away from the body's center and the camera is outside the body.
     # Those pixels are far outside the body, since the camera does not see it there.

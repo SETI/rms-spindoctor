@@ -974,6 +974,13 @@ def _check_ring_planet(scene: Scene) -> None:
             f'angle toward the observer, {opening!r}; got {latitude!r}',
             ('ring_system', 'geometry', 'opening_deg_obs'),
         )
+    if float(value_or(body.sub_observer_lon_deg, 0.0)) != 0.0:
+        refuse(
+            'sub_observer_lon_deg',
+            'has a circular equator whose frame the ring plane sets, so sub_observer_lon_deg '
+            f'is 0; got {body.sub_observer_lon_deg!r}',
+            ('bodies', index, 'semi_b_px'),
+        )
     rotation = float(value_or(body.rotation_z, 0.0))
     wanted = (180.0 - float(value_or(geometry.node_deg, 0.0))) % 360.0
     if _angle_gap_deg(rotation, wanted) > _PLANET_TOLERANCE:

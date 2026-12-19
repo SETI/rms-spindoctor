@@ -101,6 +101,7 @@ from spindoctor.sim.shared.body_view import (
 )
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
+    oriented_geometry,
     outline_half_extents,
     outline_semi_a,
     supersampling_scale,
@@ -651,18 +652,49 @@ def _perspective_extents(
             body_streams_seed=body_streams_seed,
             body_index=body_index,
         )
-    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
-    sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
-    rotation_z = math.radians(value_or(body.rotation_z, 0.0))
+    geometry, rotation_z = _oriented_geometry(body, scale=1.0)
     extents = perspective_extents_of_ellipsoid_px(
-        EllipsoidGeometry(
-            semi_a_px, semi_b_px, semi_c_px, math.cos(sub_observer_lat), math.sin(sub_observer_lat)
-        ),
+        geometry,
         body.view,
         cos_rz=math.cos(rotation_z),
         sin_rz=math.sin(rotation_z),
     )
     return UNBOUNDED_EXTENTS_PX if extents is None else extents
+
+
+def _oriented_geometry(body: LitBody, *, scale: float) -> tuple[EllipsoidGeometry, float]:
+    """An ellipsoid body's geometry, its semi-axes scaled, and its frame's in-plane turn.
+
+    Parameters:
+        body: The ellipsoid body.
+        scale: The factor on the body's semi-axes.
+
+    Returns:
+        The geometry and the rotated frame's in-plane rotation in radians: the body's
+        ``rotation_z``, plus the turn onto its outline's axes for a body turned about its
+        pole (see :func:`~spindoctor.sim.shared.ellipsoid.oriented_geometry`).
+    """
+    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
+    sub_observer_lon = math.radians(value_or(body.sub_observer_lon_deg, 0.0))
+    rotation_z = math.radians(value_or(body.rotation_z, 0.0))
+    if sub_observer_lon != 0.0:
+        geometry, outline_turn = oriented_geometry(
+            scale * semi_a_px,
+            scale * semi_b_px,
+            scale * semi_c_px,
+            sub_observer_lat=sub_observer_lat,
+            sub_observer_lon=sub_observer_lon,
+        )
+        return geometry, rotation_z + outline_turn
+    geometry = EllipsoidGeometry(
+        scale * semi_a_px,
+        scale * semi_b_px,
+        scale * semi_c_px,
+        math.cos(sub_observer_lat),
+        math.sin(sub_observer_lat),
+    )
+    return geometry, rotation_z
 
 
 def _inventory_half_extents(body: LitBody) -> tuple[float, float]:
@@ -1072,6 +1104,7 @@ def _ellipsoid_reach(
         semi_c_px=semi_c_px,
         rotation_z=rotation_z,
         sub_observer_lat=sub_observer_lat,
+        sub_observer_lon=math.radians(value_or(body.sub_observer_lon_deg, 0.0)),
     )
     reach_v = lift * half_v
     reach_u = lift * half_u
@@ -1080,19 +1113,14 @@ def _ellipsoid_reach(
         # sphere and the body's own tangent cone.  For a needle or a flat body the cone is far
         # tighter, because the sphere can reach billions of pixels or reach the camera while
         # the camera is outside the body.  The reach is the smaller bound.
+        lifted, lifted_rotation_z = _oriented_geometry(body, scale=lift)
         reach_v = reach_u = min(
             perspective_reach_px(lift * max(semi_a_px, semi_b_px, semi_c_px), body.view),
             perspective_reach_of_ellipsoid_px(
-                EllipsoidGeometry(
-                    lift * semi_a_px,
-                    lift * semi_b_px,
-                    lift * semi_c_px,
-                    math.cos(sub_observer_lat),
-                    math.sin(sub_observer_lat),
-                ),
+                lifted,
                 body.view,
-                cos_rz=math.cos(rotation_z),
-                sin_rz=math.sin(rotation_z),
+                cos_rz=math.cos(lifted_rotation_z),
+                sin_rz=math.sin(lifted_rotation_z),
             ),
         )
     if atmosphere_spec is not None:
@@ -1186,6 +1214,7 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
         semi_c_px=semi_c_px,
         rotation_z=float(np.radians(value_or(body.rotation_z, 0.0))),
         sub_observer_lat=float(np.radians(value_or(body.sub_observer_lat_deg, 0.0))),
+        sub_observer_lon=float(np.radians(value_or(body.sub_observer_lon_deg, 0.0))),
         illumination_angle=float(np.radians(body.illumination_angle)),
         phase_angle=float(np.radians(body.phase_angle)),
         crater_fill=value_or(body.crater_fill, 0.0),
@@ -1300,6 +1329,15 @@ def _outline_reach(spec: EllipsoidBodySpec) -> float:
     Returns:
         The larger of the outline's two semi-axes.
     """
+    if spec.sub_observer_lon != 0.0:
+        geometry, _outline_turn = oriented_geometry(
+            spec.semi_a_px,
+            spec.semi_b_px,
+            spec.semi_c_px,
+            sub_observer_lat=spec.sub_observer_lat,
+            sub_observer_lon=spec.sub_observer_lon,
+        )
+        return max(geometry.outline_semi_axes)
     return max(
         outline_semi_a(spec.semi_a_px, spec.semi_c_px, spec.sub_observer_lat), spec.semi_b_px
     )
@@ -1491,4 +1529,5 @@ def _projected_half_extents(body: LitBody) -> tuple[float, float]:
         semi_c_px=semi_c_px,
         rotation_z=float(np.radians(value_or(body.rotation_z, 0.0))),
         sub_observer_lat=float(np.radians(value_or(body.sub_observer_lat_deg, 0.0))),
+        sub_observer_lon=float(np.radians(value_or(body.sub_observer_lon_deg, 0.0))),
     )

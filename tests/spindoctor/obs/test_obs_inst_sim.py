@@ -53,7 +53,7 @@ from spindoctor.sim.scene.idealized_ring import RingSystemGeometry
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_echo import SimSceneTruthEchoWarning
-from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
@@ -1552,3 +1552,24 @@ def test_a_twin_is_marked_and_given_the_callers_margin(monkeypatch: pytest.Monke
     assert cast(Any, obs) is real
     assert real.is_sim_twin
     assert loads == [(0, 0)]
+
+
+def test_a_quarter_turn_about_the_pole_points_semi_axis_b_at_the_observer() -> None:
+    """Turned 90 degrees about its pole, a body seen equator-on faces the observer with b."""
+    body = parse_body({'semi_a_px': 20.0, 'semi_b_px': 30.0, 'sub_observer_lon_deg': 90.0})
+    assert np.allclose(_body_axes(body)[1], [0.0, 0.0, -1.0], atol=1.0e-12)
+
+
+def test_the_axes_of_a_body_turned_about_its_pole_stay_right_handed() -> None:
+    """Pole cross semi-axis b is semi-axis c for a body tipped, turned, and rotated."""
+    body = parse_body(
+        {
+            'semi_a_px': 20.0,
+            'semi_b_px': 30.0,
+            'rotation_z': 25.0,
+            'sub_observer_lat_deg': -35.0,
+            'sub_observer_lon_deg': 140.0,
+        }
+    )
+    pole, axis_b, axis_c = _body_axes(body)
+    assert np.allclose(np.cross(pole, axis_b), axis_c, atol=1.0e-12)

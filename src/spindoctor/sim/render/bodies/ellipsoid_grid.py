@@ -143,7 +143,8 @@ def crater_plane_site(
         v_rot = v * detector_grid.cos_rz - u * detector_grid.sin_rz
         u_rot = v * detector_grid.sin_rz + u * detector_grid.cos_rz
         return np.asarray(
-            (v_rot / detector_grid.semi_a_outline) ** 2 + (u_rot / detector_grid.semi_b) ** 2,
+            (v_rot / detector_grid.semi_a_outline) ** 2
+            + (u_rot / detector_grid.semi_b_outline) ** 2,
             dtype=np.float64,
         )
 
@@ -157,7 +158,7 @@ def crater_plane_site(
         # Along one row the squared distance is the quadratic a u**2 + b u + c in u.  With
         # finite semi-axes, a is always positive.
         p_sq = (1.0 / detector_grid.semi_a_outline) ** 2
-        q_sq = (1.0 / detector_grid.semi_b) ** 2
+        q_sq = (1.0 / detector_grid.semi_b_outline) ** 2
         cos_rz = detector_grid.cos_rz
         sin_rz = detector_grid.sin_rz
         count = _count_inside_by_rows(
@@ -531,7 +532,9 @@ def body_box(
     # The reach is two detector pixels beyond the outline whatever the body's size;
     # a body smaller than a pixel still reaches the cells its silhouette touches.
     reach = (
-        1.0 + delta_cap + 2.0 / max(min(detector_grid.semi_a_outline, detector_grid.semi_b), 1e-9)
+        1.0
+        + delta_cap
+        + 2.0 / max(min(detector_grid.semi_a_outline, detector_grid.semi_b_outline), 1e-9)
     )
     inside = detector_grid.ellipse_dist_sq < reach * reach
     rows = np.flatnonzero(inside.any(axis=1))
@@ -562,7 +565,7 @@ def limb_band(grid: EllipsoidProjection, field: ReliefField, *, width_px: float)
         included.
     """
     delta_cap = max(abs(field.h_min), abs(field.h_max))
-    margin = width_px / max(min(grid.semi_a_outline, grid.semi_b), 1e-9)
+    margin = width_px / max(min(grid.semi_a_outline, grid.semi_b_outline), 1e-9)
     low = max(0.0, 1.0 - delta_cap - margin)
     high = 1.0 + delta_cap + margin
     limb_dist_sq = grid.limb_distance_sq
@@ -720,7 +723,9 @@ def silhouette_mask(grid: EllipsoidProjection, field: ReliefField | None) -> NDA
             e_band = np.sqrt(limb_dist_sq[band])
             # Body-attached azimuth: the rotated-frame elliptical parametric
             # angle (identical to the image azimuth for a circular disc).
-            phi = np.arctan2(grid.u_rot[band] / grid.semi_b, grid.v_rot[band] / grid.semi_a_outline)
+            phi = np.arctan2(
+                grid.u_rot[band] / grid.semi_b_outline, grid.v_rot[band] / grid.semi_a_outline
+            )
             delta = field.outline_delta(phi, view=relief_view(grid), distance=distance)
             mask[band] = e_band < 1.0 + delta
     return mask

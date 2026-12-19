@@ -42,6 +42,7 @@ __all__ = [
     'ellipsoid_emission_cosines',
     'ellipsoid_image_normals',
     'lambert_from_normals',
+    'oriented_geometry',
     'outline_half_extents',
     'outline_semi_a',
     'project_ellipsoid',
@@ -70,7 +71,11 @@ class EllipsoidProjection:
     pole on the positive first axis.  A sub-observer latitude tips the pole about
     the second axis, the north pole toward the observer for a positive latitude, so
     the outline is the ellipse of semi-axes :attr:`semi_a_outline` and ``semi_b`` in
-    the rotated frame.
+    the rotated frame.  A body turned about its pole by a sub-observer longitude has
+    an outline whose axes need not lie along the pole's image; its rotated frame is
+    then turned further, onto the outline's own axes (see :func:`oriented_geometry`),
+    and the outline is the ellipse of semi-axes :attr:`semi_a_outline` and
+    :attr:`semi_b_outline`.
 
     Parameters:
         aa_scale: Pixels of this grid per pixel of the grid the caller stated the
@@ -83,9 +88,11 @@ class EllipsoidProjection:
         semi_c: Semi-axis c in this grid's pixels.
         semi_a_outline: The outline's semi-axis along the rotated first axis,
             ``hypot(semi_a * cos(lat), semi_c * sin(lat))`` for the sub-observer
-            latitude ``lat``.
-        cos_rz: Cosine of the in-plane rotation.
-        sin_rz: Sine of the in-plane rotation.
+            latitude ``lat`` of a body without a turn about its pole.
+        semi_b_outline: The outline's semi-axis along the rotated second axis,
+            ``semi_b`` for a body without a turn about its pole.
+        cos_rz: Cosine of the rotated frame's in-plane rotation.
+        sin_rz: Sine of the rotated frame's in-plane rotation.
         cos_lat: Cosine of the sub-observer latitude.
         sin_lat: Sine of the sub-observer latitude.
         v_coords: The v coordinate of each pixel center relative to the body center,
@@ -103,6 +110,8 @@ class EllipsoidProjection:
             which is 1 on the limb and varies without a jump across it.
         view: The pinhole camera that sees the body, in this grid's pixels, or None for
             the orthographic view.
+        turn: The rotation from the body frame to the rotated frame of a body turned
+            about its pole (see :class:`EllipsoidGeometry`), or None.
     """
 
     aa_scale: int
@@ -111,6 +120,7 @@ class EllipsoidProjection:
     semi_b: float
     semi_c: float
     semi_a_outline: float
+    semi_b_outline: float
     cos_rz: float
     sin_rz: float
     cos_lat: float
@@ -122,6 +132,7 @@ class EllipsoidProjection:
     ellipse_dist_sq: NDArrayFloatType
     limb_dist_sq: NDArrayFloatType | None = None
     view: BodyView | None = None
+    turn: 'Turn | None' = None
 
     @property
     def limb_distance_sq(self) -> NDArrayFloatType:
@@ -177,12 +188,23 @@ class EllipsoidProjection:
             semi_c=self.semi_c,
             cos_lat=self.cos_lat,
             sin_lat=self.sin_lat,
+            turn=self.turn,
         )
+
+
+#: A rotation matrix, row by row.
+Turn = tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]
 
 
 @dataclass(frozen=True)
 class EllipsoidGeometry:
-    """An ellipsoid's semi-axes and sub-observer latitude, in one grid's pixels.
+    """An ellipsoid's semi-axes and orientation, in one grid's pixels.
+
+    A body whose orientation the sub-observer latitude gives alone has no ``turn``.  A
+    body that is also turned about its pole has one (see :func:`oriented_geometry`):
+    the rotation that takes body-frame components to the rotated frame, whose first and
+    second axes then lie along the outline's own axes.  The sub-observer latitude is
+    then kept for the readers that only ask whether the pole is tipped.
 
     Parameters:
         semi_a: Semi-axis a, along the pole.
@@ -190,6 +212,7 @@ class EllipsoidGeometry:
         semi_c: Semi-axis c.
         cos_lat: Cosine of the sub-observer latitude.
         sin_lat: Sine of the sub-observer latitude.
+        turn: The rotation from the body frame to the rotated frame, or None.
     """
 
     semi_a: float
@@ -197,6 +220,52 @@ class EllipsoidGeometry:
     semi_c: float
     cos_lat: float
     sin_lat: float
+    turn: Turn | None = None
+
+    @property
+    def outline_semi_axes(self) -> tuple[float, float]:
+        """The outline's semi-axes along the rotated first and second axes."""
+        if self.turn is None:
+            if self.sin_lat == 0.0:
+                return self.semi_a, self.semi_b
+            outline_a = float(stable_hypot(self.semi_a * self.cos_lat, self.semi_c * self.sin_lat))
+            return outline_a, self.semi_b
+        outline = self._outline_matrix()
+        return 1.0 / float(np.sqrt(outline[0, 0])), 1.0 / float(np.sqrt(outline[1, 1]))
+
+    def _quadric(self) -> NDArrayFloatType:
+        """The ellipsoid's quadric matrix in the rotated frame, for a body with a turn."""
+        turn = np.array(self.turn, dtype=np.float64)
+        inverse_sq = np.diag([self.semi_a**-2, self.semi_b**-2, self.semi_c**-2])
+        quadric: NDArrayFloatType = turn @ inverse_sq @ turn.T
+        return quadric
+
+    def _outline_matrix(self) -> NDArrayFloatType:
+        """The matrix of the outline's quadratic form in the rotated frame."""
+        quadric = self._quadric()
+        outline: NDArrayFloatType = (
+            quadric[:2, :2] - np.outer(quadric[:2, 2], quadric[2, :2]) / quadric[2, 2]
+        )
+        return outline
+
+    def sight_terms(self) -> tuple[float, float, float]:
+        """The terms of the depth at which a line toward the observer meets the surface.
+
+        A line through rotated-frame ``(first, second)`` parallel to the third axis meets
+        the ellipsoid at depth ``-(k_1 first + k_2 second) / k_3`` plus
+        ``sqrt(1 - d) / sqrt(k_3)`` on the near side, where ``d`` is the squared
+        normalized outline distance.
+
+        Returns:
+            ``(k_1, k_2, k_3)``.
+        """
+        if self.turn is None:
+            inv_a2 = 1.0 / self.semi_a**2
+            inv_c2 = 1.0 / self.semi_c**2
+            leading = self.sin_lat * self.sin_lat * inv_a2 + self.cos_lat * self.cos_lat * inv_c2
+            return self.cos_lat * self.sin_lat * (inv_a2 - inv_c2), 0.0, leading
+        quadric = self._quadric()
+        return float(quadric[2, 0]), float(quadric[2, 1]), float(quadric[2, 2])
 
     def to_view(
         self, x: _Component, y: _Component, z: _Component
@@ -214,6 +283,8 @@ class EllipsoidGeometry:
             The components along the rotated first axis, the second, and toward the
             observer.
         """
+        if self.turn is not None:
+            return _apply_turn(self.turn, x, y, z)
         if self.sin_lat == 0.0:
             return x, y, z
         return (
@@ -235,6 +306,14 @@ class EllipsoidGeometry:
         Returns:
             The components along the pole, semi-axis b, and semi-axis c.
         """
+        if self.turn is not None:
+            rows = self.turn
+            transposed = (
+                (rows[0][0], rows[1][0], rows[2][0]),
+                (rows[0][1], rows[1][1], rows[2][1]),
+                (rows[0][2], rows[1][2], rows[2][2]),
+            )
+            return _apply_turn(transposed, first, second, toward)
         if self.sin_lat == 0.0:
             return first, second, toward
         return (
@@ -242,6 +321,71 @@ class EllipsoidGeometry:
             second,
             -first * self.sin_lat + toward * self.cos_lat,
         )
+
+
+def _apply_turn(
+    turn: Turn, x: _Component, y: _Component, z: _Component
+) -> tuple[_Component, _Component, _Component]:
+    """Multiply vector components, one value or one per pixel, by a rotation matrix."""
+    return (
+        turn[0][0] * x + turn[0][1] * y + turn[0][2] * z,
+        turn[1][0] * x + turn[1][1] * y + turn[1][2] * z,
+        turn[2][0] * x + turn[2][1] * y + turn[2][2] * z,
+    )
+
+
+def oriented_geometry(
+    semi_a: float,
+    semi_b: float,
+    semi_c: float,
+    *,
+    sub_observer_lat: float,
+    sub_observer_lon: float,
+) -> tuple[EllipsoidGeometry, float]:
+    """An ellipsoid's geometry with its turn about the pole, and its outline's turn.
+
+    The body seen equator-on at sub-observer longitude 0 has semi-axis c toward the
+    observer.  A sub-observer longitude turns the body about its pole so that the point
+    below the observer lies that far from the end of semi-axis c toward the end of
+    semi-axis b; the sub-observer latitude then tips the pole as for a body without the
+    turn.  The outline of such a body need not have an axis along the pole's image, so
+    the rotated frame is turned in the image by the returned angle, onto the outline's
+    own axes, the one nearer the pole's image first.
+
+    Parameters:
+        semi_a: Semi-axis a, along the pole.
+        semi_b: Semi-axis b.
+        semi_c: Semi-axis c.
+        sub_observer_lat: The sub-observer latitude, in radians.
+        sub_observer_lon: The sub-observer longitude, in radians.
+
+    Returns:
+        The geometry, and the angle in radians that the caller adds to the in-plane
+        rotation.  A longitude of 0 gives the geometry without a turn and an angle of 0.
+    """
+    cos_lat = float(np.cos(sub_observer_lat))
+    sin_lat = float(np.sin(sub_observer_lat))
+    if sub_observer_lon == 0.0:
+        return EllipsoidGeometry(semi_a, semi_b, semi_c, cos_lat, sin_lat), 0.0
+    cos_lon = float(np.cos(sub_observer_lon))
+    sin_lon = float(np.sin(sub_observer_lon))
+    tilt = np.array([[cos_lat, 0.0, -sin_lat], [0.0, 1.0, 0.0], [sin_lat, 0.0, cos_lat]])
+    spin = np.array([[1.0, 0.0, 0.0], [0.0, cos_lon, -sin_lon], [0.0, sin_lon, cos_lon]])
+    pole_frame = tilt @ spin
+    pole_rows = tuple(tuple(float(value) for value in row) for row in pole_frame)
+    outline = EllipsoidGeometry(
+        semi_a, semi_b, semi_c, cos_lat, sin_lat, cast(Turn, pole_rows)
+    )._outline_matrix()
+    # The turn psi with Rot(psi) S Rot(psi).T diagonal, between -45 and 45 degrees, so
+    # that it vanishes with the outline's cross term.
+    difference = float(outline[0, 0] - outline[1, 1])
+    sign = 1.0 if difference >= 0.0 else -1.0
+    psi = 0.5 * float(np.arctan2(-2.0 * float(outline[0, 1]) * sign, abs(difference)))
+    cos_psi = float(np.cos(psi))
+    sin_psi = float(np.sin(psi))
+    in_plane = np.array([[cos_psi, -sin_psi, 0.0], [sin_psi, cos_psi, 0.0], [0.0, 0.0, 1.0]])
+    rows = tuple(tuple(float(value) for value in row) for row in in_plane @ pole_frame)
+    return EllipsoidGeometry(semi_a, semi_b, semi_c, cos_lat, sin_lat, cast(Turn, rows)), psi
 
 
 def supersampling_scale(anti_aliasing: float) -> int:
@@ -284,12 +428,13 @@ def outline_half_extents(
     semi_c_px: float,
     rotation_z: float,
     sub_observer_lat: float,
+    sub_observer_lon: float = 0.0,
 ) -> tuple[float, float]:
     """How far an ellipsoid's outline reaches from its center along v and along u.
 
     The outline is the ellipse of semi-axes :func:`outline_semi_a` and ``semi_b_px``
     turned in the image by ``rotation_z``, the outline :func:`project_ellipsoid`
-    draws.
+    draws.  A body turned about its pole has the outline :func:`oriented_geometry` gives.
 
     Parameters:
         semi_a_px: Semi-axis a, along the pole, in pixels.
@@ -297,11 +442,22 @@ def outline_half_extents(
         semi_c_px: Semi-axis c in pixels.
         rotation_z: The in-plane rotation in radians.
         sub_observer_lat: The sub-observer latitude in radians.
+        sub_observer_lon: The sub-observer longitude in radians.
 
     Returns:
         The half-extents along v and along u, in pixels.
     """
     semi_a = outline_semi_a(semi_a_px, semi_c_px, sub_observer_lat)
+    if sub_observer_lon != 0.0:
+        geometry, outline_turn = oriented_geometry(
+            semi_a_px,
+            semi_b_px,
+            semi_c_px,
+            sub_observer_lat=sub_observer_lat,
+            sub_observer_lon=sub_observer_lon,
+        )
+        semi_a, semi_b_px = geometry.outline_semi_axes
+        rotation_z += outline_turn
     cos_rz = float(np.cos(rotation_z))
     sin_rz = float(np.sin(rotation_z))
     half_v = float(stable_hypot(semi_a * cos_rz, semi_b_px * sin_rz))
@@ -336,6 +492,19 @@ def surface_unit_coords(
     # A pixel outside the limb moves in along its azimuth onto the outline.
     radial = np.sqrt(np.maximum(ellipse_dist_sq, 1.0))
     depth_fraction = np.sqrt(np.maximum(0.0, 1.0 - ellipse_dist_sq))
+    if geometry.turn is not None:
+        first = v_rot / radial
+        second = u_rot / radial
+        k_first, k_second, k_toward = geometry.sight_terms()
+        toward_turned = -(k_first * first + k_second * second) / k_toward + depth_fraction / (
+            np.sqrt(k_toward)
+        )
+        x_turned, y_turned, z_turned = geometry.to_body(first, second, toward_turned)
+        return (
+            x_turned / geometry.semi_a,
+            y_turned / geometry.semi_b,
+            z_turned / geometry.semi_c,
+        )
     if geometry.sin_lat == 0.0:
         return v_rot / geometry.semi_a / radial, u_rot / geometry.semi_b / radial, depth_fraction
     v_rot = v_rot / radial
@@ -452,7 +621,7 @@ def _normals_block(
     # temporary costs more than its arithmetic.  Every step is the IEEE operation of
     # the plain expression, in the same operand order, so the normals are unchanged
     # to the last bit.
-    if geometry.sin_lat == 0.0:
+    if geometry.sin_lat == 0.0 and geometry.turn is None:
         # semi_c * sqrt(maximum(0, 1 - ellipse_dist_sq)) / semi_c**2
         normal_z_local = np.subtract(1.0, ellipse_dist_sq, out=result_array(ellipse_dist_sq))
         np.maximum(0.0, normal_z_local, out=normal_z_local)
@@ -565,6 +734,7 @@ def project_ellipsoid(
     semi_c_px: float,
     rotation_z: float = 0.0,
     sub_observer_lat: float = 0.0,
+    sub_observer_lon: float = 0.0,
     anti_aliasing: float = 0.0,
     view: BodyView | None = None,
 ) -> EllipsoidProjection:
@@ -592,6 +762,9 @@ def project_ellipsoid(
         rotation_z: Rotation angle around the viewing axis in radians.
         sub_observer_lat: The latitude of the point on the body directly below the
             observer, in radians, from -pi/2 to pi/2.
+        sub_observer_lon: The longitude of the point on the body directly below the
+            observer, in radians (see :func:`oriented_geometry`); the rotated frame then
+            lies along the outline's axes.
         anti_aliasing: Anti-aliasing amount in [0, 1].  Above 0 the grid is
             supersampled by ``int(1 + 3 * anti_aliasing)`` along each axis, up to 4;
             at 0 it is the ``size`` grid itself.
@@ -617,6 +790,19 @@ def project_ellipsoid(
     semi_b = semi_b_px * aa_scale
     semi_c = semi_c_px * aa_scale
     semi_a_outline = outline_semi_a(semi_a, semi_c, sub_observer_lat)
+    semi_b_outline = semi_b
+    turn: Turn | None = None
+    if sub_observer_lon != 0.0:
+        turned, outline_turn = oriented_geometry(
+            semi_a,
+            semi_b,
+            semi_c,
+            sub_observer_lat=sub_observer_lat,
+            sub_observer_lon=sub_observer_lon,
+        )
+        turn = turned.turn
+        rotation_z += outline_turn
+        semi_a_outline, semi_b_outline = turned.outline_semi_axes
 
     # Pixel-center coordinates relative to the body center.  The grid starts as
     # array rows and columns and the projection works in the geometry layer's pixel
@@ -634,7 +820,7 @@ def project_ellipsoid(
     cos_lat = float(np.cos(sub_observer_lat))
     sin_lat = float(np.sin(sub_observer_lat))
     if view is not None:
-        geometry = EllipsoidGeometry(semi_a, semi_b, semi_c, cos_lat, sin_lat)
+        geometry = EllipsoidGeometry(semi_a, semi_b, semi_c, cos_lat, sin_lat, turn)
         if camera_inside_ellipsoid(view.scaled(aa_scale), geometry):
             raise ValueError(
                 f'the camera stands inside the ellipsoid: a focal length of {view.focal:g} px '
@@ -653,7 +839,7 @@ def project_ellipsoid(
         limb_dist_sq = None
         v_rot = (v_axis * cos_rz)[:, np.newaxis] - (u_axis * sin_rz)[np.newaxis, :]
         u_rot = (v_axis * sin_rz)[:, np.newaxis] + (u_axis * cos_rz)[np.newaxis, :]
-        ellipse_dist_sq = _outline_distance_sq(v_rot, u_rot, semi_a_outline, semi_b)
+        ellipse_dist_sq = _outline_distance_sq(v_rot, u_rot, semi_a_outline, semi_b_outline)
 
     return EllipsoidProjection(
         aa_scale=aa_scale,
@@ -662,6 +848,7 @@ def project_ellipsoid(
         semi_b=semi_b,
         semi_c=semi_c,
         semi_a_outline=semi_a_outline,
+        semi_b_outline=semi_b_outline,
         cos_rz=cos_rz,
         sin_rz=sin_rz,
         cos_lat=cos_lat,
@@ -673,6 +860,7 @@ def project_ellipsoid(
         ellipse_dist_sq=ellipse_dist_sq,
         limb_dist_sq=limb_dist_sq,
         view=None if view is None else view.scaled(aa_scale),
+        turn=turn,
     )
 
 
