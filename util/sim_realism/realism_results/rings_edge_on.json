@@ -8,10 +8,10 @@
     ],
     "z_km": [
       0.3071,
-      2.072
+      1.996
     ]
   },
-  "code_commit": "938698b3281dbae242afaa566f08cc4d47cb2fe1",
+  "code_commit": "1a6520efb573a10d4e0f98c90f4bfe171f7196c0",
   "code_dirty": false,
   "frames": {
     "N1517518204_1": {
@@ -1513,7 +1513,6 @@
       },
       "real": {
         "bin_radii_km": [
-          74540.0,
           80670.0,
           86790.0,
           92920.0,
@@ -1524,22 +1523,22 @@
         "bin_step_km": 6124.0,
         "bins_by_feature": {
           "B_RING": 4,
-          "C_RING": 3
+          "C_RING": 2
         },
-        "fwhm_km": 476.6,
-        "fwhm_px": 1.944,
+        "fwhm_km": 471.0,
+        "fwhm_px": 1.921,
         "n_bins": 40,
-        "n_used": 7,
+        "n_used": 6,
         "offset_px": -1.0,
-        "peak": 0.005098,
+        "peak": 0.005123,
         "peak_feature": "B_RING",
         "peak_feature_offset_km": 0.0,
         "peak_radius_km": 111300.0,
         "radius_range_km": [
-          74540.0,
+          80670.0,
           111300.0
         ],
-        "z_km": 1.75
+        "z_km": 1.767
       },
       "sim": {
         "bin_radii_km": [
@@ -1551,34 +1550,33 @@
           89950.0,
           85790.0,
           81620.0,
-          77460.0,
-          73290.0
+          77460.0
         ],
         "bin_step_km": 4167.0,
         "bins_by_feature": {
           "B_RING": 5,
-          "C_RING": 5
+          "C_RING": 4
         },
-        "fwhm_km": 664.1,
-        "fwhm_px": 2.709,
+        "fwhm_km": 663.6,
+        "fwhm_px": 2.707,
         "n_bins": 34,
-        "n_used": 10,
+        "n_used": 9,
         "offset_px": 0.0,
-        "peak": 0.005047,
+        "peak": 0.004912,
         "peak_feature": "C_RING",
-        "peak_feature_offset_km": 1211.0,
-        "peak_radius_km": 73290.0,
+        "peak_feature_offset_km": 0.0,
+        "peak_radius_km": 77460.0,
         "radius_range_km": [
-          73290.0,
+          77460.0,
           110800.0
         ],
-        "z_km": 3.627
+        "z_km": 3.527
       },
       "sim_exposure_scale": 64.0,
       "sim_over_real": {
-        "fwhm_km": 1.394,
-        "peak": 0.99,
-        "z_km": 2.072
+        "fwhm_km": 1.409,
+        "peak": 0.9587,
+        "z_km": 1.996
       },
       "status": "measured"
     },
@@ -1611,7 +1609,6 @@
       },
       "real": {
         "bin_radii_km": [
-          74500.0,
           80640.0,
           86780.0,
           92910.0,
@@ -1623,22 +1620,22 @@
         "bin_step_km": 6132.0,
         "bins_by_feature": {
           "B_RING": 5,
-          "C_RING": 3
+          "C_RING": 2
         },
-        "fwhm_km": 800.2,
-        "fwhm_px": 3.26,
+        "fwhm_km": 802.8,
+        "fwhm_px": 3.27,
         "n_bins": 40,
-        "n_used": 8,
-        "offset_px": -0.5,
-        "peak": 0.004983,
+        "n_used": 7,
+        "offset_px": -1.0,
+        "peak": 0.005315,
         "peak_feature": "C_RING",
         "peak_feature_offset_km": 0.0,
         "peak_radius_km": 80640.0,
         "radius_range_km": [
-          74500.0,
+          80640.0,
           117400.0
         ],
-        "z_km": 2.783
+        "z_km": 2.811
       },
       "sim": {
         "bin_radii_km": [
@@ -1652,35 +1649,34 @@
           90080.0,
           85910.0,
           81740.0,
-          77560.0,
-          73390.0
+          77560.0
         ],
         "bin_step_km": 4172.0,
         "bins_by_feature": {
           "B_RING": 6,
           "CASSINI_DIVISION": 1,
-          "C_RING": 5
+          "C_RING": 4
         },
-        "fwhm_km": 666.2,
+        "fwhm_km": 666.3,
         "fwhm_px": 2.714,
         "n_bins": 34,
-        "n_used": 12,
+        "n_used": 11,
         "offset_px": 0.0,
-        "peak": 0.00593,
+        "peak": 0.005731,
         "peak_feature": "C_RING",
-        "peak_feature_offset_km": 1107.0,
-        "peak_radius_km": 73390.0,
+        "peak_feature_offset_km": 0.0,
+        "peak_radius_km": 77560.0,
         "radius_range_km": [
-          73390.0,
+          77560.0,
           119300.0
         ],
-        "z_km": 4.298
+        "z_km": 4.154
       },
       "sim_exposure_scale": 64.0,
       "sim_over_real": {
-        "fwhm_km": 0.8326,
-        "peak": 1.19,
-        "z_km": 1.545
+        "fwhm_km": 0.8299,
+        "peak": 1.078,
+        "z_km": 1.478
       },
       "status": "measured"
     }

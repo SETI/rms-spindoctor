@@ -8691,15 +8691,15 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
    * - ``W1517781251_1``
      - 109
      - lit
-     - 2.07
-     - 0.99
+     - 2
+     - 0.959
    * - ``W1517833331_1``
      - 108
      - lit
-     - 1.54
-     - 1.19
+     - 1.48
+     - 1.08
 
-The band over the 8 measured held-out frames: Z ratio 0.307 to 2.07, peak ratio 0.307 to 1.37. The band spans a factor of 6.7 in ``Z`` and of 4.5 in the peak.
+The band over the 8 measured held-out frames: Z ratio 0.307 to 2, peak ratio 0.307 to 1.37. The band spans a factor of 6.5 in ``Z`` and of 4.5 in the peak.
 
 The four distant frames of the six lie at 112 and 113 degrees of phase, and the two others
 at 175 degrees. The held-out frames lie between 108 and 114 degrees. The band therefore
