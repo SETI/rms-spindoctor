@@ -163,13 +163,13 @@ relative to ``sim/render/``):
      - Groups the lit pixels of a render-grid plane into clusters, so that the
        distortion warp and the PSF blur process each cluster on its own crop.
    * - ``rings/render.py``
-     - The optical-depth ring-plane renderer: radial tau features on
-       perturbed orbits, projected through the shared opening-angle
-       geometry and lit by the single-scattering closed forms, drawn into
-       the per-pixel intensity, transmission, and depth maps of one plane.
+     - The renderer of one ring plane: radial tau features on perturbed orbits,
+       projected through the shared opening-angle geometry, lit by the
+       single-scattering closed forms, and drawn into the plane's per-pixel
+       intensity, transmission, and depth maps.
    * - ``rings/sliver.py``
-     - The integration of the pixels of a ring system seen edge-on over a lattice
-       of points across the band about the line of nodes.
+     - Integrates each pixel of a ring system seen edge-on over a lattice of
+       points across the thin strip about the line of nodes.
    * - ``rings/system.py``
      - The ring-system renderer: groups the features into planes, draws the
        ribbons, shares each gap's depth among the planes, and composites the
@@ -4258,8 +4258,9 @@ The ring renderer
 =================
 
 The whole ring system of a scene is one ``ring_system`` block drawn by one
-renderer (``rings/system.py`` and ``rings/render.py``): a list of radial optical-depth features
-composed into a single tau map in ring-plane coordinates, projected through
+renderer (``rings/system.py`` and ``rings/render.py``): a list of radial optical-depth
+features composed into one tau map in ring-plane coordinates for each plane
+(:ref:`sim-ring-thickness`), projected through
 the shared opening-angle geometry, lit by the single-scattering closed forms,
 and composited over the body stack as a per-pixel transmission screen. The
 navigator's predicted counterpart is geometric, not photometric -- it
@@ -4494,119 +4495,159 @@ predict.
 Vertical thickness and edge-on views
 ------------------------------------
 
-Each feature has a vertical thickness, ``thickness_km``, which the system's own
-``thickness_km`` supplies when the feature sets none. The renderer turns the thickness of
-each feature into its inclination: the sine of the least elevation above the ring plane
-at which the feature is drawn. It is ``thickness / (2 R)``, with ``R`` the largest radius, over
-longitude, that any feature's drawn orbit or its band's outer orbit reaches. The drawn orbit
-has its planted orbit error, modes, edge wave, and kinks applied, at the scene's time. At that elevation an ellipse of radius
-``R`` has a minor axis as wide as the thickness. Every feature converts at the same ``R``.
-Features of one thickness therefore share one inclination. The thickness is a scene setting. A
-sweep can vary it. A feature of thickness 0 has an inclination of 0. So does every
-feature of a system whose thicknesses are all left out. A plane seen exactly edge-on is then
-invisible. A Sun exactly in the plane leaves it dark. Only a positive thickness
-turns the line on.
+Real rings have a vertical thickness. It shows only when the rings are seen, or lit, from
+within a small angle of the ring plane. A ring of zero thickness seen exactly edge-on would
+vanish, and one lit by a Sun exactly in its plane would be dark. A ring with a thickness
+draws a thin line seen edge-on, and its rim still catches some light.
 
-The renderer draws the features of each distinct inclination as one plane at that
-inclination and composites the planes. The moonlets are drawn with the plane of the
-largest inclination. Where the lines of two planes overlap, the transmissions multiply and
-the emission is the opacity-weighted mean of the two planes times the opacity of the pair.
-That emission is at most the sum of the two emissions. Planes that the observer sees at
-the same angle, because only the Sun's angle differs between their inclinations, take their
-transmission from one footprint drawn with all their features, so the seam between two
-touching bands does not depend on the Sun. An opaque moonlet hides the planes composited
-after the plane that draws it, in both their emission and their weight in the mean.
+Each feature has a vertical thickness, ``thickness_km``. A feature that leaves it out takes
+the system's own ``thickness_km``, and a system that leaves that out has a thickness of 0.
+The thickness is a scene setting, so a sweep can vary it. This section uses these symbols:
 
-The inclination enters in two places.
+- :math:`B` is the observer's opening angle, the elevation of the observer above the ring
+  plane at the ring center, and :math:`B_\odot` is the Sun's elevation.
+- :math:`T` is a feature's thickness.
+- :math:`R` is the largest radius, over longitude, reached by any feature's drawn orbit or by
+  the outer edge of any feature that has a radial width. The drawn orbit is the catalog
+  orbit with its planted orbit error, modes, edge wave, and kinks applied, at the scene's
+  time.
 
-- The observer's opening angle. A plane whose :math:`|\sin B|` is below the inclination is
-  drawn at the inclination, on the same side of the plane, so a plane seen exactly
-  edge-on is the system's ellipses squeezed to the thickness: a line whose width at the
-  ring center is the thickness. The pixel-footprint integration of the renderer weighs each
-  pixel by the part of it the rings cover, so a line thinner than a pixel still lights the
-  pixels it crosses, in proportion to the area it covers. A plane at any larger opening
-  angle is drawn at its own opening angle.
-- The Sun's elevation. A Sun whose :math:`|\sin B_\odot|` is below the inclination lights
-  the plane as if it stood at the inclination, since sunlight reaches the rim of the
-  slab and little else. The plane stays drawn and is nearly invisible when the observer
-  sees it at a larger opening angle: its single-scattering brightness falls in proportion
-  to the Sun's elevation, so for Saturn's main rings the rim is about a millionth of the
-  brightness the same rings have under a Sun 20 degrees above the plane, and the rings
-  still dim the light behind them as their optical depth says. A plane seen or lit
-  exactly edge-on takes the lit form of the photometry. When the observer and the Sun
-  are both in the plane, both elevations are the inclination, and the line stays bright.
+**The floor.** The renderer turns each feature's thickness into a *floor*
+:math:`B_{\min}`, the least elevation above the ring plane at which the feature is drawn:
 
-Each feature is drawn at its own inclination. A thick F ring in a scene with the main
-rings draws a thick line. The main rings keep the thin line of their own thickness,
+.. math::
+
+   \sin B_{\min} = \frac{T}{2 R}
+
+At that elevation an ellipse of radius :math:`R` has a minor axis as wide as :math:`T`.
+Every feature converts at the same :math:`R`, so features of one thickness share one
+floor. A feature of thickness 0 has a floor of 0, and a plane of such features seen exactly
+edge-on is invisible. A Sun exactly in the ring plane leaves it dark. Only a positive
+thickness turns the line on.
+
+The floor enters in two places.
+
+- The observer's opening angle. A plane seen at an opening angle :math:`|B|` below its
+  floor is drawn at the floor, on the same side of the plane. A plane seen exactly edge-on is
+  therefore the system's ellipses squeezed until the outermost one is :math:`T` wide: a line
+  whose width at the ring center is the thickness. The renderer weighs each pixel by the
+  part of it that the rings cover, so a line thinner than a pixel still lights the pixels
+  it crosses, in proportion to the area it covers. A plane at any larger opening angle is
+  drawn at its own opening angle.
+- The Sun's elevation. A Sun whose elevation :math:`|B_\odot|` is below the floor lights the
+  plane as if it stood at the floor, since sunlight reaches the rim of the layer and little
+  else. The plane stays drawn and is nearly invisible when the observer sees it at a larger
+  opening angle. Its single-scattering brightness falls in proportion to the Sun's
+  elevation, so for Saturn's main rings the rim is about a millionth of the brightness the
+  same rings have under a Sun 20 degrees above the plane. The rings still dim the light
+  behind them as their optical depth says. A plane seen or lit exactly edge-on takes the
+  lit form of the photometry. When the observer and the Sun are both in the plane, both
+  elevations are the floor, and the line stays bright.
+
+**Planes.** The renderer draws the features that share a floor together, as one *plane*: a
+flat layer of ring material drawn at that floor. A plane seen exactly edge-on is a *line*.
+Each feature is drawn at its own floor. A thick F ring in a scene with the main rings
+therefore draws a thick line, and the main rings keep the thin line of their own thickness,
 including where the two lines cross.
 
-A ringlet that has a thickness is drawn as a ribbon while the observer is close to the
-ring plane. The test is :math:`|\sin B| \le 2 \, \text{inclination}`. It is
-equivalent to :math:`R |\sin B| \le H`: the far arm of the largest ring lies within one height of the
-ring plane. The ringlet is then a band of its height :math:`H` and not a plane. A ringlet
-with an arc, clumps, or azimuthal modulation, a ringlet in a system with azimuthal
-modulation, and a ringlet crossed by a gap or a density wave of nonzero optical depth are planes.
-The band has one optical depth and
-one brightness at every longitude, and a gap cannot lower its depth. Two coincident planes of
-different thickness are drawn as one plane where the view and the Sun are higher above the
-ring plane than both thicknesses, so that a gap takes its depth from their sum once. Planes that
-stay separate share a gap's depth. At each point under the gap, a plane gives up the fraction of
-the gap's depth that equals its share of the optical depth there, counted as the positive
-part of each feature, so a wave's troughs do not lower the weight of the plane that draws
-them. The planes together give up
-the gap's depth once. A pixel that the edge of another plane's material cuts takes the
-gap's share on each side of the edge. A density wave's troughs take optical depth the same
-way. The wave's own plane keeps its crests, every plane receives its troughs and gives up its
-share of them, and the planes together give up each trough's depth once, so a trough clears a
-sheet drawn in another plane. The band is what the lines of sight see through a ribbon of that height. A line of sight crosses the
-annulus over two arms, each with its own length :math:`L`. A narrow kink or a high-order mode in an edge can cut the line
-of sight into more arms. The search for the edge samples the line finely enough to meet each one. The slab has the
-ringlet's normal optical depth over :math:`H`. The optical depth along the line of sight
-is :math:`\tau L / H`. The photometry is the lit single-scattering form at the viewing
-cosine :math:`H / L`, times the ringlet's own :math:`A / 4 \cdot P` and plus the
-multiple-scattering term. A volume of dust shows one face to light that enters it from either
-side. The ribbon takes the lit form whatever the sign of the Sun's elevation. Where the
-band is optically thick, the cross-line integral of the brightness is
-:math:`Z = H \, A / 4 \cdot P`, the relation of Poulet et al. (2000, Icarus 145, 147-165,
-Eqs. 10 to 13). The ring's own ellipse gives only :math:`Z = \sin B \, w \, A / 4 \cdot P`,
-about a thousand times less for the 21 km F ring. A ribbon replaces the plane of its
-feature. The planet's shadow, the light of the planet, arcs, clumps, and azimuthal structure are not
-drawn on the band. Both views draw the ribbon from a grid of rays through each pixel. Each ray stands for a
-square cell, and the heights of the cell that meet an arm form an interval. All ribbons of a
-scene are cut at the ends of those intervals and composited from the nearest arm, so ribbons
-that overlap in the image count their shared coverage once. The plane is projected. A feature without a thickness, and any feature at a larger opening angle, is
-drawn as a plane.
+The renderer composites the planes. Where two planes overlap in the image, their
+transmissions multiply. Their emission is the opacity-weighted mean of the two planes' emission
+times the opacity of the pair, which is at most the sum of the two. The moonlets are drawn
+with the plane of the largest floor. An opaque moonlet hides the planes composited after the
+plane that draws it, in both their emission and their weight in the mean.
 
-What navigation sees: an edge-on line constrains one direction, across the line, and
-says nothing about the position along it. The navigator's simulated ring model reads
-only the idealized keys, and the geometric prediction at an exactly edge-on opening
-angle is empty, as it always was. The ring techniques then have nothing to fit, and the
-other techniques decide the offset. A frame at a small nonzero opening
-angle gives the navigator a prediction. The rendered ring is drawn at that opening angle
-only when it is above the thickness inclination. Below the inclination a plane is drawn
-at the inclination. A ribbon is drawn as a band. The geometry can differ from the
-navigator's prediction.
+Two rules treat planes of different floors together:
 
-Six calibrated Cassini frames taken within 0.006 degrees of the ring plane are rendered at
-their real geometry and compared with the real cross-line profiles in
+- Where the view and the Sun are both at least as high above the ring plane as every
+  floor, the floors change neither angle. Features of different thicknesses are then drawn
+  as one plane, so that a gap takes its depth from their sum once.
+- Planes whose floors all lie at or below the observer's :math:`|B|` are seen at the
+  same angle and differ only in how the Sun lights them. Their transmission comes from one
+  footprint drawn with all their features, so the seam between two touching planes does not
+  depend on the Sun.
+
+Planes that stay separate share each gap's depth. At each point under the gap, a plane gives
+up the fraction of the gap's depth that equals its share of the optical depth there. That
+share counts only the positive part of each feature's optical depth, so a wave's troughs do
+not lower the weight of the plane that draws the wave. The planes together give up the gap's
+depth once. A pixel cut by the edge of another plane's material takes the gap's share on
+each side of the edge. A density wave's troughs are shared the same way. The wave's own
+plane keeps its crests. Every plane receives the troughs and gives up its share of them, so
+a trough clears a sheet drawn in another plane.
+
+**Ribbons.** A ringlet that has a thickness is a short vertical wall of material, and near
+edge-on the line of sight runs through that wall sideways. The renderer then draws the
+ringlet as a *ribbon*: an annulus with the ringlet's radial width :math:`w` and height
+:math:`T`, filled with the ringlet's material. Where the ribbon is optically thick, the
+integral of its brightness across the line is
+
+.. math::
+
+   Z = T \, \frac{A}{4} \, P
+
+with :math:`A` the ringlet's albedo and :math:`P` its phase function. This is the relation of
+Poulet et al. (2000, Icarus 145, 147-165, Eqs. 10 to 13), who write :math:`H` for the height.
+The same ringlet drawn as a flat ellipse gives only :math:`Z = \sin B \, w \, A / 4 \cdot P`,
+which for the 21 km F ring near edge-on is about a thousand times smaller.
+
+A ringlet is drawn as a ribbon while :math:`|\sin B| \le 2 \sin B_{\min}`, which is the same
+test as :math:`R \, |\sin B| \le T`: the far side of the outermost ring lies within one
+thickness of the ring center on the image. The ringlet is then left out of its plane. At a larger
+opening angle, and for every feature that is not a ringlet or has no thickness, the feature
+is drawn in its plane.
+
+A ribbon has one optical depth and one brightness at every longitude, and a gap cannot
+lower its depth. These ringlets are therefore drawn in their plane at every opening angle:
+
+- a ringlet with an arc, clumps, or azimuthal modulation of its own;
+- every ringlet of a system that has azimuthal modulation;
+- a ringlet whose orbit or outer orbit has inclination modes;
+- a ringlet whose radial span meets a gap or a density wave of nonzero optical depth, or
+  the radial reach of a moonlet's propeller.
+
+The ribbon is drawn from the lines of sight through it. Seen edge-on, a ring's circle
+projects to two *arms*, the near side and the far side. A line of sight crosses the ribbon
+through up to two arms, each over its own length :math:`L`. A narrow kink or a high-order
+mode in an edge can cut the line of sight into more arms, and the search along the line of
+sight for the ringlet's edges samples it finely enough to find each one. The ribbon has the
+ringlet's normal optical depth :math:`\tau` over its height, so the optical depth along the
+line of sight is :math:`\tau L / T`. The photometry is the lit single-scattering form at the
+viewing cosine :math:`T / L`, times the ringlet's own :math:`A / 4 \cdot P`, plus the
+multiple-scattering term. Light that enters a volume of dust from either side reaches the
+same material, so the ribbon takes the lit form whatever the sign of the Sun's elevation.
+The planet's shadow, the light of the planet, arcs, clumps, and azimuthal structure are not
+drawn on a ribbon.
+
+Both views draw every ribbon of a scene together, from a grid of rays through each pixel,
+so two ribbons that overlap in the image count their shared coverage once.
+
+**What navigation sees.** An edge-on line constrains one direction, across the line. It
+does not constrain the position along it. The navigator's simulated ring model reads only
+the idealized keys, and its geometric prediction at an exactly edge-on opening angle is
+empty. The ring techniques then have nothing to fit, and the other techniques decide the
+offset. A frame at a small nonzero opening angle gives the navigator a prediction. The
+rendered ring is drawn at that opening angle only when it is above the floor. Below the
+floor a plane is drawn at the floor and a ringlet may be drawn as a ribbon, so the rendered
+geometry can differ from the navigator's prediction.
+
+**Limits.** Six calibrated Cassini frames taken within 0.006 degrees of the ring plane are
+rendered at their real geometry and compared with the real cross-line profiles in
 :ref:`sim-realism-rings-edge-on`. That section lists what the renderer draws near edge-on,
-the source of each term, and the measured ratios. A scene leaves the thickness out unless it
-wants a line at an exactly edge-on opening angle.
+the source of each term, and the measured ratios. A scene leaves the thickness out unless
+it wants a line at an exactly edge-on opening angle.
 
-Saturn's rings are about 30 m thick. With ``R`` of 140,000 km, the thickness inclination
-is about 0.000006 degrees, so the thickness changes only a frame seen or lit within that
-angle of the ring plane. The renderer's floor on both elevations is
-:math:`\sin B_{\min} = T / (2 R)`. A thickness large enough to change a frame at a
-resolvable opening angle is a test setting, and the sweep ``ring_opening_angle`` walks the
-opening angle itself.
+Saturn's rings are about 30 m thick. With :math:`R` of 140,000 km, the floor is about
+0.000006 degrees, so the thickness changes only a frame seen or lit within that angle of
+the ring plane. A thickness large enough to change a frame at a resolvable opening angle
+is a test setting, and the sweep ``ring_opening_angle`` walks the opening angle itself.
 
 The sweep measures the ring techniques' error and confidence at observer opening angles
 from 0.25 to 5 degrees on the base scene ``dense_rings/a_ring_low_opening``, with the
 thickness left out. The scene's Sun elevation follows the observer's opening angle, because
 the scene fixes the Sun by its illumination and phase angles. Because the sweep leaves the
 thickness unset, each frame is drawn at the opening angle predicted by the navigator. With a
-thickness set, a frame seen closer to edge-on than the thickness inclination is drawn at that
-inclination instead. The results and figure are in the simulator report.
+thickness set, a frame seen closer to edge-on than the floor is drawn at the floor instead.
+The results and figure are in the simulator report.
 
 .. Issue 1570
 
@@ -4733,80 +4774,96 @@ the rings' emitted intensity by the lit fraction of each pixel and leaves the
 transmission as it is, so the rings hide the scene behind them as much inside
 the shadow as outside it.
 
-A pixel that the shadow's edge cuts gets the share of its ring light that lies outside the
-shadow. The renderer samples the pixel on an 8 by 8 grid and weighs each sample by the light
-that the ring's optical depth there emits. It takes the weighted sum of the samples outside
-the shadow over the weight. The product of the pixel's shadow coverage and its ring coverage
-would dim a pixel again where a ring edge and the shadow's edge run nearly parallel and all of
-the pixel's ring material lies in the lit part. A pixel whose samples all emit alike keeps the
-shadow's own lit fraction.
+A pixel cut by the edge of the planet's shadow keeps the share of its ring light that lies
+outside the shadow. The renderer samples the pixel on an 8 by 8 grid and weighs each sample
+by the light emitted by the ring's optical depth there. The pixel's lit share is the weight
+of the samples outside the shadow over the total weight. A pixel whose samples all emit alike
+keeps the shadow's own lit fraction. Multiplying the pixel's shadow coverage by its ring
+coverage would dim the pixel twice where a ring edge runs nearly parallel to the shadow's
+edge and all of the pixel's ring material lies in the lit part.
 
-A ring system seen within a few pixels of edge-on (:mod:`spindoctor.sim.render.rings.sliver`),
-with a projected minor axis under four render pixels, lies in a thin band about its line of
-nodes. A pixel that holds the band spans thousands of ring-plane pixels across the rings, so
-the radial footprint and the 8 by 8 grid place the band's light by the pixel grid and not by
-where the rings are. The pixels within the band's width of the line of nodes, and within the
-rings' reach along it, are integrated over 96 by 8 points of the part of each pixel that lies
-within 1.5 times the minor axis of the line. The rings' reach along the line is 1.5 times the
-outermost ring's radius in the orthographic view. In perspective it is 1.5 times the farthest that the outermost ring's
-projected points lie along the line on each side, with the camera's offset from the ring center
-included. Each point has its own optical depth, viewing
-cosine, and shadow, and the pixel's shadow share is then the mean over the points. In the
+**The edge-on sliver.** A ring system seen so nearly edge-on that its projected minor axis
+is under four render pixels is a *sliver*: its light lies in a thin strip about the line of
+nodes (:mod:`spindoctor.sim.render.rings.sliver`). The minor axis is measured on
+the *outermost ring*, the outer edge of the last feature that supplies optical depth. A gap
+or a trough lies within that material, so it leaves the outermost ring where it is. In the
 orthographic view the minor axis is the outermost ring's radius times the sine of the
-opening. In perspective it is the farthest that the outermost ring's projected points lie
-from the line, which is the near arm's distance. The outermost ring is the outer edge of the
-last feature that supplies optical depth. A gap or a trough lies within that material, so it
-leaves the outermost ring where it is. Where the camera lies inside the outermost ring's radius, the system is not
-a sliver.
+opening angle. In perspective it is the farthest that the outermost ring's projected points
+lie from the line, which is the near arm's distance. Where the camera lies inside the
+outermost ring's radius, the system is not a sliver.
 
-The 96 rows across the band grow to as many as 4096 where the narrowest feature needs them.
+A pixel that holds the sliver spans thousands of ring-plane pixels across the rings. The
+radial footprint and the 8 by 8 grid would place the sliver's light by the pixel grid and
+not by where the rings are. The renderer therefore integrates such a pixel over a lattice of
+96 by 8 points, 96 across the line of nodes and 8 along it. The lattice covers the part of
+the pixel that lies within 1.5 times the minor axis of the line of nodes. Each point has its own
+optical depth, viewing cosine, and shadow, and the pixel's shadow share is the mean over the
+points. The pixels integrated this way are those within the sliver's width of the line of
+nodes and within the rings' reach along it. The reach is 1.5 times the outermost ring's
+radius in the orthographic view. In perspective it is 1.5 times the farthest that the
+outermost ring's projected points lie along the line on each side, with the camera's offset
+from the ring center included.
+
+The 96 rows across the line grow to as many as 4096 where the narrowest feature needs them.
 The optical depth is zero outside every feature's radial span, so each pixel's rows lie only
-in the parts of the band that a span reaches. Each span's circles project to two arms, cut at
-the circle's extreme points along the line of nodes, so that each arm has one offset across the
-line at each position along it. In perspective those points are not at ring longitudes 0 and 180
-degrees. Half of a pixel's rows are divided evenly among
-those parts and half in proportion to their lengths. A ringlet thousands of times narrower
-than the band therefore keeps rows of its own, and its light and coverage are kept however
-far it lies from the other features. The planet's light is evaluated at one in eight of the
-points that carry optical depth, and the chosen point moves one position along the line from
-one row to the next. The cross-line integral of the light changes by under 1%
-when the line of nodes tilts by 0.003 degrees.
+in the parts of the strip that a span reaches. Each span's circles project to two arms, cut at
+the circle's extreme points along the line of nodes, so that each arm has one offset across
+the line at each position along it. In perspective those points are not at ring longitudes 0
+and 180 degrees. Half of a pixel's rows are divided evenly among those parts and half in
+proportion to their lengths. A ringlet thousands of times narrower than the strip therefore
+keeps rows of its own, and its light and coverage are kept however far it lies from the
+other features. The planet's light is evaluated at one in eight of the points that carry
+optical depth, and the chosen point moves one position along the line from one row to the
+next. The cross-line integral of the light changes by under 1% when the line of nodes tilts
+by 0.003 degrees.
 
-The planet also lights the rings, whatever its position. A ring point sees its disc. Half of
-the disc is above the ring plane and half is below it. The renderer divides the disc into 48
-elements of equal solid angle. The ray from the ring point through an element meets the sphere
-at a point whose incidence from the Sun, emission toward the ring point, and phase (the angle
-between the Sun and the ring point, seen from that point) give the element's I/F. The I/F is
-the planet's surface photometry, the same photometry that draws its disc: the body's law and
-exponent, and the normal albedo with which its disc would be drawn at the element's own phase, from the
-body's own ``normal_albedo`` or else from its row of the albedo table. Saturn's row carries
-the measured Minnaert curve, so Saturn lights its rings with the Minnaert law of exponent 0.85
-and the curve's coefficient at each element's phase. That phase runs from near 0 to near 180
-degrees over the ring points of one frame, while the frame's own phase is one value. On
-``saturn_rings_wac`` (phase 30 degrees), taking the coefficient at the frame's phase instead
-brightens the median ring pixel's planetshine by 4% and the 99th percentile's by 10%, and
-gives the pixels beside the planet's shadow, which see only the planet's high-phase crescent,
-0.22 times their planetshine. On ``keeler_gap_unlit_ansa`` (phase 82 degrees) it dims the
-planetshine by 3.5%. Where an element's phase lies outside the curve's measured range, 3.6 to
-160.4 degrees, the coefficient at the nearest end of the range is held. Such an element lies
-within 20 degrees of grazing both to the Sun and to the ring point. Those elements send 0.13%
-of the planetshine of ``saturn_rings_wac``, all of it to the 1.2% of its ring pixels beside
-the planet's shadow, and none of the planetshine of ``keeler_gap_unlit_ansa``. The element lights the
-ring like a Sun of strength ``I/F * dOmega / pi`` in the element's direction. The ring answers with the single-scattering forms of the Sun's
-light, reflected where the observer sees the face that the element lights and diffusely
-transmitted where the observer sees the other face. The phase function and albedo of each
-pixel are the means of the features there, weighted by their shares of the pixel's emission,
-evaluated at the angle between each element and the observer. A perspective view takes the
-observer's direction from each ring point to the camera. A pixel whose center lies
-outside every feature takes the shares of the features that reach its footprint. A gap takes its
-optical depth once, piece by piece: the covered parts of the features and the gaps divide the
-footprint into pieces, and over each piece the gap takes its depth from the total depth of the
-features there, which the features share, so the features that cover a piece lose the same
-fraction of it. The
-planet's light adds to the shadowed sunlight. The face that the Sun does not light and the
-rings beside the planet's shadow gain it. A point in the planet's shadow does not, because no
-sunlit part of a sphere is in view from it. The rings' shadow on the planet and the light that
-the rings scatter back to the planet are left out.
+**Planetshine.** The planet lights the rings too, whatever its position. This light is the
+*planetshine*. A ring point sees the planet's disc, half of it above the ring plane and half
+below it. The renderer divides the disc into 48 elements of equal solid angle
+:math:`d\Omega`. The ray from the ring point through an element meets the sphere at a point.
+That point's incidence from the Sun, its emission toward the ring point, and its phase (the
+angle between the Sun and the ring point, seen from that point) give the element's I/F.
+
+The I/F is the planet's surface photometry, the same photometry that draws its disc. It uses
+the body's law and exponent, and the normal albedo with which its disc would be drawn at the
+element's own phase. That albedo comes from the body's own ``normal_albedo``, or else from its
+row of the albedo table. Saturn's row carries the measured Minnaert curve, so Saturn lights
+its rings with the Minnaert law of exponent 0.85 and the curve's coefficient at each
+element's phase. Where an element's phase lies outside the curve's measured range, 3.6 to
+160.4 degrees, the coefficient at the nearest end of the range is held.
+
+The element lights the ring like a Sun of strength :math:`(I/F) \, d\Omega / \pi` in the
+element's direction. The ring answers with the single-scattering forms used for sunlight.
+The light is reflected where the observer sees the face that the element lights, and
+diffusely transmitted where the observer sees the other face. The phase function and albedo
+of each pixel are the means of the features there, weighted by their shares of the pixel's
+emission, and are evaluated at the angle between each element and the observer. A
+perspective view takes the observer's direction from each ring point to the camera.
+
+A pixel whose center lies outside every feature takes the shares of the features that reach
+its footprint. A gap takes its optical depth once, piece by piece. The covered parts of the
+features and the gaps divide the footprint into pieces. Over each piece the gap takes its
+depth from the total depth of the features there, so the features that cover a piece lose
+the same fraction of it.
+
+The planet's light adds to the shadowed sunlight. The face that the Sun does not light, and
+the rings beside the planet's shadow, gain it. A point in the planet's shadow does not,
+because no sunlit part of a sphere is in view from it.
+
+Each element takes the coefficient at its own phase because that phase runs from near 0 to
+near 180 degrees over the ring points of one frame, while the frame's own phase is one
+value. On ``saturn_rings_wac`` (phase 30 degrees), taking the coefficient at the frame's
+phase instead brightens the median ring pixel's planetshine by 4% and the 99th percentile's
+by 10%. It also gives the pixels beside the planet's shadow, which see only the planet's
+high-phase crescent, 0.22 times their planetshine. On ``keeler_gap_unlit_ansa`` (phase 82
+degrees) it dims the planetshine by 3.5%. An element whose phase lies outside the curve's
+measured range lies within 20 degrees of grazing both to the Sun and to the ring point.
+Those elements send 0.13% of the planetshine of ``saturn_rings_wac``, all of it to the 1.2%
+of its ring pixels beside the planet's shadow, and none of the planetshine of
+``keeler_gap_unlit_ansa``.
+
+The rings' shadow on the planet and the light that the rings scatter back to the planet are
+left out.
 
 The rings' shadow on the planet follows the ray from each visible surface point
 toward the Sun. A point on the far side of the ring plane from the Sun keeps
@@ -4824,9 +4881,9 @@ both projections, so the planet's shadow on the rings differs between them only 
 each pixel's line of sight meets the ring plane, and the Sun is placed relative to the
 line of sight to the ring center, so its phase angle holds at the ring center. Rings seen exactly
 edge-on draw a line (:ref:`sim-ring-thickness`) and shadow the planet. With the
-Sun exactly in the ring plane, the rings leave the whole planet in sunlight. They are
-nearly invisible to an observer above the thickness inclination. They dim the
-light from behind them. The line stays bright when the observer is in the plane too.
+Sun exactly in the ring plane, the rings leave the whole planet in sunlight. To an observer
+above the floor set by their thickness, they are nearly invisible but still dim the light
+from behind them. The line stays bright when the observer is in the plane too.
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
@@ -5610,43 +5667,55 @@ optics stage, apart from the projection.
 
 .. _sim-ring-multiple:
 
-**Multiple scattering.** Light that scatters more than once adds to the single-scattering
-forms. The renderer draws it for isotropic scattering, as Poulet et al. (2000, Icarus 145,
-147-165, Eqs. 5 and 6) do with Chandrasekhar's :math:`X` and :math:`Y` functions. For an
-observer in the ring plane, the multiple scattering that leaves the lit face is
-:math:`(\omega_0 / 4)\,[X(\mu_0) - 1]`. The multiple scattering that leaves the other face is
-:math:`(\omega_0 / 4)\,[Y(\mu_0) - e^{-\tau/\mu_0}]`. Here :math:`\omega_0` is the
-single-scattering albedo, the feature's ``albedo``. The symbol :math:`\mu_0` is the sine of the Sun's
-elevation. The renderer solves the same problem through the layer's source function
-:math:`J(t)` that satisfies
+**Multiple scattering.** Light that scatters more than once in the rings adds to the
+single-scattering forms. The renderer draws it for isotropic scattering, as Poulet et al.
+(2000, Icarus 145, 147-165, Eqs. 5 and 6) do with Chandrasekhar's :math:`X` and :math:`Y`
+functions. Their terms use these symbols:
+
+- :math:`\omega_0` is the single-scattering albedo, the feature's ``albedo``.
+- :math:`\mu_0` is the sine of the Sun's elevation.
+- :math:`\tau` is the layer's normal optical depth.
+
+For an observer in the ring plane, the multiple scattering that leaves the lit face is
+:math:`(\omega_0 / 4)\,[X(\mu_0) - 1]`, and the multiple scattering that leaves the other
+face is :math:`(\omega_0 / 4)\,[Y(\mu_0) - e^{-\tau/\mu_0}]`.
+
+The renderer needs the term at any viewing cosine, so it solves the same problem through the
+layer's source function :math:`J(t)`, at optical depth :math:`t` below the lit face:
 
 .. math::
 
    J(t) = \frac{\omega_0}{4} e^{-t/\mu_0}
           + \frac{\omega_0}{2} \int_0^\tau J(t') \, E_1(|t - t'|) \, dt'
 
-on a layer of normal optical depth :math:`\tau`. The first term of :math:`J` is the sunlight
-that scatters once. The rest is the light that has scattered more than once, :math:`J_m`. An
-observer at viewing cosine :math:`\mu` sees :math:`(1/\mu) \int J_m(t) \, e^{-t/\mu} \, dt`
-of the lit face. The observer of the other face sees the same integral from the far side.
-At :math:`\mu \to 0` the integral is :math:`J_m` at the face. That is the pair of terms
-above. The source function holds at any viewing cosine. The solution uses cells of constant
-:math:`J` that are thinnest at the faces, with :math:`E_1` integrated over each cell. A table
-over optical depth from :math:`10^{-4}` to 100 and over albedo from 0 to 1 is solved once
-for each Sun elevation, viewing cosine, and face. The renderer interpolates it. The
-tests check the reflected term against the :math:`H` function of a semi-infinite layer,
-:math:`X(\mu_0) \to H(\mu_0)`, and against the second-order series for a dark layer,
-:math:`(\omega_0^2 / 8) \, \mu_0 \ln(1 + 1/\mu_0)`.
+Here :math:`E_1` is the first exponential integral. The first term of :math:`J` is the
+sunlight that scatters once. The rest, :math:`J_m`, is the light that has scattered more than
+once. An observer at viewing cosine :math:`\mu` sees
+:math:`(1/\mu) \int J_m(t) \, e^{-t/\mu} \, dt` of the lit face, and the observer of the
+other face sees the same integral taken from the far side. As :math:`\mu \to 0` the integral
+becomes :math:`J_m` at the face, which is the pair of terms above.
 
-The term is isotropic. It does not follow a feature's phase function. Poulet et al. note
-that isotropy slightly overestimates the multiple scattering of backscattering rings. A pixel
-reads the mean albedo of the features that cover it, weighted by their optical depth. A perspective
-view reads the multiple scattering at one viewing cosine, the one at the ring center. The
-term is the same for any part of the plane that the grid covers. A feature's brightness
-modulation scales the multiple scattering as it scales the single-scattering terms, by its mean
-over the optical depth, and leaves the albedo and optical depth that the term reads as they are. A pixel
-that a boundary cuts takes the term at the optical depth of each piece of its footprint, like
-the single-scattering forms. The planet's light on the rings has single scattering only.
+The solution uses cells of constant :math:`J` that are thinnest at the faces, with
+:math:`E_1` integrated over each cell. A table over optical depth from :math:`10^{-4}` to
+100 and over albedo from 0 to 1 is solved once for each Sun elevation, viewing cosine, and
+face, and the renderer interpolates it. The tests check the reflected term against the
+:math:`H` function of a semi-infinite layer, :math:`X(\mu_0) \to H(\mu_0)`, and against the
+second-order series for a dark layer, :math:`(\omega_0^2 / 8) \, \mu_0 \ln(1 + 1/\mu_0)`.
+
+The term has these limits:
+
+- It is isotropic and does not follow a feature's phase function. Poulet et al. note that
+  isotropy slightly overestimates the multiple scattering of backscattering rings.
+- A pixel reads the mean albedo of the features that cover it, weighted by their optical
+  depth.
+- A perspective view reads the term at one viewing cosine, the one at the ring center, over
+  every part of the plane that the grid covers.
+- A feature's brightness modulation scales the term as it scales the single-scattering
+  terms, by its mean over the optical depth. It leaves the albedo and optical depth read by
+  the term as they are.
+- A pixel cut by a boundary takes the term at the optical depth of each piece of its
+  footprint, like the single-scattering forms.
+- The planet's light on the rings has single scattering only.
 
 .. _sim-ring-phase:
 
@@ -5660,9 +5729,9 @@ feature that leaves it out scatters as the main rings do, with the power law of 
 
    P(\alpha) = c_n \, (\pi - \alpha)^n
 
-Here :math:`\alpha` is the phase angle, 0 at opposition. The symbol :math:`n` is a positive index.
+Here :math:`\alpha` is the phase angle, 0 at opposition, and :math:`n` is a positive index.
 The constant :math:`c_n` normalizes the integral of :math:`P` over :math:`4\pi`
-steradians to :math:`4\pi`. :math:`P` then has the mean 1 that the Henyey-Greenstein
+steradians to :math:`4\pi`, so :math:`P` has a mean of 1, as the Henyey-Greenstein
 function has. The simulator uses :math:`n = 1.8`, the value that Poulet et al. fit to the
 B ring at 0.89 micrometers with a single-scattering albedo of 0.55. Their value and
 normalization give a geometric albedo of 0.42. They quote about 0.4. The power
@@ -5679,8 +5748,9 @@ three-component fit (Eq. 3, Table 7) is a weighted sum of Henyey-Greenstein func
 
    P(\alpha) = \sum_{i=1}^{3} w_i \, P_{\mathrm{HG}}(g_i, \alpha)
 
-Here :math:`P_{\mathrm{HG}}` is the function of the one-term case. Their scattering angle is
-:math:`\pi - \alpha`. The weights sum to 1. :math:`P` then has the mean 1 over the sphere.
+Here :math:`P_{\mathrm{HG}}` is the one-term Henyey-Greenstein function, :math:`g_i` is the
+asymmetry of term :math:`i`, and :math:`w_i` is its weight. The paper's scattering angle is
+:math:`\pi - \alpha`. The weights sum to 1, so :math:`P` has a mean of 1 over the sphere.
 The paper's factor of :math:`1/4\pi` is left out. The simulator uses the G ring's fit
 (:math:`\chi^2/\nu` of 0.71):
 
@@ -5701,7 +5771,7 @@ The paper's factor of :math:`1/4\pi` is left out. The simulator uses the G ring'
      - 0.181
 
 The fit of the D68 ringlet has :math:`(g, w)` of (0.995, 0.754), (0.585, 0.151), and
-(0.005, 0.095). The module holds it beside the G ring's. The authors attach no physical
+(0.005, 0.095). ``shared/lighting.py`` holds it beside the G ring's. The authors attach no physical
 meaning to the parameters. They recommend the fit as a quick approximation of the
 scattering function of a dusty ring. The F ring is dusty. The simulator uses the G ring's fit
 for the F ring because no fit of the F ring's own scattering function is published.
@@ -5719,11 +5789,11 @@ longitude all follow from that direction and the ring pole. A Sun exactly in the
 
 **Photometry and compositing.** Brightness derives from the composed tau and
 the viewing/lighting geometry via the single-scattering closed forms with a
-phase function evaluated at the Sun's ``phase_angle`` (see :ref:`the ring phase function <sim-ring-phase>`)
-and an isotropic multiple-scattering term (:ref:`the multiple scattering <sim-ring-multiple>`);
-the unlit side (the observer and the Sun on opposite sides of
-the ring plane) produces the
-real inversion, moderate-tau features bright from the dark side and high-tau
+phase function evaluated at the Sun's ``phase_angle`` (see
+:ref:`the ring phase function <sim-ring-phase>`) and an isotropic multiple-scattering term
+(:ref:`the multiple scattering <sim-ring-multiple>`). The unlit side (the observer and the
+Sun on opposite sides of the ring plane) produces the real inversion, moderate-tau
+features bright from the dark side and high-tau
 features nearly black. The system composites over the body stack as a
 per-pixel transmission screen (``img = I_ring + exp(-tau/mu) * img_behind``)
 ordered by observer distance: with the block-level ``range_km``
@@ -5979,11 +6049,11 @@ unit is refused. The catalog width and profile stay what the navigator reads.
 
 The idealized ``declared_orbit_sigma`` (``sigma_a_px``, ``sigma_ae_px``,
 ``sigma_long_peri_deg``) is the uncertainty the navigator is entitled to know; the drawn
-error values never cross the boundary. Per-feature ``albedo``, ``phase_g`` (the
-Henyey-Greenstein asymmetry: a negative value backscatters and a positive value forward-scatters), and
-``dusty`` are photometric truth. A feature that leaves ``phase_g`` out takes the dusty
-three-term function when ``dusty`` is true and the main rings' power-law phase function
-otherwise (:ref:`the ring phase function <sim-ring-phase>`).
+error values never cross the boundary. Per-feature ``albedo``, ``phase_g``, and ``dusty``
+are photometric truth. ``phase_g`` is the Henyey-Greenstein asymmetry: a negative value
+backscatters and a positive value forward-scatters. A feature that leaves ``phase_g`` out
+scatters by the dusty three-term function when ``dusty`` is true, and by the main rings'
+power-law phase function otherwise (:ref:`the ring phase function <sim-ring-phase>`).
 
 **Vertical thickness (truth).** ``ring_system.thickness_km`` is the thickness of every
 feature that sets none of its own ``thickness_km``. A scene that leaves both out has a
@@ -8540,73 +8610,85 @@ The edge-on ring line
 
 A ring seen from within a fraction of a degree of its plane is a thin bright line.
 ``util/sim_realism/sim_realism_rings_edge_on.py`` measures that line in six calibrated
-Cassini frames and in a rendered twin of each. A twin has the frame's camera, range,
-plate scale, signed opening angle, phase angle, and rings. Its Sun has the direction of the
-real Sun. The tool reads it from the frame's own geometry as the Sun's components along
-the ring frame's axes. A line that the real Sun puts partly in Saturn's shadow is partly in
-shadow in the twin. The twin is rendered through the camera's optics without noise. For each
-frame the tool straightens the line and measures the peak I/F across it, its full width at
-half maximum, and ``Z``, the cross-line integral of the I/F in km. It also records the range
-of ring-plane radii that the line covers and the ring that its brightest bin falls on. The
-medians of a real frame and of its twin take only the bins within the main rings' radii, because
-the scan of the line starts inside the planet's disc. The record is ``util/sim_realism/realism_results/rings_edge_on.json``. It holds the real and
-simulated numbers for each frame and their ratios, with the commit that made it. A frame
-whose rendered line cannot be profiled is recorded with a status that identifies the
-line, along with its real numbers and geometry. The record leaves out the simulated summary
-and the ratios. Run the tool from the root of a checkout with
+Cassini frames and in a rendered *twin* of each. A twin is a simulated frame with the real
+frame's camera, range, plate scale, signed opening angle, phase angle, and rings. Its Sun
+has the direction of the real Sun, which the tool reads from the frame's own geometry as the
+Sun's components along the ring frame's axes. A line that the real Sun puts partly in
+Saturn's shadow is therefore partly in shadow in the twin. The twin is rendered through the
+camera's optics without noise.
+
+For each frame and its twin, the tool straightens the line and divides it into bins along
+its length. In each bin it measures the peak I/F across the line, the full width at half
+maximum, and ``Z``, the cross-line integral of the I/F in km. The frame's summary is the
+median of each number over the bins. Only the bins within the main rings' radii count,
+because the scan of the line starts inside the planet's disc. The tool also records the
+range of ring-plane radii covered by the line and the ring on which its brightest bin falls.
+
+The record is ``util/sim_realism/realism_results/rings_edge_on.json``. It holds the real
+and simulated numbers of each frame, their ratios, and the commit that made it. When the
+twin's line cannot be profiled, the frame is recorded with a status that identifies the
+line, with its real numbers and geometry, and without the simulated summary and the
+ratios. Run the tool from the root of a checkout with
 ``python -m util.sim_realism.sim_realism_rings_edge_on``.
 
-**What the renderer draws near edge-on.** Each term has a published source. No value is fitted
-to the six frames.
+**What the renderer draws near edge-on.** Each term has a published source, and no value is
+fitted to the six frames.
 
-- Single scattering by the closed forms of the lit and unlit faces, as Poulet et al. (2000,
-  Icarus 145, 147-165, Eqs. 3 and 4) give them from Chandrasekhar (1960).
-- A vertical extent for the F ring, drawn as a filled band of that height where the line of sight
-  crosses it (:ref:`sim-ring-thickness`). The height is :math:`H = 21 \pm 4` km. Poulet et
-  al. fit it to the F ring as a physically thick ribbon, from the 1995 ring-plane crossing
-  observations. The band's brightness is the ringlet's own photometry: its phase function, its
-  albedo, and its optical depth. A twin has the F ring whenever its line crosses the ring.
-  The F ring lies along the whole line out to the ring's outer edge. The other rings take the
-  renderer's defaults. No published value of the F ring dust's single-scattering albedo was
-  found. The F ring keeps the renderer's default albedo, 0.5. Poulet et al. derive the dust albedo
-  from Mie theory and do not give a number.
-- The main rings' phase function, the power law of Poulet et al. (Eq. 9) with
+- Single scattering, by the closed forms of the lit and unlit faces that Poulet et al.
+  (2000, Icarus 145, 147-165, Eqs. 3 and 4) give from Chandrasekhar (1960).
+- The F ring's thickness. The twin draws the F ring as a ribbon (:ref:`sim-ring-thickness`)
+  of thickness :math:`T = 21 \pm 4` km. Poulet et al. fit that height to the F ring as a
+  physically thick ribbon, from the 1995 ring-plane crossing observations. The ribbon's
+  brightness is the ringlet's own photometry: its phase function, its albedo, and its
+  optical depth. A twin has the F ring whenever its line crosses the ring, and the F ring
+  then lies along the whole line out to its own outer edge.
+- The albedos. No published value of the single-scattering albedo of the F ring's dust was
+  found: Poulet et al. derive it from Mie theory and do not give a number. The F ring keeps
+  the renderer's default albedo, 0.5. The other rings take the renderer's defaults.
+- The phase functions. The main rings scatter by the power law of Poulet et al. (Eq. 9) with
   :math:`n = 1.8`. The twin's F ring is dusty and scatters by the three-term fit of Hedman
-  and Stark (2015, ApJ 811, 67) to the G ring (:ref:`the ring phase function <sim-ring-phase>`).
-- Light from the planet. Poulet et al. (section III.2.1) identify it as the dominant light of
-  the unlit face. The render draws Saturn's disc, and lights the rings, with the Minnaert law
-  of exponent 0.85 that Saturn's row of the albedo table carries. At a phase inside the range
-  that the row's frames cover, the twin does not state an albedo for Saturn, so the render takes the
-  row's measured coefficients. Past that range, as at the phase of 175 degrees of two of the
-  six frames, the twin states the coefficient at the nearest end of the range, read from the
-  row. No frame past the range has a usable lit pixel, so the curve is held there and not
-  extended (:ref:`sim-ring-structure` gives the planet's light).
-- Multiple scattering, isotropic, from Poulet et al. (Eqs. 5 and 6) (:ref:`the multiple scattering <sim-ring-multiple>`).
+  and Stark (2015, ApJ 811, 67) to the G ring (:ref:`the ring phase function
+  <sim-ring-phase>`).
+- Light from the planet, which Poulet et al. (section III.2.1) identify as the dominant
+  light of the unlit face (:ref:`sim-ring-structure` describes the planetshine). The render
+  draws Saturn's disc, and lights the rings, with the Minnaert law of exponent 0.85 carried
+  by Saturn's row of the albedo table. At a phase inside the range covered by the row's
+  frames, the twin does not state an albedo for Saturn, and the render takes the row's
+  measured coefficients. Past that range, as at the phase of 175 degrees of two of the six
+  frames, the twin states the coefficient at the nearest end of the range, read from the
+  row. No frame past the range has a usable lit pixel, so the curve is held at its end and
+  not extended.
+- Multiple scattering, isotropic, from Poulet et al. (Eqs. 5 and 6) (:ref:`the multiple
+  scattering <sim-ring-multiple>`).
 
-**Held-out frames and the band.** The terms are fixed from published values. Their agreement
-with real frames is measured on frames that are not the six. The tool
-``util/sim_realism/sim_realism_rings_edge_on_heldout.py`` reads the ring geometry tables of
-the PDS3 volumes ``COISS_2001`` to ``COISS_2116``. Its candidates are the frames whose observer
-lies within 0.1 degrees of the ring plane at every ring point in view. It groups them into
-observation sequences and leaves out each sequence that holds or lies within an hour of one of
-the six frames. For each remaining sequence, it takes the frame nearest the plane whose
-predicted ring line the edge-on tool can read: the line crosses the frame over at least eight
-pixels of the main rings. The geometry tables omit where in the sky the ring plane lies, so
-the edge-on tool's own reading of each frame decides. The held-out set holds eight frames. It
-takes every such frame above 160 degrees of phase, then the frames that spread the phase
-angles most widely. Its record is
-``util/sim_realism/realism_results/rings_edge_on_heldout.json``. The edge-on tool measures
-those frames after the six. The band is the range of the simulated-to-real ratios of ``Z`` and
-of the peak over the held-out frames that gave a ratio. A ratio of the six frames outside the
-band carries an asterisk.
+**Held-out frames and the band.** The terms are fixed from published values, and their
+agreement with real frames is measured on frames other than the six. The tool
+``util/sim_realism/sim_realism_rings_edge_on_heldout.py`` chooses those frames:
 
-**Measured ratios.** The tables are the output of
-``python -m util.sim_realism.sim_realism_rings_edge_on --table``. That command reads the record.
-Each ratio is the simulated value over the real value of ``Z`` or of the peak. An asterisk marks
-a ratio of the six frames that lies outside the band. The record of the held-out search gives
-the reason for each candidate that is left out. Four candidates are left out because none of the
-bins of their line gave a usable profile: three wide-angle frames at 114 degrees of ring phase and
-``N1652854416_1``, at 156 degrees. The phase column is the angle at the center of Saturn.
+1. It reads the ring geometry tables of the PDS3 volumes ``COISS_2001`` to ``COISS_2116``.
+   Its candidates are the frames whose observer lies within 0.1 degrees of the ring plane at
+   every ring point in view.
+2. It groups the candidates into observation sequences, and leaves out each sequence that
+   holds one of the six frames or lies within an hour of one.
+3. From each remaining sequence it takes the frame nearest the plane whose predicted ring
+   line the edge-on tool can read: the line crosses the frame over at least eight pixels of
+   the main rings. The geometry tables omit where in the sky the ring plane lies, so the
+   edge-on tool's own reading of each frame decides.
+4. It keeps eight frames: every such frame above 160 degrees of phase, then the frames that
+   spread the phase angles most widely.
+
+The held-out record is ``util/sim_realism/realism_results/rings_edge_on_heldout.json``. The
+edge-on tool measures those frames after the six. The *band* is the range of the
+simulated-to-real ratios of ``Z`` and of the peak over the held-out frames that gave a ratio.
+
+**Measured ratios.** The tables below are the output of
+``python -m util.sim_realism.sim_realism_rings_edge_on --table``, which reads the record.
+Each ratio is the simulated value of ``Z`` or of the peak over the real value. An asterisk
+marks a ratio of the six frames that lies outside the band. The phase column is the phase
+angle at the center of Saturn. The record of the held-out search gives the reason for each
+candidate that is left out. Four candidates are left out because none of the bins of their
+line gave a usable profile: three wide-angle frames at 114 degrees of ring phase and
+``N1652854416_1``, at 156 degrees.
 
 **The six frames**
 
@@ -8700,17 +8782,19 @@ bins of their line gave a usable profile: three wide-angle frames at 114 degrees
      - 1.48
      - 1.08
 
-The band over the 8 measured held-out frames: Z ratio 0.307 to 2, peak ratio 0.307 to 1.37. The band spans a factor of 6.5 in ``Z`` and of 4.5 in the peak.
+The band over the 8 measured held-out frames: Z ratio 0.307 to 2, peak ratio 0.307 to 1.37.
 
-The four distant frames of the six lie at 112 and 113 degrees of phase, and the two others
-at 175 degrees. The held-out frames lie between 108 and 114 degrees. The band therefore
-describes frames near 112 degrees. Four of the six frames have both ratios inside it:
-``N1517518204_1``, ``N1517519449_1``, ``N1517573902_1``, and ``N1517574799_1``. The two frames
-at 175 degrees have ``Z`` ratios of 0.0485 and 0.0726 and peak ratios of 0.0578 and 0.209.
-Each lies below the band in both quantities. Two sequences have candidates above
-160 degrees of ring phase. One is the sequence of the six. In the other, the ring line lies
-83 to 108 pixels outside each of 8 frames, and it crosses 0 pixels of the main rings in the
-other 3. No measured frame tests the forward lobe at a high phase angle.
+The band spans a factor of 6.5 in ``Z`` and of 4.5 in the peak. The held-out frames lie
+between 108 and 114 degrees of phase, so the band describes frames near 112 degrees. Four of
+the six frames lie at 112 and 113 degrees, and each has both ratios inside the band:
+``N1517518204_1``, ``N1517519449_1``, ``N1517573902_1``, and ``N1517574799_1``. The other
+two lie at 175 degrees. Their ``Z`` ratios are 0.0485 and 0.0726 and their peak ratios 0.0578
+and 0.209, so each lies below the band in both quantities.
+
+Only two sequences have candidates above 160 degrees of ring phase. One is the sequence of
+the six frames. In the other, the ring line lies 83 to 108 pixels outside each of 8 frames,
+and it crosses 0 pixels of the main rings in the other 3. No measured frame therefore tests
+the forward lobe at a high phase angle.
 
 .. _sim-realism-filter-survey:
 
