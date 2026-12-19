@@ -31,6 +31,7 @@ from typing import Any
 
 import numpy as np
 from tests.integration.checkout_guard import require_checkout_package
+from util.ring_frame import PLANET_NORMAL_ALBEDO
 
 from spindoctor.sim.png_export import render_scene_png
 from spindoctor.sim.scene.io import load_sim_scene
@@ -74,6 +75,7 @@ _SATURN_FACE_ON: dict[str, Any] = {
     'sub_observer_lat_deg': 90.0,
     'rotation_z': 180.0,
     'range_km': _SATURN_FACE_ON_RANGE_KM,
+    'normal_albedo': PLANET_NORMAL_ALBEDO,
 }
 
 

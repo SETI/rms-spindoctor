@@ -36,6 +36,7 @@ from spindoctor.support.time import utc_to_et
 
 __all__ = [
     'PLANET',
+    'PLANET_NORMAL_ALBEDO',
     'RingletEntry',
     'add_saturn',
     'catalog_ringlet',
@@ -49,6 +50,10 @@ __all__ = [
 
 #: The planet every ring frame circles.
 PLANET = 'SATURN'
+
+#: The planet's own normal albedo.  Saturn's measured photometry covers no phase below 3.6
+#: degrees, and a ring frame with the Sun behind the observer lies at a phase near zero.
+PLANET_NORMAL_ALBEDO = 0.5
 
 # Iterations of the fixed-point solve in :func:`ring_center_under`.  Each pass cuts the
 # error by about the ring's distance over the range.  That ratio is under 0.5 for a frame at
@@ -297,6 +302,7 @@ def add_saturn(
             'sub_observer_lat_deg': opening_deg_obs,
             'rotation_z': (180.0 - node_deg) % 360.0,
             'range_km': range_km,
+            'normal_albedo': PLANET_NORMAL_ALBEDO,
         },
     ]
     scene['ring_system']['planet'] = PLANET
