@@ -751,10 +751,13 @@ def sliver_pixels(
         part = slice(start, start + flat.size)
         if planetshine_at is not None:
             # The planet's light varies slowly, so one in _SHINE_STRIDE of each pixel's
-            # points that carry optical depth stands for the pixel's covered weight.
+            # points that carry optical depth stands for the pixel's covered weight.  The
+            # choice moves one point along the line from each lattice row to the next, so
+            # the chosen points of a covered pixel reach every position along the line.
             held = (tau > 0.0) & (weight > 0.0)
             rank = np.cumsum(held, axis=1) - 1
-            chosen = held & (rank % _SHINE_STRIDE == 0)
+            row = np.arange(held.shape[1]) // _SLIVER_ALONG
+            chosen = held & ((rank + row) % _SHINE_STRIDE == 0)
             owner = np.nonzero(chosen)[0]
             light_chosen = _sample_planetshine(
                 field,

@@ -4768,7 +4768,8 @@ degrees. Half of a pixel's rows are divided evenly among
 those parts and half in proportion to their lengths. A ringlet thousands of times narrower
 than the band therefore keeps rows of its own, and its light and coverage are kept however
 far it lies from the other features. The planet's light is evaluated at one in eight of the
-points that carry optical depth. The cross-line integral of the light changes by under 1%
+points that carry optical depth, and the chosen point moves one position along the line from
+one row to the next. The cross-line integral of the light changes by under 1%
 when the line of nodes tilts by 0.003 degrees.
 
 The planet also lights the rings, whatever its position. A ring point sees its disc. Half of

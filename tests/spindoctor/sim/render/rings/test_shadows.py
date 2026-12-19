@@ -14,6 +14,7 @@ from tests.spindoctor.sim.scenes import (
 from spindoctor.sim.render.bodies.photometry import SurfaceReflectance
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings import shadows as shadows_module
+from spindoctor.sim.render.rings import sliver as sliver_module
 from spindoctor.sim.render.rings.shadows import (
     RingPlanet,
     RingShadowCaster,
@@ -1119,6 +1120,39 @@ def test_planetshine_on_a_sliver_ring_follows_the_ring_and_not_the_pixel_center(
     first, second = _planetshine_sum(48.4), _planetshine_sum(48.7)
     assert first > 0.0
     assert abs(second / first - 1.0) < 0.1
+
+
+def _banded_planetshine() -> NDArrayFloatType:
+    """Return the planet's light on a bright 0.5 px band between two opaque bands at 5 degrees."""
+    lit = RingPlanet(
+        name='P', shape=Spheroid(equatorial_radius=10.0, polar_radius=10.0), surface=_WHITE
+    )
+    features = [_ringlet(14.0, 8.0, 50.0), _ringlet(20.0, 0.5, 1.0), _ringlet(26.0, 8.0, 50.0)]
+    kwargs: dict[str, Any] = {
+        'center_v': 48.0,
+        'center_u': 48.0,
+        'opening_deg_sun': -20.0,
+    }
+    maps = [
+        render_ring_mapping((96, 96), _system(features, b_obs=5.0), planet=planet, **kwargs)
+        for planet in (lit, replace(lit, surface=_DARK))
+    ]
+    return maps[0].intensity - maps[1].intensity
+
+
+def test_planetshine_on_a_sliver_ring_takes_points_along_the_whole_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Choosing one point in eight gives each pixel the planet's light of all its points to 2%.
+
+    A bright pixel's light was 8% off when every chosen point lay at the same position along
+    the line.
+    """
+    sampled = _banded_planetshine()
+    monkeypatch.setattr(sliver_module, '_SHINE_STRIDE', 1)
+    every = _banded_planetshine()
+    bright = every > 0.2 * np.max(every)
+    assert float(np.max(np.abs(sampled[bright] / every[bright] - 1.0))) < 0.02
 
 
 _WAC_DISTANCE_PX = 16800.0
