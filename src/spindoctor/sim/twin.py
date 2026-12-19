@@ -6,26 +6,39 @@ camera, and the loader warps the drawing through the real camera model.  This mo
 writes such a scene from the real observation, so that the twin holds what the real
 frame holds, each object drawn where its line of sight falls in the real frame.
 
-What a stage-1 twin holds is the camera and its settings, the planted pointing error, and
-the catalog stars (see :mod:`spindoctor.sim.twin_stars`).  Bodies and rings in view are not
-drawn, and :func:`undrawn_in_view` lists them so that nobody mistakes the twin of a body
-frame for a whole one.
+A twin holds the camera and its settings, the planted pointing error, the catalog stars
+(see :mod:`spindoctor.sim.twin_stars`), each body on the detector, and the Sun.  Rings in
+view are not drawn, and :func:`undrawn_in_view` names them so that nobody mistakes the
+twin of a ring frame for a whole one.  A body whose shape class is irregular is drawn as
+the ellipsoid of its radii, which the twin's notes state.
 
-Every star is placed by its line of sight in the real camera frame at the SPICE pointing,
-through the flat camera's projection
+Every star and every body is placed by its line of sight in the real camera frame at the
+SPICE pointing, through the flat camera's projection
 (:meth:`~spindoctor.obs.sim_real_frame.FlatCamera.flat_from_los`).  The positions leave
-out the planted offset and roll: the loader applies those as a turn of the camera, so a star
-drawn at its flat position lands where the real frame would show it at that pointing
-error.  The real frame's distorted predicted pixels are never used for placement.
+out the planted offset and roll: the loader applies those as a turn of the camera, so an
+object drawn at its flat position lands where the real frame would show it at that
+pointing error.  The real frame's distorted predicted pixels are never used for placement.
+
+A body's line of sight is the apparent direction of its center, with light time and
+aberration, as oops traces it for the navigator.  Its size comes from the radii oops
+holds for it, which the navigator's body model reads on the real frame too, so a twin
+plants no difference in size.  Its orientation is that of its own body frame at the
+time the light left it.  The scene names each body, so each takes its albedo and phase
+law from the albedo table and Saturn its disc law; the twin writes no brightness of its
+own, and its notes name a body that the albedo table does not list.  The Sun's direction
+is the one from the closest planet's center, or from the first body when the planet is
+not on the detector, and it lights every body, so each body's sub-solar point is the
+real one to within the Sun's parallax across the system.
 """
 
+import math
 import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
-from oops import Event, Meshgrid, Vector3
+from oops import Body, Event, Frame, Meshgrid, Path, Vector3
 from oops.backplane import Backplane
 
 from spindoctor.config import Config
@@ -42,6 +55,7 @@ from spindoctor.obs.sim_real_frame import (
 from spindoctor.sim.instruments.catalog import load_instrument_catalog, sim_instrument_names
 from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
 from spindoctor.sim.scene.truth import RealFrame
+from spindoctor.sim.shared.body_view import sight_turn
 from spindoctor.sim.twin_stars import (
     CatalogStar,
     select_twin_stars,
@@ -50,10 +64,15 @@ from spindoctor.sim.twin_stars import (
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
+    'BodyGeometry',
     'TwinScene',
+    'body_entry',
+    'body_orientation_deg',
     'build_twin_scene',
+    'observed_bodies',
     'rings_in_view',
     'sim_instrument_for_camera',
+    'sun_angles_deg',
     'undrawn_in_view',
 ]
 
@@ -68,8 +87,8 @@ class TwinScene:
 
     Parameters:
         scene: The scene mapping, which validates as written.
-        undrawn: What is in view in the real frame and not drawn in the twin: each body by
-            name, and the rings when a ring is in view.
+        undrawn: What is in view in the real frame and not drawn in the twin: the rings
+            when a ring is in view.
         notes: What the real frame records and the scene does not state, such as a
             filter that the instrument does not catalog.
     """
@@ -162,26 +181,229 @@ def rings_in_view(obs: ObsSnapshotInst, config: Config) -> bool:
     return bool(inside.any())
 
 
+def body_orientation_deg(
+    axes: NDArrayFloatType, *, center_vu: tuple[float, float], flat: FlatCamera
+) -> tuple[float, float, float]:
+    """The scene's orientation angles of a body whose axes are known in the camera frame.
+
+    The scene states a body's orientation in the body's own observer frame: the camera
+    frame turned by the shortest rotation that carries the optical axis onto the line of
+    sight to the body's center (:func:`~spindoctor.sim.shared.body_view.sight_turn`), as
+    the renderer and a simulated observation both carry it back.  In that frame the
+    pole, semi-axis a, the scene's semi-axis b, and its semi-axis c are turned about the
+    pole by the sub-observer longitude, tipped by the sub-observer latitude, and turned in
+    the image by ``rotation_z`` (see
+    :func:`~spindoctor.sim.shared.ellipsoid.oriented_geometry`).
+
+    Parameters:
+        axes: The unit vectors of the scene's semi-axes a (the pole), b, and c, as the
+            columns of a ``(3, 3)`` array in the camera frame (+X along u, +Y along v, +Z
+            along the optical axis).
+        center_vu: The body center's flat-camera position.
+        flat: The flat camera.
+
+    Returns:
+        ``rotation_z``, ``sub_observer_lat_deg``, and ``sub_observer_lon_deg``, in degrees.
+    """
+    turn = sight_turn(
+        center_vu[1] - flat.size_u / 2.0, center_vu[0] - flat.size_v / 2.0, 1.0 / flat.rad_per_px
+    )
+    on_axis = turn.T @ np.asarray(axes, dtype=np.float64)
+    # Rows v, u, and toward the observer; columns the axes a, b, and c.
+    full = np.stack([on_axis[1], on_axis[0], -on_axis[2]])
+    toward = full[2]
+    lat = math.asin(min(1.0, max(-1.0, float(toward[0]))))
+    lon = math.atan2(float(toward[1]), float(toward[2]))
+    cos_lat, sin_lat = math.cos(lat), math.sin(lat)
+    cos_lon, sin_lon = math.cos(lon), math.sin(lon)
+    tilt = np.array([[cos_lat, 0.0, -sin_lat], [0.0, 1.0, 0.0], [sin_lat, 0.0, cos_lat]])
+    spin = np.array([[1.0, 0.0, 0.0], [0.0, cos_lon, -sin_lon], [0.0, sin_lon, cos_lon]])
+    in_plane = full @ (tilt @ spin).T
+    rotation_z = math.atan2(float(in_plane[0, 1]), float(in_plane[0, 0]))
+    return (
+        math.degrees(rotation_z) % 360.0,
+        math.degrees(lat),
+        math.degrees(lon),
+    )
+
+
+def sun_angles_deg(sun: NDArrayFloatType) -> tuple[float, float]:
+    """The scene Sun's angles for a direction to the Sun in the camera frame.
+
+    The scene states the Sun as a body on the optical axis sees it; each body's own light
+    follows from where it stands in the frame
+    (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light_angles`).
+
+    Parameters:
+        sun: The direction to the Sun in the camera frame (+X along u, +Y along v, +Z
+            along the optical axis); it need not be a unit vector.
+
+    Returns:
+        The ``illumination_angle`` and ``phase_angle``, in degrees.
+    """
+    unit = np.asarray(sun, dtype=np.float64) / float(np.linalg.norm(sun))
+    phase = math.degrees(math.acos(min(1.0, max(-1.0, -float(unit[2])))))
+    illumination = math.degrees(math.atan2(float(unit[0]), -float(unit[1]))) % 360.0
+    return illumination, phase
+
+
+@dataclass(frozen=True)
+class BodyGeometry:
+    """What the real observation says about one body, in the camera frame.
+
+    Parameters:
+        name: The body's name.
+        center_km: The apparent position of the body's center, in km, in the camera frame.
+        radii_km: The body's radii along its own x, y, and z axes, z being the pole.
+        axes: The body's own x, y, and z axes as the columns of a ``(3, 3)`` array in the
+            camera frame.
+    """
+
+    name: str
+    center_km: NDArrayFloatType
+    radii_km: tuple[float, float, float]
+    axes: NDArrayFloatType
+
+
+def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
+    """The scene entry of one body, drawn where the real observation sees it.
+
+    The center is the flat-camera position of the body center's apparent line of sight.
+    The scene's depth convention puts a body at ``range_km`` along the optical axis, so
+    the range is the center's depth along that axis, and each semi-axis in pixels is the
+    radius over that depth and the flat camera's angle per pixel.  The scene's semi-axis
+    a is the body's pole, its z axis; its semi-axis b is the body's x axis, which for a
+    synchronously turning moon points at the planet, and its semi-axis c the y axis, so
+    the three stay right-handed.  A body whose equatorial radii are equal leaves the
+    sub-observer longitude out, since a turn about its pole draws it the same; the pole
+    alone then fixes its latitude and in-plane turn.
+
+    Parameters:
+        body: The body's geometry from the real observation.
+        flat: The flat camera of the scene.
+
+    Returns:
+        The entry.
+    """
+    center = np.asarray(body.center_km, dtype=np.float64)
+    depth = float(center[2])
+    v, u = (float(value) for value in flat.flat_from_los(center))
+    per_px = depth * flat.rad_per_px
+    radius_x, radius_y, radius_z = body.radii_km
+    axes = np.asarray(body.axes, dtype=np.float64)
+    scene_axes = np.stack([axes[:, 2], axes[:, 0], axes[:, 1]], axis=-1)
+    rotation_z, latitude, longitude = body_orientation_deg(scene_axes, center_vu=(v, u), flat=flat)
+    entry: dict[str, Any] = {
+        'name': body.name,
+        'center_v': round(v, 4),
+        'center_u': round(u, 4),
+        'semi_a_px': round(radius_z / per_px, 4),
+        'semi_b_px': round(radius_x / per_px, 4),
+        'semi_c_px': round(radius_y / per_px, 4),
+        'range_km': round(depth, 3),
+        'rotation_z': round(rotation_z, 5),
+        'sub_observer_lat_deg': round(latitude, 5),
+    }
+    if radius_x != radius_y:
+        entry['sub_observer_lon_deg'] = round(longitude, 5)
+    return entry
+
+
 def undrawn_in_view(obs: ObsSnapshotInst, config: Config) -> list[str]:
-    """What is in the real frame that a stage-1 twin does not draw.
+    """What is in the real frame that a twin does not draw.
 
     Parameters:
         obs: The real observation.
         config: The configuration.
 
     Returns:
-        The names of the bodies on the detector, then ``rings`` when rings are in view.
+        ``['rings']`` when rings are in view, else an empty list.
+    """
+    return ['rings'] if rings_in_view(obs, config) else []
+
+
+def bodies_on_detector(obs: ObsSnapshotInst, config: Config) -> list[str]:
+    """The bodies the real frame's detector shows, in the navigator's candidate order.
+
+    Parameters:
+        obs: The real observation.
+        config: The configuration.
+
+    Returns:
+        The names of the bodies that overlap the detector.
     """
     # The extended field of view includes the navigator's padding, where a body is not in
     # the frame the twin replaces.
-    names = [
+    return [
         name
         for name, entry in bodies_in_extfov(obs, config=config)
         if obs.inventory_body_in_fov(entry)
     ]
-    if rings_in_view(obs, config):
-        names.append('rings')
-    return names
+
+
+def _camera_vector(obs: ObsSnapshotInst, vector_j2000: Vector3) -> NDArrayFloatType:
+    """A J2000 vector in the camera frame at the midtime."""
+    transform = Frame.as_frame(obs.frame).wrt(Frame.J2000).transform_at_time(obs.midtime)
+    rotated = transform.rotate(vector_j2000)
+    assert rotated is not None
+    return np.asarray(rotated.vals, dtype=np.float64)
+
+
+def observed_bodies(obs: ObsSnapshotInst, names: Sequence[str]) -> list[BodyGeometry]:
+    """Each named body as the real observation sees it.
+
+    Parameters:
+        obs: The real observation.
+        names: The bodies' names.
+
+    Returns:
+        The bodies' geometry, in the order of ``names``.
+    """
+    bodies: list[BodyGeometry] = []
+    for name in names:
+        body = Body.as_body(name)
+        obs_event = Event(obs.midtime, Vector3.ZERO, obs.path, obs.frame)
+        departure, arrival = body.path.photon_to_event(obs_event)
+        center = arrival.neg_arr_ap
+        assert center is not None
+        body_frame = Frame.as_frame(body.frame).wrt(Frame.J2000).transform_at_time(departure.time)
+        axes = np.stack(
+            [
+                _camera_vector(obs, cast(Vector3, body_frame.unrotate(Vector3(unit))))
+                for unit in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+            ],
+            axis=-1,
+        )
+        surface_radii = getattr(body.surface, 'radii', None)
+        if surface_radii is None:
+            raise ValueError(f'oops holds no ellipsoid surface for {name}')
+        radii = tuple(float(radius) for radius in surface_radii)
+        bodies.append(
+            BodyGeometry(
+                name=name,
+                center_km=np.asarray(center.vals, dtype=np.float64),
+                radii_km=(radii[0], radii[1], radii[2]),
+                axes=axes,
+            )
+        )
+    return bodies
+
+
+def _sun_direction(obs: ObsSnapshotInst, source: str) -> NDArrayFloatType:
+    """The direction from a body's center to the Sun, in the camera frame.
+
+    Parameters:
+        obs: The real observation.
+        source: The body whose center the Sun is seen from.
+
+    Returns:
+        The direction, not normalized.
+    """
+    body = Body.as_body(source)
+    obs_event = Event(obs.midtime, Vector3.ZERO, obs.path, obs.frame)
+    departure, _arrival = body.path.photon_to_event(obs_event)
+    sun = Path.as_path('SUN').wrt(body.path, Frame.J2000).event_at_time(departure.time)
+    return _camera_vector(obs, sun.pos)
 
 
 def _star_entries(
@@ -242,7 +464,7 @@ def build_twin_scene(
     config: Config,
     planted_offset_vu: tuple[float, float] = (0.0, 0.0),
 ) -> TwinScene:
-    """The stage-1 scene of a real frame's twin: its camera, its pointing error, and its stars.
+    """The scene of a real frame's twin: its camera, pointing error, stars, bodies, and Sun.
 
     Parameters:
         obs: The real observation, loaded as the scene's ``real_frame`` loads it.
@@ -304,4 +526,28 @@ def build_twin_scene(
         planted_offset_vu=planted_offset_vu,
         proper_motion=config.sky.stars.proper_motion,
     )
+    flat = FlatCamera.of_scene(scene)
+    names = bodies_on_detector(obs, config)
+    if names:
+        bodies = observed_bodies(obs, names)
+        scene['bodies'] = [body_entry(body, flat=flat) for body in bodies]
+        # The real camera is a pinhole, so every body is drawn in perspective.
+        scene['camera_projection'] = 'perspective'
+        planet = obs.closest_planet
+        source = planet if planet is not None and planet in names else names[0]
+        illumination, phase = sun_angles_deg(_sun_direction(obs, source))
+        scene['sun'] = {
+            'illumination_angle': round(illumination, 5),
+            'phase_angle': round(phase, 5),
+        }
+        shapes = config.sky.bodies.shape
+        for name in names:
+            shape = shapes.get(name.upper())
+            if shape is not None and shape.shape_class_hint in ('irregular', 'highly_irregular'):
+                notes.append(f'{name} is irregular and is drawn as the ellipsoid of its radii')
+            if name.upper() not in config.sky.bodies.albedo:
+                notes.append(
+                    f'{name} has no row in the albedo table and is drawn with the default '
+                    'albedo and photometric law'
+                )
     return TwinScene(scene=scene, undrawn=undrawn_in_view(obs, config), notes=notes)

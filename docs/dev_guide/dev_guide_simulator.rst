@@ -6114,10 +6114,53 @@ because the loader applies them as the camera turn. A star is kept when its pred
 pixel moved by the planted offset is in the frame, which is where the real frame shows it.
 Each star's entry carries the catalog name, magnitude, and spectral class.
 
-Bodies and rings in view are not drawn, and the generator logs them for each image
+Each body on the detector (``bodies_on_detector``: the navigator's in-view bodies less
+those only in its padding) gets an entry from ``observed_bodies`` and ``body_entry``. The
+body's line of sight is the apparent direction of its center at the midtime, light time
+and aberration included, as ``Path.photon_to_event`` gives it, which is the direction oops
+gives the navigator's body model; its flat-camera position is ``FlatCamera.flat_from_los``
+of that direction. The scene puts a body at ``range_km`` along the optical axis, so the
+generator writes the center's depth along that axis as ``range_km`` and divides each
+radius by the depth and the flat camera's angle per pixel. The radii are those of the
+body's oops surface, which the navigator's body model reads on the real frame. The scene's
+semi-axis a is the body's pole, its z axis; semi-axis b is its x axis, which points at the
+planet for a synchronously turning moon; and semi-axis c is its y axis. The orientation
+comes from the body frame at the time the light left the body, carried into the camera
+frame, then back along the shortest turn from the line of sight to the optical axis
+(``body_orientation_deg``), since the renderer and a simulated observation carry a body's
+frame onto its line of sight by that turn. ``rotation_z``, ``sub_observer_lat_deg``, and
+``sub_observer_lon_deg`` follow; a body whose equatorial radii are equal leaves the
+longitude out. Every body is drawn in perspective (``camera_projection: perspective``),
+since the real camera is a pinhole.
+
+The Sun's direction is the one from the closest planet's center when the planet is on the
+detector, and from the first body otherwise, at the time the light left that body. The
+generator writes it as the scene Sun's ``illumination_angle`` and ``phase_angle`` for a
+body on the optical axis (``sun_angles_deg``); each body's own angles follow from its
+position (``IdealizedBody.light_angles``), and they are exact for the flat camera. With
+each body's orientation set from its body frame, its sub-solar point is the real one to
+within the Sun's parallax across the system, under 0.05 degrees for Saturn. The keys
+cannot state a light that differs between bodies other than by their position in the
+frame, so a body's shadow on another, the planet's shadow on a moon, and planetshine on a
+moon's night side are left out. The scene's Sun distance takes its default, the camera's
+primary target at the scene's ``time``. Brightness is left to the defaults that follow
+the body's name: the albedo table's albedo and phase law, and Saturn's disc law. A body
+that the albedo table does not list is drawn with the default albedo and law, and the
+generator's notes name it; in the image library these are Iapetus, Epimetheus,
+Prometheus, Atlas, Pan, Calypso, and Callirrhoe. A body whose shape class is irregular is
+drawn as the ellipsoid of its radii, and the notes say so.
+
+Rings in view are not drawn, and the generator logs them for each image
 (``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
 every 16 pixels for a point on the ring plane within the radii of the planet's ring
 catalog.
+
+The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
+frame of Dione (``N1488823805``), with no planted error and the body drawn as a uniform
+disc on a grid of 8 x 8 points per pixel, the limb found along 36 directions lies within
+0.033 pixels of the limb in oops's coverage of the pixels, sampled on the same grid and
+measured the same way. At the twin's own render oversampling the drawing's grid moves the
+limb by up to about 0.15 pixels.
 
 **Loading a twin.** ``ObsSim.from_file_with_truth`` finds the image through the dataset
 the way ``sd_offset`` does and reads it with the dataset's own observation class. It then
