@@ -529,7 +529,7 @@ def test_the_pixels_are_the_only_thing_a_body_twin_does_not_share(
 def test_moving_a_body_in_the_scene_moves_only_its_drawing(
     body_twin: tuple[Any, dict[str, Any]],
 ) -> None:
-    """An edited body changes the pixels and nothing else that the navigator reads."""
+    """An edited body changes the pixels and leaves the rest of the navigator's inputs alone."""
     _real, scene = body_twin
     moved = copy.deepcopy(scene)
     moved['bodies'][0]['center_v'] += 5.0

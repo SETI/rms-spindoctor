@@ -61,6 +61,7 @@ from spindoctor.sim.twin_stars import (
     select_twin_stars,
     twin_star_name,
 )
+from spindoctor.support.stable_math import stable_matmul3
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -208,7 +209,7 @@ def body_orientation_deg(
     turn = sight_turn(
         center_vu[1] - flat.size_u / 2.0, center_vu[0] - flat.size_v / 2.0, 1.0 / flat.rad_per_px
     )
-    on_axis = turn.T @ np.asarray(axes, dtype=np.float64)
+    on_axis = stable_matmul3(turn.T, np.asarray(axes, dtype=np.float64))
     # Rows v, u, and toward the observer; columns the axes a, b, and c.
     full = np.stack([on_axis[1], on_axis[0], -on_axis[2]])
     toward = full[2]
@@ -218,7 +219,7 @@ def body_orientation_deg(
     cos_lon, sin_lon = math.cos(lon), math.sin(lon)
     tilt = np.array([[cos_lat, 0.0, -sin_lat], [0.0, 1.0, 0.0], [sin_lat, 0.0, cos_lat]])
     spin = np.array([[1.0, 0.0, 0.0], [0.0, cos_lon, -sin_lon], [0.0, sin_lon, cos_lon]])
-    in_plane = full @ (tilt @ spin).T
+    in_plane = stable_matmul3(full, stable_matmul3(tilt, spin).T)
     rotation_z = math.atan2(float(in_plane[0, 1]), float(in_plane[0, 0]))
     return (
         math.degrees(rotation_z) % 360.0,

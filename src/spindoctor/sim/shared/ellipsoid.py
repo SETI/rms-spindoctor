@@ -32,7 +32,7 @@ from spindoctor.sim.shared.body_view import (
 from spindoctor.sim.shared.inplace import result_array
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
-from spindoctor.support.stable_math import stable_hypot
+from spindoctor.support.stable_math import stable_hypot, stable_matmul3
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -237,7 +237,7 @@ class EllipsoidGeometry:
         """The ellipsoid's quadric matrix in the rotated frame, for a body with a turn."""
         turn = np.array(self.turn, dtype=np.float64)
         inverse_sq = np.diag([self.semi_a**-2, self.semi_b**-2, self.semi_c**-2])
-        quadric: NDArrayFloatType = turn @ inverse_sq @ turn.T
+        quadric: NDArrayFloatType = stable_matmul3(stable_matmul3(turn, inverse_sq), turn.T)
         return quadric
 
     def _outline_matrix(self) -> NDArrayFloatType:
@@ -371,7 +371,7 @@ def oriented_geometry(
     sin_lon = float(np.sin(sub_observer_lon))
     tilt = np.array([[cos_lat, 0.0, -sin_lat], [0.0, 1.0, 0.0], [sin_lat, 0.0, cos_lat]])
     spin = np.array([[1.0, 0.0, 0.0], [0.0, cos_lon, -sin_lon], [0.0, sin_lon, cos_lon]])
-    pole_frame = tilt @ spin
+    pole_frame = stable_matmul3(tilt, spin)
     pole_rows = tuple(tuple(float(value) for value in row) for row in pole_frame)
     outline = EllipsoidGeometry(
         semi_a, semi_b, semi_c, cos_lat, sin_lat, cast(Turn, pole_rows)
@@ -384,7 +384,9 @@ def oriented_geometry(
     cos_psi = float(np.cos(psi))
     sin_psi = float(np.sin(psi))
     in_plane = np.array([[cos_psi, -sin_psi, 0.0], [sin_psi, cos_psi, 0.0], [0.0, 0.0, 1.0]])
-    rows = tuple(tuple(float(value) for value in row) for row in in_plane @ pole_frame)
+    rows = tuple(
+        tuple(float(value) for value in row) for row in stable_matmul3(in_plane, pole_frame)
+    )
     return EllipsoidGeometry(semi_a, semi_b, semi_c, cos_lat, sin_lat, cast(Turn, rows)), psi
 
 

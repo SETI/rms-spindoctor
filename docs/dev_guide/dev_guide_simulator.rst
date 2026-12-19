@@ -5394,7 +5394,7 @@ is an ellipse whose axes need not lie along the pole's image, so
 in the image onto the outline's own axes and carries the whole rotation from the body
 frame in the geometry. The image side, the navigator's predicted outline, and the oops
 body frame of a simulated observation all take the turn. A body turned about its pole
-refuses the keys whose drawing still assumes a pole that only the latitude tips: the
+refuses the keys whose drawing assumes a pole that only the latitude tips: the
 ``atmosphere``, ``limb_relief_rms``, ``crater_fill``, ``albedo_texture``,
 ``disc_texture``, and ``transits`` keys (``UNTURNED_ONLY_KEYS`` in
 :mod:`spindoctor.sim.scene.truth_body`). The planet of a ring system keeps the
@@ -6149,7 +6149,7 @@ that the albedo table does not list is drawn with the default albedo and law, an
 generator's notes name it; in the image library these are Iapetus, Epimetheus,
 Prometheus, Atlas, Pan, Calypso, and Callirrhoe. A body whose shape class is irregular is
 drawn as the ellipsoid of its radii, and the notes say so. The simulator carries no published
-shape model of a moon, so the twin of an irregular moon shows nothing of the navigator's error
+shape model of a moon, so the twin of an irregular moon leaves out the navigator's error
 from the moon's real shape. Hyperion's orientation is also unknown: the kernels give it a fixed
 pole and a constant spin as placeholders, while the moon tumbles.
 
