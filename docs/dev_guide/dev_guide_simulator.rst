@@ -6157,10 +6157,12 @@ catalog.
 
 The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
 frame of Dione (``N1488823805``), with no planted error and the body drawn as a uniform
-disc on a grid of 8 x 8 points per pixel, the limb found along 36 directions lies within
-0.033 pixels of the limb in oops's coverage of the pixels, sampled on the same grid and
-measured the same way. At the twin's own render oversampling the drawing's grid moves the
-limb by up to about 0.15 pixels.
+disc at the twin's default oversampling of 4, the limb found along 36 directions lies
+within 0.052 pixels of the limb in oops's coverage of the pixels sampled on the same 4 x 4
+points per pixel, measured the same way. Against oops's true pixel coverage, sampled on
+8 x 8 points per pixel, the 4 x 4 sampling moves the limb by up to about 0.15 pixels
+around the disc with a mean near zero, and the center and size fitted to the limb agree
+within about 0.02 pixels.
 
 **Loading a twin.** ``ObsSim.from_file_with_truth`` finds the image through the dataset
 the way ``sd_offset`` does and reads it with the dataset's own observation class. It then

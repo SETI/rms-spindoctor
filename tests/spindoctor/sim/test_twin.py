@@ -320,14 +320,18 @@ def test_a_body_round_about_its_pole_leaves_the_longitude_out() -> None:
 
 
 _BODY_FRAME = {'dataset': 'coiss_saturn', 'image': 'N1488823805'}
-# The limb target is set before measuring: the warp resamples the drawing once, and the
+# The limb targets are set before measuring: the warp resamples the drawing once, and the
 # flat camera places a body by the same line of sight oops gives the navigator.
 _LIMB_TOLERANCE_PX = 0.1
+# The fitted center and size of the drawn limb against oops's true coverage.
+_FIT_TOLERANCE_PX = 0.03
 _LIMB_DIRECTIONS = 36
 _LIMB_STEP_PX = 0.01
 # The pixels within this distance of the limb are sampled finely for the predicted limb.
 _LIMB_BAND_PX = 4.0
-_LIMB_SUBSAMPLES = 8
+# The twin's own render oversampling, and the finer grid taken as oops's true coverage.
+_DRAWN_SUBSAMPLES = 4
+_TRUE_SUBSAMPLES = 8
 
 
 @pytest.fixture(scope='module')
@@ -343,12 +347,11 @@ def _uniform_disc(scene: dict[str, Any]) -> dict[str, Any]:
 
     The Lommel-Seeliger law at phase 0 lights every point of a disc alike, so a pixel's
     value is the body's coverage of it, and the limb lies where that coverage is one half.
-    The drawing is made on a grid of 8 x 8 points per pixel, as oops's coverage is sampled,
-    so the comparison measures where the body is placed; at the twin's own oversampling
-    the drawing's grid moves its limb by up to about 0.15 px.
+    The drawing is made at oversampling 4, set here because a scene without a PSF would
+    render at 1, so the coverage of each pixel comes from 4 x 4 points.
     """
     measured = copy.deepcopy(scene)
-    measured['oversample'] = _LIMB_SUBSAMPLES
+    measured['oversample'] = _DRAWN_SUBSAMPLES
     measured['stars'] = []
     measured.pop('artifacts')
     measured['sun'] = {'illumination_angle': 0.0, 'phase_angle': 0.0}
@@ -357,12 +360,15 @@ def _uniform_disc(scene: dict[str, Any]) -> dict[str, Any]:
     return measured
 
 
-def _predicted_limb_coverage(real: Any, name: str, center_vu: np.ndarray) -> np.ndarray:
+def _predicted_limb_coverage(
+    real: Any, name: str, center_vu: np.ndarray, *, subsamples: int
+) -> np.ndarray:
     """The body's coverage of each pixel as oops sees it through the real camera model.
 
-    Each pixel near the limb is sampled on a grid of 8 x 8 points, each point on the body
-    where oops's line of sight through it meets the body, as the body model's backplanes
-    find it; a pixel well inside the limb is covered and one well outside is not.
+    Each pixel near the limb is sampled on a grid of ``subsamples`` x ``subsamples`` points,
+    each point on the body where oops's line of sight through it meets the body, as the
+    body model's backplanes find it; a pixel well inside the limb is covered and one well
+    outside is not.
     """
     shape = (int(real.data_shape_vu[0]), int(real.data_shape_vu[1]))
     rows, cols = np.mgrid[0 : shape[0], 0 : shape[1]]
@@ -371,7 +377,7 @@ def _predicted_limb_coverage(real: Any, name: str, center_vu: np.ndarray) -> np.
     radius = _limb_radius_along_u(real, name, center_vu)
     coverage = (distance < radius - _LIMB_BAND_PX).astype(np.float64)
     band = np.flatnonzero(np.abs(distance - radius).ravel() <= _LIMB_BAND_PX)
-    offsets = (np.arange(_LIMB_SUBSAMPLES) + 0.5) / _LIMB_SUBSAMPLES
+    offsets = (np.arange(subsamples) + 0.5) / subsamples
     sub_v, sub_u = (axis.ravel() for axis in np.meshgrid(offsets, offsets, indexing='ij'))
     band_v, band_u = np.divmod(band, shape[1])
     v = (band_v[:, np.newaxis] + sub_v).ravel()
@@ -411,16 +417,33 @@ def _drawn_limb_radii(image: np.ndarray, center_vu: np.ndarray, *, level: float)
     return found
 
 
+def _fitted_center_and_size(errors: np.ndarray) -> tuple[float, float, float]:
+    """The (v, u) center shift and the size change that best explain limb radius errors.
+
+    A center shift (dv, du) moves the limb radius at angle a by dv cos a + du sin a, and a
+    change of size moves it by the same amount in every direction.
+    """
+    angles = np.linspace(0.0, 2.0 * math.pi, _LIMB_DIRECTIONS, endpoint=False)
+    terms = np.stack([np.ones_like(angles), np.cos(angles), np.sin(angles)], axis=1)
+    size, shift_v, shift_u = np.linalg.lstsq(terms, errors, rcond=None)[0]
+    return float(shift_v), float(shift_u), float(size)
+
+
 @pytest.mark.integration
 @REQUIRES_EXTERNAL_DATA
 def test_a_body_twins_limb_lies_where_the_body_model_predicts_it(
     body_twin: tuple[Any, dict[str, Any]],
 ) -> None:
-    """Without a planted error, the drawn limb is within 0.1 px of oops's limb all round.
+    """Without a planted error, the drawn limb matches oops's limb in placement and fit.
 
     The limb is found the same way in the drawing and in oops's coverage of the pixels:
     where each image falls through half its level along each of 36 directions from the
-    body center.  A finding that depends on the pixel grid then cancels.
+    body center.  The drawing is made at oversampling 4, so its coverage of a pixel comes
+    from 4 x 4 points.  Against oops's coverage sampled on the same 4 x 4 points, the limb
+    differs by at most 0.1 px, which isolates where the body is placed from the ripple
+    that point sampling puts in the limb.  Against oops's true coverage, sampled on 8 x 8
+    points, that ripple has a mean near zero, and the center and size fitted to the limb
+    agree within 0.03 px.
     """
     real, scene = body_twin
     obs, _truth = ObsSim.from_file_with_truth('/tmp/twin.yaml', sim_params=_uniform_disc(scene))
@@ -430,15 +453,28 @@ def test_a_body_twins_limb_lies_where_the_body_model_predicts_it(
     image = np.asarray(obs.data, dtype=np.float64)
     row, col = int(center_vu[0]), int(center_vu[1])
     level = float(np.median(image[row - 20 : row + 20, col - 20 : col + 20])) / 2.0
-    predicted = _predicted_limb_coverage(real, body['name'], center_vu)
-    errors = _drawn_limb_radii(image, center_vu, level=level) - _drawn_limb_radii(
-        predicted, center_vu, level=0.5
+    drawn = _drawn_limb_radii(image, center_vu, level=level)
+    same_points = _drawn_limb_radii(
+        _predicted_limb_coverage(real, body['name'], center_vu, subsamples=_DRAWN_SUBSAMPLES),
+        center_vu,
+        level=0.5,
     )
+    true_coverage = _drawn_limb_radii(
+        _predicted_limb_coverage(real, body['name'], center_vu, subsamples=_TRUE_SUBSAMPLES),
+        center_vu,
+        level=0.5,
+    )
+    errors = drawn - same_points
+    shift_v, shift_u, size = _fitted_center_and_size(drawn - true_coverage)
     print(
         f'limb error over {_LIMB_DIRECTIONS} directions: largest {np.max(np.abs(errors)):.4f} px, '
-        f'mean {np.mean(errors):+.4f} px'
+        f'mean {np.mean(errors):+.4f} px; against true coverage: center '
+        f'({shift_v:+.4f}, {shift_u:+.4f}) px, size {size:+.4f} px'
     )
     assert float(np.max(np.abs(errors))) <= _LIMB_TOLERANCE_PX
+    assert abs(shift_v) <= _FIT_TOLERANCE_PX
+    assert abs(shift_u) <= _FIT_TOLERANCE_PX
+    assert abs(size) <= _FIT_TOLERANCE_PX
 
 
 def _navigator_view(obs: Any, body: str) -> dict[str, Any]:
