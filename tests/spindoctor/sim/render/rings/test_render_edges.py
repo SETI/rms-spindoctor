@@ -290,12 +290,13 @@ def test_rendered_scene_edge_lands_on_its_radius_at_oversample_4() -> None:
     The scene's ring system is drawn in perspective, whose scale at the edge differs from
     the center's by the square of the edge's angle from the ring center.  The edge is at
     1e4 px, about 0.06 radian from it.  That moves the edge's position along the frame by
-    under 0.003 px and its curve by under 0.001 px.
+    under 0.003 px and its curve by under 0.001 px.  The exposure is the camera's nominal
+    one, which keeps the lit ring below the clip.
     """
     radius = 1.0e4
     edge = dict(_edge(2.0), orbit=_orbit(radius))
     system, authored = _placed_system([edge], phase=0.3, radius=radius)
-    scene = ring_frame_scene(size=_SIZE, seed=3, exposure_sec=1.0, ring_system=system, oversample=4)
+    scene = ring_frame_scene(size=_SIZE, seed=3, ring_system=system, oversample=4)
     image, _meta = render_scene(scene)
     error = _edge_position(np.asarray(image, dtype=np.float64), 'u', authored) - authored
     assert abs(error) < _TOLERANCE_PX

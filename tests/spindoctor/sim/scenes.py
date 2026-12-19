@@ -108,6 +108,8 @@ def with_ring_planet(scene: dict[str, Any]) -> dict[str, Any]:
     ellipsoid body at the ring center with its pole on the ring pole.  A test that reads only
     the rings gets a planet one pixel in radius, which a frame hardly shows.  A range left out
     is the one that makes a ring-plane pixel 1 km at the scene's binning and plate scale.
+    The planet states its own normal albedo, since Saturn's measured photometry covers no
+    phase below 3.6 degrees.
 
     Parameters:
         scene: The scene mapping, which has an ``instrument``, a size, and a ``ring_system``
@@ -140,6 +142,7 @@ def with_ring_planet(scene: dict[str, Any]) -> dict[str, Any]:
         'sub_observer_lat_deg': geometry['opening_deg_obs'],
         'rotation_z': (180.0 - geometry.get('node_deg', 0.0)) % 360.0,
         'range_km': range_km,
+        'normal_albedo': 0.5,
     }
     return {
         **scene,

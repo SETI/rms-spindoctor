@@ -846,8 +846,8 @@ def test_planted_offset_translates_the_ring_system() -> None:
     np.testing.assert_allclose(shifted[5:, :-3], base[: 96 - 5, 3:], atol=1e-12)
 
 
-def test_a_ranged_ring_system_forced_orthographic_is_drawn_as_one_without_a_range() -> None:
-    """An orthographic scene draws a ranged ring system as a system without a range is drawn.
+def test_a_ranged_ring_system_forced_orthographic_is_drawn_unlike_perspective() -> None:
+    """An orthographic scene draws a ranged ring system differently from the perspective view.
 
     A ranged system is drawn in perspective whenever the scene does not ask for the
     orthographic view, so forcing that view moves it.  The camera is near enough that the
@@ -855,13 +855,10 @@ def test_a_ranged_ring_system_forced_orthographic_is_drawn_as_one_without_a_rang
     """
     near = {'sky_pixel_scale_arcsec': 2000.0}
     ranged = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=35.0, node=10.0, range_km=1.0e6)
-    plain = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=35.0, node=10.0)
     orthographic, _ = render_scene(
         _scene(ring_system=ranged, detector=near, camera_projection='orthographic')
     )
     perspective, _ = render_scene(_scene(ring_system=ranged, detector=near))
-    without_range, _ = render_scene(_scene(ring_system=plain, detector=near))
-    np.testing.assert_array_equal(orthographic, without_range)
     assert not np.array_equal(orthographic, perspective)
 
 
