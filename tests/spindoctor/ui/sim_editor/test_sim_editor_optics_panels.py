@@ -306,3 +306,63 @@ def test_an_unreadable_optics_block_has_no_unused_keys(key: str) -> None:
     """A block that is present but not a mapping leaves the unused keys unknown."""
     scene: dict[str, Any] = {'optics': [] if key == 'optics' else {key: []}}
     assert optics_unused_keys(scene) is None
+
+
+def _set_real_frame_row(row: Any, value: str) -> None:
+    """Check a real-frame row and give it a value, as the operator does."""
+    row.set_check.setChecked(True)
+    if hasattr(row.editor, 'setCurrentText'):
+        row.editor.setCurrentText(value)
+    else:
+        row.editor.setText(value)
+        row.editor.editingFinished.emit()
+
+
+def test_the_real_frame_dataset_offers_every_dataset_but_sim(model: Any) -> None:
+    """The dataset row lists the registered datasets that hold real frames."""
+    model.apply_scene(dict(_COISS_NAC))
+    editor = model._real_frame_panel.controls.rows['dataset'].editor
+    offered = [editor.itemText(index) for index in range(editor.count())]
+    assert 'coiss_saturn' in offered
+    assert 'sim' not in offered
+
+
+def test_setting_both_real_frame_rows_writes_the_block(model: Any) -> None:
+    """Setting the dataset and the image writes the real_frame block."""
+    model.apply_scene(dict(_COISS_NAC))
+    rows = model._real_frame_panel.controls.rows
+    _set_real_frame_row(rows['dataset'], 'coiss_saturn')
+    _set_real_frame_row(rows['image'], 'N1497129020')
+    assert model.sim_params['real_frame'] == {
+        'dataset': 'coiss_saturn',
+        'image': 'N1497129020',
+    }
+
+
+def test_clearing_both_real_frame_rows_removes_the_block(model: Any) -> None:
+    """Unchecking both rows removes the real_frame block from the scene."""
+    block = {'dataset': 'coiss_saturn', 'image': 'N1497129020'}
+    model.apply_scene({**_COISS_NAC, 'real_frame': dict(block)})
+    rows = model._real_frame_panel.controls.rows
+    rows['dataset'].set_check.setChecked(False)
+    rows['image'].set_check.setChecked(False)
+    assert 'real_frame' not in model.sim_params
+
+
+def test_one_real_frame_row_is_refused_with_its_reason(model: Any) -> None:
+    """A block with only the dataset is refused, and the panel shows the missing key."""
+    model.apply_scene(dict(_COISS_NAC))
+    _set_real_frame_row(model._real_frame_panel.controls.rows['dataset'], 'coiss_saturn')
+    model.display.update_image()
+    assert model._real_frame_panel.refusal.text() == (
+        "real_frame: missing required keys: ['image']"
+    )
+
+
+def test_a_loaded_real_frame_block_saves_unchanged(model: Any) -> None:
+    """Loading a real frame and saving it gives it back."""
+    block = {'dataset': 'coiss_saturn', 'image': 'N1497129020'}
+    model.apply_scene({**_COISS_NAC, 'real_frame': dict(block)})
+    saved: dict[str, Any] = {}
+    model._real_frame_panel.save(saved)
+    assert saved['real_frame'] == block

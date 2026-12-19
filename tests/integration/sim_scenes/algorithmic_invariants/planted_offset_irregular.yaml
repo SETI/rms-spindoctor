@@ -4,7 +4,14 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 42
-exposure_sec: 1.0
+exposure_sec: 0.22
+# The scene is shot through CL1 + CL2 for 0.22 s, the filter and exposure of a typical
+# full-resolution NAC frame of Janus at about 2.6 km per pixel, matched to the scene's
+# phase of 40 degrees, within a window of 0 to 100 degrees. Among 486 real frames in that
+# window (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is the most common
+# broadband combination and 0.22 s is its median exposure.
+detector:
+  filter: CL1+CL2
 # The body is Janus, an irregular body in the navigator's shape table.  The drawn semi-axes
 # keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled to a
 # mean of 35 px, so the stated range of 429,000 km and the NAC plate scale of 6.0 urad
@@ -12,9 +19,8 @@ exposure_sec: 1.0
 # the navigator's 3 px limit, and the navigator emits a limb and a disc for it, as it
 # would for a real Janus frame at that scale.  The navigator withholds the limb and disc
 # of a resolved highly irregular body such as Hyperion, so a Hyperion frame would test a
-# case real frames never produce.  The fused answer blends the disc correlation (0.05 px
-# off) with the limb fit (0.48 to 0.51 px off), so it sits 0.09 to 0.10 px off; the blob
-# (0.76 px off) is dropped from the fusion.
+# case real frames never produce.  On the committed draw the disc correlation lands 0.05 px
+# off, the limb fit 0.49 px, and the blob 0.77 px.  The fused answer lands 0.09 px off.
 bodies:
   - name: JANUS
     shape_model: polyhedral_mesh
@@ -43,4 +49,4 @@ expected:
     # algorithmic_invariants, fused answer (disc and star scenes).  The ellipsoid disc
     # and limb scenes carry a known error instead (see KNOWN_ERRORS).
     fused:
-      tolerance: {error_px: 0.088, worst_px: 0.098, spread_px: 0.009, margin_px: 0.05}
+      tolerance: {error_px: 0.088, worst_px: 0.097, spread_px: 0.009, margin_px: 0.05}

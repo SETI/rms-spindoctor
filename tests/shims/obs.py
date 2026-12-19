@@ -179,6 +179,14 @@ class OopsSeam:
         """The oops range, as for a real frame."""
         return oops_range_km
 
+    def unregistered_bodies(self) -> list[Any]:
+        """No bodies, as for a real frame."""
+        return []
+
+    def body_view(self, body: Any) -> Any:
+        """No view: a real frame has no mesh bodies."""
+        return None
+
     def nearer_unregistered_bodies(self, subject_range_km: float) -> list[Any]:
         """No bodies, as for a real frame."""
         return []

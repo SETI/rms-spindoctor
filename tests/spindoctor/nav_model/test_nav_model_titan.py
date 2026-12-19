@@ -801,6 +801,30 @@ def test_bbox_undersample_bounds_the_sampled_count() -> None:
     assert sampled <= cap
 
 
+@pytest.mark.parametrize('r_env_px', [0.4, 5.0, 24.9, 40.5, 77.3, 100.0, 313.6])
+@pytest.mark.parametrize('center_fraction', [0.0, 0.5])
+def test_envelope_stride_bound_is_never_below_the_search_stride(
+    r_env_px: float, center_fraction: float
+) -> None:
+    """The stride bound holds for the box that the envelope search builds around any center."""
+    cap = 1000
+    reach = r_env_px + geometry_module._MASK_BOX_SLOP_PX
+    center = 50.0 + center_fraction
+    bbox = (
+        math.floor(center - reach),
+        math.ceil(center + reach),
+        math.floor(center - reach),
+        math.ceil(center + reach),
+    )
+    bound = geometry_module.envelope_stride_bound_px(r_env_px, cap)
+    assert bound >= geometry_module._bbox_undersample(bbox, cap)
+
+
+def test_envelope_stride_bound_is_one_without_a_cap() -> None:
+    """A non-positive sample cap samples every pixel."""
+    assert geometry_module.envelope_stride_bound_px(500.0, 0) == 1
+
+
 def test_bbox_undersample_bounds_the_count_when_each_axis_rounds_up() -> None:
     """The stride has to bound what it samples, not what an exact division says.
 
@@ -1149,6 +1173,28 @@ def test_nearer_moon_counts_toward_the_occluded_fraction(
     assert geometry.occluded_fraction > 0.0
 
 
+def test_a_sibling_is_compared_with_titan_in_the_scene_range(
+    scene: type[_SceneBackplane], nav_config_with: NavConfigWith, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A moon that is farther by its oops range and nearer by its scene range occludes."""
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = (60.5, 60.5)
+    scene.occluder_radius_px = 8.0
+    scene.ring_radius_at_u = None
+    monkeypatch.setattr(
+        FakeObs,
+        'body_range_km',
+        lambda self, name, oops_range_km: 1.0e6 if name.upper() == 'RHEA' else oops_range_km,
+    )
+    obs = _scene_obs(
+        titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6),
+        extra={'RHEA': _inventory_entry((60.0, 60.0), 8.0, 1.3e6)},
+    )
+    config = nav_config_with(_satellites_override(('TITAN', 'RHEA')))
+    geometry = _geometry(obs, config)
+    assert geometry.occluded_fraction > 0.0
+
+
 def test_nearer_moon_also_enters_the_contaminant_mask(
     scene: type[_SceneBackplane], nav_config_with: NavConfigWith
 ) -> None:
@@ -1169,26 +1215,32 @@ def test_nearer_moon_also_enters_the_contaminant_mask(
 
 def _plant_meshes(
     monkeypatch: pytest.MonkeyPatch,
-    mesh_ranges_km: list[float],
+    mesh_ranges_km: list[float | None],
     titan_scene_range_km: float,
     *,
     box_vu: tuple[int, int, int, int] = (55, 65, 95, 105),
+    views: list[Any] | None = None,
 ) -> None:
     """Give the observation mesh bodies and a scene range for Titan.
 
     Parameters:
         monkeypatch: The pytest fixture that restores the observation class.
-        mesh_ranges_km: The scene range of each mesh body.
+        mesh_ranges_km: The scene range of each mesh body, or None for one that states none.
         titan_scene_range_km: The scene range of Titan, a different number from its oops range.
         box_vu: The rows and columns, first and last, of every mesh body's silhouette in the
             frame.
+        views: A list that receives the view each silhouette is drawn with, or None.
     """
     meshes = [SimpleNamespace(range_km=range_km) for range_km in mesh_ranges_km]
 
-    def nearer(self: FakeObs, subject_range_km: float) -> list[Any]:
-        return [mesh for mesh in meshes if mesh.range_km < subject_range_km]
+    def all_meshes(self: FakeObs) -> list[Any]:
+        return meshes
 
-    def silhouette(mesh: Any, shape: tuple[int, int], *, margin_vu: tuple[int, int]) -> Any:
+    def silhouette(
+        mesh: Any, shape: tuple[int, int], *, margin_vu: tuple[int, int], view: Any
+    ) -> Any:
+        if views is not None:
+            views.append(view)
         drawn = np.zeros((shape[0] + 2 * margin_vu[0], shape[1] + 2 * margin_vu[1]), dtype=bool)
         v_first, v_last, u_first, u_last = box_vu
         drawn[
@@ -1197,11 +1249,27 @@ def _plant_meshes(
         ] = True
         return drawn
 
-    monkeypatch.setattr(FakeObs, 'nearer_unregistered_bodies', nearer)
+    monkeypatch.setattr(FakeObs, 'unregistered_bodies', all_meshes)
     monkeypatch.setattr(
         FakeObs, 'body_range_km', lambda self, name, oops_range_km: titan_scene_range_km
     )
+    monkeypatch.setattr(FakeObs, 'body_view', lambda self, body: ('view of', body))
     monkeypatch.setattr(geometry_module, 'predicted_silhouette', silhouette)
+
+
+def test_mesh_body_silhouette_uses_the_scene_view_of_that_body(
+    scene: type[_SceneBackplane], nav_config_with: NavConfigWith, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A mesh body's outline is drawn with its own view, perspective where the scene has one."""
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = None
+    scene.ring_radius_at_u = None
+    views: list[Any] = []
+    _plant_meshes(monkeypatch, [5.0e5], 7.0e5, views=views)
+    obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
+    _geometry(obs, _titan_only_config(nav_config_with))
+    mesh = FakeObs.unregistered_bodies(obs)[0]
+    assert views == [('view of', mesh)]
 
 
 def test_mesh_bodies_are_compared_with_titans_scene_range(
@@ -1217,6 +1285,19 @@ def test_mesh_bodies_are_compared_with_titans_scene_range(
     assert geometry.occluded_fraction == 0.0
 
 
+def test_nearer_mesh_body_occludes_titan(
+    scene: type[_SceneBackplane], nav_config_with: NavConfigWith, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A mesh body in front of Titan whose silhouette covers the envelope hides all of it."""
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = None
+    scene.ring_radius_at_u = None
+    _plant_meshes(monkeypatch, [5.0e5], 7.0e5, box_vu=(0, 500, 0, 500))
+    obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
+    geometry = _geometry(obs, _titan_only_config(nav_config_with))
+    assert geometry.occluded_fraction == 1.0
+
+
 def test_farther_mesh_body_enters_the_contaminant_mask_only(
     scene: type[_SceneBackplane], nav_config_with: NavConfigWith, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1225,6 +1306,21 @@ def test_farther_mesh_body_enters_the_contaminant_mask_only(
     scene.occluder_center_vu = None
     scene.ring_radius_at_u = None
     _plant_meshes(monkeypatch, [3.0e6], 7.0e5)
+    obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
+    geometry = _geometry(obs, _titan_only_config(nav_config_with))
+    assert geometry.contaminant_mask is not None
+    assert bool(geometry.contaminant_mask[70, 110]) is True
+    assert geometry.occluded_fraction == 0.0
+
+
+def test_mesh_body_without_a_range_enters_the_contaminant_mask_only(
+    scene: type[_SceneBackplane], nav_config_with: NavConfigWith, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A mesh body that states no range is masked and does not count as occlusion."""
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = None
+    scene.ring_radius_at_u = None
+    _plant_meshes(monkeypatch, [None], 7.0e5)
     obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
     geometry = _geometry(obs, _titan_only_config(nav_config_with))
     assert geometry.contaminant_mask is not None
@@ -1288,6 +1384,8 @@ class _FakeStar:
         self.v = v
         self.u = u
         self.vmag = vmag
+        self.johnson_mag_v = vmag
+        self.johnson_mag_b = vmag
 
 
 def _install_star_catalog(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeStar]) -> None:
@@ -1301,8 +1399,18 @@ def _install_star_catalog(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeStar
         mag_min: float,
         mag_max: float,
         radec_movement: Any = None,
+        position_only: bool = False,
     ) -> list[_FakeStar]:
         return [s for s in stars if mag_min <= s.vmag < mag_max]
+
+    monkeypatch.setattr(geometry_module, 'stars_in_extfov', _fake_query)
+
+
+def _install_saturation_catalog(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeStar]) -> None:
+    """Serve every star in ``stars`` whatever its magnitude, as the saturation reference does."""
+
+    def _fake_query(obs: Any, config: Any, *, catalog_name: str, **kwargs: Any) -> list[_FakeStar]:
+        return list(stars)
 
     monkeypatch.setattr(geometry_module, 'stars_in_extfov', _fake_query)
 
@@ -1334,8 +1442,25 @@ def test_faint_star_is_left_unmasked(
     assert geometry.contaminant_mask is None
 
 
-def _record_star_queries(
+def test_star_kept_by_the_saturation_reference_is_not_masked_past_the_limit(
     scene: type[_SceneBackplane], monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
+) -> None:
+    """A star the catalog query returns but that is fainter than the mask limit is left unmasked."""
+    scene.sub_solar_offset_vu = (10.0, 0.0)
+    scene.occluder_center_vu = None
+    scene.ring_radius_at_u = None
+    _install_saturation_catalog(monkeypatch, [_FakeStar(v=60.0, u=95.0, vmag=8.2)])
+    obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
+    geometry = _geometry(obs, _titan_only_config(nav_config_with))
+    assert geometry.contaminant_mask is None
+
+
+def _record_star_queries(
+    scene: type[_SceneBackplane],
+    monkeypatch: pytest.MonkeyPatch,
+    nav_config_with: NavConfigWith,
+    *,
+    vmag_limit: float | None = None,
 ) -> list[tuple[str, float, float]]:
     """Run the geometry and return the ``(catalog, mag_min, mag_max)`` queries it made."""
     queried: list[tuple[str, float, float]] = []
@@ -1348,7 +1473,9 @@ def _record_star_queries(
         mag_min: float,
         mag_max: float,
         radec_movement: Any = None,
+        position_only: bool = False,
     ) -> list[_FakeStar]:
+        assert position_only is True
         queried.append((catalog_name, mag_min, mag_max))
         return []
 
@@ -1357,7 +1484,17 @@ def _record_star_queries(
     scene.ring_radius_at_u = None
     monkeypatch.setattr(geometry_module, 'stars_in_extfov', _record)
     obs = _scene_obs(titan_entry=_inventory_entry((60.5, 60.5), 26.0, 1.2e6), extra={})
-    _geometry(obs, _titan_only_config(nav_config_with))
+    config = _titan_only_config(nav_config_with)
+    if vmag_limit is not None:
+        config = nav_config_with(
+            {
+                'sky': {
+                    'satellites': {'SATURN': ['TITAN']},
+                    'titan': {'navigation': {'star_mask_vmag_limit': vmag_limit}},
+                }
+            }
+        )
+    _geometry(obs, config)
     return queried
 
 
@@ -1372,6 +1509,14 @@ def test_star_mask_queries_exactly_the_photometry_catalogs(
     """
     queried = _record_star_queries(scene, monkeypatch, nav_config_with)
     assert queried == [('ybsc', -2.0, 6.5), ('tycho2', 6.5, 8.0)]
+
+
+def test_star_mask_caps_the_bright_catalog_at_the_configured_limit(
+    scene: type[_SceneBackplane], monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
+) -> None:
+    """A limit under the catalog split caps the bright catalog and skips the faint one."""
+    queried = _record_star_queries(scene, monkeypatch, nav_config_with, vmag_limit=5.0)
+    assert queried == [('ybsc', -2.0, 5.0)]
 
 
 def test_star_mask_ignores_an_empty_star_catalog_list(

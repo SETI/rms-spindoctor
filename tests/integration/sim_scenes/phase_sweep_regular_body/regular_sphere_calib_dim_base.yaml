@@ -4,7 +4,7 @@ instrument: coiss_calib_nac
 size_v: 220
 size_u: 220
 random_seed: 7
-exposure_sec: 1.0
+exposure_sec: 0.26
 # The calibrated base, regular_sphere_calib_base, with a disc 3% as bright, for
 # the calibrated exposure sweep.  The sweep runs from 1 s down to 5 ms, the
 # shortest exposure the camera commands, and the shutter takes about 2.7 ms off
@@ -14,6 +14,13 @@ exposure_sec: 1.0
 # 30 e- at 5 ms, below the cliff.  At a tenth of it the limb fit still recovered
 # the 5 ms frame, 0.1 to 1.0 px off.  The read-noise and fine-offset sweeps keep
 # the base's disc.
+#
+# The scene is shot through CL1 + GRN for 0.26 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 17.0 km per pixel, matched to the scene's
+# phase of 30 degrees, within a window of 0 to 60 degrees. Among 33 real frames in that
+# window (Cassini ISS PDS3 index tables, gain state 2), CL1 + GRN is the most common
+# broadband combination and 0.26 s is its median exposure.  The exposure sweep sets its
+# own exposures.
 bodies:
   - name: RHEA
     center_v: 110.0

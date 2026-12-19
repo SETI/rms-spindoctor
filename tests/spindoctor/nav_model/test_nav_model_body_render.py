@@ -48,6 +48,7 @@ import spindoctor.nav_model.nav_model_body as nav_model_body_module
 from spindoctor.annotation import Annotations
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.config import Config
+from spindoctor.config.sections_models import BodyAlbedoEntry
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.geometry import (
     BodyBlobGeometry,
@@ -57,6 +58,7 @@ from spindoctor.feature.geometry import (
 )
 from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_orchestrator.nav_context import NavContext
+from spindoctor.sim.shared.albedo import derive_geometric_albedo
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -186,7 +188,7 @@ def _make_obs(
         data_shape: Sensor-area ``(rows, cols)`` shape.
         margin: Extfov margin applied to both axes.
         phase_deg: Center phase angle reported by the geometry backplane.
-        sub_solar_lonlat_deg: ``(lon, lat)`` reported for the sub-solar point.
+        sub_solar_lonlat_deg: ``(west lon, lat)`` reported for the sub-solar point.
         sub_observer_lonlat_deg: ``(lon, lat)`` reported for the sub-observer
             point.
     """
@@ -379,20 +381,43 @@ def test_flat_disc_when_lambert_disabled(monkeypatch: pytest.MonkeyPatch) -> Non
     assert np.array_equal(model._model_img, model._coverage)
 
 
-def test_albedo_scales_brightness(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With ``use_albedo`` the brightness image is scaled by the body's albedo."""
-    albedo = 0.25
-    plain = _bodies_config(use_albedo=False)
-    scaled = _bodies_config(use_albedo=True, geometric_albedo={_BODY: albedo})
+def _brightness_ratio(monkeypatch: pytest.MonkeyPatch, rows: dict[str, BodyAlbedoEntry]) -> float:
+    """The peak brightness with ``use_albedo`` over the peak without it, for an albedo table.
+
+    Parameters:
+        monkeypatch: The pytest monkeypatch fixture.
+        rows: The ``sky.bodies.albedo`` table to scale by.
+    """
     spec = _SphereSpec((50.0, 50.0), 20.0)
-    model_plain, _obs = _make_model(monkeypatch, spec, config=plain)
+    model_plain, _obs = _make_model(monkeypatch, spec, config=_bodies_config(use_albedo=False))
     model_plain.create_model()
+    scaled = _bodies_config(use_albedo=True, albedo=rows)
     model_scaled, _obs2 = _make_model(monkeypatch, spec, config=scaled)
     model_scaled.create_model()
     assert model_plain._model_img is not None
     assert model_scaled._model_img is not None
-    ratio = model_scaled._model_img.max() / model_plain._model_img.max()
-    assert ratio == pytest.approx(albedo, rel=1e-9)
+    return float(model_scaled._model_img.max() / model_plain._model_img.max())
+
+
+def test_albedo_scales_brightness(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With ``use_albedo`` the brightness image is scaled by the row's geometric albedo."""
+    row = BodyAlbedoEntry(quantity='geometric_albedo', value=0.25, band='V', source='test')
+    assert _brightness_ratio(monkeypatch, {_BODY: row}) == pytest.approx(0.25, rel=1e-9)
+
+
+def test_albedo_scales_brightness_by_the_derived_geometric_albedo_of_a_normal_albedo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A normal albedo row scales by the geometric albedo the default law derives from it."""
+    row = BodyAlbedoEntry(quantity='normal_albedo', value=0.4, band='V', source='test')
+    expected = derive_geometric_albedo('normal_albedo', 0.4)
+    assert _brightness_ratio(monkeypatch, {_BODY: row}) == pytest.approx(expected, rel=1e-9)
+
+
+def test_a_body_without_an_albedo_row_is_not_scaled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With ``use_albedo`` a body that is not a row of the table keeps its brightness."""
+    row = BodyAlbedoEntry(quantity='geometric_albedo', value=0.25, band='V', source='test')
+    assert _brightness_ratio(monkeypatch, {'OTHER': row}) == pytest.approx(1.0, rel=1e-12)
 
 
 # ---------------------------------------------------------------------------
@@ -550,7 +575,7 @@ def test_nonsquare_fov_places_body_correctly(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_metadata_geometry_entries(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The documented geometry metadata entries reflect the backplane values."""
+    """The geometry metadata records sub-point longitudes east, latitudes as given."""
     model, _obs = _make_model(
         monkeypatch,
         _SphereSpec((50.0, 50.0), 20.0),
@@ -561,9 +586,9 @@ def test_metadata_geometry_entries(monkeypatch: pytest.MonkeyPatch) -> None:
     model.create_model()
     meta = model.metadata
     assert meta['body_name'] == _BODY
-    assert meta['sub_solar_lon_deg'] == pytest.approx(11.0)
+    assert meta['sub_solar_lon_east_deg'] == pytest.approx(360.0 - 11.0)
     assert meta['sub_solar_lat_deg'] == pytest.approx(22.0)
-    assert meta['sub_observer_lon_deg'] == pytest.approx(33.0)
+    assert meta['sub_observer_lon_east_deg'] == pytest.approx(360.0 - 33.0)
     assert meta['sub_observer_lat_deg'] == pytest.approx(44.0)
     assert meta['phase_angle_deg'] == pytest.approx(45.0)
 

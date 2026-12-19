@@ -101,8 +101,9 @@ The two-sided architecture
 The simulator is split into two sides that exchange information through exactly
 one channel. Understanding this split comes before everything else in this
 chapter, because a change that quietly bridges it destroys the property the
-simulator exists to provide: that a recovery measurement's only error is the
-error the scene planted.
+simulator exists to provide: that a recovery error, the recovered offset minus the
+planted offset, comes only from the techniques and from the mismatches and noise that the
+scene declares.
 
 **The image side** renders the frame the navigator is given, reading the *full*
 scene -- including every planted error, noise knob, and contaminant. It lives in
@@ -267,14 +268,21 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
        models and quantization modes; ``telemetry.py`` and ``detector.py`` hold
        the entries of each stage.
 
-**The navigator side** predicts what the scene *should* look like. The production
-models navigate a simulated frame through the observation seams: the body model for the
-ellipsoid bodies, the ring model for a ring system that the observation holds in oops, and
-the haze model for Titan. Every ring system of a scene states its planet and its range, so
-the scene is refused otherwise. The simulated body model stands in for the SPICE-backed body
-model only for the polyhedral-mesh bodies. Its predictions share the renderer's geometry,
-point-spread function, ring projection, and star flux. Its body template shades with
-the Lambert law, and a body's shading matches it only when the scene states
+**The navigator side** predicts what the scene *should* look like, standing in
+for the SPICE-backed models that predict a real frame. The production models navigate a
+simulated frame through the observation seams: the star model, which reads the scene's
+stars, the body model for the ellipsoid bodies, the ring model for a ring system that the
+observation holds in oops, and the haze model for Titan. Every ring system of a scene states
+its planet and its range, so the scene is refused otherwise. The production models build their
+predictions from the scene's published geometry through oops and share no outline, ring
+projection, or flux routine with the renderer, so a recovery test through them can detect an
+error in the renderer's. A mesh body is the exception, because oops does not hold it. The
+simulated body model stands in for the SPICE-backed body model only for the polyhedral-mesh
+bodies. It predicts a mesh body's occluding outline with ``render_polyhedral_body``, the
+routine that renders it, so a recovery test cannot detect an error in that routine through a
+mesh occluder. Its predictions share the renderer's geometry, point-spread function, and star
+flux. Its body template shades with the Lambert law, and a body's shading matches it only when
+the scene states
 ``photometric_law: lambert``, since the default law is lunar-Lambert (see
 :ref:`sim-photometric-laws`). A scene that states the Lambert law and plants no other
 deliberate mismatch is the navigator's own template plus a shift and noise. For stars
@@ -445,14 +453,15 @@ Sharing code is fine; sharing information is not
 ------------------------------------------------
 
 Both sides deliberately call the same geometry helpers and the same idealized types --
-:mod:`spindoctor.sim.shared.ellipsoid`, :mod:`spindoctor.sim.shared.lighting`,
+:mod:`spindoctor.sim.shared.albedo`, :mod:`spindoctor.sim.shared.ellipsoid`,
+:mod:`spindoctor.sim.shared.lighting`,
 :mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`,
 :mod:`spindoctor.sim.shared.ring_layout`, :mod:`spindoctor.sim.shared.ring_projection`,
 and :mod:`spindoctor.sim.shared.stars`.
 This is not a boundary leak; it is what makes the measurement clean. With
 shared conventions (the coordinate systems, the sign of ``dv``, edge
-rasterization, record defaults) the planted error is the *only* error in a recovery
-measurement. Independent implementations would each carry their own
+rasterization, record defaults) the recovery error is free of convention differences
+between the two sides. Independent implementations would each carry their own
 conventions, and any delta between them would land as an unknown systematic
 inside the measured error -- contaminating the truth reference every simulator
 result rests on. For the same reason both sides derive the light direction in one
@@ -532,11 +541,12 @@ The four axes
 -------------
 
 **Verification is unconditional, within the simulated models.** Every
-simulated frame carries a planted offset the navigator cannot see, so a
-recovery measurement's error is the planted error plus any mismatch between what the
-renderer draws and what the model predicts, such as the edge wave that the renderer
-draws and the production ring model omits. This
-does not depend on the renderer being realistic: the information boundary
+simulated frame carries a planted offset the navigator cannot see. A
+recovery error is the recovered offset minus the planted offset. A technique that recovers
+the planted offset exactly has a recovery error of zero, whatever the offset. The error is
+nonzero when noise perturbs the fit or when the renderer draws something that the model
+predicts differently, such as an edge wave that the renderer draws but the production ring
+model omits. This does not depend on the renderer being realistic: the information boundary
 (:ref:`sim-information-boundary`) guarantees the navigator cannot read the
 planted offset. A planted-truth recovery, an algorithmic-invariant test, or a
 regression pin is therefore an exact statement about the techniques navigating
@@ -1285,7 +1295,10 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
    limb-brightened law or a bright albedo spot can carry it above 1, and the full
    well in step 4 saturates it as a real camera does. A scene that sets a filter (see
    :ref:`sim-detector-block`) sets ``exposure_ref_sec`` from the filter's
-   measured throughput, so a signal of 1.0 collects that filter's electrons.
+   measured throughput, so a signal of 1.0 collects that filter's electrons. A camera
+   whose filter table states a reference Sun distance does not state a reference exposure.
+   A signal of 1.0 deposits the table's rate at the scene's Sun distance over one
+   second, with the clear combination when the scene sets no filter.
 2. **Point sources.** The point-source plane (``frame.point_e``) carries the
    stars: for a CCD it is electrons, added after the intensive conversion and
    before Poisson so it never passes through the signal scale; for the Voyager
@@ -1898,7 +1911,8 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - The detector chain. The ``noise`` and ``cosmic_rays`` groups turn its noise on;
        the rest applies to every frame. Every entry states
-       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``,
+       ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec`` (left out by a
+       camera whose filter table states a reference Sun distance),
        ``bias_dn`` (one value, or a value for each gain state that a real frame used;
        a camera with a table may add ``bias_ls8b_dn``, the table of the 8LSB frames),
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
@@ -1908,7 +1922,8 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``cosmic_ray_events_per_pixel_per_sec``. ``full_well_dn`` is the DN full scale of
        the vidicon chain. A ``ccd`` entry also
        states the electron chain (``full_well_e``, ``signal_full_scale_e``, the charge
-       a signal of 1.0 deposits in a native pixel over the reference exposure,
+       a signal of 1.0 deposits in a native pixel over the reference exposure, left out
+       by a camera whose filter table states a reference Sun distance,
        ``gain_e_per_dn_by_state``,
        ``default_gain_state``, ``read_noise_e``, and ``dark_current_e_per_sec``); a
        ``vidicon`` entry states the ``vidicon`` read-noise sub-map, which only a vidicon
@@ -2555,15 +2570,16 @@ machinery turns "must not be confidently wrong here" into a passing assertion.
 
 **The known-error check.** A small second family inverts the reading. In these scenes
 the measured behavior *is* a wrong offset, for a reason that is understood but
-not yet fixed. There are 26. In 13 of them an ellipsoid body shades with the
-default lunar-Lambert law, and the navigator's Lambert template pulls the answer
+not yet fixed. There are 25. In 13 of them an ellipsoid body shades with the
+default lunar-Lambert law, or with Saturn's measured Minnaert law in
+``banded_planet_transit``, and the navigator's Lambert template pulls the answer
 toward the Sun (see :ref:`sim-photometric-laws`): ``disc_subpixel_offset``,
 ``low_phase_limb_misconverge``, ``banded_planet_transit``, ``disc_structured_loss``
 and its adversarial twin, ``two_moons``, the full-frame discs
 ``coiss_calib_nac_disc``, ``coiss_wac_disc``, ``gossi_disc``, and
 ``vgiss_1_nac_disc``, and the damaged moons ``coiss_nac_lossy_moon``,
 ``gossi_ict_moon``, and ``nhlorri_moon_raw``. These land 0.11 to 0.84 px off. The
-other thirteen:
+other twelve:
 
 - ``orbit_error_ringlet`` plants a radial catalog error. The declared-sigma
   covariance channel demotes its tier, but the bias survives: the frame is a
@@ -2578,13 +2594,12 @@ other thirteen:
   maximum of its high-pass surface, pulled by the template bias.
 - In ``mutual_deep``, the far body's crescent and the template bias pull the disc
   correlation.
-- In ``keeler_gap_unlit_ansa``, the edge fit slides along nearly straight edges.
+- In ``keeler_gap_unlit_ansa``, the edge fit lands 1.59 to 1.62 px off along curved edges that
+  bend 24 px across the frame.
 - In ``a_ring_edge_f_ring``, the unfit camera twist slides the curved edges along
   themselves.
 - In ``b_ring_saturated_plateau``, the saturated edge reads farther out than the
   same edge unsaturated, and the twist slides the edges along themselves.
-- In ``a_ring_low_opening``, the fit uses both edges of a narrow gap that the
-  image resolves only near the ansa.
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
   the production body model withholds its limb, terminator, and disc and emits the blob
   alone. Its limb uncertainty of 8.16 px would also exceed the 3 px that the emission rule
@@ -2600,17 +2615,20 @@ other thirteen:
   is withheld, and the limb fit runs on the crescent of the large moon instead. Both
   moons are lit by the scene's one Sun, at 90 degrees illumination and 90 degrees phase.
   The frame is a low-confidence success on all 24 draws, with a confidence of 0.58. The
-  limb fit, which carries the fused answer, lands 11.56 to 11.70 px off with a roll near
-  0. The blob lands 12.20 to 12.23 px off, and the terminator fit is flagged spurious on
-  every draw and lands 2.9 to 38.6 px off.
+  limb fit, which carries the fused answer, lands 11.57 to 11.71 px off with a roll near
+  0. The blob lands 12.20 to 12.25 px off, and the terminator fit is flagged spurious on
+  every draw and lands 2.9 to 63.9 px off.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
-answer as correct behavior. So the scene also declares ``known_offset_error_px``
-and ``known_offset_error_tol_px``, which set a band around the known error. The
-band covers the fused error measured over 16 noise seeds: the scene's own seed
-and 15 more. Each end of the band sits outside the measured range by a margin of
-0.05 px or a fifth of the spread, whichever is larger. On
-``orbit_error_ringlet`` the scene's ``known_offset_error_px`` and
+answer as correct behavior. So the scene also declares the known error in one of two
+forms. The first is the ``known_offset_error_px`` and ``known_offset_error_tol_px``
+pair of the ``expected`` block. It sets a band around the fused error. The second is
+a ``known_error`` band in the ``fused`` entry under ``expected.techniques``, as
+``keeler_gap_unlit_ansa`` does. Either band covers the error measured over the 24 draws
+of the truth checks: the scene's own draw and 23 more. On ``textured_moon_offset`` and
+``relief_psf_stray_light`` the 23 are all noise draws. Each end of the band sits outside
+the measured range by a margin of 0.05 px or a fifth of the spread, whichever is
+larger. On ``orbit_error_ringlet`` the scene's ``known_offset_error_px`` and
 ``known_offset_error_tol_px`` hold that band. The assertion fails in *both* directions. A
 regression that worsens the error fails. A genuine fix that shrinks the error
 also fails loudly, which prompts a deliberate re-measurement of the known error,
@@ -2637,7 +2655,7 @@ Together the scenes guard the renderer and the navigator, so a change that moves
 a realistic frame's answer shows up.
 
 Each scene that navigates has its fused answer held to a tolerance measured
-over 16 seeds or more, like the other validation scenes. A scene the navigator fails is
+over the 24 draws of the truth checks, like the other validation scenes. A scene the navigator fails is
 an expected failure: its expected block holds the failure, so a fix fails the
 scene until the block is retired. A scene whose answer depends on a navigator
 weakness says so in its comments and in the bands of its ``expected`` block.
@@ -2667,9 +2685,10 @@ of its values are measured and which are illustrative. Each plants a pointing
 error of the size real frames of its camera carry and the camera's measured
 twist, with roll fitting off.
 
-Each scene's fused answer is held to a tolerance measured over 16 seeds, as for
+Each scene's fused answer is held to a tolerance measured over 24 draws, as for
 the other validation scenes. The seed also places the lost lines and blocks, so
-the 16 seeds cover 16 placements of the damage as well as 16 noise draws. Where
+the draws that set ``random_seed`` cover 16 placements of the damage as well as
+noise draws. Where
 one technique fails on a scene, the scene says whether the failure is the
 simulator's or the navigator's, from controls that each remove one defect. The
 same controls show which defects move the answer at all. Some realistic defects do
@@ -2822,7 +2841,7 @@ band ``low``. The loader refuses an unknown or missing key and a limit that lies
 the measured range.
 
 A *model-mismatch* sweep uses this harness to characterize one render-vs-navigate
-disagreement. Each but ``atmosphere_haze_albedo`` starts from a
+disagreement. Each starts from a
 **self-consistency floor** -- the value at which
 the rendered image equals the navigator's own model, so the floor point measures
 reproducibility, not accuracy -- and walks the mismatch up; the
@@ -2830,7 +2849,7 @@ recovery-error-vs-mismatch curve is the product. The floor is equality with the
 navigator's configuration (for the PSF axis, a pure Gaussian at the instrument's
 ``star_psf_sigma`` with the wing weight at zero; for the photometric axis,
 Minnaert ``k = 1``, which is exactly Lambert; for the ephemeris and smear axes, a
-zero planted error). The base bodies of the PSF, ephemeris, and haze sweeps state
+zero planted error). The base bodies of the PSF and ephemeris sweeps state
 the Lambert law, the navigator's own, so their floors carry no photometric
 mismatch. So do the base bodies of the noise, exposure, phase, range, offset, and
 missing-line sweeps, ``regular_sphere_base``, ``regular_sphere_calib_base``,
@@ -2861,22 +2880,6 @@ sweeps and their floors:
   while the navigator predicts point sources.
 - ``ring_orbit_error`` -- a navigable ringlet's rendered orbit displaced radially
   off the catalog orbit.
-- ``atmosphere_haze`` -- a haze softens the limb the navigator predicts as hard,
-  dims the surface beneath it, and lifts the level it reflects from. The base
-  scene's haze is a generic one, thinner and far more extended than Titan's, so
-  the walk from a clear limb to a thick haze is resolved. The sweep drives a
-  ``HAZEMOON`` body, so it measures haze-BLIND body navigation; the haze
-  solar-symmetry fit has its own base scene and offset sweeps.
-- ``atmosphere_haze_albedo`` -- the same haze column at ``tau_ref`` 4 over the
-  same body with its surface painted black, and the haze ``albedo`` walked up from
-  0. The only light in the frame is the haze's own, so the sweep measures how
-  bright the haze must be before the body navigates on its edge. Its base scene,
-  ``haze_limb_black_base``, blackens the surface with a single
-  ``albedo_texture`` spot of albedo factor 0 that covers the whole sphere. At
-  albedo 0 the frame is blank and every draw fails. At albedo 0.15 and
-  0.3 every draw answers, within 0.26 px of the truth. At albedo 0.6 every draw
-  lands 0.34 to 0.40 px off. This axis has no self-consistency floor, since its
-  first step leaves nothing to navigate on.
 
 The remaining Section 8 axes are covered by pre-existing sweeps
 (``noise_read_noise`` and its calibrated twin ``noise_read_noise_calib``, the
@@ -3316,7 +3319,7 @@ Published limb roughness
 An ellipsoid body that leaves ``limb_roughness_rms`` out takes the roughness of the
 body definition its ``name`` key refers to, compared without regard to case. The
 simulator keeps no table of its own: the body definitions are the entries of the body
-shape section of the navigator's configuration (``sky.body_shape``), so the navigator
+shape table of the navigator's configuration (``sky.bodies.shape``), so the navigator
 and the simulator read one value for each body. A scene that sets the key keeps its own
 value, and 0 turns the roughness off.
 
@@ -3551,12 +3554,107 @@ navigator's predicted mesh shares.
 **Normal albedo.**  A body's ``normal_albedo`` (truth) sets how bright its surface
 is: its I/F when lit and viewed head-on at zero phase. The law is 1 there, so the
 surface renders as ``normal_albedo`` times the law, times the opposition surge and
-any texture. The default, 1, is a white surface. The key scales an ellipsoid and a
+any texture. The key scales an ellipsoid and a
 mesh body alike, and leaves a haze layer's glow as it is, since the haze is not the
-surface. It must be a positive, finite number. It is the body half of a radiometric
-scale that stars, bodies, and rings will share. A Sun distance and measured star zero
-points are its other parts, and they are not yet in the schema. A matched realism
+surface. It must be a positive, finite number.
+
+A body that leaves the key out takes its value from the albedo table when its ``name``
+is a row of the table, compared without regard to case. A body that is not a row of the
+table is a white surface, a normal albedo of 1. A stated ``normal_albedo`` overrides
+the table, 1.0 included. A scene that wants a white Rhea states ``normal_albedo: 1.0``.
+Each row of the table holds a published value with its quantity, band, and citation
+(see :ref:`config-body-albedo-table`). Every row is a geometric albedo, the disc's
+brightness at zero phase relative to a Lambert disc of the same cross section. The
+renderer derives the normal albedo from it
+(:func:`~spindoctor.sim.shared.albedo.derive_normal_albedo`) with the body's own law: the geometric
+albedo divided by the law's mean over the projected disc at zero phase, where
+``mu0 = mu``. That mean is the quadrature of the law's own shading function over the
+area element ``2 * mu * dmu``. It is 1 for Lommel-Seeliger and for the default
+lunar-Lambert law, because both are 1 everywhere on the disc at zero phase. It is 2/3 for
+Lambert. A Lambert disc of normal albedo 0.6 therefore has a geometric albedo of 0.4.
+A row that carries a phase curve sets the body's brightness at the scene's phase instead
+(see :ref:`the phase-curve paragraph below <sim-phase-curves>`). A row that carries a
+Minnaert curve sets the law and its coefficient from measured frames (see
+:ref:`the Minnaert-curve paragraph <sim-minnaert-curves>`). A row that gives a
+normal albedo is used as published. It is the body half of a radiometric
+scale that stars, bodies, and rings will share. A camera's filter table, its reference
+Sun distance, and the scene's Sun distance are its other parts. A matched realism
 scene sets it from the real frame's disc (see :ref:`sim-realism-limb-peak`).
+
+.. _sim-phase-curves:
+
+**Phase curves.**  A body that is a row of the albedo table, that has a ``phase_curve`` in
+the row, and that leaves ``normal_albedo`` out takes its disc-integrated brightness at the
+scene's phase from the curve. The curve is that of Filacchione et al. (2022), the Akimov
+disk function times ``a0 + a1 g + a2 g**2``. The disc's reflectance at phase ``g`` is the
+polynomial times the disk function's mean over the projected disc, a mean I/F over the disc
+(its value at zero phase is ``a0``). The renderer then scales the law so that the drawn
+disc has that mean I/F: the normal albedo at the scene's phase is the curve's reflectance
+divided by the law's mean over the disc at that phase, the surge included. The mean is
+taken over the body's own projected disc, from a drawing of the body at the scene's
+geometry with the limb sampled as the render samples it. The drawing shows the body as a
+distant observer sees it, in a perspective scene too, because the curve describes the whole
+disc seen from far away and the albedo belongs to the surface. A smooth ellipsoid, a sphere
+included, and a mesh body each have their own drawing. A
+body at 180 degrees of phase has a dark disc and a mean of 0. A mean of 0 cannot divide the
+curve's reflectance. The body takes the albedo derived from the table's value instead. The
+law spreads the brightness over the disc. A stated ``normal_albedo`` overrides the curve, as
+it overrides the rest of the row.
+
+The fit covers 10 to 120 degrees of phase. A scene outside that range takes the curve's
+value at the nearest end of it. Below 10 degrees the disc is as bright as at 10 degrees,
+and the opposition surge is left out. Above 120 degrees the disc is as bright as at 120
+degrees. The curve is a function of the phase alone. It sets the brightness of the disc,
+and the law sets its shape.
+
+The bodies with a phase curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Saturn has a
+Minnaert curve (see the next paragraph). Every other body keeps its law with one normal
+albedo at every phase: Pallene, Phoebe, Io, Europa, Ganymede, Callisto, and each body that
+is not a row of the table.
+
+.. _sim-minnaert-curves:
+
+**Minnaert curves.**  A row of the albedo table may carry a measured Minnaert curve: one
+Minnaert exponent ``k`` and a coefficient ``K`` for each bin of phase, fitted on frames of
+the body through one band (see :ref:`config-body-albedo-table` for the block's keys). The
+law is the Minnaert law ``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of the surface at
+normal incidence and emission. A body named by such a row that leaves ``photometric_law``,
+``minnaert_k``, and ``normal_albedo`` out draws the Minnaert law at the curve's exponent,
+with ``K`` interpolated linearly in phase between bin centers. Between the centers of the
+first and last bins and the ends of the measured range, ``K`` takes the end bin's value.
+The renderer does not extend the curve. A disc at a phase outside the measured range is
+refused with a ``SimSceneValidationError`` whose message names the phase and the measured
+range and says to give the body a ``normal_albedo``. A body that states a
+``normal_albedo``, or a law or exponent other than the row's, is drawn as stated and never
+refused, so a scene that puts the disc outside the measured range states the albedo of its
+disc. A body that states the default law takes the geometric-albedo derivation of the
+row's ``value``, as for a row without a curve. The scene editor shows no derived albedo for
+a disc at an unmeasured phase.
+
+The curve is used as measured in every filter and on every camera: the renderer converts
+the I/F to DN through the scene's filter, but neither ``K`` nor ``k`` depends on it. A disc
+drawn through a filter far from the curve's band therefore takes that band's brightness and
+limb darkening.
+
+Saturn is the one body with a curve. Its exponent is 0.85, and its coefficients are the
+ones measured on Cassini ISS frames of Saturn's disc through CL1 and GRN (568 nm): a value
+per 15 degree bin of phase from 0 to 135 degrees, one bin from 135 to 142.5 degrees, and a
+value per 5 degree bin from 142.5 to 162.5 degrees, 67 frames in all, with a measured range
+of 3.6 to 160.4 degrees. A Saturn that states the default law takes the geometric-albedo
+derivation of the published 0.499. Saturn's reflectance and limb darkening vary with
+wavelength, so a Saturn drawn through another filter, such as a blue or a methane-band
+filter, or through CL1 and CL2, is drawn with its green-light photometry.
+
+The check is a script over the measured frames. For each of the 20 whole-disc wide-angle
+frames of 27.6 to 131.3 degrees of phase, it integrates the Minnaert shading over a sphere
+at the frame's phase, multiplies by the curve's coefficient, and divides by the frame's
+mean I/F (its measured pixels plus a Minnaert fill where the frame cannot see). The ratio
+falls between 0.97 and 1.05, with a median of 1.01. The default lunar-Lambert law with the
+geometric albedo 0.499 gave 0.48 to 1.13, falling below 1 above 85 degrees of phase. Per
+frame, the curve's coefficient at the frame's phase divides the frame's own fitted
+coefficient to a median per bin of 0.96 to 1.06. The frames of the part-disc bins fall
+between 0.87 and 1.33 of it, because the curve is linear between bin centers while the
+coefficient rises steeply with phase there.
 
 No law is capped at 1. The body stages carry the brightness uncapped to the
 detector, which saturates at its full well. A scene's albedo spot brighter than 1
@@ -4625,9 +4723,9 @@ radial footprint, split at each edge, so a pixel 30% behind an opaque ringlet
 keeps 70% of its light. The optical depth includes the propeller lobes, and
 the rings lie in the ring plane: the height of an inclination mode is left out
 of the ray's crossing. The surface point under each pixel is found along
-the line parallel to the viewing axis, in perspective as in the orthographic
-projection, because the body renderer draws every body orthographically about its
-center, and the shadow falls on the surface that is drawn. The Sun's rays are parallel in
+the line that the planet's own view draws: from the camera when the planet is drawn in
+perspective, or parallel to the viewing axis when it is drawn orthographically about its
+center. The shadow then falls on the surface that is drawn. The Sun's rays are parallel in
 both projections, so the planet's shadow on the rings differs between them only in where
 each pixel's line of sight meets the ring plane, and the Sun is placed relative to the
 line of sight to the ring center, so its phase angle holds at the ring center. Rings seen exactly
@@ -4641,8 +4739,9 @@ far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
 the lit face of the rings. Over 24 draws it is a success every time, high-tier on 19
 of them. RingEdgeNav, which carries the fused answer, lands 0.10 to 0.28 px off. The
 same frame without the ring planet lands 0.01 to 0.08 px off: the shadow's edges
-cross the ring edges. The navigator's production ring model leaves out the ring
-edges inside the shadow.
+cross the ring edges. The navigator's production ring model removes the shadowed pixels
+from its rendered image and mask. The ring edges it samples for the edge fit are trimmed
+only where the planet hides them. Edges inside the shadow stay in that fit.
 
 .. _sim-dense-rings:
 
@@ -4870,9 +4969,9 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :align: center
 
    A planet and its rings on a Cassini WAC frame, drawn in perspective from 20 degrees
-   above the ring plane with the Sun at a phase angle of 50 degrees. The rings are
-   bright enough to read at about half the brightness of the planet's lit disc, and the
-   display stretch leaves the planet's shading unclipped. The planet is lit from the
+   above the ring plane with the Sun at a phase angle of 50 degrees. The rings read at
+   less than a quarter of the level of the planet's sunlit side, where the detector
+   saturates. The planet is lit from the
    right, so its shadow falls across the far side of the rings to its left and cuts each
    ring short at a different longitude. The rings shadow the planet in a dark band just
    south of them.
@@ -5189,7 +5288,7 @@ Top-level fields
 A scene either sets a key or leaves it out to take its default. The
 :doc:`dev_guide_simulator_scene_schema` page lists every key of every block, with its
 type, range, default, side, and meaning: the top level, the ``optics``, ``detector``,
-``noise``, ``spk_error``, ``artifacts``, ``instrument_config``, ``sky_counts``, ``sun``, and
+``noise``, ``spk_error``, ``real_frame``, ``artifacts``, ``instrument_config``, ``sky_counts``, ``sun``, and
 ``expected`` blocks, each artifact mode's map, a ``bodies`` or ``stars`` entry, and the
 ``ring_system`` block with each kind of feature. The page is generated from the scene's
 types when the documentation is built, and lists exactly what the validator accepts.
@@ -5212,6 +5311,45 @@ same flux and point-mass path as catalog stars.
 losses, the fixed pattern, and the artifact-mode activations stay on ``random_seed``
 (see :ref:`sim-stage-pipeline`). ``offset_rotation_deg`` turns everything in the field
 of view about the boresight, as :ref:`the planted roll <sim-planted-roll>` describes.
+
+.. _sim-camera-projection:
+
+The camera projection
+---------------------
+
+The scene's ``camera_projection`` is ``auto`` (the default), ``perspective``, or
+``orthographic``. It decides the drawing of every body, haze layer, mesh, and ring system
+alike. An object in perspective is seen by a pinhole camera that stands one focal length
+from its center. The focal length is the reciprocal of the frame's angular pixel scale,
+in pixels. An object in the orthographic view is drawn about its own center, as a camera
+infinitely far away draws it.
+
+Under ``auto`` each object is drawn in perspective when 1.6 times its gap bound reaches
+the cutoff. The gap bound is the closed-form estimate
+``R * (tan(theta)**2 + R / (2 * focal))`` of how far the perspective view moves the
+object's drawing from the orthographic one, in pixels. Here ``R`` is the object's largest
+reach, and ``theta`` is the angle of the object's center off the optical axis. A ring
+system's reach is the largest reach among its navigable features. A system without a
+navigable feature has a reach of zero and is drawn orthographically under ``auto``. The
+cutoff is half of a fine pixel. A fine pixel is one pixel of the default anti-aliasing
+grid, a quarter of a detector pixel along each axis. The cutoff is therefore 0.125
+detector pixels whatever grid the scene's ``anti_aliasing`` or ``oversample`` selects. A
+ring system without ``range_km`` is always drawn orthographically in ring-plane pixels. A
+scene that asks for ``orthographic`` draws a ring system with ``range_km``
+orthographically as well.
+
+The navigator's predicted outline of a simulated mesh body is drawn through the same
+view. The observation supplies the focal length from the frame's plate scale, as a real
+frame does. The body's entry in the navigator's view applies the same ``auto`` rule. The
+mesh body model, the occluders of other bodies, and the haze model's contaminant boxes
+all take that view. The navigator's view omits a body's atmosphere. The ``auto`` rule in
+that view counts the body alone.
+
+An ellipsoid is the exception. The observation holds an ellipsoid in the oops model of
+the scene. Oops sees it as a pinhole camera does, whatever the scene's
+``camera_projection`` is. A scene that asks for ``orthographic`` draws the ellipsoid
+orthographically. The navigator's outline of that ellipsoid then differs from the drawing
+by the gap between the two views.
 
 .. _sim-body-params:
 
@@ -5290,8 +5428,8 @@ refuses them (see :ref:`sim-mesh-appearance`). The mesh renderer reads ``shading
 ``pose_scatter``, and an ellipsoid body refuses them. Both read the relief keys,
 ``normal_albedo``, and ``anti_aliasing``. A body that leaves ``photometric_law`` out
 shades with the lunar-Lambert law (see :ref:`sim-photometric-laws`), and its
-``normal_albedo``, 1 when left out, multiplies the law's value; the haze layer's glow
-does not take it.
+``normal_albedo``, 1 when left out of a body that is not a row of the albedo table,
+multiplies the law's value. The haze layer's glow does not take it.
 
 .. note::
 
@@ -5317,9 +5455,9 @@ See :doc:`dev_guide_navigation_models_body_simulated`.
 **Body-shape attributes.** Four idealized body keys, ``ellipsoid_rms_residual_km``,
 ``crater_scale_km``, ``albedo_variation``, and ``shape_class_hint``
 (:data:`~spindoctor.sim.scene.idealized.BODY_SHAPE_KEYS`), give a scene body an entry in
-the navigator's body definitions, the ``sky.body_shape`` section. They are catalog facts,
+the navigator's body definitions, the ``sky.bodies.shape`` table. They are catalog facts,
 so they cross the boundary like any idealized key, and a ``nav_override`` may set them. The
-body needs a name, because the section is keyed by upper-case name; a scene that sets one
+body needs a name, because the table is keyed by upper-case name; a scene that sets one
 on an unnamed body is refused by
 :func:`~spindoctor.sim.scene.rules_body.check_shape_attributes_named`. The scene's
 ``shape_class_hint`` type repeats the navigator's, since the observation's import chain
@@ -5361,27 +5499,27 @@ sides project through the same view
 (:class:`~spindoctor.sim.shared.ring_projection.RingProjection`), so predicted
 edges land in projected positions by construction.
 
-A ring system with ``range_km`` is drawn in perspective: a pinhole camera at that range, with
-its optical axis through the frame center and a focal length of ``1 / rad_per_px`` pixels,
-where ``rad_per_px`` is the frame's angular pixel scale, equal to ``km_per_pixel / range_km``
-for the system's km per pixel. A loaded scene always gives its ring system a ``range_km``, equal to the range of its planet.
-The projection class also draws an orthographic view:
-every line of sight is parallel, as from a camera infinitely far away, with one center, one
-opening angle, and one scale for the whole frame, and ``|B| = 90`` draws sky-plane circles.
-B is the
-opening angle at the ring center, and the line of sight to the ring center passes
-through ``center_v`` and ``center_u``. Each pixel maps to the ring plane where its
-line of sight crosses the plane. In a perspective view, concentric circles project as
-ellipses that are not concentric, the near side of the ring larger than the far side, and the
-radial scale changes across the frame; a pixel whose line of sight passes above the
-plane's horizon shows only the background, and the predicted edges stay below it.
-A moonlet behind the camera is not drawn. A camera roll turns the line of sight to
-the ring center with the frame, and the planted offset and an ephemeris parallax
-move the drawn system as they move every other object, so the system predicted by
-the navigator and the one drawn differ by the planted pointing alone, when the
-orbits are free of inclination modes, which the navigator leaves out, and of a
-planted orbit error. The camera's
-lens distortion is drawn by the optics stage, apart from the projection.
+A ring system that is drawn in perspective is seen by a pinhole camera at its
+``range_km``, with its optical axis through the frame center and a focal length of
+``1 / rad_per_px`` pixels. Here ``rad_per_px`` is the frame's angular pixel scale, equal
+to ``km_per_pixel / range_km`` for the system's km per pixel.
+:ref:`sim-camera-projection` gives the rule that chooses the view. A loaded scene always
+gives its ring system a ``range_km``, equal to the range of its planet. The projection class
+also draws an orthographic view. Every line of sight is parallel, as from a camera
+infinitely far away. The frame has one center, one opening angle, and one scale. A system
+with ``|B| = 90`` draws sky-plane circles. B is the opening angle at the ring center. The
+line of sight to the ring center passes through ``center_v`` and ``center_u``. Each pixel
+maps to the ring plane where its line of sight crosses the plane. In a perspective view,
+concentric circles project as ellipses that are not concentric. The near side of the
+ring is larger than the far side, and the radial scale changes across the frame. A pixel
+whose line of sight passes above the plane's horizon shows only the background. The
+predicted edges stay below it. A moonlet behind the camera is not drawn. A camera roll
+turns the line of sight to the ring center with the frame. The planted offset and an
+ephemeris parallax move the drawn system as they move every other object. The system
+predicted by the navigator and the one drawn therefore differ by the planted pointing
+alone, when the orbits are free of inclination modes and of a planted orbit error. The
+navigator leaves inclination modes out. The camera's lens distortion is drawn by the
+optics stage, apart from the projection.
 
 The perspective view is written in the simulator and tested against the ring
 geometry that oops computes for a real frame; the measured agreement is in the
@@ -5940,6 +6078,167 @@ parallax displacement scales as ``reference_range_km / range_km`` per object, so
 a scene that sets ``spk_error`` must give every body and ring a physical
 ``range_km`` -- the validator enforces this.
 
+.. _sim-real-frame:
+
+Real-frame block
+----------------
+
+A scene with the optional ``real_frame`` block (truth-side) is the simulated twin of a real
+frame: the real frame with its pixels replaced by a render of the scene. The navigator
+reads the real frame's label, geometry, and pointing, and runs the production models on
+them, so the only simulated part of a twin is its pixels. The navigator is graded against
+the scene's planted offset, as on any simulated frame. A scene without the block is
+navigated as an ordinary simulated frame.
+
+The block has two keys, and both are required:
+
+- ``dataset`` -- the name of a registered dataset other than ``sim``, as ``sd_offset``
+  takes it, such as ``coiss_saturn``. A dataset name that is not registered is refused,
+  and the message lists the registered dataset names.
+- ``image`` -- the name of an image in that dataset, as ``sd_offset`` takes it, such as
+  ``N1634226853``.
+
+**Making a twin's scene.** ``sd_create_sim_twin`` (``spindoctor.cli.sd_create_sim_twin``)
+takes the same dataset arguments as ``sd_offset`` and writes one scene file for each image
+they select. It reads the real observation with ``load_real_frame``, and the scene builder
+(``spindoctor.sim.twin.build_twin_scene``) takes these values from it:
+
+- the simulated instrument whose navigator link points to the observation's configuration
+  section and camera;
+- the frame size, the exposure, the midtime as ``time``, and the readout binning;
+- the filter and gain state, from ``ObsSnapshotInst.twin_frame_settings``, which an
+  instrument's observation class overrides when its simulated entry has a filter table or
+  more than one gain state (the default leaves both unset);
+- the plate scale at the optical axis, taken through the navigator's own direction (see
+  *The navigator's direction* below), as ``detector.sky_pixel_scale_arcsec``.
+
+The scene turns on the camera's cataloged defaults (``artifacts: {instrument_defaults:
+true}``): its optics, its shot and read noise, its cosmic rays, and its artifact modes.
+The twin stands in for a real frame, and every real frame from the camera carries these.
+The scene's seed is a hash of the image name, so the same image always gives the same
+scene.
+
+The planted offset comes from the image's navigation record, read through the same
+pointing source that ``sd_backplanes`` uses. A record whose navigation succeeded and
+whose offset is usable gives ``offset_v`` and ``offset_u``. Any other record gives zero,
+and a log line gives the reason.
+
+The stars are the realism match's selection (``spindoctor.sim.twin_stars``): the
+navigator's catalog reduction down to the twin's faint cutoff, without a cap or a bright
+bound, less the stars behind a body or an opaque ring. The realism match places each star
+at its distorted predicted pixel moved by the verified offset. The twin generator instead
+places each star by its line of sight in the camera frame at the SPICE pointing,
+apparent and including proper motion as computed by the star model, through
+``FlatCamera.flat_from_los``. The planted offset and roll are left out of that position,
+because the loader applies them as the camera turn. A star is kept when its predicted
+pixel moved by the planted offset is in the frame, which is where the real frame shows it.
+Each star's entry carries the catalog name, magnitude, and spectral class.
+
+Bodies and rings in view are not drawn, and the generator logs them for each image
+(``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
+every 16 pixels for a point on the ring plane within the radii of the planet's ring
+catalog.
+
+**Loading a twin.** ``ObsSim.from_file_with_truth`` finds the image through the dataset
+the way ``sd_offset`` does and reads it with the dataset's own observation class. It then
+checks that the scene matches the frame (``check_scene_matches_frame``): the camera, the
+frame size, the binning, and the plate scale, which may differ from the frame's on-axis
+scale by at most a millionth. A scene that differs is refused, and the message lists each
+difference with both values. The plate scale is checked because a twin's stars are drawn
+at that scale, and the camera map resamples their flux as a value per pixel.
+
+The loader renders the scene through the real camera model (see *Drawing through the real
+camera* below) and replaces the frame's pixels with the render. The returned observation
+is of the dataset's class, not an ``ObsSim``, and has no ``nav_params``. The caller's
+``extfov_margin_vu`` is passed to the real observation's ``from_file``.
+
+The loader marks the observation as a twin (``ObsSnapshotInst.is_sim_twin``), because its
+image name and URL are the real frame's while its pixels are synthetic. The manual
+navigation dialog refuses to export a library entry for a twin, since an offset picked on
+those pixels is not operator-verified truth for the real image. The manual and automatic
+passes identify the instrument from the class of the loaded observation, through
+``obs_to_inst_name``, so a Cassini twin records ``coiss``.
+
+**Drawing through the real camera.** The scene is drawn through the simulator's flat
+camera (``spindoctor.obs.sim_real_frame.FlatCamera``), a pinhole camera at the scene's
+plate scale whose optical axis falls on the frame center. The drawing leaves out the
+planted offset and roll. The flat camera uses the oops camera frame (+Z the optical axis,
++X toward increasing u, +Y toward increasing v) and the scene's pixel corner coordinates.
+The renderer and the twin generator both use it to go between a line of sight and a
+drawing position.
+
+The drawing is resampled once, at the optics stage, where the residual distortion is
+applied (see :ref:`sim-optics-stage`), so the resampling comes before the PSF and before
+every detector step. The render is handed a camera map. Each pixel of the render grid
+takes the drawing's value at the position given by the map: the point where the pixel's
+own line of sight through the real camera model, turned by the planted pointing error,
+falls in the flat camera. That one resampling applies the camera's distortion, the
+planted offset, and the planted roll together. A render with a camera map is not cached,
+and the editor's fast preview does not use one.
+
+*The navigator's direction.* The navigator predicts a detector position from a line of
+sight with the field of view's ``uv_from_los``, and a camera model's two directions need
+not agree exactly: a pixel taken to its line of sight and back can land a few hundredths
+of a pixel away. The map therefore inverts the navigator's own direction. For each pixel
+it finds the line of sight that ``uv_from_los`` maps onto that pixel, by Newton's method
+from ``los_from_uv``, to within 1e-9 pixels.
+
+*The camera turn.* The planted ``offset_v``, ``offset_u``, and ``offset_rotation_deg``
+become a turn of the camera (``planted_turn``): a tilt that moves the image of the
+optical axis, the boresight, by exactly ``(offset_v, offset_u)``, followed by a roll
+about the real optical axis that turns the frame about the boresight from +v toward +u.
+That is the navigator's convention for an offset with a rotation, in which a feature
+predicted at ``x`` is found at ``B + R (x - B + d)`` for the boresight ``B``. A turn of a
+real camera is a pure pixel shift only at the boresight. Elsewhere in the field the
+camera's distortion and the projection move a feature by a little more or less, so a
+large planted offset leaves a residual that varies across the field and that a
+translation fit cannot remove.
+
+*Residual distortion.* The camera's measured residual distortion, which the ``optics``
+group of ``instrument_defaults`` turns on, stands for what the navigator's camera model
+leaves out. A twin is drawn through that model itself, so the residual is not applied to
+a twin. An explicit ``optics.distortion`` block in a twin's scene is applied, as
+distortion that the navigator does not model. It is composed into the same resampling and
+takes its displacement at the position given by the camera map.
+
+The renderer's records, such as the body masks, describe the drawing before the warp.
+
+**The editor's background.** The scene editor can mix the loaded real frame into its
+picture (``spindoctor.ui.sim_editor.real_background``). ``RealFrameLoader``, a
+``LatestRequestRunner``, reads the frame with ``load_real_frame`` on a worker thread and
+caches each frame by dataset and image name, so a frame is read once per session. On each
+request the editor checks the loaded frame against the scene with
+``check_scene_matches_frame``. If they differ, the status bar reports the difference and
+the frame is not shown.
+
+If a load fails and the failed frame is the one set in the edited scene, the checkbox
+turns off and the status bar shows the first line of the failure. The loader records which
+frame failed (``failed_key``), and a failure of a frame that the user has since left is
+ignored. A request for the frame that is being read is not repeated, because a new request
+would discard the running one.
+
+The real frame lines up with the frame read by the navigator. The verdict render draws
+that frame off the UI thread and hands it back (``NavigatedFrame``), and the display
+blends the real frame with it, each stretched by the editor's own stretch
+(``blend_images``). For a twin, the verdict render goes through
+``render_navigated_frame``, which is also used by the twin loader, so both build the same
+camera map. Until the frame is loaded, or when it cannot be loaded, the render is the
+ordinary one, and the units line says that the frame is drawn without the real camera.
+The status line classifies a twin under the real observation's own camera block, as the
+navigator does.
+
+While the blend shows, the displayed pixels are the navigated render, warped and offset,
+so the scene's objects do not appear at their scene positions. The visual-aid marks are
+hidden, a right-click does not select an object, and the status bar says "Selection is
+off while the real frame is shown". When the blend becomes the picture, any selection and
+right-drag in progress end, and a drag does not move any object while the blend shows.
+The cursor readout samples the pixels on screen and shows their source after the value:
+the simulated frame (the navigated render) at weight 0, the real frame in its own units at
+weight 1, and between them the blend's 8-bit display level, which has no units. The PNG export saves the
+offset-free image (``current_image``). Turning the background off restores selection and
+dragging, forgets the real camera, and renders the status line again without it. The
+background does not change any scene key, and the PNG export does not contain it.
+
 .. _sim-detector-block:
 
 Detector block
@@ -5970,9 +6269,17 @@ Cassini ISS chapter <coiss-filter-throughputs>`). Setting a filter on a camera w
 one the table doesn't list, is a validation error, and so is setting ``filter``
 together with ``exposure_ref_sec``.
 
-A scene that doesn't name a filter keeps the nominal scale its instrument entry
-declares (``signal_full_scale_e``). For the NAC that is 55,000 e-/s per I/F, close to
-its IR3 and HAL filters; for the WAC it is 47,500, close to its MT3 filter. The filter
+A camera whose filter table states ``reference_sun_distance_au`` takes its surface rate
+from that table and the scene's Sun distance. The rate is the filter's table value times
+the square of the ratio of the reference distance to the scene's Sun distance. A scene
+that doesn't name a filter takes the clear combination. The Cassini cameras state 9.04 AU
+for the NAC and 9.13 AU for the WAC. Each is the median distance, over the stars of the
+star zero point fit, at which the table's rate for a surface agrees with the stars'
+calibrated rates (see :ref:`the Cassini ISS chapter <coiss-filter-throughputs>`). A
+scene sets its Sun distance with ``sun.distance_au`` or ``sun.distance_body``. A scene
+that leaves out both takes the camera's default body, Saturn for Cassini. A camera without a
+reference distance keeps the nominal scale its instrument entry declares
+(``signal_full_scale_e``). The filter
 also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: the
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
 haze whose block sets its own keys does not depend on the filter, and neither do body
@@ -6213,8 +6520,11 @@ change alters rendered output:
   is one in a class that checks accuracy on a frame. The other classes are
   sweeps, which vary one setting. Every validation scene is compared with its
   planted offset, and the error is the distance between the two in two
-  dimensions. Each check's limit was measured on 16 noise seeds: the scene's
-  own seed and 15 more. One of two rules sets each check:
+  dimensions. Each check's limit was measured on 24 draws: the scene's
+  own draw, 15 random seeds, and 8 noise seeds. ``textured_moon_offset`` and
+  ``relief_psf_stray_light`` are the exceptions. Their 15 seeds are noise seeds. The
+  albedo texture and the limb relief stay the same on every draw. One of two rules
+  sets each check:
 
   - An accurate answer is held to a tolerance. The tolerance is the largest
     error over the seeds plus a margin of 0.05 px or a fifth of that error,
@@ -6337,9 +6647,13 @@ change alters rendered output:
   only eyes on the render can.
 
   The regeneration rule is enforced mechanically by
-  ``tests/integration/test_render_diffs.py`` (integration tier, run by CI): every
+  ``tests/integration/test_render_diffs.py`` and the ``test_render_diffs_<part>.py``
+  modules beside it (integration tier, run by CI): every
   catalog scene must have a committed ``current/`` PNG whose decoded pixels equal
-  a fresh render's exactly. Every scene class must have a committed sheet. No PNG
+  a fresh render's exactly. Each part module renders a share of the scene directories,
+  so that ``--dist=loadfile`` runs the shares on different workers, and
+  ``test_render_diffs.py`` checks that the shares hold every scene directory once.
+  Every scene class must have a committed sheet. No PNG
   may outlive its scene, and no sheet its class. The test compares decoded pixels, so
   a change in the PNG encoder doesn't fail it. When a render no longer matches, the
   failure lists the scene, how many of its pixels differ, and the largest
@@ -6399,7 +6713,7 @@ the ``ScenePanel`` protocol. After each panel edit it asks the artifacts panel t
 out the modes that
 the scene cannot use, since the camera, the detector model, and the quantization decide
 them. Every block is a panel: the scalar keys at the top level, ``spk_error``,
-``sky_counts``, ``expected``, ``detector``, ``noise``, ``optics``, ``oversample``,
+``real_frame``, ``sky_counts``, ``expected``, ``detector``, ``noise``, ``optics``, ``oversample``,
 ``artifacts``, each body, each ring feature, the ring system, and each star. Loading a
 scene keeps it as it is, and each panel loads its own keys from it, since the editor
 writes only the keys set by the operator. A new scene sets only the keys that a scene
@@ -6516,7 +6830,9 @@ object's panel through another.
      - The General tab's panels, every key generated from the field table: a
        ``TopLevelPanel`` of the scalar keys at the top level of the scene (``GENERAL_KEYS``,
        with the cameras of the instrument catalog and the planets as choices), the
-       ``spk_error`` panel, the ``sky_counts`` panel, and the test-only ``expected``
+       ``spk_error`` panel, the ``real_frame`` panel (its dataset is a choice from the registered
+       datasets other than ``sim``, and clearing both rows removes the block), the
+       ``sky_counts`` panel, and the test-only ``expected``
        panel. An unset noise seed shows the random seed, which the detector noise then
        follows. The ``spk_error`` displacement keys are grayed out while the reference
        range is left out, since the displacement scales with it, and the panel also shows
@@ -6839,11 +7155,12 @@ Which model navigates a simulated frame follows from what the scene states:
   given (a body marked ``navigable: false`` is not), and its ``range_km``. The scene is
   refused otherwise. A ring system whose opening angle is not zero holds a ring plane in
   oops. Its navigable features are published as the ring catalog of the planet, in km, and
-  ``NavModelRings`` navigates them: it hides the ring edges behind the planet and in its
-  shadow, scores each feature by its visible arc, and runs the four-pass filter. An edge-on
-  ring system lacks a ring plane. The ring model does not run on it, or on a ring system
-  whose planet has no ring catalog in the configuration. The other techniques decide the
-  offset there.
+  ``NavModelRings`` navigates them: it hides the ring edges behind the planet, removes the
+  pixels in the planet's shadow from the rendered image when ``sky.rings.remove_planet_shadow``
+  is true (the packaged value), scores each feature by its visible arc, and runs the
+  four-pass filter. An edge-on ring system lacks a ring plane. The ring model does not run
+  on it, or on a ring system whose planet has no ring catalog in the configuration. The other
+  techniques decide the offset there.
 
 A ramp and a wave are published as the one sharp edge they have. A gap or ringlet whose
 orbit carries an ``edge_wave`` is published with both of its edges, each without the wave.
@@ -6851,11 +7168,13 @@ The production ring model predicts those edges without the wave. The
 renderer draws the wave. The scene therefore tests the offset recovered from edges that carry
 content the navigator does not model. The linear end of a ramp and the damped train of a
 wave are in the image alone, as they are on a real frame. The
-declared uncertainty of an edge is its ``sigma_a``, published as the edge's fit residual.
-The other declared uncertainties do not belong in a ring catalog and are not published.
-A feature that does not declare ``sigma_a`` has zero per-vertex uncertainty. The
+declared uncertainty of an edge is published as the edge's fit residual. The residual is
+the quadrature sum of ``sigma_a`` and the larger of ``sigma_ae`` and the pericenter term,
+``ae`` times ``sigma_long_peri_deg`` in radians. That sum is the largest radial error of a
+vertex over its longitude from the pericenter. An omitted ``sigma_a`` counts as zero in
+the sum. A feature that declares none of the three has zero per-vertex uncertainty. The
 configured default, ``sky.rings.default_orbit_radial_sigma_km``, applies only to the
-whole-edge orbit term of each edge with zero RMS. If one edge declares ``sigma_a``, the
+whole-edge orbit term of each edge with zero RMS. If one edge declares an uncertainty, the
 feature's per-vertex uncertainty is the larger of its edges' RMS values.
 
 The observation's oops geometry is a synthetic camera. Its frame is a fixed turn of J2000
@@ -7119,8 +7438,10 @@ frame's image id, so the whole match is deterministic: re-running the runner
 reproduces every simulated frame and every statistic bit for bit.
 
 A star frame's matched scene holds the catalog stars in the real frame's field
-of view (``util.sim_realism.sim_realism_twin_stars``).  The navigator's star
-catalog reduction runs on the real frame and predicts where each star falls.
+of view.  The navigator's star
+catalog reduction runs on the real frame and predicts where each star falls
+(``spindoctor.sim.twin_stars`` chooses the stars, and
+``util.sim_realism.sim_realism_twin_stars`` places them).
 Each star is then moved by the frame's operator-verified offset to where it
 appears in the real image, and it keeps its catalog magnitude.  The offset is a
 correction to the pointing given by the SPICE kernels furnished when the real
@@ -8207,7 +8528,9 @@ of most filters to split the exponents by filter. It does not hold a frame of ei
 **Which frames.**  The ``select`` step reads the summary tables and the PDS3 index of each
 volume of the holdings and writes ``filter_photometry_frames.json``. It keeps at most 6
 moon frames for each camera and filter. It keeps at most 6 planet frames for each camera,
-filter, and planet. The moon frames are spread over the moons in turn and over phase. A moon
+filter, and planet, and only a planet frame whose summary table gives pixels lit from an
+incidence of 20 degrees or less to one of 70 degrees or more, so that every frame covers
+the disc's range of shading. The moon frames are spread over the moons in turn and over phase. A moon
 with one slot takes the frame that adds the most phase coverage. The planet frames sit at
 the times nearest to evenly spaced times from the first frame of the group to the last.
 A long stretch with few frames counts as much as a dense one. The cohort's calibrated
@@ -8268,8 +8591,8 @@ below a threshold has its frames counted in the record and no value.
 
 .. code-block:: bash
 
-   /seti/newnav/capped-run.sh python -m util.sim_realism.sim_realism_filter_survey select
-   /seti/newnav/capped-run.sh python -m util.sim_realism.sim_realism_filter_survey measure
+   python -m util.sim_realism.sim_realism_filter_survey select
+   python -m util.sim_realism.sim_realism_filter_survey measure
 
 The ``measure`` step runs 3 worker processes and rewrites
 ``util/sim_realism/realism_results/filter_photometry.json``, which records the commit it

@@ -4,7 +4,15 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 42
-exposure_sec: 1.0
+exposure_sec: 0.07
+# The scene is shot through CL1 + CL2 for 0.07 s, the filter and exposure of a typical
+# full-resolution NAC frame of Dione at about 4.2 km per pixel, matched to the scene's
+# phase of 30 degrees. The windows are 0 to 60 degrees in phase and a factor of 2 either
+# way in pixel scale. Among 148 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.07 s is
+# its median exposure.
+detector:
+  filter: CL1+CL2
 # A predicted moon with a bright moon beside it that the navigator does not know
 # about: UNKNOWN, 14 px across and set navigable: false, sits 13 px past
 # DIONE's limb.  Over the 24 draws that sim_truth.py describes the unknown moon
@@ -22,6 +30,11 @@ bodies:
     semi_c_px: 20.0
     range_km: 700000.0
   - name: UNKNOWN
+    # UNKNOWN stands in for Dione, whose real frames set this scene's filter and exposure.
+    # The surface carries Dione's albedo: the 0.552552 that table_phase_curve_albedo
+    # gives a body named DIONE at this scene's 30 degree phase, from Dione's phase
+    # curve in the albedo table.
+    normal_albedo: 0.552552
     center_v: 60.0
     center_u: 90.0
     semi_a_px: 7.0
@@ -40,5 +53,5 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.386
+  known_offset_error_px: 0.404
   known_offset_error_tol_px: 0.051

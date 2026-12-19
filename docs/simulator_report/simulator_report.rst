@@ -2948,13 +2948,11 @@ observation seams, so it isn't a real-frame accuracy either.
    :width: 100%
    :alt: recovery error versus model mismatch for the Section 8 axes
 
-   Recovery error vs model mismatch, one panel per axis.  Nine panels walk a
+   Recovery error vs model mismatch, one panel per axis.  Eight panels walk a
    single render-vs-navigate mismatch from the self-consistency floor -- the
    first point, drawn as a green star, where the render matches the navigator's
    model -- into the mismatched regime, and the recovery-error-vs-mismatch curve
-   is the product.  The haze-brightness panel has no floor point: its first value
-   leaves a blank frame, and its curve shows how bright the haze must be before
-   the body navigates on its edge.  A dashed line marks the navigability cliff, the mismatch at
+   is the product.  A dashed line marks the navigability cliff, the mismatch at
    which the fit fails.  The error axis is logarithmic, so an exact recovery is
    drawn at 1e-4 px.
 
@@ -3022,14 +3020,6 @@ the dedicated sweep or the scene class that drives it:
      - overlapping bodies
      - occlusion-aware limb arcs and disc templates
      - ``mutual_event`` scene class
-   * - Atmosphere
-     - ``atmosphere`` ``tau_ref`` haze
-     - hard limb at reference radius (haze-blind body navigation)
-     - sweep ``atmosphere_haze``
-   * - Haze brightness
-     - ``atmosphere`` ``albedo``
-     - hard limb at reference radius (haze-blind body navigation)
-     - sweep ``atmosphere_haze_albedo``
    * - Haze symmetry structure
      - ``atmosphere`` axis tilt, hemispheric and azimuthal falloff, interior
        ramp, cloud blobs
@@ -3045,15 +3035,20 @@ the dedicated sweep or the scene class that drives it:
      - not modeled
      - sweep ``artifact_missing_lines`` and ``artifact_sweep`` scene class
 
-Nine of these sweeps -- ``psf_limb_mismatch``, ``psf_limb_wings``,
+Eight of these sweeps -- ``psf_limb_mismatch``, ``psf_limb_wings``,
 ``photometric_minnaert_mismatch``, ``spk_parallax_error``, ``differential_smear``,
-``jitter_limb_mismatch``, ``jitter_star_steps``, ``ring_orbit_error``, and
-``atmosphere_haze`` -- each begin at a self-consistency floor:
+``jitter_limb_mismatch``, ``jitter_star_steps``, and ``ring_orbit_error`` -- each begin
+at a self-consistency floor:
 their first swept value plants no mismatch, so its recovery error is the floor
 (reproducibility), and the curve measures sensitivity to the mismatch from the second
-point on. The haze-brightness sweep, ``atmosphere_haze_albedo``, runs on a body whose
-surface is black, so its first value, a haze that adds no light, leaves a blank frame;
-its curve shows how bright the haze must be before the body navigates on its edge.
+point on.
+
+A generic haze over a body with a hard limb is not swept. The generic haze's scale
+height is 13% of the body's radius, far from the 0.1% of a giant planet's.
+Titan is navigated by its own haze model. A giant planet's limb is predicted from the
+silhouette of its 1-bar ellipsoid. The altitude of the optical limb above that surface
+depends on wavelength and aerosol loading, and the shape table carries it as an estimated
+shape uncertainty.
 
 Pointing jitter is swept in two forms that a wider round core cannot make. A Gaussian
 track along v, walked from 0 to 3 px rms, raises the limb error from 0.30 to 0.52 px.
@@ -3151,16 +3146,16 @@ Every sweep above renders raw DN. Three sweeps drive the calibrated path
 instead: ``regular_sphere_calib_base`` is the raw base's sphere and planted
 offset rendered as a Cassini NAC CALIB product through the full instrument chain
 (``instrument_defaults``: shot, read, and readout-dark noise, hot pixels, cosmic
-rays, and the calibration residual) in the CL1+GRN filter, at 0.1 s so the disc
-peaks near 40,000 e-. The exposure sweep runs from 1 s down to 5 ms, the shortest
+rays, and the calibration residual) in the CL1+GRN filter, at 0.26 s, the median
+exposure of the real frames of its target class in its phase window. The exposure sweep runs from 1 s down to 5 ms, the shortest
 exposure the camera commands. The camera's shutter exposes each pixel for about 2.7 ms
 less than the commanded exposure, so over that range the light falls by a factor of
 only about 420. The sweep's base, ``regular_sphere_calib_dim_base``, is the same scene
 with a disc 3% as bright, so that the walk reaches the navigability cliff: its disc
 peaks near 12,000 e- at 1 s. At a tenth as bright, the limb fit still recovered the
 5 ms frame. The dark current and cosmic rays collect
-over the whole exposure, so the 1 s step carries ten times the base's; it still
-recovers on every noise draw.
+over the whole exposure. The 1 s step therefore carries about 3.8 times the base's,
+and it recovers on every noise draw.
 
 .. list-table:: Calibrated sweeps, with the raw twin where there is one
    :header-rows: 1

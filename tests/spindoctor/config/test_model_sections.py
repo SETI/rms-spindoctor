@@ -108,12 +108,28 @@ def test_a_satellite_name_not_in_upper_case_is_refused(nav_config_with: NavConfi
     ('override', 'at'),
     [
         (
-            {'sky': {'bodies': {'geometric_albedo': {'titan': 0.2}}}},
-            'sky.bodies.geometric_albedo.titan',
+            {'sky': {'bodies': {'shape': {'titan': {'crater_scale_km': 0.3}}}}},
+            'sky.bodies.shape.titan',
         ),
-        ({'sky': {'body_shape': {'titan': {'crater_scale_km': 0.3}}}}, 'sky.body_shape.titan'),
+        (
+            {
+                'sky': {
+                    'bodies': {
+                        'albedo': {
+                            'titan': {
+                                'quantity': 'geometric_albedo',
+                                'value': 0.2,
+                                'band': 'V',
+                                'source': 'test',
+                            }
+                        }
+                    }
+                }
+            },
+            'sky.bodies.albedo.titan',
+        ),
     ],
-    ids=['geometric_albedo', 'body_shape'],
+    ids=['shape', 'albedo'],
 )
 def test_a_body_key_not_in_upper_case_is_refused(
     nav_config_with: NavConfigWith, override: dict[str, Any], at: str
@@ -174,10 +190,232 @@ def test_a_body_override_sets_one_key_and_keeps_the_packaged_rest(
     nav_config_with: NavConfigWith,
 ) -> None:
     """An override that sets one key of a packaged body merges with the packaged entry."""
-    packaged = Config().sky.body_shape['MIMAS']
+    packaged = Config().sky.bodies.shape['MIMAS']
     assert packaged.crater_scale_km != 0.7
-    config = nav_config_with({'sky': {'body_shape': {'MIMAS': {'crater_scale_km': 0.7}}}})
-    mimas = config.sky.body_shape['MIMAS']
+    config = nav_config_with({'sky': {'bodies': {'shape': {'MIMAS': {'crater_scale_km': 0.7}}}}})
+    mimas = config.sky.bodies.shape['MIMAS']
     assert mimas.crater_scale_km == 0.7
     assert mimas.ellipsoid_rms_residual_km == packaged.ellipsoid_rms_residual_km
     assert mimas.radii_km == packaged.radii_km
+
+
+def test_every_packaged_albedo_row_cites_a_source_and_a_band() -> None:
+    """Each row of the packaged albedo table has a citation and a band."""
+    rows = Config().sky.bodies.albedo
+    assert rows
+    assert all(row.source and row.band for row in rows.values())
+
+
+_CURVE = {
+    'form': 'quadratic_akimov',
+    'a0': 0.6,
+    'a1': -0.003,
+    'a2': -4e-6,
+    'sigma_a0': 0.05,
+    'sigma_a1': 0.001,
+    'sigma_a2': 8e-6,
+    'band': 'VIMS-VIS',
+    'wavelength_nm': 549,
+    'phase_min_deg': 10,
+    'phase_max_deg': 120,
+    'source': 'test',
+}
+
+
+def _row_with_curve(**curve: Any) -> dict[str, Any]:
+    """An albedo row whose phase curve is the test curve with ``curve`` applied."""
+    row = {'quantity': 'geometric_albedo', 'value': 0.9, 'band': 'V', 'source': 'test'}
+    return {**row, 'phase_curve': {**_CURVE, **curve}}
+
+
+def test_the_five_midsize_moons_carry_a_phase_curve() -> None:
+    """Mimas, Enceladus, Tethys, Dione, and Rhea each have a phase curve over 10 to 120 deg."""
+    rows = Config().sky.bodies.albedo
+    names = ['MIMAS', 'ENCELADUS', 'TETHYS', 'DIONE', 'RHEA']
+    curves = [rows[name].phase_curve for name in names]
+    assert all(curve is not None for curve in curves)
+    assert {(c.phase_min_deg, c.phase_max_deg) for c in curves if c} == {(10.0, 120.0)}
+
+
+def test_a_phase_curve_is_read_from_a_user_file(nav_config_with: NavConfigWith) -> None:
+    """A row with a well-formed phase curve parses, and its coefficients are read."""
+    config = nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': _row_with_curve()}}}})
+    curve = config.sky.bodies.albedo['TITAN'].phase_curve
+    assert curve is not None
+    assert curve.a1 == -0.003
+
+
+def test_a_phase_curve_of_an_unknown_form_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A form other than the known one is refused, with the key's path."""
+    with pytest.raises(SchemaError, match=re.escape('sky.bodies.albedo.TITAN.phase_curve.form')):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': _row_with_curve(form='hapke')}}}})
+
+
+def test_a_phase_curve_missing_a_parameter_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A curve that leaves out a2 is refused, with the key's path."""
+    row = _row_with_curve()
+    del row['phase_curve']['a2']
+    with pytest.raises(
+        SchemaError,
+        match=re.escape("sky.bodies.albedo.TITAN.phase_curve: missing required keys: ['a2']"),
+    ):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_a_phase_curve_with_an_inverted_range_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A range whose smallest phase is not below its largest is refused."""
+    row = _row_with_curve(phase_min_deg=120, phase_max_deg=10)
+    with pytest.raises(SchemaError, match='the smallest phase'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_a_phase_curve_negative_at_its_end_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A curve whose polynomial is negative at the largest phase is refused."""
+    row = _row_with_curve(a0=0.6, a1=-0.01, a2=0.0)
+    with pytest.raises(SchemaError, match=r'must stay above 0 across 10\.0 to 120\.0 deg'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_a_phase_curve_negative_between_its_ends_is_refused(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A curve that is positive at both ends and negative at an interior minimum is refused."""
+    row = _row_with_curve(a0=0.6, a1=-0.016, a2=1e-4)
+    with pytest.raises(SchemaError, match=r'reaches -0\.04 at 80 deg'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+@pytest.mark.parametrize(
+    ('curve', 'message'),
+    [
+        ({'phase_max_deg': 5}, 'the smallest phase'),
+        ({'a2': -0.01}, 'must stay above 0'),
+    ],
+    ids=['range', 'coefficient'],
+)
+def test_a_phase_curve_failure_names_the_overriding_file(
+    nav_config_with: NavConfigWith, curve: dict[str, Any], message: str
+) -> None:
+    """A rule broken by one overridden key is reported against the override file."""
+    override = {'sky': {'bodies': {'albedo': {'RHEA': {'phase_curve': curve}}}}}
+    with pytest.raises(SchemaError, match=message) as info:
+        nav_config_with(override)
+    assert TEST_OVERRIDE_LABEL in str(info.value)
+
+
+_MINNAERT = {
+    'minnaert_k': 0.85,
+    'bins': [
+        {'phase_min_deg': 0, 'phase_max_deg': 15, 'normal_albedo': 0.6, 'frames': 5},
+        {'phase_min_deg': 15, 'phase_max_deg': 30, 'normal_albedo': 0.55, 'frames': 4},
+    ],
+    'measured_phase_min_deg': 3.6,
+    'measured_phase_max_deg': 28.0,
+    'band': 'test band',
+    'wavelength_nm': 568,
+    'source': 'test',
+}
+
+
+def _row_with_minnaert(**curve: Any) -> dict[str, Any]:
+    """An albedo row whose Minnaert curve is the test curve with ``curve`` applied."""
+    row = {'quantity': 'geometric_albedo', 'value': 0.5, 'band': 'V', 'source': 'test'}
+    return {**row, 'minnaert_curve': {**_MINNAERT, **curve}}
+
+
+def test_saturn_carries_a_measured_minnaert_curve() -> None:
+    """Saturn's row has one exponent, bins in increasing phase, and a frame count per bin."""
+    curve = Config().sky.bodies.albedo['SATURN'].minnaert_curve
+    assert curve is not None
+    assert curve.minnaert_k == 0.85
+    edges = [(item.phase_min_deg, item.phase_max_deg) for item in curve.bins]
+    assert edges == sorted(edges)
+    assert all(item.frames > 0 for item in curve.bins)
+
+
+def test_a_minnaert_curve_is_read_from_a_user_file(nav_config_with: NavConfigWith) -> None:
+    """A row with a well-formed Minnaert curve parses, and its bins are read."""
+    config = nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': _row_with_minnaert()}}}})
+    curve = config.sky.bodies.albedo['TITAN'].minnaert_curve
+    assert curve is not None
+    assert [item.normal_albedo for item in curve.bins] == [0.6, 0.55]
+
+
+@pytest.mark.parametrize(
+    ('curve', 'message'),
+    [
+        ({'bins': []}, 'at least one phase bin'),
+        (
+            {
+                'bins': [
+                    {'phase_min_deg': 15, 'phase_max_deg': 15, 'normal_albedo': 0.6, 'frames': 5}
+                ]
+            },
+            "the bin's lower edge",
+        ),
+        (
+            {
+                'bins': [
+                    {'phase_min_deg': 0, 'phase_max_deg': 20, 'normal_albedo': 0.6, 'frames': 5},
+                    {'phase_min_deg': 15, 'phase_max_deg': 30, 'normal_albedo': 0.5, 'frames': 4},
+                ]
+            },
+            'overlaps the bin before it',
+        ),
+        ({'measured_phase_min_deg': 20.0}, 'must lie in the first bin'),
+        ({'measured_phase_max_deg': 10.0}, 'must lie in the last bin'),
+        (
+            {
+                'bins': [
+                    {'phase_min_deg': 0, 'phase_max_deg': 15, 'normal_albedo': 0.6, 'frames': 5}
+                ],
+                'measured_phase_min_deg': 12.0,
+                'measured_phase_max_deg': 10.0,
+            },
+            'must not exceed',
+        ),
+    ],
+    ids=['empty', 'inverted_bin', 'overlap', 'start_outside', 'end_outside', 'reversed_range'],
+)
+def test_a_malformed_minnaert_curve_is_refused(
+    nav_config_with: NavConfigWith, curve: dict[str, Any], message: str
+) -> None:
+    """Bins that are empty, inverted, overlapping, or miss the measured range are refused."""
+    row = _row_with_minnaert(**curve)
+    with pytest.raises(SchemaError, match=message):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_a_row_with_both_curves_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A row carries a phase curve or a Minnaert curve, not both."""
+    row = {**_row_with_curve(), 'minnaert_curve': _MINNAERT}
+    with pytest.raises(SchemaError, match='a phase curve or a Minnaert curve, not both'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_an_albedo_row_with_an_unknown_quantity_is_refused(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A quantity other than the geometric and normal albedo is refused."""
+    row = {'quantity': 'bond_albedo', 'value': 0.2, 'band': 'V', 'source': 'test'}
+    with pytest.raises(SchemaError, match=re.escape('sky.bodies.albedo.TITAN.quantity')):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+@pytest.mark.parametrize(
+    ('override', 'message'),
+    [
+        ({'sky': {'body_albedo': {}}}, "sky: unknown keys: ['body_albedo']"),
+        (
+            {'sky': {'bodies': {'geometric_albedo': {'SATURN': 0.3}}}},
+            "sky.bodies: unknown keys: ['geometric_albedo']",
+        ),
+    ],
+    ids=['body_albedo', 'geometric_albedo'],
+)
+def test_a_former_albedo_path_is_refused_as_an_unknown_key(
+    nav_config_with: NavConfigWith, override: dict[str, Any], message: str
+) -> None:
+    """Each earlier path of the albedo table is refused, with the file and the path."""
+    with pytest.raises(SchemaError, match=re.escape(f'{TEST_OVERRIDE_LABEL}: {message}')):
+        nav_config_with(override)

@@ -128,10 +128,10 @@ def _body_catalog() -> dict[str, tuple[float, float]]:
 
     catalog: dict[str, tuple[float, float]] = {}
     for name in _REGULAR_BODIES + _IRREGULAR_BODIES:
-        entry = DEFAULT_CONFIG.sky.body_shape[name]
-        assert entry.radii_km is not None, f'body_shape.{name} does not set radii_km'
+        entry = DEFAULT_CONFIG.sky.bodies.shape[name]
+        assert entry.radii_km is not None, f'bodies.shape.{name} does not set radii_km'
         assert entry.ellipsoid_rms_residual_km is not None, (
-            f'body_shape.{name} does not set ellipsoid_rms_residual_km'
+            f'bodies.shape.{name} does not set ellipsoid_rms_residual_km'
         )
         catalog[name] = (
             sum(entry.radii_km) / len(entry.radii_km),
@@ -162,21 +162,51 @@ def _planted_offset(rng: random.Random) -> tuple[float, float]:
     return rng.uniform(-span, span), rng.uniform(-span, span)
 
 
-def _base(rng: random.Random, *, size: int) -> dict[str, Any]:
-    """Common sim_params skeleton every family builds on."""
+# The exposure and filter of each class of frame, from the Cassini ISS PDS3 index tables.
+# Each is the median exposure of the full-resolution, shutter-enabled NAC frames of the
+# class at gain state 2 (29 electrons per DN) in the filter combination the simulator models
+# that the class uses most.  A body frame is Rhea at 10 to 13 km per pixel and a phase of
+# 30 degrees: CL1 + GRN for 0.26 s, the median of 65 frames.  A ring frame is a ring
+# observation of Saturn: CL1 + CL2 for 0.82 s, the median of 28,468 frames.  A Titan frame
+# is in a combination whose light the haze model covers (430 to 1078 nm): BL1 + CL2 for
+# 5.6 s, the median of 880 frames, the most of any such combination.  At the absolute
+# radiometric scale an exposure of 1.0 s through the clear filter clips most of a lit
+# surface at the 12-bit ceiling.
+_FRAMES: dict[str, tuple[float, str]] = {
+    'body': (0.26, 'CL1+GRN'),
+    'ring': (0.82, 'CL1+CL2'),
+    'titan': (5.6, 'BL1+CL2'),
+}
+
+
+def _base(rng: random.Random, *, size: int, frame: str | None = None) -> dict[str, Any]:
+    """Common sim_params skeleton every family builds on.
+
+    Parameters:
+        rng: Scene-local random generator.
+        size: Frame width and height in pixels.
+        frame: The class of frame, a key of ``_FRAMES``, which takes the exposure and filter
+            of a real frame of that class.  A star family leaves it out and exposes for 1 s.
+
+    Returns:
+        The skeleton, with the planted offset and noise drawn.
+    """
     dv, du = _planted_offset(rng)
-    return {
+    params: dict[str, Any] = {
         'instrument': 'coiss_nac',
         'size_v': size,
         'size_u': size,
         'random_seed': rng.randrange(2**31),
-        'exposure_sec': 1.0,
+        'exposure_sec': 1.0 if frame is None else _FRAMES[frame][0],
         'bodies': [],
         'noise': {'poisson': True, 'read_noise_dn': _read_noise(rng)},
         'offset_v': dv,
         'offset_u': du,
         'offset_rotation_deg': 0.0,
     }
+    if frame is not None:
+        params['detector'] = {'filter': _FRAMES[frame][1]}
+    return params
 
 
 # Controlled fractions of the body families that draw each surface /
@@ -395,7 +425,7 @@ def gen_disc(rng: random.Random) -> dict[str, Any]:
         A complete sim scene parameter dict.
     """
     size = 200
-    params = _base(rng, size=size)
+    params = _base(rng, size=size, frame='body')
     radius = rng.uniform(18.0, 95.0)
     phase = rng.uniform(5.0, 80.0)
     illumination = rng.uniform(0.0, 40.0)
@@ -467,7 +497,7 @@ def gen_limb(rng: random.Random) -> dict[str, Any]:
         A complete sim scene parameter dict.
     """
     size = 220
-    params = _base(rng, size=size)
+    params = _base(rng, size=size, frame='body')
     radius = rng.uniform(90.0, 190.0)
     phase = rng.uniform(8.0, 55.0)
     illumination = rng.uniform(0.0, 35.0)
@@ -505,7 +535,7 @@ def gen_terminator(rng: random.Random) -> dict[str, Any]:
         A complete sim scene parameter dict.
     """
     size = 200
-    params = _base(rng, size=size)
+    params = _base(rng, size=size, frame='body')
     radius = rng.uniform(35.0, 90.0)
     phase = rng.uniform(95.0, 150.0)
     illumination = rng.uniform(5.0, 35.0)
@@ -539,7 +569,7 @@ def gen_blob(rng: random.Random) -> dict[str, Any]:
         A complete sim scene parameter dict.
     """
     size = 128
-    params = _base(rng, size=size)
+    params = _base(rng, size=size, frame='body')
     radius = rng.uniform(0.5, 30.0)
     phase = rng.uniform(10.0, 130.0)
     illumination = rng.uniform(0.0, 35.0)
@@ -702,7 +732,7 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
     from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
 
     size = 220
-    params = _base(rng, size=size)
+    params = _base(rng, size=size, frame='ring')
     if rng.random() < _RING_FACE_ON_FRAC:
         b_obs = 90.0
         b_sun = 90.0
@@ -924,7 +954,7 @@ _TITAN_ARTIFACT_FRAC = 0.20
 
 def gen_titan(rng: random.Random) -> dict[str, Any]:
     """A hazy Titan with a drawn size, phase, sun direction, and structure."""
-    params = _base(rng, size=_TITAN_FRAME_PX)
+    params = _base(rng, size=_TITAN_FRAME_PX, frame='titan')
     params['noise']['read_noise_dn'] = _read_noise(rng, hi=16.0)
     center = _TITAN_FRAME_PX / 2.0
     r_solid_px = rng.uniform(_TITAN_MIN_SOLID_RADIUS_PX, _TITAN_MAX_SOLID_RADIUS_PX)

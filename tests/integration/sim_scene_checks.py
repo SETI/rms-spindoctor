@@ -25,6 +25,7 @@ class module and the shared modules apply the same checks the same way.
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 from pathlib import Path
 from typing import Any
@@ -88,7 +89,8 @@ def class_scene_paths(scene_class: str) -> list[Path]:
 def expects_success(scene: dict[str, Any]) -> bool:
     """True unless the scene's expected block declares a failed or conflicted outcome.
 
-    A scene on a threshold declares no outcome, so it is not expected to succeed.
+    A scene on a threshold declares no outcome unless it also sets ``status: success``.
+    Without that it is not expected to succeed.
     """
     expected = scene.get('expected')
     if not isinstance(expected, dict):
@@ -195,7 +197,7 @@ def assert_technique_in_band(scene: dict[str, Any], result: NavResult, technique
 def assert_technique_within_tolerance(
     scene: dict[str, Any], result: NavResult, technique: str
 ) -> None:
-    """Assert one technique's accurate answer stays unflagged and within its tolerance."""
+    """Assert one technique's accurate answer carries its row's flag and meets its tolerance."""
     _assert_technique_matches_truth(scene, result, technique)
 
 
@@ -215,26 +217,44 @@ def outlier_draw_ids(cases: list[tuple[str, str, OutlierDraw]]) -> list[str]:
     return [f'{name}-{technique}-{draw.label}' for name, technique, draw in cases]
 
 
+_OUTLIER_RESULTS: dict[tuple[str, str, int], NavResult] = {}
+
+
+def _navigate_outlier(scene: dict[str, Any], outlier: OutlierDraw) -> NavResult:
+    """Navigate an outlier draw once per test process.
+
+    A draw listed under the fused row and under a technique row has the same scene, seed
+    key, and seed, so the rows share one navigation.
+    """
+    key = (scene['scene_name'], outlier.seed_key, outlier.seed)
+    if key not in _OUTLIER_RESULTS:
+        _OUTLIER_RESULTS[key] = navigate_scene(outlier.draw(scene))
+    return _OUTLIER_RESULTS[key]
+
+
 def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: OutlierDraw) -> None:
     """Navigate one named outlier draw and assert its answer keeps the band recorded for it.
 
     A draw's result holds the scene's expected status and confidence tier, since the
-    scene's measured outcome is the same on every draw.  A single technique's answer must
-    also carry its row's spurious flag, as on the scene's own draw.  A scene with a
-    ``max_success_error_px`` limit holds the draw's fused answer to it.
+    scene's measured outcome is the same on every draw.  The scene's known-error band is
+    the committed draw's, so the draw is held to its own recorded band instead.  A single
+    technique's answer must also carry its row's spurious flag, as on the scene's own draw.
+    A scene with a ``max_success_error_px`` limit holds the draw's fused answer to it.
 
     Parameters:
         scene: The validated scene mapping.
         technique: :data:`~tests.integration.sim_truth.FUSED` or the technique name.
         outlier: The named outlier draw.
     """
-    result = navigate_scene(outlier.draw(scene))
+    result = _navigate_outlier(scene, outlier)
     expected = expected_from_scene(scene)
     if expected is not None:
         planted = (float(scene.get('offset_v', 0.0)), float(scene.get('offset_u', 0.0)))
         assert_result_matches_expected(
             scene_name=f'{scene["scene_name"]} ({outlier.label})',
-            expected=expected,
+            expected=dataclasses.replace(
+                expected, known_offset_error_px=None, known_offset_error_tol_px=None
+            ),
             result=result,
             planted_offset_vu=planted,
         )
@@ -393,7 +413,7 @@ def scene_class_tests(module_file: str) -> type[object]:
             def test_known_technique_error_stays_in_its_band(
                 self, name: str, technique: str
             ) -> None:
-                """Each known wrong answer of one technique stays unflagged and in its band."""
+                """Each known wrong answer of one technique has its flag and stays in its band."""
                 scene = load_sim_scene(by_name[name])
                 assert_technique_in_band(scene, navigated(name), technique)
 
@@ -407,7 +427,7 @@ def scene_class_tests(module_file: str) -> type[object]:
             def test_technique_answer_is_within_its_truth_tolerance(
                 self, name: str, technique: str
             ) -> None:
-                """Each accurate answer of one technique stays unflagged and in its tolerance."""
+                """Each accurate answer of one technique has its flag and meets its tolerance."""
                 scene = load_sim_scene(by_name[name])
                 assert_technique_within_tolerance(scene, navigated(name), technique)
 

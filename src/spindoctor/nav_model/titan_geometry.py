@@ -112,6 +112,7 @@ from spindoctor.nav_model.simulated.predicted_body import (
     predicted_silhouette,
 )
 from spindoctor.nav_model.stars.catalog import stars_in_extfov
+from spindoctor.nav_model.stars.predicted_snr import star_camera_mag
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_snapshot_inst import StarCatalogName
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -466,6 +467,26 @@ def _bbox_undersample(bbox_nominal: tuple[int, int, int, int], max_samples: int)
     return stride
 
 
+def envelope_stride_bound_px(r_env_px: float, max_samples: int) -> int:
+    """Return a stride at least as large as the envelope search takes for any such body.
+
+    The envelope box is anchored on a bounding box whose center can sit on a half pixel.  The
+    box is widened by ``_MASK_BOX_SLOP_PX`` on each side and rounded outward.  Its side is
+    therefore below ``2 * r_env_px + 2 * _MASK_BOX_SLOP_PX + 3``.  The stride grows with the
+    box.  The stride of a square box that large is never below the stride the search takes.
+
+    Parameters:
+        r_env_px: Apparent haze-envelope radius in pixels.
+        max_samples: Largest number of samples the grid may hold. A non-positive value
+            leaves the grid unbounded.
+
+    Returns:
+        The stride, in pixels, at least 1.
+    """
+    side = math.ceil(2.0 * r_env_px + 2.0 * _MASK_BOX_SLOP_PX + 3.0)
+    return _bbox_undersample((0, side - 1, 0, side - 1), max_samples)
+
+
 def _sampled_count(width: int, height: int, stride: int) -> int:
     """How many samples a stride actually takes over a box.
 
@@ -807,20 +828,36 @@ def _paint_bright_stars(
     else:
         # The mask reads the two photometry catalogs whatever the star model's list holds.
         queries = (
-            ('ybsc', STAR_MASK_YBSC_MIN_VMAG, STAR_MASK_PHOTOMETRY_SPLIT_VMAG),
+            (
+                'ybsc',
+                STAR_MASK_YBSC_MIN_VMAG,
+                min(STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
+            ),
             ('tycho2', STAR_MASK_PHOTOMETRY_SPLIT_VMAG, vmag_limit),
         )
+    color_term = obs.star_color_term()
     for catalog_name, mag_min, mag_max in queries:
         if mag_max <= mag_min:
             continue
         try:
             stars = stars_in_extfov(
-                obs, config, catalog_name=catalog_name, mag_min=mag_min, mag_max=mag_max
+                obs,
+                config,
+                catalog_name=catalog_name,
+                mag_min=mag_min,
+                mag_max=mag_max,
+                # A star at the frame's edge spills light onto the frame whether or not its
+                # PSF window fits the extfov. The mask needs every star's position.
+                position_only=True,
             )
         except Exception as exc:
             IMAGE_LOGGER.error('Titan: %s star query could not be evaluated: %s', catalog_name, exc)
             raise
         for star in stars:
+            # The catalog query keeps a star brighter than its saturation reference limit
+            # whatever its camera magnitude, so the mask's own limit is applied here.
+            if star_camera_mag(star, color_term) > mag_max:
+                continue
             paint_disc(
                 mask,
                 (
@@ -922,6 +959,12 @@ def _striped_occlusion(
     # A frame whose observation does not register a ring plane skips the ring step, as a
     # frame without a planet does.
     ring_target = None if planet is None else obs.oops_ring_key(planet)
+    # The body comparison is made in the unit the frame's models compare ranges in, for the
+    # subject and every sibling alike, and the ring comparison uses the same subject range.
+    body_subject_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
+    body_sibling_ranges = [
+        (name, obs.body_range_km(name, range_km)) for name, range_km in sibling_ranges
+    ]
     # Preallocated and written into a strip at a time, as the ring model's
     # striping is: keeping every strip and stacking at the end would hold the
     # assembled mask twice over while it stacked.
@@ -944,8 +987,8 @@ def _striped_occlusion(
             strip_bp,
             obs.oops_key(TITAN_BODY_NAME),
             obs.oops_surface_key(TITAN_BODY_NAME),
-            [(obs.oops_key(name), range_km) for name, range_km in sibling_ranges],
-            subject_range_km,
+            [(obs.oops_key(name), range_km) for name, range_km in body_sibling_ranges],
+            body_subject_range_km,
             oversample_v=1,
             oversample_u=1,
         )
@@ -955,7 +998,7 @@ def _striped_occlusion(
         ring = (
             None
             if ring_target is None
-            else _ring_occlusion_local(strip_bp, ring_target, subject_range_km, ring_radii_km)
+            else _ring_occlusion_local(strip_bp, ring_target, body_subject_range_km, ring_radii_km)
         )
         if ring is not None:
             ring_mask[start:stop, :] = ring
@@ -1040,14 +1083,16 @@ def _contaminant_mask(
             if local is not None:
                 _embed_local(occluder_ext, local, clipped_bbox, margin_vu)
     # A mesh body is not in oops, so a nearer one hides Titan through its predicted outline
-    # instead of the backplane depth test.  Every mesh body that states a range, nearer or
-    # not, joins the mask as an oops body's box does.  The part of one behind Titan that
-    # shows is as much a contaminant as an oops body's.  A mesh body's range is a scene
-    # range.  Titan's oops range is converted to that unit before the two are compared.
+    # instead of the backplane depth test.  Every mesh body joins the mask as an oops body's
+    # box does, whether or not it states a range, and nearer or not.  The part of one behind
+    # Titan that shows is as much a contaminant as an oops body's.  A mesh body's range is a
+    # scene range.  Titan's oops range is converted to that unit before the two are compared.
     data_shape = (int(obs.data_shape_v), int(obs.data_shape_u))
     scene_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
-    for mesh in obs.nearer_unregistered_bodies(math.inf):
-        silhouette = predicted_silhouette(mesh, data_shape, margin_vu=margin_vu)
+    for mesh in obs.unregistered_bodies():
+        silhouette = predicted_silhouette(
+            mesh, data_shape, margin_vu=margin_vu, view=obs.body_view(mesh)
+        )
         if mesh.range_km is not None and mesh.range_km < scene_range_km:
             occluder_ext |= silhouette
         # The silhouette is drawn on the extended frame, so its pixel indices are the mask's.

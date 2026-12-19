@@ -190,6 +190,14 @@ def test_validate_sim_params_accepts_body_relief_and_photometry_keys() -> None:
     assert validate_sim_params(params) is params
 
 
+def test_validate_sim_params_rejects_a_minnaert_exponent_above_the_physical_range() -> None:
+    """An exponent beyond the editor's maximum is refused at load."""
+    params = _sim_params()
+    params['bodies'][0]['minnaert_k'] = 1.0e8
+    with pytest.raises(SimSceneValidationError, match=r'a number in \(0, 2\]'):
+        validate_sim_params(params)
+
+
 def test_validate_sim_params_rejects_negative_limb_relief_rms() -> None:
     """A negative relief RMS fails validation."""
     params = _sim_params()
@@ -993,6 +1001,58 @@ def test_spk_error_requires_every_body_range_km() -> None:
         SimSceneValidationError, match=r'bodies\[0\]\.range_km: required when spk_error is set'
     ):
         validate_sim_params(params)
+
+
+def test_a_scene_accepts_a_full_real_frame_block() -> None:
+    """A real_frame block with its dataset and image validates."""
+    params = _sim_params()
+    params['real_frame'] = {'dataset': 'coiss_saturn', 'image': 'N1497129020'}
+    assert validate_sim_params(params)['real_frame']['image'] == 'N1497129020'
+
+
+@pytest.mark.parametrize('missing', ['dataset', 'image'])
+def test_a_real_frame_block_refuses_a_missing_field(missing: str) -> None:
+    """A real_frame block needs both its dataset and its image."""
+    params = _sim_params()
+    block = {'dataset': 'coiss_saturn', 'image': 'N1497129020'}
+    params['real_frame'] = {key: value for key, value in block.items() if key != missing}
+    with pytest.raises(
+        SimSceneValidationError, match=rf"real_frame: missing required keys: \['{missing}'\]"
+    ):
+        validate_sim_params(params)
+
+
+def test_a_real_frame_block_refuses_an_unknown_dataset_and_names_the_known_ones() -> None:
+    """An unknown dataset name is refused with the names that a block may use."""
+    params = _sim_params()
+    params['real_frame'] = {'dataset': 'no_such_dataset', 'image': 'N1497129020'}
+    with pytest.raises(
+        SimSceneValidationError, match=r'real_frame\.dataset: expected one of .*coiss_saturn'
+    ):
+        validate_sim_params(params)
+
+
+def test_a_real_frame_block_refuses_the_sim_dataset() -> None:
+    """The sim dataset does not hold any real frames, so a block may not use it."""
+    params = _sim_params()
+    params['real_frame'] = {'dataset': 'sim', 'image': 'N1497129020'}
+    with pytest.raises(SimSceneValidationError, match=r'real_frame\.dataset: expected one of'):
+        validate_sim_params(params)
+
+
+def test_a_real_frame_block_refuses_an_empty_image_name() -> None:
+    """An empty image name does not identify a frame, so a block may not carry one."""
+    params = _sim_params()
+    params['real_frame'] = {'dataset': 'coiss_saturn', 'image': ''}
+    with pytest.raises(
+        SimSceneValidationError, match=r'real_frame\.image: expected a non-empty string'
+    ):
+        validate_sim_params(params)
+
+
+def test_the_real_frame_is_a_truth_key() -> None:
+    """The navigator view of a scene never carries the real frame."""
+    assert 'real_frame' in TRUTH_KEYS
 
 
 def test_test_only_keys_are_not_truth_keys() -> None:

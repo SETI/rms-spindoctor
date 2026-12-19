@@ -16,6 +16,7 @@ from util.star_photometry.cassini_iss_star_zero_points import (
     _saturation_dn,
     calibration_terms,
     cassini_frames,
+    fit_reference_sun_distance,
     main,
     star_rows,
 )
@@ -341,3 +342,65 @@ def test_a_remote_holdings_root_given_as_a_string_is_read(
     assert opened == [f'{root}/metadata/COISS_2xxx/COISS_2999/COISS_2999_index.lbl']
     assert frame.path == f'{root}/calibrated/COISS_2xxx/COISS_2001/{spec}_CALIB.IMG'
     assert frame.extra['raw_path'] == f'{root}/volumes/COISS_2xxx/COISS_2001/{spec}.IMG'
+
+
+def _distance_rows(
+    distances: list[float], reference_au: float, per_frame: int = 1
+) -> list[dict[str, Any]]:
+    """Fitting rows whose calibrated rate is the raw rate times (d / reference) squared."""
+    return [
+        {
+            'image_id': f'N{i // per_frame}',
+            'rate': 100.0,
+            'rate_cal': 100.0 * (d / reference_au) ** 2,
+            'sun_distance_au': d,
+        }
+        for i, d in enumerate(distances)
+    ]
+
+
+def test_the_reference_distance_is_the_one_that_relates_the_two_rates() -> None:
+    """Rows built at a reference distance fit back to it."""
+    fit = fit_reference_sun_distance(_distance_rows([8.6 + 0.05 * i for i in range(40)], 9.1))
+    assert fit is not None
+    assert fit.reference_sun_distance_au == pytest.approx(9.1)
+
+
+def test_the_reference_distance_shrugs_off_a_discrepant_star() -> None:
+    """One star whose rates disagree moves the median by far less than the star's offset."""
+    rows = _distance_rows([9.0] * 40, 9.1)
+    rows.append({'image_id': 'N99', 'rate': 100.0, 'rate_cal': 5000.0, 'sun_distance_au': 9.0})
+    fit = fit_reference_sun_distance(rows)
+    assert fit is not None
+    assert fit.reference_sun_distance_au == pytest.approx(9.1, rel=0.001)
+
+
+def test_the_reference_distance_needs_enough_stars() -> None:
+    """Too few stars give no fit."""
+    assert fit_reference_sun_distance(_distance_rows([9.0] * 5, 9.1)) is None
+
+
+def test_the_reference_distance_error_counts_frames_not_stars() -> None:
+    """Stars that share their frame's offset give the error of the frames, not of the stars."""
+    rows = []
+    for frame in range(10):
+        rows += _distance_rows([9.0] * 10, 9.0 + 0.1 * frame)
+    for index, row in enumerate(rows):
+        row['image_id'] = f'N{index // 10}'
+    singles = [{**row, 'image_id': f'S{index}'} for index, row in enumerate(rows)]
+    by_frame = fit_reference_sun_distance(rows)
+    by_star = fit_reference_sun_distance(singles)
+    assert by_frame is not None
+    assert by_star is not None
+    assert by_frame.n_frames == 10
+    assert by_frame.standard_error_au is not None
+    assert by_star.standard_error_au is not None
+    assert by_frame.standard_error_au > 2.0 * by_star.standard_error_au
+
+
+def test_the_reference_distance_error_needs_more_than_one_frame() -> None:
+    """Stars of a single frame give the distance, and no standard error."""
+    fit = fit_reference_sun_distance(_distance_rows([8.6 + 0.05 * i for i in range(40)], 9.1, 40))
+    assert fit is not None
+    assert fit.n_frames == 1
+    assert fit.standard_error_au is None

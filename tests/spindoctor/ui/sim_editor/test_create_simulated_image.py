@@ -238,7 +238,7 @@ def test_units_label_names_the_rendered_units(model: Any, instrument: str, units
 def _set_body_scene(
     model: Any, *, instrument: str, semi_px: float, center_u: float, offset_u: float
 ) -> None:
-    """Set the editor's scene to a 128 x 128 frame holding one full-phase Rhea."""
+    """Set the editor's scene to a 128 x 128 frame holding one full-phase white Rhea."""
     model.sim_params.pop('noise', None)
     model.sim_params.update(
         {
@@ -251,6 +251,7 @@ def _set_body_scene(
             'bodies': [
                 {
                     'name': 'RHEA',
+                    'normal_albedo': 1.0,
                     'center_v': 64.0,
                     'center_u': center_u,
                     'semi_a_px': semi_px,
@@ -514,7 +515,7 @@ def test_full_parameter_round_trip(
             'offset_rotation_deg': 1.5,
             'exposure_sec': 2.5,
             'noise_seed': 9,
-            'midtime_utc': '2010-01-01T00:00:00Z',
+            'time': 315576066.184,
             'fit_camera_rotation': True,
             'noise': {'poisson': True, 'read_noise_dn': 4.0},
             'detector': {'bias_dn': 18.0},
@@ -576,7 +577,7 @@ def test_full_parameter_round_trip(
     assert p['offset_rotation_deg'] == 1.5
     assert p['exposure_sec'] == 2.5
     assert p['noise_seed'] == 9
-    assert p['midtime_utc'] == '2010-01-01T00:00:00Z'
+    assert p['time'] == 315576066.184
     assert p['fit_camera_rotation'] is True
     assert p['detector']['bias_dn'] == 18.0
     assert p['optics']['stray_light']['center_v'] == 40.0

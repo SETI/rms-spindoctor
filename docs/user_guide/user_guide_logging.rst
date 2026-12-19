@@ -71,6 +71,10 @@ filed under, which is explained further under `Where the files go`_ below.
      - yes
      - none
      - :doc:`Consolidating outputs </user_guide/user_guide_consolidate_metadata>`
+   * - ``sd_create_sim_twin``
+     - yes
+     - none
+     - :doc:`Simulated images </user_guide/user_guide_simulated_images>`
    * - ``sd_offset_cloud_tasks``
      - no
      - ``nav``

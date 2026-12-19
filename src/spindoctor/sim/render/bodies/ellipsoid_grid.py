@@ -23,6 +23,12 @@ from scipy import ndimage
 
 from spindoctor.sim.render.bodies.craters import CraterSite
 from spindoctor.sim.render.bodies.relief import ReliefField
+from spindoctor.sim.shared.body_view import (
+    BodyView,
+    perspective_reach_px,
+    view_axes,
+    view_sight_points,
+)
 from spindoctor.sim.shared.ellipsoid import EllipsoidProjection
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
@@ -53,6 +59,16 @@ _DAY_NIGHT_MARGIN_CELLS = 3
 # Detector cells kept around the silhouette when a body is cropped to its box; one
 # cell covers the bilinear interpolation's reach and one more the outline's.
 _BOX_MARGIN_CELLS = 2
+# Rows of a plane tested at a time where the body is in perspective.
+_VIEW_STRIP_ROWS = 64
+# The distance from 1 within which a pixel's distance is tested exactly when pixels are counted.
+_COUNT_LEVEL_DELTA = 1e-9
+# The relative slack on the ends of a perspective row's span, for the rounding of its roots.
+_ROOT_SLACK = 1e-9
+# The largest squared distance of the camera from the body, in semi-axes, at which a perspective
+# row's span is trusted.  The span's coefficients subtract terms of about that size, whose rounding
+# (100 times the machine epsilon, for the sums) must stay far below the count's level delta.
+_SPAN_MAX_CAMERA_SQ = _COUNT_LEVEL_DELTA / (100.0 * float(np.finfo(np.float64).eps))
 # The factor by which the points two neighboring detector cells see on the relief
 # surface may lie farther apart than the points they would see on the smooth
 # surface before the pair is shaded on the working grid.
@@ -106,10 +122,24 @@ def crater_plane_site(
     center_v = detector_grid.center[0] + plane.origin[0]
     center_u = detector_grid.center[1] + plane.origin[1]
 
+    view = detector_grid.view
+
     def dist_sq(rows: NDArrayFloatType, cols: NDArrayFloatType) -> NDArrayFloatType:
         """The squared normalized ellipse distance of plane pixels by row and column."""
         v = (rows + PIXEL_CENTER_TO_CORNER_PX) - center_v
         u = (cols + PIXEL_CENTER_TO_CORNER_PX) - center_u
+        if view is not None:
+            return np.asarray(
+                view_sight_points(
+                    v,
+                    u,
+                    view=view,
+                    geometry=detector_grid.geometry,
+                    cos_rz=detector_grid.cos_rz,
+                    sin_rz=detector_grid.sin_rz,
+                )[2],
+                dtype=np.float64,
+            )
         v_rot = v * detector_grid.cos_rz - u * detector_grid.sin_rz
         u_rot = v * detector_grid.sin_rz + u * detector_grid.cos_rz
         return np.asarray(
@@ -122,66 +152,110 @@ def crater_plane_site(
         rows, cols = np.divmod(indices, n_cols)
         return np.asarray(dist_sq(rows.astype(np.float64), cols.astype(np.float64)) < 1.0)
 
-    # Along one row the squared distance is the quadratic a u**2 + b u + c in u.  With
-    # finite semi-axes, a is always positive.
-    p_sq = (1.0 / detector_grid.semi_a_outline) ** 2
-    q_sq = (1.0 / detector_grid.semi_b) ** 2
-    cos_rz = detector_grid.cos_rz
-    sin_rz = detector_grid.sin_rz
     v = (np.arange(n_rows, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX) - center_v
-    count = _count_inside_by_rows(
-        n_cols,
-        dist_sq,
-        quad_a=p_sq * sin_rz * sin_rz + q_sq * cos_rz * cos_rz,
-        quad_b=2.0 * v * sin_rz * cos_rz * (q_sq - p_sq),
-        pq_v_sq=p_sq * q_sq * v * v,
-        center_u=center_u,
-    )
+    if view is None:
+        # Along one row the squared distance is the quadratic a u**2 + b u + c in u.  With
+        # finite semi-axes, a is always positive.
+        p_sq = (1.0 / detector_grid.semi_a_outline) ** 2
+        q_sq = (1.0 / detector_grid.semi_b) ** 2
+        cos_rz = detector_grid.cos_rz
+        sin_rz = detector_grid.sin_rz
+        count = _count_inside_by_rows(
+            n_cols,
+            dist_sq,
+            span=_ellipse_column_span(
+                quad_a=p_sq * sin_rz * sin_rz + q_sq * cos_rz * cos_rz,
+                quad_b=2.0 * v * sin_rz * cos_rz * (q_sq - p_sq),
+                pq_v_sq=p_sq * q_sq * v * v,
+                center_u=center_u,
+            ),
+        )
+        return CraterSite(shape=plane.shape, inside=inside, origin=plane.origin), count
+
+    span = _view_column_span(detector_grid, view, v=v, center_u=center_u)
+    if span is not None:
+        count = _count_inside_by_rows(n_cols, dist_sq, span=span)
+    else:
+        # The camera's lines of sight to a row do not cut a bounded span from it, as
+        # where the camera stands inside the cone of sight about the body.  Each pixel of
+        # the box that holds the outline is tested.
+        reach = perspective_reach_px(
+            max(detector_grid.semi_a, detector_grid.semi_b, detector_grid.semi_c), view
+        )
+        count = _count_inside_in_view(
+            plane.shape, dist_sq, center=(center_v, center_u), reach=reach
+        )
     return CraterSite(shape=plane.shape, inside=inside, origin=plane.origin), count
 
 
-def _count_inside_by_rows(
-    n_cols: int,
+def _count_inside_in_view(
+    shape: tuple[int, int],
     dist_sq: Callable[[NDArrayFloatType, NDArrayFloatType], NDArrayFloatType],
+    *,
+    center: tuple[float, float],
+    reach: float,
+) -> int:
+    """Count a plane's pixels inside the body's perspective outline.
+
+    This is the count for an outline whose rows the perspective conic does not bound
+    (:func:`_view_column_span`).  Every pixel in the box that holds the outline is
+    tested, a strip of rows at a time.
+
+    Parameters:
+        shape: The plane's rows and columns.
+        dist_sq: The squared normalized outline distance by row and column.
+        center: The body center's row and column on the plane, in pixel corner coordinates.
+        reach: How far the outline reaches from the center, in pixels.
+
+    Returns:
+        The number of plane pixels strictly inside the outline.
+    """
+    n_rows, n_cols = shape
+    row_lo = max(0, math.floor(center[0] - reach) - 1)
+    row_hi = min(n_rows, math.ceil(center[0] + reach) + 1)
+    col_lo = max(0, math.floor(center[1] - reach) - 1)
+    col_hi = min(n_cols, math.ceil(center[1] + reach) + 1)
+    cols = np.arange(col_lo, col_hi, dtype=np.float64)[np.newaxis, :]
+    count = 0
+    for start in range(row_lo, row_hi, _VIEW_STRIP_ROWS):
+        rows = np.arange(start, min(start + _VIEW_STRIP_ROWS, row_hi), dtype=np.float64)
+        count += int(np.count_nonzero(dist_sq(rows[:, np.newaxis], cols) < 1.0))
+    return count
+
+
+# The columns a body can cover in each row of a plane, as a function of the level of the
+# squared outline distance: per row, whether any column lies below the level, and the
+# first and last such column's coordinates.
+_ColumnSpan = Callable[[float], tuple[NDArrayBoolType, NDArrayFloatType, NDArrayFloatType]]
+
+
+def _ellipse_column_span(
     *,
     quad_a: float,
     quad_b: NDArrayFloatType,
     pq_v_sq: NDArrayFloatType,
     center_u: float,
-) -> int:
-    """Count a plane's pixels inside the body row by row, testing those near the limb.
+) -> _ColumnSpan:
+    """The columns where an orthographic outline's distance lies below a level, per row.
 
-    Along each row the squared distance is the quadratic ``a u**2 + b u + c`` in u, so
-    its roots give the columns where it lies below ``1 - delta`` and those where it
-    lies below ``1 + delta``, with ``delta`` 1e-9.  The discriminant at level ``L``,
-    ``b**2 - 4 a (c - L)``, equals ``4 a L - 4 p**2 q**2 v**2`` (with ``p`` and ``q``
-    the inverse semi-axes of the outline, and ``v`` the row's
-    offset from the center), and it is computed in that form, which keeps it accurate
-    to the rounding of its terms however elongated the outline.  A row whose
-    discriminant at ``1 + delta`` is not positive has no pixel inside.  The roots are
-    then good to far less than a column, so a pixel a column or more inside the
-    first span is inside the body whatever the rounding of the distance, and one a
-    column or more outside the second is outside it.  The pixels between are tested
-    with ``dist_sq``, the arithmetic the site tests a candidate with.  On 400
-    random outlines and on outlines up to 1e7 times as long as they are wide, each
-    with a pixel on its limb, the count equals testing every pixel.  Its cost grows
-    with the plane's rows instead of its area.
+    Along each row the squared distance is the quadratic ``a u**2 + b u + c`` in u.  Its
+    discriminant at level ``L``, ``b**2 - 4 a (c - L)``, equals ``4 a L - 4 p**2 q**2
+    v**2``, with ``p`` and ``q`` the inverse semi-axes of the outline and ``v`` the row's
+    offset from the center.  It is computed in that form.  The form is accurate to the
+    rounding of its terms however elongated the outline.
 
     Parameters:
-        n_cols: The plane's columns.
-        dist_sq: The squared normalized ellipse distance by row and column.
         quad_a: The quadratic's ``a``, the same for every row.
         quad_b: The quadratic's ``b`` for each row.
         pq_v_sq: ``p**2 q**2 v**2`` for each row.
         center_u: The body center u on the plane.
 
     Returns:
-        The number of plane pixels whose distance is below 1.
+        The span function.
     """
-    delta = 1e-9
     offset = center_u - PIXEL_CENTER_TO_CORNER_PX
 
-    def column_span(level: float) -> tuple[NDArrayBoolType, NDArrayFloatType, NDArrayFloatType]:
+    def span(level: float) -> tuple[NDArrayBoolType, NDArrayFloatType, NDArrayFloatType]:
         """Where the distance is below ``level``: per row, any, and the column bounds."""
         disc = 4.0 * quad_a * level - 4.0 * pq_v_sq
         root = np.sqrt(np.maximum(disc, 0.0))
@@ -191,8 +265,145 @@ def _count_inside_by_rows(
             (-quad_b + root) / (2.0 * quad_a) + offset,
         )
 
-    near, near_lo, near_hi = column_span(1.0 + delta)
-    sure, sure_lo, sure_hi = column_span(1.0 - delta)
+    return span
+
+
+def _view_column_span(
+    detector_grid: EllipsoidProjection,
+    view: BodyView,
+    *,
+    v: NDArrayFloatType,
+    center_u: float,
+) -> _ColumnSpan | None:
+    """The columns where a perspective outline's distance lies below a level, per row.
+
+    The camera stands at ``c`` from the body's center, in the body's own axes divided by
+    its semi-axes.  A pixel's line of sight has direction ``d``, linear in the pixel's
+    column through ``d = p + t q`` with ``t`` the column's offset over the focal length.
+    The line meets the body when its miss distance ``|c x d| / |d|`` lies below 1, and
+    below ``sqrt(L)`` for the level ``L`` of the squared distance
+    (:func:`~spindoctor.sim.shared.body_view.view_sight_points`).  That is the quadratic
+    ``(|c|**2 - L) |d|**2 - (c . d)**2 < 0`` in ``t``.  Its leading coefficient is
+    positive when the cone of sight about the body does not reach the image plane's
+    horizon.  The row's columns are then those between its roots, when they lie ahead of
+    the camera and not behind it.  The half discriminant
+    is ``K (|cq p - cp q|**2 - K |p x q|**2)`` with ``K = |c|**2 - L``, ``cp = c . p``,
+    and ``cq = c . q``.  This form is free of the cancellation of the plain one.  The root
+    of larger size comes from the quadratic formula and the other from the product of
+    the roots.  Both stay accurate for a body far longer than wide.
+
+    Parameters:
+        detector_grid: The body projected onto the drawn detector grid, in perspective.
+        view: The camera.
+        v: Each row's v relative to the body center, in pixels.
+        center_u: The body center u on the plane.
+
+    Returns:
+        The span function, or None when the quadratic's leading coefficient is not
+        positive at one of the two levels of the count, or when the camera stands so far
+        from the body, in semi-axes, that the coefficients' rounding exceeds the count's
+        level delta.  The rows then lack a trusted span.  Every pixel is tested.
+    """
+    geometry = detector_grid.geometry
+    e1, e2, toward = view_axes(view, detector_grid.cos_rz, detector_grid.sin_rz)
+    semi = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
+    cam_x, cam_y, cam_z = geometry.to_body(0.0, 0.0, view.focal)
+    cam = (cam_x / semi[0], cam_y / semi[1], cam_z / semi[2])
+    cam_sq = cam[0] ** 2 + cam[1] ** 2 + cam[2] ** 2
+    dv_f = (view.axis_dv + v) / view.focal
+    # The direction at column offset 0 (p) and its change per unit offset (q), divided by
+    # the semi-axes.
+    p_body = geometry.to_body(
+        e1[1] * dv_f + e1[2], e2[1] * dv_f + e2[2], toward[1] * dv_f + toward[2]
+    )
+    q_body = geometry.to_body(e1[0], e2[0], toward[0])
+    p = [np.asarray(p_body[i], dtype=np.float64) / semi[i] for i in range(3)]
+    q = [float(q_body[i]) / semi[i] for i in range(3)]
+    p_sq = p[0] ** 2 + p[1] ** 2 + p[2] ** 2
+    cp = cam[0] * p[0] + cam[1] * p[1] + cam[2] * p[2]
+    cq = cam[0] * q[0] + cam[1] * q[1] + cam[2] * q[2]
+    q_sq = q[0] ** 2 + q[1] ** 2 + q[2] ** 2
+    pq = p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
+    cross_sq = (
+        (p[1] * q[2] - p[2] * q[1]) ** 2
+        + (p[2] * q[0] - p[0] * q[2]) ** 2
+        + (p[0] * q[1] - p[1] * q[0]) ** 2
+    )
+    turn_sq = (
+        (cq * p[0] - cp * q[0]) ** 2 + (cq * p[1] - cp * q[1]) ** 2 + (cq * p[2] - cp * q[2]) ** 2
+    )
+    # A pixel's column offset from the optical axis is t * focal, so its plane column is
+    # that offset, less the body center's offset from the axis, plus the center's column
+    # and less half a pixel.
+    shift = center_u - PIXEL_CENTER_TO_CORNER_PX - view.axis_du
+
+    def lead(level: float) -> float:
+        """The quadratic's leading coefficient at ``level``."""
+        return (cam_sq - level) * q_sq - cq * cq
+
+    def span(level: float) -> tuple[NDArrayBoolType, NDArrayFloatType, NDArrayFloatType]:
+        """Where the distance is below ``level``: per row, any, and the column bounds."""
+        k = cam_sq - level
+        a = lead(level)
+        half_b = k * pq - cp * cq
+        disc = k * (turn_sq - k * cross_sq)
+        root = np.sqrt(np.maximum(disc, 0.0))
+        big = -(half_b + np.where(half_b >= 0.0, root, -root))
+        c0 = k * p_sq - cp * cp
+        with np.errstate(divide='ignore', invalid='ignore'):
+            first = big / a
+            second = np.where(big != 0.0, c0 / big, first)
+        # The conic holds the lines that meet the body, ahead of the camera or behind it.
+        # Its columns lie on one side of the column where the line of sight is
+        # perpendicular to the camera's offset from the body, because the camera's
+        # distance exceeds the body's.  A row whose columns lie on the far side meets
+        # the body behind the camera, where no pixel sees it.
+        ahead = cp + 0.5 * (first + second) * cq < 0.0
+        low = np.minimum(first, second) * view.focal + shift
+        high = np.maximum(first, second) * view.focal + shift
+        # The roots carry the rounding of the conic's coefficients, which grows with their
+        # size.  The span is widened above the level 1 and narrowed below it to match.
+        slack = _ROOT_SLACK * (np.abs(low) + np.abs(high)) * (1.0 if level > 1.0 else -1.0)
+        return (disc > 0.0) & ahead, low - slack, high + slack
+
+    if cam_sq > _SPAN_MAX_CAMERA_SQ:
+        return None
+    if lead(1.0 + _COUNT_LEVEL_DELTA) <= 0.0 or lead(1.0 - _COUNT_LEVEL_DELTA) <= 0.0:
+        return None
+    return span
+
+
+def _count_inside_by_rows(
+    n_cols: int,
+    dist_sq: Callable[[NDArrayFloatType, NDArrayFloatType], NDArrayFloatType],
+    *,
+    span: _ColumnSpan,
+) -> int:
+    """Count a plane's pixels inside the body row by row, testing those near the limb.
+
+    Along each row the span function (:func:`_ellipse_column_span` or
+    :func:`_view_column_span`) gives the columns where the distance lies below
+    ``1 - delta`` and those where it lies below ``1 + delta``, with ``delta`` 1e-9.  A
+    row without a column below ``1 + delta`` has all its pixels outside.  The span's ends are
+    good to far less than a column.  A pixel a column or more inside the first span is
+    inside the body whatever the rounding of the distance.  A pixel a column or more
+    outside the second is outside it.  The pixels between are tested with ``dist_sq``,
+    the arithmetic the site tests a candidate with.  On 400 random orthographic outlines
+    and on outlines up to 1e7 times as long as they are wide, each with a pixel on its
+    limb, the count equals testing every pixel.  Its cost grows with the plane's rows
+    instead of its area.
+
+    Parameters:
+        n_cols: The plane's columns.
+        dist_sq: The squared normalized outline distance by row and column.
+        span: The columns covered by each row below a level of the distance.
+
+    Returns:
+        The number of plane pixels whose distance is below 1.
+    """
+    delta = _COUNT_LEVEL_DELTA
+    near, near_lo, near_hi = span(1.0 + delta)
+    sure, sure_lo, sure_hi = span(1.0 - delta)
     last = float(n_cols - 1)
     # The candidates: every column that can lie inside the body, on the plane.
     cand_lo = np.clip(np.floor(near_lo) - 1.0, 0.0, last).astype(np.int64)
@@ -206,7 +417,7 @@ def _count_inside_by_rows(
     in_hi = np.where(certain, in_hi, cand_hi)
     count = int(np.sum(np.maximum(in_hi - in_lo + 1, 0)))
     # The rest of the candidates, before and after the certain columns, are tested.
-    rows = np.arange(quad_b.size)
+    rows = np.arange(near.size)
     for start, stop in ((cand_lo, in_lo), (in_hi + 1, cand_hi + 1)):
         lengths = np.maximum(stop - start, 0)
         total = int(lengths.sum())
@@ -354,9 +565,10 @@ def limb_band(grid: EllipsoidProjection, field: ReliefField, *, width_px: float)
     margin = width_px / max(min(grid.semi_a_outline, grid.semi_b), 1e-9)
     low = max(0.0, 1.0 - delta_cap - margin)
     high = 1.0 + delta_cap + margin
-    band = grid.ellipse_dist_sq < high * high
+    limb_dist_sq = grid.limb_distance_sq
+    band = limb_dist_sq < high * high
     if low > 0.0:
-        band &= grid.ellipse_dist_sq > low * low
+        band &= limb_dist_sq > low * low
     return band
 
 
@@ -432,6 +644,37 @@ def relief_view(grid: EllipsoidProjection) -> tuple[float, float]:
     return view_x / norm, view_z / norm
 
 
+def relief_distance(grid: EllipsoidProjection, field: ReliefField) -> float | None:
+    """The camera's distance from the body's center in the relief field's frame.
+
+    The field lives on the unit sphere the surface coordinates lie on.  The camera stands
+    ``focal`` pixels from the center along the line of sight.  The semi-axes turn that
+    line into the field's space (:func:`relief_view`).
+
+    Parameters:
+        grid: The body's projection.
+        field: The relief realization.
+
+    Returns:
+        The distance in unit-sphere radii, or None where the view is orthographic.
+
+    Raises:
+        ValueError: The camera stands within the relief's tallest height of the body's
+            center, so it may be inside the relief surface and the outline's envelope is
+            unbounded.
+    """
+    if grid.view is None:
+        return None
+    distance = grid.view.focal * math.hypot(grid.sin_lat / grid.semi_a, grid.cos_lat / grid.semi_c)
+    if distance <= 1.0 + field.h_max:
+        raise ValueError(
+            f'the camera stands {distance:.4g} body radii from the center, within the '
+            f'relief height of {field.h_max:.4g} above the surface; move the camera away '
+            'or lower the relief'
+        )
+    return distance
+
+
 def silhouette_mask(grid: EllipsoidProjection, field: ReliefField | None) -> NDArrayBoolType:
     """The body's silhouette on the working grid, relief-perturbed when on.
 
@@ -464,18 +707,21 @@ def silhouette_mask(grid: EllipsoidProjection, field: ReliefField | None) -> NDA
     Returns:
         The pixels inside the body.
     """
-    mask = grid.ellipse_dist_sq < 1.0
+    limb_dist_sq = grid.limb_distance_sq
+    mask = limb_dist_sq < 1.0
     if field is not None:
+        # Checked before the band, so that a frame lying wholly inside the disc is refused too.
+        distance = relief_distance(grid, field)
         delta_cap = max(abs(field.h_min), abs(field.h_max)) * 1.001 + 1e-12
         low = max(0.0, 1.0 - delta_cap)
         high = 1.0 + delta_cap
-        band = (grid.ellipse_dist_sq > low * low) & (grid.ellipse_dist_sq < high * high)
+        band = (limb_dist_sq > low * low) & (limb_dist_sq < high * high)
         if band.any():
-            e_band = np.sqrt(grid.ellipse_dist_sq[band])
+            e_band = np.sqrt(limb_dist_sq[band])
             # Body-attached azimuth: the rotated-frame elliptical parametric
             # angle (identical to the image azimuth for a circular disc).
             phi = np.arctan2(grid.u_rot[band] / grid.semi_b, grid.v_rot[band] / grid.semi_a_outline)
-            delta = field.outline_delta(phi, view=relief_view(grid))
+            delta = field.outline_delta(phi, view=relief_view(grid), distance=distance)
             mask[band] = e_band < 1.0 + delta
     return mask
 

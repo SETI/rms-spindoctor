@@ -65,6 +65,7 @@ __all__ = [
     'compute_orbit_heights',
     'compute_orbit_radii',
     'longitude_sigma',
+    'orbit_radial_bounds',
     'ring_length_px',
     'ring_orbit',
 ]
@@ -685,3 +686,33 @@ def compute_antialiasing_shade(edge_dist: NDArrayFloatType, resolution: float) -
     shade[shade < 0.0] = 0.0
     shade[shade > 1.0] = 1.0
     return shade
+
+
+def orbit_radial_bounds(orbit: RingOrbit) -> tuple[float, float]:
+    """Global bounds of :func:`compute_orbit_radii` over all longitudes.
+
+    The mode-1 conic ranges over ``[a - ae, a + ae]`` exactly (pericenter to apocenter),
+    and every m >= 2 mode and the edge wave perturb the radius by at most their amplitude
+    in each direction, as does a kink.  The bounds hold at every epoch.  An edge's height
+    ``z`` is at most the sum of the inclination amplitudes.  It shifts the radius by
+    ``z * height_to_radius * sin(lam)`` and by ``z * height_per_radius`` times the radius
+    before that shift.  That radius is at most ``a`` plus the reach of the other terms.
+
+    Parameters:
+        orbit: The parsed orbit model (any consistent radial units).
+
+    Returns:
+        ``(lo, hi)`` bounds on the orbit's edge radius, same units.
+    """
+    reach = orbit.ae + sum(abs(mode.amp) for mode in orbit.modes)
+    reach += sum(abs(kink.amp) for kink in orbit.kinks)
+    if orbit.edge_wave is not None:
+        reach += abs(orbit.edge_wave.amp)
+    heights = sum(abs(mode.amp) for mode in orbit.inclination_modes)
+    height_reach = 0.0
+    if orbit.height_to_radius != 0.0:
+        height_reach += heights * abs(orbit.height_to_radius)
+    if orbit.height_per_radius != 0.0:
+        height_reach += heights * abs(orbit.height_per_radius) * (orbit.a + reach)
+    reach += height_reach
+    return orbit.a - reach, orbit.a + reach

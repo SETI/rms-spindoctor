@@ -19,6 +19,7 @@ SD_BACKPLANES = 'sd_backplanes'
 SD_CONSOLIDATE_METADATA = 'sd_consolidate_metadata'
 SD_CREATE_BUNDLE = 'sd_create_bundle'
 SD_CREATE_CK = 'sd_create_ck'
+SD_CREATE_SIM_TWIN = 'sd_create_sim_twin'
 SD_MOSAIC = 'sd_mosaic'
 SD_OFFSET = 'sd_offset'
 SD_RESULTS_INDEX = 'sd_results_index'
@@ -29,6 +30,7 @@ PROGRAM_NAMES = frozenset(
         SD_CONSOLIDATE_METADATA,
         SD_CREATE_BUNDLE,
         SD_CREATE_CK,
+        SD_CREATE_SIM_TWIN,
         SD_MOSAIC,
         SD_OFFSET,
         SD_RESULTS_INDEX,

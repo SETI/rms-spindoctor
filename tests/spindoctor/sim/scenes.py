@@ -319,6 +319,29 @@ def stage_frame(
     return new_sim_frame(settings=settings, scene=typed)
 
 
+#: The exposure, in seconds, at which a Cassini camera collects what the old nominal
+#: surface scale collected in one second.  A Cassini camera's surface rate follows its
+#: filter table and the Sun distance. A one second exposure of a lit surface clips.
+NOMINAL_EXPOSURE_SEC: dict[str, float] = {
+    'coiss_nac': 0.0426,
+    'coiss_calib_nac': 0.0426,
+    'coiss_wac': 0.0039,
+    'coiss_calib_wac': 0.0039,
+}
+
+
+def nominal_exposure_sec(instrument: str) -> float:
+    """The exposure, in seconds, that keeps a lit surface below the clip.
+
+    Parameters:
+        instrument: The scene's instrument.
+
+    Returns:
+        The camera's entry in :data:`NOMINAL_EXPOSURE_SEC`, else 1.0.
+    """
+    return NOMINAL_EXPOSURE_SEC.get(instrument, 1.0)
+
+
 def frame_scene(
     *,
     instrument: str = 'coiss_nac',
@@ -350,6 +373,8 @@ def frame_scene(
     scene.update(
         {'instrument': instrument, 'size_v': size_v, 'size_u': size_u, 'random_seed': seed}
     )
+    if 'exposure_sec' not in blocks and instrument in NOMINAL_EXPOSURE_SEC:
+        scene['exposure_sec'] = nominal_exposure_sec(instrument)
     scene.update(copy.deepcopy(blocks))
     return scene
 
@@ -409,7 +434,7 @@ def disc_scene(instrument: str, **blocks: Any) -> dict[str, Any]:
     defaults: dict[str, Any] = {
         'size': 96,
         'seed': 3,
-        'exposure_sec': 1.0,
+        'exposure_sec': nominal_exposure_sec(instrument),
         'bodies': [
             {
                 'name': 'B',

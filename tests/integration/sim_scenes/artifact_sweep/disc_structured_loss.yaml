@@ -6,9 +6,11 @@ size_u: 220
 random_seed: 7
 exposure_sec: 0.26
 # The scene is shot through CL1 + GRN for 0.26 s, the filter and exposure of a typical
-# full-resolution NAC frame of Rhea at about 17 km/px and phase 0 to 60 degrees: the most
-# common broadband combination and its median exposure among 66 real frames (Cassini ISS
-# index tables, gain state 2).
+# full-resolution NAC frame of Rhea at about 17.0 km per pixel, matched to the scene's
+# phase of 30 degrees. The windows are 0 to 60 degrees in phase and a factor of 2 either
+# way in pixel scale. Among 33 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + GRN is the most common broadband combination and 0.26 s is
+# its median exposure.
 detector:
   filter: CL1+GRN
 # A well-resolved disc under modest structured telemetry loss: a few whole
@@ -16,8 +18,8 @@ detector:
 # count the loss is a small fraction of the 220-line frame, so the disc
 # correlation still navigates -- the artifact stress axis at a survivable level.
 # The body shades with the default lunar-Lambert law, and the navigator's Lambert
-# template pulls the answer 0.38 to 0.47 px toward the Sun (#1110), which the expected
-# block holds to a band.  The adversarial sibling plants the same expected count
+# template pulls the answer 0.39 to 0.47 px toward the Sun (#1110).  The expected
+# block holds that pull to a band.  The adversarial sibling plants the same expected count
 # biased onto the disc.
 # The loss pattern is a stress axis, not a real form.  A real Cassini frame loses
 # groups of whole lines when packets are lost on the way to the ground, and the
@@ -49,5 +51,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.4235
-  known_offset_error_tol_px: 0.0995
+  known_offset_error_px: 0.4325
+  known_offset_error_tol_px: 0.0915

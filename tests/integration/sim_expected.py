@@ -40,7 +40,8 @@ The machinery asserts two distinct patterns:
   conflicted, or lower-tier result passes, and a success at or above
   ``accurate_from_tier`` (any success when that is left out) must be within the
   stated error of the planted offset.  The property held is that the navigator is never
-  confidently wrong.
+  confidently wrong.  A scene whose only threshold is between tiers also sets
+  ``status: success``. That requires a success at any tier and leaves the tier free.
 """
 
 from __future__ import annotations
@@ -202,6 +203,11 @@ def assert_result_matches_expected(
         AssertionError: On any mismatch, naming the scene and the fields.
     """
     if expected.max_success_error_px is not None:
+        if expected.status is not None:
+            assert result.status == expected.status, (
+                f'{scene_name}: expected status {expected.status!r}, got {result.status!r} '
+                f'(status_reason {result.status_reason.value!r})'
+            )
         _assert_threshold_adjacent(scene_name, expected, result, planted_offset_vu)
         return
     assert result.status == expected.status, (

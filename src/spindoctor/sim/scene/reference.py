@@ -40,7 +40,7 @@ from spindoctor.sim.scene.declare import (
     typed_blocks,
     union_tag,
 )
-from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth import RealDataset, Scene
 
 __all__ = ['scene_reference', 'write_scene_reference']
 
@@ -53,6 +53,7 @@ _ALIAS_WORDS: tuple[tuple[Any, str, str], ...] = (
     (PositiveInt, 'a positive integer', 'positive integers'),
     (NonNegInt, 'a non-negative integer', 'non-negative integers'),
     (NonEmptyStr, 'a non-empty string', 'non-empty strings'),
+    (RealDataset, 'a dataset name other than ``sim``', 'dataset names other than ``sim``'),
     (Float, 'a number', 'numbers'),
     (MarkerValue, 'a number, or NaN written ``.nan`` or ``NaN``', 'numbers or NaN'),
     (FloatOrNan, 'a number or NaN', 'numbers or NaN'),
@@ -222,6 +223,9 @@ def _words(annotation: Any) -> tuple[str, str]:
         bounded = _bounded_words(base)
         if bounded is not None:
             return bounded
+        inner = get_args(base)[0]
+        if get_origin(inner) in (Union, types.UnionType):
+            return _words(inner)
     raise TypeError(f'the scene reference has no words for {annotation!r}')
 
 

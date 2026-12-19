@@ -53,8 +53,7 @@ Running the suite
    pytest -m integration               # only the integration tier
    pytest -m sim_integration           # only its simulator tests
    pytest -m postgres                  # only the postgres tier
-   pytest -n 4 --dist=loadfile         # parallel (loadfile avoids PyQt6
-                                       #   worker crashes)
+   pytest -n 4 --dist=loadfile         # parallel (one worker per file)
    pytest tests/spindoctor/sim/test_sim_noise.py            # one file
    pytest tests/spindoctor/sim/test_sim_noise.py::test_foo  # one test
    pytest --cov                        # with coverage
@@ -75,8 +74,11 @@ password into a shell profile or a checked-in file. A password inside the URL
 works, and the tier masks it out of every message, but the URL itself is then a
 secret in the environment of every process the shell starts.
 
-``pytest-xdist`` must run with ``--dist=loadfile``; the default scheduling
-crashes PyQt6 workers when tests from one file split across processes. Run it at
+``pytest-xdist`` must run with ``--dist=loadfile``, which keeps each test file on one
+worker. Setup that a file shares across its tests, such as the SPICE kernel pool and the
+C-matrix cache, is then built once. The default
+scheduling builds it again on every worker that runs part of the file, which costs time
+and memory. Run it at
 ``-n 4``, never ``-n auto``, and pin the BLAS / OpenMP thread counts first:
 
 .. code-block:: bash
@@ -101,6 +103,22 @@ jobs once sat at 99% until GitHub canceled them. The CI test job sets
 ``QT_QPA_PLATFORM=offscreen``, and the test configuration uses ``offscreen``
 only when the variable is unset, so a local run that sets it to ``xcb`` keeps
 that, and its Qt tests need a display server.
+
+**CI splits the suite into four shards by recorded durations.** The file
+``.test_durations`` at the repository root holds the run time of each test. Stale
+or missing entries make the shards uneven, but each test runs in exactly
+one shard. Refresh the file after adding or removing many tests, with the same
+selection that CI uses:
+
+.. code-block:: bash
+
+   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 \
+     pytest -n 4 --dist=loadfile \
+     -m "(not integration or sim_integration) and not postgres" \
+     --store-durations --durations-path .test_durations --clean-durations
+
+A pull request runs Python 3.11 only. The merge queue, pushes to ``main``, the
+weekly run, and a manual run use 3.11 through 3.14.
 
 **The suite opens no results index it was not handed.** An index URL resolves
 from an argument, then from the ``deployment.environment.results_index_db`` configuration

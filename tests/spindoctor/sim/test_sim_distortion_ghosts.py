@@ -203,6 +203,46 @@ def test_largest_radial_displacement_is_the_largest_over_every_pixel(
     assert brute <= bound <= brute + 0.01
 
 
+def _far_turned_map(v: np.ndarray, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """A camera map that moves all light far one way and turns it slightly."""
+    return v + 37.3 + 0.01 * (u - 256.0), u - 52.6 - 0.01 * (v - 256.0)
+
+
+def test_a_cropped_camera_map_warp_matches_the_whole_frame_warp() -> None:
+    """A camera map warped crop by crop gives one resampling of the whole frame."""
+    signal = _separate_clusters()
+    frame = stage_frame({'random_seed': 7}, shape=signal.shape)
+    frame.signal[:] = signal
+    apply_distortion(frame, random_seed=7, distortion=None, camera_map=_far_turned_map)
+    vv, uu = np.mgrid[0 : signal.shape[0], 0 : signal.shape[1]].astype(np.float64)
+    src_v, src_u = _far_turned_map(vv + 0.5, uu + 0.5)
+    expected = ndimage.map_coordinates(
+        signal, np.stack([src_v - 0.5, src_u - 0.5]), order=3, mode='constant', cval=0.0
+    )
+    assert float(np.max(np.abs(frame.signal - expected))) <= 1e-20 * float(np.max(expected))
+
+
+def test_a_point_source_lands_where_the_camera_map_says() -> None:
+    """On an oversampled grid, light at x lands at the position that the map takes to x."""
+    frame = stage_frame({'random_seed': 7}, shape=(40, 50), oversample=2)
+    # Render pixel (40, 50) is centered on detector position (20.25, 25.25).
+    frame.signal[40, 50] = 1.0
+    shift_v, shift_u = 1.25, -2.5
+
+    def shifted(v: np.ndarray, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Read every detector position from the drawing a fixed step away."""
+        return v + shift_v, u + shift_u
+
+    apply_distortion(frame, random_seed=7, distortion=None, camera_map=shifted)
+    plane = frame.signal
+    rows, cols = np.mgrid[0 : plane.shape[0], 0 : plane.shape[1]]
+    total = float(plane.sum())
+    landed_v = (float((plane * rows).sum()) / total + 0.5) / 2.0
+    landed_u = (float((plane * cols).sum()) / total + 0.5) / 2.0
+    assert landed_v == pytest.approx(20.25 - shift_v, abs=1e-9)
+    assert landed_u == pytest.approx(25.25 - shift_u, abs=1e-9)
+
+
 def test_a_fully_lit_plane_is_warped_in_one_piece() -> None:
     """A plane lit everywhere gives exactly what one resampling of the frame gives."""
     signal = np.random.default_rng(3).uniform(0.0, 1.0, size=(300, 300))

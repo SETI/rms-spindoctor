@@ -566,6 +566,13 @@ class Filters:
             clear element that takes its place in that combination (``P60`` to
             ``CL1``); None for a camera whose calibration divides every frame by its
             own combination's efficiency.
+        reference_sun_distance_au: The Sun distance, in AU, that the throughput table
+            holds at.  A surface at distance ``d`` collects the throughput times
+            ``(reference_sun_distance_au / d) ** 2``.  None for a camera whose surface
+            scale is its detector's unitless pair.
+        default_sun_distance_body: The body whose heliocentric distance a scene that
+            does not state a Sun distance takes, the camera's primary target, in its SPICE
+            name.  None for a camera without one.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -574,9 +581,17 @@ class Filters:
     clear: Str
     passbands: Str | None = None
     polarizer_clear: dict[Str, Str] | None = None
+    reference_sun_distance_au: Positive | None = None
+    default_sun_distance_body: Str | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a clear combination, or a polarizer's clear counterpart, not in the table."""
+        """Refuse a table without a default Sun-distance body, a clear or polarizer error."""
+        if self.reference_sun_distance_au is not None and self.default_sun_distance_body is None:
+            raise RuleError(
+                'a table with a reference Sun distance needs the default Sun-distance body',
+                at='default_sun_distance_body',
+                reads=('reference_sun_distance_au', 'default_sun_distance_body'),
+            )
         table = 'throughput_e_per_s_per_if'
         if self.clear not in self.throughput_e_per_s_per_if:
             raise RuleError(
@@ -867,6 +882,7 @@ class InstrumentEntry:
                 at='filters',
                 reads=('filters', _MODEL_PATH),
             )
+        self._check_surface_scale_keys(model)
         offset = ('detector', 'shutter_offset_sec')
         if self.detector.shutter_offset_sec is not None and self.native_frame_size_px is None:
             raise RuleError(
@@ -877,6 +893,45 @@ class InstrumentEntry:
             )
         self._check_filter_psf()
         self._check_mode_chains()
+
+    def _check_surface_scale_keys(self, model: str) -> None:
+        """Check the detector and readout modes for the surface-scale keys the table sets.
+
+        Parameters:
+            model: The detector model, ``ccd`` or ``vidicon``.
+        """
+        scaled = self.filters is not None and self.filters.reference_sun_distance_au is not None
+        keys = ('exposure_ref_sec', 'signal_full_scale_e')
+        for key in keys:
+            stated = getattr(self.detector, key) is not None
+            if scaled and stated:
+                raise RuleError(
+                    f'the filter table and the Sun distance set the surface scale. The '
+                    f'detector leaves out {key}.',
+                    at=('detector', key),
+                    reads=(('detector', key), ('filters', 'reference_sun_distance_au')),
+                )
+            if scaled:
+                for binning, mode in self.readout_modes.items():
+                    if getattr(mode, key) is not None:
+                        path = ('readout_modes', binning, key)
+                        raise RuleError(
+                            f'the filter table and the Sun distance set the surface scale. '
+                            f'The readout mode leaves out {key}.',
+                            at=path,
+                            reads=(path, ('filters', 'reference_sun_distance_au')),
+                        )
+            needed = key == 'exposure_ref_sec' or model == 'ccd'
+            if not scaled and needed and not stated:
+                raise RuleError(
+                    f'a detector without a reference Sun distance states {key}',
+                    at='detector',
+                    reads=(
+                        ('detector', key),
+                        ('filters', 'reference_sun_distance_au'),
+                        _MODEL_PATH,
+                    ),
+                )
 
     def _check_filter_psf(self) -> None:
         """Check the PSF's per-filter kernels and law against the filter table."""

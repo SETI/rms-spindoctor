@@ -24,6 +24,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
     import PyQt6.QtWidgets  # noqa: F401
+    from PyQt6.QtWidgets import QFileDialog, QMessageBox
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6 not available: {exc}', allow_module_level=True)
 
@@ -99,3 +100,18 @@ def test_auto_match_reads_the_configured_upsample_factor(
     )
     dialog_module.ManualNavDialog._on_auto(stand_in)  # type: ignore[arg-type]
     assert seen == [OVERRIDDEN_UPSAMPLE_FACTOR]
+
+
+def test_a_sim_twin_cannot_be_saved_as_a_library_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The export of a twin is refused with a message, and no save dialog opens."""
+    warnings: list[str] = []
+    monkeypatch.setattr(QMessageBox, 'warning', lambda parent, title, text: warnings.append(text))
+    monkeypatch.setattr(
+        QFileDialog,
+        'getSaveFileName',
+        lambda *args: pytest.fail('the save dialog opened for a twin'),
+    )
+    stand_in = SimpleNamespace(_obs=SimpleNamespace(is_sim_twin=True))
+    dialog_module.ManualNavDialog._on_save_library_entry(stand_in)  # type: ignore[arg-type]
+    assert len(warnings) == 1
+    assert 'simulated twin of a real frame' in warnings[0]

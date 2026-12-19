@@ -63,6 +63,10 @@ class ImageFile:
             storage.
         extra_params: Optional extra parameters that will be passed to the observation
             class's from_file method when the file is read.
+        image_name: The name that selects this image from its dataset, as a user types
+            it on a program's command line, such as ``N1634226853``.  The dataset sets it
+            from the image's index row when it enumerates the image.  None for an image
+            built any other way, such as from a cloud task file.
         image_url_resolver: Optional callable ``(image_file_url, label_file_path) ->
             FCPath | None`` that determines the definitive image URL from the label
             contents.  When set, it is invoked (at most once) before the image file
@@ -78,6 +82,7 @@ class ImageFile:
     camera: str | None = None
     nav_record: dict[str, Any] | None = None
     extra_params: dict[str, Any] = field(default_factory=dict)
+    image_name: str | None = None
     image_url_resolver: Callable[[FCPath, Path], FCPath | None] | None = None
     _image_file_path: Path | None = None
     _label_file_path: Path | None = None

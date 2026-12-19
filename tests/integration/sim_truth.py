@@ -334,8 +334,9 @@ def load_flagged_spurious(root: Path) -> frozenset[tuple[str, str]]:
 # plus margin.  Columns of a ``known_error``: the smallest and largest error over the
 # seeds, the margin, the band's low end, and its high end, all in pixels.
 # test_sim_algorithmic_invariants checks a FUSED key.  test_sim_truth_checks checks a
-# technique key against that technique's result in the fused run.  It also asserts that
-# the answer is not flagged spurious, so a change that flags it fails too.  A
+# technique key against that technique's result in the fused run.  It also asserts the
+# spurious flag the row declares.  A row marked ``spurious`` requires the flag, and any
+# other row requires its absence.  A change that moves the flag fails either way.  A
 # ``sigma_band`` has the columns of a ``known_error`` in sigmas: the fused error in units
 # of the reported covariance, for the scenes that sit above SIGMA_MULTIPLE for a known
 # reason.  RANK1_NORMAL_ERROR is the band on the rank-1 flat-ring scene's error along the

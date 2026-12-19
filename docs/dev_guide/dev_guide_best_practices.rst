@@ -65,8 +65,8 @@ Testing
 -------
 
 * Use ``pytest`` with ``pytest-xdist``; the canonical command is
-  ``pytest -n 4 --dist=loadfile`` (the ``--dist=loadfile`` flag is
-  required because PyQt6 workers crash under default xdist scheduling).
+  ``pytest -n 4 --dist=loadfile``. The ``--dist=loadfile`` flag keeps each test
+  file on one worker, so the setup that a file shares across its tests is built once.
   Use ``-n 4``, never ``-n auto``, and pin the BLAS / OpenMP thread counts
   before running::
 

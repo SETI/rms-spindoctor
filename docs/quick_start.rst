@@ -182,7 +182,8 @@ were, and how well the techniques agreed
 
 **Simulated images.** ``sd_create_simulated_image`` renders an image of a known geometry
 with stars, bodies, and rings placed at a known offset, which lets you check what
-navigation recovers against the truth that was planted.
+navigation recovers against the truth that was planted. ``sd_create_sim_twin`` writes the
+scene file of a simulated twin for each real image you select.
 See :doc:`/user_guide/user_guide_simulated_images`.
 
 **Processing in the cloud.** Cloud tasks is a work-queue package supplied by the

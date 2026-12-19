@@ -39,6 +39,7 @@ from spindoctor.sim.scene.boundary import TOP_LEVEL_KEYS
 from spindoctor.sim.scene.declare import scene_key, typed_blocks
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.support.time import utc_to_et
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.block_controls import EntryList
 from spindoctor.ui.sim_editor.field_row import FieldRow
@@ -56,10 +57,10 @@ _FULL_SCENE: dict[str, Any] = {
     'offset_v': 1.25,
     'offset_u': -0.75,
     'offset_rotation_deg': 3.5,
-    'midtime_utc': '2010-01-01T00:00:00Z',
     'closest_planet': 'SATURN',
     'time': 100.0,
     'ring_epoch': 50.0,
+    'camera_projection': 'perspective',
     'sky_counts': {'a': -3.0, 'b': 0.35, 'density_factor': 8.0, 'diffuse_e_per_px': 2.5},
     'star_catalog_scatter_px': 0.4,
     'sun': {'illumination_angle': 30.0, 'phase_angle': 20.0},
@@ -104,8 +105,6 @@ _FULL_SCENE: dict[str, Any] = {
         'bias_dn': 18.0,
         'saturation_dn': 4000.0,
         'full_well_dn': 3900.0,
-        'signal_full_scale_frac': 0.6,
-        'exposure_ref_sec': 1.0,
         'quantization': 'exact',
         'missing_data_rate': 0.01,
         'star_color_mag_per_bv': 0.3,
@@ -778,3 +777,55 @@ def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> Non
     }
     missing = declared - authored - exempt
     assert not missing, f'scene keys not reachable from the editor: {sorted(missing)}'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_iso_time_loads_as_tdb_and_saves_as_authored(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A scene time written as an ISO string loads, shows TDB seconds, and saves as written."""
+    src = tmp_path / 'iso.yaml'
+    save_sim_scene(
+        {
+            'instrument': 'coiss_nac',
+            'size_v': 64,
+            'size_u': 64,
+            'random_seed': 1,
+            key: '2010-01-01T00:00:00',
+        },
+        src,
+    )
+    monkeypatch.setattr(
+        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
+    )
+    _no_critical(monkeypatch)
+    model.scene_files.load()
+    row = model._general_panel.controls.all_rows()[key]
+    assert row.editor.value() == pytest.approx(utc_to_et('2010-01-01T00:00:00'), abs=0.1)
+    assert row.value() == '2010-01-01T00:00:00'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_return_without_an_edit_keeps_an_iso_time(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Return on a loaded ISO time re-emits its rounded value, which keeps the string."""
+    src = tmp_path / 'iso_return.yaml'
+    save_sim_scene(
+        {
+            'instrument': 'coiss_nac',
+            'size_v': 64,
+            'size_u': 64,
+            'random_seed': 1,
+            key: '2010-01-01T00:00:00',
+        },
+        src,
+    )
+    monkeypatch.setattr(
+        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
+    )
+    _no_critical(monkeypatch)
+    model.scene_files.load()
+    row = model._general_panel.controls.all_rows()[key]
+    row.editor.valueChanged.emit(row.editor.value())
+    assert row.value() == '2010-01-01T00:00:00'

@@ -232,3 +232,38 @@ def test_a_galactic_latitude_shows_its_law_in_the_unset_a_and_b(qapp: QApplicati
     a, b = sky_counts_law(45.0)
     assert rows['a']._shown_value() == pytest.approx(a, abs=0.01)
     assert rows['b']._shown_value() == pytest.approx(b, abs=0.01)
+
+
+def test_a_scene_that_leaves_out_the_camera_projection_keeps_it_out(qapp: QApplication) -> None:
+    """A scene without a camera projection shows its row unset and stays without the key."""
+    model = _loaded({**_FRAME_300_BY_400, 'random_seed': 42})
+    row = model._general_panel.controls.all_rows()['camera_projection']
+    assert row.is_set() is False
+    assert 'camera_projection' not in model.sim_params
+
+
+def test_a_set_camera_projection_stays_set(qapp: QApplication) -> None:
+    """A scene that sets the camera projection shows its value and keeps it."""
+    scene = {**_FRAME_300_BY_400, 'random_seed': 42, 'camera_projection': 'orthographic'}
+    model = _loaded(scene)
+    row = model._general_panel.controls.all_rows()['camera_projection']
+    assert row.is_set() is True
+    assert row.value() == 'orthographic'
+    assert model.sim_params == scene
+
+
+def test_the_camera_projection_row_offers_the_three_settings(qapp: QApplication) -> None:
+    """The row's choices are the three settings of the scene key."""
+    model = _loaded({**_FRAME_300_BY_400, 'random_seed': 42})
+    editor = model._general_panel.controls.all_rows()['camera_projection'].editor
+    offered = [editor.itemText(index) for index in range(editor.count())]
+    assert offered == ['auto', 'perspective', 'orthographic']
+
+
+def test_choosing_a_camera_projection_writes_it(qapp: QApplication) -> None:
+    """Setting the row and choosing perspective writes the key into the scene."""
+    model = _loaded({**_FRAME_300_BY_400, 'random_seed': 42})
+    row = model._general_panel.controls.all_rows()['camera_projection']
+    row.set_check.setChecked(True)
+    row.editor.setCurrentText('perspective')
+    assert model.sim_params['camera_projection'] == 'perspective'

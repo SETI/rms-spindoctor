@@ -26,28 +26,9 @@ sky:
     # off (N1484593951_2 Rhea, N1716186428_1 Tethys, N1816644691_1 Dione,
     # N1483174087_1 Iapetus).
     blob_max_overflow_fraction: 0.05
-    geometric_albedo:
-      SATURN: 0.342
-      PAN: 0.5
-      DAPHNIS: 0.5
-      ATLAS: 0.8
-      PROMETHEUS: 0.5
-      PANDORA: 0.7
-      EPIMETHEUS: 0.8
-      JANUS: 0.9
-      MIMAS: 0.6
-      ENCELADUS: 1.0
-      TETHYS: 0.8
-      TELESTO: 1.0
-      CALYPSO: 1.0
-      DIONE: 0.7
-      HELENE: 0.7
-      RHEA: 0.7
-      TITAN: 0.22
-      HYPERION: 0.3
-      IAPETUS: 0.275
-      PHOEBE: 0.08
     use_lambert: true
+    # Scale each body's model by its geometric albedo from sky.bodies.albedo
+    # (config_145_sky_body_albedo.yaml).
     use_albedo: false
     # Details of labels placed on bodies
     label_mask_enlarge: 10  # Number of pixels around a body to avoid for label placement

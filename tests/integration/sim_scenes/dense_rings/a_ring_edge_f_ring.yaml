@@ -6,9 +6,13 @@ size_u: 1024
 random_seed: 29
 exposure_sec: 0.38
 # The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
-# full-resolution NAC frame of the lit face of Saturn's A ring: the most common broadband
-# combination and its median exposure among 1788 real frames (Cassini ISS index tables,
-# gain state 2).
+# full-resolution NAC frame of the lit face of Saturn's A ring, matched to the scene's
+# ring opening of 18 degrees, Sun elevation of 10.5 degrees (the Sun and the observer on
+# the same side of the ring plane), and phase of 35 degrees. The windows are plus or minus
+# 90 degrees in phase and 12 degrees in each ring angle. The frames cover ring radii of
+# 122,000 to 137,000 km. Among 177 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.38 s is
+# its median exposure.
 detector:
   filter: CL1+CL2
 # The outer A ring at 10 km/px, lit, near the ansa, with the F ring drawn at
@@ -47,18 +51,20 @@ detector:
 # committed draw the answer then lands 0.812 px off at 27.8 times the reported sigma.  The
 # measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
 # 2101 to 2808: 24 distinct draws (the noise seeds do not repeat the random seeds, because the
-# random seed draws only the detector noise).  The band puts each end max(0.05 px, a fifth of the
-# spread) outside the measured range: [0.563, 0.670] px for the error and [17.333, 17.689]
-# for its measure in sigmas.
+# random seed draws only the detector noise).  The error band puts each end max(0.05 px, a
+# fifth of the spread) outside the measured range: [0.563, 0.670] px.  The sigma band puts
+# each end max(0.1, a fifth of the spread) outside the measured range, in sigma units, which
+# is the 0.1 floor here: [17.333, 17.681].
 # The confidence is 0.84, 0.01 below the high tier's 0.85 floor.  The scene is therefore
-# marked as sitting on that threshold: the tier is not pinned, and a success must stay
-# within the top of the error band above (#1418).
+# marked as sitting on that threshold: the tier is not pinned, a success is required, and
+# its error must stay within the top of the error band above (#1418).
 expected:
+  status: success
   max_success_error_px: 0.67
   techniques:
     # RingEdgeNav lands 0.6 px off.  The reported sigma does not cover the error.
     fused:
-      sigma_band: {smallest: 17.433, largest: 17.589, margin: 0.1, low: 17.333, high: 17.689}
+      sigma_band: {smallest: 17.433, largest: 17.581, margin: 0.1, low: 17.333, high: 17.681}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 6,027 px in equatorial radius.

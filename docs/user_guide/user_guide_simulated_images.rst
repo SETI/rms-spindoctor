@@ -53,6 +53,42 @@ generation.
 Most scene settings are optional. To use a setting's default, leave the setting out of
 the file.
 
+The twin of a real image
+========================
+
+``sd_create_sim_twin`` writes the scene file of a simulated twin for each real image you
+select. It takes a dataset name and that dataset's selection arguments, as ``sd_offset``
+does, and writes one file per selected image, named for the image, into the output
+directory.
+
+.. code-block:: bash
+
+   sd_create_sim_twin coiss_saturn W1580760393 --output-dir twins
+
+The ``real_frame`` setting of a twin's scene gives the real image that the twin copies.
+The scene also states the real frame's camera, size, exposure, time, filter, and gain
+state, and the catalog stars in its field of view. When a twin is navigated, SpinDoctor
+reads the real frame's camera model and pointing as it does for the real image, and
+replaces the frame's pixels with the simulated picture. The navigated offset can then be
+compared with the pointing error planted by the scene, which is known exactly.
+
+``--output-dir`` sets the directory for the scene files and is required; it is created if
+it does not exist. A file that exists there is replaced. ``--nav-results-root`` sets the
+root of the results tree that holds the images' navigation records. With it, each image's
+navigated offset becomes its twin's planted pointing error, so the twin looks like the
+real image. If an image's record has no usable offset, because the image was never
+navigated or its navigation failed, its twin plants a zero offset, and the run log says
+why. Without the option, every twin plants a zero offset. The planted roll is always
+zero. ``--config-file`` and the logging options behave as they do for ``sd_offset``.
+
+A twin holds stars only. Each star is placed where its line of sight falls in the real
+camera, as an ideal camera without distortion would show it, and the twin is then warped
+through the real camera model when it is loaded. A star hidden behind a body or an opaque
+ring in the real image is left out. The twin does not draw bodies or rings, so the twin of
+a frame filled by a planet or its rings is a sky of stars with the planet and rings
+missing. For each image, the run log lists the bodies and rings in view that the twin does
+not draw.
+
 The scene editor
 ================
 
@@ -116,6 +152,32 @@ before it starts the full render. The default is 1 second.
 .. code-block:: bash
 
    sd_create_simulated_image --full-render-delay 2.5 /path/to/scene.yaml
+
+If a scene has a ``real_frame`` setting, as the twin of a real image does, the "Real
+frame" box beside the display options shows the real image together with the simulated
+one. The slider next to the box sets the mix, from all simulated to all real. Each image is
+stretched on its own, since the two need not be in the same units.
+
+The first time you turn the box on, the editor reads the real image, which can take
+several seconds. It keeps the image until you close the editor. If the image cannot be
+read, or if the scene's camera, frame size, or binning differs from the real image's, the
+status bar says why and the real image is not shown.
+
+The editor normally draws each object at its position in the scene and leaves out the
+scene's planted pointing error. With the box on, it draws the simulated image the way the
+navigator sees it instead: shifted and turned by the planted pointing error and drawn
+through the real camera's distortion, so its stars and features fall where the real camera
+put them. The two images then line up, but every object moves away from where the editor
+normally draws it. The editor therefore hides the marks for bodies, stars, and the ring
+center, and objects cannot be selected or dragged while the box is on. Turn the box off to
+edit the scene.
+
+The real image is only for comparison. It does not change any setting, and it is not
+saved with the scene or in a saved PNG image.
+
+A twin has simulated pixels under the real image's name, so the manual navigation dialog
+does not save a library entry for it: an offset picked on those pixels is not a verified
+result for the real image.
 
 Each body has a tab of its own, with a page for each part of the body: Shape, Mesh,
 Surface, Textures, Atmosphere, and Navigator. Each setting has a checkbox that says

@@ -4,7 +4,15 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 37
-exposure_sec: 12.0
+exposure_sec: 2.0
+# The scene is shot through CL1 + CL2 for 2.0 s, the filter and exposure of the real
+# full-resolution NAC frames of Saturn's lit face that span the B ring's outer edge and
+# the Cassini Division and read a saturated B ring.  Of 1298 such frames (gain state 2,
+# Cassini ISS PDS3 index tables, numbered volumes only), 66 have at least 1% of their
+# pixels at the saturation level, read from the frames' pixels.  Of those, 65 are CL1 + CL2,
+# the most common broadband combination.  Their median exposure is 2.0 s.
+detector:
+  filter: CL1+CL2
 # The B ring's outer edge, the Huygens gap, and the inner Cassini Division
 # at 4 km/px, lit, near the ansa, in a long exposure that saturates the B
 # ring into a flat plateau, the way an exposure set for the faint Cassini
@@ -40,32 +48,39 @@ exposure_sec: 12.0
 # illustrative, not measured.
 #
 # Geometry: B = +15 deg to the observer and +24 deg to the Sun (the lit
-# face), phase 30 deg, so the edges are curved arcs.  The 12 s exposure
-# fills the B ring to about 1.5 full wells, so the B ring and the Huygens
-# ringlet read a flat 3685 to 3688 DN, the Division about 790 DN, and the
-# Herschel ringlet about 2,300 DN.  The camera's column bloom (4 px)
-# spills the excess along columns, which here run along the edges, so the
-# bloom plays no part: with it off the error moves only 0.303 to 0.292 px.
+# face), phase 30 deg, so the edges are curved arcs.  The 2.0 s exposure
+# drives 77% of the pixels to the 4095 DN full well.  The camera's column
+# bloom (4 px) spills the excess along columns, which here run along the
+# edges.
 # The planted twist, +0.0115 deg, is the NAC's measured twist, with roll
 # fitting off as the camera ships.
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 4
 # km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.693 to 0.694), with RingEdgeNav the only technique in the consensus.  It lands 0.668 to
-# 0.676 px from the planted offset at 18.1 to 19.3 times the reported sigma.  The saturated
+# 0.687 to 0.688), with RingEdgeNav the only technique in the consensus.  It lands 3.768 to
+# 4.448 px from the planted offset at 110 to 156 times the reported sigma.  The saturated
 # edge reads farther out than the same edge unsaturated, and the reported sigma does not
 # cover it (#1145).  The measurement covers the committed seed, random_seed 101, 202, ...,
 # 1515, and noise_seed 2101 to 2808: 24 distinct draws (the noise seeds do not repeat the random
 # seeds, because the random seed draws only the detector noise).  The band puts each end
-# max(0.05 px, a fifth of the spread) outside the measured range: [0.618, 0.726] px.  The
-# confidence is 0.693, below the high tier's 0.85 floor, and the tier is not pinned.
+# max(0.05 px, a fifth of the spread) outside the measured range: [3.632, 4.584] px.  The
+# scene states it as 4.108 px with a tolerance of 0.476 px.  The RingEdgeNav result is
+# unflagged.  It lands 3.768 to 4.448 px off on every draw.  The scene holds it to the
+# same band.  The confidence is 0.687 to 0.688 on every draw, between
+# the medium tier's 0.35 floor and the high tier's 0.85 floor.  The scene pins the success
+# and the medium tier.
 expected:
-  max_success_error_px: 0.726
+  status: success
+  confidence_tier: medium
+  known_offset_error_px: 4.108
+  known_offset_error_tol_px: 0.476
   techniques:
     # The saturated edge reads farther out than the same edge unsaturated, and the
     # reported sigma does not cover it (#1145).
+    RingEdgeNav:
+      known_error: {smallest: 3.768, largest: 4.448, margin: 0.136, low: 3.632, high: 4.584}
     fused:
-      sigma_band: {smallest: 18.096, largest: 19.319, margin: 0.2446, low: 17.851, high: 19.564}
+      sigma_band: {smallest: 109.778, largest: 155.680, margin: 9.1804, low: 100.597, high: 164.861}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 15,067 px in equatorial radius.

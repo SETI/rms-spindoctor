@@ -9,6 +9,7 @@ import dataclasses
 import os
 from typing import Any
 
+import numpy as np
 import pytest
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
@@ -18,15 +19,21 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
 
+from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
+from spindoctor.sim.render.radiance.compose import place_scene_body
+from spindoctor.sim.render.roll import scene_pointing
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_PX, Body
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS
+from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS, body_effective_values
 
 # A frame 100 lines by 140 samples.
 _FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
@@ -158,6 +165,39 @@ def test_an_unset_roughness_shows_the_named_bodys(model: Any) -> None:
     panel = _loaded(model, {'name': 'MIMAS', 'semi_a_px': 20.0, 'semi_b_px': 15.0})
     shown = panel.rows()['limb_roughness_rms']._shown_value()
     assert shown == pytest.approx(default_limb_roughness_rms('MIMAS'), abs=1e-5)
+
+
+@pytest.mark.parametrize(('name', 'expected'), [('RHEA', 0.525), (None, 1.0)])
+def test_an_unset_normal_albedo_shows_the_rendered_value(
+    model: Any, name: str | None, expected: float
+) -> None:
+    """An unset normal albedo shows the rendered value for a named body, else 1."""
+    body: dict[str, Any] = {'semi_a_px': 20.0, 'semi_b_px': 15.0}
+    if name is not None:
+        body['name'] = name
+    panel = _loaded(model, body)
+    shown = panel.rows()['normal_albedo']._shown_value()
+    assert shown == pytest.approx(expected, abs=1e-3)
+
+
+@pytest.mark.parametrize(
+    ('law', 'minnaert_k', 'expected'),
+    [('lambert', 0.5, 1.147), ('minnaert', 2.0, 1.801)],
+)
+def test_an_unset_normal_albedo_follows_the_law(
+    model: Any, law: str, minnaert_k: float, expected: float
+) -> None:
+    """A phase-curve albedo is shown as the render derives it for the body's law."""
+    body: dict[str, Any] = {
+        'name': 'ENCELADUS',
+        'semi_a_px': 20.0,
+        'semi_b_px': 15.0,
+        'photometric_law': law,
+        'minnaert_k': minnaert_k,
+    }
+    panel = _loaded(model, body)
+    shown = panel.rows()['normal_albedo']._shown_value()
+    assert shown == pytest.approx(expected, abs=1e-2)
 
 
 @pytest.mark.parametrize(
@@ -418,3 +458,126 @@ def test_the_range_info_follows_the_range(model: Any) -> None:
     _set(panel.rows()['range_km'], 2e6)
     panel.show_effective(model.sim_params)
     assert panel.range_info.text() == '9.696 km per pixel'
+
+
+def _crescent_scene(body: dict[str, Any], *, size: int, oversample: int | None) -> dict[str, Any]:
+    """A scene of one body lit at 150 degrees of phase, on a frame of ``size`` pixels."""
+    extra: dict[str, Any] = {} if oversample is None else {'oversample': oversample}
+    return frame_scene(
+        size=size,
+        bodies=[body],
+        sun={'illumination_angle': 0.0, 'phase_angle': 150.0},
+        **extra,
+    )
+
+
+def _drawn_sum(body: dict[str, Any], *, size: int, factor: int) -> float:
+    """The light of the body drawn alone on a grid ``factor`` times finer, lit at 150 degrees."""
+    clear_ellipsoid_shape_caches()
+    image = np.zeros((size * factor, size * factor))
+    on_grid = {
+        key: value * factor if key.startswith(('center_', 'semi_')) else value
+        for key, value in body.items()
+    }
+    render_single_body(
+        image,
+        lit_body(on_grid, illumination_angle=0.0, phase_angle=150.0),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid((size, size), factor),
+    )
+    return float(image.sum())
+
+
+@pytest.mark.parametrize(
+    ('size', 'oversample'),
+    [(64, None), (65, None), (64, 2)],
+    ids=['even-frame', 'odd-frame', 'finer-grid'],
+)
+def test_the_shown_normal_albedo_draws_the_image_the_unset_albedo_draws(
+    size: int, oversample: int | None
+) -> None:
+    """Setting the displayed normal albedo of a rough RHEA leaves its light as it was."""
+    body = disc_body(size / 2.0, size / 2.0, 20.0, name='RHEA', anti_aliasing=0.0)
+    shown = body_effective_values(_crescent_scene(body, size=size, oversample=oversample), 0)[
+        'normal_albedo'
+    ]
+    factor = 1 if oversample is None else oversample
+    unset = _drawn_sum(body, size=size, factor=factor)
+    assert _drawn_sum({**body, 'normal_albedo': shown}, size=size, factor=factor) == pytest.approx(
+        unset, rel=1e-6
+    )
+
+
+def _composed_sum(scene: dict[str, Any]) -> float:
+    """The light of the scene's first body, placed and drawn alone as the render composes it."""
+    typed = parse_scene(scene)
+    grid = resolve_render_settings(typed, preview=False).grid
+    pointing = scene_pointing(typed, grid)
+    placed = place_scene_body(typed, 0, grid=grid, preview=False, pointing=pointing)
+    clear_ellipsoid_shape_caches()
+    image = np.zeros(grid.shape)
+    render_single_body(
+        image,
+        placed.body,
+        pointing.shift_v,
+        shift_u=pointing.shift_u,
+        body_streams_seed=7,
+        grid=grid,
+        roll_deg=pointing.roll_deg,
+    )
+    return float(image.sum())
+
+
+@pytest.mark.parametrize(
+    ('size', 'body_keys', 'scene_keys'),
+    [
+        (64, {'anti_aliasing': 0.0}, {'offset_rotation_deg': 45.0}),
+        (64, {'anti_aliasing': 0.0}, {'offset_v': 0.4, 'offset_u': -0.3}),
+        (128, {'anti_aliasing': 0.0, 'atmosphere': {'haze_model': 'titan'}}, {}),
+    ],
+    ids=['rolled', 'offset', 'named-haze'],
+)
+def test_the_shown_normal_albedo_draws_the_light_the_render_composes(
+    size: int, body_keys: dict[str, Any], scene_keys: dict[str, Any]
+) -> None:
+    """The shown albedo of a rolled, offset, or hazy RHEA leaves the composed light as it was."""
+    body = disc_body(size / 2.0, size / 2.0, 20.0, name='RHEA', **body_keys)
+    scene = _crescent_scene(body, size=size, oversample=None) | scene_keys
+    shown = body_effective_values(scene, 0)['normal_albedo']
+    stated = _crescent_scene({**body, 'normal_albedo': shown}, size=size, oversample=None)
+    assert _composed_sum(stated | scene_keys) == pytest.approx(_composed_sum(scene), rel=1e-6)
+
+
+@pytest.mark.parametrize(
+    ('radius', 'keys'),
+    [
+        (20.0, {'shape_model': 'polyhedral_mesh', 'mesh_lumpiness': 0.3}),
+        (4.0, {}),
+        (20.0, {'limb_relief_rms': 0.03, 'limb_relief_corr_deg': 5.0}),
+    ],
+    ids=['mesh', 'small-body', 'limb-relief'],
+)
+def test_a_normal_albedo_the_editor_cannot_reproduce_is_not_shown(
+    radius: float, keys: dict[str, Any]
+) -> None:
+    """The editor leaves out the normal albedo of a mesh, a small body, and a relief body."""
+    body = disc_body(32.0, 32.0, radius, name='RHEA', **keys)
+    values = body_effective_values(_crescent_scene(body, size=64, oversample=None), 0)
+    assert 'normal_albedo' not in values
+
+
+def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
+    """SATURN with neither key set shows the measured curve's minnaert law and exponent 0.85."""
+    body = {
+        'name': 'SATURN',
+        'center_v': 50.0,
+        'center_u': 70.0,
+        'semi_a_px': 20.0,
+        'semi_b_px': 22.0,
+    }
+    scene = {**_FRAME, 'bodies': [body], 'sun': {'phase_angle': 30.0}}
+    shown = body_effective_values(scene, 0)
+    assert shown['photometric_law'] == 'minnaert'
+    assert shown['minnaert_k'] == pytest.approx(0.85)

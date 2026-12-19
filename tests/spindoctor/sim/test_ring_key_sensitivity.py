@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import with_ring_planet
+from tests.spindoctor.sim.scenes import nominal_exposure_sec, with_ring_planet
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -64,6 +64,7 @@ def _scene_without_planet() -> dict[str, Any]:
         'size_v': _SIZE,
         'size_u': _SIZE,
         'random_seed': 5,
+        'exposure_sec': nominal_exposure_sec('coiss_nac'),
         'oversample': 3,
         'time': 86400.0 * 3,
         'ring_epoch': 0.0,

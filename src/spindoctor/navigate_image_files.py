@@ -58,7 +58,7 @@ from spindoctor.nav_orchestrator import (
     NavResult,
     build_metadata_dict,
 )
-from spindoctor.obs import ObsSnapshotInst, obs_class_to_inst_name
+from spindoctor.obs import ObsSnapshotInst, obs_class_to_inst_name, obs_to_inst_name
 from spindoctor.support.file import json_as_string
 from spindoctor.support.memory import peak_resident_bytes, reset_peak_resident
 from spindoctor.support.misc import log_run_environment
@@ -334,6 +334,9 @@ def navigate_image_files(
                         MAIN_LOGGER.info('Wrote log to %s', image_log_path)
                     return False, metadata
                 snapshot_inst = cast(ObsSnapshotInst, snapshot)
+                # A simulated twin of a real frame loads as that frame's own observation
+                # class, so the metadata identifies the instrument that took the frame.
+                instrument = obs_to_inst_name(snapshot_inst)
                 try:
                     orchestrator = NavOrchestrator(
                         build_models_for_obs(snapshot_inst),

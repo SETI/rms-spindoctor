@@ -4,6 +4,8 @@ Both sides of the information boundary import these modules, so the image the
 renderer draws and the prediction the navigator makes follow the same geometry, and
 the planted scene error is the only error in a recovery measurement:
 
+- :mod:`spindoctor.sim.shared.albedo`: the conversion between a published geometric albedo
+  and a normal albedo.  The renderer and the navigator's body model share it.
 - :mod:`spindoctor.sim.shared.ellipsoid`: ellipsoid shading geometry.
 - :mod:`spindoctor.sim.shared.inplace`: helpers that give an expression built in
   place the result its plain form returns.

@@ -4,8 +4,16 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 42
-midtime_utc: '2010-01-01T00:00:00Z'
-exposure_sec: 1.0
+time: '2010-01-01T00:00:00'
+exposure_sec: 0.18
+# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
+# full-resolution NAC frame of Hyperion at about 4.2 km per pixel, matched to the scene's
+# phase of 60 degrees. The windows are 30 to 90 degrees in phase and a factor of 2 either
+# way in pixel scale. Among 57 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.18 s is
+# its median exposure.
+detector:
+  filter: CL1+CL2
 bodies:
   - name: HYPERION
     shape_model: polyhedral_mesh
@@ -19,7 +27,10 @@ bodies:
     semi_a_px: 42.0
     semi_b_px: 30.0
     semi_c_px: 26.0
+# The stated 9.4751 AU is SPICE's distance of SATURN from the Sun at the scene's time.
+# It keeps the render independent of the SPICE kernels that are loaded.
 sun:
+  distance_au: 9.4751
   illumination_angle: 25.0
   phase_angle: 60.0
 artifacts:

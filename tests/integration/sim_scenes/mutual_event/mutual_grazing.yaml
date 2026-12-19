@@ -4,7 +4,15 @@ instrument: coiss_nac
 size_v: 256
 size_u: 256
 random_seed: 42
-exposure_sec: 1.0
+exposure_sec: 0.08
+# The scene is shot through CL1 + CL2 for 0.08 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at about 4.2 km per pixel, the real moon that stands
+# in for the scene's fictional Far body, matched to the scene's phase of 30 degrees. The
+# windows are 0 to 60 degrees in phase and a factor of 2 either way in pixel scale. Among
+# 160 real frames in those windows (Cassini ISS PDS3 index tables, gain state 2), CL1 +
+# CL2 is the most common broadband combination and 0.08 s is its median exposure.
+detector:
+  filter: CL1+CL2
 # Mutual event, grazing overlap: two well-resolved spheres whose limbs just
 # interlock (centers 100 px apart, radii 60 + 50, ~10 px of overlap depth).
 # Rendered truth (body_occlusion): FAR visible_fraction ~0.97, occluded limb
@@ -12,21 +20,26 @@ exposure_sec: 1.0
 # draws below: FAR's LIMB_ARC drops the arc
 # hidden behind NEAR and reports visible_arc_fraction 0.74 of its lit limb
 # (reliability 0.74), so the fit never sees the interlocked arc, and the limb
-# fit lands 0.12 to 0.14 px from the planted offset.  The disc correlation lands
-# 0.355 px off on every draw, the maximum of its high-pass refinement surface.
+# fit lands 0.38 to 0.41 px from the planted offset.  The disc correlation lands
+# 0.363 px off on every draw, the maximum of its high-pass refinement surface.
 # The composite disc template gives each limb pixel of the near body the share of
 # the far body's light left open by the near body, as the image does.  Both
 # bodies shade with the default lunar-Lambert law, and the navigator's Lambert
-# template pulls both answers toward the Sun (#1110): the disc answer is 0.35 px
-# off in v and 0.02 px in u.  On Lambert bodies the disc correlation lands
+# template pulls both answers toward the Sun (#1110): the disc answer lands 0.36 px
+# off.  On Lambert bodies the disc correlation lands
 # 0.066 px off on the committed seed.
 # Known error: over the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 2101 to 2808 the fused error runs 0.317 to 0.320 px (spread 0.003 px).
+# noise_seed 2101 to 2808 the fused error runs 0.362 to 0.365 px (spread 0.004 px).
 # Each end of the band sits a margin of max(0.05 px, a fifth of the spread) = 0.05 px
-# outside, giving [0.267, 0.370] px.  test_sim_mutual_event (in the default suite) and
+# outside, giving [0.312, 0.415] px.  test_sim_mutual_event (in the default suite) and
 # test_sim_expected hold the fused answer to it.
 bodies:
   - name: FAR
+    # FAR stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.514093 that table_phase_curve_albedo
+    # gives a body named RHEA at this scene's 30 degree phase, from Rhea's phase
+    # curve in the albedo table.
+    normal_albedo: 0.514093
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 95.0
@@ -35,6 +48,11 @@ bodies:
     semi_c_px: 60.0
     range_km: 700000.0
   - name: NEAR
+    # NEAR stands in for Rhea, whose real frames set this scene's filter and exposure.
+    # The surface carries Rhea's albedo: the 0.514093 that table_phase_curve_albedo
+    # gives a body named RHEA at this scene's 30 degree phase, from Rhea's phase
+    # curve in the albedo table.
+    normal_albedo: 0.514093
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 195.0
@@ -53,8 +71,8 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.36
-  known_offset_error_tol_px: 0.053
+  known_offset_error_px: 0.3635
+  known_offset_error_tol_px: 0.0515
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 2.011, largest: 2.190, margin: 0.05, low: 1.960, high: 2.241}
+      known_error: {smallest: 2.171, largest: 2.519, margin: 0.0696, low: 2.101, high: 2.589}

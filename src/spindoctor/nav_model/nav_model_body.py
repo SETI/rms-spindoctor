@@ -86,6 +86,7 @@ from spindoctor.nav_model.simulated.predicted_body import predicted_coverage
 from spindoctor.nav_model.stars.predicted_snr import psf_sigma_px
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_snapshot_inst import OopsBodyKey
+from spindoctor.sim.shared.albedo import derive_geometric_albedo
 from spindoctor.support.constants import HALFPI, PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.image import filter_downsample, shift_array
 from spindoctor.support.memory import release_transient_memory
@@ -830,9 +831,9 @@ class NavModelBody(NavModelBodyBase):
         self._logger.info(
             'Subsolar (lon, lat) = (%.2f, %.2f) deg; '
             'subobserver (lon, lat) = (%.2f, %.2f) deg; phase = %.2f deg',
-            meta.get('sub_solar_lon_deg', float('nan')),
+            meta.get('sub_solar_lon_east_deg', float('nan')),
             meta.get('sub_solar_lat_deg', float('nan')),
-            meta.get('sub_observer_lon_deg', float('nan')),
+            meta.get('sub_observer_lon_east_deg', float('nan')),
             meta.get('sub_observer_lat_deg', float('nan')),
             meta.get('phase_angle_deg', float('nan')),
         )
@@ -865,14 +866,18 @@ class NavModelBody(NavModelBodyBase):
         assert inventory is not None  # resolved in create_model, ahead of the decline
 
         body_key = obs.oops_key(body_name)
-        sub_solar_lon = float(np.degrees(ext_bp.sub_solar_longitude(body_key).vals))
+        sub_solar_lon = float(
+            np.degrees(ext_bp.sub_solar_longitude(body_key, direction='east').vals)
+        )
         sub_solar_lat = float(np.degrees(ext_bp.sub_solar_latitude(body_key).vals))
-        sub_observer_lon = float(np.degrees(ext_bp.sub_observer_longitude(body_key).vals))
+        sub_observer_lon = float(
+            np.degrees(ext_bp.sub_observer_longitude(body_key, direction='east').vals)
+        )
         sub_observer_lat = float(np.degrees(ext_bp.sub_observer_latitude(body_key).vals))
         phase_angle_deg = float(np.degrees(ext_bp.center_phase_angle(body_key).vals))
-        self._metadata['sub_solar_lon_deg'] = sub_solar_lon
+        self._metadata['sub_solar_lon_east_deg'] = sub_solar_lon
         self._metadata['sub_solar_lat_deg'] = sub_solar_lat
-        self._metadata['sub_observer_lon_deg'] = sub_observer_lon
+        self._metadata['sub_observer_lon_east_deg'] = sub_observer_lon
         self._metadata['sub_observer_lat_deg'] = sub_observer_lat
         self._metadata['phase_angle_deg'] = phase_angle_deg
         self._phase_angle_factor = float(np.sin(np.radians(phase_angle_deg)))
@@ -1099,9 +1104,9 @@ class NavModelBody(NavModelBodyBase):
                 # A flat disc, averaged over each pixel like the Lambert law
                 # above, so a limb pixel holds the share of it the body covers.
                 local_model = coverage_local.copy()
-            if body_config.use_albedo and body_name in body_config.geometric_albedo:
-                albedo = body_config.geometric_albedo[body_name]
-                local_model = local_model * albedo
+            if body_config.use_albedo and body_name in body_config.albedo:
+                row = body_config.albedo[body_name]
+                local_model = local_model * derive_geometric_albedo(row.quantity, row.value)
 
         # Promote to extfov-shaped arrays.
         ext_v0 = v_min + obs.extfov_margin_v
@@ -1149,6 +1154,7 @@ class NavModelBody(NavModelBodyBase):
                 mesh,
                 (int(obs.data_shape_v), int(obs.data_shape_u)),
                 margin_vu=(int(obs.extfov_margin_v), int(obs.extfov_margin_u)),
+                view=obs.body_view(mesh),
             )[v_slice, u_slice]
             hidden_local = (
                 mesh_local

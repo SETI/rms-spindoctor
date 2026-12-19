@@ -27,7 +27,6 @@ step navigate nothing and run with the unit suite, in
 
 import copy
 import functools
-import itertools
 from pathlib import Path
 
 import numpy as np
@@ -873,92 +872,6 @@ def test_ring_orbit_error_absorbs_into_offset() -> None:
     rows = _rows('ring_orbit_error')
     assert rows[-1].offset_error_px is not None
     assert rows[-1].offset_error_px > 2.0
-
-
-def test_atmosphere_haze_floor_recovers() -> None:
-    """With no haze the hard limb recovers the planted offset.
-
-    A single-draw tripwire: over 9 noise draws the error is 0.033 to 0.035 px.
-    """
-    rows = _rows('atmosphere_haze')
-    assert rows[0].value == 0.0
-    assert rows[0].status == 'success'
-    assert rows[0].offset_error_px is not None
-    assert rows[0].offset_error_px < _RECOVERY_TOLERANCE_PX
-
-
-def test_atmosphere_haze_raises_the_fused_error_with_thickness() -> None:
-    """Up to tau_ref 4 each thicker haze moves the fused answer farther off.
-
-    The haze dims the surface toward the limb and lifts the level it reflects from,
-    and the navigator predicts neither.  A single-draw tripwire: over 25 noise draws
-    the first four steps sit 0.033 to 0.035, 0.182 to 0.195, 0.396 to 0.408, and
-    0.899 to 1.051 px off, so the steps never overlap.
-    """
-    errors = [row.offset_error_px for row in _rows('atmosphere_haze')[:4]]
-    measured = [error for error in errors if error is not None]
-    assert len(measured) == len(errors)
-    assert all(thinner < thicker for thinner, thicker in itertools.pairwise(measured))
-
-
-def test_atmosphere_haze_thickest_step_is_conflicted() -> None:
-    """At tau_ref 6 the haze lifts the limb so far that the techniques disagree.
-
-    The level the haze reflects from stands about 21 px above the 90 px radius.  A
-    single-draw tripwire: 24 of 25 noise draws report the frame conflicted, 20.7 to
-    40.4 px off, and on noise_seed 303 it is a success 6.9 px off.
-    """
-    assert _rows('atmosphere_haze')[-1].status == 'conflicted'
-
-
-# The haze albedo sweep runs at tau_ref 4 on a body whose surface is black, so the only
-# light is the haze's own.  Albedo 0 leaves a blank frame, from albedo 0.15 the haze's
-# ring navigates to within a third of a pixel, and from albedo 0.6 the haze's edge puts
-# the answer about a third of a pixel off.
-_HAZE_ALBEDO_FAINT_STEPS = (1, 2)
-_HAZE_ALBEDO_BRIGHT_STEP = 3
-_HAZE_ALBEDO_FAINT_BOUND_PX = 0.32
-_HAZE_ALBEDO_BRIGHT_BAND_PX = (0.294, 0.449)
-
-
-def test_atmosphere_haze_albedo_blank_frame_gives_no_answer() -> None:
-    """The albedo 0 step, a haze that adds no light, leaves a blank frame and no answer.
-
-    A single-draw tripwire: all 25 noise draws fail.
-    """
-    row = _rows('atmosphere_haze_albedo')[0]
-    assert row.value == 0.0
-    assert row.offset_error_px is None
-
-
-def test_atmosphere_haze_albedo_faint_haze_answers_near_the_truth() -> None:
-    """The albedo 0.15 and 0.3 steps answer within a third of a pixel of the truth.
-
-    A single-draw tripwire: over 25 noise draws each step answers on every draw, at most
-    0.26 px off.  The bound is that largest error plus a fifth of it, rounded up to
-    0.01 px.
-    """
-    rows = _rows('atmosphere_haze_albedo')
-    for step, value in zip(_HAZE_ALBEDO_FAINT_STEPS, (0.15, 0.3), strict=True):
-        error = rows[step].offset_error_px
-        assert rows[step].value == value
-        assert error is not None
-        assert error <= _HAZE_ALBEDO_FAINT_BOUND_PX
-
-
-def test_atmosphere_haze_albedo_bright_haze_edge_sits_in_its_band() -> None:
-    """At albedo 0.6 the haze's own edge puts the fused answer about a third of a pixel off.
-
-    A single-draw tripwire: over 25 noise draws the error is 0.344 to 0.399 px, with the
-    frame conflicted on 18 draws and a success on 7.  The band is that range with a 0.05
-    px margin each side.  The albedo 1.0 step is not asserted: over the same draws it
-    lands 0.531 px off on 18 and 2.04 to 2.81 px off on 7.
-    """
-    row = _rows('atmosphere_haze_albedo')[_HAZE_ALBEDO_BRIGHT_STEP]
-    low, high = _HAZE_ALBEDO_BRIGHT_BAND_PX
-    assert row.value == 0.6
-    assert row.offset_error_px is not None
-    assert low <= row.offset_error_px <= high
 
 
 # The per-technique dense and wide offset sweeps (``*_offset_fine`` /

@@ -65,6 +65,7 @@ from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'RingProjection',
+    'ring_camera_axes',
     'ring_los_depth',
     'ring_plane_from_sky',
     'ring_radial_scale',
@@ -466,6 +467,42 @@ def ring_view_axes(
         (cos_n, sin_n, 0.0),
         (-sin_n * sin_b, cos_n * sin_b, -cos_b),
         (-sin_n * cos_b, cos_n * cos_b, sin_b),
+    )
+
+
+def ring_camera_axes(
+    projection: RingProjection,
+) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
+    """The ring-plane frame's axes in camera space, as the view's sight rays use them.
+
+    Camera space has axes ``(u, v, k)``: along ``+u``, along ``+v``, and along the optical
+    axis.  The axes of an orthographic view are those of :func:`ring_view_axes` turned
+    into camera space.  A perspective view lifts the line of nodes onto the plane
+    perpendicular to the line of sight to the ring center.  Its axes depend on the
+    center's offset from the optical axis as well.  Two views of one camera share camera
+    space.  The axes of two such views give the turn from one view's ring frame to the
+    other's.
+
+    Parameters:
+        projection: The view.
+
+    Returns:
+        The unit vectors along the line of nodes, along the in-plane direction 90 degrees
+        of longitude past it, and along the north normal, each as ``(u, v, k)``
+        components.
+    """
+    if not projection.perspective:
+        node, plane, pole = ring_view_axes(projection)
+        return (
+            (node[0], -node[1], -node[2]),
+            (plane[0], -plane[1], -plane[2]),
+            (pole[0], -pole[1], -pole[2]),
+        )
+    camera = _camera(projection)
+    return (
+        (camera.axis_u[0], camera.axis_v[0], camera.axis_k[0]),
+        (camera.axis_u[1], camera.axis_v[1], camera.axis_k[1]),
+        (camera.axis_u[2], camera.axis_v[2], camera.axis_k[2]),
     )
 
 

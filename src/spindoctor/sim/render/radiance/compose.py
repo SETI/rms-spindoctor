@@ -46,7 +46,7 @@ behind every stacking decision, lives in the sibling
 
 import dataclasses
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -58,7 +58,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_integration_sec,
     resolve_star_flux_zero_point,
 )
-from spindoctor.sim.render.bodies.render import resolve_scene_body, scaled_body
+from spindoctor.sim.render.bodies.render import perspective_view, resolve_scene_body, scaled_body
 from spindoctor.sim.render.radiance.compositing import (
     Composite,
     PlacedBody,
@@ -85,11 +85,14 @@ from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.seeds import derive_effect_seed
+from spindoctor.sim.shared.body_view import uses_perspective
+from spindoctor.sim.shared.ellipsoid import supersampling_scale
+from spindoctor.sim.shared.ring_layout import ring_height_shift, ring_system_reach_px
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
 
-__all__ = ['compose_scene_radiance', 'sky_star_faint_cutoff_mag']
+__all__ = ['compose_scene_radiance', 'place_scene_body', 'sky_star_faint_cutoff_mag']
 
 
 @dataclass(frozen=True)
@@ -237,7 +240,7 @@ def compose_scene_radiance(frame: SimFrame) -> None:
     bodies = _place_bodies(frame, pointing)
     # The ring system is rendered before the bodies are painted so that its pixels
     # can go into the stack at their own depth, between the bodies.
-    ring_maps = _place_ring_system(frame, pointing, spokes_seed=streams.ring_spokes)
+    ring_maps = _place_ring_system(frame, pointing, spokes_seed=streams.ring_spokes, bodies=bodies)
     differential = frame.settings.differential_smear
     composite = composite_stack(
         frame,
@@ -320,14 +323,7 @@ def _render_point_sources(
 def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
     """Place every scene body on the render grid.
 
-    Each body is resolved into its typed form with its default range, and the
-    pointing error places its center (see
-    :meth:`~spindoctor.sim.render.roll.Pointing.place`).  The roll also turns the body
-    about its own center by the same angle (its orientation, the direction its light
-    comes from, and everything placed on it), so the rolled body is the unrolled one
-    turned with the frame, as the stars are; the body NavModel predicts the unrolled
-    geometry.  Each body also keeps a scene mapping with its drawn values for the
-    truth.
+    Each body is placed by :func:`place_scene_body`.
 
     Parameters:
         frame: The frame, which carries the scene, the grid, and the settings.
@@ -336,72 +332,119 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
     Returns:
         The placed bodies, in scene order.
     """
-    scene = frame.scene
-    grid = frame.grid
-    filter_name = _scene_filter(scene)
-    placed: list[PlacedBody] = []
-    readout = scene_readout(scene)
-    for body_number, scene_body in enumerate(scene.bodies or ()):
-        body = resolve_scene_body(
-            scene_body
-            if pointing.roll_deg == 0.0
-            else roll_body(scene_body, roll_deg=pointing.roll_deg),
-            index=body_number,
-            instrument=scene.instrument,
-            filter_name=filter_name,
-            km_per_pixel=body_km_per_pixel(scene, body_number, readout),
-        )
-        truth_params = set_mapping(body)
-        # The range the scene states or the frame's scale gives is applied once here, so
-        # every name-keyed consumer (render order, masks, inventory) sees the same identity.
-        range_km = body_range_km(scene, body_number, readout)
-        truth_params['range_km'] = range_km
-        # Whether the navigator was told about the body, so a test sees what was planted.
-        truth_params['navigable'] = bool(declared_value(body, 'navigable'))
-        render_cv, render_cu = pointing.place(
-            pointing.center_v if body.center_v is None else body.center_v,
-            pointing.center_u if body.center_u is None else body.center_u,
-            range_km=range_km,
-        )
-        # The recorded center is where the body is drawn: its stated center turned
-        # about the frame center, then moved by the planted offset turned by the roll.
-        truth_params['center_v'] = render_cv + pointing.shift_v
-        truth_params['center_u'] = render_cu + pointing.shift_u
-        # The Sun lights the body; the roll turns its in-plane direction with the frame.
-        sun_illumination, lit_phase = scene_body.light_angles(
-            scene.sun, (scene.size_v, scene.size_u), frame_rad_per_px(scene, readout)
-        )
-        lit_illumination = sun_illumination - pointing.roll_deg
-        truth_params['illumination_angle'] = lit_illumination
-        truth_params['phase_angle'] = lit_phase
-        for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
-            axis_val = getattr(body, axis_key, None)
-            if axis_val is not None:
-                truth_params[axis_key] = grid.to_render(float(axis_val))
-        render_body = scaled_body(
-            body,
-            center_v=render_cv,
-            center_u=render_cu,
-            range_km=range_km,
-            grid=grid,
+    return [
+        place_scene_body(
+            frame.scene,
+            body_number,
+            grid=frame.grid,
             preview=frame.settings.preview,
+            pointing=pointing,
         )
-        render_body = LitBody.lit(
-            render_body, illumination_angle=lit_illumination, phase_angle=lit_phase
-        )
-        placed.append(
-            PlacedBody(
-                index=body_number,
-                body=render_body,
-                truth=truth_params,
-                explicit_range=body.range_km is not None,
-            )
-        )
-    return placed
+        for body_number in range(len(frame.scene.bodies or ()))
+    ]
+
+
+def place_scene_body(
+    scene: Scene, body_number: int, *, grid: RenderGrid, preview: bool, pointing: Pointing
+) -> PlacedBody:
+    """Place one scene body on the render grid.
+
+    The body is resolved into its typed form with its default range, and the pointing error
+    places its center (see :meth:`~spindoctor.sim.render.roll.Pointing.place`).  The roll
+    also turns the body about its own center by the same angle (its orientation, the
+    direction its light comes from, and everything placed on it), so the rolled body is the
+    unrolled one turned with the frame, as the stars are; the body NavModel predicts the
+    unrolled geometry.  The body also keeps a scene mapping with its drawn values for the
+    truth.
+
+    Parameters:
+        scene: The typed scene.
+        body_number: The body's position in the scene's ``bodies`` list.
+        grid: The render grid.
+        preview: Whether this is the editor's fast preview.
+        pointing: The render's pointing error.
+
+    Returns:
+        The placed body.
+    """
+    scene_body = (scene.bodies or ())[body_number]
+    readout = scene_readout(scene)
+    body = resolve_scene_body(
+        scene_body
+        if pointing.roll_deg == 0.0
+        else roll_body(scene_body, roll_deg=pointing.roll_deg),
+        index=body_number,
+        instrument=scene.instrument,
+        filter_name=_scene_filter(scene),
+        km_per_pixel=body_km_per_pixel(scene, body_number, readout),
+    )
+    truth_params = set_mapping(body)
+    # The range the scene states or the frame's scale gives is applied once here, so
+    # every name-keyed consumer (render order, masks, inventory) sees the same identity.
+    range_km = body_range_km(scene, body_number, readout)
+    truth_params['range_km'] = range_km
+    # Whether the navigator was told about the body, so a test sees what was planted.
+    truth_params['navigable'] = bool(declared_value(body, 'navigable'))
+    render_cv, render_cu = pointing.place(
+        pointing.center_v if body.center_v is None else body.center_v,
+        pointing.center_u if body.center_u is None else body.center_u,
+        range_km=range_km,
+    )
+    # The recorded center is where the body is drawn: its stated center turned
+    # about the frame center, then moved by the planted offset turned by the roll.
+    truth_params['center_v'] = render_cv + pointing.shift_v
+    truth_params['center_u'] = render_cu + pointing.shift_u
+    # The Sun lights the body; the roll turns its in-plane direction with the frame.
+    sun_illumination, lit_phase = scene_body.light_angles(
+        scene.sun, (scene.size_v, scene.size_u), frame_rad_per_px(scene, readout)
+    )
+    lit_illumination = sun_illumination - pointing.roll_deg
+    truth_params['illumination_angle'] = lit_illumination
+    truth_params['phase_angle'] = lit_phase
+    for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
+        axis_val = getattr(body, axis_key, None)
+        if axis_val is not None:
+            truth_params[axis_key] = grid.to_render(float(axis_val))
+    render_body = scaled_body(
+        body,
+        center_v=render_cv,
+        center_u=render_cu,
+        range_km=range_km,
+        grid=grid,
+        preview=preview,
+    )
+    render_body = LitBody.lit(
+        render_body, illumination_angle=lit_illumination, phase_angle=lit_phase
+    )
+    # The camera stands one focal length from the body's center, along the line of
+    # sight through the stated center turned by the roll.  The planted offset and the
+    # parallax move the drawn body and not the camera's view of it.
+    turned_v, turned_u = pointing.place(
+        pointing.center_v if body.center_v is None else body.center_v,
+        pointing.center_u if body.center_u is None else body.center_u,
+        range_km=None,
+    )
+    render_body = replace(
+        render_body,
+        view=perspective_view(
+            render_body,
+            mode=declared_value(scene, 'camera_projection'),
+            focal_px=grid.to_render(1.0 / frame_rad_per_px(scene, readout)),
+            axis_dv=turned_v - grid.to_render(pointing.center_v),
+            axis_du=turned_u - grid.to_render(pointing.center_u),
+            grid=grid,
+        ),
+    )
+    return PlacedBody(
+        index=body_number,
+        body=render_body,
+        truth=truth_params,
+        explicit_range=body.range_km is not None,
+    )
 
 
 def _place_ring_system(
-    frame: SimFrame, pointing: Pointing, *, spokes_seed: int
+    frame: SimFrame, pointing: Pointing, *, spokes_seed: int, bodies: list[PlacedBody]
 ) -> RingSystemMaps | None:
     """Place the ring system on the render grid and render its per-pixel maps.
 
@@ -420,6 +463,7 @@ def _place_ring_system(
         frame: The frame, which carries the scene, the grid, and the margin.
         pointing: The render's pointing error.
         spokes_seed: The spoke field's realization sub-seed.
+        bodies: The placed bodies, whose view the ring system's planet takes.
 
     Returns:
         The rendered maps, or None for a scene without a ring system.
@@ -443,15 +487,35 @@ def _place_ring_system(
     phase_deg = 0.0 if sun is None else float(declared_value(sun, 'phase_angle'))
     projection = RingProjection(float(geometry.opening_deg_obs), node_deg)
     readout = scene_readout(scene)
-    if range_km is not None:
-        grid = frame.grid
-        turned_v, turned_u = pointing.place(stated_v, stated_u, range_km=None)
+    grid = frame.grid
+    turned_v, turned_u = pointing.place(stated_v, stated_u, range_km=None)
+    axis_dv = turned_v - grid.to_render(pointing.center_v)
+    axis_du = turned_u - grid.to_render(pointing.center_u)
+    focal_det = 1.0 / frame_rad_per_px(scene, readout)
+    mode = declared_value(scene, 'camera_projection')
+    # A system without a range is drawn in ring-plane pixels, orthographically.  A system
+    # with a range takes the rule of the bodies.  The rule reads what the navigator's view
+    # of the system carries, the reach of its navigable features and a fixed supersampling,
+    # so the drawing and the prediction pick the same projection.  A moonlet or a feature
+    # that the navigator is not told about does not change it.
+    in_perspective = range_km is not None and uses_perspective(
+        mode,
+        reach_px=ring_system_reach_px(
+            tuple(f for f in ring_system.features or () if f.navigable is True),
+            km_per_pixel=ring_km_per_pixel(scene, readout),
+            height_shift=ring_height_shift(float(geometry.opening_deg_obs), focal_det),
+        ),
+        offset_px=grid.to_detector(math.hypot(axis_dv, axis_du)),
+        focal_px=focal_det,
+        supersampling=supersampling_scale(1.0),
+    )
+    if in_perspective:
         projection = RingProjection(
             float(geometry.opening_deg_obs),
             node_deg,
-            distance=grid.to_render(1.0 / frame_rad_per_px(scene, readout)),
-            axis_dv=turned_v - grid.to_render(pointing.center_v),
-            axis_du=turned_u - grid.to_render(pointing.center_u),
+            distance=grid.to_render(focal_det),
+            axis_dv=axis_dv,
+            axis_du=axis_du,
         )
     # The margin moves the frame's first pixel into the planes.
     margin = frame.margin
@@ -463,16 +527,18 @@ def _place_ring_system(
         projection=projection,
         illumination_angle_deg=illumination_deg - pointing.roll_deg,
         phase_angle_deg=phase_deg,
-        planet=_ring_planet(scene, frame.grid),
+        planet=_ring_planet(scene, frame.grid, bodies, roll_deg=pointing.roll_deg),
         km_per_pixel=ring_km_per_pixel(scene, readout),
-        time=float(declared_value(scene, 'time')),
+        time=value_or(scene.time_tdb, 0.0),
         epoch=float(declared_value(scene, 'ring_epoch')),
         grid=frame.grid,
         spokes_seed=spokes_seed,
     )
 
 
-def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
+def _ring_planet(
+    scene: Scene, grid: RenderGrid, bodies: list[PlacedBody], *, roll_deg: float
+) -> RingPlanet | None:
     """Return the ring system's planet, in render-grid units.
 
     The scene's rules put the planet at the ring system's center, with its pole on the
@@ -482,6 +548,8 @@ def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
     Parameters:
         scene: The scene.
         grid: The render grid.
+        bodies: The placed bodies, whose view the planet takes.
+        roll_deg: The render's roll, which turns the planet's drawn rotation.
 
     Returns:
         The planet, or None unless the ring system gives one.
@@ -496,7 +564,14 @@ def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
             shape = Spheroid(
                 equatorial_radius=grid.to_render(semi_b), polar_radius=grid.to_render(semi_a)
             )
-            return RingPlanet(name=name, shape=shape)
+            placed = next(item for item in bodies if item.index == index)
+            return RingPlanet(
+                name=name,
+                shape=shape,
+                view=placed.body.view,
+                rotation_z_deg=float(declared_value(body, 'rotation_z')) - roll_deg,
+                sub_observer_lat_deg=float(declared_value(body, 'sub_observer_lat_deg')),
+            )
     raise AssertionError(f'the scene rules require the ring planet {name!r} as a body')
 
 

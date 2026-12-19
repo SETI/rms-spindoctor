@@ -1,5 +1,6 @@
 import sys
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
 from filecache import FCPath
@@ -9,6 +10,7 @@ from starcat import StarCatalog
 
 from spindoctor.config import Config
 from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.support import star_catalogs
 from spindoctor.support.types import PathLike
 
@@ -114,6 +116,22 @@ def _exists(path: FCPath) -> bool:
     return True
 
 
+@dataclass(frozen=True)
+class TwinFrameSettings:
+    """The settings of a real frame that its simulated twin states beside the camera.
+
+    Parameters:
+        filter_name: The frame's filter combination as the simulator's instrument entry
+            spells it, or None when the camera has no filter or the observation does not
+            report it.
+        gain_state: The frame's gain state as the instrument entry numbers it, or None
+            when the camera has none or the observation does not report it.
+    """
+
+    filter_name: str | None = None
+    gain_state: int | None = None
+
+
 class HostLabel:
     """Mix-in for an observation whose host keeps the image's metadata on the snapshot.
 
@@ -132,6 +150,22 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
     """Mix-in of ObsSnapshot and ObsInst."""
 
     _abstract = True
+
+    # True on a real frame whose pixels a simulated twin has replaced.  The twin loader
+    # sets it; a manual-navigation library entry is operator truth for the real pixels,
+    # which a twin does not hold.
+    is_sim_twin: bool = False
+
+    def twin_frame_settings(self) -> TwinFrameSettings:
+        """The filter and gain state that a simulated twin of this frame states.
+
+        Returns:
+            The settings.  This default leaves both unset.  An instrument whose
+            simulated entry has a filter table or several gain states overrides it, as
+            Cassini ISS and Galileo SSI do.  Voyager ISS and New Horizons LORRI do not,
+            because their simulated instruments have no filter table and one gain state.
+        """
+        return TwinFrameSettings()
 
     @classmethod
     def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
@@ -301,6 +335,14 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return oops_range_km
 
+    def unregistered_bodies(self) -> list[IdealizedBody]:
+        """Every body that oops does not hold, whatever its range.
+
+        Returns:
+            An empty list, for a real frame, whose bodies are all in oops.
+        """
+        return []
+
     def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
         """The bodies that oops does not hold and that sit in front of a body.
 
@@ -312,6 +354,17 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
             An empty list, for a real frame, whose bodies are all in oops.
         """
         return []
+
+    def body_view(self, body: IdealizedBody) -> BodyView | None:
+        """The pinhole camera that sees a body that oops does not hold.
+
+        Parameters:
+            body: One of the bodies that :meth:`nearer_unregistered_bodies` returns.
+
+        Returns:
+            None.  A real frame holds every body in oops.
+        """
+        return None
 
     def oops_surface_key(self, body_name: str) -> str:
         """The key of a body's surface alone, without its light source.

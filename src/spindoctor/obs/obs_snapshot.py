@@ -151,6 +151,27 @@ class ObsSnapshot(Obs, Snapshot):
 
         self._closest_planet: str | None = closest_planet
 
+    def replace_data(self, data: NDArrayFloatType) -> None:
+        """Replace the frame's pixels, keeping its geometry, pointing, and label values.
+
+        The extended-FOV copy is padded again from the new pixels, so ``data`` and
+        ``extdata`` agree.  Every cached backplane and meshgrid stays valid, since none
+        reads the pixels, and is left alone.
+
+        Parameters:
+            data: The new pixels, with the shape of the frame's own.
+
+        Raises:
+            ValueError: If the shape differs from the frame's.
+        """
+        if data.shape != self._data_shape_vu:
+            raise ValueError(
+                f'Replacement data shape {data.shape} differs from the frame shape '
+                f'{self._data_shape_vu}'
+            )
+        self.insert_subfield('data', data)
+        self._extdata = pad_array(data, self._extfov_margin_vu)
+
     def make_fov_zeros(self, dtype: DTypeLike = np.float64) -> NDArrayFloatType:
         """Creates a zero-filled array matching the original FOV dimensions.
 

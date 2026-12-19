@@ -318,11 +318,12 @@ def _rendered_hot_pixels(
         **blocks: Further scene blocks; the noise block defaults to quiet.
     """
     hot_pixels = {'pixel_fraction': 0.002, 'amplitude_law': 'exponential'} | hot
+    scene_blocks: dict[str, Any] = {'noise': quiet_noise()} | blocks
     scene = frame_scene(
         exposure_sec=exposure_sec,
         detector={'quantization': 'exact', 'bias_dn': 0.0},
         artifacts={'hot_pixels': hot_pixels},
-        **({'noise': quiet_noise()} | blocks),
+        **scene_blocks,
     )
     img, truth = render_scene(scene)
     return img, truth['artifacts']['hot_pixels']

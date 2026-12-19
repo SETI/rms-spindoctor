@@ -12,14 +12,16 @@ import pytest
 from tests.packaged_sections import config_with_rings, packaged_rings, ring_catalog
 from tests.spindoctor.sim.scenes import render_ring_mapping, typed_ring_system
 
-from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.config.sections_rings import RingFeatureEntry, RingModeEntry
 from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureGap, IdealizedRingFeatureRinglet
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.ring_catalog import (
+    WAVE_OCCLUSION_TAU_FLOOR,
     CatalogRings,
     catalog_ring_features,
     scene_ring_catalog,
+    scene_ring_occlusion_config,
 )
 from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.support.time import utc_to_et
@@ -342,7 +344,11 @@ def test_an_outer_edge_without_a_fit_residual_takes_the_configured_default() -> 
 
 
 def _scene_catalog(
-    features: list[dict[str, Any]], *, km_per_pixel: float = 2.0, epoch_et: float = 0.5
+    features: list[dict[str, Any]],
+    *,
+    km_per_pixel: float = 2.0,
+    epoch_et: float = 0.5,
+    elapsed_days: float = 0.0,
 ) -> dict[str, RingFeatureEntry]:
     """The catalog features written from scene features, over the packaged Saturn catalog."""
     system = typed_ring_system(
@@ -354,7 +360,11 @@ def _scene_catalog(
     )
     configured = packaged_rings().ring_features['SATURN']
     return scene_ring_catalog(
-        system, km_per_pixel=km_per_pixel, configured=configured, epoch_et=epoch_et
+        system,
+        km_per_pixel=km_per_pixel,
+        configured=configured,
+        epoch_et=epoch_et,
+        elapsed_days=elapsed_days,
     ).features
 
 
@@ -445,6 +455,100 @@ def test_a_widened_edge_keeps_the_orbit_modes() -> None:
     assert entry.outer_data[1:] == entry.inner_data[1:]
 
 
+def _eccentric_edge_modes(ae_px: float) -> tuple[RingModeEntry, ...]:
+    """The inner edge's modes for a ringlet of a 100 px semimajor axis and the given ae."""
+    feature = {
+        'name': 'F',
+        'kind': 'ringlet',
+        'tau': 0.5,
+        'width_px': 5.0,
+        'orbit': _orbit_px(100.0, ae_px=ae_px, long_peri_deg=30.0, rate_peri_deg_per_day=2.0),
+    }
+    entry = _scene_catalog([feature], km_per_pixel=1.0)['F']
+    assert entry.inner_data is not None
+    return entry.inner_data
+
+
+def test_a_nearly_circular_edge_is_published_as_the_first_order_ellipse() -> None:
+    """An orbit whose conic differs from the ellipse by under 0.01 px keeps the ellipse alone."""
+    modes = _eccentric_edge_modes(0.5)
+    assert [(mode.mode, mode.a, mode.ae) for mode in modes] == [(1, 100.0, 0.5)]
+
+
+def test_an_eccentric_edge_keeps_its_semimajor_axis_as_the_base_radius() -> None:
+    """The base mode's radius is the scene's semimajor axis, by which the model filters edges."""
+    assert _eccentric_edge_modes(10.0)[0].a == 100.0
+
+
+def test_an_eccentric_edge_is_published_as_the_conic_series() -> None:
+    """The conic of a = 100 px, ae = 10 px has a first harmonic, a breathing mode, and a second."""
+    modes = _eccentric_edge_modes(10.0)
+    root = math.sqrt(1.0 - 0.01)
+    beta = (1.0 - root) / 0.1
+    assert modes[0].ae == pytest.approx(200.0 * root * beta, rel=1.0e-12)
+    assert modes[1].mode == 0
+    assert modes[1].amplitude == pytest.approx(100.0 * (1.0 - root))
+    assert modes[2].mode == 2
+    assert modes[2].amplitude == pytest.approx(200.0 * root * beta**2, rel=1.0e-12)
+
+
+def test_a_near_parabolic_edge_publishes_no_harmonic_above_the_radial_modes() -> None:
+    """A series that has not converged by mode 90 stops there, as a higher mode is a tilt."""
+    modes = _eccentric_edge_modes(99.9)
+    assert max(mode.mode for mode in modes) == 90
+
+
+def test_a_near_unit_eccentricity_edge_is_published_at_a_bounded_size() -> None:
+    """An eccentricity of 1 less 1e-12 publishes a bounded series instead of an endless one."""
+    feature = {
+        'name': 'F',
+        'kind': 'ringlet',
+        'tau': 0.5,
+        'width_px': 5.0,
+        'orbit': _orbit_px(1.0e6, ae_px=1.0e6 * (1.0 - 1.0e-12)),
+    }
+    entry = _scene_catalog([feature], km_per_pixel=1.0)['F']
+    assert entry.inner_data is not None
+    assert len(entry.inner_data) <= 92
+
+
+def test_an_even_harmonic_of_the_conic_is_turned_half_a_wave_and_follows_the_pericenter() -> None:
+    """The second harmonic's phase is the pericenter plus 90 degrees."""
+    second = _eccentric_edge_modes(10.0)[2]
+    assert second.phase == 120.0
+
+
+def test_the_published_phases_are_the_scenes_at_its_time_and_every_rate_is_zero() -> None:
+    """Each phase advances by its rate times the days since the ring epoch.  Each rate is zero."""
+    tilt = [{'m': 1, 'amp_px': 0.2, 'node_deg': 5.0, 'pattern_speed_deg_per_day': 3.0}]
+    radial = [{'m': 4, 'amp_px': 0.5, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 100.0}]
+    feature = {
+        'name': 'F',
+        'kind': 'ringlet',
+        'tau': 0.5,
+        'width_px': 5.0,
+        'orbit': _orbit_px(
+            100.0,
+            ae_px=0.5,
+            long_peri_deg=30.0,
+            rate_peri_deg_per_day=2.0,
+            modes=radial,
+            inclination_modes=tilt,
+        ),
+    }
+    entry = _scene_catalog([feature], km_per_pixel=1.0, elapsed_days=10.0)['F']
+    assert entry.inner_data is not None
+    base, radial_mode, tilt_mode = entry.inner_data
+    assert base.long_peri == 50.0
+    assert radial_mode.phase == 1020.0
+    assert tilt_mode.phase == 35.0
+    assert [(mode.rate_peri, mode.pattern_speed) for mode in entry.inner_data] == [
+        (0.0, None),
+        (None, 0.0),
+        (None, 0.0),
+    ]
+
+
 def test_an_inclination_mode_is_published_above_the_radial_modes() -> None:
     """An inclination mode of wavenumber m is catalog mode 90 + m."""
     tilt = [{'m': 1, 'amp_px': 0.2, 'node_deg': 5.0, 'pattern_speed_deg_per_day': 0.0}]
@@ -460,23 +564,54 @@ def test_an_inclination_mode_is_published_above_the_radial_modes() -> None:
     assert entry.inner_data[1].mode == 91
 
 
-def test_only_the_declared_semimajor_axis_uncertainty_is_published() -> None:
-    """The edge's fit residual is the declared sigma_a in km. No other sigma is kept."""
+def _edge_rms(sigma: dict[str, Any], orbit: dict[str, Any]) -> float | None:
+    """The residual published for the inner edge of an edge feature with this orbit."""
     feature = {
         'name': 'F',
         'kind': 'edge',
         'side': 'out',
         'tau': 0.5,
-        'orbit': _orbit_px(50.0),
-        'declared_orbit_sigma': {'sigma_a_px': 0.25, 'sigma_ae_px': 0.1},
+        'orbit': orbit,
+        'declared_orbit_sigma': sigma,
     }
     entry = _scene_catalog([feature])['F']
     assert entry.inner_data is not None
-    assert entry.inner_data[0].rms == 0.5
+    return entry.inner_data[0].rms
 
 
-def test_an_outer_block_without_a_semimajor_axis_uncertainty_publishes_zero() -> None:
-    """An outer block that omits its sigma_a speaks for the outer edge with the default zero."""
+def test_a_semimajor_axis_uncertainty_alone_is_published_in_km() -> None:
+    """When only a sigma_a is declared, the residual is the sigma_a in km."""
+    assert _edge_rms({'sigma_a_px': 0.25}, _orbit_px(50.0)) == 0.5
+
+
+def test_an_eccentric_amplitude_uncertainty_joins_the_residual() -> None:
+    """A sigma_ae adds to the residual in quadrature with sigma_a, in km."""
+    rms = _edge_rms({'sigma_a_px': 0.25, 'sigma_ae_px': 0.1}, _orbit_px(50.0))
+    assert rms == pytest.approx(2.0 * math.hypot(0.25, 0.1), rel=1.0e-12)
+
+
+def test_a_pericenter_uncertainty_joins_the_residual_through_the_amplitude() -> None:
+    """A pericenter sigma moves the edge by ae times the sigma in radians, in quadrature."""
+    orbit = _orbit_px(50.0, ae_px=5.0)
+    rms = _edge_rms({'sigma_a_px': 0.001, 'sigma_ae_px': 5.0, 'sigma_long_peri_deg': 20.0}, orbit)
+    assert rms == pytest.approx(2.0 * math.hypot(0.001, 5.0), rel=1.0e-12)
+    rms = _edge_rms({'sigma_a_px': 0.001, 'sigma_long_peri_deg': 20.0}, orbit)
+    assert rms == pytest.approx(2.0 * math.hypot(0.001, 5.0 * math.radians(20.0)), rel=1.0e-12)
+
+
+def test_an_eccentric_amplitude_uncertainty_alone_is_published_in_km() -> None:
+    """A block that omits its sigma_a publishes its other declared errors."""
+    assert _edge_rms({'sigma_ae_px': 2.0}, _orbit_px(50.0, ae_px=1.0)) == 4.0
+
+
+def test_a_pericenter_uncertainty_alone_is_published_through_the_amplitude() -> None:
+    """A lone pericenter sigma moves the edge by ae times the sigma in radians."""
+    rms = _edge_rms({'sigma_long_peri_deg': 20.0}, _orbit_px(50.0, ae_px=5.0))
+    assert rms == pytest.approx(2.0 * 5.0 * math.radians(20.0), rel=1.0e-12)
+
+
+def test_an_outer_block_without_a_semimajor_axis_uncertainty_publishes_its_own_terms() -> None:
+    """An outer block that omits its sigma_a speaks for the outer edge with a sigma_a of zero."""
     feature = {
         'name': 'F',
         'kind': 'gap',
@@ -487,7 +622,7 @@ def test_an_outer_block_without_a_semimajor_axis_uncertainty_publishes_zero() ->
     }
     entry = _scene_catalog([feature])['F']
     assert entry.outer_data is not None
-    assert entry.outer_data[0].rms == 0.0
+    assert entry.outer_data[0].rms == pytest.approx(0.4, rel=1.0e-12)
 
 
 def test_an_undeclared_uncertainty_publishes_no_residual() -> None:
@@ -503,7 +638,9 @@ def test_the_published_epoch_is_the_requested_instant(epoch_et: float) -> None:
     """The epoch string carries enough digits that its ET is the requested ET."""
     system = typed_ring_system({'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6})
     configured = packaged_rings().ring_features['SATURN']
-    catalog = scene_ring_catalog(system, km_per_pixel=1.0, configured=configured, epoch_et=epoch_et)
+    catalog = scene_ring_catalog(
+        system, km_per_pixel=1.0, configured=configured, epoch_et=epoch_et, elapsed_days=0.0
+    )
     assert utc_to_et(catalog.epoch) == pytest.approx(epoch_et, abs=1.0e-5)
 
 
@@ -511,7 +648,9 @@ def test_the_published_catalog_keeps_the_configured_tuning_numbers() -> None:
     """The fade widths and the smallest feature width are the navigator's, not the scene's."""
     system = typed_ring_system({'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6})
     configured = packaged_rings().ring_features['SATURN']
-    catalog = scene_ring_catalog(system, km_per_pixel=1.0, configured=configured, epoch_et=0.5)
+    catalog = scene_ring_catalog(
+        system, km_per_pixel=1.0, configured=configured, epoch_et=0.5, elapsed_days=0.0
+    )
     assert (
         catalog.fade_width_pix,
         catalog.min_allowed_fade_width_pix,
@@ -524,17 +663,18 @@ def test_the_published_catalog_keeps_the_configured_tuning_numbers() -> None:
 
 
 def _flat(modes: tuple[RingModeEntry, ...]) -> list[tuple[float, ...]]:
-    """An edge's mode entries as numbers in mode order, the phase taken modulo a turn."""
+    """An edge's mode entries as numbers in mode order, the phase taken modulo a turn.
+
+    The pattern rates are left out, as the published catalog freezes them.
+    """
     return sorted(
         (
             mode.mode,
             mode.a or 0.0,
             mode.ae or 0.0,
             (mode.long_peri or 0.0) % 360.0,
-            mode.rate_peri or 0.0,
             mode.amplitude or 0.0,
             (mode.phase or 0.0) % 360.0,
-            mode.pattern_speed or 0.0,
         )
         for mode in modes
     )
@@ -550,8 +690,14 @@ def test_the_saturn_catalog_round_trips_through_the_scene_features(saturn: Catal
             'features': list(saturn.features),
         }
     )
+    # At a scale where the catalog's most eccentric edge (the Maxwell ringlet) is within 0.01 px
+    # of its first-order ellipse, where every edge keeps that ellipse.
     again = scene_ring_catalog(
-        system, km_per_pixel=_KM_PER_PIXEL, configured=configured, epoch_et=saturn.ring_epoch
+        system,
+        km_per_pixel=10.0,
+        configured=configured,
+        epoch_et=saturn.ring_epoch,
+        elapsed_days=0.0,
     ).features
     written = [name.upper() for name in (feature['name'] for feature in saturn.features) if name]
     assert set(written) <= set(again)
@@ -676,3 +822,83 @@ def test_a_band_with_a_pixel_width_is_refused_by_the_edge_check() -> None:
     band = {'name': 'A_RING', 'kind': 'ringlet', 'width_px': 1000.0, 'orbit': {'a_km': 122050.077}}
     with pytest.raises(ValueError, match='A_RING needs width_km or outer_orbit'):
         _drawn_edge_radii_km([band])
+
+
+def _occlusion_annulus_km(feature: dict[str, Any]) -> tuple[float, float]:
+    """The Titan ring-occlusion annulus that a scene with one feature sets, in km."""
+    system = typed_ring_system(
+        {'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6, 'features': [feature]}
+    )
+    config = scene_ring_occlusion_config(DEFAULT_CONFIG, system, km_per_pixel=1.0)
+    radii = config.sky.titan.navigation.ring_occlusion_radii_km
+    return radii[0], radii[1]
+
+
+def test_the_occlusion_configuration_keeps_the_override_files_of_its_source(
+    tmp_path: Path,
+) -> None:
+    """The scene's configuration reports the user override files applied to the original."""
+    first = tmp_path / 'first.yaml'
+    second = tmp_path / 'second.yaml'
+    first.write_text(
+        'navigation:\n  orchestrator:\n    ensemble:\n      min_confidence: 0.1\n', encoding='utf-8'
+    )
+    second.write_text(
+        'navigation:\n  orchestrator:\n    ensemble:\n      min_confidence: 0.1\n', encoding='utf-8'
+    )
+    source = Config()
+    source.update_config(first)
+    source.update_config(second)
+    system = typed_ring_system(
+        {'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6, 'features': []}
+    )
+    config = scene_ring_occlusion_config(source, system, km_per_pixel=1.0)
+    assert config.override_paths == (str(first), str(second))
+
+
+def test_a_circular_outward_ramp_hides_titan_across_its_width() -> None:
+    """A circular ramp from 160 px reaches 220 px, though only its sharp end is fitted."""
+    ramp = {
+        'name': 'R',
+        'kind': 'ramp',
+        'tau': 10.0,
+        'width_px': 60.0,
+        'side': 'out',
+        'orbit': _orbit_px(160.0),
+    }
+    assert _occlusion_annulus_km(ramp) == pytest.approx((160.0, 220.0))
+
+
+def test_a_circular_wave_hides_titan_out_to_where_its_optical_depth_fades() -> None:
+    """A wave's material runs from its launch to the damped train's floor."""
+    wave = {
+        'name': 'W',
+        'kind': 'wave',
+        'tau': 1.0,
+        'wavelength_px': 4.0,
+        'density_wave_damping_px': 10.0,
+        'orbit': _orbit_px(100.0),
+    }
+    inner, outer = _occlusion_annulus_km(wave)
+    assert inner == pytest.approx(100.0)
+    assert outer == pytest.approx(100.0 + 10.0 * math.log(1.0 / WAVE_OCCLUSION_TAU_FLOOR))
+
+
+def test_an_edge_wave_widens_the_occlusion_annulus_by_its_amplitude() -> None:
+    """An inward-filling edge with an edge wave of 10 px hides Titan out to 10 px past it."""
+    edge = {
+        'name': 'E',
+        'kind': 'edge',
+        'tau': 1.0,
+        'side': 'in',
+        'orbit': _orbit_px(
+            100.0,
+            edge_wave={
+                'amp_px': 10.0,
+                'wavelength_px': 200.0,
+                'edge_wave_damping_deg': 57.29577951308232,
+                'lam0_deg': 0.0,
+            },
+        ),
+    }
+    assert _occlusion_annulus_km(edge)[1] == pytest.approx(110.0)

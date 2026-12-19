@@ -5,6 +5,7 @@ frame.  It decides the body's disc and blob features, as the SPICE-backed model'
 overflow does.
 """
 
+import dataclasses
 import math
 from typing import Any
 
@@ -15,6 +16,8 @@ from tests.spindoctor.nav_model.simulated.body_fixtures import SIZE, body_featur
 from tests.spindoctor.nav_model.simulated.test_body import _body_params, _ideal, _mesh_params
 
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
+from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.shared.body_view import BodyView
 
 # ---------------------------------------------------------------------------
 # Silhouette overflow: the SPICE-backed model's BODY_DISC and BODY_BLOB gates.
@@ -230,3 +233,78 @@ def test_a_lumpy_mesh_measures_its_visible_arc_against_its_whole_limb() -> None:
         edge_mask=lambda full: model._compute_limb_mask_from_body_mask(full.silhouette),
     )
     assert fraction == pytest.approx((total // 2) / total, abs=1e-12)
+
+
+def test_an_arc_of_a_body_with_an_unbounded_silhouette_is_not_drawn_whole() -> None:
+    """A body whose cone of sight reaches the horizon scores 1.0 without a whole render.
+
+    The body's perspective reach is the whole grid, so the canvas that would hold the
+    whole silhouette is billions of pixels wide.  The test fails if the render is called.
+    """
+    from spindoctor.nav_model.simulated.body_arcs import _visible_arc_fraction
+
+    body = _body_params(**_LUMPY, center_v=30.0, center_u=30.0)
+    model = _overflow_model(body)
+    assert model._arc_inputs is not None
+    inputs = dataclasses.replace(
+        model._arc_inputs,
+        view=BodyView(10.0),
+        render=lambda *args, **kwargs: pytest.fail('the whole silhouette was rendered'),
+    )
+    assert _visible_arc_fraction(inputs, 5, edge_mask=lambda full: full.silhouette) == 1.0
+
+
+def test_an_arc_of_a_body_wider_than_the_canvas_cap_is_counted_on_a_downscaled_render() -> None:
+    """A mesh whose whole silhouette needs a 12,000 px canvas is drawn at a fraction of its size.
+
+    The rasterizer works on a grid four times as wide as the canvas.  A canvas that wide
+    needs tens of gigabytes.  The render is asked for a canvas within the cap, of a body
+    shrunk by the same factor.  The edge count is scaled back.
+    """
+    from spindoctor.nav_model.simulated.body_arcs import _ARC_CANVAS_MAX_PX, _visible_arc_fraction
+    from spindoctor.nav_model.simulated.predicted_body import PredictedBody
+
+    body = _body_params(**dict(_LUMPY, semi_a_px=4000.0, semi_b_px=4000.0, semi_c_px=4000.0))
+    model = _overflow_model(body)
+    assert model._arc_inputs is not None
+    calls: list[tuple[tuple[int, int] | None, float | None, float]] = []
+
+    def render(
+        phase_angle_rad: float,
+        *,
+        size: tuple[int, int] | None = None,
+        center: tuple[float, float] | None = None,
+        params: IdealizedBody | None = None,
+        view_scale: float = 1.0,
+    ) -> PredictedBody:
+        assert params is not None
+        assert size is not None
+        calls.append((size, params.semi_a_px, view_scale))
+        edge = np.zeros(size, dtype=bool)
+        edge[0, :10] = True
+        zeros = np.zeros(size)
+        return PredictedBody(image=zeros, coverage=zeros, silhouette=edge, lit=edge)
+
+    inputs = dataclasses.replace(model._arc_inputs, render=render)
+    fraction = _visible_arc_fraction(inputs, 5, edge_mask=lambda full: full.silhouette)
+    ((size, semi_a, view_scale),) = calls
+    assert size is not None
+    assert semi_a is not None
+    assert max(size) <= _ARC_CANVAS_MAX_PX
+    assert semi_a * (1.0 / view_scale) == pytest.approx(4000.0)
+    # The edge has 10 pixels on the downscaled canvas.  The whole edge has 10 times the factor.
+    assert fraction == pytest.approx(5.0 / (10.0 * round(1.0 / view_scale)))
+
+
+def test_a_body_with_an_unbounded_silhouette_overflows_by_one_without_a_render() -> None:
+    """A body whose cone of sight reaches the horizon overflows by 1 without a render.
+
+    Shrinking an unbounded silhouette by the factor that fits the canvas cap leaves
+    every triangle too small to rasterize.  A render would count an empty
+    silhouette and report an overflow of 0.  The test fails if the render is called.
+    """
+    model = _overflow_model(_sphere(SIZE / 2.0))
+    model._view_of = lambda body: BodyView(10.0)  # type: ignore[method-assign]
+    model._render_prediction = lambda *args, **kwargs: pytest.fail('a silhouette was rendered')  # type: ignore[method-assign]
+    overflow = model._silhouette_overflow_fraction(100, _SUN_PHASE_RAD, SIZE / 2.0, SIZE / 2.0)
+    assert overflow == 1.0

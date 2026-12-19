@@ -35,6 +35,7 @@ from spindoctor.cli import (
     sd_backplanes,
     sd_consolidate_metadata,
     sd_create_bundle,
+    sd_create_sim_twin,
     sd_mosaic,
     sd_offset,
 )
@@ -67,6 +68,7 @@ _ENUMERATING: list[tuple[str, list[str]]] = [
     ('sd_backplanes', ['coiss_saturn']),
     ('sd_consolidate_metadata', ['coiss_saturn', '--dest-dir', 'out', '--copy-all']),
     ('sd_create_bundle', ['coiss_saturn']),
+    ('sd_create_sim_twin', ['coiss_saturn', '--output-dir', 'out']),
     ('sd_backplane_viewer', ['coiss_saturn']),
     ('sd_mosaic', ['rings', 'coiss_saturn', '--output-dir', 'out', '--planet', 'SATURN']),
     ('sd_mosaic', ['body', 'coiss_saturn', '--output-dir', 'out', '--body-name', 'RHEA']),
@@ -80,6 +82,7 @@ _ENUMERATING_HELP: list[tuple[str, list[str]]] = [
     ('sd_backplanes', ['coiss_saturn']),
     ('sd_consolidate_metadata', ['coiss_saturn']),
     ('sd_create_bundle', ['labels', 'coiss_saturn']),
+    ('sd_create_sim_twin', ['coiss_saturn', '--output-dir', 'out']),
     ('sd_backplane_viewer', ['coiss_saturn']),
     ('sd_mosaic', ['rings', 'coiss_saturn']),
     ('sd_mosaic', ['body', 'coiss_saturn']),
@@ -97,6 +100,7 @@ _PARSERS: dict[str, Callable[[list[str]], argparse.Namespace]] = {
     'sd_backplanes': sd_backplanes.parse_args,
     'sd_consolidate_metadata': sd_consolidate_metadata.parse_args,
     'sd_create_bundle': sd_create_bundle.parse_args_labels,
+    'sd_create_sim_twin': sd_create_sim_twin.parse_args,
     'sd_backplane_viewer': sd_backplane_viewer.parse_args,
     'sd_mosaic': lambda argv: sd_mosaic.parse_args(argv)[1],
 }

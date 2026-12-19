@@ -1,28 +1,31 @@
 """The typed configuration sections the navigation models read.
 
-Six top-level sections of the navigator configuration are parsed here:
+Five sections of the navigator configuration are parsed here:
 
 - ``bodies`` (:class:`BodiesSection`): how a body is rendered, when it emits a blob,
-  and how its label is placed.
-- ``stars`` (:class:`StarsSection`): which catalogs the star model reads, how it
-  reduces them, and which stars it marks as hidden by a body or a ring.
-- ``titan`` (:class:`TitanSection`): the haze envelope of a body whose atmosphere hides
-  its surface, the reliability its feature reports, and the haze fit's tunables.
-- ``satellites``: each planet's satellites, keyed by the planet's SPICE name.
-- ``body_shape`` (:class:`BodyShapeEntry`): the body-shape table, one entry per body,
+  and how its label is placed.  Its ``albedo`` table (:class:`BodyAlbedoEntry`) holds the
+  published surface albedo of each body, keyed by the body's SPICE name in upper case.
+  Each entry holds the published value with its quantity, wavelength, and citation.  The
+  simulator and the navigator's body model read the one table.  Its ``shape`` table
+  (:class:`BodyShapeEntry`) has one entry per body,
   keyed by the body's SPICE name in upper case.  Its values are static data taken from
   published shape fits, and each one carries a citation in the entry's ``_sources``
   mapping, which the loader drops before the section is parsed.  Every key of an entry
   is optional; a key left out is read as None, and
   :func:`~spindoctor.nav_model.body_shape.load_body_shape` takes that value from the
   next tier, the body's built-in profile or the generic profile.
+- ``stars`` (:class:`StarsSection`): which catalogs the star model reads, how it
+  reduces them, and which stars it marks as hidden by a body or a ring.
+- ``titan`` (:class:`TitanSection`): the haze envelope of a body whose atmosphere hides
+  its surface, the reliability its feature reports, and the haze fit's tunables.
+- ``satellites``: each planet's satellites, keyed by the planet's SPICE name.
 - ``feature_emission`` (:class:`FeatureEmissionSection`): when the ring model emits one
   annulus in place of the edges it would trace.
 
 A mapping keyed by planet must name only planets of the ``planets`` section.  That rule
 reads two sections, so :class:`~spindoctor.config.sections.NavConfig` checks it.  It
-also checks that each key of ``sky.bodies.geometric_albedo`` is in upper case, under the
-rule it applies to the ``body_shape`` section.
+also checks that each key of ``sky.bodies.albedo`` is in upper case, under the
+rule it applies to each key of ``sky.bodies.shape``.
 
 Every field without a default is a key whose value lives in the packaged YAML only.
 """
@@ -48,7 +51,13 @@ from spindoctor.schema import (
 )
 
 __all__ = [
+    'AlbedoMinnaertBin',
+    'AlbedoMinnaertCurve',
+    'AlbedoPhaseCurve',
+    'AlbedoPhaseCurveForm',
+    'AlbedoQuantity',
     'BodiesSection',
+    'BodyAlbedoEntry',
     'BodyShapeEntry',
     'FeatureEmissionSection',
     'ResidualBasis',
@@ -78,6 +87,212 @@ ShapeClass = Literal['regular', 'irregular', 'highly_irregular', 'unknown']
 #: How a body's ellipsoid residual was obtained: a published limb fit, the IAU table, or an
 #: estimate.
 ResidualBasis = Literal['limb_fit', 'iau_table', 'estimate']
+
+
+#: The kind of albedo a published value is: the geometric albedo at zero phase, or the
+#: normal albedo of the surface.
+AlbedoQuantity = Literal['geometric_albedo', 'normal_albedo']
+
+#: The form of a published phase curve.  ``quadratic_akimov`` is the form of Filacchione et
+#: al. 2022: pixel I/F is the Akimov disk function times ``a0 + a1 g + a2 g**2``, with the
+#: phase ``g`` in degrees.
+AlbedoPhaseCurveForm = Literal['quadratic_akimov']
+
+
+@dataclass(frozen=True)
+class AlbedoPhaseCurve:
+    """A published phase curve: how a body's brightness falls with phase angle.
+
+    Parameters:
+        form: The curve's functional form (see :data:`AlbedoPhaseCurveForm`).
+        a0: The constant term, the equigonal albedo at zero phase.
+        a1: The linear term, per degree of phase.
+        a2: The quadratic term, per square degree of phase.
+        sigma_a0: The source's uncertainty of ``a0``.
+        sigma_a1: The source's uncertainty of ``a1``.
+        sigma_a2: The source's uncertainty of ``a2``.
+        band: The filter or band the curve was fitted in, as the source calls it.
+        wavelength_nm: The wavelength of that band, in nm.
+        phase_min_deg: The smallest phase, in degrees, that the fit covers.
+        phase_max_deg: The largest phase, in degrees, that the fit covers.
+        source: The citation: authors, year, journal, and the table the values were read
+            from.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    form: AlbedoPhaseCurveForm
+    a0: Positive
+    a1: Float
+    a2: Float
+    sigma_a0: NonNeg
+    sigma_a1: NonNeg
+    sigma_a2: NonNeg
+    band: Str
+    wavelength_nm: Positive
+    phase_min_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    phase_max_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    source: Str
+
+    def __post_init__(self) -> None:
+        """Refuse a phase range that is empty or a polynomial that is not positive across it."""
+        if self.phase_min_deg >= self.phase_max_deg:
+            raise RuleError(
+                f'the smallest phase ({self.phase_min_deg} deg) must be below the largest '
+                f'({self.phase_max_deg} deg)',
+                at=('phase_min_deg',),
+                reads=(('phase_min_deg',), ('phase_max_deg',)),
+            )
+        phases = [self.phase_min_deg, self.phase_max_deg]
+        if self.a2 > 0.0:
+            # The vertex of an upward parabola is the one interior minimum.
+            vertex = -self.a1 / (2.0 * self.a2)
+            if self.phase_min_deg < vertex < self.phase_max_deg:
+                phases.append(vertex)
+        lowest_deg = min(phases, key=lambda g: self.a0 + self.a1 * g + self.a2 * g * g)
+        lowest = self.a0 + self.a1 * lowest_deg + self.a2 * lowest_deg**2
+        if lowest <= 0.0:
+            raise RuleError(
+                f'the phase function a0 + a1 g + a2 g**2 must stay above 0 across '
+                f'{self.phase_min_deg} to {self.phase_max_deg} deg but reaches {lowest:g} '
+                f'at {lowest_deg:g} deg',
+                at=('a0',),
+                reads=(('a0',), ('a1',), ('a2',), ('phase_min_deg',), ('phase_max_deg',)),
+            )
+
+
+@dataclass(frozen=True)
+class AlbedoMinnaertBin:
+    """One phase bin of a measured Minnaert curve.
+
+    Parameters:
+        phase_min_deg: The bin's lower edge, in degrees of phase.
+        phase_max_deg: The bin's upper edge, in degrees of phase.
+        normal_albedo: The Minnaert coefficient ``K`` that the frames of the bin give with
+            the curve's exponent held fixed: the surface's I/F where the Sun and the
+            observer are both overhead.
+        frames: How many frames the value comes from.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    phase_min_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    phase_max_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    normal_albedo: Positive
+    frames: PositiveInt
+
+
+@dataclass(frozen=True)
+class AlbedoMinnaertCurve:
+    """A body's measured Minnaert law: one exponent and a coefficient for each phase bin.
+
+    The coefficient at a phase is read from the bins by linear interpolation between the
+    bins' centers.  Between the measured range's end and the nearest center it is that bin's
+    value.  A phase outside the measured range has no value, and the simulator refuses a
+    disc there.
+
+    Parameters:
+        minnaert_k: The Minnaert exponent that every bin's coefficient was fitted with.
+        bins: The phase bins, in increasing phase, each with its coefficient and the number
+            of frames behind it.
+        measured_phase_min_deg: The smallest phase of any frame that the bins use.
+        measured_phase_max_deg: The largest phase of any frame that the bins use.
+        band: The filter and camera the frames were taken in, as the source calls them.
+        wavelength_nm: The wavelength of that band, in nm.
+        source: Where the values come from: the measurement, its frame set, and its masking.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    minnaert_k: Positive
+    bins: tuple[AlbedoMinnaertBin, ...]
+    measured_phase_min_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    measured_phase_max_deg: Annotated[Float, Ge(0.0), Le(180.0)]
+    band: Str
+    wavelength_nm: Positive
+    source: Str
+
+    def __post_init__(self) -> None:
+        """Refuse bins that are empty, overlap, or leave the measured range outside them."""
+        if not self.bins:
+            raise RuleError('the curve needs at least one phase bin', at=('bins',))
+        for index, item in enumerate(self.bins):
+            if item.phase_min_deg >= item.phase_max_deg:
+                raise RuleError(
+                    f"the bin's lower edge ({item.phase_min_deg} deg) must be below its upper "
+                    f'edge ({item.phase_max_deg} deg)',
+                    at=('bins', index),
+                )
+            if index > 0 and item.phase_min_deg < self.bins[index - 1].phase_max_deg:
+                raise RuleError(
+                    f'the bin starting at {item.phase_min_deg} deg overlaps the bin before it',
+                    at=('bins', index),
+                )
+        if self.measured_phase_min_deg > self.measured_phase_max_deg:
+            raise RuleError(
+                f'the smallest measured phase ({self.measured_phase_min_deg} deg) must not exceed '
+                f'the largest ({self.measured_phase_max_deg} deg)',
+                at=('measured_phase_min_deg',),
+                reads=(('measured_phase_min_deg',), ('measured_phase_max_deg',)),
+            )
+        first, last = self.bins[0], self.bins[-1]
+        if not first.phase_min_deg <= self.measured_phase_min_deg < first.phase_max_deg:
+            raise RuleError(
+                f'the smallest measured phase ({self.measured_phase_min_deg} deg) must lie in '
+                'the first bin',
+                at=('measured_phase_min_deg',),
+                reads=(('measured_phase_min_deg',), ('bins',)),
+            )
+        if not last.phase_min_deg < self.measured_phase_max_deg <= last.phase_max_deg:
+            raise RuleError(
+                f'the largest measured phase ({self.measured_phase_max_deg} deg) must lie in '
+                'the last bin',
+                at=('measured_phase_max_deg',),
+                reads=(('measured_phase_max_deg',), ('bins',)),
+            )
+
+
+@dataclass(frozen=True)
+class BodyAlbedoEntry:
+    """One body's entry in the albedo table: a published value and where it came from.
+
+    Parameters:
+        quantity: What the published value is, ``geometric_albedo`` (the disc-integrated
+            brightness at zero phase relative to a Lambert disc of the same cross section)
+            or ``normal_albedo`` (the surface's I/F lit and viewed head-on at zero phase).
+        value: The published value.
+        band: The filter or band the value was measured in, as the source calls it.
+        source: The citation: authors, year, journal, and the table or passage the value
+            was read from.
+        wavelength_nm: The wavelength the source gives for the band, in nm.  A key left out
+            is read as None, for a source that does not state a wavelength.
+        phase_curve: The body's published phase curve, or None for a body that has none.
+            A simulated body with a curve takes its disc-integrated brightness at the
+            scene's phase from it.
+        minnaert_curve: The body's measured Minnaert law, or None for a body that has none.
+            A simulated body that leaves its law out takes this law, and a body that leaves
+            its normal albedo out takes the curve's coefficient at the scene's phase.  A row
+            carries a phase curve or a Minnaert curve, not both.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    quantity: AlbedoQuantity
+    value: Positive
+    band: Str
+    source: Str
+    wavelength_nm: Positive | None = None
+    phase_curve: AlbedoPhaseCurve | None = None
+    minnaert_curve: AlbedoMinnaertCurve | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse a row that carries both a phase curve and a Minnaert curve."""
+        if self.phase_curve is not None and self.minnaert_curve is not None:
+            raise RuleError(
+                'a row carries a phase curve or a Minnaert curve, not both',
+                at=('minnaert_curve',),
+                reads=(('phase_curve',), ('minnaert_curve',)),
+            )
 
 
 @dataclass(frozen=True)
@@ -146,10 +361,11 @@ class BodiesSection:
         oversample_maximum: The largest oversampling factor along each axis.
         blob_max_overflow_fraction: The largest share of a body's silhouette that may
             fall outside the sensor for the body to emit a blob.
-        geometric_albedo: Each body's geometric albedo, keyed by SPICE name in upper
-            case; the model of a body left out is not scaled.
+        albedo: The published albedo of each body, keyed by SPICE name in upper case.
+            The body model of a body left out is not scaled.
         use_lambert: Whether the body model is shaded by Lambert's law.
-        use_albedo: Whether the body model is scaled by ``geometric_albedo``.
+        use_albedo: Whether the body model is scaled by the body's geometric albedo, taken
+            from ``albedo``.
         label_mask_enlarge: The distance, in pixels, around a body that a label of
             another feature avoids.
         label_limb_color: The color of the body outline in the overlay.
@@ -165,6 +381,8 @@ class BodiesSection:
         label_grid_v: The row spacing, in pixels, of the grid a label falls back to.
         label_grid_u: The column spacing, in pixels, of the same grid.
         outline_thicken: The half-width, in pixels, the body outline is thickened by.
+        shape: The body-shape table, one entry per body, keyed by SPICE name in upper
+            case.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -173,7 +391,7 @@ class BodiesSection:
     oversample_edge_limit: PositiveInt
     oversample_maximum: PositiveInt
     blob_max_overflow_fraction: Unit
-    geometric_albedo: dict[Str, NonNeg]
+    albedo: dict[Str, BodyAlbedoEntry]
     use_lambert: Bool
     use_albedo: Bool
     label_mask_enlarge: PositiveInt
@@ -187,6 +405,7 @@ class BodiesSection:
     label_grid_v: PositiveInt
     label_grid_u: PositiveInt
     outline_thicken: NonNegInt
+    shape: dict[Str, BodyShapeEntry]
 
 
 @dataclass(frozen=True)

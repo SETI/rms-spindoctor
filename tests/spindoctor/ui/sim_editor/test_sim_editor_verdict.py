@@ -49,6 +49,7 @@ from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor import verdict as verdict_module
 from spindoctor.ui.sim_editor import worker as worker_module
 from spindoctor.ui.sim_editor.frame_status import frame_units_summary
+from spindoctor.ui.sim_editor.verdict import NavigatedFrame
 
 
 @pytest.fixture
@@ -86,7 +87,7 @@ class _GatedSummary:
         self._lock = threading.Lock()
         self._error = error
 
-    def __call__(self, sim_params: dict[str, Any]) -> str:
+    def __call__(self, sim_params: dict[str, Any], real_obs: Any = None) -> NavigatedFrame:
         """Record the call, wait for its gate, then answer or raise."""
         gate = threading.Event()
         with self._lock:
@@ -98,7 +99,9 @@ class _GatedSummary:
             raise TimeoutError('the test never released this render')
         if self._error is not None:
             raise self._error
-        return f'summary of offset_u {sim_params["offset_u"]:g}'
+        return NavigatedFrame(
+            summary=f'summary of offset_u {sim_params["offset_u"]:g}', image=np.zeros((2, 2))
+        )
 
     def release(self, index: int) -> None:
         """Let call ``index`` finish, running the event loop until it has started."""
@@ -622,15 +625,15 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
 app = QApplication([])
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel, verdict
-real = verdict.navigated_frame_summary
-def slow(sim_params):
+real = verdict.navigated_frame
+def slow(sim_params, real_obs):
     # Spend the render in scipy's C++ FFT, which releases the GIL; a daemon
     # thread killed there at shutdown aborts the process, as the review found
     # inside the renderer's fftconvolve.
     a = np.random.default_rng(0).random((1024, 1024))
     for _ in range(40):
         a = scipy.fft.ifft2(scipy.fft.fft2(a)).real
-    return real(sim_params)
+    return real(sim_params, real_obs)
 window = CreateSimulatedImageModel(verdict_work=slow)
 window.show()
 window.sim_params['offset_u'] = 3.0
@@ -677,3 +680,26 @@ def test_units_label_tooltip_leaves_out_the_planted_roll(model: Any) -> None:
     expected = resolve_render_settings(parse_scene(unrolled), preview=True)
     assert expected.margin_px != resolve_render_settings(parse_scene(unrolled)).margin_px
     assert f'frame margin {expected.margin_px} px' in model.display.units_label.toolTip()
+
+
+def test_a_twin_is_classified_under_its_real_observations_camera_block(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With a real observation, the status line reads its block, as the navigator does."""
+    blocks: list[Any] = []
+    monkeypatch.setattr(
+        verdict_module, 'render_navigated_frame', lambda *a, **k: (np.zeros((4, 4)), {})
+    )
+
+    def summary(image: Any, block: Any) -> str:
+        blocks.append(block)
+        return 'text'
+
+    monkeypatch.setattr(verdict_module, 'frame_units_summary', summary)
+    real_block = object()
+    real = type('Real', (), {'inst_config': real_block})()
+    scene = {'instrument': 'coiss_nac', 'size_v': 4, 'size_u': 4}
+    verdict_module.navigated_frame(scene, real)
+    verdict_module.navigated_frame(scene, None)
+    assert blocks[0] is real_block
+    assert blocks[1] is not real_block

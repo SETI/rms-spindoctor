@@ -4,7 +4,23 @@ instrument: coiss_nac
 size_v: 256
 size_u: 256
 random_seed: 17
-exposure_sec: 1.0
+exposure_sec: 0.26
+# The scene is shot through CL1 + GRN for 0.26 s. The filter comes from real NAC frames
+# of Saturn's disc (target Saturn, rings not in the frame, gain state 2, full frame) at
+# the scene's 10.0 km per pixel, within a factor of 2 in pixel scale and 30 degrees of the
+# scene's phase of 30 degrees. In that class CL1 + GRN is the most common broadband
+# combination, with 21 frames at 5.6 to 15.7 km per pixel, and its median exposure is
+# 0.56 s. Those frames show a patch of the planet near the terminator: none has pixels lit
+# at an incidence under 20 degrees, so none covers a disc whose sub-solar point is in view,
+# as this scene's does. Of the 2,447 full-frame NAC CL1 + GRN frames of Saturn at gain
+# state 2 in the PDS3 summary tables, none with the rings out of the frame has pixels lit
+# from under 20 to over 70 degrees of incidence. The exposure therefore comes from the frames' brightness
+# instead: at 0.26 s the scene's 99th percentile is 2,100 DN and no pixel saturates, where
+# those frames' 99th percentile is about 1,800 to 2,400 DN and a median 0.040 percent of
+# their pixels clip (at most 0.14 percent). At 0.56 s this scene saturates 3.0 percent of
+# its pixels, 6.3 percent of the disc.
+detector:
+  filter: CL1+GRN
 # A giant-planet disc with the full texture stack: latitude bands, a
 # GRS-class storm oval, a bright transiting moon disc, and a cast shadow --
 # the sharp circular 'false crater' that disc correlation and blob
@@ -19,6 +35,14 @@ exposure_sec: 1.0
 # a Lambert surface it landed within 0.09 px.
 bodies:
   - name: JOVIAN
+    # JOVIAN stands in for Saturn, whose real frames set this scene's filter and exposure.
+    # The surface takes the law that the albedo table gives a body named SATURN: Minnaert with
+    # k 0.85 and the coefficient measured on real frames, 0.5245 at this scene's phase of
+    # 30 degrees (linear between the 15 to 30 degree bin's 0.549 at 22.5 and the 30 to 45
+    # degree bin's 0.500 at 37.5).
+    photometric_law: minnaert
+    minnaert_k: 0.85
+    normal_albedo: 0.5245
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 128.0
@@ -55,8 +79,8 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: medium
-  # The body shades with the default lunar-Lambert law, and the navigator's
+  # The body shades with the Minnaert law of exponent 0.85, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.41
-  known_offset_error_tol_px: 0.062
+  known_offset_error_px: 0.295
+  known_offset_error_tol_px: 0.051

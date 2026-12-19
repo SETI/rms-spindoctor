@@ -6,6 +6,7 @@ sides: its haze hides the surface an ellipsoid prediction assumes, so it belongs
 to the haze model alone and the two must never both claim it.
 """
 
+import math
 from pathlib import Path
 from typing import Any, cast
 
@@ -15,10 +16,12 @@ import pytest
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model import NavModel, build_models_for_obs
 from spindoctor.nav_model.nav_model_body import NavModelBody
+from spindoctor.nav_model.nav_model_rings import NavModelRings
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_model.titan_geometry import STAR_MASK_SIM_MIN_VMAG
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.io import load_sim_scene
 
 
@@ -193,7 +196,7 @@ def test_two_observations_with_one_filename_keep_their_own_geometry() -> None:
 
 def _config_with_radii(nav_config_with: Any, name: str, radii_km: list[float]) -> Any:
     """A configuration whose body-shape table gives ``name`` the radii."""
-    return nav_config_with({'sky': {'body_shape': {name: {'radii_km': radii_km}}}})
+    return nav_config_with({'sky': {'bodies': {'shape': {name: {'radii_km': radii_km}}}}})
 
 
 def test_a_sim_mesh_body_takes_its_scale_from_the_supplied_config(nav_config_with: Any) -> None:
@@ -212,9 +215,32 @@ def test_a_sim_titan_without_a_range_takes_its_scale_from_the_body_shape_table()
     del titan['range_km']
     obs = _sim_obs([titan])
     (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
-    radii = DEFAULT_CONFIG.sky.body_shape['TITAN'].radii_km
+    radii = DEFAULT_CONFIG.sky.bodies.shape['TITAN'].radii_km
     assert radii is not None
     assert model.geometry_inputs.km_per_px == pytest.approx(sum(radii) / 3.0 / 50.0, rel=1e-3)
+
+
+def test_a_sim_titan_without_a_range_takes_its_scale_from_the_supplied_config(
+    nav_config_with: Any,
+) -> None:
+    """The haze model's scale and the oops range of an omitted-range Titan read the config."""
+    config = _config_with_radii(nav_config_with, 'TITAN', [100.0, 100.0, 100.0])
+    titan = {**_titan_body(), 'semi_a_px': 60.0, 'semi_b_px': 60.0, 'semi_c_px': 60.0}
+    del titan['range_km']
+    obs = ObsSim.from_file(
+        '/tmp/sel.json',
+        config=config,
+        sim_params={
+            'size_v': 96,
+            'size_u': 96,
+            'instrument': 'coiss_nac',
+            'random_seed': 1,
+            'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
+            'bodies': [titan],
+        },
+    )
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    assert model.geometry_inputs.km_per_px == pytest.approx(100.0 / 60.0, rel=1.0e-3)
 
 
 _SCENES = Path(__file__).parents[2] / 'integration' / 'sim_scenes'
@@ -316,15 +342,20 @@ def test_a_simulated_titan_radius_is_the_mean_of_its_image_plane_semi_axes() -> 
 def test_a_simulated_titan_masks_the_stars_of_its_scene_and_opens_no_real_catalog(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The bright-star mask of a simulated frame queries the scene's catalog alone."""
+    """The bright-star mask of a simulated frame queries the scene's catalog alone.
+
+    The query has an unbounded bright end.
+    """
     asked: list[str] = []
     bright_bounds: list[float] = []
+    position_only: list[bool] = []
 
     def _stars(
         obs: Any, config: Any, *, catalog_name: str, mag_min: float, **kwargs: Any
     ) -> list[Any]:
         asked.append(catalog_name)
         bright_bounds.append(mag_min)
+        position_only.append(bool(kwargs.get('position_only')))
         return []
 
     scene = load_sim_scene(_SCENES / 'atmosphere' / 'titan_haze.yaml')
@@ -336,6 +367,7 @@ def test_a_simulated_titan_masks_the_stars_of_its_scene_and_opens_no_real_catalo
     assert asked == ['sim']
     assert bright_bounds == [STAR_MASK_SIM_MIN_VMAG]
     assert bright_bounds[0] < -11.0
+    assert position_only == [True]
 
 
 def _titan_geometry_with(sibling: dict[str, Any]) -> Any:
@@ -345,6 +377,106 @@ def _titan_geometry_with(sibling: dict[str, Any]) -> Any:
     return model.geometry_inputs
 
 
+def test_a_simulated_titan_narrower_than_a_pixel_has_degenerate_geometry() -> None:
+    """A sliver of an ellipsoid between pixel columns is degenerate, not an error."""
+    obs = _sim_obs([_titan_body(semi_a_px=10.0, semi_b_px=0.3, semi_c_px=0.3)])
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    assert model.geometry_inputs.axis_degenerate
+
+
+def test_a_withheld_body_leaves_the_configured_scale_of_the_next_body(
+    nav_config_with: Any,
+) -> None:
+    """A body after a withheld one keeps the km per pixel its configured radii give."""
+    config = _config_with_radii(nav_config_with, 'RHEA', [100.0, 100.0, 100.0])
+    rhea = _body('RHEA', 48.0)
+    del rhea['range_km']
+    withheld = {**_body('DIONE', 10.0), 'navigable': False}
+    withheld.update(semi_a_px=5.0, semi_b_px=5.0, semi_c_px=5.0)
+    withheld.pop('range_km')
+    scales = []
+    for bodies in ([rhea], [withheld, rhea]):
+        obs = ObsSim.from_file(
+            '/tmp/sel.json',
+            config=config,
+            sim_params={
+                'size_v': 96,
+                'size_u': 96,
+                'instrument': 'coiss_nac',
+                'random_seed': 1,
+                'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
+                'bodies': bodies,
+            },
+        )
+        scales.append(obs.nav_params.body_km_per_pixel(0, config))
+    assert scales[1] == pytest.approx(scales[0], rel=1.0e-3)
+    assert scales[1] == pytest.approx(4.0, rel=1.0e-3)
+
+
+def test_a_simulated_titan_thinner_than_the_sampling_stride_has_degenerate_geometry(
+    nav_config_with: Any,
+) -> None:
+    """A thin body that a strided symmetry grid misses is degenerate, not an error."""
+    config = nav_config_with({'sky': {'titan': {'navigation': {'backplane_max_samples': 100}}}})
+    titan = _titan_body(semi_a_px=25.0, semi_b_px=1.1, semi_c_px=1.1)
+    obs = ObsSim.from_file(
+        '/tmp/sel.json',
+        config=config,
+        sim_params={
+            'size_v': 96,
+            'size_u': 96,
+            'instrument': 'coiss_nac',
+            'random_seed': 1,
+            'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
+            'bodies': [titan],
+        },
+    )
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    assert model.geometry_inputs.axis_degenerate
+
+
+def test_a_simulated_titan_seen_pole_on_is_degenerate_by_its_projected_axes() -> None:
+    """A thin ellipsoid whose short axis lies along the line of sight is not degenerate."""
+    titan = _titan_body(semi_a_px=0.2, semi_b_px=25.0, semi_c_px=25.0, sub_observer_lat_deg=90.0)
+    obs = _sim_obs([titan])
+    assert obs.oops_radius_km('TITAN') > 1.0 * obs.nav_params.body_km_per_pixel(0)
+
+
+def test_a_simulated_titans_apparent_axes_follow_its_own_sightline() -> None:
+    """A long axis along an off-axis body's line of sight does not widen its image radius."""
+    kwargs: dict[str, Any] = {
+        'size_v': 512,
+        'size_u': 512,
+        'instrument': 'coiss_wac',
+        'random_seed': 1,
+        'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
+    }
+    body = {
+        'name': 'TITAN',
+        'center_v': 450.0,
+        'center_u': 256.0,
+        'semi_a_px': 0.15,
+        'semi_b_px': 25.0,
+        'semi_c_px': 100.0,
+        'range_km': 5.6e6,
+    }
+    rad_per_px = ObsSim.from_file(
+        '/tmp/sel.json', sim_params={**kwargs, 'bodies': [body]}
+    ).nav_params.rad_per_px()
+    tilted = {**body, 'sub_observer_lat_deg': math.degrees(math.atan(194.0 * rad_per_px))}
+    obs = ObsSim.from_file('/tmp/sel.json', sim_params={**kwargs, 'bodies': [tilted]})
+    km_per_pixel = obs.nav_params.body_km_per_pixel(0)
+    assert obs.oops_radius_km('TITAN') == pytest.approx(0.15 * km_per_pixel, rel=1.0e-6)
+
+
+def test_a_simulated_titan_with_a_thin_axis_toward_the_observer_is_degenerate() -> None:
+    """The semi-axis c projects into the image at a 90 degree sub-observer latitude."""
+    titan = _titan_body(semi_a_px=25.0, semi_b_px=25.0, semi_c_px=0.2, sub_observer_lat_deg=90.0)
+    obs = _sim_obs([titan])
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    assert model.geometry_inputs.axis_degenerate
+
+
 def test_a_nearer_ellipsoid_sibling_hides_part_of_a_simulated_titan() -> None:
     """A sibling in front of Titan is looked up by its scene key and hides part of the haze."""
     sibling = {**_body('RHEA', 48.0), 'range_km': 5.0e6}
@@ -352,9 +484,196 @@ def test_a_nearer_ellipsoid_sibling_hides_part_of_a_simulated_titan() -> None:
 
 
 def test_a_farther_ellipsoid_sibling_hides_none_of_a_simulated_titan() -> None:
-    """A sibling behind Titan hides nothing of the haze."""
+    """A sibling behind Titan hides none of the haze."""
     sibling = {**_body('RHEA', 48.0), 'range_km': 5.0e7}
     assert _titan_geometry_with(sibling).occluded_fraction == 0.0
+
+
+def _titan_behind_features(features: list[dict[str, Any]], *, titan_u: float) -> Any:
+    """The haze geometry of a Titan beyond a scene whose rings are the given features."""
+    scene = _shadow_scene()
+    scene['ring_system']['features'] = features
+    scene['bodies'].append(
+        {
+            'name': 'TITAN',
+            'center_v': 270.0,
+            'center_u': titan_u,
+            'semi_a_px': 30.0,
+            'semi_b_px': 30.0,
+            'semi_c_px': 30.0,
+            'range_km': 8.0e6,
+        }
+    )
+    obs = ObsSim.from_file('sim://titan_ring', sim_params=scene)
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    return model.geometry_inputs
+
+
+def _titan_behind_one_ringlet(*, titan_u: float, navigable: bool = True) -> Any:
+    """The haze geometry of a Titan beyond a scene whose rings are one ringlet of 180-220 px."""
+    ringlet = {
+        'name': 'R',
+        'kind': 'ringlet',
+        'tau': 0.5,
+        'width_px': 40.0,
+        'navigable': navigable,
+        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    return _titan_behind_features([ringlet], titan_u=titan_u)
+
+
+def _titan_behind_one_edge(*, titan_u: float, side: str) -> Any:
+    """The haze geometry of a Titan beyond a scene whose rings are one edge at 200 px."""
+    edge = {
+        'name': 'E',
+        'kind': 'edge',
+        'side': side,
+        'tau': 0.5,
+        'navigable': True,
+        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    return _titan_behind_features([edge], titan_u=titan_u)
+
+
+def test_a_ring_beyond_an_off_axis_titans_scene_range_does_not_hide_it() -> None:
+    """A face-on ring is compared with Titan at the range of its scene, not its oops range.
+
+    The oops range of an off-axis body is longer than its scene range.  Here the ring
+    material over Titan lies between the two, so only the scene range puts it behind Titan.
+    """
+    scene = _shadow_scene()
+    scene['ring_system']['geometry']['opening_deg_obs'] = 89.999
+    scene['ring_system']['features'] = [
+        {
+            'name': 'R',
+            'kind': 'ringlet',
+            'tau': 0.5,
+            'width_px': 40.0,
+            'navigable': True,
+            'orbit': {
+                'a_px': 200.0,
+                'ae_px': 0.0,
+                'long_peri_deg': 0.0,
+                'rate_peri_deg_per_day': 0.0,
+            },
+        }
+    ]
+    scene['bodies'][0]['sub_observer_lat_deg'] = 89.999
+    scene['bodies'].append(
+        {
+            'name': 'TITAN',
+            'center_v': 270.0,
+            'center_u': 450.0,
+            'semi_a_px': 30.0,
+            'semi_b_px': 30.0,
+            'semi_c_px': 30.0,
+            'range_km': 5601400.0,
+        }
+    )
+    obs = ObsSim.from_file('sim://titan_ring_depth', sim_params=scene)
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
+    assert model.geometry_inputs.occluded_fraction == 0.0
+
+
+def test_a_scene_gap_does_not_hide_a_simulated_titan() -> None:
+    """A gap subtracts optical depth, so a Titan seen through it is not occluded."""
+    gap = {
+        'name': 'G',
+        'kind': 'gap',
+        'tau': 0.5,
+        'width_px': 40.0,
+        'navigable': True,
+        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    assert _titan_behind_features([gap], titan_u=450.0).occluded_fraction == 0.0
+
+
+def test_a_scene_ringlet_of_zero_optical_depth_does_not_hide_a_simulated_titan() -> None:
+    """A ringlet without optical depth places no material over Titan."""
+    ringlet = {
+        'name': 'Z',
+        'kind': 'ringlet',
+        'tau': 0.0,
+        'width_px': 40.0,
+        'navigable': True,
+        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    }
+    assert _titan_behind_features([ringlet], titan_u=450.0).occluded_fraction == 0.0
+
+
+def test_a_scene_ringlet_in_front_of_a_simulated_titan_hides_its_haze() -> None:
+    """A Titan seen through the scene's navigable ringlet is occluded."""
+    assert _titan_behind_one_ringlet(titan_u=450.0).occluded_fraction > 0.5
+
+
+def test_a_simulated_titan_outside_the_scenes_rings_is_not_occluded() -> None:
+    """The real Saturn annulus does not reach a Titan that the scene's rings do not cover."""
+    assert _titan_behind_one_ringlet(titan_u=395.0).occluded_fraction == 0.0
+
+
+def test_a_simulated_titan_is_not_occluded_when_the_scene_has_no_navigable_ring() -> None:
+    """A scene whose rings are all left out of the navigator's view leaves Titan whole."""
+    assert _titan_behind_one_ringlet(titan_u=450.0, navigable=False).occluded_fraction == 0.0
+
+
+def test_an_eccentric_edge_that_enters_the_frame_is_modeled() -> None:
+    """An eccentric edge whose conic enters the frame is drawn.
+
+    The ring system is centered 98 px left of a 96 px frame.  The edge is 100 px out with a
+    20 px eccentricity and its pericenter turned away from the frame.  The semimajor axis
+    lies in the frame's radial range, as the model's radius filter requires.
+    """
+    scene = _shadow_scene()
+    rad_per_px = resolve_frame_rad_per_px(scene['instrument'], int(scene['detector']['binning']))
+    range_km = 1000.0 / rad_per_px
+    scene.update(size_v=96, size_u=96)
+    scene.pop('offset_v')
+    scene.pop('offset_u')
+    scene['ring_system']['range_km'] = range_km
+    scene['ring_system']['geometry'].update(center_v=48.0, center_u=-98.0, opening_deg_obs=90.0)
+    scene['ring_system']['features'] = [
+        {
+            'name': 'E',
+            'kind': 'edge',
+            'side': 'out',
+            'tau': 1.0,
+            'navigable': True,
+            'orbit': {
+                'a_px': 100.0,
+                'ae_px': 20.0,
+                'long_peri_deg': 120.0,
+                'rate_peri_deg_per_day': 0.0,
+            },
+        }
+    ]
+    scene['bodies'][0].update(
+        center_v=48.0,
+        center_u=-98.0,
+        semi_a_px=20.0,
+        semi_b_px=20.0,
+        semi_c_px=20.0,
+        sub_observer_lat_deg=90.0,
+        range_km=range_km,
+    )
+    obs = ObsSim.from_file('sim://pericenter', sim_params=scene, extfov_margin_vu=(0, 0))
+    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelRings)]
+    model.create_model()
+    assert len(model._render_results) == 1
+
+
+def test_an_inward_edge_sheet_hides_a_simulated_titan_inside_the_edge() -> None:
+    """A Titan inside an edge whose sheet fills inward is seen through the sheet."""
+    assert _titan_behind_one_edge(titan_u=410.0, side='in').occluded_fraction > 0.5
+
+
+def test_an_inward_edge_sheet_leaves_a_simulated_titan_outside_the_edge_whole() -> None:
+    """A Titan outside an edge whose sheet fills inward is not seen through the sheet."""
+    assert _titan_behind_one_edge(titan_u=490.0, side='in').occluded_fraction == 0.0
+
+
+def test_an_outward_edge_sheet_hides_a_simulated_titan_outside_the_edge() -> None:
+    """A Titan outside an edge whose sheet fills outward is seen through the sheet."""
+    assert _titan_behind_one_edge(titan_u=490.0, side='out').occluded_fraction > 0.5
 
 
 def test_a_nearer_mesh_hides_part_of_a_simulated_titan() -> None:
@@ -372,7 +691,7 @@ def test_a_nearer_mesh_enters_the_contaminant_mask_of_a_simulated_titan() -> Non
 
 
 def test_a_farther_mesh_hides_none_of_a_simulated_titan() -> None:
-    """A mesh behind Titan hides nothing of the haze."""
+    """A mesh behind Titan hides none of the haze."""
     mesh = {**_body('MESH', 48.0), 'shape_model': 'polyhedral_mesh', 'range_km': 5.0e7}
     assert _titan_geometry_with(mesh).occluded_fraction == 0.0
 
@@ -383,3 +702,11 @@ def test_a_mesh_behind_a_simulated_titan_is_masked_without_hiding_it() -> None:
     geometry = _titan_geometry_with(mesh)
     assert geometry.contaminant_mask is not None
     assert geometry.occluded_fraction == 0.0
+
+
+def test_a_simulated_titan_seen_pole_on_has_the_projected_mean_radius() -> None:
+    """A pole-on Titan's circular radius is its projected disc's, not its listed axes'."""
+    titan = _titan_body(semi_a_px=3.0, semi_b_px=30.0, semi_c_px=30.0, sub_observer_lat_deg=90.0)
+    obs = _sim_obs([titan])
+    km_per_pixel = obs.nav_params.body_km_per_pixel(0)
+    assert obs.oops_radius_km('TITAN') == pytest.approx(30.0 * km_per_pixel, rel=1.0e-9)

@@ -201,7 +201,14 @@ class RingBackplaneData:
         """Return the boolean ``border_atop(key, a)`` mask."""
         if self.border_atop is not None:
             return self.border_atop(key, a)
-        return np.abs(self.ring_radius_km - a) < 0.5
+        return np.asarray(np.abs(self.ring_radius_km - a) < 0.5)
+
+
+def _in_direction(west_lon_rad: float, direction: str) -> float:
+    """Convert a west longitude (rad) to the requested direction, as oops does."""
+    if direction == 'east':
+        return float((2.0 * np.pi - west_lon_rad) % (2.0 * np.pi))
+    return west_lon_rad
 
 
 @dataclass
@@ -294,20 +301,22 @@ class FakeBackplane:
         data = self._body(body_name)
         return _scalar(data.resolution_array(), ~data.body_mask)
 
-    def sub_solar_longitude(self, body_name: str) -> polymath.Scalar:
-        """Return scalar sub-solar longitude (radians)."""
-        return _scalar(self._body(body_name).sub_solar_lon_rad)
+    def sub_solar_longitude(self, body_name: str, *, direction: str = 'west') -> polymath.Scalar:
+        """Return scalar sub-solar longitude (radians), west by default like oops."""
+        return _scalar(_in_direction(self._body(body_name).sub_solar_lon_rad, direction))
 
-    def sub_solar_latitude(self, body_name: str) -> polymath.Scalar:
-        """Return scalar sub-solar latitude (radians)."""
+    def sub_solar_latitude(self, body_name: str, *, lat_type: str = 'centric') -> polymath.Scalar:
+        """Return scalar sub-solar latitude (radians); the table holds one value for any type."""
         return _scalar(self._body(body_name).sub_solar_lat_rad)
 
-    def sub_observer_longitude(self, body_name: str) -> polymath.Scalar:
-        """Return scalar sub-observer longitude (radians)."""
-        return _scalar(self._body(body_name).sub_observer_lon_rad)
+    def sub_observer_longitude(self, body_name: str, *, direction: str = 'west') -> polymath.Scalar:
+        """Return scalar sub-observer longitude (radians), west by default like oops."""
+        return _scalar(_in_direction(self._body(body_name).sub_observer_lon_rad, direction))
 
-    def sub_observer_latitude(self, body_name: str) -> polymath.Scalar:
-        """Return scalar sub-observer latitude (radians)."""
+    def sub_observer_latitude(
+        self, body_name: str, *, lat_type: str = 'centric'
+    ) -> polymath.Scalar:
+        """Return scalar sub-observer latitude (radians); the table holds one value for any type."""
         return _scalar(self._body(body_name).sub_observer_lat_rad)
 
     def center_phase_angle(self, body_name: str) -> polymath.Scalar:
