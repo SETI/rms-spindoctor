@@ -12,7 +12,7 @@ import pytest
 from tests.spindoctor.sim.scenes import frame_scene
 
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.optics.stage import apply_stray_light
+from spindoctor.sim.render.optics.stage import apply_stray_light, twin_drawing_positions
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec, apply_filter
 
 
@@ -121,3 +121,59 @@ def test_radial_stray_center_is_detector_coordinates_at_oversample() -> None:
     assert abs(peak_u1 - 60) <= 1
     assert abs(peak_v4 - peak_v1) <= 1
     assert abs(peak_u4 - peak_u1) <= 1
+
+
+def _rolled_map(roll_deg: float, size: int) -> Any:
+    """A camera map that turns the frame by a roll about its center, as a twin's does."""
+    angle = np.radians(roll_deg)
+    center = size / 2.0
+
+    def camera_map(v: np.ndarray, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        dv, du = v - center, u - center
+        return (
+            center + np.cos(angle) * dv + np.sin(angle) * du,
+            center - np.sin(angle) * dv + np.cos(angle) * du,
+        )
+
+    return camera_map
+
+
+def _shifted_map(shift_v: float, shift_u: float) -> Any:
+    """A camera map that moves the whole drawing, as a planted offset does."""
+
+    def camera_map(v: np.ndarray, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        return v - shift_v, u - shift_u
+
+    return camera_map
+
+
+def _twin_ramp(camera_map: Any, *, size: int, factor: int) -> np.ndarray:
+    """The linear ramp a twin draws through a camera map."""
+    img = np.zeros((size * factor, size * factor), dtype=np.float64)
+    drawing = twin_drawing_positions(camera_map, img.shape, factor=factor)
+    apply_stray_light(img, amplitude=0.5, direction_deg=30.0, model='linear', drawing=drawing)
+    return img
+
+
+def test_a_twin_ramp_through_an_unturned_map_is_the_ordinary_ramp() -> None:
+    """A twin with no planted error draws the ramp an ordinary scene draws."""
+    expected = np.zeros((160, 160), dtype=np.float64)
+    apply_stray_light(expected, amplitude=0.5, direction_deg=30.0, model='linear')
+    drawn = _twin_ramp(_shifted_map(0.0, 0.0), size=40, factor=4)
+    assert np.max(np.abs(drawn - expected)) < 1e-12
+
+
+def test_a_twin_ramp_turns_with_the_planted_roll() -> None:
+    """A twin's ramp turns with the roll its camera map carries, as an ordinary scene's."""
+    expected = np.zeros((160, 160), dtype=np.float64)
+    apply_stray_light(expected, amplitude=0.5, direction_deg=30.0, model='linear', roll_deg=20.0)
+    drawn = _twin_ramp(_rolled_map(20.0, 40), size=40, factor=4)
+    assert np.max(np.abs(drawn - expected)) < 1e-12
+
+
+def test_a_planted_offset_leaves_a_twin_ramp_in_place() -> None:
+    """A planted offset moves the whole drawing, and the ramp stays where it is."""
+    expected = np.zeros((160, 160), dtype=np.float64)
+    apply_stray_light(expected, amplitude=0.5, direction_deg=30.0, model='linear')
+    drawn = _twin_ramp(_shifted_map(37.0, -12.5), size=40, factor=4)
+    assert np.max(np.abs(drawn - expected)) < 1e-12
