@@ -6147,8 +6147,32 @@ primary target at the scene's ``time``. Brightness is left to the defaults that 
 the body's name: the albedo table's albedo and phase law, and Saturn's disc law. A body
 that the albedo table does not list is drawn with the default albedo and law, and the
 generator's notes name it; in the image library these are Iapetus, Epimetheus,
-Prometheus, Atlas, Pan, Calypso, and Callirrhoe. A body whose shape class is irregular is
-drawn as the ellipsoid of its radii, and the notes say so.
+Prometheus, Atlas, Pan, Calypso, and Callirrhoe.
+
+**Irregular moons.** A twin draws an irregular moon as the ellipsoid of its radii, at the
+orientation the navigator predicts, because the simulator does not carry a published
+shape model of any moon. Its mesh bodies are relief drawn from a seed (see
+:ref:`sim-mesh-appearance`), which is not any moon's shape. The navigator predicts the
+ellipsoid on a twin as it does on the real frame, so a twin drawn with the moon's
+published shape would show the navigator's error from that shape, in the drawing only.
+The ellipsoid twin makes a poor stand-in for its frame: its limb is the navigator's
+prediction, and the error the real shape puts in navigation is missing. A note
+(``body_notes``) states that a body is drawn as the ellipsoid of its radii when its shape
+class in the body-shape table is irregular or highly irregular; a body that the table
+does not list, such as Atlas or Calypso, is not noted as irregular. The image library's
+irregular-body frames and its two star frames with Hyperion hold Epimetheus, Hyperion, Atlas, and Calypso, and each of those has a
+published shape model built from Cassini ISS images, in the Small Bodies Node's "Saturn
+Small Moon Shape Models" bundle, version 1.0, which the simulator does not carry.
+
+Hyperion would stay an ellipsoid even with a carried shape model, because the face it
+shows at a frame's time is unknown. It spins chaotically, and the kernels give it a
+placeholder rotation: a fixed pole and a constant spin of 72 degrees a day, which the
+Cassini PCK's comment says come from Voyager and will probably differ during the Cassini
+mission. A shape model drawn at that orientation would put the moon's real ridges and
+hollows at an arbitrary turn, and the twin would show a silhouette that the real frame
+does not, while the ellipsoid keeps the moon's size and the navigator's own prediction.
+The body-shape table marks such a body ``rotation_unknown``, and the notes say that the
+face the real frame shows is unknown.
 
 Rings in view are not drawn, and the generator logs them for each image
 (``undrawn_in_view``). To find whether rings are in view, the generator samples the frame

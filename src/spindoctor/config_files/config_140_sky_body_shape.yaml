@@ -12,6 +12,8 @@
 #     crater_scale_km: float
 #     albedo_variation: float         # relative albedo std on visible hemisphere
 #     shape_class_hint: regular | irregular | highly_irregular | unknown
+#     rotation_unknown: true          # the kernels' rotation is a placeholder; read by
+#                                     # the simulator's twins only
 #     _sources:                       # documentation-only; loader ignores `_` keys
 #       <field>: 'citation string'
 #
@@ -157,6 +159,7 @@ sky:
         crater_scale_km: 8.0
         albedo_variation: 0.20
         shape_class_hint: highly_irregular
+        rotation_unknown: true
         _sources:
           radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (axes +- 4.5 km, mean 135 +- 4); PDF fetched in-session 2026-07-10'
           ellipsoid_rms_residual_km: 'ESTIMATE from published class — small satellites carry limb roughness 2.5-8% of mean radius (Thomas et al. 2007, Icarus 190, section 4, citing Thomas 1989; PDF fetched in-session); sponge-like Hyperion taken at the high end: ~0.075 x 135 km'
@@ -164,6 +167,7 @@ sky:
           albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
           albedo_variation: 'ESTIMATE — dark crater floors vs brighter rims'
           shape_class_hint: 'highly irregular, chaotic rotator'
+          rotation_unknown: 'The Cassini PCK cpck15Dec2017_saturn_only.tpc gives a fixed pole (RA 226, Dec 35 deg) and a constant spin of 72.0 deg/day, and its comment says the pole is from Voyager and that both pole and rate will probably differ during the Cassini mission; Hyperion spins chaotically. pck00010 gives no orientation model for it. Read 2026-12-19'
 
       IAPETUS:
         radii_km: [745.7, 745.7, 712.1]

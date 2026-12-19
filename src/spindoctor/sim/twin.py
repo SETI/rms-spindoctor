@@ -10,7 +10,9 @@ A twin holds the camera and its settings, the planted pointing error, the catalo
 (see :mod:`spindoctor.sim.twin_stars`), each body on the detector, and the Sun.  Rings in
 view are not drawn, and :func:`undrawn_in_view` names them so that nobody mistakes the
 twin of a ring frame for a whole one.  A body whose shape class is irregular is drawn as
-the ellipsoid of its radii, which the twin's notes state.
+the ellipsoid of its radii, since the simulator carries no published shape model of any
+body, so the twin shows none of the error that the body's real shape puts in navigation;
+the twin's notes state it (:func:`body_notes`).
 
 Every star and every body is placed by its line of sight in the real camera frame at the
 SPICE pointing, through the flat camera's projection
@@ -23,12 +25,14 @@ A body's line of sight is the apparent direction of its center, with light time 
 aberration, as oops traces it for the navigator.  Its size comes from the radii oops
 holds for it, which the navigator's body model reads on the real frame too, so a twin
 plants no difference in size.  Its orientation is that of its own body frame at the
-time the light left it.  The scene names each body, so each takes its albedo and phase
-law from the albedo table and Saturn its disc law; the twin writes no brightness of its
-own, and its notes name a body that the albedo table does not list.  The Sun's direction
-is the one from the closest planet's center, or from the first body when the planet is
-not on the detector, and it lights every body, so each body's sub-solar point is the
-real one to within the Sun's parallax across the system.
+time the light left it; for a body whose rotation in the kernels is a placeholder, such as
+Hyperion's, that orientation is the placeholder's, as the navigator predicts it, and the
+notes say that the face the real frame shows is unknown.  The scene names each body, so
+each takes its albedo and phase law from the albedo table and Saturn its disc law; the
+twin writes no brightness of its own, and its notes name a body that the albedo table
+does not list.  The Sun's direction is the one from the closest planet's center, or from
+the first body when the planet is not on the detector, and it lights every body, so each
+body's sub-solar point is the real one to within the Sun's parallax across the system.
 """
 
 import math
@@ -67,6 +71,7 @@ __all__ = [
     'BodyGeometry',
     'TwinScene',
     'body_entry',
+    'body_notes',
     'body_orientation_deg',
     'build_twin_scene',
     'observed_bodies',
@@ -309,6 +314,47 @@ def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
     return entry
 
 
+def body_notes(names: Sequence[str], config: Config) -> list[str]:
+    """The notes on a twin's bodies, for each body drawn other than as the real frame shows it.
+
+    An irregular body is drawn as the ellipsoid of its radii, as the navigator predicts it,
+    since the simulator carries no published shape model.  A body whose rotation in the
+    kernels is a placeholder is drawn at the placeholder's orientation, which is also the
+    navigator's, so the face the real frame shows is unknown; a shape model drawn at that
+    orientation would put the body's real relief at an arbitrary turn, so such a body stays
+    an ellipsoid.  A body that the albedo table does not list takes the default albedo and
+    photometric law.
+
+    Parameters:
+        names: The bodies on the detector.
+        config: The configuration, which holds the body-shape and albedo tables.
+
+    Returns:
+        The notes, in the order of ``names``.
+    """
+    notes: list[str] = []
+    for name in names:
+        shape = config.sky.bodies.shape.get(name.upper())
+        if shape is not None and shape.shape_class_hint in ('irregular', 'highly_irregular'):
+            notes.append(
+                f'{name} is irregular and is drawn as the ellipsoid of its radii; the '
+                'simulator carries no shape model of it, so the twin shows none of the '
+                'error its real shape puts in navigation'
+            )
+        if shape is not None and shape.rotation_unknown:
+            notes.append(
+                f"{name}'s rotation in the kernels is a placeholder, so the face the real "
+                "frame shows is unknown; it is drawn at the kernels' orientation, which is "
+                'the one the navigator predicts'
+            )
+        if name.upper() not in config.sky.bodies.albedo:
+            notes.append(
+                f'{name} has no row in the albedo table and is drawn with the default '
+                'albedo and photometric law'
+            )
+    return notes
+
+
 def undrawn_in_view(obs: ObsSnapshotInst, config: Config) -> list[str]:
     """What is in the real frame that a twin does not draw.
 
@@ -540,14 +586,5 @@ def build_twin_scene(
             'illumination_angle': round(illumination, 5),
             'phase_angle': round(phase, 5),
         }
-        shapes = config.sky.bodies.shape
-        for name in names:
-            shape = shapes.get(name.upper())
-            if shape is not None and shape.shape_class_hint in ('irregular', 'highly_irregular'):
-                notes.append(f'{name} is irregular and is drawn as the ellipsoid of its radii')
-            if name.upper() not in config.sky.bodies.albedo:
-                notes.append(
-                    f'{name} has no row in the albedo table and is drawn with the default '
-                    'albedo and photometric law'
-                )
+        notes.extend(body_notes(names, config))
     return TwinScene(scene=scene, undrawn=undrawn_in_view(obs, config), notes=notes)

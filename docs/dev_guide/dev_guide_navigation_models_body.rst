@@ -506,7 +506,7 @@ key that the entry leaves out, :func:`~spindoctor.nav_model.body_shape.load_body
 uses the hard-coded :data:`~spindoctor.nav_model.body_shape.BODY_SHAPE_TABLE` baseline:
 the Saturn-moon, irregular-moon, gas-giant, or default profile, depending on the body.
 Only the calibration tooling reads an entry's ``radii_km``; the body model takes a body's
-radii from SPICE.
+radii from SPICE. Only the simulator's twin generator reads ``rotation_unknown``.
 
 Module-level emission constants
 -------------------------------

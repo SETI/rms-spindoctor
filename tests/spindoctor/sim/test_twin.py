@@ -35,6 +35,7 @@ from spindoctor.sim.scene.validate import parse_body, validate_sim_params
 from spindoctor.sim.shared.body_view import sight_turn
 from spindoctor.sim.twin import (
     body_entry,
+    body_notes,
     body_orientation_deg,
     build_twin_scene,
     sim_instrument_for_camera,
@@ -317,6 +318,38 @@ def test_a_body_round_about_its_pole_leaves_the_longitude_out() -> None:
     assert 'sub_observer_lon_deg' not in body_entry(
         _triaxial((60268.0, 60268.0, 54364.0)), flat=_FLAT
     )
+
+
+def test_an_irregular_moon_is_drawn_as_an_ellipsoid() -> None:
+    """The simulator carries no published shape model, so every body is an ellipsoid."""
+    entry = body_entry(
+        twin.BodyGeometry(
+            name='EPIMETHEUS',
+            center_km=np.array([0.0, 0.0, 1.0e5]),
+            radii_km=(64.9, 57.0, 53.1),
+            axes=np.eye(3),
+        ),
+        flat=_FLAT,
+    )
+    assert parse_body(entry).effective_shape_model() == 'ellipsoid'
+
+
+def test_an_irregular_moon_is_noted_as_drawn_without_its_shape() -> None:
+    """The run log says an irregular moon is the ellipsoid of its radii."""
+    notes = body_notes(['EPIMETHEUS'], DEFAULT_CONFIG)
+    assert any(note.startswith('EPIMETHEUS is irregular') for note in notes)
+
+
+def test_a_moon_with_a_placeholder_rotation_is_noted() -> None:
+    """The run log says the face Hyperion shows is unknown, its kernel spin a placeholder."""
+    notes = body_notes(['HYPERION'], DEFAULT_CONFIG)
+    expected = "HYPERION's rotation in the kernels is a placeholder"
+    assert any(note.startswith(expected) for note in notes)
+
+
+def test_a_regular_moon_with_a_known_rotation_takes_no_note() -> None:
+    """A moon in both tables, regular, and with a rotation model is drawn as it is seen."""
+    assert body_notes(['DIONE'], DEFAULT_CONFIG) == []
 
 
 _BODY_FRAME = {'dataset': 'coiss_saturn', 'image': 'N1488823805'}

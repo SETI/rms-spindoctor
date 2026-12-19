@@ -91,7 +91,12 @@ direction and phase angle of the sunlight all come from the real geometry. Each 
 named, so it takes its brightness and photometric law from the albedo table, and Saturn
 takes its disc law. The run log names a body that the albedo table does not list, which is
 drawn with the default brightness, and an irregular moon, which is drawn as the ellipsoid
-of its radii.
+of its radii, as the navigator predicts it, because the simulator does not carry a published
+shape model. The twin of a frame of an irregular moon therefore shows the moon's predicted
+outline in place of its real one, and it does not show the error that the moon's real
+outline puts in navigation. Hyperion spins chaotically, and the SPICE kernels give it only
+a placeholder rotation, so its twin shows Hyperion turned as that placeholder says, and the
+run log says that the face the real image shows is unknown.
 
 The twin does not draw rings, so the twin of a frame with rings in view shows the planet and
 its moons with the rings missing, and the run log says that the rings are in view. The

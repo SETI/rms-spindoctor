@@ -317,6 +317,9 @@ class BodyShapeEntry:
         min_blob_diameter_px: The predicted disc diameter, in pixels, below which a blob
             is preferred over an unresolved limb.
         shape_class_hint: The body's coarse shape class.
+        rotation_unknown: True when the kernels' rotation of the body is a placeholder that
+            does not follow its actual spin, so the face it shows at a frame's time is
+            unknown; read by the simulator's twins, and no navigator code reads it.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -329,6 +332,7 @@ class BodyShapeEntry:
     spice_orbital_residual_km: NonNeg | None = None
     min_blob_diameter_px: Positive | None = None
     shape_class_hint: ShapeClass | None = None
+    rotation_unknown: Bool | None = None
 
 
 def _check_annulus(annulus: AnnulusKm, *, at: tuple[str | int, ...]) -> None:
