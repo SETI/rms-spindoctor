@@ -84,6 +84,7 @@ def _saturn() -> dict[str, Any]:
         range_km=_ring_range_km(),
         sub_observer_lat_deg=90.0,
         rotation_z=180.0,
+        normal_albedo=0.5,
     )
 
 
@@ -106,7 +107,9 @@ _SCENES: dict[str, Callable[[], dict[str, Any]]] = {
     'star': lambda: _scene(stars=[star_entry(_STATED, _STATED, 2.0)]),
     'body': lambda: _scene(bodies=[_sphere(shape_model='polyhedral_mesh', mesh_lumpiness=0.0)]),
     'titan': lambda: _scene(bodies=[_titan()]),
-    'ringlet': lambda: _scene(bodies=[_saturn()], ring_system=_ring_system()),
+    'ringlet': lambda: _scene(
+        bodies=[_saturn()], ring_system=_ring_system(), camera_projection='perspective'
+    ),
 }
 
 

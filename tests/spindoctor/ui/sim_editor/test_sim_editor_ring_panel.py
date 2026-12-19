@@ -73,7 +73,11 @@ def _loaded(model: Any, ring_system: dict[str, Any], **scene: Any) -> Any:
 
 
 def _planet_body(ring_system: dict[str, Any]) -> dict[str, Any]:
-    """The planet body that the rules require at the center of ``ring_system``."""
+    """The planet body that the rules require at the center of ``ring_system``.
+
+    It states its own normal albedo, since Saturn's measured photometry covers no phase below
+    3.6 degrees.
+    """
     geometry = ring_system['geometry']
     return {
         'name': 'SATURN',
@@ -84,6 +88,7 @@ def _planet_body(ring_system: dict[str, Any]) -> dict[str, Any]:
         'semi_c_px': 5.0,
         'sub_observer_lat_deg': geometry['opening_deg_obs'],
         'rotation_z': (180.0 - geometry.get('node_deg', 0.0)) % 360.0,
+        'normal_albedo': 0.5,
         **({'range_km': ring_system['range_km']} if 'range_km' in ring_system else {}),
     }
 
