@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene
+from tests.spindoctor.sim.scenes import ring_frame_scene
 
 from spindoctor.sim.scene.boundary import _RING_FEATURE_KEYS
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -253,7 +253,7 @@ def _feature(kind: str) -> dict[str, Any]:
 
 def _scene(ring_system: dict[str, Any]) -> dict[str, Any]:
     """A minimal scene around ``ring_system``."""
-    return frame_scene(size=128, seed=7, ring_system=ring_system)
+    return ring_frame_scene(size=128, seed=7, ring_system=ring_system)
 
 
 def _full_scene() -> dict[str, Any]:
@@ -417,7 +417,7 @@ def test_a_feature_with_its_required_shape_keys_validates(kind: str) -> None:
 )
 def test_the_validator_enforces_the_kind_shape_table(kind: str, key: str) -> None:
     """Required keys must be present, rejected keys must be absent, optional keys may be either."""
-    scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}, 'range_km': 1.0e6})
     feature = _feature(kind)
     scene['ring_system']['features'] = [feature]
     rule = _EXPECTED_KIND_TABLE[kind][key]
@@ -434,7 +434,6 @@ def test_the_validator_enforces_the_kind_shape_table(kind: str, key: str) -> Non
     elif rule == 'one-of':
         feature.pop('width_px', None)
         feature.pop('fwhm_px', None)
-        scene['ring_system'].update(range_km=1.0e6)
         feature[key] = _shape_value(key)
         assert validate_sim_params(scene) is scene
     else:
@@ -516,6 +515,7 @@ def test_an_orbit_in_km_refuses_an_eccentric_amplitude_in_pixels() -> None:
 def test_a_length_in_km_needs_the_system_range() -> None:
     """A feature with a length in km is refused when the system leaves range_km out."""
     scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
+    del scene['ring_system']['range_km']
     feature = _feature('ringlet')
     feature['orbit'] = {'a_km': 80.0}
     scene['ring_system']['features'] = [feature]

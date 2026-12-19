@@ -52,6 +52,7 @@ from tests.integration.sim_truth import (
     KNOWN_ERRORS,
     OUTLIER_DRAWS,
     OWN_MODULE_CLASSES,
+    ROTATION_BANDS,
     SIGMA_BANDS,
     SIGMA_MULTIPLE,
     TRUTH_TOLERANCES,
@@ -59,6 +60,7 @@ from tests.integration.sim_truth import (
     assert_matches_truth,
     assert_outlier_holds,
     error_in_sigmas,
+    rotation_error_deg,
 )
 
 SCENES_ROOT = Path(__file__).parent / 'sim_scenes'
@@ -294,6 +296,22 @@ def assert_within_sigma_multiple(scene: dict[str, Any], result: NavResult) -> No
     )
 
 
+def assert_rotation_in_band(scene: dict[str, Any], result: NavResult) -> None:
+    """Assert the fused camera-rotation error stays in the scene's rotation band."""
+    name = scene['scene_name']
+    if is_threshold_adjacent(scene) and result.status != 'success':
+        # A threshold-adjacent scene may fail or conflict.  Such a result fits no rotation
+        # to measure.  The scene's other checks decide whether that outcome is allowed.
+        return
+    assert result.rotation_rad is not None, f'{name}: navigation fitted no camera rotation'
+    error = rotation_error_deg(result, scene)
+    band = ROTATION_BANDS[name]
+    assert band.contains(error), (
+        f'{name}: fused rotation error is {error:.4f} deg, outside its known band '
+        f'[{band.low}, {band.high}] deg'
+    )
+
+
 def assert_matches_baseline(scene: dict[str, Any], result: NavResult) -> None:
     """Assert the result reproduces the scene's committed regression baseline."""
     name = scene['scene_name']
@@ -334,8 +352,9 @@ def scene_class_tests(module_file: str) -> type[object]:
     The class comes from the module's file name.  Each scene of the class is navigated
     once per test process, and that one result meets every check that applies to the
     scene: its truth tolerance, its expected block, each single-technique band or
-    tolerance, the sigma check, and its baseline.  A check that applies to none of the
-    class's scenes gets no test, so no empty parameter set is collected as a skip.
+    tolerance, the sigma check, the rotation band, and its baseline.  A check that applies
+    to none of the class's scenes gets no test, so no empty parameter set is collected as a
+    skip.
 
     Parameters:
         module_file: The class module's ``__file__``.
@@ -359,6 +378,7 @@ def scene_class_tests(module_file: str) -> type[object]:
     fused = fused_tolerance_paths(paths)
     expected = expected_block_paths(paths)
     sigma = sigma_check_paths(paths)
+    rotation = [p for p in paths if p.stem in ROTATION_BANDS]
     bands = technique_band_keys(paths)
     technique_tolerances = technique_tolerance_keys(paths)
     outliers = outlier_draw_cases(paths)
@@ -428,6 +448,13 @@ def scene_class_tests(module_file: str) -> type[object]:
             def test_fused_error_is_within_the_sigma_multiple(self, path: Path) -> None:
                 """Each scene's fused error stays within a multiple of its reported sigma."""
                 assert_within_sigma_multiple(load_sim_scene(path), navigated(path.stem))
+
+        if rotation:
+
+            @pytest.mark.parametrize('path', rotation, ids=_ids(rotation))
+            def test_fused_rotation_error_stays_in_its_band(self, path: Path) -> None:
+                """Each scene with a rotation band recovers its roll to within that band."""
+                assert_rotation_in_band(load_sim_scene(path), navigated(path.stem))
 
         @pytest.mark.parametrize('path', paths, ids=_ids(paths))
         def test_scene_matches_baseline(self, path: Path) -> None:

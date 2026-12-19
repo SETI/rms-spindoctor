@@ -276,8 +276,9 @@ class ExpectedTolerance:
 class ExpectedBand:
     """A known error's measured range over the draws and the band that holds it.
 
-    The values are in pixels for an offset error, and in sigmas for a band on the error
-    measured in units of the reported covariance.
+    The values are in pixels for an offset error, in sigmas for a band on the error
+    measured in units of the reported covariance, and in degrees for a band on the
+    camera-rotation error.
 
     Parameters:
         smallest: The smallest value measured over the draws.
@@ -352,6 +353,8 @@ class ExpectedTechnique:
         known_error: The band around a known wrong answer's error.
         sigma_band: The band on the fused error in sigmas, for a scene above the limit
             for a known reason.
+        rotation_band: The band on the fused camera-rotation error in degrees, for a
+            scene that plants a roll the fit recovers only in part.
         outliers: The measured draws left out of ``tolerance`` or ``known_error``, each
             held to a band of its own.
         spurious: Whether the technique flags its known wrong answer spurious.
@@ -377,6 +380,14 @@ class ExpectedTechnique:
         'covariance, for a scene that sits above the usual limit for a known reason. It '
         'applies to the ``fused`` entry.',
         when_absent='the usual limit',
+    )
+    rotation_band: ExpectedBand | None = optional(
+        'test',
+        'The band, in degrees, on the fused camera-rotation error, which is the absolute '
+        'difference between the fitted rotation and the planted ``offset_rotation_deg``, '
+        'for a scene whose fit recovers only part of its planted roll. It applies to the '
+        '``fused`` entry.',
+        when_absent='no rotation check',
     )
     outliers: tuple[ExpectedOutlier, ...] | None = optional(
         'test',
@@ -493,9 +504,10 @@ class Expected:
                 ``known_error``, a technique sets ``spurious`` without a ``known_error``,
                 the ``fused`` entry sets ``spurious``,
                 a ``sigma_band`` sits under a key other than
-                ``fused``, a technique lists outlier draws without a ``tolerance`` or a
-                ``known_error``, or the block mixes a threshold-adjacent check with a
-                pinned outcome or lacks both.
+                ``fused``, a ``rotation_band`` sits under a key other than ``fused`` or beside a
+                ``failed`` or ``conflicted`` status, a technique lists outlier draws without a
+                ``tolerance`` or a ``known_error``, or the block mixes a threshold-adjacent
+                check with a pinned outcome or lacks both.
         """
         for technique, entry in (self.techniques or {}).items():
             if entry.outliers and entry.tolerance is None and entry.known_error is None:
@@ -532,6 +544,25 @@ class Expected:
                     at=('techniques', technique, 'sigma_band'),
                     reads=('techniques',),
                 )
+            if entry.rotation_band is not None and technique != 'fused':
+                raise RuleError(
+                    f'technique {technique!r} declares a rotation_band, a band of the '
+                    'fused entry alone',
+                    at=('techniques', technique, 'rotation_band'),
+                    reads=('techniques',),
+                )
+        fused = (self.techniques or {}).get('fused')
+        if (
+            fused is not None
+            and fused.rotation_band is not None
+            and self.status in ('failed', 'conflicted')
+        ):
+            raise RuleError(
+                f'status {self.status!r} yields no camera rotation, so the fused entry '
+                'cannot hold a rotation_band (drop the band, or expect success)',
+                at=('techniques', 'fused', 'rotation_band'),
+                reads=('status', 'techniques'),
+            )
         limit = self.max_success_error_px
         if self.accurate_from_tier is not None and limit is None:
             raise RuleError(
@@ -743,14 +774,15 @@ class Scene(IdealizedScene):
         """Refuse another format version, a missing range, an outlier draw, a stray planet.
 
         The parallax a planted ``spk_error`` gives an object scales as
-        ``reference_range_km / range_km``, so every body and the ring system need a
-        ``range_km`` when the scene sets ``spk_error``.  The scene's own draw is checked
-        against the band that leaves its outliers out, so it cannot be one of them.
+        ``reference_range_km / range_km``.  Every body therefore needs a ``range_km`` when the
+        scene sets ``spk_error``.  A ring system always states its range.  The scene's own
+        draw is checked against the band that leaves its outliers out.  It cannot be one
+        of them.
 
         Raises:
             RuleError: If the scene is in another format version, an outlier draw uses
                 the scene's own ``random_seed`` or the seed used by its detector noise, or
-                ``spk_error`` is set and a body or the ring system has no ``range_km``, or
+                ``spk_error`` is set and a body lacks a ``range_km``, or
                 the ring planet breaks a rule of :func:`_check_ring_planet`, or a body named
                 TITAN is a polyhedral mesh.
         """
@@ -768,12 +800,6 @@ class Scene(IdealizedScene):
                     at=('bodies', index, 'range_km'),
                     reads=('spk_error', ('bodies', index, 'range_km')),
                 )
-        if self.ring_system is not None and self.ring_system.range_km is None:
-            raise RuleError(
-                'required when spk_error is set',
-                at=('ring_system', 'range_km'),
-                reads=('spk_error', ('ring_system', 'range_km')),
-            )
 
     def _check_drawn_populations(self) -> None:
         """Refuse a population whose drawn clumps or kinks break a rule of the feature.
@@ -878,7 +904,7 @@ def _check_titan_shape(scene: Scene) -> None:
 
 
 def _check_ring_planet(scene: Scene) -> None:
-    """Refuse a ring planet that does not sit where the ring system puts it.
+    """Refuse a ring system without a planet, and a planet that does not sit where it puts it.
 
     The planet's shadow on the rings and the rings' shadow on the planet are cast in the
     ring frame, around the ring system's center, so the ring system's planet is
@@ -891,12 +917,20 @@ def _check_ring_planet(scene: Scene) -> None:
         scene: The scene.
 
     Raises:
-        RuleError: If the ring system's planet is not one of the scene's
-            bodies, breaks one of these conditions, or differs from ``closest_planet``.
+        RuleError: If a ring system leaves out its planet or its range, or its planet is not
+            one of the scene's bodies, breaks one of these conditions, or differs from
+            ``closest_planet``.
     """
     ring_system = scene.ring_system
-    if ring_system is None or ring_system.planet is None:
+    if ring_system is None:
         return
+    if ring_system.planet is None:
+        raise RuleError(
+            'is required: a ring system circles a planet, and the production ring model reads '
+            'the planet and the range through the observation',
+            at=('ring_system', 'planet'),
+            reads=(('ring_system', 'features'),),
+        )
     name = ring_system.planet.upper()
     named = [
         index

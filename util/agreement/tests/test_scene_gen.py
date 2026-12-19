@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,6 +22,9 @@ from scene_gen import (  # noqa: E402
     FRAME_SIZE,
     generate_scenes,
 )
+from util.ring_frame import edge_scale_limit_km_per_px  # noqa: E402
+
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px  # noqa: E402
 
 _SEED = 987654
 
@@ -89,13 +93,32 @@ def test_limb_disc_psf_geometry_matches_limb_disc() -> None:
     assert all('optics' in params for _, params, _ in psf)
 
 
+def _ring_radius_px(params: dict[str, Any]) -> float:
+    """The ringlet's mid radius in the frame's pixels, from its catalog radii and range."""
+    ring = params['ring_system']
+    feature = ring['features'][0]
+    km_per_px = ring['range_km'] * resolve_frame_rad_per_px(params['instrument'], 1)
+    return float(0.5 * (feature['orbit']['a_km'] + feature['outer_orbit']['a_km']) / km_per_px)
+
+
+@pytest.mark.parametrize('family', FAMILIES[2:6])
+def test_ring_scenes_circle_saturn_inside_the_edge_regime(family: str) -> None:
+    """A ring scene's planet is Saturn at a range whose scale is below the edge limit."""
+    for _, params, _ in generate_scenes(family, 10, campaign_seed=_SEED):
+        ring = params['ring_system']
+        km_per_px = ring['range_km'] * resolve_frame_rad_per_px(params['instrument'], 1)
+        assert ring['planet'] == 'SATURN'
+        assert km_per_px < edge_scale_limit_km_per_px()
+        assert params['bodies'][-1]['name'] == 'SATURN'
+
+
 def test_ring_line_clears_framed_body() -> None:
     """The ringlet mid-line keeps clear of the fully-framed body."""
     for _, params, geometry in generate_scenes('limb_disc_ring_diverse', 25, campaign_seed=_SEED):
         body = params['bodies'][0]
         phi = math.radians(geometry['ring_radial_deg'])
         geom = params['ring_system']['geometry']
-        a = params['ring_system']['features'][0]['orbit']['a_px']
+        a = _ring_radius_px(params)
         # Mid-line point: ring center plus a along the radial direction.
         pv = geom['center_v'] + a * math.cos(phi)
         pu = geom['center_u'] + a * math.sin(phi)
@@ -114,7 +137,7 @@ def test_aniso_ring_line_clears_clipped_body() -> None:
             body = params['bodies'][0]
             phi = math.radians(geometry['ring_radial_deg'])
             geom = params['ring_system']['geometry']
-            a = params['ring_system']['features'][0]['orbit']['a_px']
+            a = _ring_radius_px(params)
             pv = geom['center_v'] + a * math.cos(phi)
             pu = geom['center_u'] + a * math.sin(phi)
             dist = abs(

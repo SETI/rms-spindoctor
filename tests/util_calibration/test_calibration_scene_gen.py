@@ -8,6 +8,7 @@ campaign's ``scene_gen`` module.
 from __future__ import annotations
 
 import importlib.util
+import math
 import random
 from pathlib import Path
 from types import ModuleType
@@ -15,10 +16,18 @@ from typing import Any
 
 import numpy as np
 import pytest
+from util.ring_frame import (
+    catalog_ringlets,
+    edge_scale_limit_km_per_px,
+    planet_hides_ring_point,
+    ring_center_under,
+)
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.fields import MESH_UNSUPPORTED_KEYS
+from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
 
 _SCENE_GEN_PATH = Path(__file__).resolve().parents[2] / 'util' / 'calibration' / 'scene_gen.py'
 _SEED = 20260718
@@ -27,6 +36,8 @@ _PHOTOMETRIC_KEYS = frozenset(
 )
 # Enough draws that a fraction of 0.15 or more is present on any seeded run.
 _MANY = 150
+# The generator offsets a ring anchor by up to 30 px.  The projection adds 1 px of margin.
+_ANCHOR_TOLERANCE_PX = 31.0
 
 
 def _load_scene_gen() -> ModuleType:
@@ -269,3 +280,153 @@ def test_blob_family_spans_below_the_emission_floor() -> None:
     widths = [2.0 * scene_gen.gen_blob(rng)['bodies'][0]['semi_a_px'] for _ in range(_MANY)]
     assert min(widths) < 5.0
     assert max(widths) > 5.0
+
+
+def _ring_scenes(count: int) -> list[dict[str, Any]]:
+    """Ring scenes from a seeded generator, each as the schema reads it."""
+    rng = random.Random(_SEED)
+    return [validate_sim_params(scene_gen.gen_ring(rng)) for _ in range(count)]
+
+
+def test_ring_scenes_circle_saturn_at_a_scale_inside_the_edge_regime() -> None:
+    """Every ring scene circles Saturn at a scale below the edge limit once foreshortened."""
+    for scene in _ring_scenes(_MANY):
+        ring = scene['ring_system']
+        km_per_px = ring['range_km'] * resolve_frame_rad_per_px(scene['instrument'], 1)
+        opening = math.radians(ring['geometry']['opening_deg_obs'])
+        assert ring['planet'] == 'SATURN'
+        assert km_per_px / math.sin(opening) < edge_scale_limit_km_per_px()
+
+
+def test_ring_scene_features_are_catalog_ringlets() -> None:
+    """Every ring feature is a catalog ringlet, drawn at its catalog edge radii."""
+    edges = {
+        (entry.key.upper(), round(entry.inner_km, 3), round(entry.outer_km, 3))
+        for entry in catalog_ringlets()
+    }
+    for scene in _ring_scenes(_MANY):
+        for feature in scene['ring_system']['features']:
+            drawn = (
+                feature['name'],
+                round(feature['orbit']['a_km'], 3),
+                round(feature['outer_orbit']['a_km'], 3),
+            )
+            assert drawn in edges
+
+
+_DISC_CENTER = (110.0, 110.0)
+
+
+def test_saturn_hides_the_far_side_of_the_rings_at_a_shallow_opening() -> None:
+    """A far-side point at the planet's center, seen at 12 degrees, lies inside Saturn's disc."""
+    assert planet_hides_ring_point(
+        _DISC_CENTER,
+        _DISC_CENTER,
+        lon_deg=90.0,
+        km_per_px=100.0,
+        opening_deg_obs=12.0,
+        node_deg=0.0,
+    )
+
+
+def test_saturn_does_not_hide_the_near_side_of_the_rings() -> None:
+    """The same image position on the near side is in front of the disc."""
+    assert not planet_hides_ring_point(
+        _DISC_CENTER,
+        _DISC_CENTER,
+        lon_deg=270.0,
+        km_per_px=100.0,
+        opening_deg_obs=12.0,
+        node_deg=0.0,
+    )
+
+
+def test_saturn_does_not_hide_the_ansa() -> None:
+    """A point at the ansa lies beyond the disc's equatorial radius."""
+    assert not planet_hides_ring_point(
+        (110.0, 110.0 + 700.0),
+        _DISC_CENTER,
+        lon_deg=0.0,
+        km_per_px=100.0,
+        opening_deg_obs=12.0,
+        node_deg=0.0,
+    )
+
+
+def test_a_margin_grows_the_disc_that_hides_a_ring_point() -> None:
+    """A far-side point just outside the disc is hidden once the margin reaches it."""
+    point = (110.0 + 650.0, 110.0)
+    kwargs: dict[str, Any] = {
+        'lon_deg': 90.0,
+        'km_per_px': 100.0,
+        'opening_deg_obs': 60.0,
+        'node_deg': 0.0,
+    }
+    assert not planet_hides_ring_point(point, _DISC_CENTER, **kwargs)
+    assert planet_hides_ring_point(point, _DISC_CENTER, margin_px=100.0, **kwargs)
+
+
+def test_saturn_hides_a_ring_point_that_only_the_perspective_view_covers() -> None:
+    """At 1.05 km/px and 12.5 degrees, longitude 38 puts the Titan ringlet behind Saturn.
+
+    A view with parallel lines of sight puts the disc clear of the frame.  The perspective
+    view that renders the scene puts the planet over the frame center.
+    """
+    ringlet = next(entry for entry in catalog_ringlets() if entry.key == 'titan_ringlet')
+    frame_center = (110.0, 110.0)
+    center = ring_center_under(
+        frame_center,
+        frame_center,
+        radius_km=ringlet.mid_km,
+        lon_deg=38.0,
+        km_per_px=1.05,
+        rad_per_px=resolve_frame_rad_per_px('coiss_nac', 1),
+        opening_deg_obs=12.5,
+        node_deg=0.0,
+    )
+    assert planet_hides_ring_point(
+        frame_center,
+        center,
+        lon_deg=38.0,
+        km_per_px=1.05,
+        opening_deg_obs=12.5,
+        node_deg=0.0,
+    )
+
+
+def test_a_planted_orbit_error_is_declared_on_both_edges() -> None:
+    """The error bar of a feature-wide orbit error is the same on its inner and outer edge."""
+    planted = [
+        feature['declared_orbit_sigma']
+        for scene in _ring_scenes(_MANY)
+        for feature in scene['ring_system']['features']
+        if 'orbit_error' in feature
+    ]
+    assert planted
+    for sigma in planted:
+        assert sigma['outer_orbit']['sigma_a_km'] == sigma['sigma_a_km']
+
+
+def test_the_frame_center_lies_on_the_navigable_ringlet() -> None:
+    """The ring-plane point under the frame center is within 31 px of the first ringlet."""
+    for scene in _ring_scenes(40):
+        ring = scene['ring_system']
+        geometry = ring['geometry']
+        rad_per_px = resolve_frame_rad_per_px(scene['instrument'], 1)
+        km_per_px = ring['range_km'] * rad_per_px
+        center = scene['size_v'] / 2.0
+        view = RingProjection(
+            geometry['opening_deg_obs'],
+            geometry['node_deg'],
+            distance=1.0 / rad_per_px,
+            axis_dv=geometry['center_v'] - center,
+            axis_du=geometry['center_u'] - center,
+        )
+        radius_px, _, _, _ = ring_plane_from_sky(
+            np.asarray(center - geometry['center_v']),
+            np.asarray(center - geometry['center_u']),
+            projection=view,
+        )
+        feature = ring['features'][0]
+        mid_km = 0.5 * (feature['orbit']['a_km'] + feature['outer_orbit']['a_km'])
+        assert abs(float(radius_px) - mid_km / km_per_px) < _ANCHOR_TOLERANCE_PX

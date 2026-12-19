@@ -85,7 +85,7 @@ from util.sim_realism.sim_realism_limb_peak import (
     pair_limb_peaks,
     real_silhouette_offsets,
 )
-from util.sim_realism.sim_realism_scenes import STAR_CLASSES, matched_scene
+from util.sim_realism.sim_realism_scenes import STAR_CLASSES, matched_scene, matched_subject_bodies
 from util.sim_realism.sim_realism_sky import SkyPair, code_step_model, pair_sky, twins_have_sky
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
@@ -124,7 +124,7 @@ INSTRUMENT_FOR: dict[tuple[str, str | None, str], str] = realism_cohort_instrume
 
 
 # Scene classes -> NavModel globs for the feature FOMs (the sim-side models
-# are registered as body_sim:/rings_sim:, and the production body model of an ellipsoid body
+# are registered as body_sim:, and the production body model of an ellipsoid body
 # as body:, so both spellings appear).  Classes
 # absent here contribute pixel statistics only.  body_irregular and
 # below_resolution_body are deliberately excluded from FOM 3: an ellipsoid
@@ -132,7 +132,7 @@ INSTRUMENT_FOR: dict[tuple[str, str | None, str], str] = realism_cohort_instrume
 # forward-model fidelity.
 _STAR_MODELS = ['stars']
 _BODY_MODELS = ['body:*', 'body_sim:*']
-_RING_MODELS = ['rings:*', 'rings_sim:*']
+_RING_MODELS = ['rings:*']
 _TITAN_MODELS = ['titan:*']
 MODELS_FOR_CLASS: dict[str, list[str]] = {
     'star_dominated': _STAR_MODELS,
@@ -505,7 +505,7 @@ def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates
         if not record.limb_emitted:
             # The real frame has no limb of this body, so neither does its twin.
             features = [f for f in features if not isinstance(f.geometry, LimbPolyline)]
-        bodies = scene.get('bodies') or []
+        bodies = matched_subject_bodies(scene)
         body_model = twin_body_model(model_metadata, bodies[0]['name']) if bodies else None
         # The twin's limb peak is measured over the directions the real fit kept, and its
         # widths near the directions of the real widths.

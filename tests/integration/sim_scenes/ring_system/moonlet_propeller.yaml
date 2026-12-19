@@ -1,8 +1,8 @@
 schema_version: 2
 scene_name: moonlet_propeller
 instrument: coiss_nac
-size_v: 220
-size_u: 220
+size_v: 1024
+size_u: 1024
 random_seed: 14
 exposure_sec: 0.38
 # The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
@@ -16,46 +16,167 @@ exposure_sec: 0.38
 # 0.38 s is its median exposure.
 detector:
   filter: CL1+CL2
-# An Encke-style arrangement: a broad navigable sheet with a NON-navigable
-# gap (radii 58-66 px) carved through it -- two strong distractor edges the
-# navigator was never told about -- and a bright embedded moonlet at the
-# gap center carrying a propeller tau disturbance (two partial-gap lobes
-# straddling it).  The moonlet is a blob/star confounder sitting exactly
-# on the ring; the planted offset must be recovered from the sheet's outer
-# and inner catalog edges alone.
-bodies: []
+# The Encke gap and the A ring's outer ringlet in a 1,024 by 1,024 px frame at 3.7 km/px (range
+# 616,661 km), viewed at B = 15 deg from the ansa.  The frame is centered on ring longitude 0 and
+# spans about 6 deg of longitude.  The cataloged Encke gap, 133,423 to 133,745 km (87 px), is cut
+# from the A ring and is not navigable: its two edges are strong distractors the navigator is not
+# told about.  The Keeler gap's edge, at 136,485 km, is drawn and not navigable.  The A ring's
+# outer ringlet, 136,522 to 136,770 km (67 px), is the navigable feature.  A bright moonlet at
+# the Encke gap's center, 133,584 km, is drawn 3.8 px (14 km) in radius, the radius of Pan.  It
+# resolves as the blob confounder the scene needs.  The planted offset must be recovered from the
+# ringlet's two catalog edges alone.  At the ansa the foreshortening bends the edges.  The ring
+# center lies 36,000 px off-frame.  The edges bend 13 deg across the frame.  Their normals turn by
+# that angle.  The two edges therefore constrain both axes.  Saturn is the planet at the ring
+# center.  It is 16,289 px in equatorial radius and lies outside the frame.
+# A second moonlet, 134,900 km from Saturn, lies in the A ring's sheet 1,155 km outside the Encke
+# gap.  It carries the propeller: two partial-gap lobes that straddle it, the leading lobe
+# outward and the trailing lobe inward.  A propeller thins the optical depth where the ring has
+# material.  It shows in the sheet and does not show in the empty gap.  The lobes read as two
+# dark strokes about 110 px long.  Together they span 340 px along the frame, on either side of
+# the moonlet.
+# The propeller values are planted.  The lobes are 1.0 deg long (2,350 km) and 10 px (37 km)
+# wide.  They clear the sheet fully at their centers (contrast -1.0).  The catalog does not
+# list propellers.  Observed propeller lobes are a few km wide, far under a pixel at this scale.
+bodies:
+- name: SATURN
+  center_v: 512.0
+  center_u: -36000.812
+  semi_a_px: 14692.973
+  semi_b_px: 16288.649
+  semi_c_px: 16288.649
+  sub_observer_lat_deg: 15.0
+  rotation_z: 180.0
+  range_km: 616661.105
+time: 255052865.184
+# The stated 9.2741 AU is SPICE's distance of SATURN from the Sun at the scene's time.
+# It keeps the render independent of the SPICE kernels that are loaded.
+sun:
+  distance_au: 9.2741
+ring_epoch: 252460865.18392503
 ring_system:
+  planet: SATURN
+  range_km: 616661.105
   geometry:
-    center_v: 110.0
-    center_u: 110.0
-    opening_deg_obs: 90.0
+    center_v: 512.0
+    center_u: -36000.812
+    opening_deg_obs: 15.0
     node_deg: 0.0
   features:
-    - name: ASHEET
-      kind: ringlet
-      tau: 1.8
-      width_px: 45.0
-      navigable: true
-      orbit: {a_px: 40.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
-    - name: ENCKE
-      kind: gap
-      tau: 1.8
-      width_px: 8.0
-      orbit: {a_px: 58.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+  - name: KEELER_A_RING_OE_2006_01_01_2009_07_01
+    navigable: true
+    kind: ringlet
+    tau: 1.0
+    orbit:
+      a_km: 136522.08727
+      ae_km: 0.9887854
+      long_peri_deg: 322.43688
+      rate_peri_deg_per_day: 2.9890023
+    outer_orbit:
+      a_km: 136770.09
+      ae_km: 0.0
+      long_peri_deg: 0.0
+      rate_peri_deg_per_day: 0.0
+      modes:
+      - m: 3
+        amp_km: 2.28
+        peri_deg: 8.31
+        pattern_speed_deg_per_day: 403.85329
+      - m: 4
+        amp_km: 1.8
+        peri_deg: 6.64
+        pattern_speed_deg_per_day: 453.94649
+      - m: 5
+        amp_km: 4.85
+        peri_deg: 60.92
+        pattern_speed_deg_per_day: 484.02086
+      - m: 6
+        amp_km: 1.92
+        peri_deg: 17.1
+        pattern_speed_deg_per_day: 504.07364
+      - m: 7
+        amp_km: 12.91
+        peri_deg: 4.15
+        pattern_speed_deg_per_day: 518.35437
+      - m: 8
+        amp_km: 2.77
+        peri_deg: 23.89
+        pattern_speed_deg_per_day: 529.10426
+      - m: 9
+        amp_km: 3.12
+        peri_deg: 30.56
+        pattern_speed_deg_per_day: 537.44541
+      - m: 10
+        amp_km: 1.51
+        peri_deg: 30.95
+        pattern_speed_deg_per_day: 544.12491
+      - m: 18
+        amp_km: 1.95
+        peri_deg: 4.62
+        pattern_speed_deg_per_day: 570.85163
+    declared_orbit_sigma:
+      sigma_a_km: 1.005577
+      outer_orbit:
+        sigma_a_km: 1.78
+  - name: KEELER_GAP
+    navigable: false
+    kind: edge
+    tau: 0.5
+    side: in
+    orbit:
+      a_km: 136484.91
+      ae_km: 0.0
+      long_peri_deg: 0.0
+      rate_peri_deg_per_day: 0.0
+    declared_orbit_sigma:
+      sigma_a_km: 3.62
+  - name: ENCKE_GAP
+    navigable: false
+    kind: gap
+    tau: 0.5
+    orbit:
+      a_km: 133423.23793
+      ae_km: 0.0
+      long_peri_deg: 0.0
+      rate_peri_deg_per_day: 0.0
+    outer_orbit:
+      a_km: 133744.83759
+      ae_km: 0.0
+      long_peri_deg: 0.0
+      rate_peri_deg_per_day: 0.0
+    declared_orbit_sigma:
+      sigma_a_km: 0.948856
+      outer_orbit:
+        sigma_a_km: 0.808255
   moonlets:
-    - a_px: 62.0
-      lam_deg: 130.0
-      radius_px: 1.5
-      amplitude: 0.5
-      propeller: {length_deg: 25.0, width_px: 3.0, contrast: -0.7}
+  - a_px: 36103.784
+    lam_deg: -0.5
+    radius_px: 3.8
+    amplitude: 0.5
+  - a_px: 36459.459
+    lam_deg: 0.0
+    radius_px: 2.5
+    amplitude: 0.5
+    propeller:
+      length_deg: 1.0
+      width_px: 10.0
+      contrast: -1.0
 artifacts:
   instrument_defaults: [noise]
 offset_v: -0.8
 offset_u: -1.1
 offset_rotation_deg: 0.0
+# Measured outcome: success at medium tier on every one of 24 draws (confidence 0.737).  The
+# draws are the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808.
+# RingEdgeNav is the only technique in the consensus.  It fits the two edges of the A ring's
+# outer ringlet, at 136,522 and 136,787 km.  The Encke edges and the Keeler edge are not in
+# the model.  The propeller lobes lie in the A ring sheet and are not edges.  It lands 2.910 px
+# from the planted offset at 7.34 to 7.55 times the reported sigma, above the 3 sigma limit,
+# so the fused answer is held to a band on that measure.  The tolerance is the largest error
+# plus max(0.05 px, a fifth of that error): 3.50 px.
 expected:
   status: success
-  confidence_tier: high
+  confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.013, worst_px: 0.014, spread_px: 0.001, margin_px: 0.05}
+      tolerance: {error_px: 2.91, worst_px: 2.91, spread_px: 0.001, margin_px: 0.59}
+      sigma_band: {smallest: 7.341, largest: 7.552, margin: 0.1, low: 7.241, high: 7.652}

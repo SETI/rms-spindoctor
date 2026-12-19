@@ -25,9 +25,10 @@ from tests.spindoctor.sim.scenes import (
     stage_frame,
     star_entry,
     typed_ring_system,
+    with_ring_planet,
 )
 
-from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import placement as placement_module
 from spindoctor.sim.render.rings import render as render_module
@@ -708,7 +709,9 @@ def test_the_planet_shadow_darkens_a_moonlet_in_it() -> None:
 def _scene(**extra: Any) -> dict[str, Any]:
     """A minimal noiseless 96x96 scene."""
     keys: dict[str, Any] = {'camera_projection': 'perspective', **extra}
-    return validate_sim_params(frame_scene(size=96, seed=3, exposure_sec=1.0, **keys))
+    return validate_sim_params(
+        with_ring_planet(frame_scene(size=96, seed=3, exposure_sec=1.0, **keys))
+    )
 
 
 def _body_at_center(range_km: float) -> dict[str, Any]:
@@ -765,7 +768,9 @@ def test_star_behind_tau2_ring_attenuates_by_exp_minus_4() -> None:
     without = _point_e_after_radiance(_scene(stars=[star]))
     region = np.s_[56:64, 45:53]
     ratio = float(with_ring[region].sum() / without[region].sum())
-    assert ratio == pytest.approx(math.exp(-2.0 / math.sin(math.radians(30.0))), rel=1e-9)
+    # The ring's stated range makes the view a perspective one.  That turns the view angle
+    # of the star's pixel by under a milliradian from the ring center's.
+    assert ratio == pytest.approx(math.exp(-2.0 / math.sin(math.radians(30.0))), rel=2e-3)
     assert ratio < 0.02
 
 
@@ -822,10 +827,13 @@ def test_star_clear_of_the_body_is_untouched() -> None:
     assert float(with_body[region].sum()) == pytest.approx(float(without[region].sum()), rel=1e-12)
 
 
-def test_ring_system_over_body_requires_both_ranges() -> None:
-    """Depth ordering against a body needs range_km on both sides."""
+def test_ring_system_over_body_requires_the_body_range() -> None:
+    """Depth ordering against a body needs the body's own range_km."""
     ring_system = _system([_ringlet(20.0, 4.0, 1.0)], b_obs=30.0)
-    scene = _scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system)
+    # The disc sits on the ringlet's right-hand arm and clear of the planet.  Only the
+    # ring system and the disc overlap.
+    body = disc_body(48.0, 68.0, 4.0, name='DISC')
+    scene = _scene(bodies=[body], ring_system=ring_system)
     with pytest.raises(SimSceneValidationError, match=r"ring_system and body 'DISC' overlap"):
         render_scene(scene)
 
@@ -838,8 +846,8 @@ def test_planted_offset_translates_the_ring_system() -> None:
     np.testing.assert_allclose(shifted[5:, :-3], base[: 96 - 5, 3:], atol=1e-12)
 
 
-def test_a_ranged_ring_system_forced_orthographic_is_drawn_as_one_without_a_range() -> None:
-    """An orthographic scene draws a ranged ring system as a system without a range is drawn.
+def test_a_ranged_ring_system_forced_orthographic_is_drawn_unlike_perspective() -> None:
+    """An orthographic scene draws a ranged ring system differently from the perspective view.
 
     A ranged system is drawn in perspective whenever the scene does not ask for the
     orthographic view, so forcing that view moves it.  The camera is near enough that the
@@ -847,13 +855,10 @@ def test_a_ranged_ring_system_forced_orthographic_is_drawn_as_one_without_a_rang
     """
     near = {'sky_pixel_scale_arcsec': 2000.0}
     ranged = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=35.0, node=10.0, range_km=1.0e6)
-    plain = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=35.0, node=10.0)
     orthographic, _ = render_scene(
         _scene(ring_system=ranged, detector=near, camera_projection='orthographic')
     )
     perspective, _ = render_scene(_scene(ring_system=ranged, detector=near))
-    without_range, _ = render_scene(_scene(ring_system=plain, detector=near))
-    np.testing.assert_array_equal(orthographic, without_range)
     assert not np.array_equal(orthographic, perspective)
 
 
@@ -931,10 +936,10 @@ def test_differential_smear_layers_recompose_the_ring_system_exactly() -> None:
     np.testing.assert_allclose(layered, plain, atol=1e-9)
 
 
-def _ring_planet_scene(*, planet: bool, smear: bool) -> dict[str, Any]:
+def _ring_planet_scene(*, smear: bool) -> dict[str, Any]:
     """A planet of radius 15 px inside a ringlet at 20 to 26 px, seen from 30 degrees
     above the rings and lit from 20 degrees below them, so the rings shadow the planet's
-    visible face when the ring system gives the planet."""
+    visible face."""
     illumination, phase = sun_for_ring_elevation(opening_deg_obs=30.0, opening_deg_sun=-20.0)
     body = disc_body(
         48.0,
@@ -945,9 +950,7 @@ def _ring_planet_scene(*, planet: bool, smear: bool) -> dict[str, Any]:
         sub_observer_lat_deg=30.0,
         rotation_z=180.0,
     )
-    keys: dict[str, Any] = {'range_km': 1.0e6}
-    if planet:
-        keys['planet'] = 'SATURN'
+    keys: dict[str, Any] = {'range_km': 1.0e6, 'planet': 'SATURN'}
     scene: dict[str, Any] = {
         'sun': {'illumination_angle': illumination, 'phase_angle': phase},
         'bodies': [body],
@@ -958,17 +961,30 @@ def _ring_planet_scene(*, planet: bool, smear: bool) -> dict[str, Any]:
     return _scene(**scene)
 
 
-def test_the_ring_planet_scene_carries_the_rings_shadow() -> None:
-    """Giving the ring system its planet changes the render: the rings shadow the planet."""
-    shadowed, _ = render_scene(_ring_planet_scene(planet=True, smear=False))
-    unshadowed, _ = render_scene(_ring_planet_scene(planet=False, smear=False))
-    assert float(np.max(np.abs(shadowed - unshadowed))) > 0.0
+def test_the_ring_planet_scene_carries_the_rings_shadow(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The rings darken the planet's disc: the same scene without the shadow caster is brighter."""
+    scene = _ring_planet_scene(smear=False)
+    shadowed, _ = render_scene(scene)
+    monkeypatch.setattr(
+        'spindoctor.sim.render.radiance.compositing._ring_shadow_on',
+        lambda composite, placed: None,
+    )
+    clear_render_caches()
+    try:
+        unshadowed, _ = render_scene(scene)
+    finally:
+        monkeypatch.undo()
+        clear_render_caches()
+    rows, cols = np.mgrid[:96, :96]
+    disc = np.hypot(rows - 47.5, cols - 47.5) < 14.0
+    assert float(np.max((unshadowed - shadowed)[disc])) > 0.0
+    assert float(np.min((unshadowed - shadowed)[disc])) >= 0.0
 
 
 def test_differential_smear_layers_keep_the_rings_shadow_on_the_planet() -> None:
     """A zero-vector rings smear reproduces the composite of a planet in its rings' shadow."""
-    plain, _ = render_scene(_ring_planet_scene(planet=True, smear=False))
-    layered, _ = render_scene(_ring_planet_scene(planet=True, smear=True))
+    plain, _ = render_scene(_ring_planet_scene(smear=False))
+    layered, _ = render_scene(_ring_planet_scene(smear=True))
     np.testing.assert_allclose(layered, plain, atol=1e-9)
 
 

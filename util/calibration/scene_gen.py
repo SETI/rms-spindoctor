@@ -11,8 +11,9 @@ regime, from clean well-resolved frames through the failure cliff:
                 pose-disagreement and shape-mismatch slices)
 - terminator  : high-phase crescent (BodyTerminatorNav)
 - blob        : small / distant body (BodyBlobNav; irregular slice)
-- ring       : 1-2 ringlets, curved through near-flat arcs, face-on
-                through moderately inclined (RingEdgeNav and, via the
+- ring       : 1-2 catalog ringlets around Saturn at a scale below the
+                edge limit, face-on through moderately inclined, with
+                edges from nearly straight to hairpins (RingEdgeNav and, via the
                 always-emitted template, RingAnnulusNav); slices draw the
                 ring truth vocabulary: eccentric orbits with occasional
                 m-modes, satellite edge waves, planted per-feature orbit
@@ -57,10 +58,30 @@ from __future__ import annotations
 
 import math
 import random
+import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+
+# The campaign scripts load this module by its path, so the repository root joins the
+# import path for the shared ring frame helpers.
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from util.ring_frame import (  # noqa: E402
+    RingletEntry,
+    add_saturn,
+    catalog_ringlet,
+    catalog_ringlets,
+    edge_scale_limit_km_per_px,
+    frame_rad_per_px,
+    planet_hides_ring_point,
+    ring_center_under,
+    ring_epoch,
+)
 
 # The body families draw every body truth axis the renderer carries for
 # the body's shape model: a regular-moon ellipsoid draws the photometric
@@ -567,10 +588,12 @@ def gen_blob(rng: random.Random) -> dict[str, Any]:
 
 
 # Controlled fractions of the ring family drawing the renderer's ring
-# truth / orbit vocabulary.  The orbit-shape draws (eccentricity, m-modes,
-# edge waves) are CATALOG knowledge -- both sides place the same perturbed
-# edges, so they vary geometric complexity without planting a model error
-# -- while the orbit-error slice is a render-side truth draw the navigator
+# truth / orbit vocabulary.  The eccentricity and m-mode draws are CATALOG
+# knowledge -- both sides place the same perturbed edges.  They vary the
+# geometric complexity without planting a model error.  The renderer alone
+# draws the edge wave.  The catalog publishes the sharp edge.  The production
+# prediction omits the wave.  The navigator is not told about it.
+# The orbit-error slice is a render-side truth draw the navigator
 # must absorb (the ring analog of the body ephemeris-error axis) and the
 # distractor slice adds structure the navigator is never told about.  The
 # error/distractor slices stay minority draws so the clean label class
@@ -584,63 +607,70 @@ _RING_DISTRACTOR_FRAC = 0.2  # scenes adding a non-navigable distractor
 
 
 def _ring_feature(
-    rng: random.Random, *, name: str, a: float, width: float, navigable: bool = True
+    rng: random.Random, *, ringlet: RingletEntry, km_per_px: float, navigable: bool = True
 ) -> dict[str, Any]:
-    """One ringlet feature: log-uniform tau plus the drawn orbit vocabulary.
+    """One catalog ringlet: log-uniform tau plus the drawn orbit vocabulary.
 
     tau spans faint (~0.2, a low-contrast band over the noise) through
     optically thick (~4, the saturated closed-form brightness), so the
     ring family's contrast regime spans healthy to marginal.  The orbit
-    draws (documented at the fraction constants above):
+    draws (documented at the fraction constants above) are sizes in
+    pixels at the frame's scale, written in km on the catalog's orbit:
 
     - eccentric slice: ae log-uniform 0.5-6 px (radial amplitude well below
       any drawn a) with a drawn pericenter; a sub-slice adds one m = 2-7
       mode at 0.5-4 px amplitude (B-ring-outer-edge-class shapes).
     - edge-wave slice: amplitude 0.5-2.5 px, arc wavelength 6-20 px,
       damping drawn uniformly in 0.3-1.5 rad and written in degrees (about
-      17.2-85.9 deg, inside the schema's 360/pi deg wrap-seam cap).
+      17.2-85.9 deg, inside the schema's 360/pi deg wrap-seam cap).  Both
+      edges draw the wave.  The catalog publishes the sharp edges.  The
+      production prediction omits the wave.
     - orbit-error slice (navigable features only): a planted render-side
-      radial displacement delta_a_px of 0.5-3 px, either sign -- the
+      radial displacement of 0.5-3 px, either sign -- the
       published-ephemeris error scale for well-tracked ring features --
       with declared_orbit_sigma error bars (the uncertainty the
       navigator is entitled to know) drawn independently of the realized
       error, from the same prior; eccentric features may also draw a
       pericenter error of 5-25 deg.
+
+    Parameters:
+        rng: Scene-local random generator.
+        ringlet: The catalog ringlet.
+        km_per_px: The frame's scale in km per pixel.
+        navigable: Whether the navigator is told about the ringlet.
+
+    Returns:
+        The feature mapping.
     """
     tau = math.exp(rng.uniform(math.log(0.2), math.log(4.0)))
-    orbit: dict[str, Any] = {
-        'a_px': a,
-        'ae_px': 0.0,
-        'long_peri_deg': 0.0,
-        'rate_peri_deg_per_day': 0.0,
-    }
+    feature = catalog_ringlet(ringlet, tau=tau, navigable=navigable)
+    # Both edges take the same shape draws.  The ringlet keeps its catalog width.
+    edges = [feature['orbit'], feature['outer_orbit']]
     eccentric = rng.random() < _RING_ECCENTRIC_FRAC
     if eccentric:
-        orbit['ae_px'] = math.exp(rng.uniform(math.log(0.5), math.log(6.0)))
-        orbit['long_peri_deg'] = rng.uniform(0.0, 360.0)
+        ae_km = math.exp(rng.uniform(math.log(0.5), math.log(6.0))) * km_per_px
+        long_peri_deg = rng.uniform(0.0, 360.0)
+        mode = None
         if rng.random() < _RING_MMODE_FRAC:
-            orbit['modes'] = [
-                {
-                    'm': rng.randint(2, 7),
-                    'amp_px': rng.uniform(0.5, 4.0),
-                    'peri_deg': rng.uniform(0.0, 360.0),
-                }
-            ]
+            mode = {
+                'm': rng.randint(2, 7),
+                'amp_km': rng.uniform(0.5, 4.0) * km_per_px,
+                'peri_deg': rng.uniform(0.0, 360.0),
+            }
+        for orbit in edges:
+            orbit['ae_km'] = ae_km
+            orbit['long_peri_deg'] = long_peri_deg
+            if mode is not None:
+                orbit['modes'] = [*orbit.get('modes', []), mode]
     if rng.random() < _RING_EDGE_WAVE_FRAC:
-        orbit['edge_wave'] = {
+        edge_wave = {
             'amp_px': rng.uniform(0.5, 2.5),
             'wavelength_px': rng.uniform(6.0, 20.0),
             'edge_wave_damping_deg': math.degrees(rng.uniform(0.3, 1.5)),
             'lam0_deg': rng.uniform(0.0, 360.0),
         }
-    feature: dict[str, Any] = {
-        'name': name,
-        'kind': 'ringlet',
-        'tau': tau,
-        'width_px': width,
-        'navigable': navigable,
-        'orbit': orbit,
-    }
+        for orbit in edges:
+            orbit['edge_wave'] = edge_wave
     if navigable and rng.random() < _RING_ORBIT_ERROR_FRAC:
         # The declared error bar is drawn INDEPENDENTLY of the realized
         # planted error, from the same prior the error magnitude is drawn
@@ -650,38 +680,56 @@ def _ring_feature(
         # error -- information a real published uncertainty never carries
         # -- and the calibration would overstate such a fix's value.
         delta_a = rng.uniform(0.5, 3.0) * rng.choice((-1.0, 1.0))
-        orbit_error: dict[str, float] = {'delta_a_px': delta_a}
-        declared_sigma: dict[str, float] = {'sigma_a_px': rng.uniform(0.5, 3.0)}
+        orbit_error: dict[str, float] = {'delta_a_km': delta_a * km_per_px}
+        declared_sigma: dict[str, float] = {'sigma_a_km': rng.uniform(0.5, 3.0) * km_per_px}
         if eccentric and rng.random() < 0.5:
             orbit_error['delta_long_peri_deg'] = rng.uniform(5.0, 25.0) * rng.choice((-1.0, 1.0))
             declared_sigma['sigma_long_peri_deg'] = rng.uniform(5.0, 25.0)
         feature['orbit_error'] = orbit_error
-        feature['declared_orbit_sigma'] = declared_sigma
+        # The renderer displaces both edges.  Both declare the uncertainty.
+        feature['declared_orbit_sigma'].update(declared_sigma)
+        feature['declared_orbit_sigma'].setdefault('outer_orbit', {}).update(declared_sigma)
     return feature
 
 
+# The ring family's scale range (km/px).  The coarsest scale is the one at which the
+# production ring model stops drawing per-edge features.  Every scene exercises edges.
+_RING_SCALE_FLOOR_KM_PER_PX = 1.0
+# A ringlet's width in the frame (px).  The catalog sets the width in km.  The draw is over
+# the scale that gives the width in this range.
+_RING_WIDTH_PX = (2.0, 35.0)
+# The anchor ringlet passes within this many pixels of the point under the frame center,
+# measured along the ring radius.
+_RING_ANCHOR_OFFSET_PX = 30.0
+# A catalog ringlet within this many pixels of the anchor, along the ring radius, is a
+# neighbor that the frame can hold.
+_RING_NEIGHBOR_PX = 70.0
+
+
 def gen_ring(rng: random.Random) -> dict[str, Any]:
-    """Ringlet scene: curved through near-flat arcs, 1-2 ringlets, narrow to wide.
+    """Ringlet scene around Saturn: catalog ringlets seen from near face-on to foreshortened.
 
-    Curvature is controlled by pushing the ring center off-frame: an arc from
-    a ring of radius R passing through a frame R away from its center is
-    nearly straight (the rank-1 regime), while an in-frame center gives
-    fully-curved closed edges.  A face-on slice (B = 90, the
-    sky-plane-circle identity) keeps the drawn radii as exact image radii;
-    the rest of the family draws a moderately-inclined observer opening
-    angle (B_obs 12-80 deg, uniformly: gently tilted through strongly
-    foreshortened ellipses) with an independently perturbed solar opening
-    angle B_sun (same sign, so the lit-face closed form applies) and a
-    random node, spanning the projection regimes the flat identity cannot
-    reach.  Brightness follows each feature's tau and both opening angles
-    through the single-scattering photometry.  A distractor slice appends
-    a non-navigable ringlet the navigator is never told about, radially
-    adjacent to the navigable features.
+    The scene's scale is drawn in km per pixel below the production ring model's edge limit.
+    The ring center lies thousands of pixels from the frame, because a catalog ringlet is over
+    74,000 km from Saturn's center.  The curvature of an edge is a matter of the view.  A
+    face-on slice (B = 90) gives gently curved arcs.  A tilted slice gives arcs whose
+    curvature depends on the ring longitude in frame, from nearly straight at the minor axis
+    to hairpins at the ansa.  The family draws an observer opening angle (B_obs 12-80 deg,
+    uniformly) with an independently perturbed solar opening angle B_sun of the same sign
+    (the lit-face closed form applies), a random node, and a random ring longitude under the
+    frame center.  Brightness follows each feature's tau and both opening angles through the
+    single-scattering photometry.  The anchor is a catalog ringlet whose width gives 2-35 px
+    at the drawn scale.  Catalog ringlets near it in radius are the further navigable
+    ringlets.  A distractor slice marks the next one as a ringlet that the navigator is not
+    told about.
+
+    Parameters:
+        rng: Scene-local random generator.
+
+    Returns:
+        The scene mapping.
     """
-    import numpy as np
-
     from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
-    from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
 
     size = 220
     params = _base(rng, size=size, frame='ring')
@@ -693,62 +741,78 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
         b_obs = rng.uniform(12.0, 80.0)
         b_sun = min(90.0, max(5.0, b_obs + rng.uniform(-15.0, 15.0)))
         node = rng.uniform(0.0, 360.0)
-    features: list[dict[str, Any]] = []
+    # A pixel spans up to km_per_px / sin(B) of ring plane across the line of nodes.  The
+    # production gate reads that footprint.  The scale limit shrinks with the opening.
+    limit = edge_scale_limit_km_per_px() * math.sin(math.radians(b_obs))
+    low_px, high_px = _RING_WIDTH_PX
+    ringlets = catalog_ringlets()
+    fits = [
+        ringlet
+        for ringlet in ringlets
+        if max(_RING_SCALE_FLOOR_KM_PER_PX, ringlet.width_km / high_px)
+        < min(limit, ringlet.width_km / low_px)
+    ]
+    anchor = rng.choice(fits)
+    km_per_px = rng.uniform(
+        max(_RING_SCALE_FLOOR_KM_PER_PX, anchor.width_km / high_px),
+        min(limit, anchor.width_km / low_px),
+    )
+    neighbors = sorted(
+        (
+            ringlet
+            for ringlet in ringlets
+            if ringlet is not anchor
+            and abs(ringlet.mid_km - anchor.mid_km) <= _RING_NEIGHBOR_PX * km_per_px
+        ),
+        key=lambda ringlet: abs(ringlet.mid_km - anchor.mid_km),
+    )
     n_ringlets = 1 if rng.random() < 0.7 else 2
-    flat = rng.random() < 0.3
-    if flat:
-        # Distant center: edges cross the frame as gentle arcs.  The base
-        # semimajor axis anchors on the ring-plane radius of the frame
-        # center under the drawn projection (the shared inverse
-        # projection), which keeps the navigable feature crossing the
-        # frame for every (B, node, center) combination; at B = 90 it
-        # reduces exactly to the sky-plane distance, the previous
-        # face-on-only behavior.
-        big_r = rng.uniform(300.0, 900.0)
-        theta = rng.uniform(0.0, 2.0 * math.pi)
-        center_v = size / 2 + big_r * math.sin(theta)
-        center_u = size / 2 + big_r * math.cos(theta)
-        r_center, _lam, _x, _y = ring_plane_from_sky(
-            np.asarray(size / 2 - center_v),
-            np.asarray(size / 2 - center_u),
-            projection=RingProjection(b_obs, node),
-        )
-        base_a = float(r_center) + rng.uniform(-30.0, 30.0)
-    else:
-        # In-frame center: fully-curved closed edges.  The drawn radii
-        # exceed the largest center displacement, so the projected
-        # ellipse's edges stay in frame at every drawn opening angle
-        # (the minor axis compresses toward the center as B falls).
-        center_v = size / 2 + rng.uniform(-40.0, 40.0)
-        center_u = size / 2 + rng.uniform(-40.0, 40.0)
-        base_a = rng.uniform(40.0, 80.0)
-    for index in range(n_ringlets):
-        width = rng.uniform(2.0, 35.0)
-        features.append(_ring_feature(rng, name=f'SATURN-{index + 1}', a=base_a, width=width))
-        base_a += width + rng.uniform(10.0, 30.0)
-    if rng.random() < _RING_DISTRACTOR_FRAC:
-        # Non-navigable clutter: a ringlet just outside the navigable
-        # ones.  It renders (and can alias a coarse edge search) but is
-        # dropped from nav_params by the boundary filter.
-        width = rng.uniform(2.0, 20.0)
+    features = [
+        _ring_feature(rng, ringlet=ringlet, km_per_px=km_per_px)
+        for ringlet in [anchor, *neighbors[: n_ringlets - 1]]
+    ]
+    # Non-navigable clutter: the next ringlet out from the navigable ones.  It renders
+    # (and can alias a coarse edge search) but is dropped from nav_params by the boundary
+    # filter.  A frame without such a ringlet draws none.
+    distractors = neighbors[n_ringlets - 1 :]
+    if rng.random() < _RING_DISTRACTOR_FRAC and distractors:
         features.append(
-            _ring_feature(
-                rng,
-                name='DISTRACTOR',
-                a=base_a + rng.uniform(5.0, 25.0),
-                width=width,
-                navigable=False,
-            )
+            _ring_feature(rng, ringlet=distractors[0], km_per_px=km_per_px, navigable=False)
         )
+    radius_km = anchor.mid_km + rng.uniform(-1.0, 1.0) * _RING_ANCHOR_OFFSET_PX * km_per_px
+    # The frame, with its half diagonal as margin, lies clear of Saturn's disc where the
+    # rings pass behind it.  The disc is tested where the perspective solve puts the ring
+    # center.  The frame then shows its ring edges.
+    frame_center = (size / 2, size / 2)
+    half_diagonal_px = 0.5 * math.hypot(size, size)
+    while True:
+        lon_deg = rng.uniform(0.0, 360.0)
+        center = ring_center_under(
+            frame_center,
+            frame_center,
+            radius_km=radius_km,
+            lon_deg=lon_deg,
+            km_per_px=km_per_px,
+            rad_per_px=frame_rad_per_px(params),
+            opening_deg_obs=b_obs,
+            node_deg=node,
+        )
+        if not planet_hides_ring_point(
+            frame_center,
+            center,
+            lon_deg=lon_deg,
+            km_per_px=km_per_px,
+            opening_deg_obs=b_obs,
+            node_deg=node,
+            margin_px=half_diagonal_px,
+        ):
+            break
     params['ring_system'] = {
-        'geometry': {
-            'center_v': center_v,
-            'center_u': center_u,
-            'opening_deg_obs': b_obs,
-            'node_deg': node,
-        },
+        'geometry': {'opening_deg_obs': b_obs, 'node_deg': node},
         'features': features,
     }
+    params['time'] = params['ring_epoch'] = ring_epoch()
+    add_saturn(params, center, km_per_px=km_per_px, opening_deg_obs=b_obs, node_deg=node)
     # The scene's Sun stands at the drawn elevation above the ring plane.
     illumination, phase = sun_for_ring_elevation(
         opening_deg_obs=b_obs, opening_deg_sun=b_sun, node_deg=node

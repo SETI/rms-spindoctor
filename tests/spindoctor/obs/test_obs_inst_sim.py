@@ -769,12 +769,12 @@ def _worst_edge_error_px(obs: ObsSim, scene: dict[str, Any], projection: RingPro
     return float(np.abs((radius_oops - radius_ref)[near] / gradient[near]).max())
 
 
-def test_a_scene_without_a_ring_planet_has_no_ring_key() -> None:
-    """A ring system without a planet does not register a ring plane in oops."""
+def test_a_scene_without_a_ring_planet_is_refused() -> None:
+    """A ring system without a planet lacks a ring plane.  The observation is not built."""
     scene = _ring_scene('mixed_content/saturn_rings_wac.yaml')
     del scene['ring_system']['planet']
-    obs = ObsSim.from_file('sim://no_planet', sim_params=scene)
-    assert obs.oops_ring_key('SATURN') is None
+    with pytest.raises(SimSceneValidationError, match=r'ring_system\.planet: is required'):
+        ObsSim.from_file('sim://no_planet', sim_params=scene)
 
 
 def test_a_ring_system_that_auto_draws_orthographically_has_no_ring_key() -> None:
@@ -1329,14 +1329,6 @@ def test_the_production_ring_model_navigates_a_scene_with_a_ring_plane() -> None
         'sim://production', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     )
     assert obs.has_oops_rings
-
-
-def test_a_scene_without_a_ring_plane_leaves_the_rings_to_the_simulated_model() -> None:
-    """A ring system that leaves out its planet lacks a ring plane. Production does not apply."""
-    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
-    del scene['ring_system']['planet']
-    obs = ObsSim.from_file('sim://no_plane', sim_params=scene)
-    assert not obs.has_oops_rings
 
 
 def _wave_scene() -> dict[str, Any]:

@@ -1,8 +1,8 @@
 schema_version: 2
 scene_name: spoked_sheet
 instrument: coiss_nac
-size_v: 220
-size_u: 220
+size_v: 512
+size_u: 512
 random_seed: 13
 exposure_sec: 0.38
 # The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
@@ -16,33 +16,60 @@ exposure_sec: 0.38
 # 0.38 s is its median exposure.
 detector:
   filter: CL1+CL2
-# A broad navigable sheet (radii 45-85 px) crossed by six seeded dark
-# spokes (contrast -0.5, azimuthally sharp, radially broad over 50-80 px).
-# The spokes are truth-side albedo clutter the navigator was never told
-# about: strong non-radial brightness edges crossing the two navigable
-# band edges, the moving-confounder regime of real B-ring frames.  The
-# planted offset must still be recovered from the band edges.
-bodies: []
+# The B ring with spokes at 20 km/px (range 3,333,304 km), seen at a ring opening of 12 deg with
+# the Sun behind the camera, in a 512 px frame whose ansa view holds the B ring's outer edge
+# at 280 px and the A ring's inner edge at 504 px, across the empty Cassini Division.  The B ring
+# runs from 91,980 to 117,569.41 km and the A ring starts at 122,050.077 km, both from the ring
+# catalog.  The B ring is the navigable ringlet.  Saturn is at the ring center, 3,013 px in
+# equatorial radius (60,268 km, from the body-shape table).  Its limb lies outside the frame.
+# The spokes are 120 seeded dark wedges of nominal contrast -0.5 and nominal width 1 deg in
+# longitude.  Each wedge draws its contrast from -0.5 to -0.25 and its full width from 0.5 to
+# 1.5 deg before the radial taper.  They are spread over the
+# outer half of the B ring's width, from 104,775 to 116,287 km (5,239 to 5,814 px).  They are
+# truth-side albedo clutter that the navigator was never told about: strong non-radial
+# brightness edges inside the B ring's navigable outer edge, the moving-confounder regime of
+# real B-ring frames.  The planted offset must be recovered from the band edges through
+# RingEdgeNav.
+bodies:
+- name: SATURN
+  center_v: 256.0
+  center_u: -5598.471
+  semi_a_px: 2718.2
+  semi_b_px: 3013.4
+  semi_c_px: 3013.4
+  sub_observer_lat_deg: 12.0
+  rotation_z: 180.0
+  range_km: 3333304.0
 ring_system:
+  planet: SATURN
+  range_km: 3333304.0
   geometry:
-    center_v: 110.0
-    center_u: 110.0
-    opening_deg_obs: 90.0
+    center_v: 256.0
+    center_u: -5598.471
+    opening_deg_obs: 12.0
     node_deg: 0.0
   features:
-    - name: BSHEET
-      kind: ringlet
-      tau: 1.5
-      width_px: 40.0
-      navigable: true
-      orbit: {a_px: 45.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+  - name: B_RING
+    kind: ringlet
+    tau: 1.5
+    navigable: true
+    width_km: 25589.41
+    orbit:
+      a_km: 91980.0
+  - name: A_RING
+    kind: ringlet
+    tau: 1.0
+    navigable: false
+    width_km: 14720.013
+    orbit:
+      a_km: 122050.077
   azimuthal:
     spokes:
-      count: 6
-      r_inner_px: 50.0
-      r_outer_px: 80.0
+      count: 120
+      r_inner_px: 5238.735
+      r_outer_px: 5814.497
       contrast: -0.5
-      width_deg: 14.0
+      width_deg: 1.0
 artifacts:
   instrument_defaults: [noise]
 offset_v: 0.9
@@ -53,4 +80,4 @@ expected:
   confidence_tier: high
   techniques:
     fused:
-      tolerance: {error_px: 0.024, worst_px: 0.024, spread_px: 0.001, margin_px: 0.05}
+      tolerance: {error_px: 0.128, worst_px: 0.149, spread_px: 0.022, margin_px: 0.05}

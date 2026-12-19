@@ -13,15 +13,22 @@ from typing import Any
 import numpy as np
 import pytest
 import scipy.ndimage
+from util.ring_frame import edge_scale_limit_km_per_px
 from util.sim_realism.sim_realism_body import (
     EDGE_CLEARANCE_PX,
     disc_is_clipped,
     real_body,
 )
-from util.sim_realism.sim_realism_scenes import MATCHED_BODY_LAW, matched_scene
+from util.sim_realism.sim_realism_scenes import (
+    MATCHED_BODY_LAW,
+    matched_scene,
+    matched_subject_bodies,
+)
 
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.bodies.photometry import shade_surface
+from spindoctor.sim.render.driver import render_scene
 
 _SIZE = 100
 _CENTER = 50.0
@@ -168,3 +175,33 @@ def test_a_matched_body_takes_the_measured_normal_albedo(scene_class: str) -> No
         'N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256), normal_albedo=0.37
     )
     assert scene['bodies'][0]['normal_albedo'] == 0.37
+
+
+@pytest.mark.parametrize('scene_class', ['ring_only_flat', 'ring_only_curved', 'ring_plus_body'])
+def test_a_matched_ring_scene_circles_saturn_inside_the_edge_regime(scene_class: str) -> None:
+    """A matched ring scene's planet is Saturn, at a range whose scale is below the edge limit."""
+    scene = matched_scene('N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    ring = scene['ring_system']
+    binning = scene.get('detector', {}).get('binning', 1)
+    km_per_px = ring['range_km'] * resolve_frame_rad_per_px(scene['instrument'], binning)
+    assert ring['planet'] == 'SATURN'
+    assert km_per_px < edge_scale_limit_km_per_px()
+    assert scene['bodies'][-1]['name'] == 'SATURN'
+
+
+def test_the_subject_of_a_matched_ring_scene_leaves_out_the_ring_planet() -> None:
+    """A ring-plus-body scene's subject is its one body and not the planet the rings circle."""
+    scene = matched_scene('N1', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    names = [body['name'] for body in matched_subject_bodies(scene)]
+    assert 'SATURN' in [body['name'] for body in scene['bodies']]
+    assert 'SATURN' not in names
+    assert len(names) == 1
+
+
+def test_a_large_matched_body_renders_with_the_rings_clear_of_it() -> None:
+    """A 240 px body in a 512 px ring-plus-body frame renders because the rings stay clear of it."""
+    scene = matched_scene(
+        'N1', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(512, 512), diameter_px=240
+    )
+    image, _meta = render_scene(scene)
+    assert image.shape == (512, 512)
