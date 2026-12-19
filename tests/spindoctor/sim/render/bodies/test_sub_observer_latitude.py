@@ -545,3 +545,19 @@ def test_a_pole_turned_outline_holds_exactly_the_pixels_whose_lines_meet_the_bod
     outline_a, outline_b = geometry.outline_semi_axes
     inside = (turned_first / outline_a) ** 2 + (turned_second / outline_b) ** 2 < 1.0
     np.testing.assert_array_equal(inside, meets)
+
+
+def test_a_far_camera_sees_a_pole_turned_body_as_the_orthographic_view_does() -> None:
+    """In perspective from far off, a turned body covers the pixels it covers orthographically."""
+    keys: dict[str, Any] = {
+        'semi_b_px': 62.0,
+        'semi_c_px': 48.0,
+        'rotation_z': 0.5,
+        'sub_observer_lat': 0.3,
+        'sub_observer_lon': 0.7,
+    }
+    far = project_ellipsoid(
+        (200, 200), (100.0, 100.0), 55.0, view=BodyView(1.0e7, 120.0, 100.0), **keys
+    )
+    flat = project_ellipsoid((200, 200), (100.0, 100.0), 55.0, **keys)
+    np.testing.assert_array_equal(far.limb_distance_sq < 1.0, flat.limb_distance_sq < 1.0)

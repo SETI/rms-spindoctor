@@ -764,9 +764,16 @@ def _sight_block(
     on_y = cam_y * camera_scale
     on_z = cam_z * camera_scale
     along_sq = dx * dx + dy * dy + dz * dz
-    cross_x = -on_z * dy
-    cross_y = on_z * dx - on_x * dz
-    cross_z = on_x * dy
+    if geometry.turn is None:
+        # The camera of a body that only the latitude tips lies in the plane of the pole
+        # and semi-axis c, so its component along semi-axis b is zero.
+        cross_x = -on_z * dy
+        cross_y = on_z * dx - on_x * dz
+        cross_z = on_x * dy
+    else:
+        cross_x = on_y * dz - on_z * dy
+        cross_y = on_z * dx - on_x * dz
+        cross_z = on_x * dy - on_y * dx
     miss_sq = (cross_x**2 + cross_y**2 + cross_z**2) / along_sq
     closest_x = (dy * cross_z - dz * cross_y) / along_sq
     closest_y = (dz * cross_x - dx * cross_z) / along_sq
