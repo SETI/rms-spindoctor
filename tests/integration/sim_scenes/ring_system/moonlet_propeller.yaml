@@ -48,6 +48,10 @@ bodies:
   rotation_z: 180.0
   range_km: 616661.105
 time: 255052865.184
+# The stated 9.2741 AU is SPICE's distance of SATURN from the Sun at the scene's time.
+# It keeps the render independent of the SPICE kernels that are loaded.
+sun:
+  distance_au: 9.2741
 ring_epoch: 252460865.18392503
 ring_system:
   planet: SATURN
