@@ -1077,6 +1077,23 @@ def test_a_perspective_sliver_ring_keeps_its_coverage_near_the_ansae() -> None:
     assert float(1.0 - maps.transmission[48, 90]) == pytest.approx(0.1153, abs=0.01)
 
 
+def test_a_sliver_ringlet_near_a_perspective_horizon_is_not_erased() -> None:
+    """A ringlet from 20 to 22 px seen from 200000 px at an opening whose tangent is
+    0.5000001 over the distance keeps its light.
+
+    The band's outer radius was the ringlet's padded span less a margin that is enormous
+    near the horizon, which gave 0 and erased the ringlet.
+    """
+    opening = math.degrees(math.atan(0.5000001 / 200000.0))
+    maps = _sliver_maps(
+        b_obs=opening,
+        features=[_ringlet(21.0, 2.0, 1.0)],
+        center=(48.0, 48.0),
+        distance=200000.0,
+    )
+    assert float(np.sum(1.0 - maps.transmission)) > 0.0
+
+
 def test_a_sliver_ring_thinner_than_the_sample_interval_is_not_erased() -> None:
     """A tau 1 ringlet at 0.0004 degrees keeps the summed opacity of 0.01333 that its radial
     footprint gives."""
