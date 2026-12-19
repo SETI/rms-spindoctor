@@ -4625,7 +4625,7 @@ so two ribbons that overlap in the image count their shared coverage once.
 **What navigation sees.** An edge-on line constrains one direction, across the line. It
 does not constrain the position along it. The navigator's simulated ring model reads only
 the idealized keys, and its geometric prediction at an exactly edge-on opening angle is
-empty. The ring techniques then have nothing to fit, and the other techniques decide the
+empty. The ring techniques then cannot fit the ring, and the other techniques decide the
 offset. A frame at a small nonzero opening angle gives the navigator a prediction. The
 rendered ring is drawn at that opening angle only when it is above the floor. Below the
 floor a plane is drawn at the floor and a ringlet may be drawn as a ribbon, so the rendered
