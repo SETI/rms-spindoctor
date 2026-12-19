@@ -195,7 +195,7 @@ def planet_hides_ring_point(
     """
     if math.sin(math.radians(lon_deg)) <= 0.0:
         return False
-    radii_km = DEFAULT_CONFIG.sky.body_shape[PLANET].radii_km
+    radii_km = DEFAULT_CONFIG.sky.bodies.shape[PLANET].radii_km
     assert radii_km is not None  # the packaged table states it for Saturn
     equatorial, _, polar = radii_km
     opening = math.radians(opening_deg_obs)
@@ -282,7 +282,7 @@ def add_saturn(
         The range, in km.
     """
     range_km = km_per_px / frame_rad_per_px(scene)
-    radii_km = DEFAULT_CONFIG.sky.body_shape[PLANET].radii_km
+    radii_km = DEFAULT_CONFIG.sky.bodies.shape[PLANET].radii_km
     assert radii_km is not None  # the packaged table states it for Saturn
     equatorial, _, polar = radii_km
     scene['bodies'] = [
