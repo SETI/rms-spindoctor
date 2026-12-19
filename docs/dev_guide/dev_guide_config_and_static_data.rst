@@ -744,15 +744,6 @@ measured. A value of ``estimate`` is a stated order-of-magnitude estimate. The s
 reads the key and takes only the ``limb_fit`` residuals as limb roughness; no navigator
 code reads it.
 
-``rotation_unknown: true`` marks a body whose rotation in the kernels is a placeholder
-that does not follow its actual spin, so the face it shows at a frame's time is unknown.
-Hyperion carries it: it spins chaotically, and the Cassini PCK
-(``cpck15Dec2017_saturn_only.tpc``) gives it a fixed pole at right ascension 226 degrees
-and declination 35 degrees with a constant spin of 72.0 degrees a day, which the kernel's
-comment says come from Voyager and will probably differ during the Cassini mission. The
-simulator's twin generator reads the key to note that such a body is drawn at the
-placeholder's orientation; no navigator code reads it.
-
 Downstream, ``ellipsoid_rms_residual_km`` drives the LIMB_ARC
 normal-sigma quadrature and the ``max_phase_irregularity_factor``
 confidence term of :class:`~spindoctor.nav_technique.nav_technique_body_blob.BodyBlobNav` (see
