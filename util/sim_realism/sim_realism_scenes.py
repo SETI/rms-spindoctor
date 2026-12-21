@@ -384,8 +384,12 @@ def ring_scene(
         dvs, dus = ring_sky_from_plane(radii, lam, projection=view)
         dv_out, du_out = float(dvs[1] - dvs[0]), float(dus[1] - dus[0])
         step = math.hypot(dv_out, du_out)
+        # The sky offsets are in km, as the radii are, so one pixel of ring radius moves
+        # the sky by step / km_per_px pixels.
+        px_per_px = step / km_per_px
         # The innermost selected edge lies this far inward of the anchor point, on the sky.
-        inner_reach_px = (radius_km - min(ringlet.inner_km for ringlet in near)) / km_per_px * step
+        inner_km = min(ringlet.inner_km for ringlet in near)
+        inner_reach_px = (radius_km - inner_km) / km_per_px * px_per_px
         # The rings keep clear of the body: the compositor refuses a ring system that
         # overlaps a body that lacks a range.
         offset = max(

@@ -6,6 +6,7 @@ the image's pixels, so the test reads from the image alone, and CI runs the file
 
 from __future__ import annotations
 
+import copy
 import math
 from types import SimpleNamespace
 from typing import Any
@@ -205,3 +206,20 @@ def test_a_large_matched_body_renders_with_the_rings_clear_of_it() -> None:
     )
     image, _meta = render_scene(scene)
     assert image.shape == (512, 512)
+
+
+def _ring_pixels(scene: dict[str, Any]) -> int:
+    """The pixels of a ring scene's render that its ring system changes."""
+    image, _meta = render_scene(scene)
+    without_rings = copy.deepcopy(scene)
+    del without_rings['ring_system']
+    bare, _bare_meta = render_scene(without_rings)
+    return int(np.count_nonzero(image != bare))
+
+
+def test_the_rings_of_a_large_matched_body_frame_stay_in_view() -> None:
+    """The rings beside a 240 px body in a 512 px frame change the render."""
+    scene = matched_scene(
+        'N1', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(512, 512), diameter_px=240
+    )
+    assert _ring_pixels(scene) > 0
