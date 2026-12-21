@@ -455,14 +455,24 @@ def test_a_coarser_anti_aliasing_raises_the_cutoff() -> None:
 
 def test_a_ring_edge_tolerance_draws_a_centered_150_px_reach_in_perspective() -> None:
     """A 150 px reach at 6 microradians per pixel is under the cutoff and over the tolerance."""
-    kwargs = {'reach_px': 150.0, 'offset_px': 0.0, 'focal_px': 1.0 / 6.0e-6, 'supersampling': 4}
+    kwargs: dict[str, Any] = {
+        'reach_px': 150.0,
+        'offset_px': 0.0,
+        'focal_px': 1.0 / 6.0e-6,
+        'supersampling': 4,
+    }
     assert not uses_perspective('auto', **kwargs)
     assert uses_perspective('auto', tolerance_px=RING_EDGE_TOLERANCE_PX, **kwargs)
 
 
 def test_a_tolerance_above_the_cutoff_leaves_the_cutoff_in_force() -> None:
     """The tolerance only lowers the gap at which the automatic rule draws in perspective."""
-    kwargs = {'reach_px': 45.0, 'offset_px': 0.0, 'focal_px': 100000.0, 'supersampling': 4}
+    kwargs: dict[str, Any] = {
+        'reach_px': 45.0,
+        'offset_px': 0.0,
+        'focal_px': 100000.0,
+        'supersampling': 4,
+    }
     assert not uses_perspective('auto', tolerance_px=1.0, **kwargs)
 
 

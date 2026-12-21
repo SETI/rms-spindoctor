@@ -74,9 +74,10 @@ def ring_system_of(scene: NavigatorScene) -> IdealizedRingSystem | None:
         plane whichever projection the rule picks: a system with a navigable feature is
         drawn in perspective wherever its orthographic view would differ from the pinhole
         view by ``RING_EDGE_TOLERANCE_PX``, and a system without one has no feature to
-        predict, so the pinhole ring plane is the right prediction there too.  A scene that forces the orthographic projection draws
-        its rings in ring-plane pixels, which an oops ring plane cannot reproduce; the
-        scene validator refuses such a scene when it has navigable ring features.
+        predict, so the pinhole ring plane is the right prediction there too.  A scene that
+        forces the orthographic projection draws its rings in ring-plane pixels, which an
+        oops ring plane cannot reproduce; the scene validator refuses such a scene when it
+        has navigable ring features.
     """
     ring = scene.ring_system
     if ring is None or ring.planet is None or ring.range_km is None:
