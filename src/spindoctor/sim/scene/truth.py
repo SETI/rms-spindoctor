@@ -954,14 +954,14 @@ def _check_navigator_planet(index: int, body: Body, planet: str) -> None:
     if name.upper() != planet.upper():
         raise RuleError(
             f'the ring planet is named {planet!r} for the navigator too, so nav_override.name '
-            f'leaves it unchanged; got {name!r}',
+            f'does not rename it; got {name!r}',
             at=('bodies', index, 'nav_override', 'name'),
             reads=(at_planet, ('bodies', index, 'name')),
         )
     if value_or(shape_model, 'ellipsoid') != 'ellipsoid':
         raise RuleError(
             'the ring planet is an ellipsoid for the navigator too, so nav_override.shape_model '
-            'leaves it an ellipsoid',
+            'does not make it a mesh',
             at=shape_at,
             reads=(at_planet, ('bodies', index, 'shape_model')),
         )
