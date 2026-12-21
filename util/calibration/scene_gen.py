@@ -781,8 +781,8 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
         )
     radius_km = anchor.mid_km + rng.uniform(-1.0, 1.0) * _RING_ANCHOR_OFFSET_PX * km_per_px
     # The frame, with its half diagonal as margin, lies clear of Saturn's disc where the
-    # rings pass behind it.  The disc is tested where the perspective solve puts the ring
-    # center.  The frame then shows its ring edges.
+    # rings pass behind it.  Saturn is tested as the renderer's pinhole camera sees it, with
+    # the ring center where the perspective solve puts it.  The frame then shows its ring edges.
     frame_center = (size / 2, size / 2)
     half_diagonal_px = 0.5 * math.hypot(size, size)
     while True:
@@ -800,6 +800,8 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
         if not planet_hides_ring_point(
             frame_center,
             center,
+            frame_center_vu=frame_center,
+            rad_per_px=frame_rad_per_px(params),
             lon_deg=lon_deg,
             km_per_px=km_per_px,
             opening_deg_obs=b_obs,

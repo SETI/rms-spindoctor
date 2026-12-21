@@ -315,6 +315,7 @@ def test_ring_scene_features_are_catalog_ringlets() -> None:
 
 
 _DISC_CENTER = (110.0, 110.0)
+_NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
 
 
 def test_saturn_hides_the_far_side_of_the_rings_at_a_shallow_opening() -> None:
@@ -322,6 +323,8 @@ def test_saturn_hides_the_far_side_of_the_rings_at_a_shallow_opening() -> None:
     assert planet_hides_ring_point(
         _DISC_CENTER,
         _DISC_CENTER,
+        frame_center_vu=_DISC_CENTER,
+        rad_per_px=_NAC_RAD_PER_PX,
         lon_deg=90.0,
         km_per_px=100.0,
         opening_deg_obs=12.0,
@@ -334,6 +337,8 @@ def test_saturn_does_not_hide_the_near_side_of_the_rings() -> None:
     assert not planet_hides_ring_point(
         _DISC_CENTER,
         _DISC_CENTER,
+        frame_center_vu=_DISC_CENTER,
+        rad_per_px=_NAC_RAD_PER_PX,
         lon_deg=270.0,
         km_per_px=100.0,
         opening_deg_obs=12.0,
@@ -346,6 +351,8 @@ def test_saturn_does_not_hide_the_ansa() -> None:
     assert not planet_hides_ring_point(
         (110.0, 110.0 + 700.0),
         _DISC_CENTER,
+        frame_center_vu=_DISC_CENTER,
+        rad_per_px=_NAC_RAD_PER_PX,
         lon_deg=0.0,
         km_per_px=100.0,
         opening_deg_obs=12.0,
@@ -357,6 +364,8 @@ def test_a_margin_grows_the_disc_that_hides_a_ring_point() -> None:
     """A far-side point just outside the disc is hidden once the margin reaches it."""
     point = (110.0 + 650.0, 110.0)
     kwargs: dict[str, Any] = {
+        'frame_center_vu': _DISC_CENTER,
+        'rad_per_px': _NAC_RAD_PER_PX,
         'lon_deg': 90.0,
         'km_per_px': 100.0,
         'opening_deg_obs': 60.0,
@@ -367,10 +376,10 @@ def test_a_margin_grows_the_disc_that_hides_a_ring_point() -> None:
 
 
 def test_saturn_hides_a_ring_point_that_only_the_perspective_view_covers() -> None:
-    """At 1.05 km/px and 12.5 degrees, longitude 38 puts the Titan ringlet behind Saturn.
+    """At 1.05 km/px and 12.5 degrees, longitude 22 puts the Titan ringlet behind Saturn.
 
-    A view with parallel lines of sight puts the disc clear of the frame.  The perspective
-    view that renders the scene puts the planet over the frame center.
+    A view with parallel lines of sight puts the disc clear of the 220 px frame's half
+    diagonal.  The perspective view that renders the scene puts the planet over the frame.
     """
     ringlet = next(entry for entry in catalog_ringlets() if entry.key == 'titan_ringlet')
     frame_center = (110.0, 110.0)
@@ -378,19 +387,22 @@ def test_saturn_hides_a_ring_point_that_only_the_perspective_view_covers() -> No
         frame_center,
         frame_center,
         radius_km=ringlet.mid_km,
-        lon_deg=38.0,
+        lon_deg=22.0,
         km_per_px=1.05,
-        rad_per_px=resolve_frame_rad_per_px('coiss_nac', 1),
+        rad_per_px=_NAC_RAD_PER_PX,
         opening_deg_obs=12.5,
         node_deg=0.0,
     )
     assert planet_hides_ring_point(
         frame_center,
         center,
-        lon_deg=38.0,
+        frame_center_vu=frame_center,
+        rad_per_px=_NAC_RAD_PER_PX,
+        lon_deg=22.0,
         km_per_px=1.05,
         opening_deg_obs=12.5,
         node_deg=0.0,
+        margin_px=0.5 * math.hypot(220.0, 220.0),
     )
 
 

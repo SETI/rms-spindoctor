@@ -31,6 +31,8 @@ import numpy as np
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.ring_catalog import catalog_ring_features
+from spindoctor.sim.shared.body_view import BodyView, camera_inside_ellipsoid, view_sight
+from spindoctor.sim.shared.ellipsoid import EllipsoidGeometry
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_sky_from_plane
 from spindoctor.support.time import utc_to_et
 
@@ -171,32 +173,38 @@ def planet_hides_ring_point(
     point_vu: tuple[float, float],
     center_vu: tuple[float, float],
     *,
+    frame_center_vu: tuple[float, float],
+    rad_per_px: float,
     lon_deg: float,
     km_per_px: float,
     opening_deg_obs: float,
     node_deg: float,
     margin_px: float = 0.0,
 ) -> bool:
-    """Whether Saturn's disc covers a far-side ring point at its place in the image.
+    """Whether Saturn covers a far-side ring point, as the renderer's pinhole camera sees it.
 
-    The disc is the silhouette of the body-shape table's Saturn, drawn about the ring
-    center as the scene's planet is.  Its major semi-axis is the equatorial radius, along
-    the line of nodes.  Its minor semi-axis follows from the polar radius and the ring
-    opening angle.  Both grow by ``margin_px``.  The point's image position is the one found
-    by the perspective solve of :func:`ring_center_under`.  A point on the near side of the
-    ring plane lies in front of the disc and is never hidden.
+    The planet is the body-shape table's Saturn, an ellipsoid about the ring center with its
+    pole on the ring pole, as :func:`add_saturn` draws it.  The renderer draws it in
+    perspective, so the test sends the point's line of sight through the same ellipsoid with
+    the renderer's own sight (:func:`~spindoctor.sim.shared.body_view.view_sight`).  Each
+    semi-axis grows by ``margin_px``.  The point's image position is the one found by the
+    perspective solve of :func:`ring_center_under`.  A point on the near side of the ring
+    plane lies in front of the planet and is never hidden.
 
     Parameters:
         point_vu: The image position ``(v, u)`` of the ring-plane point.
         center_vu: The image position ``(v, u)`` of the ring center and the planet.
+        frame_center_vu: The image position of the optical axis.
+        rad_per_px: The angle one pixel spans, in radians.
         lon_deg: The point's ring-plane longitude from the ascending node, in degrees.
         km_per_px: The ring-plane scale at the planet, in km per pixel.
         opening_deg_obs: The observer's ring opening angle, in degrees.
         node_deg: The image position angle of the line of nodes, in degrees.
-        margin_px: How far past the disc's limb a point must lie to count as clear.
+        margin_px: How far past the planet's limb a point must lie to count as clear.
 
     Returns:
-        True when the point lies on the far side and inside the disc grown by the margin.
+        True when the point lies on the far side and its line of sight meets the planet
+        grown by the margin.
     """
     if math.sin(math.radians(lon_deg)) <= 0.0:
         return False
@@ -204,13 +212,28 @@ def planet_hides_ring_point(
     assert radii_km is not None  # the packaged table states it for Saturn
     equatorial, _, polar = radii_km
     opening = math.radians(opening_deg_obs)
-    minor_km = math.hypot(polar * math.cos(opening), equatorial * math.sin(opening))
-    node = math.radians(node_deg)
-    dv = point_vu[0] - center_vu[0]
-    du = point_vu[1] - center_vu[1]
-    along_node = (-dv * math.sin(node) + du * math.cos(node)) / (equatorial / km_per_px + margin_px)
-    across_node = (dv * math.cos(node) + du * math.sin(node)) / (minor_km / km_per_px + margin_px)
-    return along_node * along_node + across_node * across_node < 1.0
+    rotation = math.radians((180.0 - node_deg) % 360.0)
+    geometry = EllipsoidGeometry(
+        polar / km_per_px + margin_px,
+        equatorial / km_per_px + margin_px,
+        equatorial / km_per_px + margin_px,
+        math.cos(opening),
+        math.sin(opening),
+    )
+    view = BodyView(
+        1.0 / rad_per_px, center_vu[0] - frame_center_vu[0], center_vu[1] - frame_center_vu[1]
+    )
+    if camera_inside_ellipsoid(view, geometry):
+        return True
+    *_, limb_dist_sq = view_sight(
+        np.array([point_vu[0] - center_vu[0]]),
+        np.array([point_vu[1] - center_vu[1]]),
+        view=view,
+        geometry=geometry,
+        cos_rz=math.cos(rotation),
+        sin_rz=math.sin(rotation),
+    )
+    return bool(limb_dist_sq[0, 0] < 1.0)
 
 
 def ring_center_under(
