@@ -673,6 +673,30 @@ def test_a_mesh_ring_planet_is_refused() -> None:
         parse_scene(scene, source='probe')
 
 
+def _navigable_ring_planet_scene(**body_keys: Any) -> dict[str, Any]:
+    """The ring planet scene with a navigable ringlet and ``body_keys`` set on the planet."""
+    scene = _ring_planet_scene()
+    scene['ring_system']['features'][0]['navigable'] = True
+    scene['bodies'][0].update(body_keys)
+    return scene
+
+
+def test_a_forced_orthographic_projection_is_refused_with_a_navigable_ring_feature() -> None:
+    """The navigator's pinhole ring plane cannot predict rings drawn orthographically."""
+    scene = _navigable_ring_planet_scene()
+    scene['camera_projection'] = 'orthographic'
+    message = 'probe: camera_projection: must not be orthographic while a ring feature'
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        parse_scene(scene, source='probe')
+
+
+def test_a_forced_orthographic_projection_is_accepted_without_a_navigable_ring_feature() -> None:
+    """Rings that the navigator is not told about may be drawn orthographically."""
+    scene = _ring_planet_scene()
+    scene['camera_projection'] = 'orthographic'
+    assert parse_scene(scene, source='probe').camera_projection == 'orthographic'
+
+
 def test_a_closest_planet_that_is_the_ring_planet_is_accepted() -> None:
     """A scene that states ``closest_planet`` as its ring planet, in any case, parses."""
     scene = _ring_planet_scene()

@@ -29,10 +29,7 @@ from oops.surface import RingPlane
 
 from spindoctor.sim.scene.idealized import IdealizedScene, NavigatorScene
 from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem
-from spindoctor.sim.shared.body_view import uses_perspective
-from spindoctor.sim.shared.ellipsoid import supersampling_scale
 from spindoctor.sim.shared.lighting import illumination_vector
-from spindoctor.sim.shared.ring_layout import ring_height_shift, ring_system_reach_px
 from spindoctor.support.types import NDArrayAnyType
 
 __all__ = [
@@ -69,45 +66,28 @@ class OopsRingNames:
     """The camera's distance from the ring center, in ring-plane pixels."""
 
 
-def ring_system_of(scene: NavigatorScene, size_v: int, size_u: int) -> IdealizedRingSystem | None:
+def ring_system_of(scene: NavigatorScene) -> IdealizedRingSystem | None:
     """The scene's ring system when oops can hold it, else None.
 
     Parameters:
         scene: The navigator's view of the scene.
-        size_v: Frame height, in pixels.
-        size_u: Frame width, in pixels.
 
     Returns:
         The ring system when it sets its planet, that planet is one of the scene's
-        ellipsoid bodies, it sets its range, it is drawn in a projection that a
-        pinhole camera's ring plane matches, and it is not edge-on (an edge-on system has
-        no plane to project onto); None otherwise.  A scene that forces the
-        orthographic projection draws its rings in ring-plane pixels, which an oops
-        ring plane cannot reproduce.  A scene on the automatic projection takes the
-        rule that the renderer and the ring prediction apply, from the reach of the
-        navigable features.
+        ellipsoid bodies, it sets its range, its projection is not forced to
+        orthographic, and it is not edge-on (an edge-on system has no plane to project
+        onto); None otherwise.  A scene on the automatic projection registers its ring
+        plane whichever projection the rule picks: the rule picks orthographic only
+        where it differs negligibly from perspective, so the pinhole ring plane is the
+        right prediction there too.  A scene that forces the orthographic projection draws
+        its rings in ring-plane pixels, which an oops ring plane cannot reproduce; the
+        scene validator refuses such a scene when it has navigable ring features.
     """
     ring = scene.ring_system
     if ring is None or ring.planet is None or ring.range_km is None:
         return None
     if ring.geometry.opening_deg_obs == 0.0 or scene.camera_projection == 'orthographic':
         return None
-    scale = scene.rad_per_px()
-    if scale > 0.0:
-        center_v, center_u = ring.geometry.center_vu((size_v, size_u))
-        in_perspective = uses_perspective(
-            scene.camera_projection or 'auto',
-            reach_px=ring_system_reach_px(
-                ring.features or (),
-                km_per_pixel=scene.ring_km_per_pixel(),
-                height_shift=ring_height_shift(float(ring.geometry.opening_deg_obs), 1.0 / scale),
-            ),
-            offset_px=math.hypot(center_v - size_v / 2.0, center_u - size_u / 2.0),
-            focal_px=1.0 / scale,
-            supersampling=supersampling_scale(1.0),
-        )
-        if not in_perspective:
-            return None
     drawn = {
         body.name_at(index).upper()
         for index, body in enumerate(scene.bodies or ())

@@ -777,11 +777,15 @@ def test_a_scene_without_a_ring_planet_is_refused() -> None:
         ObsSim.from_file('sim://no_planet', sim_params=scene)
 
 
-def test_a_ring_system_that_auto_draws_orthographically_has_no_ring_key() -> None:
-    """Without a navigable feature the automatic rule draws the rings orthographically."""
+def test_a_ring_system_that_auto_draws_orthographically_keeps_the_ring_key() -> None:
+    """Without a navigable feature the automatic rule draws the rings orthographically.
+
+    The rule picks orthographic only where it differs negligibly from the pinhole
+    camera, so the ring plane is registered as it is under perspective.
+    """
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml', features=[])
     obs = ObsSim.from_file('sim://ring_auto_ortho', sim_params=scene)
-    assert obs.oops_ring_key('SATURN') is None
+    assert obs.oops_ring_key('SATURN') is not None
 
 
 def test_a_forced_perspective_keeps_the_ring_key_without_a_navigable_feature() -> None:
@@ -1283,7 +1287,7 @@ def test_an_off_axis_ellipsoids_limb_in_oops_matches_the_renderers_perspective_l
 
 def test_a_scene_forcing_orthographic_projection_has_no_ring_key() -> None:
     """An oops ring plane would put the drawn edges elsewhere, so a forced view skips it."""
-    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml', features=[])
     scene['camera_projection'] = 'orthographic'
     obs = ObsSim.from_file('sim://ring_orthographic', sim_params=scene)
     assert obs.oops_ring_key('SATURN') is None

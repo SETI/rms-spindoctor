@@ -236,7 +236,7 @@ def build_oops_geometry(
     number = next(_OBSERVATION_COUNTER)
     bodies = list(nav_params.bodies or ())
     ellipsoids = [(i, b) for i, b in enumerate(bodies) if _is_ellipsoid(b)]
-    ring = ring_system_of(nav_params, size_v, size_u)
+    ring = ring_system_of(nav_params)
     scale = nav_params.rad_per_px()
     distances = {index: nav_params.body_range_km(index, config) for index, _ in ellipsoids}
     fov = oops.fov.FlatFOV((scale, scale), (size_u, size_v))

@@ -783,12 +783,14 @@ class Scene(IdealizedScene):
             RuleError: If the scene is in another format version, an outlier draw uses
                 the scene's own ``random_seed`` or the seed used by its detector noise, or
                 ``spk_error`` is set and a body lacks a ``range_km``, or
-                the ring planet breaks a rule of :func:`_check_ring_planet`, or a body named
+                the ring planet breaks a rule of :func:`_check_ring_planet`, a scene that forces
+                the orthographic projection has a navigable ring feature, or a body named
                 TITAN is a polyhedral mesh.
         """
         super().__post_init__()
         self._refuse_own_draw_as_outlier()
         _check_ring_planet(self)
+        _check_ring_projection(self)
         _check_titan_shape(self)
         self._check_drawn_populations()
         if self.spk_error is None:
@@ -877,18 +879,10 @@ def _check_titan_shape(scene: Scene) -> None:
             ``shape_model`` ``polyhedral_mesh``.
     """
     for index, body in enumerate(scene.bodies or ()):
-        if body.navigable is False:
+        view = _navigator_identity(index, body)
+        if view is None:
             continue
-        override = body.nav_override
-        name = body.name_at(index)
-        shape_model = body.shape_model
-        shape_at: tuple[str | int, ...] = ('bodies', index, 'shape_model')
-        if override is not None:
-            if override.name is not None:
-                name = override.name
-            if override.shape_model is not None:
-                shape_model = override.shape_model
-                shape_at = ('bodies', index, 'nav_override', 'shape_model')
+        name, shape_model, shape_at = view
         if name.upper() == 'TITAN' and shape_model == 'polyhedral_mesh':
             raise RuleError(
                 'is named TITAN, whose haze envelope extends from one radius. Titan is an '
@@ -901,6 +895,61 @@ def _check_titan_shape(scene: Scene) -> None:
                     ('bodies', index, 'nav_override', 'shape_model'),
                 ),
             )
+
+
+def _navigator_identity(
+    index: int, body: Body
+) -> tuple[str, str | None, tuple[str | int, ...]] | None:
+    """A body's name and shape model as the navigator is given them.
+
+    Parameters:
+        index: The body's position in the scene's list.
+        body: The body.
+
+    Returns:
+        None for a body withheld from the navigator, else its name and shape model after
+        its ``nav_override``, and the key at which its shape model is set.
+    """
+    if body.navigable is False:
+        return None
+    override = body.nav_override
+    name = body.name_at(index)
+    shape_model = body.shape_model
+    shape_at: tuple[str | int, ...] = ('bodies', index, 'shape_model')
+    if override is not None:
+        if override.name is not None:
+            name = override.name
+        if override.shape_model is not None:
+            shape_model = override.shape_model
+            shape_at = ('bodies', index, 'nav_override', 'shape_model')
+    return name, shape_model, shape_at
+
+
+def _check_ring_projection(scene: Scene) -> None:
+    """Refuse navigable ring features in a scene that forces the orthographic projection.
+
+    The navigator's ring plane is the one of a pinhole camera.  A scene that forces
+    ``camera_projection`` to ``orthographic`` draws its rings in ring-plane pixels, which that
+    plane cannot reproduce.  The automatic rule picks orthographic only where the two differ
+    negligibly, so it needs no such refusal.
+
+    Parameters:
+        scene: The scene.
+
+    Raises:
+        RuleError: If ``camera_projection`` is ``orthographic`` and a ring feature is navigable.
+    """
+    ring_system = scene.ring_system
+    if ring_system is None or scene.camera_projection != 'orthographic':
+        return
+    if any(feature.navigable is True for feature in ring_system.features or ()):
+        raise RuleError(
+            'must not be orthographic while a ring feature is navigable: the navigator predicts '
+            "the rings in a pinhole camera's perspective, which an orthographic drawing does "
+            'not match. Leave it automatic or set perspective',
+            at=('camera_projection',),
+            reads=(('ring_system', 'features'),),
+        )
 
 
 def _check_ring_planet(scene: Scene) -> None:

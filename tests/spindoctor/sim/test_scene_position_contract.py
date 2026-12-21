@@ -108,7 +108,7 @@ _SCENES: dict[str, Callable[[], dict[str, Any]]] = {
     'body': lambda: _scene(bodies=[_sphere(shape_model='polyhedral_mesh', mesh_lumpiness=0.0)]),
     'titan': lambda: _scene(bodies=[_titan()]),
     'ringlet': lambda: _scene(
-        bodies=[_saturn()], ring_system=_ring_system(), camera_projection='perspective'
+        bodies=[_saturn()], ring_system=_ring_system()
     ),
 }
 

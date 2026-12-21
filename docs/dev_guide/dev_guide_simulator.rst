@@ -5336,7 +5336,11 @@ grid, a quarter of a detector pixel along each axis. The cutoff is therefore 0.1
 detector pixels whatever grid the scene's ``anti_aliasing`` or ``oversample`` selects. A
 ring system without ``range_km`` is always drawn orthographically in ring-plane pixels. A
 scene that asks for ``orthographic`` draws a ring system with ``range_km``
-orthographically as well.
+orthographically as well. Oops holds the ring plane of a
+pinhole camera under ``auto`` whichever drawing the rule picks, because the rule picks the
+orthographic one only where the two differ by less than the cutoff. A scene that asks for
+``orthographic`` and has a navigable ring feature is refused, because the navigator would
+predict that ring from a plane the drawing does not match.
 
 The navigator's predicted outline of a simulated mesh body is drawn through the same
 view. The observation supplies the focal length from the frame's plate scale, as a real
