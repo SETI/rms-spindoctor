@@ -56,6 +56,7 @@ reproducible from its seed.
 
 from __future__ import annotations
 
+import copy
 import math
 import random
 import sys
@@ -79,8 +80,9 @@ from util.ring_frame import (  # noqa: E402
     edge_scale_limit_km_per_px,
     frame_rad_per_px,
     pin_ring_epoch,
-    planet_hides_ring_point,
+    planet_covers_point,
     ring_center_under,
+    ring_edges_emitted,
 )
 
 # The body families draw every body truth axis the renderer carries for
@@ -704,10 +706,38 @@ _RING_ANCHOR_OFFSET_PX = 30.0
 # A catalog ringlet within this many pixels of the anchor, along the ring radius, is a
 # neighbor that the frame can hold.
 _RING_NEIGHBOR_PX = 70.0
+# The longitudes that one draw tries, and the draws that one scene takes, to find a frame that
+# holds Saturn out and gets an edge from the production ring model.
+_RING_LONGITUDES = 8
+_RING_DRAWS = 40
 
 
 def gen_ring(rng: random.Random) -> dict[str, Any]:
-    """Ringlet scene around Saturn: catalog ringlets seen from near face-on to foreshortened.
+    """Ringlet scene around Saturn that the production ring model draws an edge of.
+
+    A draw is repeated until the model emits an edge of its anchor ringlet; see
+    :func:`_gen_ring_draw`.
+
+    Parameters:
+        rng: Scene-local random generator.
+
+    Returns:
+        The scene mapping.
+
+    Raises:
+        RuntimeError: If no draw gives a frame that meets the conditions.
+    """
+    for _ in range(_RING_DRAWS):
+        params = _gen_ring_draw(rng)
+        if params is not None:
+            return params
+    raise RuntimeError(f'no ring scene meets the conditions in {_RING_DRAWS} draws')
+
+
+def _gen_ring_draw(rng: random.Random) -> dict[str, Any] | None:
+    """One draw of a ringlet scene around Saturn, or None when no longitude serves.
+
+    Ringlet scene around Saturn: catalog ringlets seen from near face-on to foreshortened.
 
     The scene's scale is drawn in km per pixel below the production ring model's edge limit.
     The ring center lies thousands of pixels from the frame, because a catalog ringlet is over
@@ -721,13 +751,15 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
     single-scattering photometry.  The anchor is a catalog ringlet whose width gives 2-35 px
     at the drawn scale.  Catalog ringlets near it in radius are the further navigable
     ringlets.  A distractor slice marks the next one as a ringlet that the navigator is not
-    told about.
+    told about.  A longitude serves when Saturn stays out of the frame and the production ring
+    model emits an edge of the anchor: the model gates on the projected radial resolution and
+    on the ringlet's projected width, which the ring-plane scale does not give.
 
     Parameters:
         rng: Scene-local random generator.
 
     Returns:
-        The scene mapping.
+        The scene mapping, or None when no longitude serves.
     """
     from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
 
@@ -785,7 +817,7 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
     # the ring center where the perspective solve puts it.  The frame then shows its ring edges.
     frame_center = (size / 2, size / 2)
     half_diagonal_px = 0.5 * math.hypot(size, size)
-    while True:
+    for _ in range(_RING_LONGITUDES):
         lon_deg = rng.uniform(0.0, 360.0)
         center = ring_center_under(
             frame_center,
@@ -797,30 +829,32 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
             opening_deg_obs=b_obs,
             node_deg=node,
         )
-        if not planet_hides_ring_point(
+        if planet_covers_point(
             frame_center,
             center,
             frame_center_vu=frame_center,
             rad_per_px=frame_rad_per_px(params),
-            lon_deg=lon_deg,
             km_per_px=km_per_px,
             opening_deg_obs=b_obs,
             node_deg=node,
             margin_px=half_diagonal_px,
         ):
-            break
-    params['ring_system'] = {
-        'geometry': {'opening_deg_obs': b_obs, 'node_deg': node},
-        'features': features,
-    }
-    add_saturn(params, center, km_per_px=km_per_px, opening_deg_obs=b_obs, node_deg=node)
-    # The scene's Sun stands at the drawn elevation above the ring plane.
-    illumination, phase = sun_for_ring_elevation(
-        opening_deg_obs=b_obs, opening_deg_sun=b_sun, node_deg=node
-    )
-    params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
-    pin_ring_epoch(params)
-    return params
+            continue
+        scene = copy.deepcopy(params)
+        scene['ring_system'] = {
+            'geometry': {'opening_deg_obs': b_obs, 'node_deg': node},
+            'features': features,
+        }
+        add_saturn(scene, center, km_per_px=km_per_px, opening_deg_obs=b_obs, node_deg=node)
+        # The scene's Sun stands at the drawn elevation above the ring plane.
+        illumination, phase = sun_for_ring_elevation(
+            opening_deg_obs=b_obs, opening_deg_sun=b_sun, node_deg=node
+        )
+        scene['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
+        pin_ring_epoch(scene)
+        if anchor.key.upper() in ring_edges_emitted(scene):
+            return scene
+    return None
 
 
 # Controlled fractions of the star families that exercise the star

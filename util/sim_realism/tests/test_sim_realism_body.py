@@ -14,7 +14,13 @@ from typing import Any
 import numpy as np
 import pytest
 import scipy.ndimage
-from util.ring_frame import RING_EPOCH_SUN_DISTANCE_AU, edge_scale_limit_km_per_px
+from util.ring_frame import (
+    RING_EPOCH_SUN_DISTANCE_AU,
+    edge_scale_limit_km_per_px,
+    frame_rad_per_px,
+    planet_covers_point,
+    ring_edges_emitted,
+)
 from util.sim_realism.sim_realism_body import (
     EDGE_CLEARANCE_PX,
     disc_is_clipped,
@@ -229,6 +235,44 @@ def test_a_flat_ring_frame_with_saturn_covering_the_far_side_still_shows_its_rin
     """A flat wide-angle frame whose far side Saturn hides takes its rings from the near side."""
     scene = matched_scene('W0', 'ring_only_flat', 'coiss_calib_wac', 0.68, size_vu=(256, 256))
     assert _ring_pixels(scene) > 0
+
+
+def test_a_wide_angle_ring_plus_body_frame_renders_with_the_rings_clear_in_perspective() -> None:
+    """The clearance is measured in the perspective view that draws the scene.
+
+    The orthographic offset left the rings over a 40 px body in this frame, and the renderer
+    refused the scene.
+    """
+    scene = matched_scene(
+        'W2', 'ring_plus_body', 'coiss_calib_wac', 0.68, size_vu=(256, 256), diameter_px=40
+    )
+    image, _meta = render_scene(scene)
+    assert image.shape == (256, 256)
+
+
+def test_saturn_stays_out_of_a_ring_plus_body_frame_at_the_ansa() -> None:
+    """The curved geometry, whose ring point lies at longitude zero, keeps Saturn's disc out."""
+    scene = matched_scene(
+        'W0', 'ring_plus_body', 'coiss_calib_wac', 0.68, size_vu=(256, 256), diameter_px=40
+    )
+    saturn = scene['bodies'][-1]
+    rad_per_px = frame_rad_per_px(scene)
+    assert not planet_covers_point(
+        (128.0, 128.0),
+        (saturn['center_v'], saturn['center_u']),
+        frame_center_vu=(128.0, 128.0),
+        rad_per_px=rad_per_px,
+        km_per_px=scene['ring_system']['range_km'] * rad_per_px,
+        opening_deg_obs=scene['ring_system']['geometry']['opening_deg_obs'],
+        node_deg=0.0,
+        margin_px=0.5 * math.hypot(256.0, 256.0),
+    )
+
+
+def test_a_matched_ring_scene_that_can_emit_edges_does() -> None:
+    """The production ring model emits an edge of a narrow-angle frame at its drawn scale."""
+    scene = matched_scene('N1', 'ring_only_flat', 'coiss_nac', 0.5, size_vu=(512, 512))
+    assert ring_edges_emitted(scene)
 
 
 @pytest.mark.parametrize('scene_class', ['ring_only_flat', 'ring_only_curved', 'ring_plus_body'])

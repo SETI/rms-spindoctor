@@ -16,6 +16,10 @@ what the three generators share:
 - :func:`pin_ring_epoch`, the call that sets a ring scene's time and Sun distance to the
   catalog epoch's.
 - :func:`add_saturn`, the call that gives a scene its planet and range.
+- :func:`ring_edges_emitted`, the ringlets whose edges the production ring model emits for a
+  scene, which a generator checks before it accepts a draw.
+- :func:`planet_covers_point` and :func:`ring_clearance_px`, the checks of a frame's
+  geometry in the perspective view that renders the scene.
 
 A generator draws physical quantities only: a scale, an opening angle, a node, a
 ring-plane longitude, and the catalog ringlets in frame.  A pixel-valued draw, such as the
@@ -25,12 +29,17 @@ amplitude of an edge wave, is a draw over the size of an effect at the frame's s
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
 from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.feature.feature_type import NavFeatureType
+from spindoctor.nav_model.nav_model import build_models_for_obs
+from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
+from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import has_surface_scale, resolve_frame_rad_per_px
 from spindoctor.sim.scene.ring_catalog import catalog_ring_features
 from spindoctor.sim.shared.body_view import BodyView, camera_inside_ellipsoid, view_sight
@@ -49,8 +58,10 @@ __all__ = [
     'edge_scale_limit_km_per_px',
     'frame_rad_per_px',
     'pin_ring_epoch',
-    'planet_hides_ring_point',
+    'planet_covers_point',
     'ring_center_under',
+    'ring_clearance_px',
+    'ring_edges_emitted',
     'ring_epoch',
 ]
 
@@ -195,45 +206,42 @@ def catalog_ringlet(ringlet: RingletEntry, *, tau: float, navigable: bool) -> di
     raise KeyError(f'the catalog result lacks the feature {ringlet.key!r}')
 
 
-def planet_hides_ring_point(
+def planet_covers_point(
     point_vu: tuple[float, float],
     center_vu: tuple[float, float],
     *,
     frame_center_vu: tuple[float, float],
     rad_per_px: float,
-    lon_deg: float,
     km_per_px: float,
     opening_deg_obs: float,
     node_deg: float,
     margin_px: float = 0.0,
 ) -> bool:
-    """Whether Saturn covers a far-side ring point, as the renderer's pinhole camera sees it.
+    """Whether Saturn's disc covers a pixel, as the renderer's pinhole camera sees it.
 
     The planet is the body-shape table's Saturn, an ellipsoid about the ring center with its
     pole on the ring pole, as :func:`add_saturn` draws it.  The renderer draws it in
     perspective, so the test sends the point's line of sight through the same ellipsoid with
     the renderer's own sight (:func:`~spindoctor.sim.shared.body_view.view_sight`).  Each
-    semi-axis grows by ``margin_px``.  The point's image position is the one found by the
-    perspective solve of :func:`ring_center_under`.  A point on the near side of the ring
-    plane lies in front of the planet and is never hidden.
+    semi-axis grows by ``margin_px``.  The test reads only the pixel's line of sight, so it
+    holds for a ring point on either side of the ring plane: a near-side point lies in front
+    of the disc, and the disc still enters the frame.  The point's image position is the one
+    found by the perspective solve of :func:`ring_center_under`.
 
     Parameters:
-        point_vu: The image position ``(v, u)`` of the ring-plane point.
+        point_vu: The image position ``(v, u)`` of the pixel, such as a ring-plane point or
+            the frame center.
         center_vu: The image position ``(v, u)`` of the ring center and the planet.
         frame_center_vu: The image position of the optical axis.
         rad_per_px: The angle one pixel spans, in radians.
-        lon_deg: The point's ring-plane longitude from the ascending node, in degrees.
         km_per_px: The ring-plane scale at the planet, in km per pixel.
         opening_deg_obs: The observer's ring opening angle, in degrees.
         node_deg: The image position angle of the line of nodes, in degrees.
         margin_px: How far past the planet's limb a point must lie to count as clear.
 
     Returns:
-        True when the point lies on the far side and its line of sight meets the planet
-        grown by the margin.
+        True when the point's line of sight meets the planet grown by the margin.
     """
-    if math.sin(math.radians(lon_deg)) <= 0.0:
-        return False
     radii_km = DEFAULT_CONFIG.sky.bodies.shape[PLANET].radii_km
     assert radii_km is not None  # the packaged table states it for Saturn
     equatorial, _, polar = radii_km
@@ -307,6 +315,80 @@ def ring_center_under(
             axis_du=center[1] - frame_center_vu[1],
         )
     return center
+
+
+def ring_clearance_px(
+    from_vu: tuple[float, float],
+    center_vu: tuple[float, float],
+    *,
+    frame_center_vu: tuple[float, float],
+    radii_km: Sequence[float],
+    km_per_px: float,
+    rad_per_px: float,
+    opening_deg_obs: float,
+    node_deg: float,
+) -> float:
+    """How far a pixel lies from the nearest of some ring circles, in the renderer's view.
+
+    The frame is the pinhole view of :func:`ring_center_under`, with the optical axis
+    through the frame center and the ring center at ``center_vu``.  Each circle is sampled
+    every hundredth of a degree of longitude, about a pixel at the scales of a ring frame.
+
+    Parameters:
+        from_vu: The image position ``(v, u)`` the distance is measured from.
+        center_vu: The ring center's image position ``(v, u)``.
+        frame_center_vu: The image position of the optical axis.
+        radii_km: The ring-plane radii of the circles, in km.
+        km_per_px: The ring-plane scale at the ring center.
+        rad_per_px: The angle one pixel spans, in radians.
+        opening_deg_obs: The observer's ring opening angle, in degrees.
+        node_deg: The image position angle of the line of nodes, in degrees.
+
+    Returns:
+        The distance from ``from_vu`` to the nearest sample of a circle that projects, in
+        pixels.
+    """
+    view = RingProjection(
+        opening_deg_obs,
+        node_deg,
+        distance=1.0 / rad_per_px,
+        axis_dv=center_vu[0] - frame_center_vu[0],
+        axis_du=center_vu[1] - frame_center_vu[1],
+    )
+    lam = np.radians(np.arange(0.0, 360.0, 0.01))
+    nearest = math.inf
+    for radius_km in radii_km:
+        dv, du = ring_sky_from_plane(np.asarray(radius_km / km_per_px), lam, projection=view)
+        gap = np.hypot(center_vu[0] + dv - from_vu[0], center_vu[1] + du - from_vu[1])
+        gap = gap[np.isfinite(gap)]
+        if gap.size:
+            nearest = min(nearest, float(gap.min()))
+    return nearest
+
+
+def ring_edges_emitted(scene: dict[str, Any]) -> set[str]:
+    """The ringlets whose edges the production ring model emits for a scene.
+
+    The check runs the navigator's own ring model on the rendered scene: its visibility,
+    resolvability, and emission gates read the projected radial resolution of the frame, which
+    a nominal scale in km per pixel does not give.  A ring system that the model draws as an
+    annulus, or drops, emits no edge.
+
+    Parameters:
+        scene: A complete scene mapping with a ring system that sets its planet and range.
+
+    Returns:
+        The upper-cased names of the ringlets that carry an edge feature.
+    """
+    obs = ObsSim.from_file('/tmp/ring_edges.yaml', sim_params=scene)
+    prep = NavOrchestrator(build_models_for_obs(obs), only_models='rings:*').prepare(
+        obs, apply_gate=False
+    )
+    return {
+        feature.feature_id.split(':')[2].upper()
+        for feature in prep.features
+        if feature.feature_type == NavFeatureType.RING_EDGE
+    }
 
 
 def add_saturn(

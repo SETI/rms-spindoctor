@@ -20,8 +20,10 @@ from util.ring_frame import (
     RING_EPOCH_SUN_DISTANCE_AU,
     catalog_ringlets,
     edge_scale_limit_km_per_px,
-    planet_hides_ring_point,
+    planet_covers_point,
     ring_center_under,
+    ring_clearance_px,
+    ring_edges_emitted,
 )
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
@@ -319,64 +321,47 @@ _DISC_CENTER = (110.0, 110.0)
 _NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
 
 
-def test_saturn_hides_the_far_side_of_the_rings_at_a_shallow_opening() -> None:
-    """A far-side point at the planet's center, seen at 12 degrees, lies inside Saturn's disc."""
-    assert planet_hides_ring_point(
+def test_saturn_covers_a_point_at_its_center() -> None:
+    """A pixel at the planet's center, seen at 12 degrees, lies inside Saturn's disc."""
+    assert planet_covers_point(
         _DISC_CENTER,
         _DISC_CENTER,
         frame_center_vu=_DISC_CENTER,
         rad_per_px=_NAC_RAD_PER_PX,
-        lon_deg=90.0,
         km_per_px=100.0,
         opening_deg_obs=12.0,
         node_deg=0.0,
     )
 
 
-def test_saturn_does_not_hide_the_near_side_of_the_rings() -> None:
-    """The same image position on the near side is in front of the disc."""
-    assert not planet_hides_ring_point(
-        _DISC_CENTER,
-        _DISC_CENTER,
-        frame_center_vu=_DISC_CENTER,
-        rad_per_px=_NAC_RAD_PER_PX,
-        lon_deg=270.0,
-        km_per_px=100.0,
-        opening_deg_obs=12.0,
-        node_deg=0.0,
-    )
-
-
-def test_saturn_does_not_hide_the_ansa() -> None:
+def test_saturn_does_not_cover_the_ansa() -> None:
     """A point at the ansa lies beyond the disc's equatorial radius."""
-    assert not planet_hides_ring_point(
+    assert not planet_covers_point(
         (110.0, 110.0 + 700.0),
         _DISC_CENTER,
         frame_center_vu=_DISC_CENTER,
         rad_per_px=_NAC_RAD_PER_PX,
-        lon_deg=0.0,
         km_per_px=100.0,
         opening_deg_obs=12.0,
         node_deg=0.0,
     )
 
 
-def test_a_margin_grows_the_disc_that_hides_a_ring_point() -> None:
-    """A far-side point just outside the disc is hidden once the margin reaches it."""
+def test_a_margin_grows_the_disc_that_covers_a_point() -> None:
+    """A point just outside the disc is covered once the margin reaches it."""
     point = (110.0 + 650.0, 110.0)
     kwargs: dict[str, Any] = {
         'frame_center_vu': _DISC_CENTER,
         'rad_per_px': _NAC_RAD_PER_PX,
-        'lon_deg': 90.0,
         'km_per_px': 100.0,
         'opening_deg_obs': 60.0,
         'node_deg': 0.0,
     }
-    assert not planet_hides_ring_point(point, _DISC_CENTER, **kwargs)
-    assert planet_hides_ring_point(point, _DISC_CENTER, margin_px=100.0, **kwargs)
+    assert not planet_covers_point(point, _DISC_CENTER, **kwargs)
+    assert planet_covers_point(point, _DISC_CENTER, margin_px=100.0, **kwargs)
 
 
-def test_saturn_hides_a_ring_point_that_only_the_perspective_view_covers() -> None:
+def test_saturn_covers_a_point_that_only_the_perspective_view_covers() -> None:
     """At 1.05 km/px and 12.5 degrees, longitude 22 puts the Titan ringlet behind Saturn.
 
     A view with parallel lines of sight puts the disc clear of the 220 px frame's half
@@ -394,17 +379,42 @@ def test_saturn_hides_a_ring_point_that_only_the_perspective_view_covers() -> No
         opening_deg_obs=12.5,
         node_deg=0.0,
     )
-    assert planet_hides_ring_point(
+    assert planet_covers_point(
         frame_center,
         center,
         frame_center_vu=frame_center,
         rad_per_px=_NAC_RAD_PER_PX,
-        lon_deg=22.0,
         km_per_px=1.05,
         opening_deg_obs=12.5,
         node_deg=0.0,
         margin_px=0.5 * math.hypot(220.0, 220.0),
     )
+
+
+def test_a_face_on_ring_circle_lies_its_radius_from_its_center() -> None:
+    """The nearest sample of a face-on circle seen from afar is one radius from the center."""
+    gap = ring_clearance_px(
+        _DISC_CENTER,
+        _DISC_CENTER,
+        frame_center_vu=_DISC_CENTER,
+        radii_km=[100000.0],
+        km_per_px=100.0,
+        rad_per_px=_NAC_RAD_PER_PX,
+        opening_deg_obs=90.0,
+        node_deg=0.0,
+    )
+    assert gap == pytest.approx(1000.0, abs=1.0)
+
+
+def test_a_ring_scene_emits_an_edge_of_its_anchor_ringlet() -> None:
+    """The production ring model emits an edge of the ringlet that the draw anchors on.
+
+    The draw of seed 1857 once chose a 18 km ringlet at a foreshortening that left it
+    unresolved, so the model emitted no feature at all.
+    """
+    scene = scene_gen.gen_ring(random.Random(1857))
+    names = {feature['name'] for feature in scene['ring_system']['features']}
+    assert names & ring_edges_emitted(scene)
 
 
 def test_a_planted_orbit_error_is_declared_on_both_edges() -> None:
