@@ -4,16 +4,16 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 12
-exposure_sec: 0.38
-# The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
+exposure_sec: 0.18
+# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
 # full-resolution NAC frame of the lit face of Saturn's C to A ring, matched in phase
-# only. The scene's ring opening of 65 degrees and its Sun elevation of 65 degrees (the
-# Sun at the observer's elevation, as at phase 0) are not shared by any real frame: every
-# frame in the index tables lies more than 24 degrees from one of the two angles or on the
-# other side of the ring plane. The phase window is 0 to 180 degrees. The frames cover
-# ring radii of 74,000 to 137,000 km. Among 2302 real frames in that window (Cassini ISS
-# PDS3 index tables, gain state 2), CL1 + CL2 is the most common broadband combination and
-# 0.38 s is its median exposure.
+# only. The scene's pixel scale of about 250 km per pixel, ring opening of 65 degrees,
+# and Sun elevation of 65 degrees are not shared by any real frame: of the frames whose
+# ring radii lie between 74,000 and 137,000 km, none lies within 24 degrees of both
+# angles on the lit side of the ring plane. The phase window is plus or minus 60
+# degrees. Among 4146 real frames in that window (Cassini ISS PDS3 index tables, gain
+# state 2), CL1 + CL2 is the most common broadband combination and 0.18 s is its 25th
+# percentile exposure. The median, 0.26 s, saturates 5.8 percent of the frame's pixels.
 detector:
   filter: CL1+CL2
 # The Huygens gap at the B ring's outer edge, with the whole edge in one 1,024 by 1,024 px frame
