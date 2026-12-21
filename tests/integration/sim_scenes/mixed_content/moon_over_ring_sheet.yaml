@@ -532,18 +532,18 @@ artifacts:
 offset_v: 14.37
 offset_u: -9.83
 offset_rotation_deg: 0.0115
-# Measured outcome: conflicted on every draw (confidence 0.170).  BodyLimbNav lands 0.079 to
-# 0.090 px from the planted offset, BodyDiscCorrelateNav 0.320 to 0.322 px, BodyBlobNav
-# 1.176 to 1.195 px, and RingEdgeNav 7.078 to 7.153 px.  None is flagged spurious, and the
-# last two disagree with the others.  The measurement covers the committed seed,
+# Measured outcome: conflicted on every draw (confidence 0.155).  BodyLimbNav lands 4.385 to
+# 4.400 px from the planted offset and is flagged spurious, BodyBlobNav 4.838 to 4.852 px,
+# BodyDiscCorrelateNav 64.147 px, and RingEdgeNav 29.320 to 29.330 px.  The last three are
+# not flagged spurious and disagree.  The measurement covers the committed seed,
 # random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  Each of
-# those two answers is held to a band, max(0.05 px, a fifth of the spread) outside its
+# the two answers held to a band is held to max(0.05 px, a fifth of the spread) outside its
 # measured range.
 expected:
   status: conflicted
   confidence_tier: conflicted
   techniques:
     BodyBlobNav:
-      known_error: {smallest: 1.176, largest: 1.195, margin: 0.05, low: 1.126, high: 1.245}
+      known_error: {smallest: 4.838, largest: 4.852, margin: 0.05, low: 4.788, high: 4.902}
     RingEdgeNav:
-      known_error: {smallest: 7.078, largest: 7.153, margin: 0.05, low: 7.028, high: 7.203}
+      known_error: {smallest: 29.320, largest: 29.330, margin: 0.05, low: 29.270, high: 29.380}

@@ -179,4 +179,4 @@ expected:
   techniques:
     fused:
       tolerance: {error_px: 2.91, worst_px: 2.91, spread_px: 0.001, margin_px: 0.59}
-      sigma_band: {smallest: 7.341, largest: 7.552, margin: 0.1, low: 7.241, high: 7.652}
+      sigma_band: {smallest: 7.342, largest: 7.552, margin: 0.1, low: 7.242, high: 7.652}

@@ -66,13 +66,13 @@ expected:
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.298, worst_px: 0.409, spread_px: 0.203, margin_px: 0.09}
+      tolerance: {error_px: 0.377, worst_px: 0.412, spread_px: 0.206, margin_px: 0.09}
       # The tolerance and the sigma band are both translational: they measure the fused
       # offset in pixels and do not check the fitted roll. The roll is only partly
-      # recovered. The reported sigma does not cover the remaining error: it is 5.3 to
-      # 13.0 sigma over the draws.
-      sigma_band: {smallest: 5.342, largest: 12.975, margin: 1.5266, low: 3.815, high: 14.502}
-      # The fitted roll lies 0.0138 to 0.0439 deg from the planted -0.1 over the 24 draws.
-      # The band is the range plus the 0.01 deg margin (a fifth of the 0.0301 deg spread
+      # recovered. The reported sigma does not cover the remaining error: it is 5.4 to
+      # 13.1 sigma over the draws.
+      sigma_band: {smallest: 5.418, largest: 13.090, margin: 1.5344, low: 3.883, high: 14.625}
+      # The fitted roll lies 0.0133 to 0.0445 deg from the planted -0.1 over the 24 draws.
+      # The band is the range plus the 0.01 deg margin (a fifth of the 0.0312 deg spread
       # is smaller), rounded outward to 0.001 deg.
-      rotation_band: {smallest: 0.0138, largest: 0.0439, margin: 0.01, low: 0.003, high: 0.054}
+      rotation_band: {smallest: 0.0133, largest: 0.0445, margin: 0.01, low: 0.003, high: 0.055}

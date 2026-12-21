@@ -309,16 +309,17 @@ artifacts:
 offset_v: -1.7
 offset_u: 0.8
 offset_rotation_deg: 0.0
-# Measured outcome: success at low tier on every one of 24 draws (confidence 0.400).  The
+# Measured outcome: success at low tier on every one of 24 draws (confidence 0.687).  The
 # draws are the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808.
 # The ring model emits zero features at 250 km/px (the 25 km/px limit is questioned in
-# #1655).  BodyBlobNav alone answers, from Saturn's disc (482 px across).  It lands 2.329 to
-# 2.330 px from the planted offset at 0.193 times its reported sigma (12.05 px per axis).
-# BodyDiscCorrelateNav and BodyLimbNav are flagged spurious.  The tolerance is the largest
-# error plus max(0.05 px, a fifth of that error): 2.80 px.
+# #1655).  The fused answer comes from Saturn's disc (482 px across): BodyDiscCorrelateNav
+# lands 1.846 px from the planted offset, at 0.257 times the fused sigma.  BodyBlobNav lands
+# 28.240 to 28.241 px away and is not flagged spurious; BodyLimbNav lands 3.614 to 3.642 px
+# away and is flagged spurious.  The tolerance is the largest error plus max(0.05 px, a
+# fifth of that error): 2.22 px.
 expected:
   status: success
   confidence_tier: low
   techniques:
     fused:
-      tolerance: {error_px: 2.329, worst_px: 2.33, spread_px: 0.001, margin_px: 0.47}
+      tolerance: {error_px: 1.846, worst_px: 1.846, spread_px: 0.0, margin_px: 0.37}
