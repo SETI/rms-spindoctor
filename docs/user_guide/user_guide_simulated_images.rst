@@ -730,6 +730,7 @@ than the simulator draws them.
        sub_observer_lat_deg: 50.0
        rotation_z: 150.0
        range_km: 1666650.0
+       normal_albedo: 0.5
    ring_system:
      planet: SATURN
      range_km: 1666650.0
@@ -785,6 +786,7 @@ halo leaves the navigator without an edge to fit, whether or not it is marked
        sub_observer_lat_deg: 18.0
        rotation_z: 186.0
        range_km: 1666650.0
+       normal_albedo: 0.5
    ring_system:
      planet: SATURN
      # On a Cassini narrow-angle frame this range gives 10 km per pixel.

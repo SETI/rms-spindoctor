@@ -7,10 +7,12 @@ import textwrap
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from ruamel.yaml import YAML
 from tests.spindoctor.sim.scenes import frame_scene
 
+from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.validate import validate_sim_params
 
 _GUIDE = (
@@ -35,3 +37,10 @@ def test_ring_example_validates(example: dict[str, Any]) -> None:
     """A ring example, with the scene header it leaves to the scene file, is valid."""
     scene = frame_scene(size=256, **example)
     assert validate_sim_params(scene) == scene
+
+
+@pytest.mark.parametrize('example', _ring_examples())
+def test_ring_example_renders(example: dict[str, Any]) -> None:
+    """A ring example renders to a finite image with the scene header it leaves to the file."""
+    image, _ = render_scene(frame_scene(size=256, **example))
+    assert np.isfinite(image).all()
