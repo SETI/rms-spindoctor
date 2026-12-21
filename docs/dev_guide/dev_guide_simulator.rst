@@ -2723,7 +2723,7 @@ technique:
   a 1024 px frame centered on an ansa of the ring's middle radius. The ring center is
   6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
   so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only in
-  part, at -0.086 to -0.056 degrees over the 24 draws. The edge regime of the production
+  part, at -0.087 to -0.056 degrees over the 24 draws. The edge regime of the production
   ring model, described under :ref:`the ring catalog scenes <sim-ring-catalog-scenes>`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
@@ -4444,8 +4444,8 @@ An orbit's ``inclination_modes`` are drawn on the image side only (see
 catalog carries the m-modes. The navigator therefore predicts the same scalloped boundaries
 the renderer draws. The catalog leaves out an ``edge_wave``. Only the renderer draws it. The
 scene ``mmode_ringlet`` is drawn at 250 km/px, where the ring model emits zero features.
-Its recorded answer comes from ``BodyBlobNav`` alone and does not test the m-modes. The
-scene ``edge_wave_gap`` fails with every technique skipped, so none runs on its edges.
+Its recorded answer comes from ``BodyDiscCorrelateNav`` on Saturn's disc and does not test
+the m-modes. The scene ``edge_wave_gap`` fails with every technique skipped, so none runs on its edges.
 The edge wave does not cause that failure. The two gap edges are too short in radial
 extent to survive the gate on the annulus composite, with or without the wave.
 The close-up scenes ``mmode_ringlet_closeup`` and ``edge_wave_gap_closeup`` are
@@ -4736,12 +4736,11 @@ light from behind them, and the line stays bright when the observer is in the pl
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
-the lit face of the rings. Over 24 draws it is a success every time, high-tier on 19
-of them. RingEdgeNav, which carries the fused answer, lands 0.10 to 0.28 px off. The
-same frame without the ring planet lands 0.01 to 0.08 px off: the shadow's edges
-cross the ring edges. The navigator's production ring model removes the shadowed pixels
-from its rendered image and mask. The ring edges it samples for the edge fit are trimmed
-only where the planet hides them. Edges inside the shadow stay in that fit.
+the lit face of the rings. Over 24 draws it is a success at medium tier every time.
+``RingAnnulusNav`` lands 0.312 to 0.315 px off, and the fused answer 0.313 to 0.315 px. The navigator's production ring
+model removes the shadowed pixels from its rendered image and mask. The ring edges it
+samples for the edge fit are trimmed only where the planet hides them. Edges inside the
+shadow stay in that fit.
 
 .. _sim-dense-rings:
 
