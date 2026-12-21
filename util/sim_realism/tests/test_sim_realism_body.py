@@ -223,3 +223,9 @@ def test_the_rings_of_a_large_matched_body_frame_stay_in_view() -> None:
         'N1', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(512, 512), diameter_px=240
     )
     assert _ring_pixels(scene) > 0
+
+
+def test_a_flat_ring_frame_with_saturn_covering_the_far_side_still_shows_its_rings() -> None:
+    """A flat wide-angle frame whose far side Saturn hides takes its rings from the near side."""
+    scene = matched_scene('W0', 'ring_only_flat', 'coiss_calib_wac', 0.68, size_vu=(256, 256))
+    assert _ring_pixels(scene) > 0

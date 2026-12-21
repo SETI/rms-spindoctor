@@ -37,6 +37,7 @@ from util.ring_frame import (
     catalog_ringlets,
     edge_scale_limit_km_per_px,
     frame_rad_per_px,
+    planet_hides_ring_point,
     ring_center_under,
     ring_epoch,
 )
@@ -348,7 +349,7 @@ def ring_scene(
     seed = _seed_for(image_id)
     scene = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
     rng = random.Random(seed)
-    opening, lon_deg = _RING_CURVED_VIEW if curved else _RING_FLAT_VIEW
+    opening, first_lon_deg = _RING_CURVED_VIEW if curved else _RING_FLAT_VIEW
     km_per_px = rng.uniform(
         ring_scale_floor_km_per_px(frame_rad_per_px(scene)), edge_scale_limit_km_per_px()
     )
@@ -374,42 +375,59 @@ def ring_scene(
     scene['time'] = scene['ring_epoch'] = ring_epoch()
     frame_center = (size_vu[0] / 2.0, size_vu[1] / 2.0)
     radius_km = float(np.mean([ringlet.mid_km for ringlet in near]))
-    point: tuple[float, float] = frame_center
-    if with_body:
-        # The body sits at the frame center and the rings lie off to the side of it, along
-        # the direction in which the ring radius grows on the sky.
-        view = RingProjection(opening, 0.0)
-        lam = np.asarray(math.radians(lon_deg))
-        radii = np.asarray([radius_km, radius_km + km_per_px])
-        dvs, dus = ring_sky_from_plane(radii, lam, projection=view)
-        dv_out, du_out = float(dvs[1] - dvs[0]), float(dus[1] - dus[0])
-        step = math.hypot(dv_out, du_out)
-        # The sky offsets are in km, as the radii are, so one pixel of ring radius moves
-        # the sky by step / km_per_px pixels.
-        px_per_px = step / km_per_px
-        # The innermost selected edge lies this far inward of the anchor point, on the sky.
-        inner_km = min(ringlet.inner_km for ringlet in near)
-        inner_reach_px = (radius_km - inner_km) / km_per_px * px_per_px
-        # The rings keep clear of the body: the compositor refuses a ring system that
-        # overlaps a body that lacks a range.
-        offset = max(
-            150.0 * min(size_vu) / _DEFAULT_SCENE_SIZE,
-            max(40.0, float(diameter_px)) / 2.0 + inner_reach_px + _RING_BODY_CLEARANCE_PX,
+    half_diagonal_px = 0.5 * math.hypot(*size_vu)
+    # The rings lie at the far side of the planet at the first longitude, where Saturn can
+    # cover the whole frame in perspective.  The longitude on the near side then keeps them
+    # in view.  The perspective test is the one the renderer's pinhole camera implies.
+    for lon_deg in dict.fromkeys((first_lon_deg, (180.0 + first_lon_deg) % 360.0)):
+        point: tuple[float, float] = frame_center
+        if with_body:
+            # The body sits at the frame center and the rings lie off to the side of it,
+            # along the direction in which the ring radius grows on the sky.
+            view = RingProjection(opening, 0.0)
+            lam = np.asarray(math.radians(lon_deg))
+            radii = np.asarray([radius_km, radius_km + km_per_px])
+            dvs, dus = ring_sky_from_plane(radii, lam, projection=view)
+            dv_out, du_out = float(dvs[1] - dvs[0]), float(dus[1] - dus[0])
+            step = math.hypot(dv_out, du_out)
+            # The sky offsets are in km, as the radii are, so one pixel of ring radius moves
+            # the sky by step / km_per_px pixels.
+            px_per_px = step / km_per_px
+            # The innermost selected edge lies this far inward of the anchor point, on the sky.
+            inner_km = min(ringlet.inner_km for ringlet in near)
+            inner_reach_px = (radius_km - inner_km) / km_per_px * px_per_px
+            # The rings keep clear of the body: the compositor refuses a ring system that
+            # overlaps a body that lacks a range.
+            offset = max(
+                150.0 * min(size_vu) / _DEFAULT_SCENE_SIZE,
+                max(40.0, float(diameter_px)) / 2.0 + inner_reach_px + _RING_BODY_CLEARANCE_PX,
+            )
+            point = (
+                frame_center[0] + offset * dv_out / step,
+                frame_center[1] + offset * du_out / step,
+            )
+        center = ring_center_under(
+            point,
+            frame_center,
+            radius_km=radius_km,
+            lon_deg=lon_deg,
+            km_per_px=km_per_px,
+            rad_per_px=frame_rad_per_px(scene),
+            opening_deg_obs=opening,
+            node_deg=0.0,
         )
-        point = (
-            frame_center[0] + offset * dv_out / step,
-            frame_center[1] + offset * du_out / step,
-        )
-    center = ring_center_under(
-        point,
-        frame_center,
-        radius_km=radius_km,
-        lon_deg=lon_deg,
-        km_per_px=km_per_px,
-        rad_per_px=frame_rad_per_px(scene),
-        opening_deg_obs=opening,
-        node_deg=0.0,
-    )
+        if not planet_hides_ring_point(
+            point,
+            center,
+            frame_center_vu=frame_center,
+            rad_per_px=frame_rad_per_px(scene),
+            lon_deg=lon_deg,
+            km_per_px=km_per_px,
+            opening_deg_obs=opening,
+            node_deg=0.0,
+            margin_px=half_diagonal_px,
+        ):
+            break
     if with_body:
         semi_px = max(40.0, float(diameter_px)) / 2.0
         scene['bodies'] = [
