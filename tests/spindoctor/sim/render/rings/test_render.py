@@ -862,6 +862,18 @@ def test_a_ranged_ring_system_forced_orthographic_is_drawn_unlike_perspective() 
     assert not np.array_equal(orthographic, perspective)
 
 
+def _withheld(system: dict[str, Any]) -> dict[str, Any]:
+    """The ring system with every feature withheld from the navigator.
+
+    A scene that forces the orthographic projection may not carry a navigable ring feature,
+    so the orthographic reference draws the same rings unnavigable.
+    """
+    return {
+        **system,
+        'features': [{**feature, 'navigable': False} for feature in system['features']],
+    }
+
+
 def test_a_moonlet_and_an_unnavigable_feature_do_not_move_the_auto_projection() -> None:
     """The automatic choice reads the navigable features alone, as the navigator's view does.
 
@@ -879,7 +891,10 @@ def test_a_moonlet_and_an_unnavigable_feature_do_not_move_the_auto_projection() 
     )
 
     def drawn(mode: str) -> NDArrayFloatType:
-        return render_scene(_scene(ring_system=system, detector=near, camera_projection=mode))[0]
+        ring_system = _withheld(system) if mode == 'orthographic' else system
+        return render_scene(_scene(ring_system=ring_system, detector=near, camera_projection=mode))[
+            0
+        ]
 
     np.testing.assert_array_equal(drawn('auto'), drawn('orthographic'))
     assert not np.array_equal(drawn('auto'), drawn('perspective'))
@@ -901,7 +916,10 @@ def test_the_auto_projection_of_a_navigable_ring_follows_the_navigator_not_the_r
 
     def drawn(mode: str, oversample: int) -> NDArrayFloatType:
         scene = _scene(
-            ring_system=system, detector=near, camera_projection=mode, oversample=oversample
+            ring_system=_withheld(system) if mode == 'orthographic' else system,
+            detector=near,
+            camera_projection=mode,
+            oversample=oversample,
         )
         return render_scene(scene)[0]
 
