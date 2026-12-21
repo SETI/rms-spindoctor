@@ -31,6 +31,7 @@ from typing import Any
 
 import numpy as np
 from util.ring_frame import (
+    PLANET,
     add_saturn,
     catalog_ringlet,
     catalog_ringlets,
@@ -40,6 +41,7 @@ from util.ring_frame import (
     ring_epoch,
 )
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.resolvers import binning_for_frame_size
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -59,9 +61,14 @@ __all__ = [
 # scales it to the real frame's size.
 _DEFAULT_SCENE_SIZE = 512
 
-# The finest scale a matched ring frame samples (km/px).  The coarsest is the scale below
-# which the production ring model draws per-edge features.
+# The finest scale a matched ring frame samples (km/px), for a frame whose pixels are fine
+# enough to keep the camera well outside Saturn at that scale.  The coarsest is the scale
+# below which the production ring model draws per-edge features.
 _RING_SCALE_FLOOR_KM_PER_PX = 10.0
+# The camera's range from Saturn's center, in Saturn's largest radii, that a matched ring
+# frame's scale keeps at least.  At 1.5 the camera stands half a radius above the surface of
+# the equator, so the renderer's pinhole view of the planet is valid.
+_RING_MIN_RANGE_RADII = 1.5
 # A ringlet is a ring feature when it is at least this wide in the frame (px).  A narrower
 # one is a hairline that the frame's edge statistics do not measure.
 _RING_MIN_WIDTH_PX = 4.0
@@ -281,6 +288,25 @@ def matched_subject_bodies(scene: dict[str, Any]) -> list[dict[str, Any]]:
     return [body for body in scene.get('bodies') or [] if body['name'] != ring_planet]
 
 
+def ring_scale_floor_km_per_px(rad_per_px: float) -> float:
+    """The finest ring scale that a frame of this angular pixel scale can hold.
+
+    The camera stands ``km_per_px / rad_per_px`` km from Saturn's center, so a coarse
+    pixel needs a coarser ring scale to keep the camera outside the planet.  The range
+    must reach :data:`_RING_MIN_RANGE_RADII` of the body-shape table's largest Saturn radius.
+
+    Parameters:
+        rad_per_px: The angle one pixel spans, in radians.
+
+    Returns:
+        The larger of :data:`_RING_SCALE_FLOOR_KM_PER_PX` and the scale that gives that range,
+        in km per pixel.
+    """
+    radii_km = DEFAULT_CONFIG.sky.bodies.shape[PLANET].radii_km
+    assert radii_km is not None  # the packaged table states it for Saturn
+    return max(_RING_SCALE_FLOOR_KM_PER_PX, _RING_MIN_RANGE_RADII * max(radii_km) * rad_per_px)
+
+
 def ring_scene(
     image_id: str,
     instrument: str,
@@ -323,7 +349,9 @@ def ring_scene(
     scene = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
     rng = random.Random(seed)
     opening, lon_deg = _RING_CURVED_VIEW if curved else _RING_FLAT_VIEW
-    km_per_px = rng.uniform(_RING_SCALE_FLOOR_KM_PER_PX, edge_scale_limit_km_per_px())
+    km_per_px = rng.uniform(
+        ring_scale_floor_km_per_px(frame_rad_per_px(scene)), edge_scale_limit_km_per_px()
+    )
     # The ring features are the catalog ringlets nearest a drawn anchor ringlet.
     ringlets = [
         ringlet

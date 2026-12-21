@@ -54,6 +54,7 @@ from util.sim_realism.sim_realism_support import (
 )
 from util.sim_realism.sim_realism_twin_stars import twin_star_entries
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import (
     resolve_calibrated_sky_if,
@@ -163,6 +164,17 @@ def test_a_twin_star_sits_at_its_prediction_moved_by_the_verified_offset() -> No
     """A star predicted at (v, u) appears at (v + dv, u + du)."""
     (entry,) = _entries([_FakeStar(v=100.0, u=200.0)], offset_vu=(3.5, -33.75))
     assert (entry['v'], entry['u']) == (103.5, 166.25)
+
+
+@pytest.mark.parametrize('image_id', [f'W{number}' for number in range(24)])
+def test_a_binned_wide_angle_ring_frame_keeps_its_camera_outside_saturn(image_id: str) -> None:
+    """A SUM4 wide-angle ring frame draws a scale that puts the camera beyond 1.5 Saturn radii."""
+    scene = matched_scene(
+        image_id, 'ring_only_curved', 'coiss_calib_wac', 0.68, size_vu=(256, 256), stars=_STARS
+    )
+    radii_km = DEFAULT_CONFIG.sky.bodies.shape['SATURN'].radii_km
+    assert radii_km is not None
+    assert scene['ring_system']['range_km'] >= 1.5 * max(radii_km)
 
 
 def test_matched_scene_is_deterministic() -> None:
