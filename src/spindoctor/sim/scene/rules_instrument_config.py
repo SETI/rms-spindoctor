@@ -103,7 +103,7 @@ def check_instrument_config(
 
 
 def check_rotation_band_is_fitted(
-    scene: Scene, *, source: str, config: Config | None = None
+    scene: Scene, *, source: str, config: Config | None = None, camera_fit: bool | None = None
 ) -> None:
     """Refuse a fused ``rotation_band`` on a scene whose fit leaves the rotation out.
 
@@ -112,13 +112,17 @@ def check_rotation_band_is_fitted(
     scene's ``instrument_config``, else the active configuration's navigator block.  The
     scene validator has no configuration, so a scene that leaves the setting to the block
     is not checked there.  Loading the scene as an observation checks it against the
-    configuration the navigator will read.
+    configuration the navigator will read, or against the real frame's own camera block
+    when the scene is a twin of a real frame.
 
     Parameters:
         scene: The typed scene.
         source: Label used in error messages.
         config: The active configuration, or None to check only a setting that the scene
             itself states.
+        camera_fit: The ``fit_camera_rotation`` of the camera block that the observation
+            reads, for a scene whose observation is a real frame with its own camera
+            block; None for a simulated camera, whose block comes from ``config``.
 
     Raises:
         SimSceneValidationError: If the fused entry holds a ``rotation_band`` and the
@@ -133,6 +137,8 @@ def check_rotation_band_is_fitted(
         overlay = scene.instrument_config
         if overlay is not None and overlay.fit_camera_rotation is not None:
             fitted = bool(overlay.fit_camera_rotation)
+    if fitted is None:
+        fitted = camera_fit
     if fitted is None:
         if config is None:
             return

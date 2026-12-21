@@ -27,6 +27,7 @@ from oops.surface import Ellipsoid
 from starcat import StarCatalog
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
+from spindoctor.config.sections_camera import CameraBlock
 from spindoctor.obs.obs_snapshot_inst import (
     ObsSnapshotInst,
     OopsBodyKey,
@@ -196,6 +197,27 @@ def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
     cos_r, sin_r = math.cos(rot), math.sin(rot)
     turn = np.array([[cos_r, -sin_r, 0.0], [sin_r, cos_r, 0.0], [0.0, 0.0, 1.0]])
     return turn @ pole, turn @ axis_b, turn @ axis_c
+
+
+def _with_rotation_fit(inst_config: CameraBlock, sim_params: Mapping[str, Any]) -> CameraBlock:
+    """The camera block with the scene's own ``fit_camera_rotation``, when it sets one.
+
+    In reality ``fit_camera_rotation`` is a per-camera property, but a sim scene is a
+    navigation fixture: it can ask the navigator to solve for a planted roll on top of any
+    instrument's optics (for example Cassini NAC's sharp PSF) without pretending to be a
+    camera that happens to fit rotation.
+
+    Parameters:
+        inst_config: The camera block the observation reads.
+        sim_params: The scene mapping.
+
+    Returns:
+        The block, with the scene's setting when the scene states one.
+    """
+    override = sim_params.get('fit_camera_rotation')
+    if override is None:
+        return inst_config
+    return dataclasses.replace(inst_config, fit_camera_rotation=bool(override))
 
 
 def build_oops_geometry(
@@ -866,6 +888,16 @@ class ObsSim(ObsSnapshotInst):
         )
 
         if twin is not None:
+            # A twin keeps its own camera's block, so the band is checked against that
+            # block, and a scene's own ``fit_camera_rotation`` takes effect on it as on a
+            # simulated camera.
+            twin._camera_block = _with_rotation_fit(twin.inst_config, sim_params)
+            check_rotation_band_is_fitted(
+                validate_scene(sim_params, source=label),
+                source=label,
+                config=config,
+                camera_fit=twin.inst_config.fit_camera_rotation,
+            )
             twin.replace_data(img_rendered)
             twin.is_sim_twin = True
             # The real frame is not an ObsSim: see the Returns section.
@@ -887,17 +919,8 @@ class ObsSim(ObsSnapshotInst):
                 inst_config.extfov_margin_vu, config.camera_block('sim').extfov_margin_vu, size_v
             )
 
-        # A scene may toggle camera-rotation fitting independently of the camera
-        # it emulates.  In reality ``fit_camera_rotation`` is a per-camera
-        # property, but a sim scene is a navigation fixture: it can ask the
-        # navigator to solve for a planted roll on top of any instrument's optics
-        # (e.g. Cassini NAC's sharp PSF) without pretending to be a camera that
-        # happens to fit rotation.
-        fit_rotation_override = sim_params.get('fit_camera_rotation')
-        if fit_rotation_override is not None:
-            inst_config = dataclasses.replace(
-                inst_config, fit_camera_rotation=bool(fit_rotation_override)
-            )
+        # A scene may toggle camera-rotation fitting independently of the camera it emulates.
+        inst_config = _with_rotation_fit(inst_config, sim_params)
 
         # The information boundary: nav_params is the scene's navigator view, built
         # from the idealized types with each body's nav_override overlaid (the
