@@ -10,7 +10,8 @@ the ring center, and the scene's one Sun lights it.
 
 The renderer draws a ring system with a range in perspective, as the pinhole camera of
 oops sees it, at that range and the frame's scale, so the radius oops reads at each pixel
-matches the renderer's to :data:`RING_EDGE_TOLERANCE_PX`.  A system without a range is
+matches the renderer's to
+:data:`~spindoctor.sim.shared.body_view.RING_EDGE_TOLERANCE_PX`.  A system without a range is
 drawn orthographically in ring-plane pixels and is not registered in oops.
 :func:`register_ring_system` places everything in the units of the frame's other bodies,
 which are km.
@@ -33,17 +34,10 @@ from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayAnyType
 
 __all__ = [
-    'RING_EDGE_TOLERANCE_PX',
     'OopsRingNames',
     'register_ring_system',
     'ring_system_of',
 ]
-
-RING_EDGE_TOLERANCE_PX = 0.01
-"""How far, in pixels, oops may put the worst ring edge from the renderer's.
-
-Both are the view of one pinhole camera at the ring system's range, so they differ by
-rounding alone."""
 
 _RING_LIGHT_DISTANCE_FACTOR = 1.0e3
 """How many ring-center ranges away the ring system's Sun sits."""
@@ -77,9 +71,10 @@ def ring_system_of(scene: NavigatorScene) -> IdealizedRingSystem | None:
         ellipsoid bodies, it sets its range, its projection is not forced to
         orthographic, and it is not edge-on (an edge-on system has no plane to project
         onto); None otherwise.  A scene on the automatic projection registers its ring
-        plane whichever projection the rule picks: the rule picks orthographic only
-        where it differs negligibly from perspective, so the pinhole ring plane is the
-        right prediction there too.  A scene that forces the orthographic projection draws
+        plane whichever projection the rule picks: a system with a navigable feature is
+        drawn in perspective wherever its orthographic view would differ from the pinhole
+        view by ``RING_EDGE_TOLERANCE_PX``, and a system without one has no feature to
+        predict, so the pinhole ring plane is the right prediction there too.  A scene that forces the orthographic projection draws
         its rings in ring-plane pixels, which an oops ring plane cannot reproduce; the
         scene validator refuses such a scene when it has navigable ring features.
     """
