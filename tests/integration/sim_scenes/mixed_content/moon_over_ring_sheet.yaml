@@ -542,8 +542,8 @@ offset_u: -9.83
 offset_rotation_deg: 0.0115
 # Measured outcome: conflicted on every draw (confidence 0.167), with the status reason conflicted_techniques on the committed
 # draw.  BodyLimbNav lands 0.089 to 0.117 px from the planted offset, BodyDiscCorrelateNav
-# 0.335 to 0.342 px, BodyBlobNav 3.115 to 3.132 px, and RingEdgeNav 7.088 to 7.153 px.  No
-# technique is flagged spurious, and the last two disagree with the first two.  The measurement covers the committed seed,
+# 0.335 to 0.342 px, BodyBlobNav 3.115 to 3.132 px, and RingEdgeNav 7.088 to 7.153 px.  The
+# four answers are not flagged spurious, and the last two disagree with the first two.  The measurement covers the committed seed,
 # random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  Each of
 # the two answers held to a band is held to max(0.05 px, a fifth of the spread) outside its
 # measured range.

@@ -4444,8 +4444,9 @@ An orbit's ``inclination_modes`` are drawn on the image side only (see
 catalog carries the m-modes. The navigator therefore predicts the same scalloped boundaries
 the renderer draws. The catalog leaves out an ``edge_wave``. Only the renderer draws it. The
 scene ``mmode_ringlet`` is drawn at 250 km/px, where the ring model emits zero features.
-Its recorded answer comes from ``BodyDiscCorrelateNav`` on Saturn's disc and does not test
-the m-modes. The scene ``edge_wave_gap`` fails with every technique skipped, so none runs on its edges.
+Its recorded status is ``conflicted``: the limb fit and the disc correlation disagree on
+Saturn's shape. The disc correlation lands 1.961 px from the planted offset. The scene
+does not test the m-modes. The scene ``edge_wave_gap`` fails with every technique skipped, so none runs on its edges.
 The edge wave does not cause that failure. The two gap edges are too short in radial
 extent to survive the gate on the annulus composite, with or without the wave.
 The close-up scenes ``mmode_ringlet_closeup`` and ``edge_wave_gap_closeup`` are
@@ -4592,8 +4593,8 @@ The catalog scenes carry clutter that is present and unmodeled. ``spoked_sheet``
 spokes over the outer half of the B ring's width) recovers the planted offset from the
 catalog edges alone. ``moonlet_propeller`` (an Encke-style non-navigable gap with a
 bright moonlet at its center, plus a propeller moonlet in the sheet) returns an answer
-from the catalog edges alone, but the answer lands 2.910 px from the planted offset, at
-7.34 to 7.55 times its reported sigma. The cause of that error is not established. The
+from the catalog edges alone, but the answer lands 2.912 to 2.913 px from the planted offset, at
+7.99 to 8.10 times its reported sigma. The cause of that error is not established. The
 scene holds the fused answer to a band on the error.
 
 The production ring model emits ring edges only below its per-planet km/px
