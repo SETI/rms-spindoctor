@@ -877,11 +877,12 @@ def _withheld(system: dict[str, Any]) -> dict[str, Any]:
 def test_a_moonlet_and_an_unnavigable_feature_do_not_move_the_auto_projection() -> None:
     """The automatic choice reads the navigable features alone, as the navigator's view does.
 
-    A small navigable ringlet leaves the system orthographic.  A moonlet at radius 40 and
-    an unnavigable ringlet at radius 36 would each reach far enough to be drawn in
-    perspective, which the navigator could not see, so they leave the choice alone.
+    A small navigable ringlet, whose two views differ by less than the ring edge tolerance,
+    leaves the system orthographic.  A moonlet at radius 40 and an unnavigable ringlet at
+    radius 36 would each reach far enough to be drawn in perspective, which the navigator
+    could not see, so they leave the choice alone.
     """
-    near = {'sky_pixel_scale_arcsec': 2000.0}
+    near = {'sky_pixel_scale_arcsec': 400.0}
     moonlet = {'a_px': 40.0, 'lam_deg': 90.0, 'amplitude': 1.0}
     system = _system(
         [_ringlet(1.0, 1.0, 1.0, navigable=True), _ringlet(36.0, 2.0, 1.0)],
@@ -903,11 +904,11 @@ def test_a_moonlet_and_an_unnavigable_feature_do_not_move_the_auto_projection() 
 def test_the_auto_projection_of_a_navigable_ring_follows_the_navigator_not_the_render_grid() -> (
     None
 ):
-    """The automatic choice uses the navigator's fixed supersampling at any render grid.
+    """The automatic choice of a navigable ring does not depend on the render grid.
 
     The navigable ringlet's edge lies about 32 px out and the camera stands 10000 px away.
-    The gap between the two views is under the cutoff at the navigator's supersampling of 4,
-    so the system is orthographic at oversample 4 and at oversample 8.
+    The gap between the two views is over the ring edge tolerance, so the system is drawn in
+    perspective at oversample 4 and at oversample 8.
     """
     near = {'sky_pixel_scale_arcsec': 20.6265}
     system = _system(
@@ -923,8 +924,8 @@ def test_the_auto_projection_of_a_navigable_ring_follows_the_navigator_not_the_r
         )
         return render_scene(scene)[0]
 
-    np.testing.assert_array_equal(drawn('auto', 4), drawn('orthographic', 4))
-    np.testing.assert_array_equal(drawn('auto', 8), drawn('orthographic', 8))
+    np.testing.assert_array_equal(drawn('auto', 4), drawn('perspective', 4))
+    np.testing.assert_array_equal(drawn('auto', 8), drawn('perspective', 8))
 
 
 def test_oversampled_interior_matches_detector_grid_render() -> None:
