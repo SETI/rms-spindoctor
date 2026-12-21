@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 import pytest
 from util.ring_frame import (
+    RING_EPOCH_SUN_DISTANCE_AU,
     catalog_ringlets,
     edge_scale_limit_km_per_px,
     planet_hides_ring_point,
@@ -442,3 +443,9 @@ def test_the_frame_center_lies_on_the_navigable_ringlet() -> None:
         feature = ring['features'][0]
         mid_km = 0.5 * (feature['orbit']['a_km'] + feature['outer_orbit']['a_km'])
         assert abs(float(radius_px) - mid_km / km_per_px) < _ANCHOR_TOLERANCE_PX
+
+
+def test_a_ring_scene_states_saturns_sun_distance_at_the_catalog_epoch() -> None:
+    """A generated ring scene pins its Sun distance, so the radiometry ignores the kernels."""
+    scene = scene_gen.gen_ring(random.Random(2))
+    assert scene['sun']['distance_au'] == RING_EPOCH_SUN_DISTANCE_AU

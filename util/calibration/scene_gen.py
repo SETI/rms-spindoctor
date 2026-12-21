@@ -78,9 +78,9 @@ from util.ring_frame import (  # noqa: E402
     catalog_ringlets,
     edge_scale_limit_km_per_px,
     frame_rad_per_px,
+    pin_ring_epoch,
     planet_hides_ring_point,
     ring_center_under,
-    ring_epoch,
 )
 
 # The body families draw every body truth axis the renderer carries for
@@ -813,13 +813,13 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
         'geometry': {'opening_deg_obs': b_obs, 'node_deg': node},
         'features': features,
     }
-    params['time'] = params['ring_epoch'] = ring_epoch()
     add_saturn(params, center, km_per_px=km_per_px, opening_deg_obs=b_obs, node_deg=node)
     # The scene's Sun stands at the drawn elevation above the ring plane.
     illumination, phase = sun_for_ring_elevation(
         opening_deg_obs=b_obs, opening_deg_sun=b_sun, node_deg=node
     )
     params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
+    pin_ring_epoch(params)
     return params
 
 

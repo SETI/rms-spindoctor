@@ -22,7 +22,7 @@ from scene_gen import (  # noqa: E402
     FRAME_SIZE,
     generate_scenes,
 )
-from util.ring_frame import edge_scale_limit_km_per_px  # noqa: E402
+from util.ring_frame import RING_EPOCH_SUN_DISTANCE_AU, edge_scale_limit_km_per_px  # noqa: E402
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px  # noqa: E402
 
@@ -183,3 +183,10 @@ def test_multi_body_names_and_separation() -> None:
         b1, b2 = params['bodies']
         gap = math.hypot(b1['center_v'] - b2['center_v'], b1['center_u'] - b2['center_u'])
         assert gap > b1['semi_a_px'] + b2['semi_a_px'] + 20.0
+
+
+@pytest.mark.parametrize('family', FAMILIES[2:6])
+def test_ring_scenes_state_saturns_sun_distance_at_the_catalog_epoch(family: str) -> None:
+    """A ring scene pins its Sun distance, so the radiometry ignores the loaded kernels."""
+    for _, params, _ in generate_scenes(family, 3, campaign_seed=_SEED):
+        assert params['sun']['distance_au'] == RING_EPOCH_SUN_DISTANCE_AU

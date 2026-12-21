@@ -37,9 +37,9 @@ from util.ring_frame import (
     catalog_ringlets,
     edge_scale_limit_km_per_px,
     frame_rad_per_px,
+    pin_ring_epoch,
     planet_hides_ring_point,
     ring_center_under,
-    ring_epoch,
 )
 
 from spindoctor.config import DEFAULT_CONFIG
@@ -372,7 +372,6 @@ def ring_scene(
             for ringlet, tau in zip(near, _RING_TAUS, strict=False)
         ],
     }
-    scene['time'] = scene['ring_epoch'] = ring_epoch()
     frame_center = (size_vu[0] / 2.0, size_vu[1] / 2.0)
     radius_km = float(np.mean([ringlet.mid_km for ringlet in near]))
     half_diagonal_px = 0.5 * math.hypot(*size_vu)
@@ -446,6 +445,7 @@ def ring_scene(
             'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
         }
         _set_normal_albedo(scene, normal_albedo)
+    pin_ring_epoch(scene)
     add_saturn(scene, center, km_per_px=km_per_px, opening_deg_obs=opening, node_deg=0.0)
     scene['stars'] = _star_list(seed, 5, size_vu, vmag_bright=9.5, vmag_step=0.5)
     return scene

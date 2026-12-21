@@ -63,7 +63,7 @@ from util.ring_frame import (  # noqa: E402
     catalog_ringlet,
     catalog_ringlets,
     edge_scale_limit_km_per_px,
-    ring_epoch,
+    pin_ring_epoch,
 )
 
 FAMILIES = (
@@ -223,7 +223,7 @@ def _add_ring(params: dict[str, Any], radial_deg: float, h: float, rng: random.R
     """
     ring_system, center, km_per_px = _ring_system(radial_deg, h, rng)
     params['ring_system'] = ring_system
-    params['time'] = params['ring_epoch'] = ring_epoch()
+    pin_ring_epoch(params)
     add_saturn(params, center, km_per_px=km_per_px, opening_deg_obs=90.0, node_deg=0.0)
 
 

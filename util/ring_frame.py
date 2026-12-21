@@ -13,6 +13,8 @@ what the three generators share:
 - :func:`ring_center_under`, the image position of the ring center that puts a ring-plane
   point at a chosen image position, in the perspective view of the frame's range.
 - :func:`frame_rad_per_px`, the angle a pixel spans.
+- :func:`pin_ring_epoch`, the call that sets a ring scene's time and Sun distance to the
+  catalog epoch's.
 - :func:`add_saturn`, the call that gives a scene its planet and range.
 
 A generator draws physical quantities only: a scale, an opening angle, a node, a
@@ -29,7 +31,7 @@ from typing import Any
 import numpy as np
 
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+from spindoctor.sim.instruments.resolvers import has_surface_scale, resolve_frame_rad_per_px
 from spindoctor.sim.scene.ring_catalog import catalog_ring_features
 from spindoctor.sim.shared.body_view import BodyView, camera_inside_ellipsoid, view_sight
 from spindoctor.sim.shared.ellipsoid import EllipsoidGeometry
@@ -39,12 +41,14 @@ from spindoctor.support.time import utc_to_et
 __all__ = [
     'PLANET',
     'PLANET_NORMAL_ALBEDO',
+    'RING_EPOCH_SUN_DISTANCE_AU',
     'RingletEntry',
     'add_saturn',
     'catalog_ringlet',
     'catalog_ringlets',
     'edge_scale_limit_km_per_px',
     'frame_rad_per_px',
+    'pin_ring_epoch',
     'planet_hides_ring_point',
     'ring_center_under',
     'ring_epoch',
@@ -52,6 +56,10 @@ __all__ = [
 
 #: The planet every ring frame circles.
 PLANET = 'SATURN'
+
+#: Saturn's distance from the Sun at the ring catalog's epoch, in AU, as SPICE gives it.  The
+#: committed ring scenes state the same value.
+RING_EPOCH_SUN_DISTANCE_AU = 9.2741
 
 #: The planet's own normal albedo.  Saturn's measured photometry covers no phase below 3.6
 #: degrees, and a ring frame with the Sun behind the observer lies at a phase near zero.
@@ -125,6 +133,24 @@ def ring_epoch() -> float:
         every edge stays at its catalog longitude.
     """
     return utc_to_et(DEFAULT_CONFIG.sky.rings.ring_features[PLANET].epoch)
+
+
+def pin_ring_epoch(scene: dict[str, Any]) -> None:
+    """Set a ring scene's time to the catalog epoch and state its Sun distance.
+
+    Without ``sun.distance_au`` the renderer takes Saturn's distance from the loaded SPICE
+    kernels, or a table mean when it has none, so the radiometry would depend on the
+    environment.  A camera whose surface scale ignores the Sun distance refuses the key, and
+    its scene leaves it out.  Call this after the scene's ``sun`` is set.
+
+    Parameters:
+        scene: The scene mapping.  The function writes ``time``, ``ring_epoch``, and
+            ``sun.distance_au`` where the camera's surface scale follows the Sun distance.
+    """
+    scene['time'] = scene['ring_epoch'] = ring_epoch()
+    model = scene.get('detector', {}).get('detector_model')
+    if has_surface_scale(scene['instrument'], detector_model=model):
+        scene.setdefault('sun', {})['distance_au'] = RING_EPOCH_SUN_DISTANCE_AU
 
 
 def frame_rad_per_px(scene: dict[str, Any]) -> float:

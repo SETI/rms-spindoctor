@@ -14,7 +14,7 @@ from typing import Any
 import numpy as np
 import pytest
 import scipy.ndimage
-from util.ring_frame import edge_scale_limit_km_per_px
+from util.ring_frame import RING_EPOCH_SUN_DISTANCE_AU, edge_scale_limit_km_per_px
 from util.sim_realism.sim_realism_body import (
     EDGE_CLEARANCE_PX,
     disc_is_clipped,
@@ -229,3 +229,12 @@ def test_a_flat_ring_frame_with_saturn_covering_the_far_side_still_shows_its_rin
     """A flat wide-angle frame whose far side Saturn hides takes its rings from the near side."""
     scene = matched_scene('W0', 'ring_only_flat', 'coiss_calib_wac', 0.68, size_vu=(256, 256))
     assert _ring_pixels(scene) > 0
+
+
+@pytest.mark.parametrize('scene_class', ['ring_only_flat', 'ring_only_curved', 'ring_plus_body'])
+def test_a_matched_ring_scene_states_saturns_sun_distance_at_the_catalog_epoch(
+    scene_class: str,
+) -> None:
+    """A matched ring scene pins its Sun distance, so the radiometry ignores the kernels."""
+    scene = matched_scene('N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    assert scene['sun']['distance_au'] == RING_EPOCH_SUN_DISTANCE_AU
