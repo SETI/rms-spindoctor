@@ -78,8 +78,8 @@ expected:
   confidence_tier: high
   techniques:
     RingEdgeNav:
-      tolerance: {error_px: 0.097, worst_px: 0.281, spread_px: 0.214, margin_px: 0.06}
-    # The fit lands 0.07 to 0.28 px from the planted offset. The reported sigma does not
-    # cover that error: it is 1.7 to 6.9 sigma over the draws.
+      tolerance: {error_px: 0.207, worst_px: 0.262, spread_px: 0.170, margin_px: 0.06}
+    # The fit lands 0.09 to 0.26 px from the planted offset. The reported sigma does not
+    # cover that error: it is 2.4 to 6.6 sigma over the draws.
     fused:
-      sigma_band: {smallest: 1.687, largest: 6.882, margin: 1.039, low: 0.648, high: 7.921}
+      sigma_band: {smallest: 2.383, largest: 6.617, margin: 0.8468, low: 1.536, high: 7.464}

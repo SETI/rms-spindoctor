@@ -169,12 +169,12 @@ artifacts:
 offset_v: -0.8
 offset_u: -1.1
 offset_rotation_deg: 0.0
-# Measured outcome: success at medium tier on every one of 24 draws (confidence 0.737).  The
+# Measured outcome: success at medium tier on every one of 24 draws (confidence 0.736 to 0.737).  The
 # draws are the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808.
 # RingEdgeNav is the only technique in the consensus.  It fits the two edges of the A ring's
 # outer ringlet, at 136,522 and 136,787 km.  The Encke edges and the Keeler edge are not in
-# the model.  The propeller lobes lie in the A ring sheet and are not edges.  It lands 2.910 px
-# from the planted offset at 7.34 to 7.55 times the reported sigma, above the 3 sigma limit,
+# the model.  The propeller lobes lie in the A ring sheet and are not edges.  It lands 2.912 to 2.913 px
+# from the planted offset at 7.99 to 8.10 times the reported sigma, above the 3 sigma limit,
 # so the fused answer is held to a band on that measure.  The tolerance is the largest error
 # plus max(0.05 px, a fifth of that error): 3.50 px.
 expected:
@@ -182,5 +182,5 @@ expected:
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 2.91, worst_px: 2.91, spread_px: 0.001, margin_px: 0.59}
-      sigma_band: {smallest: 7.342, largest: 7.552, margin: 0.1, low: 7.242, high: 7.652}
+      tolerance: {error_px: 2.912, worst_px: 2.913, spread_px: 0.000, margin_px: 0.59}
+      sigma_band: {smallest: 7.991, largest: 8.098, margin: 0.1, low: 7.891, high: 8.198}

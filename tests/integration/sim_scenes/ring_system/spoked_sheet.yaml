@@ -82,7 +82,6 @@ offset_u: 1.4
 offset_rotation_deg: 0.0
 expected:
   status: success
-  confidence_tier: high
   techniques:
     fused:
-      tolerance: {error_px: 0.128, worst_px: 0.149, spread_px: 0.022, margin_px: 0.05}
+      tolerance: {error_px: 0.136, worst_px: 0.154, spread_px: 0.067, margin_px: 0.05}

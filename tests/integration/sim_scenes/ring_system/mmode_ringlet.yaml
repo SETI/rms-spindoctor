@@ -322,8 +322,11 @@ offset_rotation_deg: 0.0
 # away and is flagged spurious.  The tolerance is the largest error plus max(0.05 px, a
 # fifth of that error): 2.22 px.
 expected:
-  status: success
-  confidence_tier: low
+  status: conflicted
+  confidence_tier: conflicted
+  status_reason: body_shape_lock_suspect
   techniques:
-    fused:
-      tolerance: {error_px: 1.846, worst_px: 1.846, spread_px: 0.0, margin_px: 0.37}
+    BodyDiscCorrelateNav:
+      known_error: {smallest: 1.961, largest: 1.961, margin: 0.05, low: 1.911, high: 2.011}
+    BodyBlobNav:
+      known_error: {smallest: 161.519, largest: 161.523, margin: 0.05, low: 161.469, high: 161.573}

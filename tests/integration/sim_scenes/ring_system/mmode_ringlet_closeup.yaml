@@ -248,9 +248,9 @@ artifacts:
 offset_v: -1.7
 offset_u: 0.8
 offset_rotation_deg: 0.0
-# Measured outcome: success at medium tier on every draw (confidence 0.771 to 0.774).  The
-# fused answer lands 1.659 to 1.660 px from the planted offset at 0.018 to 0.084 times the
-# reported sigma.  RingEdgeNav answers 37.850 to 37.965 px from the planted offset and is not
+# Measured outcome: success at medium tier on every draw (confidence 0.767 to 0.776).  The
+# fused answer lands 1.659 to 1.660 px from the planted offset at 0.00 to 0.11 times the
+# reported sigma.  RingEdgeNav answers 37.346 to 44.477 px from the planted offset and is not
 # flagged spurious.  The measurement covers the committed seed, random_seed 101, 202, ...,
 # 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The tolerance is the largest error
 # plus max(0.05 px, a fifth of that error): 2.00 px.
@@ -259,4 +259,4 @@ expected:
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 1.659, worst_px: 1.66, spread_px: 0.001, margin_px: 0.34}
+      tolerance: {error_px: 1.660, worst_px: 1.660, spread_px: 0.001, margin_px: 0.34}
