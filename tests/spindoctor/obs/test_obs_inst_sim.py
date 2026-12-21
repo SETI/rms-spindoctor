@@ -1615,3 +1615,11 @@ def test_a_scene_setting_turns_the_fit_on_for_a_twin(monkeypatch: pytest.MonkeyP
     """The scene's own ``fit_camera_rotation`` reaches the twin's camera block."""
     real = _load_twin(monkeypatch, twin_fit=False, fit_camera_rotation=True)
     assert real.inst_config.fit_camera_rotation
+
+
+def test_an_instrument_config_setting_turns_the_fit_on_for_a_twin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The scene's ``instrument_config.fit_camera_rotation`` reaches the twin's camera block."""
+    real = _load_twin(monkeypatch, twin_fit=False, instrument_config={'fit_camera_rotation': True})
+    assert real.inst_config.fit_camera_rotation

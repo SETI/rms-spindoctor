@@ -202,6 +202,9 @@ def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
 def _with_rotation_fit(inst_config: CameraBlock, sim_params: Mapping[str, Any]) -> CameraBlock:
     """The camera block with the scene's own ``fit_camera_rotation``, when it sets one.
 
+    The scene's top-level ``fit_camera_rotation`` wins over the one in its
+    ``instrument_config``, the order in which the rotation-band check reads them.
+
     In reality ``fit_camera_rotation`` is a per-camera property, but a sim scene is a
     navigation fixture: it can ask the navigator to solve for a planted roll on top of any
     instrument's optics (for example Cassini NAC's sharp PSF) without pretending to be a
@@ -215,6 +218,8 @@ def _with_rotation_fit(inst_config: CameraBlock, sim_params: Mapping[str, Any]) 
         The block, with the scene's setting when the scene states one.
     """
     override = sim_params.get('fit_camera_rotation')
+    if override is None:
+        override = (sim_params.get('instrument_config') or {}).get('fit_camera_rotation')
     if override is None:
         return inst_config
     return dataclasses.replace(inst_config, fit_camera_rotation=bool(override))
