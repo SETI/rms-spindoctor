@@ -681,6 +681,37 @@ def _navigable_ring_planet_scene(**body_keys: Any) -> dict[str, Any]:
     return scene
 
 
+def test_a_ring_planet_withheld_from_the_navigator_is_refused_with_a_navigable_feature() -> None:
+    """A navigable ring feature needs the planet that carries the navigator's ring plane."""
+    scene = _navigable_ring_planet_scene(navigable=False)
+    message = 'probe: bodies[0].navigable: the ring planet is given to the navigator'
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        parse_scene(scene, source='probe')
+
+
+def test_a_ring_planet_renamed_by_its_nav_override_is_refused() -> None:
+    """The navigator's name for the ring planet is the ring system's planet."""
+    scene = _navigable_ring_planet_scene(nav_override={'name': 'TITAN'})
+    message = "probe: bodies[0].nav_override.name: the ring planet is named 'RHEA'"
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        parse_scene(scene, source='probe')
+
+
+def test_a_ring_planet_made_a_mesh_by_its_nav_override_is_refused() -> None:
+    """The navigator's ring planet is an ellipsoid."""
+    scene = _navigable_ring_planet_scene(nav_override={'shape_model': 'polyhedral_mesh'})
+    message = 'probe: bodies[0].nav_override.shape_model: the ring planet is an ellipsoid'
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        parse_scene(scene, source='probe')
+
+
+def test_a_withheld_ring_planet_is_accepted_without_a_navigable_feature() -> None:
+    """With no navigable ring feature the navigator needs no ring plane, so no planet."""
+    scene = _ring_planet_scene()
+    scene['bodies'][0]['navigable'] = False
+    assert parse_scene(scene, source='probe').ring_system is not None
+
+
 def test_a_forced_orthographic_projection_is_refused_with_a_navigable_ring_feature() -> None:
     """The navigator's pinhole ring plane cannot predict rings drawn orthographically."""
     scene = _navigable_ring_planet_scene()

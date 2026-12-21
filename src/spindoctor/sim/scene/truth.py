@@ -925,6 +925,48 @@ def _navigator_identity(
     return name, shape_model, shape_at
 
 
+def _check_navigator_planet(index: int, body: Body, planet: str) -> None:
+    """Refuse a ring planet that the navigator is not given as an ellipsoid of that name.
+
+    The navigator's ring plane belongs to the planet it is given.  A planet that is withheld,
+    renamed, or turned into a mesh by its ``nav_override`` leaves a navigable ring feature
+    without a model.
+
+    Parameters:
+        index: The planet's position in the scene's list.
+        body: The planet, as the scene draws it.
+        planet: The ring system's planet name.
+
+    Raises:
+        RuleError: If the planet is withheld from the navigator, or its name or shape
+            model after its ``nav_override`` is not the ring planet's name or an ellipsoid.
+    """
+    at_planet = ('ring_system', 'planet')
+    view = _navigator_identity(index, body)
+    if view is None:
+        raise RuleError(
+            'the ring planet is given to the navigator, so navigable is not false: a navigable '
+            'ring feature has no ring model without it',
+            at=('bodies', index, 'navigable'),
+            reads=(at_planet, ('ring_system', 'features'), ('bodies', index, 'navigable')),
+        )
+    name, shape_model, shape_at = view
+    if name.upper() != planet.upper():
+        raise RuleError(
+            f'the ring planet is named {planet!r} for the navigator too, so nav_override.name '
+            f'leaves it unchanged; got {name!r}',
+            at=('bodies', index, 'nav_override', 'name'),
+            reads=(at_planet, ('bodies', index, 'name')),
+        )
+    if value_or(shape_model, 'ellipsoid') != 'ellipsoid':
+        raise RuleError(
+            'the ring planet is an ellipsoid for the navigator too, so nav_override.shape_model '
+            'leaves it an ellipsoid',
+            at=shape_at,
+            reads=(at_planet, ('bodies', index, 'shape_model')),
+        )
+
+
 def _check_ring_projection(scene: Scene) -> None:
     """Refuse navigable ring features in a scene that forces the orthographic projection.
 
@@ -967,8 +1009,9 @@ def _check_ring_planet(scene: Scene) -> None:
 
     Raises:
         RuleError: If a ring system leaves out its planet or its range, or its planet is not
-            one of the scene's bodies, breaks one of these conditions, or differs from
-            ``closest_planet``.
+            one of the scene's bodies, breaks one of these conditions, differs from
+            ``closest_planet``, or, with a navigable ring feature, is not given to the
+            navigator as an ellipsoid of that name.
     """
     ring_system = scene.ring_system
     if ring_system is None:
@@ -1018,6 +1061,8 @@ def _check_ring_planet(scene: Scene) -> None:
             'is drawn without limb relief, so limb_relief_rms is 0: the rings shadow the '
             "planet's smooth surface",
         )
+    if any(feature.navigable is True for feature in ring_system.features or ()):
+        _check_navigator_planet(index, body, ring_system.planet)
     frame_shape = (scene.size_v, scene.size_u)
     ring_center = geometry.center_vu(frame_shape)
     planet_center = body.center_vu(frame_shape)
