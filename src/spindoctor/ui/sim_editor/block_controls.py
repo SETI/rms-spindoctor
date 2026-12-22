@@ -17,7 +17,7 @@ explicitly empty container is told apart from a key that is left out.
 import dataclasses
 import types
 import typing
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, Literal
 
 from PyQt6.QtCore import pyqtSignal
@@ -522,6 +522,13 @@ class BlockControls(QWidget):
             parts.append(self._group_tips[key])
         self._groups[key].setToolTip('\n\n'.join(parts))
 
+    def keyed_lists(self) -> list['KeyedEntryList']:
+        """Every keyed list, nested ones included."""
+        found = [entries for entries in self.lists.values() if isinstance(entries, KeyedEntryList)]
+        for controls in self.nested.values():
+            found.extend(controls.keyed_lists())
+        return found
+
     def all_rows(self) -> dict[str, FieldRow]:
         """Every row, nested ones included, keyed by its dotted path within the block."""
         rows = dict(self.rows)
@@ -862,6 +869,9 @@ class KeyedEntryList(EntryList):
         self._key_editors: list[_KeyEditor] = []
         # The camera's table shown above the entries while the scene leaves the mapping out.
         self._inherited: Mapping[Any, Any] | None = None
+        #: Called before an entry is added, to bring the shown table up to date with the
+        #: scene, so the first entry never copies the table of an earlier camera.
+        self.before_add: Callable[[], None] | None = None
         super().__init__(entry, prefix=prefix)
         #: The camera's table, one line per entry, shown while the scene leaves the
         #: mapping out; hidden otherwise.
@@ -998,6 +1008,8 @@ class KeyedEntryList(EntryList):
 
     def _on_add(self) -> None:
         """Add an entry with the first key that no entry uses, after the shown table."""
+        if self.before_add is not None:
+            self.before_add()
         self._copy_inherited()
         key = self._next_key()
         if key is None:

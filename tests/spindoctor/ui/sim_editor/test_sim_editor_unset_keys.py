@@ -527,6 +527,16 @@ def test_a_refused_scene_hides_the_earlier_cameras_table(qapp: QApplication) -> 
     assert _config_lists(model)['star_psf_sizes'].inherited_label.isHidden()
 
 
+def test_adding_an_entry_right_after_a_camera_switch_copies_the_new_table(
+    qapp: QApplication,
+) -> None:
+    """An entry added before the panel's deferred refresh copies the new camera's table."""
+    model = _loaded({'instrument': 'generic', 'size_v': 64, 'size_u': 64, 'random_seed': 1})
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('coiss_nac')
+    _config_lists(model)['star_psf_sizes'].add_button.click()
+    assert 7 in model.sim_params['instrument_config']['star_psf_sizes']
+
+
 # A scene whose published read noise repeats its planted read noise: the generic camera's
 # star limit reads the published value, so the validator compares the pair.
 _ECHO_SCENE: dict[str, Any] = {
