@@ -3624,7 +3624,9 @@ ends of the measured range, ``K`` takes the end bin's value.
 
 The renderer does not extend a curve, in phase or in filter. A disc at a phase outside the
 measured range is refused with a ``SimSceneValidationError`` whose message names the phase
-and the measured range and says to give the body a ``normal_albedo``. A disc through a filter
+and the measured range and says to give the body a ``normal_albedo``, unless the body states a
+``photometric_law`` or a ``minnaert_k``, which takes the geometric-albedo derivation of the
+row's ``value`` at that phase. A disc through a filter
 that has no curve is refused with a ``SimSceneValidationError`` whose message names the filter
 and the filters that have a curve. A camera without a filter table has no filter, and a disc
 that states none of its law, exponent, and normal albedo is refused there too. A body that

@@ -80,7 +80,7 @@ from spindoctor.sim.scene.truth_body import (
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.ui.sim_editor.block_controls import BlockControls
-from spindoctor.ui.sim_editor.field_row import FieldRow, refusal_reasons
+from spindoctor.ui.sim_editor.field_row import UNKNOWN, FieldRow, refusal_reasons
 from spindoctor.ui.sim_editor.scene_panel import scrolled
 
 __all__ = [
@@ -228,7 +228,9 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
 
     Returns:
         The values by key, with the navigator's value of each idealized key under
-        ``nav_override``; empty when validation refuses the scene.
+        ``nav_override``; empty when validation refuses the scene.  The law and exponent
+        are :data:`~spindoctor.ui.sim_editor.field_row.UNKNOWN` for a disc whose row has
+        no measured curve for the scene's filter, which the render refuses.
     """
     try:
         typed = parse_scene(scene)
@@ -255,7 +257,7 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
                 ),
             )
         except SimSceneValidationError:
-            pass
+            values['photometric_law'] = values['minnaert_k'] = UNKNOWN
     normal_albedo = _rendered_normal_albedo(typed, index)
     if normal_albedo is not None:
         values['normal_albedo'] = normal_albedo
@@ -506,6 +508,15 @@ class BodyPanel:
             self.range_info.setText('')
             for controls in self.groups.values():
                 controls.show_refused()
+            # A key whose value the renderer cannot say stays blank, not at its default.
+            unknown = {
+                key
+                for key, value in body_effective_values(self._scene(), self.index).items()
+                if value is UNKNOWN
+            }
+            for controls in self.groups.values():
+                for key in unknown & controls.rows.keys():
+                    controls.rows[key].show_unset(UNKNOWN)
         reasons = refusal_reasons(error, prefix=f'bodies[{self.index}]')
         for controls in self.groups.values():
             controls.mark_refused(reasons)

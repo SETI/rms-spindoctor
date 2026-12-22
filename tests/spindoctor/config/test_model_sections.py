@@ -435,8 +435,9 @@ def test_a_row_with_no_minnaert_curve_is_refused(nav_config_with: NavConfigWith)
         ('cl1+grn', "must be spelled in upper case without spaces, as 'CL1\\+GRN'"),
         ('CL1 + GRN', "must be spelled in upper case without spaces, as 'CL1\\+GRN'"),
         ('CL1+', 'has an empty element'),
+        ('CL1+G RN', 'has whitespace inside an element'),
     ],
-    ids=['lower_case', 'spaces', 'empty_element'],
+    ids=['lower_case', 'spaces', 'empty_element', 'embedded_space'],
 )
 def test_a_curve_keyed_by_a_filter_in_another_spelling_is_refused(
     nav_config_with: NavConfigWith, key: str, message: str

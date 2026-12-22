@@ -306,6 +306,11 @@ class BodyAlbedoEntry:
                     f'the filter combination {key!r} has an empty element',
                     at=('minnaert_curves', key),
                 )
+            if any(''.join(element.split()) != element for element in elements):
+                raise RuleError(
+                    f'the filter combination {key!r} has whitespace inside an element',
+                    at=('minnaert_curves', key),
+                )
             if key != '+'.join(elements):
                 raise RuleError(
                     f'the filter combination {key!r} must be spelled in upper case without '

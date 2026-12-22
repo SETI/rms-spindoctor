@@ -292,10 +292,15 @@ def _unmeasured_filter_error(body: Body, filter_name: str | None) -> SimSceneVal
     assert entry is not None
     assert entry.minnaert_curves is not None
     where = 'a camera without a filter table' if filter_name is None else f'filter {filter_name}'
+    # A mesh body is drawn with Lambert shading and refuses a law or an exponent of its own.
+    offer = (
+        'a normal_albedo'
+        if body.effective_shape_model() == 'polyhedral_mesh'
+        else 'a photometric_law, a minnaert_k, or a normal_albedo'
+    )
     return SimSceneValidationError(
         f'{body.name} has no measured disc photometry in {where}: the measured filters are '
-        f'{", ".join(sorted(entry.minnaert_curves))}. State a photometric_law, a minnaert_k, '
-        'or a normal_albedo of its own to draw it here.'
+        f'{", ".join(sorted(entry.minnaert_curves))}. State {offer} of its own to draw it here.'
     )
 
 
@@ -490,13 +495,15 @@ def table_minnaert_albedo(
 
     Returns:
         The coefficient of the curve at the phase, or None when the body is not a row of the
-        table, its row has no Minnaert curve for the filter, or the body is drawn with another
-        law or exponent.
+        table, its row has no Minnaert curve for the filter, the body is drawn with another
+        law or exponent, or the body states its own law or exponent and the phase is outside
+        the range that the curve's frames cover.
 
     Raises:
         SimSceneValidationError: If the phase is outside the range that the curve's frames
-            cover, or the body states none of its law, exponent, and normal albedo and its
-            row's curves have none for the filter.
+            cover and the body states none of its law and exponent, or the body states none of
+            its law, exponent, and normal albedo and its row's curves have none for the
+            filter.
     """
     body_law_name, minnaert_k = body_law(body, filter_name=filter_name)
     curve = body_minnaert_curve(body.name, filter_name)
@@ -507,6 +514,8 @@ def table_minnaert_albedo(
     try:
         return minnaert_curve_albedo(curve, phase_angle, name=body.name or '')
     except UnmeasuredPhaseError as error:
+        if body.photometric_law is not None or body.minnaert_k is not None:
+            return None
         raise SimSceneValidationError(str(error)) from error
 
 

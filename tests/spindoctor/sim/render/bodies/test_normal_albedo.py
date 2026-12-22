@@ -911,3 +911,34 @@ def test_a_scene_through_an_unmeasured_filter_refuses_a_saturn_disc() -> None:
     """The refusal names the scene's filter and the filters that have a curve."""
     with pytest.raises(SimSceneValidationError, match=r'in filter P0\+GRN'):
         render_scene(_saturn_scene(filter='P0+GRN'))
+
+
+@pytest.mark.parametrize(
+    'keys',
+    [{'minnaert_k': 0.88}, {'photometric_law': 'minnaert'}],
+    ids=['exponent', 'law'],
+)
+def test_a_stated_curve_law_at_an_unmeasured_phase_takes_the_published_albedo(
+    keys: dict[str, Any],
+) -> None:
+    """A Saturn that states the curve's own law or exponent falls back at an unmeasured phase."""
+    named, _ = _drawn(_ellipsoid(name='SATURN', **keys), phase=10.0, filter_name='CL1+CL2')
+    stated, _ = _drawn(
+        _ellipsoid(
+            photometric_law='minnaert',
+            minnaert_k=0.88,
+            normal_albedo=derive_normal_albedo(
+                'geometric_albedo', 0.499, law='minnaert', minnaert_k=0.88
+            ),
+        ),
+        phase=10.0,
+    )
+    np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
+
+
+def test_a_mesh_saturn_refusal_recommends_only_the_normal_albedo() -> None:
+    """A mesh body cannot state a law or exponent, so the refusal does not offer them."""
+    with pytest.raises(SimSceneValidationError) as caught:
+        _drawn(_mesh(name='SATURN'), filter_name='P0+GRN')
+    assert 'State a normal_albedo of its own' in str(caught.value)
+    assert 'photometric_law' not in str(caught.value)

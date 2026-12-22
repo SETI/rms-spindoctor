@@ -34,6 +34,7 @@ from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_PX, Body
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS, body_effective_values
+from spindoctor.ui.sim_editor.field_row import UNKNOWN
 
 # A frame 100 lines by 140 samples.
 _FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
@@ -596,4 +597,21 @@ def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
 def test_the_editor_shows_no_law_for_saturn_in_a_filter_without_a_curve() -> None:
     """A filter with no curve leaves the law and exponent out, as the render refuses the disc."""
     shown = body_effective_values(_saturn_scene('P0+GRN'), 0)
-    assert 'photometric_law' not in shown
+    assert shown['photometric_law'] is UNKNOWN
+    assert shown['minnaert_k'] is UNKNOWN
+
+
+@pytest.mark.parametrize('key', ['photometric_law', 'minnaert_k'])
+def test_the_panel_keeps_blank_rows_for_saturn_in_a_filter_without_a_curve(
+    model: Any, key: str
+) -> None:
+    """The render refuses the disc, so its law and exponent rows stay blank, not defaulted."""
+    model.apply_scene(_saturn_scene('P0+GRN'))
+    panel = model.object_tabs.body_panels[0]
+    panel.show_effective(model.sim_params)
+    panel.show_refusal(
+        SimSceneValidationError('SATURN has no measured disc photometry in filter P0+GRN')
+    )
+    row = next(c.rows[key] for c in panel.groups.values() if key in c.rows)
+    shown = row.editor.currentText() if key == 'photometric_law' else row.editor.text()
+    assert shown == ''
