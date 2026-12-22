@@ -485,7 +485,8 @@ outcome group work the same way. The expected
 outcome is read only by the tests, and its group shows the reason when the status and
 the confidence tier disagree. Its techniques list takes one entry for the fused answer
 and one for each navigation technique, chosen by name, with the bands that the test
-checks for that answer; a name that another entry uses is grayed out. A new scene sets only the camera, the frame size, and the
+checks for that answer; a name that another entry uses is grayed out. A new scene sets
+only the camera, the frame size, and the
 random seed. Loading a scene file keeps the scene as it is: a setting left out of the
 file stays out until you check its row. The published camera values group has a row for
 each value that a scene may override, with the range that the scene file allows, and

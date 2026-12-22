@@ -6973,16 +6973,15 @@ value the renderer draws with:
 
 .. _sim-editor-keys-without-controls:
 
-Every key of the scene's field table has an editor control except these, which the
-save writes:
+Every key of the scene's field table has an editor control except these two:
 
-* ``schema_version`` and ``scene_name``, from the file format's version and the file's
-  name.
+* ``schema_version`` and ``scene_name``, which the save writes from the file format's
+  version and the file's name.
 
 A field that maps names to values, such as ``expected.techniques``, is edited by a
-``KeyedEntryList`` (``block_controls.py``), which holds one entry for each name, offers
-each name from the panel's list once, and sends a name that another entry uses back to its
-earlier value. The ``instrument_config`` panel (``build_instrument_config_panel`` in
+``KeyedEntryList`` (``block_controls.py``), which holds one entry for each name and offers
+each name from the panel's list once. An entry renamed to a name that another entry uses
+takes back its earlier name. The ``instrument_config`` panel (``build_instrument_config_panel`` in
 ``global_fields.py``) shows each unset key at the value of the scene camera's navigator
 block, and grays out the star-limit noise values by the validator's own test. The
 General tab's ``TruthDeclarationsPanel`` offers each path of
@@ -6992,7 +6991,8 @@ value, and shows the validator's warning for each undeclared pair.
 ``test_every_scene_key_has_an_editor_control_that_writes_it`` in
 ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py`` sets every row of
 every panel, turns on every artifact mode, adds an entry to each entry list, and declares
-one path, then checks that the keys written cover every key of the field table but these. It lists
+one path, then checks that the keys written cover every key of the field table but these.
+It lists
 the same keys, each with its reason. Scenes round-trip through the **Load / Save Scene
 (YAML)** buttons, so a scene rendered in the GUI can be saved as a catalog artifact and
 a catalog scene can be loaded back to edit, and the same test file checks that the
