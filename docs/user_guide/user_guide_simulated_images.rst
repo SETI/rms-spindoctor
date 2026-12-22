@@ -490,9 +490,10 @@ only the camera, the frame size, and the
 random seed. Loading a scene file keeps the scene as it is: a setting left out of the
 file stays out until you check its row. The published camera values group has a row for
 each value that a scene may override, with the range that the scene file allows, and
-shows the camera's own value while the row is unchecked, with each table of the camera
-listed above its entries until you add an entry, which copies the whole table into the scene. A value that the scene sets
-stays set, and the group shows the reason when the scene is refused. A scene may declare
+shows the camera's own value while the row is unchecked. The camera's own tables are
+listed above their entries, and adding an entry copies the whole table into the scene. A
+value that the scene sets stays set, and the group shows the reason when the scene is
+refused. A scene may declare
 that a planted value equals its published value on purpose. The General tab lists the
 declared values, each with a Remove button, and has a list of the values that a scene may
 declare, with a button that declares the chosen one. While the published camera values

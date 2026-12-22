@@ -6981,14 +6981,14 @@ Every key of the scene's field table has an editor control except these two:
 A field that maps names to values, such as ``expected.techniques``, is edited by a
 ``KeyedEntryList`` (``block_controls.py``), which holds one entry for each name and offers
 each name from the panel's list once. An entry renamed to a name that another entry uses
-takes back its earlier name. The ``instrument_config`` panel (``build_instrument_config_panel`` in
-``global_fields.py``) shows each unset key at the value of the scene camera's navigator
-block, lists each table of the camera above its ``KeyedEntryList`` until an entry is added, which
-copies the table into the list, and grays out the star-limit noise values by the
-validator's own test. The
-General tab's ``TruthDeclarationsPanel`` offers each path of
-``declarable_truth_paths``, the truth paths that the validator compares with a published
-value, and shows the validator's warning for each undeclared pair.
+takes back its earlier name. The ``instrument_config`` panel
+(``build_instrument_config_panel`` in ``global_fields.py``) shows each unset key at the
+value of the scene camera's navigator block, and grays out the star-limit noise values by
+the validator's own test. It lists each table of the camera above the table's
+``KeyedEntryList``, and the first entry added copies the table into the list. The General
+tab's ``TruthDeclarationsPanel`` offers each path of ``declarable_truth_paths``, the truth
+paths that the validator compares with a published value, and shows the validator's
+warning for each undeclared pair.
 
 ``test_every_scene_key_has_an_editor_control_that_writes_it`` in
 ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py`` sets every row of
