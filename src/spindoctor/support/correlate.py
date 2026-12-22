@@ -1164,8 +1164,12 @@ def evaluate_candidate(
         dy = center_v / upsample_factor + (upy - oy) / upsample_factor
         dx = center_u / upsample_factor + (upx - ox) / upsample_factor
         # A maximum on the grid's border is where the search stopped, not a maximum
-        # found inside it.
-        window_stopped = (upy in (0, region_v - 1), upx in (0, region_u - 1))
+        # found inside it.  A grid with no interior (an upsample factor of 1) does
+        # not refine, so it never stops.
+        window_stopped = (
+            region_v > 2 and upy in (0, region_v - 1),
+            region_u > 2 and upx in (0, region_u - 1),
+        )
 
     # Quality metric
     peak_val = corr[p, q]

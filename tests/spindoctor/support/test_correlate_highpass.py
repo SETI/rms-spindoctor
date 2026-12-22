@@ -119,6 +119,20 @@ def test_cross_power_refinement_reports_the_axis_it_stopped_on() -> None:
     assert result['window_stopped_vu'] == (True, False)
 
 
+def test_cross_power_refinement_never_stops_without_upsampling() -> None:
+    """At an upsample factor of 1 the grid has no interior, so no axis is stopped."""
+    image, model, mask = _sloped_scene()
+    result = navigate_single_scale_kpeaks(
+        image=image,
+        model=model,
+        mask=mask,
+        upsample_factor=1,
+        refinement='cross_power',
+        logger=None,
+    )
+    assert result['window_stopped_vu'] == (False, False)
+
+
 def test_highpass_refinement_reports_no_stop_when_it_finds_the_maximum() -> None:
     """The high-pass window holds the maximum inside it on both axes."""
     result = _single_scale_sloped_scene('highpass_cross_power')
