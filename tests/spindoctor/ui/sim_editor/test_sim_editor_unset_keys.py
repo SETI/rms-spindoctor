@@ -329,7 +329,7 @@ def test_the_star_limit_noise_rows_say_why_the_camera_ignores_them(qapp: QApplic
 
 
 def test_a_loaded_nan_marker_stays_as_written(qapp: QApplication) -> None:
-    """A marker value written as the string NaN is carried through unchanged."""
+    """A marker value written as NaN text stays as written."""
     scene = {**_COISS_FRAME, 'instrument_config': {'noise': {'marker_value': 'NaN'}}}
     model = _loaded(scene)
     assert model.sim_params['instrument_config'] == {'noise': {'marker_value': 'NaN'}}
@@ -440,7 +440,7 @@ def test_the_add_button_declares_the_chosen_path(qapp: QApplication) -> None:
 
 
 def test_declaring_a_pair_that_differs_shows_the_refusal(qapp: QApplication) -> None:
-    """A path whose published value differs is refused as stale, and the panel says so."""
+    """A path whose published value differs is marked stale, with the validator's refusal shown."""
     scene = {**_ECHO_SCENE, 'noise': {'read_noise_dn': 7.0}}
     model = _loaded(scene)
     model._declarations_panel.add('noise.read_noise_dn')
