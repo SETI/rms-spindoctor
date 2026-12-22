@@ -1,8 +1,8 @@
 {
-  "confidence": 0.7498521305773598,
-  "confidence_rank": "low",
-  "offset_du_px": -11.804612579689872,
-  "offset_dv_px": 6.846525928612694,
+  "confidence": 0.99,
+  "confidence_rank": "medium",
+  "offset_du_px": -11.560749915821079,
+  "offset_dv_px": 6.728779324693291,
   "scene_name": "coiss_wac_disc",
   "status": "success"
 }
