@@ -27,6 +27,7 @@ from PyQt6.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QLabel,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -49,7 +50,21 @@ from spindoctor.ui.sim_editor.field_row import (
     inner_reasons,
 )
 
-__all__ = ['BlockControls', 'EntryList', 'KeyedEntryList']
+__all__ = ['BlockControls', 'EntryList', 'InheritedTable', 'KeyedEntryList']
+
+
+@dataclasses.dataclass(frozen=True)
+class InheritedTable:
+    """The camera's table for a key that is also one pair, with the pair that applies.
+
+    Parameters:
+        entries: The camera's table, by key.
+        applied: The pair that the camera applies to the scene, or None when no entry of
+            the camera's table applies.
+    """
+
+    entries: Mapping[Any, Any]
+    applied: Any = None
 
 
 def _nested_block(annotation: Any) -> type | None:
@@ -352,13 +367,28 @@ class BlockControls(QWidget):
 
         Parameters:
             values: The renderer's value of each key that it can say, with a mapping or
-                :data:`UNKNOWN` for a nested block; a key missing here shows its declared
+                :data:`UNKNOWN` for a nested block, and a mapping or an
+                :class:`InheritedTable` for a key held by a keyed list, which the list
+                shows while the scene leaves the key out; a key missing here shows its declared
                 default, or a blank for a key without one.  :data:`UNKNOWN` in place of
                 the mapping blanks every row.
         """
         known: Mapping[str, Any] = {} if values is UNKNOWN else values
         for key, row in self.rows.items():
-            row.show_unset(UNKNOWN if values is UNKNOWN else known.get(key))
+            value = known.get(key)
+            if isinstance(value, InheritedTable):
+                value = value.applied
+            elif isinstance(value, Mapping):
+                value = None
+            row.show_unset(UNKNOWN if values is UNKNOWN else value)
+        for key, entries in self.lists.items():
+            if isinstance(entries, KeyedEntryList):
+                value = known.get(key)
+                table = value.entries if isinstance(value, InheritedTable) else value
+                pair = self.rows.get(key)
+                if pair is not None and pair.is_set():
+                    table = None
+                entries.show_inherited(table if isinstance(table, Mapping) else None)
         for key, controls in self.nested.items():
             inner = UNKNOWN if values is UNKNOWN else known.get(key)
             controls.show_unset(inner if isinstance(inner, Mapping) or inner is UNKNOWN else {})
@@ -823,7 +853,17 @@ class KeyedEntryList(EntryList):
         self._key_range = key_range
         self._key_names: list[str] = []
         self._key_editors: list[_KeyEditor] = []
+        # The camera's table shown above the entries while the scene leaves the mapping out.
+        self._inherited: Mapping[Any, Any] | None = None
         super().__init__(entry, prefix=prefix)
+        #: The camera's table, one line per entry, shown while the scene leaves the
+        #: mapping out; hidden otherwise.
+        self.inherited_label = QLabel()
+        self.inherited_label.setWordWrap(True)
+        self.inherited_label.hide()
+        layout = self.layout()
+        if isinstance(layout, QVBoxLayout):
+            layout.insertWidget(0, self.inherited_label)
 
     def holds(self, value: Any) -> bool:
         """Whether ``value`` is a mapping that the entries can show."""
@@ -901,10 +941,39 @@ class KeyedEntryList(EntryList):
         """
         while self._groups:
             self._remove_at(len(self._groups) - 1, renumber=False)
+        self._set_inherited(None)
         self._kept_empty = entries is not None
         for key, values in (entries or {}).items():
             self._append_keyed(key, values)
         self._sync_remove_list()
+
+    def show_inherited(self, table: Mapping[Any, Any] | None) -> None:
+        """Show the camera's table above the entries while the scene leaves the mapping out.
+
+        The table is shown as text and is not written.  Adding an entry first copies the
+        shown table into the entries, so the scene then carries every entry of the camera's
+        table with the new one, and each entry can be edited or removed.  A mapping that
+        the scene carries is left as it is.
+
+        Parameters:
+            table: The camera's table, or None when the camera has none to show, which
+                clears a table shown earlier.
+        """
+        self._set_inherited(None if self.entries() is not None else table)
+
+    def _set_inherited(self, table: Mapping[Any, Any] | None) -> None:
+        """Show ``table`` in the label, or hide the label for None."""
+        self._inherited = table
+        self.inherited_label.setVisible(bool(table))
+        self.inherited_label.setText(
+            '\n'.join(f'{key}: {value}' for key, value in (table or {}).items())
+        )
+
+    def _copy_inherited(self) -> None:
+        """Make the table shown from the camera the entries of the scene."""
+        table = self._inherited
+        if table is not None:
+            self.load(table)
 
     def entries(self) -> dict[Any, Any] | None:  # type: ignore[override]
         """The mapping the entries describe, or None when the scene leaves it out."""
@@ -921,7 +990,8 @@ class KeyedEntryList(EntryList):
         super()._remove_at(index, renumber=renumber)
 
     def _on_add(self) -> None:
-        """Add an entry with the first key that no entry uses."""
+        """Add an entry with the first key that no entry uses, after the shown table."""
+        self._copy_inherited()
         key = self._next_key()
         if key is None:
             return

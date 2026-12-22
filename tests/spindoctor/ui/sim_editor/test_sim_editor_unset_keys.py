@@ -361,14 +361,6 @@ def test_setting_the_margin_pair_empties_the_table(qapp: QApplication) -> None:
     assert isinstance(model.sim_params['instrument_config']['extfov_margin_vu'], list)
 
 
-def test_adding_a_psf_window_adds_a_magnitude_bin(qapp: QApplication) -> None:
-    """The add button of the PSF windows adds a bin keyed by a whole number, with a window."""
-    model = _loaded(dict(_COISS_FRAME))
-    sizes = model._instrument_config_panel.controls.lists['star_psf_sizes']
-    sizes.add_button.click()
-    assert model.sim_params['instrument_config'] == {'star_psf_sizes': {0: [1, 1]}}
-
-
 def _config_lists(model: CreateSimulatedImageModel) -> dict[str, Any]:
     """The keyed lists of the ``instrument_config`` panel, by key."""
     return model._instrument_config_panel.controls.lists
@@ -388,7 +380,7 @@ def test_an_added_psf_window_is_integers(qapp: QApplication) -> None:
     model = _loaded(dict(_COISS_FRAME))
     _config_lists(model)['star_psf_sizes'].add_button.click()
     sizes = model.sim_params['instrument_config']['star_psf_sizes']
-    assert _types(sizes) == {0: ['int', 'int']}
+    assert _types(sizes)[0] == ['int', 'int']
 
 
 def test_a_scene_with_an_added_psf_window_validates(qapp: QApplication) -> None:
@@ -596,3 +588,81 @@ def test_declaring_a_pair_that_differs_shows_the_refusal(qapp: QApplication) -> 
     model._declarations_panel.add('noise.read_noise_dn')
     model.display.update_image()
     assert model._declarations_panel.stale_paths == ['noise.read_noise_dn']
+
+
+# A Cassini NAC frame as tall as the entry of its published margin table that is 50 and 140.
+_COISS_FRAME_1024 = {'instrument': 'coiss_nac', 'size_v': 1024, 'size_u': 64, 'random_seed': 1}
+
+# The published PSF windows of the Cassini NAC, by upper magnitude of each bin.
+_COISS_PSF_SIZES = {7: [15, 15], 8: [13, 13], 9: [11, 11], 100: [9, 9]}
+
+
+def _shown_lines(entries: Any) -> list[str]:
+    """The lines of the camera's table that a keyed list shows above its entries."""
+    return str(entries.inherited_label.text()).splitlines()
+
+
+def test_the_published_psf_windows_show_above_the_list(qapp: QApplication) -> None:
+    """A scene that leaves out its PSF windows shows the camera's windows, one per line."""
+    model = _loaded(dict(_COISS_FRAME))
+    shown = _shown_lines(_config_lists(model)['star_psf_sizes'])
+    assert shown == ['7: [15, 15]', '8: [13, 13]', '9: [11, 11]', '100: [9, 9]']
+
+
+def test_the_published_margin_table_shows_above_the_list(qapp: QApplication) -> None:
+    """A scene that leaves out its margin shows the camera's table by image height."""
+    model = _loaded(dict(_COISS_FRAME_1024))
+    shown = _shown_lines(_config_lists(model)['extfov_margin_vu'])
+    assert shown == ['256: [13, 25]', '512: [25, 50]', '1024: [50, 140]']
+
+
+def test_showing_the_published_tables_leaves_the_scene_alone(qapp: QApplication) -> None:
+    """The tables shown from the camera are not written until the operator edits one."""
+    model = _loaded(dict(_COISS_FRAME_1024))
+    assert 'instrument_config' not in model.sim_params
+
+
+def test_adding_a_psf_window_keeps_the_published_windows(qapp: QApplication) -> None:
+    """The first edit of a shown table writes the shown entries with the edit."""
+    model = _loaded(dict(_COISS_FRAME))
+    _config_lists(model)['star_psf_sizes'].add_button.click()
+    sizes = model.sim_params['instrument_config']['star_psf_sizes']
+    assert sizes == {**_COISS_PSF_SIZES, 0: [1, 1]}
+
+
+def test_removing_a_copied_psf_window_writes_the_rest(qapp: QApplication) -> None:
+    """After the camera's table is copied into the scene, an entry of it can be removed."""
+    model = _loaded(dict(_COISS_FRAME))
+    sizes = _config_lists(model)['star_psf_sizes']
+    sizes.add_button.click()
+    sizes.remove_buttons[0].click()
+    written = model.sim_params['instrument_config']['star_psf_sizes']
+    assert written == {8: [13, 13], 9: [11, 11], 100: [9, 9], 0: [1, 1]}
+
+
+def test_the_margin_pair_starts_at_the_margin_of_the_frame_height(qapp: QApplication) -> None:
+    """Checking the margin pair writes the camera's margin for the scene's frame height."""
+    model = _loaded(dict(_COISS_FRAME_1024))
+    _config_rows(model)['extfov_margin_vu'].set_check.setChecked(True)
+    assert model.sim_params['instrument_config']['extfov_margin_vu'] == [50, 140]
+
+
+def test_the_margin_pair_follows_a_new_frame_height(qapp: QApplication) -> None:
+    """The pair taken from the table is the one for the height the scene has when checked."""
+    model = _loaded({**_COISS_FRAME_1024, 'size_v': 512})
+    _config_rows(model)['extfov_margin_vu'].set_check.setChecked(True)
+    assert model.sim_params['instrument_config']['extfov_margin_vu'] == [25, 50]
+
+
+def test_a_loaded_psf_table_hides_the_published_one(qapp: QApplication) -> None:
+    """A scene that sets its own PSF windows shows those, not the camera's."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'star_psf_sizes': {5: [3, 3]}}}
+    model = _loaded(scene)
+    assert _config_lists(model)['star_psf_sizes'].entries() == {5: [3, 3]}
+
+
+def test_a_loaded_psf_table_shows_no_published_lines(qapp: QApplication) -> None:
+    """The lines of the camera's table are empty while the scene sets its own table."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'star_psf_sizes': {5: [3, 3]}}}
+    model = _loaded(scene)
+    assert _shown_lines(_config_lists(model)['star_psf_sizes']) == []

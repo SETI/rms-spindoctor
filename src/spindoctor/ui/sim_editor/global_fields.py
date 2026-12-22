@@ -33,7 +33,11 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.dataset import dataset_names
 from spindoctor.nav_technique.confidence_config import shipped_techniques
 from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT, sim_instrument_names
-from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config, scene_camera_block
+from spindoctor.sim.instruments.navigator_link import (
+    resolve_extfov_margin,
+    resolve_sim_inst_config,
+    scene_camera_block,
+)
 from spindoctor.sim.instruments.resolvers import (
     default_sun_distance_body,
     has_surface_scale,
@@ -61,6 +65,7 @@ from spindoctor.sim.scene.truth_echo import (
 from spindoctor.sim.scene.truth_sky import SkyCounts, sky_counts_law
 from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.support.status_reason import NavStatusReason
+from spindoctor.ui.sim_editor.block_controls import InheritedTable
 from spindoctor.ui.sim_editor.detector import PLATE_SCALE_KEY
 from spindoctor.ui.sim_editor.field_control import field_control
 from spindoctor.ui.sim_editor.field_row import FieldRow
@@ -486,7 +491,7 @@ def _published_values(block_type: type, published: Any) -> dict[str, Any]:
 
     Returns:
         The camera's value of each key that the overlay and the camera both have, with a
-        nested block as a mapping, a sequence as a list, and a mapping-valued key left out.
+        nested block as a mapping, and a sequence as a list.
     """
     hints = typing.get_type_hints(block_type, include_extras=True)
     values: dict[str, Any] = {}
@@ -500,7 +505,7 @@ def _published_values(block_type: type, published: Any) -> dict[str, Any]:
             and not typed_blocks(hints[item.name]).holds_entries
         ):
             values[key] = _published_values(records[0], value)
-        elif value is not None and not isinstance(value, Mapping):
+        elif value is not None:
             values[key] = _as_list_form(value)
     return values
 
@@ -516,6 +521,8 @@ def _as_list_form(value: Any) -> Any:
     """
     if isinstance(value, (tuple, list)):
         return [_as_list_form(item) for item in value]
+    if isinstance(value, Mapping):
+        return {key: _as_list_form(item) for key, item in value.items()}
     return value
 
 
@@ -534,7 +541,38 @@ def instrument_config_effective_values(scene: Mapping[str, Any]) -> dict[str, An
         block = resolve_sim_inst_config(DEFAULT_CONFIG, scene.get('instrument'))
     except ValueError:
         return {}
-    return _published_values(InstrumentConfig, dataclasses.asdict(block))
+    values = _published_values(InstrumentConfig, dataclasses.asdict(block))
+    margin = values.get('extfov_margin_vu')
+    if isinstance(margin, Mapping):
+        values['extfov_margin_vu'] = InheritedTable(margin, _applied_margin(block, scene))
+    return values
+
+
+def _applied_margin(block: Any, scene: Mapping[str, Any]) -> list[int] | None:
+    """The margin that the camera applies to the scene's frame height.
+
+    The navigator's own rule for a simulated frame picks the entry of the camera's table
+    for the frame height, and takes the generic camera's table where the camera's has no
+    such entry.
+
+    Parameters:
+        block: The scene camera's navigator block.
+        scene: A scene mapping.
+
+    Returns:
+        The margin as ``[v, u]``; None when the scene has no frame height or no table
+        has an entry for it.
+    """
+    size_v = scene.get('size_v')
+    if isinstance(size_v, bool) or not isinstance(size_v, int):
+        return None
+    try:
+        margin = resolve_extfov_margin(
+            block.extfov_margin_vu, DEFAULT_CONFIG.camera_block('sim').extfov_margin_vu, size_v
+        )
+    except ValueError:
+        return None
+    return list(margin)
 
 
 def instrument_config_unused_keys(scene: Mapping[str, Any]) -> dict[str, str] | None:
