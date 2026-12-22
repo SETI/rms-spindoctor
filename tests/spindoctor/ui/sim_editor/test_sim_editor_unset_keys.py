@@ -9,12 +9,16 @@ counts at its default range when the editor picks a range for an added body and 
 warns about duplicate ranges.  The last tests check that the range box writes the
 default range its spin shows, and that the navigation-override group writes only the
 keys the author edits and shows the body's own values for the keys it leaves unset.
+The final tests check the ``instrument_config`` panel, which shows the camera's value for
+a key left out, and the declarations panel, which offers the paths the validator compares
+and shows the warning of a repeated value until it is declared.
 
 Qt runs headless (offscreen platform).
 """
 
 import copy
 import os
+import warnings
 from typing import Any
 
 import pytest
@@ -22,7 +26,7 @@ import pytest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtWidgets import QApplication, QMessageBox
+    from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton
 except (ImportError, OSError) as exc:
     pytest.skip(
         f'PyQt6/QtWidgets not available: {exc}',
@@ -31,6 +35,7 @@ except (ImportError, OSError) as exc:
 
 
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
+from spindoctor.sim.scene.truth_echo import declarable_truth_paths
 from spindoctor.sim.scene.truth_sky import sky_counts_law
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
@@ -359,3 +364,85 @@ def test_adding_a_psf_window_adds_a_magnitude_bin(qapp: QApplication) -> None:
     sizes = model._instrument_config_panel.controls.lists['star_psf_sizes']
     sizes.add_button.click()
     assert model.sim_params['instrument_config'] == {'star_psf_sizes': {0: [1, 1]}}
+
+
+# A scene whose published read noise repeats its planted read noise: the generic camera's
+# star limit reads the published value, so the validator compares the pair.
+_ECHO_SCENE: dict[str, Any] = {
+    'instrument': 'generic',
+    'size_v': 64,
+    'size_u': 64,
+    'random_seed': 1,
+    'noise': {'read_noise_dn': 5.0},
+    'instrument_config': {'noise': {'read_noise_dn': 5.0}},
+}
+
+
+# The scenes of these tests repeat a planted value on purpose, which the validator warns of.
+_ECHO_WARNING = pytest.mark.filterwarnings(
+    'ignore::spindoctor.sim.scene.truth_echo.SimSceneTruthEchoWarning'
+)
+
+
+def _validated(scene: dict[str, Any]) -> list[str]:
+    """The truth-echo warnings that validating ``scene`` raises."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        validate_sim_params(scene)
+    return [str(item.message) for item in caught]
+
+
+def test_the_declaration_list_offers_the_paths_the_validator_compares(qapp: QApplication) -> None:
+    """The list of paths to declare is the validator's list of compared truth paths."""
+    panel = _loaded(dict(_COISS_FRAME))._declarations_panel
+    offered = [panel.candidates.itemText(i) for i in range(panel.candidates.count())]
+    assert offered == declarable_truth_paths()
+
+
+@_ECHO_WARNING
+def test_a_repeated_published_value_shows_the_validators_warning(qapp: QApplication) -> None:
+    """An undeclared pair shows the warning that validating the scene raises."""
+    model = _loaded(_ECHO_SCENE)
+    shown = [text.partition(': ')[2] for text in model._declarations_panel.warnings]
+    assert shown == [text.partition(': ')[2] for text in _validated(_ECHO_SCENE)]
+
+
+@_ECHO_WARNING
+def test_declaring_a_pair_writes_the_path_and_ends_its_warning(qapp: QApplication) -> None:
+    """The Declare button lists the truth path in the scene, and the warning goes."""
+    model = _loaded(_ECHO_SCENE)
+    panel = model._declarations_panel
+    button = panel._group.findChild(QPushButton, 'declare_noise.read_noise_dn')
+    assert button is not None
+    button.click()
+    assert model.sim_params['published_equals_truth'] == ['noise.read_noise_dn']
+    assert panel.warnings == []
+
+
+@_ECHO_WARNING
+def test_a_declared_path_is_not_offered_again(qapp: QApplication) -> None:
+    """After a path is declared, the list of paths to declare leaves it out."""
+    model = _loaded(_ECHO_SCENE)
+    panel = model._declarations_panel
+    panel.add('noise.read_noise_dn')
+    offered = [panel.candidates.itemText(i) for i in range(panel.candidates.count())]
+    assert 'noise.read_noise_dn' not in offered
+
+
+@_ECHO_WARNING
+def test_the_add_button_declares_the_chosen_path(qapp: QApplication) -> None:
+    """The add button declares the path chosen in the list."""
+    model = _loaded(_ECHO_SCENE)
+    panel = model._declarations_panel
+    panel.candidates.setCurrentText('noise.read_noise_dn')
+    panel.add_button.click()
+    assert model.sim_params['published_equals_truth'] == ['noise.read_noise_dn']
+
+
+def test_declaring_a_pair_that_differs_shows_the_refusal(qapp: QApplication) -> None:
+    """A path whose published value differs is refused as stale, and the panel says so."""
+    scene = {**_ECHO_SCENE, 'noise': {'read_noise_dn': 7.0}}
+    model = _loaded(scene)
+    model._declarations_panel.add('noise.read_noise_dn')
+    model.display.update_image()
+    assert model._declarations_panel.stale_paths == ['noise.read_noise_dn']

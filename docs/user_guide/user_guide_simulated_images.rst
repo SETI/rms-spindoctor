@@ -490,11 +490,13 @@ random seed. Loading a scene file keeps the scene as it is: a setting left out o
 file stays out until you check its row. The published camera values group has a row for
 each value that a scene may override, with the range that the scene file allows, and
 shows the camera's own value while the row is unchecked. A value that the scene sets
-stays set, and the group shows the reason when the scene is refused. One setting is set
-in the scene file only: the list of values that a scene declares equal to them on
-purpose. A loaded scene keeps it as written. The General tab lists the declared values, each with a
-Remove button. A declaration whose values no longer match makes the scene refused until you
-remove it, and the button does that without opening the file.
+stays set, and the group shows the reason when the scene is refused. A scene may declare
+that a planted value equals its published value on purpose. The General tab lists the
+declared values, each with a Remove button, and has a list of the values that a scene may
+declare, with a button that declares the chosen one. While the published camera values
+repeat a planted value that the scene has not declared, the tab shows the warning for it
+and a Declare button. A declaration whose values do not match makes the scene refused until
+you remove it, and the Remove button does that without opening the file.
 
 The General tab's spacecraft ephemeris error group plants an error in the spacecraft's
 position, which moves each body and the ring system by parallax. Its displacement rows

@@ -723,9 +723,6 @@ def _type_key_paths(cls: type, prefix: str = '') -> set[str]:
 #: ``detector.sky_pixel_scale_arcsec`` is not listed: the Frame panel's field of view row
 #: edits it, and the Detector panel leaves it to that row.
 _KEYS_WITHOUT_CONTROLS = {
-    # Key paths declared equal on purpose in the scene and in instrument_config; the
-    # General tab lists the declarations and removes them only.
-    'published_equals_truth': 'set in YAML only',
     # Written by the save: the scene file's format version and its file name.
     'schema_version': 'written by the save',
     'scene_name': 'written by the save',
@@ -758,9 +755,10 @@ def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> Non
 
     The scene has a body, a ring feature, and a star.  Every artifact mode and camera
     default group is turned on, and every row of every panel is set, with an entry added
-    to each entry list.  A mode whose fixed count replaces its expected events keeps one
-    of the two, so the other is set afterward and both writes count.  A key added to the
-    field table without a control makes the test fail.
+    to each entry list and a declaration added by the General tab's add button.  A mode
+    whose fixed count replaces its expected events keeps one of the two, so the other is
+    set afterward and both writes count.  A key added to the field table without a
+    control makes the test fail.
     """
     model.apply_scene({'instrument': 'coiss_nac', 'size_v': 128, 'size_u': 128, 'random_seed': 1})
     model.object_tabs.add_body()
@@ -774,6 +772,7 @@ def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> Non
         mode.group.setChecked(True)
     for panel in model._all_panels():
         _set_every_key(panel)
+    model._declarations_panel.add_button.click()
     named = _named_key_paths(Scene)
     authored = _key_paths(model.sim_params, named=named)
     for mode in artifacts.modes.values():
