@@ -6,7 +6,11 @@ import numpy as np
 import pytest
 
 import spindoctor.support.correlate as correlate_module
-from spindoctor.support.correlate import navigate_single_scale_kpeaks, navigate_with_pyramid_kpeaks
+from spindoctor.support.correlate import (
+    evaluate_candidate,
+    navigate_single_scale_kpeaks,
+    navigate_with_pyramid_kpeaks,
+)
 from spindoctor.support.correlate_subpixel import (
     HIGHPASS_SIGMA_PX,
     SubpixelRefinement,
@@ -56,10 +60,10 @@ def _quadratic_ncc(vertex_vu: tuple[float, float]) -> NDArrayFloatType:
     )
 
 
-def _refine_sloped_scene(refinement: SubpixelRefinement) -> tuple[float, float]:
-    """Return the single-scale offset of the sloped scene under one refinement."""
+def _single_scale_sloped_scene(refinement: SubpixelRefinement) -> dict[str, Any]:
+    """Return the single-scale result of the sloped scene under one refinement."""
     image, model, mask = _sloped_scene()
-    result = navigate_single_scale_kpeaks(
+    return navigate_single_scale_kpeaks(
         image=image,
         model=model,
         mask=mask,
@@ -67,7 +71,11 @@ def _refine_sloped_scene(refinement: SubpixelRefinement) -> tuple[float, float]:
         refinement=refinement,
         logger=None,
     )
-    offset_v, offset_u = result['offset']
+
+
+def _refine_sloped_scene(refinement: SubpixelRefinement) -> tuple[float, float]:
+    """Return the single-scale offset of the sloped scene under one refinement."""
+    offset_v, offset_u = _single_scale_sloped_scene(refinement)['offset']
     return float(offset_v), float(offset_u)
 
 
@@ -103,6 +111,31 @@ def test_highpass_refinement_recovers_the_offset_on_a_sloped_background() -> Non
     """The high-pass refinement ignores the smooth background and recovers the offset."""
     offset = _refine_sloped_scene('highpass_cross_power')
     assert offset == pytest.approx(_TRUE_SHIFT_VU, abs=1.0 / 128.0)
+
+
+def test_cross_power_refinement_reports_the_axis_it_stopped_on() -> None:
+    """The raw window stops on v, at 1.5, and finds a maximum inside it on u."""
+    result = _single_scale_sloped_scene('cross_power')
+    assert result['window_stopped_vu'] == (True, False)
+
+
+def test_highpass_refinement_reports_no_stop_when_it_finds_the_maximum() -> None:
+    """The high-pass window holds the maximum inside it on both axes."""
+    result = _single_scale_sloped_scene('highpass_cross_power')
+    assert result['window_stopped_vu'] == (False, False)
+
+
+def test_ncc_quadratic_refinement_reports_a_stop_at_its_one_pixel_limit() -> None:
+    """A fitted maximum 1.4 px off is moved back to 1 px on v, and that axis is stopped."""
+    result = evaluate_candidate(
+        corr=_quadratic_ncc((1.4, 0.2)),
+        refine_spectrum=None,
+        rc=(5, 5),
+        upsample_factor=128,
+        logger=None,
+        refinement='ncc_quadratic',
+    )
+    assert result['window_stopped_vu'] == (True, False)
 
 
 def _ncc_peaking_at(vertex_vu: tuple[float, float]) -> Any:
@@ -193,24 +226,30 @@ def test_only_the_final_pass_builds_a_highpass_spectrum(monkeypatch: pytest.Monk
     assert sigmas == [0.0, 0.0, 0.0, HIGHPASS_SIGMA_PX]
 
 
-def test_a_boundary_peak_refined_more_than_a_pixel_inward_is_at_edge(
+def _pyramid_with_ncc_peaking_at(
     monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A whole-pixel peak one pixel inside the search window's edge is flagged at_edge.
+    ncc_peak_v: float,
+    window_steps: tuple[int, int],
+    blob_shift_v: float,
+) -> dict[str, Any]:
+    """Run the pyramid on a blob with the NCC replaced by a quadratic and a 10 px window.
 
-    The NCC is replaced by a quadratic maximal at 9.4 px on v and the search window is
-    10 px, so the whole-pixel peak is 9 px, the eligible lag nearest the edge.  The NCC
-    fit's maximum is set a full pixel inward of it, the farthest the fit may move, so the
-    high-pass window spans 7.5 to 8.5 px and reaches the blob's true 7.6 px: the reported
-    offset lies more than 2 px inside the edge, where an offset test alone misses it.
+    Parameters:
+        monkeypatch: Installs the stand-ins.
+        ncc_peak_v: The lag along v where the replacement NCC is maximal.
+        window_steps: The window center, in 1/128 px steps from the whole-pixel peak.
+        blob_shift_v: How far the image's blob lies from the model's along v.
+
+    Returns:
+        The pyramid's result.
     """
-    monkeypatch.setattr(correlate_module, 'masked_ncc', _ncc_peaking_at((9.4, 0.0)))
-    monkeypatch.setattr(correlate_module, 'ncc_vertex_window_steps', lambda *_args: (-128, 0))
+    monkeypatch.setattr(correlate_module, 'masked_ncc', _ncc_peaking_at((ncc_peak_v, 0.0)))
+    monkeypatch.setattr(correlate_module, 'ncc_vertex_window_steps', lambda *_args: window_steps)
     center = (_SHAPE[0] / 2.0, _SHAPE[1] / 2.0)
     model = _blob(center)
     mask: NDArrayBoolType = model > 1e-3
-    result = navigate_with_pyramid_kpeaks(
-        _blob((center[0] + 7.6, center[1])),
+    return navigate_with_pyramid_kpeaks(
+        _blob((center[0] + blob_shift_v, center[1])),
         model,
         mask,
         pyramid_levels=3,
@@ -220,5 +259,37 @@ def test_a_boundary_peak_refined_more_than_a_pixel_inward_is_at_edge(
         max_offset_vu=(10, 10),
         final_refinement='highpass_cross_power',
     )
+
+
+def test_a_local_maximum_one_pixel_inside_the_window_is_not_at_edge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A whole-pixel peak one pixel inside the window's edge that is a local maximum is kept.
+
+    The NCC is replaced by a quadratic maximal at 9.4 px on v and the search window is
+    10 px, so the whole-pixel peak is 9 px, higher than both of its neighbors.  The
+    refined offset, 7.6 px, is inside the window.
+    """
+    result = _pyramid_with_ncc_peaking_at(monkeypatch, 9.4, (-128, 0), 7.6)
     assert result['offset'][0] == pytest.approx(7.6, abs=1.0 / 128.0)
+    assert not result['at_edge']
+
+
+def test_a_peak_on_the_slope_of_a_higher_peak_beyond_the_window_is_at_edge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The best cell inside the window, with a higher cell just outside it, is at_edge.
+
+    The NCC's maximum lies at 10.4 px, beyond the 10 px window, so the whole-pixel peak
+    is 9 px and the cell at 10 px is higher.
+    """
+    result = _pyramid_with_ncc_peaking_at(monkeypatch, 10.4, (0, 0), 8.5)
+    assert result['at_edge']
+
+
+def test_a_refined_offset_at_the_window_bound_flags_at_edge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The offset test alone sets at_edge: the peak is a local maximum, not on a slope."""
+    result = _pyramid_with_ncc_peaking_at(monkeypatch, 9.4, (128, 0), 10.2)
     assert result['at_edge']
