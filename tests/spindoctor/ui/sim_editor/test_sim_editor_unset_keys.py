@@ -37,6 +37,8 @@ except (ImportError, OSError) as exc:
     )
 
 
+from tests.spindoctor.ui.sim_editor.sim_editor_waits import process_until
+
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
 from spindoctor.sim.scene.truth_echo import declarable_truth_paths
 from spindoctor.sim.scene.truth_sky import sky_counts_law
@@ -506,6 +508,23 @@ def test_a_checked_margin_pair_awaiting_input_keeps_the_table(qapp: QApplication
     _config_rows(model)['extfov_margin_vu'].set_check.setChecked(True)
     margins = model.sim_params['instrument_config']['extfov_margin_vu']
     assert margins == {64: [10, 12]}
+
+
+def test_a_refused_scene_hides_the_earlier_cameras_table(qapp: QApplication) -> None:
+    """Switching to a camera that refuses the scene stops showing the earlier camera's table."""
+    config = {'noise': {'read_noise_dn': 3.0}}
+    model = _loaded(
+        {
+            'instrument': 'generic',
+            'size_v': 64,
+            'size_u': 64,
+            'random_seed': 1,
+            'instrument_config': config,
+        }
+    )
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('coiss_nac')
+    process_until(lambda: bool(model._instrument_config_panel.refusal.text()))
+    assert _config_lists(model)['star_psf_sizes'].inherited_label.isHidden()
 
 
 # A scene whose published read noise repeats its planted read noise: the generic camera's

@@ -395,9 +395,16 @@ class BlockControls(QWidget):
 
     def show_refused(self) -> None:
         """Show every unset row as a refused scene leaves it: the declared default, or a
-        blank for a key without one."""
+        blank for a key without one.
+
+        A keyed list stops showing the camera's table, which may belong to the camera the
+        scene had before, so adding an entry copies no table.
+        """
         for row in self.rows.values():
             row.show_refused()
+        for entries in self.lists.values():
+            if isinstance(entries, KeyedEntryList):
+                entries.show_inherited(None)
         for controls in self.nested.values():
             controls.show_refused()
 
