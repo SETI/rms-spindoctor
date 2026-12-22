@@ -236,7 +236,8 @@ class FieldControl:
         """The value a row writes when set while the renderer's value is unknown.
 
         It is the declared default, else the control's first choice or smallest value,
-        with zero in each item of a list whose range holds zero.
+        with zero in each item of a list whose range holds zero.  An item of a list of
+        whole numbers is an ``int``.
         """
         default = self.declaration.default
         if default is not None:
@@ -249,7 +250,8 @@ class FieldControl:
             return ''
         if self.kind == 'list':
             # Zero when the range holds it, as for a center offset, else the nearest limit.
-            return [min(max(0.0, self.minimum), self.maximum)] * self.length
+            item = min(max(0.0, self.minimum), self.maximum)
+            return [int(item) if self.item_kind == 'int' else item] * self.length
         return self.minimum
 
 
@@ -425,10 +427,7 @@ def mapping_field(annotation: Any) -> MappingField | None:
         number = _number_control(int, key_extras, None)
         if number is None:
             return None
-        # A whole-number key is written as digits, so it is not negative.
-        return MappingField(
-            'int', max(0.0, number[1]), number[2], value, others[0] if others else None
-        )
+        return MappingField('int', number[1], number[2], value, others[0] if others else None)
     if key_base is str:
         return MappingField('text', 0.0, 0.0, value, others[0] if others else None)
     return None
@@ -652,6 +651,8 @@ class NanBox(NumberBox):
     """A number control that also holds NaN, shown as ``NaN`` at the bottom of its range.
 
     NaN is a value one step below the range, which the box shows as its special text.
+    The operator chooses NaN by typing ``nan`` in any letter case, and chooses a number
+    again by typing it or stepping up.
 
     Parameters:
         control: The row's generated control, whose range the number keeps.
@@ -667,6 +668,26 @@ class NanBox(NumberBox):
         self.setSpecialValueText('NaN')
         if control.step is not None:
             self.setSingleStep(control.step)
+
+    def valueFromText(self, text: str | None) -> float:
+        """The value ``text`` writes, with ``nan`` in any letter case written as NaN."""
+        if (text or '').strip().lower() == 'nan':
+            return self.minimum()
+        return super().valueFromText(text)
+
+    def validate(self, text: str | None, pos: int) -> tuple[QValidator.State, str, int]:
+        """Accept ``nan`` in any letter case, and let its unfinished typing through.
+
+        Parameters:
+            text: The text in the box.
+            pos: The cursor position.
+        """
+        word = (text or '').strip().lower()
+        if word == 'nan':
+            return QValidator.State.Acceptable, text or '', pos
+        if word and 'nan'.startswith(word):
+            return QValidator.State.Intermediate, text or '', pos
+        return super().validate(text, pos)
 
     def value(self) -> float:
         """The number shown, or NaN while the box shows ``NaN``."""

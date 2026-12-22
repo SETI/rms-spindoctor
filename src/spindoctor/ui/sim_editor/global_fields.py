@@ -486,7 +486,7 @@ def _published_values(block_type: type, published: Any) -> dict[str, Any]:
 
     Returns:
         The camera's value of each key that the overlay and the camera both have, with a
-        nested block as a mapping and a mapping-valued key left out.
+        nested block as a mapping, a sequence as a list, and a mapping-valued key left out.
     """
     hints = typing.get_type_hints(block_type, include_extras=True)
     values: dict[str, Any] = {}
@@ -501,8 +501,22 @@ def _published_values(block_type: type, published: Any) -> dict[str, Any]:
         ):
             values[key] = _published_values(records[0], value)
         elif value is not None and not isinstance(value, Mapping):
-            values[key] = value
+            values[key] = _as_list_form(value)
     return values
+
+
+def _as_list_form(value: Any) -> Any:
+    """A published value in the form a scene writes: each tuple as a list.
+
+    Parameters:
+        value: A value of the camera's navigator block.
+
+    Returns:
+        ``value`` with each tuple in it, at any depth, replaced by a list.
+    """
+    if isinstance(value, (tuple, list)):
+        return [_as_list_form(item) for item in value]
+    return value
 
 
 def instrument_config_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:

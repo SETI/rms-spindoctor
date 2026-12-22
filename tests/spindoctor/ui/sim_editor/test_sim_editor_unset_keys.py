@@ -17,6 +17,7 @@ Qt runs headless (offscreen platform).
 """
 
 import copy
+import math
 import os
 import warnings
 from typing import Any
@@ -26,6 +27,7 @@ import pytest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
+    from PyQt6.QtTest import QTest
     from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton
 except (ImportError, OSError) as exc:
     pytest.skip(
@@ -364,6 +366,128 @@ def test_adding_a_psf_window_adds_a_magnitude_bin(qapp: QApplication) -> None:
     sizes = model._instrument_config_panel.controls.lists['star_psf_sizes']
     sizes.add_button.click()
     assert model.sim_params['instrument_config'] == {'star_psf_sizes': {0: [1, 1]}}
+
+
+def _config_lists(model: CreateSimulatedImageModel) -> dict[str, Any]:
+    """The keyed lists of the ``instrument_config`` panel, by key."""
+    return model._instrument_config_panel.controls.lists
+
+
+def _types(value: Any) -> Any:
+    """The scene value with each number replaced by its type name, to compare types."""
+    if isinstance(value, dict):
+        return {key: _types(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_types(item) for item in value]
+    return type(value).__name__
+
+
+def test_an_added_psf_window_is_integers(qapp: QApplication) -> None:
+    """A new PSF window holds whole numbers, which the schema requires."""
+    model = _loaded(dict(_COISS_FRAME))
+    _config_lists(model)['star_psf_sizes'].add_button.click()
+    sizes = model.sim_params['instrument_config']['star_psf_sizes']
+    assert _types(sizes) == {0: ['int', 'int']}
+
+
+def test_a_scene_with_an_added_psf_window_validates(qapp: QApplication) -> None:
+    """A scene that the editor writes after a PSF window is added passes validation."""
+    model = _loaded(dict(_COISS_FRAME))
+    _config_lists(model)['star_psf_sizes'].add_button.click()
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_an_added_margin_entry_is_integers(qapp: QApplication) -> None:
+    """A new entry of the margin table holds whole numbers."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'extfov_margin_vu': {64: [10, 12]}}}
+    model = _loaded(scene)
+    _config_lists(model)['extfov_margin_vu'].add_button.click()
+    margins = model.sim_params['instrument_config']['extfov_margin_vu']
+    assert _types(margins)[1] == ['int', 'int']
+
+
+def test_a_scene_with_an_added_margin_entry_validates(qapp: QApplication) -> None:
+    """A scene that the editor writes after a margin entry is added passes validation."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'extfov_margin_vu': {64: [10, 12]}}}
+    model = _loaded(scene)
+    _config_lists(model)['extfov_margin_vu'].add_button.click()
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_a_negative_magnitude_bin_is_kept_by_the_panel(qapp: QApplication) -> None:
+    """The brightest stars have negative magnitudes, so a negative PSF bin key is kept."""
+    sizes = {-1: [5, 5], 0: [3, 3]}
+    scene = {**_COISS_FRAME, 'instrument_config': {'star_psf_sizes': sizes}}
+    panel = CreateSimulatedImageModel()._instrument_config_panel
+    panel.load(scene)
+    written: dict[str, Any] = {}
+    panel.save(written)
+    assert written['instrument_config']['star_psf_sizes'] == sizes
+
+
+def test_a_published_margin_pair_is_written_as_a_list(qapp: QApplication) -> None:
+    """A camera with one published margin shows it as a list, so checking its row validates."""
+    model = _loaded({'instrument': 'generic', 'size_v': 64, 'size_u': 64, 'random_seed': 1})
+    _config_rows(model)['extfov_margin_vu'].set_check.setChecked(True)
+    margin = model.sim_params['instrument_config']['extfov_margin_vu']
+    assert isinstance(margin, list)
+
+
+def test_a_scene_with_a_checked_published_margin_validates(qapp: QApplication) -> None:
+    """The scene written after checking the margin row of the generic camera is accepted."""
+    model = _loaded({'instrument': 'generic', 'size_v': 64, 'size_u': 64, 'random_seed': 1})
+    _config_rows(model)['extfov_margin_vu'].set_check.setChecked(True)
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_a_merged_block_refusal_shows_in_the_panel(qapp: QApplication) -> None:
+    """A value that breaks a camera rule only in the merged block is shown by the panel."""
+    scene = {
+        'instrument': 'generic',
+        'size_v': 64,
+        'size_u': 64,
+        'random_seed': 1,
+        'instrument_config': {'source_image_filter': {'lo_sigma_px': 0.5}},
+    }
+    model = _loaded(scene)
+    assert 'lo_sigma_px' in model._instrument_config_panel.refusal.text()
+
+
+def test_a_merged_block_refusal_marks_its_row(qapp: QApplication) -> None:
+    """The row of a value that breaks a camera rule in the merged block is marked refused."""
+    scene = {
+        'instrument': 'generic',
+        'size_v': 64,
+        'size_u': 64,
+        'random_seed': 1,
+        'instrument_config': {'source_image_filter': {'lo_sigma_px': 0.5}},
+    }
+    model = _loaded(scene)
+    row = _config_rows(model)['source_image_filter.lo_sigma_px']
+    assert row.label.toolTip().startswith('The scene is refused.')
+
+
+def test_typing_a_key_whose_prefix_is_taken_keeps_every_digit(qapp: QApplication) -> None:
+    """Typing 1024 over a key beside the key 1 is checked when typed, not at the digit 1."""
+    sizes = {1: [3, 3], 2: [3, 3]}
+    scene = {**_COISS_FRAME, 'instrument_config': {'star_psf_sizes': sizes}}
+    model = _loaded(scene)
+    spin = _config_lists(model)['star_psf_sizes']._key_editors[1]._spin
+    spin.lineEdit().selectAll()
+    QTest.keyClicks(spin, '1024')  # type: ignore[call-arg, arg-type]
+    spin.interpretText()
+    assert sorted(model.sim_params['instrument_config']['star_psf_sizes']) == [1, 1024]
+
+
+def test_a_finite_marker_changes_to_nan_by_typing(qapp: QApplication) -> None:
+    """Typing ``nan`` into a finite marker makes it NaN."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'noise': {'marker_value': 0.0}}}
+    model = _loaded(scene)
+    editor = _config_rows(model)['noise.marker_value'].editor
+    editor.lineEdit().selectAll()
+    QTest.keyClicks(editor, 'nan')  # type: ignore[call-arg, arg-type]
+    editor.interpretText()
+    assert math.isnan(model.sim_params['instrument_config']['noise']['marker_value'])
 
 
 # A scene whose published read noise repeats its planted read noise: the generic camera's

@@ -680,6 +680,9 @@ class _KeyEditor(QWidget):
         if kind == 'int':
             self._spin = QSpinBox()
             self._spin.setRange(*key_range)
+            # A key is checked against the others when the operator commits it, not at each
+            # digit, so typing 1024 beside the key 1 does not stop at the 1.
+            self._spin.setKeyboardTracking(False)
             self._spin.valueChanged.connect(lambda _value: self.changed.emit())
             layout.addWidget(self._spin)
             return
@@ -842,7 +845,8 @@ class KeyedEntryList(EntryList):
         """The first key that no entry uses, or None when none is left."""
         taken = self._taken()
         if self._key_kind == 'int':
-            key = self._key_range[0]
+            # Zero when the range holds it, as for a magnitude bin, else the nearest limit.
+            key = min(max(0, self._key_range[0]), self._key_range[1])
             while key in taken:
                 key += 1
             return key if key <= self._key_range[1] else None

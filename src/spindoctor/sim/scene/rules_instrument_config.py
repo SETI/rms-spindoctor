@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_camera import CameraBlock
-from spindoctor.schema import SchemaError
+from spindoctor.schema import Issue, SchemaError
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, InstrumentConfigNoise
@@ -99,6 +99,11 @@ def _check_noise_is_read(
             )
 
 
+def _in_block(path: str) -> str:
+    """The scene path of a key path inside the merged block."""
+    return f'instrument_config.{path}' if path else 'instrument_config'
+
+
 def check_instrument_config(
     overlay: InstrumentConfig | None, *, instrument: str, source: str
 ) -> None:
@@ -123,5 +128,14 @@ def check_instrument_config(
     try:
         resolve_sim_inst_config(DEFAULT_CONFIG, instrument, overlay)
     except SchemaError as exc:
+        issues = [
+            Issue(
+                issue.source,
+                _in_block(issue.path),
+                issue.message,
+                tuple(_in_block(path) for path in issue.reads),
+            )
+            for issue in exc.issues
+        ]
         lines = '\n'.join(f'{source}: {line}' for line in str(exc).splitlines())
-        raise SimSceneValidationError(lines) from exc
+        raise SimSceneValidationError(lines, issues=issues) from exc
