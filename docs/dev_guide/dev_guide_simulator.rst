@@ -6090,7 +6090,10 @@ Real-frame block
 A scene with the optional ``real_frame`` block (truth-side) is the simulated twin of a real
 frame: the real frame with its pixels replaced by a render of the scene. The navigator
 reads the real frame's label, geometry, and pointing, and runs the production models on
-them, so the only simulated part of a twin is its pixels. The navigator is graded against
+them, so the only simulated part of a twin is its pixels. One setting is the scene's to
+choose: a twin's own ``fit_camera_rotation``, at the top level or in its
+``instrument_config``, replaces the real camera's, so a roll scene can fit the rotation that
+the real camera's configuration leaves unfitted. The navigator is graded against
 the scene's planted offset, as on any simulated frame. A scene without the block is
 navigated as an ordinary simulated frame.
 

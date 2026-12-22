@@ -12,8 +12,8 @@ import math
 import random
 import sys
 from pathlib import Path
-from types import ModuleType
-from typing import Any
+from types import ModuleType, SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -449,14 +449,8 @@ def test_a_ring_scene_emits_an_edge_of_its_anchor_ringlet(tmp_path: Path) -> Non
     assert names & _emitted_ringlets(scene, tmp_path / 'ring_edges.yaml')
 
 
-def test_the_campaign_records_a_ring_scene_that_emits_no_edge(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A ring row records the edges the production ring model emitted, here none.
-
-    Seed 320 passes the geometric check, whose circles leave out the catalog's eccentricity
-    and modes, and the model draws its ringlets as one annulus.
-    """
+def _ring_row(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """The calibration row of the ring scene of seed 320."""
     # Loading the campaign driver puts its directory on the path; the test restores it.
     monkeypatch.setattr(sys, 'path', list(sys.path))
     spec = importlib.util.spec_from_file_location(
@@ -467,8 +461,37 @@ def test_the_campaign_records_a_ring_scene_that_emits_no_edge(
     collect = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(collect)
     scene = validate_sim_params(scene_gen.gen_ring(random.Random(320)), source='ring_320')
-    row = collect._navigate_one(('ring_320', 'ring', scene))
-    assert row['ring_edges'] == 0
+    return cast(dict[str, Any], collect._navigate_one(('ring_320', 'ring', scene)))
+
+
+def test_the_campaign_records_a_ring_scene_that_emits_no_edge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A ring row records the edges the production ring model emitted, here none.
+
+    Seed 320 passes the geometric check, whose circles leave out the catalog's eccentricity
+    and modes, and the model draws its ringlets as one annulus.
+    """
+    assert _ring_row(monkeypatch)['ring_edges'] == 0
+
+
+def test_a_ring_row_failed_before_its_models_ran_leaves_out_the_edge_count(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A result with no model metadata carries no inventory, so its row has no count."""
+    failed = SimpleNamespace(
+        offset_px=None,
+        status='failed',
+        status_reason='internal_error',
+        confidence=0.0,
+        confidence_rank='failed',
+        sigma_px=None,
+        per_technique=[],
+        feature_inventory=[],
+        model_metadata={},
+    )
+    monkeypatch.setattr(NavOrchestrator, 'navigate', lambda _self, _obs: failed)
+    assert 'ring_edges' not in _ring_row(monkeypatch)
 
 
 def test_a_ringlet_whose_rasterized_edges_curve_is_not_resolved(tmp_path: Path) -> None:

@@ -9,8 +9,8 @@ line per frame to the output file:
 - every per-technique result: confidence, spurious/at_edge flags, the
   technique's own offset error and reported sigma, and its full typed
   diagnostics dict -- the (x_i, error) pairs the sigmoid fit consumes
-- for a ring scene, ``ring_edges``: the number of ring edges the production ring
-  model emitted, gated or not
+- for a ring scene whose models ran, ``ring_edges``: the number of ring edges the
+  production ring model emitted, gated or not
 
 Run (from an activated project venv; ``source /seti/newnav/setup.sh``):
 
@@ -116,9 +116,11 @@ def _navigate_one(task: tuple[str, str, dict[str, Any]]) -> dict[str, Any]:
         row['error'] = f'{type(exc).__name__}: {exc}'
         return row
 
-    if family == 'ring':
+    if family == 'ring' and result.model_metadata:
         # The generator checks a ring scene's edges by geometry alone; the count records
-        # what the production ring model emitted, gated or not.
+        # what the production ring model emitted, gated or not.  A result failed before the
+        # models ran, or by an internal error, carries no inventory and no model metadata,
+        # and its row leaves the count out.
         row['ring_edges'] = sum(
             entry.feature_type == NavFeatureType.RING_EDGE for entry in result.feature_inventory
         )

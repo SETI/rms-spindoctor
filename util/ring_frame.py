@@ -18,7 +18,9 @@ what the three generators share:
   catalog epoch's.
 - :func:`add_saturn`, the call that gives a scene its planet and range.
 - :func:`anchor_edges_resolved`, the geometric check that the production ring model emits an
-  edge of a scene's anchor ringlet, which a generator makes before it accepts a draw.
+  edge of a scene's anchor ringlet, which a generator makes before it accepts a draw.  It
+  traces circles at the catalog radii, so a frame whose edges the catalog's eccentricity and
+  modes move across the model's rules can pass it and give the model no edge.
 - :func:`anchor_crosses_frame`, the check that a scene's anchor ringlet lies within the radii
   the frame shows.
 - :func:`planet_covers_point` and :func:`ring_clearance_px`, the checks of a frame's
@@ -597,7 +599,11 @@ def anchor_crosses_frame(scene: dict[str, Any], key: str) -> bool:
 
 
 def anchor_edges_resolved(scene: dict[str, Any], key: str) -> bool:
-    """Whether the production ring model emits an edge of a scene's anchor ringlet.
+    """Whether the production ring model emits an edge of a scene's anchor ringlet, by geometry.
+
+    The check traces each edge as a circle at its catalog radius.  The model's orbits carry
+    the catalog's eccentricity and modes, so a frame that passes can give the model no
+    edge (calibration seed 320 is one); the calibration run records what the model emitted.
 
     The check reads the renderer's own ring projection, the pinhole view of
     :func:`ring_center_under`, on a coarse grid.  The model routes the whole ring system to
