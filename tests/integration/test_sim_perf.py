@@ -57,6 +57,7 @@ from threadpoolctl import threadpool_limits
 
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
+from tests.spindoctor.sim.scenes import with_ring_planet
 
 pytestmark = pytest.mark.integration
 
@@ -231,7 +232,7 @@ def _ring_psf_detector_scene(size: int) -> dict[str, Any]:
         },
         'features': features,
     }
-    return scene
+    return with_ring_planet(scene)
 
 
 def _warm_non_render_costs() -> None:
