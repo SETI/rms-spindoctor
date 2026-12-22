@@ -723,10 +723,8 @@ def _type_key_paths(cls: type, prefix: str = '') -> set[str]:
 #: ``detector.sky_pixel_scale_arcsec`` is not listed: the Frame panel's field of view row
 #: edits it, and the Detector panel leaves it to that row.
 _KEYS_WITHOUT_CONTROLS = {
-    # Overrides of the camera's published values, set in YAML only.
-    'instrument_config': 'set in YAML only',
-    # Key paths declared equal on purpose in the scene and in instrument_config, which
-    # is set in YAML only; the General tab lists the declarations and removes them only.
+    # Key paths declared equal on purpose in the scene and in instrument_config; the
+    # General tab lists the declarations and removes them only.
     'published_equals_truth': 'set in YAML only',
     # Written by the save: the scene file's format version and its file name.
     'schema_version': 'written by the save',

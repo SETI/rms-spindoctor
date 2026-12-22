@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal
 
-from annotated_types import Gt, Len
+from annotated_types import Ge, Gt, Le, Len, Lt
 from pydantic import AfterValidator
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtGui import QValidator
@@ -126,6 +126,19 @@ def _bounds_of(extras: tuple[Any, ...]) -> _Bounds:
     """The range a field's validators allow, from its ``Annotated`` extras."""
     bounds = _Bounds()
     for extra in extras:
+        # A limit written as an ``annotated_types`` marker, such as ``Le(1)``.
+        if isinstance(extra, Gt):
+            bounds = bounds.narrowed(
+                _Bounds(low=float(typing.cast(float, extra.gt)), low_open=True)
+            )
+        elif isinstance(extra, Ge):
+            bounds = bounds.narrowed(_Bounds(low=float(typing.cast(float, extra.ge))))
+        elif isinstance(extra, Lt):
+            bounds = bounds.narrowed(
+                _Bounds(high=float(typing.cast(float, extra.lt)), high_open=True)
+            )
+        elif isinstance(extra, Le):
+            bounds = bounds.narrowed(_Bounds(high=float(typing.cast(float, extra.le))))
         if not isinstance(extra, AfterValidator):
             continue
         check = extra.func
@@ -412,12 +425,10 @@ def mapping_field(annotation: Any) -> MappingField | None:
         number = _number_control(int, key_extras, None)
         if number is None:
             return None
-        # A whole-number key is written as digits, so it is not negative; ``Gt`` raises it.
-        low = max(0.0, number[1])
-        for extra in key_extras:
-            if isinstance(extra, Gt):
-                low = max(low, float(typing.cast(float, extra.gt)) + 1.0)
-        return MappingField('int', low, number[2], value, others[0] if others else None)
+        # A whole-number key is written as digits, so it is not negative.
+        return MappingField(
+            'int', max(0.0, number[1]), number[2], value, others[0] if others else None
+        )
     if key_base is str:
         return MappingField('text', 0.0, 0.0, value, others[0] if others else None)
     return None

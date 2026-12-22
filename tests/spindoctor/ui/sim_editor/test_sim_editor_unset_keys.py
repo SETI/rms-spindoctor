@@ -267,3 +267,95 @@ def test_choosing_a_camera_projection_writes_it(qapp: QApplication) -> None:
     row.set_check.setChecked(True)
     row.editor.setCurrentText('perspective')
     assert model.sim_params['camera_projection'] == 'perspective'
+
+
+_COISS_FRAME = {'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, 'random_seed': 1}
+
+
+def _config_rows(model: CreateSimulatedImageModel) -> dict[str, Any]:
+    """The rows of the ``instrument_config`` panel, keyed by their path in the block."""
+    return model._instrument_config_panel.controls.all_rows()
+
+
+def test_an_unset_instrument_config_key_shows_the_cameras_value(qapp: QApplication) -> None:
+    """A key left out of ``instrument_config`` shows the camera's own PSF sigma."""
+    model = _loaded(dict(_COISS_FRAME))
+    assert _config_rows(model)['star_psf_sigma'].editor.value() == pytest.approx(0.54)
+
+
+def test_an_unset_instrument_config_key_stays_out_of_the_scene(qapp: QApplication) -> None:
+    """Showing the camera's value leaves the scene as it was."""
+    model = _loaded(dict(_COISS_FRAME))
+    assert 'instrument_config' not in model.sim_params
+
+
+def test_checking_an_instrument_config_row_writes_the_cameras_value(qapp: QApplication) -> None:
+    """Checking a row sets the key to the camera's value, inside an ``instrument_config`` block."""
+    model = _loaded(dict(_COISS_FRAME))
+    _config_rows(model)['star_psf_sigma'].set_check.setChecked(True)
+    assert model.sim_params['instrument_config'] == {'star_psf_sigma': pytest.approx(0.54)}
+
+
+def test_an_instrument_config_row_has_the_range_of_the_typed_overlay(qapp: QApplication) -> None:
+    """The fraction of the offset window is limited to the overlay's range: above 0, at most 1."""
+    control = _config_rows(_loaded(dict(_COISS_FRAME)))['one_star_ellipse_fraction'].control
+    assert (control.minimum, control.maximum) == (0.0001, 1.0)
+
+
+def test_a_loaded_instrument_config_value_stays_as_loaded(qapp: QApplication) -> None:
+    """A value that validation refuses stays set, and the panel shows the refusal."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'noise': {'read_noise_dn': 3.0}}}
+    model = _loaded(scene)
+    assert model.sim_params['instrument_config'] == {'noise': {'read_noise_dn': 3.0}}
+
+
+def test_a_refused_instrument_config_value_shows_its_refusal(qapp: QApplication) -> None:
+    """Setting a noise value that the camera never reads is refused with the validator's reason."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'noise': {'read_noise_dn': 3.0}}}
+    model = _loaded(scene)
+    assert 'is never read' in model._instrument_config_panel.refusal.text()
+
+
+def test_the_star_limit_noise_rows_say_why_the_camera_ignores_them(qapp: QApplication) -> None:
+    """A camera with star photometry grays out the noise values of its star limit."""
+    model = _loaded(dict(_COISS_FRAME))
+    row = _config_rows(model)['noise.read_noise_dn']
+    assert 'star_photometry' in row.label.toolTip()
+
+
+def test_a_loaded_nan_marker_stays_as_written(qapp: QApplication) -> None:
+    """A marker value written as the string NaN is carried through unchanged."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'noise': {'marker_value': 'NaN'}}}
+    model = _loaded(scene)
+    assert model.sim_params['instrument_config'] == {'noise': {'marker_value': 'NaN'}}
+
+
+def test_a_nan_marker_row_shows_nan(qapp: QApplication) -> None:
+    """The marker row shows a NaN marker as the text NaN."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'noise': {'marker_value': 'NaN'}}}
+    editor = _config_rows(_loaded(scene))['noise.marker_value'].editor
+    assert editor.text() == 'NaN'
+
+
+def test_a_loaded_margin_table_fills_the_table_not_the_pair(qapp: QApplication) -> None:
+    """A table of margins by image height loads into the list, and the pair row stays unset."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'extfov_margin_vu': {64: [10, 12]}}}
+    model = _loaded(scene)
+    assert _config_rows(model)['extfov_margin_vu'].is_set() is False
+    assert model.sim_params['instrument_config'] == {'extfov_margin_vu': {64: [10, 12]}}
+
+
+def test_setting_the_margin_pair_empties_the_table(qapp: QApplication) -> None:
+    """The margin is one pair or a table, so setting the pair removes the table entries."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'extfov_margin_vu': {64: [10, 12]}}}
+    model = _loaded(scene)
+    _config_rows(model)['extfov_margin_vu'].set_check.setChecked(True)
+    assert isinstance(model.sim_params['instrument_config']['extfov_margin_vu'], list)
+
+
+def test_adding_a_psf_window_adds_a_magnitude_bin(qapp: QApplication) -> None:
+    """The add button of the PSF windows adds a bin keyed by a whole number, with a window."""
+    model = _loaded(dict(_COISS_FRAME))
+    sizes = model._instrument_config_panel.controls.lists['star_psf_sizes']
+    sizes.add_button.click()
+    assert model.sim_params['instrument_config'] == {'star_psf_sizes': {0: [1, 1]}}

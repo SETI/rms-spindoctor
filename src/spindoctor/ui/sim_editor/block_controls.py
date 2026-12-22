@@ -258,7 +258,6 @@ class BlockControls(QWidget):
             if single is None:
                 return False
             row = FieldRow(dataclasses.replace(single, path=path))
-            row.edited.connect(self.edited)
             self.rows[key] = row
             form.addRow(row.label, row)
         entries = KeyedEntryList(
@@ -271,15 +270,17 @@ class BlockControls(QWidget):
         group = QGroupBox(label if mapped.alternative is None else f'{label}, by image height')
         group.setToolTip(tip)
         QVBoxLayout(group).addWidget(entries)
-        entries.edited.connect(self.edited)
         self.lists[key] = entries
         self._groups[key] = group
         self._group_tips[key] = tip
         form.addRow(group)
         if mapped.alternative is not None:
-            # The key holds one value or a table, never both: setting one empties the other.
+            # The key holds one value or a table, never both: setting one empties the other,
+            # before the block tells its owner about the edit.
             row.edited.connect(lambda: entries.load(None) if row.is_set() else None)
             entries.edited.connect(lambda: row.load(None) if entries.entries() else None)
+            row.edited.connect(self.edited)
+        entries.edited.connect(self.edited)
         return True
 
     def _list_at(self, path: str) -> 'EntryList':

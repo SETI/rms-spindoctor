@@ -6976,8 +6976,6 @@ value the renderer draws with:
 Every key of the scene's field table has an editor control except these, which a
 loaded scene carries through unedited:
 
-* ``instrument_config``, the overrides of the camera's published values, set in YAML
-  only;
 * ``published_equals_truth``, the key paths that a scene declares equal on purpose in
   its own keys and in ``instrument_config``, which the General tab lists with a remove
   button on each path and no control to add one; and
@@ -6987,7 +6985,9 @@ loaded scene carries through unedited:
 A field that maps names to values, such as ``expected.techniques``, is edited by a
 ``KeyedEntryList`` (``block_controls.py``), which holds one entry for each name, offers
 each name from the panel's list once, and sends a name that another entry uses back to its
-earlier value.
+earlier value. The ``instrument_config`` panel (``build_instrument_config_panel`` in
+``global_fields.py``) shows each unset key at the value of the scene camera's navigator
+block, and grays out the star-limit noise values by the validator's own test.
 
 ``test_every_scene_key_has_an_editor_control_that_writes_it`` in
 ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py`` sets every row of

@@ -43,6 +43,7 @@ from spindoctor.ui.sim_editor.global_fields import (
     TruthDeclarationsPanel,
     build_expected_panel,
     build_general_panel,
+    build_instrument_config_panel,
     build_real_frame_panel,
     build_sky_counts_panel,
     build_spk_error_panel,
@@ -164,6 +165,7 @@ class CreateSimulatedImageModel(QMainWindow):
         self._sun_panel = build_sun_panel(scene, self._on_panel_edited)
         self._sky_counts_panel = build_sky_counts_panel(scene, self._on_panel_edited)
         self._expected_panel = build_expected_panel(scene, self._on_panel_edited)
+        self._instrument_config_panel = build_instrument_config_panel(scene, self._on_panel_edited)
         self._declarations_panel = TruthDeclarationsPanel(scene, self._on_panel_edited)
         self._scene_panels: list[ScenePanel] = [
             self._general_panel,
@@ -172,6 +174,7 @@ class CreateSimulatedImageModel(QMainWindow):
             self._sun_panel,
             self._sky_counts_panel,
             self._expected_panel,
+            self._instrument_config_panel,
             self._declarations_panel,
             self._detector_panel,
             self._noise_panel,
@@ -195,6 +198,7 @@ class CreateSimulatedImageModel(QMainWindow):
         gen_layout.addRow(self._sun_panel.widget)
         gen_layout.addRow(self._sky_counts_panel.widget)
         gen_layout.addRow(self._expected_panel.widget)
+        gen_layout.addRow(self._instrument_config_panel.widget)
         gen_layout.addRow(self._declarations_panel.widget)
         # The General tab scrolls, so its rows keep their height on a short window.
         general_scroll = QScrollArea()
