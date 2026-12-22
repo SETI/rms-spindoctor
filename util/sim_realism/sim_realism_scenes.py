@@ -348,12 +348,13 @@ def ring_scene(
     The frame keeps its class's opening angle.  The frame is drawn again, at a new scale and
     with new ringlets, until Saturn stays out of it and the rings clear the body.  The scale
     is then lowered until :func:`~util.ring_frame.anchor_edges_resolved` finds that the
-    production ring model emits an edge of the anchor ringlet: that model gates on the
-    projected radial resolution, which the opening foreshortens, so a scale below the nominal
-    edge limit can still emit none.  A frame whose floor scale emits no edge at its class's
-    opening is infeasible there, and takes the first draw that keeps Saturn out and the rings
-    clear, which the model draws as an annulus.  A frame whose draws below the edge limit all
-    fail takes the first coarser scale that has a placement (see :func:`_ring_scene_coarser`).
+    production ring model emits an edge of the anchor ringlet.  That model reads the projected
+    radial resolution, which the opening foreshortens, so at a scale below the nominal edge
+    limit it may draw the rings as an annulus.  When it draws an annulus even at the
+    floor scale, the frame is infeasible at its class's opening and takes the first draw that
+    keeps Saturn out and the rings clear, which the model draws as an annulus.  A frame whose
+    draws below the edge limit all fail takes the first coarser scale that has a placement
+    (see :func:`_ring_scene_coarser`).
 
     Parameters:
         image_id: The matched real frame's image_id (drives the seed, the scale, and
@@ -721,12 +722,12 @@ def _ring_scene_draw(
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """One draw of :func:`ring_scene`.
 
-    The scale is drawn between the floor and the edge limit.  The production ring model gates
-    on the mean radial resolution of the frame in the projected view, which the class's opening
-    foreshortens, so a scale below the nominal limit can still emit no edge.  A draw that emits
-    none tests the floor scale once.  A floor that emits none leaves the frame infeasible at
-    its class's opening.  Otherwise the scale is drawn again, below the failed one, up to
-    :data:`_RING_SCALE_REDRAWS` times, and the floor scale is the last resort.
+    The scale is drawn between the floor and the edge limit.  The production ring model reads
+    the mean radial resolution of the frame in the projected view, which the class's opening
+    foreshortens, so at a scale below the nominal limit it may draw an annulus.  A draw
+    that gets an annulus tests the floor scale once.  An annulus at the floor leaves the frame
+    infeasible at its class's opening.  Otherwise the scale is drawn again, below the failed
+    one, up to :data:`_RING_SCALE_REDRAWS` times, and the floor scale is the last resort.
 
     Parameters:
         rng: The generator the draws come from.
