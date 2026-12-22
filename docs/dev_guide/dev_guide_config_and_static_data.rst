@@ -820,15 +820,14 @@ Callirrhoe's row, 0.052 visible geometric albedo, is read in its primary source:
 (2015, ApJ 809, 3), Table 3 and section 4.9, from a thermal fit of NEOWISE photometry. It is
 a moon of Jupiter.
 
-The following bodies have no row because none of the sources read covers them. Titan
-keeps its haze model, since the simulator draws the haze and not a surface. Iapetus is drawn
-white unless a scene states ``normal_albedo``. Its leading hemisphere is about a tenth as
-bright as its trailing one, and the sources read give that ratio and no value of a geometric
-or normal albedo for either hemisphere. The table holds one value per body, and the
-``albedo_texture`` key is a noise field with spots, not a map that can carry a published
-Iapetus map. A scene that gives a generic
-name to a moon, such as a body called ``FAR`` or ``RUGGED``, is white as well, unless its
-comment identifies the moon and the scene states that moon's derived value.
+Two bodies have no row. Titan keeps its haze model, since the simulator draws the haze and
+not a surface. Iapetus is drawn white unless a scene states ``normal_albedo``. Its leading
+hemisphere is about a tenth as bright as its trailing one, and the sources read give that
+ratio but no geometric or normal albedo for either hemisphere. The table holds one value per
+body, and the ``albedo_texture`` key draws a noise field with spots, so it cannot carry a
+published albedo map. A scene that gives a generic name to a moon, such as a body called
+``FAR`` or ``RUGGED``, is white as well, unless its comment identifies the moon and the scene
+states that moon's derived value.
 
 A row that carries no curve is a published number at one wavelength and one geometry. A
 scene that renders such a body at another phase angle follows the law. The opposition surge
