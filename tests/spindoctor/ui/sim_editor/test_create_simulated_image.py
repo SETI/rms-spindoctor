@@ -667,3 +667,13 @@ def test_load_scene_file_reports_invalid_scene(
     assert len(calls) == 1
     assert 'Failed to load scene' in calls[0]
     assert model.sim_params['size_v'] == before['size_v']
+
+
+def test_psf_preview_follows_an_edited_published_sigma(model: Any) -> None:
+    """Editing instrument_config.star_psf_sigma changes the sigma that the inset reports."""
+    model.sim_params['instrument'] = 'coiss_nac'
+    model.psf_preview.group.setChecked(True)
+    row = model._instrument_config_panel.controls.all_rows()['star_psf_sigma']
+    row.set_check.setChecked(True)
+    row.editor.setValue(1.25)
+    assert 'sigma = 1.25 px' in model.psf_preview.info_label.text()

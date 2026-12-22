@@ -40,7 +40,7 @@ The simulator has three equally valid entry points (the "three peers"):
   package), an interactive editor for the same parameters.
 
 The Python API and the YAML catalog reach every scene key. The editor has a control
-for every key except the few listed under :ref:`keys without controls
+for every key except the two listed under :ref:`keys without controls
 <sim-editor-keys-without-controls>`, and a
 test sets every one of its controls and checks that the keys written cover the scene's
 field table, so a key added to the field table without a control fails it. A key that
@@ -6506,7 +6506,7 @@ are equal on purpose, the scene lists the truth paths in
 ``published_equals_truth``, which silences those warnings. A listed path whose
 values differ fails validation, so an opt-out can't outlive its reason. The
 scene editor lists the declarations on the General tab, each with a remove button, and
-has no control to add one. When an edit
+offers each path the validator compares, with a button that declares it. When an edit
 separates a listed pair, the path stays in the list, so validation refuses the
 scene: the status bar gives the reason, and Save Scene refuses to write the file
 and shows the reason in its error dialog. The author removes the stale path with its
@@ -7025,23 +7025,28 @@ value the renderer draws with:
 
 .. _sim-editor-keys-without-controls:
 
-Every key of the scene's field table has an editor control except these, which a
-loaded scene carries through unedited:
+Every key of the scene's field table has an editor control except these two:
 
-* ``instrument_config``, the overrides of the camera's published values, set in YAML
-  only;
-* ``published_equals_truth``, the key paths that a scene declares equal on purpose in
-  its own keys and in ``instrument_config``, which the General tab lists with a remove
-  button on each path and no control to add one;
-* ``expected.techniques``, each navigation technique's expected result keyed by the
-  technique's name, set in YAML only; and
 * ``schema_version`` and ``scene_name``, which the save writes from the file format's
   version and the file's name.
 
+A field that maps names to values, such as ``expected.techniques``, is edited by a
+``KeyedEntryList`` (``block_controls.py``), which holds one entry for each name and offers
+each name from the panel's list once. An entry renamed to a name that another entry uses
+takes back its earlier name. The ``instrument_config`` panel
+(``build_instrument_config_panel`` in ``global_fields.py``) shows each unset key at the
+value of the scene camera's navigator block, and grays out the star-limit noise values by
+the validator's own test. It lists each table of the camera above the table's
+``KeyedEntryList``, and the first entry added copies the table into the list. The General
+tab's ``TruthDeclarationsPanel`` offers each path of ``declarable_truth_paths``, the truth
+paths that the validator compares with a published value, and shows the validator's
+warning for each undeclared pair.
+
 ``test_every_scene_key_has_an_editor_control_that_writes_it`` in
 ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py`` sets every row of
-every panel, turns on every artifact mode, and adds an entry to each entry list, then
-checks that the keys written cover every key of the field table but these. It lists
+every panel, turns on every artifact mode, adds an entry to each entry list, and declares
+one path, then checks that the keys written cover every key of the field table but these.
+It lists
 the same keys, each with its reason. Scenes round-trip through the **Load / Save Scene
 (YAML)** buttons, so a scene rendered in the GUI can be saved as a catalog artifact and
 a catalog scene can be loaded back to edit, and the same test file checks that the
