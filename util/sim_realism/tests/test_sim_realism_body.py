@@ -269,6 +269,12 @@ def test_saturn_stays_out_of_a_ring_plus_body_frame_at_the_ansa() -> None:
     )
 
 
+def test_a_curved_ring_frame_keeps_its_class_opening() -> None:
+    """A curved ring frame keeps the 12 degree opening that shows hairpin edges."""
+    scene = matched_scene('N1', 'ring_only_curved', 'coiss_calib_nac', 0.5, size_vu=(512, 512))
+    assert scene['ring_system']['geometry']['opening_deg_obs'] == 12.0
+
+
 def test_a_matched_ring_scene_that_can_emit_edges_does() -> None:
     """The production ring model emits an edge of a narrow-angle frame at its drawn scale."""
     scene = matched_scene('N1', 'ring_only_flat', 'coiss_nac', 0.5, size_vu=(512, 512))
