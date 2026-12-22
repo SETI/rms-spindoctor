@@ -63,7 +63,7 @@ from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
-from spindoctor.nav_model.stars.detection import centroid_saturated, matched_filter_image
+from spindoctor.nav_model.stars.detection import centroid_fit_masked, matched_filter_image
 from spindoctor.nav_technique._star_helpers import (
     SimilarityFit,
     brightness_margin_mag,
@@ -339,11 +339,13 @@ def _detect_image_sources(
        ``max_sources`` brightest detections are all ring.
     4. For each surviving peak, fit a brightness-weighted moment in a
        small box around the peak to pull a sub-pixel centroid.  A box that
-       holds a saturated pixel (``saturated_mask``) is centered instead by
-       the fit of :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`,
-       which fits the unclipped pixels and bounds the fit below at the clipped ones; a
-       bleed or streak as long as the box, and a peak the fit does not center, keep the
-       moment.
+       holds a saturated pixel (``saturated_mask``) or a lost pixel (``missing_mask``) is
+       centered instead by the fit of
+       :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`, which fits the
+       pixels that were read and bounds the fit below at the clipped ones.  A saturated
+       box the fit does not center (a bleed or streak as long as the box, for one) keeps
+       the moment; a box with lost pixels and no saturated one is dropped, since a moment
+       over its zero-filled pixels is pulled off the star.
 
     Detections are ranked by ``(peak_dn descending, v ascending,
     u ascending)``; :func:`_matcher_cohort` chooses those the matcher takes.
@@ -362,7 +364,7 @@ def _detect_image_sources(
             excess over the annulus mean to the peak's excess over it.
         saturated_mask: ``True`` where a pixel of ``image`` is saturated; ``None`` when
             none is.
-        missing_mask: ``True`` where a pixel of ``image`` is missing; the saturated-star fit
+        missing_mask: ``True`` where a pixel of ``image`` is missing; the centroid fit
             and the background around a source leave those pixels out.
 
     Returns:
@@ -395,17 +397,24 @@ def _detect_image_sources(
         u_hi = min(w, u_i + centroid_box_half_px + 1)
         box = image[v_lo:v_hi, u_lo:u_hi].astype(np.float64)
         clipped = None if saturated_mask is None else saturated_mask[v_lo:v_hi, u_lo:u_hi]
-        if clipped is not None and clipped.any():
-            center = centroid_saturated(
+        lost = missing_mask[v_lo:v_hi, u_lo:u_hi]
+        if clipped is not None and not clipped.any():
+            clipped = None
+        if clipped is not None or lost.any():
+            center = centroid_fit_masked(
                 box,
                 clipped,
                 psf_sigma_px=sigma_px,
-                ignored=missing_mask[v_lo:v_hi, u_lo:u_hi],
+                ignored=lost,
                 max_core_px=kernel_size,
             )
             if center is not None:
                 peak = float(response[v_i, u_i])
                 out.append(_DetectedSource(v=v_lo + center[0], u=u_lo + center[1], peak_dn=peak))
+                continue
+            if clipped is None:
+                # Lost light cannot be recovered by a moment; a star whose fit fails
+                # is left out rather than measured off its zero-filled pixels.
                 continue
         # The sky around the source is that of the pixels read: a lost line beside it
         # holds the fill, which would pull the median below the sky.
@@ -1106,7 +1115,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         noise already sits below that floor keeps the moment.  The brightness
         test is a per-detection integrated SNR over the fit box.  A detection whose
         fit box holds a saturated pixel also keeps its centroid, which is the fit of
-        :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`: a PSF fit
+        :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`: a PSF fit
         over a clipped core is biased.
 
         Detections whose fit fails (off the edge, too few good pixels, no

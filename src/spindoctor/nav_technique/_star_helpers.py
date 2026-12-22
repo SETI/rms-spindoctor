@@ -30,7 +30,7 @@ from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
 from spindoctor.feature.geometry import StarGeometry
-from spindoctor.nav_model.stars.detection import centroid_saturated, matched_filter_image
+from spindoctor.nav_model.stars.detection import centroid_fit_masked, matched_filter_image
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -481,7 +481,7 @@ def _region_centroid(
     When ``saturated_mask_ext`` (``None`` when no pixel is saturated) marks a pixel of
     the region, the star's core is clipped and the moment is pulled by which pixels
     clipped.  The centroid is then the fit of
-    :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`, started at
+    :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`, started at
     ``psf_sigma_px``, which leaves the clipped and the missing pixels out.  Clipped pixels
     as long as the centroid box (``2 * box_half_px + 1``) are a bleed or a streak, which
     keeps the moment, as does a star the fit does not center.
@@ -501,7 +501,7 @@ def _region_centroid(
         else np.asarray(saturated_mask_ext[v_lo:v_hi, u_lo:u_hi], bool)
     )
     if clipped.any():
-        center = centroid_saturated(
+        center = centroid_fit_masked(
             box,
             clipped,
             psf_sigma_px=psf_sigma_px,
@@ -611,7 +611,7 @@ def local_centroid(
        center leaves the window, has walked onto another source, and the
        window has no detection.  A box that holds a saturated pixel
        (``saturated_mask_ext``) is centered by the fit of
-       :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`
+       :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`
        instead of the moment (see :func:`_region_centroid`).
 
     The star techniques use this purely-local fit rather than a global

@@ -65,7 +65,11 @@ and is refused. Both radii move out by half the frame's median expected star sme
 star streaked by the spacecraft's motion does not cross its own annulus. A
 brightness-weighted moment around each kept peak gives the sub-pixel centroid, measured
 against the median of the box's pixels that were read, so a lost line beside a star does not
-pull the sky level down to the fill; up to
+pull the sky level down to the fill. A box that holds a lost pixel is centered instead by the
+fit described under Saturated stars, which reads only the pixels that were read: the light
+a lost line took from a star would otherwise pull a moment off it by up to 0.44 px, and
+every star so pulled moves the fitted offset. A star whose fit fails on such a box is left
+out. Up to
 ``max_sources`` detections feed the hash-space search; the catalog side is capped at the
 ``max_sources`` brightest stars. Before the cap, the matcher leaves out every catalog star that no offset
 within the extended-FOV margin would put on a sensor pixel that was read. Deep in the unread
@@ -329,7 +333,7 @@ median 0.059 px. The PSF fit does worse, 0.106 px, because it models an intact c
 
 So every star technique centers a star whose box holds a pixel of
 :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.saturation_mask_ext` with
-:func:`~spindoctor.nav_model.stars.detection.centroid_saturated`. It fits a Gaussian,
+:func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`. It fits a Gaussian,
 integrated over each pixel and with its own width along each axis, plus a constant
 background, to the pixels of the box that did not clip, and leaves out the pixels the
 missing-data mask marks, whatever values they hold. A clipped pixel bounds the fit
@@ -341,8 +345,11 @@ a star 30% wider than that is missed by 0.03 to 0.06 px, and with the widths fre
 refinement box holds a saturated pixel, whatever its SNR, so it leaves the fitted
 centroid in place.
 
-Six kinds of box keep the moment. A box without a saturated pixel does, so an
-unsaturated star is measured as before. So does a box whose clipped pixels run as long as
+The same fit centers an unsaturated star whose box holds a lost pixel, with no pixel
+bounded from below; the detector drops that star when the fit returns no center.
+
+Six kinds of box keep the moment. A box without a saturated or lost pixel does, so an
+unsaturated star with every pixel read is measured as before. So does a box whose clipped pixels run as long as
 the box along either axis (``2 * centroid_box_half_px + 1``): that is a column bleed,
 where charge past the full well has moved along the column into the clipped pixels and
 the unclipped ones beside them, or a streak, and no point-spread function describes the

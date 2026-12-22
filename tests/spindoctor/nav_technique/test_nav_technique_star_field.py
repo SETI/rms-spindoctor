@@ -2097,3 +2097,69 @@ def test_detect_image_sources_leaves_a_missing_pixel_out_of_the_saturated_fit(
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(center[0], abs=0.01)
     assert detected[0].u == pytest.approx(center[1], abs=0.01)
+
+
+def _detect_with_lost_pixels(
+    draw: DrawGaussianStarFactory, center: tuple[float, float], read: tuple[slice, slice]
+) -> list[_DetectedSource]:
+    """Return the sources detected in one star's frame where only ``read`` was read."""
+    image = _star_field_image([center], draw=draw, shape=(100, 100), sigma=1.2)
+    missing = np.ones(image.shape, dtype=bool)
+    missing[read] = False
+    image[missing] = 0.0
+    return _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.2,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=10.0,
+        saturated_mask=None,
+        missing_mask=missing,
+    )
+
+
+def test_detect_image_sources_centers_a_star_whose_core_row_is_lost(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A lost line through a star's core does not pull the centroid off the star.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    center = (50.4, 60.3)
+    image = _star_field_image([center], draw=draw_gaussian_star, shape=(100, 100), sigma=1.2)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[50, :] = True
+    image[missing] = 0.0
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.2,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=10.0,
+        saturated_mask=None,
+        missing_mask=missing,
+    )
+    assert len(detected) == 1
+    assert detected[0].v == pytest.approx(center[0], abs=0.05)
+    assert detected[0].u == pytest.approx(center[1], abs=0.05)
+
+
+def test_detect_image_sources_drops_a_star_whose_core_is_lost(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A star with too few pixels read to fit is left out, not measured off the zero fill.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    detected = _detect_with_lost_pixels(
+        draw_gaussian_star, (50.4, 60.3), (slice(50, 51), slice(58, 63))
+    )
+    assert detected == []

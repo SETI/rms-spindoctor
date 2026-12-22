@@ -19,7 +19,7 @@ The pipeline is the canonical DAOPHOT sequence in three stages:
    filtering).
 3. **Centroid + cuts.**  Fit a Gaussian to a small box around each
    maximum.  Stars hitting the saturation DN are centered by a fit that
-   leaves out their clipped pixels (:func:`centroid_saturated`, which the
+   leaves out their clipped pixels (:func:`centroid_fit_masked`, which the
    star techniques share).  Hot pixels and
    asymmetric stars are rejected via classic DAOPHOT sharpness /
    roundness criteria.
@@ -53,8 +53,8 @@ __all__ = [
     'DAOPHOT_DEFAULT_SHARPNESS_MIN',
     'DetectedSource',
     'apply_shape_cuts',
+    'centroid_fit_masked',
     'centroid_gaussian_fit',
-    'centroid_saturated',
     'detect_ccd_bloom_columns',
     'detect_sources',
     'matched_filter_image',
@@ -262,15 +262,15 @@ def _pixel_integrated_gaussian(
     return model
 
 
-def centroid_saturated(
+def centroid_fit_masked(
     box: NDArrayFloatType,
-    clipped: NDArrayBoolType,
+    clipped: NDArrayBoolType | None,
     *,
     psf_sigma_px: float,
     ignored: NDArrayBoolType | None,
     max_core_px: int,
 ) -> tuple[float, float] | None:
-    """Return a saturated star's centroid from a fit that leaves out its clipped pixels.
+    """Return a star's centroid from a fit that leaves out its clipped and ignored pixels.
 
     A saturated star's core is cut flat at the saturation level.  Its pixels show where
     the core is but not how bright it is, and a brightness-weighted moment of the box is
@@ -283,6 +283,10 @@ def centroid_saturated(
     so a star wider or narrower than the nominal point-spread function, or smeared along
     an axis, is still centered by its symmetry.
 
+    A box with no clipped pixel (``clipped`` ``None``) is a star with lost pixels: the fit
+    reads the pixels that remain, so the lost light does not pull the center the way a
+    moment over zero-filled pixels does.
+
     A clipped run as long as ``max_core_px`` along either axis is a column bleed, where
     charge past the full well has moved along the column into the clipped pixels and the
     unclipped ones beside them, or a streak.  No point-spread function describes the
@@ -290,7 +294,7 @@ def centroid_saturated(
 
     Parameters:
         box: The pixels around the star, any rectangle.
-        clipped: ``True`` where a pixel of ``box`` is saturated.
+        clipped: ``True`` where a pixel of ``box`` is saturated; ``None`` when none is.
         psf_sigma_px: The nominal Gaussian sigma of a star, in pixels, where the fit
             starts.
         ignored: ``True`` where a pixel of ``box`` is left out of the fit (a missing
@@ -305,6 +309,9 @@ def centroid_saturated(
         pixels than the fit has free parameters remain, the fit fails, or its center leaves
         the box.
     """
+    data = np.asarray(box, np.float64)
+    if clipped is None:
+        clipped = np.zeros(data.shape, dtype=bool)
     rows_clipped = np.flatnonzero(clipped.any(axis=1))
     cols_clipped = np.flatnonzero(clipped.any(axis=0))
     if rows_clipped.size and (
@@ -312,7 +319,6 @@ def centroid_saturated(
         or cols_clipped[-1] - cols_clipped[0] + 1 >= max_core_px
     ):
         return None
-    data = np.asarray(box, np.float64)
     used = np.ones(data.shape, dtype=bool) if ignored is None else ~ignored
     free = used & ~clipped
     bound = used & clipped
@@ -446,7 +452,7 @@ def detect_sources(
 
     1. Matched-filter the image against ``smear_kernel``.
     2. Find local maxima above ``detection_sigma * image_noise_sigma``.
-    3. For each maximum, take the fit of :func:`centroid_saturated` when the
+    3. For each maximum, take the fit of :func:`centroid_fit_masked` when the
        box holds a pixel at ``full_well_dn`` and the fit finds a center, and a
        moment centroid otherwise, compute DAOPHOT sharpness/roundness, and
        pass the result through ``apply_shape_cuts``.
@@ -501,7 +507,7 @@ def detect_sources(
         clipped = box >= full_well_dn
         saturated = bool(clipped.any())
         center = (
-            centroid_saturated(
+            centroid_fit_masked(
                 box, clipped, psf_sigma_px=sigma_psf, ignored=None, max_core_px=2 * box_half + 1
             )
             if saturated

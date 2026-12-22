@@ -20,8 +20,8 @@ from spindoctor.nav_model.stars.detection import (
     _marginal_variance,
     _sharpness_roundness,
     apply_shape_cuts,
+    centroid_fit_masked,
     centroid_gaussian_fit,
-    centroid_saturated,
     detect_ccd_bloom_columns,
     detect_sources,
     matched_filter_image,
@@ -292,52 +292,66 @@ def _clipped_star(
     return box, box >= 3687.0
 
 
-def test_centroid_saturated_centers_a_clipped_star() -> None:
+def test_centroid_fit_masked_centers_a_clipped_star() -> None:
     """The fit centers a star whose core is clipped flat."""
     box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
-    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7)
+    center = centroid_fit_masked(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7)
     assert center is not None
     assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.002
 
 
-def test_centroid_saturated_leaves_a_below_floor_width_to_the_caller() -> None:
+def test_centroid_fit_masked_leaves_a_below_floor_width_to_the_caller() -> None:
     """A nominal width under the fit's width floor cannot start the fit, so no center."""
     box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
-    assert centroid_saturated(box, clipped, psf_sigma_px=0.04, ignored=None, max_core_px=7) is None
+    assert centroid_fit_masked(box, clipped, psf_sigma_px=0.04, ignored=None, max_core_px=7) is None
 
 
-def test_centroid_saturated_centers_a_star_wider_along_one_axis() -> None:
+def test_centroid_fit_masked_centers_a_star_wider_along_one_axis() -> None:
     """A star smeared along one axis is centered, the fit finding its widths."""
     box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 1.1))
-    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7)
+    center = centroid_fit_masked(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7)
     assert center is not None
     assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.002
 
 
-def test_centroid_saturated_leaves_out_ignored_pixels() -> None:
+def test_centroid_fit_masked_leaves_out_ignored_pixels() -> None:
     """An ignored pixel is left out of the fit, whatever value it holds."""
     box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
     box[1, 5] = 10_000.0
     ignored = np.zeros(box.shape, dtype=bool)
     ignored[1, 5] = True
-    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=ignored, max_core_px=7)
+    center = centroid_fit_masked(box, clipped, psf_sigma_px=0.54, ignored=ignored, max_core_px=7)
     assert center is not None
     assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.002
 
 
-def test_centroid_saturated_needs_more_unclipped_pixels_than_parameters() -> None:
+def test_centroid_fit_masked_centers_an_unclipped_star_with_a_lost_core_row() -> None:
+    """With no clipped pixels, a lost row through the core does not pull the center."""
+    edges = np.arange(8, dtype=np.float64) - 0.5
+    share_v = np.diff(erf((edges - 3.31) / (np.sqrt(2.0) * 0.54))) / 2.0
+    share_u = np.diff(erf((edges - 3.13) / (np.sqrt(2.0) * 0.54))) / 2.0
+    box = 3.0e3 * share_v[:, None] * share_u[None, :] + 20.0
+    ignored = np.zeros(box.shape, dtype=bool)
+    ignored[3, :] = True
+    box[3, :] = 0.0
+    center = centroid_fit_masked(box, None, psf_sigma_px=0.54, ignored=ignored, max_core_px=7)
+    assert center is not None
+    assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.01
+
+
+def test_centroid_fit_masked_needs_more_unclipped_pixels_than_parameters() -> None:
     """A box with only six unclipped pixels, one per fitted parameter, has no center."""
     box = np.full((3, 3), 3687.0)
     clipped = np.ones(box.shape, dtype=bool)
     clipped[0, :] = False
     clipped[2, :] = False
     box[~clipped] = 100.0
-    assert centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7) is None
+    assert centroid_fit_masked(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7) is None
 
 
-def test_centroid_saturated_leaves_a_bleed_to_the_caller() -> None:
+def test_centroid_fit_masked_leaves_a_bleed_to_the_caller() -> None:
     """A clipped run as long as ``max_core_px`` is a bleed, which the fit does not center."""
     box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
     box[:, 3] = 3687.0
     clipped[:, 3] = True
-    assert centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7) is None
+    assert centroid_fit_masked(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7) is None
